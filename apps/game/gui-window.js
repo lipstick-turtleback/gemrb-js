@@ -624,6 +624,22 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			}
 			hud.giveItem?.(pc);
 		},
+		// GUICommonWindows.py:331–359 (PortraitButtonOnPress / OnShiftPress) seams:
+		// Game::SelectActor by party slot, Game::IsPCSelected, GameControl target mode
+		// + PerformActionOn (GUIScript.cpp:6013–6027 GemRB_ActOnPC), and the single
+		// selection while a top window's handler is active.
+		gameSelectPC: (pcID, select, mode) => eng.game.selectActor(eng.game.findPC(pcID), select, mode),
+		gameIsPCSelected: (pcID) => eng.game.selected?.includes(eng.game.findPC(pcID)) ?? false,
+		getTargetMode: () => services.gameControl?.getTargetMode?.() ?? 0,
+		actOnPC: (pcID) => {
+			const pc = eng.game.findPC(pcID);
+			if (!pc) {
+				mainLogger.warning("GUICommonWindows", "ActOnPC: no party member {}", pcID);
+				return;
+			}
+			services.gameControl?.performActionOn?.(pc);
+		},
+		gameSelectPCSingle: (pcID) => eng.game.selectPCSingle(pcID),
 
 		gs: eng.guiScript,
 		game: eng.game,
@@ -692,6 +708,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"GUIJRNL.ToggleJournalWindow": (btn) => toggleJournalWindow(windowServices, btn ?? null),
 		// bg2/GUIINV.py:124 — the authored inventory page pauses behind the top-window law.
 		"GUIINV.ToggleInventoryWindow": (btn) => toggleInventoryWindow(windowServices, btn ?? null),
+		// GUIINV.py:125 — OpenInventoryWindow (portrait right-click on the main pane,
+		// GUICommonWindows.py:306–309 selects the PC first).
+		"GUIINV.OpenInventoryWindow": (btn) => openInventoryWindow(windowServices, btn ?? null),
 		// GUIREC.py:218 — the authored records page pauses behind the top-window law.
 		"GUIREC.ToggleRecordsWindow": (btn) => toggleRecordsWindow(windowServices, btn ?? null),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
@@ -720,6 +739,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			handler(button);
 			return true;
 		};
+		if (hudServices) {
+			// OpenInventoryWindow seam for GUICommonWindows.OpenInventoryWindowClick.
+			hudServices.openInventoryWindow = () => openInventoryWindow(windowServices);
+		}
 	}
 
 	return {

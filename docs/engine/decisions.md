@@ -3663,3 +3663,20 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   press must close the page. Keys now always dispatch to the engine; the gate stays
   for world mouse input. Live-verified in AR0601: j/m/r/i each open the authored
   page (864×710 GUIW frame, PAUSED dial, HUD bar decluttered) and close again.
+
+## 2026-11-25 — round 1107: portrait presses run the GUICommonWindows law (not a host pick)
+
+- PortraitWindow.py:198–205 previously called a host `svc.pick` seam — a stand-in for
+  `GUICommonWindows.PortraitButtonOnPress/OnShiftPress` (rule 13). The buttons now
+  invoke the engine functions directly: target-mode `ActOnPC`
+  (GUIScript.cpp:6013–6027 → GameControl::PerformActionOn GameControl.cpp:2552–2648),
+  the top-window `selectionChangeHandler` narrowing to `SelectPCSingle`,
+  `SF_CENTERONACTOR` on re-click, `SELECT_REPLACE` selection, and shift/ctrl toggles
+  via `Game::IsPCSelected`. Right-click: `OpenInventoryWindowClick`
+  (GUICommonWindows.py:306–309) with needControls, plain press otherwise.
+- Host seams (gui-window.js): `gameSelectPC`, `gameIsPCSelected`, `getTargetMode`,
+  `actOnPC`, `gameSelectPCSingle`, `openInventoryWindow`, plus the
+  `GUIINV.OpenInventoryWindow` keymap row.
+- gui-hud.test.js re-pinned to the law's exact call sequence (EE + demo both pass);
+  live AR0601: portrait click replaces selection, shift toggles, right-click selects
+  the Fighter and opens the authored inventory page.

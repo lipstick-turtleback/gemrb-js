@@ -29,6 +29,7 @@ import {
 	parseChu,
 	restPress,
 	SClassID,
+	SELECT_REPLACE,
 	TargetMode,
 	TextArea,
 	TextAreaFlags,
@@ -124,6 +125,7 @@ for (const [edition, install, env, packs] of [
 		const invoked = [];
 		const picked = [];
 		const openedInv = [];
+		const selected = new Set();
 		const active = null;
 		const paused = false;
 		let hours = 0;
@@ -158,8 +160,17 @@ for (const [edition, install, env, packs] of [
 			]),
 			getTarget: () => target,
 			getSingleSelection: () => single,
-			pick: (pc, toggle) => picked.push([pc?.InParty, toggle]),
-			openInventory: (pc) => openedInv.push(pc?.InParty),
+			// GUICommonWindows.py:331–359 seams (PortraitButtonOnPress/OnShiftPress):
+			// Game::SelectActor by party slot + Game::IsPCSelected.
+			gameSelectPC: (pcID, select, mode) => {
+				if (select) selected.add(pcID);
+				else selected.delete(pcID);
+				picked.push([pcID, select, mode]);
+			},
+			gameIsPCSelected: (pcID) => selected.has(pcID),
+			getTargetMode: () => target ?? 0,
+			actOnPC: (pcID) => picked.push(["act", pcID]),
+			openInventoryWindow: () => openedInv.push("window"),
 			swapPortraits: (from, to) => swaps.push([from, to]),
 			dropItemToPC: (pcID) => drops.push(pcID),
 			selectAll: () => selectAlls++,
@@ -355,25 +366,28 @@ for (const [edition, install, env, packs] of [
 		const maxHP = pc1.getStat(IE.IE_MAXHITPOINTS);
 		assert.equal(b0.tooltip, `${pc1.getName()}\n${hp}/${maxHP}`);
 
-		// clicks: select, shift/control toggle, right-click inventory
+		// clicks: select (SELECT_REPLACE), shift deselects, control re-selects;
+		// right-click with needControls opens the inventory page
+		// (PortraitWindow.py:198–199 → OpenInventoryWindowClick, GUICommonWindows.py:306–309).
 		b0.performAction(ControlAction.Click);
 		b0.performAction(ControlAction.ShiftClick);
 		b0.performAction(ControlAction.ControlClick);
 		b0.performAction(ControlAction.RightClick);
 		assert.deepEqual(picked, [
-			[1, false],
-			[1, true],
-			[1, true],
+			[1, true, SELECT_REPLACE],
+			[1, false, undefined],
+			[1, true, undefined],
+			[1, true, SELECT_REPLACE],
 		]);
-		assert.deepEqual(openedInv, [1]);
+		assert.deepEqual(openedInv, ["window"]);
 
 		// PortraitWindow.py:218–220 — the global digit hotkeys select the PC
 		// (GetPortraitButtons :92 + the per-PC binding share 0x31+slot upstream).
 		assert.equal(events.dispatchEvent(EventMgr.createKeyEvent(0x31, true)), true);
 		assert.equal(events.dispatchEvent(EventMgr.createKeyEvent(0x32, true)), true);
 		assert.deepEqual(picked.slice(-2), [
-			[1, false],
-			[2, false],
+			[1, true, SELECT_REPLACE],
+			[2, true, SELECT_REPLACE],
 		]);
 
 		// selection and target borders, damage and death overlays

@@ -16,6 +16,11 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import {
+	openInventoryWindowClick,
+	portraitButtonOnPress,
+	portraitButtonOnShiftPress,
+} from "./GUICommonWindows.js";
 import { createButtonLabel } from "./InventoryCommon.js";
 import { aiPress, createButton, initOptionButton, restPress } from "./MenuWindow.js";
 
@@ -235,7 +240,7 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
  * mode and selection rules live in the host's pick handler
  * (GUICommonWindows.PortraitButtonOnPress / …OnShiftPress). */
 function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
-	const { getTarget, pick, openInventory, locateActor } = svc;
+	const { locateActor } = svc;
 	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
 	button.font = svc.getFont(statesFont); // :188
 	button.setFlags(
@@ -251,20 +256,17 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
 	button.setAnchor(xAnchor, yAnchor);
 
-	// :198–201 — right press: OpenInventoryWindowClick (select + open, the host's
-	// openInventory does the SELECT_REPLACE) on the main pane, else the plain press.
+	// :198–205 — GUICommonWindows handlers verbatim: OpenInventoryWindowClick on the
+	// main pane, PortraitButtonOnPress otherwise (target-mode ActOnPC, the top-window
+	// selection handler narrowing, SF_CENTERONACTOR on re-click), OnShiftPress toggles,
+	// Ctrl-click maps to the same toggle (Control_SetAction GEM_MOD_CTRL).
 	button.setAction(ControlAction.RightClick, () => {
-		const actor = svc.game?.findPC(pcID) ?? null;
-		if (needcontrols || svc.isIWD2) openInventory?.(actor);
-		else pick(actor, false);
+		if (needcontrols || svc.isIWD2) openInventoryWindowClick(button, svc);
+		else portraitButtonOnPress(button, svc);
 	});
-	// :203–205 PortraitButtonOnPress / OnShiftPress (+ Ctrl-select as a mouse
-	// press with GEM_MOD_CTRL, GUIClasses/GUIScript Control_SetAction).
-	const onPress = () => pick(svc.game?.findPC(pcID) ?? null, false);
-	const onToggle = () => pick(svc.game?.findPC(pcID) ?? null, true);
-	button.setAction(ControlAction.Click, onPress);
-	button.setAction(ControlAction.ShiftClick, onToggle);
-	button.setAction(ControlAction.ControlClick, onToggle);
+	button.setAction(ControlAction.Click, () => portraitButtonOnPress(button, svc));
+	button.setAction(ControlAction.ShiftClick, () => portraitButtonOnShiftPress(button, svc));
+	button.setAction(ControlAction.ControlClick, () => portraitButtonOnShiftPress(button, svc));
 
 	// :206–211 drag source/destination (GUICommonWindows.ButtonDrag*Handler) and
 	// the hover locate (GameControlLocateActor). Bindings are per window instance;
