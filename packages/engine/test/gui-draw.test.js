@@ -39,8 +39,8 @@ function fakeVideo(w = 100, h = 100) {
 			this.clipHistory.push(copy);
 			this.screenClip = copy;
 		},
-		blitSprite(spr, p) {
-			this.blits.push({ spr, x: p.x, y: p.y, buffer: this.drawingBuffer });
+		blitSprite(spr, p, clip, flags = BlitFlags.NONE) {
+			this.blits.push({ spr, x: p.x, y: p.y, clip, flags, buffer: this.drawingBuffer });
 		},
 		drawRect(rgn, color, fill = false, flags = 0) {
 			this.rects.push({ rgn: new Region(rgn), color, fill, flags, buffer: this.drawingBuffer });
@@ -488,4 +488,24 @@ test("Window.draw draws buffer-local; the screen origin rides on the back buffer
 	assert.equal(video.rects[0].buffer, win.backBuffer);
 	assert.equal(video.drawingBuffer, win.backBuffer);
 	assert.deepEqual(win.backBuffer.rect, new Region(30, 40, 20, 20));
+});
+
+test("a view background blits opaque (BlitFlags::NONE), so scrolling erases the old glyphs", () => {
+	// View::DrawBackground (View.cpp:204–235) → BlitSprite(background, dp) with no
+	// flags = BlitFlags::NONE (Video.h:150). A blended/undefined flag leaves ghost
+	// trails of previously scrolled text under the window background.
+	const video = fakeVideo();
+	const win = new Window(new Region(0, 0, 40, 30));
+	const sprite = {
+		Frame: new Region(2, 4, 36, 22),
+		hasTransparency: () => false,
+		renderFlags: BlitFlags.NONE,
+	};
+	win.setBackground(sprite);
+	win.draw(video);
+	const bg = video.blits.find((b) => b.spr === sprite);
+	assert.ok(bg, "the background sprite must be blitted");
+	assert.equal(bg.flags, BlitFlags.NONE);
+	assert.equal(bg.x, 2);
+	assert.equal(bg.y, 4);
 });

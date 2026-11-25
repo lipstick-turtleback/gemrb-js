@@ -14,6 +14,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { ScriptEngine } from "../ScriptEngine.js";
+import { BlitFlags } from "../Sprite2D.js";
 import {
 	ControllerButton,
 	GEM_MOD,
@@ -433,7 +434,16 @@ export class View {
 		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
 		if (!this.background) return;
 		const sprite = this.background;
-		video.blitSprite(sprite, new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y), frame);
+		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:150);
+		// a missing flags argument would blend (or skip) the background — the ghost
+		// trails this fixed were visible under scrolling text (deviation: we still
+		// pass the drawing frame as the clip).
+		video.blitSprite(
+			sprite,
+			new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y),
+			frame,
+			BlitFlags.NONE,
+		);
 	}
 
 	/** IsOpaque (View.cpp:491–498). */

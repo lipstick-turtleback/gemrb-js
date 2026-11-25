@@ -342,7 +342,7 @@ export class Video {
 	}
 
 	/** BlitSprite (Video.cpp:178–202) — clip, then the virtual BlitSprite(src, dst). */
-	blitSprite(spr, p, clip, flags) {
+	blitSprite(spr, p, clip = null, flags = BlitFlags.NONE) {
 		const dst = new Region(
 			p.x - spr.Frame.origin.x,
 			p.y - spr.Frame.origin.y,

@@ -385,3 +385,19 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   asserts `DF_OPENCONTINUEWINDOW`; `gui-dialog.test.js` pins
   `OpenContinueMessageWindow` label 9372 and the DialogOption dispatch); the
   authored AR0604 flow exercises the end variant live.
+
+## 2026-11-25 — round 1117: scroll ghosting fixed — background blits opaque
+
+- Owner-reported symptom: scrolling the message window left faint traces of
+  previously scrolled lines. Root cause: `View::DrawBackground`
+  (`View.cpp:204–235`) called `video.blitSprite(sprite, dp, clip)` **without
+  the flags argument**; `Video::blitSprite` then ran the flag bookkeeping on
+  `undefined` and the web driver's `blitAlpha(undefined)` collapsed to `<= 0`
+  — the window background was never blitted at all. GemRB's
+  `BlitSprite(background, dp)` carries `BlitFlags::NONE` (`Video.h:150–157`),
+  an opaque copy that erases the previous frame's glyphs.
+- Fix: `View.js` passes `BlitFlags::NONE` explicitly; `Video.js` defaults
+  `clip = null, flags = BlitFlags.NONE` on `blitSprite` so no caller can
+  silently skip or blend a background.
+- Pinned: `gui-draw.test.js` asserts the background sprite is blitted with
+  `BlitFlags::NONE`. Live AR0604 scroll frames are clean (grb-tmp probes).
