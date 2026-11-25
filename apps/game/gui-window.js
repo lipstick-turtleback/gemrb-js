@@ -318,30 +318,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		msgWin.setFlags(hudWindowFlags, BitOp.OR);
 		actWin.setFlags(hudWindowFlags, BitOp.OR);
 	}
-	// View.AddAlias law (GUIScript.cpp:1087–1107): MessageWindow.py:28–45 aliases
-	// MSGWIN, HIDE_CUT 0, MsgSys, ACTWIN, HIDE_CUT 1, NOT_DLG 0; :56–58 OPTWIN,
-	// HIDE_CUT 2, NOT_DLG 1; PortraitWindow.py:262 PORTWIN (+ MessageWindow.py:62–63
-	// HIDE_CUT 3, NOT_DLG 2). HIDE_CUT drives the Hide-Interface toggle
-	// (Interface.cpp:749); NOT_DLG is disabled/enabled by DialogHandler
-	// (DialogHandler.cpp:112,166) so dialogue greys the action bar and side
-	// columns — engine law, no host stand-in.
-	if (msgWin) {
-		viewAddAlias(msgWin, "MSGWIN");
-		viewAddAlias(msgWin, "HIDE_CUT", 0);
-		const msgTA = msgWin.getControl?.(1);
-		if (msgTA) viewAddAlias(msgTA, "MsgSys", 0);
-	}
-	if (actWin) {
-		viewAddAlias(actWin, "ACTWIN");
-		viewAddAlias(actWin, "HIDE_CUT", 1);
-		viewAddAlias(actWin, "NOT_DLG", 0);
-	}
-	viewAddAlias(menuWin, "OPTWIN");
-	viewAddAlias(menuWin, "HIDE_CUT", 2);
-	viewAddAlias(menuWin, "NOT_DLG", 1);
-	viewAddAlias(partyWin, "PORTWIN");
-	viewAddAlias(partyWin, "HIDE_CUT", 3);
-	viewAddAlias(partyWin, "NOT_DLG", 2);
+	// View aliases (MSGWIN/MsgSys/ACTWIN/OPTWIN/PORTWIN + HIDE_CUT/NOT_DLG) are
+	// registered by the ported engine scripts themselves — MessageWindow.js:121–266
+	// (MessageWindow.py:28–63) and PortraitWindow.js:312 (PortraitWindow.py:262).
+	// The host adds none (rule 13: engine owns the mechanism).
 	const bottomServices = services.bottom ?? null;
 	const messageBinding =
 		msgWin &&
@@ -697,6 +677,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// dispatch (hud.invoke). Unmapped rows fall through and boot logs them.
 	const keymapHandlers = hudServices && {
 		"MenuWindow.RestPress": () => restPress(hudServices),
+		// keymap.2da row Toggle_AI (Function column) — Button.SetHotKey repoints
+		// OnPress to it (GUIScript.cpp:2986–2996), so the click routes here too.
+		"MenuWindow.Toggle_AI": () => aiPress(1, hudServices),
 		"MenuWindow.AIPress": () => aiPress(1, hudServices),
 		"GUICommonWindows.CloseTopWindow": () => hudServices.closeTopWindow(),
 		// GUIMA.py:170 — the authored farsight map page (GUIMAP:2) on the HUD.

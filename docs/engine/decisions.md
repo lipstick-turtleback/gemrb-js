@@ -3601,3 +3601,27 @@ StringSizeWidth("N. - ") + 3`, spans `ResizeHorizontal`, `SizeChanged` relayouts
   proves clearing dialog options dirties the window and its opaque background
   blit erases the leftover rows (the boolean-flag emulation of the upstream
   dirty-rectangle bubble).
+
+## 2026-11-25 — round 1104: Party AI button wired through the keymap law
+
+- **Keymap repoint law (GUIScript.cpp:2986–2996):** `Button.SetHotKey("Toggle_AI",
+True)` resolves the keymap.2da row and repoints OnPress at its module function,
+  so a click and the hotkey run the same handler. The host's keymap table had
+  `MenuWindow.AIPress` but the row's function name is **Toggle_AI**, so clicking
+  the portrait-pane Party AI button hit no handler. `MenuWindow.Toggle_AI` now
+  routes to the engine's `aiPress(1, svc)` (`MenuWindow.py:277–305`): XORs
+  `CS_PARTY_AI` (`Game.h:68`, via `Game::SetControlStatus`), updates the
+  `AI` var, tooltip and button state. `Scriptable.js:569` mirrors
+  `Scriptable.cpp:337` — NPCs script at one script/frame while AI is off.
+- **Alias ownership moved to the engine scripts:** the host HUD had registered
+  MSGWIN/OPTWIN/PORTWIN/... aliases itself, duplicating the ported scripts and
+  emitting "alias refused" warnings. The engine's `MessageWindow.js:121–266`
+  (MessageWindow.py:28–63) and `PortraitWindow.js:312` own them; the host keeps
+  only GAMEWIN (Interface.cpp:564). `ACTWIN` was missing entirely —
+  `ActionsWindow.js` now aliases it at bind time (ActionsWindow.py:125: "needs to
+  happen before the first update").
+- Live: real click on GUIW10 window 1 control 6 flips the tooltip through the
+  Enable/Deactivate strings and the button state; `performAction(Click)` toggles
+  `game.controlStatus & CS_PARTY_AI`. The chip look is the authored GUIBTACT
+  frames 46–49 (`PortraitWindow.py:289–290`); EE ships those chips taller than
+  the classic frames — kept faithful, polish later by override.

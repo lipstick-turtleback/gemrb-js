@@ -82,6 +82,29 @@ const after = await page.evaluate(() => ({
 			(w) =>
 				`${w.scriptingId ?? w.id}:${w.isVisible?.()}@${w.frame.x},${w.frame.y},${w.frame.w},${w.frame.h}`,
 		) ?? null,
+	aiBtn: (() => {
+		const b = window.__grbHud?.partyWin?.getControl?.(6) ?? null;
+		if (!b) return null;
+		const sz = (s) => (s ? `${s.Frame?.w ?? s.frame?.w}x${s.Frame?.h ?? s.frame?.h}` : "null");
+		const af = window.__grbBoot?.gameData?.getFactoryResource?.(
+			"GUIBTACT",
+			0x3e8 /* IE_BAM_CLASS_ID */,
+			true,
+		);
+		return {
+			state: b.state ?? null,
+			af: af
+				? {
+						cycles: af.cycles?.map((c) => `${c.FramesCount}@${c.FirstFrame}`).join(","),
+						f46: sz(af.getFrame?.(46, 0)),
+					}
+				: null,
+			unpressed: sz(b.buttonImages?.[0]),
+			pressed: sz(b.buttonImages?.[1]),
+			selected: sz(b.buttonImages?.[2]),
+			disabled: sz(b.buttonImages?.[3]),
+		};
+	})(),
 }));
 console.log("before:", JSON.stringify(before));
 console.log("hit:", JSON.stringify(hit));

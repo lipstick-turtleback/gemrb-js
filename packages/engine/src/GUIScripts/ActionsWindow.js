@@ -6,6 +6,7 @@ import { SpecialSpell } from "../core/GameData.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
@@ -120,6 +121,9 @@ let boundVars = null;
  *        vars, playSound(ref) }. */
 export function bindActionsWindow(win, svc) {
 	const { gs, game, isEE, getFont, gc, vars = new Map() } = svc;
+	// ActionsWindow.py:125 — the alias "needs to happen before the first update or
+	// it will be a noop" (Clock.py:50 and GUICommonWindows.py:215 read ACTWIN).
+	viewAddAlias(win, "ACTWIN", 0, true);
 	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i));
 	// BG2EE GUIW control 63 opens the consolidated ground pile (ActionsWindow.py:1322–1325).
 	const loot = win.getControl(63);
