@@ -261,12 +261,15 @@ async function boot(gameFilesystem, label, source = {}) {
 	cleanupSprites(); // free the previous area's decoded frames before loading a new one
 	let suspendedAt = null;
 	let suspendedMs = 0;
-	const gameClock = () => (suspendedAt ?? performance.now()) - suspendedMs;
+	// GemRB's one clock: GetMilliseconds feeds the timer deque, and Timer.h:26–29
+	// computes its fire date from the same clock. performance.now() would put the
+	// sweep on a different epoch than the engine's timers (nothing ever fires).
+	const gameClock = () => (suspendedAt ?? Date.now()) - suspendedMs;
 	const suspendClock = () => {
-		suspendedAt ??= performance.now();
+		suspendedAt ??= Date.now();
 	};
 	const resumeClock = () => {
-		if (suspendedAt !== null) suspendedMs += performance.now() - suspendedAt;
+		if (suspendedAt !== null) suspendedMs += Date.now() - suspendedAt;
 		suspendedAt = null;
 	};
 	const eng = await bootEngine({

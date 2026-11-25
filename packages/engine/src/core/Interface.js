@@ -1315,12 +1315,27 @@ export function consumeControlFlag(game, flags, runGUIScript) {
 /** @type {Timer[]} */
 const timers = [];
 
+/** The one clock GemRB's GetMilliseconds stands for (Interface.h): timers compute
+ * their fire date from it and MainLoop sweeps them with it, so both ends must
+ * share it. boot installs the host clock here; the default is Date.now. */
+let timerClock = () => Date.now();
+
+/** Install the clock the timer deque uses (port DI seam for GetMilliseconds). */
+export function setTimerClock(fn) {
+	timerClock = fn ?? (() => Date.now());
+}
+
 /** Interface::SetTimer (Interface.cpp:4232–4236) — repeats: -1 forever (the
  * default, used by Control's action timer), >0 counts down, 0 fires once. */
 export function setTimer(handler, interval, repeats = -1) {
-	const timer = new Timer(interval, handler, repeats);
+	const timer = new Timer(interval, handler, repeats, timerClock);
 	timers.push(timer);
 	return timer;
+}
+
+/** Debug seam: the live count of the Interface::SetTimer deque. */
+export function timerCount() {
+	return timers.length;
 }
 
 /** The timer sweep at the top of Interface::MainLoop's frame (Interface.cpp:1030–1039). */

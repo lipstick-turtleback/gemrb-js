@@ -15,6 +15,7 @@ import { EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { DragOp, View } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
+import { setTimerClock, updateTimers } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -386,4 +387,27 @@ test("An item on the cursor is a drop or nothing at all (Button.cpp:460–506)",
 	assert.equal(dropTarget.state, ButtonState.UNPRESSED, "the unwind ran before the retry");
 	assert.deepEqual(hits, ["drop", "drop"]);
 	item = null;
+});
+
+// One clock law: GemRB runs GetMilliseconds everywhere (Interface.h), so the fire
+// date Timer.h:26–29 computes and the sweep Interface.cpp:1030–1039 performs share
+// a clock. Control::DragOperation schedules DragDropCreate with SetTimer(h, 0, 0)
+// (Control.cpp:232–250): with a clock installed, one sweep at that time runs it.
+test("DragDropCreate fires on the installed timer clock (Control.cpp:232–250)", () => {
+	const clock = 1000;
+	setTimerClock(() => clock);
+	try {
+		let lifted = 0;
+		const ctrl = new Control(new Region(0, 0, 10, 10));
+		ctrl.setAction(ControlAction.DragDropCreate, () => lifted++);
+		ctrl.dragOperation();
+		updateTimers(clock - 1);
+		assert.equal(lifted, 0, "the timer fires only at or after its date");
+		updateTimers(clock);
+		assert.equal(lifted, 1, "the zero-delay timer fired once");
+		updateTimers(clock + 100);
+		assert.equal(lifted, 1, "repeats 0 means exactly one run (Timer.h:51–64)");
+	} finally {
+		setTimerClock(null);
+	}
 });

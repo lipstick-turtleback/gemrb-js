@@ -3698,3 +3698,24 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - Live AR0601: right-clicking an inventory item now opens the authored GUIINV
   info window (frame 864×710, visible). Unit test pins the pack law
   (`gui-item-description.test.js` asserts `[5, "GUIINV"]`).
+
+## 2026-11-25 — round 1109: one clock for timers (GetMilliseconds), inventory drag live
+
+- GemRB runs ONE clock: `GetMilliseconds` feeds `Interface::SetTimer` and the
+  MainLoop sweep (`Interface.cpp:1030–1039`), and `Timer.h:26–29` computes the
+  fire date from the same clock. The host injected a `performance.now()`-based
+  game clock while engine timers dated themselves with `Date.now()` — the sweep
+  was always _behind_ every fire date, so `Control::DragOperation`'s
+  `SetTimer(h, 0, 0)` (`Control.cpp:232–250`) never ran and inventory drag could
+  never lift an item.
+- Port seam: `Interface.setTimerClock(fn)` (stands in for the `GetMilliseconds`
+  global); `boot` installs the host clock, so Timer fire dates and MainLoop's
+  sweep agree by construction. The host clock is `Date.now`-based too, so save
+  overlays that suspend it simply delay timers, exactly like a paused MainLoop.
+- Live AR0601: a real mouse drag lifts the sword from slot 10 (cursor item
+  `SW1H01`) and drops it into the empty slot 11; auto-equip refusal and empty-slot
+  refusals log (rule 12). Debug seams `draggedItem`/`timerCount` moved to the
+  FINAL boot result object (they had been added to an inner bundle object).
+- `Control.dragOperation` logs its DragDropCreate scheduling (rule 12 mark);
+  `gui-dragop.test.js` pins the one-clock law (zero-delay timer fires once, on
+  the installed clock only).

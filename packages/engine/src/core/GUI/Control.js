@@ -335,6 +335,12 @@ export class Control extends View {
 			const key = controlActionKey(ControlAction.DragDropCreate);
 			const handler = this.actions.get(key);
 			// core->SetTimer(h, 0, 0): repeats 0 = fire once (Timer.h:23, 51–64).
+			Log(
+				LogLevel.DEBUG,
+				"GUI",
+				"DragOperation: scheduling DragDropCreate on {}",
+				this.varName ?? this.controlId,
+			);
 			setTimer(() => handler(this), 0, 0);
 		}
 		return new ControlDragOp(this);

@@ -73,8 +73,10 @@ import {
 	mouseScrollSpeed,
 	readItemServices,
 	setFontConfigResRefs,
+	setTimerClock,
 	summonCreature,
 	swapoutArea,
+	timerCount,
 	toggleViewsEnabled,
 	updateTimers,
 	writeCharacter,
@@ -789,8 +791,6 @@ export function createResourceCache(
 
 	return {
 		scheduler,
-		/** Debug seam: the item currently on the cursor (GUIScript DraggedItem). */
-		draggedItem: () => getDraggedItem(gameData),
 		prefetchTable: async (ref) => loadTable(ref),
 		peekTable: loadTable,
 		prefetchAvatarTables: async () => loadAvatarRows(),
@@ -3313,6 +3313,10 @@ export async function bootEngine({
 		}
 	}
 
+	// GemRB runs timers and the game on one clock (GetMilliseconds); install it so
+	// Timer.h:26–29 fire dates and MainLoop sweep agree (port DI seam).
+	setTimerClock(getMilliseconds);
+
 	/** Interface.cpp:1892–1911,2466–2474 — timer permission precedes game scripts. */
 	function updateGameLoop() {
 		// The MainLoop sweeps its timer deque at the top of the frame (Interface.cpp:1030–1039;
@@ -3858,6 +3862,10 @@ export async function bootEngine({
 
 	return {
 		scheduler,
+		/** Debug seam: the item currently on the cursor (GUIScript DraggedItem). */
+		draggedItem: () => getDraggedItem(gameData),
+		/** Debug seam: live timer count (Interface::SetTimer deque). */
+		timerCount: () => timerCount(),
 		key,
 		cache,
 		gameData,
