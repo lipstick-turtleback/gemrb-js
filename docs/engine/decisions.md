@@ -3754,3 +3754,22 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   hint, which upstream has no CHU control for.
 - Headless law already pinned (`gui-journal.test.js`, tooltip tests); this is the
   live-parity confirmation pass.
+
+## 2026-11-25 — round 1112: dialogue replies are clickable live (AR0604)
+
+- Real mouse dialogue in AR0604 runs the authored chain end to end:
+  clicking the NPC opens the CHU dialog pane (855×300) with the speaker line;
+  the menu hotkeys stay dead while the dialogue holds the views
+  (`ToggleViewsEnabled(false,"NOT_DLG")`, DialogHandler.cpp:112,166 — pressing
+  `i` opens nothing), exactly the documented law.
+- Reply rows are `TextArea::SpanSelector` spans (TextArea.cpp:18–208); the
+  release over a span selects it (`OnMouseUp`, :180–195) →
+  `UpdateStateWithSelection` (:573–581) → the `Select`/`ACTION_CUSTOM(0)`
+  handler (`DialogHandler.cpp:436`) → `DialogChoose` (:369–449) appends the
+  next NPC line and re-presents options. Live proof: clicking reply row 2
+  selected value 3 and the pane tail became the next authored line
+  (`…RrrrRRAARGH! I WILL KILL YOU ALL!`); the following state had no replies
+  (Continue-law path).
+- Note for live probes: actor positions are `Scriptable.Pos` (not `.x/.y`);
+  `FindNPC`/`FindPC` take a script-name string or one-based party index
+  (`Game.cpp:171–205`), not a predicate.
