@@ -730,10 +730,22 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "buy radio selected");
 	assert.ok(shop.getControl(0x10000003)?.text, "store name label");
 
-	// Roger's footer radios: 1=buy, 2=identify (unported → stays), 3=steal.
+	// Roger's footer radios: 2=identify (GUISTORE:4), 3=steal (GUISTORE:6).
 	bar.getControl(2).performAction(ControlAction.Click);
-	assert.equal(getScriptingView("WIN_TOP", 0)?.windowId, 2, "identify is not ported yet");
-	// Steal tab (GUISTORE.py:632): the top window becomes GUISTORE:6.
+	const ident = getScriptingView("WIN_TOP", 0);
+	assert.equal(ident?.windowId, 4, "identify window opened");
+	assert.equal(bar.frame.y, ident.frame.y + ident.frame.h, "bar follows the identify window");
+	// UpdateStoreCommon (:969–988) and the aggregate price (:1441–1449).
+	assert.equal(
+		ident.getControl(0x10000000)?.text,
+		eng.getString(session.store.StoreName).toUpperCase(),
+	);
+	assert.equal(ident.getControl(0x10000003)?.text, "0", "no selected items → price 0");
+	assert.equal(
+		ident.getControl(5)?.state,
+		ButtonState.DISABLED,
+		"Identify disabled until selected",
+	);
 	bar.getControl(3).performAction(ControlAction.Click);
 	const steal = getScriptingView("WIN_TOP", 0);
 	assert.equal(steal?.windowId, 6, "steal window opened");

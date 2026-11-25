@@ -2857,3 +2857,26 @@ under shop 2 (frame snap), pauses without an inventory open, dims the menu,
 labels Done 11973 and the store name, keeps identify on buy, opens the steal
 window (GUISTORE:6) from radio 3 with the bar re-snapped, and Close restores
 pause, menu and windows.
+
+## 2026-11-25 — round 1074: the store identify window lands (GUISTORE.py:470–517, 1385–1487)
+
+**Identify wiring (rule 13).** Footer radio 2 now opens **GUISTORE:4** instead
+of logging a gap: `bindStoreIdentifyWindow` + `openStoreIdentifyWindow`
+port InitStoreIdentifyWindow (:470–509 — textarea 23 `AUTOSCROLL`, Identify
+button 5 = strref 14133 with right-press info, rows `IDBTN` 8+i `SetVarAssoc
+("Index")`, NUMBER font, ALIGN_RIGHT|ALIGN_BOTTOM, borders),
+UpdateStoreIdentifyWindow (:511–523 — `inventory_slots = GetSlots(pc,
+SLOT_INVENTORY)`, scrollbar 7 `TopIndex`), RedrawStoreIdentifyWindow
+(:1385–1450 — `UpdateStoreCommon` labels (:969–988), per-slot
+`IsValidStoreItem(ITEM_PC)` with the Select-flag hack (:7240–7243), item icons,
+stack counts, ITEMNAME/ITEMCOST tokens, border on/off, the aggregate price
+`IDPrice × selected` with Identify disabled when 0), SelectID (:1027–1031 →
+`IE_INV_ITEM_SELECTED`), IdentifyPressed (:1455–1487 — gold precheck with the
+`idtoocostly` error window (:11050), `ChangeStoreItem SHOP_ID` through
+`StoreSession.identify` (charges per item, GUIScript.cpp:7544–7554), the
+identified name/description appended to the textarea).
+
+`gui-inventory.test.js` extends the stock BG2:EE store pin: radio 2 opens
+window 4 with the bar re-snapped, the uppercase store-name label, price "0"
+and Identify disabled for an empty pack. Deviation: heal/donate/rumour/rent
+tabs still log and stay.

@@ -4,6 +4,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_RIGHT,
@@ -532,6 +533,176 @@ export function openStoreShoppingWindow(svc, button = null) {
 	return window;
 }
 
+/** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7208–7258): the selected-item
+ * flag report is upstream's hack (:7240–7243). */
+function eligible(pc, item, session) {
+	if (!item) return 0;
+	let ret = session.actionsFor(pc, item);
+	if (item.Flags & IE_INV_ITEM.SELECTED) ret |= F.Select;
+	return ret;
+}
+
+/** UpdateStoreCommon (GUISTORE.py:969–988) for the identify window ids. */
+function updateStoreIdentifyLabels(win, svc, bag) {
+	const { store } = svc.session;
+	if (store.StoreName !== -1)
+		win.getControl(0x10000000).setText(svc.getString(store.StoreName).toUpperCase());
+	const pc = svc.getPC();
+	win.getControl(0x10000005).setText(bag ? svc.getString(bag.StoreName) : (pc?.Name ?? ""));
+	win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
+}
+
+/** bindStoreIdentifyWindow (GUISTORE.py:470–509 init, :1385–1450 redraw,
+ * :1027–1031 select, :1455–1487 identify, BG2/EE ids: IDBTN 8+i, labels
+ * 0x1000000c+i, bar 7, button 5, textarea 23, price 0x10000003). */
+export function bindStoreIdentifyWindow(win, footer, svc) {
+	const { session, getString } = svc;
+	const rows = svc.isEE ? 6 : 4;
+	const bar = win.getControl(7);
+	const identify = win.getControl(5);
+	const textarea = win.getControl(23);
+	const price = win.getControl(0x10000003);
+	textarea?.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+
+	bindStoreFooter(footer, svc, () => win.close(), "identify");
+	identify.setText(getString(14133));
+	identify.setAction(ControlAction.Click, () => identifyPressed(win, svc));
+	identify.setAction(ControlAction.RightClick, () => infoIdentifyWindow(svc));
+
+	const rowButtons = Array.from({ length: rows }, (_, i) => {
+		const button = win.getControl(8 + i);
+		button.setValue(i);
+		button.enableBorder(0, false);
+		button.font = svc.getFont("NUMBER");
+		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
+		button.setAction(ControlAction.Click, (btn) => selectID(btn, svc, win));
+		button.setAction(ControlAction.RightClick, () => infoIdentifyWindow(svc));
+		return { button, label: win.getControl(0x1000000c + i) };
+	});
+
+	let slots = [];
+
+	function redraw() {
+		updateStoreIdentifyLabels(win, svc, null);
+		const pc = svc.getPC();
+		const top = Number(svc.getVar?.("TopIndex") ?? 0);
+		const idPrice = session.store.IDPrice;
+		let selected = 0;
+		for (const index of slots) {
+			const flags = eligible(pc, pc.inventory.getSlotItem(index), session);
+			if (flags & F.ID && flags & F.Select) selected++;
+		}
+		for (const [i, row] of rowButtons.entries()) {
+			const slot = top + i < slots.length ? pc.inventory.getSlotItem(slots[top + i]) : null;
+			if (slot) {
+				const item = svc.session.sv.getItem(slot.ItemResRef);
+				setItemIcon(svc.gs, row.button, slot.ItemResRef, 0);
+				row.button.setText(item && item.MaxStackAmount > 1 ? String(slot.Usages?.[0] ?? 0) : "");
+				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+				row.button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+				const flags = eligible(pc, slot, session);
+				if (flags & F.ID) {
+					row.button.setState(flags & F.Select ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+					svc.setToken?.("ITEMNAME", getString(item?.ItemName ?? -1));
+					svc.setToken?.("ITEMCOST", String(idPrice));
+					row.button.enableBorder(0, true);
+				} else {
+					row.button.setState(ButtonState.DISABLED);
+					svc.setToken?.("ITEMNAME", getString(item?.ItemNameIdentified ?? -1));
+					svc.setToken?.("ITEMCOST", "0");
+					row.button.enableBorder(0, false);
+				}
+				row.label.setText(getString(10162));
+			} else {
+				row.button.setState(ButtonState.DISABLED);
+				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+				row.button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
+				row.button.setText("");
+				row.label.setText("");
+			}
+		}
+		identify.setState(selected ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		price.setText(String(idPrice * selected));
+	}
+
+	function selectID(btn, svcInner, window) {
+		const pc = svcInner.getPC();
+		const index = slots[Number(btn.value) + Number(svcInner.getVar?.("TopIndex") ?? 0)];
+		const item = pc?.inventory.getSlotItem(index);
+		// ChangeStoreItem SHOP_ID|SHOP_SELECT (GUIScript.cpp:7496 ff.): mark selected.
+		if (item) item.Flags |= IE_INV_ITEM.SELECTED;
+		redraw();
+		void window;
+	}
+
+	function identifyPressed(window, svcInner) {
+		const pc = svcInner.getPC();
+		const toID = slots.filter((index) => {
+			const item = pc?.inventory.getSlotItem(index);
+			const flags = eligible(pc, item, session);
+			return flags & F.Select && flags & F.ID;
+		});
+		const endGold = (svcInner.game?.partyGold ?? 0) - session.store.IDPrice * toID.length;
+		if (endGold < 0) {
+			showStoreError(svcInner, getString(11050));
+			return;
+		}
+		for (const index of toID) {
+			const result = session.identify(pc, index);
+			if (!result.ok) continue;
+			const item = pc.inventory.getSlotItem(index);
+			const gameItem = svcInner.session.sv.getItem(item?.ItemResRef ?? "");
+			textarea?.append?.(getString(gameItem?.ItemNameIdentified ?? -1));
+			textarea?.append?.("\n\n");
+			textarea?.append?.(getString(gameItem?.ItemDescIdentified ?? -1));
+			textarea?.append?.("\n\n\n");
+		}
+		// session.identify charges IDPrice per item (ChangeStoreItem SHOP_ID,
+		// GUIScript.cpp:7544–7554); the precheck above mirrors the aggregate test.
+		update();
+		void window;
+	}
+
+	function infoIdentifyWindow(svcInner) {
+		const index = Number(svcInner.getVar?.("Index") ?? 0);
+		if (index >= slots.length) return;
+		const pc = svcInner.getPC();
+		const slot = pc?.inventory.getSlotItem(slots[index]);
+		if (!slot) return;
+		infoWindow(svcInner, slot, svcInner.session.sv.getItem(slot.ItemResRef));
+	}
+
+	function update() {
+		slots = svc.getBackpack();
+		setupScrollBar(bar, slots.length - rows);
+		bar.setValueRange(0, Math.max(0, slots.length - rows));
+		redraw();
+	}
+
+	bar.setAction(ControlAction.ValueChange, redraw);
+	update();
+	return { selectPC: update };
+}
+
+/** OpenStoreIdentifyWindow (GUISTORE.py:517) + InitStoreIdentifyWindow alias law. */
+export function openStoreIdentifyWindow(svc, button = null) {
+	let bound = null;
+	const window = createTopWinLoader(
+		svc,
+		4,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			bound = bindStoreIdentifyWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		() => bound?.selectPC(),
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
 /** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
 export function openStoreStealWindow(svc, button = null) {
 	const window = createTopWinLoader(
@@ -555,8 +726,8 @@ export function openStoreStealWindow(svc, button = null) {
  * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
  * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
  * :146–162) lands; footer tabs re-run the service law through openService.
- * Deviation (rule 12): the identify/heal/donate/rumour/rent windows are not
- * ported yet — those footer tabs log and leave the current service open. */
+ * Deviation (rule 12): the heal/donate/rumour/rent windows are not ported yet —
+ * those footer tabs log and leave the current service open. */
 export function openStoreWindow(svc) {
 	const store = svc.session?.store ?? null;
 	if (!store) {
@@ -578,7 +749,7 @@ export function openStoreWindow(svc) {
 	const openService = (tab) => {
 		// Re-selecting the current service keeps the window; a fresh open still loads.
 		if (tab === storeTab && view("WIN_TOP", svc)) return view("WIN_TOP", svc);
-		if (tab !== "buy" && tab !== "steal") {
+		if (tab !== "buy" && tab !== "steal" && tab !== "identify") {
 			Log(
 				LogLevel.WARNING,
 				"GUISTORE",
@@ -590,7 +761,11 @@ export function openStoreWindow(svc) {
 		}
 		storeTab = tab;
 		const topwin = changeView(() =>
-			tab === "steal" ? openStoreStealWindow(svc) : openStoreShoppingWindow(svc),
+			tab === "steal"
+				? openStoreStealWindow(svc)
+				: tab === "identify"
+					? openStoreIdentifyWindow(svc)
+					: openStoreShoppingWindow(svc),
 		);
 		if (!topwin) return null;
 		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
