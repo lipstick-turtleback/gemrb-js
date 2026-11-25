@@ -326,7 +326,8 @@ packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream)
 apps/cli                 inspect CLI
 apps/game                browser boot host: engine-driven canvas viewport + click-to-select/move
-scripts                  demo extraction + build-web.mjs + server.mjs (dev server) + probes
+scripts                  demo extraction + build-web.mjs + server.mjs (dev server) — permanent tooling only
+grb-tmp                  throwaway artifacts (probes, screenshots, exports, dumps) — gitignored, never committed (rule 16)
 tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
 _archive_                archived reference (old apps/web UI, e2e, old server, legacy sim) — committed hints, excluded from build/lint/test
 ```
@@ -376,3 +377,11 @@ native GAM/SAV save/load work on the demo. The combat re-census is complete —
 weapon-style AC and chunky-death were both dug **dead** on BG2 (no code writes the
 proficiency-style stats; `STATE_EXPLODING` has zero consumers), so there is nothing to
 port there.
+
+16. **Temp files live under `./grb-tmp` only — never committed.** (owner directive,
+    2026-11-25) Every throwaway artifact — repro/probe scripts, screenshots
+    (`diag-*.png`), exports, dumps, scratch notes — is written under
+    [`grb-tmp/`](grb-tmp/) (already gitignored) and never enters git. `scripts/`
+    holds only permanent tooling; if a probe earns a lasting home, promote it
+    deliberately, otherwise it stays in `grb-tmp/`. Delete stale `grb-tmp/` items
+    when they stop mattering instead of committing them.
