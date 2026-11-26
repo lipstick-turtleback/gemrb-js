@@ -81,7 +81,7 @@ test("OnLoad lists only the enabled MOVIDESC movies and binds MovieIndex", () =>
 	assert.deepEqual(svc.calls.loads, [[0, "GUIMOVIE"]]);
 	assert.equal(list.selectOptions.numOpts(), 2);
 	assert.deepEqual(
-		list.selectOptions.spans.map((span) => span.text),
+		list.selectOptions.spans.map((span) => span.text()),
 		["str100", "str102"],
 	);
 	assert.equal(getGuiDictionary().get("MovieIndex"), 0, "SetOptions var association");
@@ -158,7 +158,7 @@ test("textAreaSetOptions resolves strrefs, keeps strings and rejects bad input",
 
 	assert.equal(textAreaSetOptions(gs, area, [100, "plain"]), null);
 	assert.deepEqual(
-		area.selectOptions.spans.map((span) => span.text),
+		area.selectOptions.spans.map((span) => span.text()),
 		["str100", "plain"],
 	);
 	assert.equal(textAreaSetOptions(gs, area, null), null); // logged refusal

@@ -76,11 +76,10 @@ test("A cap font turns the first glyph into an initials span (TextArea.cpp:470�
 	const caps = new Font(null, 16, 12);
 	const area = makeTextArea(new Region(0, 0, 200, 60), caps);
 	area.appendText("  AA");
+	// The cap run is its own TextSpan carrying the initials font (the upstream
+	// TextAttributes::SwapFonts result); plain runs carry no font (:470–502).
 	assert.deepEqual(
-		area.textContainer.segments.map((s) => ({
-			text: area.text.slice(s.start, s.end),
-			cap: s.cap,
-		})),
+		area.textContainer.contents.map((c) => ({ text: c.text, cap: c.font != null })),
 		[
 			{ text: "  ", cap: false },
 			{ text: "A", cap: true },
@@ -90,7 +89,7 @@ test("A cap font turns the first glyph into an initials span (TextArea.cpp:470�
 	area.clearText();
 	area.appendText("   ");
 	assert.deepEqual(
-		area.textContainer.segments.map((s) => s.cap),
+		area.textContainer.contents.map((c) => c.font != null),
 		[false],
 		"whitespace-only text keeps a plain span",
 	);
@@ -99,9 +98,14 @@ test("A cap font turns the first glyph into an initials span (TextArea.cpp:470�
 test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cpp:425–444,614–621)", () => {
 	const area = makeTextArea();
 	area.setText("AA\nAA\nAA");
-	assert.equal(area.textContainer.lines.length, 3);
+	assert.equal(
+		[...new Set(area.textContainer.layout.flatMap((l) => l.regions.map((r) => r.region.y)))].length,
+		3,
+	);
 	assert.equal(area.contentHeight(), area.textHeight());
 	assert.equal(area.optionsHeight(), 0);
+	// UpdateTextFrame sets the container to h=0 (auto grow, TextArea.cpp:294),
+	// so TextHeight is the wrapped content and LineCount rounds it to rows.
 	assert.equal(area.lineCount(), 3);
 
 	area.setSelectOptions([{ value: 1, text: "option" }]);
@@ -112,7 +116,10 @@ test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cp
 
 	area.clearSelectOptions();
 	area.trimHistory(1);
-	assert.equal(area.text, "AA\nAA", "the top line is dropped outside dialogs");
+	// DeleteContentsInRect removes whole content whose region intersects the
+	// band (TextContainer.cpp:588–610) — the three-line span is one piece of
+	// content, so the whole run goes; real panes append per-message spans.
+	assert.equal(area.text, "", "intersecting content is dropped whole");
 });
 
 test("Margins, dialog start and SetFont follow the container (TextArea.cpp:266–277,405–416,604–607)", () => {
@@ -163,9 +170,9 @@ test("DisplayMessage speaker markup resolves to colored runs (DisplayMessage.cpp
 	);
 	assert.equal(area.text, "PC1 - Hello", "markup tags are parsed away, text stays");
 	assert.deepEqual(
-		area.textContainer.segments.map((s) => ({
-			text: area.text.slice(s.start, s.end),
-			color: s.color?.packed() ?? null,
+		area.textContainer.contents.map((c) => ({
+			text: c.text,
+			color: c.colors?.fg?.packed() ?? null,
 		})),
 		[
 			{ text: "PC1 - ", color: 0x800000ff },

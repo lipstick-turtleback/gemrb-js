@@ -313,3 +313,42 @@ initialization`, mass failures across the suite). For engine-side globals
 - **Related class:** an `edit` anchored on a neighbouring comment or test header
   silently deleted that header. Anchor edits on a unique body fragment, and
   re-read the neighbouring header after inserting code between members.
+
+## Lesson 22 — C++ sentinels are not JS values; translate every one (r1208)
+
+- **Error class:** upstream `String::npos` / `-1` flex sizes / `SHRT_MAX` read
+  as ordinary JS numbers. `text.slice(numPrinted, -1)` dropped the last
+  character where `substr(numPrinted, npos)` means "the whole remainder", and
+  a wrap loop that kept `numPrinted` unchanged spun forever — the owner saw it
+  as a Node memory leak. Same class as the `Size(-1,0)` flex frame law: `-1`
+  is a sentinel meaning _take the remainder_, never an index.
+- **Prevention:** at every port of a loop that consumes an upstream sentinel
+  (`npos`, `-1`, `SHRT_MAX`, `INVALID_VALUE`), write the sentinel branch
+  explicitly with its `File.cpp:NN` cite; guarantee the loop advances or has
+  the upstream stop counter (here `emptyPrints`, TextContainer.cpp:199–202);
+  run the scenario headlessly with an oversized glyph that fits zero chars.
+
+## Lesson 23 — iterator arguments carry exact positions; a one-off strands state (r1208)
+
+- **Error class:** `InsertContentAfter` was ported relaying from the _previous_
+  content instead of the new one (TextContainer.cpp:343–354 passes `it`
+  pointing at the inserted content), so appended spans never got a layout
+  region: colored markup, TextArea dialog options and the GUISAVE wipe all
+  silently kept stale text. Nothing threw; the state was just never updated.
+- **Prevention:** when upstream passes an iterator/index argument into a
+  relayout helper, pin in a comment what the iterator points at _after_ the
+  mutation, and test the multi-piece case (append a second content, assert it
+  received its own layout region). A single-piece test cannot catch this class.
+
+## Lesson 24 — fixture fonts must implement the metrics seam or the engine logs (r1208)
+
+- **Error class:** `TextSpan` layout calls `Font::StringSize`
+  (TextContainer.cpp:78 assert). Fixture fonts (GUIMA/GUISAVE stubs) lacked
+  `stringSize`/`stringSizeWidth`, so the engine threw (`stringSize is not a
+function`) instead of refusing, and `DeleteContentsInRect` found no regions
+  to delete — the slot text appended instead of wiping.
+- **Prevention:** the engine treats an unusable font as a logged refusal
+  (rule 12), never a TypeError; test stubs implement the cited font surface
+  (`stringSize(text, metrics)` mutating `numChars`, `stringSizeWidth(string,
+width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
+  wrap/print laws are exercised rather than bypassed.

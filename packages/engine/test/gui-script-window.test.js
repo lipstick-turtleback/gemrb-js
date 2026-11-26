@@ -71,7 +71,7 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 		openScriptWindow(svc);
 
 		// options: manual "none" first, ar0602 with title+desc, custom row tokenised (:229–253)
-		const texts = scriptArea.selectOptions.spans.map((s) => s.text);
+		const texts = scriptArea.selectOptions.spans.map((s) => s.text());
 		assert.equal(texts[0], "None\n");
 		assert.equal(texts[1], "str2000 str2001\n\n");
 		assert.equal(texts[2], "Custom script\n");

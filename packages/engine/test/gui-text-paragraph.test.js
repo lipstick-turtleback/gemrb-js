@@ -20,7 +20,9 @@ function stubFont() {
 	return font;
 }
 
-const rowsOf = (container) => [...new Set(container.layout.flatMap((l) => l.regions.map((r) => r.region.y)))];
+const rowsOf = (container) => [
+	...new Set(container.layout.flatMap((l) => l.regions.map((r) => r.region.y))),
+];
 
 test("inline span flows at the layout point; paragraph span takes the line remainder", () => {
 	const container = new TextContainer(new Region(0, 0, 100, 100));

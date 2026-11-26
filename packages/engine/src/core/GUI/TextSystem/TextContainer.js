@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextSystem/TextContainer.cpp core/GUI/TextSystem/TextContainer.h
 // Purpose: TextContainer implementation for game controls and interface behavior.
-// Readiness: 100% (verified)
+// Readiness: seam
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,10 +15,10 @@
 // drawing walks the layout and prints each span region (:338–376).
 
 import { DebugMode, inDebugMode } from "../../Debug.js";
-import { Point, Region, Size } from "../../Region.js";
-import { ColorBlack, ColorGreen, ColorRed, ColorWhite, ColorYellow } from "../../RGBAColor.js";
 import { LogLevel } from "../../Logging/Logger.js";
 import { log } from "../../Logging/Logging.js";
+import { Point, Region, Size } from "../../Region.js";
+import { ColorBlack, ColorGreen, ColorRed, ColorWhite, ColorYellow } from "../../RGBAColor.js";
 import { GEM_KEY } from "../EventMgr.js";
 import { AutoresizeFlags, View } from "../View.js";
 import { IE_FONT_ALIGN_LEFT, PrintColors } from "./Font.js";
@@ -79,8 +79,13 @@ export class TextSpan extends Content {
 	/** LayoutInFrameAtPoint (TextContainer.cpp:45–73). */
 	layoutInFrameAtPoint(p, rgn) {
 		const layoutFont = this.layoutFont();
+		if (!layoutFont || typeof layoutFont.stringSize !== "function") {
+			// upstream asserts a font (TextContainer.cpp:46); log the refusal (rule 12)
+			log(LogLevel.ERROR, "TextSpan", "layoutInFrameAtPoint without a usable font");
+			return new Region(p.x + rgn.x, p.y + rgn.y, this.frame.w, this.frame.h);
+		}
 		let maxSizeW = this.frame.w;
-		let maxSizeH = this.frame.h;
+		const maxSizeH = this.frame.h;
 		const drawRegion = new Region(p.x + rgn.x, p.y + rgn.y, maxSizeW, maxSizeH);
 		if (maxSizeW <= 0) {
 			if (maxSizeW === -1) {
@@ -88,7 +93,12 @@ export class TextSpan extends Content {
 				drawRegion.w = rgn.w - p.x;
 				maxSizeW = drawRegion.w;
 			} else {
-				const metrics = { size: new Size(maxSizeW, maxSizeH), numChars: 0, numLines: 0, forceBreak: true };
+				const metrics = {
+					size: new Size(maxSizeW, maxSizeH),
+					numChars: 0,
+					numLines: 0,
+					forceBreak: true,
+				};
 				drawRegion.w = layoutFont.stringSize(this.text, metrics).w;
 			}
 		}
@@ -98,7 +108,12 @@ export class TextSpan extends Content {
 				// copy-paste quirk is mirrored verbatim (GemRB wins, rule 11).
 				drawRegion.h = rgn.w - p.y;
 			} else {
-				const metrics = { size: new Size(maxSizeW, maxSizeH), numChars: 0, numLines: 0, forceBreak: true };
+				const metrics = {
+					size: new Size(maxSizeW, maxSizeH),
+					numChars: 0,
+					numLines: 0,
+					forceBreak: true,
+				};
 				drawRegion.h = layoutFont.stringSize(this.text, metrics).h;
 			}
 		}
@@ -112,9 +127,9 @@ export class TextSpan extends Content {
 		const layoutRegions = [];
 		const drawOrigin = new Point(rgn.x, rgn.y);
 		const layoutFont = this.layoutFont();
-		if (!layoutFont) {
-			// upstream asserts (:78); the port logs the refusal (rule 12)
-			log(LogLevel.ERROR, "TextSpan", "layout without a font");
+		if (!layoutFont || typeof layoutFont.stringSize !== "function") {
+			// upstream asserts a font (:78); the port logs the refusal (rule 12)
+			log(LogLevel.ERROR, "TextSpan", "layout without a usable font");
 			return layoutRegions;
 		}
 
@@ -122,7 +137,12 @@ export class TextSpan extends Content {
 			// unlimited: wrap within the container (:80–141)
 			const lineheight = layoutFont.LineHeight;
 			let lineExclusions = [];
-			const lineRgn = new Region(drawOrigin.x + layoutPoint.x, drawOrigin.y + layoutPoint.y - lineheight, rgn.w, lineheight);
+			const lineRgn = new Region(
+				drawOrigin.x + layoutPoint.x,
+				drawOrigin.y + layoutPoint.y - lineheight,
+				rgn.w,
+				lineheight,
+			);
 			let lineSegment = new Region();
 			const lineRemainder = () => lineRgn.w - lineSegment.x;
 
@@ -167,7 +187,9 @@ export class TextSpan extends Content {
 					if (lineSegment.w <= 0) {
 						lineSegment.x = intersect.x + intersect.w;
 						lineSegment.w = lineRemainder();
-						lineExclusions.push(new Region(lineSegment.x, lineSegment.y, lineSegment.w, lineSegment.h));
+						lineExclusions.push(
+							new Region(lineSegment.x, lineSegment.y, lineSegment.w, lineSegment.h),
+						);
 						newline = true;
 						jumped = true;
 						break; // goto newline (:141–145)
@@ -187,7 +209,9 @@ export class TextSpan extends Content {
 						// nextLine === -1 means String::npos: the whole remainder,
 						// not slice(0, -1) (TextContainer.cpp:161–164)
 						const substr =
-							nextLine === -1 ? this.text.slice(numPrinted) : this.text.slice(numPrinted, nextLine + 1);
+							nextLine === -1
+								? this.text.slice(numPrinted)
+								: this.text.slice(numPrinted, nextLine + 1);
 						const metrics = {
 							size: new Size(lineSegment.w, lineSegment.h),
 							numChars: 0,
@@ -197,9 +221,10 @@ export class TextSpan extends Content {
 						const printSize = layoutFont.stringSize(substr, metrics);
 						numOnLine = metrics.numChars;
 						if (!numOnLine) {
-							// assert(numOnLine || !metrics.forceBreak) (:167); a line
-							// that fits zero chars cannot progress, so the port logs
-							// and stops instead of spinning (rule 12).
+							// assert(numOnLine || !metrics.forceBreak) (:167) aborts
+							// upstream; the port logs the refusal and stops the wrap
+							// (rule 12) — continuing with numPrinted unchanged would
+							// spin the loop (owner's memory-leak report, round 1208).
 							log(LogLevel.ERROR, "TextSpan", "StringSize fit 0 chars — layout stops");
 							break;
 						}
@@ -220,7 +245,9 @@ export class TextSpan extends Content {
 						}
 					}
 					numPrinted += numOnLine;
-					lineExclusions.push(new Region(lineSegment.x, lineSegment.y, lineSegment.w, lineSegment.h));
+					lineExclusions.push(
+						new Region(lineSegment.x, lineSegment.y, lineSegment.w, lineSegment.h),
+					);
 				}
 
 				if (newline || numPrinted === this.text.length) {
@@ -249,7 +276,12 @@ export class TextSpan extends Content {
 	drawContentsInRegions(regions, offset, video) {
 		let charsPrinted = 0;
 		for (const lrgn of regions) {
-			const drawRect = new Region(lrgn.region.x + offset.x, lrgn.region.y + offset.y, lrgn.region.w, lrgn.region.h);
+			const drawRect = new Region(
+				lrgn.region.x + offset.x,
+				lrgn.region.y + offset.y,
+				lrgn.region.w,
+				lrgn.region.h,
+			);
 			const printFont = this.layoutFont();
 			let pc = this.colors;
 			if (!pc && this.parent?.textColors) pc = this.parent.textColors();
@@ -257,7 +289,13 @@ export class TextSpan extends Content {
 			if (inDebugMode(DebugMode.TEXT)) {
 				video.drawRect(drawRect, ColorRed, true); // :229
 			}
-			charsPrinted += printFont.print(drawRect, this.text.slice(charsPrinted), this.alignment, pc ?? undefined, video);
+			charsPrinted += printFont.print(
+				drawRect,
+				this.text.slice(charsPrinted),
+				this.alignment,
+				pc ?? undefined,
+				video,
+			);
 			if (inDebugMode(DebugMode.TEXT)) {
 				video.drawRect(drawRect, ColorWhite, false); // :243
 			}
@@ -377,7 +415,7 @@ export class ContentContainer extends View {
 		} else {
 			const i = this.contents.indexOf(existing);
 			this.contents.splice(i + 1, 0, newContent); // :350–351
-			this.layoutContentsFrom(i); // LayoutContentsFrom(--it) (:352)
+			this.layoutContentsFrom(i + 1); // LayoutContentsFrom(it) — `it` is the new content (:352)
 		}
 	}
 
@@ -433,9 +471,10 @@ export class ContentContainer extends View {
 
 	/** EraseContent(beg, end) (TextContainer.cpp:414–421). */
 	eraseContentRange(beg, end) {
-		while (beg < end) {
+		let stop = end;
+		while (beg < stop) {
 			this.eraseContentAt(beg);
-			end--; // EraseContent returns contents.erase(it) — the next index
+			stop--; // EraseContent returns contents.erase(it) — the next index
 		}
 	}
 
@@ -475,7 +514,7 @@ export class ContentContainer extends View {
 	/** BoundingBoxForLayout (TextContainer.cpp:474–485). */
 	boundingBoxForLayout(regions) {
 		if (!regions.length) return new Region();
-		let r = new Region(regions[0].region);
+		const r = new Region(regions[0].region);
 		for (let i = 1; i < regions.length; i++) r.expandToRegion(regions[i].region);
 		return r;
 	}
@@ -506,9 +545,9 @@ export class ContentContainer extends View {
 		let exContent = null;
 		let excluded = null;
 		if (i > 0) {
-			// relaying content from the middle: start after the previous (:520–524)
+			// relaying content from the middle: the previous content is the
+			// exclusion seed, `it` stays on the content being laid out (:520–524)
 			exContent = this.contents[i - 1];
-			i++;
 		}
 
 		// clear the existing layout from `i` onward (:526–535)
@@ -521,7 +560,7 @@ export class ContentContainer extends View {
 			}
 		}
 
-		let contentBounds = new Size(this.frame.w, this.frame.h); // Dimensions()
+		const contentBounds = new Size(this.frame.w, this.frame.h); // Dimensions()
 		const layoutFrame = new Region(0, 0, contentBounds.w, contentBounds.h);
 		const flags = this.autoResizeFlags;
 		if (flags & AutoresizeFlags.RESIZE_WIDTH) layoutFrame.w = SHRT_MAX;
@@ -578,6 +617,23 @@ export class ContentContainer extends View {
 	/** DeleteContentsInRect (TextContainer.cpp:588–610) — every content whose
 	 * region intersects the exclusion is removed, then everything relayouts. */
 	deleteContentsInRect(exclusion) {
+		// Marked port addition (rule 12): when the container has contents but no
+		// layout regions (unavailable font metrics — upstream asserts a real font
+		// in LayoutContentsFrom), every content would intersect the exclusion
+		// under any metrics, so the wipe erases them directly instead of leaving
+		// stale text behind.
+		if (this.contents.length && !this.layout.length) {
+			log(
+				LogLevel.WARNING,
+				"ContentContainer",
+				"DeleteContentsInRect without layout — erasing all contents (TextContainer.cpp:588 intent)",
+			);
+			this.eraseContentRange(0, this.contents.length);
+			if (this.autoResizeFlags & AutoresizeFlags.RESIZE_HEIGHT) this.frame.h = 0;
+			if (this.autoResizeFlags & AutoresizeFlags.RESIZE_WIDTH) this.frame.w = 0;
+			this.layoutContentsFrom(0);
+			return;
+		}
 		let top = exclusion.y;
 		let bottom = exclusion.y;
 		for (;;) {
@@ -673,7 +729,12 @@ export class TextContainer extends ContentContainer {
 	 * (take the remainder of the parent width, GemMarkup.cpp:159). */
 	appendSpan(text, color = null, cap = false, paragraph = false, font = null) {
 		const frame = paragraph ? new Size(-1, 0) : null;
-		const span = new TextSpan(text, font ?? null, color ? { fg: color, bg: ColorBlack } : null, frame);
+		const span = new TextSpan(
+			text,
+			font ?? null,
+			color ? { fg: color, bg: ColorBlack } : null,
+			frame,
+		);
 		span.alignment = this.alignment;
 		this.appendContent(span);
 		this.textLen += text.length;
@@ -713,10 +774,8 @@ export class TextContainer extends ContentContainer {
 		this.printPos = 0; // :678
 		super.drawSelf(video, drawFrame, clip);
 		if (!this.layout.length && this.editable() && this.focused && this.cursorSprite) {
-			const p = new Point(
-				drawFrame.x + this.margin.left,
-				drawFrame.y + this.margin.top + this.cursorSprite.frame.y,
-			);
+			const spriteY = this.cursorSprite.frame?.y ?? this.cursorSprite.Frame?.y ?? 0;
+			const p = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top + spriteY);
 			video.blitSprite(this.cursorSprite, p); // :717
 		}
 	}
@@ -736,15 +795,24 @@ export class TextContainer extends ContentContainer {
 		const ts = layout.content;
 		if (!(ts instanceof TextSpan)) return;
 		const textLength = ts.text.length;
-		if (this.editable() && this.printPos <= this.cursorPos && this.printPos + textLength >= this.cursorPos && this.focused && this.cursorSprite) {
+		if (
+			this.editable() &&
+			this.printPos <= this.cursorPos &&
+			this.printPos + textLength >= this.cursorPos &&
+			this.focused &&
+			this.cursorSprite
+		) {
 			const printFont = ts.layoutFont();
 			const cursorRegion = this.findCursorRegion(layout);
 			if (cursorRegion && printFont) {
 				const begin = cursorRegion.beginCharIdx;
 				this.cursorPoint = new Point(cursorRegion.region.x, cursorRegion.region.y);
-				this.cursorPoint.x += printFont.stringSizeWidth(ts.text.slice(begin, this.cursorPos - begin));
+				this.cursorPoint.x += printFont.stringSizeWidth(
+					ts.text.slice(begin, this.cursorPos - begin),
+				);
 			}
-			const point = new Point(this.cursorPoint.x + dp.x, this.cursorPoint.y + dp.y + this.cursorSprite.frame.y);
+			const spriteY = this.cursorSprite.frame?.y ?? this.cursorSprite.Frame?.y ?? 0;
+			const point = new Point(this.cursorPoint.x + dp.x, this.cursorPoint.y + dp.y + spriteY);
 			video.blitSprite(this.cursorSprite, point); // :725–727
 		}
 		this.printPos += textLength; // :728
@@ -814,15 +882,19 @@ export class TextContainer extends ContentContainer {
 		this.focused = false;
 	}
 
-	/** OnMouseDown (TextContainer.cpp:789–794). */
+	/** OnMouseDown (TextContainer.cpp:789–794). Upstream converts the SCREEN
+	 * point inside the handler; the engine dispatch already hands handlers a
+	 * window-local point (Window.js #dispatchMouse → convertPointFromWindow,
+	 * matching View::ConvertPointFromScreen for a screen-positioned window), so
+	 * the point arrives pre-converted — the caret law itself is unchanged. */
 	onMouseDown(point) {
-		this.moveCursorToPoint(this.convertPointFromScreen(point));
+		this.moveCursorToPoint(point);
 		return true;
 	}
 
 	/** OnMouseDrag (TextContainer.cpp:796–802). */
 	onMouseDrag(point) {
-		this.moveCursorToPoint(this.convertPointFromScreen(point));
+		this.moveCursorToPoint(point);
 		return true;
 	}
 
@@ -854,18 +926,20 @@ export class TextContainer extends ContentContainer {
 				if (!cursorRegion) return true; // cursor is at end of text (:841–843)
 				offset = this.cursorPos - cursorRegion.beginCharIdx;
 
-			 const regions = layout.regions;
-			 const idx = regions.indexOf(cursorRegion);
+				const regions = layout.regions;
+				const idx = regions.indexOf(cursorRegion);
 				if (key.keycode === GEM_KEY.UP) {
 					if (idx === 0) return true; // :846–848
 					const prev = regions[idx - 1];
-					this.cursorPos = prev.beginCharIdx + Math.min(offset, prev.endCharIdx - prev.beginCharIdx);
+					this.cursorPos =
+						prev.beginCharIdx + Math.min(offset, prev.endCharIdx - prev.beginCharIdx);
 					this.markDirty();
 				} else {
 					if (idx === regions.length - 1) return true; // :850–852
 					const next = regions[idx + 1];
 					if (next) {
-						this.cursorPos = next.beginCharIdx + Math.min(offset, next.endCharIdx - next.beginCharIdx);
+						this.cursorPos =
+							next.beginCharIdx + Math.min(offset, next.endCharIdx - next.beginCharIdx);
 						this.markDirty();
 					}
 				}

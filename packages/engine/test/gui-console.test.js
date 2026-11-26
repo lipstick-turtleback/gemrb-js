@@ -10,12 +10,24 @@ import { Point, Region } from "../src/core/Region.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 
-const makeConsole = (runFunction = null, textArea = null, services = {}) =>
-	new Console(
+/** A real console receives its font from the CHU (TextEdit::SetFont → the
+ * container); tests supply the same seam so layout — and therefore
+ * DeleteContentsInRect — works (TextContainer.cpp:588–610). */
+const stubFont = () => {
+	const font = new Font(null, 10, 8);
+	for (let c = 32; c < 127; c++) font.createGlyphForCharSprite(c, { Frame: { w: 5, h: 8, y: 8 } });
+	return font;
+};
+
+const makeConsole = (runFunction = null, textArea = null, services = {}) => {
+	const con = new Console(
 		new Region(0, 0, 200, 16),
 		textArea,
 		runFunction ? { runFunction, ...services } : services,
 	);
+	con.setFont(stubFont());
+	return con;
+};
 
 const makeTextArea = () => {
 	const font = new Font(null, 10, 8);
@@ -162,7 +174,7 @@ test("Console load/save history through the filesystem seam (Console.cpp:130–1
 	assert.equal(con.History.retrieve(0), "beta", "retrieve is newest-first");
 	assert.equal(con.History.retrieve(1), "alpha");
 	assert.equal(area.selectOptions.numOpts(), 2, "the history area lists the entries");
-	assert.equal(area.selectOptions.textAtIndex(0).text, "beta");
+	assert.equal(area.selectOptions.textAtIndex(0).text(), "beta");
 	assert.equal(area.values[0], 1, "values are 1-based history indices");
 
 	con.saveHistory();

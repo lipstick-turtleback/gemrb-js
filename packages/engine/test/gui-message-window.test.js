@@ -77,7 +77,7 @@ test("TextArea::SetColor recolors the slot, parser base, and text container (Tex
 	const green = new Color(0x00ff00ff);
 	ta.setColor(green, COLOR_TYPE.NORMAL);
 	assert.deepEqual(ta.parser.base.color, green);
-	assert.deepEqual(ta.textContainer.fgColor, green);
+	assert.deepEqual(ta.textContainer.colors.fg, green);
 	const blue = new Color(0x0000ffff);
 	ta.setColor(blue, COLOR_TYPE.INITIALS);
 	assert.deepEqual(ta.parser.initColor, blue);

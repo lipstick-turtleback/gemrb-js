@@ -338,6 +338,20 @@
 			"notes": "1-bit LSB-first packing; GetAt oobval fog-edge law",
 			"portPercent": 100
 		},
+		"core/BucketPriorityQueue.h": {
+			"loc": 317,
+			"functions": 0,
+			"kind": "port",
+			"wave": 8,
+			"status": "verified",
+			"target": "packages/engine/src/core/BucketPriorityQueue.js",
+			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage. · r1207: faithful rewrite — chunk pool (TakeChunk/FreeChunk bump+free list), occupancy-bitmap bucket jump, gen-stamped cellState, dirty-range Clear, Pop copies Entry before Detach (:132–138).",
+			"tests": [
+				"packages/engine/test/find-path.test.js"
+			],
+			"round": 367,
+			"portPercent": 100
+		},
 		"core/Cache.h": {
 			"loc": 106,
 			"functions": 0,
@@ -1200,7 +1214,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea. · r995: AppendText (446–515) plain-text branch with AutoScroll bottom-pin and ClearHistory 100-line trim (TrimHistory 425–444); TextAreaFlags AutoScroll/ClearHistory/Editable (TextArea.h:225–227). Drives the authored GUIW message pane. · r996: AppendText markup branch (466–467) parses via GemMarkupParser into colored spans; the host projects them as DOM runs. · r1013: SpanSelector selectable option spans + SetSelectOptions/UpdateStateWithSelection (TextArea); SetColors (TextContainer) — dialog/listbox option foundation. · r1017: DrawSelf blits the speaker picture at the draw frame (cpp:245–250); UpdateTextFrame shifts/shrinks the container past the pic (cpp:292–302); SetScrollbar keeps the upstream authored-window-space law for the scrollbar frame (cpp:652–678). · r1023: SpanSelector mouse law ported (TextAtPoint/OnMouseOver/OnMouseUp/OnMouseLeave, TextArea.cpp:159–201) and UpdateStateWithSelection reports through onSelectOption (GUIWORLD CloseContinueWindow DialogChoose write). · r1028: the selection law is complete — UpdateState (539–570) finds the value, clamps unknown values to INVALID_VALUE + MakeSelection(-1), and fires Action::Select (ACTION_CUSTOM(0), TextArea.h:220) only when the OptionContext id/idx changed; UpdateStateWithSelection delegates span index → value (573–581); SelectAvailableOption (772–776); SetSelectOptions margins follow the content (dialog 10/20 w/ speaker pic, LineHeight/40/10 dialog text, (0,3) text-only list, textMargins when empty, 696–706) with the initial selectIdx = GetValue() on the text-only branch; ClearSelectOptions resets values/context/dialogBeginNode (637–650). SpanSelector carries the monitor-id context law (numbered ids from a counter, -1 for list selectors, 65–72). The host seam is now Action::Select (onSelectOption removed). · r1029: QueryText returns the selected span's text when options are installed (ERROR log + \"\" without a selection, cpp:623–636); the console recall path reads it. · r1030: API completion — ctor body is ClearSelectOptions+ClearText then BindDictVariable(\"Selected\", INVALID_VALUE); SetText = ClearText + AppendText (+ CursorEnd when Editable); ClearText rebuilds the container (parser reset, margins/colors/callback, Editable-aware event proxies/containers) and scrolls home; appendText gains the cap-font initials span and the upstream AutoScroll guard (!selectOptions) with a 500ms scroll; ContentHeight = TextHeight + OptionsHeight; TrimHistory returns early for dialogs (dialogBeginNode); GetMargins/SetMargins, MarkDialogStart/ClearDialogStart (dialogScrollTarget), SetFont(which), DidFocus/DidUnFocus (Editable-gated), AddSubviewInFrontOfView (null → in front of the scrollview) and FlagsChanged (IgnoreEvents + Editable proxy switch). SetSelectable is declared in TextArea.h but never defined upstream — nothing to port.",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea. · r995: AppendText (446–515) plain-text branch with AutoScroll bottom-pin and ClearHistory 100-line trim (TrimHistory 425–444); TextAreaFlags AutoScroll/ClearHistory/Editable (TextArea.h:225–227). Drives the authored GUIW message pane. · r996: AppendText markup branch (466–467) parses via GemMarkupParser into colored spans; the host projects them as DOM runs. · r1013: SpanSelector selectable option spans + SetSelectOptions/UpdateStateWithSelection (TextArea); SetColors (TextContainer) — dialog/listbox option foundation. · r1017: DrawSelf blits the speaker picture at the draw frame (cpp:245–250); UpdateTextFrame shifts/shrinks the container past the pic (cpp:292–302); SetScrollbar keeps the upstream authored-window-space law for the scrollbar frame (cpp:652–678). · r1023: SpanSelector mouse law ported (TextAtPoint/OnMouseOver/OnMouseUp/OnMouseLeave, TextArea.cpp:159–201) and UpdateStateWithSelection reports through onSelectOption (GUIWORLD CloseContinueWindow DialogChoose write). · r1028: the selection law is complete — UpdateState (539–570) finds the value, clamps unknown values to INVALID_VALUE + MakeSelection(-1), and fires Action::Select (ACTION_CUSTOM(0), TextArea.h:220) only when the OptionContext id/idx changed; UpdateStateWithSelection delegates span index → value (573–581); SelectAvailableOption (772–776); SetSelectOptions margins follow the content (dialog 10/20 w/ speaker pic, LineHeight/40/10 dialog text, (0,3) text-only list, textMargins when empty, 696–706) with the initial selectIdx = GetValue() on the text-only branch; ClearSelectOptions resets values/context/dialogBeginNode (637–650). SpanSelector carries the monitor-id context law (numbered ids from a counter, -1 for list selectors, 65–72). The host seam is now Action::Select (onSelectOption removed). · r1029: QueryText returns the selected span's text when options are installed (ERROR log + \"\" without a selection, cpp:623–636); the console recall path reads it. · r1030: API completion — ctor body is ClearSelectOptions+ClearText then BindDictVariable(\"Selected\", INVALID_VALUE); SetText = ClearText + AppendText (+ CursorEnd when Editable); ClearText rebuilds the container (parser reset, margins/colors/callback, Editable-aware event proxies/containers) and scrolls home; appendText gains the cap-font initials span and the upstream AutoScroll guard (!selectOptions) with a 500ms scroll; ContentHeight = TextHeight + OptionsHeight; TrimHistory returns early for dialogs (dialogBeginNode); GetMargins/SetMargins, MarkDialogStart/ClearDialogStart (dialogScrollTarget), SetFont(which), DidFocus/DidUnFocus (Editable-gated), AddSubviewInFrontOfView (null → in front of the scrollview) and FlagsChanged (IgnoreEvents + Editable proxy switch). SetSelectable is declared in TextArea.h but never defined upstream — nothing to port. | r1208: SpanSelector OptSpan rows (cpp:26–57: right-aligned numFrame prefix + w=-1 flex option), SizeChanged restack :78–95, UpdateTextFrame container h=0 auto-grow :294 | r1209: UpdateScrollview dialog law :311–348 (options re-seat :317–320/:344–348, node scroll node.y-LineHeight :341, DIALOGUE_SCROLLS anim seam :326–330, blank-height absorb :331–336); dialogBeginNode ported as Content* (:686); UpdateTextFrame returns a frame copy (:306–309); callers AppendText:501 ClearText:749 ClearSelectOptions:648 SetSelectOptions:714",
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-controls.test.js",
@@ -1211,7 +1225,7 @@
 				"packages/engine/test/gui-spanselector.test.js",
 				"packages/engine/test/gui-textarea-api.test.js"
 			],
-			"portPercent": null
+			"portPercent": 80
 		},
 		"core/GUI/TextArea.h": {
 			"loc": 236,
@@ -1219,7 +1233,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1028: OptionContext (37–55, id+idx value type with equality), SpanSelector public API (NumOpts/MakeSelection/Selection/SelectionIdx/Context, 104–112), COLOR_TYPE enum and the colors table, SelectAvailableOption/UpdateState/UpdateStateWithSelection. Not yet: SetFont/ClearText/MarkDialogStart/TextHeight/InsertText and the SelectOption pair type (the port uses {value, text} objects). · r1030: dialogScrollTarget and the full method surface are now ported (see TextArea.cpp); SetSelectable (h:160) has no upstream definition and stays unported.",
+			"notes": "r1028: OptionContext (37–55, id+idx value type with equality), SpanSelector public API (NumOpts/MakeSelection/Selection/SelectionIdx/Context, 104–112), COLOR_TYPE enum and the colors table, SelectAvailableOption/UpdateState/UpdateStateWithSelection. Not yet: SetFont/ClearText/MarkDialogStart/TextHeight/InsertText and the SelectOption pair type (the port uses {value, text} objects). · r1030: dialogScrollTarget and the full method surface are now ported (see TextArea.cpp); SetSelectable (h:160) has no upstream definition and stays unported. | r1208: OptSpan struct :58–72 (preset colors, Editable=false, OnMouseLeave→MouseOver) ported inside SpanSelector",
 			"tests": [
 				"packages/engine/test/gui-spanselector.test.js",
 				"packages/engine/test/gui-textarea-api.test.js"
@@ -1245,7 +1259,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. · r1191: RenderText uses VideoDriver->GetScreenClip() (:254) via the engine Video method (browser crash fixed).",
+			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. · r1191: RenderText uses VideoDriver->GetScreenClip() (:254) via the engine Video method (browser crash fixed). | r1208: StringSizeWidth(string,width,out-chars) overload :539–567 (break at width, out param counts chars) — used by MoveCursorToPoint :757 and numWidth :28",
 			"tests": [
 				"packages/engine/test/font-core.test.js",
 				"packages/engine/test/font-render.test.js",
@@ -1286,8 +1300,8 @@
 			"functions": 54,
 			"kind": "seam",
 			"wave": 7,
-			"status": "partial",
-			"notes": "r963: plain single-font line layout with margins and automatic height used by TextArea. Mixed spans, exclusions, editing and host projection remain pending. · r995: AppendText (649–668) and the top-band DeleteContentsInRect trim used by TextArea history. · r996: colored runs (segments) over the plain text via appendSpan (AppendContent 600–647); setText/appendText/deleteTopHeight keep the segment map in sync. Single-font layout unchanged. · r1013: SpanSelector selectable option spans + SetSelectOptions/UpdateStateWithSelection (TextArea); SetColors (TextContainer) — dialog/listbox option foundation. · r1017: WillDraw margin clip math (cpp:293–313) + DidDraw restore; DrawSelf prints one run per colored segment with margins offset; canvas lines[] layout driven by the stringSize metrics.numChars carry-over law (Font.cpp:654). Editable cursor awaits TextEdit port. · r1024: editing law ported — Editable()=IsReceivingEvents (:255), HOME/END/LEFT/RIGHT/UP/DOWN (region offset recomputed, :877)/DELETE/BACKSPACE/RETURN (:843–919), OnTextInput→InsertText (:921–925,:971–990), DeleteText (:992–1008), MoveCursorToPoint (:771–814), DidFocus/DidUnFocus Start/StopTextInput (:816–826), caret blit when focused && Editable() via the CHU cursor sprite (:708–760), SetMargin(top,right) overload (h:200–204).",
+			"status": "verified",
+			"notes": "r1208: full content model port — Content/TextSpan/ImageSpan/TextLayoutRegion, wrap loop :75–147 (goto newline, npos :161–164, emptyPrints cap :199–202), LayoutInFrameAtPoint :45–73 incl. the frame.h=-1 quirk :67, LayoutContentsFrom :512–586, DeleteContentsInRect :588–610 (metrics-less wipe = marked port addition), LayoutAtPoint :433–467, cursor laws :689–907, Insert/DeleteText :909–967, margin clip WillDraw/DidDraw :293–313",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js",
@@ -1296,15 +1310,18 @@
 				"packages/engine/test/gui-spanselector.test.js",
 				"packages/engine/test/gui-textedit.test.js"
 			],
-			"portPercent": null
+			"round": 1208,
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.h": {
 			"loc": 299,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 1208,
+			"notes": "r1208: class surfaces ported (Margin, ContentLayout, TextLayoutRegion :63–69, ImageSpan :90–99, ContentContainer :102–194, TextContainer :197–287)",
+			"portPercent": 100
 		},
 		"core/GUI/Tooltip.cpp": {
 			"loc": 129,
@@ -1340,7 +1357,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references. · r1014: scripting-alias block ported — Create/Assign/Replace/Remove/Clear/GetScriptingRef (cpp:895–966), __DEL__ tombstone; no-arg GetScriptingRef surfaced as firstScriptingRef(). · r1017: real View::Draw chain ported (cpp:237–273) — screenClip save/narrow/restore, needsDraw gates on DrawBackground/DrawSelf/DrawAfterSubviews (cpp:256–267), DidDraw unconditional, dirty cleared only after a real draw, subviews drawn even when clean (cpp:264). ToWindow/FromWindow/ToScreen/FromScreen alias pair ending screen-absolute (deviation: direct-to-screen drawing folds the root-window origin from the back-buffer SetOrigin, Window.cpp:170–177, into the convert chain). · r1020: tooltip string + SetTooltip TrimString (:658–662) and TooltipText (:251); MouseEnter/MouseLeave fire the OnMouse* hooks (:710–727). · r1022: convert chain terminates at the window-local frame — the root Window back buffer takes the screen origin on WillDraw (Window.cpp:170–179), so ToScreen/FromScreen end window-local; hit tests and event dispatch stay screen-absolute in, window-local out. · r1024: IsReceivingEvents full chain (cpp:153–159) — own IgnoreEvents/Invisible/Disabled flags AND every superview; TextInput to the proxy or OnTextInput (cpp:702–708); DidFocus/DidUnFocus hooks (h:220–221). | r1027: NeedsDraw completed (cpp:92-103) -- invalid-size or invisible frames culled outright, else dirty || IsAnimated(); View::IsAnimated virtual (h:154) returns false, overridden by Button/GameControl/ScrollView so ports of pulse/overlay animations repaint every frame. · r1055: View::DragOp ported (View.h:205–235, View.cpp:20–28) — dragView/dropView/cursor plus the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio (View.h:225–227), the TracksMouseDown default (:223, overridden by Control.h:141 and ScrollBar.h:61) and the DebugMode::VIEWS highlight MouseEnter/MouseLeave flip (:710–727); ~DragOp calling dragView->CompleteDragOperation now runs from DragOp.dispose() (JS has no destructors).",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references. · r1014: scripting-alias block ported — Create/Assign/Replace/Remove/Clear/GetScriptingRef (cpp:895–966), __DEL__ tombstone; no-arg GetScriptingRef surfaced as firstScriptingRef(). · r1017: real View::Draw chain ported (cpp:237–273) — screenClip save/narrow/restore, needsDraw gates on DrawBackground/DrawSelf/DrawAfterSubviews (cpp:256–267), DidDraw unconditional, dirty cleared only after a real draw, subviews drawn even when clean (cpp:264). ToWindow/FromWindow/ToScreen/FromScreen alias pair ending screen-absolute (deviation: direct-to-screen drawing folds the root-window origin from the back-buffer SetOrigin, Window.cpp:170–177, into the convert chain). · r1020: tooltip string + SetTooltip TrimString (:658–662) and TooltipText (:251); MouseEnter/MouseLeave fire the OnMouse* hooks (:710–727). · r1022: convert chain terminates at the window-local frame — the root Window back buffer takes the screen origin on WillDraw (Window.cpp:170–179), so ToScreen/FromScreen end window-local; hit tests and event dispatch stay screen-absolute in, window-local out. · r1024: IsReceivingEvents full chain (cpp:153–159) — own IgnoreEvents/Invisible/Disabled flags AND every superview; TextInput to the proxy or OnTextInput (cpp:702–708); DidFocus/DidUnFocus hooks (h:220–221). | r1027: NeedsDraw completed (cpp:92-103) -- invalid-size or invisible frames culled outright, else dirty || IsAnimated(); View::IsAnimated virtual (h:154) returns false, overridden by Button/GameControl/ScrollView so ports of pulse/overlay animations repaint every frame. · r1055: View::DragOp ported (View.h:205–235, View.cpp:20–28) — dragView/dropView/cursor plus the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio (View.h:225–227), the TracksMouseDown default (:223, overridden by Control.h:141 and ScrollBar.h:61) and the DebugMode::VIEWS highlight MouseEnter/MouseLeave flip (:710–727); ~DragOp calling dragView->CompleteDragOperation now runs from DragOp.dispose() (JS has no destructors). | r1210: MouseDrag dispatch (:830,:841) reaches the base OnMouseDrag law",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
@@ -1358,7 +1375,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1014: scriptingRefs storage + ref-class forward declarations land with the View.cpp alias block. | r1027: IsAnimated virtual (:154) declared; the NeedsDraw cull + animated contract documented (:167-171). · r1055: DragOp declared and ported (h:205–235 — dragView/dropView/cursor and the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio h:225–227), TracksMouseDown default false (h:223, the value View::OnMouseDrag returns by default, h:141) and the debuginfo highlight flag (h:160).",
+			"notes": "r1014: scriptingRefs storage + ref-class forward declarations land with the View.cpp alias block. | r1027: IsAnimated virtual (:154) declared; the NeedsDraw cull + animated contract documented (:167-171). · r1055: DragOp declared and ported (h:205–235 — dragView/dropView/cursor and the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio h:225–227), TracksMouseDown default false (h:223, the value View::OnMouseDrag returns by default, h:141) and the debuginfo highlight flag (h:160). | r1210: View::OnMouseDrag default (View.h:141) ported — returns TracksMouseDown(); engine call sites use the base method instead of optional chaining",
 			"tests": [
 				"packages/engine/test/gui-scrollview.test.js"
 			],

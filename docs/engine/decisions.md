@@ -1879,7 +1879,83 @@ true)` and `SelectActor(..., SELECT_REPLACE)` only for actors whose EA is below
   routes). The port copies `point`/`cell` first, marks the cell not-queued
   before Detach (`:134–135`).
 - `PathFinder::FindPath` now uses the upstream queue contract (`push(point,
-  cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
+cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   `find-path.test.js` (dedupe + exact-cost order `[7,2,4,0,3,5,1]` — ties
   follow the chunk scan, hole-fill moves).
 - Gates: biome error-level 0; suite 3733/3500/0; web bundle builds.
+
+## Round 1208 — TextContainer content model ported; SpanSelector OptSpans (2026-11-26)
+
+- `TextContainer.cpp/.h` replaced the lines/segments stand-in (rule 13) with the
+  faithful content model: `Content`, `TextSpan` (+`TextLayoutRegion`),
+  `ImageSpan`, `ContentContainer` (`contents`, `layout`, `layoutPoint`,
+  `Margin`) and `TextContainer`. Ported laws with cites: the wrap loop
+  (`:75–147`, incl. the `goto newline` jump), `String::npos` = whole remainder
+  (`:161–164`), `LayoutInFrameAtPoint` `-1` flex frames incl. the `frame.h=-1`
+  → `rgn.w - p.y` upstream quirk (`:56–73`), `LayoutContentsFrom` exclusion
+  juggling + RESIZE grow without recursion (`:512–586`),
+  `DeleteContentsInRect` (`:588–610`), `LayoutAtPoint` binary search
+  (`:433–467`), cursor laws (`:689–907`), `InsertText/DeleteText` via
+  `FindContentForChar` (`:909–967`).
+- dug law: **`InsertContentAfter` relayouts from the _new_ content**
+  (`:343–354`) — the engine had advanced past it, so appended spans never got
+  a layout region (colored markup rendered invisible; TextArea options blank).
+- dug law: **`UpdateTextFrame` sets the container to `h=0`** (`TextArea.cpp:294`)
+  — the container auto-grows with wrapped content; without it `ContentHeight`
+  stayed the pane height and AutoScroll/ScrollBar overflow never happened.
+- Owner bug: "node process gets memory leak in infinite loop!!!" — the wrap
+  loop spun when a segment fit 0 chars (dropped upstream assert `:167`) and
+  `slice(numPrinted, -1)` treated `indexOf` `-1` as a count. Fixed: `npos`
+  handling + logged refusal that stops the wrap (rule 12); `emptyPrints` cap
+  (`:199–202`) bounds the upstream release path.
+- `TextArea::SpanSelector` ported upstream: it is a `ContentContainer`, each
+  option is an `OptSpan` (`TextArea.h:58–72`) with a right-aligned numbered
+  `TextSpan` sized to `numFrame` plus a flex (`w=-1`) option `TextSpan`
+  (`TextArea.cpp:26–57`); `SizeChanged` re-stacks rows from the margin origin
+  (`:78–95`); touch-spacing preserved. The old concatenated-text option
+  containers are gone.
+- Marked port addition (rule 12): `DeleteContentsInRect` with contents but no
+  layout (font metrics unavailable) erases all contents directly — upstream
+  asserts a real font in `LayoutContentsFrom`; leaving stale text behind was
+  the observed bug (GUISAVE slot overwrite appended instead of wiping).
+- Consumers moved to the upstream API: `TextEdit::setText` (`:91–102`),
+  `TextArea.trimHistory` (`:440`), `Font.stringSizeWidth(string, width, out)`
+  (`Font.cpp:539–567`), `TextArea.queryText` via `selectedSpan->Text()`; tests
+  re-pinned to layout regions (`gui-controls`, `gui-draw`, `gui-textedit`,
+  `gui-text-paragraph`, `gui-spanselector`, `gui-markup`, `gui-console`,
+  `gui-movie`, `gui-records`, `gui-songs`, `gui-script-window`).
+- Gates: biome error-level 0; suite 3733/3500/0; web bundle builds.
+
+## Round 1209 — TextArea::UpdateScrollview dialog-scroll law ported (2026-11-26)
+
+- `TextArea.cpp:311–348` ported as `updateScrollview()`: with `AutoScroll` and a
+  dialog node the options are seated below the text (`textFrame.y = h`,
+  `h = options.frame.h`), the node is scrolled to `nodeBounds.y - LineHeight`,
+  and on `GFFlags::DIALOGUE_SCROLLS` (`dialogueScrolls` game-feature seam —
+  PST sets it; BG2:EE false) the remembered `dialogScrollTarget` animates with
+  500ms instead of the blank-height absorb (`:331–336`). Plain path: just
+  `scrollview.Update()`, then re-seat (:344–348). Call sites moved upstream:
+  `AppendText:501`, `ClearText:749`, `ClearSelectOptions:648`,
+  `SetSelectOptions:714`.
+- dug law: **`dialogBeginNode` is a `Content*`, not a boolean**
+  (`TextArea.h:181`, `:686` — the LAST text content before options are
+  appended). The engine's boolean made `BoundingBoxForContent` impossible; the
+  scroll law tracks that content's layout bounds.
+- dug law: **`UpdateTextFrame` returns the container frame by value**
+  (`:306–309`) — `UpdateScrollview` mutates the returned Region to seat the
+  options, so the JS port must return a copy, not the live frame object.
+- Tests pinned the law at the call site (`gui-textarea-scroll.test.js`:
+  options below text, node scroll target, anim 500 vs blank-absorb branch,
+  clear path) since `ScrollView::ScrollTo` clamps internally.
+- Gates: biome error-level 0; suite 3736/3503/0; web bundle builds.
+
+## Round 1210 — View::OnMouseDrag default law (2026-11-26)
+
+- A case-insensitive census of `View.cpp/.h` showed every upstream method has
+  an engine home except the inline virtual `View::OnMouseDrag` (`View.h:141`),
+  which returns `TracksMouseDown()`. The engine dispatched drag via optional
+  chaining (`this.onMouseDrag?.(me) ?? false`), so views without an override
+  stopped tracking mid-drag — a stand-in behavior, replaced by the base law
+  (rule 13). Dispatch sites `View.cpp:830` (touch gesture) and `:841`
+  (buttonStates) now call the base method.
+- Gates: biome error-level 0; suite 3736/3503/0; web bundle builds.

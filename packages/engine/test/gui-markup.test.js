@@ -77,10 +77,10 @@ test("TextArea appends markup as colored segments and keeps plain text for parit
 	area.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
 	area.appendText("[color=FF0000FF]Imoen - [/color][p]Ready for anything.[/p]\n");
 	assert.equal(area.text, "Imoen - Ready for anything.\n");
-	const colored = area.textContainer.segments.find((s) => s.color);
-	assert.ok(colored, "a colored segment exists");
-	assert.deepEqual([colored.color.r, colored.color.g, colored.color.b], [0xff, 0, 0]);
-	assert.equal(area.textContainer.text.slice(colored.start, colored.end), "Imoen - ");
+	const colored = area.textContainer.contents.find((c) => c.colors);
+	assert.ok(colored, "a colored TextSpan exists");
+	assert.deepEqual([colored.colors.fg.r, colored.colors.fg.g, colored.colors.fg.b], [0xff, 0, 0]);
+	assert.equal(colored.text, "Imoen - ");
 	// a plain append still works and autoscrolls
 	for (let i = 0; i < 30; i++) area.appendText(`line ${i}\n`);
 	assert.ok(area.text.endsWith("line 29\n"));

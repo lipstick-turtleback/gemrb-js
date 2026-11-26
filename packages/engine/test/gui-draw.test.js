@@ -86,15 +86,19 @@ function stubFont(lineHeight = 8) {
 		LineHeight: lineHeight,
 		prints: [],
 		print(rgn, string, alignment, colors, video, point) {
+			// Font::Print prints only what fits the rect (Font.cpp:539–567) and
+			// advances the pen by the printed chars; TextContainer.cpp:234 relies on
+			// the returned count to advance charsPrinted.
+			const fit = Math.min(Math.floor(rgn.w / 5), string.length);
 			this.prints.push({
 				rgn: new Region(rgn),
-				string,
+				string: string.slice(0, fit),
 				alignment,
 				colors,
 				penX: point?.x ?? null,
 			});
-			if (point) point.x += string.length * 5; // advance the pen
-			return string.length;
+			if (point) point.x += fit * 5;
+			return fit;
 		},
 		stringSize(text, metrics) {
 			// mirrors Font::StringSize (Font.cpp:654): metrics mutated in place
@@ -269,39 +273,49 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 	const font = stubFont(8);
 	const tc = new TextContainer(new Region(0, 0, 32, 40), font);
 	tc.setMargin({ top: 2, right: 0, bottom: 0, left: 2 });
-	tc.setText("abcde"); // 30 px content width → 6 chars/line
+	tc.appendText("abcde"); // 30 px content width → 6 chars/line
 	tc.appendSpan("fgh", new Color(255, 0, 0, 255));
+	// Layout regions (TextContainer.cpp:75–147): "abcde" takes 25px of line 1;
+	// the red span starts at the exclusion jump x=25, where only 5px remain —
+	// one char fits there, and `end--` (:177) reserves the rest of the line, so
+	// the narrow region reports [0,0] and the wrapped run starts at char 1.
 	assert.deepEqual(
-		tc.lines.map((l) => [l.start, l.end, l.y]),
+		tc.layout.map((l) =>
+			l.regions.map((r) => [r.beginCharIdx, r.endCharIdx, r.region.x, r.region.y, r.region.w]),
+		),
 		[
-			[0, 5, 2],
-			[5, 6, 2],
-			[6, 8, 10],
+			[[0, 5, 0, 0, 25]],
+			[
+				[0, 0, 25, 0, 5],
+				[1, 3, 0, 8, 10],
+			],
 		],
 	);
 
 	tc.draw(video);
 	// View::Draw sets the frame clip first; WillDraw (TextContainer.cpp:293–313)
-	// narrows it by the margins. The layout shrank the container height to
-	// margin.top + 2*LineHeight + margin.bottom = 18.
-	assert.deepEqual(video.clipHistory[1], new Region(2, 2, 30, 16));
+	// narrows it by the margins. The container keeps its ctor frame (no RESIZE
+	// flags — the TextArea path sets h=0 separately).
+	assert.deepEqual(video.clipHistory[1], new Region(2, 2, 30, 38));
 	// DidDraw restores the incoming clip, then View::Draw restores the screen
-	assert.deepEqual(video.clipHistory[2], new Region(0, 0, 32, 18));
+	assert.deepEqual(video.clipHistory[2], new Region(0, 0, 32, 40));
 	assert.deepEqual(video.clipHistory.at(-1), new Region(0, 0, 100, 100));
 
-	// line 1: "abcde" (no colors → plain white path) + "f" (red); line 2: "gh" (red)
+	// Print advances by the chars that fit the rect (Font.cpp:539–567): line 1
+	// "abcde" plain, then the red span prints "f" into the 5px tail; the rest
+	// wraps to line 2 as "gh".
 	assert.equal(font.prints.length, 3);
 	assert.deepEqual(
-		font.prints.map((p) => [p.string, p.rgn.y]),
+		font.prints.map((p) => [p.string, p.rgn.x, p.rgn.y]),
 		[
-			["abcde", 2],
-			["f", 2],
-			["gh", 10],
+			["abcde", 2, 2],
+			["f", 27, 2],
+			["gh", 2, 10],
 		],
 	);
-	assert.equal(font.prints[0].colors, null);
-	assert.deepEqual(font.prints[1].colors, new PrintColors(new Color(255, 0, 0, 255), null));
-	assert.equal(font.prints[1].rgn.x, 27); // pen advanced 2 + 5 glyphs × 5 px (TextContainer.cpp:93)
+	assert.equal(font.prints[0].colors, undefined);
+	assert.deepEqual(font.prints[1].colors?.fg, new Color(255, 0, 0, 255));
+	assert.equal(font.prints[2].colors?.fg.equals(font.prints[1].colors?.fg), true);
 });
 
 test("TextArea::DrawSelf blits the speaker picture and shrinks the container", () => {

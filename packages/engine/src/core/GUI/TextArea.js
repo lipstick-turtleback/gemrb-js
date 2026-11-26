@@ -11,12 +11,13 @@ import { BitOp } from "../globals.js";
 import { setTimer } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
-import { Point, Region } from "../Region.js";
+import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
 import { ScrollView } from "./ScrollView.js";
+import { IE_FONT_ALIGN_RIGHT } from "./TextSystem/Font.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
-import { TextContainer } from "./TextSystem/TextContainer.js";
+import { ContentContainer, TextContainer, TextSpan } from "./TextSystem/TextContainer.js";
 import { AutoresizeFlags, View, ViewFlags } from "./View.js";
 
 /** TextArea flags (TextArea.h:225–227). */
@@ -51,7 +52,23 @@ const COLOR_KEY = {
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
  * hover and selection recolor the span, and selecting reports the option's value
  * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable). */
-export class SpanSelector extends View {
+/** OptSpan (TextArea.h:58–71) — an option's TextContainer: preset colors, never
+ * editable, and a mouse-leave forwards to the selector as MouseOver. */
+class OptSpan extends TextContainer {
+	constructor(frame, font, fg, bg) {
+		super(frame, font);
+		this.setColors(fg, bg); // :60–63
+	}
+	onMouseLeave(event) {
+		// forward OnMouseLeave to superview (TextArea.h:66–70)
+		this.superView?.mouseOver?.(event);
+	}
+	editable() {
+		return false; // :72
+	}
+}
+
+export class SpanSelector extends ContentContainer {
 	constructor(ta, opts, numbered, margin) {
 		super(new Region(0, 0, ta.frame.w, 0));
 		// TextArea.cpp:21 — the selector must not stretch with the textarea's width
@@ -60,38 +77,51 @@ export class SpanSelector extends View {
 		this.ta = ta;
 		this.size = opts.length;
 		this.margin = margin;
-		// TextArea.cpp:28–29 — width of the "N. - " numerical prefix column, so the
-		// option text columns stay aligned. Deviation: the prefix is concatenated
-		// into the span text instead of a right-aligned TextSpan with numFrame
-		// (engine TextContainer has no per-span frame layout), so wrapped options
-		// indent at margin.left rather than at numWidth.
-		const numWidth = ta.font?.stringSizeWidth?.(`${opts.length}. - `) ?? 0;
-		this.numWidth = numWidth + 3;
+		// TextArea.cpp:28–29 — the numerical prefix column width so option text
+		// columns stay aligned: a right-aligned TextSpan of "N. - " sized to
+		// numFrame, then the option itself in a flex frame (w=-1: the remainder).
+		const numWidth = (ta.font?.stringSizeWidth?.(`${opts.length}. - `, 0) ?? 0) + 3;
+		const numFrame = new Size(numWidth, ta.font?.LineHeight ?? 0);
+		const flexFrame = new Size(-1, 0);
+		this.numWidth = numWidth;
 		// TextArea.cpp:65–72 — the context id is the EventMgr key-monitor id,
 		// registered only for numbered (dialog) selectors; list selectors use -1.
 		this.id = -1;
 		this.selected = -1;
 		this.hoverSpan = null;
 		this.selectedSpan = null;
-		this.spans = [];
-		const width = Math.max(ta.frame.w - margin.left - margin.right, 0);
-		let y = margin.top;
+		this.spans = []; // the option OptSpans, in option order
+		const origin = new Point(margin.left, margin.top);
+		const r = new Region(origin.x, origin.y, this.frame.w, 0);
+		r.w = Math.max(r.w - margin.left - margin.right, 0);
+		r.h = Math.max(r.h - margin.top - margin.bottom, 0);
+		const optionColors = { fg: ta.colors.options, bg: ta.colors.background };
+		const selectedCol = { fg: ta.colors.selected, bg: ta.colors.background };
 		for (let i = 0; i < opts.length; i++) {
-			const span = new TextContainer(new Region(margin.left, y, width, 0), ta.font);
+			const selOption = new OptSpan(r, ta.font, optionColors.fg, optionColors.bg);
 			// TextArea.cpp:39 — option spans stretch horizontally with the selector.
-			span.setAutoResizeFlags(AutoresizeFlags.ResizeHorizontal, BitOp.SET);
-			span.setText(numbered ? `${i + 1}. - ${opts[i]}` : opts[i]);
-			span.setColors(ta.colors.options, ta.colors.background);
-			this.addSubview(span);
-			this.spans.push(span);
-			y += span.frame.h;
+			selOption.setAutoResizeFlags(AutoresizeFlags.ResizeHorizontal, BitOp.SET);
+			if (numbered) {
+				// PALETTE_SELECTED takes the PC color later from the dialog handler,
+				// not here (:42–43).
+				const ts = new TextSpan(`${i + 1}. - `, null, selectedCol, numFrame);
+				ts.alignment = IE_FONT_ALIGN_RIGHT; // :46
+				selOption.appendContent(ts);
+			}
+			selOption.appendContent(new TextSpan(opts[i], null, null, flexFrame)); // :50
+			this.addSubviewInFrontOfView(selOption);
+			this.spans.push(selOption);
+			if (ta.events?.touchInputEnabled) {
+				// keeping the options spaced out (for touch screens) (:53–56)
+				r.y += ta.lineHeight();
+			}
+			r.y += selOption.frame.h; // Dimensions().h (:57)
 		}
-		this.setFrameSize({ w: ta.frame.w, h: y + margin.bottom });
-		// TextArea.cpp:65–68 — digits 1–9 select an option through a global
-		// EventMgr KeyDown monitor (the pane window never takes focus).
+		// SetFrameSize(r.w, r.y) — r.y is where the NEXT option would have been (:59)
+		this.setFrameSize(new Size(r.w, r.y));
 		if (numbered) {
-			const events = ta.window?.manager?.events;
-			this.events = events ?? null;
+			const events = ta.window?.manager?.events ?? ta.events ?? null;
+			this.events = events;
 			if (events) {
 				this.id = events.registerEventMonitor((event) => {
 					const chr = event.character ?? String.fromCharCode(event.keycode ?? 0);
@@ -99,25 +129,36 @@ export class SpanSelector extends View {
 				});
 			} else {
 				Log(
-					LogLevel.WARNING,
+					LogLevel.ERROR,
 					"TextArea",
 					"SpanSelector: no EventMgr attached; digit keys cannot select dialog options",
 				);
 			}
 		}
+		// assert((Flags() & RESIZE_WIDTH) == 0) (:64) — mirrored as a logged guard
+		if (this.autoResizeFlags & AutoresizeFlags.RESIZE_WIDTH) {
+			Log(LogLevel.ERROR, "TextArea", "SpanSelector still has RESIZE_WIDTH (:TextArea.cpp:64)");
+		}
 	}
 
 	/** SpanSelector::SizeChanged (TextArea.cpp:78–95) — after a resize, re-lay the
-	 * option rows inside the margins and grow the selector to cover them. */
+	 * option rows inside the margins and grow the selector to cover them. The
+	 * rows stack from the margin origin (`SetFrame(r)` with h=0 lets each OptSpan
+	 * re-wrap to its content), exactly like the ctor (:26–57). */
 	sizeChanged(_oldSize) {
 		const { margin } = this;
-		const width = Math.max(this.frame.w - margin.left - margin.right, 0);
-		let y = margin.top;
-		for (const span of this.spans) {
-			span.setFrame(new Region(margin.left, y, width, span.frame.h));
-			y += span.frame.h;
+		const r = new Region(margin.left, margin.top, this.frame.w, 0);
+		r.w = Math.max(r.w - margin.left - margin.right, 0);
+		r.h = Math.max(r.h - margin.top - margin.bottom, 0);
+		// upstream iterates subViews.rbegin — with AddSubviewInFrontOfView that is
+		// option order, which `spans` already preserves
+		// rows may not exist yet: ContentContainer's ctor runs SizeChanged first
+		for (const span of this.spans ?? []) {
+			span.setFrame(r);
+			if (this.ta.events?.touchInputEnabled) r.y += this.ta.lineHeight();
+			r.y += span.frame.h;
 		}
-		this.frame.h = Math.max(this.frame.h, y + margin.bottom);
+		this.frame.h = Math.max(this.frame.h, r.y + margin.bottom);
 	}
 
 	numOpts() {
@@ -228,9 +269,9 @@ export class TextArea extends Control {
 		this.selectOptions = null;
 		// TextArea.h:186 — previous (id, idx) so handlers fire only on change.
 		this.optionContext = { id: -1, idx: -1 };
-		// TextArea.cpp:690–692 — true when the area already holds text; options
-		// then sit below it (dialog); otherwise the list margins apply.
-		this.dialogBeginNode = false;
+		// TextArea.h:181 — the dialog node is the last text content present when
+		// options are installed (:686); null means "no dialog" (:643).
+		this.dialogBeginNode = null;
 		// TextArea.cpp:206–212 — the markup parser carries the text attributes.
 		this.parser = new GemMarkupParser();
 		// TextArea.h:203 historyTimer; the ctor's ClearHistoryTimer (:242) leaves
@@ -244,6 +285,9 @@ export class TextArea extends Control {
 		this.speakerPic = null;
 		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).
 		this.dialogScrollTarget = -1;
+		// GFFlags::DIALOGUE_SCROLLS seam (TextArea.cpp:326) — a game-feature flag
+		// the game setup injects; BG2:EE leaves it false, PST sets it true.
+		this.dialogueScrolls = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
@@ -265,7 +309,7 @@ export class TextArea extends Control {
 	 * selected span's text (console history recall); no selection logs and yields "". */
 	queryText() {
 		if (this.selectOptions) {
-			if (this.selectOptions.selectedSpan) return this.selectOptions.selectedSpan.text;
+			if (this.selectOptions.selectedSpan) return this.selectOptions.selectedSpan.text();
 			Log(LogLevel.ERROR, "TextArea", "QueryText: no selection found (TextArea.cpp:629)");
 			return "";
 		}
@@ -305,7 +349,7 @@ export class TextArea extends Control {
 			this.setEventProxy(this.scrollview);
 		}
 		this.scrollview.addSubviewInFrontOfView(this.textContainer);
-		this.updateTextFrame();
+		this.updateScrollview(); // :749
 		this.scrollview.scrollTo(new Point());
 	}
 
@@ -342,7 +386,63 @@ export class TextArea extends Control {
 		this.parser.resetAttributes(this.colors.normal, this.colors.initials);
 	}
 
-	/** UpdateTextFrame and UpdateScrollview (TextArea.cpp:288–309,348–352). */
+	/** UpdateScrollview (TextArea.cpp:311–348) — the dialog scroll law. With
+	 * AutoScroll and a dialog node, the options sit below the text, the node is
+	 * scrolled to the top less a blank line, and on games with
+	 * GFFlags::DIALOGUE_SCROLLS (`dialogueScrolls` seam — PST-only; BG2 leaves
+	 * it false) the remembered `dialogScrollTarget` animates instead of the
+	 * blank-height grow. Otherwise: plain update, then re-seat the options. */
+	updateScrollview() {
+		let textFrame = null;
+		if (this.flags & TextAreaFlags.AutoScroll && this.dialogBeginNode) {
+			if (!this.textContainer || !this.selectOptions) {
+				// upstream asserts both (:313); log the refusal (rule 12)
+				Log(
+					LogLevel.ERROR,
+					"TextArea",
+					"UpdateScrollview without a text container or options (:TextArea.cpp:313)",
+				);
+				return;
+			}
+			textFrame = this.updateTextFrame();
+			textFrame.y = textFrame.h;
+			textFrame.h = this.selectOptions.frame.h;
+			this.selectOptions.setFrame(textFrame);
+
+			const nodeBounds = this.textContainer.boundingBoxForContent(this.dialogBeginNode);
+			let optH = this.optionsHeight();
+			let anim = 0;
+			let y = 0;
+			if (this.dialogueScrolls) {
+				anim = 500;
+				y =
+					this.dialogScrollTarget >= 0 ? this.dialogScrollTarget : nodeBounds.y - this.lineHeight();
+			} else {
+				const blankH = this.frame.h - this.lineHeight() - nodeBounds.h - optH;
+				if (blankH > 0) {
+					// the option stack absorbs the blank space (:331–336)
+					optH += blankH;
+					this.selectOptions.setFrameSize(new Size(this.selectOptions.frame.w, optH));
+				}
+				// now scroll dialogBeginNode to the top less a blank line (:341–342)
+				y = nodeBounds.y - this.lineHeight();
+			}
+			this.scrollview.update();
+			this.scrollview.scrollTo(new Point(0, -y), anim);
+		} else if (!this.dialogueScrolls) {
+			this.scrollview.update();
+		}
+
+		textFrame = this.updateTextFrame();
+		if (this.selectOptions) {
+			textFrame.y = textFrame.h;
+			textFrame.h = this.selectOptions.frame.h;
+			this.selectOptions.setFrame(textFrame);
+		}
+	}
+
+	/** UpdateTextFrame (TextArea.cpp:288–309) — the container gets the scroll
+	 * view's content width and h=0 (auto grow); a speaker picture shrinks it. */
 	updateTextFrame() {
 		this.scrollview.update();
 		const cr = this.scrollview.contentRegion();
@@ -355,9 +455,22 @@ export class TextArea extends Control {
 			w -= x;
 		}
 		this.textContainer.setFrame(
-			new Region(x, this.textContainer.frame.y, w, this.textContainer.frame.h),
+			// :294 — r.h = 0: the container auto-grows with its content, which is
+			// what makes AutoScroll's ContentHeight - frame.h overflow real.
+			new Region(x, this.textContainer.frame.y, w, 0),
 		);
 		this.scrollview.update();
+		// :306–309 — return a COPY of the container frame (upstream Region is by
+		// value; UpdateScrollview mutates it to seat the options below the text).
+		if (this.textContainer) {
+			return new Region(
+				this.textContainer.frame.x,
+				this.textContainer.frame.y,
+				this.textContainer.frame.w,
+				this.textContainer.frame.h,
+			);
+		}
+		return new Region(0, 0, cr.w + cr.x, 0);
 	}
 
 	/** SetSpeakerPicture (TextArea.cpp:252–261). Deviation: the upstream
@@ -458,7 +571,7 @@ export class TextArea extends Control {
 				this.textContainer.appendText(text);
 			}
 		}
-		this.updateTextFrame();
+		this.updateScrollview(); // :501 — dialog scroll before the autoscroll
 		if (this.flags & TextAreaFlags.AutoScroll && !this.selectOptions) {
 			// scroll to the bottom (TextArea.cpp:507–511)
 			const bottom = this.contentHeight() - this.frame.h;
@@ -511,7 +624,11 @@ export class TextArea extends Control {
 	setSelectOptions(opts, numbered = false) {
 		this.clearSelectOptions(); // deletes previous options
 		// TextArea.cpp:690–692 — the last node before appending is the dialog end.
-		this.dialogBeginNode = this.text.length > 0;
+		// :686–689 — the LAST text content before anything is appended is the
+		// dialog node; the scroll law tracks that content, not a boolean.
+		this.dialogBeginNode = this.textContainer.contents.length
+			? this.textContainer.contents[this.textContainer.contents.length - 1]
+			: null;
 
 		this.values = opts.map((o) => o.value);
 
@@ -536,12 +653,9 @@ export class TextArea extends Control {
 			margin,
 		);
 		this.scrollview.addSubviewInFrontOfView(this.selectOptions);
-		// sit below the dialog text (TextArea.cpp:307–313, UpdateScrollview)
-		this.selectOptions.setFrameOrigin(
-			new Point(0, this.dialogBeginNode ? this.textContainer.frame.h : 0),
-		);
 		this.selectOptions.makeSelection(selectIdx);
-		this.updateTextFrame();
+		// :714 — UpdateScrollview seats the options below the dialog text (:317–320)
+		this.updateScrollview();
 		this.markDirty();
 	}
 
@@ -556,9 +670,9 @@ export class TextArea extends Control {
 		}
 		this.selectOptions?.removeFromSuperview();
 		this.selectOptions = null;
-		this.dialogBeginNode = false;
+		this.dialogBeginNode = null;
 		this.optionContext = { id: -1, idx: -1 };
-		this.updateTextFrame();
+		this.updateScrollview(); // :648
 	}
 
 	/** SelectAvailableOption (TextArea.cpp:772–776) — -1 clears the selection. */

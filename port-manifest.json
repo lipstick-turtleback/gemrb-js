@@ -8,20 +8,6 @@
 		"license": "GPL-2.0-or-later"
 	},
 	"files": {
-		"core/BucketPriorityQueue.h": {
-			"loc": 317,
-			"functions": 0,
-			"kind": "port",
-			"wave": 8,
-			"status": "done",
-			"target": "packages/engine/src/core/BucketPriorityQueue.js",
-			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage. · r1207: faithful rewrite — chunk pool (TakeChunk/FreeChunk bump+free list), occupancy-bitmap bucket jump, gen-stamped cellState, dirty-range Clear, Pop copies Entry before Detach (:132–138).",
-			"tests": [
-				"packages/engine/test/find-path.test.js"
-			],
-			"round": 367,
-			"portPercent": 100
-		},
 		"core/CharAnimations.cpp": {
 			"loc": 3031,
 			"functions": 58,

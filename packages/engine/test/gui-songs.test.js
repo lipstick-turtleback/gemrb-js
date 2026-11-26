@@ -89,7 +89,7 @@ test("OnLoad (BG2) lists SONGLIST from column 0 and binds MovieIndex", () => {
 	assert.deepEqual(svc.calls.loads, [[0, "GUIMOVIE"]]);
 	assert.equal(songsState().moviesTableName, "SONGLIST");
 	assert.deepEqual(
-		list.selectOptions.spans.map((span) => span.text),
+		list.selectOptions.spans.map((span) => span.text()),
 		["str200", "str201"],
 	);
 	assert.equal(getGuiDictionary().get("MovieIndex"), 0);
@@ -118,7 +118,7 @@ test("OnLoad (BG1) lists MUSIC from column 1 and PlayPress reads column 0", () =
 	assert.equal(songsState().moviesTableName, "MUSIC");
 	assert.equal(songsState().colOffset, 1);
 	assert.deepEqual(
-		list.selectOptions.spans.map((span) => span.text),
+		list.selectOptions.spans.map((span) => span.text()),
 		["song1", "song2"],
 		"rows from ColOffset on, column 0 (the script lists resrefs on BG1)",
 	);

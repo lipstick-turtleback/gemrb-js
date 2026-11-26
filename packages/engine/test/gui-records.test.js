@@ -423,7 +423,7 @@ test("Export window enables Done on name and saves the character", () => {
 			},
 		);
 		assert.deepEqual(
-			list.selectOptions.spans.map((span) => span.text),
+			list.selectOptions.spans.map((span) => span.text()),
 			["existing"],
 			"exports listed via ListResources (CHR_EXPORTS)",
 		);

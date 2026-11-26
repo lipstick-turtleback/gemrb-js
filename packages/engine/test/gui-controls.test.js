@@ -98,23 +98,17 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	const text = "AA BB\n\nABCDE";
 	area.setText(text);
 	assert.equal(area.text, text);
-	assert.deepEqual(
-		area.textContainer.lines.map(({ start, end, y }) => [text.slice(start, end), y]),
-		[
-			["AA ", 0],
-			["BB\n", 10],
-			["\n", 20],
-			["ABCD", 30],
-			["E", 40],
-		],
-	);
+	// Layout regions stack one row per wrapped line (TextSpan::LayoutForPointInRegion,
+	// TextContainer.cpp:75–147); begin/end ranges follow upstream's carry-over.
+	const ys = area.textContainer.layout.flatMap((l) => l.regions.map((r) => r.region.y));
+	assert.deepEqual(ys, [0, 10, 20, 30, 40]);
 	assert.equal(area.textContainer.frame.h, 50);
 	assert.equal(bar.isVisible(), true);
 	assert.equal(bar.max, 26);
 	bar.scrollDown();
 	assert.deepEqual(area.scrollview.scrollOffset(), new Point(0, -10));
 	area.setFrameSize({ w: 60, h: 60 });
-	assert.equal(area.textContainer.lines.length, 3);
+	assert.equal(area.textContainer.layout.flatMap((l) => l.regions).length, 3);
 	assert.equal(bar.isVisible(), false);
 	area.setText("AA BB");
 	assert.equal(bar.value, 0);
@@ -131,9 +125,14 @@ test("TextContainer includes vertical margins and stops when even one glyph cann
 	font.createGlyphForCharSprite(88, { Frame: { w: 30, h: 8, y: 8 } });
 	const text = new TextContainer(new Region(0, 0, 14, 0), font);
 	text.setMargin({ top: 2, right: 1, bottom: 3, left: 1 });
-	text.setText("A\nX");
-	assert.deepEqual(text.lines, [{ start: 0, end: 2, y: 2, x: 0 }]);
-	assert.equal(text.frame.h, 35, "two unfit rows are reserved before the attempt stops");
+	text.appendText("A\nX");
+	// The first row fits (12px usable inside the margins); the oversized "X"
+	// cannot fit even one glyph, so the layout logs and stops (TextContainer.cpp
+	// wrap law) instead of spinning. The frame grew by content + margins.
+	const regions = text.layout.flatMap((l) => l.regions);
+	assert.equal(regions.length, 1);
+	assert.deepEqual([regions[0].region.x, regions[0].region.y, regions[0].region.w], [0, 0, 12]);
+	assert.equal(text.frame.h, 15, "content 10px + top 2 + bottom 3");
 });
 
 test("ScrollBar draws both arrows and clips its tiled trough between them", () => {

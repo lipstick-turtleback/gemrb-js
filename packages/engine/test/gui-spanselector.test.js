@@ -28,8 +28,8 @@ test("TextArea.SetSelectOptions installs numbered option spans below the text", 
 	const sel = ta.selectOptions;
 	assert.ok(sel, "span selector installed");
 	assert.equal(sel.numOpts(), 3);
-	assert.equal(sel.textAtIndex(0).text, "1. - First reply", "numbered prefix");
-	assert.equal(sel.textAtIndex(2).text, "3. - Third reply");
+	assert.equal(sel.textAtIndex(0).text(), "1. - First reply", "numbered prefix");
+	assert.equal(sel.textAtIndex(2).text(), "3. - Third reply");
 	assert.ok(sel.frame.y >= ta.textContainer.frame.h, "options sit below the dialog text");
 	assert.ok(sel.frame.h > 0, "options laid out vertically");
 });
@@ -46,14 +46,14 @@ test("SpanSelector.MakeSelection recolors and reports the option value", () => {
 	const sel = ta.selectOptions;
 	const optColor = ta.colors.options;
 	const selColor = ta.colors.selected;
-	assert.ok(sel.textAtIndex(0).fgColor.equals(optColor), "options start in option color");
+	assert.ok(sel.textAtIndex(0).colors.fg.equals(optColor), "options start in option color");
 	sel.makeSelection(1);
 	assert.equal(ta.value, 9, "selection reports the option value");
-	assert.ok(sel.textAtIndex(1).fgColor.equals(selColor), "selected span recolored");
+	assert.ok(sel.textAtIndex(1).colors.fg.equals(selColor), "selected span recolored");
 	sel.makeSelection(0);
 	assert.equal(ta.value, 5, "reselection reports the new value");
-	assert.ok(sel.textAtIndex(0).fgColor.equals(selColor), "new span selected");
-	assert.ok(sel.textAtIndex(1).fgColor.equals(optColor), "old span reset to option color");
+	assert.ok(sel.textAtIndex(0).colors.fg.equals(selColor), "new span selected");
+	assert.ok(sel.textAtIndex(1).colors.fg.equals(optColor), "old span reset to option color");
 });
 
 test("SpanSelector keyboard digits select; hover recolors; clear resets", () => {
@@ -70,9 +70,9 @@ test("SpanSelector keyboard digits select; hover recolors; clear resets", () => 
 	assert.equal(ta.value, 1, "digit 2 selects the second option");
 	assert.equal(sel.onKeyPress("0"), false, "non-digit ignored");
 	sel.hover(sel.textAtIndex(0));
-	assert.ok(sel.textAtIndex(0).fgColor.equals(ta.colors.hover), "hover recolors");
+	assert.ok(sel.textAtIndex(0).colors.fg.equals(ta.colors.hover), "hover recolors");
 	sel.clearHover();
-	assert.ok(sel.textAtIndex(0).fgColor.equals(ta.colors.options), "clear hover resets");
+	assert.ok(sel.textAtIndex(0).colors.fg.equals(ta.colors.options), "clear hover resets");
 	ta.clearSelectOptions();
 	assert.equal(ta.selectOptions, null, "clear removes the selector");
 	assert.deepEqual(ta.values, []);
@@ -92,17 +92,17 @@ test("SpanSelector mouse law: hover recolors, release selects, leave clears (Tex
 	const sel = ta.selectOptions;
 	assert.equal(sel.onMouseOver(spanPoint(sel, 1)), true);
 	assert.equal(sel.hoverSpan, sel.textAtIndex(1));
-	assert.ok(sel.textAtIndex(1).fgColor.equals(ta.colors.hover), "span under the pointer hovers");
+	assert.ok(sel.textAtIndex(1).colors.fg.equals(ta.colors.hover), "span under the pointer hovers");
 	sel.onMouseLeave();
 	assert.equal(sel.hoverSpan, null, "leave clears the hover span");
 	assert.ok(
-		sel.textAtIndex(1).fgColor.equals(ta.colors.options),
+		sel.textAtIndex(1).colors.fg.equals(ta.colors.options),
 		"leave restores the option color",
 	);
 	assert.equal(sel.onMouseUp(spanPoint(sel, 0)), true);
 	assert.equal(ta.value, 3, "release over an option selects its value");
 	assert.equal(sel.selected, 0);
-	assert.ok(sel.textAtIndex(0).fgColor.equals(ta.colors.selected), "selected span recolors");
+	assert.ok(sel.textAtIndex(0).colors.fg.equals(ta.colors.selected), "selected span recolors");
 });
 
 test("SpanSelector selection fires Action::Select through the control seam (r1023)", () => {
@@ -166,7 +166,7 @@ test("TextArea.UpdateState from the bound-variable path recolors the matching sp
 	const sel = ta.selectOptions;
 	ta.updateState(4);
 	assert.equal(sel.selected, 1, "span for the reported value selected");
-	assert.ok(sel.textAtIndex(1).fgColor.equals(ta.colors.selected), "span recolored");
+	assert.ok(sel.textAtIndex(1).colors.fg.equals(ta.colors.selected), "span recolored");
 	assert.equal(ta.getValue(), 4);
 });
 
@@ -180,10 +180,14 @@ test("SetSelectOptions on an empty area keeps the text margins (TextArea.cpp:696
 		],
 		false,
 	);
-	assert.equal(ta.dialogBeginNode, false);
+	// TextArea.h:181 — dialogBeginNode is a Content pointer: null with no text.
+	assert.equal(ta.dialogBeginNode, null);
 	const sel = ta.selectOptions;
 	assert.equal(sel.frame.y, 0, "list options start at the top");
-	assert.equal(sel.textAtIndex(0).frame.x, 0, "no dialog margin without dialog text");
+	// With the container auto-growing to content (UpdateTextFrame h=0,
+	// TextArea.cpp:294), an empty area has LineCount() == 0, so the option rows
+	// keep the plain text margins (:705–706).
+	assert.equal(sel.textAtIndex(0).frame.x, 0, "empty content keeps the text margins");
 	assert.equal(sel.id, -1, "list selectors use the -1 context id");
 });
 

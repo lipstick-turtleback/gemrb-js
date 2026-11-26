@@ -299,7 +299,7 @@ export class View {
 	/** OnTouchGesture (View.cpp:822–833) — one finger drags, two scroll. */
 	onTouchGesture(gesture) {
 		if (gesture.numFingers === 1) {
-			return this.onMouseDrag?.(mouseEventFromTouch(gesture, true)) ?? false;
+			return this.onMouseDrag(mouseEventFromTouch(gesture, true));
 		}
 		if (gesture.numFingers === 2) {
 			return (
@@ -313,7 +313,7 @@ export class View {
 	onControllerAxis(ce) {
 		const me = mouseEventFromController(ce, true);
 		me.pos = this.convertPointFromWindow(me.pos);
-		if (me.buttonStates) return this.onMouseDrag?.(me) ?? false;
+		if (me.buttonStates) return this.onMouseDrag(me);
 		return this.onMouseOver?.(me) ?? false;
 	}
 
@@ -377,6 +377,12 @@ export class View {
 	/** DidFocus / DidUnFocus (View.h:220–221) — focus-change hooks. */
 	didFocus() {}
 	didUnFocus() {}
+	/** View::OnMouseDrag (View.h:141) — the default drag handler keeps the
+	 * mousedown tracking alive; subclasses override for drag behavior. */
+	onMouseDrag(_me) {
+		return this.tracksMouseDown();
+	}
+
 	/** TracksMouseDown (View.h:223). A tracking view receives mouse up outside its frame. */
 	tracksMouseDown() {
 		return false;
