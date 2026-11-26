@@ -65,9 +65,9 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 259     | 40.3% |
+| unchecked (transcribed, never checked) | 256     | 39.9% |
 | reviewed (code-review proven faithful) | 183     | 28.5% |
-| verified (headless unit test pins it)  | 200     | 31.2% |
+| verified (headless unit test pins it)  | 203     | 31.6% |
 | **total**                              | **642** | 100%  |
 
 **Realistic working parity — two separate gaps:**
@@ -76,8 +76,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 642 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **383 (59.7%) are proven** (183 code-review,
-   200 test-pinned); **259 (40.3%) are unverified** and may carry bugs.
+   "works". Only **386 (60.1%) are proven** (183 code-review,
+   203 test-pinned); **256 (39.9%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -111,7 +111,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/TileMap.js                     | 6         | 0        | 0        |
 | core/GameScript/ScriptFlags.js      | 5         | 0        | 0        |
 | core/SaveGameIterator.js            | 5         | 0        | 0        |
-| core/CharAnimations.js              | 3         | 1        | 0        |
+| core/CharAnimations.js              | 0         | 1        | 3        |
 | core/EffectQueue.js                 | 3         | 0        | 0        |
 | core/Game.js                        | 0         | 3        | 0        |
 | core/Scriptable/InfoPoint.js        | 3         | 0        | 0        |
@@ -216,13 +216,13 @@ Named and numbered slots, scripted and travel autosaves, quicksave history, auth
 
 ### P1 · Verify the 86 unchecked mechanical ports, BG2-live first
 
-**Focus:** Remaining: CharAnimations (2), then the IWD-only IWDOpcodes (32+) last
+**Focus:** Remaining: the IWD-only IWDOpcodes markers last (IWD2/IWD effects; BG2 boot unaffected)
 
 **Source:** [docs/engine/port-status.md (Verification status)](./port-status.md#verification-status-mechanical-ports)
 
 <details><summary>Full detail and 5 oracle cites</summary>
 
-DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers + PSF.SOUND2 bug (r1219), Inventory batch 4 markers + KillSlot FreeItem/refcount fixes (r1220). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker.
+DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers + PSF.SOUND2 bug (r1219), Inventory batch 4 markers + KillSlot FreeItem/refcount fixes (r1220), CharAnimations palette 3 markers (r1221). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: the IWD-only IWDOpcodes markers last (IWD2/IWD effects; BG2 boot unaffected). Review against upstream, add a headless test, flip the marker.
 
 **Oracle cites:** `Triggers.cpp`, `Actor.cpp`, `Actions.cpp`, `Projectile.cpp`, `Inventory.cpp`
 

@@ -2180,3 +2180,23 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   statics (init/setFistSlot/setMagicSlot).
 - Gates: unit 3585/235/0; EE 3645/0; DATA 3759/0; biome+prettier+engine-purity
   0 errors; web build ok.
+
+## Round 1221 — CharAnimations palette batch verified (2026-11-26)
+
+- All 3 unchecked CharAnimations markers reviewed faithful against the oracle
+  and flipped: SetupRGBModification (:2855–2908 — band map incl. the overlap
+  overwrite order and the two unchanged copy blocks), SetupPaperdollColours
+  (:2930–2984 — Clamp(8*type,0,31) unsigned byte-shift, FIXME 0x04 gradient
+  offset, memcpy chains, shadow reset), LockPalette (:439–452 — PST gate at
+  IE_ANI_PST_ANIMATION_1=56, forced SetColors+GetAnimation(S) init, lock only
+  with a materialized MAIN palette).
+- `charanimations-palette-verify.test.js` (4 tests) pins band→tmod mapping
+  across the full 256-entry palette, the 8-per-PaletteType group offset, the
+  paperdoll copy chains + byte-shift clamp, and lockPalette's four limbs.
+- Test-side ColorMods must be the full Actor storage size (8×PaletteType.MAX);
+  a short array crashes applyMod on later groups — the oracle's group offset
+  (:2859) indexes into ColorModStorage, not per-type slices.
+- Laws appended to specs/avatar-animation.md. Only the IWD-only IWDOpcodes
+  markers remain in the queue.
+- Gates: unit 3589/235/0; EE 3649/0; DATA 3763/0; biome+prettier+engine-purity
+  0 errors; web build ok.
