@@ -383,7 +383,8 @@ export class SaveFilesystem {
 	}
 
 	unlinkSync(path) {
-		if (!this.draft || this.isDirectorySync(path)) return this.#rejectWrite("unlink", path);
+		if (!this.draft) return this.#deleteOutsideDraft("unlink", path);
+		if (this.isDirectorySync(path)) return this.#rejectWrite("unlink", path);
 		const key = lower(path);
 		this.draft.files.delete(key);
 		if (this.#baseVisible(key) && this.base.existsSync(path)) this.draft.deleted.add(key);
@@ -391,13 +392,64 @@ export class SaveFilesystem {
 	}
 
 	removeDirectorySync(path) {
-		if (!this.draft || !lower(path) || this.listSync(path).length)
+		if (!this.draft) return this.#deleteOutsideDraft("removeDirectory", path);
+		if (!lower(path) || this.listSync(path).length)
 			return this.#rejectWrite("removeDirectory", path);
 		if (this.existsSync(path) && !this.isDirectorySync(path))
 			return this.#rejectWrite("removeDirectory", path);
 		const key = lower(path);
 		this.draft.dirs.delete(key);
 		if (this.#baseVisible(key) && this.base.isDirectorySync(path)) this.draft.deleted.add(key);
+		return true;
+	}
+
+	/**
+	 * A save-slot delete outside a draft: SaveGameIterator::DeleteSaveGame
+	 * (SaveGameIterator.cpp:706–714) and the overwrite backup cleanup run
+	 * DelTree/RemoveDirectory when no save is being written; upstream's VFS
+	 * allows those deletes. This adapter restricts them to the save tree and
+	 * mutates the overlay immediately; the directory removal (always last in the
+	 * DelTree → RemoveDirectory pair) queues the manifest publish.
+	 */
+	#deleteOutsideDraft(op, path) {
+		const key = lower(path);
+		if (key.split("/")[0] !== "save") return this.#rejectWrite(op, path);
+		if (op === "removeDirectory" && this.listSync(path).length) return this.#rejectWrite(op, path);
+		const current = this.overlay;
+		const draft = {
+			revision: crypto.randomUUID(),
+			files: new Map(current.files),
+			dirs: new Map(current.dirs),
+			deleted: new Set(current.deleted),
+		};
+		if (op === "unlink") {
+			draft.files.delete(key);
+			if (this.#baseVisible(key) && this.base.existsSync(path)) draft.deleted.add(key);
+		} else {
+			draft.dirs.delete(key);
+			if (this.#baseVisible(key) && this.base.isDirectorySync(path)) draft.deleted.add(key);
+			this.overlay = draft;
+			this.#enqueue(async () => {
+				const fresh = await this.#refresh();
+				// A queued save may have published meanwhile; re-apply the delete on that state.
+				const state = (() => {
+					if (this.overlay === draft) return draft;
+					// a queued save published meanwhile; re-apply the delete on that state
+					const next = {
+						revision: crypto.randomUUID(),
+						files: new Map(fresh.files),
+						dirs: new Map(fresh.dirs),
+						deleted: new Set([...fresh.deleted, key]),
+					};
+					next.files.delete(key);
+					next.dirs.delete(key);
+					return next;
+				})();
+				await this.#publish(fresh, state);
+			});
+			return true;
+		}
+		this.overlay = draft;
 		return true;
 	}
 

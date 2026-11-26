@@ -39,6 +39,7 @@ import {
 } from "@grb/engine";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
+import { updateTimers } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
@@ -58,6 +59,10 @@ test("TextArea appends, autoscrolls to the bottom and trims history past 100 lin
 	const before = area.contentHeight();
 	assert.ok(before > 10 * font.LineHeight);
 	for (let i = 40; i < 200; i++) area.appendText(`line ${i}\n`);
+	// The 100-line trim is deferred through Interface::SetTimer (:449–462); the
+	// main-loop sweep runs it 500ms later.
+	updateTimers(Date.now() + 500);
+	updateTimers(Date.now() + 501);
 	assert.ok(area.contentHeight() <= 101 * font.LineHeight, "history stays near 100 lines");
 	assert.ok(!area.text.includes("first\n"), "the oldest lines were trimmed");
 	assert.ok(area.text.endsWith("line 199\n"));

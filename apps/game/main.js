@@ -20,13 +20,11 @@ import {
 	GEM_MB,
 	GEM_OK,
 	GS,
-	GUIColors,
 	gameplayOptionDefaults,
 	getWindowPack,
 	globalColorCycle,
 	HCStrings,
 	IE,
-	IF,
 	LOG_LEVEL,
 	MAX_ORIENT,
 	MapDebugFlags,
@@ -131,19 +129,17 @@ import {
 } from "@grb/platform-web/input";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
-import { createVideoService } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
 import { openHudCanvas } from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import { createLogControl, mountLogPanel } from "./log-console.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
-import { createWorldLabels } from "./world-labels.js";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-const video = createVideoService(canvas);
+const video = createCanvasVideo(canvas); // the engine Video over this canvas
 const input = createInputService(canvas);
 const time = createTimeService();
 
@@ -434,7 +430,6 @@ async function boot(gameFilesystem, label, source = {}) {
 					area: actor.getCurrentArea?.()?.getScriptName?.(),
 				}
 			: null;
-	const labels = createWorldLabels(document.getElementById("world-labels"));
 	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 
 	// The engine logs every debug event itself (boot.js logDebugEvent, Actor.js COMBAT
@@ -767,7 +762,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Milestone 1 of moving world drawing into the engine (decisions.md 2026-11-19): the fog
 	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
 	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
-	const gameVideo = createCanvasVideo(canvas);
+	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers
 	// composites only the pushed buffers onto it (SDL20Video.cpp:293–313).
@@ -1313,18 +1308,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	}
 	loadButton.onclick = () => hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
-	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
-	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
-	// the BLUR state forcing 160. Returns 0..1 (0 = skip). Cutscene helpers like AR0602's
-	// "m05pcspy" (invisible, translucent 184) are meant to be near-invisible.
-	const actorAlpha = (a) => {
-		if (!(a.InternalFlags & IF.VISIBLE) || a.getStat(IE.IE_AVATARREMOVAL)) return 0;
-		let trans = Math.min(a.getStat(IE.IE_TRANSLUCENT), 255);
-		const st = a.getStat(IE.IE_STATE_ID);
-		if (a.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF && st & IE.STATE_INVISIBLE) trans = 255;
-		else if (st & IE.STATE_BLUR) trans = 160;
-		return (255 - trans) / 255;
-	};
 	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
 	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer
 	// the size of the visible world rect; the host scales that buffer onto the canvas (zoom is
@@ -1355,7 +1338,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		const vh = Math.ceil(sh) + 1;
 		// A zero-sized stage (hidden/collapsed pane, mid-resize) has nothing to draw.
 		if (vw <= 1 || vh <= 1) {
-			labels.render([]);
 			return;
 		}
 		if (!worldBuf || worldBuf.size().w !== vw || worldBuf.size().h !== vh) {
@@ -1371,6 +1353,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Selectable::SetOver is the engine's (OnMouseOver's last actor, WillDraw's selection
 		// rect); "Highlight creatures" marks every living creature as if hovered (host
 		// convenience).
+		// GameControl::viewport (GameControl.cpp:101) — the engine's draw viewport.
+		// The host's camera/zoom is the platform seam: sync the engine viewport to the
+		// world rect being rastered, then DrawSelf/OverHeadMsg::Draw read it (:592, :170).
+		gc.viewport.x = vx;
+		gc.viewport.y = vy;
+		gc.viewport.w = vw;
+		gc.viewport.h = vh;
 		const hoveredActor = gc.getLastActor();
 		const hlAll = highlightCreaturesEl?.checked;
 		for (const a of map.actors) {
@@ -1388,7 +1377,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (params.get("nofog"))
 			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
 		map.services.getDebugFlags = () => dflags;
-		map.drawMap(new Region(vx, vy, vw, vh), fogRenderer, dflags);
+		map.drawMap(gc.viewport, fogRenderer, dflags);
 		gameVideo.setScreenClip(null);
 		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
@@ -1421,39 +1410,11 @@ async function boot(gameFilesystem, label, source = {}) {
 			vh * view.zoom,
 		);
 		const _t3 = performance.now();
-		const _t4 = performance.now();
-		const worldLabels = [];
-		map.drawOverheadText((owner, msg, anchor) => {
-			const actor = owner.Type === ScriptableType.ST_ACTOR;
-			if (hudTopOpen() || (actor && actorAlpha(owner) <= 0)) return true;
-			if (!owner.InParty && !params.get("nofog") && map.visibleBitmap && !map.isVisible(owner.Pos))
-				return true;
-			const colorKind = actor
-				? GUIColors.FLOAT_TXT_ACTOR
-				: owner.Type === ScriptableType.ST_TRIGGER
-					? GUIColors.FLOAT_TXT_INFO
-					: GUIColors.FLOAT_TXT_OTHER;
-			const color =
-				msg.color.r || msg.color.g || msg.color.b
-					? msg.color
-					: eng.guiScript.displaymsg.getColor(colorKind);
-			worldLabels.push({
-				msg,
-				x: (anchor.x - view.x) * view.zoom,
-				y: (anchor.y - view.y) * view.zoom,
-				text: markupToPlainText(msg.text),
-				color: `#${colorHex(color)}`,
-				background: eng.isEE,
-			});
-			return true;
-		});
-		const _t5a = performance.now();
-		labels.render(worldLabels);
-		const _t5 = performance.now();
+		// Overhead text is drawn by the engine inside drawMap (Map.cpp:1173 →
+		// DrawOverheadText :1183–1201 → OverHeadMsg::Draw, OverHeadText.cpp:131–197);
+		// the DOM label stand-in is retired (rule 13).
 		ema("floor", _t1 - _t0);
 		ema("ent", _t3 - _t1);
-		ema("post", _t4 - _t3);
-		ema("lbl", _t5 - _t5a);
 		if (isWorldInputBlocked()) {
 			sctx.fillStyle = "#0008";
 			sctx.fillRect(0, 0, canvas.width, canvas.height);

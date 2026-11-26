@@ -9,6 +9,12 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
+import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
+import { AudioSettings } from "./core/Audio/AudioSettings.js";
+import { MusicLoop } from "./core/Audio/MusicLoop.js";
+import { AudioPlayback } from "./core/Audio/Playback.js";
+import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
@@ -38,9 +44,10 @@ import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { EF_SELECTION, Game, RestChecks, SELECT_REPLACE } from "./core/Game.js";
+import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
+import { displayStringCore, displayStringCoreVC } from "./core/GameScript/GSUtils.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
@@ -55,7 +62,10 @@ import {
 	canMoveItem,
 	compressSave,
 	createTooltip,
+	disableMusicPlaylist,
 	gameLoop,
+	getAmbientManager,
+	getAudioSpatialMonitor,
 	getButtonFont,
 	getCurrentWorldMap,
 	getCursorSprite,
@@ -63,6 +73,9 @@ import {
 	getDraggedItem,
 	getFogRenderer,
 	getFont,
+	getMusicLoop,
+	getMusicMgr,
+	getMusicPlaylist,
 	getResourceDirectory,
 	getScrollCursorSprite,
 	getTextFont,
@@ -80,6 +93,7 @@ import {
 	applyEffectQueueAt as interfaceApplyEffectQueueAt,
 	applySpell as interfaceApplySpell,
 	applySpellPoint as interfaceApplySpellPoint,
+	autopause as interfaceAutopause,
 	canUseItemType as interfaceCanUseItemType,
 	checkItemType as interfaceCheckItemType,
 	closeCurrentContainer as interfaceCloseCurrentContainer,
@@ -119,17 +133,28 @@ import {
 	PauseFlags,
 	quitGame,
 	readItemServices,
+	readMusicTable,
+	readSoundChannelsTable,
 	resetDictionaries,
 	savedExtension,
+	setAmbientManager,
 	setAudioDriver,
+	setAudioPlayback,
+	setAudioSettings,
+	setAudioSpatialMonitor,
 	setConfig,
 	setDeathVarFormatFromFeature,
+	setDisplayMessage,
 	setEventFlag,
 	setFeedbackLevel,
 	setFontConfigResRefs,
+	setGameControl,
 	setGameFeatures,
+	setGetStringSeams,
 	setGlobalScript,
 	setItemTypeTable,
+	setMusicLoop,
+	setMusicMgr,
 	setProjectileServer,
 	setSaveGameIterator,
 	setScrollCursorBam,
@@ -224,9 +249,11 @@ import { loadCommonTables } from "./GUIScripts/CommonTables.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
+import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
+import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 
 const { GS } = MessageWindowGui;
 // GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
@@ -235,6 +262,9 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	Container: ContainerGui,
 	MessageWindow: MessageWindowGui,
 	GUIWORLD: GUIWORLDGui,
+	// Interface.cpp:720/:725 EF_SELECTION/EF_UPDATEANIM callbacks (GUIScript.cpp
+	// RunFunction); functions take the GUI svc (boot's dialogGuiSvc extras).
+	GUICommonWindows: GUICommonWindowsGui,
 });
 
 import { UAW } from "./includes/ie_action.js";
@@ -1179,6 +1209,119 @@ export async function bootEngine({
 	const hf = hasFeature ?? ((flag) => interfaceHasFeature(flag));
 	// Interface::AudioDriver canonical store (Interface.h; GetAudioDrv :1316–1319)
 	setAudioDriver(audio ?? null);
+	// Interface::AudioSettings canonical store (GetAudioSettings :1324–1327) — the
+	// mixer channels and playback presets (core/Audio/AudioSettings.js). The
+	// dictionary arrives through the DI seam (AudioSettings.cpp:87,102).
+	const audioSettings = new AudioSettings({ dictionary: getDictionary() });
+	setAudioSettings(audioSettings);
+	// AudioBackend contract seam (core/Audio/AudioBackend.h): the host proxy gains
+	// loadSound/createPlaybackSource so AudioPlayback (Playback.cpp:94–209) has a
+	// driver. Volume mixing mirrors SDLAudio.cpp:108 (chunk = channelVolume) and
+	// :156 (channel = masterVolume) as one WebAudio gain.
+	let listenerPosition = { x: 0, y: 0, z: 0 }; // AudioBackend.h listener (GameControl.cpp:1723)
+	// Int16 PCM → Float32 for WebAudio chunks (MusicLoop.cpp:121 feed law).
+	const pcmToFloat = (pcm) => {
+		const out = new Float32Array(pcm.length);
+		for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+		return out;
+	};
+	const audioBackend = audio
+		? {
+				...audio,
+				loadSound: (sound) => ({
+					bytes: sound.bytes,
+					length: sound.getLengthMs(),
+					name: sound.name ?? "",
+					disposable: () => false, // BufferInUse (BufferCache.h:23–27): protected
+				}),
+				// AudioBackend.h:91 — the listener follows the viewport center
+				// (GameControl.cpp:1723).
+				getListenerPosition: () => listenerPosition,
+				setListenerPosition: (p) => {
+					listenerPosition = { x: p?.x ?? 0, y: p?.y ?? 0, z: 0 };
+				},
+				// AudioBackend.h:83 — occlusion is supported via per-source muting.
+				hasOcclusionFeature: () => true,
+				createPlaybackSource: (config = {}, persistent = false) => {
+					let handle = 0;
+					let finishedAt = 0;
+					let cfg = { ...config };
+					let position = { x: 0, y: 0, z: 0 };
+					let occluded = false;
+					const baseVolume = () =>
+						((cfg.masterVolume ?? 100) / 100) * ((cfg.channelVolume ?? 100) / 100);
+					return {
+						persistent, // Playback.h: persistent speech source (:159)
+						enqueue(buffer) {
+							handle =
+								audio.playSound?.(buffer.bytes, {
+									volume: occluded ? 0 : baseVolume(),
+									loop: Boolean(cfg.loop),
+									name: buffer.name ?? "",
+								}) ?? 0;
+							finishedAt = Date.now() + (buffer.length ?? 0);
+						},
+						reconfigure(next) {
+							cfg = { ...cfg, ...next };
+							audio.setVolume?.(handle, occluded ? 0 : baseVolume());
+						},
+						// AudioBackend.h contract: spatial law (SpatialMonitor.cpp)
+						isSpatial: () => Boolean(cfg.spatial),
+						getPosition: () => position,
+						setPosition(p) {
+							position = { x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? 0 };
+						},
+						// AudioBackend.h SetVolume: percent (SDLAudio.cpp:193–196)
+						setVolume(volume) {
+							audio.setVolume?.(handle, occluded ? 0 : (volume ?? 0) / 100);
+						},
+						setPitch(pitch) {
+							// WebAudio playbackRate mirrors OpenAL pitch percent (:276-278)
+							if (pitch) audio.setPlaybackRate?.(handle, pitch / 100);
+						},
+						setOccluded(state) {
+							occluded = Boolean(state);
+							// WebAudio substitute for OpenAL's occlusion pause: mute
+							// (deviation recorded r1187 — the gain is restored on reveal).
+							audio.setVolume?.(handle, occluded ? 0 : baseVolume());
+						},
+						stop() {
+							if (handle) audio.stopSound?.(handle);
+							handle = 0;
+							finishedAt = 0;
+						},
+						stopLooping() {
+							this.stop();
+						},
+						hasFinishedPlaying() {
+							return Date.now() >= finishedAt;
+						},
+					};
+				},
+				// AudioBackend.h:86–88 CreateStreamable — MusicLoop's sink
+				// (platform-web createMusicStream; queue law mirrored there).
+				createStreamable: (config = {}, _minQueueSize = STREAM_QUEUE_MIN_SIZE) => {
+					const stream = audio.createMusicStream?.((config.channelVolume ?? 100) / 100);
+					if (!stream) {
+						logTo(logger, LOG_LEVEL.WARNING, "Core", "AudioBackend: music stream unavailable"); // rule 12
+						return null;
+					}
+					return {
+						feed: (format, pcm, _bytes) =>
+							stream.feed(format?.sampleRate ?? 44100, pcmToFloat(pcm)),
+						hasProcessed: () => stream.hasProcessed(),
+						pause: () => stream.pause(),
+						reclaim: () => stream.reclaim(),
+						resume: () => stream.resume(),
+						stop: () => stream.stop(),
+						setVolume: (v) => stream.setVolume((v ?? 0) / 100),
+					};
+				},
+				// AudioBackend.h:95 StreamMode — WebAudio schedules ahead: POLLING
+				getStreamMode: () => AudioBackend.StreamMode.POLLING,
+			}
+		: null;
+	setAudioDriver(audioBackend);
 	// Interface::InitVideo (Interface.cpp:1083–1092): the host's video proxy is the
 	// driver plugin (PluginLoader 'replaced' — ES-module seam). Upstream throws on a
 	// missing driver; the headless harness has no video plugin yet, so boot logs a
@@ -1248,6 +1391,60 @@ export async function bootEngine({
 	// Actions.cpp:1656–1671/1750–1788 pass (target, strref, flags), not
 	// (text, actor). Resolve TLK asynchronously in dispatch order and carry
 	// DS_HEAD/DS_AREA into the source's overhead queue (GSUtils.cpp:515–520).
+	// Canonical DisplayStringCore (GSUtils.cpp:468–557): console limb through
+	// displaymsg, head/area limb through Scriptable.overHead. The TLK text is
+	// async here (platform boundary), so the limbs run after the prefetch; the
+	// sound length is computed synchronously from the WAV/ACM header — the
+	// upstream plugin reports it the same way, so DS_WAIT/DS_CIRCLE land now.
+	// AudioPlayback (core/Audio/Playback.js) is created once GameData exists; the
+	// seams below read it lazily (Playback.cpp:94–178).
+	let audioPlaybackRef = null;
+	const displayStringSvc = () => ({
+		dictionary,
+		hasFeature: hf,
+		isVisible: (pos) => gameRef.game?.currentArea?.isVisible?.(pos) ?? false,
+		getStringBlock: (strref) => ({
+			text: rawString(strref),
+			sound: getSoundRef(strref) ?? "",
+		}),
+		displaymsg,
+		audio: {
+			settings: audioSettings, // AudioSettings presets (AudioSettings.cpp:105–234)
+			playback: {
+				// AudioPlayback is the canonical path once it exists (Playback.cpp:94–178);
+				// before GameData does, the raw byte sink keeps early boot audible.
+				play: (path, config) => {
+					if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
+					const key = upper(path);
+					const bytes = scheduler.getBytesSync(key, extToType("wav"));
+					if (!bytes) {
+						logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+						return null;
+					}
+					const ms = soundDurationMs(bytes);
+					audio?.playSound?.(bytes, { name: key });
+					return { getLengthMs: () => ms };
+				},
+				playSpeech: (path, config, interrupt) => {
+					if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
+					const key = upper(path);
+					const bytes = scheduler.getBytesSync(key, extToType("wav"));
+					if (!bytes) {
+						logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+						return 0;
+					}
+					const ms = soundDurationMs(bytes);
+					audio?.playSound?.(bytes, { name: key });
+					return ms;
+				},
+			},
+		},
+		time: timeStruct,
+		// ScreenFlags::Cutscene is bit 2 (ScreenFlags.h); & must bind after the shift.
+		inCutScene: () => ((coreGameControl?.getScreenFlags?.() ?? 0) & (1 << 2)) !== 0,
+		inDialog: () => coreGameControl?.inDialog?.() ?? false,
+	});
+
 	const displayScriptString = (target, strref, flags = 0) => {
 		if (typeof target === "number" && strref === undefined) {
 			emitString(`Experience: ${target}`, null);
@@ -1255,16 +1452,8 @@ export async function bootEngine({
 		}
 		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
 		scriptTextQueue = scriptTextQueue.then(async () => {
-			const text = await prefetchString(strref);
-			if (text && target?.overHead && flags & (DSF.HEAD | DSF.AREA)) {
-				target.overHead.setText(text, true, Boolean(flags & DSF.APPEND));
-				if (flags & DSF.AREA) target.overHead.fixPos(new Point(target.Pos));
-			}
-			emitString(text || `#${strref}`, target, {
-				overhead: Boolean(flags & DSF.HEAD),
-				area: Boolean(flags & DSF.AREA),
-				noName: Boolean(flags & DSF.NONAME),
-			});
+			await prefetchString(strref).catch(() => {});
+			displayStringCore(target, strref, flags, null, displayStringSvc());
 		});
 	};
 
@@ -1469,28 +1658,16 @@ export async function bootEngine({
 
 	// PlayDefaultSound(index) (Audio.cpp): defsound.2da column 0 at row `index`; '*' = none.
 	const playDefaultSoundIdx = (index) => {
+		if (audioPlaybackRef) return audioPlaybackRef.playDefaultSound(index) ?? null; // Playback.cpp:124–127
 		const ref = cache.peekTable("DEFSOUND")?.queryField(index, 0);
 		if (ref && ref !== "*") playSoundRes(ref);
 	};
 
-	// DisplayStringCoreVC (GSUtils.cpp:434–466): a verbal constant is the actor's strref when it has one,
-	// else the soundset WAV. Text goes through the string seam; the WAV through the audio seam. (TLK
-	// entries' attached sound is not exposed by the string cache — a documented gap.)
-	const displayStringCoreVC = (sender, vc, flags = 0) => {
-		if (!sender || sender.Type !== 0 /* ST_ACTOR */ || !sender.getCurrentArea?.()) return;
-		const strref = sender.getVerbalConstant?.(vc) ?? -1;
-		if (
-			strref === -1 ||
-			strref === 0xffffffff ||
-			sender.getStat?.(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE
-		) {
-			const soundRef = { ref: "" };
-			sender.getVerbalConstantSound?.(soundRef, vc, flags & 32 /* DS_RESOLVED (actor namespace) */);
-			if (soundRef.ref) playSoundRes(soundRef.ref);
-			return;
-		}
-		displayScriptString(sender, strref, flags & 2 ? DSF.HEAD : 0);
-	};
+	// DisplayStringCoreVC (GSUtils.cpp:434–466) — canonical GSUtils.js law; the
+	// verbal constant is the actor's strref when it has one, else the soundset
+	// WAV through the audio seam.
+	const displayStringCoreVC = (sender, vc, flags = 0) =>
+		displayStringCoreVC(sender, vc, flags, displayStringSvc());
 
 	// Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
 	// sets the speaker's wait to the audio length so voiced lines pause for the voice,
@@ -1939,6 +2116,139 @@ export async function bootEngine({
 		config: { GameType: gameType, Encoding: config.Encoding ?? "default" },
 		gamedata: gameData,
 	});
+	// Interface::InitAudio's channel-table step (Interface.cpp:1136–1140): boot's
+	// audio setup happens before GameData exists, so the sndchann read runs here
+	// (deviation recorded r1185 — same law, later tick).
+	if (!readSoundChannelsTable({ loadTable: (ref) => gameData.loadTable(ref, true), audioSettings }))
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+	audioSettings.setScreenSize({ width: config.Width ?? 0, height: config.Height ?? 0 }); // :1142
+	// Interface setup ReadResRefTable("defsound") (Interface.cpp:543–545): upstream
+	// throws; boot logs the failure loudly instead (headless harness tolerance —
+	// recorded deviation r1186).
+	if (!gameData.readResRefTable("defsound", gameData.defaultSounds))
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Cannot find defsound.2da."); // :544
+	// AudioPlayback (Interface.cpp:1145; Playback.cpp:57–59) over the defsound
+	// list (Interface.cpp:543 ReadResRefTable). SoundMgr decoding is a platform
+	// boundary, so the resource seam hands the driver raw bytes + header length.
+	const loadSoundResource = (ref) => {
+		const bytes = scheduler.getBytesSync(upper(ref), extToType("wav"));
+		if (!bytes) return null;
+		return { getLengthMs: () => soundDurationMs(bytes), bytes, name: ref };
+	};
+	audioPlaybackRef = new AudioPlayback(gameData.defaultSounds, {
+		loadSoundResource,
+		// Playback.cpp:118 core->GetGame()->CurrentArea — DI seam (rule 14).
+		// Game.currentArea is the area name string (Game.js:152,356).
+		currentAreaName: () => gameRef.game?.currentArea ?? "",
+	});
+	setAudioPlayback(audioPlaybackRef);
+	// SpatialMonitor (Interface.cpp:1146): occlusion tracking for spatial sounds;
+	// callers are Map.cpp:3080/:3113 and GameControl.cpp:1791 (seams below).
+	setAudioSpatialMonitor(new SpatialMonitor({ game: () => gameRef.game }));
+	// AmbientMgr (Interface.cpp:1144 store): the ARE main-ambient list plays on
+	// the schedule; the threaded Play loop runs as tick() per boot frame (deviation r1188).
+	const ambientMgr = new AmbientMgr({
+		game: () => gameRef.game,
+		loadSoundResource,
+		currentAreaName: () => gameRef.game?.currentArea ?? "",
+	});
+	setAmbientManager(ambientMgr);
+	// MusicLoop + MUSImporter (Interface.cpp:1109 holder, :1147–1148 loop store).
+	// Upstream's MusicLoop thread runs as tick() per boot frame (deviation r1190);
+	// playlist files and sound decode are platform seams (rule 14).
+	if (audioBackend) {
+		// Interface.cpp:1110–1119 — "Loading music list..." (songlist.2da col 1 for
+		// HAS_SONGLIST games, else the override music table col 0).
+		const musicOk = readMusicTable(
+			hf(GFFlags.HAS_SONGLIST) ? "songlist" : "music",
+			hf(GFFlags.HAS_SONGLIST) ? 1 : 0,
+			{ loadTable: (ref) => gameData.loadTable(ref, true) },
+		);
+		if (!musicOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Didn't find music list."); // :1117
+		const musicLoop = new MusicLoop();
+		setMusicLoop(musicLoop);
+		setMusicMgr(
+			new MUSImporter({
+				gamePath: config.GamePath ?? "",
+				services: {
+					musicLoop,
+					audioDriverName: config.AudioDriverName ?? "webaudio",
+					openPlaylist: (name) => {
+						const path = `music/${name}`;
+						try {
+							const file = filesystem.openSync(path);
+							const bytes = file.readSync(0, file.size);
+							const lines = new TextDecoder("latin1").decode(bytes).split("\n");
+							let i = 0;
+							return {
+								readLine: () => (i < lines.length ? lines[i++].replace(/\r$/, "") : null),
+							};
+						} catch (err) {
+							logTo(
+								logger,
+								LOG_LEVEL.ERROR,
+								"MUSImporter",
+								`open playlist ${path}: ${err?.message ?? err}`,
+							); // rule 12
+							return null;
+						}
+					},
+					getSound: (fName) => {
+						// music/<plName>/<file> — BG2EE ships .ogg, classic .wav/.acm
+						for (const ext of ["ogg", "mp3", "wav"]) {
+							const p = `music/${fName}.${ext}`;
+							if (!filesystem.existsSync?.(p)) continue;
+							const bytes = filesystem.openSync(p).readSync(0, filesystem.size);
+							const sound = {
+								ready: false, // platform deviation: async decode (MusicLoop.tick parks)
+								offset: 0,
+								sampleRate: 44100,
+								data: null,
+								getSampleRate: () => sound.sampleRate,
+								getLengthMs: () =>
+									sound.data ? Math.trunc(((sound.data.length / 2) * 1000) / sound.sampleRate) : 0,
+								readSamples: (dst, count) => {
+									if (!sound.data) return 0;
+									const frames = Math.min(
+										count,
+										Math.trunc((sound.data.length - sound.offset) / 2),
+									);
+									if (frames <= 0) return 0;
+									for (let i = 0; i < frames * 2; i++) {
+										dst[i] = Math.max(
+											-32768,
+											Math.min(32767, Math.trunc(sound.data[sound.offset + i] * 32768)),
+										);
+									}
+									sound.offset += frames * 2;
+									return frames;
+								},
+							};
+							audio
+								.decodeMusic?.(bytes)
+								.then((decoded) => {
+									sound.data = decoded.data;
+									sound.sampleRate = decoded.sampleRate;
+									sound.ready = true;
+								})
+								.catch(
+									(err) =>
+										logTo(
+											logger,
+											LOG_LEVEL.ERROR,
+											"MUSImporter",
+											`decode music ${p}: ${err?.message ?? err}`,
+										), // rule 12
+								);
+							return sound;
+						}
+						logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
+						return null;
+					},
+				},
+			}),
+		);
+	}
 	// core->ResolveRandomItem for Inventory's CreateItemCore calls (AddSlotItemRes, gold drops)
 	actorServices.resolveRandomItem = (itm) => gameData.resolveRandomItem(itm);
 	fxServices.gameData = gameData;
@@ -1984,6 +2294,13 @@ export async function bootEngine({
 	// the engine's displaymsg (DisplayMessage.cpp) for Actor-side feedback, replacing the
 	// three-method facade (getStringReference/DisplayConstantStringValue/… were missing)
 	actorServices.displaymsg = displaymsg;
+	// Interface.cpp:554 — the global displaymsg; canonical store for OverHeadMsg::Draw (:142–151)
+	setDisplayMessage(displaymsg);
+	// OverHeadMsg::Draw (OverHeadText.cpp:140–194) seams: the video driver,
+	// core->GetTextFont (Interface.cpp:1674–1677) and core->GetGameControl (:170).
+	actorServices.video = () => video;
+	actorServices.getTextFont = () => getTextFont();
+	actorServices.getGameControl = () => coreGameControl;
 	// GameData::ModifyColor names the color via displaymsg->GetColorName (GameData.cpp:1019–1022)
 	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
 	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
@@ -2158,7 +2475,7 @@ export async function bootEngine({
 			Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
 			return null;
 		}
-		return fn(...args);
+		return fn(...(args.length ? args : [dialogGuiSvc()]));
 	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
@@ -2246,6 +2563,10 @@ export async function bootEngine({
 			return dialogHandler;
 		},
 		puppetRef: { name: "PuppetMarker", opcode: -1 },
+		// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
+		updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),
+		// GameControl.cpp:1723 — core->GetAudioDrv()->SetListenerPosition(p + half)
+		setListenerPosition: (p) => audioBackend?.setListenerPosition?.(p),
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		generateActionDirect: (text, target) =>
 			script?.textCompiler.generateActionDirect(text, target) ?? null,
@@ -2280,6 +2601,7 @@ export async function bootEngine({
 		getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
 	});
 	viewAddAlias(coreGameControl, "GC", 0, true); // Interface.cpp:707
+	setGameControl(coreGameControl); // Interface::gamectrl canonical store (core->GetGameControl)
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
 	// Interface::vars canonical store (Interface.h; GetDictionary :2012–2015)
@@ -2287,6 +2609,13 @@ export async function bootEngine({
 	// InitializeVarsWithINI (Interface.cpp:2308–2377) seeds GemRB's defaults.ini;
 	// entries the host already set keep priority, exactly like GemRB.cfg (:2338).
 	initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] });
+	// Canonical GetString seams for engine-side callers without a seams argument
+	// (IESubtitles::SubtitleAtFrame, Interface.cpp:2187)
+	setGetStringSeams({
+		getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
+		dictionary,
+		hasFeature: hf,
+	});
 	let liveMouseScrollSpeed;
 	coreGameControl.DialogueFlags = 0; // the boot game starts unpaused
 	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
@@ -2582,6 +2911,23 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Map.cpp:230/:2749 — core->GetAmbientManager().RemoveAmbients
+					ambientMgr: getAmbientManager(),
+					// Map.cpp:2639 — core->GetMusicMgr() playlist law (:2644-2676)
+					musicMgr: getMusicMgr(),
+					// Interface.cpp:981-992 — musiclist lookups for PlayAreaSong
+					getMusicPlaylist: (idx) => getMusicPlaylist(idx),
+					disableMusicPlaylist: (idx) => disableMusicPlaylist(idx),
+					// Map.cpp:2239 — GameScript::TimeOfDay(0) (Triggers.cpp:3965–3978):
+					// DAY is hours 7–21; dusk/dawn/night count as night.
+					timeOfDay: () => {
+						const g = gameRef.game;
+						if (!g) return 0;
+						const hour = g.time?.getHour?.(g.gameTime) ?? 0;
+						return hour >= 7 && hour < 21 ? 1 : 0;
+					},
+					// Map.cpp:3080/:3113 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
+					updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),
 					// core->DitherSprites (Interface.h:696), set by Enable/DisableSpriteDither
 					get ditherSprites() {
 						return coreFlags.DitherSprites;
@@ -2592,6 +2938,10 @@ export async function bootEngine({
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:45)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
+					// OverHeadMsg::Draw seams for containers/doors/info-points (:140–194)
+					video: () => video,
+					getTextFont: () => getTextFont(),
+					getGameControl: () => coreGameControl,
 					// Map::HandleAutopauseForVisible's core->Autopause(AUTOPAUSE::ENEMY)
 					autopause: (flag, target) => autopauseImpl(flag, target),
 					// Highlightable::SetTrapDetected (Highlightable.cpp:262–266).
@@ -2694,6 +3044,9 @@ export async function bootEngine({
 					logger.message("Actions", "PlaySound({})", ref);
 					playSoundRes(ref);
 				},
+				// StartMusic (Actions.cpp:1884–1912 → ActionLinks.js:6781): the MUS
+				// playlist manager (core->GetMusicMgr(), Interface.cpp:1109).
+				switchPlayList: (name, hard) => getMusicMgr()?.switchPlayList?.(name, hard) ?? -1,
 				resolveSpeech,
 				getCurrentContainer,
 				setCurrentContainer,
@@ -3114,6 +3467,17 @@ export async function bootEngine({
 			getString: (strRef) => getString(strRef, 0),
 			dictionary: dialogDictionary,
 			updateActionBar: () => guiHooks.updateActionBar?.(),
+			// GemRB Python API fields used by GUICommonWindows.UpdateAnimation
+			// (GUICommonWindows.py:31–65; GUIScript.cpp GetEquippedQuickSlot
+			// :11004–1120, GetSlotItem, GetItem, LoadTable, SetPlayerStat).
+			gameGetSelectedPCSingle: () => game?.getSelectedPCSingle?.() ?? null,
+			getEquippedQuickSlot: (pc) => pc?.inventory?.getEquippedSlot?.() ?? 0,
+			getSlotItem: (pc, slot) => pc?.inventory?.getSlotItem?.(slot) ?? null,
+			getItem: (ref) => gameData.getItem(String(ref).toUpperCase(), true),
+			gameData,
+			getVar: (name) => Number(dictionary.get(name) ?? 0),
+			hasResource: (ref, type, silent) => gameData.exists(ref, type, !!silent),
+			setPlayerStat: (pc, stat, value) => pc?.setStat?.(stat, value),
 		};
 	}
 
@@ -3197,22 +3561,17 @@ export async function bootEngine({
 	if (script) script.runtime.timer = timer;
 
 	/**
-	 * Interface::Autopause (Interface.cpp:4076–4101): pause quietly when the "Auto Pause State"
-	 * bit for `flag` (AUTOPAUSE) is set, say why in red, and optionally center/select the target.
+	 * Interface::Autopause (Interface.cpp:4076–4101) — canonical law in
+	 * core/Interface.js; boot supplies the core-member seams (dictionary,
+	 * displaymsg, gamectrl, game) exactly as upstream reads them.
 	 */
 	function autopauseImpl(flag, target) {
-		const autopauseFlags = dictionary.get("Auto Pause State") ?? 0; // AUTOPAUSE::UNUSABLE
-		if (!(autopauseFlags & (1 << flag))) return false;
-		if (!setPauseImpl(true, { quiet: true })) return false;
-		displaymsg.displayConstantStringName(HCStrings.ApUnusable + flag, GUIColors.RED, target);
-		const centerOnAutoPause = dictionary.get("Auto Pause Center") ?? 0;
-		if (centerOnAutoPause && target) {
-			gameControl.moveViewportTo(target.Pos, true);
-			if (target.Type === ScriptableType.ST_ACTOR && target.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF) {
-				gameRef.game?.selectActor(target, true, SELECT_REPLACE);
-			}
-		}
-		return true;
+		return interfaceAutopause(flag, target, {
+			dictionary,
+			displaymsg,
+			getGameControl: () => coreGameControl,
+			game: gameRef.game,
+		});
 	}
 	actorServices.autopause = autopauseImpl;
 	if (script) script.runtime.autopause = autopauseImpl;
@@ -3447,6 +3806,12 @@ export async function bootEngine({
 			lastGameUpdate: frameState.lastGameUpdate,
 		});
 		if (advanced) frameState.lastGameUpdate = getMilliseconds();
+		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it
+		// from the frame loop instead (deviation r1188 — same Tick law).
+		getAmbientManager()?.tick(getMilliseconds());
+		// MusicLoop::Loop (MusicLoop.cpp:83–111) — threaded upstream; same
+		// frame-driven deviation (r1190), pacing kept inside tick().
+		getMusicLoop()?.tick(getMilliseconds());
 		// Port addition (specs/logging.md): the per-tick trace for the loop category.
 		// Guarded so a muted loop category costs one comparison per tick.
 		if (logger.isEnabled?.(LOG_LEVEL.DEBUG, "loop"))

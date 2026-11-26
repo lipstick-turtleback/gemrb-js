@@ -11,12 +11,14 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
+import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { SLOT } from "../Inventory.js";
-import { DiffMode, RESREF_SIZE, resRefEquals } from "../ie_types.js";
+import { DiffMode, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
@@ -26,7 +28,7 @@ import { Scriptable } from "../Scriptable/Scriptable.js";
 import { getSpellDistance as canonicalGetSpellDistance } from "../Spell.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { ACTION_DEFERRED } from "./ScriptFlags.js";
+import { ACTION_DEFERRED, DSF } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
@@ -823,3 +825,134 @@ export function getItemContainer(itemslot2, inventory, itemname, count, gameData
 	}
 	return false;
 }
+
+// DisplayStringCore / DisplayStringCoreVC (GSUtils.cpp:468–557, 434–466).
+// svc seams (the platform boundary stays outside): dictionary ("Subtitles"),
+// hasFeature, isVisible(pos), getStringBlock(strref) → {text, sound},
+// displaymsg, audio {settings, playback}, time {defaultTicksPerSec},
+// inCutScene(), inDialog().
+
+/** SFXChannel voice choice (:523–531): party slot, monster, or dialog. */
+function voiceChannel(sender, flags) {
+	if (!(flags & DSF.CONST)) return SFXChannel.DIALOG;
+	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+	if (!actor) return SFXChannel.DIALOG;
+	if (actor.InParty > 0) return SFXChannel.CHAR0 + actor.InParty - 1; // CharN derived (:527)
+	if (actor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return SFXChannel.MONSTER; // :529
+	return SFXChannel.DIALOG;
+}
+
+/** DisplayStringCore (GSUtils.cpp:468–557). */
+export function displayStringCore(sender, strref, flags = 0, soundpath = null, svc = {}) {
+	// :469 — nothing to show and nothing to hear
+	if (strref === ieStrRef.INVALID && !soundpath) return;
+	if (!sender) {
+		Log(LogLevel.ERROR, "GameScript", `displayStringCore: no sender for ${strref}`);
+		return;
+	}
+
+	// :472–479 — subtitles on: echo to the console unless the head text is
+	// off-screen (PST's Saradush spam guard)
+	const charactersubtitles = svc.dictionary?.get?.("Subtitles", 0) ?? 0;
+	let f = flags;
+	if (charactersubtitles && (!(f & DSF.HEAD) || svc.isVisible?.(sender.Pos))) {
+		f |= DSF.CONSOLE; // :478
+	}
+	// :481–487 — onscreen-text games (PST) never console-echo; an actor's
+	// string without subtitles is speech only, but area strings stay
+	if (
+		svc.hasFeature?.(GFFlags.ONSCREEN_TEXT) ||
+		(sender.Type === ScriptableType.ST_ACTOR && !charactersubtitles)
+	) {
+		f &= ~DSF.CONSOLE;
+	}
+
+	// :489–499 — the string block's own sound wins when none was given
+	let path = soundpath;
+	if (!path || path[0] === "\0") {
+		const sb = svc.getStringBlock?.(strref) ?? {
+			text: svc.getString?.(strref) ?? "",
+			sound: "",
+		};
+		if (sb.sound) path = sb.sound; // :492–495
+		if (sb.text) {
+			// :497–510 console limb (sound delayed: the length is needed first)
+			if (f & DSF.CONSOLE && svc.displaymsg) {
+				if (f & DSF.NONAME) {
+					svc.displaymsg.displayString?.(sb.text); // :503 DisplayString(text)
+				} else {
+					// :506–509 white, party colour for party speakers
+					const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+					const color = actor?.InParty ? GUIColors.MSGPARTY : GUIColors.MSG;
+					svc.displaymsg.displayStringNameRef?.(strref, color, sender, 0);
+				}
+			}
+			// :512–517 head / area limbs
+			if (f & (DSF.HEAD | DSF.AREA)) {
+				sender.overHead?.setText?.(sb.text, true, Boolean(f & DSF.APPEND));
+				if (f & DSF.AREA) sender.overHead?.fixPos?.(new Point(sender.Pos.x, sender.Pos.y));
+			}
+		}
+	}
+
+	// :521–556 audio limb
+	if (path && path[0] && !(f & DSF.SILENT)) {
+		const audio = svc.audio;
+		if (!audio?.playback) {
+			// marked port addition (rule 12): upstream plays through the audio plugin
+			Log(LogLevel.DEBUG, "GameScript", `displayStringCore: no audio playback for '${path}'`);
+			return;
+		}
+		const channel = voiceChannel(sender, f); // :522–531
+		const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+		let config = audio.settings?.configPresetEnvVoice?.(channel); // :533
+		// :535–538 spatial unless PC, cutscene or dialog
+		if (actor && !actor.InParty && !svc.inCutScene?.() && !svc.inDialog?.()) {
+			config = audio.settings?.configPresetSpatialVoice?.(channel, sender.Pos);
+		}
+		let length = 0; // :540–546
+		if (f & DSF.SPEECH) {
+			length = audio.playback.playSpeech?.(path, config, !(f & DSF.QUEUE)) ?? 0;
+		} else {
+			const handle = audio.playback.play?.(path, config);
+			length = handle?.getLengthMs?.() ?? 0;
+		}
+		const counter = Math.trunc(((svc.time?.defaultTicksPerSec ?? 15) * length) / 1000); // :547
+		if (actor && length > 0 && f & DSF.CIRCLE) actor.setAnimatedTalking?.(length); // :549–551
+		if (counter !== 0 && f & DSF.WAIT) sender.setWait?.(counter); // :553–555
+	}
+}
+
+/** DisplayStringCoreVC (GSUtils.cpp:434–466). */
+export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
+	// :436–439 nobody hears you in Limbo
+	if (!sender || !sender.getCurrentArea?.()) return;
+	Log(LogLevel.MESSAGE, "GameScript", `Displaying string on: ${sender.getScriptName?.() ?? ""}`); // :441
+
+	const f = flags | DSF.CONST; // :444
+	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+	if (!actor) {
+		// :446–449 verbal constants only exist on actors
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			`displayStringCoreVC: verbal constant on non-actor ${sender.Type}`,
+		);
+		return;
+	}
+
+	const strref = actor.getVerbalConstant?.(vc) ?? ieStrRef.INVALID;
+	// :453–465 no text (or an exported iwd soundset): play the soundset WAV instead
+	if (strref === ieStrRef.INVALID || actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) {
+		const soundRef = { ref: "" };
+		actor.getVerbalConstantSound?.(soundRef, vc, f & DSF.RESOLVED); // :458
+		let sound = soundRef.ref;
+		// :460–464 a PC's soundset lives in its own folder
+		const folder = actor.PCStats?.SoundFolder ?? "";
+		if (folder && folder[0]) sound = `${folder}${DELIMITER}${sound}`;
+		return displayStringCore(sender, strref, f, sound || null, svc);
+	}
+	displayStringCore(sender, strref, f, null, svc); // :465
+}
+
+const DELIMITER = "/"; // PathDelimiter (System/Paths.h), kept platform-neutral here

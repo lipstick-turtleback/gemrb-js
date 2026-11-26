@@ -205,3 +205,95 @@ file into a round-by-round log — that is `decisions.md`'s job.
   the undeclared identifier; fix by importing from the canonical home, never by
   redefining the constant locally. Rename reserved-word locals and say so in the
   comment (behavior unchanged).
+
+### 15. 2DA fixture alignment: row name ≠ column 0
+
+- **Symptom:** a `.mov` subtitle fixture keys frames by the row name and the
+  lookup returns strrefs as frames (or finds nothing); a `fonts.2da` fixture
+  registers the font NAME under the wrong key.
+- **Root cause:** upstream `QueryField(row, 0)` / `QueryFieldSigned(i, 0)` read
+  the FIRST VALUE, which aligns under the header's first column; the row name is
+  a separate namespace (`GetRowName`). Fixtures that put the frame number in the
+  row name only and start values at the strref invert the table.
+- **Prevention:** write fixture rows as `name value1 value2 …` with `value1`
+  matching the header's first column (real EE tables duplicate it), then assert
+  through the same accessors the port uses (`queryFieldSigned(i, 0)`,
+  `getColumnName(0)` — remember the engine store uppercases headers,
+  2DAImporter.js:97).
+
+- **Also covers the reverse TDZ direction:** importing Interface.js FROM a module
+  in the Scriptable class graph (OverHeadText, Highlightable …) breaks class
+  initialization just like importing a graph module INTO Interface — the cycle
+  resolves classes mid-evaluation (`Cannot access 'Scriptable' before
+initialization`, mass failures across the suite). For engine-side globals
+  (`core->GetGameControl()`, `displaymsg`, `GetTextFont`) read at runtime, inject
+  them as services seams wired by boot, never as a static import from Interface.js
+  inside the graph.
+
+### 16. Stub seams must honour the real contract, and one-shot timers linger in the deque
+
+- **Symptom:** a test stub font made `TextArea.trimHistory` silently delete
+  nothing (layout produced lines with `end: NaN`); a fired one-shot timer still
+  counted in `timerCount()` after its handler ran, so "timer retired" asserts
+  failed.
+- **Root cause:** `Font::StringSize(text, metrics)` mutates `metrics.numChars`
+  (`GUI/TextSystem/Font.js`) and returns the size; a stub returning only `{w,h}`
+  leaves `numChars` undefined and the layout produces garbage rows. `Interface::SetTimer`
+  keeps timers in the deque; `updateTimers` prunes an invalidated timer only on
+  the _next_ sweep, so a fired one-shot is still counted until then.
+- **Prevention:** stubs must implement the full contract (mutate the metrics
+  object), never a convenience subset; assert timer lifecycle through the
+  timer's own `valid` flag plus a second `updateTimers` sweep, not a raw deque
+  count immediately after firing.
+
+## Lesson 17 — core-> globals have exactly one canonical home each; grep the export before wiring (r1186–r1187)
+
+- **Error class:** a ported class reaches for `core->GetGame()` (or another
+  upstream global) and imports a name that `Interface.js` does not export
+  (`getGame`) — every test importing that module dies with a SyntaxError, and
+  boot collapses. There is no engine-wide `Game` global; the game object is
+  injected through DI seams (boot's `gameRef`, `services.game`).
+- **Prevention:** before importing from `Interface.js`, grep its actual
+  exports (`grep -n "export function <name>" core/Interface.js`). Upstream
+  globals fall into three buckets: canonical store (import it), host-injected
+  service seam (`services.x` — record the deviation), or not modelled at all.
+  Class-level ports of `core->GetGame()` consumers take a `services` seam,
+  never a fabricated global. Also: private fields are `this.#method()` — a
+  plain `this.method()` call is a TypeError at the first real invocation, so
+  every new class needs at least one test that exercises the happy path, not
+  just the guards.
+
+## Lesson 18 — port the upstream token walk literally, and pin the surprising cases (r1190)
+
+- **Error class:** a parser ported from memory of the _intent_ instead of the
+  literal character walk (`fillVar` advancing the pointer, `SKIP_BLANKS`, the
+  token-skip before `PLEnd`) produced plausible but wrong fields (`PLLoop` vs
+  `PLEnd`, `@` treated as a separator). Tests written from the same intent then
+  "confirmed" the wrong law.
+- **Prevention:** translate the pointer mutations line by line and cite them;
+  when a test expectation disagrees with the trace, re-read the upstream lines
+  before editing either side. Fixed-size slots (`MUSString`) truncate — assert
+  the truncated value, not the input. Case-sensitive upstream branches
+  (`BeginsWith("mx0000")`) are law: BG2 playlists use uppercase names and fall
+  to the BG2 mangling branch; lowercase prefixes are the IWD branch.
+
+## Lesson 19 — similar upstream functions are not interchangeable; cite the exact one (r1191)
+
+- **Error class:** a seam wired to the "obvious" engine helper (`Game::isDay`,
+  hours 6–20) where the call site actually uses `GameScript::TimeOfDay(0)`
+  (Triggers.cpp:3965–3978: DAY = 7–21) — a one-hour-off law, invisible in most
+  tests, wrong at dusk/dawn.
+- **Prevention:** when a port cites `core->X(...)` at a call site, port _that_
+  function's law into the seam, not a nearby helper that "means the same".
+  Record which function the seam stands for in the comment.
+
+## Lesson 20 — host stand-ins crash only in the browser; migrate whole seams, not methods (r1192)
+
+- **Error class:** the interim host video adapter lacked `Video::BlitSpriteRegion`
+  (`Video.h:153`), so engine `Font::DrawGlyph` threw at the first glyph blit —
+  the unit suite stayed green because no test runs the browser path.
+- **Prevention:** when an engine class gains a Video/audio/filesystem method
+  contract, the live host must use the faithful platform driver (here:
+  `canvas-video`'s engine `Video`) rather than patching the old adapter method
+  by method. After the swap, delete the retired adapter from the host imports;
+  its module may remain only while its own legacy tests pin it.

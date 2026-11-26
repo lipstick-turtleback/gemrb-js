@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 import { BitOp, GFFlags } from "../globals.js";
-import { EventFlags } from "../Interface.js";
+import { EventFlags, getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
@@ -23,6 +23,7 @@ import {
 	eventMaskFromType,
 	fingerDown,
 	GEM_KEY,
+	GEM_MOD,
 	mouseDown,
 } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
@@ -116,6 +117,13 @@ export class WindowManager {
 	 * (WindowManager.h:76): the host attaches the instance it dispatches through. */
 	setEventMgr(events) {
 		this.events = events;
+		// WindowManager.cpp:49–51: Ctrl-F and the grab pseudo-key reach HotKey.
+		// Port deviation: upstream registers in the ctor (it owns the EventMgr);
+		// this host-supplied manager registers on attach.
+		if (events?.registerHotKeyCallback) {
+			events.registerHotKeyCallback((ev) => this.hotKey(ev), 0x66 /* 'f' */, GEM_MOD.CTRL);
+			events.registerHotKeyCallback((ev) => this.hotKey(ev), GEM_KEY.GRAB, 0);
+		}
 	}
 
 	/** SetGUIFactory (WindowManager.h) — bind the CHU importer (GUIFactory). */
@@ -827,6 +835,46 @@ export class WindowManager {
 		const doomed = this.closedWindows;
 		this.closedWindows = [];
 		for (const win of doomed) win.manager = null;
+	}
+
+	/** CloseAllWindows (WindowManager.cpp:304–310): force every window to close
+	 * and delete itself. The upstream assert(windows.empty()) becomes a logged
+	 * refusal (rule 12) — a surviving window means a Close callback kept it. */
+	closeAllWindows() {
+		for (const win of [...this.windows]) {
+			win.setFlags(WindowFlags.DestroyOnClose, BitOp.OR); // :306 force delete
+			win.close(); // :307
+		}
+		if (this.windows.length) {
+			Log(
+				LogLevel.ERROR,
+				"WindowManager",
+				`CloseAllWindows: ${this.windows.length} window(s) survived (:309)`,
+			);
+		}
+	}
+
+	/** HotKey (WindowManager.cpp:313–329): Ctrl-F toggles fullscreen (the
+	 * dictionary mirrors the mode), the grab pseudo-key toggles input grab.
+	 * Only a fresh key-down counts (:314). video seam: toggleFullscreenMode /
+	 * toggleGrabInput on services. */
+	hotKey(event) {
+		if (event.type !== EventType.KeyDown || event.repeats !== 1) return false; // :314
+		const vars = getDictionary();
+		switch (event.keycode) {
+			case 0x66 /* 'f' */:
+				{
+					this.services.toggleFullscreenMode?.(); // :318
+					const fullscreen = vars?.get?.("Full Screen", 0) ?? 0; // :319
+					vars?.set?.("Full Screen", fullscreen ? 0 : 1); // :320
+					return true; // :321
+				}
+			case GEM_KEY.GRAB:
+				this.services.toggleGrabInput?.(); // :323
+				return true; // :324
+			default:
+				return false; // :326
+		}
 	}
 
 	/** MarkAllDirty (WindowManager.cpp). */

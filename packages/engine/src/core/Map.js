@@ -356,6 +356,26 @@ export class AreaMap extends Scriptable {
 		return this.actors.includes(actor);
 	}
 
+	/** DeleteActor (Map.cpp:1773–1795): stop, demote a PC to NPC, clear the
+	 * search-map footprint, drop the area reference and the object stencil.
+	 * Upstream frees the actor unless a store still holds it; JS relies on GC,
+	 * so only the store-held case differs (no dead reference on save). */
+	deleteActor(idx) {
+		const actor = this.actors[idx];
+		if (actor) {
+			const game = this.game ?? this.services.game;
+			actor.stop(); // :1777 just in case
+			// game->LeaveParty(actor): a PC is demoted to NPC (:1778–1780)
+			(this.services.leaveParty ?? ((a, g) => g?.leaveParty(a)))(actor, game);
+			this.clearSearchMapFor(actor); // :1782 frees the feet-circle slot
+			actor.setMap(null); // :1784 remove the area reference
+			actor.AreaName = ""; // :1785 ResRef::Reset
+			this.objectStencils.delete(actor); // :1786
+			// :1788–1790: a store-held actor must survive for the save (JS: GC)
+		}
+		this.actors.splice(idx, 1); // :1793 remove from the area's list
+	}
+
 	/** CountSummons (Map.cpp:260–272). */
 	countSummons(flags, sex) {
 		let count = 0;
@@ -806,7 +826,7 @@ export class AreaMap extends Scriptable {
 			const actor = this.actors[index];
 			// CheckOnDeath finalization is injected pending the Actor death port.
 			if (actor.getInternalFlag() & IF.CLEANUP || this.services.checkOnDeath?.(actor, game)) {
-				this.#deleteActor(index, game);
+				this.deleteActor(index);
 				continue;
 			}
 			const priority = this.#setPriority(actor, game);
@@ -839,16 +859,6 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** DeleteActor (Map.cpp:1773–1795). Roster demotion and spatial cleanup use services. */
-	#deleteActor(index, game) {
-		const actor = this.actors[index];
-		actor.stop();
-		// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1779)
-		(this.services.leaveParty ?? ((a, g) => g?.leaveParty(a)))(actor, game);
-		this.clearSearchMapFor(actor);
-		actor.setMap(null);
-		actor.AreaName = "";
-		this.actors.splice(index, 1);
-	}
 
 	/** Movement phase (Map.cpp:530–563). WalkTo, DoStep, and effect application are separate ports. */
 	#updateMovement(actor, time, game, control) {
@@ -1761,8 +1771,8 @@ export class AreaMap extends Scriptable {
 		return itemcount;
 	}
 
-	// DeleteActor is ported as the private #deleteActor above (private upstream);
-	// the round-650 public duplicate stub was removed (r659).
+	// DeleteActor lives as the public method near HasActor (Map.cpp:1773–1795,
+	// canonical r1182); the round-650 duplicate stub was removed (r659).
 
 	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
 	displayTrackString(target) {
@@ -2242,20 +2252,16 @@ export class AreaMap extends Scriptable {
 		vd.popDrawingBuffer();
 	}
 
-	/** DrawOverheadText (Map.cpp:1183–1200), projected by the host's text layer. */
-	drawOverheadText(render) {
-		if (!render) {
-			this.services.drawOverheadText?.(this);
-			return;
-		}
+	/** DrawOverheadText (Map.cpp:1183–1201) — engine-side, painted by OverHeadText. */
+	drawOverheadText() {
 		const tileMap = this.tileMap;
 		for (const owner of [
-			...(tileMap?.getInfoPoints() ?? []),
-			...(tileMap?.getContainers() ?? []),
-			...(tileMap?.getDoors() ?? []),
-			...this.actors.toReversed(),
+			...(tileMap?.getInfoPoints?.() ?? []),
+			...(tileMap?.getContainers?.() ?? []),
+			...(tileMap?.getDoors?.() ?? []),
+			...this.actors.toReversed(), // :1197–1199 count-- walks in reverse
 		]) {
-			owner.overHead?.draw((msg, _height, _pos, _type, anchor) => render(owner, msg, anchor));
+			owner.overHead?.draw();
 		}
 	}
 
@@ -2689,7 +2695,7 @@ export class AreaMap extends Scriptable {
 				if (ac.Modified[IE.IE_MC_FLAGS] & IE.MC_KEEP_CORPSE) continue;
 				if ((ac.Timers?.removalTime ?? 0) > (this.services.game?.gameTime ?? 0)) continue;
 				if (ac.persistent?.()) continue; // don't delete persistent actors
-				this.#deleteActor(i, this.services.game);
+				this.deleteActor(i);
 			}
 		}
 		// 2. remove any non critical items

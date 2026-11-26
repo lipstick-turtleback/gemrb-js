@@ -25,6 +25,33 @@ export {
 	areaAnimStartFrame,
 } from "./core/AreaAnimation.js";
 export {
+	Ambient,
+	IE_AMBI_ENABLED,
+	IE_AMBI_LOOPING,
+	IE_AMBI_MAIN,
+	IE_AMBI_NOSAVE,
+	IE_AMBI_RANDOM,
+} from "./core/Audio/Ambient.js";
+export { AmbientMgr } from "./core/Audio/AmbientMgr.js";
+export {
+	AudioBackend,
+	AudioBufferFormat,
+	SoundBufferHandle,
+	SoundSourceHandle,
+	SoundStreamSourceHandle,
+	STREAM_QUEUE_MIN_SIZE,
+} from "./core/Audio/AudioBackend.js";
+// Audio mixer channels + playback presets (core/Audio/AudioSettings.{h,cpp}).
+export {
+	AudioPreset,
+	AudioSettings,
+	getChannelByName,
+	SFXChannel,
+} from "./core/Audio/AudioSettings.js";
+export { AudioPlayback, PlaybackHandle } from "./core/Audio/Playback.js";
+export { AudioPlaybackConfig, AudioPoint } from "./core/Audio/PlaybackConfig.js";
+export { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
+export {
 	AV_TYPE,
 	avatarStance,
 	avatarTablesFromUnhardcoded,
@@ -303,12 +330,14 @@ export {
 	varHasContext,
 } from "./core/IniSpawn.js";
 export {
+	AUTOPAUSE,
 	applyEffect,
 	applyEffectQueue,
 	applyEffectQueueAt,
 	applySpell,
 	applySpellPoint,
 	askAndExit,
+	autopause,
 	ControlStatus,
 	canUseItemType,
 	checkItemType,
@@ -338,11 +367,13 @@ export {
 	getCutSceneRunner,
 	getDeathVarFormat,
 	getDictionary,
+	getDisplayMessage,
 	getDraggedItem,
 	getEffect,
 	getFirstSelectedActor,
 	getFirstSelectedPC,
 	getFogRenderer,
+	getGameControl,
 	getGlobalScript,
 	getGroundCircle,
 	getGuiScriptEngine,
@@ -398,22 +429,28 @@ export {
 	resetDictionaries,
 	resetLists,
 	roll,
+	STAT_CON,
+	STAT_INT,
 	sanitizeItem,
 	savedExtension,
 	setAmbientManager,
 	setAudioDriver,
 	setAudioPlayback,
 	setAudioSettings,
+	setAudioSpatialMonitor,
 	setConfig,
 	setCurrentContainer,
 	setCurrentStore,
 	setCutSceneMode,
 	setCutSceneRunner,
 	setDeathVarFormatFromFeature,
+	setDisplayMessage,
 	setFeature,
 	setFeedbackLevel,
 	setFogRenderer,
+	setGameControl,
 	setGameFeatures,
+	setGetStringSeams,
 	setGlobalScript,
 	setGroundCircle,
 	setGuiScriptEngine,

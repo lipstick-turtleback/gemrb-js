@@ -538,3 +538,31 @@ test("the save overlay logs captured changes, publication and refused writes", a
 	assert.equal(await saved.commitNow(() => 3), 3);
 	assert.equal(lines.at(-1).message, "Engine save returned 3; nothing published");
 });
+
+test("slot deletes outside a draft are allowed for save paths (DeleteSaveGame)", async () => {
+	const lines = [];
+	const saved = new SaveFilesystem(game(), {
+		root: async () => fakeDir(),
+		log: (level, message, data) => lines.push({ level, message, data }),
+	});
+	await saved.prepareSync();
+	await saved.commitNow(() => {
+		saved.makeDirectorySync("save/000000007-A");
+		saved.writeFileSync("save/000000007-A/BALDUR.gam", new Uint8Array(1));
+		return 0;
+	});
+	assert.ok(saved.isDirectorySync("save/000000007-A"));
+
+	// no draft: DeleteSaveGame's DelTree + RemoveDirectory must still work
+	assert.equal(saved.unlinkSync("save/000000007-A/BALDUR.gam"), true);
+	assert.equal(saved.existsSync("save/000000007-A/BALDUR.gam"), false);
+	assert.equal(saved.removeDirectorySync("save/000000007-A"), true);
+	assert.equal(saved.isDirectorySync("save/000000007-A"), false);
+	await saved.whenIdle(); // the queued manifest publish
+	assert.equal(await saved.refresh().then(() => saved.isDirectorySync("save/000000007-A")), false);
+	assert.ok(!lines.some((line) => line.message.startsWith("unlink refused")));
+
+	// writes and deletes outside the save tree stay refused
+	assert.equal(saved.unlinkSync("data/anything.txt"), false);
+	assert.equal(lines.at(-1).message, "unlink refused: data/anything.txt");
+});

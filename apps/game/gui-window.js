@@ -233,6 +233,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// WindowManager.cpp:37 tooltip(core->CreateTooltip()) — Interface builds it
 		// from the TooltipFont/TooltipBack config and the GUIColors (r1020).
 		createTooltip: () => eng.createTooltip?.() ?? null,
+		// WindowManager::HotKey (WindowManager.cpp:318,323) — the video driver owns
+		// the fullscreen and input-grab toggles (Video.js:270,308).
+		toggleFullscreenMode: () => eng.video?.toggleFullscreenMode?.() ?? false,
+		toggleGrabInput: () => eng.video?.toggleGrabInput?.() ?? false,
 	});
 	const events = new EventMgr({
 		windowManager: manager,

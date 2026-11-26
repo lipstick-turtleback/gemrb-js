@@ -6,12 +6,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getDictionary, loadFonts, playMovie, resetDictionaries, setFontConfigResRefs } from "../src/core/Interface.js";
+import {
+	getDictionary,
+	loadFonts,
+	playMovie,
+	resetDictionaries,
+	setFontConfigResRefs,
+} from "../src/core/Interface.js";
 import { Table } from "../src/core/Table.js";
 
 // a registered MovieFont — PlayMovie needs GetFont(MovieFontResRef) non-null (:2195–2196)
 loadFonts({
-	loadTable: () => new Table("2DA V1.0\n0\nRESREF FONT_NAME\nMOVIEFONT BAMFONT"),
+	loadTable: () => new Table("2DA V1.0\n0\nRESREF FONT_NAME\nKEY MOVIEFONT BAMFONT"),
 	resolveFont: () => ({ print: () => {} }),
 });
 setFontConfigResRefs({ movieFont: "MOVIEFONT" });
@@ -109,9 +115,14 @@ test("a live cutscene is restored, not reset (:2231–2234)", () => {
 });
 
 test("IESubtitles picks the frame's string, skipping palette rows (:2162–2191)", () => {
-	// digits-only rows become frame keys; "red"/"blue"/"green" rows are skipped
-	const sttable = new Table("2DA V1.0\n0\nFrame String\n0 100\n3 200\nred 0\nblue 0\ngreen 0");
+	// digits-only rows become frame keys; "red"/"blue"/"green" rows are skipped.
+	// Upstream reads the frame from column 0 = the first VALUE (QueryFieldSigned(i,0),
+	// :2166), so the row name duplicates the frame number like real .mov tables.
+	const sttable = new Table(
+		"2DA V1.0\n0\nFrame String\n0 0 100\n3 3 200\nred 0 0\nblue 0 0\ngreen 0 0",
+	);
 	const { seams, player } = baseSeams({ tables: { MVE04: sttable } });
+	playMovie("MVE04", seams); // installs the subtitle set (:2202–2205)
 	const subs = player.subs;
 	assert.ok(subs, "subtitle set installed (:2202–2205)");
 	// the frame-2 lookup advances to key 3 and caches the previous key's string

@@ -413,6 +413,14 @@ export function createCanvasVideo(canvas, opts = {}) {
 		getMilliseconds,
 		getVirtualRefreshCap: () => 0,
 		getDisplayRefreshRate: () => refreshRate,
+		/** PollEvents (SDLVideo.cpp:502–528): SDL pumps its event queue. Browser
+		 * events arrive through the host's DOM listeners — nothing to pump.
+		 * Platform-boundary deviation (decisions.md r1193). */
+		pollEvents: () => 0,
+		/** Wait (Video.cpp:194–203): SDL_Delay for frame pacing. The host drives
+		 * frames from requestAnimationFrame at 60 Hz, so an engine-side sleep
+		 * would only block the UI thread. Deviation recorded with r1193. */
+		wait: (_ms) => {},
 
 		/** BlitSpriteNativeClipped (SDL20Video.cpp:380–441). */
 		blitSpriteNativeClipped(spr, src, dst, flags, tint) {

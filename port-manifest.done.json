@@ -135,128 +135,194 @@
 			"functions": 3,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Variance getters ported r1188 (:13-40): gain/interval capped at half base, pitch base 100 uncapped.",
+			"portPercent": 100
 		},
 		"core/Audio/Ambient.h": {
 			"loc": 65,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Flag vocabulary (:13-18), fields, getters, operator== ported r1188.",
+			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.cpp": {
 			"loc": 346,
 			"functions": 20,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Full law ported r1188: AmbientSource.Tick (:197-287), GetBuffer (:289-310), Enqueue (:312-323), IsHeard (:327), HardStop (:330-336), SetVolume (:341), manager (:32-193). Play thread → boot-frame tick (deviation).",
+			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.h": {
 			"loc": 98,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Members ported r1188 (bufferCache 60 :87).",
+			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.cpp": {
 			"loc": 12,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-backend.test.js"
+			],
+			"notes": "Header-only plugin contract; ported with AudioBackend.js r1189.",
+			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.h": {
 			"loc": 100,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-backend.test.js"
+			],
+			"notes": "Full contract ported r1189: buffer format (:17-31), source/stream handles (:33-74), backend defaults (:83,:93), StreamMode (:78-79). Abstract members throw in JS.",
+			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.cpp": {
 			"loc": 237,
 			"functions": 19,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"notes": "Class fully ported r1185: channel enum map (cpp:11-37), GetChannelByName (:39-47), UpdateChannel clamp (:54-65), heights (:67-74), volumes (:76-88), music/ambient (:90-98), EFX (:100-103), all 10 ConfigPreset* (:105-234) incl. integer-trunc divisions and the orientation→direction rotation (:139-144). DI deviation: dictionary via ctor seam instead of core->GetDictionary (rule 14). Boot wires setAudioSettings + the sndchann read (Interface.cpp:1136-1142).",
+			"tests": [
+				"packages/engine/test/audio-settings.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.h": {
 			"loc": 86,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-settings.test.js"
+			],
+			"notes": "SFXChannel full enum incl. count (:14-42), AudioPreset (:44-50), fields channels/screenSize defaults (h:74-75) ported r1185.",
+			"portPercent": 100
 		},
 		"core/Audio/BufferCache.h": {
 			"loc": 37,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-playback.test.js",
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Canonical home BufferCache.js r1188: entry + LRU with BufferInUse protection; recency via Map touch (JS deviation).",
+			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.cpp": {
 			"loc": 140,
 			"functions": 7,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"notes": "Full law ported r1190: Load format/buffer (:36-54), ramp (:98-101), PlayNext on exhaustion (:103-107), FillBuffers (:113-137). Thread → frame tick (deviation).",
+			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.h": {
 			"loc": 51,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"notes": "Members ported r1190.",
+			"portPercent": 100
 		},
 		"core/Audio/Playback.cpp": {
 			"loc": 223,
 			"functions": 16,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-playback.test.js",
+				"packages/engine/test/audio-spatial-monitor.test.js"
+			],
+			"notes": "AudioPlayback fully ported r1186: PlaybackHandle (:12-55), preset dispatch (:61-92), core Play (:94-122), PlayDefaultSound (:124-152), PlaySpeech (:154-178), StopSpeech (:180-186), GetBuffer (:188-209), Housekeeping (:211-220). Driver = AudioBackend seam; silent early-returns logged (rule 12). Spatial registration (:116-119) wired to SpatialMonitor r1187.",
+			"portPercent": 100
 		},
 		"core/Audio/Playback.h": {
 			"loc": 67,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-playback.test.js"
+			],
+			"notes": "PlaybackHandle + AudioPlayback members ported r1186 (bufferCache capacity 40 :54, speech :57, activeSources :56).",
+			"portPercent": 100
 		},
 		"core/Audio/PlaybackConfig.h": {
 			"loc": 52,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-settings.test.js"
+			],
+			"notes": "AudioPoint + AudioPlaybackConfig structs ported r1185 with upstream defaults (h:19-47).",
+			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.cpp": {
 			"loc": 106,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-spatial-monitor.test.js"
+			],
+			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3080/3113, GameControl.cpp:1791).",
+			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.h": {
 			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-spatial-monitor.test.js"
+			],
+			"notes": "Members ported r1187 (active :27, monitoredHandles :28).",
+			"portPercent": 100
 		},
 		"core/Bitmap.h": {
 			"loc": 141,
@@ -1193,7 +1259,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks.",
+			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. · r1191: RenderText uses VideoDriver->GetScreenClip() (:254) via the engine Video method (browser crash fixed).",
 			"tests": [
 				"packages/engine/test/font-core.test.js",
 				"packages/engine/test/font-render.test.js",
@@ -1326,7 +1392,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus. · r1019: Window::SetPosition anchor law (cpp:262–280): Hmid/Vmid ORed pairs checked first (screen/2 − w/2 int halves), else Right/Bottom flush to the screen edge the WindowManager reports; LoadWindow's SetPosition call anchors OptionsWin left and PortraitWin right on the canvas HUD. · r1020: hoverView (Window.h) tracked in DispatchMouseMotion with leave/enter around the move (:361–386); Window::TooltipText delegates to hoverView (:226–231); OnMouseLeave clears the hover (:668–671); SubviewRemoved hands the hover to the former parent when the removed subtree owned it (:104–108). · r1022: window back buffers (cpp:130–179) — RecreateBuffer sizes a DISPLAY/DISPLAY_ALPHA buffer to the frame on WillDraw, SetOrigin puts it at the screen origin, drawWithoutComposition pops and hands the buffer to the manager composite (modal path), drawAfterSubviews darkens a disabled window buffer-local. · r1023: IsReceivingEvents override (Window.cpp:257–260) keeps an IgnoreEvents window receiving mouse events while View::HandleEvent superview checks resolve through it; DispatchMouseDown skips Focus() for event-ignoring windows. · r1024: DispatchEvent routes TextInput to the focused view before the receiving-events gate (cpp:489–491); TrySetFocus fires DidUnFocus/DidFocus around the switch (cpp:293–314). · r1025: RedrawControls (cpp:284–291) offers a changed variable to every control's UpdateStateForVar. · r1039: Close (cpp:27–46) — Closed handler only while aliased; DestroyOnClose clears refs then CloseWindow, else OrderBack + hide; drops trackingView/hoverView. FocusLost/FocusGained (cpp:54–66) fire window handlers with this; HasFocus/Focus (cpp:68–71,212–219). TrySetFocus (cpp:293–314) keeps only DidUnFocus/DidFocus at control-focus level. · r1054: DispatchMouseUp re-ported to Window.cpp:404–419 — the release goes to trackingView when it is the target or TracksMouseDown, ELSE to the target under the cursor, and drag/trackingView are cleared only after the dispatch (the port dispatched to the tracking view only, swallowing a release that arrived with no press); DispatchEvent's disabled-target absorb (Window.cpp:585–588) also covers the release. Deviation recorded: the port's cancel guard (cancelPointerTracking — upstream has no CancelTracking/OnMouseCancel) runs first, so a control disabled or hidden mid-drag is reset rather than absorbing the release. · r1055: drag half re-ported to the upstream order — DispatchMouseMotion carries the live operation into the MouseLeave/MouseEnter pair and creates it only while the tracked view is still the hovered one and past mouseDragRadius (:350–384; EventMgr.h:249–250); DispatchMouseUp accepts a drop before anything else (dropView + CompleteDragOperation) and, when the drop is refused and the tracked view neither is the target nor TracksMouseDown, dispatches NOTHING and only clears drag/trackingView (:400–420); DispatchTouchUp tests AcceptsDragOperation before the source test — the reverse of the mouse path — a multi-finger release ignores the drag, and touch never creates one (:434–451); Cursor prefers the operation's cursor (:231–242); SubviewRemoved ends a drag whose tracked subtree left the tree, exactly once (:93–112). · r1056: DispatchEvent's GEM_MB_MENU arm ported (Window.cpp:579–592) — a right-press that hits nothing retargets to the window itself and one that hits a disabled control is absorbed, and BOTH call Interface::ResetActionBar through the host seam `services.resetActionBar` (boot zeroes ActionLevel + raises EF_ACTION, Interface.h:723–727); the action button never resets. A target-less press now runs the whole DispatchMouseDown tail on the window (Window.cpp:388–401: raise, TrySetFocus(this), trackingView = this, dragOrigin). Pinned by packages/engine/test/gui-actionbar-reset.test.js. · r1063: OnKeyPress restores the upstream IgnoreEvents guard (cpp:673–678) before Escape, ScrollView key handling and the event proxy; an event-ignoring authored window can no longer close itself or leak keys through its proxy. Pinned by packages/engine/test/gui-control-window.test.js.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus. · r1019: Window::SetPosition anchor law (cpp:262–280): Hmid/Vmid ORed pairs checked first (screen/2 − w/2 int halves), else Right/Bottom flush to the screen edge the WindowManager reports; LoadWindow's SetPosition call anchors OptionsWin left and PortraitWin right on the canvas HUD. · r1020: hoverView (Window.h) tracked in DispatchMouseMotion with leave/enter around the move (:361–386); Window::TooltipText delegates to hoverView (:226–231); OnMouseLeave clears the hover (:668–671); SubviewRemoved hands the hover to the former parent when the removed subtree owned it (:104–108). · r1022: window back buffers (cpp:130–179) — RecreateBuffer sizes a DISPLAY/DISPLAY_ALPHA buffer to the frame on WillDraw, SetOrigin puts it at the screen origin, drawWithoutComposition pops and hands the buffer to the manager composite (modal path), drawAfterSubviews darkens a disabled window buffer-local. · r1023: IsReceivingEvents override (Window.cpp:257–260) keeps an IgnoreEvents window receiving mouse events while View::HandleEvent superview checks resolve through it; DispatchMouseDown skips Focus() for event-ignoring windows. · r1024: DispatchEvent routes TextInput to the focused view before the receiving-events gate (cpp:489–491); TrySetFocus fires DidUnFocus/DidFocus around the switch (cpp:293–314). · r1025: RedrawControls (cpp:284–291) offers a changed variable to every control's UpdateStateForVar. · r1039: Close (cpp:27–46) — Closed handler only while aliased; DestroyOnClose clears refs then CloseWindow, else OrderBack + hide; drops trackingView/hoverView. FocusLost/FocusGained (cpp:54–66) fire window handlers with this; HasFocus/Focus (cpp:68–71,212–219). TrySetFocus (cpp:293–314) keeps only DidUnFocus/DidFocus at control-focus level. · r1054: DispatchMouseUp re-ported to Window.cpp:404–419 — the release goes to trackingView when it is the target or TracksMouseDown, ELSE to the target under the cursor, and drag/trackingView are cleared only after the dispatch (the port dispatched to the tracking view only, swallowing a release that arrived with no press); DispatchEvent's disabled-target absorb (Window.cpp:585–588) also covers the release. Deviation recorded: the port's cancel guard (cancelPointerTracking — upstream has no CancelTracking/OnMouseCancel) runs first, so a control disabled or hidden mid-drag is reset rather than absorbing the release. · r1055: drag half re-ported to the upstream order — DispatchMouseMotion carries the live operation into the MouseLeave/MouseEnter pair and creates it only while the tracked view is still the hovered one and past mouseDragRadius (:350–384; EventMgr.h:249–250); DispatchMouseUp accepts a drop before anything else (dropView + CompleteDragOperation) and, when the drop is refused and the tracked view neither is the target nor TracksMouseDown, dispatches NOTHING and only clears drag/trackingView (:400–420); DispatchTouchUp tests AcceptsDragOperation before the source test — the reverse of the mouse path — a multi-finger release ignores the drag, and touch never creates one (:434–451); Cursor prefers the operation's cursor (:231–242); SubviewRemoved ends a drag whose tracked subtree left the tree, exactly once (:93–112). · r1056: DispatchEvent's GEM_MB_MENU arm ported (Window.cpp:579–592) — a right-press that hits nothing retargets to the window itself and one that hits a disabled control is absorbed, and BOTH call Interface::ResetActionBar through the host seam `services.resetActionBar` (boot zeroes ActionLevel + raises EF_ACTION, Interface.h:723–727); the action button never resets. A target-less press now runs the whole DispatchMouseDown tail on the window (Window.cpp:388–401: raise, TrySetFocus(this), trackingView = this, dragOrigin). Pinned by packages/engine/test/gui-actionbar-reset.test.js. · r1063: OnKeyPress restores the upstream IgnoreEvents guard (cpp:673–678) before Escape, ScrollView key handling and the event proxy; an event-ignoring authored window can no longer close itself or leak keys through its proxy. Pinned by packages/engine/test/gui-control-window.test.js. · r1194: UseScaleBuffer/DropScaleBuffer (:712-736) ported — recreate-buffer force (:144), WillDraw double-push (:175-178), DidDraw pop+BlitVideoBufferFully (:206-209), disabled rect at scaled size (:162-164); pinned window-scale-buffer.test.js. · r1195: DidDraw DebugMode::WINDOWS outlines (:192-205) ported — clip cleared, HUDLock draw, focus white / hover blue -5 / tracking red -10.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/gui-window-position.test.js",
@@ -2389,7 +2455,7 @@
 				"packages/engine/test/overhead-text.test.js"
 			],
 			"round": 353,
-			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292). · r927 (truthfulness sweep 1): methods camelCase; callers that crashed or no-oped now work.",
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292). · r927 (truthfulness sweep 1): methods camelCase; callers that crashed or no-oped now work. | Draw (round 52): engine-side raster per OverHeadText.cpp:104-127/131-197 — anchor owner-(100,height)-viewport.origin, PST scroll -2/tick, fade alpha, EE/IWD2 translucent bg rect, TextFont print CENTER|TOP through the video/font seams (boot-wired); host DOM label stand-in deleted (rule 13).",
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.h": {
@@ -4082,7 +4148,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef. · r1020: SetActionIcon resolves button_0_0 tooltip StrRefs through the guiScript getString seam (SetViewTooltipFromRef, cpp:1399–1405) instead of setting the raw StrRef as text; a missing seam logs a script error. · r1020b: setViewTooltip (GUIScript.cpp:1431–1447) is now the single seam for every GUI-script Tooltip call: MenuWindow option tips, PortraitWindow AI/select-all, GUIINV HP labels, ActionsWindow action/spell/item tips, InventoryCommon slot tips (12013/12011, SlotType.Tip) and GUISTORE service tips all resolve integer StrRefs through GetString; literal strings pass through, and View::SetTooltip trims (View.cpp:661). · r1040: journal bindings GetJournalSize/GetJournalEntry/SetJournalEntry (cpp:4985–5121) ported — INVALID strref clears all, section -1 deletes one, text allocated via GetNextStrRef+UpdateString, chapter -1 resolves GLOBAL CHAPTER; boot guiScript facade gains getVar/setVar/getGameVar/getGameTime and the journal calls for GUIJRNL.js. · r1061: the spellbook window bindings — GetMemorizableSpellsCount/GetKnownSpellsCount/GetKnownSpell/GetMemorizedSpellsCount/GetMemorizedSpell (GUIScript.cpp:8094–8313) + RemoveSpell/MemorizeSpell/UnmemorizeSpell (:8613–8760); the data path GUIMG/GUIPR read and write through · r1062: GUIScripts/GUIMG.js (the mage spellbook page) lands on these bindings + setSprites/setSpellIcon/setAnimation/setViewTooltip · r1064: GUIScripts/GUIPR.js ports the priest page, level navigation, memorize/unmemorize confirmations and spell-info modal; apps/game menu control 6 opens the authored pack instead of the host panel. Mage and priest spell-info windows proxy events through Window.SetEventProxy(Text), and modal load failures log context. · r1065: GUIJRNL.ToggleJournalWindow routes to the authored journal page (journal seams and IsTOB on the HUD svc); the pressed option button reaches CreateTopWinLoader so the OPTBTN/SELECTED law matches GUIMG/GUIPR; the native title= hint on CHU icon buttons is retired — WindowManager hover/DrawTooltip is the visible hint path. · r1066: GUIMA.ToggleMapWindow opens the authored GUIMAP:2 page (RevealArea/SetMapnote seams per GUIScript.cpp:10042–10054, 9845–9862); GUIMA.py:170 omits the pause parameter, so the map page disables the game window without pausing; MapControl mouse-up publishes MapControlX/Y per MapControl.cpp:199–208. · r1067: GUIOPT.ToggleOptionsWindow opens the authored GUIOPT:2 page with bindOptionsWindow; getOption/setOption dictionary seams feed GUIOPTControls.js; the difficulty slider lock follows GUIOPT.py:310–313 (Nightmare Mode) inside the engine, replacing the host seam. · r1068: GUIINV.ToggleInventoryWindow opens the authored GUIINV:2 page paused; InitInventoryWindow aliases WIN_INV per GUIINV.py:27 so InventoryCommon.getWindow/updateSlot resolve; inventory seams (getPC, vars, refresh, useItem, openBag) sit on the HUD svc. · r1069: GUIREC.ToggleRecordsWindow opens the authored GUIREC:2 page paused with the full UpdateRecordsWindow label law; CommonTables.Load now runs at the GUI-boot moment (GUICommon.py:18); Table.queryField resolves named columns for numeric rows. · r1070: the authored GUISAVE screen opens on the HUD (openSaveWindow mirrors GUISAVE.py:35–39: preview via WindowManager::GetScreenshotPreview through the Video::GetScreenshot seam, game window live only during the shot, no pause). · r1071: the authored GUILOAD screen opens on the HUD (openLoadWindow mirrors GUILOAD.py:22–67 directly — no top-window law, no pause; LoadGamePress reaches the host reload seam). · r1072: the GUIWMAP travel pane opens from the authored map page on the HUD; GemRB.CreateMovement (GUIScript.cpp:2773–2789) is ported on boot with the TEAM_MOVEMENT CT dispatch. · r1073: the authored store pane opens on the HUD (openStoreWindow: service top window first, GUISTORE:3 bar snapped below with IgnoreEvents + WIN_STORE alias, menu dimmed, pause only outside an inventory; Close restores). · r1074: the store identify window (GUISTORE:4) opens from footer radio 2 — UpdateStoreCommon labels, IsValidStoreItem ITEM_PC rows with borders and tokens, aggregate IDPrice, gold-checked IdentifyPressed. · r1075: the temple cure pane (GUISTORE:5) lands — StoreButtons per-type footer order, raisdead cure pricing, non-living shading, owner-cast raise dead, GUISTORE:14 cureinfo modal. · r1076: the donate pane (GUISTORE:9) lands — numeric entry clamp, DONATE animation, Interface::GetRumour (DLG FindRandomState) on the boot API, repmod reputation feedback. · r1077: the tavern rumour pane (GUISTORE:8) lands — TVRNQUL quality image, ITEMNAMECOST drink rows, GulpDrink intoxication + GetRumour, scroll-shifted rows. · r1078: the inn rent pane (GUISTORE:7) + GUISTORE:11 confirm modal land — room radios, restheal/RestParty, restedfor feedback; SetVar(None) now round-trips Py_NoneAsInt (GUIScript.cpp:3924). · r1079: rule-13 store stand-ins deleted — the DOM barter window, the second renderGuiWindow store projection and openAuthoredStore/openLegacyStore are gone; hudCanvas.openStore (engine GUISTORE) is the only store path, with a rule-12 warning when the HUD is not mounted. · r1080: the whole renderGuiWindow harness is deleted — openHudCanvas is the only window stack; the rail APIs (getTopPage/hasModal/giveItem/selectPC/showFeedback) delegate to InventoryCommon/GUIINV/GUIREC engine law, records export seams ride windowServices, and the DOM CharacterWin/SpellsWin plus the no-HUD keyboard fallbacks are gone. · r1081: the DOM ActionBar/Dock stand-in and the host onCast/onUseItem arming hooks are deleted — the HUD's authored ActionsWindow rows are the only action UI. · r1082: the DOM dialog panel is deleted — message-pane lines with speaker markup, SpanSelector options and the GUIW 9 continue/end pane are the only dialog path; dead record/spells/action-dock/dialog CSS sections removed. · r1083: portraits own the drag law (item drop via OnDropItemToPC, portrait swap), the status-flag label + SetIcons glyphs and Button.SetText effect rows are engine-drawn, and the DOM party rail is deleted. · r1084: Interface::SetCurrentStore sets/clears BARTER_PC (:3512–3536) so the shopping portrait icon is live; the flag label draws through the resolved States BAM font; dead DOM chrome (spell rows, slots, paperdoll, party, tabs, foot) and their tokens are deleted. · r1085: portrait hover resolves the Actor for SetLastActor (:2808–2826); host glyph-row painting deleted (engine DrawLabel owns it); tooltip unroll law dug + pinned (Tooltip.cpp:47–80). · r1086: SetupDamageInfo (PortraitWindow.py:25–81) is the visible blood/grey overlay path; host paintPortraits deleted. · r1087: portrait DOM targets are hit areas only (aria mirrors the engine tooltip); dead party-picker jsx/css deleted. · r1126: authored GUIOPT Gameplay Options binds all sliders/checkboxes with their upstream ids, strrefs, factors, help and defaults; Tooltips/Gore/Infravision/Weather are enabled and live, and BG2/EE Assign Keys dispatches the upstream logged TODO. · r1127: authored GUIOPT Character Sounds window binds Subtitles/Attack Sounds/Footsteps plus Command and Selection frequency radios, help and close-save boundaries; gameplay option writes refresh Actor config per GemRB.SetVar.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef. · r1020: SetActionIcon resolves button_0_0 tooltip StrRefs through the guiScript getString seam (SetViewTooltipFromRef, cpp:1399–1405) instead of setting the raw StrRef as text; a missing seam logs a script error. · r1020b: setViewTooltip (GUIScript.cpp:1431–1447) is now the single seam for every GUI-script Tooltip call: MenuWindow option tips, PortraitWindow AI/select-all, GUIINV HP labels, ActionsWindow action/spell/item tips, InventoryCommon slot tips (12013/12011, SlotType.Tip) and GUISTORE service tips all resolve integer StrRefs through GetString; literal strings pass through, and View::SetTooltip trims (View.cpp:661). · r1040: journal bindings GetJournalSize/GetJournalEntry/SetJournalEntry (cpp:4985–5121) ported — INVALID strref clears all, section -1 deletes one, text allocated via GetNextStrRef+UpdateString, chapter -1 resolves GLOBAL CHAPTER; boot guiScript facade gains getVar/setVar/getGameVar/getGameTime and the journal calls for GUIJRNL.js. · r1061: the spellbook window bindings — GetMemorizableSpellsCount/GetKnownSpellsCount/GetKnownSpell/GetMemorizedSpellsCount/GetMemorizedSpell (GUIScript.cpp:8094–8313) + RemoveSpell/MemorizeSpell/UnmemorizeSpell (:8613–8760); the data path GUIMG/GUIPR read and write through · r1062: GUIScripts/GUIMG.js (the mage spellbook page) lands on these bindings + setSprites/setSpellIcon/setAnimation/setViewTooltip · r1064: GUIScripts/GUIPR.js ports the priest page, level navigation, memorize/unmemorize confirmations and spell-info modal; apps/game menu control 6 opens the authored pack instead of the host panel. Mage and priest spell-info windows proxy events through Window.SetEventProxy(Text), and modal load failures log context. · r1065: GUIJRNL.ToggleJournalWindow routes to the authored journal page (journal seams and IsTOB on the HUD svc); the pressed option button reaches CreateTopWinLoader so the OPTBTN/SELECTED law matches GUIMG/GUIPR; the native title= hint on CHU icon buttons is retired — WindowManager hover/DrawTooltip is the visible hint path. · r1066: GUIMA.ToggleMapWindow opens the authored GUIMAP:2 page (RevealArea/SetMapnote seams per GUIScript.cpp:10042–10054, 9845–9862); GUIMA.py:170 omits the pause parameter, so the map page disables the game window without pausing; MapControl mouse-up publishes MapControlX/Y per MapControl.cpp:199–208. · r1067: GUIOPT.ToggleOptionsWindow opens the authored GUIOPT:2 page with bindOptionsWindow; getOption/setOption dictionary seams feed GUIOPTControls.js; the difficulty slider lock follows GUIOPT.py:310–313 (Nightmare Mode) inside the engine, replacing the host seam. · r1068: GUIINV.ToggleInventoryWindow opens the authored GUIINV:2 page paused; InitInventoryWindow aliases WIN_INV per GUIINV.py:27 so InventoryCommon.getWindow/updateSlot resolve; inventory seams (getPC, vars, refresh, useItem, openBag) sit on the HUD svc. · r1069: GUIREC.ToggleRecordsWindow opens the authored GUIREC:2 page paused with the full UpdateRecordsWindow label law; CommonTables.Load now runs at the GUI-boot moment (GUICommon.py:18); Table.queryField resolves named columns for numeric rows. · r1070: the authored GUISAVE screen opens on the HUD (openSaveWindow mirrors GUISAVE.py:35–39: preview via WindowManager::GetScreenshotPreview through the Video::GetScreenshot seam, game window live only during the shot, no pause). · r1071: the authored GUILOAD screen opens on the HUD (openLoadWindow mirrors GUILOAD.py:22–67 directly — no top-window law, no pause; LoadGamePress reaches the host reload seam). · r1072: the GUIWMAP travel pane opens from the authored map page on the HUD; GemRB.CreateMovement (GUIScript.cpp:2773–2789) is ported on boot with the TEAM_MOVEMENT CT dispatch. · r1073: the authored store pane opens on the HUD (openStoreWindow: service top window first, GUISTORE:3 bar snapped below with IgnoreEvents + WIN_STORE alias, menu dimmed, pause only outside an inventory; Close restores). · r1074: the store identify window (GUISTORE:4) opens from footer radio 2 — UpdateStoreCommon labels, IsValidStoreItem ITEM_PC rows with borders and tokens, aggregate IDPrice, gold-checked IdentifyPressed. · r1075: the temple cure pane (GUISTORE:5) lands — StoreButtons per-type footer order, raisdead cure pricing, non-living shading, owner-cast raise dead, GUISTORE:14 cureinfo modal. · r1076: the donate pane (GUISTORE:9) lands — numeric entry clamp, DONATE animation, Interface::GetRumour (DLG FindRandomState) on the boot API, repmod reputation feedback. · r1077: the tavern rumour pane (GUISTORE:8) lands — TVRNQUL quality image, ITEMNAMECOST drink rows, GulpDrink intoxication + GetRumour, scroll-shifted rows. · r1078: the inn rent pane (GUISTORE:7) + GUISTORE:11 confirm modal land — room radios, restheal/RestParty, restedfor feedback; SetVar(None) now round-trips Py_NoneAsInt (GUIScript.cpp:3924). · r1079: rule-13 store stand-ins deleted — the DOM barter window, the second renderGuiWindow store projection and openAuthoredStore/openLegacyStore are gone; hudCanvas.openStore (engine GUISTORE) is the only store path, with a rule-12 warning when the HUD is not mounted. · r1080: the whole renderGuiWindow harness is deleted — openHudCanvas is the only window stack; the rail APIs (getTopPage/hasModal/giveItem/selectPC/showFeedback) delegate to InventoryCommon/GUIINV/GUIREC engine law, records export seams ride windowServices, and the DOM CharacterWin/SpellsWin plus the no-HUD keyboard fallbacks are gone. · r1081: the DOM ActionBar/Dock stand-in and the host onCast/onUseItem arming hooks are deleted — the HUD's authored ActionsWindow rows are the only action UI. · r1082: the DOM dialog panel is deleted — message-pane lines with speaker markup, SpanSelector options and the GUIW 9 continue/end pane are the only dialog path; dead record/spells/action-dock/dialog CSS sections removed. · r1083: portraits own the drag law (item drop via OnDropItemToPC, portrait swap), the status-flag label + SetIcons glyphs and Button.SetText effect rows are engine-drawn, and the DOM party rail is deleted. · r1084: Interface::SetCurrentStore sets/clears BARTER_PC (:3512–3536) so the shopping portrait icon is live; the flag label draws through the resolved States BAM font; dead DOM chrome (spell rows, slots, paperdoll, party, tabs, foot) and their tokens are deleted. · r1085: portrait hover resolves the Actor for SetLastActor (:2808–2826); host glyph-row painting deleted (engine DrawLabel owns it); tooltip unroll law dug + pinned (Tooltip.cpp:47–80). · r1086: SetupDamageInfo (PortraitWindow.py:25–81) is the visible blood/grey overlay path; host paintPortraits deleted. · r1087: portrait DOM targets are hit areas only (aria mirrors the engine tooltip); dead party-picker jsx/css deleted. · r1126: authored GUIOPT Gameplay Options binds all sliders/checkboxes with their upstream ids, strrefs, factors, help and defaults; Tooltips/Gore/Infravision/Weather are enabled and live, and BG2/EE Assign Keys dispatches the upstream logged TODO. · r1127: authored GUIOPT Character Sounds window binds Subtitles/Attack Sounds/Footsteps plus Command and Selection frequency radios, help and close-save boundaries; gameplay option writes refresh Actor config per GemRB.SetVar. · r1193: RunFunction registry gained GUICommonWindows; runGUIScript default svc (Python-API DI seam).",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js",
@@ -4208,20 +4274,26 @@
 			"functions": 10,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "ID MUS music needs a synth; host audio seam, not a JS port",
+			"status": "done",
+			"notes": "Playlist parse (:50-139), lifecycle (:141-202), PlayNext (:204-235), PlayMusic mangling (:242-262) ported r1190.",
 			"round": 482,
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
 			"loc": 73,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "ID MUS music needs a synth; host audio seam",
+			"status": "done",
+			"notes": "PLString/MUSString + members ported r1190.",
 			"round": 482,
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/MVEPlayer/gstmvedemux.h": {
 			"loc": 66,

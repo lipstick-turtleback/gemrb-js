@@ -55,7 +55,7 @@ import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
-const SFX_CHANNEL_MISSILE = 20; // AudioSettings.h:14–35 SFXChannel::Missile
+const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
 
 /** EffectQueue copy construction (Projectile.cpp:1034–1102,1011–1015) — unverified, mechanically translated. */
 function copyEffectQueue(eq) {

@@ -15,6 +15,13 @@
 // actor stub, not the CRE.
 
 import { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "../../core/AreaAnimation.js";
+import {
+	Ambient,
+	IE_AMBI_ENABLED,
+	IE_AMBI_LOOPING,
+	IE_AMBI_MAIN,
+	IE_AMBI_NOSAVE,
+} from "../../core/Audio/Ambient.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
@@ -37,6 +44,47 @@ import { serializeAre } from "./AREFormat.js";
  * at their ARE stub position/orientation. tileMap/searchMap may be null until the WED
  * boot step (fog/searchmap degrade gracefully).
  */
+/** SetupMainAmbients (AREImporter.cpp:458–481). */
+function setupMainAmbients(mainAmbients) {
+	let mainAmbient = ""; // :460
+	if (mainAmbients?.ambient1) mainAmbient = mainAmbients.ambient1; // :461–463
+	// "the second ambient is always longer ... nowadays we can just skip the first" (:464–466)
+	if (mainAmbients?.ambient2) mainAmbient = mainAmbients.ambient2; // :467–469
+	if (!mainAmbient) return null; // :470
+
+	const ambi = new Ambient(); // :472
+	ambi.flags = IE_AMBI_ENABLED | IE_AMBI_LOOPING | IE_AMBI_MAIN | IE_AMBI_NOSAVE; // :473
+	ambi.gain = mainAmbients.volume ?? 0; // :474
+	ambi.sounds.push(mainAmbient); // :476
+	ambi.name = mainAmbient; // :477
+	ambi.appearance = (1 << 25) - 1; // :478 all 24 hour bits
+	ambi.radius = 50; // :479 REFERENCE_DISTANCE
+	return ambi; // :480
+}
+
+/** GetSongs main-ambient schedule (AREImporter.cpp:483–520). The song indices
+ * themselves are already on the loaded record (AREFormat.js:729–739). */
+function getSongs(songs) {
+	const ambients = [];
+	if (!songs) return ambients;
+
+	// "check for existence of main ambients (bg1)" (:500–503)
+	const dayBits = ((1 << 18) - 1) ^ ((1 << 6) - 1); // :501 day: bits 6-18 per DLTCEP
+	let ambi = setupMainAmbients(songs.dayAmbients); // :502
+	if (!ambi) return ambients; // :503
+
+	// day/night schedule (:505–515): identical ambients share one source, no restart
+	if (songs.dayAmbients?.ambient2 !== songs.nightAmbients?.ambient2) {
+		ambi.appearance = dayBits; // :508
+		ambients.push(ambi); // :509
+		ambi = setupMainAmbients(songs.nightAmbients); // :511
+		if (ambi) ambi.appearance ^= dayBits; // :513 night: bits 0-5 + 19-23
+	}
+	// "bgt ar7300 has a night ambient only in the first slot" (:516–519)
+	if (ambi) ambients.push(ambi);
+	return ambients;
+}
+
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
@@ -50,6 +98,8 @@ export function importArea(record, deps = {}) {
 		game,
 		hasFeature,
 		AreaType: header.areaType ?? 0,
+		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list
+		ambients: getSongs(header.songs),
 	};
 	// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime). Copied by
 	// descriptor, not spread, so live accessors (core->DitherSprites) stay live
@@ -278,7 +328,6 @@ export function importArea(record, deps = {}) {
 	return map;
 }
 
-const IE_AMBI_NOSAVE = 32; // Audio/Ambient.h:21
 const scriptName = (scriptable, index) => {
 	const script = scriptable.Scripts?.[index];
 	return script ? (script.getName?.() ?? script.name ?? "") : "";

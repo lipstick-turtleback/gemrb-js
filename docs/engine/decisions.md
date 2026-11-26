@@ -1174,3 +1174,440 @@ timer})`; timer sweep + `handleEvents` stay before it (MainLoop order
   `stat-trigger-links` NumDead test now arms the canonical store.
 - Unit suite green: 3618 tests / 3388 pass / 0 fail; biome error-level 0; web
   bundle builds. Interface.cpp stays 99.
+
+## Round 1176 — PlayMovie law + engine-side overhead text (DOM stand-in deleted) (2026-11-26)
+
+- **Interface::PlayMovie (`Interface.cpp:2107–2248`)** ported for real, replacing
+  the TODO stub: star refusal (:2109), `mvesnd` movie/sound override (:2114–2127),
+  music `hardEnd` + ambient `deactivate` + speech stop BEFORE opening the player
+  (:2129–2140), subtitle dictionary switches (:2145–2149), the movie's `.mov`
+  table + `MovieFontResRef` font into `IESubtitles` (:2151–2206 — digit-only frame
+  rows, palette rows skipped :2164, `upper_bound` forward-only lookup :2180–2187,
+  BGEE cream default :2159), borderless `NoSounds` modal window (:2222–2229),
+  cutscene restore when already live (:2231–2234), `SaveConfig` of the played flag
+  (:2244–2246). Deviations, both commented: the engine 2DA store uppercases headers
+  so `GetColumnName(0) == "Frame"` (:2196) is compared case-folded
+  (2DAImporter.js:97); `saveConfig` uses the canonical `{config, dictionary}` store.
+- **Canonical stores added to `core/Interface.js`** for the globals the new law
+  reads: `gamectrl` (`setGameControl`/`getGameControl` — `core->GetGameControl()`),
+  global `displaymsg` (`setDisplayMessage`/`getDisplayMessage`, `Interface.cpp:554`),
+  and the GetString string sources (`setGetStringSeams`) so engine-side callers
+  without a seams argument (IESubtitles::SubtitleAtFrame :2187) resolve strings;
+  boot wires all three. A missing string source logs ERROR and returns "" (rule 12).
+- **Overhead text is engine-drawn (rule 13).** `OverHeadMsg::draw` now implements
+  the whole `OverHeadText.cpp:131–197`: onscreen-scroll delay (:135–138),
+  `displaymsg->GetColor(FLOAT_TXT_ACTOR/INFO/OTHER)` by owner type (:142–151),
+  expiry (:158–161), fade alpha `255−(delay−elapsed)/10` (:162–167), anchor
+  `Region(owner − Point(100, heightOffset) − viewport.origin, 200×400)` (:170–172),
+  PST scroll `−2`/tick with `maxScrollOffset` lift (:173–176), the EE/IWD2
+  translucent `0x9f` contrast background rect sized by `StringSize` +
+  `ExpandAllSides(3)` + recenter (:179–193), then `TextFont->Print(CENTER|TOP)`
+  (:194). `OverHeadText.draw()` (:104–127) drops expired slots keeping reserved
+  slot 0; `Map::DrawOverheadText` (:1183–1201) walks info-points → containers →
+  doors → actors in reverse, called from `Map::DrawMap` (:1173) like upstream.
+  The host's DOM label stand-in (`apps/game/world-labels.js`, `#world-labels`
+  layer, `.world-label*` CSS) is DELETED; the host syncs `GameControl.viewport`
+  to the rastered world rect each frame (camera/zoom stays the platform seam), so
+  head labels land where upstream puts them. Draw seams arrive as injected
+  services (video, getTextFont, displaymsg, getGameControl) — NOT an Interface
+  import in `OverHeadText.js`: the Scriptable→OverHeadText→Interface cycle hit the
+  known TDZ class (lesson r1148, `Cannot access 'Scriptable' before initialization`).
+- Pins: `overhead-text.test.js` rewritten for the paint law (anchor math, viewport
+  shift, bg rect, fade, scroll, owner colors, expiry); `map-background.test.js`
+  pins the owner walk incl. reversed actors; `interface-playmovie.test.js` (6)
+  pins refusal order, subtitle switches, cutscene restore, `IESubtitles` frames.
+- Unit suite green: 3629 tests / 3399 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1177 — Autopause canonical; PlayMovie cutscene-bit fix; save-slot deletes outside a draft (2026-11-26)
+
+- **Interface::Autopause (`Interface.cpp:4076–4101`) moved from boot into
+  `core/Interface.js`** (its upstream home): the "Auto Pause State" dictionary bit
+  gate (:4078–4082), quiet pause via canonical `SetPause` with `PF_QUIET`
+  (:4084), the red `ApUnusable + flag` constant through the canonical `displaymsg`
+  store (:4088), and the tail: with "Auto Pause Center", `MoveViewportTo(target,
+true)` and `SelectActor(..., SELECT_REPLACE)` only for actors whose EA is below
+  `EA_GOODCUTOFF` (:4090–4098). Boot keeps a thin wrapper supplying the core-member
+  seams (dictionary, displaymsg, gamectrl, game). Pins:
+  `packages/engine/test/interface-autopause.test.js` (4 cases).
+- **PlayMovie precedence bug fixed** (`Interface.js`): `… & (1 << 2 !== 0)` masked
+  bit 0, not `ScreenFlags::Cutscene` (`1 << 2`, `GameControl.js:80`) — a live
+  cutscene would have been reset on movie exit (:2231–2234).
+- **Save-slot deletes outside a draft (platform-web `save-filesystem.js`):** the
+  browser adapter refused `unlink`/`removeDirectory` whenever no save draft was
+  open, so `SaveGameIterator::DeleteSaveGame` (`SaveGameIterator.cpp:706–714`) and
+  the overwrite backup cleanup (`delTree` + `removeDirectory`) flooded
+  "no save in progress" errors and leaked pruned backup dirs. Upstream VFS allows
+  those deletes (`VFS.cpp:480–496, 637–655`); the adapter now performs them for
+  paths under the save tree, mutates the overlay immediately, and the directory
+  removal queues the manifest publish (re-applying the delete if a queued save
+  published in the meantime). Writes outside a draft stay refused — that guard is
+  the platform boundary, not engine law. Pin in
+  `packages/platform-web/test/save-filesystem.test.js`.
+- Unit suite green: 3634 tests / 3404 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1178 — WaitForDisc full law (Interface.cpp:4216–4230) (2026-11-26)
+
+- The stub in `core/Interface.js` became the real port: run
+  `GUICommonWindows.OpenWaitForDiscWindow(disc)` (:4218), then loop
+  `windowManager.drawWindows()` (:4220), `PathJoin(config.CD[disc−1], path)` +
+  `FileExists` (:4222–4223), and on a hit re-run the function with no argument
+  to close the window (:4224–4225) while `swapBuffers() === GEM_OK` (:4229).
+  Platform seams: `runGuiFunction`, `windowManager`, `config.CD`, `fileExists`,
+  `swapBuffers`. A missing script engine logs ERROR and returns (rule 12 —
+  upstream would crash on the null script engine).
+- Pins: `packages/engine/test/interface-waitfordisc.test.js` (3 cases — hit
+  closes immediately, poll repeats while swapping, stop on refused swap).
+- Unit suite green: 3637 tests / 3407 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1179 — DisplayStringCore/VC canonical; SFXChannel enum; voice-length seam (2026-11-26)
+
+- **`DisplayStringCore` (`GSUtils.cpp:468–557`) and `DisplayStringCoreVC`
+  (:434–466) are now canonical in `core/GameScript/GSUtils.js`**; boot delegates.
+  The law: invalid strref with no sound → nothing (:469); "Subtitles" adds
+  `DS_CONSOLE` unless the head text is off-screen (:472–479); `ONSCREEN_TEXT`
+  (PST) or an unsubtitled actor clears `DS_CONSOLE` (:481–487); the string
+  block's own sound wins (:489–499); console limb → `displaymsg.displayString`
+  (NONAME) or `displayStringNameRef` with `MSGPARTY` for party speakers
+  (:497–510); head/area limbs → `overHead.setText(text, true, append)` and
+  `overHead.fixPos(Pos)` (:512–517); audio limb picks `SFXChannel` — party
+  slot, monster at `EA >= EA_EVILCUTOFF`, else dialog (:522–531), spatial
+  config unless PC/cutscene/dialog (:535–538), `PlaySpeech` vs `Play` (:540–546),
+  ticks = `defaultTicksPerSec * length / 1000`, `SetAnimatedTalking` (CIRCLE)
+  and `SetWait` (:547–555). VC: Limbo guard (:436–439), CONST (:444), verbal
+  constant wins, soundset WAV (PC folder prefixed, :453–464) otherwise;
+  `DS_RESOLVED` is 1024 (`ScriptFlags.js`), the old boot delegate used 32
+  (`DS_SILENT`) — fixed by the canonical port.
+- **`SFXChannel` enum ported** into `core/Audio/AudioSettings.js`
+  (`AudioSettings.h:14–35`). Found two wrong channel constants: Projectile's
+  Missile was 20 → 19, ScriptedAnimation's Hits was 11 → 18.
+- **Boot audio seam** computes the voice length synchronously from the WAV/ACM
+  header (`soundDurationMs`) and returns a handle, so `DS_WAIT`/`DS_CIRCLE`
+  land on the same tick like upstream; `resolveSpeech` stays as the async
+  service other call sites use. Missing `AudioSettings` presets → plain sink
+  (DEBUG log rule 12) until that class is ported.
+- Pins: `packages/engine/test/gsutils-display-string.test.js` (9 cases).
+- Unit suite green: 3646 tests / 3416 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1180 — WindowManager HotKey / CloseAllWindows canonical (2026-11-26)
+
+- `WindowManager::HotKey` (`GUI/WindowManager.cpp:313–329`) and the hotkey
+  registration (:49–51) are now engine-side: Ctrl-F toggles fullscreen via the
+  video driver and mirrors the dictionary "Full Screen" (:317–321); the grab
+  pseudo-key (`GEM_KEY.GRAB`) toggles input grab (:322–324); held-key repeats
+  never fire (:314). Registration happens in `setEventMgr` — port deviation,
+  upstream registers in the ctor because it owns the EventMgr; here the host
+  constructs it and attaches it. The host wires the two toggles to the engine
+  `VideoDriver` (`apps/game/gui-window.js`).
+- `CloseAllWindows` (:304–310): force `DestroyOnClose` on every window and
+  close it; the upstream `assert(windows.empty())` became a logged refusal
+  (rule 12). Boot's `guiHooks.windowManager.closeAllWindows()` (:824/:854 law)
+  now hits the real method instead of a missing host shim.
+- Pins: `packages/engine/test/gui-windowmanager-hotkey.test.js` (4 cases).
+- Unit suite green: 3650 tests / 3420 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1181 — STAT_CON_/STAT_INT_ vocabularies (Interface.h:204–217) (2026-11-26)
+
+- `STAT_CON` (HP_NORMAL/WARRIOR/MIN/REGEN/FATIGUE/TNO_REGEN — FATIGUE and
+  TNO_REGEN share value 4 upstream, kept) and `STAT_INT` (LEARN/MAXLEVEL/
+  MAXNUMBER, pst's wisdom tables) ported into `core/Interface.js` and exported.
+  Actor.js's constitution-bonus seams already pass the NORMAL/WARRIOR modes;
+  the enums name the modes instead of bare magic numbers at future call sites.
+- Pins: `packages/engine/test/interface-vocab.test.js` (3 cases).
+- Unit suite green: 3653 tests / 3423 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1182 — Map::DeleteActor canonical (Map.cpp:1773–1795) (2026-11-26)
+
+- The private `#deleteActor` duplicate became the public canonical
+  `AreaMap.deleteActor(idx)`: `actor->Stop()` (:1777), `Game::LeaveParty`
+  demoting a PC (:1778–1780, seam-injectable), `ClearSearchMapFor` (:1782),
+  `SetMap(nullptr)` + `AreaName.Reset()` (:1784–1785), **objectStencils erase**
+  (:1786 — the private copy missed it), and the list splice (:1793). Upstream's
+  conditional `delete actor` (:1788–1790, store-held actors survive for the
+  save) is a JS no-op: GC owns lifetime, so no dead-reference hazard exists;
+  the store case is documented rather than emulated. Callers (queue cleanup
+  :2453 law, summons removal :2050 law) now use the public method.
+- Pins: `packages/engine/test/map-delete-actor.test.js` (2 cases).
+- Unit suite green: 3655 tests / 3425 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1183 — Control::MaxValueRange / GetValueRange (2026-11-26)
+
+- `Control.MaxValueRange` static (`Control.h:160`, `Control.cpp:24`) and the
+  ctor's `SetValueRange(MaxValueRange)` (:29) are explicit now;
+  `getValueRange()` (:163) added; `setValueRange`'s default max uses the same
+  constant instead of a bare `0xffffffff`. `ScrollBar.copy` (:18–25) keeps
+  relying on the range copy (:24).
+- Pins: `packages/engine/test/gui-control-range.test.js` (3 cases).
+- Unit suite green: 3658 tests / 3428 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1184 — TextArea deferred history trim via Interface::SetTimer (2026-11-26)
+
+- Replaced the port's synchronous 100-line trim with upstream's deferred law:
+  `AppendText` (:446–462) clears the pending `historyTimer` (:448), measures
+  `ContentHeight` **before** appending (:452–453 — the timer therefore arms on
+  the append that finds history already past `100 * LineHeight`), and arms a
+  one-shot `Interface::SetTimer` at 500 ms (:455–459); `TrimHistory` ends with
+  `ClearHistoryTimer` (:443); `clearHistoryTimer` (:419–424) invalidates. The
+  old "no timer seam" deviation comment is gone — `Interface::SetTimer`
+  (`Interface.cpp:4232–4236`, `core/Interface.js`) is the canonical seam, swept
+  by the main-loop `updateTimers`. Net effect matches upstream: after the trim,
+  height is limit + the newest row.
+- `gui-hud.test.js` now sweeps timers before asserting the near-100-line bound;
+  new pins in `gui-textarea-history.test.js` (2 cases). Lesson noted: the
+  engine `Font::StringSize` contract mutates `metrics.numChars` — stub fonts in
+  tests must honour it.
+- Unit suite green: 3660 tests / 3430 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1185 — AudioSettings class + PlaybackConfig structs (2026-11-26)
+
+- `core/Audio/AudioSettings.{h,cpp}` ported whole: the `sndchann` name map
+  (:11–37), `GetChannelByName` returning `SFXChannel::count` for unknowns
+  (:46), `UpdateChannel` clamp (:63–64, unknown rows logged DEBUG — rule 12),
+  `GetChannelHeight` (only Actions is off the ground, :69–72),
+  `GetVolumeByChannel` (:78–81), dictionary volumes default 100 (:87),
+  EFX flag (:102), and all ten `ConfigPreset*` (:105–234). Integer divisions
+  keep upstream truncation (:157, :175, :194); `ConfigPresetDirectional` maps
+  orient_t onto the math-plane angle exactly (:140–144). `PlaybackConfig.h:19–47`
+  structs (`AudioPoint`, `AudioPlaybackConfig`) ported with defaults.
+- DI deviation (rule 14): the dictionary comes through the ctor seam instead of
+  `core->GetDictionary()`. Boot now wires `setAudioSettings` (Interface.js
+  canonical store) with the dictionary, runs the `ReadSoundChannelsTable` law
+  (`Interface.cpp:957–980`) once GameData exists — boot's audio setup happens
+  before GameData, so the read lands later than upstream's initAudio tick
+  (deviation recorded here) — and `SetScreenSize` from the config resolution
+  (:1142). `displayStringSvc.audio.settings` is no longer null, so
+  `DisplayStringCore`'s env/spatial voice presets (`GSUtils.cpp:533–537`) are
+  real now.
+- Pins: `packages/engine/test/audio-settings.test.js` (5 cases).
+- Unit suite green: 3665 tests / 3435 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1186 — AudioPlayback + PlaybackHandle (Playback.cpp) wired as the audio path (2026-11-26)
+
+- `core/Audio/Playback.{h,cpp}` ported: `PlaybackHandle` (:12–55 — length,
+  `IsPlaying`, `SetPosition` re-applies the channel height :38, `Stop` resets the
+  holder), and `AudioPlayback` — the preset dispatch (:61–92, `AudioPreset` →
+  `ConfigPresetDialog/EnvVoice/ScreenAction/SpatialVoice/ByChannel/Directional`),
+  the core `Play(resource, config)` (:94–122, housekeeping first, buffer cache,
+  driver source, `activeSources`, spatial-monitor registration :116–119),
+  `PlayDefaultSound` (:124–152 over the `defsound` list), `PlaySpeech`
+  (:154–178 — one persistent source, interrupt = stop, returns the buffer
+  length), `StopSpeech` (:180–186), `GetBuffer` (:188–209, LRU capacity 40 from
+  `Playback.h:54`; `BufferInUse` from `BufferCache.h:23–27` protects in-use
+  entries), `Housekeeping` (:211–220).
+- Boot wiring (rule 13 — the raw-byte playback stand-ins are now fallbacks only):
+  the host audio proxy gains the AudioBackend contract (`loadSound`,
+  `createPlaybackSource`) — volume mixing mirrors `SDLAudio.cpp:108`
+  (chunk = channelVolume) × `:156` (channel = masterVolume) as one WebAudio
+  gain; spatial mixing is a plugin detail, not ported. `defsound.2da` is read
+  into `gameData.defaultSounds` (`Interface.cpp:543`; upstream throws — boot
+  logs WARNING instead, headless tolerance). `AudioPlayback` is registered via
+  `setAudioPlayback` (`Interface.cpp:1145`); `displayStringSvc.playback` and
+  `playDefaultSoundIdx` delegate to it once it exists.
+- Bug fixed while wiring: `displayStringSvc.inCutScene` evaluated
+  `flags & (1 << 2 !== 0)` (precedence) — now `(flags & (1 << 2)) !== 0`,
+  matching `ScreenFlags::Cutscene`.
+- DI deviation (rule 14): `core->GetGame()` has no engine global; the spatial
+  monitor receives `services.currentAreaName()`.
+- Pins: `packages/engine/test/audio-playback.test.js` (5 cases) + the earlier
+  `audio-settings.test.js` (5).
+- Unit suite green: 3670 tests / 3440 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1187 — SpatialMonitor ported and wired (occlusion for spatial sound) (2026-11-26)
+
+- `core/Audio/SpatialMonitor.{h,cpp}` ported: ctor reads
+  `GetAudioDrv()->HasOcclusionFeature()` (:16), `AddHandleToMonitor` (:18–41 —
+  skips inactive/non-spatial sources, evaluates immediately :40),
+  `UpdateSoundEffects` (:43–54), `UpdateSoundForHandle` (:56–65 — source
+  identity, single evaluation), `EvaluateOcclusion` (:67–92 — area mismatch,
+  viewport `PointInside`, `Map::IsVisible` fog), `Housekeeping` (:94–103).
+  Deviation: `std::weak_ptr` has no JS equivalent — a source counts as expired
+  when it reports finished (documented in the file header).
+- Callers wired to the canonical monitor (`Interface.cpp:1146` store, new
+  `setAudioSpatialMonitor`): `Map.updateFogSoundEffects` (Map.cpp:3080/:3113)
+  and `GameControl.moveViewportTo` (GameControl.cpp:1791) get
+  `services.updateSoundEffects`.
+- Platform boundary: WebAudio has no OpenAL occlusion pause; the host audio
+  adapter gained `setVolume(handle, v)` (platform-web audio.js) and
+  `setOccluded` mutes/reveals the source gain instead (deviation recorded here).
+  Backend reports `hasOcclusionFeature` = true (AudioBackend.h:83 default false).
+- Pins: `packages/engine/test/audio-spatial-monitor.test.js` (4 cases).
+- Unit suite green: 3674 tests / 3444 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1188 — Ambient + AmbientMgr ported; ARE main-ambients live (2026-11-26)
+
+- `core/Audio/Ambient.{h,cpp}` ported: flag vocabulary (:13–18), fields,
+  `GetTotalGain`/`GetTotalInterval` variance capped at half the base
+  (cpp:17/:27), `GetTotalPitch` base 100 uncapped (:35–38), `GetSound`,
+  `SetActive/SetInactive`.
+- `core/Audio/AmbientMgr.{h,cpp}` ported: `AmbientSource.Tick` law (:197–287 —
+  enabled + `appearance × timeslice` gate, interval init/wait, random vs
+  sequential selection (:228–232), out-of-range stop (:241–247),
+  Main-vs-Point preset (:259), gain capture (:260), pitch (:276–278),
+  continuous `nextdelay = length` (:283)), `GetBuffer` (:289–310) over the
+  shared `AudioBufferCache` (capacity 60, AmbientMgr.h:87), `Enqueue`
+  (:312–323), `IsHeard` (:327 — squared-free `Distance <= radius`), `HardStop`
+  (:330–336), `SetVolume = ambient × gain / 100` (:341), manager
+  reset/remove/set (:32–101), activate/deactivate (:103–139), `IsActive`
+  (:141–150), `Tick` delay-min law (:171–193, minute fallback :173,
+  `SCHEDULE_MASK` half-hour offset).
+- `BufferCache.h` got its canonical home: `BufferCacheEntry` +
+  `AudioBufferCache` moved from Playback.js into `Audio/BufferCache.js`
+  (rule: one home per module).
+- ARE law: `SetupMainAmbients` (AREImporter.cpp:458–481 — Ambient2 wins,
+  ENABLED|LOOPING|MAIN|NOSAVE, appearance all 24 hour bits, radius 50
+  REFERENCE_DISTANCE) and the day/night schedule (`GetSongs` :483–520, day
+  bits 6–18, night XOR, same-ref merge) now build the map's ambient list at
+  import time.
+- Boot wiring: `AmbientMgr` registered in the canonical store
+  (`Interface.cpp:1144`); map services carry it (`Map.cpp:230/:2749`
+  RemoveAmbients); `GameControl.moveViewportUnlockedTo` drives
+  `SetListenerPosition` (GameControl.cpp:1723, seam already ported); the
+  threaded `Play` loop runs as `tick(getMilliseconds())` per frame
+  (deviation — JS hosts have no engine threads). Backend gained
+  `get/setListenerPosition`, `hasOcclusionFeature`, per-source
+  `setVolume`/`setPlaybackRate` (platform-web audio.js; pitch mirrors OpenAL
+  percent).
+- Pins: `packages/engine/test/audio-ambient.test.js` (6 cases).
+- Unit suite green: 3680 tests / 3450 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1189 — AudioBackend contract ported (2026-11-26)
+
+- `core/Audio/AudioBackend.{h,cpp}` ported as the engine-side platform seam:
+  `STREAM_QUEUE_MIN_SIZE` (:15), `AudioBufferFormat` with upstream integer
+  byte math `GetNumBytesForMs` (:22–25) and field-wise `operator==` (:27–30),
+  `SoundBufferHandle.Disposable` (:36), the full `SoundSourceHandle` method
+  set (:40–57), `SoundStreamSourceHandle` incl. the SDLAudio `Reclaim`
+  default no-op (:64), `AudioBackend` with `StreamMode` (:78–79), the
+  upstream `HasOcclusionFeature` default `false` (:83), and the per-backend
+  goodie `SetReverbProperties` default no-op (:93). JS has no pure-virtual:
+  abstract members throw `…is abstract`, which keeps the contract honest at
+  the seam (deviation recorded here).
+- Boot adapter already honours the contract (`loadSound`,
+  `createPlaybackSource`, `hasOcclusionFeature`, `get/setListenerPosition`,
+  per-source `setVolume`/`setPitch` → WebAudio gain/playbackRate; the
+  listener follows `GameControl.moveViewportUnlockedTo` →
+  `SetListenerPosition`, GameControl.cpp:1723). platform-web audio.js gained
+  `setPlaybackRate` (OpenAL pitch percent mirror).
+- Pins: `packages/engine/test/audio-backend.test.js` (3 cases).
+- Unit suite green: 3683 tests / 3453 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1190 — MusicLoop + MUSImporter ported; music is live engine-side (2026-11-26)
+
+- `core/Audio/MusicLoop.{h,cpp}` ported: stream handle from
+  `CreateStreamable(ConfigPresetMusic())` (:17–20), `StreamMode::POLLING`
+  pacing (:22, :87 — 30 ms vs 1 ms), `Load` fixed 16-bit stereo format +
+  even half-size chunk buffer (:40–49, "OGGReader does not like odd sizes"),
+  drain-before-load (:36–38), ramp-up eight eighth-second buffers (:98–101),
+  exhausted stream → `MusicMgr::PlayNext()` (:103–107), `FillBuffers`
+  exhaust law (:113–137), `UpdateVolume/Pause/Resume/Stop` (:56–77).
+  Thread → frame `tick(now)` (deviation: JS hosts have no engine threads);
+  async-decode `ready` park added (platform boundary, documented).
+- `plugins/MUSImporter/MUSImporter.{h,cpp}` ported: playlist parse exactly per
+  the cpp token walk (:50–139 — `fillVar` advances by token length, MUSString
+  caps at 9 chars, the `@`-alias branch leaves the pointer at `@`), Start loop
+  target vs sequential wrap (:141–158), End/HardEnd (:159–180), SwitchPlayList
+  PST-infinite-song guard (:182–202), PlayNext law (:204–235), PlayMusic name
+  mangling — `mx9000`/`mx0000` subfolders, `SPC` passthrough, BG2
+  `PLName/PLName+name` (:242–262), `IsCurrentPlayList` ignoring `.mus`
+  (:265–269).
+- Boot wiring: MusicLoop + MUSImporter in the canonical stores
+  (`Interface.cpp:1109` holder, `:1147–1148` loop), `Map.enterAreaMusic` reads
+  `services.musicMgr` (:2639–2676), StartMusic action drives
+  `switchPlayList` (Actions.cpp:1884–1912), frame loop ticks the MusicLoop.
+  Platform seams: playlist file via the host filesystem, sound decode via
+  `audio.decodeMusic` (WebAudio), streaming sink via
+  `audio.createMusicStream` (chunked AudioBuffers scheduled back-to-back —
+  SDLAudio's queue law mirrored at the platform boundary).
+- Pins: `packages/engine/test/audio-music.test.js` (11 cases).
+- Unit suite green: 3694 tests / 3464 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1191 — PlayAreaSong wired to the music manager; Font clip crash fixed (2026-11-26)
+
+- Boot now runs `Interface::ReadMusicTable` (Interface.cpp:1110–1119:
+  `songlist` col 1 with HAS_SONGLIST, else the override `music` table col 0)
+  into the engine `musiclist`, and map services carry
+  `getMusicPlaylist`/`disableMusicPlaylist` (Interface.cpp:981–992 — out-of-range
+  → `*`, disable writes `*`).
+- `timeOfDay` seam ports `GameScript::TimeOfDay(0)` (Triggers.cpp:3965–3978):
+  DAY = hours 7–21; dusk/dawn/night treated as night. (Not `Game::IsDay`,
+  whose 6–20 law belongs to the day/night raster — a different upstream
+  function.)
+- Browser boot found `Font::RenderText` reading `video.screenClip` (undefined
+  property) instead of `VideoDriver->GetScreenClip()` (Font.cpp:254) — fixed to
+  the engine Video method; overhead text no longer throws per frame.
+- `Map::PlayAreaSong` law pinned (Map.cpp:2222–2281): Invalid/-2 → day/night
+  selection, star → end + silent-area memo, failed switch → disable entry,
+  Battle → combatCounter 150, restart=false keeps the current playlist.
+- Pins: `packages/engine/test/map-music.test.js` (5 cases).
+- Unit suite green: 3699 tests / 3469 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1192 — host video stand-in deleted; the engine Video is the driver (2026-11-26)
+
+- `apps/game` now builds **one** engine `Video` (`@grb/platform-web/canvas-video`,
+  the SDLVideo.cpp:368–482 mirror) over the game canvas and passes it to
+  `bootEngine`; the interim `createVideoService` adapter is retired from the host
+  (rule 13: port → visible path → delete). Its `BlitSpriteRegion`
+  (`Video.h:153`) was absent, so `Font::DrawGlyph` (Font.cpp:148–160) crashed the
+  frame as soon as overhead text blitted a glyph.
+- The module `platform-web/src/video.js` stays only as the legacy seam pinned by
+  its own unit tests; nothing in the live host imports it.
+- Gates: 3699 unit tests / 3469 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1193 — GUIScript callbacks wired; video event seams closed (2026-11-26)
+
+- `GUI_SCRIPT_MODULES` gained **GUICommonWindows**; `runGUIScript` now supplies
+  the GUI service object when a caller passes no args (the Python API's implicit
+  `core->` context arrives as boot's `dialogGuiSvc`, with the fields
+  `GUICommonWindows.UpdateAnimation` uses: `GameGetSelectedPCSingle`,
+  `GetEquippedQuickSlot` (GUIScript.cpp:11004–1116 → `inventory.GetEquippedSlot`),
+  `GetSlotItem`, `GetItem`, `LoadTable`, `GetPlayerStat/SetPlayerStat`,
+  `HasResource`, `GetGameVar`). The EF_UPDATEANIM callback
+  (Interface.cpp:723–726) no longer logs "not available".
+- The canvas driver implements the remaining platform-boundary video seams:
+  `PollEvents` (SDLVideo.cpp:502–528 — browser events arrive through the host's
+  DOM listeners, nothing to pump) and `Wait` (Video.cpp:194–203 — frame pacing
+  is the host's `requestAnimationFrame` cap; an engine-side sleep would block
+  the UI thread). Both recorded as deviations per rule 13.
+- Gates: 3699 unit tests / 3469 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1194 — Window scale buffers ported (2026-11-26)
+
+- `Window::UseScaleBuffer/DropScaleBuffer` (Window.cpp:718–736 / :712–716) are
+  engine logic now: `RecreateBuffer` forces a rebuild (:144), `WillDraw` pushes
+  the scaled buffer on top of the back buffer (:175–178), `DidDraw` pops it and
+  blits it fully onto the back buffer (:206–209), and a disabled window darkens
+  the _scaled_ rect (:162–163). The percent law keeps upstream's guards: same
+  percent is a no-op unless forced; 100 % drops the buffer.
+- `Region::Scale` (Region.cpp:242–250) re-centres the origin with int division —
+  verified against the oracle, not "origin preserved".
+- Pins: `packages/engine/test/window-scale-buffer.test.js` (4 cases).
+- Gates: 3703 unit tests / 3473 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1195 — Window debug outlines ported (2026-11-26)
+
+- `Window::DidDraw` now carries the `DebugMode::WINDOWS` overlay
+  (Window.cpp:192–205): screen clip cleared, `WindowManager::DrawHUD` HUDLock
+  taken (JS disposable), focus view outlined white, hover blue expanded −5,
+  tracking red expanded −10. Scale-buffer composition follows (:206–209),
+  matching upstream order.
+- Pins: 5 cases in `packages/engine/test/window-scale-buffer.test.js`.
+- Gates: 3704 unit tests / 3474 pass / 0 fail; biome error-level 0; web bundle
+  builds.

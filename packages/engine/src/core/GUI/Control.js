@@ -158,12 +158,16 @@ export class Control extends View {
 	 * SetActionInterval delay. */
 	static ActionRepeatDelay = 250;
 
+	/** Control::MaxValueRange (Control.h:160, Control.cpp:24) — (0, value_t max). */
+	static MaxValueRange = [0, INVALID_VALUE];
+
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.INVALID;
 		this.value = INVALID_VALUE; // Control.h:218 — Value starts unset
-		this.min = 0;
-		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
+		// Control.cpp:29 — ctor: SetValueRange(MaxValueRange)
+		this.min = Control.MaxValueRange[0];
+		this.max = Control.MaxValueRange[1];
 		this.actions = new Map();
 		this.varName = null; // Control.h:220 — VarName; null = unbound
 		this.controlId = 0; // Control.h:121 — ControlID (the CHU-authored id)
@@ -201,11 +205,16 @@ export class Control extends View {
 
 	/** SetValueRange (Control.cpp:134–146) — clamp the current value to the new bounds;
 	 * an unset (INVALID_VALUE) control stays unset (":140 if (Value != INVALID_VALUE)"). */
-	setValueRange(min, max = 0xffffffff) {
+	setValueRange(min, max = INVALID_VALUE) {
 		this.min = min;
 		this.max = max;
 		if (this.value !== INVALID_VALUE) return this.setValue(this.value);
 		return INVALID_VALUE;
+	}
+
+	/** GetValueRange (Control.h:163). */
+	getValueRange() {
+		return [this.min, this.max];
 	}
 
 	/** UpdateState (Control.h:135) — the virtual hook a bound GUI variable calls. */

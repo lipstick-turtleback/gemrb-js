@@ -30,6 +30,7 @@ import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
+import { SELECT_REPLACE } from "./Game.js"; // Game.h constant; runtime-only use (cycle-safe)
 import { Control, INVALID_VALUE } from "./GUI/Control.js";
 import { DF, ScreenFlags } from "./GUI/GameControl.js";
 import { globalColorCycle } from "./GUI/GUIAnimation.js";
@@ -655,8 +656,20 @@ export function getIniResdata() {
 export function getMusicLoop() {
 	return musicLoop;
 }
+/** Interface::InitAudio member store (:1147–1148) — host/boot injects the loop. */
+export function setMusicLoop(loop) {
+	musicLoop = loop ?? null;
+}
+/** Interface::GetMusicMgr holder store (:1109–1113) — host/boot injects the plugin. */
+export function setMusicMgr(mgr) {
+	musicHolder = mgr ?? null;
+}
 export function getAudioSpatialMonitor() {
 	return audioSpatialMonitor;
+}
+/** Interface::InitAudio member store (:1146) — host/boot injects the monitor. */
+export function setAudioSpatialMonitor(monitor) {
+	audioSpatialMonitor = monitor ?? null;
 }
 
 /**
@@ -1478,6 +1491,16 @@ export function saveConfig({
 	return true;
 }
 
+// Canonical GetString seams (core->stringMgr/stringMgr2 members): boot wires
+// them once; engine-side callers without a seams argument (IESubtitles::Get,
+// Interface.cpp:2162–2191) read the store.
+let getStringSeams = null;
+
+/** Host wiring for the core string sources (boot). */
+export function setGetStringSeams(seams) {
+	getStringSeams = seams ?? null;
+}
+
 /**
  * GetString (Interface.cpp:1353–1372) — canonical string-resolution law: the
  * dictionary's "Strref On" flag unless the caller opted out (STRREFOFF),
@@ -1488,8 +1511,13 @@ export function saveConfig({
  * @param {{ getStringFrom: (ref:number, flags:number)=>string, dictionary?: Map<string, number>,
  *   hasFeature?: (flag:number)=>boolean, strings2?: { getString: Function } | null }} seams
  */
-export function getString(strref, options, seams = {}) {
+export function getString(strref, options, seams = getStringSeams ?? {}) {
 	const { getStringFrom, dictionary, hasFeature, strings2 = null } = seams;
+	if (!getStringFrom) {
+		// marked port addition (rule 12): upstream reads the core stringMgr member
+		Log(LogLevel.ERROR, "Interface", `GetString(${strref}): no string source wired`);
+		return "";
+	}
 	let flags = STRING_FLAGS.NONE;
 	if (!(options & STRING_FLAGS.STRREFOFF)) {
 		// UnderType default: NONE (:1358)
@@ -1943,9 +1971,36 @@ export function getFogRenderer() {
 	return fogRendererInstance;
 }
 
+// Interface::gamectrl (Interface.h) — core->GetGameControl(). Canonical instance
+// store; boot injects the GameControl once the GUI is assembled.
+let gameControlInstance = null;
+
+/** Interface::SetGameControl host wiring (upstream assigns gamectrl in Init). */
+export function setGameControl(gc) {
+	gameControlInstance = gc ?? null;
+}
+
+/** core->GetGameControl() (Interface.cpp accessor pair). */
+export function getGameControl() {
+	return gameControlInstance;
+}
+
+// Global `displaymsg` (Interface.cpp:554: displaymsg = make_unique<DisplayMessage>()).
+// Canonical instance store; boot injects it the same way InitGame does.
+let displaymsgInstance = null;
+
+export function setDisplayMessage(dm) {
+	displaymsgInstance = dm ?? null;
+}
+
+/** core->GetDisplayMessage-equivalent reads (OverHeadMsg::Draw, :142–151). */
+export function getDisplayMessage() {
+	return displaymsgInstance;
+}
+
 /** Interface::wm (Interface.h WindowManager member; core->GetWindowManager()).
- * Canonical instance store — hosts inject the WindowManager through boot. */
-let windowManagerInstance = null;
+ * Canonical instance store — hosts inject the WindowManager through boot. */ let windowManagerInstance =
+	null;
 
 export function setWindowManager(wm) {
 	windowManagerInstance = wm;
@@ -2394,7 +2449,8 @@ export function readSoundChannelsTable({ loadTable, audioSettings } = {}) {
 		Log(LogLevel.DEBUG, "Interface", "ReadSoundChannelsTable: sndchann unavailable");
 		return false;
 	}
-	// TODO(unverified): AudioSettings.UpdateChannel has no concrete JS implementation; boot must inject it (Interface.cpp:975).
+	// AudioSettings.UpdateChannel is the concrete port (AudioSettings.js r1185,
+	// Interface.cpp:975); the seam check below guards hosts without it.
 	if (typeof audioSettings?.updateChannel !== "function") {
 		Log(
 			LogLevel.ERROR,
@@ -2837,6 +2893,59 @@ export const AUTOPAUSE = Object.freeze({
 	SPELLCAST: 9,
 	GENERIC: 10, // needed for Android stuff
 });
+
+/** STAT_CON_* (Interface.h:204–209) — the constitution HP bonus table modes.
+ * BG2 uses NORMAL/WARRIOR; FATIGUE/TNO_REGEN belong to Planescape:Tno. */
+export const STAT_CON = Object.freeze({
+	HP_NORMAL: 0, // :204
+	HP_WARRIOR: 1, // :205
+	HP_MIN: 2, // :206
+	HP_REGEN: 3, // :207
+	FATIGUE: 4, // :208
+	TNO_REGEN: 4, // :209 — same value upstream
+});
+
+/** STAT_INT_* (Interface.h:215–217) — the Learn/MaxLevel/MaxNumber integer
+ * stat bonuses (pst's wisdom-based tables). */
+export const STAT_INT = Object.freeze({
+	LEARN: 0, // :215
+	MAXLEVEL: 1, // :216
+	MAXNUMBER: 2, // :217
+});
+
+/**
+ * Interface::Autopause (Interface.cpp:4076–4101): if the "Auto Pause State"
+ * dictionary bit for `flag` is set, pause quietly (PF_QUIET — no Paused text),
+ * name the reason in red (`ApUnusable + flag`), and when "Auto Pause Center"
+ * is set, move the viewport to the target and select it if it is a friendly
+ * actor (EA < EA_GOODCUTOFF). @returns {boolean} whether the pause happened
+ */
+export function autopause(flag, target, seams = {}) {
+	const dictionary = seams.dictionary ?? getDictionary(); // :4078
+	const autopauseFlags =
+		dictionary?.get?.("Auto Pause State", AUTOPAUSE.UNUSABLE) ?? AUTOPAUSE.UNUSABLE;
+	if (!(autopauseFlags & (1 << flag))) return false; // :4080–4082
+
+	const getGameControlImpl = seams.getGameControl ?? getGameControl;
+	if (!setPause(true, PauseFlags.QUIET, { getGameControl: getGameControlImpl })) {
+		return false; // :4084–4086
+	}
+
+	const dm = seams.displaymsg ?? getDisplayMessage(); // :4088 (global displaymsg)
+	dm?.displayConstantStringName?.(HCStrings.ApUnusable + flag, GUIColors.RED, target); // :4088
+
+	const centerOnAutoPause = dictionary?.get?.("Auto Pause Center", 0) ?? 0; // :4090
+	if (centerOnAutoPause && target) {
+		const gc = getGameControlImpl(); // :4093
+		gc?.moveViewportTo?.(target.Pos, true); // :4094
+		// Scriptable::As<Actor> (:4095): actors only
+		const tar = target.Type === ScriptableType.ST_ACTOR ? target : null;
+		if (tar && tar.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF) {
+			seams.game?.selectActor?.(tar, true, SELECT_REPLACE); // :4096–4098
+		}
+	}
+	return true; // :4100
+}
 
 /**
  * CanMoveItem (Interface.cpp:3632–3645): 0 when the slot item can't be moved, -1 for an ordinary
@@ -3319,7 +3428,9 @@ export function playMovie(movieRef, seams = {}) {
 	// BGEE's cream (0xe9e2ca, :2159)
 	const sttable = seams.gamedata?.loadTable?.(ref) ?? null; // :2194
 	const font = getFont(movieFontResRef); // :2195
-	if (sttable && font && sttable.getColumnName?.(0) === "Frame") {
+	// The engine 2DA store keeps header names uppercased (2DAImporter.js:97), so
+	// the upstream raw `GetColumnName(0) == "Frame"` (:2196) is compared case-folded.
+	if (sttable && font && String(sttable.getColumnName?.(0) ?? "").toUpperCase() === "FRAME") {
 		const r = Number(sttable.queryFieldSigned?.("red", "frame") ?? 0); // :2197–2199
 		const g = Number(sttable.queryFieldSigned?.("green", "frame") ?? 0);
 		const b = Number(sttable.queryFieldSigned?.("blue", "frame") ?? 0);
@@ -3336,7 +3447,8 @@ export function playMovie(movieRef, seams = {}) {
 
 	// modal playback; remember whether the cutscene was already on (:2213–2224)
 	const gc = seams.gameControl ?? null;
-	const inCutScene = gc ? (gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2 !== 0) : false; // ScreenFlags::Cutscene
+	// ScreenFlags::Cutscene is bit 1<<2 (GameControl.js:80)
+	const inCutScene = gc ? ((gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2)) !== 0 : false; // :2213–2217
 	setCutSceneMode(true); // :2219
 	const config = seams.config ?? getConfig();
 	const wm = seams.windowManager ?? getWindowManager();
@@ -3409,16 +3521,30 @@ class IESubtitles extends SubtitleSet {
 	}
 }
 
-/** WaitForDisc (Interface.cpp:4216–4230) — unverified, mechanically translated. */
-export function waitForDisc(discNumber, path) {
-	// TODO(unverified): the disc prompt and synchronous disc-polling loop need the GUIScript/video/CD-path seams (Interface.cpp:4218–4229).
-	Log(
-		LogLevel.ERROR,
-		"Interface",
-		"WaitForDisc {} {}: disc prompt seam unavailable",
-		discNumber,
-		path,
-	);
+/**
+ * WaitForDisc (Interface.cpp:4216–4230): open PST's insert-disc window, then
+ * redraw windows and poll each configured CD path for `path` until the driver
+ * stops swapping buffers; on a hit the window closes. `seams`: runGuiFunction,
+ * windowManager, config (CD arrays), fileExists, swapBuffers.
+ */
+export function waitForDisc(discNumber, path, seams = {}) {
+	const runGuiFunction = seams.runGuiFunction;
+	if (!runGuiFunction) {
+		// marked port addition (rule 12): upstream requires the script engine
+		Log(LogLevel.ERROR, "Interface", `WaitForDisc ${discNumber} '${path}': no GUI script engine`);
+		return;
+	}
+	runGuiFunction("GUICommonWindows", "OpenWaitForDiscWindow", discNumber); // :4218
+	do {
+		seams.windowManager?.drawWindows?.(); // :4220
+		for (const cd of seams.config?.CD?.[discNumber - 1] ?? []) {
+			const name = pathJoin(cd, path); // :4222
+			if (seams.fileExists?.(name)) {
+				runGuiFunction("GUICommonWindows", "OpenWaitForDiscWindow"); // :4224 (no arg closes it)
+				return; // :4225
+			}
+		}
+	} while (seams.swapBuffers?.() === GEM_OK); // :4229
 }
 
 /** IsConsoleWindowOpen (Interface.cpp:4284–4289) — unverified, mechanically translated. */

@@ -7,12 +7,13 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { distance } from "../Geometry.js";
 import { BitOp } from "../globals.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { ColorBlack } from "../RGBAColor.js";
+import { ColorBlack, ColorBlue, ColorRed, ColorWhite } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import { Control, INVALID_VALUE } from "./Control.js";
@@ -85,7 +86,7 @@ export class Window extends ScrollView {
 		this.drag = null;
 		this.controls = new Set();
 		this.backBuffer = null; // Window.h:164 — persistent window-local raster
-		this.scale = 100; // Window.h: scale percent (GUI never scales in this port)
+		this.scale = 100; // Window.h: scale percent (UseScaleBuffer, Window.cpp:718)
 		this.scaleBuffer = null;
 		this.video = null; // port seam: the Video that owns backBuffer (no global driver)
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
@@ -150,6 +151,8 @@ export class Window extends ScrollView {
 		}
 		// the entire window must be invalidated, because the new buffer is blank
 		this.markDirty();
+		// Window.cpp:144 — the scale buffer follows the recreated back buffer
+		this.useScaleBuffer(this.scale, true);
 	}
 
 	/** InvalidationRegion (View.js) override: WillDraw pushes the window's back
@@ -186,6 +189,52 @@ export class Window extends ScrollView {
 		if (!this.backBuffer) return;
 		this.backBuffer.setOrigin(this.frame.origin);
 		video.pushDrawingBuffer(this.backBuffer);
+		// Window.cpp:175–178 — draws land in the scaled buffer when it exists
+		if (this.scaleBuffer) {
+			this.scaleBuffer.setOrigin(this.frame.origin);
+			video.pushDrawingBuffer(this.scaleBuffer);
+		}
+	}
+
+	/** DidDraw (Window.cpp:191–213): pop the scale buffer and blit it onto the
+	 * back buffer at full opacity — the composition step upstream (:206–209). */
+	didDraw(video, drawFrame, clip) {
+		super.didDraw?.(video, drawFrame, clip);
+		// Window.cpp:192–205 — DebugMode::WINDOWS draws the view outlines onto
+		// the HUD buffer with the screen clip cleared.
+		if (inDebugMode(DebugMode.WINDOWS)) {
+			video.setScreenClip(null); // :193
+			const lock = this.manager?.drawHUD?.(video); // :195 (HUDLock)
+			try {
+				if (this.focused) {
+					// :197–200 focusView outline
+					const r = this.focused.convertRegionToScreen?.(
+						new Region(0, 0, this.focused.frame.w, this.focused.frame.h),
+					);
+					if (r) video.drawRect(r, ColorWhite, false);
+				}
+				if (this.hoverView) {
+					const r = this.hoverView.convertRegionToScreen?.(
+						new Region(0, 0, this.hoverView.frame.w, this.hoverView.frame.h),
+					);
+					r?.expandAllSides?.(-5); // :202–204
+					if (r) video.drawRect(r, ColorBlue, false);
+				}
+				if (this.trackingView) {
+					const r = this.trackingView.convertRegionToScreen?.(
+						new Region(0, 0, this.trackingView.frame.w, this.trackingView.frame.h),
+					);
+					r?.expandAllSides?.(-10); // :205–207? (Window.cpp:205)
+					if (r) video.drawRect(r, ColorRed, false);
+				}
+			} finally {
+				lock?.[Symbol.dispose]?.();
+			}
+		}
+		if (this.scaleBuffer) {
+			video.popDrawingBuffer();
+			video.blitVideoBufferFully(this.scaleBuffer, BlitFlags.NONE);
+		}
 	}
 
 	/** DrawWithoutComposition (Window.cpp:150–156) — draw, then hand the window's
@@ -197,16 +246,37 @@ export class Window extends ScrollView {
 	}
 
 	/** DrawAfterSubviews (Window.cpp:158–168) — a disabled window is darkened
-	 * with a half-transparent black rect over the whole (buffer-local) window. */
+	 * with a half-transparent black rect over the whole (buffer-local) window;
+	 * with a scale buffer the rect covers the scaled size (:162–164). */
 	drawAfterSubviews(video) {
 		if (this.isDisabled()) {
-			video.drawRect(
-				new Region(0, 0, this.frame.w, this.frame.h),
-				ColorBlack,
-				true,
-				BlitFlags.HALFTRANS | BlitFlags.BLENDED,
-			);
+			const winrgn = new Region(0, 0, this.frame.w, this.frame.h);
+			if (this.scaleBuffer) winrgn.size = this.scaleBuffer.rect.size; // :163
+			video.drawRect(winrgn, ColorBlack, true, BlitFlags.HALFTRANS | BlitFlags.BLENDED);
 		}
+	}
+
+	/** DropScaleBuffer (Window.cpp:712–716). */
+	dropScaleBuffer() {
+		this.scale = 100;
+		this.scaleBuffer = null;
+	}
+
+	/** UseScaleBuffer(percent, force) (Window.cpp:718–736): recreate a scaled
+	 * buffer when the percent changes (or is forced), matching the window's
+	 * AlphaChannel format. */
+	useScaleBuffer(percent, force = false) {
+		if (!((force && percent !== 100) || this.scale !== percent)) return; // :720–722
+		this.dropScaleBuffer();
+		this.scale = percent;
+		if (percent === 100) return; // :726–728
+		const r = new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h); // :730
+		r.scale(percent);
+		const fmt =
+			this.flags & WindowFlags.AlphaChannel ? BufferFormat.DISPLAY_ALPHA : BufferFormat.DISPLAY;
+		this.scaleBuffer = this.video?.createBuffer(r, fmt) ?? null; // :734
+		if (!this.scaleBuffer)
+			Log(LogLevel.ERROR, "GUI", "Window {}: scale buffer allocation failed", this.windowId);
 	}
 
 	/** TrySetFocus / FocusedView (Window.cpp:293–314). */

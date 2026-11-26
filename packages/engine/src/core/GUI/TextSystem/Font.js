@@ -319,7 +319,8 @@ export class Font {
 	renderText(string, rgn, alignment, colors, video, point = null) {
 		const singleLine = (alignment & IE_FONT_SINGLE_LINE) !== 0;
 		const dp = point ? new Point(point.x, point.y) : new Point();
-		const sclip = video.screenClip;
+		// Font.cpp:254 — VideoDriver->GetScreenClip()
+		const sclip = video?.getScreenClip?.() ?? video?.screenClip ?? rgn;
 		let charCount = 0;
 		let lineBreak = false;
 		let stringPos = 0;

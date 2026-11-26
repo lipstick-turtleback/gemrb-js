@@ -86,6 +86,9 @@ export class View {
 		this.subViews = [];
 		this.superView = null;
 		this.window = null;
+		// Responder::responderStack (ViewInterfaces.h:57–64, :91) — live response
+		// callbacks, guarding reentrant Focus events.
+		this.responderStack = [];
 		this.eventProxy = null;
 		this.background = null;
 		this.backgroundColor = null;
@@ -101,6 +104,11 @@ export class View {
 
 	Frame() {
 		return this.frame;
+	}
+
+	/** IsExecutingResponseHandler (ViewInterfaces.h:91). */
+	isExecutingResponseHandler() {
+		return this.responderStack.length > 0;
 	}
 
 	/** IsPerPixelScrollable (View.h:123): wheel deltas arrive in pixels, not steps. */

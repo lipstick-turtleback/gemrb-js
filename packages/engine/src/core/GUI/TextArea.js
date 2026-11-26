@@ -8,6 +8,7 @@
 // End GemRB port metadata
 
 import { BitOp } from "../globals.js";
+import { setTimer } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
@@ -232,6 +233,9 @@ export class TextArea extends Control {
 		this.dialogBeginNode = false;
 		// TextArea.cpp:206–212 — the markup parser carries the text attributes.
 		this.parser = new GemMarkupParser();
+		// TextArea.h:203 historyTimer; the ctor's ClearHistoryTimer (:242) leaves
+		// it null until AppendText arms the deferred trim (:459).
+		this.historyTimer = null;
 		this.scrollbar = null;
 		this.selectable = false;
 		// TextArea.cpp:360–377,739–746. The host supplies the editable text input.
@@ -391,25 +395,37 @@ export class TextArea extends Control {
 
 	/** TrimHistory (TextArea.cpp:425–444) — drop the top exclusion band. Dialog
 	 * history is never trimmed (dialogBeginNode), so the whole conversation stays
-	 * addressable while options are installed. */
+	 * addressable while options are installed. :443 clears the pending timer. */
 	trimHistory(lines) {
 		if (this.dialogBeginNode) return;
 		const height = this.lineHeight() * lines;
 		this.scrollview.scrollDelta(new Point(0, height));
 		this.textContainer.deleteTopHeight(height);
 		this.updateTextFrame();
+		this.clearHistoryTimer(); // :443
+	}
+
+	/** ClearHistoryTimer (TextArea.cpp:419–424). */
+	clearHistoryTimer() {
+		if (this.historyTimer) {
+			this.historyTimer.invalidate();
+			this.historyTimer = null;
+		}
 	}
 
 	/** AppendText (TextArea.cpp:446–515). Markup (`[color]`/`[cap]`/`[p]`) is
-	 * parsed into colored spans; plain text appends as one run. Upstream defers
-	 * the 100-line history trim through a 500ms timer (TextArea.cpp:449–462);
-	 * the port trims synchronously because the control has no timer seam. */
+	 * parsed into colored spans; plain text appends as one run. The 100-line
+	 * history trim is deferred through the canonical Interface::SetTimer at 500ms
+	 * (:449–462) — it fires on the main-loop timer sweep. */
 	appendText(text) {
 		if (this.flags & TextAreaFlags.ClearHistory) {
+			this.clearHistoryTimer(); // :448
 			const heightLimit = this.lineHeight() * 100; // 100 lines of content
 			const currHeight = this.contentHeight();
 			if (currHeight > heightLimit) {
-				this.trimHistory(Math.floor((currHeight - heightLimit) / this.lineHeight()));
+				const lines = Math.floor((currHeight - heightLimit) / this.lineHeight());
+				// :455–459 — the trim runs after 500ms, once
+				this.historyTimer = setTimer(() => this.trimHistory(lines), 500, 0);
 			}
 		}
 		if (text.length) {
