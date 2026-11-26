@@ -1,10 +1,206 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
+import { Label } from "../src/core/GUI/Label.js";
+import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { Window } from "../src/core/GUI/Window.js";
+import { Region } from "../src/core/Region.js";
+import { CREKnownSpell, IE_SPELL_TYPE_PRIEST, Spellbook } from "../src/core/Spellbook.js";
+import { Table } from "../src/core/Table.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
+import { getLevelUpNews, openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
+import {
+	LUSKILLS_TYPE_CHARGEN,
+	LUSKILLS_TYPE_LEVELUP,
+	setupSkillsWindow,
+} from "../src/GUIScripts/LUSkillsSelection.js";
 import { IE } from "../src/includes/ie_stats.js";
+
+test("Level Up uses cleric slots and learns both divine lists in either class order", async (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map([
+		[
+			"clskills",
+			new Table(
+				"2DA V1.0\n*\nMAGESPELL CLERICSPELL DRUIDSPELL\nCLERIC * MXSPLPRS *\nRANGER * * MXSPLRAN",
+			),
+		],
+		["mxsplprs", new Table("2DA V1.0\n0\n1 2\n1 1 0\n2 2 1")],
+		["mxsplran", new Table("2DA V1.0\n0\n1 2\n1 1 0\n2 1 0")],
+		["spells", new Table("2DA V1.0\n0\n1 2\nPRIEST 3 1")],
+		["aligns", new Table("2DA V1.0\n0\nA B C VAL D USABILITY\nNEUTRAL 0 0 0 0x22 0 0x10")],
+	]);
+	const loadTable = (ref) => tables.get(ref.toLowerCase());
+	loadCommonTables({ loadTable, hasResource: (ref) => Boolean(loadTable(ref)) });
+	const spellResources = new Map([
+		["SPPR101", { PriestType: 0x8000, ExclusionSchool: 0 }],
+		["SPPR102", { PriestType: 0x4000, ExclusionSchool: 0 }],
+		["SPPR103", { PriestType: 0, ExclusionSchool: 0x10 }],
+		["SPPR201", { PriestType: 0x4000, ExclusionSchool: 0 }],
+	]);
+	const names = ["CLERIC", "RANGER"];
+	for (const order of [names, [...names].reverse()]) {
+		const book = new Spellbook();
+		const pc = {
+			spellbook: book,
+			getStat: (stat) => (stat === IE.IE_ALIGNMENT ? 0x22 : 0),
+			learnSpell(ref) {
+				book.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_PRIEST));
+			},
+		};
+		const window = new Window(new Region(0, 0, 200, 100));
+		const done = new Button(new Region(0, 0, 40, 15));
+		done.controlId = 0;
+		window.addSubview(done);
+		await openLevelUpWindow(pc, {
+			gameType: "bg2ee",
+			gameData: { loadTable },
+			getString: String,
+			getSpell: (ref) => spellResources.get(ref),
+			loadWindow: () => window,
+			levelUp: () => ({ classes: order.map((name) => ({ name, level: 1, newLevel: 2 })) }),
+		});
+		assert.equal(done.performAction(ControlAction.Click), true);
+		assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 2);
+		assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 1), 1);
+		assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 2);
+		assert.equal(book.knowSpell("SPPR101", IE_SPELL_TYPE_PRIEST, 0), true);
+		assert.equal(book.knowSpell("SPPR102", IE_SPELL_TYPE_PRIEST, 0), true);
+		assert.equal(book.knowSpell("SPPR103", IE_SPELL_TYPE_PRIEST, 0), false);
+		assert.equal(book.knowSpell("SPPR201", IE_SPELL_TYPE_PRIEST, 1), true);
+	}
+});
+
+test("Level Up uses the fallback class's point budget and edits the bound sparse skill", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map([
+		["classes", new Table("2DA V1.0\n*\nMULTI MC_WAS_ID\nTHIEF 0 64")],
+		["clastext", new Table("2DA V1.0\n*\nCLASSID\nTHIEF 4")],
+		["clskills", new Table("2DA V1.0\n*\nTHIEFSKILL\nTHIEF thiefskl")],
+		["kitlist", new Table("2DA V1.0\n*\nROWNAME\n0 NONE\n1 UNLISTED")],
+		[
+			"thiefscl",
+			new Table(
+				"2DA V1.0\n0\nTHIEF\nPICK_POCKETS 0\nOPEN_LOCKS 0x1\nFIND_TRAPS 0\nMOVE_SILENTLY 1",
+			),
+		],
+		["thiefskl", new Table("2DA V1.0\n0\nSTART_POINTS LEVEL_POINTS\nTHIEF 5 2\nUNLISTED 90 30")],
+		[
+			"skills",
+			new Table(
+				`2DA V1.0\n-1\nID CAP_REF DESC_REF THIEF\nPICK_POCKETS ${IE.IE_PICKPOCKET} 10 20 1\nOPEN_LOCKS ${IE.IE_LOCKPICKING} 11 21 1\nFIND_TRAPS ${IE.IE_TRAPS} 12 22 1\nMOVE_SILENTLY ${IE.IE_STEALTH} 13 23 0`,
+			),
+		],
+	]);
+	const loadTable = (name) => tables.get(name);
+	loadCommonTables({ loadTable, hasResource: (name) => tables.has(name) });
+	const frame = new Region(0, 0, 320, 200);
+	const window = new Window(frame);
+	const add = (id, control, parent = window) => {
+		control.controlId = id;
+		parent.addSubview(control);
+		return control;
+	};
+	for (let row = 0; row < 4; row++) {
+		add(17 + row * 2, new Button(frame));
+		add(18 + row * 2, new Button(frame));
+		add(0x10000020 + row, new Label(frame));
+		add(0x1000002b + row, new Label(frame));
+	}
+	add(0x10000025, new Label(frame));
+	const hint = add(110, new Label(frame));
+	const stat = (id) =>
+		({ [IE.IE_CLASS]: 4, [IE.IE_KIT]: 0x4001, [IE.IE_LOCKPICKING]: 41 })[id] ?? 0;
+	const saved = new Map();
+	const pc = {
+		getStat: stat,
+		getBase: (id) => stat(id) - (id === IE.IE_LOCKPICKING ? 6 : 0),
+		setBase: (id, value) => saved.set(id, value),
+	};
+	const skills = setupSkillsWindow(pc, LUSKILLS_TYPE_LEVELUP, window, () => {}, [0], [2], {
+		gameType: "bg2ee",
+		getString: (ref) => `String ${ref}`,
+		gameData: { loadTable },
+	});
+	assert.deepEqual(skills.indices, [1, 3]);
+	assert.equal(skills.pointsLeft, 7);
+	assert.equal(window.getControl(0x10000020).text, "String 11");
+	assert.equal(window.getControl(0x10000021).text, "String 13");
+	assert.equal(
+		window.getControl(19).state,
+		ButtonState.DISABLED,
+		"skills table can disable a displayed skill",
+	);
+	assert.equal(window.getControl(21).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
+	assert.equal(window.getControl(17).performAction(ControlAction.Click), true);
+	assert.equal(hint.text, "String 21");
+	assert.equal(skills.pointsLeft, 6);
+	assert.equal(window.getControl(0x1000002b).text, "42");
+	skills.save();
+	assert.deepEqual([...saved], [[IE.IE_LOCKPICKING, 36]]);
+
+	for (const [gameType, sum, name, hiddenPair] of [
+		["bg2", 5, 6, 15],
+		["bg2ee", 7, 8, 27],
+	]) {
+		const chargen = new Window(frame);
+		const scrollbar = add(26, new ScrollBar(frame), chargen);
+		const press = add(21, new Button(frame), chargen);
+		const plus = add(11, new Button(frame), chargen);
+		const unusedPlus = add(hiddenPair, new Button(frame), chargen);
+		const hint = add(19, new Label(frame), chargen);
+		const sumLabel = add(0x10000000 + sum, new Label(frame), chargen);
+		const firstLabel = add(0x10000000 + name, new Label(frame), chargen);
+		const pointsLabel = add(0x10000001, new Label(frame), chargen);
+		setupSkillsWindow(pc, LUSKILLS_TYPE_CHARGEN, chargen, () => {}, [0], [1], {
+			gameType,
+			getString: (ref) => `String ${ref}`,
+			gameData: { loadTable },
+		});
+		assert.equal(chargen.getEventProxy(), scrollbar);
+		assert.equal(hint.text, "String 17248");
+		assert.equal(sumLabel.text, "5");
+		assert.equal(firstLabel.text, "String 11");
+		assert.equal(unusedPlus.flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
+		assert.equal(press.performAction(ControlAction.Click), true);
+		assert.equal(hint.text, "String 21");
+		assert.equal(plus.performAction(ControlAction.Click), true);
+		assert.equal(sumLabel.text, "4");
+		assert.equal(pointsLabel.text, "42");
+	}
+
+	const pst = new Window(frame);
+	const minus = add(16, new Button(frame), pst);
+	const plus = add(17, new Button(frame), pst);
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 1, h: 8, y: 8 } });
+	const pstSkills = setupSkillsWindow(pc, LUSKILLS_TYPE_LEVELUP, pst, () => {}, [1], [2], {
+		gameType: "pst",
+		getString: () => "A",
+		getFont(ref) {
+			assert.equal(ref, "FONTDLG");
+			return font;
+		},
+		gameData: { loadTable },
+	});
+	const dummyHint = pst.getControl(45);
+	assert.ok(dummyHint instanceof TextArea);
+	assert.deepEqual(
+		[dummyHint.frame.x, dummyHint.frame.y, dummyHint.frame.w, dummyHint.frame.h],
+		[1, 1, 1, 1],
+	);
+	assert.equal(plus.performAction(ControlAction.Click), true);
+	assert.equal(pstSkills.pointsLeft, 1);
+	assert.equal(dummyHint.text, "A");
+	assert.equal(minus.performAction(ControlAction.Click), true);
+	assert.equal(pstSkills.pointsLeft, 2);
+});
 
 test("GetLevelUpNews reports HP, save, THAC0 and lore improvements", () => {
 	const stats = { [IE.IE_MAXHITPOINTS]: 20, [IE.IE_TOHIT]: 18, [IE.IE_LORE]: 10 };
@@ -169,12 +365,8 @@ for (const [edition, install, env] of [
 		});
 		await eng.loadCampaignTemplate();
 		loadCommonTables(eng.gameData);
-		// The BG2 demo install ships no THIEFSCL.2DA/THIEFSKL.2DA, so the thief
-		// allocation cannot run there (compatibility reference, not the parity target).
-		if (!eng.gameData.loadTable?.("thiefscl", true)) {
-			t.skip("demo data lacks thiefscl.2da");
-			return;
-		}
+		assert.ok(eng.gameData.loadTable("thiefscl", true));
+		assert.ok(eng.gameData.loadTable("thiefskl", true));
 		const pc = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
 		pc.setBase(IE.IE_XP, 40000);
 		assert.equal(eng.canLevelUp(pc).can, true, "thief can level up");
@@ -317,3 +509,115 @@ for (const [edition, install, env] of [
 		assert.ok(after > 0);
 	});
 }
+
+test("BG2 EE sorcerer Level Up offers each gained known-spell page before Done", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
+}, async () => {
+	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
+		"@grb/engine"
+	);
+	const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
+	const { IE_SPELL_TYPE_WIZARD, LSR_OK } = await import("../src/core/Spellbook.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	loadCommonTables(eng.gameData);
+	const pc = eng.createPartyMember({ classId: 19, level: 1, name: "SORCERER" });
+	pc.setBase(IE.IE_ALIGNMENT, 0x22);
+	for (const ref of ["SPWI101", "SPWI102"]) assert.equal(pc.learnSpell(ref, 0, -1), LSR_OK);
+	const book = pc.spellbook;
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+	const manager = new WindowManager();
+	const windows = new Map();
+	const loadWindow = (id, pack) => {
+		assert.equal(pack, "GUIREC");
+		const window = createWindowFromChu(
+			chu,
+			chu.windows.findIndex((win) => win.windowId === id),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+		windows.set(id, window);
+		return window;
+	};
+	const services = {
+		loadWindow,
+		getString: eng.getString,
+		getTokenDictionary: () => eng.getTokenDictionary(),
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		levelUp: (actor) => eng.levelUp(actor),
+	};
+	pc.setBase(IE.IE_XP, 2500);
+	await openLevelUpWindow(pc, services);
+	assert.equal(pc.getStat(IE.IE_LEVEL), 2);
+	assert.equal(manager.modalWindow().windowId, 3, "extra slots alone do not open the picker");
+	assert.equal(windows.has(8), false);
+	assert.equal(windows.get(3).getControl(0).performAction(ControlAction.Click), true);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 4);
+
+	pc.setBase(IE.IE_XP, 10000);
+	await openLevelUpWindow(pc, services);
+	const levelUp = windows.get(3);
+	const picker = windows.get(8);
+	assert.equal(manager.modalWindow(), picker);
+	assert.equal(pc.getStat(IE.IE_LEVEL), 4);
+	assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 2);
+	assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, 1), 0);
+
+	const confirm = picker.getControl(42);
+	for (let level = 0; level < 2; level++) {
+		assert.equal(picker.getControl(0x10000018).queryText(), "1");
+		assert.equal(confirm.isDisabled(), true);
+		picker.getControl(40).setValue(0);
+		const first = Array.from({ length: 25 }, (_, i) => picker.getControl(i)).find(
+			(button) => button?.state === ButtonState.UNPRESSED,
+		);
+		assert.ok(first);
+		assert.equal(first.performAction(ControlAction.Click), true);
+		assert.equal(confirm.performAction(ControlAction.Click), true);
+		assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level), level === 0 ? 3 : 1);
+	}
+	assert.equal(manager.modalWindow(), levelUp);
+	assert.equal(levelUp.getControl(0).performAction(ControlAction.Click), true);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 6);
+	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 1), 3);
+
+	const kits = eng.gameData.loadTable("kitlist", true);
+	const specialist = kits.findTableValue("CLASS", 1);
+	assert.ok(specialist > 0);
+	const mage = eng.createPartyMember({ classId: 1, level: 1, name: "SPECIALIST" });
+	mage.setBase(IE.IE_KIT, 0x4000 | specialist);
+	mage.setBase(IE.IE_XP, 2500);
+	windows.clear();
+	await openLevelUpWindow(mage, services);
+	assert.equal(manager.modalWindow(), windows.get(3));
+	assert.equal(windows.has(8), false, "prepared casters do not pick spells on Level Up");
+	assert.equal(windows.get(3).getControl(0).performAction(ControlAction.Click), true);
+	const mageSlots = eng.gameData.loadTable("MXSPLWIZ", true).queryFieldSigned("2", "1");
+	assert.equal(mage.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), mageSlots + 1);
+});

@@ -7,8 +7,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
+import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { hasSorcererBook, isSorcererBook } from "../src/GUIScripts/Spellbook.js";
+import {
+	getMageSpells,
+	getSpellLearningTable,
+	hasSorcererBook,
+	isSorcererBook,
+	removeKnownSpells,
+} from "../src/GUIScripts/Spellbook.js";
+import { IE } from "../src/includes/ie_stats.js";
 import {
 	CREKnownSpell,
 	CREMemorizedSpell,
@@ -17,6 +25,7 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 	Spellbook,
 } from "../src/index.js";
+
 import {
 	getKnownSpell,
 	getKnownSpellsCount,
@@ -27,6 +36,96 @@ import {
 	removeSpell,
 	unmemorizeSpell,
 } from "../src/plugins/GUIScript/GUIScript.js";
+
+test("RemoveKnownSpells clears all entries and slots only in the requested spell pages", () => {
+	const book = new Spellbook();
+	const wizard = IE_SPELL_TYPE_WIZARD;
+	const priest = IE_SPELL_TYPE_PRIEST;
+	book.setMemorizableSpellsCount(2, wizard, 0);
+	book.setMemorizableSpellsCount(1, wizard, 1);
+	assert.ok(book.addKnownSpell(new CREKnownSpell("SPWI101", 0, wizard), 1));
+	assert.ok(book.addKnownSpell(new CREKnownSpell("SPWI102", 0, wizard), 1));
+	assert.ok(book.addKnownSpell(new CREKnownSpell("SPWI201", 1, wizard)));
+	assert.ok(book.addKnownSpell(new CREKnownSpell("SPWI101", 0, priest)));
+	assert.equal(removeKnownSpells({ spellbook: book }, wizard, 1, 1, true), true);
+	assert.equal(book.getKnownSpellsCount(wizard, 0), 0);
+	assert.equal(book.getMemorizedSpellsCount(wizard, 0), 0);
+	assert.equal(book.getMemorizableSpellsCount(wizard, 0), 0);
+	assert.equal(book.getKnownSpellsCount(wizard, 1), 1);
+	assert.equal(book.getMemorizableSpellsCount(wizard, 1), 1);
+	assert.equal(book.getKnownSpellsCount(priest, 0), 1);
+});
+
+test("RemoveKnownSpells with a priest mask removes only spells available to the former class", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map([
+		["clastext", new Table("2DA V1.0\n*\nCLASSID\nDRUID 11")],
+		["clskills", new Table("2DA V1.0\n*\nDRUIDSPELL CLERICSPELL\nDRUID MXSPLDRU *")],
+	]);
+	loadCommonTables({
+		loadTable: (name) => tables.get(name),
+		hasResource: (name) => tables.has(name),
+	});
+	const book = new Spellbook();
+	const type = IE_SPELL_TYPE_PRIEST;
+	const spellTypes = new Map([
+		["DRUID", 0x8000],
+		["CLERIC", 0x4000],
+		["BOTH", 0xc000],
+	]);
+	for (const ref of spellTypes.keys()) book.addKnownSpell(new CREKnownSpell(ref, 0, type));
+	const pc = { spellbook: book, getStat: (id) => (id === IE.IE_CLASS ? 11 : 0) };
+	assert.equal(
+		removeKnownSpells(pc, type, 1, 1, false, 0x4000, {
+			gameType: "bg2ee",
+			getSpell: (ref) => ({ PriestType: spellTypes.get(ref) }),
+		}),
+		true,
+	);
+	assert.deepEqual(
+		[book.getKnownSpell(type, 0, 0).SpellResRef, book.getKnownSpell(type, 0, 1).SpellResRef],
+		["CLERIC", "BOTH"],
+	);
+	assert.equal(book.getKnownSpellsCount(type, 0), 2);
+});
+
+test("Mage candidate walk keeps school and alignment states and skips hidden spells", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const aligns = new Table("2DA V1.0\n-1\nA B C VAL D USABILITY\nNEUTRAL 0 0 0 0x22 0 0x10");
+	loadCommonTables({ loadTable: () => aligns, hasResource: (name) => name === "aligns" });
+	const hidden = new Table("2DA V1.0\n0\nIS_HIDDEN\nSPWI105 1");
+	const spells = new Map([
+		["SPWI101", { PrimaryType: 1, ExclusionSchool: 0 }],
+		["SPWI102", { PrimaryType: 2, ExclusionSchool: 0 }],
+		["SPWI103", { PrimaryType: 1, ExclusionSchool: 0x10 }],
+		["SPWI104", { PrimaryType: 2, ExclusionSchool: 0x4000 }],
+		["SPWI105", { PrimaryType: 2, ExclusionSchool: 0 }],
+	]);
+	const svc = {
+		gameData: {
+			loadTable: (name) => (name === "hidespl" ? hidden : null),
+			getSpell: (ref) => spells.get(ref),
+		},
+	};
+	const types = (kit) => getMageSpells(kit, 0x22, 1, svc).map(({ ref, type }) => [ref, type]);
+	assert.deepEqual(types(0x40), [
+		["SPWI101", 2],
+		["SPWI102", 1],
+		["SPWI103", 0],
+		["SPWI104", 1],
+	]);
+	assert.deepEqual(types(0x8000), [
+		["SPWI101", 1],
+		["SPWI102", 1],
+		["SPWI103", 0],
+		["SPWI104", 2],
+	]);
+	assert.equal(getSpellLearningTable("MXSPLWIZ"), "SPLWIZKN");
+	assert.equal(getSpellLearningTable("MXSPLSOR"), "SPLSRCKN");
+	assert.equal(getSpellLearningTable("MXSPLSRC"), "SPLSRCKN");
+});
 
 /** A book plus the only thing the bindings touch: actor.spellbook. */
 function makeActor(sb) {

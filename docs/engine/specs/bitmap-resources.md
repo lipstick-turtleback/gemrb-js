@@ -210,8 +210,19 @@ controls the scrollbar. `SetText` clears the old content and scroll offset
 before laying out the replacement. If no glyph fits, the port retains
 GemRB's two-row guard even after preceding rows have fit
 (`core/GUI/TextSystem/TextContainer.cpp:81–210,282–286,556–615`,
-`core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). Markup, mixed
-fonts and drop caps remain pending (`TextArea.cpp:464–499`).
+`core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). For unmarked
+text with a separate initials font, the first non-whitespace character
+occupies its glyph's full dimensions. A glyph taller than the body line
+reserves three extra horizontal pixels, and wrapped lines avoid that
+rectangle (`TextArea.cpp:469–495`). In markup, `[cap]` swaps both the
+font and its colors, while `[color]` changes the foreground and keeps
+the configured background (`GemMarkup.h:65–69`, `GemMarkup.cpp:145–226`).
+The `[int=…]` tag reads a base-zero unsigned integer prefix and narrows it
+to a single UTF-16 code unit for glyph lookup. `[+int=…]` keeps the
+preceding text in the same run when the next tag flushes it
+(`GemMarkup.cpp:186–209,222–233`). The Record screen uses glyph 189 for
+the fractional attack and switches to the initials font for effect icons
+(`GUIREC.py:435–443`, `GUIRECCommon.py:643–647`).
 
 ## CHU preview input and record text
 
@@ -227,17 +238,64 @@ Losing pointer capture or closing the preview clears the tracked press.
 Wheel events use the same SDL sign convention as the world adapter, with
 one step per DOM event.
 
-The first JS records script fills control 45 with localized lore, saving
-throws, and resistances. Saving throws show the modified value and the
-difference from the base value when it changes. Lore clamps at zero and
-resistance rows with zero values are omitted (`GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635`,
-`GUIScripts/GUIRECCommon.py:614–655`). The preview also skips missing
-labels, such as the magic resistance label (`62146`) in the BG2 demo TLK.
-The browser projects the engine's
-line breaks, foreground color, and scroll origin into clipped DOM text
-using a system serif font. The scrollbars and window art retain the canvas
-draw path (`plugins/CHUImporter/CHUImporter.cpp:271–281`,
-`core/GUI/TextSystem/TextContainer.cpp:293–346`).
+The authored Record window sets the initials to `ColorWhitish`, updates
+the `MAGESCHOOL` variable for TLK expansion, and assigns the full
+`GetStatOverview` result to control 45. Level Up uses the same formatter
+with its preview level differences. The blocks run from class titles and
+state icons through combat details, proficiencies, abilities, resistances,
+and weapon style (`GUIScripts/GUIREC.py:68–86,210–212,256–282`,
+`GUIScripts/GUICommon.py:673–680`).
+Saving throws show the modified value and the difference from the base
+when it changes. Lore clamps at zero, proficiency ranks repeat `+`, and
+zero resistance rows are omitted
+(`GUIScripts/GUIREC.py:447–453,516–559,578–635`,
+`GUIScripts/GUIRECCommon.py:611–655`, `plugins/GUIScript/GUIScript.cpp:6122–6132`).
+Effect descriptions are resolved from `statdesc` strrefs by the formatter,
+and the active AI script comes from the actor's class script slot
+(`GUIREC.py:398–411,506–512`, `GUIScript.cpp:6203–6215`).
+
+Thief skills read the actor's stat and consult the corresponding row in
+`thiefscl.2da`. The row is eligible when the class and kit columns sum to
+a nonzero value. Negative stats are suppressed. BG2 and BG2:EE read
+`MOVE_SILENTLY` for the stealth stat. The native BG2:EE tables retain
+resource priority. The classic demo can fall back to GemRB's GPL
+`thiefscl.2da` and `thiefskl.2da` for the Record and Level Up paths
+(`GUIRECCommon.py:23,481–500`, `GUIREC.py:475–502`,
+`Interface.cpp:395–401,418–422`).
+
+Level Up falls back to the base class when the kit column is absent
+from `thiefscl`. The same resolved class or kit controls `thiefskl`
+starting and per-level points. `thiefscl` excludes rows with numeric
+zero. During redraw, `skills.2da` controls whether a displayed row's
+buttons can be used. The initial button value is the authored skill index
+from the filtered list, and the handler adds the scroll offset
+(`LUSkillsSelection.py:177–193,223–274,324–358,369–423`,
+`GUIScript.cpp:660–671`).
+
+Skill picker controls vary by game and mode. BG2 and EE Level Up
+use hint control 110 and a dedicated row-press column. EE dual class
+maps the first pair to controls 9 and 10. Character creation uses its
+own labels, hint and scrollbar, with four rows in classic games and six
+in EE. Dual class and character creation proxy events to their scrollbar.
+Classic PST reverses the plus/minus order and creates a 1×1 hint TextArea
+(`LUSkillsSelection.py:74–150`, `GUIClasses.py:183–185`).
+
+The Dual Class wizard gives Return and Escape to each window's scripted
+default and back/cancel controls. Completing proficiencies opens the next
+applicable child and closes the proficiency window beneath it. A thief's
+skill window stays modal until Done or Back. Back returns to the prior step
+and discards pending skill allocations
+(`DualClass.py:64–95,247–287,321–333,474–485,504–625`).
+
+Multiclass headers expand each class's tokens immediately in the order of
+the combined class name, splitting XP across the classes. A kit replaces
+the title for its owning class. Dual-class headers show the new class
+first and use that class's XP table for its next level. The original class
+shows the minimum XP for its stored level and reactivates once the new
+class surpasses it. Level Up's forecast applies its level difference before
+the comparison. Level drain reduces the displayed active level and
+selects the drained text (`GUIREC.py:283–394`,
+`GUICommon.py:371–518`, `LUCommon.py:15–25`).
 
 Window checks its own hotkey table before sending key down or key up to
 the focused view. The focus target can decline focus, and a current focus

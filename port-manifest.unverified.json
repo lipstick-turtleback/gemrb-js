@@ -86,6 +86,20 @@
 			],
 			"portPercent": 100
 		},
+		"core/GUI/TextSystem/GemMarkup.cpp": {
+			"loc": 252,
+			"functions": 3,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"notes": "r996: ParseColor (13–86) and the GemMarkupParser state machine (115–249) ported — [color]/[cap]/[p]/[int=]/[+] tags into colored TextContainer spans; markupToPlainText strips tags for overhead speech and the debug log. [p] inline-block vertical growth simplified to the seam's whole-line wrap. r1208 fixed paragraph frames. r1216a: [cap] swaps the active font and color, [color] preserves the authored background, and append keeps the markup context (GemMarkup.h:65–69; GemMarkup.cpp:100–113,145–226). Numeric tags now preserve base-zero integer prefixes and emit one UTF-16 glyph code unit (:222–233), verified with Record APR and status-icon runs.",
+			"tests": [
+				"packages/engine/test/gui-markup.test.js"
+			],
+			"round": 1216,
+			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
+			"portPercent": 100
+		},
 		"core/ResourceManager.cpp": {
 			"loc": 230,
 			"functions": 7,

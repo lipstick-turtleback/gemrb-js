@@ -2035,6 +2035,24 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   data without area scripts or campaign objects. The DLG inspector can follow
   state transitions without executing BCS.
 
+## Round 1216a — TextArea initials and markup retain their authored geometry (2026-11-26)
+
+- Plain drop caps now claim the actual glyph rectangle and the upstream
+  three-pixel gutter for tall initials. The font's cached glyph dimensions
+  stay intact (`TextArea.cpp:469–495`). Following text wraps around that
+  rectangle until the glyph ends.
+- The markup parser tracks both font/color pairs from TextArea and swaps
+  them for `[cap]`. Color spans retain the authored background, and append
+  calls preserve the active markup context (`GemMarkup.h:65–69`,
+  `GemMarkup.cpp:100–113,145–226`, `TextArea.cpp:391–416,464–467`).
+- Tests exercise the exclusion geometry, the full-height glyph draw,
+  and nested color and cap spans.
+- CHU TextAreas now install all three authored colors with opaque alpha
+  (`CHUImporter.cpp:271–281`). Previously the importer ignored both the
+  initials and background colors, and the normal color bypassed SetColor.
+  The biography editor also uses SetColor for its authored Whitish
+  (`GUIRECCommon.py:368`).
+
 ## Round 1216 — touch-input law lands; the 29 unchecked StatTriggerLinks verified (2026-11-26)
 
 - `EventMgr` mirrors GemRB's class statics (`EventMgr.cpp:47–49`: DCDelay/DPDelay/
@@ -2443,3 +2461,163 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   verified (71.5% proven); LOC-weighted coverage 93.5%.
 - Gates: unit 3654/235/0; EE 3714/175/0; DATA 3828/61/0;
   biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1231 — search-map restore overloads and worker snapshots verified (2026-11-26)
+
+- Closed the snapshot-restore parity gap. The live `ClearSearchMapFor`
+  overload filters actors by the nine-foot `WithinRange` and
+  `GA_NO_DEAD|GA_NO_LOS|GA_NO_UNSCHEDULED`, clears the mover, then restores
+  nearby blocking actors in area order. The `ActorSearchMapData` overload
+  uses the 144-pixel squared-distance limit, captured `blocksSearchMap` and
+  numeric instigator identity (`PathFinder.cpp:647–700`).
+- Scheduler snapshots retain every actor, including nonblocking actors, and
+  carry identity, pixel/search-map positions, circle size, PC state and
+  `BlocksSearchMap()` (`PathFinderScheduler.cpp:658–670`). Worker repainting
+  now delegates to the canonical snapshot overload rather than consulting
+  live actors or duplicating the radius and mark logic.
+- `search-map-runtime.test.js` pins both overloads, exact validation flags,
+  terrain preservation, area order, distance, blocking and identity.
+  `pathfinder-worker.test.js` pins nonblocking snapshot retention and the
+  visible destination-adjustment difference when a captured actor blocks.
+  `ActorSearchMapData`, `BlockSearchMapFor` and both restore overloads are
+  verified; the spec and ledger now name the canonical worker path.
+- Structural coverage is unchanged: PathFinder.cpp remains partial at 85%
+  and PathFinder.h at 80% for unrelated residue; Scheduler stays verified
+  at 100%. Generated status remains 244 verified, 18 done, 83 ported, 71
+  partial, 76 not-started; 663 mechanical markers, 187 unchecked, 183
+  reviewed, 293 verified (71.8% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3659/235/0; EE 3719/175/0; DATA 3833/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## GemMarkup numeric glyphs (2026-11-26)
+
+- `GemMarkup.cpp:222–233` uses base-zero `wcstoul` and stores the value in
+  the UTF-16 text token (`core/Strings/String.h:29`). The port shares the
+  engine's C integer prefix parser and retains 64-bit precision through
+  unsigned wrapping or saturation before narrowing to the glyph code unit.
+- `gui-markup.test.js` pins decimal, hex, octal, signed, and overflowing
+  inputs, plus the fractional attack and effect-icon runs produced by the
+  Record formatter (`GUIREC.py:435–443`, `GUIRECCommon.py:643–647`).
+
+## Complete Record description path (2026-11-26)
+
+- The main `GUIREC:2` window now sets the authored initials color and sends
+  `GetStatOverview` output to control 45 on open and selected-PC change
+  (`GUIREC.py:68–86,210–212,256–282`). The shared formatter also serves
+  Level Up's preview. This replaces the interim lore, saves and resistances
+  subset and uses the original section ordering and markup.
+- `GUICommon.py:673–680` resets `MAGESCHOOL` and looks up the kit row for
+  a single-class mage. Record refresh and top-window selection use the
+  same helper before text expansion. A missing table is logged.
+- `GUIRECCommon.py:611–655,676–682` supplies base-stat save deltas,
+  proficiency plus signs and the exact trailing state-icon paragraph.
+  `GUIREC.py:398–411,506–512` passes effect strrefs through to localization
+  and reads the AI script from the class slot (`GUIScript.cpp:6203–6215`).
+  Headless tests pin the combined text and mage-school reset. The stock
+  BG2:EE Record test also checks the authored controls and overview.
+
+## Record class title and XP tokens (2026-11-26)
+
+- `GUIREC.py:302–325` queries the multiclass title by the class's text row,
+  switching to the kit title only for the kit's own numeric class.
+  `GUICommon.py:471–480` excludes IWD2 from the old multiclass model.
+- `GUIREC.py:328–380` reorders saved levels with `IsDualSwap`, sets the
+  new title and XP threshold from the new class, and restores the original
+  class's minimum XP and active/inactive label. `GUIScript.cpp:660–671`
+  determines whether the authored XP field expands as a number or a string.
+- `gui-records.test.js` pins both class orders, the old and new kit
+  branches, split XP, level drain, preview levels and the tie before
+  reactivation.
+
+## Record thief skill eligibility (2026-11-26)
+
+- `GUIRECCommon.py:23,481–500` reads `thiefscl` with skills as rows and
+  classes and kits as columns. Record refresh resolves the table once
+  through GameData and passes it to the skill checks (`GUIREC.py:475–502`).
+- `scripts/vendor-unhardcoded.mjs` now includes the pinned GPL
+  `unhardcoded/bg2/thiefscl.2da` and `thiefskl.2da`. They supply the
+  existing classic fallback beneath game resources. BG2:EE continues to
+  use its own keyed versions (`Interface.cpp:395–401,418–422`).
+- The stock BG2:EE Record test switches from a fighter to a thief and
+  observes the localized lockpicking row. The classic Level Up test now
+  runs its skill allocation and save assertions with the fallback tables.
+
+## Level Up skill filtering and point budgets (2026-11-26)
+
+- `LUSkillsSelection.py:223–274` applies the class fallback to both skill
+  eligibility and the starting/per-level point budget. Numeric zero disables
+  a mapped row, using the Python binding's automatic table conversion
+  (`GUIScript.cpp:660–671`).
+- The picker binds the actual initial skill index and adds the scroll offset
+  on press. Redraw also honours the enable value in `skills.2da`
+  (`LUSkillsSelection.py:177–193,331–358,369–414`). The unit test covers a
+  sparse list, an unlisted kit, a displayed but disabled row, and a saved
+  allocation with its display modifier removed.
+
+## Skill picker control bindings (2026-11-26)
+
+- `LUSkillsSelection.py:74–150` selects the authored controls by mode and
+  game. EE dual class uses controls 9/10 for the first pair. Character
+  creation uses its own hint, labels, and classic or EE row count. Setup
+  and row hiding share one resolved set of button pairs.
+- Dual class and character creation attach their scrollbar as a window
+  event proxy and reset its index. Classic PST resolves its reversed
+  pair and creates the dummy hint using the scripting view factory
+  (`LUSkillsSelection.py:84–97,108–150`, `GUIClasses.py:183–185`).
+- Stock BG2:EE `GUIREC:7` exercises the remapped pair. Synthetic windows
+  pin classic and EE character creation labels, hint actions, and hiding,
+  along with PST's dummy hint and reversed pair.
+
+## Dual Class modal order and spell cleanup (2026-11-26)
+
+- Restored the default and escape button bindings. Proficiency Done closes
+  its own window without raising the main window over the active child
+  (`DualClass.py:64–95,321–333,474–485,534–543,578–625`).
+- Ported the shared `Spellbook.py:778–856` removal helper with reverse
+  iteration, optional page slot clearing and the former/new priest masks.
+  Wizard rollback affects level one. Confirmation clears the former priest
+  book before learning any new priest spells
+  (`DualClass.py:168–185,274–287`).
+- The stock BG2:EE wizard test now follows the thief path through the live
+  skills modal and verifies keyboard Back/Cancel. The mage commit test checks
+  priest book cleanup. The mage spell-picker window remains a separate port.
+
+## Dual Class mage spell selection (2026-11-26)
+
+- Ported the BG2 and BG2:EE non-character-generation branch of
+  `LUSpellSelection.py:47–305,421–565,637–689`. It opens `GUIREC:8`,
+  routes the authored grid and scrollbar, and learns spells page by page
+  after the selection budget is filled. Classic adds the top-level
+  scrollbar and extra grid button defined by the script.
+- `Spellbook.py:515–552,906–922` supplies the learning-table mapping and
+  the arcane walk. The port reads the alignment column through base-zero
+  integer conversion, including authored hexadecimal alignment bytes.
+- `DualClass.py:511–519` opens the picker before granting wizard slots.
+  The stock BG2:EE test completes all pages required by its installed
+  `SPLWIZKN` table and checks the resulting spellbook. The character
+  generation and IWD2 branches and Level Up sorcerer invocation remain
+  pending.
+
+## Sorcerer Level Up spell selection (2026-11-26)
+
+- `LevelUp.py:269–277` opens the shared `GUIREC:8` picker over the main
+  window for a class with a spontaneous book and positive wizard slot
+  growth. The picker receives the new level and the full level difference,
+  so `SPLSRCKN` can suppress the modal for slots-only advances or request
+  multiple spell pages for a multi-level advance.
+- Wizard slot news and saving now read the kit's numeric class field
+  (`LevelUp.py:629–645`). The stock BG2:EE test covers the sorcerer's
+  slots-only gain and two-page gain, preserves prior spells, and verifies
+  that a prepared specialist receives the extra slot without a picker.
+
+## Divine multiclass Level Up and numeric 2DA lookup (2026-11-26)
+
+- `LevelUp.py:646–701` gives the cleric table precedence for slot growth,
+  then scans every divine class to learn its spells. The test covers both
+  class orders, conflicting slot tables, and spells declared for only one
+  of the two lists.
+- `2DAImporter.cpp:158–168` uses the shared base-zero signed integer
+  parser when finding numeric table values. The importer test checks
+  hexadecimal and octal fields, prefix consumption and row offsets.
+  The mage and priest learning paths now share the same alignment lookup
+  (`Spellbook.py:515–518,590–621`).

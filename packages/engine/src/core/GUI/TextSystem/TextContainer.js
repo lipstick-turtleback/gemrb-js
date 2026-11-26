@@ -713,11 +713,10 @@ export class TextContainer extends ContentContainer {
 	}
 
 	/** AppendText(text, font, colors) (TextContainer.cpp:627–639). */
-	appendTextStyled(text, font = null, cols = null) {
+	appendTextStyled(text, font = null, cols = null, frame = null) {
 		const len = text.length;
 		if (!len) return;
-		const span = new TextSpan(text, font);
-		if (cols) span.setColors(cols.fg, cols.bg);
+		const span = new TextSpan(text, font, cols, frame);
 		span.alignment = this.alignment;
 		this.appendContent(span);
 		this.textLen += len; // :636
@@ -727,18 +726,16 @@ export class TextContainer extends ContentContainer {
 	/** appendSpan — the markup entry point (GemMarkup.cpp:206): a colored
 	 * TextSpan with an optional frame; `paragraph` maps to frame.w = -1
 	 * (take the remainder of the parent width, GemMarkup.cpp:159). */
-	appendSpan(text, color = null, cap = false, paragraph = false, font = null) {
+	appendSpan(
+		text,
+		color = null,
+		_cap = false,
+		paragraph = false,
+		font = null,
+		background = ColorBlack,
+	) {
 		const frame = paragraph ? new Size(-1, 0) : null;
-		const span = new TextSpan(
-			text,
-			font ?? null,
-			color ? { fg: color, bg: ColorBlack } : null,
-			frame,
-		);
-		span.alignment = this.alignment;
-		this.appendContent(span);
-		this.textLen += text.length;
-		this.markDirty();
+		this.appendTextStyled(text, font, color ? { fg: color, bg: background } : null, frame);
 	}
 
 	/** ContentRemoved (TextContainer.cpp:647–651). */

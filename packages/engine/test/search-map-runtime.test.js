@@ -18,6 +18,7 @@ import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
 	AreaMap,
+	GA,
 	Game,
 	IE,
 	Orient,
@@ -115,16 +116,18 @@ test("live search-map restore filters nearby valid blockers and preserves area o
 	clearSearchMapFor(props, [mover, neighbour, nonblocking, invalid, far], mover, game);
 
 	assert.equal(props.querySearchMap(cell(5, 1)), F.PASSABLE, "the instigator stays clear");
-	assert.equal(props.querySearchMap(cell(6, 1)), F.NPC, "the overlapping valid neighbour is restored");
+	assert.equal(
+		props.querySearchMap(cell(6, 1)),
+		F.PASSABLE | F.NPC,
+		"the overlapping valid neighbour is restored",
+	);
 	assert.equal(props.querySearchMap(cell(4, 1)), F.PASSABLE);
 	assert.equal(props.querySearchMap(cell(59, 1)), F.PASSABLE, "distant actors are not restored");
 	assert.ok(validations.some((entry) => entry.currentGame === game && entry.los === null));
 	assert.ok(
-		validations.every(
-			(entry) => entry.flags === (GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED),
-		),
+		validations.every((entry) => entry.flags === (GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED)),
 	);
-	assert.equal(validations.some((entry) => entry.currentGame === game), true);
+	assert.equal(validations.length, 4, "the distant actor is excluded before ValidTarget");
 });
 
 test("snapshot search-map restore honors blocking state, identity and the pixel radius", () => {
@@ -157,8 +160,12 @@ test("snapshot search-map restore honors blocking state, identity and the pixel 
 	);
 
 	assert.equal(props.querySearchMap(cell(5, 1)), F.PASSABLE);
-	assert.equal(props.querySearchMap(cell(6, 1)), F.NPC);
-	assert.equal(props.querySearchMap(cell(7, 1)), F.PASSABLE, "the instigator identity is never repainted");
+	assert.equal(props.querySearchMap(cell(6, 1)), F.PASSABLE | F.NPC);
+	assert.equal(
+		props.querySearchMap(cell(7, 1)),
+		F.PASSABLE,
+		"the instigator identity is never repainted",
+	);
 	assert.equal(props.querySearchMap(cell(59, 1)), F.PASSABLE);
 });
 

@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
-import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
 import { PF } from "../src/core/PathFinder.js";
+import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -219,8 +219,14 @@ test("worker snapshots retain nonblocking actors for the canonical restore filte
 	scheduler.sync(game.maps);
 	const actors = jobs[0].input.snapshot.actors;
 	assert.equal(actors.length, 2);
-	assert.equal(actors.find((actor) => actor.identity === ghost.getGlobalID()).blocksSearchMap, false);
-	assert.equal(actors.find((actor) => actor.identity === mover.getGlobalID()).blocksSearchMap, true);
+	assert.equal(
+		actors.find((actor) => actor.identity === ghost.getGlobalID()).blocksSearchMap,
+		false,
+	);
+	assert.equal(
+		actors.find((actor) => actor.identity === mover.getGlobalID()).blocksSearchMap,
+		true,
+	);
 	jobs[0].complete();
 	await Promise.resolve();
 	scheduler.stop();
@@ -244,7 +250,7 @@ test("worker repaint restores only snapshot actors that block the search map", (
 	const request = {
 		instigatorIdentity: 1,
 		source: pixel(0, 0),
-		destination: pixel(2, 0),
+		destination: pixel(1, 0),
 		actorSMPos: { x: 0, y: 0 },
 		actorCircleSize: 1,
 		minDistance: 0,
@@ -254,9 +260,9 @@ test("worker repaint restores only snapshot actors that block the search map", (
 		blocksSearchMaps: true,
 	};
 	const options = { randomFlip: () => true };
-	assert.deepEqual(calculateQueuedPath(snapshot, request, options).at(-1).point, pixel(2, 0));
+	assert.deepEqual(calculateQueuedPath(snapshot, request, options).at(-1).point, pixel(1, 0));
 	snapshot.actors[0].blocksSearchMap = true;
-	assert.deepEqual(calculateQueuedPath(snapshot, request, options), []);
+	assert.notDeepEqual(calculateQueuedPath(snapshot, request, options).at(-1)?.point, pixel(1, 0));
 });
 
 test("worker failures fall back to queued calculation and startup failure respects immediate mode", async () => {

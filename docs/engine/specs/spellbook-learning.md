@@ -98,6 +98,44 @@ through the same callback. The port uses this grant in place of the separate
 GUI grant in `DualClass.py:174–177`. Thief-to-fighter and Cavalier tests exercise
 the real demo tables. The IWD2-specific level branches use synthetic tests.
 
+Dual Class confirmation clears the former priest book across levels 1–7
+before granting any new priest spells. Back from a pending mage choice clears
+the level-one wizard page. The shared removal helper works backward through
+each selected page, removing known entries by identity and resetting each
+page's slot count when requested. The optional priest mask protects spells
+outside the former caster's list or excluded by the supplied mask
+(`DualClass.py:168–185,274–287`, `Spellbook.py:778–856`,
+`Spellbook.cpp:374–387`).
+
+The BG2/EE Dual Class mage path opens `GUIREC:8` before assigning wizard
+slots. The memorization table gates availability, while the corresponding
+learning table gives the pick budget from the old and new character levels.
+The picker lists unlearned arcane spells, including locked opposition
+spells. Alignment and kit usability govern exclusion, specialist spell
+marks and the last required specialist pick. The scrollbar advances in
+five-spell rows. Done learns the selected spells in resource order,
+advances to the next budgeted page, and closes after the final page
+(`DualClass.py:511–519`, `LUSpellSelection.py:47–305,421–565,637–689`,
+`Spellbook.py:515–552,906–922`).
+
+Level Up presents its main modal first, then opens that picker for a
+class with the spontaneous-book bit when total wizard slots increase.
+`SPLSRCKN` determines the actual known-spell gain across the old and new
+character levels, so a slots-only increase can leave the main window in
+front. Prepared specialist mages gain one slot at each castable level
+without opening the picker. The port continues to apply level stats in
+its engine operation on open, ahead of the GUI Done action
+(`LevelUp.py:269–277,458–484,603–645`, `Spellbook.py:691–704,906–922`).
+
+The cleric table controls divine slot growth when both cleric and druid
+casting are present. The learning pass still visits every divine class
+for each castable spell level. This preserves both lists for a
+cleric/ranger even when the ranger table grants no new slots. Both divine
+and arcane learning use the alignment exclusion bits read from the
+`aligns` table. Numeric table search accepts the authored hexadecimal
+alignment codes (`LevelUp.py:646–701`, `Spellbook.py:515–518,590–621`,
+`2DAImporter.cpp:158–168`).
+
 The kit lookup first tests any overlapping `UNUSABLE` bits in the class
 passed by the level callback (`Actor.cpp:625–649,972–988,2119–2129`). On the
 tested BG2:EE data, the fighter list contains an all-bits Grizzly Bear row.

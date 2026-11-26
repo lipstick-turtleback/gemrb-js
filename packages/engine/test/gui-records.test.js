@@ -24,9 +24,14 @@ import {
 	setPlatformFilesystem,
 } from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
-import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
-import { openCustomizeWindow, openExportWindow } from "../src/GUIScripts/GUIRECCommon.js";
+import { bindRecordsWindow, getStatOverview } from "../src/GUIScripts/GUIREC.js";
+import {
+	getValidSkill,
+	openCustomizeWindow,
+	openExportWindow,
+} from "../src/GUIScripts/GUIRECCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const classTables = new Map([
@@ -43,6 +48,118 @@ const classTables = new Map([
 	],
 ]);
 const loadTable = (name) => classTables.get(name);
+
+test("Record skills use thiefscl rows and check both the class and kit columns", () => {
+	const skills = new Table(
+		"2DA V1.0\n0\nFIGHTER KIT\nOPEN_LOCKS 0 1\nFIND_TRAPS 1 0\nMOVE_SILENTLY 1 0\nSTEALTH 0 0",
+	);
+	const tables = {
+		ClassText: loadTable("clastext"),
+		KitList: loadTable("kitlist"),
+	};
+	const stats = new Map([
+		[IE.IE_CLASS, 2],
+		[IE.IE_KIT, 0x4001],
+		[IE.IE_LOCKPICKING, 67],
+		[IE.IE_TRAPS, 32],
+		[IE.IE_STEALTH, 22],
+	]);
+	const pc = { getStat: (stat) => stats.get(stat) ?? 0 };
+	const skill = (stat, gameType = "bg2ee") => getValidSkill(pc, stat, { gameType }, skills, tables);
+	assert.equal(skill(IE.IE_LOCKPICKING), 67, "kit-only skill");
+	assert.equal(skill(IE.IE_TRAPS), 32, "class-only skill");
+	assert.equal(skill(IE.IE_STEALTH), 22, "BG2:EE uses MOVE_SILENTLY");
+	assert.equal(skill(IE.IE_STEALTH, "bg1"), 0, "BG1 uses STEALTH");
+	stats.set(IE.IE_TRAPS, -5);
+	assert.equal(skill(IE.IE_TRAPS), 0, "negative values are omitted");
+	stats.set(IE.IE_KIT, 0x4000);
+	assert.equal(skill(IE.IE_LOCKPICKING), 0, "no class or kit grants it");
+});
+
+test("Records class overview resolves each class title, level and XP with its own tokens", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map(classTables);
+	tables.set(
+		"kitlist",
+		new Table(
+			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 16384 0\n1 BERSERKER 4000 4001 2147483648 2\n2 ILLUSIONIST 4002 4003 2147483649 1",
+		),
+	);
+	tables.set(
+		"xplevel",
+		new Table(
+			"2DA V1.0\n*\n1 2 3 4 5\nFIGHTER 0 2000 4000 8000 16000\nMAGE 0 2500 5000 10000 20000",
+		),
+	);
+	const table = (name) => tables.get(name);
+	loadCommonTables({ loadTable: table, hasResource: (name) => tables.has(name) });
+	const stats = new Map([
+		[IE.IE_CLASS, 3],
+		[IE.IE_KIT, 0x4001],
+		[IE.IE_LEVEL, 3], // FIGHTER_MAGE stores fighter first
+		[IE.IE_LEVEL2, 2],
+		[IE.IE_XP, 7001],
+	]);
+	const pc = { getStat: (stat) => stats.get(stat) ?? 0, getBase: () => 0 };
+	const tokens = new Map();
+	const names = {
+		3001: "Mage",
+		3002: "Fighter",
+		4001: "Berserker",
+		4003: "Illusionist",
+		19721: "Multiclassed",
+		19722: "Dual classed",
+	};
+	const expand = (...keys) => keys.map((key) => tokens.get(key)).join(" / ");
+	const svc = {
+		gameType: "bg2ee",
+		gameData: { loadTable: table },
+		getTokenDictionary: () => tokens,
+		getString(ref) {
+			if (ref === 16480) return expand("CLASS", "LEVEL", "EXPERIENCE", "NEXTLEVEL");
+			if (ref === 19719 || ref === 19720)
+				return `${ref === 19719 ? "Inactive" : "Active"} ${expand("CLASS", "LEVEL", "EXPERIENCE")}`;
+			if (ref === 57435) return "Level drained";
+			return names[ref] ?? "";
+		},
+	};
+	const classBlock = (diff = [0, 0, 0]) => getStatOverview(pc, diff, svc).split("[/p]", 1)[0];
+
+	assert.equal(
+		classBlock([1, 0, 0]),
+		"[p]Multiclassed\nBerserker / 4 / 3500 / 16000\n\nMage / 2 / 3500 / 5000\n",
+	);
+
+	stats.set(IE.IE_MC_FLAGS, IE.MC_WAS_FIGHTER);
+	assert.equal(
+		classBlock([1, 0, 0]),
+		"[p]Dual classed\nMage / 3 / 7001 / 10000\n\nInactive Berserker / 3 / 4000\n",
+	);
+	assert.equal(
+		classBlock([2, 0, 0]),
+		"[p]Dual classed\nMage / 4 / 7001 / 20000\n\nActive Berserker / 3 / 4000\n",
+	);
+
+	stats.set(IE.IE_KIT, 0x4002);
+	assert.equal(
+		classBlock(),
+		"[p]Dual classed\nIllusionist / 2 / 7001 / 5000\n\nInactive Fighter / 3 / 4000\n",
+	);
+	stats.set(IE.IE_LEVELDRAIN, 1);
+	assert.equal(
+		classBlock(),
+		"[p]Dual classed\nActive Illusionist / 1 / 7001\nLevel drained\n\nInactive Fighter / 3 / 4000\n",
+	);
+
+	stats.set(IE.IE_LEVELDRAIN, 0);
+	stats.set(IE.IE_KIT, 0x4000);
+	stats.set(IE.IE_MC_FLAGS, IE.MC_WAS_MAGE);
+	assert.equal(
+		classBlock(),
+		"[p]Dual classed\nFighter / 3 / 7001 / 8000\n\nActive Mage / 2 / 2500\n",
+	);
+});
 
 test("Records class title uses overrides, class and kit tables, and dual-class order", () => {
 	const stats = new Map([
@@ -586,6 +703,9 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	// A fresh PC has alignment 0 (no aligns row); the stock label needs a real value.
 	fighter.setBase(IE.IE_ALIGNMENT, 0x22);
 	eng.game.joinParty(fighter);
+	const thief = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
+	thief.setBase(IE.IE_LOCKPICKING, 67);
+	eng.game.joinParty(thief);
 	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
 
 	const gamePause = (mode = 0, flags = 0) => {
@@ -603,12 +723,14 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		getString: (ref) => eng.getString(ref),
+		getTokenDictionary: () => eng.getTokenDictionary(),
 		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIREC", pos),
 		gamePause,
 		getPC: () => eng.game.getSelectedPCSingle(),
+		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
@@ -642,6 +764,19 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	assert.equal(page.getControl(0x10000011)?.text, eng.getString(7198), "gender label");
 	assert.ok(page.getControl(0x10000030)?.text.length > 0, "class title filled");
 	assert.ok(page.getControl(45)?.text.length > 0, "stat overview filled");
+	const stats = page.getControl(45);
+	assert.ok(stats.text.includes(eng.getString(9458)), "attacks per round are in the main pane");
+	assert.ok(stats.text.includes(eng.getString(9466)), "weapon proficiencies are in the main pane");
+	assert.ok(stats.text.includes(eng.getString(32131)), "weapon style is in the main pane");
+	const initials = stats.colors.initials;
+	assert.deepEqual([initials.r, initials.g, initials.b, initials.a], [215, 215, 215, 255]);
+	const lockpicking = eng.getString(9460);
+	assert.ok(lockpicking);
+	assert.ok(!stats.text.includes(lockpicking), "fighter has no lockpicking row");
+	assert.equal(eng.game.selectPCSingle(thief.InParty), true);
+	selectionChanged(svc); // Dispatch the EF_SELECTION event queued by SelectPCSingle.
+	assert.equal(page.getControl(0x1000000e)?.text, thief.getName(), "record pane refreshed");
+	assert.ok(stats.text.includes(`${lockpicking}: ${thief.getStat(IE.IE_LOCKPICKING)}`));
 
 	toggleRecordsWindow(svc, null);
 	assert.equal(getScriptingView("WIN_TOP", 0), null);

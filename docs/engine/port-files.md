@@ -86,7 +86,7 @@ their ledger disposition.
 
 ## Complete
 
-274 files.
+275 files.
 
 | GemRB source                                                                                                                                                                          | Mirror                                                                                           | Alternate target                                                           | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -140,6 +140,7 @@ their ledger disposition.
 | [core/GlobalTimer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GlobalTimer.h)                                                           | [GlobalTimer.js](../../packages/engine/src/core/GlobalTimer.js)                                  | —                                                                          | port   | verified | 100%   |
 | [core/GUI/Label.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/Label.cpp)                                                           | [Label.js](../../packages/engine/src/core/GUI/Label.js)                                          | —                                                                          | port   | verified | 100%   |
 | [core/GUI/TextEdit.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextEdit.cpp)                                                     | [TextEdit.js](../../packages/engine/src/core/GUI/TextEdit.js)                                    | —                                                                          | port   | ported   | 100%   |
+| [core/GUI/TextSystem/GemMarkup.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/GemMarkup.cpp)                             | [GemMarkup.js](../../packages/engine/src/core/GUI/TextSystem/GemMarkup.js)                       | —                                                                          | port   | ported   | 100%   |
 | [core/GUI/Tooltip.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/Tooltip.cpp)                                                       | [Tooltip.js](../../packages/engine/src/core/GUI/Tooltip.js)                                      | —                                                                          | port   | verified | 100%   |
 | [core/GUI/Tooltip.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/Tooltip.h)                                                           | [Tooltip.js](../../packages/engine/src/core/GUI/Tooltip.js)                                      | —                                                                          | port   | verified | 100%   |
 | [core/ImageFactory.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ImageFactory.cpp)                                                     | [ImageFactory.js](../../packages/engine/src/core/ImageFactory.js)                                | —                                                                          | port   | verified | 100%   |
@@ -367,7 +368,7 @@ their ledger disposition.
 
 ## Host seams and replacements
 
-163 files.
+162 files.
 
 | GemRB source                                                                                                                                                          | Mirror                                                                                        | Alternate target | Kind     | Status      | Ported |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------- | -------- | ----------- | ------ |
@@ -421,7 +422,6 @@ their ledger disposition.
 | [core/GUI/TextEdit.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextEdit.h)                                         | [TextEdit.js](../../packages/engine/src/core/GUI/TextEdit.js)                                 | —                | seam     | verified    | —      |
 | [core/GUI/TextSystem/Font.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/Font.cpp)                       | [Font.js](../../packages/engine/src/core/GUI/TextSystem/Font.js)                              | —                | seam     | partial     | —      |
 | [core/GUI/TextSystem/Font.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/Font.h)                           | [Font.js](../../packages/engine/src/core/GUI/TextSystem/Font.js)                              | —                | seam     | partial     | —      |
-| [core/GUI/TextSystem/GemMarkup.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/GemMarkup.cpp)             | [GemMarkup.js](../../packages/engine/src/core/GUI/TextSystem/GemMarkup.js)                    | —                | seam     | not-started | —      |
 | [core/GUI/TextSystem/GemMarkup.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/GemMarkup.h)                 | [GemMarkup.js](../../packages/engine/src/core/GUI/TextSystem/GemMarkup.js)                    | —                | seam     | not-started | —      |
 | [core/GUI/TextSystem/TextContainer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/TextContainer.cpp)     | [TextContainer.js](../../packages/engine/src/core/GUI/TextSystem/TextContainer.js)            | —                | seam     | verified    | —      |
 | [core/GUI/TextSystem/TextContainer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/TextSystem/TextContainer.h)         | [TextContainer.js](../../packages/engine/src/core/GUI/TextSystem/TextContainer.js)            | —                | seam     | verified    | —      |

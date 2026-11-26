@@ -23,6 +23,7 @@ const makeTextArea = (frame = new Region(0, 0, 60, 60), caps = null) =>
 
 test("TextArea ctor clears text and binds Selected (TextArea.cpp:227–235)", () => {
 	const area = makeTextArea();
+	assert.equal(area.capsFont, area.font, "missing initials fall back to the text font");
 	assert.equal(area.queryText(), "");
 	assert.equal(area.isDictBound(), true);
 	assert.equal(area.dictVariable(), "Selected");
@@ -124,6 +125,7 @@ test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cp
 
 test("Margins, dialog start and SetFont follow the container (TextArea.cpp:266–277,405–416,604–607)", () => {
 	const area = makeTextArea();
+	const originalFont = area.font;
 	area.setMargins({ top: 1, right: 2, bottom: 3, left: 4 });
 	assert.deepEqual(area.getMargins(), { top: 1, right: 2, bottom: 3, left: 4 });
 	assert.deepEqual(area.textContainer.margin, { top: 1, right: 2, bottom: 3, left: 4 });
@@ -139,7 +141,7 @@ test("Margins, dialog start and SetFont follow the container (TextArea.cpp:266�
 	const capFont = new Font(null, 20, 14);
 	area.setFont(textFont, 0);
 	assert.equal(area.font, textFont);
-	assert.equal(area.capsFont, null);
+	assert.equal(area.capsFont, originalFont, "the cap font keeps its original binding");
 	area.setFont(capFont, 1);
 	assert.equal(area.capsFont, capFont);
 });

@@ -541,11 +541,12 @@
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
 				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/pathfinder-worker.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/batch74-line-queries.test.js"
 			],
-			"notes": "Direct terrain queries, position adjustment (X/Y as scanEdges), Theta*/A* routes, flee probes, random walk selection, line paths, ScaleDeltas/NormalizeDeltas, Block/ClearSearchMapFor, GetBlockedInLine/Tile (AccumulateAlongTheLine) + IsLineWalkable + IsWalkableTo composition ported. Remaining: ActorSearchMapData worker-snapshot ClearSearchMapFor overload (engine rebuilds the snapshot in TraversabilityCache) and the LineActorBlockingData plumbing beyond the occupied callback. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r925 (dug, faithful): AdjustPositionDirected sparse cone (3 offsets toward source, radii size-1..2size-1), GetBlockedInRadiusTile radius size-2, blocked-goal adjustment can land on the mover own tile after ClearSearchMapFor → empty path (upstream-identical; avoided by correct personal distance). Searchmap tiles 16x12 anisotropic.",
-			"round": 541,
+			"notes": "Direct terrain queries, position adjustment (X/Y as scanEdges), Theta*/A* routes, flee probes, random walk selection, line paths, ScaleDeltas/NormalizeDeltas, Block/ClearSearchMapFor, GetBlockedInLine/Tile (AccumulateAlongTheLine) + IsLineWalkable + IsWalkableTo composition ported. Remaining: the LineActorBlockingData plumbing beyond the occupied callback. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r925 (dug, faithful): AdjustPositionDirected sparse cone (3 offsets toward source, radii size-1..2size-1), GetBlockedInRadiusTile radius size-2, blocked-goal adjustment can land on the mover own tile after ClearSearchMapFor → empty path (upstream-identical; avoided by correct personal distance). Searchmap tiles 16x12 anisotropic. · r1231 (verified): ActorSearchMapData and both ClearSearchMapFor overloads pinned — live restore uses nine-foot WithinRange + ValidTarget and area order; snapshot restore uses 144-pixel distance, captured blocksSearchMap and numeric identity; worker repaint delegates to this canonical overload.",
+			"round": 1231,
 			"portPercent": 85
 		},
 		"core/PathFinder.h": {
@@ -558,11 +559,12 @@
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
 				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/pathfinder-worker.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/batch74-line-queries.test.js"
 			],
-			"notes": "PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into getBlockedInRadiusTile), GridRayCast, all Calculate*/FindPath/terrain-query declarations ported. Remaining: ActorSearchMapData struct (worker-thread snapshot; engine equivalent in TraversabilityCache) and LogDebugPathfinder debug helper.",
-			"round": 541,
+			"notes": "PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into getBlockedInRadiusTile), GridRayCast, all Calculate*/FindPath/terrain-query declarations ported. Remaining: LogDebugPathfinder debug helper. · r1231 (verified): ActorSearchMapData defaults and snapshot/live ClearSearchMapFor overloads pinned against PathFinder.h:40–51 and PathFinder.cpp:647–700.",
+			"round": 1231,
 			"portPercent": 80
 		},
 		"core/Projectile.cpp": {

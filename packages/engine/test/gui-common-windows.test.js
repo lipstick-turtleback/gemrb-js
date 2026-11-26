@@ -317,7 +317,7 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 		game: { controlStatus: 0 },
 		gameSelectPC: (...args) => calls.push(["selectPC", ...args]),
 		gameSelectPCSingle: (pc) => calls.push(["single", pc]),
-		gameGetSelectedPCSingle: () => "pc1",
+		gameGetSelectedPCSingle: () => ({ getStat: () => 0 }),
 		gameGetFirstSelectedPC: () => "first",
 		gameIsPCSelected: (pc) => pc === "selected",
 		gameSwapPCs: (...args) => calls.push(["swap", ...args]),
@@ -327,6 +327,7 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 		onDropItemToPC: (pc) => calls.push(["drop", pc]),
 		updatePortraitWindow: () => calls.push(["portraits"]),
 		closeContainerWindow: () => calls.push(["container"]),
+		setVar: (...args) => calls.push(["setVar", ...args]),
 	};
 
 	// SetSelectionChangeHandler (GUICommonWindows.py:112–128).
@@ -368,6 +369,7 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 	setSelectionChangeHandler(() => calls.push(["handler"]), svc);
 	calls.length = 0;
 	selectionChanged(svc);
+	assert.deepEqual(calls[0], ["setVar", "MAGESCHOOL", 0]);
 	assert.ok(calls.some((c) => c[0] === "portraits"));
 	assert.equal(calls.at(-1)[0], "handler", "the open top window's handler runs last");
 	setSelectionChangeHandler(null, svc);

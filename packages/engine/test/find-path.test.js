@@ -4,7 +4,7 @@ import test from "node:test";
 import { BucketPriorityQueue } from "../src/core/BucketPriorityQueue.js";
 import { findPath, isVisibleLOS, isWalkableTo, PF } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { computeActorFootprint } from "../src/core/TraversabilityCache.js";
+import { computeActorFootprint, SOLID_ACTOR_TOKEN } from "../src/core/TraversabilityCache.js";
 import {
 	Actor,
 	AreaMap,
@@ -83,6 +83,24 @@ test("Theta* detours around a wall and straightens only walkable pixel legs", ()
 	}
 	props.paintSearchMap(tile(6, 10), F.SIDEWALL);
 	assert.deepEqual(search(props, source, goal), []);
+});
+
+test("solid traversability actors force a detour and prevent Theta* straightening across them", () => {
+	const props = new TileProps(grid(14, 9));
+	const source = pixel(1, 3);
+	const goal = pixel(12, 3);
+	const tokens = new Uint8Array(props.size.w * props.size.h);
+	const run = () =>
+		findPath(tokens, props, source, goal, { circleSize: 2 }, 0, PF.SIGHT, {
+			randomFlip: () => true,
+		});
+	assert.deepEqual(run(), [{ point: goal, orient: Orient.E, waypoint: false }]);
+
+	tokens[3 * props.size.w + 6] = SOLID_ACTOR_TOKEN;
+	assert.deepEqual(run(), [
+		{ point: pixel(10, 4), orient: Orient.E, waypoint: false },
+		{ point: goal, orient: Orient.ENE, waypoint: false },
+	]);
 });
 
 test("approach distance is strict and sight uses the unadjusted destination cell", () => {

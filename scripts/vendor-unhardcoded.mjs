@@ -31,6 +31,7 @@ const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 // the per-animation movement rates (Actor.cpp:410-418) — both ship in no game
 // data, so we vendor them (plus wildmag/modal) for the boot path. gemrb.ini feeds
 // LoadGemRBINI's GFFlags loop (Interface.cpp:1584-1591) for classic bg2 / the demo.
+// thiefscl and thiefskl feed the Record and Level Up scripts for classic BG2.
 const DIRS = [
 	["bg2ee", "UNHARDCODED_BG2EE"],
 	[
@@ -43,6 +44,8 @@ const DIRS = [
 			"moverate.2da",
 			"clastext.2da",
 			"racetext.2da",
+			"thiefscl.2da",
+			"thiefskl.2da",
 			"gemrb.ini",
 		],
 	],

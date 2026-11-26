@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import {
+	CREKnownSpell,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+} from "../src/core/Spellbook.js";
 import { isDualClassed } from "../src/GUIScripts/GUICommon.js";
+import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "../src/GUIScripts/LUSkillsSelection.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const settle = () => new Promise((r) => setTimeout(r, 60));
 
-test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", {
+test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async () => {
 	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
@@ -65,6 +72,7 @@ test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", 
 	const svc = {
 		loadWindow,
 		getString: eng.getString,
+		getTokenDictionary: () => eng.getTokenDictionary(),
 		gameData: eng.gameData,
 		gameType: eng.gameType,
 		combatDetails: (p, hand) => eng.combatDetails(p, hand),
@@ -72,6 +80,31 @@ test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", 
 		dualClass: (p, className) => eng.dualClass(p, className),
 		gs: { getGame: () => eng.game },
 	};
+	const key = (win, keycode) => {
+		win.dispatchEvent({ type: EventType.KeyDown, keycode, mod: 0 });
+		win.dispatchEvent({ type: EventType.KeyUp, keycode, mod: 0 });
+	};
+
+	// GUIREC:7 uses EE button IDs 9/10 for the first row (LUSkillsSelection.py:135–140).
+	const skillsWindow = loadWindow(7);
+	const skills = setupSkillsWindow(
+		pc,
+		LUSKILLS_TYPE_DUALCLASS,
+		skillsWindow,
+		() => {},
+		[0],
+		[1],
+		svc,
+		{ classid: 4 },
+	);
+	const initialPoints = skills.pointsLeft;
+	assert.ok(initialPoints > 0);
+	assert.equal(skillsWindow.getEventProxy(), skillsWindow.getControl(26));
+	assert.equal(skillsWindow.getControl(9).performAction(ControlAction.Click), true);
+	assert.equal(skills.pointsLeft, initialPoints - 1);
+	assert.equal(skillsWindow.getControl(10).performAction(ControlAction.Click), true);
+	assert.equal(skills.pointsLeft, initialPoints);
+	skillsWindow.close();
 
 	openDualClassWindow(pc, svc);
 	const main = manager.modalWindow();
@@ -81,7 +114,7 @@ test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", 
 	assert.equal(main.getControl(3).state, ButtonState.UNPRESSED, "Class button on");
 
 	// Class selection (GUIREC window 6, DualClass.py:292–349).
-	main.getControl(3).performAction(ControlAction.Click);
+	key(main, GEM_KEY.RETURN);
 	const classWin = manager.modalWindow();
 	assert.equal(classWin.windowId, 6, "class selection window");
 	assert.equal(classWin.getControl(1).state, ButtonState.DISABLED, "cannot dual into fighter");
@@ -99,7 +132,7 @@ test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", 
 	assert.equal(classWin.getControl(3).state, ButtonState.SELECTED, "mage selected");
 	assert.equal(classWin.getControl(8).state, ButtonState.UNPRESSED, "class Done enables");
 	assert.ok(classWin.getControl(9).queryText().length > 0, "class description shown");
-	classWin.getControl(8).performAction(ControlAction.Click);
+	key(classWin, GEM_KEY.RETURN);
 
 	assert.equal(manager.modalWindow().windowId, 5, "back to the main window");
 	assert.equal(main.getControl(3).state, ButtonState.DISABLED, "class button locks after pick");
@@ -129,19 +162,47 @@ test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", 
 		"star visible (offsetStar 0, NO_IMAGE cleared)",
 	);
 	assert.equal(profs.getControl(76).state, ButtonState.UNPRESSED, "profs Done opens when spent");
-	profs.getControl(76).performAction(ControlAction.Click);
+	key(profs, GEM_KEY.RETURN);
 
-	// Mage spell slots at level 1: DCProfsDonePress (:513–520) reads the level-1
-	// cell of the class spell table (EE MXSPLWIZ row 1 = 1); no thief skills →
-	// the skills window closes immediately (:569–572).
+	// DualClass.py:513–520 opens GUIREC:8, then installs the wizard slots.
 	assert.equal(
 		pc.spellbook.getMemorizableSpellsCount(1 /* wizard */, 0),
 		eng.gameData.loadTable("MXSPLWIZ", true).queryFieldSigned(0, 0),
 		"level-1 wizard slots from the class spell table",
 	);
-	assert.equal(manager.modalWindow().windowId, 5, "skills window skipped, main modal again");
+	const spellWindow = manager.modalWindow();
+	assert.equal(spellWindow.windowId, 8, "the authored spell picker is modal");
+	const spellDone = spellWindow.getControl(42);
+	const picks = spellWindow.getControl(0x10000018);
+	const spellPoints = eng.gameData.loadTable("splwizkn", true);
+	for (let level = 1; level <= 9; level++) {
+		const required = spellPoints.queryFieldSigned("1", String(level));
+		if (!required) continue;
+		assert.equal(Number(picks.queryText()), required);
+		assert.equal(spellDone.isDisabled(), true);
+		assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level - 1), 0);
+		spellWindow.getControl(40).setValue(0);
+		const available = Array.from({ length: 25 }, (_, i) => spellWindow.getControl(i)).filter(
+			(button) => button?.state === ButtonState.UNPRESSED,
+		);
+		assert.ok(
+			available.length >= required,
+			`level ${level} shows ${available.length} of ${required} needed spells`,
+		);
+		for (const button of available.slice(0, required)) button.performAction(ControlAction.Click);
+		assert.equal(Number(picks.queryText()), 0);
+		assert.equal(spellDone.isDisabled(), false);
+		available[0].performAction(ControlAction.Click);
+		assert.equal(spellDone.isDisabled(), true);
+		available[0].performAction(ControlAction.Click);
+		key(spellWindow, GEM_KEY.RETURN);
+		assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, level - 1), required);
+	}
+	assert.equal(manager.modalWindow(), main, "spell selection returns to the main wizard");
 	assert.equal(main.getControl(2).state, ButtonState.UNPRESSED, "main Done unlocks");
 
+	pc.spellbook.addKnownSpell(new CREKnownSpell("SPPR101", 0, IE_SPELL_TYPE_PRIEST));
+	pc.spellbook.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
 	main.getControl(2).performAction(ControlAction.Click);
 	await settle();
 	assert.equal(manager.modalWindow(), null, "dual-class flow closes");
@@ -160,4 +221,52 @@ test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", 
 	// the skip-adjusted start, not the visible index), so the allocation law is
 	// pinned by the star/points assertions above rather than a stat lookup.
 	assert.equal(profs.getControl(0x10000000 + 40).queryText(), "0", "every point spent");
+	assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 0);
+	assert.equal(pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 0);
+
+	const fighter = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		name: "THIEF TEST",
+		abilities: { dex: 18 },
+	});
+	fighter.setBase(IE.IE_ALIGNMENT, 0x22);
+	const oldLockpicking = fighter.getStat(IE.IE_LOCKPICKING);
+	openDualClassWindow(fighter, svc);
+	const pending = manager.modalWindow();
+	key(pending, GEM_KEY.RETURN);
+	const classes = manager.modalWindow();
+	classes.getControl(4).performAction(ControlAction.Click);
+	key(classes, GEM_KEY.RETURN);
+	pending.getControl(4).performAction(ControlAction.Click);
+	const thiefProfs = manager.modalWindow();
+	assert.equal(thiefProfs.windowId, 15);
+	let profPoints = Number(thiefProfs.getControl(0x10000000 + 40).queryText());
+	assert.ok(profPoints > 0);
+	for (let row = 0; row < 8 && profPoints > 0; row++) {
+		const plus = thiefProfs.getControl(50 + row * 2);
+		if (plus.state === ButtonState.UNPRESSED) plus.performAction(ControlAction.Click);
+		profPoints = Number(thiefProfs.getControl(0x10000000 + 40).queryText());
+	}
+	assert.equal(profPoints, 0);
+	key(thiefProfs, GEM_KEY.RETURN);
+	const thiefSkills = manager.modalWindow();
+	assert.equal(thiefSkills.windowId, 7, "skills owns the modal focus after proficiencies close");
+	assert.equal(thiefSkills.getControl(25).state, ButtonState.DISABLED);
+	assert.equal(thiefSkills.getControl(9).performAction(ControlAction.Click), true);
+	key(thiefSkills, GEM_KEY.ESCAPE);
+	assert.equal(manager.modalWindow(), pending);
+	assert.equal(
+		pending.getControl(4).state,
+		ButtonState.UNPRESSED,
+		"Back returns to skill selection",
+	);
+	key(pending, GEM_KEY.ESCAPE);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(fighter.getStat(IE.IE_CLASS), 2, "cancel does not switch the actor");
+	assert.equal(
+		fighter.getStat(IE.IE_LOCKPICKING),
+		oldLockpicking,
+		"cancel does not save pending skill points",
+	);
 });

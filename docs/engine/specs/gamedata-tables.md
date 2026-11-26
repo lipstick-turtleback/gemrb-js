@@ -7,6 +7,14 @@ fields (a missing table is remembered so a late-arriving table stays ignored).
 
 Ported round 660 (Batch 283), pinned by `batch283-gamedata-tables.test.js`.
 
+## FindTableValue
+
+Numeric searches resolve each cell's default and parse it with base-zero
+`valid_signednumber`, including hexadecimal and octal prefixes. Scanning
+starts at the supplied row and stops at the first numeric match. String
+searches compare the resolved text case-insensitively
+(`2DAImporter.cpp:158–193`).
+
 ## ReadResRefTable — `GameData.cpp:620–641`
 
 Fills the caller's array with column 0 of a 2DA, one resref per row, clearing it

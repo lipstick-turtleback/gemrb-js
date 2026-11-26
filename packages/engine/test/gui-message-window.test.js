@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { COLOR_TYPE, TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
@@ -67,20 +68,24 @@ test("TextArea ctor colors: normal starts white (TextArea.h:197), options/hover/
 	assert.equal(ta.colors.background, null); // no background sentinel
 });
 
-test("TextArea::SetColor recolors the slot, parser base, and text container (TextArea.cpp:391–397)", () => {
-	const ta = new TextArea(new Region());
+test("TextArea::SetColor recolors the text container and subsequent markup (TextArea.cpp:391–397)", () => {
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	const ta = new TextArea(new Region(0, 0, 60, 60), font);
 	// MessageWindow.py:35 SetColor(ColorRed, TA_COLOR_OPTIONS).
 	ta.setColor(new Color(0xff0000ff), COLOR_TYPE.OPTIONS);
 	assert.deepEqual(ta.colors.options, new Color(0xff0000ff));
-	// A plain append re-seeds the parser base from COLOR_NORMAL/INITIALS; recolor
-	// those too (TextArea.cpp:395 ResetAttributes) and the container palette (:396).
+	// SetColor updates the parser attributes (:395) and container palette (:396).
 	const green = new Color(0x00ff00ff);
 	ta.setColor(green, COLOR_TYPE.NORMAL);
-	assert.deepEqual(ta.parser.base.color, green);
 	assert.deepEqual(ta.textContainer.colors.fg, green);
 	const blue = new Color(0x0000ffff);
 	ta.setColor(blue, COLOR_TYPE.INITIALS);
-	assert.deepEqual(ta.parser.initColor, blue);
+	ta.appendText("[p]A[cap]A[/cap][/p]");
+	assert.deepEqual(
+		ta.textContainer.contents.map((span) => span.colors.fg),
+		[green, blue],
+	);
 	// Unrelated slots stay untouched.
 	assert.deepEqual(ta.colors.options, new Color(0xff0000ff));
 	assert.deepEqual(ta.colors.hover, new Color(0xffb400ff));

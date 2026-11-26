@@ -31,7 +31,7 @@ import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
-import { TextArea } from "../../core/GUI/TextArea.js";
+import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
@@ -498,8 +498,13 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				scrollbarTemplate,
 			);
 			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
-			const rgb = c.textColour;
-			if (rgb != null) ctrl.textColor = new Color(rgb, rgb >>> 8, rgb >>> 16, 255);
+			for (const [rgb, which] of [
+				[c.textColour, COLOR_TYPE.NORMAL],
+				[c.initialsColour, COLOR_TYPE.INITIALS],
+				[c.backgroundColour, COLOR_TYPE.BACKGROUND],
+			]) {
+				if (rgb != null) ctrl.setColor(new Color(rgb, rgb >>> 8, rgb >>> 16, 255), which);
+			}
 			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
 			ctrl = getScrollbar(c, frame, services);

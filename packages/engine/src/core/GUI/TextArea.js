@@ -250,8 +250,7 @@ export class TextArea extends Control {
 		super(frame);
 		this.ControlType = ControlType.TEXTAREA;
 		this.font = font;
-		this.capsFont = capsFont;
-		this.textColor = null;
+		this.capsFont = capsFont ?? font; // TextArea.cpp:220–222
 		// TextArea.cpp:217–219 — selectable-option palette (GUIColors TA_LB_*,
 		// vendored defaults; the host may override from displaymsg.getColor).
 		// TextArea.h:197 `colors[COLOR_TYPE_COUNT] = { ColorWhite }` — COLOR_NORMAL
@@ -274,6 +273,7 @@ export class TextArea extends Control {
 		this.dialogBeginNode = null;
 		// TextArea.cpp:206–212 — the markup parser carries the text attributes.
 		this.parser = new GemMarkupParser();
+		this.resetMarkupAttributes();
 		// TextArea.h:203 historyTimer; the ctor's ClearHistoryTimer (:242) leaves
 		// it null until AppendText arms the deferred trim (:459).
 		this.historyTimer = null;
@@ -383,7 +383,18 @@ export class TextArea extends Control {
 	setFont(newFont, which = 0) {
 		if (which) this.capsFont = newFont;
 		else this.font = newFont;
-		this.parser.resetAttributes(this.colors.normal, this.colors.initials);
+		this.resetMarkupAttributes();
+	}
+
+	/** The parser shares both font/colour pairs (TextArea.cpp:395,416). */
+	resetMarkupAttributes() {
+		this.parser.resetAttributes(
+			this.colors.normal,
+			this.colors.initials,
+			this.font,
+			this.capsFont,
+			this.colors.background,
+		);
 	}
 
 	/** UpdateScrollview (TextArea.cpp:311–348) — the dialog scroll law. With
@@ -547,21 +558,21 @@ export class TextArea extends Control {
 		if (text.length) {
 			if (text.includes("[")) {
 				// TextArea.cpp:464–467 — the markup branch
-				this.parser.resetAttributes(this.textColor, this.textColor);
 				this.parser.parseMarkupStringIntoContainer(text, this.textContainer);
 			} else if (this.capsFont && this.capsFont !== this.font) {
 				// TextArea.cpp:470–502 — the first non-space glyph becomes a cap
-				// span in the initials font. Deviation: the flat span model gives
-				// the cap the text font's metrics (no per-glyph size override).
-				const textpos = text.search(/\S/u);
+				// span with the glyph's own dimensions. Tall initials reserve
+				// three extra pixels so wrapped text clears the glyph.
+				const textpos = text.search(/[^\n\t\r ]/u);
 				if (textpos !== -1) {
 					this.textContainer.appendText(text.slice(0, textpos));
-					this.textContainer.appendSpan(
+					const glyph = this.capsFont.getGlyph(text.charCodeAt(textpos));
+					const gutter = glyph.size.h > this.lineHeight() ? 3 : 0;
+					this.textContainer.appendTextStyled(
 						text.slice(textpos, textpos + 1),
-						this.colors.initials,
-						true,
-						false,
-						this.capsFont, // TextAttributes::SwapFonts → initials font
+						this.capsFont,
+						{ fg: this.colors.initials, bg: this.colors.background },
+						new Size(glyph.size.w + gutter, glyph.size.h),
 					);
 					this.textContainer.appendText(text.slice(textpos + 1));
 				} else {
@@ -603,8 +614,7 @@ export class TextArea extends Control {
 		}
 		this.colors[key] = color;
 		// TextArea.cpp:395 ResetAttributes(ftext, {normal,bg}, finit, {initials,bg});
-		// the port's parser signature carries no background (GemMarkup.js:62).
-		this.parser.resetAttributes(this.colors.normal, this.colors.initials);
+		this.resetMarkupAttributes();
 		// TextArea.cpp:396 textContainer->SetColors(normal, background)
 		this.textContainer.setColors(this.colors.normal, this.colors.background);
 	}

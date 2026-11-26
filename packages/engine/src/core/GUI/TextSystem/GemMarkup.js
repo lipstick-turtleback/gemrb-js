@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextSystem/GemMarkup.cpp core/GUI/TextSystem/GemMarkup.h
 // Purpose: GemMarkup implementation for game controls and interface behavior.
-// Readiness: seam
+// Readiness: 100% (ported) / seam
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -11,6 +11,7 @@
 // markup parser. It walks the string as a state machine and appends colored
 // spans to a TextContainer (ParseMarkupStringIntoContainer, GemMarkup.cpp:115–249).
 
+import { strtoul } from "../../globals.js";
 import { Color } from "../../RGBAColor.js";
 
 /** ParseColor (GemMarkup.cpp:13–86) — up to 8 hex nibbles packed 0xRRGGBBAA;
@@ -48,21 +49,32 @@ export function markupToPlainText(text) {
 
 /** GemMarkupParser (GemMarkup.cpp:88–249). The container receives
  * appendSpan(text, color, cap) for marked runs and appendText(text) for plain
- * ones. `cap` swaps to the initials font (TextAttributes::SwapFonts); the
- * message window uses one font, so cap is carried but visually inert there. */
+ * ones. `cap` swaps the font and colors together (GemMarkup.h:65–69). */
 export class GemMarkupParser {
-	constructor(textColor = null, initColor = null) {
+	constructor(...attributes) {
 		this.state = STATE.TEXT;
-		this.base = { color: textColor, cap: false };
-		this.initColor = initColor ?? textColor;
-		this.context = [];
+		this.resetAttributes(...attributes);
 	}
 
 	/** ResetAttributes (GemMarkup.cpp:100–105). */
-	resetAttributes(textColor = null, initColor = null) {
-		this.base = { color: textColor, cap: false };
-		this.initColor = initColor ?? textColor;
-		this.context = [{ ...this.base }];
+	resetAttributes(
+		textColor = null,
+		initColor = null,
+		font = null,
+		capsFont = font,
+		background = null,
+	) {
+		this.background = background;
+		this.context = [
+			{ color: textColor, swapColor: initColor ?? textColor, font, swapFont: capsFont, cap: false },
+		];
+	}
+
+	/** TextAttributes::SwapFonts (GemMarkup.h:65–69). */
+	swapFonts(attributes) {
+		[attributes.font, attributes.swapFont] = [attributes.swapFont, attributes.font];
+		[attributes.color, attributes.swapColor] = [attributes.swapColor, attributes.color];
+		attributes.cap = !attributes.cap;
 	}
 
 	/** Reset (GemMarkup.cpp:107–113) — keep only the starting attributes. */
@@ -72,7 +84,6 @@ export class GemMarkupParser {
 
 	/** ParseMarkupStringIntoContainer (GemMarkup.cpp:115–249). */
 	parseMarkupStringIntoContainer(text, container) {
-		if (!this.context.length) this.resetAttributes(this.base.color, this.initColor);
 		const tagPos = text.indexOf("[");
 		if (tagPos !== 0) {
 			// any text before the markup (tagPos === -1 → the whole string)
@@ -98,7 +109,7 @@ export class GemMarkupParser {
 						continue;
 					} else if (ch === "]") {
 						this.state = STATE.TEXT;
-						if (token === "cap") attributes.cap = !attributes.cap;
+						if (token === "cap") this.swapFonts(attributes);
 						else if (token === "p") paragraph = true;
 						token = "";
 						continue;
@@ -112,8 +123,8 @@ export class GemMarkupParser {
 					break;
 				case STATE.CLOSE_TAG:
 					if (ch === "]") {
-						if (token === "color") this.context.pop();
-						else if (token === "cap") attributes.cap = !attributes.cap;
+						if (token === "color" && this.context.length > 1) this.context.pop();
+						else if (token === "cap") this.swapFonts(attributes);
 						else if (token === "p") paragraph = false;
 						this.state = STATE.TEXT;
 						token = "";
@@ -138,7 +149,14 @@ export class GemMarkupParser {
 						token = saved + token;
 						saved = "";
 						if (token.length && token !== "\n") {
-							container.appendSpan(token, attributes.color, attributes.cap, paragraph);
+							container.appendSpan(
+								token,
+								attributes.color,
+								attributes.cap,
+								paragraph,
+								attributes.font,
+								this.background,
+							);
 						}
 						token = "";
 						continue;
@@ -154,10 +172,9 @@ export class GemMarkupParser {
 					break;
 				case STATE.INT:
 					if (ch === "]") {
-						// state icons: a numeric character code, invalid as unicode text
-						// (GemMarkup.cpp:229 — wcstoul with base 0, i.e. auto hex/decimal)
-						// biome-ignore lint/correctness/useParseIntRadix: base 0 mirrors wcstoul's auto-detect
-						token = String.fromCodePoint(parseInt(token, 0) || 0);
+						// GemMarkup.cpp:229–231 narrows wcstoul's result into one
+						// char16_t in the String, including for state-font glyphs.
+						token = String.fromCharCode(Number(BigInt.asUintN(16, strtoul(token))));
 						this.state = STATE.TEXT;
 						continue;
 					}

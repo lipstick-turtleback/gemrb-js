@@ -347,6 +347,32 @@ ILLITHID    124     54775       54776       2796
 # it contains CAP_REF values only
 # https://github.com/Ascension64/TobEx/blob/master/WeiDU/TobEx/TobEx_redist/override/racetext.2da
 `,
+	"thiefscl.2da": `2DA V1.0
+0
+                 THIEF   MAGE_THIEF  FIGHTER_THIEF   CLERIC_THIEF    FIGHTER_MAGE_THIEF  MONK   RANGER   BARD
+PICK_POCKETS     1       1           1               1               1                   0      0        1
+OPEN_LOCKS       1       1           1               1               1                   0      0        0
+FIND_TRAPS       1       1           1               1               1                   1      0        0
+MOVE_SILENTLY    1       1           1               1               1                   1      1        0
+HIDE_IN_SHADOWS  1       1           1               1               1                   1      0        0
+DETECT_ILLUSION  1       1           1               1               1                   0      0        0
+SET_TRAPS        1       1           1               1               1                   0      0        0
+`,
+	"thiefskl.2da": `2DA V1.0
+0
+                    START_POINTS  LEVEL_POINTS
+THIEF               40            25
+ASSASIN             40            15
+BOUNTY_HUNTER       40            20
+SWASHBUCKLER        40            25
+MONK                0             10
+FIGHTER_THIEF       40            25
+MAGE_THIEF          40            25
+CLERIC_THIEF        40            25
+FIGHTER_MAGE_THIEF  40            25
+
+# thieving skill learning rates
+`,
 	"wildmag.2da": `2DA V1.0
 *
            SPELL      STRREF     COMMENT

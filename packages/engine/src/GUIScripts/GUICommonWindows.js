@@ -13,7 +13,7 @@
 //   gameSelectPC / gameSelectPCSingle / gameGetSelectedPCSingle /
 //   gameGetFirstSelectedPC / gameIsPCSelected / gameSwapPCs / actOnPC
 //   gameControl.{getTargetMode}, gameControlSetScreenFlags, gameControlToggleAlwaysRun
-//   updatePortraitWindow, updateMageSchool, closeContainerWindow, snapPortraitWindow,
+//   updatePortraitWindow, closeContainerWindow, snapPortraitWindow,
 //   openInventoryWindow, executeString, getSingleSelection
 
 import { ButtonState } from "../core/GUI/Button.js";
@@ -27,6 +27,7 @@ import { IE } from "../includes/ie_stats.js";
 import { setActionLevel, updateActionsWindow } from "./ActionsWindow.js";
 import { updateClock } from "./Clock.js";
 import { isGameGUIHidden } from "./CommonWindow.js";
+import { updateMageSchool } from "./GUICommon.js";
 import { updateMenuWindowControls } from "./MenuWindow.js";
 
 // GUIDefines.py:155–161, 188–189, 193, 231, 316–317, 345–348.
@@ -445,8 +446,7 @@ export function selectionChanged(svc) {
 		updateActionsWindow();
 	} else {
 		const pc = svc.gameGetSelectedPCSingle?.() ?? null;
-		if (svc.updateMageSchool) svc.updateMageSchool(pc);
-		else Log(LogLevel.DEBUG, "GUICommonWindows", "SelectionChanged: UpdateMageSchool not ported");
+		updateMageSchool(pc, svc);
 	}
 
 	if (svc.updatePortraitWindow) svc.updatePortraitWindow();

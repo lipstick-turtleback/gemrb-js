@@ -3,13 +3,14 @@
 // Upstream: GUIScripts/DualClass.py
 // Purpose: Dual-class window chain — main (GUIREC 5), class select (6),
 // proficiency select (15), thief skill select (7), and the Done sequence.
-// Readiness: ported (spells limb pending on LUSpellSelection)
+// Readiness: ported (BG2/EE wizard and thief selection)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -21,7 +22,13 @@ import { isBG2OrEE } from "./GameCheck.js";
 import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
 import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
 import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "./LUSkillsSelection.js";
-import { getClassFlag, getPriestSpellTable, learnPriestSpells } from "./Spellbook.js";
+import { openSpellsWindow } from "./LUSpellSelection.js";
+import {
+	getClassFlag,
+	getPriestSpellTable,
+	learnPriestSpells,
+	removeKnownSpells,
+} from "./Spellbook.js";
 
 /** DualClass.py module state (:26–38); one flow is live at a time (ShowModal
  * chain), so the module-level shape mirrors upstream's globals. */
@@ -108,12 +115,24 @@ export function openDualClassWindow(pc, svc) {
 		extra?.(ctrl);
 	};
 
-	// done (off), cancel (on, escape), class (on, default), skills (off), back (on)
+	// DualClass.py:64–95 — default/escape and BG2's Back control.
 	button(2, 11973, () => dcMainDonePress(), false);
-	button(1, 13727, () => dcMainCancelPress(), true);
-	button(3, 11959, () => dcMainClassPress(), true);
+	button(
+		1,
+		13727,
+		() => dcMainCancelPress(),
+		true,
+		(ctrl) => ctrl.setHotKey(GEM_KEY.ESCAPE),
+	);
+	button(
+		3,
+		11959,
+		() => dcMainClassPress(),
+		true,
+		(ctrl) => ctrl.setHotKey(GEM_KEY.RETURN),
+	);
 	button(4, 17372, () => dcMainSkillsPress(), false);
-	button(5, isBG2OrEE(svc) ? 15416 : null, () => dcMainBackPress(), true);
+	if (isBG2OrEE(svc)) button(5, 15416, () => dcMainBackPress(), true);
 
 	// Portrait (DualClass.py:90–92): LOCKED, picture over NOPORTMD.
 	const picture = window.getControl(6);
@@ -158,10 +177,12 @@ function dcMainClassPress() {
 	done?.setText(svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcClassDonePress());
+	done?.setHotKey(GEM_KEY.RETURN);
 	const back = window.getControl(7);
 	back?.setText(svc.getString(15416));
 	back?.setState(ButtonState.UNPRESSED);
 	back?.setAction(ControlAction.Click, () => dcClassBackPress());
+	back?.setHotKey(GEM_KEY.ESCAPE);
 	window.getControl(9)?.setText(svc.getString(10949));
 	window.displayModal(ModalShadow.Gray);
 }
@@ -232,10 +253,12 @@ function dcMainSkillsPress() {
 	done?.setText(flow.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcProfsDonePress());
+	done?.setHotKey(GEM_KEY.RETURN);
 	const cancel = window.getControl(77);
 	cancel?.setText(flow.svc.getString(13727));
 	cancel?.setState(ButtonState.UNPRESSED);
 	cancel?.setAction(ControlAction.Click, () => dcProfsCancelPress());
+	cancel?.setHotKey(GEM_KEY.ESCAPE);
 	window.displayModal(ModalShadow.Gray);
 	flow.profsSel?.redraw();
 }
@@ -252,16 +275,10 @@ function dcProfsRedraw() {
 function dcProfsDonePress() {
 	const { pc, svc } = flow;
 	const clskills = svc.gameData?.loadTable("clskills", true);
-	// Mage spells (:513–520): LUSpellSelection is pending — the slot count is set
-	// and the refusal is logged (rule 12); NewMageSpells keeps the wizard slots.
+	// DualClass.py:515–519 opens the picker before setting the wizard slots.
 	const mageTable = clskills?.queryField(flow.className, "MAGESPELL") ?? "*";
 	if (mageTable !== "*") {
-		Log(
-			LogLevel.WARNING,
-			"DualClass",
-			"DCProfsDonePress: spell selection window is pending (LUSpellSelection) for {}",
-			flow.className,
-		);
+		openSpellsWindow(pc, mageTable, 1, 1, 0, svc);
 		const table = svc.gameData?.loadTable(mageTable, true);
 		pc.spellbook?.setMemorizableSpellsCount(
 			table?.queryFieldSigned(0, 0) ?? 0,
@@ -286,7 +303,6 @@ function dcProfsDonePress() {
 	flow.window?.getControl(2)?.setState(ButtonState.UNPRESSED);
 	flow.profsWindow?.close();
 	flow.profsWindow = null;
-	flow.window?.displayModal(ModalShadow.Gray);
 }
 
 /** DCProfsCancelPress (DualClass.py:543–551). */
@@ -313,7 +329,7 @@ function openSkillsWindow() {
 		[0, 0, 0],
 		[1, 1, 1],
 		flow.svc,
-		{ classid: flow.newClassId },
+		{ classid: flow.newClassId, scroll: isBG2OrEE(flow.svc) },
 	);
 	if (!flow.skillsSel?.pointsLeft) {
 		// Upstream closes the window when there is nothing to assign (:569–572).
@@ -323,10 +339,12 @@ function openSkillsWindow() {
 	}
 	window.getControl(24)?.setText(flow.svc.getString(15416));
 	window.getControl(24)?.setAction(ControlAction.Click, () => dcSkillsBackPress());
+	window.getControl(24)?.setHotKey(GEM_KEY.ESCAPE);
 	const done = window.getControl(25);
 	done?.setText(flow.svc.getString(11973));
 	done?.setState(ButtonState.DISABLED);
 	done?.setAction(ControlAction.Click, () => dcSkillsDonePress());
+	done?.setHotKey(GEM_KEY.RETURN);
 	window.getControl(22)?.setText(flow.svc.getString(17248));
 	window.displayModal(ModalShadow.Gray);
 	flow.skillsSel?.redraw?.();
@@ -363,16 +381,8 @@ function dcMainBackPress() {
 		flow.step = 1;
 	} else if (flow.step === 3) {
 		flow.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
-		// Un-learn the level-1 mage spells (:265–269) — RemoveKnownSpells is
-		// pending, so only the slot budget is reverted (logged, rule 12).
-		if (flow.newMageSpells) {
-			Log(
-				LogLevel.WARNING,
-				"DualClass",
-				"DCMainBackPress: RemoveKnownSpells is pending; wizard slots revert to 0",
-			);
-			pcWizardSlots(flow.pc);
-		}
+		// DualClass.py:278–284 removes only the first wizard page on Back.
+		if (flow.newMageSpells) removeKnownSpells(flow.pc, IE_SPELL_TYPE_WIZARD, 1, 1, true);
 		flow.skillsSel?.nullify?.();
 		flow.newPriestMask = 0;
 		flow.newMageSpells = 0;
@@ -402,12 +412,13 @@ async function dcMainDonePress() {
 		return;
 	}
 	flow.profsSel?.save(pc); // LUProfsSelection.ProfsSave (dualclass back-bits law :438–444)
-	flow.skillsSel?.save?.(pc); // LUSkillsSelection.SkillsSave (:467)
+	if (!flow.newMageSpells) pcWizardSlots(pc);
+	removeKnownSpells(pc, IE_SPELL_TYPE_PRIEST, 1, 7, true); // DualClass.py:168–172
 	if (flow.newPriestMask) {
 		learnPriestSpells(pc, 1, flow.newPriestMask, svc); // DualClass.py:525–528
 		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
 	}
-	if (!flow.newMageSpells) pcWizardSlots(pc); // :530–534 — zero the old casting
+	flow.skillsSel?.save?.(pc); // DualClass.py:184–185
 	const result = await svc.dualClass?.(pc, flow.className);
 	if (!result?.ok) {
 		Log(

@@ -12,6 +12,7 @@
 // queryRow unchanged; BinaryFormatError imported from core transitionally.
 
 import { BinaryFormatError } from "./../../core/errors.js";
+import { validSignedNumber } from "../../core/globals.js";
 
 /**
  * 2DA table parser — behavior port of GemRB `plugins/2DAImporter/2DAImporter.cpp`.
@@ -194,7 +195,7 @@ export class Table2da {
 	 * GemRB `FindTableValue(column, value, start)`
 	 * (`2DAImporter.cpp:159–183`): first row at or after `startRow` whose
 	 * *resolved* field (`queryField`, so `"*"`/missing read as the default)
-	 * matches. Number values match only strictly-numeric fields
+	 * matches. Number values match a parsed base-zero integer prefix
 	 * (`valid_signednumber`, non-numeric fields never match); string values
 	 * compare case-insensitively. -1 (GemRB `npos`) when nothing matches or
 	 * the column name is unknown.
@@ -208,7 +209,8 @@ export class Table2da {
 		for (let row = startRow; row < this.rowCount; row++) {
 			const field = this.queryField(row, col);
 			if (typeof value === "number") {
-				if (/^-?\d+$/.test(field) && Number.parseInt(field, 10) === value) return row;
+				const { ok, val } = validSignedNumber(field, 64);
+				if (ok && val === value) return row;
 			} else if (field.toUpperCase() === String(value).toUpperCase()) {
 				return row;
 			}

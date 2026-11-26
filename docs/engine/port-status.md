@@ -10,7 +10,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **93.5%** (123,703 / 132,286 must-port LOC).
+- **Realistic structural coverage:** **93.5%** (123,955 / 132,538 must-port LOC).
 - **Remaining structural work:** **8,583 LOC** across 55 partial files.
 - **Pending work queue:** 18 items (1 P0 · 6 P1 · 6 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -21,11 +21,11 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 329 (132,286 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 274 files · 59,729 LOC · **45.2%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 55 files · 72,557 LOC · 54.8%                         |
+| Must-port files (kind port + parser)                          | 330 (132,538 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 275 files · 59,981 LOC · **45.3%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 55 files · 72,557 LOC · 54.7%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
-| Host seams (GUI/Video/Audio boundaries)                       | 75 files — interface ported, implementation host-side |
+| Host seams (GUI/Video/Audio boundaries)                       | 74 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 88 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
@@ -40,7 +40,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 123,703 | **93.5%**      |
+| **Realistic done** (full files + assessed partial slices)    | 123,955 | **93.5%**      |
 | Remaining (realistic)                                        | 8,583   | 6.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
@@ -65,19 +65,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 189     | 28.5% |
+| unchecked (transcribed, never checked) | 187     | 28.2% |
 | reviewed (code-review proven faithful) | 183     | 27.6% |
-| verified (headless unit test pins it)  | 290     | 43.8% |
-| **total**                              | **662** | 100%  |
+| verified (headless unit test pins it)  | 294     | 44.3% |
+| **total**                              | **664** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~93.5% LOC; the "Remaining
    (realistic)" line above is the ~6.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 662 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **473 (71.5%) are proven** (183 code-review,
-   290 test-pinned); **189 (28.5%) are unverified** and may carry bugs.
+2. **Verification:** the 664 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **477 (71.8%) are proven** (183 code-review,
+   294 test-pinned); **187 (28.2%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -102,9 +102,9 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/System/VFS.js                  | 10        | 0        | 1        |
 | core/GameScript/GameScript.js       | 10        | 0        | 0        |
 | core/Inventory.js                   | 0         | 6        | 4        |
+| core/PathFinder.js                  | 6         | 0        | 4        |
 | core/TileProps.js                   | 0         | 0        | 10       |
 | core/GameScript/ScriptLinks.js      | 1         | 0        | 8        |
-| core/PathFinder.js                  | 8         | 0        | 0        |
 | core/Scriptable/Container.js        | 0         | 0        | 8        |
 | core/Scriptable/Highlightable.js    | 0         | 0        | 7        |
 | core/Scriptable/Movable.js          | 0         | 0        | 7        |
@@ -145,7 +145,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 9    | 4       | 0           | 0             | 70.5%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 27   | 9       | 0           | 0             | 39.0%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 7    | 2       | 0           | 115           | 1.7%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 8    | 2       | 0           | 114           | 2.5%     |
 | 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 86   | 5       | 0           | 4             | 36.8%    |
 
 ## Pending work queue (prioritized)

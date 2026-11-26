@@ -40,6 +40,23 @@ test("indexed 2DA queries keep duplicate rows in file order", () => {
 	assert.deepEqual(table.getRow("7"), ["ALIAS", "30"], "existing named-map lookup");
 });
 
+test("numeric 2DA find uses GemRB's base-zero prefix and the supplied start row", () => {
+	const table = parse2da(
+		"2DA V1.0\n*\nVALUE\nBAD *\nHEX 0x22\nOCT +042tail\nNUMBER 34\nZERO 08\nLARGE 9007199254740992\nSAFE 9007199254740991",
+	);
+	assert.equal(table.findTableValue("VALUE", 34), 1);
+	assert.equal(table.findTableValue(0, 34, 2), 2);
+	assert.equal(table.findTableValue(0, 34, 3), 3);
+	assert.equal(table.findTableValue(0, 0), 4);
+	assert.equal(table.findTableValue(0, 8), -1);
+	assert.equal(table.findTableValue(0, Number.MAX_SAFE_INTEGER), 6);
+	assert.equal(
+		table.findTableValue("VALUE", "0X22"),
+		1,
+		"string search compares the literal field",
+	);
+});
+
 for (const { label, text } of variants) {
 	test(`GemRB oracle 2DA (${label}): Test_2DAImporter.cpp`, async () => {
 		const unit = parse2da(text, `sample.${label}.2da`);

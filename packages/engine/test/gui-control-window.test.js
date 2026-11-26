@@ -19,7 +19,11 @@ import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
+import { SCR } from "../src/core/Scriptable/Scriptable.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
+import { Table } from "../src/core/Table.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
+import { updateMageSchool } from "../src/GUIScripts/GUICommon.js";
 import { updateActorDescription } from "../src/GUIScripts/GUIREC.js";
 import { IE } from "../src/includes/ie_stats.js";
 
@@ -249,24 +253,84 @@ test("Window getControl resolves scripting aliases and never the default margin 
 	assert.equal(win.getControl(0), authored);
 });
 
-test("Record text uses localized titles, base-stat differences and available resistance labels", () => {
-	const win = new Window(new Region());
-	const area = new TextArea(new Region());
+test("Record description renders the full localized combat and stat overview", () => {
+	const frame = new Region(0, 0, 280, 130);
+	const font = new Font(null, 10, 8);
+	for (let code = 32; code < 127; code++)
+		font.createGlyphForCharSprite(code, { Frame: { w: 5, h: 8, y: 8 } });
+	font.createGlyphForCharSprite(189, { Frame: { w: 5, h: 8, y: 8 } });
+	const win = new Window(frame);
+	const area = new TextArea(frame, font);
 	area.controlId = 45;
 	win.addSubview(area);
 	const stats = new Map([
 		[IE.IE_LORE, -3],
 		[IE.IE_SAVEVSDEATH, 12],
 		[IE.IE_RESISTFIRE, -20],
-		[IE.IE_RESISTMAGIC, 60],
+		[IE.IE_PROFICIENCYBASTARDSWORD, 2],
 	]);
-	const actor = { getStat: (stat) => stats.get(stat) ?? 0, getBase: () => 0 };
-	updateActorDescription(win, actor, (ref) => (ref === 62146 ? "" : `(${ref})`));
+	const actor = {
+		PCStats: { getStateString: () => "B" },
+		getStat: (stat) => stats.get(stat) ?? 0,
+		getBase: () => 0,
+		getScript(slot) {
+			assert.equal(slot, SCR.CLASS);
+			return "customai";
+		},
+	};
+	const stateDescriptions = new Table("2DA V1.0\n*\nDESCRIPTION\n0 8000");
+	const profs = new Table(
+		`2DA V1.0\n*\nSTAT NAME\n${Array.from(
+			{ length: 9 },
+			(_, i) => `WEAPON${i} ${IE.IE_PROFICIENCYBASTARDSWORD} 9000`,
+		).join("\n")}`,
+	);
+	updateActorDescription(win, actor, {
+		gameType: "bg2ee",
+		getString: (ref) => `(${ref})`,
+		combatDetails: () => ({ APR: 3, ToHitStats: { Base: 20, Total: 16 } }),
+		gameData: {
+			loadTable: (name) => ({ weapprof: profs, statdesc: stateDescriptions })[name] ?? null,
+		},
+	});
+	assert.ok(area.text.includes(`(9458): 1${String.fromCharCode(189)}`));
 	assert.ok(area.text.includes("(9459): 0"));
 	assert.ok(area.text.includes("(17380): 12 (12)"));
+	assert.ok(area.text.includes("(9000) ++"));
+	assert.ok(area.text.includes("B%(8000)"), "effect icon and its localized description");
+	assert.ok(area.text.includes("(2078): customai"));
 	assert.ok(area.text.includes("(32213): -20%"));
-	assert.ok(!area.text.includes("60%"), "a resistance without a label is omitted");
 	assert.ok(!area.text.includes("(32214)"), "zero resistance is omitted");
+	assert.ok(area.text.indexOf("(9458)") < area.text.indexOf("(9459)"));
+	assert.ok(area.text.indexOf("(9459)") < area.text.indexOf("(17380)"));
+});
+
+test("The Record refresh sets MAGESCHOOL from a mage kit and resets it for other classes", (t) => {
+	t.after(resetCommonTables);
+	const kits = new Table("2DA V1.0\n*\nROWNAME\n0 NONE\n1 ILLUSIONIST");
+	const schools = new Table("2DA V1.0\n*\nNAME\nGENERALIST 100\nILLUSIONIST 101");
+	loadCommonTables({ hasResource: (name) => name === "kitlist", loadTable: () => kits });
+	let classId = 1;
+	const updates = [];
+	const actor = { getStat: (stat) => (stat === IE.IE_CLASS ? classId : 0x4001) };
+	const svc = {
+		gameData: {
+			loadTable(name, silent) {
+				assert.equal(name, "magesch");
+				assert.equal(silent, true);
+				return schools;
+			},
+		},
+		setVar: (name, value) => updates.push([name, value]),
+	};
+	updateMageSchool(actor, svc);
+	classId = 2;
+	updateMageSchool(actor, svc);
+	assert.deepEqual(updates, [
+		["MAGESCHOOL", 0],
+		["MAGESCHOOL", 1],
+		["MAGESCHOOL", 0],
+	]);
 });
 
 test("Window routes keys through hotkeys, focused view proxies and the Escape fallback", () => {

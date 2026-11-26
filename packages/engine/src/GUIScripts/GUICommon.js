@@ -172,6 +172,20 @@ export function getKitRowName(pc, extraCheck = true, idx = -1, tables = null) {
 	return getClassRowName(pc, -1, t);
 }
 
+/** UpdateMageSchool (GUICommon.py:673–680) — select the TLK MAGESCHOOL row. */
+export function updateMageSchool(pc, svc) {
+	svc.setVar?.("MAGESCHOOL", 0);
+	if (!pc) return;
+	const kit = getKitIndex(pc);
+	if (!kit || pc.getStat(IE.IE_CLASS) !== 1) return;
+	const table = svc.gameData?.loadTable?.("magesch", true);
+	if (!table) {
+		Log(LogLevel.WARNING, "GUICommon", "UpdateMageSchool: magesch table missing");
+		return;
+	}
+	svc.setVar?.("MAGESCHOOL", table.getRowIndex(getKitRowName(pc, true, kit)));
+}
+
 /** IsDualClassed (GUICommon.py:343–344). */
 export function isDualClassed(actor, tables = null) {
 	return isDualClassedDetailed(actor, false, tables)[0] > 0;

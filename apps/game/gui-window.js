@@ -72,7 +72,6 @@ import {
 	togglePriestWindow,
 	toggleRecordsWindow,
 	toggleSpellWindow,
-	updateActorDescription,
 	updateInventoryWindow,
 	updateRecordsWindow,
 	ViewFlags,

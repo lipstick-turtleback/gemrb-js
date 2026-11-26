@@ -212,9 +212,15 @@ copies tile flags, traversability and actor marks. With zero workers, the
 next sync processes that batch in priority order and exposes its results
 to the following actor step. Each search clears the request's original
 footprint on a private tile copy and repaints nearby captured blocking
-actors within 144 pixels. A consumed result is removed. A new request
-supersedes the actor's pending order, stopping cancels it, and area removal
-purges orders, results and snapshots. JS can remove an order
+actors within 144 pixels. Snapshots retain every area actor in area order,
+including nonblocking actors, with numeric identity, pixel position,
+search-map position, circle size, PC state and `BlocksSearchMap()`. The
+snapshot restore overload filters the captured blocking state and identity,
+then delegates through the same canonical `ClearSearchMapFor` helper used
+by zero-worker calculation; it never consults live actors. A consumed
+result is removed. A new request supersedes the actor's pending order,
+stopping cancels it, and area removal purges orders, results and snapshots.
+JS can remove an order
 directly because only the game realm owns the queues
 (`Game.cpp:1608,1645–1646`, `PathFinderScheduler.cpp:112–179,341–468,614–705,709–764,1021–1030`,
 `PathFinder.cpp:682–699`, `Movable.cpp:949–975`).

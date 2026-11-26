@@ -8,12 +8,13 @@ import {
 	registerScriptableControl,
 	viewAddAlias,
 } from "../core/GUI/GUIScriptInterface.js";
-import { TextArea } from "../core/GUI/TextArea.js";
+import { COLOR_TYPE, TextArea } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
 import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Color } from "../core/RGBAColor.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
@@ -21,7 +22,6 @@ import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
-import { getCommonTables } from "./CommonTables.js";
 import { isBG1, isBG2OrEE, isPST } from "./GameCheck.js";
 import { getClassRowName, getKitRowName, isWarrior } from "./GUICommon.js";
 import { openPortraitWindow } from "./GUIPortraitCommon.js";
@@ -100,7 +100,7 @@ function openBiographyEditWindow(actor, { loadWindow, getString, createString })
 	const area = new TextArea(original.frame, original.font);
 	area.controlId = original.controlId;
 	area.editable = true;
-	area.textColor = { r: 215, g: 215, b: 215 }; // GUIDefines.py:71
+	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
 	const parent = original.superView;
 	parent.addSubviewInFrontOfView(area, original);
 	original.removeFromSuperview();
@@ -424,7 +424,7 @@ export function openScriptWindow(svc) {
 	return window;
 }
 
-/** SkillStatNames (GUIRECCommon.py:481–485): the clskills column backing each skill
+/** SkillStatNames (GUIRECCommon.py:481–485): the thiefscl row backing each skill
  * stat. BG2 renames MOVE_SILENTLY for IE_STEALTH (:484–485), resolved per call so
  * every game keeps its own mapping. */
 function skillStatName(stat, svc) {
@@ -442,23 +442,12 @@ function skillStatName(stat, svc) {
 
 /** GetValidSkill (GUIRECCommon.py:486–500): a skill stat only counts when the class
  * or kit actually grants it (kits like dark moon monks exceed the base class). */
-export function getValidSkill(pc, stat, svc, tables = null) {
+export function getValidSkill(pc, stat, svc, skillsTable, tables) {
 	const val = pc.getStat(stat);
-	if (val < 0) return 0;
-	const resolved = tables ?? getCommonTables();
-	const skillsTable = resolved?.ClassSkills;
-	if (!skillsTable) {
-		Log(
-			LogLevel.WARNING,
-			"GUIRECCommon",
-			"GetValidSkill: clskills table missing for stat {}",
-			stat,
-		);
-		return 0;
-	}
-	const column = skillStatName(stat, svc);
-	const classSkill = skillsTable.queryFieldSigned(column, getClassRowName(pc, -1, resolved));
-	const kitSkill = skillsTable.queryFieldSigned(column, getKitRowName(pc, true, -1, resolved));
+	if (val < 0 || !skillsTable) return 0;
+	const row = skillStatName(stat, svc);
+	const classSkill = skillsTable.queryFieldSigned(row, getClassRowName(pc, -1, tables));
+	const kitSkill = skillsTable.queryFieldSigned(row, getKitRowName(pc, true, -1, tables));
 	if (kitSkill + classSkill === 0) return 0;
 	return val;
 }
@@ -481,7 +470,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			: isPST(svc)
 				? getString(41275)
 				: getString(17093);
-	const GB = (stat) => pc.getStat(stat, 1);
+	const GB = (stat) => pc.getBase(stat); // GUIRECCommon.py:611; GUIScript.cpp:6122–6132
 	const GS = (stat) => pc.getStat(stat);
 
 	for (const s of stats) {
@@ -491,7 +480,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			if (val === 0 && stattype !== "0") continue;
 			const value = val === null || val === undefined ? strNone : val;
 			if (stattype === "+") {
-				res.push(`${getString(strref)} ${"+" * value}`);
+				res.push(`${getString(strref)} ${"+".repeat(Math.max(0, value))}`);
 			} else if (stattype === "d") {
 				res.push(strref); // already resolved string
 			} else if (stattype === "p") {
@@ -543,7 +532,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 	// effects only need a bump at the end, but pst doesn't show the icons (:682–689)
 	if (isPST(svc)) noP = true;
 	const body = res.join("\n");
-	return noP ? `${body}\n[p] [/p]` : `[p]${body}[/p]`;
+	return noP ? `${body}[p] [/p]` : `[p]${body}[/p]`; // GUIRECCommon.py:676–682
 }
 
 /** GetAbilityBonuses (GUIRECCommon.py:510–565): the strength/dexterity/con/int
@@ -585,7 +574,7 @@ export function getAbilityBonuses(pc, svc, expand = true) {
  * without level-1 priest slots. SPELLLEVEL tokens resolve via the TLK dictionary. */
 export function getBonusSpells(pc, svc, expand = true) {
 	const stats = [];
-	if (pc.spellbook?.getMemorizableSpellsCount?.(IE_SPELL_TYPE_PRIEST, 0, 0) === 0) {
+	if (!pc.spellbook?.getMemorizableSpellsCount?.(IE_SPELL_TYPE_PRIEST, 0, 0)) {
 		return expand ? typeSetStats(stats, pc, svc) : [];
 	}
 	if (!isPST(svc)) stats.push(10344); // title always displayed in pst (:573–574)

@@ -6,13 +6,14 @@
 // scroll-learning gates (CannotLearnSlotSpell :706–730, LearnFromScroll :880–896 — the
 // InventoryCommon ReadItemWindow path). The usable/known-spell aggregation
 // (Spellbook.py:32–190), the action-bar icon layout (:192–463), the learnable-spell
-// table walks (:464–676) and the remaining learn/remove helpers (:731–879, :897–928)
-// are still pending — ActionsWindow.js carries its own SetupSpellIcons copy until this
+// table walks (:464–676) and learn/remove helpers are ported as their callers land.
+// ActionsWindow.js carries its own SetupSpellIcons copy until this
 // module grows the real one (ledger note, core/GUIScript seams).
 
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
+	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
@@ -26,7 +27,7 @@ import {
 import { IE } from "../includes/ie_stats.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isIWD2 } from "./GameCheck.js";
-import { getClassRowName } from "./GUICommon.js";
+import { getClassRowName, getKitIndex } from "./GUICommon.js";
 import { RES } from "./ieRestype.js";
 
 /** IsSorcererBook (Spellbook.py:688–690) — CLSSKILL BOOKTYPE bit 1. */
@@ -115,18 +116,63 @@ export function getPriestSpellTable(tableName, svc) {
 	return tableName;
 }
 
+/** GetMageSpells (Spellbook.py:515–552), the classic/EE arcane spell walk. */
+export function getMageSpells(kit, alignment, level, svc) {
+	const usability = kit | spellAlignmentMask(alignment);
+	const spells = svc.gameData.loadTable("spells", true);
+	const hidden = svc.gameData.loadTable("hidespl", true);
+	if (!spells && !hidden) Log(LogLevel.WARNING, "Spellbook", "GetMageSpells: spells table missing");
+	const count = hidden ? 99 : (spells?.queryFieldSigned("MAGE", String(level)) ?? 0);
+	const candidates = [];
+	for (let i = 1; i <= count; i++) {
+		const ref = `SPWI${level}${String(i).padStart(2, "0")}`;
+		if (hidden?.queryFieldSigned(ref, "IS_HIDDEN")) continue;
+		const spell = svc.gameData.getSpell(ref, true);
+		if (!spell) continue;
+		let type = 1;
+		if (usability & spell.ExclusionSchool) type = 0;
+		else if (
+			kit & (1 << (spell.PrimaryType + 5)) ||
+			(kit === 0x8000 && spell.ExclusionSchool & 0x4000)
+		)
+			type = 2;
+		candidates.push({ ref, spell, type });
+	}
+	return candidates;
+}
+
+/** Aligns.FindValue(3, alignment), then GetValue(row, 5) (Spellbook.py:517–518,593–595). */
+function spellAlignmentMask(alignment) {
+	const aligns = getCommonTables()?.Aligns;
+	const row = aligns?.findTableValue(3, alignment) ?? -1;
+	return row >= 0 ? aligns.queryFieldUnsigned(row, 5) : 0;
+}
+
+/** GetSpellLearningTable (Spellbook.py:906–922). */
+export function getSpellLearningTable(table) {
+	switch (table.toUpperCase()) {
+		case "MXSPLSOR":
+		case "MXSPLSRC":
+			return "SPLSRCKN";
+		case "MXSPLBRD":
+			return "SPLBRDKN";
+		case "MXSPLSHM":
+			return "SPLSHMKN";
+		case "MXSPLWIZ":
+			return "SPLWIZKN";
+		default:
+			Log(LogLevel.WARNING, "Spellbook", "Using memorization table {} for spell learning", table);
+			return table;
+	}
+}
+
 /** GetLearnablePriestSpells (Spellbook.py:590–623) — the SPPR resrefs learnable at
  * a spell level: the alignment usability bits (aligns col3 → col5) must not hit the
  * spell's exclusion schools, and the divine class mask must not hit SpellDivine
  * (PriestType, GUIScript.cpp:8371). IWD2 domain spells (:597–602) await their tables. */
 export function getLearnablePriestSpells(classFlag, alignment, level, svc) {
 	const learnable = [];
-	const tables = getCommonTables();
-	const aligns = tables?.Aligns;
-	// Aligns.FindValue(3, Alignment) then GetValue(v, 5) (:593–595); an unlisted
-	// alignment reads the table default (0) → no exclusions, like upstream npos.
-	const alignRow = aligns?.findTableValue?.(3, alignment) ?? -1;
-	const usability = aligns && alignRow >= 0 ? aligns.queryFieldUnsigned(alignRow, 5) : 0;
+	const usability = spellAlignmentMask(alignment);
 	if (isIWD2(svc)) {
 		Log(LogLevel.WARNING, "Spellbook", "IWD2 domain spell walk pending; treating as non-IWD2");
 	}
@@ -162,4 +208,63 @@ export function learnPriestSpells(pc, level, mask, svc) {
 			}
 		}
 	}
+}
+
+/** RemoveKnownSpells (Spellbook.py:778–856), with one-based spell levels. */
+export function removeKnownSpells(pc, type, first = 1, last = 1, noSlots = false, mask = 0, svc) {
+	const iwd2 = isIWD2(svc);
+	const limit =
+		type === IE_SPELL_TYPE_WIZARD || iwd2
+			? 9
+			: type === IE_SPELL_TYPE_PRIEST
+				? 7
+				: type === IE_SPELL_TYPE_INNATE
+					? 1
+					: 0;
+	const book = pc.spellbook;
+	if (!book || first < 1 || last > limit || first > last) {
+		Log(
+			LogLevel.WARNING,
+			"Spellbook",
+			"RemoveKnownSpells refused type {} levels {}–{}",
+			type,
+			first,
+			last,
+		);
+		return false;
+	}
+	const filterPriest = type === IE_SPELL_TYPE_PRIEST && mask && !iwd2;
+	let originalMask = 0;
+	if (filterPriest) {
+		const tables = getCommonTables();
+		const kit = getKitIndex(pc, tables);
+		const classId = kit ? tables?.KitList?.queryFieldSigned(kit, 7) : pc.getStat(IE.IE_CLASS);
+		const cls = getClassRowName(classId, "class", tables);
+		const druid = tables?.ClassSkills?.queryField(cls, "DRUIDSPELL") ?? "*";
+		const cleric = tables?.ClassSkills?.queryField(cls, "CLERICSPELL") ?? "*";
+		originalMask = getClassFlag(druid !== "*" ? druid : cleric);
+		if (originalMask === mask) originalMask = 0;
+	}
+	for (let level = first - 1; level < last; level++) {
+		for (let index = book.getKnownSpellsCount(type, level) - 1; index >= 0; index--) {
+			const known = book.getKnownSpell(type, level, index);
+			if (filterPriest) {
+				const spell = svc?.getSpell?.(known.SpellResRef);
+				if (!spell) {
+					Log(
+						LogLevel.WARNING,
+						"Spellbook",
+						"RemoveKnownSpells: {} is unavailable",
+						known.SpellResRef,
+					);
+					continue;
+				}
+				if (mask & spell.PriestType || (originalMask && !(originalMask & spell.PriestType)))
+					continue;
+			}
+			book.removeKnownSpell(known);
+		}
+		if (noSlots) book.setMemorizableSpellsCount(0, type, level);
+	}
+	return true;
 }

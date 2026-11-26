@@ -282,6 +282,8 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 	bytes.write("NORMAL", textOffset + 14);
 	bytes.write("CAPS", textOffset + 22);
 	bytes.writeUInt32LE(0x00332211, textOffset + 30);
+	bytes.writeUInt32LE(0x11665544, textOffset + 34);
+	bytes.writeUInt32LE(0x22998877, textOffset + 38);
 	bytes.writeUInt32LE(0xabcd0005, textOffset + 42);
 	bytes.writeUInt32LE(5, barOffset);
 	bytes.writeUInt16LE(4, barOffset + 4);
@@ -335,7 +337,9 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		assert.equal(bar.isVisible(), false);
 		assert.equal(text.font, fonts.NORMAL);
 		assert.equal(text.capsFont, fonts.CAPS);
-		assert.deepEqual({ ...text.textColor }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+		assert.deepEqual({ ...text.colors.normal }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+		assert.deepEqual({ ...text.colors.initials }, { r: 0x44, g: 0x55, b: 0x66, a: 255 });
+		assert.deepEqual({ ...text.colors.background }, { r: 0x77, g: 0x88, b: 0x99, a: 255 });
 		assert.equal(text.scrollbar, bar);
 		assert.equal(bar.textarea, text);
 		assert.equal(bar.stepIncrement, 12);

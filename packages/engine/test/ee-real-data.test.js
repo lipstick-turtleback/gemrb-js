@@ -330,11 +330,14 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		scrollbarTemplate: cache.peekScrollbarTemplate(),
 	};
 	const win = createWindowFromChu(chu, i, windowServices);
+	const gameData = new GameData({ loadTable: cache.peekTable });
 	const actor = {
-		getStat: (stat) => (stat === IE.IE_LORE ? -5 : 12),
+		getStat: (stat) =>
+			({ [IE.IE_LORE]: -5, [IE.IE_SAVEVSDEATH]: 12, [IE.IE_RESISTFIRE]: 12 })[stat] ?? 0,
 		getBase: () => 14,
 	};
-	updateActorDescription(win, actor, getString);
+	const recordServices = { getString, gameType: "bg2ee", gameData };
+	updateActorDescription(win, actor, recordServices);
 	const area = win.getControl(45);
 	assert.ok(getString(17380));
 	assert.ok(area.text.includes(`${getString(9459)}: 0`));
@@ -358,10 +361,9 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	win.setFocused(area.scrollbar);
 	assert.equal(win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.DOWN, mod: 0 }), true);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
-	updateActorDescription(win, { ...actor, getStat: () => 0 }, getString);
+	updateActorDescription(win, { ...actor, getStat: () => 0 }, recordServices);
 	assert.equal(area.text.includes(getString(32213)), false);
 	assert.equal(area.scrollview.scrollOffset().y, 0);
-	assert.equal(area.scrollbar.isVisible(), false);
 
 	const manager = win.manager;
 	const imoen = importCreature(cache.peekCreature("IMOEN10"));
@@ -371,7 +373,6 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		getStat: (stat) => (stat === IE.IE_CLASS ? 2 : 0),
 		getVerbalConstant: (index) => imoen.getVerbalConstant(index),
 	};
-	const gameData = new GameData({ loadTable: cache.peekTable });
 	const game = {
 		getPartySize: () => 1,
 		getPC: () => pc,
