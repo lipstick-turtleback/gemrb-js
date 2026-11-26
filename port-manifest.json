@@ -1472,7 +1472,7 @@
 			"id": "verify-unchecked-live",
 			"priority": "P1",
 			"title": "Verify the 86 unchecked mechanical ports, BG2-live first",
-			"detail": "86 methods were transcribed-but-unchecked. DONE so far: StatTriggerLinks 29 (r1216) + Actor markers all flipped (r1217: 11 comment markers incl. the clab trio, WeaponSlotMatchesHand, ApplyCriticalEffect; two real bugs fixed — multiset upper-bound insert in AddVVCell, missing anims CheckColorMod in ResetStats; RollSaves reads miscrules SAVING_THROW_DICE_SIDES as the upstream static). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber sizing projectileImmunity, Actor.cpp:284–285). Remaining, in BG2-live order: ActionLinks (4, BitGlobal family), Projectile (2, EffectQueue copy + GameTime), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker. NB r1217: verify-status now counts wrapped markers — engine-wide total 611→636.",
+			"detail": "DONE so far: StatTriggerLinks 29 (r1216), Actor markers all flipped + two real bugs fixed (r1217), ActionLinks BitGlobal family 4 (r1218, faithful) — plus the trigger-side family (bitglobal/globalbandglobal/globalbandglobalexact/globalbitglobal + setmarkedspell/forcemarkedspell/ismarkedspell triggers, Triggers.cpp:530–604,2343–2370) ported into ScriptLinks.js triggerLinks. Actor keeps 1 runtime-warn seam (getHighestProjectileNumber sizing projectileImmunity, Actor.cpp:284–285). Remaining, in BG2-live order: Projectile (2, EffectQueue copy + GameTime), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker.",
 			"cites": [
 				"Triggers.cpp",
 				"Actor.cpp",
@@ -1481,7 +1481,7 @@
 				"Inventory.cpp"
 			],
 			"source": "docs/engine/port-status.md (Verification status)",
-			"notes": "r1217: Actor comment markers flipped (actor-verify.test.js pins 12); wrapped-marker counting fixed in verify-status.mjs."
+			"notes": "r1218: ActionLinks 4 markers flipped; 7 trigger entries ported (action-links-bit-verify.test.js pins 9); law in specs/bcs-interpreter.md §29."
 		},
 		{
 			"id": "interface-hub-slices",

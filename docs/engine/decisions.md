@@ -2109,3 +2109,25 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   total rises 611 → 636; unchecked now counts ~20 previously-hidden ones.
 - Gates: unit 3559/235/0; EE 3619; DATA 3733; biome+prettier+engine-purity 0
   errors; web build ok.
+
+## Round 1218 — ActionLinks BitGlobal family verified; trigger-side family ported (2026-11-26)
+
+- Reviewed the four unchecked ActionLinks entries against the oracle: `GlobalBAnd`
+  (Actions.cpp:3511–3517), `BitGlobal` (:3765–3770), `GlobalBitGlobal` (:3772–3778),
+  `ForceMarkedSpell` (:5678–5685). All faithful; markers flipped, pinned by
+  `action-links-bit-verify.test.js` (9 tests). Law detail (BitOp enum values,
+  SetBits unknown-op semantics, action-vs-trigger write-back difference) written
+  into `docs/engine/specs/bcs-interpreter.md` §29.
+- **Gap found:** upstream registers the same names as _triggers_ too
+  (GameScript.cpp:80,151,161–163,256,424) and those were missing in
+  `ScriptLinks.js`'s `triggerLinks`. Ported all seven faithful to the trigger
+  law (Triggers.cpp:530–604, 2343–2370): triggers never SetVariable — they
+  bit-mod a local copy and test the result against zero; invalid variable scope
+  (`checkVariable → null`) fails the trigger; `setmarkedspell` trigger delegates
+  to `GSUtils.setMarkedSpell` and always returns 1; `forcemarkedspell` trigger
+  stamps unconditionally, `ismarkedspell` compares equality.
+- `setBits(flag, value, mode)` (globals.h:227–249 port in `core/globals.js`)
+  returns the new value or null (unknown mode → flag unchanged); actions
+  SetVariable unconditionally even on unknown op — pinned.
+- Gates: unit 3568/235/0; EE 3628/0; DATA 3742/0; biome+prettier+engine-purity 0
+  errors; web build ok.

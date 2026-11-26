@@ -3434,7 +3434,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalBAnd (Actions.cpp:3511–3517) — registered as "globalband"
-	// (GameScript.cpp:730); bitwise AND with int0. Unverified, mechanically translated.
+	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested.
 	[
 		"globalband",
 		(sender, action, runtime) => {
@@ -3444,7 +3444,8 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
-	// int1 BitOp; unknown op leaves the value unchanged. Unverified, mechanically translated.
+	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
+	// writes it). — verified, unit-tested.
 	[
 		"bitglobal",
 		(sender, action, runtime) => {
@@ -3457,7 +3458,7 @@ export const actionLinksBatch = [
 	],
 	// GlobalBitGlobal (Actions.cpp:3772–3778) — HandleBitMod/SetBits on str0's
 	// value with str1's value as the operand and int1 as the BitOp.
-	// Unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"globalbitglobal",
 		(sender, action, runtime) => {
@@ -6313,7 +6314,7 @@ export const actionLinksBatch = [
 	],
 	// ForceMarkedSpell (Actions.cpp:5678–5685) — unconditional LastMarkedSpell
 	// stamp (no HaveSpell / already-set guard, unlike SetMarkedSpell).
-	// Unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"forcemarkedspell",
 		(sender, action) => {

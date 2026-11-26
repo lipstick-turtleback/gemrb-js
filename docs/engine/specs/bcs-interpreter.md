@@ -1642,3 +1642,48 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   checks perception and then calls `Range`
   (Triggers.cpp:3225–3234/2393–2404, StringConversion.cpp:70–80,
   ParseText.cpp:464–466, ParseBCS.cpp:125–126, GameScript.cpp:240).
+
+## 29. BitOp and the global bit-ops family (round 1218, landed)
+
+`BitOp` (globals.h:219–225) is `SET=0, AND=1, OR=2, XOR=3, NAND=4` (SET and
+NAND are GemRB extensions; the enum is kept synchronized with GUIDefines.py).
+`SetBits(flag, value, mode)` (globals.h:227–249) mutates `flag` and returns
+false on an unknown mode — **the flag stays unchanged**; `HandleBitMod`
+(GSUtils.cpp:139–142) is a void wrapper that ignores that result.
+
+Action side (registered in GameScript.cpp's ActionLinks array):
+
+- `globalband` → GlobalBAnd (Actions.cpp:3511–3517): `SetVariable(str0,
+CheckVariable(str0) & int0)`.
+- `bitglobal` → BitGlobal (Actions.cpp:3765–3770): local `value =
+CheckVariable(str0)`, `HandleBitMod(value, int0, BitOp(int1))`, then
+  `SetVariable(str0, value)` **unconditionally** — even an unknown BitOp
+  rewrites the variable with its unchanged value.
+- `globalbitglobal` → GlobalBitGlobal (Actions.cpp:3772–3778): same shape with
+  str1's value as the operand and int1 as the BitOp.
+- `forcemarkedspell` → ForceMarkedSpell (Actions.cpp:5678–5685): actor-only,
+  unconditional `objects.LastMarkedSpell = int0` stamp — unlike SetMarkedSpell
+  (:5687–5703) it has no HaveSpell or already-set guard; `int0=0` clears.
+
+Trigger side (Triggers array, GameScript.cpp:80/151/161/162/163/256/424) is a
+different law: it **never SetVariable-writes**; it bit-mods a local copy and
+tests the result against zero:
+
+- `bitglobal` trigger (Triggers.cpp:530–540): `HandleBitMod(value, int0,
+BitOp(int1))` on the local value, true iff `value != 0`; an invalid scope
+  (`CheckVariable` failure flag) returns false.
+- `globalbandglobal` trigger (Triggers.cpp:567–577): true iff `(v1 & v2) != 0`.
+- `globalbandglobalexact` (Triggers.cpp:579–589): true iff `(v1 & v2) == v2` —
+  v2's bits are a subset of v1's (v2=0 matches trivially).
+- `globalbitglobal` trigger (Triggers.cpp:591–604): true iff
+  `BitOp(v1, v2)` result is nonzero; unknown op tests the original v1.
+- `setmarkedspell` trigger (Triggers.cpp:2343–2349): delegates to the action's
+  SetMarkedSpell and **always returns true** (the upstream comment: "This
+  trigger seems to always return true for actors…").
+- `forcemarkedspell` trigger (Triggers.cpp:2351–2360): the unconditional stamp,
+  true for actors, false otherwise.
+- `ismarkedspell` (Triggers.cpp:2362–2370): `LastMarkedSpell == int0`, actor-only.
+
+JS homes: actions in `ActionLinks.js`, triggers in `ScriptLinks.js`'s
+`triggerLinks`; `setBits`/`BitOp` in `core/globals.js`; `setMarkedSpell` in
+`GSUtils.js`. Pinned by `packages/engine/test/action-links-bit-verify.test.js`.
