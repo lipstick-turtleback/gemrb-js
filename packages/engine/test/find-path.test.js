@@ -2,7 +2,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BucketPriorityQueue } from "../src/core/BucketPriorityQueue.js";
-import { findPath, isVisibleLOS, isWalkableTo, PF } from "../src/core/PathFinder.js";
+import {
+	adjustPositionX,
+	adjustPositionY,
+	findPath,
+	getChildBlockedStatusForBigSize,
+	getChildBlockedStatusForSmallSize,
+	isVisibleLOS,
+	isWalkableTo,
+	normalizeDeltas,
+	PF,
+	scaleDeltas,
+} from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { computeActorFootprint, SOLID_ACTOR_TOKEN } from "../src/core/TraversabilityCache.js";
 import {
@@ -13,6 +24,7 @@ import {
 	Orient,
 	Point,
 	SearchmapPoint,
+	Size,
 	TileProps,
 } from "../src/index.js";
 
@@ -23,6 +35,19 @@ const grid = (width, height, fill = F.PASSABLE) => ({
 	height,
 	flags: new Uint8Array(width * height).fill(fill),
 });
+const adjustmentMap = (width, height, passable) => {
+	const reads = [];
+	return {
+		reads,
+		props: {
+			size: new Size(width, height),
+			querySearchMap(point) {
+				reads.push([point.x, point.y]);
+				return passable.has(`${point.x},${point.y}`) ? F.PASSABLE : 0;
+			},
+		},
+	};
+};
 const search = (props, source, destination, distance = 0, flags = PF.SIGHT, options = {}) =>
 	findPath(
 		new Uint8Array(props.size.w * props.size.h),
@@ -34,6 +59,166 @@ const search = (props, source, destination, distance = 0, flags = PF.SIGHT, opti
 		flags,
 		{ randomFlip: () => true, ...options },
 	);
+
+test("delta scaling is anisotropic float32 math with clamping and signed-zero preservation", () => {
+	assert.deepEqual(scaleDeltas(0, 0, 100), [0, 0]);
+	assert.deepEqual(scaleDeltas(-0, -0, 100), [-0, -0]);
+	for (const [dx, dy, factor, expected] of [
+		[16, 0, 2, [4, 0]],
+		[0, 12, 3, [0, 4.5]],
+		[16, 12, 1, [1.4142135381698608, 1.0606601238250732]],
+		[4, 3, 1, [1.4142135381698608, 1.0606601238250732]],
+		[4, 3, 0.5, [0.7071067690849304, 0.5303300619125366]],
+		[-4, -3, 0.5, [-0.7071067690849304, -0.5303300619125366]],
+		[1, 0, 1, [1, 0]],
+		[16, 12, 100, [16, 12]],
+	]) {
+		assert.deepEqual(scaleDeltas(dx, dy, factor), expected);
+	}
+});
+
+test("delta normalization ceilings both components and preserves their signs", () => {
+	assert.deepEqual(normalizeDeltas(16, 12), [2, 2]);
+	assert.deepEqual(normalizeDeltas(0, 12, 3), [0, 5]);
+	assert.deepEqual(normalizeDeltas(-4, -3, 0.5), [-1, -1]);
+	assert.deepEqual(normalizeDeltas(1, 0), [1, 0]);
+	assert.deepEqual(normalizeDeltas(-0, -0), [-0, -0]);
+});
+
+test("child blocked-status helpers use the correct one-tile fixup and radius dispatch", () => {
+	for (const size of [0, 1, 2]) {
+		const reads = [];
+		const props = {
+			querySearchMap(point) {
+				reads.push([point.x, point.y]);
+				return F.PASSABLE | F.SIDEWALL;
+			},
+		};
+		assert.equal(getChildBlockedStatusForBigSize(props, tile(2, 3), size), F.SIDEWALL);
+		assert.deepEqual(reads, [[2, 3]]);
+	}
+
+	const smallReads = [];
+	assert.equal(
+		getChildBlockedStatusForSmallSize(
+			{
+				querySearchMap(point) {
+					smallReads.push([point.x, point.y]);
+					return F.PASSABLE | F.SIDEWALL;
+				},
+			},
+			tile(2, 3),
+			8,
+		),
+		F.PASSABLE | F.SIDEWALL,
+	);
+	assert.deepEqual(smallReads, [[2, 3]]);
+
+	const radiusReads = [];
+	const radiusProps = {
+		querySearchMap(point) {
+			radiusReads.push([point.x, point.y]);
+			return F.PASSABLE | F.SIDEWALL;
+		},
+	};
+	assert.equal(getChildBlockedStatusForBigSize(radiusProps, tile(2, 3), 3), F.SIDEWALL);
+	assert.equal(radiusReads.length, 20);
+	assert.equal(new Set(radiusReads.map(([x, y]) => `${x},${y}`)).size, 9);
+});
+
+test("horizontal adjustment scans left to right, top before bottom, and forwards circle size", () => {
+	const { props, reads } = adjustmentMap(
+		5,
+		4,
+		new Set(["1,0", "1,2", "2,0"]),
+	);
+	const goal = tile(2, 1);
+	assert.equal(adjustPositionX(props, goal, new Size(2, 1)), true);
+	assert.deepEqual(goal, tile(1, 0));
+	assert.deepEqual(reads, [
+		[0, 0],
+		[0, 2],
+		[1, 0],
+	]);
+
+	const sized = new TileProps(grid(5, 5));
+	sized.paintSearchMap(tile(3, 2), F.SIDEWALL);
+	const sizedGoal = tile(2, 2);
+	assert.equal(adjustPositionX(sized, sizedGoal, new Size(0, 0), 3), false);
+	assert.deepEqual(sizedGoal, tile(2, 2));
+	assert.equal(adjustPositionX(sized, sizedGoal, new Size(0, 0), -1), true);
+});
+
+test("horizontal adjustment clamps its scan and leaves an exhausted goal untouched", () => {
+	const edge = adjustmentMap(5, 4, new Set(["4,0"]));
+	const edgeGoal = tile(4, 1);
+	assert.equal(adjustPositionX(edge.props, edgeGoal, new Size(2, 1)), true);
+	assert.deepEqual(edgeGoal, tile(4, 0));
+	assert.deepEqual(edge.reads, [
+		[2, 0],
+		[2, 2],
+		[3, 0],
+		[3, 2],
+		[4, 0],
+	]);
+
+	const blocked = adjustmentMap(3, 2, new Set());
+	const blockedGoal = tile(1, 1);
+	assert.equal(adjustPositionX(blocked.props, blockedGoal, new Size(1, 1)), false);
+	assert.deepEqual(blockedGoal, tile(1, 1));
+	assert.deepEqual(blocked.reads, [
+		[0, 0],
+		[1, 0],
+		[2, 0],
+	]);
+
+	const outside = adjustmentMap(3, 2, new Set());
+	const outsideGoal = tile(0, 0);
+	assert.equal(adjustPositionX(outside.props, outsideGoal, new Size(5, 5)), false);
+	assert.deepEqual(outsideGoal, tile(0, 0));
+	assert.deepEqual(outside.reads, []);
+});
+
+test("vertical adjustment scans top to bottom in Y and left before right", () => {
+	const rowFirst = adjustmentMap(4, 5, new Set(["2,0", "0,1"]));
+	const rowFirstGoal = tile(1, 2);
+	assert.equal(adjustPositionY(rowFirst.props, rowFirstGoal, new Size(1, 2)), true);
+	assert.deepEqual(rowFirstGoal, tile(2, 0));
+	assert.deepEqual(rowFirst.reads, [
+		[0, 0],
+		[2, 0],
+	]);
+
+	const leftFirst = adjustmentMap(4, 5, new Set(["0,1", "2,1"]));
+	const leftFirstGoal = tile(1, 2);
+	assert.equal(adjustPositionY(leftFirst.props, leftFirstGoal, new Size(1, 2)), true);
+	assert.deepEqual(leftFirstGoal, tile(0, 1));
+	assert.deepEqual(leftFirst.reads, [
+		[0, 0],
+		[2, 0],
+		[0, 1],
+	]);
+});
+
+test("vertical adjustment clamps its scan and leaves an exhausted goal untouched", () => {
+	const edge = adjustmentMap(4, 5, new Set(["0,4"]));
+	const edgeGoal = tile(1, 4);
+	assert.equal(adjustPositionY(edge.props, edgeGoal, new Size(1, 2)), true);
+	assert.deepEqual(edgeGoal, tile(0, 4));
+	assert.deepEqual(edge.reads, [
+		[0, 2],
+		[2, 2],
+		[0, 3],
+		[2, 3],
+		[0, 4],
+	]);
+
+	const outside = adjustmentMap(4, 5, new Set());
+	const outsideGoal = tile(0, 0);
+	assert.equal(adjustPositionY(outside.props, outsideGoal, new Size(5, 5)), false);
+	assert.deepEqual(outsideGoal, tile(0, 0));
+	assert.deepEqual(outside.reads, []);
+});
 
 test("bucket queue pops exact costs and dedupes a cell on move (:27–36)", () => {
 	const queue = new BucketPriorityQueue();

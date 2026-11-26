@@ -12,6 +12,7 @@ import test from "node:test";
 import { DF_IN_DIALOG } from "../src/core/DialogFlags.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { ieStrRef } from "../src/core/ie_types.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
 import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { Actor, Dialog, DialogHandler, Region, ScriptRuntime, setBits } from "../src/index.js";
 import { DLG_TR_FINAL } from "../src/plugins/DLGImporter/DLGImporter.js";
@@ -21,7 +22,7 @@ const action = (actionID) => ({ actionID, flags: 0, objects: [null, null, null] 
 function scene() {
 	const speaker = new Actor({ InParty: 2 });
 	const target = new Actor();
-	const portrait = { frame: { w: 60, h: 70 } };
+	const portrait = new Sprite2D(new Region(0, 0, 60, 70));
 	target.copyPortrait = () => portrait;
 	const area = {
 		getActorByGlobalID: (id) => [speaker, target].find((a) => a.getGlobalID() === id) ?? null,
@@ -112,7 +113,7 @@ function scene() {
 		[{ StrRef: 777, condition: { triggers: [] }, transitions: [reply], transitionsCount: 1 }],
 	);
 
-	return { handler, ta, appended, displayed, gui, target, speaker };
+	return { handler, ta, appended, displayed, gui, target, speaker, dlg };
 }
 
 test("dialog state appends a newline, the portrait, and DisplayStringName(DIALOG)", () => {
@@ -140,6 +141,28 @@ test("dialog state appends a newline, the portrait, and DisplayStringName(DIALOG
 	// The Select action routes the option value back into DialogChoose.
 	ta.selectAction.handler({ getValue: () => 0 });
 	assert.deepEqual(displayed.length, 2, "choosing the reply displayed its line");
+});
+
+test("a missing portrait clears the previous speaker picture during an ongoing dialog", () => {
+	const { handler, ta, target, dlg } = scene();
+	assert.ok(handler.initDialog(target, target, "talk"));
+	assert.ok(handler.dialogChoose());
+	assert.ok(ta.speakerPic);
+
+	const transition = dlg.getState(0).transitions[0];
+	transition.Flags = 0;
+	transition.stateIndex = 1;
+	dlg.initialStates.push({
+		StrRef: 888,
+		condition: { triggers: [] },
+		transitions: [],
+		transitionsCount: 0,
+	});
+	dlg.TopLevelCount = dlg.initialStates.length;
+	target.copyPortrait = () => null;
+
+	assert.ok(handler.dialogChoose(0));
+	assert.equal(ta.speakerPic, null, "DialogHandler.cpp:424–427 installs null too");
 });
 
 test("a player reply appends a newline and DisplayStringName(DIALOGPARTY, ALLOW_ZERO)", () => {

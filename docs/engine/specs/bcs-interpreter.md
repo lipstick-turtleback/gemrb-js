@@ -38,7 +38,19 @@ A missing or invalid resource leaves the slot inert and is retried on a
 later load. Clearing a slot with an empty name or `NONE` releases its
 reference. Library mode allows `NONE` as a resource name
 (`GameScript.cpp:1804–1849`, `Scriptable.cpp:120–138`).
-The simulator still uses the record API in `packages/core/src/formats/bcs.js`.
+
+`Object` owns ten IDS fields, five filters, a rectangle and the unioned
+name/variable/resref string (`GameScript.h:121–139`). `Trigger` and `Action`
+start with zero numeric fields, a zero point, null object holders and empty
+string unions; their `stringN`, `variableN` and `resrefN` names are aliases of
+one value, not independent fields (`GameScript.h:141–208`). `MakeAction` is
+the private constructor's factory (`GameScript.cpp:2377–2381`). Record dumps
+preserve upstream field order and null-object formatting; the C++ canary and
+action shared-pointer refcount have no JS lifetime analogue and are omitted
+(`GameScript.cpp:2318–2402`). `ScriptRuntime.createScript` combines upstream's
+constructor cache acquisition and destructor release: hits increment the
+case-folded, type-independent cache key, and each successful slot releases
+once on disposal (`GameScript.cpp:1804–1849`).
 
 ### Compiled selector layout
 

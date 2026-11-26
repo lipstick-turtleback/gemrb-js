@@ -462,7 +462,7 @@ export class TextArea extends Control {
 		let w = cr.w + cr.x;
 		let x = 0;
 		if (this.speakerPic) {
-			x = this.speakerPic.frame.w + 5;
+			x = this.speakerPic.Frame.w + 5;
 			w -= x;
 		}
 		this.textContainer.setFrame(

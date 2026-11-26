@@ -4715,7 +4715,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CopyPortrait (Actor.cpp:6478–6485) — mechanical port, unverified. */
+	/** CopyPortrait (Actor.cpp:6478–6485) — verified, unit-tested. */
 	copyPortrait(which) {
 		const portrait = which ? this.SmallPortrait : this.LargePortrait;
 		if (portrait === "none") return null; // skip our fallback

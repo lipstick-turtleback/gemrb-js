@@ -398,7 +398,7 @@ export class DialogHandler {
 			ta.markDialogStart();
 			if (asActor(target)) {
 				const portrait = target.copyPortrait?.(1) ?? null;
-				if (portrait) ta.setSpeakerPicture(portrait);
+				ta.setSpeakerPicture(portrait);
 			}
 			ta.appendText("\n");
 		} else {

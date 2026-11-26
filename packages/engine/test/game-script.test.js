@@ -3,6 +3,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	dumpAction,
+	dumpObject,
+	dumpTrigger,
+	makeObject,
+	makeAction as makeScriptAction,
+	makeTrigger,
+	objectIsNull,
+} from "../src/core/GameScript/GameScript.js";
+import {
 	AC,
 	ACF_MISSING_OBJECT,
 	ACF_OVERRIDE,
@@ -71,6 +80,115 @@ const feature =
 	(...flags) =>
 	(value) =>
 		flags.includes(value);
+
+test("Object, Trigger and Action constructors preserve upstream defaults and string unions", () => {
+	const object = makeObject();
+	assert.deepEqual(object.objectFields, Array(10).fill(0));
+	assert.deepEqual(object.objectFilters, Array(5).fill(0));
+	assert.deepEqual(object.objectRect, new Region());
+	assert.equal(object.objectName, "");
+	object.objectNameVar = "variable-name-that-is-longer-than-thirty-two-bytes";
+	assert.equal(object.objectNameVar.length, 32);
+	assert.equal(object.objectNameRef, object.objectName.slice(0, 8));
+	object.objectNameRef = "RESOURCE";
+	assert.equal(object.objectName, "RESOURCE");
+
+	const trigger = makeTrigger();
+	assert.equal(trigger.triggerID, 0);
+	assert.deepEqual(trigger.pointParameter, new Point());
+	assert.equal(trigger.objectParameter, null);
+	assert.deepEqual(
+		[trigger.int0Parameter, trigger.flags, trigger.int1Parameter, trigger.int2Parameter],
+		[0, 0, 0, 0],
+	);
+	trigger.resref0Parameter = "SPWI112";
+	assert.equal(trigger.string0Parameter, "SPWI112");
+	assert.equal(trigger.variable0Parameter, "SPWI112");
+	trigger.variable1Parameter = "target";
+	assert.equal(trigger.string1Parameter, "target");
+	assert.equal(trigger.resref1Parameter, "target");
+
+	const action = makeScriptAction();
+	const other = makeScriptAction();
+	assert.equal(action.actionID, 0);
+	assert.deepEqual(action.objects, [null, null, null]);
+	assert.deepEqual(action.pointParameter, new Point());
+	assert.deepEqual(
+		[action.int0Parameter, action.int1Parameter, action.int2Parameter, action.flags],
+		[0, 0, 0, 0],
+	);
+	assert.notEqual(action.objects, other.objects);
+	assert.notEqual(action.pointParameter, other.pointParameter);
+	action.resref0Parameter = "SPWI112";
+	assert.equal(action.string0Parameter, "SPWI112");
+	assert.equal(action.variable0Parameter, "SPWI112");
+	action.variable1Parameter = "target";
+	assert.equal(action.string1Parameter, "target");
+	assert.equal(action.resref1Parameter, "target");
+});
+
+test("Object null and dump laws inspect only the configured IDS fields and first filter", () => {
+	const object = makeObject();
+	assert.equal(objectIsNull(object), true);
+	object.objectRect = new Region(1, 2, 3, 4);
+	object.objectFilters[1] = 9;
+	object.objectFields[7] = 9;
+	assert.equal(
+		objectIsNull(object),
+		true,
+		"rect, later filters and fields past the IDS count do not select",
+	);
+	object.objectFields[6] = 1;
+	assert.equal(objectIsNull(object), false);
+	object.objectFields[6] = 0;
+	object.objectFilters[1] = 0;
+	object.objectFilters[0] = 1;
+	assert.equal(objectIsNull(object), false);
+	object.objectFilters[0] = 0;
+	object.objectName = "Player1";
+	assert.equal(objectIsNull(object), false);
+	assert.equal(dumpObject(object, false), "Object: Player1\n");
+
+	const empty = makeObject();
+	assert.equal(
+		dumpObject(empty, false),
+		`IDS Targeting: ${"0 ".repeat(10)}\nFilters: ${"0 ".repeat(5)}\n`,
+	);
+});
+
+test("Trigger and Action dumps preserve upstream field order and nullable object formatting", () => {
+	const trigger = makeTrigger();
+	Object.assign(trigger, {
+		triggerID: 7,
+		int0Parameter: 1,
+		int1Parameter: 2,
+		int2Parameter: 3,
+		pointParameter: new Point(4, 5),
+		string0Parameter: "alpha",
+		string1Parameter: "beta",
+		objectParameter: Object.assign(makeObject(), { objectName: "Target" }),
+	});
+	assert.equal(
+		dumpTrigger(trigger),
+		"Trigger: 7\nInt parameters: 1 2 3\nPoint: (4, 5)\nString0: alpha\nString1: beta\nObject: Target\n\n",
+	);
+
+	const action = makeScriptAction();
+	Object.assign(action, {
+		actionID: 9,
+		int0Parameter: 1,
+		int1Parameter: 2,
+		int2Parameter: 3,
+		pointParameter: new Point(4, 5),
+		string0Parameter: "alpha",
+		string1Parameter: "beta",
+		objects: [Object.assign(makeObject(), { objectName: "First" }), null, makeObject()],
+	});
+	assert.equal(
+		dumpAction(action),
+		`Int0: 1, Int1: 2, Int2: 3\nString0: alpha, String1: beta\nPoint: (4, 5)\n1. Object: First\n2. Object - NULL\n3. IDS Targeting: ${"0 ".repeat(10)}\nFilters: ${"0 ".repeat(5)}\nactionID: 9\n`,
+	);
+});
 
 test("negation retains integer OR counts and unknown triggers warn once", () => {
 	const logs = [];

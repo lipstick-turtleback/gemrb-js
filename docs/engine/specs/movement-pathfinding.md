@@ -263,6 +263,20 @@ With bumping enabled, line queries still reject non-bumpable occupants
 (`TraversabilityCache.cpp:36–61,68–84,305–318`,
 `PathFinder.cpp:274–289,324–340,397–409,493–501`).
 
+`LineActorBlockingData` owns the token cache, exact actor footprint, rejection
+threshold, self token and map width. Its defaults are `EMPTY_ACTOR_TOKEN`,
+`ACTOR_TOKEN` and zero map width (`PathFinder.cpp:273–287`). A cell blocks
+exactly when `cell >= threshold && (!footprint.covers(point) ||
+cell - selfToken >= threshold)`: the mover's own footprint is ignored, but a
+bumpable co-occupant still blocks its line. `FindPath` applies this predicate
+to every child tile and passes the same data to both center-to-center and
+pixel-to-center line accumulation. With `PF_ACTORS_ARE_BLOCKING`, actor
+terrain marks block and the cache view passed to line accumulation is null;
+sight-only public line APIs never receive actor-blocking context
+(`PathFinder.cpp:324–340,397–409,493–501,766–814`). Reconstruction straightens
+against the pixel-derived lines, then emits search-map centers
+(`PathFinder.cpp:550–603`).
+
 The live cache is incremental. `Update` sets its once-per-frame latch before
 scanning, compares each cached actor's position, alive flag, bumpable flag and
 size category, and returns `false` without allocating when nothing changed.

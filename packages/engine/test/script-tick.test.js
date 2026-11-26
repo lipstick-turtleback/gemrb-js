@@ -104,6 +104,45 @@ test("SetScript selects the resource type and caches the case-folded resref acro
 	assert.equal(library.Scripts[0].name, "NONE");
 });
 
+test("createScript shares case-folded cache entries and releases each slot exactly once", () => {
+	const reads = [];
+	const runtime = new ScriptRuntime({
+		readScriptStream: (name, type) => {
+			reads.push([name, type]);
+			return name === "missing" ? null : compiled();
+		},
+	});
+	const owner = area({ scriptRuntime: runtime });
+	const first = runtime.createScript("MiXeD", owner);
+	assert.equal(first.name, "MiXeD");
+	assert.equal(first.owner, owner);
+	assert.equal(first.scriptlevel, 0);
+	assert.equal(first.lastResponseBlock, -1);
+	assert.equal(first.running, false);
+	assert.equal(first.dead, false);
+	assert.equal(runtime.bcsCache.refCount("mixed"), 1);
+
+	const second = runtime.createScript("mixed", owner, 3, true);
+	assert.equal(second.script, first.script, "cache keys exclude the BCS/BS resource type");
+	assert.equal(second.scriptlevel, 3);
+	assert.equal(runtime.bcsCache.refCount("mixed"), 2);
+	assert.deepEqual(reads, [["MiXeD", SClassID.IE_BCS_CLASS_ID]]);
+
+	first.dispose();
+	assert.equal(first.script, null);
+	assert.equal(runtime.bcsCache.refCount("mixed"), 1);
+	first.dispose();
+	assert.equal(runtime.bcsCache.refCount("mixed"), 1, "disposal is idempotent");
+	second.dispose();
+	assert.equal(runtime.bcsCache.refCount("mixed"), -1);
+
+	const missing = runtime.createScript("missing", owner);
+	assert.equal(missing.script, null);
+	assert.equal(missing.releaseCachedScript, null);
+	missing.dispose();
+	assert.equal(runtime.bcsCache.refCount("missing"), -1);
+});
+
 test("missing and invalid scripts are retried without poisoning the cache", () => {
 	let reads = 0;
 	const runtime = new ScriptRuntime({

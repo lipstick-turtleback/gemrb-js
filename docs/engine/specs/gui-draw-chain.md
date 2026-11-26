@@ -106,6 +106,12 @@ call (the Font.cpp:654 carry-over law).
 - `TextArea::DrawSelf` blits `speakerPic` at the draw-frame origin
   (TextArea.cpp:245–250); `UpdateTextFrame` puts the text container at
   `pic.w + 5` and shrinks its width (292–302).
+- `SetSpeakerPicture` stores the nullable holder and calls `UpdateTextFrame`;
+  the width comes from canonical `Sprite2D.Frame.w + 5`, not a lowercase
+  `frame` alias (TextArea.cpp:252–255,292–302; Sprite2D.h:85).
+  `DialogHandler::DialogChoose` invokes it for every actor target, including
+  `CopyPortrait(1) == null`, so a missing portrait clears the prior one
+  (DialogHandler.cpp:422–429; Actor.cpp:6478–6485).
 - `TextArea::SetScrollbar` (TextArea.cpp:652–678) assumes the scrollbar's
   frame origin is **authored in window space** (sibling of the area on the
   window): it enlarges the area to enclose both (`RegionEnclosingRegions`),

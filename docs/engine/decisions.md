@@ -2621,3 +2621,42 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   hexadecimal and octal fields, prefix consumption and row offsets.
   The mage and priest learning paths now share the same alignment lookup
   (`Spellbook.py:515–518,590–621`).
+
+## Round 1232 — LineActorBlockingData verification (2026-11-26)
+
+- Verified the canonical line-actor context against `PathFinder.cpp:273–287,
+324–340,397–409,493–501`: it owns cache, footprint, threshold, self token
+  and map width, and ignores only the mover's own footprint — not a bumpable
+  co-occupant. `FindPath` applies it to child traversability and both line
+  reconstruction queries; actor-blocking searches pass no cache view to line
+  accumulation. Sight-only public line APIs remain actor-unaware.
+- Pinned constructor defaults, the threshold/self-token predicate and a
+  solid-actor detour in `batch74-line-queries.test.js`. The real AR0601 route
+  check requires the optional game-data gate. Structural PathFinder coverage
+  remains 85%/80%; this is behavioral verification, not a coverage increase.
+
+## Round 1233 — AR0607 canonical portrait frame (2026-11-26)
+
+- `TextArea::UpdateTextFrame` now reads `Sprite2D.Frame.w`, matching
+  `TextArea.cpp:292–302` and `Sprite2D.h:85`. The AR0607 crash came from
+  consuming a valid canonical sprite through an invalid lowercase `frame`
+  alias; no fallback sprite or zero-size portrait was introduced.
+- `DialogHandler::DialogChoose` now calls `SetSpeakerPicture` for every actor
+  target even when `CopyPortrait(1)` returns null (`DialogHandler.cpp:422–429`),
+  clearing a previous portrait as upstream does.
+- Replaced malformed portrait mocks with real `Sprite2D` instances. Added a
+  synthetic BMP importer → `Actor::CopyPortrait` → `Sprite2D.Frame` → TextArea
+  layout regression, plus ongoing-dialog null-portrait clearing. BMPImporter
+  and `CopyPortrait` themselves were already correct.
+
+## Round 1234 — GameScript record and cache verification (2026-11-26)
+
+- Verified all ten unchecked `GameScript.js` ports against
+  `GameScript.h:121–208` and `GameScript.cpp:1804–1849,2318–2402`: Object,
+  Trigger and Action defaults; string-union aliases; `MakeAction`;
+  `Object::isNull`; Object/Trigger/Action dumps; `CacheScript`,
+  `createScript` and the GameScript lifecycle.
+- Added exact constructor, alias, null-selector, dump-format and cache
+  refcount/disposal tests. Cache keys remain case-folded and independent of
+  BCS/BS type; missing resources stay uncached and retryable. No behavioral
+  divergence was found, and structural GameScript coverage remains 91%/40%.

@@ -69,7 +69,7 @@ export function scriptDebugLog(bit, message, ...args) {
 	Log(LogLevel.DEBUG, "GameScript", message, ...args);
 }
 
-/** Object (GameScript.h:121–139) — unverified, mechanically translated. */
+/** Object (GameScript.h:121–139) — verified, unit-tested. */
 export function makeObject() {
 	const object = {
 		objectFields: Array(MAX_OBJECT_FIELDS).fill(0),
@@ -92,7 +92,7 @@ export function makeObject() {
 	return object;
 }
 
-/** Trigger (GameScript.h:141–168) — unverified, mechanically translated. */
+/** Trigger (GameScript.h:141–168) — verified, unit-tested. */
 export function makeTrigger() {
 	return defineStringUnion({
 		triggerID: 0,
@@ -107,7 +107,7 @@ export function makeTrigger() {
 	});
 }
 
-/** Action::MakeAction (GameScript.cpp:2377–2381) — unverified, mechanically translated. */
+/** Action::MakeAction (GameScript.cpp:2377–2381) — verified, unit-tested. */
 export function makeAction() {
 	return defineStringUnion({
 		actionID: 0,
@@ -123,7 +123,7 @@ export function makeAction() {
 }
 
 // TODO(unverified): Canary::AssertCanary calls (GameScript.cpp:2319,2360,2384) have no JS lifetime analogue.
-/** Object::dump (GameScript.cpp:2318–2339) — unverified, mechanically translated. */
+/** Object::dump (GameScript.cpp:2318–2339) — verified, unit-tested. */
 export function dumpObject(object, print = true) {
 	let buffer;
 	if (object.objectName?.[0]) {
@@ -137,7 +137,7 @@ export function dumpObject(object, print = true) {
 	return buffer;
 }
 
-/** Object::isNull (GameScript.cpp:2342–2356) — unverified, mechanically translated. */
+/** Object::isNull (GameScript.cpp:2342–2356) — verified, unit-tested. */
 export function objectIsNull(object, objectFieldsCount = 7) {
 	if (object.objectName?.[0]) return false;
 	if (object.objectFilters[0]) return false;
@@ -147,7 +147,7 @@ export function objectIsNull(object, objectFieldsCount = 7) {
 	return true;
 }
 
-/** Trigger::dump (GameScript.cpp:2358–2375) — unverified, mechanically translated. */
+/** Trigger::dump (GameScript.cpp:2358–2375) — verified, unit-tested. */
 export function dumpTrigger(trigger) {
 	const point = trigger.pointParameter;
 	let buffer = `Trigger: ${trigger.triggerID}\n`;
@@ -161,7 +161,7 @@ export function dumpTrigger(trigger) {
 	return buffer;
 }
 
-/** Action::dump (GameScript.cpp:2383–2402) — unverified, mechanically translated. */
+/** Action::dump (GameScript.cpp:2383–2402) — verified, unit-tested. */
 export function dumpAction(action) {
 	const point = action.pointParameter;
 	let buffer = `Int0: ${action.int0Parameter}, Int1: ${action.int1Parameter}, Int2: ${action.int2Parameter}\n`;
@@ -319,7 +319,7 @@ export class ScriptRuntime {
 		return Boolean(this.triggerFlags[id] & TF_SAVED);
 	}
 
-	/** CacheScript (GameScript.cpp:1816–1849) — unverified, mechanically translated. */
+	/** CacheScript (GameScript.cpp:1816–1849) — verified, unit-tested. */
 	cacheScript(name, ai = false) {
 		// ResRef comparison folds case, and the cache key excludes the resource type.
 		const key = name.toLowerCase();
@@ -338,7 +338,7 @@ export class ScriptRuntime {
 		return script;
 	}
 
-	/** createScript (GameScript.cpp:1804–1809) — unverified, mechanically translated. */
+	/** createScript (GameScript.cpp:1804–1809) — verified, unit-tested. */
 	createScript(name, owner, level = 0, ai = false) {
 		const key = name.toLowerCase();
 		const script = this.cacheScript(name, ai);
@@ -592,7 +592,7 @@ export class ScriptRuntime {
 }
 
 export class GameScript {
-	/** GameScript (GameScript.cpp:1804–1809) — unverified, mechanically translated. */
+	/** GameScript (GameScript.cpp:1804–1809) — verified, unit-tested. */
 	constructor(name, owner, script, runtime, scriptLevel = 0) {
 		this.name = name;
 		this.owner = owner;

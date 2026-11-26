@@ -19,7 +19,7 @@ import { ModalShadow, Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Color, ColorBlack, ColorWhite } from "../src/core/RGBAColor.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
+import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 
 /** Recording Video stand-in: tracks clip history, blits, rects and the
  * drawing-buffer stack (Video::PushDrawingBuffer / PopDrawingBuffer). */
@@ -324,7 +324,7 @@ test("TextArea::DrawSelf blits the speaker picture and shrinks the container", (
 	const root = new View(new Region(0, 0, 200, 200));
 	const area = new TextArea(new Region(10, 20, 80, 40), font);
 	root.addSubview(area);
-	area.setSpeakerPicture({ frame: new Region(0, 0, 30, 20) });
+	area.setSpeakerPicture(new Sprite2D(new Region(0, 0, 30, 20)));
 	assert.equal(area.textContainer.frame.x, 35); // TextArea.cpp:296–298 (pic.w + 5)
 	assert.equal(area.textContainer.frame.w, 80 - 35);
 	area.draw(video);

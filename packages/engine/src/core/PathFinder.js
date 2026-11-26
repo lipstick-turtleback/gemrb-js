@@ -121,7 +121,7 @@ export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:11
 
 /** ScaleDeltas (PathFinder.cpp:612–622) — unverified, mechanically translated. */
 export function scaleDeltas(dx, dy, factor = 1) {
-	if (!dx && !dy) return [0, 0];
+	if (!dx && !dy) return [dx, dy];
 	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
 	const scale = Math.min(f(f(2 / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
 	return [f(dx * scale), f(dy * scale)];
@@ -467,8 +467,17 @@ const fixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags & DOOR_OPAQUE ? SIDEWALL : flags;
 });
 
+/** RadiusFixupEntry (PathFinder.h:194–218) — composed onto SearchMapFixupEntry. */
+const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
+	let flags = fixup[raw];
+	if (flags & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) flags &= ~PASSABLE;
+	if (flags & DOOR_OPAQUE) flags = SIDEWALL;
+	return flags;
+});
+
 /** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — unverified, mechanically translated. */
 export function getChildBlockedStatusForBigSize(tileProps, smptChild, size) {
+	if (size <= 2) return radiusFixup[tileProps.querySearchMap(smptChild)];
 	return getBlockedInRadiusTile(tileProps, smptChild, size);
 }
 

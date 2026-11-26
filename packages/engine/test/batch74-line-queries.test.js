@@ -17,6 +17,7 @@ import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	ACTOR_TOKEN,
 	computeActorFootprint,
+	EMPTY_ACTOR_TOKEN,
 	SOLID_ACTOR_TOKEN,
 } from "../src/core/TraversabilityCache.js";
 import { SearchmapPoint, TileProps } from "../src/index.js";
@@ -93,6 +94,10 @@ test("LineActorBlockingData applies thresholds and subtracts self only inside th
 	const cache = new Uint8Array(width * 8);
 	const footprint = computeActorFootprint(tile(2, 1).toNavmapCenter(), 2, width, 8);
 	const index = (x, y) => y * width + x;
+	const defaults = new LineActorBlockingData(cache, footprint);
+	assert.equal(defaults.threshold, EMPTY_ACTOR_TOKEN);
+	assert.equal(defaults.selfToken, ACTOR_TOKEN);
+	assert.equal(defaults.mapWidth, 0);
 	const blocking = new LineActorBlockingData(cache, footprint, ACTOR_TOKEN, ACTOR_TOKEN, width);
 
 	cache[index(2, 1)] = ACTOR_TOKEN;
