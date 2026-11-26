@@ -277,3 +277,78 @@ Deviation (documented, deliberate):
 - RNG stream shift: the effect-block probability roll happens at impact tick
   instead of cast end. GemRB does the same (the queue is applied at impact);
   this is a correction of the round-3 deviation, not a new one.
+
+## Missile sound law — PSF.SOUND2 (round 1219, corrected)
+
+Two distinct plays on the missile SFX channel (`AudioSettings.h`,
+`SFXChannel::Missile = 19`):
+
+- **Firing** (`Projectile.cpp:327–332`, inside SetupProjectile): play
+  `FiringSound` with the channel preset; `config.loop = true` only when
+  `SFlags & PSF_LOOPING` (:328–330). **SOUND2 is not set here.**
+- **Arrival** (`UpdateSound`, Projectile.cpp:535–553, called only from the
+  target-arrival paths :566/:592/:636): if `!(SFlags & PSF_SOUND2)` →
+  `StopSound()` — kills the still-playing firing sound (:537–538); if the
+  handle is gone or stopped → play `ArrivalSound` (loop iff
+  `PSF_LOOPING2`, :542–543) and **set `PSF_SOUND2`** (:547).
+- `StopSound` (:528–533) stops the handle but keeps the pointer — UpdateSound
+  respawns from it; SOUND2 itself is never cleared by StopSound.
+
+Round 1219 found the JS `missileSound` helper marking SOUND2 at firing too,
+which silenced arrival sounds (the firing sound was never stopped and the
+arrival only played after firing finished). Fixed: firing leaves SOUND2
+unset; `UpdateSound` marks it after the respawn (:547). Pinned in
+`projectile-missile-sound.test.js`.
+
+## Explosion/state batch census (round 1219, verified)
+
+- `LineTarget` (:1034–1102): null-effects guard (:1041); orient-group sweep;
+  actor within 1px of the segment (`PersonalLineDistance`, Core.cpp:115–146);
+  prev/next same-orient skips for hits before/after the group (:1075–1083);
+  `CheckImmunity <= 0` skips (:1085); the queue is **copied by value**
+  (`EffectQueue eff = effects` → JS `Effect.clone()` per effect), owner =
+  original caster (:1087–1088); `PEF_RGB` → `SetColorMod(0xff, ADD,
+ColorSpeed, RGB)` (:1089–1091); `lineTargets[targetID] = GameTime`
+  (:1094–1099). Repeat-hit threshold: `targetTime + Delay` (minus `Delay/2`
+  for LINE) must exceed GameTime (:1069 → HasBeenHitRecently).
+- `SetTarget` (:835–891): Point overload clears Target and replans (:835–839);
+  `fake` sets FakeTarget only (:845–848); missing actor → EXPIRED (:854–857);
+  `PEF_CONTINUE` re-aims `Origin + Feet2Pixels(Range, angle)` (:859–865);
+  target-moved replan (:868–869); LINE source-moved: caster reoriented to
+  target (`SetOrientation(pos,target,false)`), `Pos = caster.Pos +
+GetStartOffset(caster)`, replan (:874–889).
+- `GetCastingOffset` (:2109–2160): GA_BIGBAD actors only; SSW…N hardcoded
+  offsets; east half (`origDirection > N`) mirrors `x` after flipping to the
+  west mirror of the orientation.
+- `GetStartOffset` (:2193–2252): none for null anims or PST games
+  (`GFFlags::PST_STATE_FLAGS`); big-monster offset wins; else selection
+  ellipse (`GetEllipseSize`, touch multiplier 1.4 vs 1.1 :2186) per
+  orientation pairs (:2208–2250).
+- `SpawnFragments` (:1476–1489): tile grid `i,j ∈ [-radius, radius)` step
+  `tileCoord`; strict `i*i+j*j < radius*radius`.
+- `InitExplodingPhase1` (:1490–1557): explosion sound first (:1492), VVC only
+  with `PAF_VVC`; VEF single object wins (:1500–1506), else scripted animation;
+  `APF_VVCPAL` → tint `pal32[PALSIZE/2]` + COLOR_MOD (`APF_TINT`) or
+  `SetPalette` (:1514–1523); `PEF_TRAIL` → oriented; walls:
+  `SetDefaultDuration(duration − GameTime)` + `SetSound(P_HOLD, AreaSound)`
+  (:1532–1534), else PlayOnce; VEF (not bare vvc) added to the area
+  (:1540–1544); BG2 comet `SPCOMEX1` twin hack (:1548–1555).
+- `GetNextExplosionState` (:1715–1805): null Extension → EXPIRED; StopSound +
+  UpdateChildren (:1721–1722); delay ticks and for LINE re-runs LineTarget
+  every 5 GameTime (:1725–1734); explosion-count decrement (:1738–1739);
+  LINE re-aim + LineTarget (:1743–1748); SecondaryTarget always (:1757);
+  Shake → SetScreenShake(Point(Shake,Shake), Shake), clear (:1759–1762);
+  `PAF_SECONDARY && FragProjIdx` → fragments, TILED grid else single (:1769–1774);
+  EXPLODING → InitExplodingPhase1 (walls skip, they init at arrival :1784) then
+  EXPLODING_AGAIN; EXPLODING_AGAIN → AreaSound spatial play (:1787); Spread →
+  SpawnChildren (:1790); walls: extensionDelay=5, `duration < GameTime` →
+  BURNING_DOWN (:1794–1798); else remaining count → Delay (:1799–1800),
+  exhausted → BURNING_DOWN (:1801–1802).
+- `Update` (:1303–1355): EXPIRED no-op; NEW → Setup → TRAVELLING (:1309–1313);
+  IsFreezed gate (:1315–1318); Timestop gate unless `PTF_TIMELESS`
+  (:1320–1323); Target re-aim via SetTarget (:1326–1328); TRAVELLING/HIT →
+  DoStep (:1331–1334); AWAITING_TRIGGER → CheckTrigger (:1335–1337);
+  EXPLODING/AGAIN → CheckTrigger, still exploding → GetNextExplosionState
+  (:1338–1345); BURNING_DOWN → UpdateChildren, empty → EXPIRED (:1347–1352).
+
+Pinned in `packages/engine/test/projectile-verify.test.js` (10 tests).

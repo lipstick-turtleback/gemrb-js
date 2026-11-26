@@ -58,16 +58,19 @@ import { VideoDriver } from "./Video/Video.js";
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
 const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
 
-/** EffectQueue copy construction (Projectile.cpp:1034–1102,1011–1015) — unverified, mechanically translated. */
-function copyEffectQueue(eq) {
+/** EffectQueue copy construction (Projectile.cpp:1034–1102,1011–1015) — the
+ * implicit copy copies each Effect by value (queue_t + Owner, EffectQueue.h:224–240);
+ * JS mirrors that with Effect.clone(). — verified, unit-tested. */
+export function copyEffectQueue(eq) {
 	const copy = new EffectQueue(eq.services);
-	copy.effects = eq.effects.slice();
+	copy.effects = eq.effects.map((fx) => fx.clone());
 	copy.Owner = eq.Owner;
 	return copy;
 }
 
-/** GameTime (Projectile.cpp:1047,1718,1744) — unverified, mechanically translated. */
-function projectileGameTime(services = {}) {
+/** GameTime (Projectile.cpp:1047,1718,1744) — core->GetGame()->GameTime behind
+ * the DI seams; 0 when no game is wired. — verified, unit-tested. */
+export function projectileGameTime(services = {}) {
 	return (
 		services.getGameTime?.() ??
 		services.getGame?.()?.gameTime ??
@@ -82,9 +85,9 @@ const GA_BIGBAD = 131072;
 /**
  * GetCastingOffset (Projectile.cpp:2109–2160) — hardcoded casting-glow offset for
  * huge (GA_BIGBAD) monsters, mirrored across the N–S axis for the east half.
- * Unverified, mechanically translated.
+ * — verified, unit-tested.
  */
-function getCastingOffset(actor) {
+export function getCastingOffset(actor) {
 	const offset = new Point(0, 0);
 	if (!actor) return offset;
 	if (!actor.validTarget(GA_BIGBAD)) return offset;
@@ -593,8 +596,11 @@ export class Projectile {
 		return threshold > time;
 	}
 
-	/** LineTarget (Projectile.cpp:1034–1102) — unverified, mechanically translated. */
+	/** LineTarget (Projectile.cpp:1034–1102) — orient-grouped line sweep; hits actors
+	 * within 1px of the segment, once per group run; never hits the caster twice.
+	 * — verified, unit-tested. */
 	lineTarget(beg = null, end = null) {
+		if (!this.effects) return; // Projectile.cpp:1041
 		// The iterator overload becomes an optional path subset; no arguments scans all nodes.
 		const nodes = Array.isArray(beg) ? beg : this.path;
 		if (!nodes?.length) {
@@ -670,7 +676,9 @@ export class Projectile {
 		if (this.path) this.path.currentStep = 0; // Path::Clear resets the step cursor
 	}
 
-	/** SetTarget (Projectile.cpp:835–891) — unverified, mechanically translated. */
+	/** SetTarget (Projectile.cpp:835–891) — point overload replans; fake marks the
+	 * fake target; missing actor expires; CONTINUE re-aims past the target; path
+	 * replanned when the target or (for LINE) the caster moved. — verified, unit-tested. */
 	setTarget(tar, fake = false) {
 		if (typeof tar === "object") {
 			this.Target = 0;
@@ -685,6 +693,7 @@ export class Projectile {
 		this.Target = tar;
 		const target = this.area?.getActorByGlobalID?.(tar);
 		if (!target) {
+			// Port addition (rule 12): upstream expires silently (:854–857).
 			log(
 				LogLevel.WARNING,
 				"Projectile",
@@ -722,14 +731,16 @@ export class Projectile {
 		}
 	}
 
-	/** MissileSound (Projectile.cpp:327–332,535–553) — unverified, mechanically translated. */
+	/** MissileSound (Projectile.cpp:327–332) — play on the missile-channel preset;
+	 * PSF.SOUND2 belongs to the arrival respawn only (:547): firing leaves it
+	 * unset so UpdateSound stops the firing sound at arrival (r1219 fix — the
+	 * port had wrongly marked SOUND2 here, silencing arrival sounds). */
 	missileSound(ref, looping) {
 		const audio = this.services.audio;
 		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
 			const config = audio.settings.configPresetByChannel(SFX_CHANNEL_MISSILE, this.Pos);
 			config.loop = looping;
 			this.travelData.sound = audio.playback.play(ref, config);
-			this.SFlags |= PSF.SOUND2;
 			return;
 		}
 		// Fallback for hosts without the audio seam; boot supplies audioSvc
@@ -745,7 +756,6 @@ export class Projectile {
 		if (!this.soundFallbackActive) {
 			this.travelData.sound = this.services.playSound?.(ref, this.Pos) ?? null;
 			this.soundFallbackActive = true;
-			this.SFlags |= PSF.SOUND2;
 		}
 	}
 
@@ -761,6 +771,7 @@ export class Projectile {
 		if (this.soundFallbackActive) return;
 		if (!this.travelData.sound || !this.travelData.sound.isPlaying?.()) {
 			this.missileSound(this.ArrivalSound, Boolean(this.SFlags & PSF.LOOPING2));
+			this.SFlags |= PSF.SOUND2; // Projectile.cpp:547
 		}
 	}
 
@@ -995,7 +1006,7 @@ export class Projectile {
 	/**
 	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
 	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
-	 * Unverified, mechanically translated.
+	 * — verified, unit-tested.
 	 */
 	getStartOffset(actor) {
 		const start = new Point(0, 0);
@@ -1286,7 +1297,8 @@ export class Projectile {
 		return this.state;
 	}
 
-	/** SpawnFragments (Projectile.cpp:1476–1489) — unverified, mechanically translated. */
+	/** SpawnFragments (Projectile.cpp:1476–1489) — tile grid inside the explosion
+	 * circle (strict `i*i+j*j < r*r`). — verified, unit-tested. */
 	spawnFragments(extension) {
 		const radius = extension.ExplosionRadius;
 		for (let i = -radius; i < radius; i += extension.tileCoord.x) {
@@ -1322,7 +1334,9 @@ export class Projectile {
 		if (apFlags & 2 /* FILL */) this.Extension.APFlags |= 4 /* SCATTER */;
 	}
 
-	/** InitExplodingPhase1 (Projectile.cpp:1490–1557) — unverified, mechanically translated. */
+	/** InitExplodingPhase1 (Projectile.cpp:1490–1557) — explosion sound, center VVC
+	 * (VEF single object or scripted animation), palette/tint, trail orientation,
+	 * wall hold vs play-once, the BG2 SPCOMEX1 twin hack. — verified, unit-tested. */
 	initExplodingPhase1() {
 		const s = this.services;
 		this.explosionSound(this.Extension.SoundRes);
@@ -1384,7 +1398,9 @@ export class Projectile {
 		}
 	}
 
-	/** GetNextExplosionState (Projectile.cpp:1715–1805) — unverified, mechanically translated. */
+	/** GetNextExplosionState (Projectile.cpp:1715–1805) — delay/decrement, throttled
+	 * scorch line-target, secondary target, shake, fragments, phase flip, wall burn.
+	 * — verified, unit-tested. */
 	getNextExplosionState() {
 		if (!this.Extension) return ProjectileState.EXPIRED;
 		this.stopSound();
@@ -1443,7 +1459,9 @@ export class Projectile {
 		});
 	}
 
-	/** Update (Projectile.cpp:1303–1343) — unverified, mechanically translated. */
+	/** Update (Projectile.cpp:1303–1355) — EXPIRED/NEW short-circuits, freeze and
+	 * timestop gates, target re-plan, per-state dispatch, children burn-down.
+	 * — verified, unit-tested. */
 	update(ctx = {}) {
 		if (this.state === ProjectileState.EXPIRED) return;
 		if (this.state === ProjectileState.NEW) {

@@ -65,19 +65,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 274     | 42.6% |
+| unchecked (transcribed, never checked) | 263     | 41.0% |
 | reviewed (code-review proven faithful) | 183     | 28.5% |
-| verified (headless unit test pins it)  | 186     | 28.9% |
-| **total**                              | **643** | 100%  |
+| verified (headless unit test pins it)  | 196     | 30.5% |
+| **total**                              | **642** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~93.4% LOC; the "Remaining
    (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 643 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **369 (57.4%) are proven** (183 code-review,
-   186 test-pinned); **274 (42.6%) are unverified** and may carry bugs.
+2. **Verification:** the 642 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **379 (59.0%) are proven** (183 code-review,
+   196 test-pinned); **263 (41.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -95,8 +95,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/GSUtils.js          | 3         | 0        | 14       |
 | core/GameData.js                    | 9         | 0        | 6        |
 | core/GameScript/DialogLinks.js      | 2         | 0        | 12       |
-| core/Projectile.js                  | 11        | 0        | 1        |
 | core/Scriptable/Door.js             | 12        | 0        | 0        |
+| core/Projectile.js                  | 0         | 0        | 11       |
 | core/System/VFS.js                  | 11        | 0        | 0        |
 | core/GameScript/GameScript.js       | 10        | 0        | 0        |
 | core/Inventory.js                   | 4         | 6        | 0        |
@@ -216,13 +216,13 @@ Named and numbered slots, scripted and travel autosaves, quicksave history, auth
 
 ### P1 · Verify the 86 unchecked mechanical ports, BG2-live first
 
-**Focus:** DONE so far: StatTriggerLinks 29 (r1216), Actor markers all flipped + two real bugs fixed (r1217), ActionLinks BitGlobal family 4 (r1218, faithful) — plus the trigger-side family…
+**Focus:** Remaining: Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last
 
 **Source:** [docs/engine/port-status.md (Verification status)](./port-status.md#verification-status-mechanical-ports)
 
 <details><summary>Full detail and 5 oracle cites</summary>
 
-DONE so far: StatTriggerLinks 29 (r1216), Actor markers all flipped + two real bugs fixed (r1217), ActionLinks BitGlobal family 4 (r1218, faithful) — plus the trigger-side family (bitglobal/globalbandglobal/globalbandglobalexact/globalbitglobal + setmarkedspell/forcemarkedspell/ismarkedspell triggers, Triggers.cpp:530–604,2343–2370) ported into ScriptLinks.js triggerLinks. Actor keeps 1 runtime-warn seam (getHighestProjectileNumber sizing projectileImmunity, Actor.cpp:284–285). Remaining, in BG2-live order: Projectile (2, EffectQueue copy + GameTime), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker.
+DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers flipped + PSF.SOUND2 firing/arrival bug fixed + by-value queue copy (r1219). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker.
 
 **Oracle cites:** `Triggers.cpp`, `Actor.cpp`, `Actions.cpp`, `Projectile.cpp`, `Inventory.cpp`
 

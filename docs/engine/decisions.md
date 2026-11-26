@@ -2131,3 +2131,29 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   SetVariable unconditionally even on unknown op — pinned.
 - Gates: unit 3568/235/0; EE 3628/0; DATA 3742/0; biome+prettier+engine-purity 0
   errors; web build ok.
+
+## Round 1219 — Projectile batch verified; arrival-sound bug fixed (2026-11-26)
+
+- Reviewed all 12 unchecked Projectile.js markers against the oracle; 11 were
+  faithful (LineTarget, SetTarget, GetStartOffset, GetCastingOffset,
+  SpawnFragments, InitExplodingPhase1, GetNextExplosionState, Update,
+  copyEffectQueue shape, GameTime seam, MissileSound channel law) and flipped;
+  pinned by `projectile-verify.test.js` (10 tests) + corrected
+  `projectile-missile-sound.test.js`.
+- **Real bug — PSF.SOUND2 at firing.** JS `missileSound` marked SOUND2 on the
+  firing play too (upstream :327–332 never does; SOUND2 belongs to the arrival
+  respawn :547). Effect: at arrival UpdateSound skipped StopSound, so the
+  firing sound kept playing and the arrival sound only fired after firing
+  ended. Fixed: firing leaves SOUND2 unset; `UpdateSound` sets it after
+  respawning (:547). The old unit pin had encoded the wrong law — corrected
+  with the right cites (:537–538 stop, :540–548 respawn, :547 mark).
+- **Copy semantics sharpened:** `copyEffectQueue` now clones each Effect
+  (`Effect.clone()`), mirroring upstream's by-value `EffectQueue eff = effects`
+  (:1087) — aliasing would let `SetEffectsCopy` (:1011–1015) mutate the
+  original queue's SourceRefs. Added LineTarget's null-effects guard (:1041).
+- SetTarget's missing-target log marked as a rule-12 port addition (upstream
+  expires silently, :854–857).
+- Laws written into `docs/engine/specs/projectiles.md` (sound law +
+  explosion/state census).
+- Gates: unit 3578/235/0; EE 3638/0; DATA 3752/0; biome+prettier+engine-purity 0
+  errors; web build ok.
