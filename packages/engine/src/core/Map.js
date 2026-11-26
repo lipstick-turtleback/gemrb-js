@@ -676,11 +676,13 @@ export class AreaMap extends Scriptable {
 			this.services.randomFlip,
 		);
 		if (point) {
+			// Map.cpp:2693 — (RunAway, s, p, minDistance, this, extraFlags)
 			actor.scheduleFindPath(
 				FindPathRequestType.RunAway,
 				actor.Pos,
 				point,
 				actor.circleSize,
+				this,
 				backAway ? PF.BACKAWAY : 0,
 			);
 		}

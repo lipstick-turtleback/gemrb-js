@@ -109,7 +109,7 @@ export class Movable extends Selectable {
 		this.maxWalkDistance = 0;
 	}
 
-	/** Movable::~Movable (Movable.cpp:164–169) — unverified, mechanically translated. */
+	/** Movable::~Movable (Movable.cpp:164–169) — cancels a pending path request. — verified, unit-tested. */
 	dispose() {
 		this.cancelPathRequest();
 	}
@@ -162,7 +162,7 @@ export class Movable extends Selectable {
 	getPath() {
 		return this.path;
 	}
-	/** GetNextStep (Movable.h:141) — unverified, mechanically translated. */
+	/** GetNextStep (Movable.h:141 → Path::GetNextStep, PathFinder.h:109–117) — currentStep+offset, zero node past end. — verified, unit-tested. */
 	getNextStep(offset) {
 		const next = this.currentStep + offset;
 		if (next < this.path.length) return this.path[next];
@@ -206,7 +206,7 @@ export class Movable extends Selectable {
 		return this.randomWalkCounter;
 	}
 
-	/** SetStance (Movable.cpp:49–93) — unverified, mechanically translated. */
+	/** SetStance (Movable.cpp:49–93) — death override gate, invalid→AWAKE, conjure sound release, random attack ladder, armor sound. — verified, unit-tested. */
 	setStance(arg) {
 		const { rand } = this.svc();
 		if (
@@ -239,7 +239,7 @@ export class Movable extends Selectable {
 		if (actor) this.playArmorSound();
 	}
 
-	/** SetOrientation (Movable.cpp:95–105) — unverified, mechanically translated. */
+	/** SetOrientation (Movable.cpp:95–105) — actors announce orientation changes; slow keeps the old facing until movement. — verified, unit-tested. */
 	setOrientation(value, slow) {
 		this.NewOrientation = value;
 		if (this.NewOrientation !== this.Orientation && this.Type === ScriptableType.ST_ACTOR) {
@@ -255,7 +255,7 @@ export class Movable extends Selectable {
 		this.AttackMovements = [...amc];
 	}
 
-	/** GetMostLikelyPosition (Movable.cpp:26–42) — unverified, mechanically translated. */
+	/** GetMostLikelyPosition (Movable.cpp:26–42) — halfway path node (+8,6) or Destination; Pos without a path. — verified, unit-tested. */
 	getMostLikelyPosition() {
 		if (this.path.length === 0) return this.Pos;
 		const halfway = Math.trunc(this.path.length / 2);
@@ -319,7 +319,11 @@ export class Movable extends Selectable {
 		return FindPathRequestPriority.Normal;
 	}
 
-	/** ScheduleFindPath (Movable.cpp:644–697) — unverified, mechanically translated. */
+	/** ScheduleFindPath (Movable.cpp:644–697) — cancel-then-file: request data is
+	 * read on the main thread; WalkTo adds PF_ACTORS_ARE_BLOCKING + the CAN_BUMP
+	 * repath privilege; state becomes FindPathScheduled. Map.runAway migrated to
+	 * the upstream call shape (:2693) — the legacy fifth-slot flags shim is gone.
+	 * — verified, unit-tested. */
 	scheduleFindPath(
 		requestType,
 		source,
@@ -328,20 +332,7 @@ export class Movable extends Selectable {
 		optionalMap = null,
 		extraFlags = 0,
 	) {
-		// TODO(unverified): Movable.cpp:646 — Map.runAway still passes flags in the old
-		// fifth slot. Accept that call shape only until its external migration lands.
-		let map = optionalMap;
-		let flags = extraFlags;
-		if (typeof map === "number") {
-			Log(
-				LogLevel.WARNING,
-				"Movable",
-				"ScheduleFindPath: legacy fifth-argument flags; pass (null, flags)",
-			);
-			flags = map;
-			map = null;
-		}
-		map = map ?? this.getCurrentArea();
+		const map = optionalMap ?? this.getCurrentArea();
 		const walking = requestType === FindPathRequestType.WalkTo;
 		const actor = this.Type === ScriptableType.ST_ACTOR;
 		this.cancelPathRequest();
@@ -357,7 +348,7 @@ export class Movable extends Selectable {
 			actorCircleSize: this.circleSize,
 			minDistance,
 			actorSpeed: actor ? (this.getSpeed?.() ?? 0) : 0,
-			pathfindingFlags: PF.SIGHT | flags | (walking ? PF.ACTORS_ARE_BLOCKING : 0),
+			pathfindingFlags: PF.SIGHT | extraFlags | (walking ? PF.ACTORS_ARE_BLOCKING : 0),
 			canRePathIgnoringActors: walking && actor && this.validTarget(GA.CAN_BUMP, null, map?.game),
 			blocksSearchMaps: this.blocksSearchMap(),
 			selfBumpable: !actor || this.validTarget(GA.ONLY_BUMPABLE, null, map?.game),
@@ -722,7 +713,11 @@ export class Movable extends Selectable {
 		return tileDistanceToSegment(point, bumper.Destination, bumper.Destination) > clearance;
 	}
 
-	/** BumpBack (Movable.cpp:270–309) — unverified, mechanically translated. */
+	/** BumpBack (Movable.cpp:270–309) — the blocked-spot retreat: un-bump when the
+	 * old position is passable again (or blocked only by this same actor), else
+	 * re-block and give up after MAX_BUMP_BACK_TRIES near the destination. The
+	 * non-actor/no-area guards are rule-12 additions (upstream :271 is silent).
+	 * — verified, unit-tested. */
 	bumpBack(game = this.services.game) {
 		if (this.Type !== ScriptableType.ST_ACTOR) {
 			Log(LogLevel.WARNING, "Movable", `BumpBack called on non-actor type ${this.Type}`);

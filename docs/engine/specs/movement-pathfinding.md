@@ -439,3 +439,67 @@ to Imoen first because she joins while standing in the doorway.
   out-of-range cells never block; AttackCore integration: in reach behind a
   wall ⇒ walk, wall gone ⇒ swing. `los-real-disc.test.js`: AR0601 SR census
   (zero SIDEWALL cells — the leg is inert on demo data).
+
+## Movable stance/oracle batch (round 1222, verified)
+
+**SetStance (Movable.cpp:49–93)**
+
+- Death override gate: if current stance is `IE_ANI_TWITCH`/`IE_ANI_DIE` and the
+  new arg is **not** TWITCH, and `IF_REALLYDIED` is set → warning, no change
+  (:51–57). TWITCH→TWITCH passes through.
+- `arg >= MAX_ANIMS` (19, CharAnimations.h:29) → `SetStanceDirect(IE_ANI_AWAKE)`
+  - ERROR (:59–63).
+- Leaving `IE_ANI_CONJURE` stops and releases the actor's casting sound (:65–70);
+  setting CONJURE again keeps it.
+- `IE_ANI_ATTACK` is re-rolled: `RAND(0,99)` vs `AttackMovements[0]`
+  (backslash), `+[1]` (slash), else jab (:74–83) — the Actor's
+  `setAttackMoveChances` distribution from the CRE header.
+- Actor tail: `PlayArmorSound()` on every stance change (:88–92); movement
+  stances bypass this call path (they set stance directly).
+
+**SetOrientation (Movable.cpp:95–105)** — `NewOrientation = value`; actors play
+the armor sound whenever `NewOrientation != Orientation` — a _slow_ change
+re-announces on every call until it lands (:97–101); `!slow` applies it
+immediately (:102–104).
+
+**GetMostLikelyPosition (Movable.cpp:26–42)** — no path → `Pos`; else
+`path.GetNextStep(len/2)` (Path::GetNextStep = `currentStep + x`,
+PathFinder.h:109–117, zero node past end); zero node → `Destination`, else
+`node.point + Point(8, 6)` (:38).
+
+**~Movable / cancelPathRequest (Movable.cpp:164–169)** — a non-null request id
+is cancelled exactly once; scheduling cancels the pending request **before**
+filing (:646–649).
+
+**ScheduleFindPath (Movable.cpp:644–697)** — request data is read on the main
+thread (actor speed, bumpability, circle size, SMPos); flags = `PF_SIGHT |
+extra` and `PF_ACTORS_ARE_BLOCKING` **only for WalkTo** (:659–662);
+`canRePathIgnoringActors` = WalkTo + actor + `GA_CAN_BUMP` (:660);
+`selfBumpable` = non-actor or `GA_ONLY_BUMPABLE` (:653); map defaults to the
+current area (:651); state → `FindPathScheduled` (:692) and the request is
+submitted (:695). `Map::RunAway` uses the upstream call shape `(…, this,
+extraFlags)` (Map.cpp:2693) — JS migrated r1222, the legacy fifth-slot flags
+shim deleted.
+
+**BumpBack (Movable.cpp:270–309)** — actors only (:271, rule-12 log added).
+Clear footprint; if `GetBlocked(oldPos)` is PASSABLE → un-bump, `MoveTo(oldPos)`,
+tries=0 (:275–280). If the cell is ACTOR-marked **and** `GetActor(oldPos,
+GA_NO_DEAD|GA_NO_UNSCHEDULED)` is this actor → same un-bump (:283–288).
+Otherwise re-block (:291); EA < `EA_GOODCUTOFF` (30, ie_stats.h) increments
+`bumpBackTries`; after `MAX_BUMP_BACK_TRIES` (16, Actor.h:81) with
+`SquaredDistance(Pos, oldPos) < (circleSize*32)²` → `oldPos = Pos`, un-bump,
+tries=0; if destination is within the same cutoff → `ClearPath(true)` abandon
+(:292–306).
+
+**Scriptable SetScript (Scriptable.cpp:120–138)** — idx ≥ MAX_SCRIPTS → error
+(JS also rejects negative idx, marked addition); a **running** script gets
+`dead = true` and stays in its slot until the update loop releases it (:126–127);
+non-running slots are reset (:128–131); script load only when name non-empty and
+(`UseAsLibrary || name != "NONE"` — ResRef compare is case-insensitive, JS
+matches with `toLowerCase`) (:133–136); `ai` is honored **only** at
+`AI_SCRIPT_LEVEL` (= 4, GameScript.h:340) (:135).
+
+**AddAction(string) (Scriptable.cpp:371–375)** — `GenerateAction(actStr)` then
+the holder overload; JS logs seam failures (rule 12).
+
+Pinned in `packages/engine/test/movable-verify.test.js` (8 tests).

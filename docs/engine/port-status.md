@@ -65,9 +65,9 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 256     | 39.9% |
+| unchecked (transcribed, never checked) | 247     | 38.5% |
 | reviewed (code-review proven faithful) | 183     | 28.5% |
-| verified (headless unit test pins it)  | 203     | 31.6% |
+| verified (headless unit test pins it)  | 212     | 33.0% |
 | **total**                              | **642** | 100%  |
 
 **Realistic working parity — two separate gaps:**
@@ -76,8 +76,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 642 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **386 (60.1%) are proven** (183 code-review,
-   203 test-pinned); **256 (39.9%) are unverified** and may carry bugs.
+   "works". Only **395 (61.5%) are proven** (183 code-review,
+   212 test-pinned); **247 (38.5%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -104,7 +104,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ScriptLinks.js      | 1         | 0        | 8        |
 | core/Map.js                         | 6         | 1        | 1        |
 | core/PathFinder.js                  | 8         | 0        | 0        |
-| core/Scriptable/Movable.js          | 7         | 0        | 0        |
+| core/Scriptable/Movable.js          | 0         | 0        | 7        |
 | plugins/TLKImporter/TlkOverride.js  | 7         | 0        | 0        |
 | core/Scriptable/Container.js        | 6         | 0        | 0        |
 | core/Scriptable/Highlightable.js    | 6         | 0        | 0        |
@@ -118,7 +118,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/TraversabilityCache.js         | 3         | 0        | 0        |
 | core/GUI/GameControl.js             | 2         | 0        | 0        |
 | core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
-| core/Scriptable/Scriptable.js       | 2         | 0        | 0        |
+| core/Scriptable/Scriptable.js       | 0         | 0        | 2        |
 | core/Streams/DataStream.js          | 2         | 0        | 0        |
 | core/DisplayMessage.js              | 1         | 0        | 0        |
 | core/FogRenderer.js                 | 1         | 0        | 0        |
@@ -216,13 +216,13 @@ Named and numbered slots, scripted and travel autosaves, quicksave history, auth
 
 ### P1 · Verify the 86 unchecked mechanical ports, BG2-live first
 
-**Focus:** Remaining: the IWD-only IWDOpcodes markers last (IWD2/IWD effects; BG2 boot unaffected)
+**Focus:** Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216), Actor 11 (r1217), ActionLinks BitGlobal 4 (r1218), Projectile 12 (r1219), Inventory 4 (r1220), CharAnimations palette 3 (r1221), Scriptable+Movable walking core 9 + runAway…
 
 **Source:** [docs/engine/port-status.md (Verification status)](./port-status.md#verification-status-mechanical-ports)
 
 <details><summary>Full detail and 5 oracle cites</summary>
 
-DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers + PSF.SOUND2 bug (r1219), Inventory batch 4 markers + KillSlot FreeItem/refcount fixes (r1220), CharAnimations palette 3 markers (r1221). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: the IWD-only IWDOpcodes markers last (IWD2/IWD effects; BG2 boot unaffected). Review against upstream, add a headless test, flip the marker.
+Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216), Actor 11 (r1217), ActionLinks BitGlobal 4 (r1218), Projectile 12 (r1219), Inventory 4 (r1220), CharAnimations palette 3 (r1221), Scriptable+Movable walking core 9 + runAway shape migration (r1222). ~181 markers remain across Video(37), Interface(21), Door(12), VFS(11), TileProps(10), GameScript(10), GameData(9), PathFinder(8), TlkOverride(7), TileMap(6), Highlightable(6), Container(6), Map(6), SaveGameIterator(5), ScriptFlags(5), TraversabilityCache(3), InfoPoint(3), GSUtils(3), EffectQueue(3), DataStream(2), Scriptable(2), GameControl(2), VariableLinks(2), DialogLinks(2), misc singles incl. the IWD-only IWDOpcodes. Review against upstream, add a headless test, flip the marker.
 
 **Oracle cites:** `Triggers.cpp`, `Actor.cpp`, `Actions.cpp`, `Projectile.cpp`, `Inventory.cpp`
 

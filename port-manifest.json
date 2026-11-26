@@ -1472,7 +1472,7 @@
 			"id": "verify-unchecked-live",
 			"priority": "P1",
 			"title": "Verify the 86 unchecked mechanical ports, BG2-live first",
-			"detail": "DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers + PSF.SOUND2 bug (r1219), Inventory batch 4 markers + KillSlot FreeItem/refcount fixes (r1220), CharAnimations palette 3 markers (r1221). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: the IWD-only IWDOpcodes markers last (IWD2/IWD effects; BG2 boot unaffected). Review against upstream, add a headless test, flip the marker.",
+			"detail": "Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216), Actor 11 (r1217), ActionLinks BitGlobal 4 (r1218), Projectile 12 (r1219), Inventory 4 (r1220), CharAnimations palette 3 (r1221), Scriptable+Movable walking core 9 + runAway shape migration (r1222). ~181 markers remain across Video(37), Interface(21), Door(12), VFS(11), TileProps(10), GameScript(10), GameData(9), PathFinder(8), TlkOverride(7), TileMap(6), Highlightable(6), Container(6), Map(6), SaveGameIterator(5), ScriptFlags(5), TraversabilityCache(3), InfoPoint(3), GSUtils(3), EffectQueue(3), DataStream(2), Scriptable(2), GameControl(2), VariableLinks(2), DialogLinks(2), misc singles incl. the IWD-only IWDOpcodes. Review against upstream, add a headless test, flip the marker.",
 			"cites": [
 				"Triggers.cpp",
 				"Actor.cpp",
@@ -1481,7 +1481,7 @@
 				"Inventory.cpp"
 			],
 			"source": "docs/engine/port-status.md (Verification status)",
-			"notes": "r1221: charanimations-palette-verify.test.js pins 4; laws in specs/avatar-animation.md."
+			"notes": "r1222: movable-verify.test.js pins 8; laws in specs/movement-pathfinding.md."
 		},
 		{
 			"id": "interface-hub-slices",

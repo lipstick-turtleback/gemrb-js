@@ -2200,3 +2200,30 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   markers remain in the queue.
 - Gates: unit 3589/235/0; EE 3649/0; DATA 3763/0; biome+prettier+engine-purity
   0 errors; web build ok.
+
+## Round 1222 — Walking core verified (Movable + Scriptable); runAway call shape migrated (2026-11-26)
+
+- Queue census corrected: verify-unchecked-live holds ~190 markers across many
+  files (the earlier "IWDOpcodes last" note was wrong); ordering is now
+  boot-critical first. This round: Scriptable.js (2) + Movable.js (7) markers,
+  all reviewed faithful → flipped.
+- **Map.runAway migrated to the upstream call shape** (Map.cpp:2693:
+  `(RunAway, s, p, minDistance, this, extraFlags)`) — the legacy fifth-slot
+  flags shim in scheduleFindPath deleted (rule 13: stand-ins die when the
+  real shape lands).
+- Verified laws (specs/movement-pathfinding.md): SetStance death gate
+  (:51–57, TWITCH→TWITCH passes), invalid→AWAKE (:59–63), conjure casting-sound
+  release (:65–70), AttackMovements ladder (:74–83), armor-sound tail (:88–92);
+  SetOrientation slow-defer + per-call re-announce (:97–104); GetMostLikely-
+  Position halfway node +Point(8,6) (:38) via Path::GetNextStep currentStep+x
+  (PathFinder.h:109–117); cancel-before-file (:646–649); ScheduleFindPath flags
+  (PF_SIGHT|extra, ACTORS_ARE_BLOCKING WalkTo-only), GA_CAN_BUMP repath,
+  GA_ONLY_BUMPABLE self token; BumpBack passable/self-blocked un-bump, EA
+  GOODCUTOFF=30 gate, MAX_BUMP_BACK_TRIES=16 + (circleSize*32)² abandon →
+  ClearPath(true); SetScript dead-not-reset (:126–127), NONE inert unless
+  library (:133–136), ai only at AI_SCRIPT_LEVEL=4 (GameScript.h:340).
+- `movable-verify.test.js` (8 tests). Test law caught: SetOrientation re-announces
+  while slow (upstream compares NewOrientation vs Orientation, not vs the
+  previous request).
+- Gates: unit 3597/235/0; EE 3657/0; DATA 3771/0; biome+prettier+engine-purity
+  0 errors; web build ok.
