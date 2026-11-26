@@ -306,3 +306,29 @@ click paths drive:
   `selected` and `Select(0)`.
 - Unless `SELECT_QUIET`, fire `EF_SELECTION` (128) and re-run `Infravision`.
   `Select` takes an int (1/0), matching upstream `Selectable::Select(int)`.
+
+## 7. Touch-input law — one shared `EventMgr::TouchInputEnabled` static (round 1216)
+
+Pinned by `touch-static-parity.test.js`. GemRB keeps touch state as a **class
+static**, not per-instance (`GUI/EventMgr.cpp:47–49`: `DCDelay=250`,
+`DPDelay=250`, `TouchInputEnabled=false`); every reader consults the one value:
+
+- **Latch** — `Interface::Setup` sets it once, right after `InitVideo`:
+  `config.TouchInput < 0 ? VideoDriver->TouchInputEnabled() : config.TouchInput`
+  (`Interface.cpp:322`; `CoreSettings.TouchInput` defaults −1, `InterfaceConfig.h`).
+  The driver probe is the video boundary (`Video.h:144 TouchInputEnabled()`).
+  The JS port mirrors this as `setupInputStatics()` (`core/Interface.js`), called
+  by `boot.js` after the video driver is installed; the same call lands
+  `EventMgr.DCDelay`, `Control::ActionRepeatDelay` (`Control.cpp:22`) and
+  `GameControl::DebugFlags` (`GameControl.cpp:80`) from config (`Interface.cpp:323–325`).
+  Port addition (rule 12): with no driver headless the probe reads false — upstream
+  `Setup` throws in `InitVideo` before reaching this line.
+- **Dispatch filter** — `DispatchEvent` drops touch gestures while the static is
+  false (`EventMgr.cpp:176–178`); mouse/keyboard never gate on it. Finger bookkeeping
+  follows (`EventMgr.cpp:283–305`).
+- **Consumers** — `TextArea::SpanSelector` uses the static to widen hit spans
+  (`TextArea.cpp:52,92`); `Projectile::GetEllipseSize` multiplies the selection
+  circle by **1.4 on touch, else 1.1** (`Projectile.cpp:2186`); the `IsTouchGUI`
+  trigger is `return EventMgr::TouchInputEnabled` (`Triggers.cpp:4312–4315`).
+  No host may set a private touch flag — the engine owns the latch (rule 13);
+  hosts only supply the video driver's probe.

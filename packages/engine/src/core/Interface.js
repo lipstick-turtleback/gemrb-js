@@ -32,7 +32,8 @@ import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { SELECT_REPLACE } from "./Game.js"; // Game.h constant; runtime-only use (cycle-safe)
 import { Control, INVALID_VALUE } from "./GUI/Control.js";
-import { DF, ScreenFlags } from "./GUI/GameControl.js";
+import { EventMgr } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
+import { DF, GameControl, ScreenFlags } from "./GUI/GameControl.js";
 import { globalColorCycle } from "./GUI/GUIAnimation.js";
 import {
 	getGuiDictionary,
@@ -685,6 +686,25 @@ export function initVideo(seams = {}) {
 	if (!driver) throwException("No Video Driver Available."); // :1087–1089
 	if (driver.init?.() === GEM_ERROR) throwException("Cannot Initialize Video Driver."); // :1090–1092
 	setVideoDriver(driver); // the Video.js live binding (:1086)
+}
+
+/**
+ * Interface::Setup input statics (Interface.cpp:322–325), right after InitVideo:
+ * the touch probe (config.TouchInput < 0 asks the video driver; CoreSettings
+ * default −1, InterfaceConfig.h), the double-click/repeat delays and the GC
+ * debug flags land on the EventMgr/Control/GameControl class statics. A missing
+ * driver headless reads touch as false (port addition for the harness; upstream
+ * Setup throws before this line when no driver exists).
+ */
+export function setupInputStatics(config = getConfig()) {
+	EventMgr.TouchInputEnabled = Boolean(
+		(config?.TouchInput ?? -1) < 0
+			? (VideoDriver?.touchInputEnabled?.() ?? false)
+			: config.TouchInput,
+	); // :322
+	EventMgr.DCDelay = config?.DoubleClickDelay ?? 250; // :323 (InterfaceConfig.h default)
+	Control.ActionRepeatDelay = config?.ActionRepeatDelay ?? 250; // :324 (Control.cpp:22 default)
+	GameControl.DebugFlags = config?.DebugFlags ?? 0; // :325
 }
 
 /**

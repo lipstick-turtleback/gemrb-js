@@ -1472,7 +1472,7 @@
 			"id": "verify-unchecked-live",
 			"priority": "P1",
 			"title": "Verify the 86 unchecked mechanical ports, BG2-live first",
-			"detail": "86 methods are still transcribed-but-unchecked. Order by what BG2 runs: StatTriggerLinks (29: AnimState, AreaFlag, Frame, OnScreen, CalendarDay, Summoned, InMyGroup, Vacant, IsRotation, IsFacingObject, Delay, CheckAreaDiffLevel, …), Actor (3, incl. applyClabInternal/ApplyClabEntry now on the lazy clab path), ActionLinks (4, BitGlobal family), Projectile (3), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32) last. Review against upstream, add a headless test, flip the marker.",
+			"detail": "86 methods were transcribed-but-unchecked. StatTriggerLinks (29) is DONE (r1216): every handler reviewed line-by-line against Triggers.cpp and pinned headlessly (stat-trigger-links-verify + touch-static-parity); the touch-input law (EventMgr statics EventMgr.cpp:47–49, Interface::Setup latch Interface.cpp:322–325, Projectile multiplier Projectile.cpp:2186, IsTouchGUI Triggers.cpp:4312–4315, Reset Highlightable guard Triggers.cpp:4901) is wired and specs/interaction.md § 7 records it. Remaining, in BG2-live order: Actor (3, incl. applyClabInternal/ApplyClabEntry on the lazy clab path), ActionLinks (4, BitGlobal family), Projectile (2, EffectQueue copy + GameTime), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32) last. Review against upstream, add a headless test, flip the marker.",
 			"cites": [
 				"Triggers.cpp",
 				"Actor.cpp",
@@ -1480,7 +1480,8 @@
 				"Projectile.cpp",
 				"Inventory.cpp"
 			],
-			"source": "docs/engine/port-status.md (Verification status)"
+			"source": "docs/engine/port-status.md (Verification status)",
+			"notes": "r1216: all 29 StatTriggerLinks markers flipped to verified, unit-tested; Projectile getEllipseSize pinned (multiplier follows EventMgr.TouchInputEnabled)."
 		},
 		{
 			"id": "interface-hub-slices",

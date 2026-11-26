@@ -59,7 +59,7 @@ test("EventMgr: touch filtered when disabled; taps observe without consuming", (
 	mgr.dispatchEvent({ type: EventType.TouchDown, pos: { x: 0, y: 0 } });
 	assert.equal(forwarded.length, 0, "touch filtered");
 	assert.equal(mgr.dispatchEvent({ type: EventType.TouchDown, pos: { x: 0, y: 0 } }), false);
-	mgr.touchInputEnabled = true;
+	EventMgr.TouchInputEnabled = true; // the Interface::Setup latch (Interface.cpp:322)
 	const seen = [];
 	mgr.registerEventMonitor((e) => {
 		order.push("tap");
@@ -77,6 +77,7 @@ test("EventMgr: touch filtered when disabled; taps observe without consuming", (
 	mgr.dispatchEvent(EventMgr.createKeyEvent(65, true));
 	mgr.dispatchEvent(EventMgr.createMouseBtnEvent({ x: 1, y: 1 }, 0, false));
 	assert.equal(keys, 1, "the mask filters tap delivery");
+	EventMgr.TouchInputEnabled = false; // restore the EventMgr.cpp:49 default
 });
 
 test("EventMgr: RegisterHotKeyCallback refuses keys below 0x20 (EventMgr.cpp:328–354)", () => {
@@ -139,7 +140,7 @@ test("EventMgr: MouseDown/FingerDown statics track the live buttons (EventMgr.cp
 	mgr.dispatchEvent(EventMgr.createMouseBtnEvent({ x: 0, y: 0 }, 4, false));
 	assert.equal(mouseDown(), false, "release clears the flag (buttonStates 0)");
 
-	mgr.touchInputEnabled = true;
+	EventMgr.TouchInputEnabled = true; // the Interface::Setup latch (Interface.cpp:322)
 	mgr.dispatchEvent({ type: EventType.TouchDown, pos: { x: 0, y: 0 }, fingers: [{ id: 7 }] });
 	assert.equal(fingerDown(), true);
 	mgr.dispatchEvent({ type: EventType.TouchUp, pos: { x: 0, y: 0 }, fingers: [{ id: 7 }] });
@@ -152,6 +153,7 @@ test("EventMgr: MouseDown/FingerDown statics track the live buttons (EventMgr.cp
 	assert.equal(fingerDown(), true);
 	mgr.dispatchEvent({ type: EventType.TouchGesture, pos: { x: 0, y: 0 }, fingers: [] });
 	assert.equal(fingerDown(), false, "a gesture replaces the finger set");
+	EventMgr.TouchInputEnabled = false; // restore the EventMgr.cpp:49 default
 });
 
 test("EventMgr: presses capture the mouse, non-screen events stop text input (EventMgr.cpp:243–310)", async () => {

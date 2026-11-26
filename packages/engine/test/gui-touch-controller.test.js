@@ -314,7 +314,7 @@ test("controller buttons act at MousePos and release to the tracking view", () =
 test("a whole tap routed through EventMgr and WindowManager clicks the control", () => {
 	const manager = new WindowManager();
 	const events = new EventMgr({ windowManager: manager });
-	events.touchInputEnabled = true;
+	EventMgr.TouchInputEnabled = true; // the Interface::Setup latch (Interface.cpp:322)
 	const win = manager.createWindow(1, new Region(100, 50, 200, 150));
 	const ctrl = new Control(new Region(20, 30, 60, 40));
 	const calls = [];
@@ -340,4 +340,5 @@ test("a whole tap routed through EventMgr and WindowManager clicks the control",
 	assert.equal(manager.trackingWin, null);
 	assert.equal(win.trackingView, null);
 	assert.deepEqual(calls, ["click"]);
+	EventMgr.TouchInputEnabled = false; // restore the EventMgr.cpp:49 default
 });

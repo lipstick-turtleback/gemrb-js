@@ -2034,3 +2034,43 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
 - The new resource-only CHU preview renders arbitrary controls with fixture
   data without area scripts or campaign objects. The DLG inspector can follow
   state transitions without executing BCS.
+
+## Round 1216 — touch-input law lands; the 29 unchecked StatTriggerLinks verified (2026-11-26)
+
+- `EventMgr` mirrors GemRB's class statics (`EventMgr.cpp:47–49`: DCDelay/DPDelay/
+  TouchInputEnabled); instance reads delegate, so TextArea (`TextArea.cpp:52,92`)
+  and `DispatchEvent`'s touch filter (`EventMgr.cpp:176–178`) consult one shared
+  value, like C++ static member access. Law recorded in
+  `docs/engine/specs/interaction.md` § 7.
+- `Interface::Setup`'s latch is ported as `setupInputStatics` (`Interface.cpp:322–325`),
+  called by boot right after the video driver is installed: `TouchInput < 0` probes the
+  driver (`Video.h:144`), explicit config wins; double-click/repeat delays and GC debug
+  flags land on the `Control`/`GameControl` statics. Headless-without-driver reads false
+  (marked port addition — upstream Setup throws in InitVideo first).
+- `Projectile::GetEllipseSize` multiplier now follows the static (1.4 touch / 1.1,
+  `Projectile.cpp:2186`); the "host input seam → permanent 1.1" stand-in is deleted
+  (rule 13). Exported for the headless pin.
+- `IsTouchGUI` trigger reads `EventMgr::TouchInputEnabled` (`Triggers.cpp:4312–4315`)
+  instead of the hard-wired false; `Reset` requires a Highlightable trap
+  (`Scriptable::As<Highlightable>`, `Triggers.cpp:4901`).
+- All 29 unchecked `StatTriggerLinks` handlers reviewed line-by-line against
+  `Triggers.cpp` and pinned headlessly: AnimState, AreaFlag, Frame, OnScreen,
+  CalendarDay/GT/LT (+ the `CalanderDay` typo trio, `GameScript.cpp:84–88`), Summoned,
+  Reset, InMyGroup, Vacant, IsRotation, IsFacingObject, IsExtendedNight, IsWeather,
+  IsCreatureHiddenInShadows, IsPathCriticalObject (`MC_PLOT_CRITICAL=0x2000`,
+  `ie_stats.py:51`), InCutSceneMode, CheckAreaDiffLevel, NightmareModeOn (+ the
+  `IsHeartOfFuryModeOn` alias, `GameScript.cpp:252`), Delay, RandomStatCheck
+  (delta.ids DM_LOWER/RAISE/SET + the unknown-mode ERROR log), Unusable
+  (`HCStrings::count` sentinel, `FreeItem(resref,true)`), SystemVariable_Trigger
+  (SYSV__), UsedExit (area ResRef case-insensitive, exit `ieVariable`
+  case-sensitive — `Actor.h:493–494`), INI (function-local static stream cache,
+  `Triggers.cpp:4769`), IsForcedRandomEncounterActive, StuffGlobalRandom, the
+  `reserved`/`reserved1–3` nullptr registrations as false no-ops, OnIsland
+  (`GetPolygon2DA`, `GSUtils.cpp:2157–2188`), IsSpellTargetValid (MSO__ limbs,
+  `GameScript.h:44–49`) and PCInStore. Pinned deviations: `Frame` null object → 0
+  (upstream's "to avoid a crash" branch), `AreaFlag`/`IsExtendedNight` null map → 1.
+- New pins: `stat-trigger-links-verify.test.js` (32 tests), `touch-static-parity.test.js`
+  (5 tests); `gui-eventmgr`/`gui-touch-controller` re-pinned to write the static where
+  Setup writes it.
+- Gates: unit 3547 passed/235 skipped; GRB_TEST_EE 3607; GRB_TEST_DATA 3721;
+  biome + prettier + engine-purity 0 errors; web bundle builds.

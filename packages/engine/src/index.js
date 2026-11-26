@@ -467,6 +467,7 @@ export {
 	setSpellCore,
 	setTooltipBackground,
 	setTooltipFontResRef,
+	setupInputStatics,
 	setupLoadGame,
 	setWindowManager,
 	setWorldMap,

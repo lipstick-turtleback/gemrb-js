@@ -196,11 +196,25 @@ export function keyEventFromController(ce) {
 
 /** EventMgr (EventMgr.cpp) — distributes input events to GUI windows. */
 export class EventMgr {
+	// EventMgr.cpp:47–49 — GemRB keeps these as class statics (one shared input
+	// state for the process); Interface::Setup writes them (Interface.cpp:322–323),
+	// and Projectile/Triggers/TextArea read them. Instance reads delegate here.
+	static TouchInputEnabled = false; // EventMgr.cpp:49
+	static DCDelay = 250; // EventMgr.cpp:47
+	static DPDelay = 250; // EventMgr.cpp:48
+
+	get touchInputEnabled() {
+		return EventMgr.TouchInputEnabled;
+	}
+	get DCDelay() {
+		return EventMgr.DCDelay;
+	}
+	get DPDelay() {
+		return EventMgr.DPDelay;
+	}
+
 	constructor(services = {}) {
 		this.services = services;
-		this.touchInputEnabled = false;
-		this.DPDelay = 250; // EventMgr.cpp:48
-		this.DCDelay = 250; // EventMgr.cpp:47
 		this.hotKeys = new Map(); // (mod<<16)|key -> [callbacks]
 		this.monitors = new Map(); // id -> {mask, cb}
 		this.nextMonitorId = 1;

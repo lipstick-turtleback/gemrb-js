@@ -166,6 +166,7 @@ import {
 	setTimerClock,
 	setTooltipBackground,
 	setTooltipFontResRef,
+	setupInputStatics,
 	setupLoadGame,
 	setWorldMap,
 	setWorldMapNames,
@@ -1409,6 +1410,9 @@ export async function bootEngine({
 	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
 	}
+	// Interface.cpp:322–325 (Setup, after InitVideo): touch-input probe into the
+	// EventMgr static, double-click/repeat delays, and GC debug flags.
+	setupInputStatics(config);
 	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
 	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---

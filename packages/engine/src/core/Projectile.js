@@ -29,6 +29,7 @@ import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./C
 import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { angleFromPoints } from "./Geometry.js";
+import { EventMgr } from "./GUI/EventMgr.js"; // Projectile.cpp:2186 — TouchInputEnabled static
 import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { createLight } from "./Light.js";
@@ -144,14 +145,15 @@ function getEllipseOffset(ellipse) {
 
 /**
  * GetEllipseSize (Projectile.cpp:2180–2191) — selection-circle ellipse from the
- * avatar circle size (lifted from the EEs). The touch-input multiplier is a host
- * input seam (EventMgr::TouchInputEnabled); headless it is false → 1.1.
- * Unverified, mechanically translated.
+ * avatar circle size (lifted from the EEs). The touch-input multiplier reads the
+ * EventMgr::TouchInputEnabled static (Projectile.cpp:2186), latched by
+ * Interface::Setup (Interface.cpp:322). Exported for the headless pin.
+ * — verified, unit-tested.
  */
-function getEllipseSize(circleSize) {
+export function getEllipseSize(circleSize) {
 	let w = 2 * Math.max(1, (circleSize - 1) * 8);
 	let h = Math.trunc(w * 0.6); // NOTE: not quite 12/16!
-	const multiplier = 1.1;
+	const multiplier = EventMgr.TouchInputEnabled ? 1.4 : 1.1; // Projectile.cpp:2186
 	w = Math.trunc(w * multiplier);
 	h = Math.trunc(h * multiplier);
 	return { w, h };
