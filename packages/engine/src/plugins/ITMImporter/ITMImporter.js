@@ -10,8 +10,7 @@
 //
 // The byte-level decode lives in @grb/core parseItm (the sim-consumed ITM subset); this
 // module maps that parsed record onto the faithful engine Item/ITMExtHeader classes,
-// mirroring ITMImporter.cpp's GetItem/GetExtHeader field order. Unverified, mechanically
-// translated. Fields parseItm does not read (usability bitmask, minimum abilities, lore,
+// mirroring ITMImporter.cpp's GetItem/GetExtHeader field order. Unverified, mechanically translated. Fields parseItm does not read (usability bitmask, minimum abilities, lore,
 // description icon) keep their Item defaults until the full header decode is wired.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";

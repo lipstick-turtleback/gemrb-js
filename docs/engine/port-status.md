@@ -65,34 +65,34 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 266     | 43.5% |
-| reviewed (code-review proven faithful) | 183     | 30.0% |
-| verified (headless unit test pins it)  | 162     | 26.5% |
-| **total**                              | **611** | 100%  |
+| unchecked (transcribed, never checked) | 278     | 43.7% |
+| reviewed (code-review proven faithful) | 183     | 28.8% |
+| verified (headless unit test pins it)  | 175     | 27.5% |
+| **total**                              | **636** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~93.4% LOC; the "Remaining
    (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 611 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **345 (56.5%) are proven** (183 code-review,
-   162 test-pinned); **266 (43.5%) are unverified** and may carry bugs.
+2. **Verification:** the 636 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **358 (56.3%) are proven** (183 code-review,
+   175 test-pinned); **278 (43.7%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (42 files)</summary>
+<summary>Per-file marker counts (43 files)</summary>
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
-| core/GameScript/StatTriggerLinks.js | 0         | 0        | 125      |
-| core/Scriptable/Actor.js            | 11        | 99       | 2        |
+| core/GameScript/StatTriggerLinks.js | 3         | 0        | 125      |
+| core/Scriptable/Actor.js            | 1         | 99       | 14       |
 | core/GameScript/ActionLinks.js      | 4         | 73       | 1        |
+| plugins/IWDOpcodes/IWDOpcodes.js    | 54        | 0        | 0        |
 | core/Video/Video.js                 | 37        | 0        | 0        |
-| plugins/IWDOpcodes/IWDOpcodes.js    | 36        | 0        | 0        |
 | core/Interface.js                   | 21        | 0        | 0        |
-| core/GameScript/GSUtils.js          | 3         | 0        | 13       |
+| core/GameScript/GSUtils.js          | 3         | 0        | 14       |
 | core/GameData.js                    | 9         | 0        | 6        |
 | core/GameScript/DialogLinks.js      | 2         | 0        | 12       |
 | core/Projectile.js                  | 11        | 0        | 1        |
@@ -128,6 +128,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | plugins/AREImporter/AREImporter.js  | 1         | 0        | 0        |
 | plugins/CREImporter/CREImporter.js  | 1         | 0        | 0        |
 | plugins/FXOpcodes/handlers.js       | 1         | 0        | 0        |
+| plugins/ITMImporter/ITMImporter.js  | 1         | 0        | 0        |
 
 </details>
 
@@ -215,13 +216,13 @@ Named and numbered slots, scripted and travel autosaves, quicksave history, auth
 
 ### P1 · Verify the 86 unchecked mechanical ports, BG2-live first
 
-**Focus:** 86 methods were transcribed-but-unchecked. StatTriggerLinks (29) is DONE (r1216): every handler reviewed line-by-line against Triggers.cpp and pinned headlessly (stat-trigger-links-verify + touch-static-parity); the touch-input law…
+**Focus:** 86 methods were transcribed-but-unchecked. DONE so far: StatTriggerLinks 29 (r1216) + Actor markers all flipped (r1217: 11 comment markers incl. the clab trio, WeaponSlotMatchesHand, ApplyCriticalEffect; two real bugs fixed — multiset…
 
 **Source:** [docs/engine/port-status.md (Verification status)](./port-status.md#verification-status-mechanical-ports)
 
 <details><summary>Full detail and 5 oracle cites</summary>
 
-86 methods were transcribed-but-unchecked. StatTriggerLinks (29) is DONE (r1216): every handler reviewed line-by-line against Triggers.cpp and pinned headlessly (stat-trigger-links-verify + touch-static-parity); the touch-input law (EventMgr statics EventMgr.cpp:47–49, Interface::Setup latch Interface.cpp:322–325, Projectile multiplier Projectile.cpp:2186, IsTouchGUI Triggers.cpp:4312–4315, Reset Highlightable guard Triggers.cpp:4901) is wired and specs/interaction.md § 7 records it. Remaining, in BG2-live order: Actor (3, incl. applyClabInternal/ApplyClabEntry on the lazy clab path), ActionLinks (4, BitGlobal family), Projectile (2, EffectQueue copy + GameTime), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32) last. Review against upstream, add a headless test, flip the marker.
+86 methods were transcribed-but-unchecked. DONE so far: StatTriggerLinks 29 (r1216) + Actor markers all flipped (r1217: 11 comment markers incl. the clab trio, WeaponSlotMatchesHand, ApplyCriticalEffect; two real bugs fixed — multiset upper-bound insert in AddVVCell, missing anims CheckColorMod in ResetStats; RollSaves reads miscrules SAVING_THROW_DICE_SIDES as the upstream static). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber sizing projectileImmunity, Actor.cpp:284–285). Remaining, in BG2-live order: ActionLinks (4, BitGlobal family), Projectile (2, EffectQueue copy + GameTime), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker. NB r1217: verify-status now counts wrapped markers — engine-wide total 611→636.
 
 **Oracle cites:** `Triggers.cpp`, `Actor.cpp`, `Actions.cpp`, `Projectile.cpp`, `Inventory.cpp`
 

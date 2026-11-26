@@ -2074,3 +2074,38 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   Setup writes it.
 - Gates: unit 3547 passed/235 skipped; GRB_TEST_EE 3607; GRB_TEST_DATA 3721;
   biome + prettier + engine-purity 0 errors; web bundle builds.
+
+## Round 1217 — Actor verification batch; two real bugs fixed (2026-11-26)
+
+- All 8 unchecked `Actor.js` markers reviewed against the oracle and pinned by
+  `actor-verify.test.js` (9 tests): VVCSort/AddVVCell, RollSaves, ResetStats,
+  IsRunning, IsWarrior, GetDefaultName, dump.
+- **Bug: AddVVCell insert position.** The JS binary search computed the LOWER
+  bound; `std::multiset::insert` lands at the UPPER bound — equal-YOffset VVCs
+  must append after the existing equal run (call order preserved). Fixed
+  (Actor.cpp:9287); `getVVCCells` multimap range matches call order too.
+- **Bug: Actor ctor never pre-rolled saves.** `Scriptable.cpp:52` arms new
+  `ST_ACTOR`s with `IF_VISIBLE | IF_USEDSAVE`, so `Actor::Actor()`'s
+  `RollSaves` (Actor.cpp:287) rolls five real dice at construction. The port's
+  ctor already mirrored this (`Scriptable.js:319`); `specs/saving-throws.md`
+  said the ctor primed zeros — corrected.
+- **RollSaves dice sides now read miscrules.2da** (`SAVING_THROW_DICE_SIDES`,
+  Actor.cpp:3235 function-local static mirrored as a module static). Marked
+  port addition: missing/zero row falls back to 20 instead of upstream's
+  `RAND(1,0)` assert-abort, so synthetic headless actors stay constructible.
+- **ResetStats was missing `anims->CheckColorMod()`** (Actor.cpp:2671–2673) —
+  expired color mods survived effect refreshes. Added before `ClearBonus` in
+  upstream order.
+- `dump` deviation noted in code: debug-text format keeps every field but drops
+  fmt width padding (no behavioral consumer beyond GameControl ActorDump.Stats).
+- Clab trio reviewed + pinned too: `ApplyClab_internal` (diff-clamped remove
+  pass), `ApplyClabEntry` (AP_/GA_/FA_/FS_/RA_ prefix dispatch; RA_ numeric
+  remove mirrors upstream's atoi), `WeaponSlotMatchesHand` (exported for the
+  pin), `ApplyCriticalEffect` (eligibility gates + crit spell cast).
+- **Ledger blind spot fixed:** line-wrapped marker text ("Unverified,
+  mechanically\n * translated.") escaped the tier regex in
+  `scripts/verify-status.mjs` — counting is now wrap-tolerant and the wrapped
+  comments were unwrapped (Actor, IWDOpcodes, ITMImporter). Engine-wide marker
+  total rises 611 → 636; unchecked now counts ~20 previously-hidden ones.
+- Gates: unit 3559/235/0; EE 3619; DATA 3733; biome+prettier+engine-purity 0
+  errors; web build ok.

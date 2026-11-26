@@ -87,10 +87,15 @@ carries both for EE data anyway.
 `Actor::RollSaves` (`Actor.cpp:3233–3243`) fills
 `lastSave.savingThrow[0..4]` with five fresh `RAND(1,20)` — but **only if
 `InternalFlags & IF_USEDSAVE`** is set, then clears the flag. The array is
-declared with `{ 0 }` default (`Actor.h:302`), primed once by a
-`RollSaves` call from `Actor::Actor()` (`:285`) — a fresh Actor's first
-`GetSavingThrow` without a pass uses those zeros… and any application that
-has saves _did_ call `RollSaves` first, so real streams always match.
+declared with `{ 0 }` default (`Actor.h:302`), but a fresh actor is primed
+with **real dice**: the `Scriptable` ctor gives `ST_ACTOR`
+`IF_VISIBLE | IF_USEDSAVE` (`Scriptable.cpp:52`), so the `RollSaves` call from
+`Actor::Actor()` (`:287`) rolls five fresh throws at construction and clears
+the flag. A fresh Actor's first `GetSavingThrow` therefore consumes
+construction-time dice, not zeros — and any application that has saves arms
+`IF_USEDSAVE` on each pass, re-rolling on the next. (Corrected r1217: the
+earlier wording said the ctor primed zeros — it cannot, the flag is armed by
+the base-class ctor.)
 
 `Actor::GetSavingThrow` (`:3277–3312`), in strict order:
 

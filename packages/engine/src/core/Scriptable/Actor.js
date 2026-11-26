@@ -138,7 +138,11 @@ export const CFGCache = {
 
 let projectileCountWarningShown = false;
 
-/** VVCSort (Actor.cpp:9246–9249) — unverified, mechanically translated. */
+/** RollSaves' function-local static (Actor.cpp:3235) — cached once per process. */
+let savingThrowDiceSides;
+
+/** VVCSort (Actor.cpp:9246–9249) — depth order for the VVC multiset.
+ * — verified, unit-tested. */
 export function vvcSort(lhs, rhs) {
 	return lhs.YOffset < rhs.YOffset;
 }
@@ -737,8 +741,9 @@ const WEAPON_FINESSE = 256;
 /**
  * ApplyClabEntry (Actor.cpp:531–584) — apply/remove one clab cell: AP_ applies a
  * spell (or removes its effects), GA_ grants/removes a spell, FA_/FS_ are IWD2
- * innate/song name strrefs, RA_ removes an ability by id. Unverified, mechanically
- * translated.
+ * innate/song name strrefs, RA_ removes an ability by id (the port's
+ * removeSpellById mirrors upstream's numeric RemoveSpell call).
+ * — verified, unit-tested.
  */
 function applyClabEntry(actor, res, remove) {
 	const getClabSpellType = (spellRef) => {
@@ -800,7 +805,7 @@ function applyClabEntry(actor, res, remove) {
  * ApplyClab_internal (Actor.cpp:586–604) — iterate the clab table's level columns
  * up to maxLevel (minus diff when removing, so unattained levels' non-sticky
  * permanent effects aren't stripped) and apply/remove each non-star cell.
- * Unverified, mechanically translated.
+ * — verified, unit-tested.
  */
 function applyClabInternal(actor, clab, level, remove, diff) {
 	const table = actor.services.gameData?.loadTable?.(clab);
@@ -820,9 +825,10 @@ function applyClabInternal(actor, clab, level, remove, diff) {
 /**
  * WeaponSlotMatchesHand (Actor.cpp:9537–9550) — does an effect's weapon-slot filter
  * match the hitting hand: 0 = current weapon (by SourceRef), 1 = main hand,
- * 2 = off-hand, 3 = all weapons. Unverified, mechanically translated.
+ * 2 = off-hand, 3 = all weapons. Exported for the headless pin.
+ * — verified, unit-tested.
  */
-function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
+export function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
 	if (slot === 0 && fx.SourceRef === wi.item?.Name) return true; // current weapon
 	if (slot === 1 && !leftOrRight) return true; // main hand weapon (or its ammo)
 	if (slot === 2 && leftOrRight) return true; // off-hand weapon
@@ -834,8 +840,7 @@ function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
  * AdjustEnchantment (Actor.cpp:9552–9615) — the weapon's effective enchantment
  * against a target: EnchantmentVsCreatureType overrides it for matching creatures,
  * then EnchantmentBonus adds to it for matching weapon flags (magical/silver/
- * two-handed/cursed/cold-iron and their negations). Unverified, mechanically
- * translated.
+ * two-handed/cursed/cold-iron and their negations). Unverified, mechanically translated.
  */
 function adjustEnchantment(wielder, target, wi) {
 	let enchantment = wi.enchantment;
@@ -957,8 +962,8 @@ export class Actor extends Movable {
 	 * ApplyCriticalEffect (Actor.cpp:7336–7352) — on a critical hit/miss, cast the
 	 * wielder's CastSpellOnCriticalHit / CastSpellOnCriticalMiss spell at the target
 	 * if the weapon qualifies (IsCriticalEffectEligible). Called from the attack-roll
-	 * resolution (Actor.cpp:7618/7660); the sim currently delegates that to its own
-	 * combat seam. Unverified, mechanically translated.
+	 * resolution (Actor.cpp:7618/7660; port: performAttack limbs).
+	 * — verified, unit-tested.
 	 */
 	static applyCriticalEffect(actor, target, wi, hit) {
 		const ref = hit
@@ -2412,14 +2417,22 @@ export class Actor extends Movable {
 		return this.BaseStats[StatIndex] - oldmod;
 	}
 
-	/** RollSaves (Actor.cpp:3233–3242) — pre-roll d(saveDiceSides) per save type. */
-	/** RollSaves (Actor.cpp:290–300) — unverified, mechanically translated. */
+	/**
+	 * RollSaves (Actor.cpp:3233–3242) — when IF_USEDSAVE is set, re-roll one
+	 * d(SAVING_THROW_DICE_SIDES) per save type and clear the flag. The dice sides
+	 * are a function-local static upstream (`Actor.cpp:3235`, cached once per
+	 * process from miscrules.2da); the port mirrors that with a module static.
+	 * Marked port addition: a missing/zero row falls back to 20 (BG2's row)
+	 * instead of upstream's `RAND(1,0)` assert-abort, so synthetic headless
+	 * actors without the table stay constructible.
+	 * — verified, unit-tested.
+	 */
 	rollSaves() {
-		const { rand = RAND, saveDiceSides } = this.svc();
-		const sides = saveDiceSides ?? 20;
+		const { rand = RAND } = this.svc();
+		savingThrowDiceSides ??= this.services.gameData?.getMiscRule?.("SAVING_THROW_DICE_SIDES") || 20; // Actor.cpp:3235
 		if (this.InternalFlags & IF.USEDSAVE) {
 			for (let i = 0; i < this.lastSave.savingThrow.length; i++) {
-				this.lastSave.savingThrow[i] = rand(1, sides);
+				this.lastSave.savingThrow[i] = rand(1, savingThrowDiceSides);
 			}
 			this.InternalFlags &= ~IF.USEDSAVE;
 		}
@@ -2568,12 +2581,12 @@ export class Actor extends Movable {
 		return this.services.getRangerLevel?.(this) ?? this.getClassLevel(9);
 	}
 
-	/** IsRunning (Actor.h:789) — unverified, mechanically translated. */
+	/** IsRunning (Actor.h:789) — verified, unit-tested. */
 	isRunning() {
 		return Boolean(this.InternalFlags & IF.RUNFLAGS);
 	}
 
-	/** IsWarrior (Actor.h:1024) — unverified, mechanically translated. */
+	/** IsWarrior (Actor.h:1024) — verified, unit-tested. */
 	isWarrior() {
 		return Boolean(
 			this.getFighterLevel() ||
@@ -2720,8 +2733,12 @@ export class Actor extends Movable {
 		if (this.blocksSearchMap()) map.blockSearchMapFor?.(this);
 	}
 
-	/** ResetStats (Actor.cpp:2669–2700) — unverified, mechanically translated. */
+	/** ResetStats (Actor.cpp:2669–2700) — clears effect scratch (color mods, bonus
+	 * spells, bard song, VVC immunity, portrait states, spell states, AC/ToHit),
+	 * snapshots PrevStats and copies BaseStats back into Modified.
+	 * — verified, unit-tested. */
 	resetStats(init = false) {
+		this.anims?.checkColorMod?.(); // Actor.cpp:2671–2673
 		this.spellbook?.clearBonus();
 		this.BardSong = "";
 		this.projectileImmunity.length = 0;
@@ -3881,14 +3898,18 @@ export class Actor extends Movable {
 	getLongName() {
 		return this.LongName || this.services.getString?.(this.LongStrRef) || this.getScriptName();
 	}
-	/** GetDefaultName (Actor.h:687–690) — unverified, mechanically translated. */
+	/** GetDefaultName (Actor.h:687–690) — verified, unit-tested. */
 	getDefaultName() {
 		return this.TalkCount ? this.getLongName() : this.getShortName();
 	}
 	hasMovementInProgress() {
 		return super.hasMovementInProgress();
 	}
-	/** dump (Actor.cpp:5004–5069) — unverified, mechanically translated. */
+	/** dump (Actor.cpp:5004–5069) — debug dump logged at DEBUG and returned.
+	 * Marked port addition: the format keeps every field but drops fmt's width
+	 * padding (debug text only, no behavioral consumer beyond GameControl's
+	 * ActorDump.Stats). `print=false` suppresses the log for capture.
+	 * — verified, unit-tested. */
 	dump(print = true) {
 		const hex = (value) => `0x${(value >>> 0).toString(16)}`;
 		const lines = [
@@ -4023,21 +4044,22 @@ export class Actor extends Movable {
 		this.setBase(xpStat, e);
 	}
 
-	/** AddVVCell (Actor.cpp:9280–9294) — unverified, mechanically translated. */
+	/** AddVVCell (Actor.cpp:9280–9294) — verified, unit-tested. */
 	addVVCell(vvc) {
 		vvc.setPos?.(this.Pos);
 		this.vfxDict ??= new Map();
 		const key = vvc.ResName ?? "";
 		if (!this.vfxDict.has(key)) this.vfxDict.set(key, []);
 		this.vfxDict.get(key).push(vvc);
-		// std::multiset::insert: upper bound preserves insertion order among equal keys.
+		// std::multiset::insert lands at the UPPER bound: equal keys are appended
+		// after the existing equal run (insertion order preserved among ties).
 		this.vfxQueue ??= [];
 		let lo = 0;
 		let hi = this.vfxQueue.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >>> 1;
-			if (vvcSort(this.vfxQueue[mid], vvc)) lo = mid + 1;
-			else hi = mid;
+			if (vvcSort(vvc, this.vfxQueue[mid])) hi = mid;
+			else lo = mid + 1;
 		}
 		this.vfxQueue.splice(lo, 0, vvc);
 	}

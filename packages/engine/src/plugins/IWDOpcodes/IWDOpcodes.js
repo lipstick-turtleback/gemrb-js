@@ -1296,8 +1296,7 @@ function fx_heroic_inspiration(_owner, target, fx, ctx) {
 }
 
 /** fx_blink (IWDOpcodes.cpp:433) — pulsating translucence (like invisibility),
- * mage spell failure + etherealness, blink/emptybody icon. Unverified, mechanically
- * translated. */
+ * mage spell failure + etherealness, blink/emptybody icon. Unverified, mechanically translated. */
 function fx_blink(_owner, target, fx) {
 	if (target.setSpellState(OpcodeParams.SS_BLINK)) return FX_RESULT.APPLIED;
 	// pulsating translucence (like with invisibility)
@@ -1761,8 +1760,7 @@ function fx_persistent_use_effect_list(owner, target, fx, ctx) {
 }
 
 /** fx_summon_creature2 (IWDOpcodes.cpp) — summon Parameter1 copies of the resource
- * creature, alignment mode from Parameter2 (3 = at source). Unverified, mechanically
- * translated. */
+ * creature, alignment mode from Parameter2 (3 = at source). Unverified, mechanically translated. */
 function fx_summon_creature2(owner, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
@@ -1800,8 +1798,7 @@ function fx_restoration(_owner, target, _fx, ctx) {
 }
 
 /** fx_barbarian_rage (IWDOpcodes.cpp) — IWD2 Barbarian Rage: tireless at level 20,
- * otherwise apply the FATIGUE malus spell just before expiry. Unverified, mechanically
- * translated. */
+ * otherwise apply the FATIGUE malus spell just before expiry. Unverified, mechanically translated. */
 function fx_barbarian_rage(_owner, target, fx, ctx) {
 	// tireless rage (no fatigue)
 	if ((target.getBarbarianLevel?.() ?? 0) >= 20) return FX_RESULT.NOT_APPLIED;
@@ -1862,8 +1859,7 @@ function fx_vitriolic_sphere(owner, target, fx, ctx) {
 }
 
 /** fx_shroud_of_flame (IWDOpcodes.cpp) — IWD2/HOW Shroud of Flame: color mod, then
- * periodic fire damage to the target and nearby actors. Unverified, mechanically
- * translated. */
+ * periodic fire damage to the target and nearby actors. Unverified, mechanically translated. */
 function fx_shroud_of_flame(_owner, target, fx, ctx) {
 	// if the target is dead, this effect ceases to exist
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
@@ -1906,8 +1902,7 @@ function fx_shroud_of_flame(_owner, target, fx, ctx) {
 }
 
 /** fx_shroud_of_flame2 (IWDOpcodes.cpp) — IWD2 Shroud of Flame (spell-state variant):
- * color mod, then periodic effsof1/effsof2 spell casts. Unverified, mechanically
- * translated. */
+ * color mod, then periodic effsof1/effsof2 spell casts. Unverified, mechanically translated. */
 function fx_shroud_of_flame2(_owner, target, fx, ctx) {
 	// if the target is dead, this effect ceases to exist
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
@@ -1962,8 +1957,7 @@ function fx_rod_of_smithing(owner, target, fx, ctx) {
 }
 
 /** fx_mace_of_disruption (IWDOpcodes.cpp) — IWD2 Mace of Disruption: race/level-based
- * chance to destroy undead / outer-planar creatures. Unverified, mechanically
- * translated. */
+ * chance to destroy undead / outer-planar creatures. Unverified, mechanically translated. */
 function fx_mace_of_disruption(owner, target, fx, ctx) {
 	const race = target.getStat(IE.IE_RACE);
 	// golem / outer planar gets hit
@@ -2149,8 +2143,7 @@ function fx_day_blindness(owner, target, fx, ctx) {
 }
 
 /** fx_soul_eater (IWDOpcodes.cpp) — IWD2 Soul Eater: soul damage; on a kill summon a
- * souleatr and grant the caster +1 str/dex/con for a turn. Unverified, mechanically
- * translated. */
+ * souleatr and grant the caster +1 str/dex/con for a turn. Unverified, mechanically translated. */
 function fx_soul_eater(owner, target, fx, ctx) {
 	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SPIRIT) {
 		target.fxqueue.removeAllEffects("EyeOfTheSpirit");
@@ -2261,8 +2254,7 @@ function fx_effects_on_struck(owner, target, fx, ctx) {
 }
 
 /** fx_animal_rage (IWDOpcodes.cpp) — IWD2 Animal Rage: spell-state mode, or the
- * berserk check + attack the first enemy in sight. Unverified, mechanically
- * translated. */
+ * berserk check + attack the first enemy in sight. Unverified, mechanically translated. */
 function fx_animal_rage(_owner, target, fx, ctx) {
 	// param2==1 sets only the spell state
 	if (fx.Parameter2) {

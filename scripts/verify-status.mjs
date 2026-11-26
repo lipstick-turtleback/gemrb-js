@@ -27,9 +27,13 @@ let unchecked = 0,
 const perFile = [];
 for (const f of files) {
 	const txt = readFileSync(f, "utf8");
-	const u = (txt.match(/unverified, mechanically translated/gi) || []).length;
-	const r = (txt.match(/reviewed against upstream/g) || []).length;
-	const v = (txt.match(/verified, unit-tested/g) || []).length;
+	// Tolerant of word-wrapping across comment lines (r1217: wrapped markers
+	// like "Unverified, mechanically\n * translated." escaped the tiers).
+	const sep = "\\s+(?:[*/]+\\s+)?";
+	const u = (txt.match(new RegExp(`unverified,${sep}mechanically${sep}translated`, "gi")) || [])
+		.length;
+	const r = (txt.match(new RegExp(`reviewed${sep}against${sep}upstream`, "g")) || []).length;
+	const v = (txt.match(new RegExp(`verified,${sep}unit-tested`, "g")) || []).length;
 	if (u + r + v > 0) perFile.push({ f, u, r, v });
 	unchecked += u;
 	reviewed += r;
