@@ -2157,3 +2157,26 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   explosion/state census).
 - Gates: unit 3578/235/0; EE 3638/0; DATA 3752/0; biome+prettier+engine-purity 0
   errors; web build ok.
+
+## Round 1220 — Inventory batch verified; KillSlot FreeItem leaks fixed (2026-11-26)
+
+- Reviewed the 4 Inventory.js markers (queue note said 2; wrap-tolerant census
+  found 4): SanitizeCharges, SanitizeItem, InvalidSlot all faithful — flipped.
+  KillSlot faithful except two **missing `gamedata->FreeItem` calls**
+  (Inventory.cpp:455 for the replacement arrow's Item, :473 tail) and two
+  soft-mode `GetItem(resref)` calls where upstream uses hard `GetItem(resref,
+true)` (:393, :439) — added; both are resource-refcount fidelity.
+- Null-itm/null-header abort paths marked as rule-12 port additions (upstream
+  `error()` is noreturn; JS logs + recaches/skips re-equip instead).
+- Dug law notes (spec): SanitizeItem resets STACKED/EQUIPPED **before** the
+  item lookup (:3305 vs :3317); the `<<8` slot mirror wraps `NO_DISPEL` out of
+  ieDword — identical truncation in C++ (JS int32 bitwise ops match);
+  `IE_INV_ITEM_STOLEN2 = 0x40000` vs `STOLEN = 4` (Inventory.h:74,98 — PST
+  "steel" semantics); EF_ACTION = 8 (Interface.h:157).
+- `inventory-verify.test.js` (7 tests): sanitize bit law incl. wrap window,
+  charges sweep per header incl. CHG_NONE/CHG_DAY continue law, killSlot
+  limbs (HEAP, empty, effectless, HEAD/ITEM/default, MISSILE quiver re-equip,
+  MAGIC SLOT_MAGIC all-styles, fist fallback, no-header anim), slot-table
+  statics (init/setFistSlot/setMagicSlot).
+- Gates: unit 3585/235/0; EE 3645/0; DATA 3759/0; biome+prettier+engine-purity
+  0 errors; web build ok.

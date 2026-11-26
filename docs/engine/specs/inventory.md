@@ -347,3 +347,69 @@ transfer. (`GUIScripts/InventoryCommon.py:117–137`,
 `GUIScripts/GUISTORE.py:111–165,282–433,1050–1063,1097–1108,1300–1385`,
 `plugins/GUIScript/GUIScript.cpp:7206–7289,7496–7594`,
 `core/Store.cpp:270–313`.)
+
+## Sanitization and KillSlot law (round 1220, verified)
+
+**SanitizeItem (Interface.cpp:3298–3356)** — makes a CREItem slot valid on load:
+
+- Clears `IE_INV_ITEM_STACKED | IE_INV_ITEM_EQUIPPED` **first** (:3305, before
+  any lookup — so a missing item still gets the reset).
+- IWD→BG2 conversion: `UNDROPPABLE` → `MAGICAL` iff `GFFlags::MAGICBIT`
+  (:3307–3311); `GFFlags::NO_UNDROPPABLE` games strip the bit outright (:3313–3315).
+- `GetItem(resref, true)`; missing item → silent return (:3317).
+- Copies `NO_DISPEL`/`NOT_OFFHAND`/`ADAMANTINE` from the item (:3318–3320);
+  `MaxStackAmount` copied; stacked items set `STACKED` and seed `Usages[0]=1`
+  (:3322–3328), else `SanitizeCharges` (:3330).
+- Item flags mirrored `<<8` into the slot; under MAGICBIT the `MAGICAL` bit is
+  cleared **pre-shift** (:3334–3337). Note the ieDword wrap: `NO_DISPEL (0x1000000) << 8`
+  wraps out of 32 bits and is mirrored nowhere — same truncation in C++.
+- Non-`CRITICAL` items become `DESTRUCTIBLE` (:3341–3343).
+- `STOLEN2 (0x40000)` → `STOLEN (4)` unless PST (`PST_STATE_FLAGS`: steel, not stolen,
+  Inventory.h:74,98).
+- `LoreToID == 0` auto-identifies (:3350–3352); `FreeItem` at the end (:3354).
+
+**SanitizeCharges (Interface.cpp:3260–3292)** — per extended header:
+
+- Library mode → skip entirely (:3261).
+- Empty header or non-`ITEM_AT_MAGIC` header → `Usages[i] = 0` (:3266–3270;
+  bg1 scrl2k/hamm03 law).
+- Nonzero usage with `Charges == 0` → `Usages[i] = 1` (:3272–3275).
+- `UseCharge(..., false)` returning `CHG_NONE`/`CHG_DAY` → keep (rechargeable
+  depleted today, bg1 clck08, :3277–3281).
+- Zero usage on non-rechargeable magic header → `max(1, Charges)` — the bg2
+  0-charged-gem hack (:3283–3288).
+
+**InvalidSlot (Inventory.cpp:45–49)** — `error()` noreturn; JS mirror logs
+ERROR + throws.
+
+**KillSlot (Inventory.cpp:329–474)** — the used-up item vanishes:
+
+- HEAP inventory → plain erase (:331–334).
+- Empty CREATURE slot → `CacheAllWeaponInfo` only (:337–340).
+- Selected owner → `SetEventFlag(EF_ACTION)` (quickslot refresh, :342–344;
+  `EF_ACTION = 8`, Interface.h:157).
+- Slot nulled, weight recalculated (:348–349).
+- `QuerySlotEffects(index)` falsy → cache + return (:352–355); else
+  `RemoveSlotEffects(index)` (:357); `GetItem(resref, true)`; invalid item
+  upstream `error()`s (:393–398) — JS logs + recaches (marked port addition).
+- `ItemExcl &= ~itm->ItemExcl` (:399).
+- Switch on effect: LEFT → `UpdateShieldAnimation(nullptr)` (:401–404);
+  MISSILE with equipped quiver (`eqslot == index && Equipped < 0`) → weapon
+  header (:405, null deref upstream — JS guard added), remove launcher-slot
+  effects (:408), `FindRangedProjectile` → equip its weapon slot, else
+  `EquipBestWeapon(EQUIP_MELEE)` (:410–413), refresh anim (:414).
+  MAGIC/MELEE: equipped-slot removed → SLOT_MAGIC re-equips ALL styles
+  (`EQUIP_MELEE|RANGED|FORCE`, :423–425) else `SetEquippedSlot(IW_NO_EQUIPPED, 0)`
+  - anim (:427–429); not-equipped slot with Equipped ≥ 0 → anim only
+    (:432–434); Equipped < 0 (bow killed): header null → anim (:437–440);
+    `FindTypedRangedWeapon(type)` == fist → `EquipBestWeapon(EQUIP_MELEE)` + anim
+    (:444–447); slot item missing/invalid → anim (:450–456); else equip projectile
+    or best melee, **FreeItem(itm2)** (:455), anim (:456).
+    HEAD → `SetUsedHelmet({})`, recache=false (:457–460); ITEM → armor type reset
+    only when `AnimationType[0]-'1' == GetBase(IE_ARMOR_TYPE)` (:462–465);
+    ALIAS → nothing (:466); unknown → FATAL log (:467–469).
+- `recache` → `CacheAllWeaponInfo` (:471); tail **FreeItem(itm)** (:473).
+  Round 1220 added the two missing `FreeItem` calls and `GetItem(..., true)`
+  hard-mode lookups to killSlot.
+
+Pinned in `packages/engine/test/inventory-verify.test.js` (7 tests).

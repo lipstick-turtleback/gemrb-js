@@ -1472,7 +1472,7 @@
 			"id": "verify-unchecked-live",
 			"priority": "P1",
 			"title": "Verify the 86 unchecked mechanical ports, BG2-live first",
-			"detail": "DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers flipped + PSF.SOUND2 firing/arrival bug fixed + by-value queue copy (r1219). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker.",
+			"detail": "DONE: StatTriggerLinks 29 (r1216), Actor 11 markers + two bugs (r1217), ActionLinks BitGlobal family 4 + trigger family ported (r1218), Projectile batch 12 markers + PSF.SOUND2 bug (r1219), Inventory batch 4 markers + KillSlot FreeItem/refcount fixes (r1220). Actor keeps 1 runtime-warn seam (getHighestProjectileNumber, Actor.cpp:284–285). Remaining: CharAnimations (2), then the IWD-only IWDOpcodes (32+) last. Review against upstream, add a headless test, flip the marker.",
 			"cites": [
 				"Triggers.cpp",
 				"Actor.cpp",
@@ -1481,7 +1481,7 @@
 				"Inventory.cpp"
 			],
 			"source": "docs/engine/port-status.md (Verification status)",
-			"notes": "r1219: projectile-verify.test.js pins 10; projectile-missile-sound.test.js corrected (SOUND2 law); laws in specs/projectiles.md."
+			"notes": "r1220: inventory-verify.test.js pins 7; laws in specs/inventory.md."
 		},
 		{
 			"id": "interface-hub-slices",

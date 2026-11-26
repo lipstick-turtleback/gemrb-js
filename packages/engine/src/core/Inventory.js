@@ -184,7 +184,7 @@ export function sanitizeItem(item, svc) {
 /**
  * SanitizeCharges (Interface.cpp:3260–3292) — set charge counters for
  * non-rechargeable items whose charge is zero, and for items not using charges;
- * skipped entirely in library mode. Unverified, mechanically translated.
+ * skipped entirely in library mode. — verified, unit-tested.
  */
 function sanitizeCharges(item, itm, useAsLibrary) {
 	if (useAsLibrary) return;
@@ -279,7 +279,8 @@ export class ItemExtHeader {
 
 const _ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
 
-/** InvalidSlot (Inventory.cpp:45–49) — unverified, mechanically translated. */
+/** InvalidSlot (Inventory.cpp:45–49) — error() abort mirror: log + throw. —
+ * verified, unit-tested. */
 function invalidSlot(slot) {
 	Log(LogLevel.ERROR, "Inventory", `Invalid slot: ${slot}!`);
 	throw new Error(`Invalid slot: ${slot}`);
@@ -415,7 +416,7 @@ export class Inventory {
 	 * flags are updated here (e.g. unmovable container items are set later).
 	 * Lives on Inventory (which owns CREItem/IE_INV_ITEM) rather than GameData to
 	 * avoid a GameData→Inventory→GSUtils→Scriptable import cycle.
-	 * Unverified, mechanically translated.
+	 * — verified, unit-tested.
 	 */
 	sanitizeItem(item) {
 		sanitizeItem(item, this.svc());
@@ -597,10 +598,18 @@ export class Inventory {
 		return -1;
 	}
 
-	/** KillSlot (Inventory.cpp:329–474) — unverified, mechanically translated. */
+	/** KillSlot (Inventory.cpp:329–474) — vanishing item: quickslot refresh,
+	 * weight, slot-effect removal, quiver re-equip, helmet/armor resets. —
+	 * verified, unit-tested. */
 	killSlot(index) {
-		const { querySlotEffects, removeSlotEffects, cacheAllWeaponInfo, getItem, setEventFlag } =
-			this.svc();
+		const {
+			querySlotEffects,
+			removeSlotEffects,
+			cacheAllWeaponInfo,
+			getItem,
+			freeItem = () => {},
+			setEventFlag,
+		} = this.svc();
 		if (this.InventoryType === ieInventoryType.HEAP) {
 			this.Slots.splice(index, 1);
 			return;
@@ -623,8 +632,10 @@ export class Inventory {
 			return;
 		}
 		removeSlotEffects(index);
-		const itm = getItem(item.ItemResRef);
+		const itm = getItem(item.ItemResRef, true);
 		if (!itm) {
+			// Port addition (rule 12): upstream error()s and aborts (:395–398);
+			// JS logs and recaches instead of aborting the game.
 			Log(LogLevel.ERROR, "Inventory", `Invalid item: ${item.ItemResRef}!`);
 			cacheAllWeaponInfo();
 			return;
@@ -642,6 +653,8 @@ export class Inventory {
 				if (eqslot === index && this.Equipped < 0) {
 					const header = itm.getWeaponHeader?.(true);
 					if (!header) {
+						// Port addition (rule 12): upstream dereferences a null
+						// header crash (:404–409); JS logs and skips the re-equip.
 						Log(LogLevel.ERROR, "Inventory", `Missing projectile header: ${item.ItemResRef}!`);
 						break;
 					}
@@ -701,8 +714,9 @@ export class Inventory {
 					break;
 				}
 
-				const itm2 = getItem(item2.ItemResRef);
+				const itm2 = getItem(item2.ItemResRef, true);
 				if (!itm2) {
+					// Port addition (rule 12): upstream error()s and aborts (:441–444).
 					Log(LogLevel.ERROR, "Inventory", `Invalid item: ${item2.ItemResRef}!`);
 					this.updateWeaponAnimation();
 					break;
@@ -713,6 +727,7 @@ export class Inventory {
 					equip !== IW_NO_EQUIPPED
 						? !this.equipItem(Inventory.getWeaponSlotFromQuick(equip))
 						: !this.equipBestWeapon(EQUIP.MELEE);
+				freeItem(itm2, item2.ItemResRef, false); // Inventory.cpp:455
 
 				// Reset Equipped if it is a ranged weapon slot, but not the magic weapon slot.
 				this.updateWeaponAnimation();
@@ -739,6 +754,7 @@ export class Inventory {
 				break;
 		}
 		if (recache) cacheAllWeaponInfo();
+		freeItem(itm, item.ItemResRef, false); // Inventory.cpp:473
 	}
 
 	/** DestroyItem (Inventory.cpp:479–528). */
