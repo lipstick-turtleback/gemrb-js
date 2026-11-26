@@ -613,11 +613,11 @@ export class EffectQueue {
 
 	/** DecreaseParam1OfEffect (EffectQueue.cpp:2263–2280). */
 	decreaseParam1OfEffect(opcode, amount) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return false;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return false;
 		let found = false;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter1 > amount) {
 				fx.Parameter1 -= amount;
@@ -782,11 +782,11 @@ export class EffectQueue {
 
 	/** CountEffects (EffectQueue.cpp:2211–2234) — EffectRef overload and wildcards. */
 	countEffects(opcode, param1 = 0xffffffff, param2 = 0xffffffff, resource = "", source = "") {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return 0;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return 0;
 		let cnt = 0;
 		for (const fx of this.effects) {
-			if (opcode !== 0xffffffff && fx.Opcode !== opcode) continue;
+			if (op !== 0xffffffff && fx.Opcode !== op) continue;
 			if (param1 !== 0xffffffff && fx.Parameter1 !== param1) continue;
 			if (param2 !== 0xffffffff && fx.Parameter2 !== param2) continue;
 			if (resource !== "" && !resRefEquals(fx.Resource, resource)) continue;
@@ -800,10 +800,10 @@ export class EffectQueue {
 
 	/** RemoveAllEffects (EffectQueue.cpp:1321–1329,1503–1510) — opcode/EffectRef. */
 	removeAllEffects(opcode) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
@@ -891,10 +891,10 @@ export class EffectQueue {
 
 	/** RemoveAllEffectsWithResource (EffectQueue.cpp:1513–1531). */
 	removeAllEffectsWithResource(opcode, resource) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (!resRefEquals(fx.Resource, resource)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
@@ -928,10 +928,10 @@ export class EffectQueue {
 
 	/** RemoveAllEffectsWithParam (EffectQueue.cpp:1572–1598) — param1=false matches Parameter2. */
 	removeAllEffectsWithParam(opcode, param, param1 = false) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (param1) {
 				if (fx.Parameter1 !== param) continue;
@@ -947,10 +947,10 @@ export class EffectQueue {
 
 	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1601–1619). */
 	removeAllEffectsWithParamAndResource(opcode, param2, resource) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter2 !== param2) continue;
 			if (resource && !resRefEquals(fx.Resource, resource)) continue;
@@ -1359,11 +1359,11 @@ export class EffectQueue {
 
 	/** BonusForParam2 (EffectQueue.cpp:1942–1952) — sum Parameter1 of matching live effects. */
 	bonusForParam2(opcode, param2) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return 0;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return 0;
 		let sum = 0;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter2 !== param2) continue;
 			sum += fx.Parameter1;
@@ -1373,11 +1373,11 @@ export class EffectQueue {
 
 	/** MaxParam1 (EffectQueue.cpp:1964–1978) — extreme signed Parameter1 of matching live effects. */
 	maxParam1(opcode, positive) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return 0;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return 0;
 		let max = 0;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			const param1 = fx.Parameter1 | 0;
 			if ((positive && param1 > max) || (!positive && param1 < max)) max = param1;
@@ -1387,11 +1387,11 @@ export class EffectQueue {
 
 	/** BonusAgainstCreature (EffectQueue.cpp:1890–1930) — ids-targeted bonus sum. */
 	bonusAgainstCreature(opcode, actor) {
-		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
-		if (opcode < 0) return 0;
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op < 0) return 0;
 		let sum = 0;
 		for (const fx of this.effects) {
-			if (fx.Opcode !== opcode) continue;
+			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter1) {
 				const ids = fx.Parameter2;

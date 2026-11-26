@@ -63,6 +63,7 @@ import {
 	SV_WIDTH,
 	selectionChanged,
 	setCurrentDateTokens,
+	setWindowManager,
 	TextContainer,
 	toggleInventoryWindow,
 	toggleJournalWindow,
@@ -240,6 +241,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// WindowManager::eventMgr (WindowManager.h:76) — Button::SetHotKey(..., global)
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
 	manager.setEventMgr(events);
+	// Canonical WindowManager instance (Interface.h wm member; core->GetWindowManager()).
+	setWindowManager(manager);
 	// GlobalTimer::DoFadeStep mutates WindowManager::FadeColor; the host's HUD
 	// manager is the one DrawWindows reads, not the temporary boot-time seam.
 	if (eng.timer) eng.timer.services.windowManager = manager;

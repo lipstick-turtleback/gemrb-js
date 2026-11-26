@@ -12,14 +12,14 @@ test("DrawFormation: reticle at formation point minus viewport origin", () => {
 	const ctx = {
 		getFormationPoints: () => [{ x: 10, y: 20 }],
 		viewport: { origin: { x: 1, y: 2 } },
-		services: {
-			drawTargetReticleForActor: (gc, a, p) => {
-				pt = p;
-			},
+		// canonical DrawTargetReticle (Movable overload) — GameControl.cpp:382–388
+		drawTargetReticleForActor: (_actor, p) => {
+			pt = p;
 		},
 	};
 	GameControl.prototype.drawFormation.call(ctx, [{}], { x: 0, y: 0 }, 0);
-	assert.deepEqual(pt, { x: 9, y: 18 });
+	assert.equal(pt.x, 9);
+	assert.equal(pt.y, 18);
 });
 
 test("DisplayString: empty overHead skips; else displays", () => {

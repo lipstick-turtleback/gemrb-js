@@ -38,6 +38,7 @@ import {
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
+	setFogRenderer,
 	setVideoDriver,
 	stanceAnimRef,
 	TargetMode,
@@ -775,6 +776,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		videoDriver: gameVideo,
 		getFactoryResource: (ref) => eng.cache.peekBamFactory(ref),
 	});
+	setFogRenderer(fogRenderer); // canonical core->GetFogRenderer store (Interface.js)
 	if (!fogRenderer.fogSprites?.length)
 		warnMissing("fog BAM FOGOWAR — not in install, hard-cell fog fallback");
 	// MoveViewportTo(p, center) (GameControl.cpp:1727–1795) clamps to the map.

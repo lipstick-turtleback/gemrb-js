@@ -2,7 +2,13 @@
 // Pins lock flags/GetCursor/TryPickLock/AddItem/CanDetectTrap (Container.cpp).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONT_DISABLED, CONT_LOCKED, Container, IE_CONTAINER_PILE } from "../src/index.js";
+import {
+	CONT_DISABLED,
+	CONT_LOCKED,
+	Container,
+	IE_CONTAINER_PILE,
+	IE_CURSOR,
+} from "../src/index.js";
 
 function mkActor(over = {}) {
 	return {
@@ -36,7 +42,9 @@ test("Container GetCursor disabled/pick/locked (Container.cpp)", () => {
 	c.Flags = CONT_LOCKED;
 	assert.equal(c.getCursor(5, 99), 26, "locked pick → LOCK2");
 	c.Flags = 0;
-	assert.equal(c.getCursor(0, 99), 42, "normal cursor");
+	// Upstream GetCursor never returns the stored Cursor field: non-Pick modes
+	// yield IE_CURSOR_TAKE (Container.cpp:64–80).
+	assert.equal(c.getCursor(0, 99), IE_CURSOR.IE_CURSOR_TAKE, "take cursor");
 });
 
 test("Container TryPickLock unlocks on success (Container.cpp:133)", () => {
@@ -51,6 +59,7 @@ test("Container AddItem/RemoveItem refresh a pile's ground icons (Container.cpp:
 	const sprites = [];
 	const gameData = {
 		getItem: (ref) => ({ GroundIcon: `G${ref}` }),
+		freeItem: () => {},
 		getBAMSprite: (ref, cycle, frame) => {
 			sprites.push([ref, cycle, frame]);
 			return { ref };

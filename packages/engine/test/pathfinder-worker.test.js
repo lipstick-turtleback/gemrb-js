@@ -134,7 +134,8 @@ test("an idle slot starts a second job and claim time selects the latest publish
 	scheduler.sync(game.maps);
 	assert.equal(first.jobs.length, 1);
 	assert.equal(second.jobs.length, 1);
-	map.tileProps.searchMap.fill(F.SIDEWALL);
+	// Live terrain rewrite goes through the packed-buffer setter (TileProps.cpp).
+	map.tileProps.searchMap = new Uint8Array(60).fill(F.SIDEWALL);
 	north.clearPath();
 	north.walkTo(pixel(12, 0));
 	scheduler.sync(game.maps);

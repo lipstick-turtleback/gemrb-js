@@ -3,9 +3,10 @@
 // (EffectQueue.cpp:2255), Projectile.SetEffectsCopy / ProcessEffects / CreateIteration.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_TARGET } from "../src/core/Effect.js";
+import { Effect, FX_TARGET } from "../src/core/Effect.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 import { Projectile } from "../src/core/Projectile.js";
+import { Point } from "../src/core/Region.js";
 
 test("AddWeaponEffects: copies live matching effects as PRESET (EffectQueue.cpp:2255)", () => {
 	const added = [];
@@ -33,13 +34,17 @@ test("AddWeaponEffects: unresolved opcode is a no-op", () => {
 	assert.equal(added.length, 0);
 });
 
-test("SetEffectsCopy: adopts the queue + rewrites sources (Projectile.cpp)", () => {
+test("SetEffectsCopy: copies the queue + rewrites sources (Projectile.cpp:1011–1015)", () => {
 	const pro = new Projectile({});
-	const seen = [];
-	const eq = { modifyAllEffectSources: (s) => seen.push(s) };
-	pro.setEffectsCopy(eq, { x: 10, y: 20 });
-	assert.equal(pro.effects, eq);
-	assert.deepEqual(seen, [{ x: 10, y: 20 }]);
+	const eq = new EffectQueue({});
+	eq.effects = [new Effect()];
+	pro.setEffectsCopy(eq, new Point(10, 20));
+	// C++ `effects = eq;` is a value copy, not an adoption — the projectile owns
+	// its own queue (copy ctor, Projectile.cpp:1034–1102).
+	assert.notEqual(pro.effects, eq, "queue is copied");
+	assert.equal(pro.effects.effects.length, 1);
+	assert.equal(pro.effects.effects[0].Source.x, 10, "sources rewritten");
+	assert.equal(pro.effects.effects[0].Source.y, 20, "sources rewritten");
 });
 
 test("ProcessEffects: PRESET/ORIGINAL to projQueue, rest to self (Projectile.cpp:495)", () => {

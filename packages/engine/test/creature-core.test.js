@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { CC, createCreatureCore } from "../src/core/GameScript/ActionLinks.js";
+
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
@@ -98,4 +100,65 @@ test("CreateCreatureCore: missing creature noop", { skip }, async () => {
 		log: () => {},
 	});
 	assert.equal(map.actors.length, before, "no spawn for missing creature");
+});
+
+// Synthetic law pins (no game data needed): the ERROR log names the script's
+// string0 parameter (GSUtils.cpp:863–865), and a sender without an area is a
+// logged refusal, not a silent no-op (rule 12).
+test("CreateCreatureCore: missing creature logs ERROR with string0Parameter", () => {
+	const logs = [];
+	const sender = { Type: 0, Pos: { x: 0, y: 0 }, getCurrentArea: () => null };
+	createCreatureCore(
+		sender,
+		{
+			resref0Parameter: "NOEXIST",
+			resref1Parameter: "",
+			variable1Parameter: "",
+			string0Parameter: "ORCUS",
+			pointParameter: { x: 0, y: 0 },
+			int0Parameter: 0,
+		},
+		CC.OFFSET,
+		{
+			gameData: { getCreature: () => null },
+			matching: { getScriptableFromObject: () => null },
+			log: (level, msg) => logs.push([level, msg]),
+		},
+	);
+	assert.deepEqual(logs, [["error", "Failed to create creature! (missing creature file ORCUS?)"]]);
+});
+
+test("CreateCreatureCore: sender without an area logs and refuses (rule 12)", () => {
+	const logs = [];
+	const spawned = {
+		setPosition() {},
+		setOrientation() {},
+		getGlobalID: () => 7,
+		objects: { LastMarked: 0 },
+	};
+	const sender = {
+		Type: 0,
+		Pos: { x: 0, y: 0 },
+		getCurrentArea: () => null,
+		objects: { LastMarked: 0 },
+	};
+	createCreatureCore(
+		sender,
+		{
+			resref0Parameter: "CSTHIEF1",
+			resref1Parameter: "",
+			variable1Parameter: "",
+			string0Parameter: "",
+			pointParameter: { x: 0, y: 0 },
+			int0Parameter: 0,
+		},
+		CC.OFFSET,
+		{
+			gameData: { getCreature: () => spawned },
+			matching: { getScriptableFromObject: () => null },
+			log: (level, msg) => logs.push([level, msg]),
+		},
+	);
+	assert.deepEqual(logs, [["error", "CreateCreature: sender has no area; CSTHIEF1 not spawned"]]);
+	assert.equal(sender.objects.LastMarked, 0, "nothing spawned, nothing marked");
 });

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/GameControl.cpp core/GUI/GameControl.h
 // Purpose: GameControl implementation for game controls and interface behavior.
-// Readiness: 92% (partial) / 60% (partial)
+// Readiness: 98% (partial) / 60% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,7 +17,7 @@
 // 2026-11-20) the input handlers — OnMouseOver/Down/Drag/Up/WheelScroll, OnGlobalMouseMove,
 // OnKeyPress/Release, DispatchEvent, UpdateCursor and WillDraw — are ported. The host turns
 // its pointer/keyboard events into GemRB events; WindowManager routes them through this
-// View exactly as upstream does. Formation/reticle drawing stays a host seam.
+// View exactly as upstream does. Formation/reticle drawing is engine law (r1143).
 //
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; cursor sprites arrive as
 // the getCursorSprite service (core->Cursors, Interface.h:374).
@@ -26,22 +26,34 @@ import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { angleFromPoints, rotatePoint } from "../Geometry.js";
+import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+import {
+	getConfig,
+	getFogRenderer,
+	getScrollCursorSprite,
+	getTextFont,
+	getWindowManager,
+} from "../Interface.js";
 import { resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
+import { ColorBlack, ColorGreen } from "../RGBAColor.js";
 import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
+import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
-import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
+import { GEM_KEY, GEM_MB, GEM_MOD, modState } from "./EventMgr.js";
+import { globalColorCycle } from "./GUIAnimation.js";
 import { getWindow } from "./GUIScriptInterface.js";
+import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
 import { View, ViewFlags } from "./View.js";
+import { CursorFeedback } from "./WindowManager.js";
 
 export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
@@ -82,6 +94,10 @@ export const TargetMode = Object.freeze({
 const EF_RESETTARGET = 2048; // Interface.h:165
 const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
+const DEBUG_SHOW_CONTAINERS = 0x02; // Map.h:230
+const DEBUG_SHOW_DOORS = 0x04; // Map.h:231
+const DEBUG_SHOW_DOORS_SECRET = 0x08; // Map.h:232
+const DEBUG_SHOW_DOORS_DISABLED = 0x10; // Map.h:233
 const DEBUG_SHOW_SEARCHMAP = 0x20; // Map.h:235
 const DEBUG_SHOW_MATERIALMAP = 0x40; // Map.h:236
 const DEBUG_SHOW_HEIGHTMAP = 0x80; // Map.h:237
@@ -280,15 +296,17 @@ export class GameControl extends View {
 		this.services.setDictionary?.("Always Run", this.AlwaysRun);
 	}
 
-	/** SetCutSceneMode (GameControl.cpp:2695–2708). */
+	/** SetCutSceneMode (GameControl.cpp:2695–2708): the cursor feedback is taken
+	 * down to MOUSE_NONE while cutting, restored from core->config.MouseFeedback. */
 	setCutSceneMode(active) {
+		const wm = this.services.windowManager ?? getWindowManager();
 		if (active) {
 			this.screenFlags |= 1 << ScreenFlags.Cutscene;
-			this.vpVector = { x: 0, y: 0 };
-			this.services.setCursorFeedback?.(0 /* MOUSE_NONE */);
+			this.vpVector = new Point(0, 0);
+			wm?.setCursorFeedback(CursorFeedback.MOUSE_NONE);
 		} else {
 			this.screenFlags &= ~(1 << ScreenFlags.Cutscene);
-			this.services.setCursorFeedback?.(this.services.mouseFeedback ?? 0);
+			wm?.setCursorFeedback(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 		}
 		this.setFlags(ViewFlags.IgnoreEvents, active || this.inDialog() ? BitOp.OR : BitOp.NAND);
 	}
@@ -543,41 +561,241 @@ export class GameControl extends View {
 		target.overHead.display?.(true, 0);
 	}
 
-	/** DrawArrowMarker (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawArrowMarker (GameControl.cpp:301–315): HUD-scoped edge arrow — outside
+	 * the viewport only, direction from the viewport center, blitted color-modulated
+	 * at the viewport-edge intercept minus the origin. */
 	drawArrowMarker(p, color) {
-		this.services.drawArrowMarker?.(this, p, color);
+		const wm = this.services.windowManager ?? getWindowManager();
+		if (!wm) {
+			Log(LogLevel.ERROR, "GUI", "DrawArrowMarker: no WindowManager instance");
+			return;
+		}
+		using _hudLock = wm.drawHUD(this.services.video); // HUDLock pushes HUDBuf (WindowManager.h:50–63)
+		const bounds = this.viewport;
+		if (bounds.pointInside(p)) return;
+		const dir = getOrient(bounds.center(), p);
+		const arrow = getScrollCursorSprite(dir, 0, this.services.gameData ?? null);
+		if (!arrow) return; // GetScrollCursorSprite already logged (rule 12)
+		const dp = bounds.intercept(p).add(new Point(-bounds.origin.x, -bounds.origin.y));
+		this.services.video?.blitGameSprite?.(
+			arrow,
+			dp,
+			BlitFlags.COLOR_MOD | BlitFlags.BLENDED,
+			color,
+		);
 	}
 
-	/** DrawFormation (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawFormation (GameControl.cpp:155–170): every member gets a reticle at its
+	 * formation point, translated into viewport space. */
 	drawFormation(actors, formationPoint, angle) {
 		const formationPoints = this.getFormationPoints(formationPoint, actors, angle);
 		for (let i = 0; i < actors.length; i++) {
 			const fp = formationPoints[i];
-			this.services.drawTargetReticleForActor?.(this, actors[i], {
-				x: fp.x - this.viewport.origin.x,
-				y: fp.y - this.viewport.origin.y,
-			});
+			this.drawTargetReticleForActor(
+				actors[i],
+				new Point(fp.x - this.viewport.origin.x, fp.y - this.viewport.origin.y),
+			);
 		}
 	}
 
-	/** DrawSelf (GameControl.cpp) — mechanical port, unverified. */
-	drawSelf(video, drawFrame, clip) {
-		this.services.drawSelf?.(this, video, drawFrame, clip);
+	/** DrawSelf (GameControl.cpp:560–606): info outlines, the fog-updating map,
+	 * tracking arrows, the hover arrow, the selection rect, and the on-screen
+	 * DisplayText countdown. `screen` is the draw region for the centered text. */
+	drawSelf(video, screen, clip) {
+		const game = this.services.game ?? null;
+		const area = game?.getCurrentArea?.() ?? null;
+		if (!area) return;
+
+		this.outlineInfoPoints();
+		this.outlineDoors();
+		this.outlineContainers();
+
+		let tmpflags = GameControl.DebugFlags;
+		if (modState(GEM_MOD.ALT)) {
+			tmpflags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS; // :571–574
+		}
+		// drawmap must run here so it updates the fog of war (:576)
+		area.drawMap(this.viewport, this.services.fogRenderer ?? getFogRenderer(), tmpflags);
+
+		this.drawTrackingArrows();
+
+		if (this.lastActorID && !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS)) {
+			const actor = this.getLastActor();
+			if (actor) this.drawArrowMarker(actor.Pos, ColorGreen); // :581–585
+		}
+
+		if (this.isSelectionRect) {
+			const r = this.selectionRect();
+			r.x -= this.viewport.origin.x;
+			r.y -= this.viewport.origin.y;
+			video?.drawRect?.(r, ColorGreen, false); // :587–593
+		}
+
+		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) && this.DisplayText) {
+			const colors = {
+				fg: this.services.displaymsg?.getColor?.(GUIColors.FLOAT_TXT_INFO) ?? ColorBlack,
+				bg: ColorBlack,
+			};
+			getTextFont()?.print?.(
+				screen,
+				this.DisplayText,
+				IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE,
+				colors,
+				video,
+			);
+			if (!(this.getDialogueFlags() & DF.FREEZE_SCRIPTS)) {
+				// replicating original engine behaviour (:600–605)
+				if (this.DisplayTextTime === 0) {
+					this.setDisplayText("", 0);
+				} else {
+					this.DisplayTextTime--;
+				}
+			}
+		}
 	}
 
-	/** DrawTargetReticle (GameControl.cpp) — mechanical port, unverified. */
-	drawTargetReticle(size, color, p, radialOffset) {
-		this.services.drawTargetReticle?.(this, size, color, p, radialOffset);
+	/**
+	 * DrawTargetReticle (GameControl.cpp:317–380) — the selection ellipse broken
+	 * into four segments around the color-cycle shimmer offset. Ellipse points come
+	 * from PlotEllipse in quadrant order (I, II, III, IV per step); the diagonal
+	 * bisector `left()` marks where each side segment ends, then straight lines run
+	 * from the segment tips to the reticle center.
+	 */
+	drawTargetReticle(size, color, p, radialOffset = 0) {
+		const video = this.services.video;
+		if (!video) {
+			// Rule 12 port addition: upstream's VideoDriver is always present.
+			Log(LogLevel.ERROR, "GUI", "DrawTargetReticle: no video driver injected");
+			return;
+		}
+		const offset = globalColorCycle.stepValue() >> 1; // :319
+		const offsetH = new Point(offset, 0);
+		const offsetV = new Point(0, offset);
+		// segments should not go outside the selection radius (:322–325)
+		const xradius = size * 4 - 5 + radialOffset;
+		const yradius = size * 3 - 5 + radialOffset;
+		// r = p - s.Center(), s = (2xr, 2yr) → center (xr, yr)
+		const r = new Region(p.x - xradius, p.y - yradius, xradius * 2, yradius * 2);
+		const points = plotEllipse(r);
+
+		// a line bisecting the ellipse diagonally (:333–335)
+		const adj = new Point(size + 1, 0);
+		let b1 = r.origin.sub(adj);
+		let b2 = r.maximum().add(adj);
+
+		let i = 0;
+		// points are ordered per quadrant: 2 left-segment, 2 right-segment each step
+		for (; i < points.length; i += 4) {
+			const q1 = points[i];
+			const q2 = points[i + 1];
+			const q3 = points[i + 2];
+			const q4 = points[i + 3];
+			if (left(b1, b2, q1)) break; // remaining points are top/bottom segments
+			video.drawPoint(q1.add(offsetH), color);
+			video.drawPoint(q2.sub(offsetH), color);
+			video.drawPoint(q3.sub(offsetH), color);
+			video.drawPoint(q4.add(offsetH), color);
+		}
+		if (i >= points.length - 4) {
+			// Upstream asserts (:351); rule 12 turns the failure into a logged refusal.
+			Log(LogLevel.ERROR, "GUI", `DrawTargetReticle: ellipse geometry exhausted at size ${size}`);
+			return;
+		}
+
+		// the current points are the ends of the side segments (:354–358)
+		const p2 = new Point(p.x, p.y);
+		video.drawLine(points[i++].add(offsetH), p2.add(offsetH), color); // begin right segment
+		video.drawLine(points[i++].sub(offsetH), p2.sub(offsetH), color); // begin left segment
+		video.drawLine(points[i++].sub(offsetH), p2.sub(offsetH), color); // end left segment
+		video.drawLine(points[i++].add(offsetH), p2.add(offsetH), color); // end right segment
+
+		b1 = r.origin.add(adj);
+		b2 = r.maximum().sub(adj);
+		for (; i < points.length; i += 4) {
+			if (left(b1, b2, points[i])) break; // skip the void between segments
+		}
+
+		// the current points are the ends of the top/bottom segments (:367–370)
+		video.drawLine(points[i++].add(offsetV), p2.add(offsetV), color); // begin top segment
+		video.drawLine(points[i++].add(offsetV), p2.add(offsetV), color); // end top segment
+		video.drawLine(points[i++].sub(offsetV), p2.sub(offsetV), color); // begin bottom segment
+		video.drawLine(points[i++].sub(offsetV), p2.sub(offsetV), color); // end bottom segment
+
+		// remaining points are top/bottom segments (:373–379)
+		for (; i < points.length; i += 4) {
+			const q1 = points[i];
+			const q2 = points[i + 1];
+			const q3 = points[i + 2];
+			const q4 = points[i + 3];
+			video.drawPoint(q1.add(offsetV), color);
+			video.drawPoint(q2.add(offsetV), color);
+			video.drawPoint(q3.sub(offsetV), color);
+			video.drawPoint(q4.sub(offsetV), color);
+		}
 	}
 
-	/** DrawTargetReticles (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawTargetReticle(Movable variant, GameControl.cpp:382–388) — the target's own
+	 * circle size, selected color, and the over blend from GlobalColorCycle.
+	 * JS cannot overload: the actor variant is named explicitly. */
+	drawTargetReticleForActor(target, p, offset = 0) {
+		const size = target.circleSize2Radius?.() ?? 0;
+		const green = target.selectedColor;
+		const color = target.over ? globalColorCycle.blend(target.overColor, green) : green;
+		this.drawTargetReticle(size, color, p, offset);
+	}
+
+	/** DrawTargetReticles (GameControl.cpp:390–413): formation rotation draws the
+	 * formation instead; otherwise waypoint reticles plus the final destination. */
 	drawTargetReticles() {
-		this.services.drawTargetReticles?.(this);
+		const game = this.services.game ?? null;
+		if (this.isFormationRotation) {
+			const angle = angleFromPoints(this.gameMousePos(), this.gameClickPoint);
+			this.drawFormation(game?.selected ?? [], this.gameClickPoint, angle);
+			return;
+		}
+		for (const selectee of game?.selected ?? []) {
+			if (!selectee) continue;
+			if (!selectee.shouldDrawReticle?.()) continue;
+			const path = selectee.getPath?.() ?? [];
+			for (const step of path) {
+				if (!step.waypoint) continue;
+				const wp = step.point.sub(this.viewport.origin);
+				this.drawTargetReticleForActor(selectee, wp);
+			}
+			// always draw the last step (:411)
+			this.drawTargetReticleForActor(selectee, selectee.Destination.sub(this.viewport.origin));
+		}
 	}
 
-	/** DrawTrackingArrows (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawTrackingArrows (GameControl.cpp:424–440): black edge arrows around the
+	 * tracked actor, excluding party members and untrackedable monsters; a dead
+	 * tracker id is cleared. */
 	drawTrackingArrows() {
-		this.services.drawTrackingArrows?.(this);
+		if (!this.trackerID) return;
+		const game = this.services.game ?? null;
+		const area = game?.getCurrentArea?.() ?? null;
+		if (!area) {
+			// Rule 12 port addition: upstream dereferences area blindly.
+			Log(LogLevel.ERROR, "GUI", "DrawTrackingArrows: no current area for tracker id");
+			this.trackerID = 0;
+			return;
+		}
+		const actor = area.getActorByGlobalID?.(this.trackerID) ?? null;
+		if (actor) {
+			const monsters =
+				area.getAllActorsInRadius?.(
+					actor.Pos,
+					GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED,
+					this.distance,
+				) ?? [];
+			for (const monster of monsters) {
+				if (monster.isInExtendedParty?.()) continue;
+				if (monster.getStat(IE.IE_NOTRACKING)) continue;
+				this.drawArrowMarker(monster.Pos, ColorBlack);
+			}
+		} else {
+			this.trackerID = 0; // :439
+		}
 	}
 
 	/** FlagsChanged (GameControl.cpp:2766–2773) — mechanical port, unverified. */

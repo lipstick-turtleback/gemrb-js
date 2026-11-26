@@ -6,7 +6,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AreaMap } from "../src/core/Map.js";
+import { Point } from "../src/core/Region.js";
+import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { IE } from "../src/includes/ie_stats.js";
+
+const { PASSABLE } = PATH_MAP_FLAGS;
 
 test("JumpActors: clears DONOTJUMP after jump", () => {
 	let cleared = null;
@@ -25,6 +29,20 @@ test("JumpActors: clears DONOTJUMP after jump", () => {
 });
 
 test("RandomWalk: delegates to calculateRandomWalkPoint", () => {
-	const ctx = { services: { calculateRandomWalkPoint: () => true }, tileProps: {} };
-	assert.equal(AreaMap.prototype.randomWalk.call(ctx, { x: 0, y: 0 }, 1, 5, null, {}), true);
+	// Map.cpp:2696–2698: PathFinder::CalculateRandomWalkPoint(tileProps, s, size,
+	// radius, caller->GetSpeed(), outStep). Walkable tile props + a moving caller.
+	const ctx = {
+		tileProps: { querySearchMap: () => PASSABLE, size: { w: 2, h: 2 } },
+		getStepTime: () => 4,
+	};
+	const outStep = {};
+	assert.equal(
+		AreaMap.prototype.randomWalk.call(ctx, new Point(0, 0), 1, 5, { getSpeed: () => 5 }, outStep),
+		true,
+	);
+	// A caller without speed cannot walk (CalculateRandomWalkPoint returns null).
+	assert.equal(
+		AreaMap.prototype.randomWalk.call(ctx, new Point(0, 0), 1, 5, { getSpeed: () => 0 }, outStep),
+		false,
+	);
 });

@@ -253,6 +253,29 @@ export class WindowManager {
 		if (this.gameWin && !hitGameWindow) yield this.gameWin;
 	}
 
+	/**
+	 * DrawHUD (WindowManager.cpp:619–621) + HUDLock (WindowManager.h:50–63): push
+	 * HUDBuf as the drawing target for the scoped HUD draw and pop it on dispose.
+	 * Deviation: C++ RAII becomes a JS disposable (`using`); the video driver is
+	 * passed per call (this engine injects video instead of holding a member).
+	 */
+	drawHUD(video) {
+		if (!this.hudBuf) {
+			Log(LogLevel.ERROR, "GUI", "DrawHUD: HUD buffer is not allocated");
+			return { [Symbol.dispose]: () => {} };
+		}
+		video?.pushDrawingBuffer?.(this.hudBuf);
+		let popped = false;
+		return {
+			[Symbol.dispose]: () => {
+				if (!popped) {
+					popped = true;
+					video?.popDrawingBuffer?.();
+				}
+			},
+		};
+	}
+
 	/** DrawWindows (WindowManager.cpp:624–727). Faithful composition law: every
 	 * visible window draws into its persistent back buffer (Window::WillDraw
 	 * pushes it with the window's screen origin), then the HUD buffer (screen

@@ -15,16 +15,26 @@ test("TraversabilityCache validate size + dumpster cell (TraversabilityCache.cpp
 });
 
 test("TraversabilityCache update once per frame (TraversabilityCache.cpp)", () => {
-	const cache = new TraversabilityCache(mkMap(4, 3), {});
-	assert.equal(cache.update(), true);
+	const actor = {
+		Pos: { x: 16, y: 16 },
+		circleSize: 1,
+		getSizeCategory: () => 1,
+		validTarget: () => true,
+	};
+	const cache = new TraversabilityCache(mkMap(4, 3, [actor]), {});
+	assert.equal(cache.update(), true, "first update sees the new actor");
 	assert.equal(cache.update(), false, "already updated this frame");
 	cache.markNewFrame();
-	assert.equal(cache.update(), true);
+	// No actor changed since the last rebuild → no update (TraversabilityCache.cpp:201).
+	assert.equal(cache.update(), false, "unchanged actors → no rebuild");
+	// A map with no actors never updates: no new/updated/removed actors.
+	const empty = new TraversabilityCache(mkMap(4, 3), {});
+	assert.equal(empty.update(), false, "no actors → no change");
 });
 
 test("TraversabilityCache getCell bounds (TraversabilityCache.cpp)", () => {
 	const cache = new TraversabilityCache(mkMap(4, 3), {});
-	cache.update();
+	cache.validateTraversabilityCacheSize();
 	assert.equal(cache.getCell(0, 0), 0);
 	assert.equal(cache.getCell(-1, 0), 0, "out of bounds");
 	assert.equal(cache.getCell(99, 99), 0, "out of bounds");

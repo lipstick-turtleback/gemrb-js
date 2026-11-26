@@ -17,11 +17,13 @@ test("TileProps QueryElevation maps greyscale to -7..+7 (TileProps.cpp)", () => 
 	assert.equal(tp.queryElevation(new Point(0, 1)), 7, "white = +7");
 });
 
-test("TileProps QueryLighting greyscale fallback + palette (TileProps.cpp)", () => {
+test("TileProps QueryLighting needs a palette (TileProps.cpp:113–122)", () => {
+	// Upstream: an OwningTileProps copy carries pixels but no source image, so
+	// without a palette the index resolves to Color() — there is no greyscale fallback.
 	const tp = new TileProps({ width: 1, height: 1, flags: [0], lighting: [100] });
-	assert.equal(tp.queryLighting(new Point(0, 0)).r, 100, "greyscale fallback");
+	assert.equal(tp.queryLighting(new Point(0, 0)).r, 0, "no palette → Color()");
 	tp.palette = { getColorAt: (v) => ({ r: v, g: 0, b: 0 }) };
-	assert.equal(tp.queryLighting(new Point(0, 0)).g, 0, "palette resolution");
+	assert.equal(tp.queryLighting(new Point(0, 0)).r, 100, "palette resolution");
 });
 
 test("TileProps SetTileProp/GetSize/bounds (TileProps.cpp)", () => {
@@ -30,6 +32,8 @@ test("TileProps SetTileProp/GetSize/bounds (TileProps.cpp)", () => {
 	tp.setTileProp(new Point(1, 1), TileProperty.ELEVATION, 255);
 	assert.equal(tp.queryElevation(new Point(1, 1)), 7);
 	tp.setTileProp(new Point(9, 9), TileProperty.ELEVATION, 255); // out of bounds → no-op
-	assert.equal(tp.queryTileProp(new Point(9, 9), TileProperty.ELEVATION), 0);
+	// Out-of-bounds queries fall back to the GemRB static defaults (TileProps.cpp:85–92):
+	// elevation defaults to the 128 mid-grey of a heightmap.
+	assert.equal(tp.queryTileProp(new Point(9, 9), TileProperty.ELEVATION), 128, "default elevation");
 	assert.equal(tp.queryTileProp(new Point(0, 0), TileProperty.SEARCH_MAP), 0);
 });

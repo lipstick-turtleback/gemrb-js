@@ -208,7 +208,12 @@ function bonusGD(services = {}) {
 		lorebon: bonus2da(26, 1, (r) => r * 3),
 		wisxpbon: bonus2da(26, 1, (r) => r * 5),
 	};
-	return new GameData({ loadTable: (ref) => tables[ref] ?? null, ...services });
+	// Upstream probes Exists("wisxpbon") before reading it (Interface.cpp:132).
+	return new GameData({
+		loadTable: (ref) => tables[ref] ?? null,
+		exists: (ref) => tables[ref] != null,
+		...services,
+	});
 }
 
 test("ReadAbilityTable column-major + GetStrengthBonus strmodex (Interface.cpp:140,3955)", () => {

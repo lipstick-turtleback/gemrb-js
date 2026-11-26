@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { GameData } from "../src/core/GameData.js";
-import { compressSave, writeWorldMap } from "../src/core/Interface.js";
+import { compressSave, savedExtension, writeWorldMap } from "../src/core/Interface.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { STOItem, Store } from "../src/core/Store.js";
 import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
@@ -164,7 +164,7 @@ test("CompressSave copies retained AREs first and packs TOH last", async (t) => 
 		},
 		runningSave,
 		saveGameAREExtractor,
-		savedExtension: (name) => gd.savedExtension(name),
+		savedExtension, // canonical Interface law (Interface.cpp:3052–3067)
 	};
 	assert.equal(compressSave("slot", false, services), 0);
 	const sav = parseSav({ name: "BALDUR.sav", bytes: fs.files.get("slot/baldur.sav").bytes });

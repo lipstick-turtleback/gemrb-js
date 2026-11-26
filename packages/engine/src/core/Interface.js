@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 39% (partial) / 36% (partial)
+// Readiness: 99% (partial) / 36% (partial)
 // Priority: wave 5; target packages/engine/src/core/GameData.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,40 +19,59 @@ import {
 	StaticDirectoryImporter,
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
 import { putGame } from "../plugins/GAMImporter/GAMImporter.js";
+import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
+import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
-import { FT } from "./DisplayMessage.js";
+import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
+import { ScriptableType } from "./Core.js";
+import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
+import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { Control, INVALID_VALUE } from "./GUI/Control.js";
+import { DF, ScreenFlags } from "./GUI/GameControl.js";
+import { globalColorCycle } from "./GUI/GUIAnimation.js";
 import {
 	getGuiDictionary,
 	getScriptingView,
 	getViews,
 	getWindow,
 } from "./GUI/GUIScriptInterface.js";
+import { Tooltip } from "./GUI/Tooltip.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
+import { WindowFlags } from "./GUI/Window.js";
 import { CursorFeedback, WindowManager } from "./GUI/WindowManager.js";
 import { BitOp, GFFlags, strtounsigned } from "./globals.js";
-import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
+import {
+	IE_INV_ITEM,
+	Inventory,
+	sanitizeItem as inventorySanitizeItem,
+	SLOT,
+	SLOT_EFFECT,
+} from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
-import { makeVariable, RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { ieStrRef, makeVariable, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
-import { Region } from "./Region.js";
+import { SubtitleSet } from "./MoviePlayer.js";
+import { reduceToHalf } from "./Orientation.js";
+import { PluginMgr } from "./PluginMgr.js";
+import { Point, Region } from "./Region.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
-import { roll as coreRoll, RAND } from "./RNG.js";
+import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
+import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
 import { Verbal } from "./Scriptable/Actor.js";
-import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { SCR, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 import { stringToUpper } from "./Strings/String.js";
-import { mbStringFromString } from "./Strings/StringConversion.js";
+import { EncodingStruct, mbStringFromString } from "./Strings/StringConversion.js";
 import { ExtFilter, OrPredicate } from "./System/FileFilters.js";
 import {
 	DirectoryIterator,
@@ -62,6 +81,8 @@ import {
 	writeFileSync,
 } from "./System/VFS.js";
 import { Timer } from "./Timer.js";
+import { setVideoDriver, VideoDriver } from "./Video/Video.js";
+import { GAMVersion } from "./versions.js";
 
 // FeedbackType already has its canonical home in DisplayMessage.js; Interface.h:243–253 only
 // declares the same bit values, so re-export them instead of maintaining a second table.
@@ -122,6 +143,8 @@ export class SlotTable {
 					break;
 			}
 		}
+		// Interface::SlotTypes/slotTypes canonical store (Interface.cpp:2737–2740)
+		slotTypesStore = this.slots;
 	}
 
 	/** FindSlot (Interface.cpp:2803–2811) uses the first matching file row. */
@@ -422,6 +445,800 @@ function createOutput(folder, name, ext) {
 	return str.create(pathJoinExt(folder, name, ext)) ? str : null;
 }
 
+/** Interface::GlobalScript (Interface.h:370) + WorldMapName[2] (:371) — canonical
+ * stores; written by GemRB.SetMasterScript (GUIScript.cpp:1506–1516). */
+let globalScript = "BALDUR";
+let worldMapNames = ["WORLDMAP", ""];
+
+export function setGlobalScript(ref) {
+	globalScript = String(ref ?? "").trim();
+}
+
+export function getGlobalScript() {
+	return globalScript;
+}
+
+export function setWorldMapNames(name1, name2 = "") {
+	worldMapNames = [String(name1 ?? "").trim(), String(name2 ?? "").trim()];
+}
+
+export function getWorldMapNames() {
+	return worldMapNames;
+}
+
+/**
+ * Interface::UpdateMasterScript (Interface.cpp:2653–2674): re-arm the game's
+ * master script (Game.cpp:72 — scratch 0 = SCR_OVERRIDE, not the default!) and
+ * reload the world map pair when present.
+ * Deviation (thin seam, rule 13): upstream opens a WorldMapMgr plugin over two
+ * streams; plugin plumbing is the host's scheduler, so the reload arrives as an
+ * injected `loadWorldMap(names)` returning the WorldMapArray.
+ * @param {{ game?: object|null, loadWorldMap?: ((names: string[]) => object|null)|null }} opts
+ */
+export function updateMasterScript({ game = null, loadWorldMap = null } = {}) {
+	if (game) game.setScript?.(globalScript, SCR.OVERRIDE); // Interface.cpp:2655, Game.cpp:72
+	if (!loadWorldMap) {
+		// Rule 12 port addition: upstream's failed MakePluginHolder is silent-ish.
+		Log(LogLevel.DEBUG, "Core", "UpdateMasterScript: no worldmap loader injected");
+		return;
+	}
+	const wmp = loadWorldMap(worldMapNames);
+	if (!wmp) {
+		Log(
+			LogLevel.WARNING,
+			"Core",
+			"UpdateMasterScript: worldmap pair '{}' + '{}'",
+			worldMapNames[0],
+			worldMapNames[1],
+		);
+		return;
+	}
+	worldMapInstance = wmp;
+}
+
+let worldMapInstance = null;
+
+/** Interface::worldmap (Interface.h) — the live world map array. */
+export function getWorldMap() {
+	return worldMapInstance;
+}
+
+/** Set the live world map (assigned by LoadGame/UpdateMasterScript upstream). */
+export function setWorldMap(map) {
+	worldMapInstance = map ?? null;
+}
+
+/**
+ * Interface::GetWorldMap(const ResRef&) (Interface.cpp:1301–1306) — find the map
+ * containing `area` AND set it current (FindAndSetCurrentMap mutates; upstream
+ * GetWorldMap() (:1292–1299) is the same law against game->CurrentArea).
+ */
+export function getWorldMapForArea(area) {
+	if (!worldMapInstance) {
+		Log(LogLevel.ERROR, "Core", "GetWorldMap: no world map loaded ('{}')", area);
+		return null;
+	}
+	return worldMapInstance.getWorldMap(worldMapInstance.findAndSetCurrentMap(area));
+}
+
+/** Interface::GetWorldMap() (Interface.cpp:1292–1299). */
+export function getCurrentWorldMap(game) {
+	return getWorldMapForArea(game?.currentArea ?? "");
+}
+
+/** Interface::IsAvailable (Interface.cpp:1287–1290) — PluginMgr::Get()->IsAvailable. */
+export function isAvailable(filetype) {
+	return PluginMgr.Get().isAvailable(filetype);
+}
+
+/**
+ * Interface::ThrowException — GemRB logs ERROR then aborts (exit); a portable
+ * host cannot exit the process from library code, so this logs (rule 12) and
+ * throws the same message to the caller/boot.
+ */
+export function throwException(message) {
+	Log(LogLevel.ERROR, "Core", message);
+	throw new Error(message);
+}
+
+// PluginFlags (PluginLoader.h:13–19): per-plugin SKIP/DELAY from the config.
+const PluginFlagsType = Object.freeze({ SKIP: 0, DELAY: 1 });
+let pluginFlags = new Map();
+
+export function getPluginFlags() {
+	return pluginFlags;
+}
+
+/** plugin_flags_t::Set (PluginLoader.h:20–24) for one name. */
+export function setPluginFlag(name, type) {
+	pluginFlags.set(String(name).toUpperCase(), type);
+}
+
+/**
+ * Interface::LoadPlugins (Interface.cpp:1153–1184): config SkipPlugin /
+ * DelayPlugin arm the plugin flags; the loader seam stands for the dynamic
+ * `GemRB::LoadPlugins(PluginsPath)` walk (ES-module imports replace dlopen —
+ * PluginLoader.js ledger says "replaced"); zero plugins or a missing REQUIRED
+ * plugin (2DA/INI/TLK/BAM) throws; plugins then get `RunInitializers(config)`.
+ * @param {{ config?: object|null, loadPluginsImpl?: ((flags: Map<string, number>) => void)|null } & object} seams
+ */
+export function loadPlugins(seams = {}) {
+	const config = seams.config ?? getConfig();
+	pluginFlags = new Map();
+	if (config?.SkipPlugin) setPluginFlag(config.SkipPlugin, PluginFlagsType.SKIP); // :1156–1158
+	if (config?.DelayPlugin) setPluginFlag(config.DelayPlugin, PluginFlagsType.DELAY); // :1160–1162
+
+	Log(LogLevel.MESSAGE, "Core", "Starting Plugin Manager..."); // :1164
+	const plugin = PluginMgr.Get(); // :1165
+	seams.loadPluginsImpl?.(pluginFlags); // :1172–1178 (config.PluginsPath walk)
+	if (plugin && plugin.getPluginCount()) {
+		Log(LogLevel.MESSAGE, "Core", "Plugin Loading Complete..."); // :1180
+	} else {
+		throwException("Plugin Loading Failed, check path..."); // :1182
+	}
+	plugin.runInitializers(config); // :1184
+
+	for (const type of [
+		SClassID.IE_2DA_CLASS_ID,
+		SClassID.IE_INI_CLASS_ID,
+		SClassID.IE_TLK_CLASS_ID,
+		SClassID.IE_BAM_CLASS_ID,
+	]) {
+		if (!isAvailable(type)) {
+			throwException(`Missing required plugin for ${typeExt(type)}`); // :1186–1190
+		}
+	}
+}
+
+// Interface's audio members (Interface.h): AudioDriver, AudioSettings,
+// AmbientMgr, AudioPlayback — canonical stores for the core-> getters
+// (:1312–1332). The audio backend is a platform seam (skipped for boot today).
+let audioDriver = null;
+let audioSettings = null;
+let ambientManager = null;
+let audioPlayback = null;
+
+export function setAudioDriver(driver) {
+	audioDriver = driver ?? null;
+}
+
+/** Interface::GetAudioDrv (Interface.cpp:1316–1319). */
+export function getAudioDrv() {
+	return audioDriver;
+}
+
+export function setAudioSettings(settings) {
+	audioSettings = settings ?? null;
+}
+
+/** Interface::GetAudioSettings (Interface.cpp:1324–1327). */
+export function getAudioSettings() {
+	return audioSettings;
+}
+
+export function setAmbientManager(manager) {
+	ambientManager = manager ?? null;
+}
+
+/** Interface::GetAmbientManager (Interface.cpp:1312–1315). */
+export function getAmbientManager() {
+	return ambientManager;
+}
+
+export function setAudioPlayback(playback) {
+	audioPlayback = playback ?? null;
+}
+
+/** Interface::GetAudioPlayback (Interface.cpp:1328–1331). */
+export function getAudioPlayback() {
+	return audioPlayback;
+}
+
+// The VideoDriver store lives in core/Video/Video.js (ES live binding, Video.h:206
+// assigned at Interface.cpp:1086). InitAudio's members (:1142–1148) are stored here.
+let musicHolder = null;
+let iniResdata = null;
+let audioSpatialMonitor = null;
+let musicLoop = null;
+
+/** Interface::GetVideoDriver (Interface.h) — reads the Video.js live binding. */
+export function getVideoDriver() {
+	return VideoDriver;
+}
+
+export function getMusicMgr() {
+	return musicHolder; // Interface::GetMusicMgr (Interface.cpp:2032–2035)
+}
+export function getIniResdata() {
+	return iniResdata;
+}
+export function getMusicLoop() {
+	return musicLoop;
+}
+export function getAudioSpatialMonitor() {
+	return audioSpatialMonitor;
+}
+
+/**
+ * Interface::InitVideo (Interface.cpp:1083–1092): pick the driver by config
+ * name, throw when there is none or Init fails. The driver factory is a seam
+ * (the host's video plugin — PluginMgr.getDriver upstream).
+ */
+export function initVideo(seams = {}) {
+	Log(LogLevel.MESSAGE, "Core", "Initializing Video Driver..."); // :1085
+	const config = seams.config ?? getConfig();
+	const driver =
+		seams.getDriver?.(String(config?.VideoDriverName ?? "")) ??
+		PluginMgr.Get().getDriver("video", String(config?.VideoDriverName ?? "")); // :1086
+	if (!driver) throwException("No Video Driver Available."); // :1087–1089
+	if (driver.init?.() === GEM_ERROR) throwException("Cannot Initialize Video Driver."); // :1090–1092
+	setVideoDriver(driver); // the Video.js live binding (:1086)
+}
+
+/**
+ * Interface::InitAudio (Interface.cpp:1095–1149): sound driver (throw on
+ * missing/failed init), Music Manager holder (throw), music list from
+ * `songlist` col 1 with HAS_SONGLIST else `music` col 0 (:1110–1119),
+ * resdata/sounds INI when RESDATA_INI/SOUNDS_INI (:1124–1133), SFX channel
+ * table (:1136–1140), screen size into AudioSettings (:1142), then the
+ * AmbientMgr / AudioPlayback / SpatialMonitor / MusicLoop members (:1144–1148).
+ * Every backend piece is a seam — audio is a platform boundary.
+ */
+export function initAudio(seams = {}) {
+	const config = seams.config ?? getConfig();
+	Log(LogLevel.MESSAGE, "Core", "Starting up the Sound Driver..."); // :1097
+	const driver = seams.getAudioDriverImpl?.(String(config?.AudioDriverName ?? "")) ?? null; // :1098–1100
+	if (!driver) throwException("Failed to load sound driver."); // :1101–1103
+	if (!driver.init?.()) throwException("Failed to initialize sound driver."); // :1104–1106
+	setAudioDriver(driver);
+
+	Log(LogLevel.MESSAGE, "Core", "Initializing Music Manager..."); // :1108
+	const music = seams.makeMusicMgr?.() ?? null; // :1109 MakePluginHolder<MusicMgr>
+	if (!music) throwException("Failed to load Music Manager."); // :1110–1112
+	musicHolder = music;
+
+	Log(LogLevel.MESSAGE, "Core", "Loading music list..."); // :1114
+	// bg1/pst have no songlist .2da — an override `music` table supplies it (:1116–1118)
+	const ret = hasFeature(GFFlags.HAS_SONGLIST)
+		? readMusicTable("songlist", 1, seams) // :1115
+		: readMusicTable("music", 0, seams); // :1118
+	if (!ret) Log(LogLevel.WARNING, "Core", "Didn't find music list."); // :1120–1122
+
+	const resdata = hasFeature(GFFlags.RESDATA_INI); // :1124
+	if (resdata || hasFeature(GFFlags.SOUNDS_INI)) {
+		Log(LogLevel.MESSAGE, "Core", "Loading resource data File..."); // :1126
+		const dataMgr = seams.makeIniDataFile?.() ?? null; // :1127 MakePluginHolder<DataFileMgr>
+		const stream = seams.getResourceStream?.(resdata ? "resdata" : "sounds"); // :1128–1129
+		if (!stream || !dataMgr || !dataMgr.open?.(stream)) {
+			Log(LogLevel.WARNING, "Core", "Failed to load resource data."); // :1131–1133
+		} else {
+			iniResdata = dataMgr;
+		}
+	}
+
+	Log(LogLevel.MESSAGE, "Core", "Setting up SFX channels..."); // :1136
+	if (!readSoundChannelsTable(seams)) {
+		// :1137
+		Log(LogLevel.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+	}
+
+	getAudioSettings()?.setScreenSize?.({ width: config?.Width ?? 0, height: config?.Height ?? 0 }); // :1142
+
+	ambientManager = seams.makeAmbientManager?.() ?? null; // :1144
+	audioPlayback = seams.makeAudioPlayback?.(seams.defaultSounds ?? null) ?? null; // :1145
+	audioSpatialMonitor = seams.makeSpatialMonitor?.() ?? null; // :1146
+	musicLoop = seams.makeMusicLoop?.() ?? null; // :1147–1148
+}
+
+// Interface::itemTypeTable (Interface.h) — InitItemTypes' ItemTypeTable, the
+// home of the itemtype-based AC/penalty/critical queries (:2869–2922) and the
+// equip rules (:2924–3016).
+let itemTypeTableStore = null;
+
+export function setItemTypeTable(table) {
+	itemTypeTableStore = table ?? null;
+}
+
+export function getItemTypeTable() {
+	return itemTypeTableStore;
+}
+
+function itemTypeQuery(itemtype, method, fallback) {
+	if (!itemTypeTableStore) return fallback; // rule 12: silent 0 upstream before InitItemTypes
+	return itemTypeTableStore[method]?.(itemtype) ?? fallback;
+}
+
+/** GetArmorFailure (Interface.cpp:2869–2876). */
+export function getArmorFailure(itemtype) {
+	return itemTypeQuery(itemtype, "getArmorFailure", 0);
+}
+
+/** GetShieldFailure (Interface.cpp:2878–2885). */
+export function getShieldFailure(itemtype) {
+	return itemTypeQuery(itemtype, "getShieldFailure", 0);
+}
+
+/** GetArmorPenalty (Interface.cpp:2887–2894). */
+export function getArmorPenalty(itemtype) {
+	return itemTypeQuery(itemtype, "getArmorPenalty", 0);
+}
+
+/** GetShieldPenalty (Interface.cpp:2896–2903). */
+export function getShieldPenalty(itemtype) {
+	return itemTypeQuery(itemtype, "getShieldPenalty", 0);
+}
+
+/** GetCriticalMultiplier (:2906–2913) — default 2 when the type isn't a weapon. */
+export function getCriticalMultiplier(itemtype) {
+	return itemTypeQuery(itemtype, "getCriticalMultiplier", 2);
+}
+
+/** GetCriticalRange (:2915–2922) — default 20. */
+export function getCriticalRange(itemtype) {
+	return itemTypeQuery(itemtype, "getCriticalRange", 20);
+}
+
+/** CanUseItemType (:2924–3010) over the canonical table. */
+export function canUseItemType(
+	slottype,
+	item,
+	actor = null,
+	feedback = false,
+	equipped = false,
+	say = () => {},
+) {
+	return itemTypeTableStore?.canUseItemType?.(slottype, item, actor, feedback, equipped, say) ?? 0;
+}
+
+/** CheckItemType (:3011–3014) over the canonical table. */
+export function checkItemType(item, slotType) {
+	return itemTypeTableStore?.checkItemType?.(item, slotType) ?? 0;
+}
+
+// Interface::slotTypes queries (Interface.cpp:2803–2868) over the canonical
+// SlotTable store (SlotTypes = entries - 1, Interface.h:513). Out-of-range
+// returns 0 (or an empty resref) exactly like upstream's guards.
+function slotEntry(idx) {
+	if (!slotTypesStore || idx >= slotTypesStore.length) return null;
+	return slotTypesStore[idx >>> 0] ?? null;
+}
+
+/** FindSlot (Interface.cpp:2803–2811): first row whose slot matches; 0 when none. */
+export function findSlot(slot) {
+	if (!slotTypesStore) return 0;
+	const row = slotTypesStore.findIndex((entry) => entry.slot === slot);
+	return Math.max(0, row);
+}
+
+export function querySlot(idx) {
+	return slotEntry(idx)?.slot ?? 0; // :2813–2818
+}
+
+export function querySlotType(idx) {
+	return slotEntry(idx)?.type ?? 0; // :2820–2825
+}
+
+export function querySlotID(idx) {
+	return slotEntry(idx)?.id ?? 0; // :2827–2832
+}
+
+export function querySlotTip(idx) {
+	return slotEntry(idx)?.tip ?? 0; // :2834–2839
+}
+
+export function querySlotEffects(idx) {
+	return slotEntry(idx)?.effects ?? 0; // :2841–2846
+}
+
+export function querySlotFlags(idx) {
+	return slotEntry(idx)?.flags ?? 0; // :2848–2853
+}
+
+/** QuerySlotResRef (:2855–2862): a blank resref when the index is out of range. */
+export function querySlotResRef(idx) {
+	return slotEntry(idx)?.resref ?? "";
+}
+
+// Interface::tokens / Interface::vars (Interface.h) — the two dictionaries every
+// GUI script, dialog and script action shares via GetDictionary (:2012–2015)
+// and GetTokenDictionary (:2016–2019). One process-wide store, like upstream.
+const varsStore = new Map([["Keyboard Scroll Speed", 64]]);
+const tokensStore = new Map();
+
+/** Interface::GetDictionary (Interface.cpp:2012–2015). */
+export function getDictionary() {
+	return varsStore;
+}
+
+/** Interface::GetTokenDictionary (Interface.cpp:2016–2019). */
+export function getTokenDictionary() {
+	return tokensStore;
+}
+
+/** Interface::GetToken (Interface.cpp:2021–2029): token lookup with a fallback. */
+export function getToken(key, fallback = "") {
+	return tokensStore.has(key) ? tokensStore.get(key) : fallback;
+}
+
+/** Interface::Roll (Interface.cpp:2250–2265) — delegates to the RNG law holder. */
+export function roll(dice, size, add) {
+	return rollRNG(dice, size, add);
+}
+
+/** Harness-only reset (rule 13 thin seam): upstream constructs one Interface per
+ * process; a test creating a fresh engine clears the dictionaries to match. */
+export function resetDictionaries() {
+	varsStore.clear();
+	varsStore.set("Keyboard Scroll Speed", 64);
+	tokensStore.clear();
+}
+
+/**
+ * Interface::AskAndExit (Interface.cpp:1090–1104): movies stop first (they eat
+ * events); the first attempt pauses the game, arms `AskAndExit=1`, opens the
+ * GUIOPT quit message; the second attempt exits immediately.
+ * @param {{ moviePlaying?: () => boolean, movieStop?: Function|null, game?: object|null,
+ *   setPause?: (on: boolean) => void, runGUI?: ((m: string, f: string) => void)|null }} seams
+ */
+export function askAndExit(seams = {}) {
+	const askExit = varsStore.get("AskAndExit") ?? 0; // :1093
+	if (seams.moviePlaying?.()) seams.movieStop?.(); // :1095–1098
+	if (seams.game && !askExit) {
+		seams.setPause?.(true); // :1100 SetPause(On)
+		varsStore.set("AskAndExit", 1); // :1101
+		seams.runGUI?.("GUIOPT", "OpenQuitMsgWindow"); // :1102
+		Log(LogLevel.MESSAGE, "Info", "Press ctrl-c (or close the window) again to quit GemRB."); // :1103
+	} else {
+		quitFlag |= QuitFlags.EXITGAME; // :1105–1107
+	}
+}
+
+// Interface::CurrentContainer + UseContainer (Interface.h) — the loot-window
+// pair HandleGUIBehaviour (:1953–1970) reads.
+let currentContainer = null;
+let useContainer = false;
+
+/** Interface::GetCurrentContainer (Interface.cpp:3477–3480). */
+export function getCurrentContainer() {
+	return currentContainer;
+}
+
+export function getUseContainer() {
+	return useContainer;
+}
+
+/**
+ * Interface::GetFirstSelectedPC (Interface.cpp:3573–3594) — canonical home. The
+ * selected PC with the lowest InParty slot; `forced` falls back to FindPC(1)
+ * when nothing is selected. Game.js delegates here (the roster owner supplies
+ * the game object — no class-graph edge INTO Interface.js, lesson r1148).
+ */
+export function getFirstSelectedPC(game, forced = false) {
+	let ret = null;
+	let slot = 0;
+	const partySize = game?.getPartySize?.(false) ?? 0; // :3576–3578
+	if (!partySize) return null;
+	for (let i = 0; i < partySize; i++) {
+		const actor = game.getPC?.(i, false); // :3580
+		if (!actor?.isSelected?.()) continue; // :3581–3582
+		if (actor.InParty < slot || !ret) {
+			ret = actor; // :3584–3587
+			slot = actor.InParty;
+		}
+	}
+	if (forced && !ret) return game.findPC?.(1) ?? null; // :3589–3591
+	return ret;
+}
+
+/** Interface::GetFirstSelectedActor (Interface.cpp:3596–3603) — selected[0]. */
+export function getFirstSelectedActor(game) {
+	return game?.selected?.[0] ?? null;
+}
+
+// Interface::ProjectileServer / GuiScriptEngine holders (Interface.h) —
+// canonical stores behind the core-> getters (GetProjectileServer :1304–1307).
+let projectileServer = null;
+let guiScriptEngine = null;
+
+export function setProjectileServer(server) {
+	projectileServer = server ?? null;
+}
+
+export function getProjectileServer() {
+	return projectileServer;
+}
+
+export function setGuiScriptEngine(engine) {
+	guiScriptEngine = engine ?? null;
+}
+
+export function getGuiScriptEngine() {
+	return guiScriptEngine;
+}
+
+/**
+ * Interface::GetAnimationFPS (Interface.cpp:4244–4257) — canonical home: the
+ * `animfps.2da` row-name lookup, first matching row's column 0; a missing table
+ * or row falls back to ANI_DEFAULT_FRAMERATE (Animation.h:19). GameData holds a
+ * delegate to this (GameData must not import Interface.js — lesson r1148 TDZ);
+ * boot injects it with the gameData object.
+ */
+export function getAnimationFPS(gamedata, anim) {
+	const table = gamedata?.loadTable?.("animfps", true); // :4246
+	if (!table) return ANI_DEFAULT_FRAMERATE; // :4247
+	const rows = table.getRowCount(); // upstream's function-local static (:4249)
+	const ref = String(anim).toLowerCase(); // ResRef compare is case-insensitive
+	for (let i = 0; i < rows; i++) {
+		if (ref !== table.getRowName(i).toLowerCase()) continue; // :4251
+		return table.queryFieldUnsigned(i, 0); // :4253–4254
+	}
+	return ANI_DEFAULT_FRAMERATE; // :4256
+}
+
+/**
+ * Interface::GetRumour (Interface.cpp:3551–3570) — canonical home: load the DLG,
+ * refuse with ERROR + -1 (:3556–3560), read the selected PC (:3561), forcefully
+ * rerandomize `RandomNumValue` (:3562; the script runtime owns the value,
+ * GameScript.cpp:1874), and return the random eligible state's StrRef (:3564–3568).
+ * The GUIScript percent gate (GUIScript.cpp:7815–7831) stays in its own home.
+ */
+export function getRumour(dlgref, seams = {}) {
+	const stream = seams.getResourceStream?.(String(dlgref)) ?? null; // :3552
+	const mgr = seams.makeDialogMgr?.(stream) ?? null; // :3552 GetImporter<DialogMgr>
+	const dlg = mgr?.getDialog?.() ?? null; // :3553–3554
+	if (!dlg) {
+		Log(LogLevel.ERROR, "Interface", `Cannot load dialog: ${dlgref}`); // :3556–3560
+		return -1;
+	}
+	const pc = seams.getSelectedPCSingle?.(false) ?? null; // :3561
+	seams.rerandomize?.(); // :3562 — RandomNumValue = RAND<int>()
+	let ret = -1;
+	const i = dlg.findRandomState?.(pc, seams.runtime) ?? -1; // :3564
+	if (i >= 0) {
+		ret = dlg.getState?.(i)?.StrRef ?? -1; // :3565–3568
+	}
+	return ret;
+}
+
+/** Interface::lists (Interface.h:295) — the GetListFrom2DA cache, keyed by table. */
+const listsStore = new Map();
+
+/** Interface::GetListFrom2DAInternal (Interface.cpp:4128–4141) — column 0 of a
+ * 2DA as unsigned dword rows; a missing table yields an empty list. */
+export function getListFrom2DAInternal(gamedata, resref) {
+	const ret = [];
+	const tab = gamedata?.loadTable?.(resref) ?? null; // :4131
+	if (tab) {
+		const count = tab.getRowCount(); // :4133–4137
+		for (let i = 0; i < count; i++) ret.push(tab.queryFieldUnsigned(i, 0));
+	}
+	return ret;
+}
+
+/** Interface::GetListFrom2DA (Interface.cpp:4143–4150) — cached by table name;
+ * GameData delegates here through a boot-injected impl (r1148 TDZ). */
+export function getListFrom2DA(gamedata, tablename) {
+	if (listsStore.has(tablename)) return listsStore.get(tablename); // :4145–4146
+	const list = getListFrom2DAInternal(gamedata, tablename); // :4147
+	listsStore.set(tablename, list); // :4148
+	return list;
+}
+
+/** Clear the 2DA-list cache (fresh tables after a game reload). */
+export function resetLists() {
+	listsStore.clear();
+}
+
+// Interface::DeathVarFormat (Interface.cpp:168–169): the death-variable format
+// string; LoadGame arms IWD2's "_DEAD{}" when the game has the feature (:584–586).
+const IWD2DeathVarFormat = "_DEAD{}"; // :168
+let deathVarFormat = "SPRITE_IS_DEAD{}"; // :169
+
+/** Interface::GetDeathVarFormat (Interface.cpp:919–922). */
+export function getDeathVarFormat() {
+	return deathVarFormat;
+}
+
+/** LoadGame's arm (:584–586) — switch to the IWD2 format when the game flags it. */
+export function setDeathVarFormatFromFeature(hasFeature) {
+	if (hasFeature?.(GFFlags.IWD2_DEATHVARFORMAT)) deathVarFormat = IWD2DeathVarFormat;
+	else deathVarFormat = "SPRITE_IS_DEAD{}";
+}
+
+/**
+ * Interface::SetCurrentContainer (Interface.cpp:3494–3502): the action is
+ * aborted (pointer cleared) when the first selected PC is not the actor that
+ * opened the container; `flag` is the upstream UseContainer.
+ */
+export function setCurrentContainer(actor, container, flag = false, getFirstSelectedPC = null) {
+	if (actor !== (getFirstSelectedPC?.() ?? null)) {
+		currentContainer = null; // :3497–3500
+		return;
+	}
+	currentContainer = container;
+	useContainer = Boolean(flag);
+}
+
+/** Interface::CloseCurrentContainer (Interface.cpp:3482–3492): drop
+ * UseContainer, remove empty ground piles, clear the pointer; -1 when nothing
+ * was open. */
+export function closeCurrentContainer({ cleanupContainer = null } = {}) {
+	useContainer = false; // :3483
+	if (!currentContainer) return -1; // :3484–3487
+	cleanupContainer?.(currentContainer); // CurrentContainer->GetCurrentArea()->TMap->CleanupContainer (:3490)
+	currentContainer = null;
+	return 0;
+}
+
+// Interface::CurrentStore (Interface.h) — the barter store scripts open.
+let currentStore = null;
+
+/** Interface::GetCurrentStore (Interface.cpp:3504–3507). */
+export function getCurrentStore() {
+	return currentStore;
+}
+
+/** Interface::CloseCurrentStore (Interface.cpp:3510–3515): save the store
+ * (not simply delete it), clear it, reset BARTER_PC. */
+export function closeCurrentStore({ saveStore = null } = {}) {
+	saveStore?.(currentStore); // :3511 gamedata->SaveStore
+	currentStore = null;
+	varsStore.set("BARTER_PC", 0); // :3513
+}
+
+/**
+ * Interface::SetCurrentStore (Interface.cpp:3517–3539): the same resRef returns
+ * the live store; a different one saves the old store first; a missing store
+ * resets BARTER_PC; opening arms BARTER_PC with the single selected PC (it is
+ * NOT updated when changing PC — upstream comment :3533), and `owner` is set.
+ */
+export function setCurrentStore(resName, owner = 0, { gamedata = null, game = null } = {}) {
+	if (currentStore) {
+		if (resRefEquals(currentStore.Name, resName)) return currentStore; // :3518–3521
+		closeCurrentStore({ saveStore: (s) => gamedata?.saveStore?.(s) }); // :3523–3525
+	}
+	currentStore = gamedata?.getStore?.(resName) ?? null; // :3527
+	if (!currentStore) {
+		varsStore.set("BARTER_PC", 0); // :3529–3532
+		return null;
+	}
+	varsStore.set("BARTER_PC", game?.getSelectedPCSingle?.() ?? 0); // :3533–3534
+	if (owner) currentStore.setOwnerID?.(owner); // :3535–3537
+	return currentStore;
+}
+
+// Interface::sgIterator (Interface.h) — the save-game manager.
+let saveGameIterator = null;
+
+/** Interface::GetSaveGameIterator (Interface.cpp:1983–1987). */
+export function getSaveGameIterator() {
+	return saveGameIterator;
+}
+
+export function setSaveGameIterator(iterator) {
+	saveGameIterator = iterator ?? null;
+}
+
+// Interface::CutSceneRunner (Interface.h:348; Get/Set at :451–453).
+let cutSceneRunner = null;
+
+/** Interface::GetCutSceneRunner (Interface.h:451). */
+export function getCutSceneRunner() {
+	return cutSceneRunner;
+}
+
+/** Interface::SetCutSceneRunner (Interface.cpp:2429–2432). */
+export function setCutSceneRunner(runner) {
+	cutSceneRunner = runner ?? null;
+}
+
+/**
+ * Interface::SetCutSceneMode (Interface.cpp:2435–2448): GameControl gets the
+ * mode, GUI chrome toggles with the mode (`ToggleViewsVisible(!active,
+ * "HIDE_CUT")` — no game member here, unlike the EF_CONTROL slice), entering
+ * closes the top window, and **exiting clears the runner**.
+ */
+export function setCutSceneMode(active, { gameControl = null, runGUI = null } = {}) {
+	if (gameControl) gameControl.setCutSceneMode(Boolean(active)); // :2437–2440
+	toggleViewsVisible(!active, "HIDE_CUT"); // :2441
+	if (active) {
+		runGUI?.("GUICommonWindows", "CloseTopWindow"); // :2443–2445
+	} else {
+		setCutSceneRunner(null); // :2446–2447
+	}
+}
+
+/**
+ * Interface::UpdateWorldMap (Interface.cpp:2624–2652): open the wmp stream
+ * fresh, and carry the **status of previously existing areas** into the new
+ * array by resref (SET — visited/visible/accessible survive), then swap the
+ * store and re-arm WorldMapName[0]. Failure logs and leaves the old map.
+ * @param {string} wmResRef
+ * @param {{ getResourceStream?: ((ref: string) => object|null)|null,
+ *   makeWorldMapMgr?: (() => object|null)|null,
+ *   areaStatusServices?: object|null }} seams
+ */
+export function updateWorldMap(wmResRef, seams = {}) {
+	const wmpStream = seams.getResourceStream?.(wmResRef) ?? null;
+	const mgr = seams.makeWorldMapMgr?.() ?? null; // PluginHolder<WorldMapMgr> (:2626)
+	if (!wmpStream || !mgr || !mgr.open?.(wmpStream, null)) {
+		Log(LogLevel.ERROR, "Core", "Could not update world map {}", wmResRef); // :2629–2632
+		return;
+	}
+
+	const newArray = mgr.getWorldMapArray?.() ?? null;
+	const wm = worldMapInstance?.getWorldMap?.(0) ?? null;
+	const nwm = newArray?.getWorldMap?.(0) ?? null;
+	if (!newArray || !wm || !nwm) {
+		Log(LogLevel.ERROR, "Core", "UpdateWorldMap: {} has no usable map array", wmResRef); // rule 12
+		return;
+	}
+
+	const ec = wm.getEntryCount(); // :2639
+	// update status of the previously existing areas (:2640–2648)
+	for (let i = 0; i < ec; i++) {
+		const ae = wm.getEntry(i);
+		const nae = nwm.getArea(ae.AreaResRef);
+		if (nae) nae.setAreaStatus(ae.getAreaStatus(false, seams.areaStatusServices ?? {}), BitOp.SET);
+	}
+
+	setWorldMap(newArray); // :2650 worldmap = std::move(new_worldmap)
+	if (worldMapNames) worldMapNames[0] = wmResRef; // :2651 WorldMapName[0]
+}
+
+/**
+ * Interface::QuitGame (Interface.cpp:2476–2496): leave cutscene mode, end the
+ * ingame music/ambients BEFORE deleting the game, then drop game and worldmap;
+ * `BackToMain` re-arms the Start script; GSUpdate(true) restarts the clock.
+ * Audio/music/game are injected seams (thin, rule 13 — drivers live above).
+ * @param {boolean} backToMain
+ * @param {{ setCutSceneMode?: Function|null, music?: object|null, ambientManager?: object|null,
+ *   musicLoop?: object|null, audioDriver?: object|null, gameReset?: Function|null,
+ *   worldmapReset?: Function|null, getGameControl?: Function|null }} seams
+ */
+export function quitGame(backToMain, seams = {}) {
+	seams.setCutSceneMode?.(false); // :2478
+	if (seams.music) seams.music.hardEnd?.(); // :2481–2484 (before the game dies)
+	if (seams.audioDriver) {
+		seams.ambientManager?.deactivate?.(); // :2486–2490
+		seams.musicLoop?.stop?.(); // also kills sounds
+	}
+	if (!seams.gameReset) {
+		// Rule 12 port addition: upstream always owns a live Game here.
+		Log(LogLevel.DEBUG, "Core", "QuitGame: no game-reset seam injected");
+	} else {
+		seams.gameReset(); // :2491 game.reset()
+	}
+	seams.worldmapReset?.(); // :2492 worldmap.reset()
+	if (backToMain) setNextScript("Start"); // :2494–2496
+	gsUpdate(true, seams.timer ?? null); // :2497
+}
+
+// Interface::slotTypes / SlotTypes (Interface.h:80, filled by InitSlotTypes
+// :2737–2740) — canonical store; SlotTable's ctor owns it.
+let slotTypesStore = [];
+
+export function getSlotTypes() {
+	return slotTypesStore;
+}
+
+/** Interface::GetInventorySize (Interface.h:513) — SlotTypes - 1 (inventory excluded). */
+export function getInventorySize() {
+	return slotTypesStore.length - 1;
+}
+
+/** GemRB.SetMasterScript (GUIScript.cpp:1506–1516). */
+export function setMasterScript(
+	script,
+	worldmap1,
+	worldmap2 = "",
+	{ game = null, loadWorldMap = null } = {},
+) {
+	setGlobalScript(script);
+	setWorldMapNames(worldmap1, worldmap2);
+	updateMasterScript({ game, loadWorldMap });
+}
+
 /**
  * WriteWorldMap (Interface.cpp:3847–3884) — the live world map as WorldMapName[0].wmp
  * (and WorldMapName[1].wmp when it is not single) in folder.
@@ -544,37 +1361,50 @@ export function compressSave(folder, overrideRunning, services) {
 }
 
 /**
- * SwapoutArea (Interface.cpp:3739–3770) — write the live area into CachePath, where the
- * resource search finds it before the game data; AF_NOSAVE areas (ambushes) are removed
- * from the cache instead. A failed write also removes it.
+ * SwapoutArea (Interface.cpp:3739–3776): `AF_NOSAVE` areas (ambushes) are not
+ * saved — DEBUG log + cache removal (:3747–3752); a missing ARE importer
+ * returns -1 (:3754–3757); `GetStoredFileSize > 0` writes the area into
+ * CachePath (:3758–3766), and a failed write (`PutArea != GEM_OK`) or an empty
+ * size warns and **removes the cache entry** (:3767–3772) — a successful write
+ * keeps it, so the next read finds the cached area first.
  * @param {import("./Map.js").AreaMap} map
  * @param {{ log?: Function } & object} [services] the ARE writer's services (see exportArea)
- * @returns {number} 0, as upstream
+ * @returns {number} 0, or -1 when no importer is available
  */
 export function swapoutArea(map, services = {}) {
-	const path = pathJoinExt(CachePath, map.getScriptRef(), "are");
 	const removeFromCache = () => {
+		const path = pathJoinExt(CachePath, map.getScriptRef(), "are");
 		for (const key of [...cacheDirectory.keys()])
 			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
 	};
-	// refuse to save ambush areas, for example
-	if (map.isNoSave()) {
+
+	// refuse to save ambush areas, for example (:3747–3752)
+	if (map.isNoSave?.()) {
 		services.log?.("DEBUG", "Core", `Not saving area ${map.getScriptName()}`);
 		removeFromCache();
 		return 0;
 	}
+
 	let bytes;
 	try {
-		bytes = putArea(map, services);
+		bytes = putArea(map, services); // GetImporter<MapMgr> + GetStoredFileSize + PutArea
 	} catch (error) {
+		// PutArea != GEM_OK (:3762–3765)
 		services.log?.("WARNING", "Core", `Area removed: ${map.getScriptName()} (${error.message})`);
 		removeFromCache();
 		return 0;
 	}
-	removeFromCache();
-	const str = new CacheFileStream(pathJoinExt(CachePath, map.getScriptName(), "are"));
-	str.write(bytes);
-	str.close();
+	if (bytes === null) return -1; // importer unavailable (:3754–3757, silent upstream)
+
+	if (bytes.length > 0) {
+		// created streams are always autofree (close on return, :3759–3761)
+		const str = new CacheFileStream(pathJoinExt(CachePath, map.getScriptName(), "are"));
+		str.write(bytes);
+		str.close();
+	} else {
+		services.log?.("WARNING", "Core", `Area removed: ${map.getScriptName()}`); // :3767–3771
+		removeFromCache();
+	}
 	return 0;
 }
 
@@ -646,6 +1476,515 @@ export function saveConfig({
 		stream.close();
 	}
 	return true;
+}
+
+/**
+ * GetString (Interface.cpp:1353–1372) — canonical string-resolution law: the
+ * dictionary's "Strref On" flag unless the caller opted out (STRREFOFF),
+ * ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, and the ALTREF bit routing to the
+ * alternate TLK (strings2). Deviation: the alternate TLK is an optional seam —
+ * BG2:EE ships a single dialog.tlk; a host may inject strings2 (dialogf.tlk).
+ * @param {number} strref @param {number} options
+ * @param {{ getStringFrom: (ref:number, flags:number)=>string, dictionary?: Map<string, number>,
+ *   hasFeature?: (flag:number)=>boolean, strings2?: { getString: Function } | null }} seams
+ */
+export function getString(strref, options, seams = {}) {
+	const { getStringFrom, dictionary, hasFeature, strings2 = null } = seams;
+	let flags = STRING_FLAGS.NONE;
+	if (!(options & STRING_FLAGS.STRREFOFF)) {
+		// UnderType default: NONE (:1358)
+		flags = dictionary?.get?.("Strref On") ?? STRING_FLAGS.NONE;
+	}
+	// Upstream mutates `options` (:1366); a local keeps the law without a param write.
+	let opts = options;
+	if (hasFeature?.(GFFlags.ALL_STRINGS_TAGGED)) {
+		opts |= STRING_FLAGS.RESOLVE_TAGS;
+	}
+	if (strings2 && strref !== ieStrRef.INVALID && strref & ieStrRef.ALTREF) {
+		return strings2.getString(strref, flags | opts);
+	}
+	return getStringFrom(strref, flags | opts);
+}
+
+/** GetMBString (Interface.cpp:1381–1385) — the host-facing byte form. */
+export function getMBString(strref, options, seams = {}) {
+	return mbStringFromString(getString(strref, options, seams));
+}
+
+/** UpdateString (Interface.cpp:1344–1351) — re-write the TLK only when the text differs. */
+export function updateString(strref, text, seams = {}) {
+	const current = getString(strref, STRING_FLAGS.NONE, seams);
+	if (current !== text) return seams.strings.updateString(strref, text);
+	return strref;
+}
+
+/** EnableCheatKeys (Interface.h:705–708) / CheatEnabled (Interface.h:710–713). */
+export function enableCheatKeys(config, flag) {
+	config.CheatFlag = flag > 0;
+}
+
+export function cheatEnabled(config) {
+	return !!config.CheatFlag;
+}
+
+/** Full text of an opened stream via the ReadLine loop (upstream parses the file whole). */
+function streamText(stream) {
+	let text = "";
+	for (;;) {
+		const line = stream.readLine();
+		if (line === null) break;
+		text += `${line}\n`;
+	}
+	return text;
+}
+
+/**
+ * InitializeVarsWithINI (Interface.cpp:2308–2377) — seed the variable dictionary
+ * from GemRB's `defaults.ini`, with the user INI file taking priority. An empty
+ * iniFileName builds defaults without an INI; a failed file read warns and falls
+ * back to the GemRB defaults (:2320–2324). Special cases: Sound=0 → null audio
+ * driver, Cheats → cheat keys, GUIEnhancements sentinel populates the deprecated
+ * config value (:2361–2363), Darkvision=0 → Infravision=0, and the resolution
+ * fallback (ConfigWidth/ConfigHeight else Program Options Resolution at 4:3).
+ * @param {{ dictionary: Map<string, number>, config: import("./InterfaceConfig.js").CoreSettings,
+ *   iniFileName?: string, defaultsText?: string | null, gamedata?: { getResourceStream?: Function } | null,
+ *   fileStream?: typeof FileStream, isAvailable?: () => boolean }} opts
+ */
+export function initializeVarsWithINI(opts = {}) {
+	const {
+		dictionary,
+		config,
+		iniFileName = "",
+		defaultsText = null,
+		gamedata = null,
+		fileStream = FileStream,
+	} = opts;
+	// IsAvailable(IE_INI_CLASS_ID) (Interface.cpp:2310) — the INI plugin is always
+	// registered in this build; the seam keeps the upstream refusal reachable.
+	if (!(opts.isAvailable?.() ?? true)) return false;
+
+	const ini = new fileStream();
+	const opened = iniFileName ? ini.open(iniFileName) : false;
+	// One parse per holder: upstream keeps the DataFileMgr and iterates it repeatedly.
+	const iniParsed = opened ? parseIni(streamText(ini)) : null;
+	let overrides = null;
+	if (iniFileName && !opened) {
+		Log(
+			LogLevel.WARNING,
+			"Core",
+			"Unable to read defaults from '{}'. Using GemRB default values.",
+			iniFileName,
+		);
+	} else {
+		overrides = iniParsed;
+	}
+
+	// GetResourceStream("defaults", IE_INI) — the vendored GemRB defaults.
+	const gemStream =
+		defaultsText !== null
+			? defaultsText
+			: gamedata?.getResourceStream?.("defaults", SClassID.IE_INI_CLASS_ID, true);
+	const gemINI = gemStream
+		? parseIni(typeof gemStream === "string" ? gemStream : streamText(gemStream))
+		: null;
+	let defaults;
+	if (!gemINI) {
+		Log(LogLevel.WARNING, "Core", "Unable to load GemRB default values.");
+		// Upstream moves the (possibly unopened) ini holder — empty when it failed.
+		defaults = iniParsed ?? new IniFile();
+	} else {
+		defaults = gemINI;
+	}
+	if (!overrides) overrides = defaults;
+
+	for (const group of defaults.tags) {
+		for (const key of group.kvMap.keys()) {
+			// skip existing entries: GemRB.cfg has priority (:2338–2343)
+			if (dictionary.has(key)) continue;
+			const value = group.getAsInt(key, 0);
+			dictionary.set(key, overrides.getKeyAsInt(group.getName(), key, value));
+		}
+	}
+
+	if (!overrides.getKeyAsInt("Config", "Sound", 1)) {
+		config.AudioDriverName = "null";
+	}
+	if (overrides.getKeyAsInt("Game Options", "Cheats", 1)) {
+		enableCheatKeys(config, 1);
+	}
+	if ((dictionary.get("GUIEnhancements") ?? 0xffff) === 0xffff) {
+		// populate with the deprecated key if any (:2361–2363)
+		dictionary.set("GUIEnhancements", config.GUIEnhancements);
+	}
+	if (!overrides.getKeyAsInt("Game Options", "Darkvision", 1)) {
+		dictionary.set("Infravision", 0);
+	}
+
+	// Port addition (rule 12 safety): a host config without a CoreSettings inherits
+	// InterfaceConfig.h:78–79 defaults (640x480) so the resolution fallback never yields NaN.
+	config.Width = config.Width ?? 640;
+	config.Height = config.Height ?? 480;
+
+	if (!config.Width || !config.Height) {
+		config.Height = overrides.getKeyAsInt("Config", "ConfigHeight", config.Height);
+		const tmpWidth = overrides.getKeyAsInt("Config", "ConfigWidth", 0);
+		if (!tmpWidth) {
+			// Resolution is stored as width only; assume a 4:3 ratio (:2369–2374)
+			config.Width = overrides.getKeyAsInt("Program Options", "Resolution", config.Width);
+			config.Height = Math.trunc(0.75 * config.Width); // C++ int assignment truncates
+		}
+	}
+	Log(LogLevel.MESSAGE, "Core", "Using resolution {}x{}", config.Width, config.Height);
+	return true;
+}
+
+/**
+ * Interface::symbols (Interface.h:336) — loaded SymbolMgr tables, index order.
+ * Deviation: the engine's IDS importer hands back a parsed `IdsTable` instead of
+ * a `SymbolMgr` plugin instance (the abstract class mirrors SymbolMgr.h; the
+ * concrete decode lives in plugins/IDSImporter).
+ */
+const symbols = [];
+
+/** GetSymbolIndex (Interface.cpp:2073–2082) — loaded table index, -1 when absent. */
+export function getSymbolIndex(ref) {
+	for (let i = 0; i < symbols.length; i++) {
+		if (!symbols[i]?.sm) continue;
+		if (symbols[i].symbolName === ref) return i;
+	}
+	return -1;
+}
+
+/** GetSymbol (Interface.cpp:2084–2093) — table by index, null on error. */
+export function getSymbol(index) {
+	if (index >= symbols.length) return null;
+	if (!symbols[index].sm) return null;
+	return symbols[index].sm;
+}
+
+/** DelSymbol (Interface.cpp:2095–2103) — free a loaded table; false on error. */
+export function delSymbol(index) {
+	if (index >= symbols.length) return false;
+	if (!symbols[index].sm) return false;
+	symbols[index].sm = null;
+	return true;
+}
+
+/** Full stream bytes decoded windows-1252 (IDS payloads are byte data). */
+function idsText(stream) {
+	if (typeof stream.read === "function" && typeof stream.size === "number") {
+		const bytes = stream.read(stream.size);
+		if (bytes) return new TextDecoder("windows-1252", { fatal: false }).decode(bytes);
+	}
+	return streamText(stream);
+}
+
+/**
+ * LoadSymbol (Interface.cpp:2037–2071) — load an IDS symbol table into the
+ * symbols vector, reusing a freed slot first (:2056–2062), else append.
+ * Upstream returns -1 silently on failure; rule 12: each refusal is logged
+ * (marked port additions).
+ * @param {string} ref @param {{ getResourceStream?: Function } | null} gamedata
+ */
+export function loadSymbol(ref, gamedata) {
+	const found = getSymbolIndex(ref);
+	if (found !== -1) return found;
+	const str = gamedata?.getResourceStream?.(ref, SClassID.IE_IDS_CLASS_ID, true);
+	if (!str) {
+		Log(LogLevel.ERROR, "Interface", `LoadSymbol: '${ref}' IDS resource not found`);
+		return -1;
+	}
+	let sm = null;
+	try {
+		sm = parseIds(idsText(str), ref);
+	} catch (error) {
+		Log(LogLevel.ERROR, "Interface", `LoadSymbol: '${ref}' could not be parsed: ${error.message}`);
+		return -1;
+	}
+	let slot = -1;
+	for (let i = 0; i < symbols.length; i++) {
+		if (!symbols[i]?.sm) {
+			slot = i;
+			break;
+		}
+	}
+	if (slot !== -1) {
+		symbols[slot] = { sm, symbolName: ref };
+		return slot;
+	}
+	symbols.push({ sm, symbolName: ref });
+	return symbols.length - 1;
+}
+
+/** Interface::EventFlag member and the inline accessors (Interface.h:714–720).
+ * Module-level canonical store: the boot loop delegates through these instead of
+ * owning a duplicate copy (rule: one canonical home). */
+let eventFlagValue = 0;
+
+export function getEventFlag() {
+	return eventFlagValue;
+}
+
+/** Full member assignment (the C++ `EventFlag = x` write sites). Port seam. */
+export function setEventFlagValue(value) {
+	eventFlagValue = value;
+}
+
+export function setEventFlag(flag) {
+	eventFlagValue |= flag;
+}
+
+export function resetEventFlag(flag) {
+	eventFlagValue &= ~flag;
+}
+
+/** ResetActionBar (Interface.h:721–726) — ActionLevel back to 0, EF_ACTION set. */
+export function resetActionBar(dictionary) {
+	dictionary.set("ActionLevel", 0);
+	setEventFlag(EventFlags.ACTION);
+}
+
+/** PauseFlags (Interface.h:185–186). */
+export const PauseFlags = Object.freeze({
+	QUIET: 1, // PF_QUIET — no feedback
+	FORCED: 2, // PF_FORCED — pause even in cutscene/dialog
+});
+
+/** InCutSceneMode (Interface.cpp:2452–2462) — cutscene screen flag or an open dialog. */
+export function inCutSceneMode(getGameControl, checkDialog = true) {
+	const gc = getGameControl?.();
+	if (!gc) return false;
+	if (gc.getScreenFlags() & ScreenFlags.Cutscene) return true;
+	if (checkDialog && gc.inDialog?.()) return true;
+	return false;
+}
+
+/**
+ * SetPause (Interface.cpp:4051–4074) — soft pauses are refused in cutscenes
+ * unless PF_FORCED; a real state change flips DF_FREEZE_SCRIPTS, shows the
+ * Paused/Unpaused constant in red, and (when pausing) sets the display text
+ * with time 0 (removed instantly on unpause, for pst). PF_QUIET suppresses the
+ * feedback. @returns {boolean} whether the state changed
+ */
+export function setPause(pause, flags = 0, seams = {}) {
+	const { getGameControl, displayConstantString = null } = seams;
+	let gc = getGameControl?.() ?? null;
+	if (!(flags & PauseFlags.FORCED) && inCutSceneMode(getGameControl)) {
+		gc = null;
+	}
+	if (gc && Boolean(gc.getDialogueFlags() & DF.FREEZE_SCRIPTS) !== Boolean(pause)) {
+		const strref = pause ? HCStrings.Paused : HCStrings.Unpaused;
+		gc.setDialogueFlags(DF.FREEZE_SCRIPTS, pause ? BitOp.OR : BitOp.NAND);
+		if (!(flags & PauseFlags.QUIET)) {
+			if (pause) gc.setDisplayText?.(strref, 0);
+			displayConstantString?.(strref, GUIColors.RED);
+		}
+		return true;
+	}
+	return false;
+}
+
+/** TogglePause (Interface.cpp:4042–4049) — flip the frozen state; Off when no GameControl. */
+export function togglePause(seams = {}) {
+	const gc = seams.getGameControl?.();
+	if (!gc) return PauseState.Off;
+	const pause = (gc.getDialogueFlags() & DF.FREEZE_SCRIPTS) === 0;
+	if (setPause(pause, 0, seams)) return pause ? PauseState.On : PauseState.Off;
+	return gc.getDialogueFlags() & DF.FREEZE_SCRIPTS ? PauseState.On : PauseState.Off;
+}
+
+/** Interface::update_scripts (GameLoop, Interface.cpp:1150–1155) + IsFreezed (:1887). */
+let updateScriptsValue = false;
+
+export function setUpdateScripts(value) {
+	updateScriptsValue = Boolean(value);
+}
+
+export function isFreezed() {
+	return !updateScriptsValue;
+}
+
+/** GSUpdate (Interface.cpp:2466–2473) — run the timer only while unpaused. */
+export function gsUpdate(update, timer) {
+	if (update) return timer?.update?.() ?? true;
+	timer?.freeze?.();
+	return false;
+}
+
+/**
+ * Interface::GameLoop (Interface.cpp:1892–1911): derive `update_scripts` from the
+ * dialogue freeze flag, run GSUpdate, then — only with a live game — retarget the
+ * map to the first selected PC and run the game's (area) scripts when time
+ * advanced. `timer` is the host-owned GlobalTimer seam.
+ * @param {{ game?: object|null, gameControl?: object|null, timer?: object|null }} opts
+ * @returns {boolean} whether the clock advanced
+ */
+export function gameLoop({ game = null, gameControl = null, timer = null } = {}) {
+	setUpdateScripts(gameControl ? !(gameControl.getDialogueFlags() & DF.FREEZE_SCRIPTS) : false); // :1894–1898
+	const doUpdate = gsUpdate(updateScriptsValue, timer); // :1900
+	if (game) {
+		if (gameControl && game.selected.length) {
+			gameControl.changeMap(game.getFirstSelectedPC(true), false); // :1903–1905
+		}
+		if (doUpdate) game.updateScripts(); // :1906–1910 — area scripts ride the game object
+	}
+	return doUpdate;
+}
+
+/** HasCurrentArea (Interface.cpp:3604–3608). */
+export function hasCurrentArea(game) {
+	if (!game) return false;
+	return game.getCurrentArea() != null;
+}
+
+/** Interface::TLKEncoding (Interface.h:361, StringConversion.h:13–18) — the
+ * canonical encoding struct for TLK text. Default ISO-8859-1 until LoadEncoding. */
+const tlkEncoding = new EncodingStruct();
+
+export function getTLKEncoding() {
+	return tlkEncoding;
+}
+
+/**
+ * Interface::LoadEncoding (Interface.cpp:3045–3093). EEs ship UTF-8; classic
+ * games read `config.Encoding` as an INI whose `TLKEncoding.encoding` selects the
+ * charset, `NoSpaces` sets zerospace, and the wide/multibyte lists flip the flags.
+ * @param {{ config?: object|null, gamedata?: { getResourceStream?: Function }|null }} opts
+ */
+export function loadEncoding({ config = null, gamedata = null } = {}) {
+	const cfg = config ?? configInstance;
+	const enc = tlkEncoding;
+	// EEs come with UTF-8 thankfully (:3047–3051)
+	if (
+		String(cfg?.GameType ?? "")
+			.slice(-2)
+			.toLowerCase() === "ee"
+	) {
+		enc.encoding = "UTF-8";
+		enc.multibyte = true;
+		return true;
+	}
+	const stream = gamedata?.getResourceStream?.(
+		cfg?.Encoding ?? "default",
+		SClassID.IE_INI_CLASS_ID,
+		true,
+	);
+	if (!stream) {
+		Log(
+			LogLevel.ERROR,
+			"Core",
+			"Loading encoding definition failed for '{}'",
+			cfg?.Encoding ?? "default",
+		);
+		return false;
+	}
+	const text = typeof stream === "string" ? stream : streamText(stream);
+	Log(
+		LogLevel.MESSAGE,
+		"Core",
+		"Loading encoding definition for {}: '{}'",
+		cfg?.Encoding,
+		text.split("\n")[0],
+	);
+	const ini = parseIni(text);
+	enc.encoding = ini.getKeyAsString("encoding", "TLKEncoding", enc.encoding);
+	enc.zerospace = ini.getKeyAsBool("encoding", "NoSpaces", false);
+	// TODO upstream (:3063): lists are incomplete — kept verbatim
+	const wideEncodings = ["GBK", "BIG5", "EUCKR", "SJIS"]; // Chinese, Korean, Japanese
+	for (const e of wideEncodings) {
+		if (enc.encoding === e) {
+			enc.widechar = true;
+			break;
+		}
+	}
+	for (const e of ["UTF-8"]) {
+		if (enc.encoding === e) {
+			enc.multibyte = true;
+			break;
+		}
+	}
+	return true;
+}
+
+/** Interface::FeedbackLevel (Interface.h:697) + SetFeedbackLevel/HasFeedback
+ * (Interface.cpp:3034–3043). Written by Actor::UpdateActorConfig
+ * (Actor.cpp:1574–1575) from the "Effect Text Level" dictionary bitfield. */
+let feedbackLevel = 0;
+
+export function setFeedbackLevel(level) {
+	feedbackLevel = level;
+}
+
+/** Interface::HasFeedback (Interface.cpp:3040–3043). */
+export function hasFeedback(type) {
+	return (feedbackLevel & type) !== 0;
+}
+
+/** Interface::config (Interface.h:331 `CoreSettings config`; core->config) —
+ * canonical settings store. The engine's DI replacement for the core global. */
+let configInstance = null;
+
+export function setConfig(cfg) {
+	configInstance = cfg ?? null;
+}
+
+export function getConfig() {
+	return configInstance;
+}
+
+/** Interface::fogRenderer (core->GetFogRenderer) — canonical instance store. */
+let fogRendererInstance = null;
+
+export function setFogRenderer(fog) {
+	fogRendererInstance = fog;
+}
+
+export function getFogRenderer() {
+	return fogRendererInstance;
+}
+
+/** Interface::wm (Interface.h WindowManager member; core->GetWindowManager()).
+ * Canonical instance store — hosts inject the WindowManager through boot. */
+let windowManagerInstance = null;
+
+export function setWindowManager(wm) {
+	windowManagerInstance = wm;
+}
+
+export function getWindowManager() {
+	return windowManagerInstance;
+}
+
+/** Interface::ScrollCursorBam (Interface.h:309); LoadConfig ASSIGN_RESREF (:1517). */
+let scrollCursorBam = "ScrollCursorBAM";
+
+export function setScrollCursorBam(ref) {
+	scrollCursorBam = ref;
+}
+
+export function getScrollCursorBam() {
+	return scrollCursorBam;
+}
+
+/**
+ * GetScrollCursorSprite (Interface.cpp:3616–3623) — sixteen orientations fold to
+ * eight BAM cycles (ReduceToHalf), cycle = clamp(6 - orient/2, 0, 7), and the
+ * sprite number is the animation frame (numScrollCursor cycles 0..14 in
+ * GameControl.cpp:439–441).
+ */
+export function getScrollCursorSprite(orient, spriteNum, gamedata) {
+	const folded = reduceToHalf(orient);
+	const cycle = Math.max(0, Math.min(7, 6 - Math.trunc(folded / 2)));
+	const sprite = gamedata?.getBAMSprite?.(scrollCursorBam, cycle, spriteNum, true) ?? null;
+	if (!sprite) {
+		// Rule 12 port addition: upstream relies on GetBAMSprite's own error log.
+		Log(
+			LogLevel.WARNING,
+			"Interface",
+			`GetScrollCursorSprite: '${scrollCursorBam}' cycle ${cycle} frame ${spriteNum} produced no sprite`,
+		);
+	}
+	return sprite;
 }
 
 // Interface::mousescrollspd (Interface.h:341) starts at 10; Main replaces it through
@@ -889,6 +2228,129 @@ export function getMaximumAbility() {
 	return maximumAbility;
 }
 
+/**
+ * Interface::SanitizeItem (Interface.cpp:3298–3340) — canonical entry for
+ * `core->SanitizeItem`; the law holder is `Inventory.js` (same cites, incl.
+ * the static `SanitizeCharges` :3260–3286). `svc`: getItem, freeItem,
+ * hasFeature, useAsLibrary.
+ */
+export function sanitizeItem(item, svc) {
+	inventorySanitizeItem(item, svc);
+}
+
+// Interface's spell-application entry (Interface.cpp:3648–3674). The spell
+// law holders (Spell/Projectile paths) are injected: engine avoids an
+// Interface→GameScript import edge (lessons-learned r1148).
+let spellCoreStore = null;
+
+export function setSpellCore(core) {
+	spellCoreStore = core ?? null;
+}
+
+/** Interface::ApplySpell (Interface.cpp:3648–3659). */
+export function applySpell(spellRef, actor, caster, level) {
+	if (!spellCoreStore) {
+		Log(LogLevel.ERROR, "Core", `ApplySpell ${spellRef}: no spell core installed`); // rule 12
+		return false;
+	}
+	return spellCoreStore.applySpell?.(spellRef, actor, caster, level) ?? false;
+}
+
+/** Interface::ApplySpellPoint (Interface.cpp:3661–3674). */
+export function applySpellPoint(spellRef, map, pos, caster, level) {
+	if (!spellCoreStore) {
+		Log(LogLevel.ERROR, "Core", `ApplySpellPoint ${spellRef}: no spell core installed`); // rule 12
+		return false;
+	}
+	return spellCoreStore.applySpellPoint?.(spellRef, map, pos, caster, level) ?? false;
+}
+
+/**
+ * Interface::ApplyEffect (Interface.cpp:3679–3688): one effect goes through a
+ * fresh EffectQueue — `svc.createQueue()` mirrors the C++ stack object.
+ * @returns {number} -1 reflected, 0 resisted/dropped, 1 applied
+ */
+export function applyEffect(effect, actor, caster, svc = {}) {
+	if (!effect) return 0; // :3681–3683
+	const queue = svc.createQueue?.() ?? null;
+	if (!queue) {
+		Log(LogLevel.ERROR, "Core", `ApplyEffect on ${actor?.Name ?? "?"}: no fx queue factory`); // rule 12
+		return 0;
+	}
+	queue.addEffect?.(effect);
+	return applyEffectQueue(queue, actor, caster, svc);
+}
+
+/** Interface::ApplyEffectQueue (Interface.cpp:3690–3694): the Point(-1,-1) overload. */
+export function applyEffectQueue(queue, actor, caster, svc = {}) {
+	return applyEffectQueueAt(queue, actor, caster, new Point(-1, -1), svc);
+}
+
+/**
+ * Interface::ApplyEffectQueue (Interface.cpp:3703–3717, the FIXME at :3698:
+ * AddAllEffects applies outside Actor::RefreshEffects): immunity check first;
+ * a -1 reflect bounces onto the caster only when the caster IS an actor;
+ * queue owner is set to the caster; AddAllEffects failure drops the result.
+ */
+export function applyEffectQueueAt(queue, actor, caster, p, svc = {}) {
+	let res = queue.checkImmunity?.(actor) ?? 0; // :3710
+	if (res) {
+		let target = actor; // the C++ local re-aim, not a param reassign
+		if (res === -1 && caster) {
+			// bounced back at a nonliving caster (:3712–3717)
+			if (caster.Type !== ScriptableType.ST_ACTOR) return 0;
+			target = caster;
+		}
+		queue.setOwner?.(caster); // :3718
+		if (queue.addAllEffects?.(target, p) === FX_RESULT.NOT_APPLIED) {
+			res = 0; // :3720–3722
+		}
+	}
+	return res;
+}
+
+/** Interface::GetEffect (Interface.cpp:3721–3736): the cached effect resource
+ * (never freed here), `level` armed into Power (-1 keeps, 0 becomes 1), and the
+ * position stamped. */
+export function getEffect(resname, level, p, seams = {}) {
+	// Don't free this reference, it is cached! (:3723)
+	const effect = seams.gamedata?.getEffect?.(resname) ?? null;
+	if (!effect) {
+		// upstream is silent here; rule 12 port addition
+		Log(LogLevel.ERROR, "Core", `GetEffect: no effect resource '${resname}'`);
+		return null;
+	}
+	if (level !== -1) {
+		const power = level === 0 ? 1 : level; // :3728–3731
+		effect.Power = power;
+	}
+	effect.Pos = p; // :3734
+	return effect;
+}
+
+// Interface::GameFeatures (Interface.h:698) — canonical GFFlags store.
+let gameFeatures = new Set();
+
+/** Bulk install of the flags parsed from [resources] (LoadGemRBINI :1584–1591). */
+export function setGameFeatures(flags) {
+	gameFeatures = flags instanceof Set ? flags : new Set(flags ?? []);
+}
+
+/** Interface::SetFeature (Interface.cpp:1387–1390). */
+export function setFeature(flag) {
+	gameFeatures.add(flag);
+}
+
+/** Interface::ClearFeature (Interface.cpp:1392–1395). */
+export function clearFeature(flag) {
+	gameFeatures.delete(flag);
+}
+
+/** Interface::HasFeature (Interface.cpp:1397–1400). */
+export function hasFeature(flag) {
+	return gameFeatures.has(flag);
+}
+
 // Interface::musiclist (Interface.h:376), appended by ReadMusicTable in table order.
 const musiclist = [];
 
@@ -983,20 +2445,23 @@ export function getResRefFrom2DA(resref, { loadTable } = {}) {
  */
 const loadedFonts = new Map();
 
-// Interface.cpp:1518/:1522 ASSIGN_RESREF(ButtonFontResRef, "ButtonFont") /
+// Interface.cpp:1518/:1520/:1522 ASSIGN_RESREF(ButtonFontResRef, "ButtonFont") /
+// ASSIGN_RESREF(MovieFontResRef, "MovieFont") /
 // ASSIGN_RESREF(TextFontResRef, "TextFont") — the [resources] ini keys the engine
 // defaults to (the vendored unhardcoded config ships TextFont = FLOATTXT,
 // ButtonFont = STONESML). bootEngine's Interface::Init equivalent sets them.
 let textFontResRef = "";
 let buttonFontResRef = "";
+let movieFontResRef = "";
 
 /**
- * Sets the engine default font ResRefs from the game ini. The two ASSIGN_RESREF lines
- * in Interface::Init (Interface.cpp:1518, :1522).
+ * Sets the engine default font ResRefs from the game ini. The three ASSIGN_RESREF
+ * lines in Interface::Init (Interface.cpp:1518, :1520, :1522).
  */
-export function setFontConfigResRefs({ textFont = "", buttonFont = "" } = {}) {
+export function setFontConfigResRefs({ textFont = "", buttonFont = "", movieFont = "" } = {}) {
 	textFontResRef = String(textFont).trim();
 	buttonFontResRef = String(buttonFont).trim();
+	movieFontResRef = String(movieFont).trim(); // :1520
 }
 
 /**
@@ -1033,6 +2498,24 @@ const cursors = [];
 // by the no-argument GetCursorSprite overload, installed with the other cursor resources.
 let textCursorSource = null;
 
+// Interface::GroundCircle members (Interface.h:194, :310–311, :375): PST ground
+// circle BAM refs, scale factors, and the 3×6 sprite table filled by LoadSprites.
+const MAX_CIRCLE_SIZE = 3; // Interface.h:194
+const groundCircleBam = [null, null, null];
+const groundCircleScale = [0, 0, 0];
+const groundCircles = Array.from({ length: MAX_CIRCLE_SIZE }, () => new Array(6).fill(null));
+
+/** Arm one ground-circle size (host/PST ini feed; upstream has no writer). */
+export function setGroundCircle(size, bamRef, scale = 0) {
+	groundCircleBam[size] = bamRef ? String(bamRef) : null;
+	groundCircleScale[size] = scale;
+}
+
+/** Interface::GroundCircles[size][i] (:375) — the loaded circle frame. */
+export function getGroundCircle(size, index) {
+	return groundCircles[size]?.[index] ?? null;
+}
+
 /**
  * Interface::LoadSprites (Interface.cpp:1192–1244), called from MainInit (:548) right
  * after the resources are up, before the GUI is built. It reads the cursor table from
@@ -1046,9 +2529,9 @@ let textCursorSource = null;
  * overrides the cursor (WindowManager.cpp:514–517).
  * services: { cursorResref, bamFactory(resref) -> AnimationFactory|null,
  *             imageSprite(resref) -> Sprite2D|null }.
- * Deviation: the PST-only ground-circle block (:1226–1243, `GroundCircleBam` →
- * `GroundCircles[size][i]`, scaled by `GroundCircleScale`) is not ported — it is fed by
- * PST ini keys, no BG2 feature reads it, and the PST feature flags are inert here.
+ * The PST ground-circle block (:1226–1243) is ported generically; upstream has no
+ * writer for GroundCircleBam, so it stays inert unless the host arms it
+ * (setGroundCircle). Scaling uses the VideoDriver::SpriteScaleDown seam.
  */
 export function loadSprites(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Cursors...");
@@ -1079,6 +2562,26 @@ export function loadSprites(services = {}) {
 	}
 	WindowManager.CursorMouseUp = cursors[0];
 	WindowManager.CursorMouseDown = cursors[1];
+
+	// Load ground circle bitmaps (:1226–1243). GroundCircleBam (Interface.h:310)
+	// has no upstream writer — the block stays inert unless the host supplies the
+	// PST-style refs; the law is ported generically (rule 15).
+	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Ground circle bitmaps...");
+	for (let size = 0; size < MAX_CIRCLE_SIZE; size++) {
+		if (!groundCircleBam[size]) continue; // ResRef::IsEmpty (:1228)
+		const anim = services.bamFactory?.(String(groundCircleBam[size])) ?? null; // :1229
+		if (!anim || anim.getCycleCount() !== 6) {
+			// unknown type of circle anim (:1230–1234)
+			throwException("Failed Loading Ground circle bitmaps...");
+		}
+		for (let i = 0; i < 6; i++) {
+			let sprite = anim.getFrame(0, i); // :1236
+			if (groundCircleScale[size]) {
+				sprite = getVideoDriver()?.spriteScaleDown?.(sprite, groundCircleScale[size]) ?? sprite; // :1237–1239
+			}
+			groundCircles[size][i] = sprite; // :1240
+		}
+	}
 	return cursors.length;
 }
 
@@ -1536,6 +3039,28 @@ export function getNextScript() {
 	return nextScript;
 }
 
+// Interface::gameToLoad (Interface.h:268–271, :367) — queued by SetupLoadGame.
+let gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
+
+/**
+ * Interface::SetupLoadGame (Interface.cpp:2500–2504): queue the save for the
+ * main loop; the loop consumes QF_LOADGAME and calls LoadGame.
+ */
+export function setupLoadGame(save, versionOverride = GAMVersion.GemRB) {
+	gameToLoad = { save: save ?? null, versionOverride };
+	quitFlag |= QuitFlags.LOADGAME;
+}
+
+/** The QF_LOADGAME half of HandleFlags (Interface.cpp:845–851): clear the flag
+ * and hand over the queued save, resetting `gameToLoad.save` (:849). */
+export function consumeLoadGame() {
+	if (!(quitFlag & QuitFlags.LOADGAME)) return null;
+	quitFlag &= ~QuitFlags.LOADGAME;
+	const queued = gameToLoad;
+	gameToLoad = { save: null, versionOverride: GAMVersion.GemRB };
+	return queued;
+}
+
 /** The QF_CHANGESCRIPT half of HandleFlags (Interface.cpp:889–893). */
 export function consumeNextScript() {
 	if (!(quitFlag & QuitFlags.CHANGESCRIPT)) return null;
@@ -1543,44 +3068,170 @@ export function consumeNextScript() {
 	return nextScript;
 }
 
+/**
+ * Interface::HandleFlags (Interface.cpp:817–894) — the main-loop half that may
+ * destroy or create windows. The flag law is verbatim; the window/game teardown,
+ * the fresh GlobalTimer, and the GUIScript callbacks arrive as injected seams
+ * (thin, rule 13: plugin/window ownership lives above this store).
+ * @param {{ game?: object|null, quitGame?: Function|null, loadGame?: Function|null,
+ *   closeAllWindows?: Function|null, detachGameControl?: Function|null,
+ *   resetTimer?: Function|null, enterGame?: Function|null, guiscript?: object|null }} seams
+ */
+export function handleFlags({
+	game = null,
+	quitGame = null,
+	loadGame = null,
+	closeAllWindows = null,
+	detachGameControl = null,
+	resetTimer = null,
+	enterGame = null,
+	guiscript = null,
+} = {}) {
+	setEventFlagValue(EventFlags.CONTROL); // :819 — context changed, clear events
+
+	if (quitFlag & (QuitFlags.QUITGAME | QuitFlags.EXITGAME)) {
+		closeAllWindows?.(); // :824 — window close handlers need game/gamectrl valid
+		quitGame?.(Boolean(quitFlag & QuitFlags.EXITGAME)); // :828
+	}
+
+	if (
+		quitFlag &
+		(QuitFlags.QUITGAME | QuitFlags.EXITGAME | QuitFlags.LOADGAME | QuitFlags.ENTERGAME)
+	) {
+		detachGameControl?.(); // :832–835 — RemoveSubview(gamectrl), gamewin hidden
+		resetTimer?.(); // :836–837 — new GlobalTimer clears cutscene/fade state
+		quitFlag &= ~QuitFlags.QUITGAME; // :838
+	}
+
+	if (quitFlag & QuitFlags.EXITGAME) {
+		quitFlag = QuitFlags.KILL; // :840–843
+		return;
+	}
+
+	if (quitFlag & QuitFlags.LOADGAME) {
+		quitFlag &= ~QuitFlags.LOADGAME;
+		loadGame?.(gameToLoad.save, gameToLoad.versionOverride); // :847
+		gameToLoad.save = null; // :849 — the holder resets after the load
+	}
+
+	if (quitFlag & QuitFlags.ENTERGAME) {
+		closeAllWindows?.(); // :854
+		quitFlag &= ~QuitFlags.ENTERGAME; // :855
+		if (game) {
+			setEventFlag(EventFlags.EXPANSION); // :857
+			enterGame?.(); // :858–884 — Console OnLoad, FadeColor, ConsolidateParty,
+			// StartGameControl, Game:EnterGame, ChangeMap(protagonist), gamewin reattach
+		} else {
+			Log(LogLevel.ERROR, "Core", "No game to enter..."); // :886
+			quitFlag = QuitFlags.QUITGAME; // :887
+		}
+	}
+
+	if (quitFlag & QuitFlags.CHANGESCRIPT) {
+		quitFlag &= ~QuitFlags.CHANGESCRIPT; // :890
+		guiscript?.loadScript?.(nextScript); // :891
+		guiscript?.runFunction?.(nextScript, "OnLoad"); // :892
+	}
+}
+
+/**
+ * Interface::HandleGUIBehaviour (Interface.cpp:1916–1971) — the hardcoded gui
+ * behaviour pump, called after GameLoop: dialog-choose handling and the
+ * container open/close. GUIScript calls arrive as the `runGUI(module, fn)` seam
+ * (no Python GUI; the JS GUIScripts fill it — decisions.md). `vars` is the
+ * dictionary `Interface::vars` reads ("DialogChoose").
+ * @param {object} gc GameControl
+ * @param {{ vars: { get(k: string, def?: number): number, set(k: string, v: number): void },
+ *   dialogHandler?: object|null, runGUI?: Function|null,
+ *   currentContainer?: object|null, useContainer?: boolean }} seams
+ */
+export function handleGUIBehaviour(
+	gc,
+	{ vars, dialogHandler = null, runGUI = null, currentContainer = null, useContainer = false } = {},
+) {
+	const flg = gc.getDialogueFlags(); // :1919 — used all over these hacks
+
+	// initiating dialog (:1923–1950): -3 noaction, -2 close, -1 open, >=0 option
+	if (flg & DF.IN_DIALOG) {
+		const chose = vars.get("DialogChoose", -3); // :1927
+		if (chose === -2) {
+			// upstream TODO: never called — EndDialog comes from elsewhere
+			dialogHandler?.endDialog?.(); // :1930–1932
+		} else if (chose !== -3) {
+			if (chose === -1) runGUI?.("GUIWORLD", "DialogStarted"); // :1934–1936
+			dialogHandler?.dialogChoose?.(chose); // :1937
+			// while no continue/end window is queued, the button hides behind options
+			if (!(gc.getDialogueFlags() & (DF.OPENCONTINUEWINDOW | DF.OPENENDWINDOW))) {
+				runGUI?.("GUIWORLD", "NextDialogState"); // :1939–1941
+			}
+			// the last node can start a new dialog — don't interfere (:1943–1948)
+			const newvar = vars.get("DialogChoose", 0); // :1944 default 0!
+			if (chose === -1 || newvar !== -1) vars.set("DialogChoose", -3);
+		}
+		if (flg & DF.OPENCONTINUEWINDOW) {
+			runGUI?.("GUIWORLD", "OpenContinueMessageWindow"); // :1949–1951
+			gc.setDialogueFlags(DF.OPENCONTINUEWINDOW | DF.OPENENDWINDOW, BitOp.NAND);
+		} else if (flg & DF.OPENENDWINDOW) {
+			runGUI?.("GUIWORLD", "OpenEndMessageWindow"); // :1952–1954
+			gc.setDialogueFlags(DF.OPENCONTINUEWINDOW | DF.OPENENDWINDOW, BitOp.NAND);
+		}
+	}
+
+	// handling container (:1953–1970): CurrentContainer && UseContainer
+	if (currentContainer && useContainer) {
+		if (!(flg & DF.IN_CONTAINER)) {
+			gc.setDialogueFlags(DF.IN_CONTAINER, BitOp.OR);
+			runGUI?.("Container", "OpenContainerWindow");
+		}
+	} else if (flg & DF.IN_CONTAINER) {
+		gc.setDialogueFlags(DF.IN_CONTAINER, BitOp.NAND);
+		runGUI?.("Container", "CloseContainerWindow");
+	}
+}
+
+// Interface::TooltipFontResRef (Interface.h:317; ASSIGN_RESREF default
+// "TooltipFont", Interface.cpp:1519) + Interface::TooltipBG (Interface.h:319).
+let tooltipFontResRef = "TooltipFont";
+let tooltipBackgroundStore = null;
+
+export function setTooltipFontResRef(ref) {
+	tooltipFontResRef = String(ref ?? "").trim() || "TooltipFont";
+}
+
+export function getTooltipFontResRef() {
+	return tooltipFontResRef;
+}
+
+/** Set the loaded TooltipBack art (built by the host's cache, Interface.cpp:1535–1542). */
+export function setTooltipBackground(bg) {
+	tooltipBackgroundStore = bg ?? null;
+}
+
+export function getTooltipBackground() {
+	return tooltipBackgroundStore;
+}
+
+/**
+ * Interface::CreateTooltip (Interface.cpp:1973–1980): empty text, the
+ * TooltipFont, displaymsg's TOOLTIP/TOOLTIPBG colors — and it **consumes** the
+ * TooltipBackground store (`std::move(TooltipBG)`): after one call the art is
+ * owned by the tooltip and the store is empty.
+ * @param {{ getColor(c: number): number }|null} displaymsg
+ */
+export function createTooltip(displaymsg) {
+	const colors = {
+		fg: displaymsg?.getColor(GUIColors.TOOLTIP) ?? ColorWhite,
+		bg: displaymsg?.getColor(GUIColors.TOOLTIPBG) ?? ColorBlack,
+	};
+	const bg = tooltipBackgroundStore;
+	tooltipBackgroundStore = null; // std::move (:1979)
+	return new Tooltip("", getFont(tooltipFontResRef), colors, bg);
+}
+
 /** SetNextScript (Interface.cpp:4238–4242) — unverified, mechanically translated. */
 export function setNextScript(script) {
 	nextScript = String(script);
 	quitFlag |= QuitFlags.CHANGESCRIPT;
-}
-
-/** AskAndExit (Interface.cpp:1988–2007) — unverified, mechanically translated. */
-export function askAndExit({
-	dictionary = getGuiDictionary(),
-	game = null,
-	moviePlayer = null,
-	setPause = null,
-	runGUIScript = null,
-} = {}) {
-	if (typeof dictionary?.get !== "function" || typeof dictionary?.set !== "function") {
-		Log(LogLevel.ERROR, "Interface", "AskAndExit: variable dictionary unavailable");
-		return;
-	}
-	const askExit = dictionary.get("AskAndExit") ?? 0;
-	if (typeof moviePlayer?.isPlaying === "function" && moviePlayer.isPlaying()) {
-		if (typeof moviePlayer.stop !== "function") {
-			Log(LogLevel.ERROR, "Interface", "AskAndExit: movie stop seam unavailable");
-			return;
-		}
-		moviePlayer.stop();
-	}
-	if (game && !askExit) {
-		if (typeof setPause !== "function" || typeof runGUIScript !== "function") {
-			Log(LogLevel.ERROR, "Interface", "AskAndExit: pause or GUIScript seam unavailable");
-			return;
-		}
-		setPause(PauseState.On);
-		dictionary.set("AskAndExit", 1);
-		runGUIScript("GUIOPT", "OpenQuitMsgWindow");
-		Log(LogLevel.MESSAGE, "Info", "Press ctrl-c (or close the window) again to quit GemRB.");
-	} else {
-		quitFlag |= QuitFlags.EXITGAME;
-	}
 }
 
 /** ApplyTooltipDelay (Interface.cpp:4259–4276) — unverified, mechanically translated. */
@@ -1610,15 +3261,152 @@ export function playingMovie(moviePlayer) {
 	return moviePlayer.isPlaying();
 }
 
-/** PlayMovie (Interface.cpp:2107–2248) — unverified, mechanically translated. */
-export function playMovie(movieRef) {
-	if (String(movieRef) === "*") {
+/** PlayMovie (Interface.cpp:2107–2248): the full law. `*` refuses (:2109); the
+ * `mvesnd` table overrides the movie and its sound (:2114–2127); music hard-end,
+ * ambients deactivate, speech stops (:2130–2138); the player comes from the
+ * movie resource (:2140–2143); subtitles come from the dictionary (:2145–2149)
+ * and the movie's own `.mov`-table (:2194–2206, IESubtitles); a sound override
+ * plays on the movie preset (:2209–2211); playback is modal with the cutscene
+ * screen flag restored (:2214–2234); music/ambients restart (:2240–2242) and
+ * the movie is marked played in the config (:2245–2246). */
+export function playMovie(movieRef, seams = {}) {
+	const ref = String(movieRef);
+	if (ref === "*") {
+		// IsStar (:2109)
 		Log(LogLevel.DEBUG, "Interface", "PlayMovie: empty movie reference");
 		return -1;
 	}
-	// TODO(unverified): movie overrides, subtitle tables, modal playback and audio shutdown need the boot movie/audio seams (Interface.cpp:2112–2246).
-	Log(LogLevel.ERROR, "Interface", "PlayMovie {}: playback seam unavailable", movieRef);
-	return -1;
+	let actualMovieRef = ref;
+	let soundResref = "";
+
+	// check whether there is an override for this movie (:2112–2127)
+	const mvesnd = seams.gamedata?.loadTable?.("mvesnd", true) ?? null;
+	if (mvesnd) {
+		const row = mvesnd.getRowIndex?.(ref) ?? -1;
+		if (row >= 0) {
+			const mvecol = mvesnd.getColumnIndex?.("override") ?? -1;
+			if (mvecol >= 0) actualMovieRef = String(mvesnd.queryField?.(row, mvecol) ?? "");
+			const sndcol = mvesnd.getColumnIndex?.("sound_override") ?? -1;
+			if (sndcol >= 0) soundResref = String(mvesnd.queryField?.(row, sndcol) ?? "");
+		}
+	}
+
+	// shutting down music and ambients before the movie (:2129–2138)
+	seams.music?.hardEnd?.(); // :2130–2131
+	seams.ambientManager?.deactivate?.(); // :2132
+	if (seams.strrefHandle) {
+		seams.strrefHandle.stop?.(); // :2133–2135
+		seams.strrefHandle = null;
+	} else {
+		getAudioPlayback()?.stopSpeech?.(); // :2136–2138
+	}
+
+	const moviePlayer = seams.makeMoviePlayer?.(actualMovieRef) ?? null; // :2140
+	if (!moviePlayer) {
+		Log(LogLevel.ERROR, "Interface", `PlayMovie: cannot open movie '${actualMovieRef}'`); // :2141–2143
+		return -1;
+	}
+
+	// subtitle switches: IWD(2)/BG2 keys + the always-present one (:2145–2147)
+	const dictionary = getDictionary();
+	const subtitles =
+		Number(dictionary.get("Display Movie Subtitles", 0)) === 1 ||
+		Number(dictionary.get("Display Subtitles", 0)) === 1 ||
+		Number(dictionary.get("Subtitles", 0)) === 1;
+	moviePlayer.enableSubtitles?.(subtitles); // :2149
+
+	// the movie's subtitle table + font (:2194–2206); the default colour is
+	// BGEE's cream (0xe9e2ca, :2159)
+	const sttable = seams.gamedata?.loadTable?.(ref) ?? null; // :2194
+	const font = getFont(movieFontResRef); // :2195
+	if (sttable && font && sttable.getColumnName?.(0) === "Frame") {
+		const r = Number(sttable.queryFieldSigned?.("red", "frame") ?? 0); // :2197–2199
+		const g = Number(sttable.queryFieldSigned?.("green", "frame") ?? 0);
+		const b = Number(sttable.queryFieldSigned?.("blue", "frame") ?? 0);
+		const col = r || g || b ? new Color(r, g, b, 0xff) : new Color(0xe9, 0xe2, 0xca, 0xff); // :2201–2205
+		moviePlayer.setSubtitles?.(new IESubtitles(font, sttable, col));
+	}
+
+	// sound override on the movie preset (:2208–2211)
+	let soundOverride = null;
+	if (soundResref) {
+		soundOverride =
+			getAudioPlayback()?.play?.(soundResref, getAudioSettings()?.configPresetMovie?.()) ?? null;
+	}
+
+	// modal playback; remember whether the cutscene was already on (:2213–2224)
+	const gc = seams.gameControl ?? null;
+	const inCutScene = gc ? (gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2 !== 0) : false; // ScreenFlags::Cutscene
+	setCutSceneMode(true); // :2219
+	const config = seams.config ?? getConfig();
+	const wm = seams.windowManager ?? getWindowManager();
+	const screen = new Region(0, 0, config?.Width ?? 0, config?.Height ?? 0); // :2221
+	const win = wm?.makeWindow?.(screen); // :2222
+	if (win) {
+		win.setFlags?.(WindowFlags.Borderless | WindowFlags.NoSounds, BitOp.OR); // :2223
+		wm?.presentModalWindow?.(win); // :2224
+	}
+
+	const cur = wm?.setCursorFeedback?.(CursorFeedback.MOUSE_NONE) ?? CursorFeedback.MOUSE_NONE; // :2225
+	wm?.drawWindows?.(); // :2226
+	moviePlayer.play?.(win); // :2228
+	win?.close?.(); // :2229
+	wm?.setCursorFeedback?.(cur); // :2230
+	if (!inCutScene) {
+		setCutSceneMode(false); // :2231–2234 — restore, not reset, a live cutscene
+	}
+	soundOverride?.stop?.(); // :2235–2237
+
+	// restarting music and ambients (:2239–2242)
+	seams.music?.start?.();
+	seams.ambientManager?.activate?.();
+
+	// the movie is available immediately after playing (:2244–2246)
+	dictionary.set(ref, 1);
+	saveConfig({ config, dictionary }); // :2245–2246 — the played movie lands in the ini
+	return 0;
+}
+
+/** Interface::IESubtitles (Interface.cpp:2151–2192): the movie's `.mov`-table
+ * subtitle frames, keyed by frame number; the palette rows (non-digit names) are
+ * skipped (:2164). Forward-only — upstream's FIXME (:2179). */
+class IESubtitles extends SubtitleSet {
+	constructor(font, sttable, col = new Color(0xe9, 0xe2, 0xca, 0xff)) {
+		super(font, col); // default colour from BGEE.lua (:2158–2159)
+		this.subs = new Map();
+		this.nextSubFrame = 0;
+		this.cachedSub = "";
+		for (let i = 0; i < sttable.getRowCount(); i++) {
+			const rowName = sttable.getRowName(i);
+			if (!/^\d/.test(rowName)) continue; // skips the palette rows (:2164)
+			const frameField = Number(sttable.queryFieldSigned(i, 0)); // :2166
+			const strField = Number(sttable.queryFieldAsStrRef?.(i, 1) ?? -1); // :2167
+			this.subs.set(frameField, strField);
+		}
+	}
+
+	nextSubtitleFrame() {
+		return this.nextSubFrame; // :2172–2175
+	}
+
+	subtitleAtFrame(frameNum) {
+		if (frameNum >= this.nextSubtitleFrame()) {
+			// upper_bound over the frame map (:2180–2187)
+			let it = null;
+			for (const key of this.subs.keys()) {
+				if (key > frameNum) {
+					it = key;
+					break;
+				}
+			}
+			this.nextSubFrame = it ?? Math.max(...this.subs.keys());
+			const keys = [...this.subs.keys()];
+			const idx = keys.indexOf(this.nextSubFrame);
+			const useKey = idx > 0 ? keys[idx - 1] : (keys[0] ?? -1); // --it unless begin (:2184–2186)
+			this.cachedSub = getString(this.subs.get(useKey) ?? -1) ?? ""; // :2187
+		}
+		return this.cachedSub; // :2190
+	}
 }
 
 /** WaitForDisc (Interface.cpp:4216–4230) — unverified, mechanically translated. */
@@ -1759,8 +3547,33 @@ export function disableGameControl(disable, { gameControl = null, inCutSceneMode
 	gameControl.setFlags(ViewFlags.IgnoreEvents, disable ? BitOp.OR : BitOp.NAND);
 }
 
+// Interface.cpp:3044–3045 — the save-priority extension tables.
+const savedExtensions = [".are", ".sto", ".wmp", ".blb"];
+const savedExtensionsLast = [".tot", ".toh"];
+// Interface.cpp:3066 — executables/libraries that must never be saved.
+const protectedExtensions = [".exe", ".dll", ".so"];
+
+/** SavedExtension (Interface.cpp:3052–3067) — 2 = save, 1 = save last, 0 = skip;
+ * the suffix from the **first** '.' is compared case-insensitively, so
+ * "x.are.bak" is 0 (kept upstream's quirk). */
+export function savedExtension(filename) {
+	const pos = filename.indexOf(".");
+	if (pos === -1) return 0;
+	const ext = filename.slice(pos).toLowerCase();
+	if (savedExtensions.includes(ext)) return 2;
+	if (savedExtensionsLast.includes(ext)) return 1;
+	return 0;
+}
+
+/** ProtectedExtension (Interface.cpp:3069–3081). */
+export function protectedExtension(filename) {
+	const pos = filename.indexOf(".");
+	if (pos === -1) return false;
+	return protectedExtensions.includes(filename.slice(pos).toLowerCase());
+}
+
 /** StupidityDetector (Interface.cpp:3084–3114) — unverified, mechanically translated. */
-export function stupidityDetector(path, { protectedExtension } = {}) {
+export function stupidityDetector(path, { protectedExtension: guard = protectedExtension } = {}) {
 	if (typeof protectedExtension !== "function") {
 		Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: extension guard unavailable", path);
 		return true;
@@ -1805,6 +3618,92 @@ export function consumeControlFlag(game, flags, runGUIScript) {
 	return true;
 }
 
+/**
+ * Interface::HandleEvents (Interface.cpp:716–806) — the EventFlag dispatch over
+ * the canonical flag store. Order and early returns are the law: SELECTION,
+ * UPDATEANIM, PORTRAIT (only when PORTWIN exists), ACTION (only when ACTWIN
+ * exists), then CONTROL — toggled **before** the flag is cleared, MessageWindow
+ * update, and HandleEvents returns (:746–755). Each later slice runs one GUI
+ * script and returns; RESETTARGET/TARGETMODE need a game control (:790–801).
+ * @param {{ runGUI?: ((m: string, f: string, svc?: unknown) => void)|null,
+ *   getWindow?: ((idx: number, name: string) => object|null)|null,
+ *   game?: object|null, gameControl?: object|null,
+ *   cursorFeedback?: ((configValue: number) => void)|null }} seams
+ */
+export function handleEvents(seams = {}) {
+	const { runGUI, getWindow, game, gameControl } = seams;
+	if (eventFlagValue & EventFlags.SELECTION) {
+		eventFlagValue &= ~EventFlags.SELECTION; // :718–721
+		runGUI?.("GUICommonWindows", "SelectionChanged", false);
+	}
+	if (eventFlagValue & EventFlags.UPDATEANIM) {
+		eventFlagValue &= ~EventFlags.UPDATEANIM; // :723–726
+		runGUI?.("GUICommonWindows", "UpdateAnimation", false);
+	}
+	if (eventFlagValue & EventFlags.PORTRAIT) {
+		eventFlagValue &= ~EventFlags.PORTRAIT; // :728–735
+		if (getWindow?.(0, "PORTWIN")) runGUI?.("PortraitWindow", "UpdatePortraitWindow", true);
+	}
+	if (eventFlagValue & EventFlags.ACTION) {
+		eventFlagValue &= ~EventFlags.ACTION; // :737–744
+		if (getWindow?.(0, "ACTWIN")) runGUI?.("ActionsWindow", "UpdateActionsWindow");
+	}
+	if (eventFlagValue & EventFlags.CONTROL) {
+		// handle before clearing, otherwise we do this every frame (:746–755)
+		toggleViewsVisible(!(game?.controlStatus & ControlStatus.HIDEGUI), "HIDE_CUT", game);
+		eventFlagValue &= ~EventFlags.CONTROL;
+		runGUI?.("MessageWindow", "UpdateControlStatus");
+		return;
+	}
+	if (eventFlagValue & EventFlags.SHOWMAP) {
+		eventFlagValue &= ~EventFlags.SHOWMAP; // :757–760
+		runGUI?.("GUIMA", "ShowMap");
+		return;
+	}
+	if (eventFlagValue & EventFlags.SEQUENCER) {
+		eventFlagValue &= ~EventFlags.SEQUENCER; // :762–765
+		runGUI?.("GUIMG", "OpenSequencerWindow");
+		return;
+	}
+	if (eventFlagValue & EventFlags.IDENTIFY) {
+		eventFlagValue &= ~EventFlags.IDENTIFY; // :767–771 (upstream FIXME: unimplemented body)
+		runGUI?.("GUICommonWindows", "OpenIdentifyWindow");
+		return;
+	}
+	if (eventFlagValue & EventFlags.OPENSTORE) {
+		eventFlagValue &= ~EventFlags.OPENSTORE; // :773–776
+		runGUI?.("GUISTORE", "OpenStoreWindow");
+		return;
+	}
+	if (eventFlagValue & EventFlags.EXPANSION) {
+		eventFlagValue &= ~EventFlags.EXPANSION; // :778–781
+		runGUI?.("Game", "GameExpansion", false);
+		return;
+	}
+	if (eventFlagValue & EventFlags.CREATEMAZE) {
+		eventFlagValue &= ~EventFlags.CREATEMAZE; // :783–786
+		runGUI?.("Maze", "CreateMaze", false);
+		return;
+	}
+	if (eventFlagValue & EventFlags.RESETTARGET && gameControl) {
+		eventFlagValue &= ~EventFlags.RESETTARGET; // :788–793
+		eventFlagValue |= EventFlags.TARGETMODE;
+		gameControl.resetTargetMode?.();
+		return;
+	}
+	if (eventFlagValue & EventFlags.TARGETMODE && gameControl) {
+		eventFlagValue &= ~EventFlags.TARGETMODE; // :795–799
+		gameControl.updateTargetMode?.();
+		return;
+	}
+	if (eventFlagValue & EventFlags.TEXTSCREEN) {
+		eventFlagValue &= ~EventFlags.TEXTSCREEN; // :802–805
+		seams.cursorFeedback?.(getConfig()?.MouseFeedback ?? 3);
+		runGUI?.("TextScreen", "StartTextScreen");
+		return;
+	}
+}
+
 // --- Timers: Interface::SetTimer + the MainLoop timer deque ------------------
 // Interface.h:346 keeps `std::deque<Timer> timers`; SetTimer (Interface.cpp:4232–4236)
 // appends one and returns it, and the MainLoop (Interface.cpp:1030–1039) updates
@@ -1847,6 +3746,59 @@ export function updateTimers(time = Date.now()) {
 			timers.splice(i, 1);
 		}
 	}
+}
+
+/**
+ * One frame of Interface::Main (Interface.cpp:1029–1083). The host owns the
+ * `do { … } while (SwapBuffers) && !(QuitFlag & QF_KILL)` shell and calls this
+ * each frame: timer sweep → drain HandleFlags while quitting is pending →
+ * HandleEvents + HandleGUIBehaviour when a game control exists → tick-gated
+ * GameLoop + GlobalColorCycle.AdvanceTime → DrawWindows (+ FPS HUD when
+ * config.DrawFPS). `fpsState` carries Main's frame counters.
+ * @param {{ getMilliseconds?: () => number, gameControl?: object|null,
+ *   flagsSeams?: object, guiSeams?: object, gameLoopSeams?: object,
+ *   drawWindows?: Function|null, drawFPS?: Function|null,
+ *   fpsState?: { frame: number, timebase: number, frames: number, text: string }|null,
+ *   time?: { ticksPerSec: number }|null }} opts
+ * @returns {boolean} whether the game state updated this frame
+ */
+export function mainLoopFrame(opts = {}) {
+	const now = opts.getMilliseconds?.() ?? Date.now();
+	updateTimers(now); // :1029–1039
+
+	// don't change scripts when quitting is pending (:1041–1043)
+	while (quitFlag && quitFlag !== QuitFlags.KILL) {
+		handleFlags(opts.flagsSeams ?? {});
+	}
+
+	if (opts.gameControl) {
+		// event flags are processed only when there is a game (:1045–1050)
+		if (eventFlagValue) opts.handleEvents?.();
+		handleGUIBehaviour(opts.gameControl, opts.guiSeams ?? {});
+	}
+
+	const time = opts.getMilliseconds?.() ?? Date.now(); // :1052
+	const ticksPerSec = opts.time?.ticksPerSec ?? 15; // Time.ticksPerSec (Core.js:225)
+	const oneTick = Math.trunc(1000 / ticksPerSec); // :1054
+	const doGameStateUpdate = time - (opts.lastGameUpdate ?? 0) >= oneTick;
+	if (doGameStateUpdate) {
+		gameLoop(opts.gameLoopSeams ?? {}); // :1056
+		globalColorCycle.advanceTime?.(time); // :1058 — animations sync with the game
+		opts.lastGameUpdate = time; // :1060 lastGameUpdate = time
+	}
+
+	opts.drawWindows?.(); // :1065 winmgr->DrawWindows()
+	if (opts.fpsState && opts.drawFPS) {
+		opts.fpsState.frame++; // :1066–1074 DrawFPS block
+		if (time - opts.fpsState.timebase > 1000) {
+			opts.fpsState.frames = (opts.fpsState.frame * 1000.0) / (time - opts.fpsState.timebase);
+			opts.fpsState.timebase = time;
+			opts.fpsState.frame = 0;
+			opts.fpsState.text = `${opts.fpsState.frames.toFixed(3)} fps`;
+		}
+		opts.drawFPS(opts.fpsState.text);
+	}
+	return doGameStateUpdate;
 }
 
 /** Interface::WriteCharacter (Interface.cpp:3780–3811) — export an actor to a

@@ -171,7 +171,9 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	assert.equal(gc.cursor(true), IE_CURSOR.IE_CURSOR_DOOR + 1);
 	gc.setTargetMode(TargetMode.Pick);
 	gc.updateCursor();
-	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_LOCK2);
+	// Door::GetCursor: Pick + DOOR_LOCKED returns IE_CURSOR_LOCK (the door cursor),
+	// not the container lock cursor LOCK2.
+	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_LOCK);
 	door.visibleTrap = () => true;
 	gc.updateCursor();
 	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_TRAP);

@@ -29,6 +29,8 @@ function scene() {
 		getScriptableByDialog: () => null,
 		getActorByScriptName: () => null,
 		getItemByDialog: () => null,
+		// A real Map points to itself (Map.cpp:197); SetMap guards on it.
+		getCurrentArea: () => area,
 	};
 	speaker.setMap(area);
 	target.setMap(area);

@@ -1,0 +1,99 @@
+// One frame of Interface::Main (Interface.cpp:1029–1083): the tick gate
+// (oneTick = 1000/Time.ticksPerSec, :1054–1055), flag drain while quitting is
+// pending (:1041–1043), events only with a game control (:1045–1050), and the
+// DrawFPS counter math (:1066–1074).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+	EventFlags,
+	getQuitFlag,
+	mainLoopFrame,
+	QuitFlags,
+	setEventFlag,
+	setNextScript,
+	setQuitFlag,
+} from "../src/core/Interface.js";
+
+test("the tick gate runs GameLoop only once per oneTick (:1054–1060)", () => {
+	let now = 1000;
+	const gc = { getDialogueFlags: () => 0, changeMap: () => true };
+	const calls = [];
+	const opts = {
+		getMilliseconds: () => now,
+		gameControl: gc,
+		gameLoopSeams: {
+			game: { selected: [], updateScripts: () => calls.push("scripts") },
+			gameControl: gc,
+			timer: {
+				update: () => {
+					calls.push("tick");
+					return true;
+				},
+			},
+		},
+		time: { ticksPerSec: 15 }, // oneTick = 66ms
+		lastGameUpdate: 0,
+	};
+	assert.equal(mainLoopFrame(opts), true); // 1000 - 0 >= 66
+	assert.equal(mainLoopFrame(opts), false); // same instant, gated
+	now += 66;
+	assert.equal(mainLoopFrame(opts), true); // tick fires again
+	assert.deepEqual(calls, ["tick", "scripts", "tick", "scripts"]);
+});
+
+test("HandleFlags is drained while quitting is pending, never past KILL (:1041–1043)", () => {
+	setQuitFlag(QuitFlags.NORMAL);
+	setNextScript("Start");
+	setQuitFlag(QuitFlags.CHANGESCRIPT);
+	const seen = [];
+	mainLoopFrame({
+		flagsSeams: { guiscript: { loadScript: (s) => seen.push(s), runFunction: () => {} } },
+	});
+	assert.deepEqual(seen, ["Start"]); // CHANGESCRIPT drained (nextScript default Start)
+	assert.equal(getQuitFlag(), QuitFlags.NORMAL);
+
+	setQuitFlag(QuitFlags.KILL);
+	const seen2 = [];
+	mainLoopFrame({
+		flagsSeams: { guiscript: { loadScript: (s) => seen2.push(s), runFunction: () => {} } },
+	});
+	assert.deepEqual(seen2, []); // KILL: the while-loop must not run
+	assert.equal(getQuitFlag(), QuitFlags.KILL);
+});
+
+test("events and GUI behaviour need a game control (:1045–1050)", () => {
+	setEventFlag(EventFlags.ACTION);
+	const calls = [];
+	mainLoopFrame({
+		gameControl: null,
+		handleEvents: () => calls.push("events"),
+		guiSeams: { vars: { get: () => -3, set: () => {} }, runGUI: (m, f) => calls.push(`${m}.${f}`) },
+	});
+	assert.deepEqual(calls, []);
+	const gc = { getDialogueFlags: () => 0, setDialogueFlags: () => {} };
+	mainLoopFrame({
+		gameControl: gc,
+		handleEvents: () => calls.push("events"),
+		guiSeams: { vars: { get: () => -3, set: () => {} } },
+	});
+	assert.deepEqual(calls, ["events"]); // flags cleared by drain? still set — ran once
+});
+
+test("DrawFPS counters (:1066–1074)", () => {
+	let now = 0;
+	const drawn = [];
+	const fpsState = { frame: 0, timebase: 0, frames: 0, text: "???.??? fps" };
+	const opts = { getMilliseconds: () => now, fpsState, drawFPS: (t) => drawn.push(t) };
+	mainLoopFrame(opts);
+	assert.equal(fpsState.frame, 1);
+	assert.equal(drawn.length, 1);
+	now = 1500; // > 1s since timebase
+	mainLoopFrame(opts);
+	assert.equal(fpsState.frames, (2 * 1000) / 1500); // 2 frames over 1500ms
+	assert.equal(fpsState.frame, 0);
+	assert.equal(fpsState.timebase, 1500);
+	assert.equal(fpsState.text, "1.333 fps");
+});

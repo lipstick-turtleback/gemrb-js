@@ -40,6 +40,13 @@ import {
 	ScriptRuntime,
 } from "../src/index.js";
 
+// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+const stubMap = (o = {}) => {
+	o.getCurrentArea = () => o;
+	return o;
+};
+
 const makeAction = (actionID, flags = 0, objects = [null, null, null]) => ({
 	actionID,
 	flags,
@@ -323,7 +330,7 @@ test("queue admission handles script level, dialog instants and front activation
 		inDialog: () => dialog,
 	});
 	const sender = actor({ scriptRuntime: runtime, hasFeature: feature(GFFlags.START_ACTIVE) });
-	sender.setMap({});
+	sender.setMap(stubMap({}));
 	sender.scriptLevel = 6;
 	sender.InternalFlags = IF.IDLE;
 	sender.addAction(makeAction(1));
@@ -572,7 +579,9 @@ test("missing cutscene runners include selector filters in diagnostics", () => {
 	);
 	script.evaluateAllBlocks();
 	assert.equal(logs[0][0], "error");
-	assert.match(logs[0][1], /filters \[22\.0\.0\.0\.0\]/);
+	// GemRB logs the bare failure and dumps the object only in CUTSCENE debug mode
+	// (GameScript.cpp:1970–1973); the engine adds cutscene/sender context.
+	assert.match(logs[0][1], /Failed to find CutSceneID target in cutscene "newgame"/);
 	assert.equal(sender.actionQueue.length, 0);
 });
 

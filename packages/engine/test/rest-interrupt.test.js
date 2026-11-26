@@ -195,7 +195,9 @@ test("hour skips apply constitution and effect regeneration during heal-only pas
 	game.advanceTime(game.time.hour_size, false);
 	assert.equal(pc.getBase(IE.IE_HITPOINTS), 11);
 	assert.equal(enchanted.getBase(IE.IE_HITPOINTS), 30);
-	assert.equal(pc.Timers.lastFatigueCheck, undefined);
+	// Timers.lastFatigueCheck is value-initialized to 0 (Actor.h:320); the
+	// heal-only pass never touches it.
+	assert.equal(pc.Timers.lastFatigueCheck, 0);
 	assert.deepEqual(trace, []);
 });
 

@@ -190,3 +190,18 @@ file into a round-by-round log — that is `decisions.md`'s job.
 - **Scrollbar topIndex breaks visible-index assumptions:** +/- button `i` acts on
   `rows[topIndex + i]` (the skip-adjusted start), so never pin an allocation by
   mapping button index to table row; pin the stars/points projection instead.
+- **Canonical-home moves must not add class-graph import edges:** moving a
+  function to its GemRB home file (e.g. Interface.cpp → `core/Interface.js`) is
+  safe only when the _callers_ gain the import. A new edge from a class-heavy
+  module (GameData, Scriptable graph) INTO Interface.js breaks ESM class
+  initialization (`Cannot access 'Scriptable' before initialization`) because
+  Interface.js pulls class definitions at load. After any home move, run the
+  full suite — TDZ cycles surface as mass failures, not in the moved module's
+  own tests.
+- **Ported locals can collide with JS reserved words or another module's scope:**
+  a C++ local named `var`/`class`/`new` breaks compilation, and a faithful body
+  may reference a constant that lives in a different home module (colors, enums).
+  Run the error-level lint immediately after adding a ported function — it names
+  the undeclared identifier; fix by importing from the canonical home, never by
+  redefining the constant locally. Rename reserved-word locals and say so in the
+  comment (behavior unchanged).

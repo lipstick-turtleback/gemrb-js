@@ -86,7 +86,10 @@ export class TraversabilityCache {
 		this.game = game;
 		this.traversabilityData = new Uint8Array(0);
 		this.hasBeenUpdatedThisFrame = false;
-		this.cachedActorsState = this.captureActorStates();
+		// GemRB's ctor only RESERVES capacity for the actor-state cache (TraversabilityCache.cpp
+		// CachedActorsState(reserve)); it starts EMPTY, so the first Update() sees every map
+		// actor as new and rebuilds the grid.
+		this.cachedActorsState = new Map();
 	}
 
 	captureActorStates() {

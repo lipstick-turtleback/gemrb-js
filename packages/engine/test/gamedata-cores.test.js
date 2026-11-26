@@ -6,7 +6,16 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ANI_DEFAULT_FRAMERATE, GameData, IE, Table } from "../src/index.js";
+import {
+	ANI_DEFAULT_FRAMERATE,
+	GameData,
+	IE,
+	getAnimationFPS as interfaceGetAnimationFPS,
+	getListFrom2DA as interfaceGetListFrom2DA,
+	protectedExtension,
+	savedExtension,
+	Table,
+} from "../src/index.js";
 
 // The real resource lookup is case-insensitive (2DA row names are uppercased by
 // the parser, then used as subtable resrefs), so the fake loader lowercases too.
@@ -26,24 +35,21 @@ const validItem = () => ({
 });
 
 test("SavedExtension: priority by the first-dot suffix (Interface.cpp:3052–3067)", () => {
-	const gd = gdWith({});
-	for (const ext of [".are", ".sto", ".wmp", ".blb"])
-		assert.equal(gd.savedExtension(`file${ext}`), 2);
-	for (const ext of [".tot", ".toh"]) assert.equal(gd.savedExtension(`file${ext}`), 1);
-	assert.equal(gd.savedExtension("file.txt"), 0);
-	assert.equal(gd.savedExtension("noext"), 0);
+	// canonical home moved to Interface.js (r1148)
+	for (const ext of [".are", ".sto", ".wmp", ".blb"]) assert.equal(savedExtension(`file${ext}`), 2);
+	for (const ext of [".tot", ".toh"]) assert.equal(savedExtension(`file${ext}`), 1);
+	assert.equal(savedExtension("file.txt"), 0);
+	assert.equal(savedExtension("noext"), 0);
 	// compares the WHOLE remainder from the first dot, not the last extension
-	assert.equal(gd.savedExtension("x.are.bak"), 0);
-	assert.equal(gd.savedExtension("X.ARE"), 2, "case-insensitive");
+	assert.equal(savedExtension("x.are.bak"), 0);
+	assert.equal(savedExtension("X.ARE"), 2, "case-insensitive");
 });
 
 test("ProtectedExtension: executables/libraries (Interface.cpp:3069–3081)", () => {
-	const gd = gdWith({});
-	for (const ext of [".exe", ".dll", ".so"])
-		assert.equal(gd.protectedExtension(`file${ext}`), true);
-	assert.equal(gd.protectedExtension("data.are"), false);
-	assert.equal(gd.protectedExtension("noext"), false);
-	assert.equal(gd.protectedExtension("GAME.EXE"), true, "case-insensitive");
+	for (const ext of [".exe", ".dll", ".so"]) assert.equal(protectedExtension(`file${ext}`), true);
+	assert.equal(protectedExtension("data.are"), false);
+	assert.equal(protectedExtension("noext"), false);
+	assert.equal(protectedExtension("GAME.EXE"), true, "case-insensitive");
 });
 
 test("IsBlobSaveItem: .blb must be the final 4 chars (Interface.cpp:3888–3893)", () => {
@@ -58,6 +64,8 @@ test("IsBlobSaveItem: .blb must be the final 4 chars (Interface.cpp:3888–3893)
 test("GetListFrom2DA: column-0 unsigned list, cached, missing → [] (Interface.cpp:4128–4150)", () => {
 	const tab = new Table("2DA V1.0\n0\nVALUE\n0 10\n1 20\n2 30");
 	const gd = gdWith({ myList: tab });
+	// canonical law + lists cache live on Interface; boot injects the delegate
+	gd.getListFrom2DAImpl = (ref) => interfaceGetListFrom2DA(gd, ref);
 	assert.deepEqual(gd.getListFrom2DA("myList"), [10, 20, 30]);
 	assert.deepEqual(gd.getListFrom2DA("missing"), []);
 	// cached: the same array instance is returned on repeat calls
@@ -65,9 +73,11 @@ test("GetListFrom2DA: column-0 unsigned list, cached, missing → [] (Interface.
 	assert.equal(gd.getListFrom2DA("missing"), gd.getListFrom2DA("missing"));
 });
 
-test("GetAnimationFPS: animfps row lookup, default on miss (Interface.cpp:4240–4256)", () => {
+test("GetAnimationFPS: animfps row lookup, default on miss (Interface.cpp:4244–4257)", () => {
 	const animfps = new Table("2DA V1.0\n0\nFPS\nWALK 20\nRUN 30");
 	const gd = gdWith({ animfps });
+	// the canonical law lives on Interface; boot injects the delegate (r1148 TDZ)
+	gd.getAnimationFPSImpl = (anim) => interfaceGetAnimationFPS(gd, anim);
 	assert.equal(gd.getAnimationFPS("WALK"), 20);
 	assert.equal(gd.getAnimationFPS("walk"), 20, "case-insensitive ResRef compare");
 	assert.equal(gd.getAnimationFPS("NOPE"), ANI_DEFAULT_FRAMERATE);

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 70% (partial) / 58% (partial) / 39% (partial)
+// Readiness: 70% (partial) / 58% (partial) / 99% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -103,7 +103,7 @@ const BONUS_NAMES = [
 	"CRITICALROLL",
 ];
 const NO_BONUS = new Array(9).fill(0);
-const badSpellProtEntry = Object.freeze({ value: 0, stat: 65535, relation: 0 }); // GameData.h:41–45
+const badSpellProtEntry = Object.freeze({ value: 0, stat: 0, relation: 0 }); // GameData.cpp:659 badEntry = {}
 
 /** Explore (GameData.h:101–121) — unverified, mechanically translated. */
 export class Explore {
@@ -222,7 +222,6 @@ export class GameData {
 		this.factory = new Factory(); // GameData.h:239
 		this.Visibility = new Explore((flag) => this.svc().hasFeature(flag)); // GameData.h:264
 		this.tables = new Map();
-		this.lists = new Map(); // GetListFrom2DA cache (Interface.h:295 `lists`)
 		// random-treasure state (Interface.h:692–693): case-insensitive ResRefMap
 		// keys are lowercased here; GoldResRef is MISC07-style gold.
 		this.RtRows = new Map();
@@ -332,69 +331,38 @@ export class GameData {
 	}
 
 	/**
-	 * GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4128–4150) — column 0
-	 * of a 2DA as an unsigned-dword list, cached by table name (the Interface
-	 * `lists` StringMap, Interface.h:295). A missing table yields an empty list,
-	 * which is cached like any other. verified, unit-tested.
+	 * GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4128–4150) — the
+	 * canonical law and the `lists` cache (Interface.h:295) live on Interface;
+	 * GameData delegates through the boot-injected impl (GameData must not
+	 * import Interface.js — lesson r1148 TDZ). Without it an empty list answers
+	 * with an ERROR log (rule 12).
 	 */
 	getListFrom2DA(resref) {
-		if (this.lists.has(resref)) return this.lists.get(resref);
-		const ret = [];
-		const tab = this.loadTable(resref);
-		if (tab) {
-			const count = tab.getRowCount();
-			for (let i = 0; i < count; i++) {
-				ret.push(tab.queryFieldUnsigned(i, 0));
-			}
+		const impl = this.getListFrom2DAImpl;
+		if (!impl) {
+			Log(LogLevel.ERROR, "GameData", `GetListFrom2DA '${resref}': no Interface delegate injected`);
+			return [];
 		}
-		this.lists.set(resref, ret);
-		return ret;
+		return impl(resref);
 	}
 
 	/**
-	 * GetAnimationFPS (Interface.cpp:4240–4252) — animfps.2da row-name lookup with
-	 * a case-insensitive ResRef compare; missing table or row → ANI_DEFAULT_FRAMERATE.
-	 * The upstream function-local static row count is just the cached table's
-	 * getRowCount. verified, unit-tested.
+	 * GetAnimationFPS (Interface.cpp:4244–4257) — the canonical law lives in
+	 * Interface::GetAnimationFPS; GameData must not import Interface.js (lesson
+	 * r1148 TDZ), so boot injects `getAnimationFPSImpl` as the delegate. Without
+	 * it the default framerate answers (rule 12 logs the missing wiring).
 	 */
 	getAnimationFPS(anim) {
-		const animFPS = this.loadTable("animfps", true);
-		if (!animFPS) return ANI_DEFAULT_FRAMERATE;
-		const rows = animFPS.getRowCount();
-		const ref = String(anim).toLowerCase();
-		for (let i = 0; i < rows; i++) {
-			if (ref !== animFPS.getRowName(i).toLowerCase()) continue;
-			return animFPS.queryFieldUnsigned(i, 0);
+		const impl = this.getAnimationFPSImpl;
+		if (!impl) {
+			Log(LogLevel.ERROR, "GameData", "GetAnimationFPS: no Interface delegate injected");
+			return ANI_DEFAULT_FRAMERATE;
 		}
-		return ANI_DEFAULT_FRAMERATE;
+		return impl(anim);
 	}
 
-	/**
-	 * SavedExtension (Interface.cpp:3052–3067) — the save priority of a file by its
-	 * extension: 2 = save (.are/.sto/.wmp/.blb), 1 = save last (.tot/.toh),
-	 * 0 = don't save. Case-insensitive match of the suffix from the first '.'
-	 * (saved_extensions / saved_extensions_last, Interface.cpp:3044–3045).
-	 * verified, unit-tested.
-	 */
-	savedExtension(filename) {
-		const pos = filename.indexOf(".");
-		if (pos === -1) return 0;
-		const ext = filename.slice(pos).toLowerCase();
-		if ([".are", ".sto", ".wmp", ".blb"].includes(ext)) return 2;
-		if ([".tot", ".toh"].includes(ext)) return 1;
-		return 0;
-	}
-
-	/**
-	 * ProtectedExtension (Interface.cpp:3069–3081) — true for executables/libraries
-	 * (.exe/.dll/.so) that must not be saved (protected_extensions,
-	 * Interface.cpp:3066). verified, unit-tested.
-	 */
-	protectedExtension(filename) {
-		const pos = filename.indexOf(".");
-		if (pos === -1) return false;
-		return [".exe", ".dll", ".so"].includes(filename.slice(pos).toLowerCase());
-	}
+	/** SavedExtension/ProtectedExtension (Interface.cpp:3052–3081) live in the
+	 * canonical Interface.js home (r1148); GameData no longer mirrors them. */
 
 	/**
 	 * IsBlobSaveItem (Interface.cpp:3888–3893) — true when the path's first ".blb"
@@ -572,29 +540,48 @@ export class GameData {
 		return table;
 	}
 
-	/** AbilityTables (Interface.cpp:75–138) — the bonus .dat tables, lazily loaded. */
+	/** AbilityTables (Interface.cpp:75–138) — the bonus .dat tables, lazily loaded.
+	 * A failed read keeps the zero fallback (JS safety, C++ keeps its zero-filled
+	 * vector) but logs the upstream ERROR naming the table (:88–136). */
 	getAbilityTables() {
 		if (this.abilityTables) return this.abilityTables;
 		const { hasFeature, getMaximumAbility } = this.svc();
 		const size = getMaximumAbility() + 1;
 		const zeros = (n) => new Array(n).fill(0);
+		const read = (name, columns, rows) => {
+			const table = this.readAbilityTable(name, columns, rows);
+			if (!table) Log(LogLevel.ERROR, "Interface", `unable to read '${name}' ability table!`);
+			return table ?? zeros(columns * rows);
+		};
 		const t = {
-			strmod: this.readAbilityTable("strmod", 4, size) ?? zeros(size * 4),
-			strmodex: this.readAbilityTable("strmodex", 4, 101) ?? zeros(101 * 4),
-			intmod: this.readAbilityTable("intmod", 5, size) ?? zeros(size * 5),
-			conmod: this.readAbilityTable("hpconbon", 5, size) ?? zeros(size * 5),
-			chrmod: this.readAbilityTable("chrmodst", size, 1) ?? zeros(size),
+			strmod: read("strmod", 4, size),
+			// 3rd ed doesn't have strmodex, but has a maximum of 40 (:94–97)
+			strmodex: (() => {
+				const table = this.readAbilityTable("strmodex", 4, 101);
+				if (!table && size - 1 <= 25) {
+					Log(LogLevel.ERROR, "Interface", "unable to read 'strmodex' ability table!");
+				}
+				return table ?? zeros(101 * 4);
+			})(),
+			intmod: read("intmod", 5, size),
+			conmod: read("hpconbon", 5, size),
+			// chrmodst is a single ROW, not a single column (:127–130)
+			chrmod: read("chrmodst", size, 1),
 			lorebon: zeros(size),
 			dexmod: zeros(size * 3),
 			wisbon: [],
 		};
 		if (!hasFeature(GFFlags.RULES_3ED)) {
 			// no lorebon/dexmod in iwd2
-			t.lorebon = this.readAbilityTable("lorebon", 1, size) ?? t.lorebon;
-			t.dexmod = this.readAbilityTable("dexmod", 3, size) ?? t.dexmod;
+			t.lorebon = read("lorebon", 1, size);
+			t.dexmod = read("dexmod", 3, size);
 		}
-		// wisxpbon is optional (GetWisdomBonus returns 0 when absent)
-		t.wisbon = this.readAbilityTable("wisxpbon", 1, size) ?? [];
+		// wisxpbon is optional: GemRB probes Exists first (:132–136)
+		if (this.exists("wisxpbon", SClassID.IE_2DA_CLASS_ID, true)) {
+			const table = this.readAbilityTable("wisxpbon", 1, size);
+			if (!table) Log(LogLevel.ERROR, "Interface", "unable to read 'wisxpbon' ability table!");
+			t.wisbon = table ?? [];
+		}
 		this.abilityTables = t;
 		return t;
 	}
@@ -1471,8 +1458,8 @@ export class GameData {
 
 	/**
 	 * GetSpellProt (GameData.cpp:660–668) — the idx-th splprot entry, lazily
-	 * loading the table; the default badEntry when out of range (idx is unsigned
-	 * upstream, so negatives also miss), including stat = USHRT_MAX. Feeds
+	 * loading the table; the default badEntry (all fields zero, GameData.cpp:659) when
+	 * out of range (idx is unsigned upstream, so negatives also miss). Feeds
 	 * EffectQueue.checkIWDTargeting.
 	 */
 	getSpellProt(idx) {

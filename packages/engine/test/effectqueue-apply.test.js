@@ -151,15 +151,16 @@ test("ApplyEffect SF_LIMIT_EFFECT_STACKING skip (EffectQueue.cpp:1255–1262)", 
 				executed = true;
 				return FX_RESULT.APPLIED;
 			}),
-		hasOpcodeWithSource: () => true,
 	});
+	// The stacking probe runs on the TARGET's queue (EffectQueue.cpp:1259).
+	const target = { fxqueue: { hasOpcodeWithSource: () => true } };
 	const f = fx({
 		Opcode: 12,
 		TimingMode: FX_DURATION.INSTANT_LIMITED,
 		Duration: 1000,
 		SavingThrowType: 0x800000,
 	});
-	const res = q.applyEffect({}, f, 0, 0);
+	const res = q.applyEffect(target, f, 0, 0);
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.ok(!executed, "stacking limit skips execution");
 	assert.equal(f.TimingMode, FX_DURATION.INSTANT_LIMITED, "kept around");

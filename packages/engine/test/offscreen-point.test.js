@@ -32,3 +32,12 @@ test("InspectEdges: right edge (step 3)", () => {
 test("InspectEdges: invalid step -> null", () => {
 	assert.equal(inspectEdges(vp, 4, 0), null);
 });
+
+test("InspectEdges: unknown step logs the upstream bug report (GSUtils.cpp:781)", () => {
+	const logs = [];
+	assert.equal(
+		inspectEdges(vp, 5, 50, { log: (level, msg, owner) => logs.push([level, msg, owner]) }),
+		null,
+	);
+	assert.deepEqual(logs, [["error", "Someone broke FindOffScreenPoint, file a bug!", "GSUtils"]]);
+});

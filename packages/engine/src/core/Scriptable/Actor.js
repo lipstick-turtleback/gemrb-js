@@ -39,7 +39,11 @@ import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
-import { AUTOPAUSE } from "../Interface.js";
+import {
+	AUTOPAUSE,
+	getDeathVarFormat as interfaceGetDeathVarFormat,
+	setFeedbackLevel,
+} from "../Interface.js";
 import { Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
@@ -198,7 +202,6 @@ export function loadActionButtonTables(gameData, classcount) {
  * @param {object|null} [services.game] Game (hofMode/getPartySize/getPC)
  * @param {object|null} [services.gameData] GameData (getDifficultyMod)
  * @param {(ref: string, target: object, owner: object, level: number) => void} [services.applySpell]
- * @param {(level: number) => void} [services.setFeedbackLevel]
  */
 export function updateActorConfig(services = {}) {
 	const {
@@ -207,7 +210,6 @@ export function updateActorConfig(services = {}) {
 		game = null,
 		gameData = null,
 		applySpell = null,
-		setFeedbackLevel = null,
 	} = services;
 	const get = (name, def) => getDictionaryValue(name, def) ?? def;
 	const FT_ACTIONS = 4; // Interface.h:246
@@ -215,7 +217,8 @@ export function updateActorConfig(services = {}) {
 
 	CFGCache.critHitShake = get("Critical Hit Screen Shake", 1);
 	const effectTextLevel = get("Effect Text Level", 0);
-	setFeedbackLevel?.(effectTextLevel);
+	// Actor.cpp:1574–1575 — core->SetFeedbackLevel; canonical store (Interface.js)
+	setFeedbackLevel(effectTextLevel);
 	CFGCache.selectionSndFreq = get("Selection Sounds Frequency", 0);
 	CFGCache.commandSndFreq = get("Command Sounds Frequency", 0);
 	// only pst has the whole gamut for these two options
@@ -2929,7 +2932,7 @@ export class Actor extends Movable {
 			const value = game?.kaputz?.find(deathVar)?.value ?? 0;
 			if (value > 0) game.kaputz.set(deathVar, value - 1);
 		} else if (!s.hasFeature(GFFlags.HAS_KAPUTZ)) {
-			const fmt = s.hasFeature(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+			const fmt = interfaceGetDeathVarFormat(); // Actor.cpp:5495 Interface::GetDeathVarFormat
 			const deathVar = fmt.replace("{}", name);
 			if (game?.locals?.find(deathVar)) game.locals.set(deathVar, 0);
 		}
@@ -5066,7 +5069,8 @@ export class Actor extends Movable {
 			const gc = this.services.gameControl;
 			// attacked, cast at, talked to
 			if (game?.isTargeted?.(this.getGlobalID()) || gc?.dialogHandler?.getTarget?.() === this) {
-				gc?.drawTargetReticle?.(this, new Point(this.Pos.x - vp.x, this.Pos.y - vp.y), 5);
+				// Actor.cpp:8731 — the Movable overload (Actor.h DrawTargetReticle)
+				gc?.drawTargetReticleForActor?.(this, new Point(this.Pos.x - vp.x, this.Pos.y - vp.y), 5);
 			} else {
 				this.drawCircle(vp.origin);
 			}
@@ -6381,10 +6385,11 @@ export class Actor extends Movable {
 		vars?.updateOrCreate(key, value, Boolean(this.services.hasFeature?.(GFFlags.NO_NEW_VARIABLES)));
 	}
 
-	/** Interface::GetDeathVarFormat (Interface.cpp:168–169,584–586,919–922): SPRITE_IS_DEAD{},
-	 * or iwd2's _DEAD{}; the Dead() trigger reads the same name. */
+	/** Interface::GetDeathVarFormat — canonical home is Interface.js (:168–169,
+	 * 584–586, 919–922); Actor reads the Interface store (the format is armed at
+	 * LoadGame from the game's feature flags). */
 	getDeathVarFormat() {
-		return this.services.hasFeature?.(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+		return interfaceGetDeathVarFormat();
 	}
 
 	incrementOrCreateVariable(vars, key, value) {

@@ -327,7 +327,12 @@ export class ScriptRuntime {
 		if (cachedScript) return cachedScript;
 		const type = ai ? SClassID.IE_BS_CLASS_ID : SClassID.IE_BCS_CLASS_ID;
 		const stream = this.readScriptStream(name, type);
-		if (!stream) return null;
+		if (!stream) {
+			// GemRB is silent here (GameScript.cpp:1828–1830); logged as a marked port
+			// addition per rule 12 (no silent failures).
+			Log(LogLevel.WARNING, "GameScript", `Script file "${name}" not found`);
+			return null;
+		}
 		const script = this.parser.readScript(stream);
 		if (script) this.bcsCache.setAt(key, script);
 		return script;

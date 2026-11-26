@@ -14,6 +14,7 @@ import {
 	DOOR_OPEN,
 	DOOR_SECRET,
 	Door,
+	EventFlags,
 	Point,
 	TileMap,
 	TRIGGER,
@@ -48,13 +49,15 @@ test("door state updates search cells and preserves locked state during area imp
 		searchMap: { width: 3, height: 1, flags: new Uint8Array([1, 1, 1]) },
 	});
 	const events = [];
-	const d = new Door({ onDebugEvent: (event) => events.push(event) });
+	// Upstream SetDoorOpen ends with core->SetEventFlag(EF_TARGETMODE) (Door.cpp:271);
+	// SetDoorLocked emits no flag (Door.cpp:143–161).
+	const d = new Door({ setEventFlag: (flag) => events.push(flag) });
 	d.setMap(map);
 	d.Flags = DOOR_LOCKED;
 	d.closed_ib = [new Point(0, 0)];
 	d.open_ib = [new Point(1, 0)];
 	d.setDoorOpen(false, false, 0);
-	assert.equal(events.length, 0, "reapplying the same state produces no debug event");
+	assert.deepEqual(events, [EventFlags.TARGETMODE], "one target-mode flag per open/close");
 	assert.equal(d.isLocked(), true);
 	assert.equal(
 		map.tileProps.querySearchMap(new Point(0, 0)),
@@ -72,12 +75,13 @@ test("door state updates search cells and preserves locked state during area imp
 	);
 	assert.equal(d.triggers.at(-1).triggerID, TRIGGER.harmlessopened);
 	assert.deepEqual(
-		events.map((event) => event.type),
-		["door-lock", "door"],
+		events,
+		[EventFlags.TARGETMODE, EventFlags.TARGETMODE],
+		"open and close each set EF_TARGETMODE (Door.cpp:271)",
 	);
 	d.setDoorOpen(true, false, 7);
 	d.setDoorLocked(false);
-	assert.equal(events.length, 2, "unchanged door state does not spam the console");
+	assert.equal(events.length, 3, "unlock emits no event flag (Door.cpp:143–161)");
 });
 
 test("Door SetDoorLocked (Door.cpp)", () => {

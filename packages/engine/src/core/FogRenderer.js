@@ -93,17 +93,20 @@ export class FogRenderer {
 		this.services = services;
 		// the engine Video driver (upstream's global VideoDriver); null in headless tests
 		this.videoDriver = services.videoDriver ?? null;
-		// FogRenderer.cpp:38–44: geometry only when the driver can draw raw geometry
-		// TODO(unverified): headless seam defaults to geometry-capable without an injected driver; upstream defaults to VideoDriver::CanDrawRawGeometry() == false (FogRenderer.cpp:38–44).
+		// FogRenderer.cpp:38–44: geometry only when the driver can draw raw geometry.
+		// No driver injected -> geometry stays false (the header default).
 		if (!this.videoDriver && !doBAMRendering) {
 			log(
 				LogLevel.WARNING,
 				"FogRenderer",
-				"No video driver injected; using the headless geometry default",
+				"No video driver injected; fog geometry rendering stays disabled",
 			);
 		}
+		// FogRenderer.cpp:39 — the flag comes from the driver. With no driver injected
+		// we keep the header default false (FogRenderer.h:64); a headless host that
+		// wants geometry must inject a videoDriver.
 		this.videoCanRenderGeometry =
-			!doBAMRendering && (this.videoDriver ? this.videoDriver.canDrawRawGeometry() : true);
+			!doBAMRendering && Boolean(this.videoDriver?.canDrawRawGeometry?.());
 		this.fogVertices = new Array(24);
 		this.fogColors = Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
 		this.vp = new Region();
@@ -358,8 +361,9 @@ export class FogRenderer {
 	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — mechanical port, unverified. */
 	drawFogCellByDirection(p, direction, flags) {
 		if (this.videoCanRenderGeometry) {
-			// accepts any adjacent-direction setup in one call
-			return this.drawFogCellVertices(p, direction, flags);
+			// accepts any adjacent-direction setup in one call (FogRenderer.cpp:282–285)
+			this.drawFogCellVertices(p, direction, flags);
+			return true;
 		}
 		// no fog BAM / blit service loaded -> let the caller fill the cell instead
 		if (!this.fogSprites?.length || !(this.videoDriver || this.services?.blitGameSprite)) {

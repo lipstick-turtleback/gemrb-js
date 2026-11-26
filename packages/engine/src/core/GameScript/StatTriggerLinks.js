@@ -26,6 +26,7 @@ import {
 } from "../Core.js";
 import { IMM } from "../EffectQueue.js";
 import { GFFlags } from "../globals.js";
+import { getDeathVarFormat as interfaceGetDeathVarFormat } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
@@ -497,7 +498,7 @@ function deathVar(sender, trigger, runtime) {
 	if (runtime.hasFeature(GFFlags.HAS_KAPUTZ)) {
 		return runtime.variables.checkVariable(sender, trigger.string0Parameter, "KAPUTZ") >>> 0;
 	}
-	const fmt = runtime.hasFeature(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+	const fmt = interfaceGetDeathVarFormat(); // Triggers.cpp:632–660 Interface::GetDeathVarFormat
 	const name = fmt.replace("{}", trigger.string0Parameter);
 	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
 }

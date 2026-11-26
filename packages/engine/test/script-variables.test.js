@@ -94,8 +94,18 @@ const setup = (game = gameState(), hasFeature = () => false) => {
 
 test("scopes use six-byte prefixes, optional colon and loaded area stores", () => {
 	const game = gameState();
-	const localArea = { locals: new ieVarsMap() };
-	const namedArea = { locals: new ieVarsMap() };
+	const localArea = {
+		locals: new ieVarsMap(),
+		getCurrentArea() {
+			return this;
+		},
+	};
+	const namedArea = {
+		locals: new ieVarsMap(),
+		getCurrentArea() {
+			return this;
+		},
+	};
 	game.findMap = (name) => (name === "AR0602" ? 0 : -1);
 	game.getMap = (index) => (index === 0 ? namedArea : null);
 	const sender = new Scriptable(ScriptableType.ST_DOOR);

@@ -50,7 +50,10 @@ test("flee probes normalize the away vector and stop after bounded blocked attem
 		new Point(240, 102),
 	);
 	assert.equal(calculateRunAwayPoint(map.tileProps, source, source, 2, 100, 1, 566), null);
-	map.tileProps.searchMap.fill(F.SIDEWALL);
+	// Live terrain rewrite goes through the packed-buffer setter (TileProps.cpp).
+	map.tileProps.searchMap = new Uint8Array(map.tileProps.size.w * map.tileProps.size.h).fill(
+		F.SIDEWALL,
+	);
 	let flips = 0;
 	const trapped = calculateRunAwayPoint(
 		map.tileProps,
@@ -123,7 +126,10 @@ test("random walk retries from the origin, and a blocked map or zero step time f
 	assert.equal(step.orient, Orient.E);
 	assert.equal(headings.length, 0);
 	assert.equal(calculateRandomWalkPoint(map.tileProps, actor.Pos, 1, 1, 100, 0), null);
-	map.tileProps.searchMap.fill(F.SIDEWALL);
+	// Live terrain rewrite goes through the packed-buffer setter (TileProps.cpp).
+	map.tileProps.searchMap = new Uint8Array(map.tileProps.size.w * map.tileProps.size.h).fill(
+		F.SIDEWALL,
+	);
 	let rolls = 0;
 	assert.equal(
 		calculateRandomWalkPoint(map.tileProps, actor.Pos, 1, 1, 100, 566, () => {

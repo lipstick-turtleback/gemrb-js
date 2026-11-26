@@ -260,6 +260,7 @@ function makeWorld({
 	const gameData = {
 		GoldResRef: "MISC07",
 		getItem: (ref) => items[ref] ?? null,
+		freeItem: () => {},
 		getAnySprite: (ref) => (ref ? { resRef: ref } : null),
 		getBAMSprite: () => null,
 		getItemSound: (type, animation, column) => {

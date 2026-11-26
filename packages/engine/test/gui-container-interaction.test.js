@@ -283,6 +283,7 @@ function makeWorld({ pileRefs = [], packed = {}, encumbrance = 90, maxEncumbranc
 	const gameData = {
 		GoldResRef: "MISC07",
 		getItem: (ref) => (ref ? makeItem(ref) : null),
+		freeItem: () => {},
 		getAnySprite: (ref) => (ref ? spriteFor(ref) : null),
 		getBAMSprite: () => null,
 		getFactoryResource: (ref) => (ref === "BUTTON" ? bamFactory : null),

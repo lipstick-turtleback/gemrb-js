@@ -33,8 +33,9 @@ import { FX_DURATION } from "../Effect.js";
 import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
+import { CursorFeedback } from "../GUI/WindowManager.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { AUTOPAUSE, readItemServices } from "../Interface.js";
+import { AUTOPAUSE, getConfig, getWindowManager, readItemServices } from "../Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -279,21 +280,26 @@ function restActor(sender, restoreSpells) {
 
 /** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
  * NORETICLE|RUNNING, NoRelease guard, release when unable to move. Pinned by
- * attack-approach.test.js. */
+ * attack-approach.test.js. Returns the MNT result (GSUtils.cpp:1666–1681):
+ * the passed flags when the actor cannot move and NoRelease was asked,
+ * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
 function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
+		runtime.log?.("error", "MoveNearerTo only works with actors");
 		sender.releaseCurrentAction();
-		return;
+		return 0; // MNT::None
 	}
 	if (!actor.inMove() || !actor.Destination.equals(p)) {
 		const f = IF.NORETICLE | (runtime.gameControl?.shouldRun?.(actor) ? IF.RUNNING : 0);
 		actor.walkTo(p, f, distance);
 	}
 	if (!actor.inMove()) {
-		if (flags & 1 /* MNT.NoRelease */) return;
+		// didn't release: give the caller the flag value (target unreachable)
+		if (flags & 1 /* MNT.NoRelease */) return flags;
 		sender.releaseCurrentAction(); // can't walk any nearer, give up
 	}
+	return 0; // MNT::None
 }
 
 /** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — verified: cross-area
@@ -519,7 +525,7 @@ export function polymorphCopyCore(src, tar) {
 
 /** InspectEdges (GSUtils.cpp:746–788) — verified: the four viewport edges with
  * offset bounds. Pinned by offscreen-point.test.js. */
-export function inspectEdges(vp, currentStep, offset) {
+export function inspectEdges(vp, currentStep, offset, runtime) {
 	switch (currentStep) {
 		case 0:
 			return offset < vp.w ? { x: vp.x + offset, y: vp.y } : null;
@@ -530,6 +536,8 @@ export function inspectEdges(vp, currentStep, offset) {
 		case 3:
 			return offset < vp.h ? { x: vp.x + vp.w, y: vp.y + offset } : null;
 		default:
+			// GSUtils.cpp:781 — unreachable unless the caller broke the step cycle
+			runtime?.log?.("error", "Someone broke FindOffScreenPoint, file a bug!", "GSUtils");
 			return null;
 	}
 }
@@ -556,7 +564,7 @@ function findOffScreenPoint(sender, flags, phase, runtime) {
 	do {
 		const finalRandStep = (firstRandStep + slowlyIncrements) % maxRand;
 		for (let attempt = 0; attempt < 4; attempt++) {
-			const p = inspectEdges(vp, currentStep, phase ? slowlyIncrements : finalRandStep);
+			const p = inspectEdges(vp, currentStep, phase ? slowlyIncrements : finalRandStep, runtime);
 			currentStep = (currentStep + 1) % 4;
 			if (!p) continue;
 			if (!(map.getBlocked(p) & PATH_MAP_FLAGS.PASSABLE)) continue;
@@ -582,7 +590,11 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	const creRef = flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter;
 	const ab = gameData?.getCreature(creRef);
 	if (!ab) {
-		runtime.log?.("warning", `CreateCreature: creature ${creRef} not found`);
+		// upstream logs ERROR naming the script's string0 parameter (GSUtils.cpp:863–865)
+		runtime.log?.(
+			"error",
+			`Failed to create creature! (missing creature file ${action.string0Parameter}?)`,
+		);
 		return;
 	}
 	// iwd2 allows an optional scriptname; bg2 doesn't, but this works for both
@@ -622,7 +634,12 @@ export function createCreatureCore(sender, action, flags, runtime) {
 			break;
 	}
 	const map = origin.getCurrentArea();
-	map?.addActor(ab, true);
+	if (!map) {
+		// port addition (rule 12): upstream derefs the map unconditionally
+		runtime.log?.("error", `CreateCreature: sender has no area; ${creRef} not spawned`);
+		return;
+	}
+	map.addActor(ab, true);
 	ab.setPosition(pnt, !!(flags & CC.CHECK_IMPASSABLE));
 	ab.setOrientation(clampToOrientation(action.int0Parameter), false);
 	// also set as Sender's LastMarkedObject (fixes worg rider dismount killing players)
@@ -691,8 +708,9 @@ function interruptSpellcasting(sender, runtime) {
 }
 
 /** SpellCore (GSUtils.cpp:2236–2404) — reviewed against upstream (line-by-line, every branch matches).
- * Deviations: log-only lines ("lost spell/target somewhere") and the red colour argument of the NoSeeNoCast
- * message are host/log concerns; a missing spell resource is tolerated (C++ would dereference null). */
+ * Deviations: the red colour argument of the NoSeeNoCast message is a host concern; a missing spell
+ * resource is tolerated (C++ would dereference null). FreeSpell calls and the lost-spell/lost-target
+ * logs mirror upstream (:2263, :2313–2345, :2398). */
 function spellCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let spellRes = "";
@@ -717,7 +735,13 @@ function spellCore(sender, action, flags, runtime) {
 		}
 		spellRes = r.spellRes;
 	}
-	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) sender.setSpellResRef(spellRes);
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
+		if (sender.CurrentActionTicks) {
+			// GSUtils.cpp:2263 — the action lost its spell mid-cast
+			runtime.log?.("warning", `SpellCore: Action (${action.actionID}) lost spell somewhere!`);
+		}
+		sender.setSpellResRef(spellRes);
+	}
 	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
 	if (flags & SC.SETLEVEL)
 		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
@@ -753,25 +777,31 @@ function spellCore(sender, action, flags, runtime) {
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
 			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
 			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
+			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
 			return;
 		}
 		// move near to target
 		if (flags & SC.RANGE_CHECK && dist !== 0x7fffffff) {
 			if (personalDistanceScriptables(tar, sender) > dist) {
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2320
 				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
 				return;
 			}
-			if (
-				!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos) &&
-				!(spl?.Flags & SPL_FLAGS.NO_LOS)
-			) {
-				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
-				return;
+			if (!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos)) {
+				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
+					gameData?.freeSpell(spl, sender.SpellResRef, false); // :2326
+					moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
+					return;
+				}
 			}
-			if (act.inMove()) return; // finish approach before casting
+			if (act.inMove()) {
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2335 (finish approach first)
+				return; // finish approach before casting
+			}
 		}
 		if (tar !== sender) act.setOrientationFromPoints(act.Pos, tar.Pos, false);
 		act.setModal(Modal.None); // stop doing anything else
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // :2345
 	}
 	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
 	sender.CurrentActionInterruptible = false; // guard the casting part
@@ -812,13 +842,16 @@ function spellCore(sender, action, flags, runtime) {
 		sender.castSpellEnd(level, !!(flags & SC.INSTANT));
 	} else if (!sender.objects.LastTargetPos.isInvalid()) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	} else {
+		// GSUtils.cpp:2398 — the cast lost its target mid-flight
+		runtime.log?.("error", `SpellCore: Action (${action.actionID}) lost target somewhere!`);
 	}
 	action.int2Parameter = 0;
 	sender.releaseCurrentAction();
 }
 
 /** SpellPointCore (GSUtils.cpp:2407–2517) — reviewed against upstream (line-by-line, every branch matches).
- * Deviations: log-only "lost spell/target" lines omitted; a missing spell resource is tolerated. */
+ * Deviation: a missing spell resource is tolerated (C++ would dereference null). */
 function spellPointCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let level = 0;
@@ -828,7 +861,13 @@ function spellPointCore(sender, action, flags, runtime) {
 		return;
 	}
 	const spellRes = r.spellRes;
-	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) sender.setSpellResRef(spellRes);
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
+		if (sender.CurrentActionTicks) {
+			// GSUtils.cpp:2413
+			runtime.log?.("warning", `SpellPointCore: Action (${action.actionID}) lost spell somewhere!`);
+		}
+		sender.setSpellResRef(spellRes);
+	}
 	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
 	if (flags & SC.SETLEVEL)
 		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
@@ -848,11 +887,21 @@ function spellPointCore(sender, action, flags, runtime) {
 			if (
 				!sender
 					.getCurrentArea()
-					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter)) &&
-				!(spl?.Flags & SPL_FLAGS.NO_LOS)
+					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter))
 			) {
-				moveNearerToPoint(sender, action.pointParameter, dist, 2 /* MNT.FinalDistance */, runtime);
-				return;
+				// GSUtils.cpp:2446–2453: free the spell in BOTH arms of the LOS check
+				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
+					gameData?.freeSpell(spl, sender.SpellResRef, false);
+					moveNearerToPoint(
+						sender,
+						action.pointParameter,
+						dist,
+						2 /* MNT.FinalDistance */,
+						runtime,
+					);
+					return;
+				}
+				gameData?.freeSpell(spl, sender.SpellResRef, false);
 			}
 			if (act.inMove()) return;
 		}
@@ -892,6 +941,9 @@ function spellPointCore(sender, action, flags, runtime) {
 	}
 	if (!sender.objects.LastTargetPos.isInvalid()) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	} else {
+		// GSUtils.cpp:2512 — the point cast lost its target mid-flight
+		runtime.log?.("error", `SpellPointCore: Action (${action.actionID}) lost target somewhere!`);
 	}
 	sender.releaseCurrentAction();
 }
@@ -1004,15 +1056,20 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	if (sender.CurrentActionTicks < 100) {
 		const invalid = p.isInvalid ? p.isInvalid() : p.x === -1 && p.y === -1;
 		if (!invalid && personalDistance(p, sender) > (runtime.maxOperatingDistance ?? 40)) {
-			moveNearerToPoint(
+			// MoveNearerTo returns 0 while the actor is in move, the flags value
+			// (unreachable); blocking only when it is still moving and not near an edge
+			// (GSUtils.cpp:1012–1020).
+			const ret = moveNearerToPoint(
 				sender,
 				p,
 				runtime.maxOperatingDistance ?? 40,
 				1 /* MNT.NoRelease */,
 				runtime,
 			);
-			const mover = asActor(sender);
-			if (mover?.inMove() && !nearEdge(sender)) {
+			if (!ret && !nearEdge(sender)) {
+				if (!sender.inMove?.()) {
+					runtime.log?.("warning", "At least it said so...", "GSUtils");
+				}
 				// ensure the action doesn't get interrupted (Nalia Coronet #253)
 				sender.CurrentActionInterruptible = false;
 				return;
@@ -1025,7 +1082,11 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	} else {
 		tmp = `MoveBetweenAreas("${area}",[${enter.x}.${enter.y}],0)`;
 	}
-	if (wait) sender.setWait(wait);
+	runtime.log?.("message", `Executing ${tmp} in EscapeAreaCore`, "GSUtils");
+	if (wait) {
+		runtime.log?.("warning", `But wait a bit... (${wait})`, "GSUtils");
+		sender.setWait(wait);
+	}
 	sender.releaseCurrentAction();
 	sender.addActionInFront(runtime.generateAction(tmp));
 }
@@ -1247,7 +1308,8 @@ function toggleDoor(sender, action, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** PlaySequenceCore (GSUtils.cpp:294–330) — verified (2026-11-20 sweep). */
+/** PlaySequenceCore (GSUtils.cpp:294–349) — verified: target/animation arm, AWAKE↔EMERGE
+ * swap, stance set, then the blocking-duration tail (:338–349). */
 function playSequenceCore(sender, action, value, runtime) {
 	let tar;
 	if (action.objects[1]) {
@@ -1274,6 +1336,21 @@ function playSequenceCore(sender, action, value, runtime) {
 	else if (v === IE_ANI.EMERGE) v = IE_ANI.AWAKE;
 	// plays out the sequence once and stops; does not reset the stance back
 	actor.setStance(v);
+	// pst keeps the action non-blocking (ONE_BYTE_ANIMID, GSUtils.cpp:338)
+	if (runtime.hasFeature(GFFlags.ONE_BYTE_ANIMID)) return;
+	// give some time for 1 cycle of the new stance animation to play out (:342–349)
+	const ca = actor.getAnims?.();
+	const face = actor.getOrientation();
+	const stanceAnim = ca?.getAnimation(v, face)?.[0] ?? null;
+	if (!stanceAnim) {
+		// port addition (rule 12): upstream would deref at(0) unconditionally
+		runtime.log?.("warning", `PlaySequence: stance animation ${v} missing for ${actor.Name}`);
+		return;
+	}
+	const duration = Math.trunc(
+		(stanceAnim.getFrameCount() * runtime.timeStruct.defaultTicksPerSec) / stanceAnim.fps,
+	);
+	actor.setWait(duration);
 }
 
 /** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified (2026-11-20 sweep). */
@@ -6778,15 +6855,18 @@ export const actionLinksBatch = [
 		0,
 	],
 	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16 — reviewed against upstream (body matches).
+	// r1145: cursor feedback goes through the canonical WindowManager instance
+	// (core->GetWindowManager) and core->config.MouseFeedback, not a host seam.
 	[
 		"setcursorstate",
 		(sender, action, runtime) => {
 			const active = action.int0Parameter;
 			runtime.matching.game?.setControlStatus(16 /* CS_HIDEGUI */, active ? BitOp.OR : BitOp.NAND);
+			const wm = getWindowManager();
 			if (active) {
-				runtime.setCursorFeedback?.(0 /* MOUSE_NONE */);
+				wm?.setCursorFeedback(CursorFeedback.MOUSE_NONE);
 			} else {
-				runtime.setCursorFeedback?.(runtime.mouseFeedback ?? 0);
+				wm?.setCursorFeedback(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 			}
 		},
 		0,

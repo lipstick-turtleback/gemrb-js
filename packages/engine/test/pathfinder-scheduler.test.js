@@ -104,7 +104,9 @@ test("dispatch snapshots terrain and request coordinates without touching live s
 	const id = scheduler.requestPath(makeRequest(map, actor, dest, Priority.Normal));
 	dest.x = 2;
 	scheduler.sync(game.maps);
-	map.tileProps.searchMap.fill(F.SIDEWALL);
+	// TileProps.searchMap is unpacked from the packed buffer on each read, so
+	// rewriting the live terrain goes through the setter (TileProps.cpp pack/unpack).
+	map.tileProps.searchMap = new Uint8Array(60).fill(F.SIDEWALL);
 	scheduler.sync(game.maps);
 	const result = scheduler.takeCompletedPath(id);
 	assert.deepEqual(result.path.at(-1).point, pixel(10));

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TLKImporter/TlkOverride.cpp plugins/TLKImporter/TlkOverride.h
 // Purpose: TlkOverride implementation for resource or engine plugin behavior.
-// Readiness: 97% (partial; stream allocator seams pending)
+// Readiness: 97% (partial) / 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

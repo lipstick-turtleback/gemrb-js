@@ -37,7 +37,7 @@ import {
 import { GFFlags, setBits, strtosigned } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log, logData } from "../Logging/Logging.js";
+import { error, log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
@@ -67,7 +67,6 @@ const EF_PORTRAIT = 4; // Interface.h:156
 const EF_ACTION = 8; // Interface.h:157
 const BATTLE_SONG = 1; // Actor.h:50–56
 const SHAMAN_DANCE = 5;
-const invalidMapAccessors = new WeakSet();
 
 // pst trap flags (portal) (Scriptable.h:54–55)
 export const PORTAL_CURSOR = 1;
@@ -385,17 +384,11 @@ export class Scriptable {
 	getCurrentArea() {
 		return this.area;
 	}
-	/** SetMap (Scriptable.cpp:108–115) — unverified, mechanically translated. */
+	/** SetMap (Scriptable.cpp:108–115) — a real map points to itself; anything
+	 * else is a broken back-reference and GemRB's error() aborts. */
 	setMap(map) {
-		// TODO(unverified): Scriptable.cpp:110 — Map has no GetCurrentArea accessor yet;
-		// warn once per map and use the real-map self-reference default in the interim.
-		if (map && typeof map.getCurrentArea !== "function") {
-			if (!invalidMapAccessors.has(map)) {
-				invalidMapAccessors.add(map);
-				log(LogLevel.WARNING, "Scriptable", "SetMap: map lacks GetCurrentArea; assuming self-map");
-			}
-		} else if (map && map.getCurrentArea() !== map) {
-			log(LogLevel.ERROR, "Scriptable", "Invalid map set!");
+		if (map && map.getCurrentArea() !== map) {
+			error("Scriptable", "Invalid map set!");
 		}
 		this.area = map;
 	}
@@ -403,10 +396,9 @@ export class Scriptable {
 	/** SetScript (Scriptable.cpp:120–138) — unverified, mechanically translated. */
 	setScript(name, index, ai = false) {
 		if (!Number.isInteger(index) || index < 0 || index >= MAX_SCRIPTS) {
-			// JavaScript safety addition: C++ only checks the upper bound; a negative
-			// index would otherwise corrupt the script array instead of matching its error path.
-			log(LogLevel.ERROR, "Scriptable", `Invalid script index: ${index}!`);
-			return;
+			// Scriptable.cpp:122–124: error() aborts. JS safety addition: a negative
+			// index is also rejected (C++ would corrupt the array).
+			error("Scriptable", "Invalid script index!");
 		}
 		const previous = this.Scripts[index];
 		if (previous?.running) {

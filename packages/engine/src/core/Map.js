@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 90% (partial) / 65% (partial)
+// Readiness: 90% (partial) / 68% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -254,7 +254,9 @@ export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
 		this.setScriptName(name);
-		this.setMap(this);
+		// Map.cpp:197 — the ctor assigns the self-reference directly, bypassing the
+		// SetMap guard (area is still null before this line).
+		this.area = this;
 		this.tileMap = tileMap;
 		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
 		this.actors = [];
@@ -446,6 +448,43 @@ export class AreaMap extends Scriptable {
 			if (actor.getScriptName().startsWith(resref)) return actor; // temporarily!
 		}
 		return null;
+	}
+
+	/** GetAllActors (Map.h:363) — the live actor vector, no filtering. */
+	getAllActors() {
+		return this.actors;
+	}
+
+	/** GetAmbients (Map.h:392) — the live ambient list. */
+	getAmbients() {
+		return this.ambients;
+	}
+
+	/** GetAnimationCount (Map.h:417). */
+	getAnimationCount() {
+		return this.animations.length;
+	}
+
+	/** GetFirstAnimation (Map.h:425) — iterator cursor over animations; JS mirrors
+	 * the C++ iterator with an index cursor object consumed by getNextAnimation. */
+	getFirstAnimation() {
+		return { i: 0 };
+	}
+
+	/** GetNextAnimation (Map.h:429–436) — returns the entry and advances the cursor. */
+	getNextAnimation(iter) {
+		if (!iter || iter.i >= this.animations.length) return null;
+		return this.animations[iter.i++];
+	}
+
+	/** SetWallGroups (Map.h:438–441). */
+	setWallGroups(walls) {
+		this.wallGroups = walls;
+	}
+
+	/** ResetStencilViewport (Map.h:443–446). */
+	resetStencilViewport() {
+		this.stencilViewport = new Region();
 	}
 
 	/** GetActorsInRect (Map.cpp:325–337). */

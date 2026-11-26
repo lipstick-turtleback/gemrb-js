@@ -7,7 +7,15 @@ import { GFFlags, Highlightable, InfoPoint } from "../src/index.js";
 
 function mkH(services = {}) {
 	const h = new Highlightable();
-	h.services = { roll: (_d, size) => size, ...services };
+	// TryUnlock's HasItemCore needs gameData + checkItemType (GSUtils.cpp), and
+	// DetectTrap resolves the detective by global id (Highlightable.cpp:100).
+	h.services = {
+		roll: (_d, size) => size,
+		game: { getActorByGlobalID: () => mkActor() },
+		gameData: { getItem: (ref) => ({ resRef: ref }), freeItem: () => {} },
+		checkItemType: () => false,
+		...services,
+	};
 	h.Scripts = ["trap"];
 	return h;
 }
@@ -21,7 +29,14 @@ function mkActor(over = {}) {
 		luckyRoll: (_d, size, add) => size + add,
 		getXPLevel: () => 1,
 		InParty: 0,
-		inventory: { countItems: () => 0, removeItem: () => {} },
+		inventory: {
+			countItems: () => 0,
+			hasItem: () => false,
+			getSlotCount: () => 0,
+			getSlotItem: () => null,
+			removeItem: () => {},
+			removeItemByRef: () => ({ slot: 0 }),
+		},
 		...over,
 	};
 }
@@ -58,7 +73,14 @@ test("TryUnlock key check (Highlightable.cpp:182–224)", () => {
 	h.KeyResRef = "KEY1";
 	assert.equal(h.tryUnlock(mkActor()), false, "no key in inventory");
 	const withKey = mkActor({
-		inventory: { countItems: (r) => (r === "KEY1" ? 1 : 0), removeItem: () => {} },
+		inventory: {
+			countItems: (r) => (r === "KEY1" ? 1 : 0),
+			hasItem: (r) => r === "KEY1",
+			getSlotCount: () => 0,
+			getSlotItem: () => null,
+			removeItem: () => {},
+			removeItemByRef: () => ({ slot: 0 }),
+		},
 	});
 	assert.equal(h.tryUnlock(withKey), true, "has key");
 	assert.equal(h.tryUnlock(withKey, true), true, "remove key");

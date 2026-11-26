@@ -370,7 +370,7 @@ export function makeDirectories(path) {
 
 /**
  * DelTree (VFS.cpp:480–498) — unlink the directory's files (not subdirectories). With
- * onlySave, only names core->SavedExtension accepts (GameData.savedExtension here).
+ * onlySave, only names core->SavedExtension accepts (Interface.js savedExtension, r1148).
  * @param {(name: string) => boolean} [savedExtension]
  */
 export function delTree(path, onlySave, savedExtension = () => false) {

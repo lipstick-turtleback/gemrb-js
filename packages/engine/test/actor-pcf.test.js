@@ -95,6 +95,9 @@ test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1145–1175)", () =>
 			died = true;
 		},
 	});
+	// Actor.h:326 inits checkHP=2 (delayed-HP hack); it drops to 0 on the next
+	// tick (Actor.cpp:2827), so the clamp law below runs post-transition.
+	a.Timers.checkHP = 0;
 	a.setStat(IE.IE_MAXHITPOINTS, 20);
 	a.setStat(IE.IE_MINHITPOINTS, 0);
 	pcf_hitpoint(a, 10, 30);
@@ -106,11 +109,13 @@ test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1145–1175)", () =>
 	assert.ok(died, "HP 0 → Die");
 	// maxhp 0 → no clamp (ERWAN.CRE quirk)
 	const b = mkActor();
+	b.Timers.checkHP = 0; // post delayed-HP transition (Actor.h:326 → 2827)
 	b.setStat(IE.IE_MAXHITPOINTS, 0);
 	pcf_hitpoint(b, 0, 50);
 	assert.equal(b.Modified[IE.IE_HITPOINTS], 50);
 	// minhp clamp
 	const c = mkActor();
+	c.Timers.checkHP = 0; // post delayed-HP transition (Actor.h:326 → 2827)
 	c.setStat(IE.IE_MAXHITPOINTS, 20);
 	c.setStat(IE.IE_MINHITPOINTS, 5);
 	pcf_hitpoint(c, 10, 2);
@@ -125,6 +130,9 @@ test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1145–1175)", () =>
 
 test("pcf_maxhitpoint arms the delayed-HP timer (Actor.cpp:1177–1184)", () => {
 	const a = mkActor({ getGameTime: () => 500 });
+	// Upstream ctor checkHP=2 (Actor.h:326) makes this PCF a no-op until the
+	// tick transition clears it (Actor.cpp:2827); test the arming law post-transition.
+	a.Timers.checkHP = 0;
 	pcf_maxhitpoint(a, 0, 20);
 	assert.equal(a.Timers.checkHP, 1);
 	assert.equal(a.Timers.checkHPTime, 500);

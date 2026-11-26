@@ -370,16 +370,19 @@ test("GetVerbalConstant single/range/invalid (Actor.cpp:2695–2716)", () => {
 	a.StrRefs[9] = 500; // BattleCry
 	a.StrRefs[10] = 501;
 	assert.equal(a.getVerbalConstant(9), 500);
-	assert.equal(a.getVerbalConstant(100), -1, "out of range");
-	assert.equal(a.getVerbalConstant(50), -1, "unset");
+	assert.equal(a.getVerbalConstant(100), -1, "out of range → ieStrRef::INVALID");
+	// Unset slots are 0, not INVALID: EnumArray `array {}` zero-initializes
+	// (EnumIndex.h:84), so only an out-of-range index yields INVALID.
+	assert.equal(a.getVerbalConstant(50), 0, "unset");
 	// range [9,11) both set → picks one of them
 	const picked = a.getVerbalConstant(9, 2);
 	assert.ok(picked === 500 || picked === 501);
-	// range with a gap → stops at first INVALID (index 11), picks 500/501
+	// range with an explicit INVALID at index 11 → stops there, picks 500/501
 	a.StrRefs[11] = -1;
 	const gapPick = a.getVerbalConstant(9, 5);
 	assert.ok(gapPick === 500 || gapPick === 501);
-	assert.equal(a.getVerbalConstant(50, 3), -1, "all unset");
+	// All unset → zero slots are valid, so a zero strref is picked, not INVALID.
+	assert.equal(a.getVerbalConstant(50, 3), 0, "unset slots pick 0");
 });
 
 // ── sound folder (round 521) ────────────────────────────────────────────────

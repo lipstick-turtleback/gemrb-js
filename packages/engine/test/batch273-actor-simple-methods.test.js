@@ -120,7 +120,7 @@ test("SetColor packs gradient bytes into IE_COLORS (Actor.cpp:8083–8118)", () 
 	a.setColor(4 * 16, 0xff); // shift 4
 	assert.equal(a.Modified[IE.IE_COLORS], 0);
 	// locked palette blocks the write for this AI cycle
-	a.anims = { lockPalette: true };
+	a.anims = { paletteLocked: true }; // JS field rename (CharAnimations.h bool vs LockPalette method)
 	a.setColor(0, 0x99);
 	assert.equal(a.Modified[IE.IE_COLORS], 0);
 });

@@ -330,16 +330,18 @@ export class Movable extends Selectable {
 	) {
 		// TODO(unverified): Movable.cpp:646 — Map.runAway still passes flags in the old
 		// fifth slot. Accept that call shape only until its external migration lands.
-		if (typeof optionalMap === "number") {
+		let map = optionalMap;
+		let flags = extraFlags;
+		if (typeof map === "number") {
 			Log(
 				LogLevel.WARNING,
 				"Movable",
 				"ScheduleFindPath: legacy fifth-argument flags; pass (null, flags)",
 			);
-			extraFlags = optionalMap;
-			optionalMap = null;
+			flags = map;
+			map = null;
 		}
-		const map = optionalMap ?? this.getCurrentArea();
+		map = map ?? this.getCurrentArea();
 		const walking = requestType === FindPathRequestType.WalkTo;
 		const actor = this.Type === ScriptableType.ST_ACTOR;
 		this.cancelPathRequest();
@@ -355,7 +357,7 @@ export class Movable extends Selectable {
 			actorCircleSize: this.circleSize,
 			minDistance,
 			actorSpeed: actor ? (this.getSpeed?.() ?? 0) : 0,
-			pathfindingFlags: PF.SIGHT | extraFlags | (walking ? PF.ACTORS_ARE_BLOCKING : 0),
+			pathfindingFlags: PF.SIGHT | flags | (walking ? PF.ACTORS_ARE_BLOCKING : 0),
 			canRePathIgnoringActors: walking && actor && this.validTarget(GA.CAN_BUMP, null, map?.game),
 			blocksSearchMaps: this.blocksSearchMap(),
 			selfBumpable: !actor || this.validTarget(GA.ONLY_BUMPABLE, null, map?.game),
