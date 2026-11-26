@@ -424,7 +424,10 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	await eng.flushScriptText();
 	assert.ok(feedback.length > 0, "authored scene text reaches the host");
 	assert.ok(feedback.every(({ text }) => typeof text === "string" && text !== "[object Object]"));
-	assert.ok(jon.overHead.getText(), "authored overhead speech reaches its speaker's overhead state");
+	assert.ok(
+		jon.overHead.getText(),
+		"authored overhead speech reaches its speaker's overhead state",
+	);
 	eng.updateDialogBehaviour();
 	assert.ok(
 		events.some((event) => event.type === "line"),

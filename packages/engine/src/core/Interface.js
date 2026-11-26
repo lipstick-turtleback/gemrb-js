@@ -39,6 +39,7 @@ import {
 	getScriptingView,
 	getViews,
 	getWindow,
+	viewAddAlias,
 } from "./GUI/GUIScriptInterface.js";
 import { Tooltip } from "./GUI/Tooltip.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
@@ -1981,6 +1982,22 @@ export function setGameControl(gc) {
 /** core->GetGameControl() (Interface.cpp accessor pair). */
 export function getGameControl() {
 	return gameControlInstance;
+}
+
+/** Interface::StartGameControl (Interface.cpp:701–710): create the game control
+ * over the screen region, alias it as "GC", and store it. The constructor needs
+ * injected services, so it arrives as a factory (DI seam for `new GameControl`).
+ * The upstream `assert(gamectrl == nullptr)` (:703) becomes a logged refusal. */
+export function startGameControl(factory, width, height) {
+	if (gameControlInstance) {
+		Log(LogLevel.ERROR, "Core", "StartGameControl: a game control already exists"); // :703
+		return gameControlInstance;
+	}
+	const gc = factory(new Region(0, 0, width, height)); // :705
+	if (!gc) return null; // rule 12
+	gameControlInstance = gc;
+	viewAddAlias(gc, "GC", 0, true); // :707 — AssignScriptingRef(0, "GC")
+	return gc;
 }
 
 // Global `displaymsg` (Interface.cpp:554: displaymsg = make_unique<DisplayMessage>()).

@@ -9,6 +9,7 @@
 
 import { AnimationFlags } from "../Animation.js";
 import { BitOp, GFFlags } from "../globals.js";
+import { getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
@@ -148,6 +149,12 @@ export class Button extends Control {
 		this.anchor = { x, y };
 	}
 
+	/** SetPushOffset (Button.cpp:685–688) — the pressed-state sprite offset the
+	 * GUI scripts tune (GUIClasses.py:332, e.g. FloatMenuWindow.py:190). */
+	setPushOffset(x, y) {
+		this.pushOffset = new Point(x, y);
+	}
+
 	setText(t) {
 		this.text = t;
 		// SetText (Button.cpp:549–557): hasText = Text.length()?1:0. DEVIATION: upstream
@@ -187,6 +194,44 @@ export class Button extends Control {
 	/** DoToggle (Button.cpp:592–595). */
 	doToggle() {
 		this.updateDictValue();
+	}
+
+	/** TooltipText (Button.cpp:396–438): disabled or NO_TOOLTIP buttons show
+	 * nothing; with the dictionary key "Hotkeys On Tooltips" the hotkey name is
+	 * prefixed. Falls back to the View base (:437). */
+	tooltipText() {
+		if (this.isDisabled() || this.flags & ButtonFlags.NO_TOOLTIP) return ""; // :398–400
+		const showHotkeys = getDictionary()?.get?.("Hotkeys On Tooltips", 0) ?? 0; // :402
+		if (showHotkeys && this.hotKey) {
+			let s = ""; // :404–432 — FIXME kept: these names are not localized
+			switch (this.hotKey.key) {
+				case GEM_KEY.ESCAPE:
+					s = "Esc";
+					break;
+				case GEM_KEY.RETURN:
+					s = "Enter";
+					break;
+				case GEM_KEY.PGUP:
+					s = "PgUp";
+					break;
+				case GEM_KEY.PGDOWN:
+					s = "PgDn";
+					break;
+				default: {
+					// GEM_FUNCTIONX (EventMgr.h:58): 0x90–0x9f spell as F1..F16
+					if (this.hotKey.key >= 0x90 && this.hotKey.key <= 0x9f) {
+						const offset = this.hotKey.key - 0x90 + 1;
+						s = offset < 10 ? `F${offset}` : `F1${offset - 10}`;
+					} else {
+						s = String.fromCharCode(this.hotKey.key).toUpperCase(); // :428 towupper
+					}
+					break;
+				}
+			}
+			const tt = this.tooltip.length ? this.tooltip : this.queryText(); // :433
+			return tt.length ? `${s}: ${tt}` : s; // :434–435
+		}
+		return super.tooltipText(); // :437 Control::TooltipText (View.h:251)
 	}
 
 	/** UnregisterHotKey (Button.cpp:39–47). The C++ destructor calls it for global

@@ -79,7 +79,7 @@ test("Classic TOH/TOT follows noncontiguous segments, keeps the first reference,
 	assert.equal(table.resolveAuxString(ieStrRef.BIO_START), `${"a".repeat(512)}é!`);
 	assert.equal(table.resolveAuxString(ieStrRef.BIO_END), "");
 	assert.equal(table.resolveAuxString(ieStrRef.OVERRIDE_START), "z".repeat(511));
-	assert.equal(table.resolveAuxString(ieStrRef.OVERRIDE_START + 1), null);
+	assert.equal(table.resolveAuxString(ieStrRef.OVERRIDE_START + 1), "");
 });
 
 test("Malformed TOH indexes and classic pointer chains fail without losing valid neighboring strings", () => {
@@ -95,8 +95,8 @@ test("Malformed TOH indexes and classic pointer chains fail without losing valid
 		],
 	);
 	const table = new TlkOverride(toh, tot);
-	assert.equal(table.resolveAuxString(ieStrRef.BIO_START), null);
-	assert.equal(table.resolveAuxString(ieStrRef.BIO_END), null);
+	assert.equal(table.resolveAuxString(ieStrRef.BIO_START), "");
+	assert.equal(table.resolveAuxString(ieStrRef.BIO_END), "");
 	assert.equal(table.resolveAuxString(ieStrRef.OVERRIDE_START), "Other entry");
 	assert.throws(() => new TlkOverride(toh), BinaryFormatError);
 	assert.throws(() => new TlkOverride(toh.subarray(0, toh.length - 1), tot), BinaryFormatError);
@@ -208,9 +208,9 @@ test("An invalid combined offset or unterminated string cannot read past the TOH
 	const toh = combinedTable([[ref, "Example"]]);
 	const damaged = new DataView(toh.buffer, toh.byteOffset, toh.byteLength);
 	const short = new TlkOverride(toh.subarray(0, toh.length - 1));
-	assert.equal(short.resolveAuxString(ref), null);
+	assert.equal(short.resolveAuxString(ref), "");
 	damaged.setUint32(36, 1, true);
-	assert.equal(new TlkOverride(toh).resolveAuxString(ref), null);
+	assert.equal(new TlkOverride(toh).resolveAuxString(ref), "");
 	damaged.setUint32(16, toh.length, true);
 	assert.throws(() => new TlkOverride(toh), BinaryFormatError);
 });

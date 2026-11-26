@@ -387,10 +387,13 @@ export class TLKImporter {
 			ref >= ieStrRef.OVERRIDE_START ||
 			(ref >= ieStrRef.BIO_START && ref <= ieStrRef.BIO_END);
 		// TLKImporter.cpp:363–372 routes the classic reserved refs to the save table.
-		// EE's combined TOH V2 can also override an existing dialog.tlk entry.
+		// Upstream ResolveAuxString returns "" for a missing aux entry (TlkOverride.cpp
+		// :269–284): for reserved refs that IS the answer. For an EE combined override
+		// of a normal ref, only a PRESENT aux entry overrides (an entry storing ""
+		// blanks it); a missing entry leaves the base tlk (LocateString, :240–252).
 		const override =
 			reserved || this.overrideTlk?.combined ? this.overrideTlk?.resolveAuxString(ref) : null;
-		if (override != null) {
+		if (override != null && (reserved || this.overrideTlk?.hasEntry?.(ref))) {
 			string = override;
 		} else if (!reserved) {
 			const entry = this.services.getEntry?.(ref);

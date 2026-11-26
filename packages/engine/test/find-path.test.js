@@ -35,18 +35,26 @@ const search = (props, source, destination, distance = 0, flags = PF.SIGHT, opti
 		{ randomFlip: () => true, ...options },
 	);
 
-test("bucket queue pops exact costs and preserves head-chunk tie and swap order", () => {
+test("bucket queue pops exact costs and dedupes a cell on move (:27–36)", () => {
 	const queue = new BucketPriorityQueue();
-	for (let i = 0; i < 6; i++) queue.push(i, 80);
-	queue.push(2, 79);
-	queue.push(7, 200);
-	queue.push(7, 60);
-	assert.equal(queue.size, 7);
+	queue.reserve(8);
+	const pt = (i) => new SearchmapPoint(i, 0);
+	for (let i = 0; i < 6; i++) queue.push(pt(i), i, 80);
+	queue.push(pt(2), 2, 79); // moves the existing entry (:91–100)
+	queue.push(pt(7), 7, 200);
+	queue.push(pt(7), 7, 60); // moves again
+	assert.equal(queue.isEmpty(), false);
+	const order = [];
+	while (!queue.isEmpty()) order.push(queue.pop().x);
 	assert.deepEqual(
-		Array.from({ length: 7 }, () => queue.pop()),
+		order,
 		[7, 2, 4, 0, 3, 5, 1],
+		"cheapest bucket first (:110–137); ties follow the chunk scan, moves fill holes (:258–277)",
 	);
-	assert.equal(queue.size, 0);
+	assert.equal(queue.isEmpty(), true);
+	// Clear() bumps the generation: cells read "not queued" again (:148–157)
+	queue.push(pt(0), 0, 100);
+	assert.equal(queue.pop().x, 0);
 });
 
 test("open terrain yields one tile-centered leg and same-tile requests yield an empty route", () => {

@@ -31,7 +31,7 @@ export class SpatialMonitor {
 
 	/** AddHandleToMonitor(PlaybackHandle) (cpp:18–23). */
 	addHandleToMonitor(playbackHandle, mapName) {
-		if (playbackHandle) this.addHandleToSource(playbackHandle.source, mapName); // :21
+		if (playbackHandle) this.addHandleToSource(playbackHandle.getSourceHandle(), mapName); // :21
 	}
 
 	/** AddHandleToMonitor(SoundSourceHandle) (cpp:25–41). */
@@ -53,7 +53,8 @@ export class SpatialMonitor {
 	/** UpdateSoundForHandle (cpp:56–65). */
 	updateSoundForHandle(playbackHandle) {
 		for (const handle of this.monitoredHandles) {
-			if (handle.source && handle.source === playbackHandle?.source) {
+			if (handle.source && handle.source === playbackHandle?.getSourceHandle?.()) {
+				// cpp:60 — *sharedHandle == *playbackHandle->GetSourceHandle()
 				this.evaluateOcclusion(handle); // :61
 				break; // :62
 			}

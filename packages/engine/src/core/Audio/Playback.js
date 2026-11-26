@@ -34,6 +34,12 @@ export class PlaybackHandle {
 		this.height = height; // config.position.z (:115)
 	}
 
+	/** GetSourceHandle (Playback.cpp:21–24) — SpatialMonitor keys its handles
+	 * off this (SpatialMonitor.cpp:21, :60). */
+	getSourceHandle() {
+		return this.source;
+	}
+
 	/** GetLengthMs (Playback.cpp:16–19). */
 	getLengthMs() {
 		return this.length;

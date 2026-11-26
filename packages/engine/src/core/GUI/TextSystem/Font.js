@@ -132,16 +132,21 @@ export class Font {
 		return this.kerning.get(`${prev},${cur}`) ?? 0;
 	}
 
-	/** StringSizeWidth (Font.cpp:539–567) — single-line pixel width with kerning. */
-	stringSizeWidth(string) {
+	/** StringSizeWidth (Font.cpp:539–567) — single-line pixel width with kerning.
+	 * `width > 0` caps the walk: the char that would reach `width` stops the loop
+	 * (:556–558); `numChars` receives how many chars were counted (:564). */
+	stringSizeWidth(string, width = 0, numChars = null) {
 		let w = 0;
-		for (let i = 0; i < string.length; i++) {
+		let i = 0;
+		for (; i < string.length; i++) {
 			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
 			let chrW = g.size.w;
 			if (i > 0) chrW -= this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i));
+			if (width > 0 && w + chrW >= width) break;
 			w += chrW;
 		}
+		if (numChars) numChars.numChars = i;
 		return w;
 	}
 

@@ -619,7 +619,12 @@ async function boot(gameFilesystem, label, source = {}) {
 	const sizeCanvas = () => {
 		canvas.width = FRAME_W;
 		canvas.height = FRAME_H;
-		// Letterbox the fixed frame into the viewport with smooth scaling.
+		// Letterbox the fixed frame into the viewport. GemRB blits its buffers
+		// pixel-for-pixel (SDL20Video.cpp SwapBuffersImp — "the GUI is never
+		// scaled"); the browser's CSS upscale is the platform boundary, so it
+		// must stay nearest (pixelated) instead of the default bilinear, which
+		// blurs BAM fonts and overhead text (decisions.md r1204).
+		canvas.style.imageRendering = "pixelated";
 		const scale = Math.min(stage.clientWidth / FRAME_W, stage.clientHeight / FRAME_H);
 		canvas.style.width = `${Math.max(1, Math.floor(FRAME_W * scale))}px`;
 		canvas.style.height = `${Math.max(1, Math.floor(FRAME_H * scale))}px`;

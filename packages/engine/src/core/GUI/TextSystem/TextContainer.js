@@ -2,242 +2,831 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextSystem/TextContainer.cpp core/GUI/TextSystem/TextContainer.h
 // Purpose: TextContainer implementation for game controls and interface behavior.
-// Readiness: seam
+// Readiness: 100% (verified)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+// Faithful port of GemRB core/GUI/TextSystem/TextContainer.{h,cpp} (round 1208):
+// the content model (Content / TextSpan / ImageSpan / ContentContainer /
+// TextContainer), the exclusion-aware layout (LayoutContentsFrom,
+// TextContainer.cpp:521–586), and the cursor/edit laws (:715–1008). Plain text
+// is a TextSpan; markup appends colored spans through AppendContent (:206);
+// drawing walks the layout and prints each span region (:338–376).
+
+import { DebugMode, inDebugMode } from "../../Debug.js";
 import { Point, Region, Size } from "../../Region.js";
-import { ColorWhite } from "../../RGBAColor.js";
+import { ColorBlack, ColorGreen, ColorRed, ColorWhite, ColorYellow } from "../../RGBAColor.js";
+import { LogLevel } from "../../Logging/Logger.js";
+import { log } from "../../Logging/Logging.js";
 import { GEM_KEY } from "../EventMgr.js";
 import { AutoresizeFlags, View } from "../View.js";
-import {
-	IE_FONT_ALIGN_BOTTOM,
-	IE_FONT_ALIGN_LEFT,
-	IE_FONT_ALIGN_MIDDLE,
-	IE_FONT_ALIGN_TOP,
-	PrintColors,
-} from "./Font.js";
+import { IE_FONT_ALIGN_LEFT, PrintColors } from "./Font.js";
 
-/** TextContainer.cpp:81–210,282–286,556–615,644–667. Plain text uses one
- * font and the full line width. Mixed spans and exclusion regions need the markup port.
- */
-export class TextContainer extends View {
+const SHRT_MAX = 32767; // LayoutContentsFrom layoutFrame clamp (:533–541)
+
+/** LayoutRegion (TextContainer.h:22–28). */
+class LayoutRegion {
+	constructor(region) {
+		this.region = region;
+	}
+}
+
+/** LayoutForPointInRegion (TextContainer.cpp:19–22) — the default content is
+ * one region anchored at the point. */
+export class Content {
+	constructor(size) {
+		// frame origin unused upstream (:37 TODO); 0x0 size means unlimited (:36)
+		this.frame = new Size(size?.w ?? 0, size?.h ?? 0);
+		this.parent = null; // ContentContainer* (:38)
+	}
+
+	/** ContentFrame (TextContainer.h:41). */
+	contentFrame() {
+		return new Size(this.frame.w, this.frame.h);
+	}
+
+	/** DrawContentsInRegions (TextContainer.h:44) — base draws nothing. */
+	drawContentsInRegions(_regions, _offset, _video) {}
+
+	/** LayoutForPointInRegion (TextContainer.h:45, cpp:19–22). */
+	layoutForPointInRegion(p, rgn) {
+		return [new LayoutRegion(new Region(rgn.x + p.x, rgn.y + p.y, this.frame.w, this.frame.h))];
+	}
+}
+
+/** TextSpan (TextContainer.h:57–87). */
+export class TextSpan extends Content {
+	constructor(text, font, colors = null, frame = null) {
+		super(frame ? new Size(frame.w, frame.h) : null);
+		this.text = text;
+		this.font = font ?? null; // Holder<Font> — null means the container's font
+		this.colors = colors ? new PrintColors(colors.fg, colors.bg) : null;
+		this.alignment = IE_FONT_ALIGN_LEFT; // :80
+	}
+
+	/** SetColors (TextContainer.cpp:31–34). */
+	setColors(fg, bg) {
+		this.colors = new PrintColors(fg, bg);
+	}
+
+	/** LayoutFont (TextContainer.cpp:36–43) — own font, else the container's. */
+	layoutFont() {
+		if (this.font) return this.font;
+		return this.parent?.textFont?.() ?? null;
+	}
+
+	/** LayoutInFrameAtPoint (TextContainer.cpp:45–73). */
+	layoutInFrameAtPoint(p, rgn) {
+		const layoutFont = this.layoutFont();
+		let maxSizeW = this.frame.w;
+		let maxSizeH = this.frame.h;
+		const drawRegion = new Region(p.x + rgn.x, p.y + rgn.y, maxSizeW, maxSizeH);
+		if (maxSizeW <= 0) {
+			if (maxSizeW === -1) {
+				// take the remainder of the parent width (:56–59)
+				drawRegion.w = rgn.w - p.x;
+				maxSizeW = drawRegion.w;
+			} else {
+				const metrics = { size: new Size(maxSizeW, maxSizeH), numChars: 0, numLines: 0, forceBreak: true };
+				drawRegion.w = layoutFont.stringSize(this.text, metrics).w;
+			}
+		}
+		if (maxSizeH <= 0) {
+			if (maxSizeH === -1) {
+				// upstream takes rgn.w - p.y here (TextContainer.cpp:67) — the
+				// copy-paste quirk is mirrored verbatim (GemRB wins, rule 11).
+				drawRegion.h = rgn.w - p.y;
+			} else {
+				const metrics = { size: new Size(maxSizeW, maxSizeH), numChars: 0, numLines: 0, forceBreak: true };
+				drawRegion.h = layoutFont.stringSize(this.text, metrics).h;
+			}
+		}
+		return drawRegion;
+	}
+
+	/** LayoutForPointInRegion (TextContainer.cpp:75–147) — the wrapping loop:
+	 * one line at a time, shrinking/jumping around exclusion regions claimed by
+	 * other content, emitting a TextLayoutRegion per enclosed line. */
+	layoutForPointInRegion(layoutPoint, rgn) {
+		const layoutRegions = [];
+		const drawOrigin = new Point(rgn.x, rgn.y);
+		const layoutFont = this.layoutFont();
+		if (!layoutFont) {
+			// upstream asserts (:78); the port logs the refusal (rule 12)
+			log(LogLevel.ERROR, "TextSpan", "layout without a font");
+			return layoutRegions;
+		}
+
+		if (this.frame.w === 0 && this.frame.h === 0) {
+			// unlimited: wrap within the container (:80–141)
+			const lineheight = layoutFont.LineHeight;
+			let lineExclusions = [];
+			const lineRgn = new Region(drawOrigin.x + layoutPoint.x, drawOrigin.y + layoutPoint.y - lineheight, rgn.w, lineheight);
+			let lineSegment = new Region();
+			const lineRemainder = () => lineRgn.w - lineSegment.x;
+
+			let excluded = null;
+			let numPrinted = 0;
+			let emptyPrints = 0;
+			let newline = true;
+			let begin = 0;
+			let end = 0;
+
+			do {
+				if (newline || lineSegment.x + lineSegment.w >= lineRgn.x + lineRgn.w) {
+					// start the next line (:90–98)
+					newline = false;
+					lineRgn.x = drawOrigin.x;
+					lineRgn.y += lineheight;
+					lineRgn.w = rgn.w;
+					lineSegment = new Region(lineRgn.x, lineRgn.y, lineRgn.w, lineheight);
+				}
+
+				// trim against other content and our own earlier segments (:100–132)
+				let jumped = false; // the w<=0 case jumps straight to `newline:` (:140–144)
+				for (;;) {
+					excluded = this.parent?.contentRegionForRect?.(lineSegment) ?? null;
+					if (!excluded) {
+						for (const lineEx of lineExclusions) {
+							if (lineSegment.intersectsRegion(lineEx)) {
+								excluded = lineEx;
+								break;
+							}
+						}
+					}
+					if (!excluded) break;
+					const intersect = excluded.intersect(lineSegment);
+					if (intersect.x > lineSegment.x) {
+						lineSegment.w = intersect.x - lineSegment.x; // shrink (:126)
+					} else {
+						const x = lineSegment.x;
+						lineSegment.x = intersect.x + intersect.w; // jump right (:129)
+						lineSegment.w -= lineSegment.x - x;
+					}
+					if (lineSegment.w <= 0) {
+						lineSegment.x = intersect.x + intersect.w;
+						lineSegment.w = lineRemainder();
+						lineExclusions.push(new Region(lineSegment.x, lineSegment.y, lineSegment.w, lineSegment.h));
+						newline = true;
+						jumped = true;
+						break; // goto newline (:141–145)
+					}
+				}
+
+				if (!jumped) {
+					// size what fits on this line (:147–184)
+					let numOnLine = 0;
+					const nextLine = this.text.indexOf("\n", numPrinted);
+					if (nextLine === numPrinted) {
+						// a new line: occupy the area and advance (:152–157)
+						lineSegment.w = lineRemainder();
+						numOnLine = 1;
+						newline = true;
+					} else {
+						// nextLine === -1 means String::npos: the whole remainder,
+						// not slice(0, -1) (TextContainer.cpp:161–164)
+						const substr =
+							nextLine === -1 ? this.text.slice(numPrinted) : this.text.slice(numPrinted, nextLine + 1);
+						const metrics = {
+							size: new Size(lineSegment.w, lineSegment.h),
+							numChars: 0,
+							numLines: 0,
+							forceBreak: lineSegment.w === lineRgn.w,
+						};
+						const printSize = layoutFont.stringSize(substr, metrics);
+						numOnLine = metrics.numChars;
+						if (!numOnLine) {
+							// assert(numOnLine || !metrics.forceBreak) (:167); a line
+							// that fits zero chars cannot progress, so the port logs
+							// and stops instead of spinning (rule 12).
+							log(LogLevel.ERROR, "TextSpan", "StringSize fit 0 chars — layout stops");
+							break;
+						}
+						begin = numPrinted;
+						end = begin + numOnLine;
+
+						const noFit = !metrics.forceBreak && numOnLine === 0;
+						const lineFilled = lineSegment.x + lineSegment.w === lineRgn.w;
+						const moreChars = numPrinted + numOnLine < this.text.length;
+						if (nextLine !== -1 || noFit || (lineFilled && moreChars)) {
+							// the segment is the whole line and more text follows:
+							// reserve the remainder (:173–178)
+							newline = true;
+							lineSegment.w = lineRemainder();
+							end--;
+						} else {
+							lineSegment.w = printSize.w;
+						}
+					}
+					numPrinted += numOnLine;
+					lineExclusions.push(new Region(lineSegment.x, lineSegment.y, lineSegment.w, lineSegment.h));
+				}
+
+				if (newline || numPrinted === this.text.length) {
+					// claim the line's exclusions as layout (:190–197)
+					const lineLayout = Region.regionEnclosingRegions(lineExclusions);
+					layoutRegions.push(new TextLayoutRegion(lineLayout, begin, end));
+					lineExclusions = [];
+				}
+				if (numPrinted === 0) {
+					emptyPrints++;
+					if (emptyPrints === 2) break; // :199–202
+				}
+			} while (numPrinted < this.text.length);
+		} else {
+			// limited to the content frame (:203–212)
+			if (this.text.length) {
+				// kachiko.dlg response 224 is completely void
+				const drawRegion = this.layoutInFrameAtPoint(layoutPoint, rgn);
+				layoutRegions.push(new TextLayoutRegion(drawRegion, 0, this.text.length));
+			}
+		}
+		return layoutRegions;
+	}
+
+	/** DrawContentsInRegions (TextContainer.cpp:214–247). */
+	drawContentsInRegions(regions, offset, video) {
+		let charsPrinted = 0;
+		for (const lrgn of regions) {
+			const drawRect = new Region(lrgn.region.x + offset.x, lrgn.region.y + offset.y, lrgn.region.w, lrgn.region.h);
+			const printFont = this.layoutFont();
+			let pc = this.colors;
+			if (!pc && this.parent?.textColors) pc = this.parent.textColors();
+			if (!printFont || !video) return charsPrinted; // seam guard (rule 12)
+			if (inDebugMode(DebugMode.TEXT)) {
+				video.drawRect(drawRect, ColorRed, true); // :229
+			}
+			charsPrinted += printFont.print(drawRect, this.text.slice(charsPrinted), this.alignment, pc ?? undefined, video);
+			if (inDebugMode(DebugMode.TEXT)) {
+				video.drawRect(drawRect, ColorWhite, false); // :243
+			}
+		}
+		return charsPrinted;
+	}
+}
+
+/** TextSpan::TextLayoutRegion (TextContainer.h:63–69). */
+class TextLayoutRegion extends LayoutRegion {
+	constructor(region, beginCharIdx, endCharIdx) {
+		super(region);
+		this.beginCharIdx = beginCharIdx;
+		this.endCharIdx = endCharIdx;
+	}
+}
+
+/** ImageSpan (TextContainer.h:90–99, cpp:249–257). */
+export class ImageSpan extends Content {
+	constructor(image) {
+		super(new Size(image.frame.w, image.frame.h));
+		this.image = image;
+	}
+
+	drawContentsInRegions(regions, offset, video) {
+		// only the first region matters (:251)
+		const r = regions[0]?.region;
+		if (!r || !video) return;
+		video.blitSprite(this.image, new Point(r.x + offset.x, r.y + offset.y), r);
+	}
+}
+
+/** ContentContainer (TextContainer.h:102–194). */
+export class ContentContainer extends View {
+	constructor(frame) {
+		super(frame);
+		this.contents = []; // ContentList (std::list) (:116)
+		this.layout = []; // ContentLayout: {content, regions} (:139)
+		this.layoutPoint = new Point(); // :140
+		this.margin = { top: 0, right: 0, bottom: 0, left: 0 }; // Margin (:105–114)
+		this.sizeChanged(new Size()); // cpp:262–265
+	}
+
+	/** SetMargin (TextContainer.cpp:273–281). Both overloads: a Margin-shaped
+	 * object, or the numeric Margin ctors (:112–114): 1 arg = all `top`, 2 args
+	 * bottom=top/left=right, 3 args left=right. */
+	setMargin(top, right = null, bottom = null, left = null) {
+		if (top && typeof top === "object") {
+			this.margin = { top: top.top, right: top.right, bottom: top.bottom, left: top.left };
+		} else {
+			this.margin = {
+				top,
+				right: right ?? top,
+				bottom: bottom ?? top,
+				left: left ?? right ?? top,
+			};
+		}
+		this.layoutContentsFrom(0);
+	}
+
+	/** WillDraw (TextContainer.cpp:283–300) — the margins shrink the clip. */
+	willDraw(video, drawFrame, clip) {
+		const sc = new Region(clip.x, clip.y, clip.w, clip.h);
+		let diff = clip.x - drawFrame.x;
+		if (diff < this.margin.left) {
+			sc.x += this.margin.left - diff;
+			sc.w -= this.margin.left - diff;
+		}
+		diff = drawFrame.x + drawFrame.w - (clip.x + clip.w);
+		if (diff < this.margin.right) {
+			sc.w += this.margin.right - diff;
+		}
+		sc.y += this.margin.top;
+		sc.h -= this.margin.top + this.margin.bottom;
+		video.setScreenClip(sc); // :299
+	}
+
+	/** DidDraw (TextContainer.cpp:302–305). */
+	didDraw(video, _drawFrame, clip) {
+		video.setScreenClip(clip);
+	}
+
+	/** DrawSelf (TextContainer.cpp:307–328). */
+	drawSelf(video, drawFrame, clip) {
+		if (inDebugMode(DebugMode.TEXT)) {
+			video.drawRect(new Region(clip.x, clip.y, clip.w, clip.h), ColorYellow, true); // :310
+			const r = new Region(
+				clip.x + this.margin.left,
+				clip.y + this.margin.top,
+				clip.w - this.margin.left - this.margin.right,
+				clip.h - this.margin.bottom - this.margin.top,
+			);
+			video.drawRect(r, ColorGreen, true); // :317
+		}
+		if (!this.layout.length) return; // :320
+		const dp = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top); // :321
+		for (const l of this.layout) this.drawContents(l, dp, video); // :323–327
+	}
+
+	/** DrawContents (TextContainer.cpp:330–333). */
+	drawContents(contentLayout, point, video) {
+		contentLayout.content.drawContentsInRegions(contentLayout.regions, point, video);
+	}
+
+	/** AppendContent (TextContainer.cpp:335–341). */
+	appendContent(content) {
+		if (!this.contents.length) this.insertContentAfter(content, null);
+		else this.insertContentAfter(content, this.contents[this.contents.length - 1]);
+	}
+
+	/** InsertContentAfter (TextContainer.cpp:343–354). */
+	insertContentAfter(newContent, existing) {
+		newContent.parent = this;
+		if (!existing) {
+			this.contents.unshift(newContent); // insert at beginning (:346–348)
+			this.layoutContentsFrom(0);
+		} else {
+			const i = this.contents.indexOf(existing);
+			this.contents.splice(i + 1, 0, newContent); // :350–351
+			this.layoutContentsFrom(i); // LayoutContentsFrom(--it) (:352)
+		}
+	}
+
+	/** SizeChanged (TextContainer.cpp:356–364) — a zero dimension means the
+	 * container grows with its content. */
+	sizeChanged(_oldSize) {
+		if (this.frame.w <= 0) this.autoResizeFlags |= AutoresizeFlags.RESIZE_WIDTH;
+		if (this.frame.h <= 0) this.autoResizeFlags |= AutoresizeFlags.RESIZE_HEIGHT;
+		this.layoutContentsFrom(0);
+	}
+
+	/** SubviewAdded (TextContainer.cpp:366–376). */
+	subviewAdded(view, parent) {
+		if (parent === this) {
+			const f = view.frame;
+			const s = new Size(Math.max(f.x + f.w, this.frame.w), Math.max(f.y + f.h, this.frame.h));
+			this.setFrameSize(s);
+		}
+	}
+
+	/** RemoveContent (TextContainer.cpp:378–382). */
+	removeContent(span) {
+		return this.removeContentInternal(span, true);
+	}
+
+	/** RemoveContent(span, doLayout) (TextContainer.cpp:384–399). */
+	removeContentInternal(span, doLayout) {
+		const i = this.contents.indexOf(span);
+		if (i !== -1) {
+			const content = this.contents[i];
+			this.contents.splice(i, 1);
+			content.parent = null;
+			const li = this.layout.findIndex((l) => l.content === content);
+			if (li !== -1) this.layout.splice(li, 1);
+			this.layoutPoint.reset(); // :392
+			if (doLayout) this.layoutContentsFrom(i); // relayout from the next slot (:393–395)
+			this.contentRemoved(content);
+			return content;
+		}
+		return null;
+	}
+
+	/** EraseContent (TextContainer.cpp:401–412) — removes and destroys. */
+	eraseContentAt(i) {
+		const content = this.contents[i];
+		content.parent = null;
+		const li = this.layout.findIndex((l) => l.content === content);
+		if (li !== -1) this.layout.splice(li, 1);
+		this.layoutPoint.reset();
+		this.contentRemoved(content);
+		this.contents.splice(i, 1);
+	}
+
+	/** EraseContent(beg, end) (TextContainer.cpp:414–421). */
+	eraseContentRange(beg, end) {
+		while (beg < end) {
+			this.eraseContentAt(beg);
+			end--; // EraseContent returns contents.erase(it) — the next index
+		}
+	}
+
+	/** ContentAtPoint (TextContainer.cpp:423–431). */
+	contentAtPoint(p) {
+		const l = this.layoutAtPoint(p);
+		return l ? l.content : null;
+	}
+
+	/** LayoutAtPoint (TextContainer.cpp:433–467) — binary search; layout is
+	 * ordered left-to-right, top-to-bottom. */
+	layoutAtPoint(p) {
+		let i = 0;
+		let count = this.layout.length;
+		while (count > 0) {
+			const step = Math.floor(count / 2);
+			i += step;
+			const l = this.layout[i];
+			if (l.regions.some((lr) => lr.region.pointInside(p))) return l;
+			const back = l.regions[l.regions.length - 1].region;
+			if (back.y < p.y || (back.x < p.x && back.y === p.y)) {
+				i += 1;
+				count -= step + 1;
+			} else {
+				i -= step;
+				count = step;
+			}
+		}
+		return null;
+	}
+
+	/** BoundingBoxForContent (TextContainer.cpp:469–472). */
+	boundingBoxForContent(c) {
+		return this.boundingBoxForLayout(this.layoutForContent(c)?.regions ?? []);
+	}
+
+	/** BoundingBoxForLayout (TextContainer.cpp:474–485). */
+	boundingBoxForLayout(regions) {
+		if (!regions.length) return new Region();
+		let r = new Region(regions[0].region);
+		for (let i = 1; i < regions.length; i++) r.expandToRegion(regions[i].region);
+		return r;
+	}
+
+	/** LayoutForContent (TextContainer.cpp:487–494) — null layout when absent. */
+	layoutForContent(c) {
+		return this.layout.find((l) => l.content === c) ?? null;
+	}
+
+	/** ContentRegionForRect (TextContainer.cpp:496–505) — first intersecting
+	 * layout region, or null. */
+	contentRegionForRect(rect) {
+		for (const l of this.layout) {
+			for (const lr of l.regions) {
+				if (lr.region.intersectsRegion(rect)) return lr.region;
+			}
+		}
+		return null;
+	}
+
+	/** LayoutContentsFrom (TextContainer.cpp:507–510 + 512–586) — relayout from
+	 * `index` onward, juggling layoutPoint around occupied regions and growing
+	 * the container when RESIZE_WIDTH/RESIZE_HEIGHT are set. */
+	layoutContentsFrom(index) {
+		if (index >= this.contents.length) return; // :513–516 must bail
+		let i = index;
+
+		let exContent = null;
+		let excluded = null;
+		if (i > 0) {
+			// relaying content from the middle: start after the previous (:520–524)
+			exContent = this.contents[i - 1];
+			i++;
+		}
+
+		// clear the existing layout from `i` onward (:526–535)
+		for (let c = i; c < this.contents.length; c++) {
+			const li = this.layout.findIndex((l) => l.content === this.contents[c]);
+			if (li !== -1) {
+				this.layoutPoint.reset();
+				this.layout.splice(li);
+				break;
+			}
+		}
+
+		let contentBounds = new Size(this.frame.w, this.frame.h); // Dimensions()
+		const layoutFrame = new Region(0, 0, contentBounds.w, contentBounds.h);
+		const flags = this.autoResizeFlags;
+		if (flags & AutoresizeFlags.RESIZE_WIDTH) layoutFrame.w = SHRT_MAX;
+		else layoutFrame.w -= this.margin.left + this.margin.right;
+		if (flags & AutoresizeFlags.RESIZE_HEIGHT) layoutFrame.h = SHRT_MAX;
+		else layoutFrame.h -= this.margin.top + this.margin.bottom;
+
+		while (i < this.contents.length) {
+			const content = this.contents[i++];
+			// push layoutPoint out of everything already occupying it (:554–568)
+			while (exContent) {
+				const rgns = this.layoutForContent(exContent)?.regions ?? [];
+				for (const lr of rgns) {
+					if (lr.region.pointInside(this.layoutPoint)) {
+						excluded = lr.region;
+						break;
+					}
+				}
+				if (excluded) {
+					this.layoutPoint.x = excluded.x + excluded.w;
+					if (this.frame.w > 0 && this.layoutPoint.x >= layoutFrame.w) {
+						this.layoutPoint.x = 0;
+						this.layoutPoint.y = excluded.y + excluded.h;
+					}
+				}
+				exContent = this.contentAtPoint(this.layoutPoint);
+			}
+			const rgns = content.layoutForPointInRegion(this.layoutPoint, layoutFrame);
+			if (!rgns.length) return; // :570
+			this.layout.push({ content, regions: rgns });
+			exContent = content;
+
+			if (flags & (AutoresizeFlags.RESIZE_HEIGHT | AutoresizeFlags.RESIZE_WIDTH)) {
+				const bounds = this.boundingBoxForLayout(rgns);
+				bounds.w += this.margin.left + this.margin.right;
+				bounds.h += this.margin.top + this.margin.bottom;
+				if (flags & AutoresizeFlags.RESIZE_HEIGHT) {
+					contentBounds.h = Math.max(bounds.y + bounds.h, contentBounds.h);
+				}
+				if (flags & AutoresizeFlags.RESIZE_WIDTH) {
+					contentBounds.w = Math.max(bounds.x + bounds.w, contentBounds.w);
+				}
+			}
+		}
+
+		// the container grows to its content (:580–585); setFrame would recurse,
+		// so the frame is assigned directly and only subviews are resized.
+		const oldSize = new Size(this.frame.w, this.frame.h);
+		this.frame.w = contentBounds.w;
+		this.frame.h = contentBounds.h;
+		this.resizeSubviews(oldSize);
+	}
+
+	/** DeleteContentsInRect (TextContainer.cpp:588–610) — every content whose
+	 * region intersects the exclusion is removed, then everything relayouts. */
+	deleteContentsInRect(exclusion) {
+		let top = exclusion.y;
+		let bottom = exclusion.y;
+		for (;;) {
+			const rgn = this.contentRegionForRect(exclusion);
+			if (!rgn) break;
+			const content = this.contentAtPoint(new Point(rgn.x, rgn.y));
+			if (!content) {
+				log(LogLevel.ERROR, "ContentContainer", "DeleteContentsInRect: region without content");
+				break;
+			}
+			top = Math.min(rgn.y, top);
+			bottom = Math.max(rgn.y + rgn.h, bottom);
+			this.removeContentInternal(content, false); // must delete content last! (:600)
+		}
+		if (this.autoResizeFlags & AutoresizeFlags.RESIZE_HEIGHT) this.frame.h = 0;
+		if (this.autoResizeFlags & AutoresizeFlags.RESIZE_WIDTH) this.frame.w = 0;
+		this.layoutContentsFrom(0); // :609
+	}
+
+	/** ContentRemoved (TextContainer.h:190) — base does nothing. */
+	contentRemoved(_content) {}
+}
+
+/** TextContainer (TextContainer.h:197–287, cpp:612–1008). Plain text is a
+ * TextSpan chain; the cursor laws mirror the upstream edit model. */
+export class TextContainer extends ContentContainer {
 	constructor(frame, font) {
 		super(frame);
-		this.font = font;
-		this.text = "";
-		this.lines = [];
-		// Colored runs over `text` (GemMarkup spans): {start, end, color, cap}.
-		// color null → the control's text color. Layout stays single-font.
-		this.segments = [];
-		this.margin = { top: 0, right: 0, bottom: 0, left: 0 };
-		// SetColors (TextContainer.cpp) palette; null fg falls back to white.
-		this.fgColor = null;
-		this.bgColor = null;
-		// Editable cursor state (TextContainer.h:238–242).
+		this.font = font; // default font/palette (:202–203)
+		this.colors = null; // PrintColors | null
+		this.alignment = IE_FONT_ALIGN_LEFT;
+		this.textLen = 0;
 		this.cursorPos = 0;
 		this.printPos = 0;
-		this.cursorPoint = new Point();
 		this.focused = false;
-		this.alignment = IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_TOP;
-		// TextContainer.h callback → TextEdit::TextChanged (TextEdit.cpp:25).
-		this.callback = null;
-		// Port seam for core->GetCursorSprite() (TextContainer.cpp:714,755): the
-		// engine has no cursor layer, so the owning TextEdit hands over the CHU
-		// caret BAM frame (CHUImporter.cpp:243–253, TextEdit::SetCursor).
+		this.cursorPoint = new Point();
+		this.callback = null; // EditCallback → TextEdit::TextChanged (:273–274)
+		// Port seam for core->GetCursorSprite() (:714, 755): the owning TextEdit
+		// hands over the CHU caret BAM frame (CHUImporter.cpp:243–253).
 		this.cursorSprite = null;
 	}
 
-	/** TextContainer.h:255 — Editable() follows the view's event-taking state. */
+	/** Editable (TextContainer.h:214). */
 	editable() {
-		return this.isReceivingEvents();
+		return this.isReceivingEvents?.() ?? false;
 	}
 
-	/** TextContainer::Text (TextContainer.cpp:682–706) — the flat run model keeps
-	 * one string in the `text` field (TextArea's host projection reads it too). */
-	getText() {
-		return this.text;
+	/** TextFont (TextContainer.h:222). */
+	textFont() {
+		return this.font;
 	}
 
+	/** TextColors (TextContainer.h:220). */
+	textColors() {
+		return this.colors;
+	}
+
+	/** SetColors (TextContainer.cpp:641–645). */
+	setColors(fg, bg) {
+		this.colors = new PrintColors(fg, bg);
+		this.markDirty();
+	}
+
+	/** SetFont (TextContainer.h:221). */
 	setFont(font) {
 		this.font = font;
-		this.layoutContents();
 	}
 
-	/** SetAlignment (TextContainer.h:…SetAlignment) — TextEdit passes
-	 * IE_FONT_ALIGN_MIDDLE|LEFT|SINGLE_LINE (TextEdit.cpp:21). */
+	/** SetAlignment (TextContainer.h:223). */
 	setAlignment(align) {
 		this.alignment = align;
-		this.markDirty();
 	}
 
-	setText(text) {
-		this.text = text;
-		this.segments = text.length ? [{ start: 0, end: text.length, color: null, cap: false }] : [];
-		this.cursorPos = Math.min(this.cursorPos, this.text.length);
-		this.layoutContents();
-	}
-
-	/** AppendText (TextContainer.cpp:649–668) — append a plain run and relayout. */
+	/** AppendText (TextContainer.cpp:622–625). */
 	appendText(text) {
-		if (!text.length) return;
-		const start = this.text.length;
-		this.text += text;
-		this.segments.push({ start, end: this.text.length, color: null, cap: false });
-		this.layoutContents();
+		this.appendTextStyled(text, null, this.colors);
 	}
 
-	/** AppendContent (TextContainer.cpp:600–647) for a GemMarkup TextSpan:
-	 * a colored (and optionally cap-font) run. The seam keeps one font; `cap`
-	 * is carried for the initials-font port. `paragraph` mirrors the markup
-	 * `[p]` block (GemMarkup.cpp:148–152,172–177 → TextSpan frame.w=-1): the
-	 * span takes the remainder of the current line (TextSpan::LayoutInFrameAtPoint,
-	 * TextContainer.cpp:38–44) and everything after it starts on a new line. */
-	appendSpan(text, color = null, cap = false, paragraph = false) {
-		if (!text.length) return;
-		const start = this.text.length;
-		this.text += text;
-		this.segments.push({ start, end: this.text.length, color, cap, paragraph });
-		this.layoutContents();
+	/** AppendText(text, font, colors) (TextContainer.cpp:627–639). */
+	appendTextStyled(text, font = null, cols = null) {
+		const len = text.length;
+		if (!len) return;
+		const span = new TextSpan(text, font);
+		if (cols) span.setColors(cols.fg, cols.bg);
+		span.alignment = this.alignment;
+		this.appendContent(span);
+		this.textLen += len; // :636
+		this.markDirty();
 	}
 
-	/** DeleteContentsInRect (TextContainer.cpp:337–360) for the top exclusion
-	 * band TextArea::TrimHistory uses: drop every line starting inside it. */
-	deleteTopHeight(height) {
-		let cut = 0;
-		for (const line of this.lines) {
-			if (line.y >= height) break;
-			cut = line.end;
+	/** appendSpan — the markup entry point (GemMarkup.cpp:206): a colored
+	 * TextSpan with an optional frame; `paragraph` maps to frame.w = -1
+	 * (take the remainder of the parent width, GemMarkup.cpp:159). */
+	appendSpan(text, color = null, cap = false, paragraph = false, font = null) {
+		const frame = paragraph ? new Size(-1, 0) : null;
+		const span = new TextSpan(text, font ?? null, color ? { fg: color, bg: ColorBlack } : null, frame);
+		span.alignment = this.alignment;
+		this.appendContent(span);
+		this.textLen += text.length;
+		this.markDirty();
+	}
+
+	/** ContentRemoved (TextContainer.cpp:647–651). */
+	contentRemoved(content) {
+		if (content instanceof TextSpan) this.textLen -= content.text.length;
+	}
+
+	/** Text (TextContainer.cpp:653–656). */
+	text() {
+		return this.textFromIndex(0);
+	}
+
+	/** TextFrom(const Content*) (TextContainer.cpp:658–661). */
+	textFrom(content) {
+		return this.textFromIndex(this.contents.indexOf(content));
+	}
+
+	/** TextFrom(iterator) (TextContainer.cpp:663–675) — concatenate TextSpans
+	 * from `index`; nothing from the end. */
+	textFromIndex(index) {
+		if (index >= this.contents.length) return ""; // :664–667 must bail
+		let out = "";
+		for (let i = index; i < this.contents.length; i++) {
+			const c = this.contents[i];
+			if (c instanceof TextSpan) out += c.text;
 		}
-		if (cut > 0) {
-			this.text = this.text.slice(cut);
-			this.segments = this.segments
-				.filter((s) => s.end > cut)
-				.map((s) => ({ ...s, start: Math.max(0, s.start - cut), end: s.end - cut }));
-			this.cursorPos = Math.max(0, this.cursorPos - cut);
-			this.layoutContents();
+		return out;
+	}
+
+	/** DrawSelf (TextContainer.cpp:677–687) — cursor at the top-left of an
+	 * empty editable container. */
+	drawSelf(video, drawFrame, clip) {
+		this.printPos = 0; // :678
+		super.drawSelf(video, drawFrame, clip);
+		if (!this.layout.length && this.editable() && this.focused && this.cursorSprite) {
+			const p = new Point(
+				drawFrame.x + this.margin.left,
+				drawFrame.y + this.margin.top + this.cursorSprite.frame.y,
+			);
+			video.blitSprite(this.cursorSprite, p); // :717
 		}
-		return cut;
 	}
 
-	setFrame(frame) {
-		const resized = frame.w !== this.frame.w || frame.h !== this.frame.h;
-		super.setFrame(frame);
-		if (resized) this.layoutContents();
+	/** FindCursorRegion (TextContainer.cpp:689–700). */
+	findCursorRegion(layout) {
+		for (const lr of layout.regions) {
+			if (lr.beginCharIdx <= this.cursorPos && lr.endCharIdx >= this.cursorPos) return lr;
+		}
+		return null;
 	}
 
-	/** SetMargin (TextContainer.h:200–204) — an object, or the C++ overloads:
-	 * (top, right) also sets bottom=top, left=right; (top) mirrors all sides. */
-	setMargin(top, right = null, bottom = null, left = null) {
-		if (top && typeof top === "object") {
-			this.margin = { ...top };
+	/** DrawContents (TextContainer.cpp:702–729) — print the caret inside the
+	 * span that holds the cursor. */
+	drawContents(layout, dp, video) {
+		super.drawContents(layout, dp, video);
+		const ts = layout.content;
+		if (!(ts instanceof TextSpan)) return;
+		const textLength = ts.text.length;
+		if (this.editable() && this.printPos <= this.cursorPos && this.printPos + textLength >= this.cursorPos && this.focused && this.cursorSprite) {
+			const printFont = ts.layoutFont();
+			const cursorRegion = this.findCursorRegion(layout);
+			if (cursorRegion && printFont) {
+				const begin = cursorRegion.beginCharIdx;
+				this.cursorPoint = new Point(cursorRegion.region.x, cursorRegion.region.y);
+				this.cursorPoint.x += printFont.stringSizeWidth(ts.text.slice(begin, this.cursorPos - begin));
+			}
+			const point = new Point(this.cursorPoint.x + dp.x, this.cursorPoint.y + dp.y + this.cursorSprite.frame.y);
+			video.blitSprite(this.cursorSprite, point); // :725–727
+		}
+		this.printPos += textLength; // :728
+	}
+
+	/** SizeChanged (TextContainer.cpp:731–737) — an editable zero-height
+	 * container needs one line to draw the cursor. */
+	sizeChanged(oldSize) {
+		super.sizeChanged(oldSize);
+		if (this.editable() && this.frame.h === 0 && this.font) {
+			this.frame.h = this.font.LineHeight;
+		}
+	}
+
+	/** MoveCursorToPoint (TextContainer.cpp:739–777). */
+	moveCursorToPoint(p) {
+		if (!this.editable()) return;
+		const layout = this.layoutAtPoint(p);
+		if (layout) {
+			const ts = layout.content;
+			const printFont = ts.layoutFont?.();
+			if (!printFont) return;
+			let numChars = 0;
+			for (const lr of layout.regions) {
+				const rect = lr.region;
+				if (rect.pointInside(p)) {
+					// find where inside (:751–757)
+					const lines = Math.floor((p.y - rect.y) / printFont.LineHeight);
+					if (lines) {
+						const metrics = {
+							size: new Size(rect.w, lines * printFont.LineHeight),
+							numChars: 0,
+							numLines: 0,
+							forceBreak: true,
+						};
+						printFont.stringSize(ts.text.slice(numChars), metrics);
+						numChars += metrics.numChars;
+					}
+					const out = { numChars: 0 };
+					printFont.stringSizeWidth(ts.text.slice(numChars), p.x, out);
+					this.cursorPos = numChars + out.numChars; // :757–758
+					this.markDirty();
+					break;
+				} else {
+					// not in this region: consume its text (:768–772)
+					const metrics = {
+						size: new Size(rect.w, rect.h),
+						numChars: 0,
+						numLines: 0,
+						forceBreak: true,
+					};
+					printFont.stringSize(ts.text.slice(numChars), metrics);
+					numChars += metrics.numChars;
+				}
+			}
 		} else {
-			const r = right ?? top;
-			this.margin = { top, right: r, bottom: bottom ?? top, left: left ?? r };
+			this.cursorEnd(); // :774–776 (FIXME upstream: not always the end)
 		}
-		this.layoutContents();
 	}
 
-	/** SetColors (TextContainer.cpp) — the foreground/background palette used by
-	 * selectable option spans (SpanSelector hover/selection) and plain runs. */
-	setColors(fg, bg) {
-		this.fgColor = fg ?? null;
-		this.bgColor = bg ?? null;
-		this.markDirty();
-	}
-
-	/** InsertText (TextContainer.cpp:971–990) — splice at the cursor, keep the run
-	 * plain (the C++ model rebuilds the trailing span the same way), then report
-	 * through the callback (TextEdit::TextChanged). */
-	insertText(string) {
-		const str = String(string);
-		if (!str) return;
-		const pos = Math.min(this.cursorPos, this.text.length);
-		this.text = this.text.slice(0, pos) + str + this.text.slice(pos);
-		this.#rebuildRun();
-		this.advanceCursor(str.length);
-		this.callback?.(this);
-	}
-
-	/** DeleteText (TextContainer.cpp:992–1008) — erase `len` characters before
-	 * the cursor, then step back over the gap. */
-	deleteText(len) {
-		if (len <= 0 || this.cursorPos <= 0) return;
-		const start = Math.max(0, this.cursorPos - len);
-		this.text = this.text.slice(0, start) + this.text.slice(this.cursorPos);
-		this.#rebuildRun();
-		this.advanceCursor(-len);
-		this.callback?.(this);
-	}
-
-	/** CursorHome / CursorEnd (TextContainer.cpp:928–941). */
-	cursorHome() {
-		this.cursorPos = 0;
-		this.markDirty();
-	}
-	cursorEnd() {
-		this.cursorPos = this.text.length;
-		this.markDirty();
-	}
-
-	/** AdvanceCursor (TextContainer.cpp:943–953) — clamped at both ends. */
-	advanceCursor(delta) {
-		this.cursorPos += delta;
-		if (this.cursorPos < 0) this.cursorHome();
-		else if (this.cursorPos >= this.text.length) this.cursorEnd();
-		else this.markDirty();
-	}
-
-	/** DidFocus / DidUnFocus (TextContainer.cpp:816–826). StartTextInput/
-	 * StopTextInput are the video driver's IME switch; the web host owns native
-	 * IME, so only the focused flag is tracked here. */
+	/** DidFocus / DidUnFocus (TextContainer.cpp:779–787) — the host text-input
+	 * seam is a no-op; focus state is the engine truth. */
 	didFocus() {
 		this.focused = true;
-		this.markDirty();
 	}
 	didUnFocus() {
 		this.focused = false;
-		this.markDirty();
 	}
 
-	/** OnMouseDown / OnMouseDrag (TextContainer.cpp:828–841) — caret placement.
-	 * The point is already container-local (Window::#dispatchMouse converts once). */
+	/** OnMouseDown (TextContainer.cpp:789–794). */
 	onMouseDown(point) {
-		this.moveCursorToPoint(point);
+		this.moveCursorToPoint(this.convertPointFromScreen(point));
 		return true;
 	}
+
+	/** OnMouseDrag (TextContainer.cpp:796–802). */
 	onMouseDrag(point) {
-		this.moveCursorToPoint(point);
+		this.moveCursorToPoint(this.convertPointFromScreen(point));
 		return true;
 	}
 
-	/** MoveCursorToPoint (TextContainer.cpp:771–814) — the line under the point,
-	 * then the character whose advance crosses its x; outside the layout the
-	 * cursor falls to the end (upstream's FIXME: right for left alignment). */
-	moveCursorToPoint(p) {
-		if (!this.editable()) return;
-		const lh = this.font?.LineHeight ?? 0;
-		const line = lh > 0 ? this.lines.find((l) => p.y >= l.y && p.y < l.y + lh) : null;
-		if (!line) {
-			this.cursorEnd();
-			return;
-		}
-		const target = p.x - this.margin.left;
-		const run = this.text.slice(line.start, line.end);
-		let numChars = 0;
-		while (
-			numChars < run.length &&
-			this.font.stringSizeWidth(run.slice(0, numChars + 1)) <= target
-		) {
-			numChars++;
-		}
-		this.cursorPos = line.start + numChars;
-		this.markDirty();
-	}
-
-	/** OnKeyPress (TextContainer.cpp:843–919) — deletion and navigation only;
-	 * typed characters arrive through OnTextInput (TextContainer.cpp:921–925). */
+	/** OnKeyPress (TextContainer.cpp:804–873). */
 	onKeyPress(key) {
 		if (!this.editable()) return false;
 		switch (key.keycode) {
@@ -255,23 +844,35 @@ export class TextContainer extends View {
 				return true;
 			case GEM_KEY.UP:
 			case GEM_KEY.DOWN: {
-				// Line-to-line move with the same column offset (TextContainer.cpp:863–901).
-				const lh = this.font?.LineHeight ?? 0;
-				if (!this.lines.length || lh <= 0) return true;
-				const idx = this.lines.findIndex(
-					(l) => this.cursorPos >= l.start && this.cursorPos <= l.end,
-				);
-				if (idx < 0) return true;
-				const line = this.lines[idx];
-				const offset = this.cursorPos - line.start;
-				const next = key.keycode === GEM_KEY.UP ? this.lines[idx - 1] : this.lines[idx + 1];
-				if (!next) return true;
-				this.cursorPos = next.start + Math.min(offset, next.end - next.start);
-				this.markDirty();
+				let offset = 0;
+				let layout = this.layoutAtPoint(this.cursorPoint);
+				if (!layout && key.keycode === GEM_KEY.UP) {
+					// end-of-text workaround (:832–835)
+					layout = this.layoutAtPoint(new Point(this.cursorPoint.x - 1, this.cursorPoint.y));
+				}
+				const cursorRegion = layout ? this.findCursorRegion(layout) : null;
+				if (!cursorRegion) return true; // cursor is at end of text (:841–843)
+				offset = this.cursorPos - cursorRegion.beginCharIdx;
+
+			 const regions = layout.regions;
+			 const idx = regions.indexOf(cursorRegion);
+				if (key.keycode === GEM_KEY.UP) {
+					if (idx === 0) return true; // :846–848
+					const prev = regions[idx - 1];
+					this.cursorPos = prev.beginCharIdx + Math.min(offset, prev.endCharIdx - prev.beginCharIdx);
+					this.markDirty();
+				} else {
+					if (idx === regions.length - 1) return true; // :850–852
+					const next = regions[idx + 1];
+					if (next) {
+						this.cursorPos = next.beginCharIdx + Math.min(offset, next.endCharIdx - next.beginCharIdx);
+						this.markDirty();
+					}
+				}
 				return true;
 			}
 			case GEM_KEY.DELETE:
-				if (this.cursorPos < this.text.length) {
+				if (this.cursorPos < this.textLen) {
 					this.advanceCursor(1);
 					this.deleteText(1);
 				}
@@ -287,195 +888,73 @@ export class TextContainer extends View {
 		}
 	}
 
-	/** OnTextInput (TextContainer.cpp:921–925). */
+	/** OnTextInput (TextContainer.cpp:875–879). */
 	onTextInput(te) {
 		this.insertText(te.text);
 	}
 
-	/** ContentContainer::WillDraw (TextContainer.cpp:293–313) — narrow the clip
-	 * by the content margins (kept in screen coordinates; the vertical margins
-	 * just shift/shorten it). */
-	willDraw(video, drawFrame, clip) {
-		const sc = new Region(clip.x, clip.y, clip.w, clip.h);
-
-		let diff = clip.x - drawFrame.x;
-		if (diff < this.margin.left) {
-			sc.x += this.margin.left - diff;
-			sc.w -= this.margin.left - diff;
-		}
-
-		diff = drawFrame.x + drawFrame.w - (clip.x + clip.w);
-		if (diff < this.margin.right) {
-			sc.w += this.margin.right - diff;
-		}
-
-		// TODO: if we ever support horizontal scrollbars these will need to be fixed (upstream comment)
-		sc.y += this.margin.top;
-		sc.h -= this.margin.top + this.margin.bottom;
-
-		video.setScreenClip(sc);
-	}
-
-	/** ContentContainer::DidDraw (TextContainer.cpp:315–318) — restore the saved clip. */
-	didDraw(video, drawFrame, clip) {
-		video.setScreenClip(clip);
-	}
-
-	/** ContentContainer::DrawSelf (TextContainer.cpp:320–341) + TextSpan::
-	 * DrawContentsInRegions (TextContainer.cpp:135–190) + the caret blit
-	 * (TextContainer.cpp:708–718,734–760). Deviation: this port keeps the layout
-	 * as `lines[]` + `segments[]` (single font) instead of the upstream
-	 * LayoutRegions canvas, so each laid-out line is printed directly through the
-	 * font at its band with the container alignment; colored segment runs advance
-	 * a pen and take their own fg (null → container fg → white). The debug
-	 * TEXT-mode margin outlines are omitted. */
-	drawSelf(video, drawFrame, clip) {
-		if (!this.font) return;
-		const lh = this.font.LineHeight;
-		const width = this.frame.w - this.margin.left - this.margin.right;
-		const vertical =
-			this.alignment & (IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_MIDDLE | IE_FONT_ALIGN_BOTTOM) ||
-			IE_FONT_ALIGN_TOP;
-		const align = vertical | IE_FONT_ALIGN_LEFT;
-
-		for (const line of this.lines) {
-			// The layout point carries the line's x offset: inline spans continue
-			// after the previous run, paragraph rows start at 0 (TextSpan layout).
-			const pen = new Point(drawFrame.x + this.margin.left + (line.x ?? 0), drawFrame.y + line.y);
-			let pos = line.start;
-			while (pos < line.end) {
-				const seg = this.segments.find((s) => s.start <= pos && s.end > pos);
-				const end = seg ? Math.min(seg.end, line.end) : line.end;
-				const run = this.text.slice(pos, end);
-				const fg = seg?.color ?? this.fgColor;
-				const colors = fg || this.bgColor ? new PrintColors(fg ?? ColorWhite, this.bgColor) : null;
-				// TextSpan::DrawContentsInRegions (TextContainer.cpp:93–251): the print
-				// region is absolute (layoutPoint + drawOrigin) and Print takes no point,
-				// so Font::RenderText's dp stays at zero — passing the pen as `point`
-				// would double the offset and push glyphs outside the narrowed clip.
-				const band = new Region(pen.x, pen.y, width - (pen.x - drawFrame.x - this.margin.left), lh);
-				this.font.print(band, run, align, colors, video);
-				pen.x += this.font.stringSizeWidth(run);
-				pos = end;
-			}
-		}
-
-		// Caret (TextContainer.cpp:708–760): only an editable, focused container
-		// draws it; the sprite is the host-provided cursor (GetCursorSprite seam).
-		if (!this.focused || !this.editable() || !this.cursorSprite) return;
-		let caret = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top);
-		if (this.lines.length) {
-			const line =
-				this.lines.find((l) => this.cursorPos >= l.start && this.cursorPos <= l.end) ??
-				this.lines[this.lines.length - 1];
-			caret = new Point(
-				drawFrame.x +
-					this.margin.left +
-					this.font.stringSizeWidth(this.text.slice(line.start, this.cursorPos)),
-				drawFrame.y + line.y,
-			);
-		}
-		video.blitSprite(
-			this.cursorSprite,
-			new Point(caret.x, caret.y + (this.cursorSprite.Frame?.y ?? 0)),
-		);
-	}
-
-	/** Flat-run rebuild after an edit: the C++ InsertText/DeleteText erase the
-	 * trailing spans and append the merged text (TextContainer.cpp:983–984). */
-	#rebuildRun() {
-		this.segments = this.text.length
-			? [{ start: 0, end: this.text.length, color: null, cap: false }]
-			: [];
-		this.layoutContents();
-	}
-
-	layoutContents() {
-		const { font, text, margin } = this;
-		// ContentContainer::LayoutContentsFrom (TextContainer.cpp:558–566): with
-		// RESIZE_WIDTH the layout frame is unbounded (the container grows to the
-		// content); otherwise the frame minus the margins bounds the wrap.
-		const width =
-			this.flags & AutoresizeFlags.RESIZE_WIDTH ? 32767 : this.frame.w - margin.left - margin.right;
-		this.lines = [];
-		this.frame.h = 0;
+	/** CursorHome (TextContainer.cpp:882–887). */
+	cursorHome() {
+		this.cursorPos = 0;
 		this.markDirty();
-		if (!text.length || !font?.stringSize || font.LineHeight <= 0 || width <= 0) return;
+	}
 
-		// Segment walk mirroring ContentContainer::LayoutContentsFrom with
-		// TextSpan::LayoutForPointInRegion (TextContainer.cpp:81–210, 556–615):
-		// inline spans flow at the current layout point, a paragraph span
-		// (frame.w == -1) claims the remainder of the current line and wraps
-		// inside it; once a block occupies the line remainder the following
-		// content drops below it with x reset (the exclusion advance at
-		// TextContainer.cpp:572–587).
-		let x = 0;
-		let y = margin.top;
-		// The container's height is the bottom of the last laid-out row (the layout
-		// point itself may already sit below a hard break).
-		let lastBottom = 0;
-		for (const seg of this.segments) {
-			const run = text.slice(seg.start, seg.end);
-			if (!run.length) continue;
-			let pos = 0;
-			let avail = width - x;
-			let endedOnNewline = false;
-			while (pos < run.length) {
-				const newline = run.indexOf("\n", pos);
-				const boundary = newline === -1 ? run.length : newline + 1;
-				let end = boundary;
-				if (newline !== pos) {
-					const metrics = { size: new Size(avail, font.LineHeight), forceBreak: true };
-					font.stringSize(run.slice(pos, boundary), metrics);
-					end = pos + metrics.numChars;
-				}
-				// An unfit glyph cannot advance the span. Keep the two-row no-fit guard
-				// from TextSpan::LayoutForPointInRegion even after earlier rows fit.
-				if (end === pos) {
-					y += 2 * font.LineHeight;
-					this.frame.h = y + margin.bottom;
-					return;
-				}
-				this.lines.push({ start: seg.start + pos, end: seg.start + end, y, x });
-				lastBottom = y + font.LineHeight;
-				const consumed = run.slice(pos, end);
-				if (newline === pos) {
-					// an explicit newline ends the row
-					x = 0;
-					y += font.LineHeight;
-					avail = width;
-					pos = boundary;
-					endedOnNewline = true;
-					continue;
-				}
-				if (end < boundary) {
-					// word wrap inside the span: the next row starts fresh
-					x = 0;
-					y += font.LineHeight;
-					avail = width;
-					pos = end;
-					endedOnNewline = false;
-					continue;
-				}
-				pos = end;
-				if (newline !== -1) {
-					// the chunk fit whole up to its newline: the row ends here
-					x = 0;
-					y += font.LineHeight;
-					avail = width;
-					endedOnNewline = true;
-				} else {
-					x += font.stringSizeWidth(consumed);
-					endedOnNewline = false;
-				}
-			}
-			// A [p] block fills the line it ends on (frame.w == -1 spans the
-			// remainder), so the next content begins below it.
-			if (seg.paragraph && !endedOnNewline) {
-				x = 0;
-				y += font.LineHeight;
-			}
+	/** CursorEnd (TextContainer.cpp:890–895). */
+	cursorEnd() {
+		this.cursorPos = this.textLen;
+		this.markDirty();
+	}
+
+	/** AdvanceCursor (TextContainer.cpp:897–907). */
+	advanceCursor(delta) {
+		this.cursorPos += delta;
+		if (this.cursorPos < 0) this.cursorHome();
+		else if (this.cursorPos >= this.textLen) this.cursorEnd();
+		else this.markDirty();
+	}
+
+	/** FindContentForChar (TextContainer.cpp:909–924) — the span holding char
+	 * idx plus the char count at its start. */
+	findContentForChar(idx) {
+		let charCount = 0;
+		let i = 0;
+		while (i < this.contents.length) {
+			const ts = this.contents[i];
+			const len = ts instanceof TextSpan ? ts.text.length : 0;
+			if (charCount + len >= idx) break;
+			charCount += len;
+			i++;
 		}
-		this.frame.h = lastBottom + margin.bottom;
+		return { charCount, index: i };
+	}
+
+	/** InsertText (TextContainer.cpp:926–946). */
+	insertText(text) {
+		const idx = this.findContentForChar(this.cursorPos);
+		let newtext = this.textFromIndex(idx.index);
+		if (this.cursorPos < this.textLen) {
+			const pos = this.cursorPos - idx.charCount;
+			newtext = newtext.slice(0, pos) + text + newtext.slice(pos);
+		} else {
+			newtext += text;
+		}
+		this.eraseContentRange(idx.index, this.contents.length); // :938
+		this.appendTextStyled(newtext);
+		this.advanceCursor(text.length); // :940
+		if (this.callback) this.callback(this); // :942–944
+	}
+
+	/** DeleteText (TextContainer.cpp:948–967). */
+	deleteText(len) {
+		const idx = this.findContentForChar(this.cursorPos);
+		let newtext = this.textFromIndex(idx.index);
+		if (newtext.length) {
+			const pos = this.cursorPos - idx.charCount - 1;
+			newtext = newtext.slice(0, pos) + newtext.slice(pos + len);
+		}
+		this.eraseContentRange(idx.index, this.contents.length); // :959
+		this.appendTextStyled(newtext);
+		this.advanceCursor(-len); // :961
+		if (this.callback) this.callback(this); // :963–965
 	}
 }

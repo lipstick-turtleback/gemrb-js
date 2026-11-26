@@ -68,20 +68,24 @@ export class TextEdit extends Control {
 		this.textContainer.setFont(this.font);
 	}
 
-	/** SetText (TextEdit.cpp:91–102) — reset, clamp to max, caret to the end. */
+	/** SetText (TextEdit.cpp:91–102) — wipe the contents, clamp to max, caret
+	 * to the end. DeleteContentsInRect over the whole frame is upstream's
+	 * "reset" (:92–93). */
 	setText(string) {
-		this.textContainer.setText(String(string).slice(0, this.max));
+		const rect = new Region(0, 0, this.frame.w, this.frame.h);
+		this.textContainer.deleteContentsInRect(rect);
+		this.textContainer.appendText(string.length > this.max ? string.slice(0, this.max) : string);
 		this.textContainer.cursorEnd();
 	}
 
 	/** QueryText (TextEdit.cpp:121–124). */
 	queryText() {
-		return this.textContainer.getText();
+		return this.textContainer.text();
 	}
 
 	/** SetBufferLength (TextEdit.cpp:104–113). */
 	setBufferLength(buflen) {
-		const text = this.textContainer.getText();
+		const text = this.textContainer.text();
 		if (buflen < text.length) {
 			this.max = buflen;
 			this.setText(text);
@@ -157,7 +161,7 @@ export class TextEdit extends Control {
 	onTextInput(te) {
 		const allowed = Math.max(
 			0,
-			Math.min(this.max - this.textContainer.getText().length, te.text.length),
+			Math.min(this.max - this.textContainer.text().length, te.text.length),
 		);
 		const flags = this.flags & (TextEditFlags.Alpha | TextEditFlags.Numeric);
 		let i = flags ? 0 : allowed;

@@ -258,7 +258,7 @@ export class TextArea extends Control {
 	}
 
 	get text() {
-		return this.textContainer.text;
+		return this.textContainer.text();
 	}
 
 	/** QueryText (TextArea.cpp:623–636) — with options installed the answer is the
@@ -400,7 +400,10 @@ export class TextArea extends Control {
 		if (this.dialogBeginNode) return;
 		const height = this.lineHeight() * lines;
 		this.scrollview.scrollDelta(new Point(0, height));
-		this.textContainer.deleteTopHeight(height);
+		// DeleteContentsInRect (TextContainer.cpp:588–610): every content whose
+		// layout region intersects the top band is dropped, then everything
+		// relayouts — the container shrinks back through RESIZE_* flags.
+		this.textContainer.deleteContentsInRect(new Region(0, 0, this.frame.w, height));
 		this.updateTextFrame();
 		this.clearHistoryTimer(); // :443
 	}
@@ -444,6 +447,8 @@ export class TextArea extends Control {
 						text.slice(textpos, textpos + 1),
 						this.colors.initials,
 						true,
+						false,
+						this.capsFont, // TextAttributes::SwapFonts → initials font
 					);
 					this.textContainer.appendText(text.slice(textpos + 1));
 				} else {

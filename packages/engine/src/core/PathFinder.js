@@ -338,17 +338,18 @@ export function findPath(
 
 	const startIndex = indexOf(start);
 	const open = new BucketPriorityQueue();
+	open.reserve(w * h); // BucketPriorityQueue.h:46–77
 	const closed = new Uint8Array(w * h);
 	const parents = new Int32Array(w * h);
 	const distances = new Uint32Array(w * h).fill(0xffffffff);
 	distances[startIndex] = 0;
 	parents[startIndex] = startIndex;
-	open.push(startIndex, 0);
+	open.push(start, startIndex, 0);
 	const minDistanceSquared = Math.imul(minDistance, minDistance) >>> 0;
 	const startTime = getMilliseconds?.();
 	let iterations = 0;
 
-	while (open.size) {
+	while (!open.isEmpty()) {
 		if (getMilliseconds && ++iterations % 25 === 0 && getMilliseconds() - startTime > 15000) {
 			log(LogLevel.WARNING, "PathFinder", "Path search timed out", {
 				source: { x: source.x, y: source.y },
@@ -356,8 +357,9 @@ export function findPath(
 			});
 			return [];
 		}
-		const index = open.pop();
-		const current = new SearchmapPoint(index % w, Math.trunc(index / w));
+		const current = open.pop(); // Pop returns the SearchmapPoint (:110–139)
+		if (!current) break;
+		const index = indexOf(current);
 		if (
 			current.equals(goal) ||
 			(minDistance &&
@@ -398,7 +400,7 @@ export function findPath(
 			}
 			parents[childIndex] = bestParent;
 			distances[childIndex] = bestDistance;
-			open.push(childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
+			open.push(child, childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
 		}
 	}
 	return [];

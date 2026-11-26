@@ -135,12 +135,21 @@ export class TlkOverride {
 		return null;
 	}
 
-	// TODO(unverified): ResolveAuxString returns null for missing/damaged entries; upstream returns an empty string with Length=0 (TlkOverride.cpp:269–284).
-	/** A missing or damaged entry returns null, independently of other strings. */
+	/** LocateString (TlkOverride.cpp:240–252) — does the aux table hold this
+	 * ref? An entry that exists but reads damaged is still "present": upstream
+	 * ResolveAuxString then returns an empty string, never null. */
+	hasEntry(ref) {
+		return this.entries.has(ref);
+	}
+
+	/** ResolveAuxString (TlkOverride.cpp:269–284) — upstream returns an EMPTY
+	 * string with Length=0 for a missing or damaged entry, never null: a
+	 * combined EE override that lacks the ref blanks the string instead of
+	 * falling back to the base talk table. */
 	resolveAuxString(ref) {
 		const entry = this.entries.get(ref);
 		const bytes = entry && this.#readBytes(entry);
-		return bytes ? new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes) : null;
+		return bytes ? new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes) : "";
 	}
 
 	#readBytes({ bytes, offset }) {

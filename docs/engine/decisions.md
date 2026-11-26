@@ -1723,3 +1723,163 @@ true)` and `SelectActor(..., SELECT_REPLACE)` only for actors whose EA is below
 - Classic-data tests now model a current-area accessor and assert the actual
   configured heal-on-rest value, while separately testing a missing dictionary
   key; those fixtures had diverged from the engine contracts.
+
+## Round 1196 — Responder stack ported onto View/Control (2026-11-26)
+
+- `Responder::responderStack` (ViewInterfaces.h:57–64, :91) is modelled on the
+  engine `View` base: every view reports `isExecutingResponseHandler()`, and
+  `Control::PerformAction` keeps the handler on the stack for its whole
+  duration (exception-safe pop), so reentrant `Focus` callbacks stay suppressed
+  exactly as upstream.
+- `Window::InActionHandler` (Window.cpp:618–627) checks every control's stack,
+  then the window's own responder stack.
+- Pins: `packages/engine/test/window-responder-stack.test.js` (3 cases).
+- Gates: 3719 unit tests / 3486 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1197 — scheduler result ownership ported (2026-11-26)
+
+- `PathFinderScheduler` gained the upstream trio: `IsPathCalculated`
+  (PathFinderScheduler.cpp:137–141), `TakeCalculatedPath` (:151–160 — moves the
+  path, the entry stays), `TakeCompletedRequest` (:162–170), `RemoveFoundPath`
+  (:172–179). The old `takeCompletedPath` (delete-on-read) is deleted — its
+  delete-on-take diverged from the law (a timeout-published empty result must
+  remain "calculated" until consumed).
+- `Movable::DoStep` now polls exactly upstream (:341–355): calculated → take
+  path + request → `OnPathCalculated`; vanished → hand-resolve the movement
+  state. `OnPathCalculated` drops the scheduler entry (:707).
+- Pins updated in `pathfinder-scheduler.test.js` / `pathfinder-worker.test.js`.
+- Gates: 3719 unit tests / 3486 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1198 — Interface::StartGameControl ported (2026-11-26)
+
+- `startGameControl(factory, width, height)` (Interface.cpp:701–710) is engine
+  logic: the screen region (:705), the `GC` alias (:707), the canonical
+  `gamectrl` store; the upstream `assert(gamectrl == nullptr)` (:703) becomes a
+  logged refusal that keeps the live instance (rule 12). The `GameControl`
+  constructor needs injected services, so it arrives as a factory — the thin DI
+  seam for `new GameControl(screen)`.
+- Boot's inline `new GameControl` + `viewAddAlias` + `setGameControl` trio is
+  deleted (rule 13); boot calls `startGameControl` with its services closure.
+- Pins: `packages/engine/test/interface-start-game-control.test.js` (2 cases).
+- Gates: 3721 unit tests / 3488 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1199 — Button::SetPushOffset ported (2026-11-26)
+
+- `Button::SetPushOffset` (Button.cpp:685–688) — the pressed-state offset the
+  GUI scripts tune (`GUIClasses.py:332`; `pst/FloatMenuWindow.py:190` zeroes
+  it). The engine keeps `pushOffset` as a `Point`; DrawLabel-style nudges read
+  it (:315–316 equiv).
+- Pin: `packages/engine/test/button-push-offset.test.js`.
+- Gates: 3722 unit tests / 3489 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1200 — PlaybackHandle::GetSourceHandle ported (2026-11-26)
+
+- `PlaybackHandle::GetSourceHandle` (Playback.cpp:21–24) is the accessor the
+  SpatialMonitor keys on (`SpatialMonitor.cpp:21`, identity compare at `:60`);
+  the engine's direct `.source` reads are replaced with it, and the spatial
+  tests now build real `PlaybackHandle`s instead of ad-hoc stubs.
+- Gates: 3722 unit tests / 3489 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1201 — Button::TooltipText ported (2026-11-26)
+
+- `Button::TooltipText` (Button.cpp:396–438): disabled/`IE_GUI_BUTTON_NO_TOOLTIP`
+  buttons contribute nothing; the dictionary key _Hotkeys On Tooltips_ prefixes
+  the hotkey name (`Esc`, `Enter`, `PgUp`, `PgDn`, `F1..F16`, else `towupper`)
+  — the FIXME kept: names stay unlocalized like upstream. `tooltip || QueryText()`
+  (:433), `name + ": " + text` (:434–435), View base fallback (:437).
+- `Control::QueryText` base (Control.h:157) added; subclasses override later.
+- Pins: `packages/engine/test/button-tooltip-text.test.js` (4 cases).
+- Gates: 3726 unit tests / 3493 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1202 — music file-size bug fixed; audio classes exported (2026-11-26)
+
+- Boot's `getSound` playlist reader read `filesystem.size` (the whole VFS mount
+  length) instead of the opened music file's own size — any playlist track would
+  over-read or fail. Now `openSync(p)` then `readSync(0, f.size)` (boot.js:2233–
+  2234), matching the engine's per-file read contract.
+- `packages/engine/src/index.js` exports `MusicLoop` and `MUSImporter` alongside
+  `AmbientMgr`, so host code can construct the audio stack through the package
+  API rather than deep paths.
+- Gates: 3726 unit tests / 3493 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1203 — projectile audio path canonicalized (2026-11-26)
+
+- Boot's `audioSvc` (AudioSettings presets + AudioPlayback::Play) is now shared
+  by DisplayString AND `projectileServices` — Projectile::MissileSound /
+  ExplosionSound take the upstream canonical path
+  (`Projectile.cpp:327–332`, `:1492`, `:1787`) instead of the one-shot fallback.
+- `StopSound` was a home-grown variant (nulled the handle, cleared SOUND2);
+  upstream stops only (`:528–533`) — the pointer and `PSF_SOUND2` stay so
+  `UpdateSound` respawns the arrival sound (`:540–548`). Fixed + pinned:
+  `packages/engine/test/projectile-missile-sound.test.js` (4 cases), which also
+  pins the uint32 law of `SOUND2` (`0x80000000` masks via `>>> 0` in JS).
+- Gates: 3730 unit tests / 3497 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1204 — letterbox upscale keeps GemRB's pixel-for-pixel blit (2026-11-26)
+
+- Browser screenshots showed the overhead text and tooltip glyphs smeared: the
+  host letterboxed the fixed 1024×768 frame through the browser's **default
+  bilinear CSS upscale**. GemRB never scales its GUI — `SwapBuffersImp` blits
+  each pushed buffer pixel-for-pixel (`SDL20Video.cpp:293–313`), and BAM fonts
+  are authored pixel art. The unavoidable platform boundary (CSS scale) is now
+  nearest (`canvas.style.imageRendering = pixelated`) in `apps/game/main.js`,
+  so engine glyphs, overhead text and CHU chrome stay crisp exactly as upstream.
+- No engine change: the box/offset/fade law of `OverHeadMsg::Draw`
+  (`OverHeadText.cpp:131–197`) is pinned by `overhead-text.test.js` (16 cases)
+  and matches upstream, including the EE contrast layer (`:179–192`, BG2EE's
+  `HasEEEffects=1` in the vendored gemrb.ini).
+- Gates: biome error-level 0; unit suite green; `npm run build:web` OK.
+
+## Round 1205 — save TLK empty-string law (2026-11-26)
+
+- `ResolveAuxString` returned `null` for missing/damaged entries; upstream
+  returns an **empty string** with `Length=0` (`TlkOverride.cpp:269–284`).
+  Ported. `TLKImporter::GetString` now distinguishes the two routing rules:
+  reserved classic refs take the aux answer verbatim (so a missing BIO/OVERRIDE
+  ref is blank, `TLKImporter.cpp:363–372`), while an EE combined override of a
+  normal ref only applies when the aux entry is PRESENT (`LocateString`,
+  `TlkOverride.cpp:240–252`) — an entry storing `""` blanks the string, a
+  missing entry leaves the base talk table.
+- Pinned in `tlk-override.test.js` (classic segments, EE UTF-8 combined,
+  damaged offsets now yielding `""`); TLK/string/display suites 92/88→92/92.
+
+## Round 1206 — SpriteScaleDown pinned (2026-11-26)
+
+- `Video::SpriteScaleDown` / `SpriteGetPixelSum` (`Video.cpp:217–241, 243–268`)
+  verified against the oracle and pinned headlessly
+  (`packages/engine/test/video-sprite-scale-down.test.js`, 3 cases): the
+  `ratio×ratio` block is summed in gamma-10 and averaged back to gamma-22,
+  pixels packed little-endian (`R` in the low byte, fmt `:234`), and the new
+  sprite's frame origin is divided by the ratio (`:237–238`).
+- Upstream's `assert(ratio > 0)` (`:246`) becomes a logged ERROR refusal in JS
+  (rule 12); invalid input never reaches the division.
+- Gates: biome error-level 0; suite green; web bundle builds.
+
+## Round 1207 — BucketPriorityQueue rewritten as the upstream chunk pool (2026-11-26)
+
+- The engine's open-set was a Map-of-chunks approximation. Replaced with the
+  faithful `BucketPriorityQueue.h` port: `Reserve(cellCount)` sizes the slot
+  pool by the invariants (`:46–77`), `Push(point, cell, cost)` moves an
+  already-queued cell (`:83–106`), `Pop()` jumps buckets through the
+  `OccupancyBitmap` and scans only the lowest bucket for the exact minimum
+  (`:110–137`), `Clear()` bumps the search generation and memsets only the
+  dirty bucket range (`:148–177`), and `TakeChunk/FreeChunk` implement the
+  bump-pointer + free-list pool (`:215–234`).
+- dug law: **`Pop` must copy the Entry before `Detach`** (`:132–138`) — Detach
+  moves the bucket's last entry into the hole, which is that very slot; reading
+  after Detach duplicates an entry (found headlessly: duplicate pops and wrong
+  routes). The port copies `point`/`cell` first, marks the cell not-queued
+  before Detach (`:134–135`).
+- `PathFinder::FindPath` now uses the upstream queue contract (`push(point,
+  cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
+  `find-path.test.js` (dedupe + exact-cost order `[7,2,4,0,3,5,1]` — ties
+  follow the chunk scan, hole-fill moves).
+- Gates: biome error-level 0; suite 3733/3500/0; web bundle builds.

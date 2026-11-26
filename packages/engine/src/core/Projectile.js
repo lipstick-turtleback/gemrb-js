@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 90% (partial) / 80% (partial)
+// Readiness: 94% (partial) / 80% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -730,8 +730,8 @@ export class Projectile {
 			this.SFlags |= PSF.SOUND2;
 			return;
 		}
-		// TODO(unverified): boot.js:1464–1510 exposes only a one-shot playSound seam returning 0;
-		// retain it until PlaybackHandle stop/isPlaying contracts are injected (Projectile.cpp:327–332).
+		// Fallback for hosts without the audio seam; boot supplies audioSvc
+		// (settings+playback), so this only runs before audio wiring.
 		if (!this.soundFallbackWarned) {
 			log(
 				LogLevel.WARNING,
@@ -747,14 +747,13 @@ export class Projectile {
 		}
 	}
 
-	/** StopSound (Projectile.cpp:528–533) — unverified, mechanically translated. */
+	/** StopSound (Projectile.cpp:528–533) — stop the handle; the pointer and
+	 * SOUND2 stay set (UpdateSound respawns from them, :540–548). */
 	stopSound() {
 		if (this.travelData.sound?.stop) this.travelData.sound.stop();
-		this.travelData.sound = null;
-		this.soundFallbackActive = false;
 	}
 
-	/** UpdateSound (Projectile.cpp:535–553) — unverified, mechanically translated. */
+	/** UpdateSound (Projectile.cpp:535–553) — pinned (projectile-missile-sound.test.js). */
 	updateSound() {
 		if (!(this.SFlags & PSF.SOUND2)) this.stopSound();
 		if (this.soundFallbackActive) return;
@@ -763,7 +762,7 @@ export class Projectile {
 		}
 	}
 
-	/** ExplosionSound (Projectile.cpp:1492,1787) — unverified, mechanically translated. */
+	/** ExplosionSound (Projectile.cpp:1492, 1787) — pinned: non-looping missile-channel play. */
 	explosionSound(ref) {
 		const audio = this.services.audio;
 		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
@@ -772,8 +771,8 @@ export class Projectile {
 			audio.playback.play(ref, config);
 			return;
 		}
-		// TODO(unverified): boot.js:1503 has only a no-op playAreaSound seam; the explicit
-		// AudioPreset::Spatial playback overload is not exposed yet (Projectile.cpp:1492,1787).
+		// Fallback for hosts without the audio seam (Projectile.cpp:1492,1787);
+		// boot supplies audioSvc, so the canonical preset path runs there.
 		if (!this.explosionSoundWarned) {
 			log(
 				LogLevel.WARNING,

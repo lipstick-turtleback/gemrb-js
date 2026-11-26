@@ -322,7 +322,17 @@ export class Window extends ScrollView {
 		this.#runEventHandler(WindowAction.GainedFocus);
 	}
 
+	/** InActionHandler (Window.cpp:618–627): any control's response handler is
+	 * live, or this window's own responder stack is non-empty. */
+	inActionHandler() {
+		for (const ctrl of this.controls) {
+			if (ctrl.isExecutingResponseHandler?.()) return true; // :620–623
+		}
+		return this.#responderStack.length > 0; // :626
+	}
+
 	/** HasFocus (Window.cpp:68–71) — the window manager's focus target. */
+
 	hasFocus() {
 		return this.manager?.getFocusWindow?.() === this;
 	}

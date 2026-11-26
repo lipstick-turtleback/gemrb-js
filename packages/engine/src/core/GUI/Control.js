@@ -285,6 +285,11 @@ export class Control extends View {
 		if (handler) this.actions.set(packed, handler);
 		else this.actions.delete(packed);
 	}
+	/** QueryText (Control.h:157) — virtual text query; the base is empty. */
+	queryText() {
+		return "";
+	}
+
 	/** Control.cpp:52–55 — retime the live timer to the new interval. */
 	setActionInterval(interval) {
 		this.repeatDelay = interval;
@@ -305,7 +310,14 @@ export class Control extends View {
 				"Executing event handler for a control with no window. This most likely indicates a programming or scripting error.",
 			);
 		}
-		h(this);
+		// Responder::operator() (ViewInterfaces.h:57–64): the handler stays on the
+		// responder stack for its whole duration, suppressing reentrant Focus.
+		this.responderStack.push(h);
+		try {
+			h(this);
+		} finally {
+			this.responderStack.pop();
+		}
 		return true;
 	}
 

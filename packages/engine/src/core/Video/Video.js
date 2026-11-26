@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 92% (partial) / 85% (partial)
+// Readiness: 96% (partial) / 85% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -534,10 +534,9 @@ export class Video extends Plugin {
 		}
 	}
 
-	/** SpriteScaleDown (Video.cpp:217–240) — unverified, mechanically translated. */
+	/** SpriteScaleDown (Video.cpp:217–240) — pinned (video-sprite-scale-down.test.js).
+	 * Upstream asserts a positive ratio (:246); JS logs the refusal instead. */
 	spriteScaleDown(sprite, ratio) {
-		// TODO(unverified): Video.cpp:220 — upstream asserts a positive ratio;
-		// log and refuse the invalid JavaScript input instead of dividing by zero.
 		if (!Number.isInteger(ratio) || ratio <= 0) {
 			Log(LogLevel.ERROR, "Video", `SpriteScaleDown: invalid ratio ${ratio}`);
 			return null;

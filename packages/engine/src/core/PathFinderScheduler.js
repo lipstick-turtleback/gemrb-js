@@ -104,10 +104,34 @@ export class PathFinderScheduler {
 		return this.#incoming.has(id) || this.#found.has(id) || this.#scheduled.some((q) => q.has(id));
 	}
 
-	takeCompletedPath(id) {
-		const result = this.#found.get(id);
+	/** IsPathCalculated (PathFinderScheduler.cpp:137–141): a result is ready. */
+	isPathCalculated(id) {
+		return this.#found.has(id);
+	}
+
+	/** TakeCalculatedPath (PathFinderScheduler.cpp:151–160): move the path out of
+	 * the entry — the entry stays until RemoveFoundPath (:172–179), so a second
+	 * take yields an empty path. */
+	takeCalculatedPath(id) {
+		const entry = this.#found.get(id);
+		if (!entry) return [];
+		const path = entry.path;
+		entry.path = [];
+		return path;
+	}
+
+	/** TakeCompletedRequest (PathFinderScheduler.cpp:162–170): move the request out. */
+	takeCompletedRequest(id) {
+		const entry = this.#found.get(id);
+		if (!entry) return {};
+		const request = entry.request;
+		entry.request = null;
+		return request;
+	}
+
+	/** RemoveFoundPath (PathFinderScheduler.cpp:172–179). */
+	removeFoundPath(id) {
 		this.#found.delete(id);
-		return result;
 	}
 
 	/** Drain result slots ahead of actor stepping or during sync (PathFinderScheduler.cpp:306–338,558–589). */

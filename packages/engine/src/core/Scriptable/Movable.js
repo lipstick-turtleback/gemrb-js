@@ -397,6 +397,8 @@ export class Movable extends Selectable {
 
 	/** OnPathCalculated (Movable.cpp:699–779). */
 	onPathCalculated(next, request) {
+		// Movable.cpp:707 — the scheduler entry is dropped once consumed
+		this.pathRequestMap?.getPathFinderScheduler?.()?.removeFoundPath?.(this.pathRequestId);
 		this.pathRequestId = NULL_PATH_REQUEST_ID;
 		this.pathRequestMap = null;
 		const { requestType, minDistance, source, destination } = request;
@@ -517,9 +519,12 @@ export class Movable extends Selectable {
 		if (time <= this.timeStartStep || !area) return;
 		if (this.movementState === MovementState.FindPathScheduled) {
 			const scheduler = area.getPathFinderScheduler();
-			const result = scheduler.takeCompletedPath(this.pathRequestId);
-			if (result) this.onPathCalculated(result.path, result.request);
-			else if (!scheduler.isRequestLive(this.pathRequestId)) {
+			// Movable.cpp:341–355 — IsPathCalculated first, then take both halves
+			if (scheduler.isPathCalculated(this.pathRequestId)) {
+				const newPath = scheduler.takeCalculatedPath(this.pathRequestId);
+				const pathRequest = scheduler.takeCompletedRequest(this.pathRequestId);
+				this.onPathCalculated(newPath, pathRequest);
+			} else if (!scheduler.isRequestLive(this.pathRequestId)) {
 				this.pathRequestId = NULL_PATH_REQUEST_ID;
 				this.pathRequestMap = null;
 				this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);

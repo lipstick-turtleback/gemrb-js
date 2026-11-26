@@ -48,6 +48,7 @@ export {
 	getChannelByName,
 	SFXChannel,
 } from "./core/Audio/AudioSettings.js";
+export { MusicLoop } from "./core/Audio/MusicLoop.js";
 export { AudioPlayback, PlaybackHandle } from "./core/Audio/Playback.js";
 export { AudioPlaybackConfig, AudioPoint } from "./core/Audio/PlaybackConfig.js";
 export { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
@@ -1275,7 +1276,6 @@ export {
 	createWindowFromChu,
 	parseChu,
 } from "./plugins/CHUImporter/CHUImporter.js";
-
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export {
 	DLG_TR_ACTION,
@@ -1310,6 +1310,7 @@ export {
 	splitResourceId,
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
+export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
 export { encodePng } from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";

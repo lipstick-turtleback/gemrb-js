@@ -56,7 +56,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
-import { getScriptingView, setGuiDictionary, viewAddAlias } from "./core/GUI/GUIScriptInterface.js";
+import { getScriptingView, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
@@ -151,7 +151,6 @@ import {
 	setEventFlag,
 	setFeedbackLevel,
 	setFontConfigResRefs,
-	setGameControl,
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
@@ -168,6 +167,7 @@ import {
 	setupLoadGame,
 	setWorldMap,
 	setWorldMapNames,
+	startGameControl,
 	summonCreature,
 	swapoutArea,
 	timerCount,
@@ -1428,6 +1428,40 @@ export async function bootEngine({
 	// AudioPlayback (core/Audio/Playback.js) is created once GameData exists; the
 	// seams below read it lazily (Playback.cpp:94–178).
 	let audioPlaybackRef = null;
+	// Shared audio seam: AudioSettings presets + AudioPlayback canonical play
+	// (Playback.cpp:94–178); used by DisplayString AND Projectile::MissileSound
+	// (Projectile.cpp:327–332) — projectile sounds take the same canonical path.
+	const audioSvc = {
+		settings: audioSettings, // AudioSettings presets (AudioSettings.cpp:105–234)
+		playback: {
+			// AudioPlayback is the canonical path once it exists (Playback.cpp:94–178);
+			// before GameData does, the raw byte sink keeps early boot audible.
+			play: (path, config) => {
+				if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
+				const key = upper(path);
+				const bytes = scheduler.getBytesSync(key, extToType("wav"));
+				if (!bytes) {
+					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+					return null;
+				}
+				const ms = soundDurationMs(bytes);
+				audio?.playSound?.(bytes, { name: key });
+				return { getLengthMs: () => ms };
+			},
+			playSpeech: (path, config, interrupt) => {
+				if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
+				const key = upper(path);
+				const bytes = scheduler.getBytesSync(key, extToType("wav"));
+				if (!bytes) {
+					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+					return 0;
+				}
+				const ms = soundDurationMs(bytes);
+				audio?.playSound?.(bytes, { name: key });
+				return ms;
+			},
+		},
+	};
 	const displayStringSvc = () => ({
 		dictionary,
 		hasFeature: hf,
@@ -1437,37 +1471,7 @@ export async function bootEngine({
 			sound: getSoundRef(strref) ?? "",
 		}),
 		displaymsg,
-		audio: {
-			settings: audioSettings, // AudioSettings presets (AudioSettings.cpp:105–234)
-			playback: {
-				// AudioPlayback is the canonical path once it exists (Playback.cpp:94–178);
-				// before GameData does, the raw byte sink keeps early boot audible.
-				play: (path, config) => {
-					if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
-					const key = upper(path);
-					const bytes = scheduler.getBytesSync(key, extToType("wav"));
-					if (!bytes) {
-						logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-						return null;
-					}
-					const ms = soundDurationMs(bytes);
-					audio?.playSound?.(bytes, { name: key });
-					return { getLengthMs: () => ms };
-				},
-				playSpeech: (path, config, interrupt) => {
-					if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
-					const key = upper(path);
-					const bytes = scheduler.getBytesSync(key, extToType("wav"));
-					if (!bytes) {
-						logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
-						return 0;
-					}
-					const ms = soundDurationMs(bytes);
-					audio?.playSound?.(bytes, { name: key });
-					return ms;
-				},
-			},
-		},
+		audio: audioSvc,
 		time: timeStruct,
 		// ScreenFlags::Cutscene is bit 2 (ScreenFlags.h); & must bind after the shift.
 		inCutScene: () => ((coreGameControl?.getScreenFlags?.() ?? 0) & (1 << 2)) !== 0,
@@ -1770,6 +1774,9 @@ export async function bootEngine({
 		getMilliseconds,
 		getGame: () => gameRef.game,
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		// MissileSound/ExplosionSound canonical path (Projectile.cpp:327–332,
+		// 1492, 1787): AudioSettings preset + AudioPlayback::Play.
+		audio: audioSvc,
 		// SecondaryTarget spawns child projectiles by index (Projectile.cpp:1246)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		applySpell: (ref, target, owner, level) => {
@@ -2231,7 +2238,8 @@ export async function bootEngine({
 						for (const ext of ["ogg", "mp3", "wav"]) {
 							const p = `music/${fName}.${ext}`;
 							if (!filesystem.existsSync?.(p)) continue;
-							const bytes = filesystem.openSync(p).readSync(0, filesystem.size);
+							const f = filesystem.openSync(p);
+							const bytes = f.readSync(0, f.size); // the FILE's size, not the VFS's
 							const sound = {
 								ready: false, // platform deviation: async decode (MusicLoop.tick parks)
 								offset: 0,
@@ -2571,72 +2579,80 @@ export async function bootEngine({
 		logger.warning("GUI", "Cursor art unavailable ({}): {}", cursorRef, error.message);
 	}
 	let scrollCursor = null;
-	const coreGameControl = new GameControl(new Region(), {
-		get game() {
-			return gameRef.game;
-		},
-		getFormation,
-		getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
-		displaymsg,
-		hasFeature: hf,
-		// DrawArrowMarker (GameControl.cpp:301–315): the video driver, the WindowManager
-		// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (:3616–3623).
-		get video() {
-			return video;
-		},
-		get windowManager() {
-			return guiHooks.windowManager ?? null;
-		},
-		get gameData() {
-			return gameData;
-		},
-		// DrawSelf (GameControl.cpp:576): the fog renderer (core->GetFogRenderer).
-		get fogRenderer() {
-			return guiHooks.fogRenderer ?? getFogRenderer();
-		},
-		get dialogHandler() {
-			return dialogHandler;
-		},
-		puppetRef: { name: "PuppetMarker", opcode: -1 },
-		// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
-		updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),
-		// GameControl.cpp:1723 — core->GetAudioDrv()->SetListenerPosition(p + half)
-		setListenerPosition: (p) => audioBackend?.setListenerPosition?.(p),
-		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
-		generateActionDirect: (text, target) =>
-			script?.textCompiler.generateActionDirect(text, target) ?? null,
-		setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
-		closeCurrentContainer: () => closeCurrentContainer(),
-		displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
-		displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
-		getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
-		getDictionary: (name, def) => dictionary.get(name) ?? def,
-		getMouseScrollSpeed,
-		setEventFlag: (flag) => {
-			setEventFlag(flag);
-		},
-		setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
-		togglePause: () => {
-			// Interface::TogglePause (Interface.cpp:4042–4049)
-			const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
-			setPauseImpl(pause);
-		},
-		// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
-		resetActionBar,
-		displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
-		getCursorSprite,
-		setScrollCursor: (orient, spriteNum) => {
-			// Interface::GetScrollCursorSprite (Interface.cpp:3616–3623) — canonical in
-			// core/Interface.js; null clears the window cursor (GameControl.cpp:443).
-			scrollCursor = orient === null ? null : getScrollCursorSprite(orient, spriteNum, gameData);
-		},
-		resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
-		pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
-		ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
-		getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
-	});
-	viewAddAlias(coreGameControl, "GC", 0, true); // Interface.cpp:707
-	setGameControl(coreGameControl); // Interface::gamectrl canonical store (core->GetGameControl)
+	// Interface::StartGameControl (Interface.cpp:701–710) — the engine owns the
+	// creation, the "GC" alias (:707) and the canonical store.
+	const coreGameControl = startGameControl(
+		(screen) =>
+			new GameControl(screen, {
+				get game() {
+					return gameRef.game;
+				},
+				getFormation,
+				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
+				displaymsg,
+				hasFeature: hf,
+				// DrawArrowMarker (GameControl.cpp:301–315): the video driver, the WindowManager
+				// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (:3616–3623).
+				get video() {
+					return video;
+				},
+				get windowManager() {
+					return guiHooks.windowManager ?? null;
+				},
+				get gameData() {
+					return gameData;
+				},
+				// DrawSelf (GameControl.cpp:576): the fog renderer (core->GetFogRenderer).
+				get fogRenderer() {
+					return guiHooks.fogRenderer ?? getFogRenderer();
+				},
+				get dialogHandler() {
+					return dialogHandler;
+				},
+				puppetRef: { name: "PuppetMarker", opcode: -1 },
+				// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
+				updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),
+				// GameControl.cpp:1723 — core->GetAudioDrv()->SetListenerPosition(p + half)
+				setListenerPosition: (p) => audioBackend?.setListenerPosition?.(p),
+				generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
+				generateActionDirect: (text, target) =>
+					script?.textCompiler.generateActionDirect(text, target) ?? null,
+				setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
+				closeCurrentContainer: () => closeCurrentContainer(),
+				displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
+				displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
+				getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
+				getDictionary: (name, def) => dictionary.get(name) ?? def,
+				getMouseScrollSpeed,
+				setEventFlag: (flag) => {
+					setEventFlag(flag);
+				},
+				setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
+				togglePause: () => {
+					// Interface::TogglePause (Interface.cpp:4042–4049)
+					const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+					setPauseImpl(pause);
+				},
+				// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
+				resetActionBar,
+				displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
+				getCursorSprite,
+				setScrollCursor: (orient, spriteNum) => {
+					// Interface::GetScrollCursorSprite (Interface.cpp:3616–3623) — canonical in
+					// core/Interface.js; null clears the window cursor (GameControl.cpp:443).
+					scrollCursor =
+						orient === null ? null : getScrollCursorSprite(orient, spriteNum, gameData);
+				},
+				resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
+				pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
+				ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
+				getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
+			}),
+		config.Width ?? 0,
+		config.Height ?? 0,
+	);
+	// Interface::gamectrl canonical store (core->GetGameControl) — set by
+	// startGameControl (:701–710).
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
 	// Interface::vars canonical store (Interface.h; GetDictionary :2012–2015)

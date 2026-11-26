@@ -16,9 +16,12 @@ import { Point, Region } from "../src/core/Region.js";
 /** Metrics fake: 5px per character, one 10px line. */
 const fakeFont = {
 	LineHeight: 10,
-	stringSizeWidth(string) {
+	stringSizeWidth(string, width = 0, numChars = null) {
 		const nl = string.indexOf("\n");
-		return (nl === -1 ? string.length : nl) * 5;
+		let n = nl === -1 ? string.length : nl;
+		if (width > 0) n = Math.min(n, Math.floor(width / 5));
+		if (numChars) numChars.numChars = n;
+		return n * 5;
 	},
 	stringSize(string, metrics) {
 		let n = string.length;
@@ -32,7 +35,6 @@ const fakeFont = {
 const makeEdit = (text = "", max = 8) => {
 	const edit = new TextEdit(new Region(5, 5, 100, 20), max, new Point());
 	edit.textContainer.font = fakeFont;
-	edit.textContainer.layoutContents();
 	if (text) edit.setText(text);
 	return edit;
 };
@@ -94,16 +96,16 @@ test("TextContainer key navigation, deletion and OnTextInput edit law (TextConta
 	assert.equal(tc.cursorPos, 3);
 
 	tc.onKeyPress({ keycode: GEM_KEY.BACKSPACE });
-	assert.equal(tc.text, "ab", "backspace erases before the caret");
+	assert.equal(tc.text(), "ab", "backspace erases before the caret");
 	assert.equal(tc.cursorPos, 2);
 	tc.cursorPos = 0;
 	tc.onKeyPress({ keycode: GEM_KEY.DELETE });
-	assert.equal(tc.text, "b", "delete erases at the caret");
+	assert.equal(tc.text(), "b", "delete erases at the caret");
 	assert.equal(tc.cursorPos, 0);
 
 	tc.cursorEnd();
 	tc.onTextInput({ text: "z" });
-	assert.equal(tc.text, "bz");
+	assert.equal(tc.text(), "bz");
 	assert.equal(tc.cursorPos, 2);
 	assert.equal(changes, 3, "each InsertText/DeleteText reports through the callback");
 	assert.equal(tc.onKeyPress({ keycode: 0x41 }), false, "plain characters are not key events");
@@ -115,7 +117,7 @@ test("TextContainer UP/DOWN keep the column across lines (TextContainer.cpp:863â
 	// 30px / 5px = six chars per line.
 	edit.setText("abcdefg");
 	const tc = edit.textContainer;
-	assert.equal(tc.lines.length, 2, "seven chars wrap onto two lines");
+	assert.equal(tc.layout[0].regions.length, 2, "seven chars wrap onto two lines");
 	tc.cursorPos = 2;
 	tc.onKeyPress({ keycode: GEM_KEY.DOWN });
 	assert.equal(tc.cursorPos, 7, "line 2 start (6) + the column, clamped to its one char");

@@ -90,7 +90,7 @@ test("worker results publish before actor steps and restore Point methods across
 	await finished.promise;
 	await Promise.resolve(); // allow the scheduler's continuation to publish
 	assert.equal(scheduler.isRequestLive(id), true);
-	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	assert.equal(scheduler.isPathCalculated(id), false);
 	game.updateScripts();
 	assert.equal(scheduler.isRequestLive(id), false);
 	assert.equal(actor.getMovementState(), MovementState.Moving);
@@ -116,8 +116,8 @@ test("worker slots claim oldest requests by tier and reuse the same snapshot", a
 	jobs[1].complete();
 	await Promise.resolve();
 	scheduler.drainCompletedPathsEarly();
-	assert.ok(scheduler.takeCompletedPath(npc.pathRequestId).path.length);
-	assert.ok(scheduler.takeCompletedPath(pc.pathRequestId).path.length);
+	assert.ok(scheduler.takeCalculatedPath(npc.pathRequestId).length);
+	assert.ok(scheduler.takeCalculatedPath(pc.pathRequestId).length);
 	scheduler.stop();
 });
 
@@ -155,9 +155,11 @@ test("expired requests publish an empty result after 60 syncs and late paths are
 	const id = actor.pathRequestId;
 	scheduler.sync(game.maps);
 	for (let frame = 0; frame < 59; frame++) scheduler.sync(game.maps);
-	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	assert.equal(scheduler.isPathCalculated(id), false);
 	scheduler.sync(game.maps);
-	assert.deepEqual(scheduler.takeCompletedPath(id).path, []);
+	assert.equal(scheduler.isPathCalculated(id), true, "timeout publishes an empty result");
+	assert.deepEqual(scheduler.takeCalculatedPath(id), []);
+	scheduler.removeFoundPath(id);
 	jobs[0].complete();
 	await Promise.resolve();
 	scheduler.drainCompletedPathsEarly();
@@ -175,7 +177,7 @@ test("a ready result at the expiration boundary wins over timeout", async () => 
 	jobs[0].complete();
 	await Promise.resolve();
 	scheduler.sync(game.maps);
-	assert.ok(scheduler.takeCompletedPath(actor.pathRequestId).path.length);
+	assert.ok(scheduler.takeCalculatedPath(actor.pathRequestId).length);
 	scheduler.stop();
 });
 
@@ -197,7 +199,7 @@ test("map eviction, cancellation and stop discard results from running jobs", as
 		await Promise.resolve();
 		scheduler.drainCompletedPathsEarly();
 		assert.equal(scheduler.isRequestLive(id), false);
-		assert.equal(scheduler.takeCompletedPath(id), undefined);
+		assert.equal(scheduler.isPathCalculated(id), false);
 	}
 	scheduler.start({ mode: "immediate" });
 	actor.clearPath();
@@ -215,7 +217,7 @@ test("worker failures fall back to queued calculation and startup failure respec
 	jobs[0].fail(new Error("worker failed"));
 	await Promise.resolve();
 	scheduler.sync(game.maps);
-	assert.ok(scheduler.takeCompletedPath(actor.pathRequestId).path.length);
+	assert.ok(scheduler.takeCalculatedPath(actor.pathRequestId).length);
 	scheduler.stop();
 
 	const immediate = new PathFinderScheduler({

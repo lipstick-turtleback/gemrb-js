@@ -297,3 +297,19 @@ initialization`, mass failures across the suite). For engine-side globals
   `canvas-video`'s engine `Video`) rather than patching the old adapter method
   by method. After the swap, delete the retired adapter from the host imports;
   its module may remain only while its own legacy tests pin it.
+
+## Lesson 21 — pins must speak the ported API, not stub shapes (r1194–r1200)
+
+- **Error class:** tests written from intent crashed on the real class surface:
+  a stub view without `assignScriptingRef` (`View.cpp:937–946`), a stub
+  `PlaybackHandle` lacking `getSourceHandle`, `Region` lacking `clone`, and
+  `deepEqual` against a `Point` instance. Each failure was the test's fault,
+  discovered after the engine port was already faithful.
+- **Prevention:** when a port introduces an accessor/class contract, write its
+  pin against real engine objects (or stubs that implement the full cited API),
+  compare instance fields individually (`a.x`, `a.y`) rather than plain object
+  shapes, and trace expected values through the cited law (e.g.
+  `Region::Scale` re-centres the origin, Region.cpp:249–252).
+- **Related class:** an `edit` anchored on a neighbouring comment or test header
+  silently deleted that header. Anchor edits on a unique body fragment, and
+  re-read the neighbouring header after inserting code between members.
