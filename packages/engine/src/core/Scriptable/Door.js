@@ -57,7 +57,7 @@ export class DoorTrigger {
 		this.isOpen = false;
 	}
 
-	/** SetState (Door.cpp:27–40) — unverified, mechanically translated. */
+	/** SetState (Door.cpp:27–40) — verified, unit-tested. */
 	setState(open, map) {
 		this.isOpen = Boolean(open);
 		for (const wall of this.openWalls) wall.setDisabled(!this.isOpen);
@@ -441,7 +441,7 @@ export class Door extends Highlightable {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		let buffer = `Debugdump of Door ${this.getScriptName()}:\n`;
 		buffer += `Door Global ID: ${this.getGlobalID()}\n`;
-		buffer += `Position: ${this.Pos}\n`;
+		buffer += `Position: (${this.Pos.x}, ${this.Pos.y})\n`; // Region.h:259–262 Point formatter
 		buffer += `Door Open: ${yesNo(this.isOpen())}\n`;
 		buffer += `Door Locked: ${yesNo(this.Flags & DOOR_LOCKED)}\tDifficulty: ${this.LockDifficulty}\n`;
 		buffer += `Door Trapped: ${yesNo(this.Trapped)}\tDifficulty: ${this.TrapRemovalDiff}\n`;

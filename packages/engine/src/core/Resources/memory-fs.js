@@ -34,7 +34,7 @@ class MemoryFile {
 export class MemoryFilesystem {
 	/** Map of lower-cased path → Uint8Array, plus original-case display names. */
 	constructor() {
-		/** @type {Map<string, { path: string, bytes: Uint8Array }>} */
+		/** @type {Map<string, { path: string, bytes: Uint8Array, mtime: number }>} */
 		this.files = new Map();
 		/** @type {Map<string, string>} explicitly made directories, lower-cased → display path */
 		this.dirs = new Map();
@@ -100,7 +100,7 @@ export class MemoryFilesystem {
 			if (!key.startsWith(`${source}/`)) continue;
 			this.files.delete(key);
 			const path = dest + file.path.slice(source.length);
-			this.files.set(path.toLowerCase(), { path, bytes: file.bytes });
+			this.files.set(path.toLowerCase(), { path, bytes: file.bytes, mtime: file.mtime });
 		}
 		return true;
 	}
@@ -108,13 +108,19 @@ export class MemoryFilesystem {
 	/**
 	 * @param {string} path
 	 * @param {Uint8Array|string} content
+	 * @param {Date|number} [mtime]
 	 */
-	addFile(path, content) {
+	addFile(path, content, mtime = Date.now()) {
 		const bytes =
 			typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content);
 		const key = normalizePath(path).toLowerCase();
-		this.files.set(key, { path: normalizePath(path), bytes });
+		const time = mtime instanceof Date ? mtime.getTime() : mtime;
+		this.files.set(key, { path: normalizePath(path), bytes, mtime: time });
 		return this;
+	}
+
+	modificationTimeSync(path) {
+		return this.files.get(normalizePath(path).toLowerCase())?.mtime ?? null;
 	}
 
 	async open(path) {

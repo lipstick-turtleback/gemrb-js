@@ -592,8 +592,8 @@ export class Movable extends Selectable {
 		if (blocks)
 			area.tileProps?.paintSearchMap(
 				this.SMPos,
-				this.isInExtendedParty() ? PATH_MAP_FLAGS.PC : PATH_MAP_FLAGS.NPC,
 				this.circleSize,
+				this.isInExtendedParty() ? PATH_MAP_FLAGS.PC : PATH_MAP_FLAGS.NPC,
 			);
 		this.setOrientation(step.orient, false);
 		this.timeStartStep = time;

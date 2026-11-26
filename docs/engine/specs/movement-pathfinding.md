@@ -153,6 +153,21 @@ The proximity limit is nine feet via `WithinRange`. The actor mark uses
 `IsPC` (EA at most CHARMED)
 (`TileProps.cpp:124–175`, `PathFinder.cpp:640–680`, `Interface.h:194`).
 
+Packed `TileProps` stores one 32-bit pixel per cell: search-map flags in bits
+31–24, material in 23–16, greyscale elevation in 15–8 and the lightmap palette
+index in 7–0 (`TileProps.cpp:20–25`). The sprite constructor retains a tightly
+pitched 32-bit buffer; decoded terrain is a compatibility input packed into the
+same canonical representation. `PaintSearchMap(point, value)` replaces one
+search-map byte. Its footprint overload is exactly
+`PaintSearchMap(point, uint16_t blocksize, value)`: clamp the block size to
+1–8, paint radius `blocksize - 1`, touch only cells carrying `PASSABLE|TRAVEL`,
+and replace only the `PC|NPC` bits while preserving terrain and door flags.
+`PlotCircle` is second-order Bresenham, so radius one fills the full 3×3 square,
+not a plus (`TileProps.cpp:124–175`, `Geometry.cpp:132–194`).
+`OwningTileProps::CopyFrom` deep-copies pixels without the source image or
+palette; `MakeEmpty` creates a zeroed buffer, or an empty instance for an
+invalid size (`TileProps.cpp:177–185`).
+
 Tile queries add PASSABLE to TRAVEL, clear PASSABLE for actors or impassable
 doors, and replace opaque doors with SIDEWALL. Radius queries sample
 `clamp(size, 2, 8) - 2`, can stop at a zero flag, and clear PASSABLE when
@@ -241,6 +256,28 @@ and above. The search subtracts the mover's token inside its footprint.
 With bumping enabled, line queries still reject non-bumpable occupants
 (`TraversabilityCache.cpp:36–61,68–84,305–318`,
 `PathFinder.cpp:274–289,324–340,397–409,493–501`).
+
+The live cache is incremental. `Update` sets its once-per-frame latch before
+scanning, compares each cached actor's position, alive flag, bumpable flag and
+size category, and returns `false` without allocating when nothing changed.
+New, removed and changed actors are collected first. Removed actors clear
+their complete old footprints; moved or resized actors clear then stamp their
+new footprints; alive-to-dead actors clear without restamping; dead-to-alive
+actors stamp. A simultaneous bumpable/alive transition stamps only once
+because `MarkNewPosition` refreshes both cached flags. New actors stamp last,
+removed cached entries are erased in reverse index order, and new entries are
+appended. Roster reordering alone is not a state change
+(`TraversabilityCache.cpp:68–198,201–260`).
+
+Token addition and subtraction retain `uint8_t` modulo-256 wrap. The backing
+store has one extra dumpster cell, which incremental updates neither clear nor
+stamp; a map-size mismatch allocates a fresh zeroed store. `ActorFootprint`
+uses upstream's unsigned-wrap range comparison, so an empty clamped range can
+report `covers` true even though the stamping loops skip that range
+(`TraversabilityCache.h:53–78`, `TraversabilityCache.cpp:36–61,86–130,322–332`).
+The scheduler's worker snapshot remains a fresh equivalent token grid; it
+carries the same data plus a monotonically increasing version
+(`PathFinderScheduler.cpp:640–689`).
 
 The direct search visits eight neighbors in upstream order, uses fixed-point
 Euclidean costs scaled by 256, and applies a 1.5-weighted heuristic. It

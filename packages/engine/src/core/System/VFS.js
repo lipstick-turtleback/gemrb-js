@@ -204,9 +204,8 @@ export function fileExists(path) {
 	}
 }
 
-/** FileModificationTime (VFS.cpp:231–283) — unverified, mechanically translated. */
+/** FileModificationTime (VFS.cpp:231–283) — verified, unit-tested. */
 export function fileModificationTime(path) {
-	// TODO(unverified): VFS.cpp:231–283 — stat/localtime needs a host metadata seam returning a Date or epoch milliseconds.
 	if (typeof platformFilesystem?.modificationTimeSync !== "function") {
 		Log(LogLevel.WARNING, "VFS", "FileModificationTime has no host metadata provider: {}", path);
 		return null;
@@ -217,8 +216,13 @@ export function fileModificationTime(path) {
 		const date = value instanceof Date ? value : new Date(value);
 		if (Number.isNaN(date.getTime())) throw new Error("invalid modification timestamp");
 		const year = date.getFullYear();
+		const start = new Date(year, 0, 1);
 		const day = Math.floor(
 			(Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, 0, 1)) / 86400000,
+		);
+		const standardOffset = Math.min(
+			start.getTimezoneOffset(),
+			new Date(year, 6, 1).getTimezoneOffset(),
 		);
 		return {
 			tm_sec: date.getSeconds(),
@@ -229,7 +233,7 @@ export function fileModificationTime(path) {
 			tm_year: year - 1900,
 			tm_wday: date.getDay(),
 			tm_yday: day,
-			tm_isdst: date.getTimezoneOffset() === new Date(year, 0, 1).getTimezoneOffset() ? 0 : 1,
+			tm_isdst: date.getTimezoneOffset() > standardOffset ? 1 : 0,
 		};
 	} catch (error) {
 		Log(LogLevel.WARNING, "VFS", "FileModificationTime failed for {}: {}", path, error.message);

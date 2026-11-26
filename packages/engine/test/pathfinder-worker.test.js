@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
-import { createPathFinderWorker } from "../src/core/PathFinderWorker.js";
+import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
+import { PF } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -206,6 +207,56 @@ test("map eviction, cancellation and stop discard results from running jobs", as
 	actor.walkTo(pixel(11));
 	assert.equal(actor.pathRequestId, 0);
 	assert.ok(actor.path.length);
+});
+
+test("worker snapshots retain nonblocking actors for the canonical restore filter", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const mover = addActor(map, 1, IE.EA_PC);
+	const ghost = addActor(map, 0);
+	ghost.blocksSearchMap = () => false;
+	mover.walkTo(pixel(10));
+	scheduler.sync(game.maps);
+	const actors = jobs[0].input.snapshot.actors;
+	assert.equal(actors.length, 2);
+	assert.equal(actors.find((actor) => actor.identity === ghost.getGlobalID()).blocksSearchMap, false);
+	assert.equal(actors.find((actor) => actor.identity === mover.getGlobalID()).blocksSearchMap, true);
+	jobs[0].complete();
+	await Promise.resolve();
+	scheduler.stop();
+});
+
+test("worker repaint restores only snapshot actors that block the search map", () => {
+	const snapshot = {
+		terrain: { width: 3, height: 1, flags: new Uint8Array(3).fill(F.PASSABLE) },
+		traversability: new Uint8Array(3),
+		actors: [
+			{
+				identity: 2,
+				pos: pixel(1, 0),
+				smPos: { x: 1, y: 0 },
+				circleSize: 1,
+				isPC: false,
+				blocksSearchMap: false,
+			},
+		],
+	};
+	const request = {
+		instigatorIdentity: 1,
+		source: pixel(0, 0),
+		destination: pixel(2, 0),
+		actorSMPos: { x: 0, y: 0 },
+		actorCircleSize: 1,
+		minDistance: 0,
+		selfBumpable: true,
+		pathfindingFlags: PF.SIGHT | PF.ACTORS_ARE_BLOCKING,
+		canRePathIgnoringActors: false,
+		blocksSearchMaps: true,
+	};
+	const options = { randomFlip: () => true };
+	assert.deepEqual(calculateQueuedPath(snapshot, request, options).at(-1).point, pixel(2, 0));
+	snapshot.actors[0].blocksSearchMap = true;
+	assert.deepEqual(calculateQueuedPath(snapshot, request, options), []);
 });
 
 test("worker failures fall back to queued calculation and startup failure respects immediate mode", async () => {

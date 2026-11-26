@@ -125,10 +125,10 @@ export class InfoPoint extends Highlightable {
 		return this.Flags & this.usePointFlag;
 	}
 
-	/** TryBashLock (InfoPoint.h:23) — unverified, mechanically translated. */
+	/** TryBashLock (InfoPoint.h:32) — regions have no lock, so this is an intentional no-op. — verified, unit-tested. */
 	tryBashLock(_actor) {}
 
-	/** TryPickLock (InfoPoint.h:24) — unverified, mechanically translated. */
+	/** TryPickLock (InfoPoint.h:33) — regions have no lock, so this is an intentional no-op. — verified, unit-tested. */
 	tryPickLock(_actor) {}
 
 	/** CheckTravel (InfoPoint.cpp:62–87). */
@@ -222,9 +222,10 @@ export class InfoPoint extends Highlightable {
 		return true;
 	}
 
-	/** dump (InfoPoint.cpp:213–256) — unverified, mechanically translated. */
+	/** dump (InfoPoint.cpp:213–256) — verified, unit-tested. */
 	dump() {
 		const yesNo = (value) => (value ? "Yes" : "No");
+		const point = (p) => `(${p.x}, ${p.y})`; // Region.h:259–262 Point formatter
 		const headings = {
 			[ScriptableType.ST_TRIGGER]: "InfoPoint",
 			[ScriptableType.ST_PROXIMITY]: "Trap",
@@ -232,10 +233,10 @@ export class InfoPoint extends Highlightable {
 		};
 		let buffer = `Debugdump of ${headings[this.Type] ?? "Unsupported"} Region ${this.getScriptName()}:\n`;
 		buffer += `Region Global ID: ${this.getGlobalID()}\n`;
-		buffer += `Position: ${this.Pos}\n`;
-		buffer += `TalkPos: ${this.TalkPos}\n`;
-		buffer += `UsePoint: ${this.UsePoint}  (on: ${yesNo(this.getUsePoint())})\n`;
-		buffer += `TrapLaunch: ${this.TrapLaunch}\n`;
+		buffer += `Position: ${point(this.Pos)}\n`;
+		buffer += `TalkPos: ${point(this.TalkPos)}\n`;
+		buffer += `UsePoint: ${point(this.UsePoint)}  (on: ${yesNo(this.getUsePoint())})\n`;
+		buffer += `TrapLaunch: ${point(this.TrapLaunch)}\n`;
 		if (this.Type === ScriptableType.ST_TRAVEL) {
 			buffer += `Destination Area: ${this.Destination} Entrance: ${this.EntranceName}\n`;
 		} else if (this.Type === ScriptableType.ST_PROXIMITY) {

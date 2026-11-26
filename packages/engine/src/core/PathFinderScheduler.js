@@ -205,15 +205,14 @@ export class PathFinderScheduler {
 					flags: tileProps.searchMap.slice(),
 				},
 				traversability: buildTraversabilitySnapshot(map.actors, tileProps.size, map.game),
-				actors: map.actors
-					.filter((actor) => actor.blocksSearchMap())
-					.map((actor) => ({
-						identity: actor.getGlobalID(),
-						pos: { x: actor.Pos.x, y: actor.Pos.y },
-						smPos: { x: actor.SMPos.x, y: actor.SMPos.y },
-						circleSize: actor.circleSize,
-						isPC: actor.isPC(),
-					})),
+				actors: map.actors.map((actor) => ({
+					identity: actor.getGlobalID(),
+					pos: { x: actor.Pos.x, y: actor.Pos.y },
+					smPos: { x: actor.SMPos.x, y: actor.SMPos.y },
+					circleSize: actor.circleSize,
+					isPC: actor.isPC(),
+					blocksSearchMap: actor.blocksSearchMap(),
+				})),
 			});
 		}
 	}

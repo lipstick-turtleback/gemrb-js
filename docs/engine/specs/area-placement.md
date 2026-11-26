@@ -98,6 +98,17 @@ can use the authored use point. The limit is strictly below the operating
 distance using personal distance (`TileMap.cpp:242–266`,
 `AREImporter.cpp:615–699`, `InfoPoint.cpp:20–37,151–188`).
 
+**TileMap registry construction (verified 2026-11-26):** the raw `AddDoor`
+overload constructs a `Door` with overlay 0 and the supplied `DoorTrigger`, then
+copies flags, closed index, tile indices, ID and script name before appending it
+(`TileMap.cpp:54–65`). Raw `AddInfoPoint` maps type 0/1/2 to proximity/trigger/
+travel, defaults unknown types to proximity, adopts a non-null outline and its
+BBox, then appends it (`TileMap.cpp:242–269`). The four count accessors return
+the current vector sizes (`TileMap.h:41,58,67,73`). The decoded-ARE overload is a
+separate importer seam and mounts the richer ARE fields. These contracts are
+pinned in `batch288-tilemap-finish.test.js`; upstream's unguarded `overlays[0]`
+is represented as null until a base overlay exists.
+
 The direct travel check skips dead party members and, in the selected branch,
 unselected members. Living movers must be controllable and mobile, and
 actors with an area must be on the source map within 400 pixels. Whole-party

@@ -2272,3 +2272,174 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   dump format.
 - Gates: unit 3612/235/0; EE 3672/0; DATA 3786/0; biome+prettier+engine-purity
   0 errors; web build ok.
+
+## Round 1225 — Container + Highlightable thieving sweep verified (2026-11-26)
+
+- Reviewed the remaining 11 exact unchecked markers in `Container.js` (5) and
+  `Highlightable.js` (6), plus their draw methods; all are now unit-pinned.
+  `batch63-highlightable.test.js` / `batch65-container.test.js` exercise the
+  canonical `DisplayMessage` resolver, trigger/state ordering, party and bag
+  key lookup, 3ED arithmetic, geometry, palettes and dump output.
+- **HCStrings defect fixed:** five Highlightable calls passed symbolic names
+  (`TrapFound`, `LockpickDone/Failed`, `DisarmDone/Fail`) to
+  `DisplayMsgAtLocation`, whose first argument is a positional `strings.2da`
+  index (`includes/strrefs.h`; `DisplayMessage.cpp:112–118`). They now pass
+  numeric constants; the legacy fallback resolves those through `getHCString`,
+  while genuine TLK refs still use `getString`.
+- **3ED law corrected:** bash's C++ `unsigned int roll` (`Highlightable.cpp:138,
+143,149`) is preserved with `>>> 0`, including negative-total wraparound;
+  disarm's `ROLL6` feedback now runs inside each outcome branch after the
+  outcome trigger (and after clearing `Trapped` on success), matching
+  `Highlightable.cpp:292–315`.
+- **Container defaults/dump corrected:** `toOpen` defaults to `(0,0)`
+  (`Container.h:52`, `Region.h:31`), not `(-1,-1)`; `dump` formats `Pos` as
+  `(x, y)` (`Container.cpp:153`, `Region.h:259–262`) instead of
+  `[object Object]`.
+- Laws recorded in `specs/containers.md` §8 and `specs/thieving.md` (3ED
+  branches + verification corrections). Partial structural percentages stay
+  unchanged: verification proves bodies, it does not invent missing LOC.
+- Gates: unit 3627/235/0; EE 3687/175/0; DATA 3801/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1226 — InfoPoint dump and Door trigger state verified (2026-11-26)
+
+- Reviewed the four remaining Scriptable markers: `InfoPoint::TryBashLock`,
+  `TryPickLock`, `dump`, and `DoorTrigger::SetState`. The lock overrides are
+  intentional no-ops (`InfoPoint.h:32–33`); `SetState` already matched
+  `Door.cpp:27–40`, including the mandatory stencil-viewport reset.
+- **InfoPoint dump defect fixed:** C++ `Point` values rendered as
+  `[object Object]`; `Pos`, `TalkPos`, `UsePoint` and `TrapLaunch` now use the
+  upstream `(x, y)` formatter (`InfoPoint.cpp:231–234`, `Region.h:259–262`).
+- `info-point.test.js` pins actor-free lock calls, exact Point output, all four
+  headings, trap/travel/trigger payloads, use-point state and script/key/dialog
+  output. Existing `door-verify.test.js` pins both `SetState` wall transitions,
+  polygon selection and stencil refresh.
+- Law recorded in `specs/are-entities.md` §3.2; `specs/doors.md` already
+  documented the verified trigger law. Structural percentages are unchanged.
+- Gates: unit 3629/235/0; EE 3689/175/0; DATA 3803/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1227 — TileMap registry sweep and Door dump correction (2026-11-26)
+
+- Verified the six remaining exact TileMap markers: `AddDoor`, `AddInfoPoint`,
+  and the door/container/InfoPoint/tile count accessors. Their bodies matched
+  `TileMap.cpp:54–65,242–269` and `TileMap.h:41,58,67,73`.
+- Added raw-overload pins for every door constructor field, InfoPoint type
+  mapping/default, polygon+BBox adoption and registry insertion; count tests
+  observe the live vectors. The decoded-ARE importer seam remains separate.
+- **Door dump defect fixed:** `Pos` still rendered as `[object Object]` despite
+  the earlier Container/InfoPoint fixes. It now uses `(x, y)`
+  (`Door.cpp:368`, `Region.h:259–262`), and the test also pins trapped removal
+  difficulty.
+- Registry law recorded in `specs/area-placement.md`; Door dump law refreshed
+  in `specs/doors.md`. Structural percentages remain unchanged.
+- Gates: unit 3632/235/0; EE 3692/175/0; DATA 3806/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1228 — incremental TraversabilityCache port and verification (2026-11-26)
+
+- Replaced the acknowledged full-grid rebuild with GemRB's incremental
+  `CachedActorsState` algorithm (`TraversabilityCache.cpp:68–332`). The cache
+  now tracks actor identity, copied position, size category and packed
+  alive/bumpable flags; scans new/removed/changed actors; clears and stamps
+  only affected footprints; erases removed entries in reverse order; and
+  appends new entries.
+- Preserved upstream edge law rather than simplifying it: the frame latch is
+  set even on a no-change update, no-change returns before allocation,
+  dead actors cache without tokens, combined alive/bumpable transitions stamp
+  once, token arithmetic wraps as `uint8_t`, the dumpster cell survives
+  incremental updates, and `ActorFootprint::covers` keeps unsigned-wrap range
+  comparisons. The scheduler's fresh data+version snapshot remains its
+  separate worker seam.
+- `batch68-traversability.test.js` pins exact ellipse/far-edge/clamped bounds,
+  every state transition, mixed add/remove/move ordering, overlapping actors,
+  reverse erasure, roster reordering, token overflow/underflow, dumpster
+  preservation, no-allocation behavior and the Map data/update delegates.
+  `find-path.test.js` continues to exercise the live cache through area path
+  requests.
+- `Map::UpdateTraversabilityCache` and `GetTraversabilityCacheData` are now
+  verified; stale full-rebuild commentary was removed. The incremental law is
+  recorded in `specs/movement-pathfinding.md`. Both TraversabilityCache ledger
+  files are verified at 100%; dynamic JS arrays replace C++ vector reserve,
+  and scheduler snapshot entries represent `TraversabilityDataSnapshot`.
+- Generated status: 243 verified, 18 done, 84 ported, 71 partial, 76
+  not-started; 661 mechanical markers, 205 unchecked, 183 reviewed, 273
+  verified (69.0% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3640/235/0; EE 3700/175/0; DATA 3814/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1229 — save-slot dates and filesystem metadata fidelity (2026-11-26)
+
+- Dug the listed-save date path: `SaveGame` reads the modification time of
+  `PathJoinExt(Path, Prefix, "bmp")`, the preview BMP, and formats it with
+  `"{:%a %Od %b %T %EY}"`; missing metadata is `n/a`
+  (`SaveGameIterator.cpp:113–129`). `BuildSaveGame` had omitted the date
+  provider, so every listed slot silently used the fallback. The port now
+  supplies the preview timestamp and reproduces fmt's classic-locale English
+  names, zero padding and four-digit minimum year.
+- Added the optional `GameFilesystem.modificationTimeSync` contract and wired
+  Node stat times, picked-folder `File.lastModified`, HTTP long-listing
+  `mtimeMs`, offline import manifests and the browser save overlay. Overlay
+  writes stamp a fresh mtime, publication persists it, and slot renames retain
+  it; imported files retain source mtimes instead of OPFS copy times.
+  `VFS.fileModificationTime` converts `Date`/epoch/`null` to local `tm` fields
+  and logs missing providers or invalid metadata (`VFS.cpp:231–283`). Its DST
+  test now compares against the smaller January/July offset, which also handles
+  southern-hemisphere zones.
+- Corrected slot-folder parsing to the actual `sscanf` law rather than the
+  nine-digit writer format: `"%d - %[^\n\\/]"` permits whitespace/signs, stops
+  its name at newline/backslash/slash and ignores the suffix
+  (`SaveGameIterator.h:16`). The displayed name keeps the 255-byte C buffer's
+  254-byte UTF-8 limit, and case-insensitive comparisons use C-locale ASCII
+  folding rather than Unicode case folding.
+- `gui-load.test.js`, `save-writing.test.js` and `batch49-vfs.test.js` pin the
+  preview-vs-portrait date, exact format, missing metadata, rescan/object
+  rebuild, classic first/second world maps, EE acceptance, hidden/malformed
+  slots, scanset/UTF-8 name limits, case-sensitive lookup, case-insensitive
+  quicksave aging and local `tm` conversion. Node/web/HTTP/cache/save-overlay
+  tests pin metadata delegation, offline persistence, rewrite refresh and
+  rename preservation. The five remaining SaveGameIterator lifecycle markers
+  and `FileModificationTime` are verified; SaveGameIterator is verified at
+  100%, while VFS remains partial at 55% for its unrelated unported seams.
+- Generated status: 244 verified, 18 done, 83 ported, 71 partial, 76
+  not-started; 662 mechanical markers, 199 unchecked, 183 reviewed, 280
+  verified (69.9% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3647/235/0; EE 3707/175/0; DATA 3821/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+### Round 1229 addendum — final fidelity checks
+
+- `RescanSaveGames` now tests `DirectoryIterator` validity, not merely
+  directory existence, matching `if (!dir)` upstream for empty and hidden-only
+  save folders (`SaveGameIterator.cpp:262–299`). Slot parsing uses the six
+  ASCII whitespace characters recognized by C-locale `sscanf`, not JavaScript's
+  wider Unicode whitespace set (`SaveGameIterator.h:16`).
+- Offline imports preserve the distinction between a missing legacy `mtime`
+  property and an explicit `null`: old manifests fall back to the stored file's
+  `lastModified`, while known-missing source metadata stays `n/a`.
+- Final gates after these corrections: unit 3649/235/0; EE 3709/175/0;
+  DATA 3823/61/0; biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1230 — TileProps channels and footprint overloads verified (2026-11-26)
+
+- Removed the JS-only `PaintSearchMap` argument-order guess. The port now
+  exposes GemRB's exact `(point, value)` and `(point, uint16_t blocksize, value)`
+  overloads, and every PathFinder, worker and Movable caller uses block size
+  before actor mark (`TileProps.cpp:124–175`). This also removes the old
+  ambiguity for block size zero.
+- Pinned the packed 32-bit channel layout, tightly pitched sprite locking,
+  query/write defaults, uint16 block-size clamping, walkable-only actor marks,
+  terrain/door preservation and owning-buffer copies. Corrected the tests to
+  GemRB's second-order Bresenham law: radius one fills the 3×3 square, not a
+  plus (`Geometry.cpp:132–194`). `CopyFrom` intentionally drops the source
+  palette; `MakeEmpty` zero-fills valid storage and leaves invalid sizes empty
+  (`TileProps.cpp:177–185`).
+- All ten previously unchecked TileProps markers are verified. The packed
+  terrain and footprint law is recorded in `specs/movement-pathfinding.md`.
+  Both ledger records retain their structural 70% status pending a real
+  function-level census; verification alone does not inflate coverage.
+- Generated status remains 244 verified, 18 done, 83 ported, 71 partial, 76
+  not-started; 662 mechanical markers, 189 unchecked, 183 reviewed, 290
+  verified (71.5% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3654/235/0; EE 3714/175/0; DATA 3828/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.

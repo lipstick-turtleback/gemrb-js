@@ -107,6 +107,42 @@ test("browser saves share a store by installation KEY and overlay original data"
 	assert.deepEqual(other.listSync("save"), ["000000001-Old"]);
 });
 
+test("save metadata persists across publication, rewrites and slot renames", async (t) => {
+	let now = 1000;
+	t.mock.method(Date, "now", () => now);
+	const opfs = fakeDir();
+	const open = async () => {
+		const fs = new SaveFilesystem(game(), { root: async () => opfs });
+		await fs.prepareSync();
+		return fs;
+	};
+	const fs = await open();
+	const original = "save/000000008-Dated/BALDUR.gam";
+	const renamed = "save/000000009-Renamed/BALDUR.gam";
+	const write = (value) =>
+		fs.commit(() => {
+			assert.equal(fs.makeDirectorySync("save/000000008-Dated"), true);
+			assert.equal(fs.writeFileSync(original, new TextEncoder().encode(value)), true);
+			return 0;
+		});
+	await write("first");
+	assert.equal(fs.modificationTimeSync(original), 1000);
+	assert.equal((await open()).modificationTimeSync(original), 1000);
+
+	now = 2000;
+	await write("second");
+	assert.equal(fs.modificationTimeSync(original), 2000);
+	now = 3000;
+	await fs.commit(() => {
+		assert.equal(fs.renameDirectorySync("save/000000008-Dated", "save/000000009-Renamed"), true);
+		return 0;
+	});
+	assert.equal(fs.modificationTimeSync(renamed), 2000, "renaming preserves the file timestamp");
+	const reloaded = await open();
+	assert.equal(reloaded.modificationTimeSync(renamed), 2000);
+	assert.equal(reloaded.modificationTimeSync(original), null);
+});
+
 test("a failed engine save or OPFS commit preserves the previous slot and permits retries", async () => {
 	let failOnManifest = false;
 	const opfs = fakeDir((name) => {
@@ -189,7 +225,8 @@ test("autosave captures now, publishes in order, and detects changes from anothe
 test("aging a slot moves its files without touching the mounted installation", async () => {
 	const nativeSlot = "save/000000001-Quick-Save";
 	const originalFile = `${nativeSlot}/extra/state`;
-	const base = game().addFile(originalFile, "installed");
+	const sourceMtime = new Date("2024-02-03T04:05:06.000Z").getTime();
+	const base = game().addFile(originalFile, "installed", sourceMtime);
 	let rejectManifest = false;
 	const opfs = fakeDir((name) => {
 		if (rejectManifest && name === "__saves.json") throw new Error("publish failed");
@@ -208,6 +245,7 @@ test("aging a slot moves its files without touching the mounted installation", a
 	assert.equal(text(base, originalFile), "installed");
 	assert.equal(saved.existsSync(originalFile), false);
 	assert.equal(text(saved, `${ageTwo}/extra/state`), "installed");
+	assert.equal(saved.modificationTimeSync(`${ageTwo}/extra/state`), sourceMtime);
 
 	const age = () =>
 		saved.commitNow(() => {
@@ -223,6 +261,7 @@ test("aging a slot moves its files without touching the mounted installation", a
 	const reloaded = open();
 	await reloaded.prepareSync();
 	assert.equal(text(reloaded, `${ageThree}/extra/state`), "installed");
+	assert.equal(reloaded.modificationTimeSync(`${ageThree}/extra/state`), sourceMtime);
 	assert.equal(reloaded.existsSync(ageTwo), false);
 });
 

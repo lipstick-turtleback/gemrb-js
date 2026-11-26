@@ -43,7 +43,7 @@ export class TileMap {
 		return this.doors;
 	}
 
-	/** GetDoorCount (TileMap.h:41) — unverified, mechanically translated. */
+	/** GetDoorCount (TileMap.h:41) — verified, unit-tested. */
 	getDoorCount() {
 		return this.doors.length;
 	}
@@ -66,7 +66,7 @@ export class TileMap {
 		return this.containers;
 	}
 
-	/** GetContainerCount (TileMap.h:58) — unverified, mechanically translated. */
+	/** GetContainerCount (TileMap.h:58) — verified, unit-tested. */
 	getContainerCount() {
 		return this.containers.length;
 	}
@@ -75,7 +75,7 @@ export class TileMap {
 		return this.infoPoints;
 	}
 
-	/** GetInfoPointCount (TileMap.h:67) — unverified, mechanically translated. */
+	/** GetInfoPointCount (TileMap.h:67) — verified, unit-tested. */
 	getInfoPointCount() {
 		return this.infoPoints.length;
 	}
@@ -91,7 +91,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddInfoPoint (TileMap.cpp:242–269) — unverified, mechanically translated.
+	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested.
 	 * The decoded-ARE `(record, map, services)` form remains as the importer compatibility seam.
 	 */
 	addInfoPoint(record, map, services) {
@@ -172,7 +172,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddDoor (TileMap.cpp:54–65) — unverified, mechanically translated.
+	 * AddDoor (TileMap.cpp:54–65) — verified, unit-tested.
 	 * A prebuilt Door remains accepted for AREImporter; the raw overload uses the canonical
 	 * Door constructor and assigns its overlay/trigger at the thin representation seam.
 	 */
@@ -335,7 +335,7 @@ export class TileMap {
 		return this.tiles[idx];
 	}
 
-	/** GetTileCount (TileMap.h:73) — unverified, mechanically translated. */
+	/** GetTileCount (TileMap.h:73) — verified, unit-tested. */
 	getTileCount() {
 		return this.tiles.length;
 	}

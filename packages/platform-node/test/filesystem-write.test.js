@@ -2,7 +2,7 @@
 // NodeFilesystem's write seam (VFS.cpp:439–498,637–655 over node:fs).
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -38,4 +38,17 @@ test("NodeFilesystem makes directories, writes, unlinks and removes case-insensi
 	assert.equal(fs.unlinkSync("save/000000007-one/baldur.gam"), true, "ENOENT counts as removed");
 	assert.equal(fs.removeDirectorySync("save/000000007-one"), true);
 	assert.equal(fs.existsSync("save/000000007-one"), false);
+});
+
+test("NodeFilesystem reports case-insensitive file modification times", (t) => {
+	const root = mkdtempSync(join(tmpdir(), "grb-fs-mtime-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const abs = join(root, "Save", "BALDUR.bmp");
+	const fs = new NodeFilesystem(root);
+	assert.equal(fs.makeDirectorySync("Save"), true);
+	writeFileSync(abs, Uint8Array.of(1));
+	const date = new Date("2025-01-01T12:34:56.000Z");
+	utimesSync(abs, date, date);
+	assert.equal(fs.modificationTimeSync("SAVE/baldur.BMP"), date.getTime());
+	assert.equal(fs.modificationTimeSync("save/missing.bmp"), null);
 });

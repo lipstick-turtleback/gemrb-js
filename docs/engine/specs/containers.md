@@ -1,10 +1,11 @@
 # Ground containers (ARE CONTAINER blocks)
 
 Law source: `_blobs_/gemrb-master/gemrb/` — `core/TileMap.cpp`, `core/Map.cpp`,
-`plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`.
-Implementation: `packages/sim/src/containers.js` (model) + `packages/sim/src/random-treasure.js`
-(random contents), mounted by `packages/sim/src/area-boot.js`; picking reaches the model via
-`AreaMap.containerAt(pos, type = -1)` (`packages/sim/src/map.js`).
+`plugins/AREImporter/AREImporter.cpp`, `core/Interface.cpp`, `core/GameScript/Actions.cpp`,
+`core/Scriptable/Container.{h,cpp}` and `core/Scriptable/Highlightable.{h,cpp}`.
+Implementation: `packages/engine/src/core/Scriptable/Container.js` and its live
+`Highlightable.js` base, mounted by the engine ARE importer and map registry. The
+`packages/sim` paths mentioned below are archived historical references, not the live engine.
 
 ## 1. Containers are map entities, not items
 
@@ -122,3 +123,29 @@ The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
 the same inventory. Polygon-based interaction, full script services, and the
 remaining door and info-point import are still to be wired and checked.
+
+## 8. Engine verification sweep (2026-11-26)
+
+`Container` and the shared `Highlightable` methods were rechecked against
+`Container.{h,cpp}` and `Highlightable.{h,cpp}` and pinned in
+`batch65-container.test.js` / `batch63-highlightable.test.js`.
+
+- `Container.h:52` declares `Point toOpen;` without an initializer. The `Point`
+  default constructor is `(0,0)` (`Region.h:31`), not `(-1,-1)`; the port's
+  sentinel default was corrected. The inventory is `IE_INV_ITEM_HEAP` and the
+  three ground-icon slots start null (`Container.h:46–53`).
+- `DrawingRegion` (`Container.cpp:29–43`) starts as a zero-size region at
+  `Pos`. Each icon frame's **frame origin** is subtracted from `Pos`
+  (`Pos.x - Frame.x`, `Pos.y - Frame.y`), then all resulting rectangles are
+  unioned; it is not a simple sum of frame widths.
+- `Draw` (`Container.cpp:45–62`) translates `Pos - viewport.origin`. An
+  unhighlighted icon temporarily sets palette index 1 (the outline color) to
+  transparent for the blit and restores it afterwards; a highlighted blit does
+  not touch the palette.
+- `dump` (`Container.cpp:148–166`) uses the upstream `Point` stream formatter,
+  so the position line is `Position: (x, y)` (`Region.h:259–262`), never
+  JavaScript's `[object Object]`.
+- `GetCursor` (`Container.cpp:64–81`) checks a visible trap before the locked
+  state in Pick mode. `TryUnlock` (`Container.cpp:168`) returns true when
+  already unlocked and otherwise delegates with `removeKey=false`; opening a
+  container never consumes its key.

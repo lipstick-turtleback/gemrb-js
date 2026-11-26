@@ -583,7 +583,7 @@ export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize 
 	return isLineWalkable(flags, actorsAreBlocking);
 }
 
-/** ActorSearchMapData (PathFinder.h:40–51) — unverified, mechanically translated. */
+/** ActorSearchMapData (PathFinder.h:40–51) — verified, unit-tested. */
 export class ActorSearchMapData {
 	constructor() {
 		this.identity = null;
@@ -597,10 +597,10 @@ export class ActorSearchMapData {
 
 /** BlockSearchMapFor / ClearSearchMapFor (PathFinder.cpp:640–680). */
 export function blockSearchMapFor(tileProps, actor) {
-	tileProps.paintSearchMap(actor.SMPos, actor.isPC() ? PC : NPC, actor.circleSize);
+	tileProps.paintSearchMap(actor.SMPos, actor.circleSize, actor.isPC() ? PC : NPC);
 }
 
-/** ClearSearchMapFor (PathFinder.cpp:647–700) — unverified, mechanically translated. */
+/** ClearSearchMapFor overloads (PathFinder.cpp:647–700) — verified, unit-tested. */
 export function clearSearchMapFor(
 	tileProps,
 	actors,
@@ -617,7 +617,7 @@ export function clearSearchMapFor(
 		const nearby = actors.filter(
 			(other) => withinRange(other, actor.Pos, radiusFeet) && other.validTarget(flags, null, game),
 		);
-		tileProps.paintSearchMap(actor.SMPos, UNMARKED, actor.circleSize);
+		tileProps.paintSearchMap(actor.SMPos, actor.circleSize, UNMARKED);
 		for (const other of nearby) {
 			if (other !== actor && other.blocksSearchMap()) blockSearchMapFor(tileProps, other);
 		}
@@ -625,27 +625,18 @@ export function clearSearchMapFor(
 	}
 
 	const actorPos = gameOrActorPos;
-	const snapshot = actors.some((entry) => typeof entry?.blocksSearchMap === "boolean");
 	const radius = MAX_CIRCLESIZE * 3 * SEARCHMAP_TILE_WIDTH;
 	const radiusSquared = radius * radius;
-	tileProps.paintSearchMap(actorSMPos, UNMARKED, actorCircleSize);
+	tileProps.paintSearchMap(actorSMPos, actorCircleSize, UNMARKED);
 	for (const other of actors) {
-		if (snapshot) {
-			if (
-				!other.blocksSearchMap ||
-				other.identity === actorOrIdentity ||
-				squaredDistance(other.pos, actorPos) > radiusSquared
-			) {
-				continue;
-			}
-			tileProps.paintSearchMap(other.smPos, other.isPC ? PC : NPC, other.circleSize);
-		} else if (
-			other !== actorOrIdentity &&
-			other.blocksSearchMap() &&
-			squaredDistance(other.Pos, actorPos) <= radiusSquared
+		if (
+			!other.blocksSearchMap ||
+			other.identity === actorOrIdentity ||
+			squaredDistance(other.pos, actorPos) > radiusSquared
 		) {
-			blockSearchMapFor(tileProps, other);
+			continue;
 		}
+		tileProps.paintSearchMap(other.smPos, other.circleSize, other.isPC ? PC : NPC);
 	}
 }
 

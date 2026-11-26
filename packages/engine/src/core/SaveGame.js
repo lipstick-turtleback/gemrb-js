@@ -11,11 +11,9 @@
 // (round 406, wave 8 — partial). A save-game slot: its directory, name,
 // prefix, portrait count and save id, plus the formatted modification date.
 //
-// Stage: the data fields, inline getters and constructor are ported. The
-// resource accessors (GetPortrait/GetPreview/GetGame/GetWmap/GetSave) live in
-// SaveGameIterator.cpp and need the ResourceManager/filesystem — stage 2.
+// Stage: the data fields, inline getters, constructor and lazy resource accessors are ported.
 //
-// Deviations: the portrait-bmp modification time + date formatting and the
+// Deviations: the preview-bmp modification time + date formatting and the
 // ResourceManager source registration are injected via services (the host
 // owns the filesystem). Name is already a JS string (StringFromUtf8 collapse).
 
@@ -36,7 +34,7 @@ export class SaveGame {
 		this.Name = name; // SaveGameIterator.cpp:128 (StringFromUtf8)
 		this.GameDate = ""; // SaveGame.h:66 (mutable, lazy)
 		this.manager = services.manager ?? null; // SaveGame.h:70
-		// SaveGameIterator.cpp:119–126 — date from the portrait bmp mtime.
+		// SaveGameIterator.cpp:119–126 — date from the preview bmp mtime.
 		this.Date = services.getSaveDate?.(path, prefix) ?? "n/a";
 		// SaveGameIterator.cpp:127 — manager.AddSource(Path, name, DIRECTORY).
 		this.manager?.addSource?.(path, name);

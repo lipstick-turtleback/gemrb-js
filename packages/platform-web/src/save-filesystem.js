@@ -107,13 +107,13 @@ export class SaveFilesystem {
 		}
 		const files = new Map(
 			await Promise.all(
-				manifest.files.map(async ({ path, id }) => {
+				manifest.files.map(async ({ path, id, mtime }) => {
 					const key = lower(path);
 					const current = this.overlay.files.get(key);
 					if (current?.id === id) return [key, current];
 					const handle = await this.directory.getFileHandle(id);
 					const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-					return [key, { path, id, bytes }];
+					return [key, { path, id, bytes, mtime: mtime ?? null }];
 				}),
 			),
 		);
@@ -237,7 +237,7 @@ export class SaveFilesystem {
 			}
 			const manifest = {
 				revision: draft.revision,
-				files: [...draft.files.values()].map(({ path, id }) => ({ path, id })),
+				files: [...draft.files.values()].map(({ path, id, mtime }) => ({ path, id, mtime })),
 				dirs: [...draft.dirs.values()],
 				deleted: [...draft.deleted],
 			};
@@ -335,6 +335,14 @@ export class SaveFilesystem {
 		return [...names.values()];
 	}
 
+	modificationTimeSync(path) {
+		const key = lower(path);
+		const file = this.#view().files.get(key);
+		if (file) return file.mtime ?? null;
+		if (!this.#baseVisible(key) || this.isDirectorySync(path)) return null;
+		return this.base.modificationTimeSync?.(path) ?? null;
+	}
+
 	async open(path) {
 		await this.prepareSync();
 		if (!this.#view().files.has(lower(path)) && this.#baseVisible(path) && this.base.open)
@@ -378,6 +386,7 @@ export class SaveFilesystem {
 		this.draft.files.set(key, {
 			path: existing?.path ?? normalize(path),
 			bytes: new Uint8Array(bytes),
+			mtime: Date.now(),
 		});
 		return true;
 	}
@@ -486,7 +495,11 @@ export class SaveFilesystem {
 				}
 				const original = this.base.openSync(child);
 				try {
-					movedFiles.set(key, { path: next, bytes: original.readSync(0, original.size) });
+					movedFiles.set(key, {
+						path: next,
+						bytes: original.readSync(0, original.size),
+						mtime: this.base.modificationTimeSync?.(child) ?? null,
+					});
 				} finally {
 					original.close();
 				}

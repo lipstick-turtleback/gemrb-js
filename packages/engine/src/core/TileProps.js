@@ -25,7 +25,7 @@ export const TileProperty = Object.freeze({
 	ELEVATION: 2,
 	LIGHTING: 3,
 });
-const { ACTOR, IMPASSABLE, PASSABLE, PC, TRAVEL, UNMARKED, NPC } = PATH_MAP_FLAGS;
+const { ACTOR, IMPASSABLE, PASSABLE, TRAVEL } = PATH_MAP_FLAGS;
 
 const SEARCH_MAP_MASK = 0xff000000;
 const MATERIAL_MAP_MASK = 0x00ff0000;
@@ -36,7 +36,7 @@ const MATERIAL_MAP_SHIFT = 16;
 const HEIGHT_MAP_SHIFT = 8;
 const LIGHT_MAP_SHIFT = 0;
 
-/** PixelFormat (TileProps.cpp:20–25) — unverified, mechanically translated. */
+/** PixelFormat (TileProps.cpp:20–25) — verified, unit-tested. */
 function makePixelFormat() {
 	const format = new PixelFormat(4);
 	format.Rshift = SEARCH_MAP_SHIFT;
@@ -66,7 +66,7 @@ export function* circleSpans(point, radius) {
 }
 
 export class TileProps {
-	/** TileProps (TileProps.cpp:20–35) — unverified, mechanically translated. */
+	/** TileProps (TileProps.cpp:20–35) — verified, unit-tested. */
 	constructor(props) {
 		this.propPtr = null; // TileProps.h:48
 		this.size = new Size(); // TileProps.h:49
@@ -84,7 +84,7 @@ export class TileProps {
 		Log(LogLevel.WARNING, "TileProps", "Invalid TileProps source: {}", props);
 	}
 
-	/** PixelFormat (TileProps.cpp:20–25) — unverified, mechanically translated. */
+	/** PixelFormat (TileProps.cpp:20–25) — verified, unit-tested. */
 	static pixelFormat = makePixelFormat();
 	static searchMapMask = SEARCH_MAP_MASK;
 	static materialMapMask = MATERIAL_MAP_MASK;
@@ -226,7 +226,7 @@ export class TileProps {
 		this._palette = value;
 	}
 
-	/** GetPropPtr (TileProps.h:89–91) — unverified, mechanically translated. */
+	/** GetPropPtr (TileProps.h:89–91) — verified, unit-tested. */
 	getPropPtr() {
 		return this.propPtr;
 	}
@@ -267,7 +267,7 @@ export class TileProps {
 		}
 	}
 
-	/** QueryMaterial (TileProps.cpp:97–100) — unverified, mechanically translated. */
+	/** QueryMaterial (TileProps.cpp:97–100) — verified, unit-tested. */
 	queryMaterial(point) {
 		return this.queryTileProp(point, TileProperty.MATERIAL);
 	}
@@ -321,24 +321,13 @@ export class TileProps {
 		return (this.propPtr[point.y * this.size.w + point.x] & SEARCH_MAP_MASK) >>> SEARCH_MAP_SHIFT;
 	}
 
-	/**
-	 * PaintSearchMap (TileProps.cpp:124–175) — unverified, mechanically translated.
-	 * JS keeps the existing `(point, value, blockSize)` caller order and also accepts the
-	 * upstream `(point, blockSize, value)` order when the actor-mark argument disambiguates it.
-	 */
-	paintSearchMap(point, value, blockSize) {
-		if (blockSize === undefined) {
-			this.setTileProp(point, TileProperty.SEARCH_MAP, value);
+	/** PaintSearchMap overloads (TileProps.cpp:124–175) — verified, unit-tested. */
+	paintSearchMap(point, blockSize, value) {
+		if (value === undefined) {
+			this.setTileProp(point, TileProperty.SEARCH_MAP, blockSize);
 			return;
 		}
-		let marks = value;
-		let blocksize = blockSize;
-		const actorMarks = [UNMARKED, PC, NPC];
-		if (!actorMarks.includes(value) && actorMarks.includes(blockSize)) {
-			blocksize = value;
-			marks = blockSize;
-		}
-		const radius = Math.min(MAX_CIRCLESIZE, Math.max(1, blocksize & 0xffff)) - 1;
+		const radius = Math.min(MAX_CIRCLESIZE, Math.max(1, blockSize & 0xffff)) - 1;
 		const { w, h } = this.size;
 		for (const { y, start, end } of circleSpans(point, radius)) {
 			if (y < 0 || y >= h) continue;
@@ -346,21 +335,21 @@ export class TileProps {
 				const pos = new Point(x, y);
 				const flags = this.querySearchMap(pos);
 				if (flags & (PASSABLE | TRAVEL)) {
-					this.setTileProp(pos, TileProperty.SEARCH_MAP, (flags & ~ACTOR) | marks);
+					this.setTileProp(pos, TileProperty.SEARCH_MAP, (flags & ~ACTOR) | value);
 				}
 			}
 		}
 	}
 }
 
-/** OwningTileProps (TileProps.h:129–157) — unverified, mechanically translated. */
+/** OwningTileProps (TileProps.h:129–157) — verified, unit-tested. */
 export class OwningTileProps extends TileProps {
 	constructor() {
 		super();
 		this.ownedProps = new Uint32Array(0); // TileProps.h:147
 	}
 
-	/** CopyFrom (TileProps.cpp:177–180) — unverified, mechanically translated. */
+	/** CopyFrom (TileProps.cpp:177–180) — verified, unit-tested. */
 	static copyFrom(tileProps) {
 		const owned = new OwningTileProps();
 		const area = tileProps.size.isInvalid() ? 0 : tileProps.size.area();
@@ -377,7 +366,7 @@ export class OwningTileProps extends TileProps {
 		return owned;
 	}
 
-	/** MakeEmpty (TileProps.cpp:182–185) — unverified, mechanically translated. */
+	/** MakeEmpty (TileProps.cpp:182–185) — verified, unit-tested. */
 	static makeEmpty(size) {
 		const owned = new OwningTileProps();
 		const valid = !size.isInvalid();
@@ -389,7 +378,7 @@ export class OwningTileProps extends TileProps {
 		return owned;
 	}
 
-	/** RebindPropPtr (TileProps.h:153–155) — unverified, mechanically translated. */
+	/** RebindPropPtr (TileProps.h:153–155) — verified, unit-tested. */
 	#rebindPropPtr() {
 		this.propPtr = this.ownedProps.length ? this.ownedProps : null;
 	}

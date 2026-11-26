@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CachedFilesystem, cacheKey, ImportedFilesystem } from "../src/cache-filesystem.js";
+import {
+	CachedFilesystem,
+	cacheKey,
+	IMPORT_MANIFEST,
+	ImportedFilesystem,
+} from "../src/cache-filesystem.js";
 import { installBlobXhr, mockBlob } from "./helpers-blob-xhr.js";
 
 /** Minimal in-memory OPFS: directories, files, writable streams, move, removeEntry. */
@@ -42,8 +47,11 @@ function fakeFile(parent, name) {
 	const f = {
 		kind: "file",
 		bytes: new Uint8Array(0),
+		lastModified: 0,
 		async getFile() {
-			return mockBlob(f.bytes);
+			const file = mockBlob(f.bytes);
+			file.lastModified = f.lastModified;
+			return file;
 		},
 		async createWritable() {
 			const chunks = [];
@@ -96,7 +104,10 @@ function innerFs(files) {
 test("miss reads the inner fs and fills the cache; the next open never touches the inner fs", async () => {
 	const root = fakeDir();
 	const inner = innerFs({ "data/a.bif": Uint8Array.from([1, 2, 3, 4, 5]) });
+	const mtime = new Date("2025-01-01T12:34:56.000Z").getTime();
+	inner.modificationTimeSync = (path) => (path.toLowerCase() === "data/a.bif" ? mtime : null);
 	const fs = new CachedFilesystem(inner, { namespace: "http://x/game", root: async () => root });
+	assert.equal(fs.modificationTimeSync("DATA/A.BIF"), mtime);
 
 	const first = await fs.open("data/A.bif");
 	assert.deepEqual([...(await first.read(1, 3))], [2, 3, 4]);
@@ -233,6 +244,12 @@ test("importAll copies the whole install once; ImportedFilesystem then boots fro
 		};
 		inner.listSync = children;
 		inner.isDirectorySync = (rel) => !(rel in tree) && children(rel).length > 0;
+		const sourceMtimes = {
+			"Chitin.key": new Date("2025-01-01T12:34:56.000Z").getTime(),
+			"data/Areas.bif": new Date("2024-02-03T04:05:06.000Z").getTime(),
+			"override/Helm.bam": new Date("2023-03-04T05:06:07.000Z").getTime(),
+		};
+		inner.modificationTimeSync = (rel) => sourceMtimes[rel] ?? null;
 		inner.openSync = (rel) => ({
 			name: rel,
 			size: tree[rel].length,
@@ -260,6 +277,9 @@ test("importAll copies the whole install once; ImportedFilesystem then boots fro
 		const offline = new ImportedFilesystem("folder:BG2", { root: async () => root });
 		await offline.prepareSync();
 		assert.equal(offline.existsSync("CHITIN.KEY"), true);
+		assert.equal(offline.modificationTimeSync("CHITIN.KEY"), sourceMtimes["Chitin.key"]);
+		assert.equal(offline.modificationTimeSync("data/areas.bif"), sourceMtimes["data/Areas.bif"]);
+		assert.equal(offline.modificationTimeSync("movies/intro.mve"), null);
 		assert.equal(offline.isDirectorySync("DATA"), true);
 		assert.deepEqual(offline.listSync("data"), ["Areas.bif"]);
 		assert.equal(offline.existsSync("movies/intro.mve"), false);
@@ -271,4 +291,31 @@ test("importAll copies the whole install once; ImportedFilesystem then boots fro
 	} finally {
 		restore();
 	}
+});
+
+test("ImportedFilesystem falls back to stored mtimes only when legacy manifests omit them", async () => {
+	const root = fakeDir();
+	const top = await root.getDirectoryHandle("grb-cache", { create: true });
+	const dir = await top.getDirectoryHandle("legacy", { create: true });
+	const entries = [];
+	for (const [path, mtime] of [
+		["data/fallback.bif", undefined],
+		["data/unknown.bif", null],
+	]) {
+		const handle = await dir.getFileHandle(cacheKey(path), { create: true });
+		handle.lastModified = 123456789;
+		const writer = await handle.createWritable();
+		await writer.write(Uint8Array.from([1, 2, 3]));
+		await writer.close();
+		entries.push({ path, dir: false, size: 3, ...(mtime === undefined ? {} : { mtime }) });
+	}
+	const manifest = await dir.getFileHandle(IMPORT_MANIFEST, { create: true });
+	const writer = await manifest.createWritable();
+	await writer.write(new TextEncoder().encode(JSON.stringify({ entries })));
+	await writer.close();
+
+	const offline = new ImportedFilesystem("legacy", { root: async () => root });
+	await offline.prepareSync();
+	assert.equal(offline.modificationTimeSync("data/fallback.bif"), 123456789);
+	assert.equal(offline.modificationTimeSync("data/unknown.bif"), null);
 });

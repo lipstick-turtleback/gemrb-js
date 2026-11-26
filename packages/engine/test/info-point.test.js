@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ScriptableType } from "../src/core/Core.js";
 import {
 	_TRAP_USEPOINT,
 	_TRAVEL_NONPC,
@@ -19,6 +20,7 @@ import {
 	GFFlags,
 	IE,
 	IF,
+	InfoPoint,
 	MovementState,
 	Point,
 	Region,
@@ -355,6 +357,73 @@ test("a destinationless travel region emits entered and immediately runs its fir
 	assert.equal(travel.triggers.at(-1).triggerID, TRIGGER.entered);
 	assert.equal(travel.triggers.at(-1).param1, actor.getGlobalID());
 	assert.deepEqual(trace, [["script", 1], ["actions"]]);
+});
+
+test("region lock entry points are intentional no-ops and never inspect the actor (InfoPoint.h:32–33)", () => {
+	const info = new InfoPoint();
+	const actor = new Proxy(
+		{},
+		{
+			get() {
+				assert.fail("a region lock operation must not inspect its actor");
+			},
+		},
+	);
+	info.Flags = TRAP.RESET;
+	const triggers = [...info.triggers];
+	assert.equal(info.tryBashLock(actor), undefined);
+	assert.equal(info.tryPickLock(actor), undefined);
+	assert.equal(info.Flags, TRAP.RESET);
+	assert.deepEqual(info.triggers, triggers);
+});
+
+test("InfoPoint.dump formats Points and every type-specific branch like GemRB (InfoPoint.cpp:213–256)", () => {
+	const map = area({
+		hasFeature: (flag) => flag === GFFlags.USEPOINT_400,
+		getString: (id) => `strref ${id}`,
+	});
+	const tiles = map.getTileMap();
+	const common = {
+		type: 1,
+		keyResRef: "regionkey",
+		talkPos: { x: 12, y: 13 },
+		usePoint: { x: 14, y: 15 },
+		infoLaunchPoint: { x: 16, y: 17 },
+	};
+	const info = tiles.addInfoPoint(raw({ ...common, dialog: 99 }), map);
+	info.InternalFlags &= ~IF.ACTIVE;
+	assert.match(
+		info.dump(),
+		/^Debugdump of InfoPoint Region region:\nRegion Global ID: \d+\nPosition: \(110, 110\)\nTalkPos: \(12, 13\)\nUsePoint: \(14, 15\) {2}\(on: No\)\nTrapLaunch: \(16, 17\)\nInfoString: strref 123\nScript: NONE, Key: regionkey, Dialog: 99\nDeactivated: No\nActive: No\n$/,
+	);
+
+	info.Type = ScriptableType.ST_PROXIMITY;
+	info.Trapped = 1;
+	info.TrapDetected = 1;
+	info.TrapDetectionDiff = 20;
+	info.TrapRemovalDiff = 30;
+	info.Flags = TRAP.DEACTIVATED | _TRAP_USEPOINT;
+	info.InternalFlags |= IF.ACTIVE;
+	const trap = info.dump();
+	assert.match(trap, /^Debugdump of Trap Region region:\n/);
+	assert.match(trap, /UsePoint: \(14, 15\) {2}\(on: Yes\)\n/);
+	assert.match(trap, /TrapDetected: 1, Trapped: Yes\n/);
+	assert.match(trap, /Trap detection: 20%, Trap removal: 30%\n/);
+	assert.match(trap, /Deactivated: Yes\nActive: Yes\n$/);
+
+	info.Type = ScriptableType.ST_TRAVEL;
+	info.Destination = "ar1234";
+	info.EntranceName = "gate";
+	info.Scripts[0] = { getName: () => "TravelScript" };
+	const travel = info.dump();
+	assert.match(travel, /^Debugdump of Travel Region region:\n/);
+	assert.match(
+		travel,
+		/Destination Area: ar1234 Entrance: gate\nScript: TravelScript, Key: regionkey, Dialog: 99\n/,
+	);
+
+	info.Type = 99;
+	assert.match(info.dump(), /^Debugdump of Unsupported Region region:\n/);
 });
 
 test("mounts the original BG2 demo ARE regions as direct engine scriptables", {

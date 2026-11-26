@@ -396,8 +396,10 @@ test("dump: DEBUG state lines (:365–385)", () => {
 	const out = door.dump();
 	assert.match(out, /Debugdump of Door door01/);
 	assert.match(out, /Door Global ID: 3/);
+	assert.match(out, /Position: \(40, 50\)/);
 	assert.match(out, /Door Open: Yes/);
 	assert.match(out, /Door Locked: Yes\tDifficulty: 9/);
+	assert.match(out, /Door Trapped: Yes\tDifficulty: 12/);
 	assert.match(out, /Trap Permanent: No Detectable: No/);
 	assert.match(out, /Secret door: Yes \(Found: Yes\)/);
 	assert.match(out, /Script: NONE, Key \(KEY01\) removed: Yes, Dialog: DLG01/);

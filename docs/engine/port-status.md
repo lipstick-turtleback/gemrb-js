@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **93.4%** (123,580 / 132,286 must-port LOC).
-- **Remaining structural work:** **8,706 LOC** across 57 partial files.
+- **Realistic structural coverage:** **93.5%** (123,703 / 132,286 must-port LOC).
+- **Remaining structural work:** **8,583 LOC** across 55 partial files.
 - **Pending work queue:** 18 items (1 P0 · 6 P1 · 6 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -22,8 +22,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 329 (132,286 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 272 files · 59,186 LOC · **44.7%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 57 files · 73,100 LOC · 55.3%                         |
+| Faithful counterparts done (ported + verified)                | 274 files · 59,729 LOC · **45.2%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 55 files · 72,557 LOC · 54.8%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 75 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 88 files — reasons in the ledger                      |
@@ -40,8 +40,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 123,580 | **93.4%**      |
-| Remaining (realistic)                                        | 8,706   | 6.6%           |
+| **Realistic done** (full files + assessed partial slices)    | 123,703 | **93.5%**      |
+| Remaining (realistic)                                        | 8,583   | 6.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -65,19 +65,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 229     | 35.6% |
-| reviewed (code-review proven faithful) | 183     | 28.5% |
-| verified (headless unit test pins it)  | 231     | 35.9% |
-| **total**                              | **643** | 100%  |
+| unchecked (transcribed, never checked) | 189     | 28.5% |
+| reviewed (code-review proven faithful) | 183     | 27.6% |
+| verified (headless unit test pins it)  | 290     | 43.8% |
+| **total**                              | **662** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
-1. **Structural:** engine-wide faithful-port coverage is ~93.4% LOC; the "Remaining
-   (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~93.5% LOC; the "Remaining
+   (realistic)" line above is the ~6.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 643 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **414 (64.4%) are proven** (183 code-review,
-   231 test-pinned); **229 (35.6%) are unverified** and may carry bugs.
+2. **Verification:** the 662 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **473 (71.5%) are proven** (183 code-review,
+   290 test-pinned); **189 (28.5%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -93,29 +93,29 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Video/Video.js                 | 37        | 0        | 0        |
 | core/Interface.js                   | 21        | 0        | 0        |
 | core/GameScript/GSUtils.js          | 3         | 0        | 14       |
+| core/TraversabilityCache.js         | 0         | 0        | 16       |
 | core/GameData.js                    | 9         | 0        | 6        |
 | core/GameScript/DialogLinks.js      | 2         | 0        | 12       |
-| core/Scriptable/Door.js             | 1         | 0        | 11       |
+| core/Scriptable/Door.js             | 0         | 0        | 12       |
+| core/Map.js                         | 0         | 1        | 10       |
 | core/Projectile.js                  | 0         | 0        | 11       |
-| core/System/VFS.js                  | 11        | 0        | 0        |
+| core/System/VFS.js                  | 10        | 0        | 1        |
 | core/GameScript/GameScript.js       | 10        | 0        | 0        |
 | core/Inventory.js                   | 0         | 6        | 4        |
-| core/TileProps.js                   | 10        | 0        | 0        |
+| core/TileProps.js                   | 0         | 0        | 10       |
 | core/GameScript/ScriptLinks.js      | 1         | 0        | 8        |
-| core/Map.js                         | 0         | 1        | 8        |
 | core/PathFinder.js                  | 8         | 0        | 0        |
+| core/Scriptable/Container.js        | 0         | 0        | 8        |
+| core/Scriptable/Highlightable.js    | 0         | 0        | 7        |
 | core/Scriptable/Movable.js          | 0         | 0        | 7        |
 | plugins/TLKImporter/TlkOverride.js  | 7         | 0        | 0        |
-| core/Scriptable/Container.js        | 5         | 0        | 1        |
-| core/Scriptable/Highlightable.js    | 6         | 0        | 0        |
-| core/TileMap.js                     | 6         | 0        | 0        |
+| core/SaveGameIterator.js            | 0         | 0        | 6        |
+| core/TileMap.js                     | 0         | 0        | 6        |
 | core/GameScript/ScriptFlags.js      | 5         | 0        | 0        |
-| core/SaveGameIterator.js            | 5         | 0        | 0        |
 | core/CharAnimations.js              | 0         | 1        | 3        |
 | core/EffectQueue.js                 | 3         | 0        | 0        |
 | core/Game.js                        | 0         | 3        | 0        |
-| core/Scriptable/InfoPoint.js        | 3         | 0        | 0        |
-| core/TraversabilityCache.js         | 3         | 0        | 0        |
+| core/Scriptable/InfoPoint.js        | 0         | 0        | 3        |
 | core/GUI/GameControl.js             | 2         | 0        | 0        |
 | core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
 | core/Scriptable/Scriptable.js       | 0         | 0        | 2        |
@@ -146,7 +146,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 27   | 9       | 0           | 0             | 39.0%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 7    | 2       | 0           | 115           | 1.7%     |
-| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 84   | 7       | 0           | 4             | 34.9%    |
+| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 86   | 5       | 0           | 4             | 36.8%    |
 
 ## Pending work queue (prioritized)
 
@@ -314,15 +314,13 @@ IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r
 
 **Oracle cites:** `Map.cpp:424–646`, `Actor.cpp:5788`, `PathFinderScheduler.cpp:823`
 
-### P3 · Deferred perf optimizations (not behavior gaps)
+### P3 · Deferred PathFinderScheduler worker-thread loop
 
-**Focus:** PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling…
+**Focus:** The live TraversabilityCache incremental diff is complete (r1228). Only the scheduler's dedicated worker-thread loop remains deferred; the single-realm queue preserves request behavior. Port only if profiling demands.
 
-**Source:** [port-manifest.json census notes (r863)](../../port-manifest.json)
+**Source:** [port-manifest.json census notes (r863, r1228)](../../port-manifest.json)
 
-PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling demands.
-
-**Oracle cites:** `PathFinderScheduler.cpp`, `TraversabilityCache.cpp`
+**Oracle cites:** `PathFinderScheduler.cpp`
 
 ### P3 · Re-pin e2e after core parity
 
@@ -344,7 +342,7 @@ PathFinderScheduler worker-thread loop and TraversabilityCache incremental Cache
 
 ## Prioritized remaining work (by remaining LOC)
 
-Top 20 of 57 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
+Top 20 of 55 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
 | #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
 | --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |

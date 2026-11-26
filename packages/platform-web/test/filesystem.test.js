@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { WebFilesystem } from "../src/filesystem.js";
+import { HttpFilesystem } from "../src/http-filesystem.js";
 import { installBlobXhr } from "./helpers-blob-xhr.js";
 
 /**
@@ -10,11 +11,12 @@ import { installBlobXhr } from "./helpers-blob-xhr.js";
  * getDirectoryHandle, getFileHandle, File.slice().arrayBuffer()).
  */
 class MockFile {
-	/** @param {string} name @param {Uint8Array} bytes */
-	constructor(name, bytes) {
+	/** @param {string} name @param {Uint8Array} bytes @param {number} [lastModified] */
+	constructor(name, bytes, lastModified = Date.now()) {
 		this.name = name;
 		this.size = bytes.length;
 		this._bytes = bytes;
+		this.lastModified = lastModified;
 	}
 	slice(start, end) {
 		const bytes = this._bytes.slice(start, Math.min(end, this.size));
@@ -114,7 +116,14 @@ function mockRoot() {
 }
 
 test("resolves paths case-insensitively and reads positionally", async () => {
-	const fs = new WebFilesystem(mockRoot());
+	const root = mockRoot();
+	const fs = new WebFilesystem(root);
+	const mtime = new Date("2025-01-01T12:34:56.000Z").getTime();
+	root.children.get("data").children.get("Areas.BIF")._file.lastModified = mtime;
+	await fs.prepareSync();
+	assert.equal(fs.modificationTimeSync("DATA/areas.BIF"), mtime);
+	assert.equal(fs.modificationTimeSync("data"), null);
+	assert.equal(fs.modificationTimeSync("data/missing.bif"), null);
 	assert.equal(await fs.resolve("DATA/areas.bif"), "data/Areas.BIF");
 	const raf = await fs.open("Data/AREAS.BIF");
 	assert.equal(raf.name, "Areas.BIF");
@@ -141,6 +150,42 @@ test("exists() and list()", async () => {
 	assert.deepEqual(await fs.list("override"), ["Helmit.BAM"]);
 	assert.deepEqual(await fs.list("data"), ["Areas.BIF"]);
 	assert.deepEqual(await fs.list("missing-dir"), []);
+});
+
+test("HttpFilesystem reads modification times from long directory listings", (t) => {
+	const previous = globalThis.XMLHttpRequest;
+	const listings = {
+		"": [
+			{ name: "Chitin.key", dir: false, size: 3, mtimeMs: 1000 },
+			{ name: "data", dir: true, size: 0 },
+		],
+		data: [
+			{ name: "Areas.BIF", dir: false, size: 8, mtimeMs: 2000 },
+			{ name: "NoTime.bin", dir: false, size: 1 },
+		],
+	};
+	globalThis.XMLHttpRequest = class {
+		open(_method, url) {
+			this.url = new URL(url, "http://host");
+		}
+		send() {
+			assert.equal(this.url.pathname, "/game/-/ls");
+			assert.equal(this.url.searchParams.get("long"), "1");
+			this.status = 200;
+			this.responseText = JSON.stringify(
+				listings[this.url.searchParams.get("dir")?.toLowerCase() ?? ""] ?? [],
+			);
+		}
+	};
+	t.after(() => {
+		globalThis.XMLHttpRequest = previous;
+	});
+	const fs = new HttpFilesystem("/game");
+	assert.equal(fs.modificationTimeSync("CHITIN.KEY"), 1000);
+	assert.equal(fs.modificationTimeSync("DATA/areas.bif"), 2000);
+	assert.equal(fs.modificationTimeSync("data/notime.bin"), null);
+	assert.equal(fs.modificationTimeSync("data"), null);
+	assert.equal(fs.modificationTimeSync("missing.bin"), null);
 });
 
 test("reads enforce bounds and reject after close", async () => {

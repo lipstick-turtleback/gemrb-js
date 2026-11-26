@@ -46,12 +46,15 @@ The engine reads game files the way GemRB does: **synchronously, on first use**
 
 `GameFilesystem`: `openSync(path) → RandomAccessFile`, `existsSync(path)`,
 `isDirectorySync(path)`, `listSync(dir)`; optional async `open/exists/list` for host tooling.
+Optional `modificationTimeSync(path) → Date | epoch milliseconds | null` supplies local file
+metadata for save-slot dates (`VFS.cpp:231–283`).
 Optional **write seam** (save games, round 977): `makeDirectorySync`, `writeFileSync(path, bytes)`,
 `unlinkSync`, `removeDirectorySync`, each returning success like mkdir/fopen/unlink/rmdir
-(`VFS.cpp:439–498,637–655`). The engine reaches it only through VFS `makeDirectory`/`delTree`/
-`unlinkFile`/`removeDirectory` and `PosixFile`, which buffers an `OpenNew`/`OpenRW` file and flushes
-it on close. `MemoryFilesystem` and `platform-node/filesystem.js` implement it. The web filesystems
-do not yet, so a browser session cannot write saves.
+(`VFS.cpp:439–498,637–655`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
+only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renameDirectory` and
+`PosixFile`, which buffers an `OpenNew`/`OpenRW` file and flushes it on close.
+`MemoryFilesystem` and `platform-node/filesystem.js` implement it directly;
+`platform-web/save-filesystem.js` provides the browser's persistent save overlay.
 `RandomAccessFile`: `name`, `size`, `readSync(offset, length) → Uint8Array`, `close()`.
 Case-insensitive resolution like GemRB `ResolveFilePath`. Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
@@ -69,7 +72,8 @@ All synchronous web reads go through one page-wide in-memory block cache of the 
 open, since KEYImporter reopens a BIF for every resource as upstream does). A small file is read whole
 once; a BIF block by block as its resources are needed. EE boot: 5804 engine reads → 84 fetches (76 MB).
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
-`music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes); `ImportedFilesystem`
+`music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes, source mtimes);
+`ImportedFilesystem`
 then serves a later session from OPFS alone — no folder, no network (host: "Copy game into browser"
 → "Play from browser copy"). The browser storage quota is the limit; files that do not fit are
 reported as skipped and left out of the manifest.

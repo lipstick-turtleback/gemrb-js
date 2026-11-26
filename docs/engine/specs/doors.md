@@ -557,8 +557,8 @@ default color, **no** broken flag (Container.cpp:142–145). JS r1223 bug fix:
 both files passed string names — real DisplayMessage path silently resolved
 nothing (rule-12 class).
 
-**dump (Door.cpp:365–385)** — DEBUG log: id/pos/open/locked+difficulty/trapped+
-diff/permanent+detectable (only when trapped)/secret+found/script(NONE)/key+
-removed/dialog.
+**dump (Door.cpp:365–385)** — DEBUG log: id/position `(x, y)`
+(`Region.h:259–262`)/open/locked+difficulty/trapped+diff/permanent+detectable
+(only when trapped)/secret+found/script(NONE)/key+removed/dialog.
 
 Pinned in `packages/engine/test/door-verify.test.js` (10 tests).

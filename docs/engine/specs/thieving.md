@@ -19,7 +19,7 @@ FT_SELECTION=16 FT_MISC=32 FT_CASTING=64 FT_ANY=0xffff`. Mirrored as
 `Game.feedbackLevel` + `Game.hasFeedback()`; **documented deviation**: the
 web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
-## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–213`)
+## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–210`)
 
 Select a single thief or bard and press Thieving on their action bar.
 The browser tooltip shows the F-key for that slot and the button stays
@@ -39,14 +39,16 @@ thief keeps the mode available (`GameControl.cpp:1334–1336,2352–2358,2580–
   (or the container's `openFailureText` custom string) `FT_ANY`.
 - BG2: `stat = GetStat(IE_LOCKPICKING)`.
 - Fail iff `stat < difficulty` (success on equal): `LockpickFailed`
-  (`XPCHANGE`, `FT_ANY`), sound `DS_PICKFAIL`,
-  `TRIGGER_PICK_LOCKFAILED (0x60)`.
-- Success: `LockpickDone` (`XPCHANGE`, `FT_ANY`), sound `DS_PICKLOCK`,
-  `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`, XP
-  `GetXPBonus(SX_PICKLOCK, level)` → `ShareXP(xp, party, SX_DIVIDE)`,
-  `SetContainerLocked(false)` (`Container.cpp:83–88`, clears `CONT_LOCKED`).
+  (`XPCHANGE`, `FT_ANY`), then `TRIGGER_PICK_LOCKFAILED (0x60)`, then sound
+  `DS_PICKFAIL` (`Highlightable.cpp:193–198`).
+- Success, in upstream order: `ResetTargetMode()`, `LockpickDone` (default
+  LIGHTGREY, `FT_ANY`), sound `DS_PICKLOCK`, `TRIGGER_UNLOCKED (0x57)`,
+  `ImmediateEvent()`, then XP `GetXPBonus(XP_LOCKPICK, level)` →
+  `ShareXP(xp, party, SX_DIVIDE)` (`Highlightable.cpp:200–209`).
+  `Container::TryPickLock` finally clears `CONT_LOCKED`
+  (`Container.cpp:133–138`).
 
-## Bashing — `Container::TryBashLock` (`Container.cpp:140–145`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–167`)
+## Bashing — `Container::TryBashLock` (`Container.cpp:140–146`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–169`)
 
 - `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
   `strmod[col*19 + clamp(str,0,max)]` + (`str == 18 ? strmodex[col*101 + clamp(ex,0,100)] : 0`);
@@ -59,25 +61,29 @@ thief keeps the mode available (`GameControl.cpp:1334–1336,2352–2358,2580–
 - `roll = LuckyRoll(1, 10, bonus, 0)`; fail iff `roll < lockDifficulty ||
 lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
   18/00 max roll = 20+25+10 = 55 → difficulty 56+ is bash-proof for humans.
-- Success: `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`,
-  `ContBashDone` (`XPCHANGE`); `SetContainerLocked(false)` via caller.
+- Success: `TRIGGER_UNLOCKED (0x57)`, `ImmediateEvent()`, then
+  `ResetTargetMode()` (`Highlightable.cpp:165–167`). The container caller then
+  displays `ContBashDone` (default LIGHTGREY) and clears `CONT_LOCKED`
+  (`Container.cpp:142–145`).
 - `Actor::LuckyRoll` (`Actor.cpp:10866–10917`, `Actor.h:45–47`
   `LR_CRITICAL=1 LR_DAMAGELUCK=2 LR_NEGATIVE=4`): dice clamped to ≥1,
   `dice<1||size<1 → max(1, add+luck)`; counts all-misses→1, all-hits→
   `size*dice`, `LR_CRITICAL && result+add >= size*dice → size*dice-1`;
   luck added per-die only with `LR_DAMAGELUCK`, else as `add`.
 
-## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–239`)
+## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–238`)
 
 - Bail unless `CanDetectTrap() && !TrapDetected && Scripts[0]`.
   `CanDetectTrap` is **virtual** (base `Highlightable.h:21`: `return true`) —
   the overrides carry the law; see the section below.
-- `skill = GetStat(IE_TRAPS)`; `skill >= 100 && skill != 256 → 100`
-  (256 = no-skill sentinel). `skill < 1` bail.
-- `half = skill/2; check = half + Roll(1, half, 0)`; success iff **strict**
-  `check > TrapDetectionDifficulty` → `SetTrapDetected(1)`
-  (`Highlightable.cpp:259–266`), `TRIGGER_TRAP_DETECTED (0x54)`, sound
-  `DS_FOUNDSECRET`, autopause, `TrapFound` (`WHITE`, `FT_ANY`).
+- The caller supplies the modified trap-detection skill;
+  `skill >= 100 && skill != 256 → 100` (256 = no-skill sentinel). There is no
+  additional low-skill bail in `DetectTrap`.
+- BG2: `half = skill/2; check = half + Roll(1, half, 0)`; success iff **strict**
+  `check > TrapDetectionDifficulty`. `SetTrapDetected(1)` plays
+  `DS_FOUNDSECRET` and autopauses first (`Highlightable.cpp:259–267`), then
+  `TRIGGER_TRAP_DETECTED (0x54)` is queued, then `TrapFound` is displayed
+  (`WHITE`, `FT_ANY`; :233–237).
 
 ## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`thieving.js`, `doors.js`)
 
@@ -142,25 +148,57 @@ the modal subsystem is backlog (doors.md §10). The gameplay loop upstream
 is therefore: FindTraps = "enter search mode" cursor state; the sim model
 holds no per-tick detector behind it.
 
-## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–316`)
+## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–317`)
 
 - Bail (silent) unless `Trapped && TrapDetected`.
 - BG2: `roll = Roll(1, skill/2, 0); skill /= 2;` success iff **strict**
   `skill + roll > TrapRemovalDifficulty`.
 - Success: `TRIGGER_TRAP_DISARMED (0x56)`, `Trapped = 0`, `DisarmDone`
-  (`XPCHANGE`), XP `SX_DISARM` shared, `ResetTargetMode()`, sound
+  (default LIGHTGREY), XP `XP_DISARM` shared, `ResetTargetMode()`, sound
   `DS_DISARMED`.
-- **Fail: `TRIGGER_DISARM_FAILED (0x5f)`, `DisarmFail` (`XPCHANGE`) and the
-  triggers of `TriggerTrap(skill, actorID)` are appended (`:318`) — failing
-  a disarm springs the trap on you.**
+- **Fail: `TRIGGER_DISARM_FAILED (0x5f)`, `DisarmFail` (default LIGHTGREY) and
+  the triggers of `TriggerTrap(skill, actorID)` are appended — failing a
+  disarm springs the trap on you.**
+- 3ED: `skill = GetSkill(IE_TRAPS)`, `roll = Roll(1,20,0)`, INT bonus is added,
+  and `trapDC = TrapRemovalDiff/7 + 10`; a zero trained skill forces DC 100.
+  The `ROLL6` message is emitted **inside each outcome branch**, after its
+  trigger (and after `Trapped=0` on success), before `DisarmDone`/`DisarmFail`
+  (`Highlightable.cpp:292–315`).
 
 ## Triggering — `Highlightable::TriggerTrap` (`Highlightable.cpp:53–79`)
 
 - Requires `Trapped` and either script slot zero or a validated enter WAV.
-- `TrapResets()` (`flags & CONT_RESETS`, `Container.h:44`) →
+- `TrapResets()` (`flags & CONT_RESET`, `Container.h:44`) →
   `TRIGGER_RESET (0x55)`. Otherwise clear `Trapped`, except for the
   classic `muck` lava trap. Third-edition rules clear it for `muck` too.
 - Always: `TRIGGER_ENTERED (0x4c)` + `TRIGGER_TRAP_TRIGGERED (0x87)`.
+
+## 3ED branches and engine verification corrections (2026-11-26)
+
+- **Bashing:** the C++ local `roll` is `unsigned int`
+  (`Highlightable.cpp:138`). Both assignments (:143, :149) therefore convert to
+  uint32; the JS port uses `>>> 0` rather than preserving a negative signed
+  total. Under 3ED, `roll = Roll(1,20,0) + STR ability bonus`,
+  `adjLockDiff = lockDifficulty/6 + 9`, and `ROLL1` reports the unsigned roll.
+  A negative pre-conversion total wraps to a large positive value and succeeds
+  against an ordinary positive DC; difficulty 100 still always fails.
+- **Lockpicking:** 3ED uses `GetSkill(IE_LOCKPICKING)` as the trained-skill gate,
+  scales the legacy stat by 7, subtracts the DEX bonus for `ROLL11`, and forces
+  failure when the trained skill is zero (`Highlightable.cpp:182–192`).
+- **Detection:** 3ED reports `ROLL13` with the INT bonus, divides the displayed
+  trap difficulty by 5, but compares `skill * 7` against the full
+  `TrapDetectionDiff` (`Highlightable.cpp:225–233`).
+- **Feedback identity:** `DisplayMsgAtLocation` takes positional `HCStrings`
+  indices, not symbolic names: `LockpickDone=71`, `LockpickFailed=72`,
+  `DisarmDone=86`, `DisarmFail=87`, `TrapFound=189`
+  (`includes/strrefs.h`; `DisplayMessage.cpp:112–118`). The live port had passed
+  names for five Highlightable messages, which resolved to nothing through the
+  canonical `DisplayMessage`; those calls now pass the numeric constants.
+- **Ordering:** detection runs sound/autopause inside `SetTrapDetected` before
+  the detected trigger; pick success resets target mode before its message;
+  disarm queues its outcome trigger before branch-local 3ED roll feedback.
+  These orders are pinned with the real `DisplayMessage` resolver in
+  `batch63-highlightable.test.js`.
 
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
@@ -191,16 +229,18 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
 ## Opening — `UseContainer` tail (`GameScript/Actions.cpp:5820–5862`)
 
 - Reach precondition (`PersonalDistance`, `GSUtils.cpp:65` / caller
-  `MoveNearerTo`), then `Container::TryUnlock(actor, false)`
-  (`Container.cpp:168–172`): **not locked → true**; locked →
-  `Highlightable::TryUnlock` (`Highlightable.cpp:81–110`).
-- `Highlightable::TryUnlock`: empty `KeyResRef` → false; BG2 loop over
-  party members' inventories (`HasItemCore`); **BG2 calls it with
-  `removeKey = false` → the key is never consumed**, and no path clears
-  `CONT_LOCKED` — a key-unlocked container stays locked to bashes/picks
-  (law, not bug). No holder → `false` → caller shows `ContLocked`
-  (`FT_MISC`) and aborts. Containers and doors share the live-inventory
-  lookup, including case-insensitive resrefs and the party-member rule.
+  `MoveNearerTo`), then `Container::TryUnlock(actor)`
+  (`Container.cpp:168–173`): **not locked → true**; locked →
+  `Highlightable::TryUnlock(actor, false)` (`Highlightable.cpp:81–132`).
+- `Highlightable::TryUnlock`: empty `KeyResRef` → false; a party actor searches
+  every party member's inventory (`HasItemCore`), while a non-party actor checks
+  only their own. **Container calls it with `removeKey = false` → the key is
+  never consumed**, and no path clears `CONT_LOCKED` — a key-unlocked container
+  stays locked to bashes/picks (law, not bug). No holder → `false` → caller
+  shows `ContLocked` (`FT_MISC`) and aborts. Containers and doors share the
+  live-inventory lookup, including case-insensitive resrefs and the
+  party-member rule. The general `removeKey=true` path checks bags when the
+  direct inventory removal returns `-1` (`Highlightable.cpp:110–127`).
 - Unlocked: `Trapped ? TRIGGER_OPENED (0x52) : TRIGGER_HARMLESS_OPENED
 (0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
   `SetCurrentContainer` (trade window).

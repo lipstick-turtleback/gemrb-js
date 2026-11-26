@@ -387,6 +387,23 @@ world-map rejection at debug level (rule 12). `IsQuickSaveSlot` supplies the
 case-insensitive slot-name/age match used by quicksave pruning
 (`SaveGameIterator.cpp:197–209`).
 
+`BuildSaveGame` counts every directory entry whose name begins with `PORTRT`,
+case-insensitively (`SaveGameIterator.cpp:319–340`). Slot folders are parsed by
+`sscanf("%d - %[^\n\\/]")`, not by requiring the nine-digit writer format: the
+number permits surrounding whitespace and a sign, the scanset stops at a
+newline, backslash or slash and ignores the remaining suffix, and the displayed
+name is truncated to the 254 bytes that fit `char savegameName[255]`
+(`SaveGameIterator.h:16`; `SaveGameIterator.cpp:222–239,326–328`).
+
+The listed save date comes from the **preview BMP**, not a portrait or the GAM:
+`PathJoinExt(Path, Prefix, "bmp")` → `FileModificationTime` → fmt
+`"{:%a %Od %b %T %EY}"` (`SaveGameIterator.cpp:113–129`). In fmt's default
+classic locale this is an English abbreviated weekday and month, a zero-padded
+day and time, and a full year padded to at least four digits, for example
+`Wed 01 Jan 12:34:56 2025`. A missing modification time produces `n/a`.
+`VFS.fileModificationTime` converts the host's `Date`, epoch milliseconds or
+`null` into local `tm` fields (`VFS.cpp:231–283`).
+
 The browser's **Save game** button opens the mounted installation's GUISAVE
 window. It shows four rows, including a trailing empty slot. The date combines
 the live chapter title and saved game time. A name confirmation opens with
@@ -417,6 +434,15 @@ BG2 or the archived WMP in BG2:EE. After all new files have been written, the
 browser commits their manifest together. A failed write preserves the previous
 manifest and the base installation. The next session indexes the published
 slots before listing or loading them.
+
+Save metadata follows the same persistence boundaries as bytes. Overlay writes
+stamp `Date.now()`, the save manifest carries each file's mtime, and moving a
+slot preserves it. Moving an installation file into the overlay preserves the
+source mtime. Whole-install imports likewise record source mtimes in
+`__tree.json`, so offline slots retain the installation's preview date instead
+of the OPFS copy time. Older manifests without mtimes fall back to the stored
+file's `lastModified`; an explicit missing source mtime stays `null`, so save
+files without metadata list as `n/a`.
 
 Both slot windows refresh the manifest on open. When a selected save is
 overwritten or deleted, the browser commits against that revision and

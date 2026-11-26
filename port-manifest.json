@@ -472,8 +472,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel + GetContainerByGlobalID/GetDoorByGlobalID + GetCursor/AddMapNote/RemoveMapNote + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648). GetContainerByGlobalID/GetDoorByGlobalID (Map.cpp:1836,1825, r675). GetCursor/AddMapNote/RemoveMapNote (Map.cpp:1090,277,284, r676). All 59 remaining stubs mechanically translated (unverified, r682): GetNext* iterators, GetReverbProperties/SetTileMapProps/traversability-cache, ResolveTerrainSound/FogTileUncovered, HasWeather/GetWeather/SpawnsAlive/HasVVCCell/GetAnimation/AddVVCell/AddAnimation/AddContainer/AddSpawn, UpdateProjectiles/Shout/ActorSpottedByPlayer/HandleAutopauseForVisible/InitActors/JumpActors/SelectActors/PurgeArea/PlayAreaSong, SetTrackString/DisplayTrackString/FadeSparkle/Sparkle/SetAmbients/SetupAmbients/SetBackground/ConsolidateContainers/MoveVisibleGroundPiles(+MergePiles)/LoadIniSpawn/AdjustPositionNavmap/RandomWalk/BehindWall/WallsIntersectingRegion, and the Draw*/SetDrawingStencilFor* host-raster seams. r855 reads the owning Game clock for AnyPCSeesEnemy (Map.cpp:404–415). CENSUS r863: only name-absent is SelectObject (mouse/GUI selection seam). r934 (verified): GetPile calls the map own AddContainer (3247), not an unwired seam; boot loadMap passes a TileMap container registry so heaps persist. · r922 (draw-move milestone 2): DrawMap (:920–1180), DrawHighlightables (:728–772), RedrawScreenStencil/DrawStencil (:2336–2386), SetDrawingStencilFor* (:1292–1462), SelectObject (:86–140) ported; AddAnimation stores an initialised copy. The host draws through drawMap; terrain and actor sprites are named interim seams. · r927 (truthfulness sweep 1): the Map owns its TraversabilityCache; MarkNewFrame in UpdateScripts; immediate paths use the per-tick snapshot. · r939: weather/tracking roll through core->Roll (was constant 50 / 0). · r1041: MapNote is a class (strref→text seam, GetColor 0–8 table, unknowns/readonly); addMapNote keeps all three overloads and stores MapNote instances; GetMapNoteCount/GetMapNote/MapNoteAtPoint + Map::SmallMap (Map.h:287). | r1182: DeleteActor public canonical (Map.cpp:1773-1795); private duplicate folded in, objectStencils drop added.",
-			"round": 855,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel + GetContainerByGlobalID/GetDoorByGlobalID + GetCursor/AddMapNote/RemoveMapNote + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648). GetContainerByGlobalID/GetDoorByGlobalID (Map.cpp:1836,1825, r675). GetCursor/AddMapNote/RemoveMapNote (Map.cpp:1090,277,284, r676). All 59 remaining stubs mechanically translated (unverified, r682): GetNext* iterators, GetReverbProperties/SetTileMapProps/traversability-cache, ResolveTerrainSound/FogTileUncovered, HasWeather/GetWeather/SpawnsAlive/HasVVCCell/GetAnimation/AddVVCell/AddAnimation/AddContainer/AddSpawn, UpdateProjectiles/Shout/ActorSpottedByPlayer/HandleAutopauseForVisible/InitActors/JumpActors/SelectActors/PurgeArea/PlayAreaSong, SetTrackString/DisplayTrackString/FadeSparkle/Sparkle/SetAmbients/SetupAmbients/SetBackground/ConsolidateContainers/MoveVisibleGroundPiles(+MergePiles)/LoadIniSpawn/AdjustPositionNavmap/RandomWalk/BehindWall/WallsIntersectingRegion, and the Draw*/SetDrawingStencilFor* host-raster seams. r855 reads the owning Game clock for AnyPCSeesEnemy (Map.cpp:404–415). CENSUS r863: only name-absent is SelectObject (mouse/GUI selection seam). r934 (verified): GetPile calls the map own AddContainer (3247), not an unwired seam; boot loadMap passes a TileMap container registry so heaps persist. · r922 (draw-move milestone 2): DrawMap (:920–1180), DrawHighlightables (:728–772), RedrawScreenStencil/DrawStencil (:2336–2386), SetDrawingStencilFor* (:1292–1462), SelectObject (:86–140) ported; AddAnimation stores an initialised copy. The host draws through drawMap; terrain and actor sprites are named interim seams. · r927 (truthfulness sweep 1): the Map owns its TraversabilityCache; MarkNewFrame in UpdateScripts; immediate paths use the per-tick snapshot. · r939: weather/tracking roll through core->Roll (was constant 50 / 0). · r1041: MapNote is a class (strref→text seam, GetColor 0–8 table, unknowns/readonly); addMapNote keeps all three overloads and stores MapNote instances; GetMapNoteCount/GetMapNote/MapNoteAtPoint + Map::SmallMap (Map.h:287). | r1182: DeleteActor public canonical (Map.cpp:1773-1795); private duplicate folded in, objectStencils drop added. · r1228: UpdateTraversabilityCache/GetTraversabilityCacheData delegates verified against the canonical cache.",
+			"round": 1228,
 			"tests": [
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -500,7 +500,8 @@
 				"packages/engine/test/map-stencil.test.js",
 				"packages/engine/test/map-drawables.test.js",
 				"packages/engine/test/truthfulness-sweep.test.js",
-				"packages/engine/test/map-delete-actor.test.js"
+				"packages/engine/test/map-delete-actor.test.js",
+				"packages/engine/test/batch68-traversability.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
 			"portPercent": 90
@@ -683,8 +684,8 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Container.js",
-			"round": 530,
-			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw mechanically translated (unverified, r679); RefreshGroundIcons rendering host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): RefreshGroundIcons (:115–131) ported over GameData.getBAMSprite. Ground drops return ASI_SUCCESS. Draw restores the shared outline palette after the blit (Container.cpp:45–62,105–113).",
+			"round": 1225,
+			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw and RefreshGroundIcons verified by unit pins in r1225. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): RefreshGroundIcons (:115–131) ported over GameData.getBAMSprite. Ground drops return ASI_SUCCESS. r1225: toOpen default corrected to (0,0) (Container.h:52, Region.h:31); dump Point formatting corrected (Container.cpp:153, Region.h:259–262); Draw palette hide/restore, frame-origin DrawingRegion, cursor precedence and non-consuming TryUnlock pinned.",
 			"tests": [
 				"packages/engine/test/batch65-container.test.js",
 				"packages/engine/test/gui-inventory.test.js"
@@ -698,7 +699,11 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Container.js",
-			"round": 530,
+			"round": 1225,
+			"notes": "r1225: constructor defaults verified — Point toOpen (0,0), heap inventory, three null ground icons, OpenFail ieStrRef::INVALID (Container.h:46–53).",
+			"tests": [
+				"packages/engine/test/batch65-container.test.js"
+			],
 			"portPercent": 85
 		},
 		"core/Scriptable/Door.cpp": {
@@ -708,11 +713,12 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 852,
-			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): UpdateDoor sets the Highlightable outline (:68). · r924 (draw-move milestone 4): ToggleTiles (:103–124) ported (overlay tile slots + sound + open flag). r1211: BlockedOpen converts imported SearchmapPoint cells to world rectangles and flags eligible actors for JumpActors (Door.cpp:201–229, Map.cpp:2194–2208). GPL demo pin in are-write.test.js.",
+			"round": 1227,
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): UpdateDoor sets the Highlightable outline (:68). · r924 (draw-move milestone 4): ToggleTiles (:103–124) ported (overlay tile slots + sound + open flag). r1211: BlockedOpen converts imported SearchmapPoint cells to world rectangles and flags eligible actors for JumpActors (Door.cpp:201–229, Map.cpp:2194–2208). GPL demo pin in are-write.test.js. r1226: DoorTrigger::SetState verified against Door.cpp:27–40; both wall groups, isOpen, state polygon selection and forced stencil reset are unit-pinned. r1227: dump Position corrected to the upstream (x, y) Point format (Door.cpp:368, Region.h:259–262); trapped difficulty also pinned.",
 			"tests": [
 				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/batch67-door.test.js",
+				"packages/engine/test/door-verify.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/batch272-rest-doors-map.test.js",
 				"packages/engine/test/batch285-door-accessors.test.js",
@@ -740,13 +746,13 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
-			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r949: member defaults (Highlightable.h:28–40) incl. outlineColor ColorBlack; DrawOutline crashed on undefined color.",
+			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r949: member defaults (Highlightable.h:28–40) incl. outlineColor ColorBlack; DrawOutline crashed on undefined color. · r1225: remaining 6 unchecked methods + DrawOutline verified; five symbolic feedback names corrected to numeric HCStrings; unsigned 3ED bash roll and branch-local 3ED disarm ROLL6 ordering fixed; party/bag key lookup pinned.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/batch63-highlightable.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 679,
+			"round": 1225,
 			"portPercent": 87
 		},
 		"core/Scriptable/Highlightable.h": {
@@ -756,12 +762,13 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
-			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
+			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. r1225 corrected the stale pending note: lock/disarm methods and DrawOutline are implemented and unit-pinned; remaining percentage reflects the injected video seam, not absent engine behavior.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/batch63-highlightable.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 564,
+			"round": 1225,
 			"portPercent": 90
 		},
 		"core/Scriptable/InfoPoint.cpp": {
@@ -771,12 +778,12 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
-			"notes": "fromARE mount + SetEnter/GetUsePoint/CheckTravel/Entered/GetCursor/IsPortal/TriggerTrap/CanDetectTrap/PossibleToSeeTrap/Reset + use-point feature choice; dump (debug) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
+			"notes": "fromARE mount + SetEnter/GetUsePoint/CheckTravel/Entered/GetCursor/IsPortal/TriggerTrap/CanDetectTrap/PossibleToSeeTrap/Reset + use-point feature choice; dump (debug) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r1226: dump verified and Point output corrected to (x, y) (InfoPoint.cpp:231–234, Region.h:259–262); all type branches, script/key/dialog and flags pinned in info-point.test.js.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/batch63-highlightable.test.js"
 			],
-			"round": 528,
+			"round": 1226,
 			"portPercent": 90
 		},
 		"core/Scriptable/InfoPoint.h": {
@@ -786,11 +793,11 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
-			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
+			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. r1226: TryBashLock/TryPickLock are verified intentional no-ops (InfoPoint.h:32–33), never inspecting or mutating the actor; dump's Point formatting and type branches are pinned.",
 			"tests": [
 				"packages/engine/test/info-point.test.js"
 			],
-			"round": 528,
+			"round": 1226,
 			"portPercent": 90
 		},
 		"core/Scriptable/Movable.cpp": {
@@ -923,14 +930,18 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "partial",
-			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655) · r986: directory rename seam for PruneQuickSave, through Node or the atomic browser overlay.",
+			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655) · r986: directory rename seam for PruneQuickSave, through Node or the atomic browser overlay. · r1229: FileModificationTime verified over optional host Date/epoch/null metadata; local tm conversion includes corrected southern-hemisphere DST detection, and Node/web/HTTP/import/save-overlay adapters propagate source mtimes.",
 			"purpose": "filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree, HomePath/UserProfilePath/GemDataPath/BinaryPath, mmap, DirectoryIterator, ResolveCase) — owned by the @grb/platform-node / @grb/platform-web filesystem adapters; the pure path helpers are ported in System/VFS.js (VFS.h)",
-			"round": 977,
+			"round": 1229,
 			"target": "packages/engine/src/core/System/VFS.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/batch49-vfs.test.js",
-				"packages/engine/test/save-writing.test.js"
+				"packages/engine/test/save-writing.test.js",
+				"packages/platform-node/test/filesystem-write.test.js",
+				"packages/platform-web/test/filesystem.test.js",
+				"packages/platform-web/test/cache-filesystem.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
 			],
 			"portPercent": 55
 		},
@@ -955,7 +966,7 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "COMPLETE on the engine side: entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile + AddTile(TileObject)/AdjustNearestTravel/UpdateDoors. Only DrawOverlays remains, a documented host rendering seam (rule 5). AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663). AddTile, AdjustNearestTravel, UpdateDoors (TileMap.cpp:32,337,105, r665). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r924 (draw-move milestone 4): DrawOverlays (:143–146) ported (was a host seam). · r925 (draw-move milestone 5): GetDoor(Point)/GetContainer(Point, type) overloads.",
+			"notes": "COMPLETE on the engine side: entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile + AddTile(TileObject)/AdjustNearestTravel/UpdateDoors. Only DrawOverlays remains, a documented host rendering seam (rule 5). AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663). AddTile, AdjustNearestTravel, UpdateDoors (TileMap.cpp:32,337,105, r665). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r924 (draw-move milestone 4): DrawOverlays (:143–146) ported (was a host seam). · r925 (draw-move milestone 5): GetDoor(Point)/GetContainer(Point, type) overloads. r1227: AddDoor/AddInfoPoint raw overloads and all four registry count accessors verified against TileMap.cpp:54–65,242–269 and TileMap.h:41,58,67,73; constructor fields, type mapping, polygon BBox adoption and vector sizes pinned.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/walk-step.test.js",
@@ -966,7 +977,7 @@
 				"packages/engine/test/terrain-tilemap.test.js",
 				"packages/engine/test/gamecontrol-input.test.js"
 			],
-			"round": 665,
+			"round": 1227,
 			"portPercent": 92
 		},
 		"core/TileMap.h": {
@@ -976,12 +987,13 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. Tile cell dimensions supply direction-based arrival placement.",
+			"notes": "Entity registries, index/name/point lookups, tile and overlay storage, and cell dimensions. r1227: GetDoorCount/GetContainerCount/GetInfoPointCount/GetTileCount verified as the corresponding vector sizes (TileMap.h:41,58,67,73); live constructor and count pins added to batch288-tilemap-finish.test.js.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/batch288-tilemap-finish.test.js"
 			],
-			"round": 531,
+			"round": 1227,
 			"portPercent": 70
 		},
 		"core/TileProps.cpp": {
@@ -995,8 +1007,8 @@
 				"packages/engine/test/search-map-runtime.test.js",
 				"packages/engine/test/batch64-tileprops.test.js"
 			],
-			"notes": "search-map storage + PaintSearchMap footprint + QueryTileProp/QueryElevation/QueryLighting/SetTileProp/GetSize; CopyFrom/MakeEmpty/OwningTileProps image plumbing later CENSUS r863: only name-absent is MakeEmpty (image plumbing, deferred).",
-			"round": 529,
+			"notes": "Packed terrain channels, sprite locking, query/write accessors, both PaintSearchMap overloads and OwningTileProps copy/empty/rebind are verified. r1230 removed the non-upstream argument-order guess and migrated every caller; radius-one Bresenham spans, uint16 clamping, walkable-only actor marks and palette-free owning copies are pinned. Structural status retained at 70% pending a function-level census rather than inflating coverage for verification.",
+			"round": 1230,
 			"portPercent": 70
 		},
 		"core/TileProps.h": {
@@ -1007,41 +1019,13 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/TileProps.js",
 			"tests": [
-				"packages/engine/test/search-map-runtime.test.js"
+				"packages/engine/test/search-map-runtime.test.js",
+				"packages/engine/test/batch64-tileprops.test.js",
+				"packages/engine/test/find-path.test.js"
 			],
-			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
-			"round": 529,
+			"notes": "PathMapFlags/TileProperty enums, packed pixel format, search-map storage and query contracts are verified against TileProps.h and exercised through live pathfinding. r1230 pins exact overload order, Bresenham footprints and owning-buffer semantics; structural status retained at 70% pending a function-level census.",
+			"round": 1230,
 			"portPercent": 70
-		},
-		"core/TraversabilityCache.cpp": {
-			"loc": 334,
-			"functions": 12,
-			"kind": "port",
-			"wave": 8,
-			"status": "partial",
-			"target": "packages/engine/src/core/TraversabilityCache.js",
-			"notes": "COMPLETE on the engine side (re-assessed r665): ComputeActorFootprint + token snapshot + TraversabilityCache (validate size/update once-per-frame/getCell) ported and behaviorally equivalent. The incremental CachedActorsState diff (AddCachedActorState/ClearOldPosition/MarkNewPosition/UpdateNewState/GetCellStateFromFlags) is a perf optimization — the engine rebuilds the equivalent snapshot each frame; deferred, not a behavior gap. CENSUS r863: name-absent functions are the incremental CachedActorsState diff — a deferred perf optimization, not a behavior gap (re-assessed r665).",
-			"tests": [
-				"packages/engine/test/find-path.test.js",
-				"packages/engine/test/batch68-traversability.test.js"
-			],
-			"round": 665,
-			"portPercent": 85
-		},
-		"core/TraversabilityCache.h": {
-			"loc": 209,
-			"functions": 0,
-			"kind": "port",
-			"wave": 8,
-			"status": "partial",
-			"target": "packages/engine/src/core/TraversabilityCache.js",
-			"notes": "Actor footprint and cell tokens. Incremental cache state remains pending. · r927 (truthfulness sweep 1): MarkNewFrame/GetData/HasUpdatedTraversabilityThisFrame.",
-			"tests": [
-				"packages/engine/test/find-path.test.js",
-				"packages/engine/test/batch68-traversability.test.js"
-			],
-			"round": 533,
-			"portPercent": 65
 		},
 		"core/Video/Video.cpp": {
 			"loc": 347,
@@ -1654,13 +1638,12 @@
 		{
 			"id": "perf-deferred",
 			"priority": "P3",
-			"title": "Deferred perf optimizations (not behavior gaps)",
-			"detail": "PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling demands.",
+			"title": "Deferred PathFinderScheduler worker-thread loop",
+			"detail": "The live TraversabilityCache incremental diff is complete (r1228). Only the scheduler's dedicated worker-thread loop remains deferred; the single-realm queue preserves request behavior. Port only if profiling demands.",
 			"cites": [
-				"PathFinderScheduler.cpp",
-				"TraversabilityCache.cpp"
+				"PathFinderScheduler.cpp"
 			],
-			"source": "port-manifest.json census notes (r863)"
+			"source": "port-manifest.json census notes (r863, r1228)"
 		},
 		{
 			"id": "e2e-repin",

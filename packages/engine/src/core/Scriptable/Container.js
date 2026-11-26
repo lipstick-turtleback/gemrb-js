@@ -30,10 +30,10 @@ export const CONT_DISABLED = 32 | 128; // bg2 and pst use different, non-overlap
 export const IE_CONTAINER_PILE = 4;
 
 export class Container extends Highlightable {
-	/** Container (Container.cpp:23–27, Container.h:22–25) — unverified, mechanically translated. */
+	/** Container (Container.cpp:23–27, Container.h:22–25) — verified, unit-tested. */
 	constructor(services = {}) {
 		super(5, services); // ST_CONTAINER (Core.js:42)
-		this.toOpen = new Point(-1, -1);
+		this.toOpen = new Point(0, 0); // Container.h:52 — Point's default ctor (Region.h:31)
 		this.containerType = 0;
 		this.Flags = 0;
 		this.LockDifficulty = 0;
@@ -86,7 +86,7 @@ export class Container extends Highlightable {
 		return ret;
 	}
 
-	/** RefreshGroundIcons (Container.cpp:115–131) — unverified, mechanically translated. */
+	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested. */
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
 		if (!gd) {
@@ -114,7 +114,7 @@ export class Container extends Highlightable {
 		}
 	}
 
-	/** GetCursor (Container.cpp:64–81) — unverified, mechanically translated. */
+	/** GetCursor (Container.cpp:64–81) — verified, unit-tested. */
 	getCursor(targetMode, lastCursor) {
 		if (this.Flags & CONT_DISABLED) return lastCursor;
 		if (targetMode === 5) {
@@ -126,7 +126,7 @@ export class Container extends Highlightable {
 		return IE_CURSOR.IE_CURSOR_TAKE;
 	}
 
-	/** DrawingRegion (Container.cpp:29–43) — unverified, mechanically translated. */
+	/** DrawingRegion (Container.cpp:29–43) — verified, unit-tested. */
 	drawingRegion() {
 		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
 		for (const icon of this.groundicons) {
@@ -165,19 +165,19 @@ export class Container extends Highlightable {
 		this.setContainerLocked(false);
 	}
 
-	/** TryUnlock (Container.cpp:168). */
+	/** TryUnlock (Container.cpp:168) — verified, unit-tested. */
 	tryUnlock(actor) {
 		return !this.isLocked() || super.tryUnlock(actor, false);
 	}
 
-	/** dump (Container.cpp:148–166) — unverified, mechanically translated. */
+	/** dump (Container.cpp:148–166) — verified, unit-tested. */
 	dump() {
 		const yesNo = (value) => (value ? "Yes" : "No");
 		const script = this.Scripts[0]?.getName?.() ?? "NONE";
 		const buffer =
 			`Debugdump of Container ${this.getScriptName()}\n` +
 			`Container Global ID: ${this.getGlobalID()}\n` +
-			`Position: ${this.Pos}\n` +
+			`Position: (${this.Pos.x}, ${this.Pos.y})\n` + // Region.h:259–262 Point formatter
 			`Type: ${this.containerType}, Locked: ${yesNo(this.Flags & CONT_LOCKED)}, LockDifficulty: ${this.LockDifficulty}\n` +
 			`Flags: ${this.Flags}, Trapped: ${yesNo(this.Trapped)}, Detected: ${this.TrapDetected}\n` +
 			`Trap detection: ${this.TrapDetectionDiff}%, Trap removal: ${this.TrapRemovalDiff}%\n` +
@@ -187,7 +187,7 @@ export class Container extends Highlightable {
 		return buffer;
 	}
 
-	/** Draw (Container.cpp:45–62) — mechanical port, unverified (host blit). */
+	/** Draw (Container.cpp:45–62) — verified, unit-tested (host blit). */
 	draw(highlight, vp, tint, flags) {
 		for (const icon of this.groundicons ?? []) {
 			if (!icon) continue;
