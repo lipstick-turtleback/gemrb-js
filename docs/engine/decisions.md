@@ -2227,3 +2227,25 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   previous request).
 - Gates: unit 3597/235/0; EE 3657/0; DATA 3771/0; biome+prettier+engine-purity
   0 errors; web build ok.
+
+## Round 1223 — Door batch verified; HCStrings strref bug fixed in Door+Container (2026-11-26)
+
+- 10 Door markers reviewed against Door.cpp; all faithful → flipped. Laws in
+  specs/doors.md (NOTDOOR keeps terrain bits, IMPASSABLE=0 paint quirk;
+  SetDoorOpen auto-unlock Ticks/RULES_3ED gate; SetDoorLocked PST close;
+  GetCursor secret-door concealment; TryDetectSecret strict > and EE trigger
+  split; dump format).
+- **Bug fixed (rule-12 class):** Door/Container passed _string names_
+  ("DoorBashDone") where upstream passes HCStrings **indices** (strrefs.h:89–91;
+  DisplayMessage.cpp:112–118 maps index→TLK via strings.2da). Real
+  displayMsgAtLocation silently resolved nothing → bash/pick feedback never
+  showed. Door.js/Container.js now pass HCStrings.DoorBashFail/Done/
+  DoorNotPickable/ContNotpickable/ContBashFail/Done numerics; boot's legacy
+  name-seam still accepts both (HCStrings[name] ?? name at boot.js:1625).
+- Import-order law: Door/Highlightable as test entry hits the
+  Highlightable→GSUtils→EffectQueue→Actor→StatTriggerLinks→Container→Highlightable
+  cycle TDZ; tests must load Container (or TileMap, as boot does) FIRST.
+  Pinned with a comment in door-verify.test.js.
+- `door-verify.test.js` (10 tests).
+- Gates: unit 3607/235/0; EE 3667/0; DATA 3781/0; biome+prettier+engine-purity
+  0 errors; web build ok.

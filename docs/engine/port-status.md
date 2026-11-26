@@ -65,9 +65,9 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 247     | 38.5% |
+| unchecked (transcribed, never checked) | 235     | 36.6% |
 | reviewed (code-review proven faithful) | 183     | 28.5% |
-| verified (headless unit test pins it)  | 212     | 33.0% |
+| verified (headless unit test pins it)  | 224     | 34.9% |
 | **total**                              | **642** | 100%  |
 
 **Realistic working parity — two separate gaps:**
@@ -76,8 +76,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 642 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **395 (61.5%) are proven** (183 code-review,
-   212 test-pinned); **247 (38.5%) are unverified** and may carry bugs.
+   "works". Only **407 (63.4%) are proven** (183 code-review,
+   224 test-pinned); **235 (36.6%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -95,7 +95,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/GSUtils.js          | 3         | 0        | 14       |
 | core/GameData.js                    | 9         | 0        | 6        |
 | core/GameScript/DialogLinks.js      | 2         | 0        | 12       |
-| core/Scriptable/Door.js             | 12        | 0        | 0        |
+| core/Scriptable/Door.js             | 1         | 0        | 11       |
 | core/Projectile.js                  | 0         | 0        | 11       |
 | core/System/VFS.js                  | 11        | 0        | 0        |
 | core/GameScript/GameScript.js       | 10        | 0        | 0        |
@@ -106,7 +106,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/PathFinder.js                  | 8         | 0        | 0        |
 | core/Scriptable/Movable.js          | 0         | 0        | 7        |
 | plugins/TLKImporter/TlkOverride.js  | 7         | 0        | 0        |
-| core/Scriptable/Container.js        | 6         | 0        | 0        |
+| core/Scriptable/Container.js        | 5         | 0        | 1        |
 | core/Scriptable/Highlightable.js    | 6         | 0        | 0        |
 | core/TileMap.js                     | 6         | 0        | 0        |
 | core/GameScript/ScriptFlags.js      | 5         | 0        | 0        |

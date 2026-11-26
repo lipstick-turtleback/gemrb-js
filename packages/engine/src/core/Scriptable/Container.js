@@ -10,6 +10,7 @@
 // Container.cpp / Container.h — ground piles and locked containers.
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
+import { HCStrings } from "../../includes/strrefs.js";
 import { FT } from "../DisplayMessage.js";
 import { GFFlags } from "../globals.js";
 import { ASI, Inventory, ieInventoryType } from "../Inventory.js";
@@ -138,24 +139,28 @@ export class Container extends Highlightable {
 		return r;
 	}
 
-	/** TryPickLock (Container.cpp:133–138) — unlock on success. */
+	/** TryPickLock (Container.cpp:133–138) — unlock on success; HCStrings
+	 * strref constants (DisplayMessage.cpp:112–118), not names. */
 	tryPickLock(actor) {
-		if (!super.tryPickLock(actor, this.LockDifficulty, this.OpenFail, "ContNotpickable")) return;
+		if (!super.tryPickLock(actor, this.LockDifficulty, this.OpenFail, HCStrings.ContNotpickable))
+			return;
 		this.setContainerLocked(false);
 	}
 
-	/** TryBashLock (Container.cpp:140–146) — unverified, mechanically translated. */
+	/** TryBashLock (Container.cpp:140–146) — HCStrings constants; bash unlocks
+	 * (no broken flag — containers stay reusable). — verified, unit-tested. */
 	tryBashLock(actor) {
-		if (!super.tryBashLock(actor, this.LockDifficulty, "ContBashFail")) return;
+		if (!super.tryBashLock(actor, this.LockDifficulty, HCStrings.ContBashFail)) return;
 		const s = this.svc();
-		if (s.displaymsg) s.displaymsg.displayMsgAtLocation("ContBashDone", FT.ANY, actor, actor);
+		if (s.displaymsg)
+			s.displaymsg.displayMsgAtLocation(HCStrings.ContBashDone, FT.ANY, actor, actor);
 		else {
 			Log(
 				LogLevel.WARNING,
 				"Container",
 				"TryBashLock: missing displaymsg; using legacy message seam",
 			);
-			s.displayMsg?.("ContBashDone", actor);
+			s.displayMsg?.(HCStrings.ContBashDone, actor);
 		}
 		this.setContainerLocked(false);
 	}

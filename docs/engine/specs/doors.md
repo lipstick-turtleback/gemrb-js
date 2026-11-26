@@ -505,3 +505,60 @@ can be closed with the player door-use action. Named object lookups
 use case-insensitive `ieVariable` equality (`ie_types.h:103`,
 `Strings/CString.h:184–189`); earlier claims in this spec that it was
 case-sensitive were incorrect.
+
+## Door state-machine law (round 1223, verified)
+
+**DoorTrigger (Door.cpp:22–50)** — open wall group is disabled when the door is
+**closed**, closed walls disabled when open (:30–35); `SetState` always forces
+`map->ResetStencilViewport()` (:39) or the wall changes never reach the screen.
+`StatePolygon(open)` picks open/closed trigger polygon (:42–50).
+
+**ImpedeBlocks (Door.cpp:57–63)** — repaint = `QuerySearchMap(p) & NOTDOOR | value`
+where `NOTDOOR = ACTOR | AREAMASK` (TileProps.h:32–40): terrain bits
+(PASSABLE/TRAVEL/NO_SEE/SIDEWALL) and actor stamps **survive**; only the door
+bits are stripped. Since `IMPASSABLE = 0`, painting IMPASSABLE over a PASSABLE
+cell leaves PASSABLE set — the door law relies on the stencil/walls for the
+blocked look, the searchmap only clears door bits (pinned r1223).
+
+**UpdateDoor (Door.cpp:65–101)** — trigger state + outline; `Pos` = outline BBox
+center (:68–73, SetPos keeps SMPos); paint split: transparent door paints
+`DOOR_IMPASSABLE` only, opaque paints `DOOR_OPAQUE|DOOR_IMPASSABLE` (:78–82);
+open → closed cells IMPASSABLE / open cells pmdflags, closed → mirror (:86–90);
+linked InfoPoint gets/clears `INFO_DOOR` (:95–99).
+
+**SetDoorOpen (Door.cpp:231–272)** — with playsound: `BlockedOpen(Open,0)` on a
+_close_ refuses (JumpActors(false), door stays open, :236–242); else
+JumpActors(true). Trigger: Trapped → `opened/closed` (0x52/0x53), else
+`harmlessopened/closed` (0x9d/0x9e). Auto-unlock on open only when `Ticks > 0`
+and neither `REVERSE_DOOR` nor `RULES_3ED` (:257–261 — fresh loads and IWD2.9/PST
+keep locks). ToggleTiles → UpdateDoor → `SetEventFlag(EF_TARGETMODE)` (:4096,
+Interface.h:165). No-area guard is a rule-12 port addition (:233 assumes area).
+
+**SetDoorLocked (Door.cpp:144–161)** — idempotent both directions (:146/:156);
+PST `REVERSE_DOOR` **closes** on lock (:150–151, Dead Nations commit 4a3e1cb4ef);
+sounds (Lock/UnLock) only with playsound + non-empty resref (:152/:158).
+
+**GetCursor (Door.cpp:327–350)** — invisible door: None mode → **area cursor**
+(no secret-door giveaway; iwd AR0610 puzzle door is walkable+secret), other
+modes → `lastCursor | IE_CURSOR_GRAY` (:330–337); Pick: trap → TRAP, locked →
+LOCK, else STEALTH|GRAY (:341–345); otherwise the door's own Cursor (:348).
+
+**TryDetectSecret (Door.cpp:283–296)** — secret AND still invisible only;
+`skill > (signed) DiscoveryDiff` **strictly**; sets DOOR_FOUND, plays
+DS_FOUNDSECRET (Hits channel); EE games fire `secreddoordetected` (0x100) with
+GetGlobalID, classic fires `detected` (0x54) with actorID (:290–293).
+
+**TryBashLock (Door.cpp:317–324)** — HCStrings **strref indices**, not names
+(DisplayMessage::StrRefs maps HCStrings→TLK via strings.2da, DisplayMessage.cpp:
+112–118): fail path `DoorBashFail` (89); success `DisplayMsgAtLocation(
+DoorBashDone=88, FT_ANY, actor, actor, XPCHANGE)` (:321), unlock-with-sound
+(:322), `DOOR_BROKEN` (:323). Containers: `ContBashFail(91)`/`ContBashDone(90)`,
+default color, **no** broken flag (Container.cpp:142–145). JS r1223 bug fix:
+both files passed string names — real DisplayMessage path silently resolved
+nothing (rule-12 class).
+
+**dump (Door.cpp:365–385)** — DEBUG log: id/pos/open/locked+difficulty/trapped+
+diff/permanent+detectable (only when trapped)/secret+found/script(NONE)/key+
+removed/dialog.
+
+Pinned in `packages/engine/test/door-verify.test.js` (10 tests).
