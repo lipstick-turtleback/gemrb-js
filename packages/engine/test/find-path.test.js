@@ -127,11 +127,7 @@ test("child blocked-status helpers use the correct one-tile fixup and radius dis
 });
 
 test("horizontal adjustment scans left to right, top before bottom, and forwards circle size", () => {
-	const { props, reads } = adjustmentMap(
-		5,
-		4,
-		new Set(["1,0", "1,2", "2,0"]),
-	);
+	const { props, reads } = adjustmentMap(5, 4, new Set(["1,0", "1,2", "2,0"]));
 	const goal = tile(2, 1);
 	assert.equal(adjustPositionX(props, goal, new Size(2, 1)), true);
 	assert.deepEqual(goal, tile(1, 0));

@@ -168,6 +168,41 @@ verbs use it. Slot **labels**: BG2's row 9 reads "Shield", rows 15–17
 render under the paperdoll in ours; BG2 drew them on the main toolbar
 (web-native deviation).
 
+## Item-type slot rules and equipment queries (round 1241, verified)
+
+`ItemTypeTable` owns the item-type half of `Interface::InitItemTypes`
+(`core/Interface.cpp:2676–2727`). Each `itemtype.2da` column sets one slot bit;
+the matrix is capped at 32 columns and every row also gets `SLOT_INVENTORY`.
+Weapon rows default to critical range 20 and multiplier 2; other rows default
+to zero. Optional `itemdata.2da` rows override failure, range, multiplier and
+skill penalty after narrowing their type to 16 bits, with out-of-range types
+ignored.
+
+- `GetArmorFailure`, `GetShieldFailure`, `GetArmorPenalty` and
+  `GetShieldPenalty` return the requested field only when the row carries the
+  matching armor/shield bit; otherwise they return 0
+  (`Interface.cpp:2869–2903`).
+- `GetCriticalMultiplier` and `GetCriticalRange` likewise require `SLOT_WEAPON`,
+  falling back to 2 and 20 for non-weapons and out-of-range types
+  (`Interface.cpp:2906–2922`). `CheckItemType` is the direct matrix intersection
+  and includes the forced inventory bit (`Interface.cpp:3019–3022`).
+- `CanUseItemType` accepts `-1` as unrestricted inventory before validating the
+  item type. A two-handed item drops the shield bit from a multi-slot request
+  but is refused in a shield-only request. Actor `Disabled` custom strings and
+  `Unusable` constants gate new equipment; already-equipped items bypass only
+  the custom-string gate (`Interface.cpp:2926–2969`).
+- A usable matrix match gains `SLOT_UMD` when the actor requires Use Magic
+  Device. With feedback enabled, quiver/weapon/item matches also require a
+  ranged weapon header, either weapon header, or equipment header 0
+  respectively; otherwise they report `ItemUnusable` (`Interface.cpp:2971–3016`).
+
+Pinned through the real `ItemTypeTable` in
+`packages/engine/test/interface-itemtype.test.js`: matrix/default/override
+construction, all six queries, direct slot checks, two-handed handling, actor
+restrictions, UMD, and each feedback/header branch. Boot already registers this
+canonical table for actor and inventory services; structural coverage is
+unchanged.
+
 ## Launcher and ammunition lookups
 
 `GetItemPointer` is private (`Inventory.h:364`). It sets the slot-item out
@@ -413,3 +448,34 @@ ERROR + throws.
   hard-mode lookups to killSlot.
 
 Pinned in `packages/engine/test/inventory-verify.test.js` (7 tests).
+
+## Canonical store acquisition (round 1239, verified)
+
+Normal store purchases and steals use `Inventory::AddStoreItem`, not a
+session-local copy/rollback loop. Bag-to-bag transfers remain the separate
+`SellBetweenStores` path.
+
+- `SetPurchasedAmount` clamps a finite-stock request to `AmountInStock`, narrows
+  it to `ieWord`, and marks the STO entry `SELECTED`
+  (`plugins/GUIScript/GUIScript.cpp:7348–7384`).
+- `ChangeStoreItem` forces steals to one copy, sets the requested
+  `PurchasedAmount`, and calls `Inventory::AddStoreItem` with `Steal` or
+  `BuySell` (`GUIScript.cpp:7493–7539`). The pickpocket check happens first
+  (`GUIScripts/GUISTORE.py:1584–1600`).
+- `AddStoreItem` copies the STO item into a fresh `CREItem`, resets expiry,
+  clears `SELECTED`, and marks the copy `STOLEN` only for theft outside
+  `PST_STATE_FLAGS` (`core/Inventory.cpp:677–710`).
+- Each successful insertion decrements finite stock and `PurchasedAmount`.
+  Infinite supply (`InfiniteSupply == -1`) never decrements stock. Any result
+  other than `ASI_SUCCESS` stops the loop; earlier copies and their stock
+  decrements remain. There is no upstream rollback.
+- A remaining `PurchasedAmount` makes `ChangeStoreItem` fail before clearing
+  the store entry's selection or removing depleted stock. Only complete
+  success clears `SELECTED` or removes the entry. `BuyPressed` deducts gold
+  only after `ChangeStoreItem` succeeds (`GUISTORE.py:1066–1086`), so a partial
+  transfer leaves acquired copies while charging nothing.
+
+Pinned by `packages/engine/test/inventory.test.js` and
+`packages/engine/test/store-session.test.js`: copy/expiry/selection law,
+finite and infinite stock, partial insertion, caller action dispatch, no-gold
+partial purchase, depleted-entry removal, and PST theft flags.

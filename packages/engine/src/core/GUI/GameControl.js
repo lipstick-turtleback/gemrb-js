@@ -394,9 +394,9 @@ export class GameControl extends View {
 	/** CanRun (GameControl.cpp:287–293) — verified (2026-11-20 sweep). */
 	canRun(actor) {
 		if (!actor) return false;
-		// `static bool hasRun` upstream (GameControl.cpp:291): probed once — on BG2 the action
-		// doesn't exist, so probing on every click logged "Invalid scripting action" each time
-		this.hasRun ??= this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
+		// `static bool hasRun` upstream (GameControl.cpp:291) is probed once. Port addition:
+		// query the action table directly so BG2's expected missing action is not logged as an error.
+		this.hasRun ??= this.services.hasAction?.("RunToPoint(") === true;
 		if (!this.hasRun) return false;
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}

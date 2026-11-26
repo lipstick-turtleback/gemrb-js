@@ -1,13 +1,11 @@
 // Engine-side store transactions (the GUIScript ChangeStoreItem / GUISTORE.py role): buy, sell,
-// identify, rent rooms, drinks and cures over a ported `Store`, with gold/stock/space/sellability
-// checks and rollback. Pure over injected services so it is unit-testable and host-agnostic.
-// Not ported: stealing (GemRB's skill-check chain lives in the GUI scripts).
+// steal, identify, rent rooms, drinks and cures over a ported `Store`, with gold/stock/space/
+// sellability checks. Pure over injected services so it is unit-testable and host-agnostic.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { GFFlags } from "./globals.js";
 import { readItem } from "./Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
-import { STOItem, Store, StoreActionFlags, StoreType } from "./Store.js";
+import { STOItem, Store, StoreActionFlags, StoreActionType, StoreType } from "./Store.js";
 import { getRealPrice } from "./StorePricing.js";
 
 /** Build a `Store` from the parsed STO record (STOImporter) — field names mapped to Store.h's. */
@@ -159,22 +157,21 @@ export class StoreSession {
 		const each = this.purchasePrice(si);
 		const cost = each * qty;
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		// AddSlotItem can merge some or all of a stack before reporting failure.
-		// Roll back both newly occupied slots and the counts of existing stacks.
-		const slots = [...pc.inventory.Slots];
-		const counts = slots.map((item) => item?.Usages[0]);
-		for (let i = 0; i < qty; i++) {
-			const item = this.sv.makeItem(si, pc);
-			if (!item) return this.#undo(pc.inventory, slots, counts, "unknown-item");
-			const res = pc.inventory.addSlotItem(item, SLOT_ONLYINVENTORY);
-			if (res !== ASI.SUCCESS) return this.#undo(pc.inventory, slots, counts, "space");
-		}
+		if (!this.#addStoreItem(pc, si, qty, StoreActionType.BuySell))
+			return { ok: false, reason: "space" };
 		this.game.addGold(-cost);
-		if (!infinite) {
-			si.AmountInStock -= qty;
-			if (si.AmountInStock <= 0) this.store.removeItem(si);
-		}
 		return { ok: true, cost };
+	}
+
+	/** ChangeStoreItem (GUIScript.cpp:7493–7539): AddStoreItem owns the transfer and
+	 * stock depletion; any PurchasedAmount remainder means the backpack refused it. */
+	#addStoreItem(pc, si, amount, action) {
+		si.PurchasedAmount = amount;
+		pc.inventory.addStoreItem(si, action);
+		if (si.PurchasedAmount) return false;
+		if (si.AmountInStock) si.Flags &= ~IE_INV_ITEM.SELECTED;
+		else this.store.removeItem(si);
+		return true;
 	}
 
 	/** ChangeStoreItem / AddStoreItem (GUIScript.cpp:7496–7546, Inventory.cpp:676–709).
@@ -195,15 +192,6 @@ export class StoreSession {
 			}
 		}
 		return { ok: true, cost: 0 };
-	}
-
-	#undo(inventory, slots, counts, reason) {
-		for (let i = inventory.Slots.length - 1; i >= 0; i--) {
-			if (slots[i]) slots[i].Usages[0] = counts[i];
-			else if (inventory.Slots[i]) inventory.removeItem(i);
-		}
-		inventory.calculateWeight?.();
-		return { ok: false, reason };
 	}
 
 	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility. */
@@ -231,15 +219,8 @@ export class StoreSession {
 			this.sv.stealFailed?.(pc);
 			return { ok: false, reason: "caught", closed: true };
 		}
-		const item = this.sv.makeItem(si, pc);
-		if (!item) return { ok: false, reason: "unknown-item" };
-		if (!this.sv.hasFeature?.(GFFlags.PST_STATE_FLAGS)) item.Flags |= IE_INV_ITEM.STOLEN;
-		if (pc.inventory.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS)
+		if (!this.#addStoreItem(pc, si, 1, StoreActionType.Steal))
 			return { ok: false, reason: "space" };
-		if (si.InfiniteSupply !== -1) {
-			si.AmountInStock--;
-			if (si.AmountInStock <= 0) this.store.removeItem(si);
-		}
 		return { ok: true };
 	}
 

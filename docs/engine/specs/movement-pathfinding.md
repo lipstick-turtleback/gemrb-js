@@ -138,8 +138,11 @@ one-tile diagonal scales to exactly 0.5 → (8,6) px/tick. `scale < 1` on
 full legs happens only at extreme rates (`speed > 1132`, e.g. rate 1),
 which is the sub-pixel carry case; on the final short remainder of any leg
 the scale clamps to 1, landing the actor exactly on the node.
-`NormalizeDeltas` (8-way snapping) is only used by GemRB's spell/cone code,
-not DoStep — the port omits it here.
+All arithmetic is float32 at the same points as C++ (`dx/16`, `dy/12`, `hypot`,
+`scale`, and the final products). The zero-delta branch returns the original
+values unchanged, preserving signed zero. `NormalizeDeltas` applies
+`sign(v) * ceil(abs(v))` to both scaled components; GemRB uses it for
+spell/cone snapping rather than `DoStep`, and it is ported in `PathFinder.js`.
 
 ## 4. A* (PathFinder::FindPath, PathFinder.cpp:970, sync spec)
 
@@ -466,8 +469,11 @@ fallback (`Movable.cpp:246–268/482–495`). The sim still avoids
 bumping party members. The real rescue test issues a separate move
 to Imoen first because she joins while standing in the doorway.
 
-- `ScaleDeltas` table: straight/half/diagonal/sub-pixel cases vs hand-
-  computed values (this math is pure — cover exhaustively).
+- `find-path.test.js` pins `ScaleDeltas` straight/half/diagonal/sub-pixel
+  float32 values, clamping and signed zero; `NormalizeDeltas` component signs
+  and ceilings; child blocked-status fixup/radius dispatch; and
+  `AdjustPositionX/Y` scan order, edge clamping, circle-size forwarding and
+  exhausted-goal immutability.
 - A* on synthetic 30×20 searchmaps (maze fixtures): path exists, first
   node adjacent, all cells walkable; `goalDistance` early-stop test
   (path to a blocked door stops just outside).

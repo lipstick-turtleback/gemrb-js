@@ -326,6 +326,20 @@ export class ParseText {
 		return this.#generate(text, true);
 	}
 
+	/** Port addition: GameControl.cpp:287–293 probes an optional action once. Check the
+	 * same override-first IDS lookup as GenerateAction (ParseText.cpp:507–518), without
+	 * reporting an expected table miss as a scripting error. */
+	hasAction(text) {
+		const source = text.toLowerCase().split("\0", 1)[0];
+		const open = source.indexOf("(");
+		if (open < 0) return false;
+		const key = source.slice(0, open + 1);
+		return (
+			(this.overrideActions?.findString(key) ?? -1) >= 0 ||
+			(this.actionSymbols?.findString(key) ?? -1) >= 0
+		);
+	}
+
 	generateTrigger(text) {
 		return this.#generate(text, false);
 	}

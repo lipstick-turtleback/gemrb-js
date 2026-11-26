@@ -237,7 +237,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 			super(r);
 			this.format = fmt;
 			this.canvas = cv ?? mkCanvas(Math.max(1, r.w), Math.max(1, r.h));
-			this.ctx = this.canvas.getContext("2d");
+			this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
 			this.ctx.imageSmoothingEnabled = false;
 			this.version = 0; // bumped on every change so stencil masks rebuild
 		}
@@ -269,7 +269,8 @@ export function createCanvasVideo(canvas, opts = {}) {
 	const warnedShort = new WeakSet(); // sprites already reported with a short pixel buffer
 	const toCanvas = (rgba, w, h) => {
 		const c = mkCanvas(Math.max(1, w), Math.max(1, h));
-		if (w > 0 && h > 0) c.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
+		const ctx = c.getContext("2d", { willReadFrequently: true });
+		if (w > 0 && h > 0) ctx.putImageData(new ImageData(rgba, w, h), 0, 0);
 		return c;
 	};
 	const textureFor = (spr) => {
@@ -292,7 +293,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 				base = px;
 			} else {
 				base = mkCanvas(Math.max(1, px.width), Math.max(1, px.height));
-				base.getContext("2d").drawImage(px, 0, 0);
+				base.getContext("2d", { willReadFrequently: true }).drawImage(px, 0, 0);
 			}
 		} else if (pal) {
 			base = toCanvas(
@@ -456,7 +457,8 @@ export function createCanvasVideo(canvas, opts = {}) {
 		getScreenshot: (rgn, buffer = null) => {
 			const w = rgn.w || video.screenSize.w;
 			const h = rgn.h || video.screenSize.h;
-			const ctx = buffer?.ctx ?? video.display?.ctx ?? canvas.getContext("2d");
+			const ctx =
+				buffer?.ctx ?? video.display?.ctx ?? canvas.getContext("2d", { willReadFrequently: true });
 			if (!ctx) return null;
 			const data = ctx.getImageData(rgn.x, rgn.y, w, h).data;
 			const fmt = PixelFormat.rgba32Bit();

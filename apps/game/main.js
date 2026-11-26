@@ -730,7 +730,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		w: (map.tileMap?.XCellCount ?? 0) * 64,
 		h: (map.tileMap?.YCellCount ?? 0) * 64,
 	});
-	const ctx = canvas.getContext("2d");
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).

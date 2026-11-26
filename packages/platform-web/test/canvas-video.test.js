@@ -127,27 +127,43 @@ function fakeCanvas(w, h, log) {
 		ellipse() {},
 		arc() {},
 		putImageData() {},
-		getImageData: (x, y, gw, gh) => ({ data: new Uint8ClampedArray(gw * gh * 4).fill(255) }),
+		readbacks: 0,
+		getImageData(x, y, gw, gh) {
+			this.readbacks++;
+			return { data: new Uint8ClampedArray(gw * gh * 4).fill(255) };
+		},
 		drawImage(img, ...a) {
 			log.push(["drawImage", img.tag, ctx.globalAlpha, ctx.globalCompositeOperation, ...a]);
 		},
 	};
-	return { width: w, height: h, tag: `canvas${w}x${h}`, getContext: () => ctx, ctx };
+	const canvas = {
+		width: w,
+		height: h,
+		tag: `canvas${w}x${h}`,
+		getContext(_type, options) {
+			if (!("contextOptions" in canvas)) canvas.contextOptions = options;
+			return ctx;
+		},
+		ctx,
+	};
+	return canvas;
 }
 
 function driver() {
 	const log = [];
 	const screen = fakeCanvas(320, 200, log);
+	const canvases = [screen];
 	let n = 0;
 	const video = createCanvasVideo(screen, {
 		createCanvas: (w, h) => {
 			const c = fakeCanvas(w, h, log);
 			c.tag = `off${n++}`;
+			canvases.push(c);
 			return c;
 		},
 		getMilliseconds: () => 0,
 	});
-	return { video, log, screen };
+	return { video, log, screen, canvases };
 }
 
 test("overhead text renders glyphs through the live canvas video contract", () => {
@@ -191,6 +207,18 @@ test("driver: the display buffer wraps the canvas at its size", () => {
 	assert.deepEqual(video.getScreenSize(), { w: 320, h: 200 });
 	video.resize(640, 400);
 	assert.equal(video.display.size().w, 640);
+});
+
+test("driver: display, buffer, and shaded-sprite readbacks opt into CPU canvases", () => {
+	const { video, screen, canvases } = driver();
+	assert.deepEqual(screen.contextOptions, { willReadFrequently: true });
+	const buffer = video.createBuffer(new Region(0, 0, 2, 2), 0);
+	assert.deepEqual(buffer.canvas.contextOptions, { willReadFrequently: true });
+	video.pushDrawingBuffer(video.display);
+	video.blitGameSprite(spr(2, 2), new Point(0, 0), F.GREY);
+	const shadedBase = canvases.find((canvas) => canvas.ctx.readbacks > 0);
+	assert.ok(shadedBase, "shading reads a sprite base");
+	assert.deepEqual(shadedBase.contextOptions, { willReadFrequently: true });
 });
 
 test("driver: resize() follows a grown display and reopens the full screen clip", () => {

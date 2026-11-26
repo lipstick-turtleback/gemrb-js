@@ -5868,6 +5868,9 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	assert.equal(it.ItemResRef, "SW1H01");
 	assert.equal(it.Expired, 1);
 	assert.deepEqual(it.Usages, [5, 3, 1]);
+	const wrapped = new CREItem();
+	assert.ok(createItemCore(wrapped, "SW1H01", -2, 0x10001, 0x1ffff, 0, {}));
+	assert.deepEqual(wrapped.Usages, [0xfffe, 1, 0xffff]);
 	// createItemCore: a=-1 uses item defaults
 	const it2 = new CREItem();
 	createItemCore(it2, "SW1H01", -1, 0, 0, 0, {

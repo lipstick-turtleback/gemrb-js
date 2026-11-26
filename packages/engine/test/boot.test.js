@@ -17,6 +17,7 @@ import { EventFlags, getEventFlag, setEventFlagValue } from "../src/core/Interfa
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Region } from "../src/core/Region.js";
+import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -41,6 +42,24 @@ function fakeScheduler(resources) {
 }
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
+
+test("bootEngine supports loose data without chitin.key", async () => {
+	const messages = [];
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({
+		filesystem,
+		logger: { ...quiet, message: (...args) => messages.push(args) },
+	});
+	assert.equal(eng.key, null);
+	assert.equal(eng.gameData.loadTable("fonts").getRowCount(), 0);
+	assert.ok(eng.game instanceof Game);
+	assert.ok(
+		messages.some(([owner, format]) => owner === "Boot" && format.includes("without chitin.key")),
+	);
+});
 
 test("GUI dispatch resolves upstream callback names to the ported exports", () => {
 	const calls = [];

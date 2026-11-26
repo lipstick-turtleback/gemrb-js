@@ -2660,3 +2660,123 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   refcount/disposal tests. Cache keys remain case-folded and independent of
   BCS/BS type; missing resources stay uncached and retryable. No behavioral
   divergence was found, and structural GameScript coverage remains 91%/40%.
+
+## Round 1235 — AR0609 actor lighting coordinate conversion (2026-11-26)
+
+- Fixed `Map::GetLighting`, `Map::GetHeight` and `Map::WhichEdge` to construct
+  `SearchmapPoint(p)` from world-pixel points, matching `Map.cpp:2282–2292,
+2722–2744` and `Region.h:92–117`. The numeric constructor takes tile
+  coordinates; passing `p.x, p.y` skipped the 16×12 conversion, queried outside
+  the terrain map and selected default lightmap index 0. Its black palette entry
+  became an opaque `COLOR_MOD` tint, producing AR0609's pure-black actors while
+  terrain and selection rings remained visible.
+- Pinned the conversion with real `TileProps`: world point `(39,41)` resolves to
+  cell `(2,3)`, returns the cell's white light tint and elevation, and preserves
+  light-level/global-tint behavior. `WhichEdge` tests now use world pixels.
+- `loadAreaSearchmap` now logs missing and palette-less lightmaps instead of
+  silently leaving actor lighting black. The upstream black `QueryLighting`
+  fallback is unchanged; GemRB rejects a missing lightmap in
+  `AREImporter.cpp:202–205`.
+
+## Round 1236 — PathFinder movement primitive verification (2026-11-26)
+
+- Verified `ScaleDeltas`, `NormalizeDeltas`, both child blocked-status helpers,
+  and `AdjustPositionX/Y` against `PathFinder.cpp:612–637,869–936` and
+  `PathFinder.h:194–218,245–256`. Fixed two divergences: zero deltas now retain
+  C++ signed zero, and big-child sizes 0–2 use the composed `RadiusFixupTable`
+  one-query fast path instead of a radius scan.
+- Added focused tests for float32 anisotropy/clamping, normalization ceilings,
+  fixup composition, radius dispatch, scan order, bounds, circle-size forwarding
+  and exhausted-goal immutability. Promoted only these six markers to verified;
+  structural PathFinder coverage remains 85%/80%.
+
+## Round 1237 — keyless game-source boot diagnostic (2026-11-26)
+
+- Fixed `bootEngine` dereferencing a null `chitin.key` index while reporting the
+  opened resource sources. `createGameSources` intentionally supports loose
+  data/override-only installs (`game-sources.js:155–169`), so the boot report now
+  distinguishes that mode instead of crashing before required-resource checks.
+- Added a headless regression that boots a minimal keyless `MemoryFilesystem`,
+  verifies the null key and constructed `Game`, and pins the explicit keyless
+  source message. A real browser request against an empty `/game` mount reached
+  the same null dereference before the fix.
+
+## Round 1238 — BG2-live item-action correctness (2026-11-26)
+
+- Completed `MoveItemCore` against `GSUtils.cpp:646–730`: direct removal now
+  uses canonical `Inventory::RemoveItem` reverse-slot semantics, and a miss
+  falls back to `GetItemContainer` (`:411–433`) / `StoreGetItemCore` (`:234–261`)
+  for carried bags. The fallback alone normalizes nonpositive counts to one and
+  persists finite-stock depletion. Missing game data and failed bag extraction
+  now emit contextual port-addition warnings instead of silent `MIC.NoItem`.
+- Fixed `GetItemDistance` (`GSUtils.cpp:2050–2067`) to release every successful
+  `GetItem` reference before returning, including the normalized
+  `0x7fffffff` sentinel path. `CreateItemCore` (`:1485–1509`) now mirrors the
+  upstream `ieWord` casts for all explicit charge parameters.
+- The BG2:EE script census found 295 `MoveItemCore` records across 120 scripts,
+  1,122 `GetItemDistance` consumers through `UseItemSlot` across 148 scripts,
+  and bag-correlated authored requests such as `AR0334`/`HAMM07` and
+  `OHBITEM`/`POTN52`. Headless tests pin reverse duplicate selection, bag stock
+  decrement/removal/save, fallback count normalization, cache lifecycle and
+  charge wrapping. Structural GSUtils coverage remains 53%/46%.
+
+## Round 1239 — canonical store-item acquisition (2026-11-26)
+
+- Routed `StoreSession` normal purchases and steals through
+  `Inventory::AddStoreItem`, matching `ChangeStoreItem`
+  (`GUIScript.cpp:7493–7539`). The caller now sets `PurchasedAmount`, passes
+  `StoreActionType.BuySell`/`Steal`, treats any remainder as failure, and only
+  then clears selection or removes depleted stock. Gold remains unchanged on
+  failure (`GUISTORE.py:1066–1086`).
+- Deleted the session's custom snapshot rollback. GemRB keeps copies inserted
+  before a later insertion fails and retains their finite-stock decrements;
+  the failed caller charges no gold. This upstream quirk is now pinned rather
+  than hidden by a home-grown repair. Bag-to-bag `SellBetweenStores` remains a
+  separate path.
+- Promoted `Inventory::AddStoreItem` to verified and expanded its headless
+  coverage for fresh copies, expiry reset, selection clearing, finite/infinite
+  stock, partial insertion, caller action dispatch, and PST's unmarked theft
+  behavior (`Inventory.cpp:677–710`). Structural Inventory coverage remains
+  68%/57%.
+
+## Round 1240 — quiet capability probe + readback-safe canvases (2026-11-26)
+
+- Added `ParseText.hasAction`, a non-logging lookup over the same override-first
+  action IDS tables used by `GenerateAction` (`ParseText.cpp:464–532`).
+  `GameControl::CanRun` now uses it for the upstream cached `hasRun` probe
+  (`GameControl.cpp:287–293`) instead of compiling `RunToPoint([0.0])`. BG2's
+  intentional absence therefore no longer emits `Invalid scripting action`;
+  actual action compilation still logs invalid or malformed requests. Run/walk
+  selection, encumbrance and the `MoveToPoint` fallback are unchanged.
+- Canvas video buffers, driver-created sprite textures and the host viewport now
+  request `willReadFrequently` when their contexts are created. Shaded sprites,
+  stencil masks and screenshots read those pixels back, so this is the browser
+  platform's required context hint, not an engine behavior change. The tradeoff
+  is potentially CPU-backed canvases; externally supplied canvases retain the
+  attributes fixed at their original creation.
+- Pinned the capability lookup, cached probe and readback context attributes in
+  `parse-text`, `gamecontrol-movement`, `truthfulness-sweep` and `canvas-video`
+  tests. Structural coverage is unchanged.
+- Verification: unit 3700/3700, BG2:EE 3761/3761, demo 3875/3875; lint/format,
+  engine purity, web build and `git diff --check` pass. A live mounted-demo boot
+  confirmed the viewport context attribute; canvas input produced neither the
+  readback warning nor the `runtopoint` error (other existing demo-data warnings
+  remain).
+
+## Round 1241 — canonical item-type equipment rules verified (2026-11-27)
+
+- Reviewed `ItemTypeTable` against `Interface::InitItemTypes`' item-type half
+  (`Interface.cpp:2676–2727`): the 32-column slot-bit matrix, forced inventory
+  bit, weapon critical defaults, 16-bit `itemdata.2da` type narrowing and
+  out-of-range row handling all match upstream.
+- Verified the six armor/shield/critical queries (`Interface.cpp:2869–2922`),
+  `CheckItemType` (`:3019–3022`) and `CanUseItemType` (`:2926–3017`). Tests now
+  exercise the real table rather than only its forwarding exports: two-handed
+  slot masking, invalid types, custom/constant actor restrictions, equipped
+  bypass, UMD marking and every feedback/header branch.
+- Boot already installs this canonical table for actor and inventory services,
+  so no runtime wiring or behavior changed. Structural coverage remains 93.5%;
+  the generated verification census is 677 mechanical ports, 324 verified
+  (74.7% proven), with 171 still unchecked.
+- Verification: focused item-type 7/7; unit 3705/3705, BG2:EE 3766/3766, demo
+  3880/3880; lint/format, engine purity and web build pass.

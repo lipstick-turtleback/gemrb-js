@@ -72,14 +72,14 @@ test("GameControl::CanRun probes RunToPoint once (GameControl.cpp:290 static boo
 	const { GameControl } = await import("../src/core/GUI/GameControl.js");
 	const gc = new GameControl();
 	let probes = 0;
-	gc.services = { ...gc.services, generateActionDirect: () => (probes++, null) };
+	gc.services = { ...gc.services, hasAction: () => (probes++, false) };
 	const actor = { getEncumbranceFactor: () => 1 };
 	assert.equal(gc.canRun(actor), false, "BG2 has no RunToPoint");
 	assert.equal(gc.canRun(actor), false);
-	assert.equal(probes, 1, "each click used to re-parse and log 'Invalid scripting action'");
+	assert.equal(probes, 1, "capability is cached without compiling and logging a missing action");
 	assert.equal(gc.canRun(null), false);
 	const gc2 = new GameControl();
-	gc2.services = { ...gc2.services, generateActionDirect: () => ({}) };
+	gc2.services = { ...gc2.services, hasAction: () => true };
 	assert.equal(gc2.canRun(actor), true);
 	assert.equal(gc2.canRun({ getEncumbranceFactor: () => 2 }), false, "encumbered: walk");
 });

@@ -194,7 +194,8 @@ const IDT_CRITMULTI = 2;
 const IDT_SKILLPENALTY = 3;
 
 export class ItemTypeTable {
-	/** @param itemtype itemtype.2da; @param itemdata itemdata.2da (optional, IWD2) */
+	/** InitItemTypes' item-type half (Interface.cpp:2676–2727) — verified, unit-tested.
+	 * @param itemtype itemtype.2da; @param itemdata itemdata.2da (optional, IWD2) */
 	constructor(itemtype, itemdata = null) {
 		const count = itemtype.getRowCount();
 		const cols = Math.min(itemtype.getColumnCount(), 32);
@@ -229,32 +230,32 @@ export class ItemTypeTable {
 		}
 	}
 
-	/** GetArmorFailure (Interface.cpp:2869–2876). */
+	/** GetArmorFailure (Interface.cpp:2869–2876) — verified, unit-tested. */
 	getArmorFailure(itemtype) {
 		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_FAILURE, 0);
 	}
 
-	/** GetShieldFailure (Interface.cpp:2878–2885). */
+	/** GetShieldFailure (Interface.cpp:2878–2885) — verified, unit-tested. */
 	getShieldFailure(itemtype) {
 		return this.#typeData(itemtype, SLOT.SHIELD, IDT_FAILURE, 0);
 	}
 
-	/** GetArmorPenalty (Interface.cpp:2887–2894). */
+	/** GetArmorPenalty (Interface.cpp:2887–2894) — verified, unit-tested. */
 	getArmorPenalty(itemtype) {
 		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_SKILLPENALTY, 0);
 	}
 
-	/** GetShieldPenalty (Interface.cpp:2896–2903). */
+	/** GetShieldPenalty (Interface.cpp:2896–2903) — verified, unit-tested. */
 	getShieldPenalty(itemtype) {
 		return this.#typeData(itemtype, SLOT.SHIELD, IDT_SKILLPENALTY, 0);
 	}
 
-	/** GetCriticalMultiplier (Interface.cpp:2906–2913). */
+	/** GetCriticalMultiplier (Interface.cpp:2906–2913) — verified, unit-tested. */
 	getCriticalMultiplier(itemtype) {
 		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITMULTI, 2);
 	}
 
-	/** GetCriticalRange (Interface.cpp:2915–2922). */
+	/** GetCriticalRange (Interface.cpp:2915–2922) — verified, unit-tested. */
 	getCriticalRange(itemtype) {
 		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITRANGE, 20);
 	}
@@ -265,12 +266,13 @@ export class ItemTypeTable {
 		return fallback;
 	}
 
-	/** CheckItemType (Interface.cpp:3011–3014). */
+	/** CheckItemType (Interface.cpp:3011–3014) — verified, unit-tested. */
 	checkItemType(item, slotType) {
 		return (this.slotmatrix[item.ItemType] ?? 0) & slotType;
 	}
 
 	/**
+	 * CanUseItemType (Interface.cpp:2926–3017) — verified, unit-tested.
 	 * @returns {number} usable slot bits (0 = no). With `feedback`, reports why via `say`.
 	 */
 	canUseItemType(slottype, item, actor = null, feedback = false, equipped = false, say = () => {}) {

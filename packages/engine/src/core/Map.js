@@ -551,11 +551,11 @@ export class AreaMap extends Scriptable {
 		return neighbours;
 	}
 
-	/** WhichEdge (Map.cpp:380–402) — the world-map edge of a travel region. */
+	/** WhichEdge (Map.cpp:2722–2744) — the world-map edge of a travel region. */
 	whichEdge(s) {
 		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) return WMPDirection.NONE;
 		const mapSize = this.tileProps.size;
-		const tileP = new SearchmapPoint(s.x, s.y);
+		const tileP = new SearchmapPoint(s);
 		tileP.x *= mapSize.h;
 		tileP.y *= mapSize.w;
 		if (tileP.x > tileP.y) {
@@ -629,15 +629,15 @@ export class AreaMap extends Scriptable {
 		container?.addItem?.(item);
 	}
 
-	/** GetHeight (Map.cpp:465–469) — the search-map elevation at a point. */
+	/** GetHeight (Map.cpp:2282–2286) — the search-map elevation at a point. */
 	getHeight(p) {
-		const tilePos = new SearchmapPoint(p.x, p.y);
+		const tilePos = new SearchmapPoint(p);
 		return this.tileProps?.queryElevation?.(tilePos) ?? 0;
 	}
 
-	/** GetLighting (Map.cpp:471–475) — the lightmap color at a point. */
+	/** GetLighting (Map.cpp:2288–2292) — the lightmap color at a point. */
 	getLighting(p) {
-		const tilePos = new SearchmapPoint(p.x, p.y);
+		const tilePos = new SearchmapPoint(p);
 		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
 	}
 

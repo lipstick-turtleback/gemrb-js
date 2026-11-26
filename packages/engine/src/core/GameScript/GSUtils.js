@@ -516,9 +516,9 @@ export function paramCopyNoOverride(action) {
 }
 
 /**
- * CreateItemCore (GSUtils.cpp:1485–1509) — fill a CREItem from a resref with
- * charge counts (a=-1 uses the item defaults); the random-item resolution and
- * sanitization ride seams.
+ * CreateItemCore (GSUtils.cpp:1485–1509) — verified, unit-tested: fill a CREItem from a resref with
+ * charge counts (a=-1 uses the item defaults); explicit charges and expiry are
+ * unsigned 16-bit casts, while random-item resolution and sanitization ride seams.
  */
 export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 	item.ItemResRef = resref;
@@ -534,9 +534,9 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 			svc.freeItem?.(origitem, item.ItemResRef, false);
 		}
 	} else {
-		item.Usages[0] = a;
-		item.Usages[1] = b;
-		item.Usages[2] = c;
+		item.Usages[0] = a & 0xffff;
+		item.Usages[1] = b & 0xffff;
+		item.Usages[2] = c & 0xffff;
 	}
 	item.Flags = 0;
 	item.Expired = expiry & 0xffff; // CreateItemCore takes an ieWord (GSUtils.cpp:1485).

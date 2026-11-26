@@ -73,6 +73,16 @@ test("actions prefer overrides while the main table resolves duplicate prototype
 	assert.equal(compiler.generateAction("NoAction()").actionID, 9);
 });
 
+test("action capability checks use override-first lookup without logging expected misses", () => {
+	const { compiler, loadSymbol, logs } = fixture();
+	loadSymbol("gemact").addSymbol("CapabilityOnly(", 40);
+	assert.equal(compiler.hasAction("CapabilityOnly()"), true);
+	assert.equal(compiler.hasAction("SetGlobal("), true);
+	assert.equal(compiler.hasAction("RunToPoint("), false);
+	assert.equal(compiler.hasAction("RunToPoint"), false);
+	assert.deepEqual(logs, []);
+});
+
 test("typed IDS operands accept numeric precedence and distinguish unresolved symbols from zero", () => {
 	const { compiler, logs } = fixture();
 	assert.equal(compiler.generateAction("SetInterrupt(FALSE)").int0Parameter, 0);

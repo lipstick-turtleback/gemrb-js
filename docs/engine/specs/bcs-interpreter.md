@@ -228,7 +228,12 @@ unreachable with their runtime.
 compiled BCS reader. Action lookup checks `gemact` before the main action
 table. Trigger lookup uses the main trigger table and preserves a leading
 negation. Lookup within each table scans backwards by the name through its
-opening parenthesis (`ParseText.cpp:464–532`).
+opening parenthesis (`ParseText.cpp:464–532`). The port's non-logging
+`hasAction` capability lookup uses that same override-first name resolution.
+`GameControl::CanRun` uses it for the cached `hasRun` probe
+(`GameControl.cpp:287–293`), so an optional action absent from the game's table
+is not reported as a scripting error; real compilation still logs invalid or
+malformed actions.
 
 - Integer parameters use the prototype's optional IDS suffix and accept a
   numeric token first. Point coordinates always parse as decimal.
@@ -1100,36 +1105,46 @@ before actor import so the synchronous action can set `IMOENJ` and later load
 it. Party roster diagnostics observe actual joins and departures once per
 change and emit nothing during idle ticks.
 
-## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, landed)
+## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, 1238)
 
 - `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the
-  shared primitive under the Take* actions and every future steal/store
-  path. Ported as `inventory.js` `moveItemCore(world, source, target,
-resref, {flags, setflag, count})` with the upstream argument order —
-  the **first** scriptable is the inventory drained, the second the one
-  filled. `MIC` is the return enum (`Invalid −2 / Full −1 / NoItem 0 /
-GotItem 1`, `GSUtils.h:55–60`). Source and target must be `ST_ACTOR`
-  (items in `inv.items`, actor counted `lostItem`/`gotItem` when
-  `InParty`) or `ST_CONTAINER` (items in `items`); anything else returns
-  `Invalid` (`:648–679`). `setflag` is ORed into the moved entry's
-  flags (`:695`). The removal law is `RemoveItem`'s resref overload
-  (`Inventory.cpp:557–581`): reverse slot walk from the top, `flags ≠ 0`
-  entries are skipped on an **exact** flag match against
+  shared primitive under the Take* actions and steal/store paths. Its
+  canonical home is `packages/engine/src/core/GameScript/ActionLinks.js`
+  `moveItemCore`; carried-bag extraction uses `GSUtils.js`
+  `getItemContainer`/`storeGetItemCore`. The **first** scriptable is the
+  inventory drained, the second the one filled. `MIC` is the return enum
+  (`Invalid −2 / Full −1 / NoItem 0 / GotItem 1`, `GSUtils.h:55–60`).
+  Source and target must be `ST_ACTOR` or `ST_CONTAINER`; anything else
+  returns `Invalid` (`:648–679`). `setflag` is ORed into the moved entry's
+  flags (`:695`). Direct removal follows `Inventory::RemoveItem`'s resref
+  overload (`Inventory.cpp:557–584`): reverse slot walk from the top,
+  `flags ≠ 0` entries are skipped on an **exact** flag match against
   `flags ^ IE_INV_ITEM_UNDROPPABLE` (BG2 `NoDropCanMove = 0`,
   `bg2/gemrb.ini:135`, so `UNDROPPABLE` items are refused even with no
   `flags` argument), empty resref matches any item, and a `count` under
   a `STACKED` entry splits it (`:530–553`: source thins, the returned
   copy carries `count`).
-- Two upstream quirks are verbatim law: when the destination is **not**
+- Two upstream quirks remain law: when the destination is **not**
   actor-or-container the item is already removed and destroyed, yet the
-  function logs and returns `GotItem` — "actually it was lost, not
-  gained" (`:699–703`); and `MIC::Full` can never be returned in the
-  port because the inventory has no slot capacity, making the
-  `InventoryFull` verbal + `map->AddItemToLocation` drop-at-feet limb
-  (`:705–724`) unreachable, precedent HC 110 in `inventory.js`. The
-  `GetItemContainer` bag-as-store fallback for a miss (`GSUtils.cpp:411–432`,
-  including its `count ≤ 0 → 1` quirk) is unported with the store
-  model, so a miss returns `NoItem`.
+  function returns `GotItem` — "actually it was lost, not gained"
+  (`:699–703`); and `MIC::Full` is reachable when `AddSlotItem` fails,
+  dropping the item at the target's feet and playing the party
+  `InventoryFull` feedback (`:705–724`).
+- On a direct-inventory miss, `GetItemContainer` (`GSUtils.cpp:411–433`)
+  scans inventory slots backward for a `SLOT_BAG` item, frees each item
+  cache probe, and opens the store named by the bag's resref.
+  `StoreGetItemCore` (`:234–261`) copies the stock entry, applies the
+  requested stack count, decrements or removes finite stock, and persists
+  the changed store. Only this fallback normalizes `count ≤ 0` to `1`
+  (`GSUtils.cpp:654–660`). A missing game-data service or exhausted bag
+  lookup returns `NoItem`; the port adds contextual warnings for those
+  otherwise-silent failures (rule 12).
+- `GetItemDistance` (`GSUtils.cpp:2050–2067`) releases its `GetItem`
+  cache reference before either return path. Unsigned distances above
+  `0xff000000` normalize to `0x7fffffff`; ordinary distances use
+  `Feet2Pixels`. `CreateItemCore` (`:1485–1509`) casts all three explicit
+  charge parameters and expiry to `ieWord` (unsigned 16-bit); `a = -1`
+  still selects the item's default charges.
 - The `InParty`-border messages fire **once per move**: `LostItem` when
   the source was a party member and no party member gained, `GotItem`
   when a party member gained and the source was not one

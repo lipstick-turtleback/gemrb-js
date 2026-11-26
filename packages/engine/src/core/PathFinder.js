@@ -119,7 +119,7 @@ const randomY = [
 ];
 export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
 
-/** ScaleDeltas (PathFinder.cpp:612–622) — unverified, mechanically translated. */
+/** ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested. */
 export function scaleDeltas(dx, dy, factor = 1) {
 	if (!dx && !dy) return [dx, dy];
 	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
@@ -127,7 +127,7 @@ export function scaleDeltas(dx, dy, factor = 1) {
 	return [f(dx * scale), f(dy * scale)];
 }
 
-/** NormalizeDeltas (PathFinder.cpp:624–637) — unverified, mechanically translated. */
+/** NormalizeDeltas (PathFinder.cpp:624–637) — verified, unit-tested. */
 export function normalizeDeltas(dx, dy, factor = 1) {
 	return scaleDeltas(dx, dy, factor).map((value) => Math.sign(value) * Math.ceil(Math.abs(value)));
 }
@@ -475,13 +475,13 @@ const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags;
 });
 
-/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — unverified, mechanically translated. */
+/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — verified, unit-tested. */
 export function getChildBlockedStatusForBigSize(tileProps, smptChild, size) {
 	if (size <= 2) return radiusFixup[tileProps.querySearchMap(smptChild)];
 	return getBlockedInRadiusTile(tileProps, smptChild, size);
 }
 
-/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — unverified, mechanically translated. */
+/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — verified, unit-tested. */
 export function getChildBlockedStatusForSmallSize(tileProps, smptChild, _size) {
 	return getBlockedTile(tileProps, smptChild);
 }
@@ -677,7 +677,7 @@ export function clearSearchMapFor(
 	}
 }
 
-/** AdjustPositionX (PathFinder.cpp:869–905) — unverified, mechanically translated. */
+/** AdjustPositionX (PathFinder.cpp:869–905) — verified, unit-tested. */
 export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const minx = goal.x > radius.w ? goal.x - radius.w : 0;
@@ -701,7 +701,7 @@ export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	return false;
 }
 
-/** AdjustPositionY (PathFinder.cpp:907–936) — unverified, mechanically translated. */
+/** AdjustPositionY (PathFinder.cpp:907–936) — verified, unit-tested. */
 export function adjustPositionY(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
 	const miny = goal.y > radius.h ? goal.y - radius.h : 0;

@@ -1263,11 +1263,18 @@ export async function bootEngine({
 		logger,
 	});
 	const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252";
-	logger.message(
-		"Boot",
-		"game sources opened: {} resources keyed (chitin.key)",
-		key.resourceCount ?? 0,
-	);
+	if (key) {
+		logger.message(
+			"Boot",
+			"game sources opened: {} resources keyed (chitin.key)",
+			key.resourceCount,
+		);
+	} else {
+		logger.message(
+			"Boot",
+			"game sources opened without chitin.key — using loose data/override sources",
+		);
+	}
 	const cache = createResourceCache(scheduler, { logger, compression, getMilliseconds });
 	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
@@ -2665,6 +2672,7 @@ export async function bootEngine({
 				generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 				generateActionDirect: (text, target) =>
 					script?.textCompiler.generateActionDirect(text, target) ?? null,
+				hasAction: (text) => script?.textCompiler.hasAction(text) ?? false,
 				setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
 				closeCurrentContainer: () => closeCurrentContainer(),
 				displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),

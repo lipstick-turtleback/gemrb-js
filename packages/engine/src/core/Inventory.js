@@ -926,7 +926,7 @@ export class Inventory {
 		}
 	}
 
-	/** AddStoreItem (Inventory.cpp:677–711). */
+	/** AddStoreItem (Inventory.cpp:677–711) — verified, unit-tested. */
 	addStoreItem(item, action) {
 		const { hasFeature } = this.svc();
 		let ret = -1;

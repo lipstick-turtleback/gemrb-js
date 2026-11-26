@@ -4,7 +4,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AreaMap, GA, GFFlags, IE, Point, Region, SearchmapPoint, TileMap } from "../src/index.js";
+import {
+	AreaMap,
+	Color,
+	GA,
+	GFFlags,
+	IE,
+	Palette,
+	Point,
+	Region,
+	TileMap,
+	TileProps,
+} from "../src/index.js";
 
 const mkActor = (o = {}) => ({
 	InParty: false,
@@ -114,15 +125,15 @@ test("GetScriptablesInRect collects doors/containers/infopoints (Map.cpp:360–3
 	assert.ok(list.includes(ip));
 });
 
-test("WhichEdge travel-region direction (Map.cpp:380–402)", () => {
+test("WhichEdge converts world pixels before scaling travel-region direction (Map.cpp:2722–2744)", () => {
 	const m = new AreaMap("test");
 	m.tileProps = { size: { w: 10, h: 10 } };
 	m.getBlocked = () => 0; // no TRAVEL
-	assert.equal(m.whichEdge(new SearchmapPoint(0, 0)), 0xff, "NONE when not travel");
+	assert.equal(m.whichEdge(new Point(0, 0)), 0xff, "NONE when not travel");
 	m.getBlocked = () => 2; // PATH_MAP_FLAGS.TRAVEL
-	// tileP.x = x*h, tileP.y = y*w; pick x=9,y=1 → 90 > 10, 100 > 100? no → EAST
-	assert.equal(m.whichEdge(new SearchmapPoint(9, 1)), 3, "EAST");
-	assert.equal(m.whichEdge(new SearchmapPoint(1, 9)), 1, "WEST");
+	// World points (144,12) and (16,108) are searchmap tiles (9,1) and (1,9).
+	assert.equal(m.whichEdge(new Point(144, 12)), 3, "EAST");
+	assert.equal(m.whichEdge(new Point(16, 108)), 1, "WEST");
 });
 
 // ── enemy visibility (round 510) ────────────────────────────────────────────
@@ -184,13 +195,24 @@ test("AddItemToLocation drops into pile (Map.cpp:3256–3260)", () => {
 
 // ── height / lighting (round 517) ───────────────────────────────────────────
 
-test("GetHeight / GetLighting / GetLightLevel (Map.cpp:465–486)", () => {
+test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2282–2292)", () => {
+	const palette = new Palette();
+	palette.setColor(0, new Color(0, 0, 0, 255));
+	palette.setColor(1, new Color(255, 255, 255, 255));
 	const m = new AreaMap("test");
-	m.tileProps = { queryElevation: () => 42, queryLighting: () => ({ r: 255, g: 255, b: 255 }) };
-	assert.equal(m.getHeight(new Point(0, 0)), 42);
-	assert.equal(m.getLightLevel(new Point(0, 0)), 100, "white = 100");
+	m.tileProps = new TileProps({
+		width: 4,
+		height: 4,
+		elevation: new Uint8Array(16).fill(255),
+		lighting: new Uint8Array(16).fill(1),
+		lightPalette: palette,
+	});
+	const worldPoint = new Point(39, 41); // searchmap cell (2,3)
+	assert.equal(m.getHeight(worldPoint), 7);
+	assert.deepEqual(m.getLighting(worldPoint), new Color(255, 255, 255, 255));
+	assert.equal(m.getLightLevel(worldPoint), 100, "white = 100");
 	m.services = { game: { getGlobalTint: () => ({ r: 55, g: 55, b: 55 }) } };
-	assert.equal(m.getLightLevel(new Point(0, 0)), 78, "tinted darker");
+	assert.equal(m.getLightLevel(worldPoint), 78, "tinted darker");
 });
 
 // ── actor queries (round 524) ───────────────────────────────────────────────

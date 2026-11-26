@@ -243,31 +243,73 @@ test("mergeItems chunk clamp + partial (Inventory.cpp:2152–2177)", () => {
 	);
 });
 
-test("addStoreItem purchase loop + stolen flag (Inventory.cpp:677–711)", () => {
+test("addStoreItem copies and decrements stock, clearing selection and expiry (Inventory.cpp:677–711)", () => {
 	const i = inv(8);
+	i.setInventoryType(ieInventoryType.CREATURE);
 	const sto = Object.assign(new STOItem(), {
 		ItemResRef: "POTN08",
 		PurchasedAmount: 3,
 		AmountInStock: 5,
+		Flags: IE_INV_ITEM.SELECTED,
+		Expired: 12,
 		Usages: [1, 0, 0],
-		MaxStackAmount: 5,
+		MaxStackAmount: 0,
 		Weight: 1,
 	});
 	const ret = i.addStoreItem(sto, StoreActionType.BuySell);
 	assert.equal(ret, ASI.SUCCESS);
 	assert.equal(sto.PurchasedAmount, 0);
 	assert.equal(sto.AmountInStock, 2, "5 − 3");
-	// steal flags stolen (non-PST)
-	const i2 = inv(8);
-	const sto2 = Object.assign(new STOItem(), {
+	const copies = i.Slots.filter(Boolean);
+	assert.equal(copies.length, 3);
+	for (const item of copies) {
+		assert.notEqual(item, sto, "store entries are copied");
+		assert.equal(item.Expired, 0);
+		assert.equal(item.Flags & IE_INV_ITEM.SELECTED, 0);
+	}
+});
+
+test("addStoreItem stops on partial insertion without undoing earlier copies (Inventory.cpp:677–711)", () => {
+	const i = inv(8);
+	i.setInventoryType(ieInventoryType.CREATURE);
+	const sto = Object.assign(new STOItem(), {
 		ItemResRef: "A",
-		PurchasedAmount: 1,
-		AmountInStock: 1,
-		Usages: [0, 0, 0],
+		PurchasedAmount: 3,
+		AmountInStock: 3,
 		Weight: 1,
 	});
-	i2.addStoreItem(sto2, StoreActionType.Steal);
-	assert.ok(i2.hasItem("A", IE_INV_ITEM.STOLEN), "stolen flag set (non-PST)");
+	let calls = 0;
+	i.addSlotItem = (item) => {
+		if (++calls === 1) {
+			i.Slots.push(item);
+			return ASI.SUCCESS;
+		}
+		return ASI.PARTIAL;
+	};
+	assert.equal(i.addStoreItem(sto, StoreActionType.BuySell), ASI.PARTIAL);
+	assert.equal(i.Slots.filter(Boolean).length, 1, "first copy remains");
+	assert.equal(sto.PurchasedAmount, 2);
+	assert.equal(sto.AmountInStock, 2);
+});
+
+test("addStoreItem marks theft outside PST and preserves infinite stock (Inventory.cpp:677–711)", () => {
+	for (const pst of [false, true]) {
+		const i = inv(8, { hasFeature: () => pst });
+		i.setInventoryType(ieInventoryType.CREATURE);
+		const sto = Object.assign(new STOItem(), {
+			ItemResRef: "A",
+			PurchasedAmount: 1,
+			AmountInStock: 7,
+			InfiniteSupply: -1,
+			Weight: 1,
+		});
+		i.addStoreItem(sto, StoreActionType.Steal);
+		const item = i.Slots.find((slot) => slot?.ItemResRef === "A");
+		assert.ok(item);
+		assert.equal(Boolean(item.Flags & IE_INV_ITEM.STOLEN), !pst);
+		assert.equal(sto.PurchasedAmount, 0);
+		assert.equal(sto.AmountInStock, 7, "infinite supply never decrements");
+	}
 });
 
 test("depleteItem + chargeAllItems (Inventory.cpp:730–766, 2070–2091)", () => {

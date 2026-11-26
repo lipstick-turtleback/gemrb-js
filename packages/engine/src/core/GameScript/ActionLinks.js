@@ -35,7 +35,13 @@ import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { CursorFeedback } from "../GUI/WindowManager.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { AUTOPAUSE, getConfig, getWindowManager, readItemServices } from "../Interface.js";
+import {
+	AUTOPAUSE,
+	checkItemType,
+	getConfig,
+	getWindowManager,
+	readItemServices,
+} from "../Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -92,6 +98,7 @@ import {
 	createMovementEffect,
 	createVisualEffectCore,
 	createVisualEffectCorePoint,
+	getItemContainer,
 	getNearestEnemyOf,
 	getNearestOf,
 	moveActorWithTravelEffect,
@@ -1091,9 +1098,9 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	sender.addActionInFront(runtime.generateAction(tmp));
 }
 
-/** MoveItemCore (GSUtils.cpp:646–730) — verified: MIC Invalid=-2/Full=-1/NoItem=0/
- * GotItem=1; actor/container inventories, familiar retarget, setflag, drop-at-feet on
- * full, lost/got feedback. Bag arm deferred. Pinned by move-item.test.js. */
+/** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested: MIC Invalid=-2/Full=-1/NoItem=0/
+ * GotItem=1; reverse-slot actor/container removal, carried-bag fallback, familiar
+ * retarget, setflag, drop-at-feet on full, lost/got feedback. Pinned by move-item.test.js. */
 export function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
 	if (!target) return -2; // MIC.Invalid
 	const map = sender.getCurrentArea();
@@ -1110,10 +1117,20 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 		return -2; // MIC.Invalid
 	}
 	if (!myinv) return -2;
-	const slot = myinv.findItem(resref, flags);
-	const item = slot >= 0 ? myinv.removeItem(slot, count) : null;
-	// GetItemContainer (bag) arm deferred
-	if (!item) return 0; // MIC.NoItem
+	let item = myinv.removeItemByRef(resref, flags, count).item;
+	if (!item) {
+		const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+		if (!gameData) {
+			runtime.log?.("warning", `MoveItemCore: game data unavailable while searching ${resref}`);
+			return 0; // MIC.NoItem
+		}
+		const itemTypeChecker = myinv.svc?.().checkItemType ?? runtime.checkItemType ?? checkItemType;
+		item = new CREItem();
+		if (!getItemContainer(item, myinv, resref, count <= 0 ? 1 : count, gameData, itemTypeChecker)) {
+			runtime.log?.("warning", `MoveItemCore: no ${resref} found in inventory or carried bags`); // port addition: upstream returns MIC.NoItem silently
+			return 0; // MIC.NoItem
+		}
+	}
 	item.Flags |= setflag;
 	let targetActor = asActor(target);
 	if (target.Type === ST_ACTOR) {
@@ -1217,8 +1234,8 @@ export function changeAnimationCore(src, replacement, effect, runtime) {
 	if (effect) createVisualEffectCorePoint(tar, tar.Pos, "spsmpuff", 1, runtime); // point overload
 }
 
-/** GetItemDistance (GSUtils.cpp:2050–2070) — reviewed against upstream (matches; only the log text differs). */
-function getItemDistance(itemres, header, angle, runtime) {
+/** GetItemDistance (GSUtils.cpp:2050–2067) — verified, unit-tested: cache item released before return. */
+export function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
 	if (!itm) {
@@ -1226,6 +1243,7 @@ function getItemDistance(itemres, header, angle, runtime) {
 		return 0;
 	}
 	const dist = itm.getCastingDistance(header);
+	gameData.freeItem(itm, itemres, false);
 	// special return values (0x7fffffff = item needs no distance, targeting mode 3)
 	if (dist > 0xff000000) return 0x7fffffff;
 	return feet2Pixels(dist, angle);

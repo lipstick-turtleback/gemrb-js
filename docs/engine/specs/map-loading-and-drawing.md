@@ -123,6 +123,11 @@ GemRB never redraws terrain over actors. Strategy comment `Map.cpp:941–950`:
 
 `Map::GetLighting(p)` (`Map.cpp:2288–2292`) = `tileProps.QueryLighting(SearchmapPoint)`
 = the lightmap `LM` palette color at the object's searchmap cell (`TileProps.cpp:113–122`).
+`NavmapPoint` is a world-pixel `Point` (`Scriptable.h:104`), so the conversion must use
+`SearchmapPoint(p)` and divide by 16×12 (`Region.h:92–117`). The numeric
+`SearchmapPoint(x, y)` overload already denotes tile coordinates; feeding it `p.x, p.y`
+skips the conversion, usually queries outside the map and selects default lighting index 0. With the usual black index-0 palette entry this renders every actor as an opaque black
+silhouette. `Map::GetHeight` and `Map::WhichEdge` perform the same conversion.
 Applied as a `COLOR_MOD` tint, then `Game::ApplyGlobalTint` (multiplies/replaces with
 the day/night/dream tint, `Game.cpp:2227–2239`):
 
@@ -132,6 +137,12 @@ flags|BLENDED)` (`Map.cpp:1062–1065`).
   already ported in `Projectile.js:1475`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
 - Terrain: global tint only (§3.4).
+
+The JS area loader logs an error when `LM`/`LN` is missing or decodes without a
+palette; it does not silently accept unusable actor lighting. The black
+`TileProps::QueryLighting` fallback itself remains upstream-faithful
+(`TileProps.cpp:113–122`). GemRB's area importer rejects a missing lightmap outright
+(`AREImporter.cpp:202–205`).
 
 ## 6. Animated map parts (`AreaAnimation`, `core/AreaAnimation.cpp`)
 
