@@ -65,19 +65,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 235     | 36.6% |
+| unchecked (transcribed, never checked) | 229     | 35.6% |
 | reviewed (code-review proven faithful) | 183     | 28.5% |
-| verified (headless unit test pins it)  | 224     | 34.9% |
-| **total**                              | **642** | 100%  |
+| verified (headless unit test pins it)  | 231     | 35.9% |
+| **total**                              | **643** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~93.4% LOC; the "Remaining
    (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 642 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **407 (63.4%) are proven** (183 code-review,
-   224 test-pinned); **235 (36.6%) are unverified** and may carry bugs.
+2. **Verification:** the 643 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **414 (64.4%) are proven** (183 code-review,
+   231 test-pinned); **229 (35.6%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -102,7 +102,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Inventory.js                   | 0         | 6        | 4        |
 | core/TileProps.js                   | 10        | 0        | 0        |
 | core/GameScript/ScriptLinks.js      | 1         | 0        | 8        |
-| core/Map.js                         | 6         | 1        | 1        |
+| core/Map.js                         | 0         | 1        | 8        |
 | core/PathFinder.js                  | 8         | 0        | 0        |
 | core/Scriptable/Movable.js          | 0         | 0        | 7        |
 | plugins/TLKImporter/TlkOverride.js  | 7         | 0        | 0        |

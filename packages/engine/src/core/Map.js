@@ -30,6 +30,7 @@ import { GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { FogMapData } from "./FogRenderer.js";
+import { RestChecks } from "./Game.js"; // Game.h:100; runtime-only use (cycle-safe, like Interface.js:33)
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
@@ -382,7 +383,7 @@ export class AreaMap extends Scriptable {
 		return count;
 	}
 
-	/** GetProjectileCount (Map.cpp:891–895) — unverified, mechanically translated. */
+	/** GetProjectileCount (Map.cpp:891–895) — iterator to begin, count returned. — verified, unit-tested. */
 	getProjectileCount(iter) {
 		if (iter && typeof iter === "object") {
 			if ("value" in iter) iter.value = 0;
@@ -954,13 +955,14 @@ export class AreaMap extends Scriptable {
 		this.entrances.push({ name, pos: new Point(pos.x, pos.y), face: face & 0xffff });
 	}
 
-	/** GetEntrance (Map.cpp:2558–2578) — unverified, mechanically translated. */
+	/** GetEntrance (Map.cpp:2566–2574) + Map.h:505 index overload — names compare
+	 * case-insensitively (ieVariable ==). — verified, unit-tested. */
 	getEntrance(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
-		return this.entrances.find((entrance) => entrance.name === nameOrIndex) ?? null;
+		return this.entrances.find((entrance) => sameName(entrance.name, nameOrIndex)) ?? null;
 	}
 
-	/** GetEntranceCount (Map.h:506) — unverified, mechanically translated. */
+	/** GetEntranceCount (Map.h:506) — verified, unit-tested. */
 	getEntranceCount() {
 		return this.entrances.length;
 	}
@@ -1574,13 +1576,13 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetSpawn (Map.cpp:3121–3129) — unverified, mechanically translated. */
+	/** GetSpawn (Map.cpp:3121–3129) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested. */
 	getSpawn(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
 		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
 	}
 
-	/** GetSpawnCount (Map.h:587) — unverified, mechanically translated. */
+	/** GetSpawnCount (Map.h:587) — verified, unit-tested. */
 	getSpawnCount() {
 		return this.spawns.length;
 	}
@@ -2743,7 +2745,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** RandomWalk (Map.cpp:2696–2699) — unverified, mechanically translated. */
+	/** RandomWalk (Map.cpp:2696–2699) — delegates CalculateRandomWalkPoint with game step time (gamedata->GetStepTime via DI seam). — verified, unit-tested. */
 	randomWalk(s, size, radius, caller, outStep) {
 		const step = calculateRandomWalkPoint(
 			this.tileProps,
@@ -2756,6 +2758,37 @@ export class AreaMap extends Scriptable {
 		if (!step) return false;
 		if (outStep && typeof outStep === "object") Object.assign(outStep, step);
 		return true;
+	}
+
+	/** Dump (Map.cpp:2640–2669) — DEBUG one-shot area state: scripts list, global
+	 * id, outdoor/daynight/extended-night/weather flags, city|forest|dungeon
+	 * subtype, rest availability, projectile count, and (when asked) live actors.
+	 * Point renders as x,y (fmt parity). — verified, unit-tested. */
+	dump(showActors = false, game = this.services?.game ?? this.game) {
+		const yesNo = (value) => (value ? "Yes" : "No");
+		let buffer = `Debugdump of Area ${this.getScriptName()}:\nScripts:`;
+		for (const script of this.Scripts) {
+			buffer += ` ${script?.getName?.() ?? "<none>"}`;
+		}
+		buffer += "\n";
+		buffer += `Area Global ID:  ${this.getGlobalID()}\n`;
+		buffer += `OutDoor: ${yesNo(this.AreaType & AREA_TYPE.OUTDOOR)}\n`;
+		buffer += `Day/Night: ${yesNo(this.AreaType & AREA_TYPE.DAYNIGHT)}\n`;
+		buffer += `Extended night: ${yesNo(this.AreaType & AREA_TYPE.EXTENDED_NIGHT)}\n`;
+		buffer += `Weather: ${yesNo(this.AreaType & AREA_TYPE.WEATHER)}\n`;
+		buffer += `Area Type: ${this.AreaType & (AREA_TYPE.CITY | AREA_TYPE.FOREST | AREA_TYPE.DUNGEON)}\n`;
+		buffer += `Can rest: ${yesNo(game?.canPartyRest(RestChecks.Area) ?? false)}\n`;
+		buffer += `Projectile count: ${this.projectiles.length}\n`;
+		if (showActors) {
+			buffer += "\n";
+			for (const actor of this.actors) {
+				if (actor.validTarget(GA.NO_DEAD | GA.NO_UNSCHEDULED)) {
+					buffer += `Actor: ${actor.getName()} (${actor.getGlobalID()} ${actor.getScriptName()}) at ${actor.Pos.x},${actor.Pos.y}\n`;
+				}
+			}
+		}
+		log(LogLevel.DEBUG, "Map", buffer);
+		return buffer;
 	}
 
 	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */

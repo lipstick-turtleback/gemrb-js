@@ -282,7 +282,14 @@ test("entrances preserve the facing offset and fall back in compass-flag order",
 	]) {
 		assert.deepEqual(map.resolveEntrance("", flags), { pos: new Point(x, y), face: -1 });
 	}
+	// the name scan is case-insensitive (Map.cpp:2568, ieVariable ==): "Gate8"
+	// finds the stored gate entrance
 	assert.deepEqual(map.resolveEntrance("Gate8", ADIRF.CENTER), {
+		pos: new Point(68, 120),
+		face: Orient.N,
+	});
+	// a genuinely missing name errors out and falls back to CENTER
+	assert.deepEqual(map.resolveEntrance("GateXX", ADIRF.CENTER), {
 		pos: new Point(320, 256),
 		face: -1,
 	});

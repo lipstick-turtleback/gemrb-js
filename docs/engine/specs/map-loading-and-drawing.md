@@ -213,3 +213,43 @@ generic "rendering" task):
   **render** is the approximation in gap 1.
 - `ONE_MINUS_DST` for VVC (`screen`), global tint multiply, per-actor draw-state update
   before draw, wall-time animation clocks.
+
+## Map accessor + dump law (round 1224, verified)
+
+**GetProjectileCount (Map.cpp:891–895)** — sets the iterator to `begin()` and
+returns `projectiles.size()`; JS resets `iter.value`/`iter.index` to 0.
+
+**GetEntrance (Map.cpp:2566–2574)** — linear name scan with **case-insensitive**
+`ieVariable ==` (JS `variableEquals`; r1224 bug fix — was strict `===`, which
+forked ARE entrance lookups like `"Exit0602"` vs stored `exit0602`). Index
+overload `GetEntrance(int i)` (Map.h:505) reads the slot directly.
+`GetEntranceCount` = entrances.size (Map.h:506).
+
+**GetSpawn (Map.cpp:3121–3129)** — same case-insensitive name scan over spawns;
+`GetSpawnCount` (Map.h:587). `GetSpawnRadius (:3131–3139)` = first spawn strictly
+inside the radius.
+
+**RandomWalk (Map.cpp:2696–2699)** — delegates
+`PathFinder::CalculateRandomWalkPoint(tileProps, s, circleSize, radius,
+caller ? caller->GetSpeed() : 0, outStep)`; step time comes from
+`gamedata->GetStepTime()` (JS DI seam `Map.getStepTime`). Law
+(PathFinder.cpp:169–210): zero speed → false; random 16-way deltas
+(dxRand/dyRand × 3) normalized in **tile space** (an 16×12-tile step covers equal
+ground, PathFinder.cpp:613–637 `STEP_RADIUS=2`, cap scale ≤ 1) then
+`ceil/copysign` so a step is ≥ 1 px; wander while inside
+`radius²·SEARCHMAP_TILE_DIAGONAL²` (=20², Region.h:90), re-roll on blocked ahead
+with give-up after 16 tries (:177–186); retreat while the next cell isn't
+PASSABLE|ACTOR (:190–194); clamp result to navmap (1,1)..(w−1,h−1) origins and
+`orient = GetOrient(s, p)` (:201–202). JS marked additions: zero-stepTime →
+false (upstream would loop with zero deltas) and a retreat cap on a fully
+blocked ray.
+
+**Dump (Map.cpp:2640–2669)** — DEBUG one-shot: `Debugdump of Area <script>`,
+`Scripts:` line (slot name or `<none>`), Global ID, OutDoor/Day/Night/Extended
+night/Weather Yes/No from AreaType, `Area Type: AreaType & (AT_CITY|AT_FOREST|
+AT_DUNGEON)` numeric (:2655), `Can rest:` via `GetGame()->CanPartyRest(
+RestChecks::Area)` (:2656), projectile count; actors listed only when requested
+and only `ValidTarget(GA_NO_DEAD|GA_NO_UNSCHEDULED)` (:2662–2665) as
+`Actor: Name (GlobalID ScriptName) at Pos`.
+
+Pinned in `packages/engine/test/map-verify.test.js` (5 tests).

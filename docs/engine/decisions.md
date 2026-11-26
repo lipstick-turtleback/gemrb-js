@@ -2249,3 +2249,26 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
 - `door-verify.test.js` (10 tests).
 - Gates: unit 3607/235/0; EE 3667/0; DATA 3781/0; biome+prettier+engine-purity
   0 errors; web build ok.
+
+## Round 1224 — Map finished at 90%: accessors verified, Dump ported (2026-11-26)
+
+- Directive (owner): finish the most-complete files (≥90% readiness) first.
+  Method census (`scripts/port-methods.mjs`): the ≥90% files have no real
+  missing methods except Map.cpp — constructor entries there are census
+  false-positives (`class Map` exists). Interface.cpp's 137 "missing" resolve to
+  distributed homes + host seams; only InitItemTypes (slot-type table, later)
+  and Main (host entry) are genuinely absent.
+- 6 Map markers reviewed: GetProjectileCount (:891–895), GetEntranceCount,
+  GetSpawn, GetSpawnCount, RandomWalk (:2696–2699 + PathFinder.cpp:169–210 law)
+  faithful; **GetEntrance bug fixed**: strict `===` vs case-insensitive
+  ieVariable compare (Map.cpp:2568; variableEquals) — ARE entrance lookups by
+  mixed-case refs silently missed.
+- **Map::dump ported** (Map.cpp:2640–2669): scripts line, area flags, rest
+  availability via RestChecks::Area, projectile count, opt-in live-actor list
+  filtered by GA_NO_DEAD|GA_NO_UNSCHEDULED. Import of RestChecks from Game.js
+  mirrors the established cycle-safe precedent (Interface.js:33).
+- `map-verify.test.js` (5 tests): iterator reset, index overload, case-
+  insensitive scans, random-walk pass/fail limbs (zero speed, corner give-up),
+  dump format.
+- Gates: unit 3612/235/0; EE 3672/0; DATA 3786/0; biome+prettier+engine-purity
+  0 errors; web build ok.
