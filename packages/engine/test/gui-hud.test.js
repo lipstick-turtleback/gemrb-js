@@ -491,6 +491,7 @@ for (const [edition, install, env, packs] of [
 		);
 		const opened = [];
 		const sounds = [];
+		const pauseRequests = [];
 		const binding = bindActionsWindow(win, {
 			gs: eng.guiScript,
 			game: eng.game,
@@ -503,7 +504,16 @@ for (const [edition, install, env, packs] of [
 			openSpellbook: (type) => opened.push(["spells", type]),
 			openEquipment: () => opened.push(["equipment"]),
 			playSound: (ref) => sounds.push(ref),
+			getView: (name) => (name === "ACTWIN" ? win : null),
+			gamePause: (mode, flags) => pauseRequests.push([mode, flags]),
+			isBG2OrEE: true,
 		});
+		const clock = win.getControl(62);
+		if (clock) {
+			assert.ok(clock.animation, "the authored clock has its CGEAR animation");
+			clock.performAction(ControlAction.Click);
+			assert.deepEqual(pauseRequests, [[2, 0]]);
+		}
 
 		// no selection: the bar is hidden (EmptyControls)
 		for (let i = 0; i < 12; i++) assert.equal(win.getControl(i).isVisible(), false);

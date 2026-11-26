@@ -86,10 +86,11 @@ category can override it: `setCategoryLevel(cat, level | "off" | "inherit")`,
 
 **DebugMode sync.** When a category is shown at `MESSAGE` or chattier, its
 DebugMode bits switch on (`CATEGORY_DEBUG_MODES`): script → ACTIONS, TRIGGERS,
-CUTSCENE; state → VARIABLES; travel → PATHFINDER; spell → PROJECTILES; gui →
-VIEWS, WINDOWS, FONTS, TEXT. One toggle therefore drives both GemRB knobs, and a
-muted category also skips building its traces. Only explicit filter changes sync
-the bits. Creating a logger never touches them.
+CUTSCENE; state → VARIABLES; travel → PATHFINDER; spell → PROJECTILES. Only
+explicit filter changes sync those trace bits. Creating a logger never touches
+them. GUI layout and window overlays stay under explicit DebugMode control
+(`Interface.cpp:288`, `TextContainer.cpp:241–256,321–332`,
+`Window.cpp:192–205`). Changing log levels leaves those overlay bits alone.
 
 **Routing.** `routeGemRBLog(logger)` installs one `LogWriter`, so GemRB's global
 `Log()` reaches the logger. `bootEngine` routes to its injected logger, and the

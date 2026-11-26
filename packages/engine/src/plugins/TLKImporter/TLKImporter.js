@@ -16,7 +16,7 @@ import { BinaryFormatError } from "./../../core/errors.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { STRING_FLAGS as SF } from "../../core/StringMgr.js";
+import { STRING_FLAGS as SF, StringBlock } from "../../core/StringMgr.js";
 import { IE } from "../../includes/ie_stats.js";
 import { TlkOverride } from "./TlkOverride.js";
 
@@ -374,6 +374,16 @@ export class TLKImporter {
 			}
 		}
 		return dest;
+	}
+
+	/** GetStringBlock (TLKImporter.cpp:432–447) — the base TLK supplies the
+	 * entry header and sound ref; GetString resolves the text with these flags. */
+	getStringBlock(strref, flags = 0) {
+		const ref = strref >>> 0;
+		if (!ref && !(flags & SF.ALLOW_ZERO)) return new StringBlock();
+		const entry = this.services.getEntry?.(ref);
+		if (!entry) return new StringBlock();
+		return new StringBlock(this.getString(ref, flags), entry.soundRef);
 	}
 
 	/** GetString (:356–424). */

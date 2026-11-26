@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { loadGameFonts } from "../src/boot.js";
 import {
 	getButtonFont,
 	getFont,
@@ -26,10 +27,10 @@ function fakeTable(rows) {
 	};
 }
 
-test("LoadFonts maps RESREF -> Font; GetFont resolves case-insensitively", () => {
+test("LoadFonts maps RESREF -> Font; GetFont resolves case-insensitively", async () => {
 	const seen = [];
 	const fonts = {};
-	loadFonts({
+	await loadFonts({
 		loadTable: () =>
 			fakeTable([
 				{
@@ -81,12 +82,38 @@ test("LoadFonts maps RESREF -> Font; GetFont resolves case-insensitively", () =>
 	]);
 });
 
-test("missing fonts.2da is fatal (Interface.cpp:1249 ThrowException)", () => {
-	assert.throws(() => loadFonts({ loadTable: () => null }), /Cannot find fonts\.2da\./);
+test("missing fonts.2da is fatal (Interface.cpp:1249 ThrowException)", async () => {
+	await assert.rejects(() => loadFonts({ loadTable: () => null }), /Cannot find fonts\.2da\./);
 });
 
-test("unresolvable FONT_NAME is fatal and names both resrefs (Logging.h:37–43)", () => {
-	assert.throws(
+test("the preferred font type is tried first and the alternate fills a miss", async () => {
+	const reads = [];
+	const table = fakeTable([
+		{ RESREF: "PROBETTF", FONT_NAME: "PROBEA", PX_SIZE: 14, FLAGS: 0 },
+		{ RESREF: "PROBEBAM", FONT_NAME: "PROBEB", PX_SIZE: 14, FLAGS: 1 },
+		{ RESREF: "PROBEMISS", FONT_NAME: "PROBEC", PX_SIZE: 14, FLAGS: 0 },
+	]);
+	const bam = { marker: "bam" };
+	await loadGameFonts({
+		loadTable: () => table,
+		loadBam(name) {
+			reads.push(`bam:${name}`);
+			return bam;
+		},
+		getTtfBytes(name) {
+			reads.push(`ttf:${name}`);
+			return name === "PROBEA" ? Uint8Array.of(1) : null;
+		},
+		video: { loadFontFace: () => ({ baseline: 10, lineHeight: 14 }) },
+	});
+	assert.deepEqual(reads, ["ttf:PROBEA", "bam:PROBEB", "ttf:PROBEC", "bam:PROBEC"]);
+	assert.equal(getFont("PROBETTF").LineHeight, 14);
+	assert.equal(getFont("PROBEBAM"), bam);
+	assert.equal(getFont("PROBEMISS"), bam);
+});
+
+test("unresolvable FONT_NAME is fatal and names both resrefs (Logging.h:37–43)", async () => {
+	await assert.rejects(
 		() =>
 			loadFonts({
 				loadTable: () =>
@@ -111,19 +138,19 @@ test("GetFont miss returns null (Interface.cpp:1671)", () => {
 	assert.equal(getFont(""), null);
 });
 
-test("reloading the same RESREF replaces the map entry (std::map assign)", () => {
+test("reloading the same RESREF replaces the map entry (std::map assign)", async () => {
 	const mk = (tag) => ({ marker: tag });
 	const table = fakeTable([
 		{ RESREF: "GRBTST4", FONT_NAME: "GRBTSTX", PX_SIZE: 14, STYLE: 0, BACKGRND: 0, FLAGS: 1 },
 	]);
-	loadFonts({ loadTable: () => table, resolveFont: () => mk("first") });
+	await loadFonts({ loadTable: () => table, resolveFont: () => mk("first") });
 	assert.equal(getFont("GRBTST4").marker, "first");
-	loadFonts({ loadTable: () => table, resolveFont: () => mk("second") });
+	await loadFonts({ loadTable: () => table, resolveFont: () => mk("second") });
 	assert.equal(getFont("GRBTST4").marker, "second");
 });
 
-test("GetTextFont/GetButtonFont follow the ini resrefs (Interface.cpp:1518, :1522, :1674–1682)", () => {
-	loadFonts({
+test("GetTextFont/GetButtonFont follow the ini resrefs (Interface.cpp:1518, :1522, :1674–1682)", async () => {
+	await loadFonts({
 		loadTable: () =>
 			fakeTable([
 				{

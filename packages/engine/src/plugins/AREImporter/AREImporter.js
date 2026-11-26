@@ -30,7 +30,7 @@ import { AreaMap } from "../../core/Map.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
-import { Point, Region } from "../../core/Region.js";
+import { Point, Region, SearchmapPoint } from "../../core/Region.js";
 import { Door, DoorTrigger } from "../../core/Scriptable/Door.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
@@ -182,8 +182,9 @@ export function importArea(record, deps = {}) {
 		const openOutline = polygon(e.openPolygon, door.BBox);
 		const closedOutline = polygon(e.closedPolygon, door.ClosedBBox);
 		door.doorTrigger = new DoorTrigger(openOutline, [], closedOutline, []);
-		door.open_ib = (e.openImpeded ?? []).map((p) => new Point(p.x, p.y));
-		door.closed_ib = (e.closedImpeded ?? []).map((p) => new Point(p.x, p.y));
+		// AREImporter.cpp:935–947 reads these coordinates directly into SearchmapPoint.
+		door.open_ib = (e.openImpeded ?? []).map((p) => new SearchmapPoint(p.x, p.y));
+		door.closed_ib = (e.closedImpeded ?? []).map((p) => new SearchmapPoint(p.x, p.y));
 		door.toOpen = e.toOpen.map((p) => new Point(p.x, p.y));
 		door.LockDifficulty = e.lockDifficulty;
 		door.DiscoveryDiff = e.discoveryDifficulty;

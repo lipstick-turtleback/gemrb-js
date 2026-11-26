@@ -113,3 +113,28 @@ test("BAM background fonts carry the inverted glyph sheet for the fg add-blit", 
 	assert.deepEqual(Array.from(glyph.spriteInverted.pixels.slice(0, 4)), [55, 155, 205, 255]);
 	assert.notEqual(glyph.spriteInverted, glyph.sprite);
 });
+
+test("the font sheet preserves the authored grayscale ramp and keys index zero", () => {
+	const rgba = new Uint8Array(256 * 4);
+	for (let i = 0; i < 256; i++) {
+		const value = 255 - i;
+		rgba.set([value, value, value, 255], i * 4);
+	}
+	const palette = Palette.fromRGBA(rgba);
+	const sprite = new Sprite2D(
+		new Region(0, 0, 3, 1),
+		Uint8Array.of(0, 127, 255),
+		PixelFormat.paletted8Bit(palette, true, 0),
+		3,
+	);
+	const factory = new AnimationFactory("RAMP", [sprite], [new CycleEntry(1, 0)], [0]);
+	const glyph = loadBamFontFromFactory(factory, "RAMP", true).findGlyph(48);
+	assert.deepEqual(
+		glyph.sprite.pixels,
+		Uint8Array.of(255, 255, 255, 0, 128, 128, 128, 255, 0, 0, 0, 255),
+	);
+	assert.deepEqual(
+		glyph.spriteInverted.pixels,
+		Uint8Array.of(0, 0, 0, 0, 127, 127, 127, 255, 255, 255, 255, 255),
+	);
+});

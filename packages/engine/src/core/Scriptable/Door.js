@@ -349,7 +349,7 @@ export class Door extends Highlightable {
 		// getting all impeded actors flagged for jump
 		const rgn = new Region(0, 0, SEARCHMAP_TILE_WIDTH, SEARCHMAP_TILE_HEIGHT);
 		for (const p of points) {
-			rgn.origin = p.toNavmapOrigin?.();
+			rgn.origin = p.toNavmapOrigin();
 			const tmp = area.tileProps.querySearchMap(p) & PATH_MAP_FLAGS.ACTOR;
 			if (tmp !== PATH_MAP_FLAGS.IMPASSABLE) {
 				const actors = area.getActorsInRect?.(rgn, GA.NO_DEAD | GA.NO_UNSCHEDULED) ?? [];

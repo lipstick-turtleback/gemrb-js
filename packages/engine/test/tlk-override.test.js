@@ -169,6 +169,21 @@ test("Combined TOH writes preserve ordinary overrides and encode new text as UTF
 	assert.equal(restored.resolveAuxString(ieStrRef.OVERRIDE_START), "Note");
 });
 
+test("GetStringBlock resolves tags with the caller's flags and returns the TLK sound", () => {
+	const tlk = new TLKImporter({
+		getEntry: (ref) => (ref < 2 ? { text: "From <CITY>", flags: 1, soundRef: "VOICE1" } : null),
+		getTokenDictionary: () => new Map([["CITY", "Athkatla"]]),
+	});
+	assert.equal(tlk.getStringBlock(1).text, "From <CITY>");
+	assert.deepEqual(
+		{ ...tlk.getStringBlock(1, STRING_FLAGS.RESOLVE_TAGS) },
+		{ text: "From Athkatla", Sound: "VOICE1" },
+	);
+	assert.equal(tlk.getStringBlock(0).Sound, "");
+	assert.equal(tlk.getStringBlock(0, STRING_FLAGS.ALLOW_ZERO).Sound, "VOICE1");
+	assert.equal(tlk.getStringBlock(2).Sound, "");
+});
+
 test("TLK reads reserved classic references and EE overrides using UTF-8 relative offsets", () => {
 	const ref = ieStrRef.BIO_START;
 	const tlk = new TLKImporter({

@@ -503,7 +503,7 @@ export class AreaMap extends Scriptable {
 		this.stencilViewport = new Region();
 	}
 
-	/** GetActorsInRect (Map.cpp:325–337). */
+	/** GetActorsInRect (Map.cpp:2194–2208). */
 	getActorsInRect(rgn, excludeFlags = 0) {
 		const list = [];
 		for (const actor of this.actors) {

@@ -8,21 +8,7 @@
 // End GemRB port metadata
 
 import { Font } from "../../core/GUI/TextSystem/Font.js";
-import { applyPalette, Palette } from "../../core/Palette.js";
-
-/** Classic NORMAL/TOOLTIP masks have a reversed grayscale palette. */
-function coveragePalette(palette) {
-	if (
-		!palette?.colors.every(
-			({ r, g, b, a }, i) => i === 0 || (r === 255 - i && g === r && b === r && a === 255),
-		)
-	)
-		return null;
-	// Preserve ordinary colored BAM fonts, which use their palette as sprite art.
-	const rgba = new Uint8Array(256 * 4);
-	for (let i = 1; i < 256; i++) rgba.set([255, 255, 255, i], i * 4);
-	return Palette.fromRGBA(rgba);
-}
+import { applyPalette } from "../../core/Palette.js";
 
 /**
  * GetFont (BAMFontManager.cpp:34–100) — build a Font from a parsed BAM. Numeric fonts
@@ -46,8 +32,20 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 	const baseline = isNumeric ? 0 : first.Frame.h;
 	const lineHeight = isNumeric ? first.Frame.h : (factory.getFrame(0, 1) ?? first).Frame.h;
 	const palette = factory.getFrameWithoutCycle(0)?.getPalette();
-	const coverage = first.format?.ColorKey === 0 ? coveragePalette(palette) : null;
 	const fnt = new Font(palette, lineHeight, baseline, background);
+	// Font.cpp:129–149 creates the sheet with the font palette and index 0
+	// transparent, then inverts RGB once for the foreground of background fonts.
+	const invertedPalette =
+		background && palette
+			? {
+					colors: palette.colors.map(({ r, g, b, a }) => ({
+						r: 255 - r,
+						g: 255 - g,
+						b: 255 - b,
+						a,
+					})),
+				}
+			: null;
 	const stateIcons = String(resRef).toUpperCase().startsWith("STATES")
 		? new Set([254, 153, 154].map((cycle) => factory.getFrame(0, cycle)))
 		: null;
@@ -61,29 +59,10 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 				fnt.createAliasForChar(seen.get(sprite), chr);
 			} else {
 				const { w, h, x, y } = sprite.Frame;
-				const glyphPalette = coverage ?? sprite.getPalette();
-				const colorKey = sprite.format?.HasColorKey ? sprite.format.ColorKey : -1;
-				// Keep the preview's RGBA glyph buffers and the shared factory sprites immutable.
-				const pixels = glyphPalette
-					? applyPalette(sprite.pixels, glyphPalette, colorKey)
-					: sprite.pixels;
-				// Background fonts add the fg over an inverted copy of the glyph
-				// (Font.cpp:139–149: palette r/g/b flipped, alpha untouched).
-				let invertedPixels = null;
-				if (background && glyphPalette) {
-					invertedPixels = applyPalette(
-						sprite.pixels,
-						{
-							colors: glyphPalette.colors.map((c) => ({
-								r: 255 - c.r,
-								g: 255 - c.g,
-								b: 255 - c.b,
-								a: c.a,
-							})),
-						},
-						colorKey,
-					);
-				}
+				const pixels = palette ? applyPalette(sprite.pixels, palette, 0) : sprite.pixels;
+				const invertedPixels = invertedPalette
+					? applyPalette(sprite.pixels, invertedPalette, 0)
+					: null;
 				fnt.createGlyphForCharSprite(chr, {
 					Frame: { w, h, y: stateIcons?.has(sprite) && x > 0 ? x : y },
 					pixels,

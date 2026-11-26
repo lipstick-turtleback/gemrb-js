@@ -85,56 +85,6 @@ import {
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
-const labelFontCache = new WeakMap();
-let nextLabelFont = 0;
-
-/** Interface::LoadFonts (Interface.cpp:1246–1284). The browser rasterizes the preferred TTF. */
-async function loadLabelFonts(eng, controls) {
-	let cache = labelFontCache.get(eng);
-	if (!cache) {
-		cache = new Map();
-		labelFontCache.set(eng, cache);
-	}
-	const refs = new Set(
-		controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.font.toUpperCase()),
-	);
-	const table = eng.gameData.loadTable("fonts", true);
-	const fonts = new Map();
-	if (!table) return fonts;
-	const refColumn = table.getColumnIndex("RESREF");
-	const nameColumn = table.getColumnIndex("FONT_NAME");
-	const sizeColumn = table.getColumnIndex("PX_SIZE");
-	const flagsColumn = table.getColumnIndex("FLAGS");
-	await Promise.all(
-		Array.from({ length: table.getRowCount() }, async (_, row) => {
-			const ref = table.queryField(row, refColumn).toUpperCase();
-			if (!refs.has(ref) || table.queryFieldSigned(row, flagsColumn) & 1) return;
-			const name = table.queryField(row, nameColumn);
-			if (!cache.has(name)) {
-				cache.set(
-					name,
-					(async () => {
-						try {
-							const bytes = await eng.scheduler.getBytes(name, extToType("ttf"));
-							if (!bytes) return null; // ResourceManager.cpp:194–213 falls back to BAM
-							const face = await new FontFace(`grb-chu-${++nextLabelFont}`, bytes).load();
-							document.fonts.add(face);
-							return face.family;
-						} catch (error) {
-							mainLogger.warning("GUI", "Could not load CHU font {}: {}", name, error.message);
-							return null;
-						}
-					})(),
-				);
-			}
-			const family = await cache.get(name);
-			const size = table.queryFieldSigned(row, sizeColumn);
-			if (family && size > 0) fonts.set(ref, { family, size });
-		}),
-	);
-	return fonts;
-}
-
 /** ScrollView.cpp:65–84 clips children of ContentView to each scroll viewport. */
 function clipToContent(view, frame) {
 	let visible = frame;
@@ -195,14 +145,11 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			chu.controls.slice(win.firstControlIndex, win.firstControlIndex + win.controlCount),
 		)
 		.filter((c) => c && c.type === ControlType.LABEL);
-	await Promise.all([
-		loadLabelFonts(eng, chu.controls.filter(Boolean)),
-		Promise.all(
-			[...new Set(labelControls.map((c) => c.textStrRef))].map((ref) =>
-				eng.prefetchString?.(ref).catch(() => {}),
-			),
+	await Promise.all(
+		[...new Set(labelControls.map((c) => c.textStrRef))].map((ref) =>
+			eng.prefetchString?.(ref).catch(() => {}),
 		),
-	]);
+	);
 
 	const hasFeature = eng.gameData.services.hasFeature;
 	// ONE window stack for the canvas panes: OptionsWin and PortraitWin sit in
@@ -348,21 +295,6 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			actionsWin: actWin,
 			maxWidth: msgWin.frame.w,
 			onPaneChange: () => bottomServices?.onPaneChange?.(),
-		});
-	const actionsBinding =
-		actWin &&
-		bindActionsWindow(actWin, {
-			gs: eng.guiScript,
-			game: eng.game,
-			isEE: eng.isEE,
-			getFont,
-			getString: (ref) => eng.getString(ref),
-			gc: eng.control ?? services.gameControl,
-			vars: eng.dictionary,
-			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
-			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
-			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
-			playSound: bottomServices?.playSound,
 		});
 	// DialogHandler.cpp:112,166 disables NOT_DLG windows outside a dialogue; the
 	// host also blocks the bar while a top window owns the game.
@@ -702,6 +634,18 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);
 	// the portrait face itself is a Button picture, drawn by Button::DrawSelf.
 	const hudBinding = bindMenuWindow(menuWin, hudServices);
+	const actionsBinding =
+		actWin &&
+		bindActionsWindow(actWin, {
+			...hudServices,
+			getString: (ref) => eng.getString(ref),
+			gc: eng.control ?? services.gameControl,
+			vars: eng.dictionary,
+			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
+			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
+			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
+			playSound: bottomServices?.playSound,
+		});
 	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
 	eng.guiHooks.selectionChanged = () => selectionChanged(windowServices);
 	// GUIWORLD runs against this manager and the host's current window pack

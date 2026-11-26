@@ -38,11 +38,10 @@ function svc({ subtitles = 0, onscreen = false, sound = "", text = "hello", leng
 		services: {
 			dictionary: { get: (name, def = 0) => (name === "Subtitles" ? subtitles : def) },
 			hasFeature: (flag) => flag === GFFlags.ONSCREEN_TEXT && onscreen,
-			isVisible: (pos) => pos.x === 30,
-			getStringBlock: () => ({ text, sound }),
+			getStringBlock: () => ({ text, Sound: sound }),
 			displaymsg: {
 				strings: [],
-				displayString(t) {
+				displayStringSimple(t) {
 					this.strings.push(t);
 				},
 				displayStringNameRef(ref, color, sp) {

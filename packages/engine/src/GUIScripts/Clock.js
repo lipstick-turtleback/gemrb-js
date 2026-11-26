@@ -72,16 +72,21 @@ export function updateClock(svc) {
  * the target exists and the hour changed since the last call. */
 export function makeDialRefresher(svc) {
 	let lastHour = null;
+	let lastClock = null;
 	return () => {
-		const clock = svc.getView?.("OPTWIN")?.getControl?.(svc.isIWD2 ? 10 : 9);
+		const optionsClock = svc.getView?.("OPTWIN")?.getControl?.(svc.isIWD2 ? 10 : 9);
+		const clock = optionsClock?.isVisible()
+			? optionsClock
+			: svc.getView?.("ACTWIN")?.getControl?.(62);
 		if (!clock?.isVisible()) return false;
 		const hours = Math.trunc(((svc.getGameTime?.() ?? 0) % 7200) / 300);
-		if (hours === lastHour) return false;
+		if (clock === lastClock && hours === lastHour) return false;
 		lastHour = hours;
 		if (!updateClock(svc)) {
 			Log(LogLevel.DEBUG, "Clock", "dial refresh found no clock control");
 			return false;
 		}
+		lastClock = clock;
 		return true;
 	};
 }

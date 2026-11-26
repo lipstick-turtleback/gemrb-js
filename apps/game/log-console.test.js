@@ -4,8 +4,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createLogger, getDebugModes, setDebugMode } from "@grb/engine";
-import { createLogControl, DEFAULT_LOG_CONFIG, LOG_STORAGE_KEY } from "./log-console.js";
+import {
+	createLogger,
+	DebugMode,
+	getDebugModes,
+	Region,
+	setDebugMode,
+	TextContainer,
+} from "@grb/engine";
+import {
+	createLogControl,
+	DEFAULT_LOG_CONFIG,
+	LOG_STORAGE_KEY,
+	mountDebugGeometry,
+} from "./log-console.js";
 
 const memoryStorage = () => {
 	const m = new Map();
@@ -86,5 +98,71 @@ test("list() reports every category; debugMode() flips raw GemRB bits; storage f
 		assert.equal(ctl.config().categories.loop, "off");
 	} finally {
 		setDebugMode(saved, 0);
+	}
+});
+
+test("game log filters leave layout overlays off until explicitly enabled", () => {
+	const saved = getDebugModes();
+	try {
+		setDebugMode(DebugMode.NONE);
+		const storage = memoryStorage();
+		// Older filters saved a snapshot that included auto-enabled GUI bits.
+		storage.setItem(
+			LOG_STORAGE_KEY,
+			JSON.stringify({ level: "message", debugMode: DebugMode.TEXT }),
+		);
+		const ctl = createLogControl(createLogger({ sink: () => {} }), { storage, out: quietOut });
+		const clip = new Region(0, 0, 100, 100);
+		const container = new TextContainer(clip);
+		const debugRects = [];
+		const video = { drawRect: (...args) => debugRects.push(args) };
+		ctl.enable("gui");
+		ctl.level("debug");
+		for (const mode of ["TEXT", "VIEWS", "WINDOWS", "FONTS"])
+			assert.equal(ctl.debugMode()[mode], false, mode);
+		container.drawSelf(video, clip, clip);
+		assert.equal(debugRects.length, 0);
+		ctl.debugMode("TEXT", true);
+		ctl.disable("gui");
+		container.drawSelf(video, clip, clip);
+		assert.equal(debugRects.length, 2, "explicit text debugging still draws layout bounds");
+	} finally {
+		setDebugMode(saved);
+	}
+});
+
+test("GUI geometry accepts a URL override and the drawer checkbox controls the same flags", () => {
+	const saved = getDebugModes();
+	try {
+		setDebugMode(DebugMode.NONE);
+		let invalidations = 0;
+		const logger = createLogger({ sink: () => {} });
+		const storage = memoryStorage();
+		const ctl = createLogControl(logger, {
+			storage,
+			urlGeometry: "1",
+			onGeometryChange: () => invalidations++,
+		});
+		let change;
+		const checkbox = {
+			checked: false,
+			addEventListener: (_type, listener) => {
+				change = listener;
+			},
+		};
+		mountDebugGeometry(checkbox, ctl);
+		assert.equal(checkbox.checked, true);
+		assert.equal(ctl.debugMode().TEXT, true);
+		assert.equal(invalidations, 1);
+		checkbox.checked = false;
+		change();
+		assert.equal(ctl.debugMode().TEXT, false);
+		assert.equal(invalidations, 2);
+		ctl.debugMode("WINDOWS", true);
+		assert.equal(checkbox.checked, true);
+		assert.equal(storage.m.has(LOG_STORAGE_KEY), false);
+		assert.equal(createLogControl(logger, { urlGeometry: "0" }).geometry(), false);
+	} finally {
+		setDebugMode(saved);
 	}
 });

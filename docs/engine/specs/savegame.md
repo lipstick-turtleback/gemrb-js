@@ -39,6 +39,10 @@ files except at load / slot listing.
 6. portraits + preview BMPs via ImageWriter
 ```
 
+`WriteWorldMap` reads the Interface's current world map and map names
+(`Interface.cpp:3847–3884`). A successful `UpdateWorldMap` replaces that
+same map before the next save (`:2624–2652`).
+
 Load restores the GAM clock, rosters, journal and globals, then runs
 `ResolveItemExpiry` on the GAM inventories. `ChangeMap` loads the saved ARE
 and reads its local inventories against the clock at area entry

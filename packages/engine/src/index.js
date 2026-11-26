@@ -14,6 +14,8 @@ export {
 	bootEngine,
 	createGameDataServices,
 	createResourceCache,
+	createTlkStringCache,
+	loadGameFonts,
 } from "./boot.js";
 export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
 export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
@@ -374,6 +376,7 @@ export {
 	getFirstSelectedActor,
 	getFirstSelectedPC,
 	getFogRenderer,
+	getFont,
 	getGameControl,
 	getGlobalScript,
 	getGroundCircle,
@@ -1298,6 +1301,7 @@ export {
 	parseGamNpcRoster,
 	serializeGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
+export { setAnimation, setBAM, setItemIcon, setSpellIcon } from "./plugins/GUIScript/GUIScript.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export {
@@ -1327,6 +1331,7 @@ export {
 	TLK_FLAG_PRESENT,
 	TLK_FLAG_SOUND,
 	TLK_FLAG_WILD_SURROUND,
+	TLKImporter,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";

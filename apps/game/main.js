@@ -21,6 +21,7 @@ import {
 	GEM_OK,
 	GS,
 	gameplayOptionDefaults,
+	getWindowManager,
 	getWindowPack,
 	globalColorCycle,
 	HCStrings,
@@ -47,6 +48,7 @@ import {
 // line is a LogEvent in mainLogger; `window.__grbLog` filters categories/levels
 // live (saved in localStorage) and Debug tools › Log filter is the same as a form.
 // ?grbLog=<level> overrides the global level for one page load.
+const logParams = new URLSearchParams(location.search);
 const logControl = createLogControl(mainLogger, {
 	storage: (() => {
 		try {
@@ -55,10 +57,13 @@ const logControl = createLogControl(mainLogger, {
 			return null;
 		}
 	})(),
-	urlLevel: new URLSearchParams(location.search).get("grbLog"),
+	urlLevel: logParams.get("grbLog"),
+	urlGeometry: logParams.get("debugGeometry"),
+	onGeometryChange: () => redrawDebugGeometry(getWindowManager()),
 });
 window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
+mountDebugGeometry(document.getElementById("debug-geometry"), logControl);
 mountDebugDrawer();
 
 /** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
@@ -132,7 +137,12 @@ import { createTimeService } from "@grb/platform-web/time";
 import { listAreaRefs } from "./area-list.js";
 import { openHudCanvas } from "./gui-window.js";
 import { mountLab } from "./lab.js";
-import { createLogControl, mountLogPanel } from "./log-console.js";
+import {
+	createLogControl,
+	mountDebugGeometry,
+	mountLogPanel,
+	redrawDebugGeometry,
+} from "./log-console.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
 

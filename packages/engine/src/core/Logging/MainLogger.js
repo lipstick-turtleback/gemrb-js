@@ -298,13 +298,14 @@ export const LOG_OFF = -2;
  * verbose traces upstream. setLevel/setCategoryLevel turn them on while the
  * category shows MESSAGE or chattier, off otherwise; setDebugMode stays
  * available for the raw bits (the next filter change re-syncs these ones).
+ * GUI layout overlays are explicit DebugMode options (Interface.cpp:288,
+ * TextContainer.cpp:241–256,321–332; Window.cpp:192–205).
  */
 export const CATEGORY_DEBUG_MODES = Object.freeze({
 	script: DebugMode.ACTIONS | DebugMode.TRIGGERS | DebugMode.CUTSCENE,
 	state: DebugMode.VARIABLES,
 	travel: DebugMode.PATHFINDER,
 	spell: DebugMode.PROJECTILES,
-	gui: DebugMode.VIEWS | DebugMode.WINDOWS | DebugMode.FONTS | DebugMode.TEXT,
 });
 
 /** Default sink: warnings and worse to stderr (console.error), gameplay and

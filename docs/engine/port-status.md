@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **93.5%** (123,306 / 131,921 must-port LOC).
-- **Remaining structural work:** **8,615 LOC** across 55 partial files.
+- **Realistic structural coverage:** **93.4%** (123,580 / 132,286 must-port LOC).
+- **Remaining structural work:** **8,706 LOC** across 57 partial files.
 - **Pending work queue:** 18 items (1 P0 · 6 P1 · 6 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -21,11 +21,11 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 327 (131,921 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 272 files · 59,186 LOC · **44.9%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 55 files · 72,735 LOC · 55.1%                         |
+| Must-port files (kind port + parser)                          | 329 (132,286 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 272 files · 59,186 LOC · **44.7%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 57 files · 73,100 LOC · 55.3%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
-| Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
+| Host seams (GUI/Video/Audio boundaries)                       | 75 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 88 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
@@ -40,8 +40,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 123,306 | **93.5%**      |
-| Remaining (realistic)                                        | 8,615   | 6.5%           |
+| **Realistic done** (full files + assessed partial slices)    | 123,580 | **93.4%**      |
+| Remaining (realistic)                                        | 8,706   | 6.6%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -72,8 +72,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 **Realistic working parity — two separate gaps:**
 
-1. **Structural:** engine-wide faithful-port coverage is ~93.5% LOC; the "Remaining
-   (realistic)" line above is the ~6.5% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~93.4% LOC; the "Remaining
+   (realistic)" line above is the ~6.6% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 610 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **314 (51.5%) are proven** (183 code-review,
@@ -137,7 +137,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 41   | 1       | 0           | 44            | 21.2%    |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 41   | 3       | 0           | 42            | 21.2%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 91   | 9       | 0           | 2             | 69.3%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
@@ -343,7 +343,7 @@ PathFinderScheduler worker-thread loop and TraversabilityCache incremental Cache
 
 ## Prioritized remaining work (by remaining LOC)
 
-Top 20 of 55 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
+Top 20 of 57 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
 | #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
 | --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |

@@ -7,6 +7,8 @@ import test from "node:test";
 import { Effect } from "../src/core/Effect.js";
 import { swapoutArea } from "../src/core/Interface.js";
 import { ProjectileState } from "../src/core/Projectile.js";
+import { Point, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../src/core/Region.js";
+import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -90,6 +92,33 @@ test("PutArea writes the live demo area with its regions, doors, containers and 
 	// written once, the area reloads to the same bytes (a fixpoint)
 	const reloaded = putArea(load(out).map);
 	assert.deepEqual(reloaded, out);
+});
+
+test("ARE door collision locates actors within imported impediment cells", () => {
+	const { entities, map } = load();
+	const [record] = entities.doors;
+	const door = map.tileMap.getDoor(record.longName);
+	assert.ok(door);
+	const [cell] = record.closedImpeded;
+	const pos = new Point(cell.x * SEARCHMAP_TILE_WIDTH + 1, cell.y * SEARCHMAP_TILE_HEIGHT + 1);
+	let jump = 0;
+	map.actors = [
+		{
+			Pos: pos,
+			validTarget: () => true,
+			isOver: () => false,
+			getBase: () => jump,
+			setBase(stat, value) {
+				assert.equal(stat, IE.IE_DONOTJUMP);
+				jump = value;
+			},
+		},
+	];
+	map.tileProps = {
+		querySearchMap: (p) => (p.x === cell.x && p.y === cell.y ? PATH_MAP_FLAGS.PC : 0),
+	};
+	assert.equal(door.blockedOpen(false, 0), true);
+	assert.equal(jump, 4);
 });
 
 test("SwapoutArea caches the area, and drops AF_NOSAVE areas from the cache", (t) => {

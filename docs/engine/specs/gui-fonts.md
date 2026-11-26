@@ -37,12 +37,18 @@ Fatal failures, both of which abort boot:
 
 `gamedata->GetResourceHolder<FontManager>(font_name, true, preferBAM ?
 IE_BAM_CLASS_ID : IE_TTF_CLASS_ID)` — the third argument is only a **lookup-order
-hint**: `ResourceManager::GetResourceHolder` (`core/ResourceManager.h:48`)
-consults every plugin that can open the stream. Consequence (settled r1015): the
-unported **TTFImporter is inert for classic/BG2EE data** — every classic
-`FONT_NAME` is a BAM, so it resolves through BAMFontManager regardless of the
-FLAGS flag. Only a genuinely TTF-backed override (e.g. GemRB's
-`demo/override/fonts.2da` pointing at Lato/Eadui) would need the plugin ported.
+hint**: `ResourceManager::GetResource` (`core/ResourceManager.cpp:194–213`)
+tries the preferred resource type first and then the other type. BG2:EE ships a
+`NORMAL.TTF` as well as a BAM. The authored Records stat name labels use the
+font without a color override (GUIREC window 2, justification 0x52;
+`CHUImporter.cpp:291–331`, `Label.cpp:25–33`). The engine registers the
+preferred TTF through the same ported Font pipeline as every other font.
+
+The web raster driver opens the face asynchronously and returns glyph coverage
+and metrics where upstream uses FreeType (`TTFFontManager.cpp:82–151`,
+`TTFFont.cpp:24–192`). The engine owns the palette, baseline placement, blank
+glyphs, kerning cache, and font registry. Canvas hinting and missing-glyph
+fallback can differ from FreeType. A host without a face raster driver uses BAM.
 
 ## The consumers: GetFont and the two ini defaults
 
@@ -132,9 +138,12 @@ getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
   2. font without background + colors → one `BLENDED|COLOR_MOD` fg blit.
   3. no colors → plain `BLENDED` tinted `ColorWhite` (host proxy shades by
      tint; a white tint is a no-op shade).
+     Boot forwards `BACKGRND` to the BAM font manager and caches each
+     background variant separately from the shared BAM resource
+     (Interface.cpp:1267–1273, BAMFontManager.cpp:34–100).
      The inverted sheet is built once at load time by BAMFontManager
      (r1016): `applyPalette` against the palette with `255−rgb` flipped, alpha
-     kept (`BAMFontManager.js`, pinned in `bam-font.test.js`).
+     kept, and index zero transparent on both sheets (Font.cpp:129–149).
 
 ## Draw-layer deviations (also in decisions.md, 2026-11-23)
 

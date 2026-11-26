@@ -3870,7 +3870,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 981,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip.",
 			"tests": [
 				"packages/core/test/area.test.js",
 				"packages/core/test/are-writer.test.js",
@@ -4765,7 +4765,7 @@
 				"packages/engine/test/tlk-tags.test.js",
 				"packages/engine/test/tlk-override.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries.",
+			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries. r1215: GetStringBlock reads the base sound and resolves text flags (:432–447), verified by tlk-override.test.js.",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
@@ -4801,16 +4801,6 @@
 			"round": 482,
 			"portPercent": 0
 		},
-		"plugins/TTFImporter/TTFFont.cpp": {
-			"loc": 199,
-			"functions": 3,
-			"kind": "seam",
-			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font rendering is native in the browser; host font seam",
-			"round": 482,
-			"portPercent": 0
-		},
 		"plugins/TTFImporter/TTFFont.h": {
 			"loc": 32,
 			"functions": 0,
@@ -4818,16 +4808,6 @@
 			"wave": 0,
 			"status": "not-started",
 			"notes": "TTF font rendering is native in the browser; host font seam",
-			"round": 482,
-			"portPercent": 0
-		},
-		"plugins/TTFImporter/TTFFontManager.cpp": {
-			"loc": 166,
-			"functions": 3,
-			"kind": "seam",
-			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font management is native in the browser; host font seam Phase 2: FNT (BAM-font) decode moved from @grb/core formats/fnt.js into engine/plugins/TTFImporter/FNT.js.",
 			"round": 482,
 			"portPercent": 0
 		},

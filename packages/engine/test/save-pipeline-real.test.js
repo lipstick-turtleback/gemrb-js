@@ -74,6 +74,37 @@ test("demo stores and the world map survive load + write", { skip }, async () =>
 	assert.equal(second, null);
 });
 
+test("SetWorldmap changes the world map written by the next save", { skip }, async (t) => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	const { BitOp } = await import("../src/core/globals.js");
+	const { WMP_ENTRY } = await import("../src/core/WorldMap.js");
+	const { parseWmp } = await import("../src/plugins/WMPImporter/WMPImporter.js");
+	const root = mountGame(t);
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(root),
+		compression: nodeCompression,
+		config: { gamePath: root },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	const pc = eng.createPartyMember();
+	pc.AreaName = "AR0602";
+	pc.setPos({ x: 3700, y: 2800 });
+	eng.game.joinParty(pc, 1 | 2);
+	eng.game.getMap("AR0602", true).addActor(pc);
+	const runtime = eng.game.services.scriptRuntime;
+	const originalMap = runtime.worldmap;
+	runtime.updateWorldMap("worldmap");
+	assert.notEqual(runtime.worldmap, originalMap);
+	const savedStatus = originalMap.getEntry(0).getAreaStatus(true) ^ WMP_ENTRY.VISITED;
+	runtime.worldmap.getEntry(0).setAreaStatus(savedStatus, BitOp.SET);
+	assert.equal(eng.saveGame("World map"), 0);
+	const bytes = readFileSync(join(root, "save", "000000007-World map", "worldmap.wmp"));
+	assert.equal(parseWmp({ name: "worldmap", bytes }).maps[0].areas[0].status, savedStatus);
+});
+
 test("a demo game saves, lists, loads and saves again with the running save's areas", {
 	skip,
 }, async (t) => {
@@ -119,6 +150,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	);
 
 	const next = await boot();
+	assert.notEqual(next.control, eng.control, "reboot constructs a control bound to the new game");
 	const [slot] = next.getSaveGames();
 	assert.equal(slot.getName(), "First");
 	await next.loadSavedGame({

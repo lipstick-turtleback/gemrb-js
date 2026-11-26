@@ -19,10 +19,9 @@ SetDoorOpen(Open, playsound, openerID, addTrigger = true)
 
 Execution order matters; every limb below is verbatim upstream order:
 
-1. **BlockedOpen/JumpActors limb** (`:233–242`): a door flagged
-   `IE_DONOTJUMP_2` (BlockedOpen) refuses, or jumps actors out via
-   `JumpActors`. **Unmodeled deviation** — neither the ARE BlockedOpen flag
-   mapping nor `JumpActors` is ported; the limb is skipped.
+1. **BlockedOpen/JumpActors limb** (`:233–242`): when sound is requested,
+   closing refuses if actors block the door and clears their jump marks.
+   Opening proceeds and pushes marked actors aside.
 2. **Trigger leg, before any state change** (`:241–246` open / `:260–266`
    close): `if (addTrigger) AddTrigger(trapped ? trigger_opened(0x52) :
 trigger_harmlessopened(0x9d), openerID)` — and symmetric
@@ -469,8 +468,15 @@ impeded search cells, lock/trap data, scripts and dialogue
 (`Door.cpp:57–99`). The browser projects the engine door state for its art and
 queues `NIDSpecial9` for a selected party member instead of changing a
 host-owned door flag (`GameControl.cpp:2036–2064`, `Actions.cpp:2612–2655`).
-Door tile art remains a host raster projection; blocked-door actor displacement,
-wall polygons and full region travel still require completion.
+Door tile art remains a host raster projection.
+
+The importer reads impeded coordinates directly as search-map cells
+(`AREImporter.cpp:935–947`). `Door::BlockedOpen` converts each cell into a
+world rectangle at its tile origin and checks the search-map actor bits
+(`Door.cpp:201–229`). The map includes eligible actors whose position falls
+within the rectangle or whose circle covers its origin (`Map.cpp:2194–2208`).
+It marks actors without an existing `IE_DONOTJUMP` value for the door's
+subsequent `JumpActors` call.
 
 The WED importer builds one shared polygon table containing the ordinary wall
 polygons and every door polygon. Door open/closed polygon offsets identify

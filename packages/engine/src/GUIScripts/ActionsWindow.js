@@ -38,6 +38,7 @@ import {
 	setupQuickSpell,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
+import { createClockButton } from "./Clock.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
 
 // ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
@@ -125,6 +126,7 @@ export function bindActionsWindow(win, svc) {
 	// it will be a noop" (Clock.py:50 and GUICommonWindows.py:215 read ACTWIN).
 	viewAddAlias(win, "ACTWIN", 0, true);
 	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i));
+	createClockButton(win.getControl(62), svc); // ActionsWindow.py:124 — only packs with a dial
 	// BG2EE GUIW control 63 opens the consolidated ground pile (ActionsWindow.py:1322–1325).
 	const loot = win.getControl(63);
 	if (loot) {

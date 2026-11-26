@@ -39,6 +39,49 @@ const SIG = {
 	sto: "83,84,79,82,86,49,46,48",
 };
 
+test("EE overhead font draws black outline and white ink from the authored BAM palette", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	const { PrintColors } = await import("../src/core/GUI/TextSystem/Font.js");
+	const { ColorBlack, ColorWhite } = await import("../src/core/RGBAColor.js");
+	const { Region } = await import("../src/core/Region.js");
+	const { BlitFlags } = await import("../src/core/Sprite2D.js");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression,
+		config: { gamePath: GAME, worldMap: "FONTPROB" },
+		logger: { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 },
+	});
+	const font = eng.getTextFont();
+	assert.equal(font, eng.getFont("FLOATTXT"));
+	assert.equal(font, eng.cache.peekBamFont("FLOATTXT", true));
+	assert.notEqual(font, eng.cache.peekBamFont("FLOATTXT", false));
+	const glyph = font.findGlyph("F".charCodeAt(0));
+	const blits = [];
+	font.drawGlyph(
+		glyph,
+		new Region(0, 0, glyph.size.w, glyph.size.h),
+		new PrintColors(ColorWhite, ColorBlack),
+		{
+			blitSpriteRegion: (sprite, _src, _dst, flags, color) => blits.push([sprite, flags, color]),
+		},
+	);
+	const [[outline, outlineFlags, outlineColor], [ink, inkFlags, inkColor]] = blits;
+	assert.equal(outlineFlags, BlitFlags.BLENDED | BlitFlags.COLOR_MOD);
+	assert.equal(inkFlags, BlitFlags.ADD | BlitFlags.COLOR_MOD);
+	assert.ok(outlineColor.equals(ColorBlack));
+	assert.ok(inkColor.equals(ColorWhite));
+	const fg = [];
+	for (let i = 0; i < outline.pixels.length; i += 4) {
+		if (outline.pixels[i + 3] !== 0) fg.push([outline.pixels[i], ink.pixels[i]]);
+	}
+	assert.ok(fg.some(([source, inverted]) => source === 0 && inverted === 255));
+	assert.ok(fg.some(([source, inverted]) => source === 255 && inverted === 0));
+});
+
 test("EE CRE corpus round-trips byte-identically", { skip }, async () => {
 	const cres = await entries("25Creatures.bif", SIG.cre);
 	assert.ok(cres.length > 500, `expected 500+ EE CREs, got ${cres.length}`);
@@ -236,7 +279,12 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		assert.ok(bar.onMouseWheelScroll({ y: -1 }));
 		assert.equal(scrollview.scrollOffset().y, -bar.stepIncrement);
 		area.setText("Short text");
-		assert.equal(area.textContainer.lines.length, 1);
+		// one line: a single region at one y-offset (r1208 layout law)
+		assert.equal(
+			[...new Set(area.textContainer.layout.flatMap((l) => l.regions.map((r) => r.region.y)))]
+				.length,
+			1,
+		);
 		assert.equal(scrollview.scrollOffset().y, 0);
 		assert.equal(bar.isVisible(), false);
 	}
@@ -417,7 +465,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	assert.deepEqual(seen, [
 		"WARN [Core] No Video Driver Available (headless harness).",
 		...(hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]),
-		"WARN [Core] UpdateMasterScript: worldmap pair 'WORLDMAP' + ''",
+		"WARN [Core] UpdateMasterScript: worldmap pair 'worldmap' + ''",
 	]);
 	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {

@@ -16,7 +16,7 @@ import {
 import { Table } from "../src/core/Table.js";
 
 // a registered MovieFont — PlayMovie needs GetFont(MovieFontResRef) non-null (:2195–2196)
-loadFonts({
+await loadFonts({
 	loadTable: () => new Table("2DA V1.0\n0\nRESREF FONT_NAME\nKEY MOVIEFONT BAMFONT"),
 	resolveFont: () => ({ print: () => {} }),
 });

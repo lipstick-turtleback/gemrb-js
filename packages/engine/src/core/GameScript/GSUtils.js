@@ -828,7 +828,7 @@ export function getItemContainer(itemslot2, inventory, itemname, count, gameData
 
 // DisplayStringCore / DisplayStringCoreVC (GSUtils.cpp:468–557, 434–466).
 // svc seams (the platform boundary stays outside): dictionary ("Subtitles"),
-// hasFeature, isVisible(pos), getStringBlock(strref) → {text, sound},
+// hasFeature, getStringBlock(strref) → StringBlock,
 // displaymsg, audio {settings, playback}, time {defaultTicksPerSec},
 // inCutScene(), inDialog().
 
@@ -852,10 +852,13 @@ export function displayStringCore(sender, strref, flags = 0, soundpath = null, s
 	}
 
 	// :472–479 — subtitles on: echo to the console unless the head text is
-	// off-screen (PST's Saradush spam guard)
+	// outside the sender area's visible fog (GSUtils.cpp:474–478).
 	const charactersubtitles = svc.dictionary?.get?.("Subtitles", 0) ?? 0;
 	let f = flags;
-	if (charactersubtitles && (!(f & DSF.HEAD) || svc.isVisible?.(sender.Pos))) {
+	if (
+		charactersubtitles &&
+		(!(f & DSF.HEAD) || sender.getCurrentArea?.()?.isVisible?.(sender.Pos))
+	) {
 		f |= DSF.CONSOLE; // :478
 	}
 	// :481–487 — onscreen-text games (PST) never console-echo; an actor's
@@ -872,14 +875,14 @@ export function displayStringCore(sender, strref, flags = 0, soundpath = null, s
 	if (!path || path[0] === "\0") {
 		const sb = svc.getStringBlock?.(strref) ?? {
 			text: svc.getString?.(strref) ?? "",
-			sound: "",
+			Sound: "",
 		};
-		if (sb.sound) path = sb.sound; // :492–495
+		if (sb.Sound) path = sb.Sound; // :492–495
 		if (sb.text) {
 			// :497–510 console limb (sound delayed: the length is needed first)
 			if (f & DSF.CONSOLE && svc.displaymsg) {
 				if (f & DSF.NONAME) {
-					svc.displaymsg.displayString?.(sb.text); // :503 DisplayString(text)
+					svc.displaymsg.displayStringSimple?.(sb.text); // :503 DisplayString(text)
 				} else {
 					// :506–509 white, party colour for party speakers
 					const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;

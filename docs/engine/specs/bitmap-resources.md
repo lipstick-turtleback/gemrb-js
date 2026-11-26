@@ -189,10 +189,11 @@ GemRB resolves the font aliases, sizes and preferred resource type from
 `core/ResourceManager.cpp:185–213`). BG2:EE's Records ability names use
 `NORMAL`; the browser now loads the preferred TTF from the game data for
 CHU labels. Classic BG2 uses the same font resref for the ability values.
-The classic BAM's grayscale ramp descends from 254 to 0 while its index
-rises from 1 to 255. The web fallback treats those exact indices as
-white-glyph coverage so opaque strokes stay readable. Sprite palettes and
-other BAM font palettes retain their original colors.
+The font sheet uses the font's authored palette, with index zero transparent.
+For a background font the original palette supplies the background pass,
+and its RGB inverse supplies the foreground pass. Preserving both palettes
+keeps dark ink and light outlines in the correct passes
+(`Font.cpp:124–160`).
 
 `StringSizeWidth` stops at a newline. `StringSize` accounts for explicitly
 broken lines, commits words at whitespace, and can force a mid-word break

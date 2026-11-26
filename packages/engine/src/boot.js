@@ -84,6 +84,7 @@ import {
 	getTextFont,
 	getTLKEncoding,
 	getTokenDictionary,
+	getWorldMap,
 	getWorldMapForArea,
 	getWorldMapNames,
 	handleEvents,
@@ -151,6 +152,7 @@ import {
 	setEventFlag,
 	setFeedbackLevel,
 	setFontConfigResRefs,
+	setGameControl,
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
@@ -238,6 +240,7 @@ import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
+import { STRING_FLAGS } from "./core/StringMgr.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
@@ -332,6 +335,7 @@ import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTis } from "./plugins/TISImporter/TISImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
+import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
 import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
@@ -385,7 +389,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 		if (t) {
 			const entry = t.getEntrySync(strref);
 			if (entry) soundRef = entry.soundRef ?? "";
-			entryFlags.set(strref, entry?.flags ?? 0);
+			if (entry) entryFlags.set(strref, entry.flags);
 			text = t.getStringSync(strref) ?? "";
 		}
 		if (!text && strref > 0 && strref < 0xffffffff) {
@@ -398,10 +402,11 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	return {
 		prefetchString: async (strref) => getString(strref),
 		getString,
-		/** the raw entry TLKImporter::GetString reads (:381–399): text + type bits */
+		/** Raw TLK entry header and text (TLKImporter.cpp:381–399,432–447). */
 		getEntry: (strref) => {
 			const text = getString(strref);
-			return { text, flags: entryFlags.get(strref) ?? 0 };
+			if (!entryFlags.has(strref)) return null;
+			return { text, flags: entryFlags.get(strref), soundRef: soundRefs.get(strref) };
 		},
 		getSoundRef: (strref) => {
 			if (!soundRefs.has(strref)) getString(strref);
@@ -805,15 +810,15 @@ export function createResourceCache(
 		});
 	}
 
-	function loadBamFont(ref) {
+	function loadBamFont(ref, background = false) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
 		// BAMFontManager.cpp:34–100: resolve the font through its animation factory.
 		return memo(
 			parsed,
-			`font:${key}`,
+			`font:${key}:${background}`,
 			"font",
-			() => loadBamFontFromFactory(loadBamFactory(key), key),
+			() => loadBamFontFromFactory(loadBamFactory(key), key, background),
 			true,
 		);
 	}
@@ -1181,6 +1186,43 @@ function loadGemRBINI(gameType, logger = mainLogger) {
 	return parseIni(text);
 }
 
+/** Resource-only font bootstrap shared by the Interface and isolated GUI previews. */
+export async function loadGameFonts({
+	loadTable,
+	loadBam,
+	getTtfBytes,
+	video,
+	zeroSpace = false,
+	logger = mainLogger,
+}) {
+	// ResourceManager.cpp:194–213 tries the preferred type first, then the other
+	// registered font type. Hosts without a face raster driver use BAM fallback.
+	async function resolveTtf(fontName, pxSize) {
+		if (!video?.loadFontFace) return null;
+		const bytes = getTtfBytes(fontName);
+		if (!bytes) return null;
+		try {
+			return await loadTtfFont(
+				bytes,
+				pxSize,
+				(data, size) => video.loadFontFace(data, size),
+				zeroSpace,
+			);
+		} catch (err) {
+			logger.warning("FONT", "Could not load font {}: {}", fontName, err.message);
+			return null;
+		}
+	}
+	await loadFonts({
+		loadTable,
+		resolveFont: async (fontName, { background, preferredType, pxSize }) => {
+			const bam = () => loadBam(fontName, background);
+			if (preferredType === SClassID.IE_BAM_CLASS_ID) return bam() ?? resolveTtf(fontName, pxSize);
+			return (await resolveTtf(fontName, pxSize)) ?? bam();
+		},
+	});
+}
+
 export async function bootEngine({
 	filesystem,
 	compression,
@@ -1205,6 +1247,13 @@ export async function bootEngine({
 	// GetTokenDictionary :2016–2019). Upstream owns one Interface per process; the
 	// reset is the harness seam for a fresh engine in the same realm.
 	resetDictionaries();
+	// Each new Interface starts with empty gamectrl and worldmap members
+	// (Interface.h:292,305).
+	setGameControl(null);
+	setWorldMap(null);
+	// Install Interface::WorldMapName before the first UpdateMasterScript lookup.
+	const worldMapRef = config.worldMap ?? "worldmap";
+	setWorldMapNames(worldMapRef); // Interface.h:371
 	// Interface.cpp:305–312 clears CachePath at startup unless KeepCache is set.
 	// The in-memory cache survives a host-side reboot in the same JS realm.
 	if (!config.KeepCache) cacheDirectory.clear();
@@ -1465,11 +1514,7 @@ export async function bootEngine({
 	const displayStringSvc = () => ({
 		dictionary,
 		hasFeature: hf,
-		isVisible: (pos) => gameRef.game?.currentArea?.isVisible?.(pos) ?? false,
-		getStringBlock: (strref) => ({
-			text: rawString(strref),
-			sound: getSoundRef(strref) ?? "",
-		}),
+		getStringBlock: (strref) => tlkImporter?.getStringBlock(strref, STRING_FLAGS.RESOLVE_TAGS),
 		displaymsg,
 		audio: audioSvc,
 		time: timeStruct,
@@ -1495,8 +1540,6 @@ export async function bootEngine({
 	// each handler closure, so ctx.game must already be the live Game.
 	const registry = new OpcodeRegistry();
 	const gameRef = { game: null }; // filled below; service closures read it lazily
-	let worldMapArray = null; // WMP array loaded with the campaign (Interface::LoadGame)
-
 	/** Interface::GetWorldMap (Interface.cpp:1292–1306) — canonical Interface.js
 	 * store: FindAndSetCurrentMap (mutates!) then GetWorldMap(index). */
 	function worldMapFor(area) {
@@ -2300,12 +2343,13 @@ export async function bootEngine({
 	// Interface::LoadFonts (Interface.cpp:1245–1285), called from MainInit at :549 —
 	// after palettes and the defsound table, before PreloadColors (:551). fonts.2da
 	// maps CHU font ResRefs (RESREF) to FontManager resources (FONT_NAME).
-	// Deviation: TTFImporter is unported, so BAMFontManager is the only FontManager
-	// plugin; upstream's FLAGS&1 preferBAM is just a preferredType hint
-	// (ResourceManager.h:48), so BAM-backed rows resolve regardless of the flag.
-	loadFonts({
+	await loadGameFonts({
 		loadTable: (name) => gameData.loadTable(name),
-		resolveFont: (fontName) => cache.peekBamFont(fontName),
+		loadBam: cache.peekBamFont,
+		getTtfBytes: (name) => scheduler.getBytesSync(name, extToType("ttf")),
+		video,
+		zeroSpace: getTLKEncoding().zerospace,
+		logger,
 	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.
@@ -3280,7 +3324,7 @@ export async function bootEngine({
 		// Interface.js; default BALDUR, Interface.h:370). Runtime construction needs
 		// the Game first, so this injected boot defers it until the runtime exists.
 		setGlobalScript(config.globalScript ?? "BALDUR");
-		updateMasterScript({ game, loadWorldMap: () => worldMapArray });
+		updateMasterScript({ game, loadWorldMap: getWorldMap });
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.
 		script.runtime.startCutScene = (ref, sender, testConditions) => {
@@ -4056,9 +4100,6 @@ export async function bootEngine({
 		await Promise.allSettled([...replacements].map((ref) => cache.prefetchCreature(ref)));
 	}
 
-	const worldMapRef = config.worldMap ?? "worldmap";
-	// Interface::WorldMapName[2] canonical store (Interface.h:371)
-	setWorldMapNames(worldMapRef);
 	const gamOptions = { encoding: gameEncoding, enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS) };
 	const saveGames = new SaveGameIterator({
 		prefix: "baldur",
@@ -4092,7 +4133,7 @@ export async function bootEngine({
 		saveAllStores: () => gameData.saveAllStores(),
 		writeWorldMap: (folder) =>
 			writeWorldMap(folder, {
-				worldmap: worldMapArray,
+				worldmap: getWorldMap(), // Interface.cpp:3847–3884 reads the same store UpdateWorldMap replaces.
 				worldMapName: getWorldMapNames(),
 				log: logAs,
 			}),
@@ -4416,9 +4457,8 @@ export async function bootEngine({
 	}
 
 	function publishWorldMap(newWorldMap) {
-		worldMapArray = newWorldMap;
 		setWorldMap(newWorldMap);
-		const wm0 = worldMapArray.getWorldMap(0);
+		const wm0 = newWorldMap.getWorldMap(0);
 		logger.message(
 			"Boot",
 			"worldmap loaded: {} areas, {} links",

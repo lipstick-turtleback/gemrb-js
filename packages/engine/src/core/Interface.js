@@ -2677,16 +2677,11 @@ export function getCursorSprite(index) {
  * missing table (:1249), error() = FATAL + exit(1) for the unresolvable font
  * (Logging.h:37–43); this port throws instead of exiting (a host may have no exit).
  * services: { loadTable(ref) -> Table|null, resolveFont(fontName, { pxSize, style,
- * background, preferredType }) -> Font|null }.
- * Deviation: TTFImporter is unported; BAMFontManager (BAMFontManager.cpp:34–100) is the
- * only FontManager plugin we have. FLAGS&1 only picks a *preferredType* hint for
- * ResourceManager::GetResourceHolder (ResourceManager.h:48) — any plugin recognizing
- * the stream still loads it — so the classic/BG2EE tables (every FONT_NAME is a BAM)
- * resolve fully; a TTF-backed row (e.g. GemRB's demo/override/fonts.2da) needs the
- * plugin ported. pxSize/style are consumed by the TTF importer only, not BAM fonts
- * ("not available in BAM fonts", the comment at Interface.cpp:1272).
+ * background, preferredType }) -> Font|null or a promise of that value }.
+ * The optional await supports platform raster drivers with async face setup.
+ * FLAGS&1 is the preferred resource type (ResourceManager.cpp:194–213).
  */
-export function loadFonts(services = {}) {
+export async function loadFonts(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Fonts...");
 	const tab = services.loadTable?.("fonts") ?? null;
 	if (!tab) {
@@ -2705,7 +2700,8 @@ export function loadFonts(services = {}) {
 				? SClassID.IE_BAM_CLASS_ID
 				: SClassID.IE_TTF_CLASS_ID;
 		const font =
-			services.resolveFont?.(fontName, { pxSize, style, background, preferredType }) ?? null;
+			(await services.resolveFont?.(fontName, { pxSize, style, background, preferredType })) ??
+			null;
 		if (!font) {
 			// error() is [[noreturn]] upstream (Logging.h:37–43): FATAL log + exit(1).
 			Log(

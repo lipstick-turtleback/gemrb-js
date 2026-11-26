@@ -1959,3 +1959,78 @@ cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
   (rule 13). Dispatch sites `View.cpp:830` (touch gesture) and `:841`
   (buttonStates) now call the base method.
 - Gates: biome error-level 0; suite 3736/3503/0; web bundle builds.
+
+## Round 1211 — ARE door impediment cells retain their coordinate type (2026-11-26)
+
+- `AREImporter::GetDoor` reads the impediment lists directly into
+  `SearchmapPoint` (`AREImporter.cpp:935–947`). Ordinary points let door
+  painting work through their numeric fields but left the collision
+  rectangle without an origin. The importer now preserves the tile type
+  and `Door::BlockedOpen` calls `ToNavmapOrigin` directly (`Door.cpp:201–229`).
+- The GPL demo fixture tests collision against an actor inside an imported
+  tile and checks its jump mark. The authored classic opening now progresses
+  through the scripted door sequence, including subsequent dialogue.
+
+## Round 1212 — save the current Interface world map (2026-11-26)
+
+- Boot removes its second reference to the loaded WMP. `WriteWorldMap`
+  uses the canonical store that `UpdateWorldMap` replaces
+  (`Interface.cpp:2624–2652,3847–3884`). A new boot clears the store before
+  campaign load so it cannot inherit a prior boot's WMP.
+- The classic save regression swaps the world map, changes an area status,
+  saves a slot, and reads the changed status from the slot's WMP.
+
+## Round 1213 — fresh Interface owns its GameControl (2026-11-26)
+
+- A new Interface starts with null `gamectrl` and an empty world map
+  (`Interface.h:292,305`). Rebooting in the same JS realm resets those
+  stores alongside the dictionaries before starting that Interface.
+  `StartGameControl` still guards against duplicate construction within a
+  single boot (`Interface.cpp:701–710`).
+- The classic save/reload test verifies that a second boot gets a fresh
+  control and that its configured quicksave key saves the loaded game.
+  Previously the reused control captured the first boot's key dispatch.
+
+## Round 1214 — authored background fonts reach the glyph renderer (2026-11-26)
+
+- Boot passes the `BACKGRND` column to BAMFontManager
+  (`Interface.cpp:1267–1273`, `BAMFontManager.cpp:34–100`). The cache keys
+  its font variants by resource and background mode. The shared BAM factory
+  still supplies both.
+- Glyph sprites preserve the font's source palette, with index zero
+  transparent on both passes. The foreground uses the RGB inverse for
+  background fonts (`Font.cpp:124–160`). The previous preview-specific
+  grayscale-to-coverage conversion conflicted with this compositing.
+- EE's authored FLOATTXT uses dark ink and light outline in its raw glyphs.
+  The black background pass and inverted white foreground pass restore
+  the intended strokes. Tests pin both the palette law and the real EE
+  boot-to-font path.
+- Boot installs the configured `WorldMapName` before its first
+  `UpdateMasterScript` call (`Interface.h:371`, `Interface.cpp:2653–2674`).
+  The startup diagnostic had previously read the preceding boot's name.
+
+## Round 1215 — isolate GUI previews and restore font and debug contracts (2026-11-26)
+
+- GUI log levels leave TEXT, VIEWS and WINDOWS debug painting under explicit
+  control (`Interface.cpp:288`, `TextContainer.cpp:241–256,321–332`,
+  `Window.cpp:192–205`). The game drawer and standalone CHU preview expose
+  the same geometry bits. Toggling them clears the old window pixels before
+  redraw so translucent controls cannot retain colored bounds.
+- `GetStringBlock` carries the base TLK sound and resolves text flags
+  (`TLKImporter.cpp:432–447`). Scripted overhead speech checks the sender's
+  area visibility, resolves tags, and sends unnamed text through the
+  message area's simple markup path (`GSUtils.cpp:472–519`).
+- The preferred font type is attempted first (`ResourceManager.cpp:194–213`).
+  TrueType faces now produce engine glyphs under `TTFFont`; the web raster
+  seam uses platform metrics and coverage in place of FreeType.
+  `NORMAL.TTF` fixes the untinted Records stat names. The discarded host font
+  registration path was never supplying glyphs to the engine.
+- `OpenActionsWindowControls` initializes control 62 when authored
+  (`ActionsWindow.py:122–127`, `Clock.py:10–51`). EE GUIW10 window 3 has
+  control 63 in a wider left cell drawn by GUWBTP10 and has no control 62.
+  The empty quick spell placeholders remain available for explicit
+  assignment, and quick items show the items in the quick item slots
+  (`ActionsWindow.py:1335–1403`).
+- The new resource-only CHU preview renders arbitrary controls with fixture
+  data without area scripts or campaign objects. The DLG inspector can follow
+  state transitions without executing BCS.

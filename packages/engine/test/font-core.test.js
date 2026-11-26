@@ -66,12 +66,17 @@ test("Font: NORMAL BAM font glyph decodes", { skip }, async () => {
 	assert.ok(g.size.w > 0 && g.size.h > 0, "glyph has dimensions");
 	assert.ok(f.stringSizeWidth(" ") > 0, "space has width");
 	const code = "S".charCodeAt(0);
-	const mask = eng.cache.peekBamFactory("NORMAL").getFrame(0, code - 1).pixels;
-	const glyph = eng.cache.peekBamFont("NORMAL").getGlyph(code);
-	assert.ok(mask.some((value) => value === 255));
-	for (const [i, alpha] of mask.entries()) {
-		assert.equal(glyph.pixels[4 * i + 3], alpha, "palette indices are glyph coverage");
-		if (alpha) assert.deepEqual([...glyph.pixels.subarray(4 * i, 4 * i + 3)], [255, 255, 255]);
+	const frame = eng.cache.peekBamFactory("NORMAL").getFrame(0, code - 1);
+	const glyph = eng.getFont("NORMAL").getGlyph(code);
+	assert.ok(frame.pixels.includes(0) && frame.pixels.includes(255));
+	for (const [i, index] of frame.pixels.entries()) {
+		const { r, g, b, a } = frame.getPalette().colors[index];
+		const alpha = index === 0 ? 0 : a;
+		assert.deepEqual([...glyph.pixels.subarray(4 * i, 4 * i + 4)], [r, g, b, alpha]);
+		assert.deepEqual(
+			[...glyph.spriteInverted.pixels.subarray(4 * i, 4 * i + 4)],
+			[255 - r, 255 - g, 255 - b, alpha],
+		);
 	}
 });
 

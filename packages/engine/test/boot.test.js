@@ -623,12 +623,11 @@ test("campaign loading rejects missing or invalid required resources before chan
 		logger: quiet,
 	});
 	const getBytes = eng.scheduler.getBytes.bind(eng.scheduler);
-	const initialWorldMap = eng.game.services.getWorldMap("AR0602");
 	const assertFresh = () => {
 		assert.equal(eng.game.npcs.length, 0);
 		assert.equal(eng.game.locals.size, 0);
 		assert.equal(eng.game.gameTime, 0);
-		assert.equal(eng.game.services.getWorldMap("AR0602"), initialWorldMap);
+		assert.equal(eng.game.services.getWorldMap("AR0602"), null);
 	};
 	eng.scheduler.getBytes = (ref, type) => (type === TYPE_BY_EXT.wmp ? null : getBytes(ref, type));
 	await assert.rejects(eng.loadCampaignTemplate(), /world map worldmap.wmp not found/);
