@@ -68,6 +68,12 @@ bytes. The consumer requests the entries it needs by case-insensitive
 filename. The codec checks the signature, record bounds, the terminating
 NUL, and the inflated size. It rejects duplicate names and directory
 paths so consumers can resolve each cache filename unambiguously.
+`Interface` owns an empty `SaveGameAREExtractor` even before a save is loaded;
+copying its retained areas succeeds without writing entries. Loading a save
+replaces it with an extractor for that archive (`Interface.h:368`,
+`Interface.cpp:2533`, `SaveGameAREExtractor.cpp:16–20`). Cache-file creation
+resolves filename case, so extracting `ar0602.are` and later writing
+`AR0602.are` update the same file (`FileCache.cpp:20–36`, `FileStream.cpp:91–105`).
 `serializeSav` compresses entries in caller-supplied order through the
 injected compression service. Choosing and ordering cache files belongs
 to the save iterator.
@@ -394,6 +400,10 @@ single-line input at the authored CHU edit bounds for caret and IME handling.
 CHU reads the limit at `0x64`, after the sequence word at `0x42` and the
 unused default string (`CHUImporter.cpp:205–255`). The engine owns changes
 and Return submission (`TextEdit.cpp:52–66,90–124`).
+
+Scaling averages through 8-bit gamma lookup tables initialized with rounded
+values (`Video.cpp:17–23,243–265`). The two conversions can quantize even a
+uniform colour, so BMP round-trip checks compare with the scaled sprite.
 
 The browser mounts an origin-private filesystem overlay over the installation
 and selects the save store by the SHA-256 of `chitin.key`. A picked folder, HTTP

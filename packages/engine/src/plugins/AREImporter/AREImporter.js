@@ -31,7 +31,7 @@ import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region } from "../../core/Region.js";
-import { Door } from "../../core/Scriptable/Door.js";
+import { Door, DoorTrigger } from "../../core/Scriptable/Door.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
@@ -181,9 +181,7 @@ export function importArea(record, deps = {}) {
 		};
 		const openOutline = polygon(e.openPolygon, door.BBox);
 		const closedOutline = polygon(e.closedPolygon, door.ClosedBBox);
-		door.doorTrigger = {
-			statePolygon: (open = door.isOpen()) => (open ? openOutline : closedOutline),
-		};
+		door.doorTrigger = new DoorTrigger(openOutline, [], closedOutline, []);
 		door.open_ib = (e.openImpeded ?? []).map((p) => new Point(p.x, p.y));
 		door.closed_ib = (e.closedImpeded ?? []).map((p) => new Point(p.x, p.y));
 		door.toOpen = e.toOpen.map((p) => new Point(p.x, p.y));

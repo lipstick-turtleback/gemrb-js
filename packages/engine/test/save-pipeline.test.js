@@ -7,6 +7,7 @@ import { nodeCompression } from "@grb/platform-node/compression";
 import { GameData } from "../src/core/GameData.js";
 import { compressSave, savedExtension, writeWorldMap } from "../src/core/Interface.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { SaveGameAREExtractor } from "../src/core/SaveGameAREExtractor.js";
 import { STOItem, Store } from "../src/core/Store.js";
 import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
@@ -16,6 +17,33 @@ import { parseSto, putStore } from "../src/plugins/STOImporter/STOImporter.js";
 import { parseWmp } from "../src/plugins/WMPImporter/WMPImporter.js";
 
 const encode = (text) => new TextEncoder().encode(text);
+
+test("CompressSave writes a new campaign with an empty ARE extractor", (t) => {
+	const fs = new MemoryFilesystem();
+	setPlatformFilesystem(fs);
+	t.after(() => {
+		setPlatformFilesystem(null);
+		cacheDirectory.clear();
+	});
+	cacheDirectory.clear();
+	fs.makeDirectorySync("slot");
+	cacheDirectory.set("Cache/AR0602.are", encode("fresh area"));
+	assert.equal(
+		compressSave("slot", false, {
+			gameNameResRef: "BALDUR",
+			compression: nodeCompression,
+			saveGameAREExtractor: new SaveGameAREExtractor(),
+			savedExtension,
+		}),
+		0,
+	);
+	const sav = parseSav({ name: "BALDUR.sav", bytes: fs.files.get("slot/baldur.sav").bytes });
+	assert.deepEqual(sav.names, ["ar0602.are"]);
+	assert.equal(
+		new TextDecoder().decode(sav.getBytesSync("ar0602.are", nodeCompression)),
+		"fresh area",
+	);
+});
 
 test("PutStore writes the live store in GemRB's section order", () => {
 	const store = Object.assign(new Store(), {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Audio/PlaybackConfig.h
-// Purpose: AudioPoint + AudioPlaybackConfig structs for audio playback and spatial sound.
-// Readiness: ported (round 1185)
+// Purpose: PlaybackConfig declarations for audio playback and spatial sound.
+// Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-status.md
+// Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/PlaybackConfig.h (round 1185).

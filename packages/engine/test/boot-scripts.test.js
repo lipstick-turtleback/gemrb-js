@@ -418,18 +418,13 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	const frozen = { time: eng.game.gameTime, ticks: eng.game.Ticks };
 	for (let i = 0; i < 90; i++) {
 		clock += 66;
-		assert.equal(eng.updateGameLoop(), false);
+		eng.updateGameLoop(); // The frame can be tick-due even while game time is frozen.
 	}
 	assert.deepEqual({ time: eng.game.gameTime, ticks: eng.game.Ticks }, frozen);
 	await eng.flushScriptText();
 	assert.ok(feedback.length > 0, "authored scene text reaches the host");
 	assert.ok(feedback.every(({ text }) => typeof text === "string" && text !== "[object Object]"));
-	assert.ok(
-		feedback.some(
-			({ actor, presentation }) => actor?.getScriptName?.() === "CSJon" && presentation?.overhead,
-		),
-		"authored overhead speech retains its speaker and display flag",
-	);
+	assert.ok(jon.overHead.getText(), "authored overhead speech reaches its speaker's overhead state");
 	eng.updateDialogBehaviour();
 	assert.ok(
 		events.some((event) => event.type === "line"),

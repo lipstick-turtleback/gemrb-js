@@ -61,8 +61,7 @@ export class DoorTrigger {
 		this.isOpen = Boolean(open);
 		for (const wall of this.openWalls) wall.setDisabled(!this.isOpen);
 		for (const wall of this.closedWalls) wall.setDisabled(this.isOpen);
-		// TODO(unverified): Door.cpp:39 — Map.ResetStencilViewport is not ported;
-		// the wall state changes, but the host cannot yet invalidate its stencil viewport.
+		// Door.cpp:39 invalidates the stencil after wall visibility changes.
 		if (typeof map?.resetStencilViewport === "function") map.resetStencilViewport();
 		else if (map && !missingStencilReset.has(map)) {
 			missingStencilReset.add(map);
@@ -303,8 +302,7 @@ export class Door extends Highlightable {
 		if (typeof this.doorTrigger?.setState === "function") {
 			this.doorTrigger.setState(open, area);
 		} else {
-			// TODO(unverified): Door.cpp:67 — AREImporter still installs a polygon-only
-			// trigger without wall groups; preserve its drawing until that external migration.
+			// Compatibility with callers supplying an older polygon-only trigger.
 			if (!legacyDoorTriggers.has(this)) {
 				legacyDoorTriggers.add(this);
 				Log(

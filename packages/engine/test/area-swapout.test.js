@@ -2,16 +2,52 @@
 // Game::DelMap → LoadMap keeps persisted ARE state across an unload.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { nodeCompression } from "@grb/platform-node/compression";
 import { Game } from "../src/core/Game.js";
 import { swapoutArea } from "../src/core/Interface.js";
 import { AreaMap } from "../src/core/Map.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
+import {
+	CacheFileStream,
+	CachePath,
+	cacheCompressedStream,
+	cacheDirectory,
+	openCacheFile,
+} from "../src/core/Streams/FileCache.js";
+import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { CachePathImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
+import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
 
 const mk = (name) => new AreaMap(name, null, {});
+
+test("cache extraction and swapout replace the same case-insensitive file", (t) => {
+	cacheDirectory.clear();
+	setZLibCodec(nodeCompression);
+	t.after(() => {
+		cacheDirectory.clear();
+		setZLibCodec(null);
+	});
+	const data = new TextEncoder().encode("original area");
+	const packed = nodeCompression.deflateSync(data);
+	const input = new MemoryStream("saved", packed);
+	assert.ok(cacheCompressedStream(input, "ar0602.are", packed.length, true, data.length));
+	const output = new CacheFileStream("Cache/AR0602.are");
+	output.write(new TextEncoder().encode("updated area"));
+	output.close();
+	assert.deepEqual([...cacheDirectory.keys()], ["Cache/AR0602.are"]);
+	const reopened = openCacheFile("cache/ar0602.ARE");
+	assert.equal(new TextDecoder().decode(reopened.read(reopened.size)), "updated area");
+	const ignored = new MemoryStream("saved", packed);
+	const kept = cacheCompressedStream(ignored, "ar0602.are", packed.length, false, data.length);
+	assert.equal(ignored.Pos, packed.length, "existing file skips the compressed stream");
+	assert.equal(new TextDecoder().decode(kept.read(kept.size)), "updated area");
+	const bad = new MemoryStream("bad", Uint8Array.of(1, 2, 3));
+	assert.equal(cacheCompressedStream(bad, "ar0602.are", 3, true), null);
+	const stillKept = openCacheFile("CACHE/AR0602.ARE");
+	assert.equal(new TextDecoder().decode(stillKept.read(stillKept.size)), "updated area");
+});
 
 test("an unloaded area is re-imported from ARE bytes and AF_NOSAVE clears the cached state", (t) => {
 	t.after(() => cacheDirectory.clear());

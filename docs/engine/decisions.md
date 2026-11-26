@@ -1611,3 +1611,115 @@ true)` and `SelectActor(..., SELECT_REPLACE)` only for actors whose EA is below
 - Pins: 5 cases in `packages/engine/test/window-scale-buffer.test.js`.
 - Gates: 3704 unit tests / 3474 pass / 0 fail; biome error-level 0; web bundle
   builds.
+
+## Round 1196 — GUI callback dispatch and overhead text regression (2026-11-26)
+
+- `Interface::HandleEvents` requests `GUICommonWindows.UpdateAnimation`
+  (Interface.cpp:723–726). The JS export is lower camel case, so named GUI
+  dispatch now resolves that spelling; the callback's resource extension is
+  translated to an SClass_ID before ResourceManager lookup. Unknown types log
+  and return false. Bound MessageWindow callbacks retain their default arguments.
+- A headless canvas-driver test draws an actual overhead message through the
+  real Font and Video contracts, pinning the clip and glyph-blit integration
+  behind the reported rendering exceptions. The screenshot's font appearance
+  still needs comparison with the game font and upstream rendering.
+- Imported doors now receive `SetEventFlag` through their map services, so
+  `Door::SetDoorOpen` requests the target-mode refresh (Door.cpp:138). A real
+  AR0603 door pins the event. WED wall groups remain a separate gap.
+- The boot wrapper for `DisplayStringCoreVC` now calls its GSUtils implementation
+  (GSUtils.cpp:434–466) instead of recursively calling itself. The EE soundset
+  integration test proceeds past recursion but still fails to emit audio.
+- The file report's status/percentage validation applies to must-port files;
+  host seams and replacements have their own statuses and are excluded.
+
+## Round 1197 — container inventory item lookups (2026-11-26)
+
+- `Map::AddContainer` supplies the live GameData item lookup and release to
+  container inventories, including newly created ground piles. Previously the
+  inventory default always returned null, marking valid ARE items weightless and
+  logging `Invalid item` despite their ITMs being available.
+- `Inventory::CalculateWeight` silently loads and releases each item reference
+  after reading weight (Inventory.cpp:137–155). Actor inventories now receive
+  the release seam too. Synthetic imported-container/pile and real EE area tests
+  pin weight and reference-count balance. In the EE area diagnostic, the 19
+  invalid-item errors disappeared; headless-video and door warnings remain.
+- Follow-up to r1196: the EE `DisplayStringCoreVC` integration fixture now
+  supplies a speaker position, the unsigned invalid strref `0xffffffff`, and
+  enabled subtitles. Both the soundset fallback and subtitle path pass through
+  the corrected dispatch; the previous no-audio result used `-1` in the fixture.
+
+## Round 1198 — shared WED door walls (2026-11-26)
+
+- WED's wall polygon table now includes the door polygon ranges, and spatial
+  buckets and `DoorTrigger` reference the same polygon objects
+  (WEDImporter.cpp:192–217,255–275,352–407; AREImporter.cpp:911–934).
+  A door state change disables the inactive group and invalidates the stencil
+  (Door.cpp:27–40). Synthetic fixtures and real EE doors pin both states.
+- The current loader obtains WED terrain after ARE entities, so it attaches the
+  groups to the existing `DoorTrigger` and applies the loaded state once after
+  construction. This ordering bridge avoids repeating `SetDoorOpen` and its
+  gameplay triggers. Day/night terrain changes keep the original wall groups,
+  while initial PST door tile base state honours `REVERSE_DOOR`
+  (AREImporter.cpp:410–430,911–916).
+- WED hover baselines are promoted to runtime `WF_BASELINE`, and PST polygons
+  acquire `WF_COVERANIMS`; authored polygon bounds are retained
+  (WEDImporter.cpp:286–301,305–347). The EE area diagnostics
+  no longer contain the 30 legacy door-trigger warnings; two other core warnings
+  remain in the strict diagnostic test.
+
+## Round 1199 — new-campaign saves and cache filename identity (2026-11-26)
+
+- Boot installs the default-constructed `SaveGameAREExtractor` that Interface
+  owns before any save is loaded (Interface.h:368, Interface.cpp:2533). An
+  empty extractor's retained-area copy succeeds (SaveGameAREExtractor.cpp:16–20),
+  allowing a fresh campaign to write its first SAV. The existing BG2:EE and
+  classic timed-inventory round trips now reach and pass their restoration checks.
+- Cache output, open and compressed-entry existence checks now identify paths
+  case-insensitively (FileCache.cpp:20–36, FileStream.cpp:91–105). Extracting
+  `ar0602.are` and later swapping out `AR0602.are` replaces one cache file;
+  previously both names entered the next SAV and its parser rejected it.
+  Synthetic cache and BG2:EE browser save/reload/resave tests cover this path.
+- The browser save preview fixture now compares the restored BMP with the
+  actual scaled sprite. `Video::SpriteScaleDown` uses quantized gamma lookup
+  tables even for uniform colours (Video.cpp:17–23,243–265); a headless test
+  pins the resulting 123/46/66 pixel from a 123/45/67 source.
+- The running-save overwrite identity/blob seam remains to be audited: the
+  save iterator is not yet given the live extractor and byte-based load calls
+  do not carry a slot identity. The immutable input archive currently allows
+  copying retained entries into a different slot.
+
+## Round 1200 — one live BAM factory and action-bar frames (2026-11-26)
+
+- Boot's resource-cache facade now delegates BAM factory reads to GameData's
+  canonical `Factory` (`GameData.cpp:310–328`, `Factory.cpp:14–28`). Previously
+  the facade and GameData independently decoded and cached the same BAM, so
+  action-bar state images were distinct from the engine's corresponding frames.
+  The standalone resource-cache fixture path keeps its own loader until a
+  GameData resolver is installed; the live engine uses the canonical registry.
+- `BAMImporter` forwards the animation-FPS delegate as well as the injected
+  clock to `AnimationFactory` (`AnimationFactory.cpp:15–23`); a synthetic test
+  pins object identity, one read, configured FPS and clock. Both stock EE and
+  classic action-bar tests pass.
+- The gameplay-options test now pins its initial Mouse Scroll Speed input at
+  10 after checking the actual configured startup value. The shared default is
+  15; at a 30 FPS cap `Interface::Main` produces a 30-pixel step, not the
+  test's previous hard-coded 20 (Interface.cpp:996–1013,3541–3544). The
+  slider still changes the explicitly pinned value to 15 and the step to 30.
+- The EE boot/area diagnostic test now verifies the headless video warning,
+  optional missing projectile, and pre-world-map `UpdateMasterScript` warning
+  at boot, then requires no additional warnings from the sampled area loads.
+  Previously it combined both phases while expecting only the projectile.
+
+## Round 1201 — container GUI dispatch and cutscene pause (2026-11-26)
+
+- The loop invokes the bound Container and MessageWindow GUI modules without
+  injecting dialogue services, matching `Interface.cpp:1959–1967`. Container
+  opening and closing now run through the bound window services; headless tests
+  exercise the real classic and EE container paths.
+- `Interface::InCutSceneMode` tests the cutscene bit using its flag index
+  (`Interface.cpp:2452–2462`, `GameControlDefs.h:27–33`). The previous check
+  used the index as a mask and could allow a soft pause during a cutscene.
+  The pause fixture now uses the same bit representation as GameControl.
+- Classic-data tests now model a current-area accessor and assert the actual
+  configured heal-on-rest value, while separately testing a missing dictionary
+  key; those fixtures had diverged from the engine contracts.

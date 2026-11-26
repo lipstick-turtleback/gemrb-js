@@ -51,3 +51,13 @@ test("SpriteScaleDown scales the frame and creates an RGBA sprite with averaged 
 	const { r, g, b, a } = scaled.getPixel({ x: 0, y: 0 });
 	assert.deepEqual([r, g, b, a], [0, 56, 64, 255]);
 });
+
+test("SpriteScaleDown quantizes even a uniform color through both gamma tables", () => {
+	const createSprite = (frame, pixels, format) => new Sprite2D(frame, pixels, format, frame.w * 4);
+	const video = new Video({ createSprite });
+	const pixels = new Uint8Array(5 * 5 * 4);
+	for (let i = 0; i < pixels.length; i += 4) pixels.set([123, 45, 67, 255], i);
+	const sprite = createSprite(new Region(0, 0, 5, 5), pixels, PixelFormat.rgba32Bit());
+	const pixel = video.spriteScaleDown(sprite, 5).getPixel({ x: 0, y: 0 });
+	assert.deepEqual([pixel.r, pixel.g, pixel.b, pixel.a], [123, 46, 66, 255]);
+});

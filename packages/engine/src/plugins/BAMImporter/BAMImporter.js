@@ -194,7 +194,7 @@ export class Bam {
 	}
 
 	/** BAMImporter.cpp:250–274 — decode physical frames once, then keep the original FLT. */
-	getAnimationFactory({ logger = mainLogger, getMilliseconds } = {}) {
+	getAnimationFactory({ logger = mainLogger, getMilliseconds, getAnimationFPS } = {}) {
 		const cycles = this.cycles.map((cycle) => new CycleEntry(cycle.framesCount, cycle.firstFrame));
 		const frames = this.frames.map((frame, index) => {
 			const bounds = new Region(frame.x, frame.y, frame.w, frame.h);
@@ -223,7 +223,10 @@ export class Bam {
 			}
 		});
 		const flt = this.flt ?? this.frames.map((_, index) => index);
-		return new AnimationFactory(this.name, frames, cycles, flt, { getMilliseconds });
+		return new AnimationFactory(this.name, frames, cycles, flt, {
+			getMilliseconds,
+			getAnimationFPS,
+		});
 	}
 }
 

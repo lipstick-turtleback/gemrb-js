@@ -114,6 +114,11 @@ class FakeControl {
 		this.picture = picture;
 	}
 
+	setImage(type, image) {
+		this.images ??= new Map();
+		this.images.set(type, image);
+	}
+
 	stackPicture(picture) {
 		this.pictures.push(picture);
 	}
@@ -766,51 +771,63 @@ const quiet = {
 	once() {},
 	getLevel: () => 0,
 };
-const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+for (const [edition, install, env, gameType] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA", "bg2"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE", "bg2ee"],
+])
+	test(`boot ${edition} container access opens and closes the bound window through the game loop`, {
+		skip: process.env[env] === "1" ? false : `set ${env}=1 to use local game data`,
+	}, async (t) => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const GAME = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(GAME),
+			compression: nodeCompression,
+			config: { gamePath: GAME },
+			logger: quiet,
+		});
+		const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0601", logger: quiet });
+		eng.cache.setSearchmap("AR0601", area.searchmap);
+		await eng.cache.prefetchArea("AR0601");
+		const map = eng.game.getMap("AR0601", true);
+		map.actors.length = 0;
+		map.Scripts.fill(null);
+		const pc = eng.createPartyMember({ classId: 2, level: 7, name: "LOOTER" });
+		pc.setPos(new Point(3666, 2878), true);
+		map.addActor(pc, true);
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 1);
+		const other = eng.createPartyMember({ classId: 2, level: 7, name: "OTHER" });
+		const pile = map.getPile(pc.Pos);
+		let opened = 0;
+		let closed = 0;
+		eng.onContainerOpen = () => opened++;
+		eng.onContainerClose = () => closed++;
 
-test("boot container access mirrors SetCurrentContainer/CloseCurrentContainer and the loop-driven DF_IN_CONTAINER transition (real disc)", {
-	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
-}, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const eng = await bootEngine({
-		filesystem: new NodeFilesystem(GAME),
-		compression: nodeCompression,
-		config: { gamePath: GAME },
-		logger: quiet,
+		const { svc, window } = makeContainerSvc({ gs: eng.guiScript }, { gameType });
+		bindContainer(svc);
+		t.after(() => {
+			closeContainerWindow(svc);
+			bindContainer(null);
+		});
+		eng.guiScript.setCurrentContainer(other, pile, true);
+		assert.equal(eng.guiScript.getCurrentContainer(), null);
+		assert.equal(opened, 0);
+		eng.guiScript.setCurrentContainer(pc, pile, true);
+		assert.equal(eng.guiScript.getCurrentContainer(), pile);
+		assert.equal(opened, 1);
+		eng.updateGameLoop();
+		assert.ok(eng.control.getDialogueFlags() & DF_IN_CONTAINER);
+		assert.equal(getContainerWindowState().window, window, "loop opens the bound container window");
+		assert.equal(eng.guiScript.closeCurrentContainer(), 0);
+		assert.equal(eng.guiScript.getCurrentContainer(), null);
+		assert.equal(map.tileMap.getContainers().includes(pile), false, "empty pile cleaned on close");
+		assert.equal(closed, 1);
+		eng.updateGameLoop();
+		assert.equal(eng.control.getDialogueFlags() & DF_IN_CONTAINER, 0);
+		assert.equal(getContainerWindowState().window, null, "loop closes the bound container window");
+		assert.equal(eng.guiScript.closeCurrentContainer(), -1);
 	});
-	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0601", logger: quiet });
-	eng.cache.setSearchmap("AR0601", area.searchmap);
-	await eng.cache.prefetchArea("AR0601");
-	const map = eng.game.getMap("AR0601", true);
-	map.actors.length = 0;
-	map.Scripts.fill(null);
-	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "LOOTER" });
-	pc.setPos(new Point(3666, 2878), true);
-	map.addActor(pc, true);
-	eng.game.joinParty(pc);
-	eng.game.selectActor(pc, true, 1);
-	const other = eng.createPartyMember({ classId: 2, level: 7, name: "OTHER" });
-	const pile = map.getPile(pc.Pos);
-	let opened = 0;
-	let closed = 0;
-	eng.onContainerOpen = () => opened++;
-	eng.onContainerClose = () => closed++;
-
-	eng.guiScript.setCurrentContainer(other, pile, true);
-	assert.equal(eng.guiScript.getCurrentContainer(), null);
-	assert.equal(opened, 0);
-	eng.guiScript.setCurrentContainer(pc, pile, true);
-	assert.equal(eng.guiScript.getCurrentContainer(), pile);
-	assert.equal(opened, 1);
-	eng.updateGameLoop();
-	assert.ok(eng.control.getDialogueFlags() & DF_IN_CONTAINER);
-	assert.equal(eng.guiScript.closeCurrentContainer(), 0);
-	assert.equal(eng.guiScript.getCurrentContainer(), null);
-	assert.equal(map.tileMap.getContainers().includes(pile), false, "empty pile cleaned on close");
-	assert.equal(closed, 1);
-	eng.updateGameLoop();
-	assert.equal(eng.control.getDialogueFlags() & DF_IN_CONTAINER, 0);
-	assert.equal(eng.guiScript.closeCurrentContainer(), -1);
-});

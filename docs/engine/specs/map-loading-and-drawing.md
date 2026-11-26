@@ -26,6 +26,13 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   overlay (`:76–148`): overlay 0 is the base; overlays 1.. are loaded only if the base
   layer's tile `om` bits reference them (`usedoverlays`), each as a `TileOverlay` of
   `Tile`s; a rain twin list exists for weather. The TIS file is opened per overlay.
+- **BAM factory identity**: `GameData::GetFactoryResource` first looks up the
+  case-insensitive resource name and class in its single `Factory`; it creates
+  and registers an `AnimationFactory` only on a miss (`GameData.cpp:310–328`,
+  `Factory.cpp:14–28`). Its frame rate comes from `Interface::GetAnimationFPS`
+  (`AnimationFactory.cpp:15–23`, `Interface.cpp:4244–4257`). Boot's cache
+  facade delegates to that same factory after GameData is installed, so GUI,
+  animation and direct resource callers share the actual sprites and clock.
 - **Day/night**: `GetMap(resRef, IsDay())` picks the night tileset/lightmap/searchmap
   (`xxxxN` names) at load time — `MakeTileProps` (`AREImporter.cpp:192–268`) loads the
   lightmap `LM` / searchmap `SR` / height-map images into one `TileProps` pixel

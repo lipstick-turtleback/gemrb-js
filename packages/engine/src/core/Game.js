@@ -1675,8 +1675,8 @@ export class Game extends Scriptable {
 			sE.runFunction?.("LoadScreen", "StartLoadScreen");
 			sE.runFunction?.("LoadScreen", "SetLoadScreen");
 		}
-		// A new game has no SAV extractor; the host's absence means there is
-		// nothing to extract, matching the empty extractor's GEM_OK result.
+		// Interface owns an empty extractor for a new game; stripped-down test
+		// harnesses may omit the service and have no retained areas to extract.
 		const extracted = this.services.saveGameAREExtractor?.extractARE?.(resref(resRef)) ?? 0;
 		if (extracted !== 0 /* GEM_OK */) {
 			this.services.loadProgress?.(100);

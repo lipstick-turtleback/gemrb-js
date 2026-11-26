@@ -22,7 +22,7 @@ import {
 function mkGC({ frozen = false, cutscene = false, dialog = false } = {}) {
 	const gc = {
 		dialogueFlags: frozen ? DF.FREEZE_SCRIPTS : 0,
-		screenFlags: cutscene ? ScreenFlags.Cutscene : 0,
+		screenFlags: cutscene ? 1 << ScreenFlags.Cutscene : 0,
 		dialog,
 		displayText: null,
 		getDialogueFlags: () => gc.dialogueFlags,

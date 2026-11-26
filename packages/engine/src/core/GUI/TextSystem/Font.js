@@ -313,8 +313,7 @@ export class Font {
 	 * RenderText (Font.cpp:246–400) — wrap the string into LineHeight-tall bands
 	 * inside rgn, honoring horizontal alignment (vertical alignment must arrive
 	 * pre-adjusted in `point`), blitting through renderLine. Returns the characters
-	 * consumed. The offscreen fast-path reads `video.screenClip` instead of
-	 * VideoDriver->GetScreenClip().
+	 * consumed. The offscreen fast-path uses VideoDriver->GetScreenClip().
 	 */
 	renderText(string, rgn, alignment, colors, video, point = null) {
 		const singleLine = (alignment & IE_FONT_SINGLE_LINE) !== 0;

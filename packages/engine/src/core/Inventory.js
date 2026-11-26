@@ -459,18 +459,19 @@ export class Inventory {
 
 	/** CalculateWeight (Inventory.cpp:137–171). */
 	calculateWeight() {
-		const { getItem } = this.svc();
+		const { getItem, freeItem } = this.svc();
 		this.Weight = 0;
 		for (const slot of this.Slots) {
 			if (!slot) continue;
 			if (slot.Weight === -1) {
-				const itm = getItem(slot.ItemResRef);
+				const itm = getItem(slot.ItemResRef, true);
 				if (!itm) {
 					Log(LogLevel.ERROR, "Inventory", `Invalid item: ${slot.ItemResRef}!`);
 					slot.Weight = 0;
 					continue;
 				}
 				slot.Weight = itm.Weight;
+				freeItem(itm, slot.ItemResRef, false); // Inventory.cpp:154
 				// some items can't be dropped once picked up (BG2 portal key)
 				if (!(slot.Flags & IE_INV_ITEM.MOVABLE)) {
 					slot.Flags |= IE_INV_ITEM.UNDROPPABLE;

@@ -7,6 +7,7 @@ import test from "node:test";
 
 import { WallPolygon, WF } from "../src/core/Polygon.js";
 import { Point } from "../src/core/Region.js";
+import { wallPolygonFromRecord } from "../src/plugins/WEDImporter/WEDImporter.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -37,6 +38,29 @@ test("WallPolygon.pointBehind: baseline splits left/right", () => {
 	const a = wp.pointBehind(new Point(5, 0));
 	const b = wp.pointBehind(new Point(5, 10));
 	assert.notEqual(a, b, "opposite sides of the baseline differ");
+});
+
+test("WED hover polygons promote their baseline and PST enables animation coverage", () => {
+	const record = {
+		flags: WF.HOVER | WF.DITHER,
+		rect: { x: -2, y: -2, w: 14, h: 14 },
+		base0: { x: 0, y: 5 },
+		base1: { x: 10, y: 5 },
+		points: [
+			{ x: 0, y: 0 },
+			{ x: 10, y: 0 },
+			{ x: 10, y: 10 },
+			{ x: 0, y: 10 },
+		],
+	};
+	const bg2 = wallPolygonFromRecord(record);
+	assert.deepEqual([bg2.BBox.x, bg2.BBox.y, bg2.BBox.w, bg2.BBox.h], [-2, -2, 14, 14]);
+	assert.equal(bg2.wallFlag, WF.BASELINE | WF.DITHER);
+	assert.notEqual(bg2.pointBehind(new Point(5, 0)), bg2.pointBehind(new Point(5, 10)));
+	assert.equal(
+		wallPolygonFromRecord(record, true).wallFlag,
+		WF.BASELINE | WF.DITHER | WF.COVERANIMS,
+	);
 });
 
 test("buildWallPolygons: AR0602 yields wall polygons with baselines", { skip }, async () => {

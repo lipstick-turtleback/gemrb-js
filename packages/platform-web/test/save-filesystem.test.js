@@ -464,7 +464,9 @@ for (const { label, flag, folder, enhancedEdition } of [
 		const screenshot = slot.getPreview();
 		assert.equal(screenshot.Frame.w, 1);
 		const { r, g, b } = screenshot.getPixel({ x: 0, y: 0 });
-		assert.deepEqual([r, g, b], [123, 45, 67]);
+		const savedPixel = preview.getPixel({ x: 0, y: 0 });
+		// SpriteScaleDown applies GemRB's quantized gamma tables before BMP storage.
+		assert.deepEqual([r, g, b], [savedPixel.r, savedPixel.g, savedPixel.b]);
 		assert.equal(base.existsSync(slot.getPath()), false);
 
 		const read = async (name, save = slot) => {
@@ -492,6 +494,11 @@ for (const { label, flag, folder, enhancedEdition } of [
 		assert.equal(restored.getVerbalConstant(Verbal.Bio), ref);
 		assert.equal(next.getString(ref), bio);
 		next.game.getMap(restored.AreaName, true);
+		assert.equal(
+			next.game.services.saveGameAREExtractor.areLocations.has(restored.AreaName.toLowerCase()),
+			false,
+			"the loaded area is no longer retained in the source archive",
+		);
 		const editedBio = openEditor(next, restored);
 		assert.equal(editedBio.field.queryText(), bio);
 		editedBio.field.setText("Revised biography");

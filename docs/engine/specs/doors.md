@@ -472,6 +472,25 @@ host-owned door flag (`GameControl.cpp:2036–2064`, `Actions.cpp:2612–2655`).
 Door tile art remains a host raster projection; blocked-door actor displacement,
 wall polygons and full region travel still require completion.
 
+The WED importer builds one shared polygon table containing the ordinary wall
+polygons and every door polygon. Door open/closed polygon offsets identify
+contiguous slices of that table, and wall spatial groups reference the same
+objects by index (`WEDImporter.cpp:192–217,255–275,352–407`). ARE loading
+matches the WED entry by short name and gives its open and closed polygon groups
+to `DoorTrigger` alongside the ARE trigger outlines (`AREImporter.cpp:911–934`).
+This identity matters: changing a door's state disables its inactive group, so
+the wall stencil's spatial groups observe the very same polygon objects
+(`Door.cpp:27–40`). The engine constructs the full table and binds its door
+groups after importing the ARE entities; it then applies each already-loaded
+door state to those groups. Day/night tile replacement leaves those initial
+wall groups intact, matching `AREImporter.cpp:410–430`.
+
+On-disk `WF_HOVER` stores two leading baseline points; the runtime polygon
+uses `WF_BASELINE` instead, and PST sets `WF_COVERANIMS` for every wall
+(`WEDImporter.cpp:305–347`). The importer passes the WED polygon header's
+authored bounding rectangle to `WallPolygon`, rather than recalculating it from
+the vertices (`WEDImporter.cpp:286–301,334–340`).
+
 The demo-disc opening test checks that Imoen's `DOOR11` script operand resolves
 ARE's `Door11`, opens it, unlocks and opens `Cell03`, clears its closed-door
 search bits, and reaches the rescue dialogue. A selected reply closes the

@@ -13,11 +13,7 @@ import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
-import {
-	readPolygon,
-	readWallGroups,
-	wallPolygonFromRecord,
-} from "./../plugins/WEDImporter/WEDImporter.js";
+import { buildPolygonTable, readWallGroups } from "./../plugins/WEDImporter/WEDImporter.js";
 import { AreaAnimation, AreaAnimationFlags } from "./AreaAnimation.js";
 import { Bitmap } from "./Bitmap.js";
 import {
@@ -85,7 +81,7 @@ import {
 } from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
 import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
-import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
+import { DOOR_FOUND, DOOR_OPEN, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -1648,11 +1644,15 @@ export class AreaMap extends Scriptable {
 
 	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
+		const gameData = this.services.gameData ?? this.services.game?.services?.gameData;
 		const c = new Container({
 			autopauseTrap: this.services.autopauseTrap,
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,
-			gameData: this.services.gameData ?? this.services.game?.services?.gameData,
+			gameData,
+			// Inventory::CalculateWeight and SanitizeItem use gamedata (Inventory.cpp:147–155).
+			getItem: (ref, silent) => gameData?.getItem?.(ref, silent) ?? null,
+			freeItem: (item, ref, free) => gameData?.freeItem?.(item, ref, free),
 		});
 		c.setScriptName(name);
 		c.containerType = cType;
@@ -1742,13 +1742,22 @@ export class AreaMap extends Scriptable {
 	 * objects by polygon index (ReadWallPolygons / GetWallGroups). */
 	setWallGeometry(wed) {
 		this.wed = wed;
-		const count = wed?.secondary?.wallPolygonsCount ?? 0;
-		const polys = new Array(count).fill(null);
-		for (let i = 0; i < count; i++) polys[i] = wallPolygonFromRecord(readPolygon(wed, i));
+		const { polygons: polys, doorGroups } = buildPolygonTable(
+			wed,
+			Boolean(this.services.hasFeature?.(GFFlags.PST_STATE_FLAGS)),
+		);
 		this.wallPolygons = polys;
 		this.wallGroups = readWallGroups(wed).map((bucket) =>
 			bucket.map((i) => polys[i]).filter(Boolean),
 		);
+		for (const door of this.tileMap?.getDoors?.() ?? []) {
+			const group = doorGroups.get(String(door.ID).toUpperCase());
+			if (!group) continue; // GetDoorIndices reports missing WED entries during terrain loading.
+			door.doorTrigger.openWalls = group.openWalls;
+			door.doorTrigger.closedWalls = group.closedWalls;
+			// Door::UpdateDoor uses the stored DOOR_OPEN bit, including REVERSE_DOOR games.
+			door.doorTrigger.setState(Boolean(door.Flags & DOOR_OPEN), this);
+		}
 	}
 
 	/** BehindWall (Map.cpp:2389–2393) — is the point occluded by a wall covering r. */

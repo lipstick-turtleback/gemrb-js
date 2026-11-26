@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Audio/MusicLoop.cpp core/Audio/MusicLoop.h
-// Purpose: Streaming music loop — format setup, ramp-up, buffer fill, next-track law.
-// Readiness: ported (round 1190)
+// Purpose: MusicLoop implementation for audio playback and spatial sound.
+// Readiness: seam
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

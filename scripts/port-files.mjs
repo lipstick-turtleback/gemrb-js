@@ -74,10 +74,12 @@ for (const [source, file] of Object.entries(manifest.files)) {
 		verified: [100, 100],
 	}[file.status];
 	if (
-		!expected ||
-		(percent === null
-			? file.status !== "partial"
-			: !Number.isInteger(percent) || percent < expected[0] || percent > expected[1])
+		file.kind !== "seam" &&
+		file.kind !== "replaced" &&
+		(!expected ||
+			(percent === null
+				? file.status !== "partial"
+				: !Number.isInteger(percent) || percent < expected[0] || percent > expected[1]))
 	) {
 		throw new Error(`Invalid portPercent for ${source}: ${percent} with ${file.status}`);
 	}

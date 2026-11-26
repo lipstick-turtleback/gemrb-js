@@ -438,8 +438,6 @@ function addGameOverrides(rm, config) {
 function createOutput(folder, name, ext) {
 	if (folder === CachePath) {
 		const path = pathJoinExt(CachePath, name, ext);
-		for (const key of [...cacheDirectory.keys()])
-			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
 		return new CacheFileStream(path);
 	}
 	const str = new FileStream();
@@ -1782,7 +1780,7 @@ export const PauseFlags = Object.freeze({
 export function inCutSceneMode(getGameControl, checkDialog = true) {
 	const gc = getGameControl?.();
 	if (!gc) return false;
-	if (gc.getScreenFlags() & ScreenFlags.Cutscene) return true;
+	if (gc.getScreenFlags() & (1 << ScreenFlags.Cutscene)) return true;
 	if (checkDialog && gc.inDialog?.()) return true;
 	return false;
 }

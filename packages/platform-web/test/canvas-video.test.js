@@ -4,7 +4,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BlitFlags as F, Point, Region, Sprite2D } from "@grb/engine";
+import {
+	BlitFlags as F,
+	Font,
+	OverHeadText,
+	Point,
+	Region,
+	ScriptableType,
+	Sprite2D,
+} from "@grb/engine";
 import {
 	blitAlpha,
 	compositeOp,
@@ -141,6 +149,31 @@ function driver() {
 	});
 	return { video, log, screen };
 }
+
+test("overhead text renders glyphs through the live canvas video contract", () => {
+	const { video, log } = driver();
+	const font = new Font(null, 14, 7, false);
+	font.createGlyphForCharSprite(97, {
+		Frame: { w: 8, h: 14, y: 7 },
+		pixels: new Uint8Array(8 * 14 * 4).fill(255),
+	});
+	const overhead = new OverHeadText(
+		{ Type: ScriptableType.ST_ACTOR, circleSize: 0, Pos: new Point(160, 50) },
+		{
+			game: { gameTime: 10 },
+			time: { ticksPerSec: 15, defaultTicksPerSec: 15, ticks2Ms: (t) => t },
+			hasFeature: () => false,
+			video,
+			getTextFont: () => font,
+		},
+	);
+	overhead.setText("a");
+	overhead.draw();
+	assert.ok(
+		log.some(([op]) => op === "drawImage"),
+		"glyph reaches the canvas driver",
+	);
+});
 
 const spr = (w = 8, h = 8) => {
 	const s = new Sprite2D(

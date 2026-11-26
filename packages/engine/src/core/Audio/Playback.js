@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Audio/Playback.cpp core/Audio/Playback.h
-// Purpose: PlaybackHandle + AudioPlayback (preset dispatch, buffer cache, speech channel).
-// Readiness: ported (round 1186)
+// Purpose: Playback implementation for audio playback and spatial sound.
+// Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-status.md
+// Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/Playback.{h,cpp} (round 1186).

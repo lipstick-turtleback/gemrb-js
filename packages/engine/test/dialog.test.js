@@ -156,7 +156,12 @@ test("imports BG2 demo AJANTI transitions and executes a compiled dialogue actio
 	const [, key, scope, value] = /SetGlobal\("([^"]+)","([^"]+)",(-?\d+)\)/i.exec(
 		raw.transitions[index].actionText,
 	);
-	const loadedArea = { locals: new ieVarsMap() };
+	const loadedArea = {
+		locals: new ieVarsMap(),
+		getCurrentArea() {
+			return this;
+		},
+	};
 	const game = {
 		locals: new ieVarsMap(),
 		findMap: (name) => (name === scope.toUpperCase() ? 0 : -1),

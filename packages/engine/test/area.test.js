@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { AreaMap } from "../src/core/Map.js";
+import { WF } from "../src/core/Polygon.js";
 import { createGameSources } from "../src/core/Resources/game-sources.js";
+import { Door, DoorTrigger } from "../src/core/Scriptable/Door.js";
+import { TileMap } from "../src/core/TileMap.js";
 import { composeAreaView } from "../src/core/Video/AreaView.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
@@ -85,6 +89,42 @@ test("WED AR0100: wall polygons, door entry, and spatial groups", () => {
 	assert.equal(groups.length, 9);
 	const referenced = new Set(groups.flat());
 	assert.ok(referenced.has(0) && referenced.has(5));
+});
+
+test("door wall groups share WED polygon instances with the map's spatial buckets", () => {
+	const bytes = new Uint8Array(fixture("AR0100.WED"));
+	const wed = parseWed({ name: "synthetic WED", bytes });
+	const { polygonsOffset, pltOffset } = wed.secondary;
+	const doorRecord = readDoor(wed, 0);
+	// Reuse a valid synthetic polygon header in each of the two door slots, and
+	// put those slots into the first two populated spatial buckets.
+	const header = bytes.slice(polygonsOffset, polygonsOffset + 18);
+	bytes.set(header, doorRecord.openPolyOffset);
+	bytes.set(header, doorRecord.closedPolyOffset);
+	const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	d.setUint16(pltOffset, 6, true);
+	d.setUint16(pltOffset + 2, 7, true);
+	const tm = new TileMap({ XCellCount: 25, YCellCount: 18 });
+	const map = new AreaMap("TEST", tm);
+	const door = new Door({ hasFeature: () => false, setEventFlag() {} }, null, new DoorTrigger());
+	door.setName("door0001");
+	door.setMap(map);
+	tm.addDoor(door);
+	map.setWallGeometry(wed);
+	const [open] = door.doorTrigger.openWalls;
+	const [closed] = door.doorTrigger.closedWalls;
+	assert.equal(open, map.wallPolygons[6]);
+	assert.equal(closed, map.wallPolygons[7]);
+	assert.ok(map.wallGroups.flat().includes(open));
+	assert.ok(map.wallGroups.flat().includes(closed));
+	assert.ok(open.wallFlag & WF.DISABLED, "closed door disables open polygons");
+	assert.equal(closed.wallFlag & WF.DISABLED, 0);
+	door.setDoorOpen(true, false, 0);
+	assert.equal(open.wallFlag & WF.DISABLED, 0);
+	assert.ok(closed.wallFlag & WF.DISABLED, "opening disables the closed polygons");
+	door.setDoorOpen(false, false, 0);
+	assert.ok(open.wallFlag & WF.DISABLED);
+	assert.equal(closed.wallFlag & WF.DISABLED, 0);
 });
 
 test("ARE AR0100: header resolves its WED", () => {

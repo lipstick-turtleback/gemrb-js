@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Audio/Ambient.cpp core/Audio/Ambient.h
-// Purpose: Ambient sound declaration (point ambient / main ambient) + variance getters.
-// Readiness: ported (round 1188)
+// Purpose: Ambient implementation for audio playback and spatial sound.
+// Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-status.md
+// Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/Ambient.{h,cpp} (round 1188).

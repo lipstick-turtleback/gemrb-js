@@ -104,10 +104,20 @@ routes the returned display events through `game.onDisplayString`.
 
 ### Engine boot container registry
 
+The game loop opens and closes the container window through the GUI script
+engine with no arguments (`Interface.cpp:1959–1967`). The bound Container
+module obtains its services from its binding; it does not receive the dialogue
+module's services. The same dispatch applies to the bound MessageWindow module.
+
 `AREImporter::GetContainer` (`AREImporter.cpp:703–800`) registers each
 container on the map, attaches its position, lock/trap state and key, copies
 its item records to the container's own inventory, and attaches its script.
 `Map::AddContainer` (`Map.cpp:3262–3275`) assigns its script name and map.
+`Inventory::AddItem` immediately recalculates weight, loading each uncached
+item's ITM silently and releasing the item cache reference after reading its
+weight; a failed lookup sets that slot's weight to zero
+(`Inventory.cpp:130–170`). Container and ground-pile inventories therefore
+need the same live `GameData` lookup and release services as actor inventories.
 The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
 the same inventory. Polygon-based interaction, full script services, and the

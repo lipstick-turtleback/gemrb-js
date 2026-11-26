@@ -47,7 +47,10 @@ import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
-import { displayStringCore, displayStringCoreVC } from "./core/GameScript/GSUtils.js";
+import {
+	displayStringCore,
+	displayStringCoreVC as gsDisplayStringCoreVC,
+} from "./core/GameScript/GSUtils.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
@@ -213,6 +216,7 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND } from "./core/RNG.js";
+import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
@@ -266,6 +270,22 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	// RunFunction); functions take the GUI svc (boot's dialogGuiSvc extras).
 	GUICommonWindows: GUICommonWindowsGui,
 });
+
+/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
+export function resolveGUIScriptFunction(moduleName, fnName) {
+	const mod = GUI_SCRIPT_MODULES[moduleName];
+	return mod?.[fnName] ?? mod?.[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
+}
+
+/** GUIScript resource extensions map to ResourceManager's SClass_ID values. */
+export function guiHasResource(gameData, ref, type, silent = false) {
+	const resourceType = typeof type === "string" ? extToType(type.toLowerCase()) : type;
+	if (resourceType == null) {
+		Log(LogLevel.WARNING, "GUIScript", "HasResource: unknown type {} for {}", type, ref);
+		return false;
+	}
+	return gameData.exists(ref, resourceType, !!silent);
+}
 
 import { UAW } from "./includes/ie_action.js";
 import { GA, IE } from "./includes/ie_stats.js";
@@ -596,6 +616,7 @@ export function createResourceCache(
 	const dlgs = new Map(); // REF -> { bytes, name } | null
 	const vvcs = new Map(); // REF -> Uint8Array | null
 	const bamFactories = new Map(); // REF -> AnimationFactory | null
+	let bamFactoryResolver = null;
 	const type2da = extToType("2da");
 	const typeIds = extToType("ids");
 	const typePro = extToType("pro");
@@ -758,6 +779,9 @@ export function createResourceCache(
 	function loadBamFactory(ref) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
+		// Once GameData exists, its Factory is the canonical BAM registry
+		// (GameData.cpp:310–328). The fallback serves standalone cache consumers.
+		if (bamFactoryResolver) return bamFactoryResolver(key);
 		return memo(bamFactories, key, "BAM", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("bam"));
 			if (!bytes) return null;
@@ -953,6 +977,9 @@ export function createResourceCache(
 		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
+		setBamFactoryResolver: (resolver) => {
+			bamFactoryResolver = resolver;
+		},
 		peekScrollbarTemplate: () =>
 			memo(
 				parsed,
@@ -1019,6 +1046,8 @@ export function createGameDataServices(cache, opts = {}) {
 		// and the zlib codec (RLE/C1 deflate), exactly as upstream's ResourceManager.
 		scheduler: cache.scheduler,
 		compression: cache.compression,
+		getMilliseconds: opts.getMilliseconds,
+		logger,
 		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
 		exists: (ref, type) =>
 			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
@@ -1667,7 +1696,7 @@ export async function bootEngine({
 	// verbal constant is the actor's strref when it has one, else the soundset
 	// WAV through the audio seam.
 	const displayStringCoreVC = (sender, vc, flags = 0) =>
-		displayStringCoreVC(sender, vc, flags, displayStringSvc());
+		gsDisplayStringCoreVC(sender, vc, flags, displayStringSvc());
 
 	// Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
 	// sets the speaker's wait to the audio length so voiced lines pause for the voice,
@@ -1943,6 +1972,7 @@ export async function bootEngine({
 		getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
+		freeItem: (item, ref, free) => actorServices.gameData?.freeItem(item, ref, free),
 		// Actor.CheckUsability translates class/race/kit stats to usability bits.
 		resolveTableValue: (t, s, m, v) => actorServices.gameData?.resolveTableValue(t, s, m, v) ?? 0,
 		// Interface.cpp:2813–2850 QuerySlot* canonical in Interface.js — the slottype.2da
@@ -2103,12 +2133,15 @@ export async function bootEngine({
 	projectileServices.getAvatarsCount = actorServices.getAvatarsCount;
 	projectileServices.getAvatarStruct = actorServices.getAvatarStruct;
 	const gameData = new GameData(
-		createGameDataServices(cache, { hasFeature: hf, actorServices, logger }),
+		createGameDataServices(cache, { hasFeature: hf, actorServices, logger, getMilliseconds }),
 	);
 	actorServices.gameData = gameData;
 	// GameData.getAnimationFPS delegates to the canonical Interface law (:4244–4257);
 	// GameData cannot import Interface.js (lesson r1148 TDZ), so boot injects it.
 	gameData.getAnimationFPSImpl = (anim) => interfaceGetAnimationFPS(gameData, anim);
+	cache.setBamFactoryResolver((ref) =>
+		gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+	);
 	gameData.getListFrom2DAImpl = (ref) => interfaceGetListFrom2DA(gameData, ref); // Interface.cpp:4143–4150 canonical (lists cache on Interface)
 	// Interface::LoadEncoding (Interface.cpp:3045–3093) — the canonical TLKEncoding
 	// struct; EEs short-circuit to UTF-8, classic games read config.Encoding (INI).
@@ -2468,14 +2501,16 @@ export async function bootEngine({
 	/** RunFunction (ScriptEngine.cpp) — the named-GUIScript dispatch that
 	 * Interface::HandleEvents uses (Interface.cpp:754). Modules our loop drives. */
 	function runGUIScript(moduleName, fnName, ...args) {
-		const mod = GUI_SCRIPT_MODULES[moduleName];
-		const fn = mod?.[fnName];
+		const fn = resolveGUIScriptFunction(moduleName, fnName);
 		if (!fn) {
 			// Engine-side refusal (rule 12): Log works headless, hosts project it.
 			Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
 			return null;
 		}
-		return fn(...(args.length ? args : [dialogGuiSvc()]));
+		// Container and MessageWindow bind their services separately; upstream's
+		// RunFunction supplies no Python arguments (Interface.cpp:1959–1967).
+		const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
+		return fn(...(args.length || boundModule ? args : [dialogGuiSvc()]));
 	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
@@ -2849,7 +2884,9 @@ export async function bootEngine({
 			}
 			const oldOpen = door.isOpen();
 			door.setTiles([...d.tiles]);
-			door.closedIndex = d.closed ? 1 : 0;
+			// GetDoor (AREImporter.cpp:913–916) reverses the base state for PST.
+			// ChangeMap (AREImporter.cpp:423–429) only replaces tile indices.
+			if (!keepDoorState) door.closedIndex = Number(d.closed !== Boolean(hf(GFFlags.REVERSE_DOOR)));
 			// reset the open state to the one in the old wed (AREImporter.cpp:424–428)
 			if (keepDoorState) door.setDoorOpen(oldOpen, false, 0);
 		}
@@ -2911,6 +2948,8 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Door::SetDoorOpen refreshes the target cursor (Door.cpp:138).
+					setEventFlag,
 					// Map.cpp:230/:2749 — core->GetAmbientManager().RemoveAmbients
 					ambientMgr: getAmbientManager(),
 					// Map.cpp:2639 — core->GetMusicMgr() playlist law (:2644-2676)
@@ -2973,6 +3012,9 @@ export async function bootEngine({
 	});
 	gameRef.game = game;
 	actorServices.game = game;
+	// Interface.h:368 owns a default-constructed extractor even for a new game;
+	// LoadGame replaces it with the extractor for the selected SAV (:2533).
+	game.services.saveGameAREExtractor = new SaveGameAREExtractor();
 	// bind the opcode handlers now that the Game/GameData exist (ctx is spread)
 	fxctx.game = game;
 	fxctx.gameData = gameData;
@@ -3281,8 +3323,7 @@ export async function bootEngine({
 			getString: (strRef, flags) => getString(strRef, flags),
 			// DialogHandler.cpp:167 runs GUIWORLD.DialogEnded; the pump below runs
 			// the rest (Interface.cpp:1924–1955).
-			runGUIScript: (moduleName, fnName, ...args) =>
-				runGUIScript(moduleName, fnName, ...(args.length ? args : [dialogGuiSvc()])),
+			runGUIScript: (moduleName, fnName, ...args) => runGUIScript(moduleName, fnName, ...args),
 		});
 		script.runtime.dialogHandler = dialogHandler;
 	}
@@ -3476,7 +3517,7 @@ export async function bootEngine({
 			getItem: (ref) => gameData.getItem(String(ref).toUpperCase(), true),
 			gameData,
 			getVar: (name) => Number(dictionary.get(name) ?? 0),
-			hasResource: (ref, type, silent) => gameData.exists(ref, type, !!silent),
+			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
 			setPlayerStat: (pc, stat, value) => pc?.setStat?.(stat, value),
 		};
 	}
@@ -3707,7 +3748,7 @@ export async function bootEngine({
 	// once; booting the GUI facade is the engine's equivalent moment (r1069).
 	loadCommonTables({
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
-		hasResource: (name, type, silent = true) => gameData.exists(name, type, silent),
+		hasResource: (name, type, silent = true) => guiHasResource(gameData, name, type, silent),
 		gameType,
 	});
 
@@ -4300,7 +4341,7 @@ export async function bootEngine({
 				set: (key, value) => dialogDictionary.set(key, value),
 			},
 			dialogHandler: dialogHandler ?? null,
-			runGUI: (module, fn) => runGUIScript(module, fn, dialogGuiSvc()),
+			runGUI: (module, fn) => runGUIScript(module, fn),
 			currentContainer: interfaceGetCurrentContainer(),
 			useContainer: interfaceGetUseContainer(),
 		};

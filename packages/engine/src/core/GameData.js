@@ -1218,6 +1218,7 @@ export class GameData {
 						{ compression: this.services.compression, scheduler: this.services.scheduler },
 					);
 					const animationFactory = bam.getAnimationFactory({
+						logger: this.services.logger,
 						getMilliseconds: this.services.getMilliseconds,
 						getAnimationFPS: (ref) => this.getAnimationFPS(ref),
 					});

@@ -233,7 +233,11 @@ test("engine displaymsg output reaches the host sink; Game reads the dictionary 
 		`no sink: ref ${ref} text ${JSON.stringify(dm.services.getString?.(ref))} sink ${typeof dm.services.displayMessage}`,
 	);
 	assert.ok(said[0].length > 0);
-	assert.equal(eng.game.services.getDictionary("Heal Party on Rest", 7), 7);
+	assert.equal(
+		eng.game.services.getDictionary("Heal Party on Rest", 7),
+		eng.dictionary.get("Heal Party on Rest"),
+	);
+	assert.equal(eng.game.services.getDictionary("GRB_TEST_MISSING_VARIABLE", 7), 7);
 	assert.ok(eng.game.services.getTokenDictionary() instanceof Map);
 });
 
@@ -270,7 +274,15 @@ test("DisableSpriteDither reaches the maps through core->DitherSprites (Interfac
 test("SetWorldmap swaps the world map and keeps area status (Interface.cpp:2624–2650)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { eng } = await bootItemArena();
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate(); // UpdateWorldMap carries status from the loaded campaign map.
 	const rt = eng.game.services.scriptRuntime;
 	eng.game.currentArea = "AR0602";
 	rt.updateWorldMap("worldmap");

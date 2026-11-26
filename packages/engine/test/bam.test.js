@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
-import { createResourceCache } from "../src/boot.js";
+import { createGameDataServices, createResourceCache } from "../src/boot.js";
 import { UnsupportedFormatError } from "../src/core/errors.js";
+import { GameData } from "../src/core/GameData.js";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
+import { SClassID } from "../src/includes/SClassID.js";
 import { parseBam } from "../src/plugins/BAMImporter/BAMImporter.js";
 
 const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
@@ -13,6 +15,38 @@ const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes
 function load(name) {
 	return readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
 }
+
+test("the boot cache and GameData share BAM factories, FPS and the engine clock", () => {
+	const bytes = load("carot.bam");
+	let reads = 0;
+	let now = 123;
+	const scheduler = {
+		getBytesSync(ref, type) {
+			assert.equal(ref, "CAROT");
+			assert.equal(type, SClassID.IE_BAM_CLASS_ID);
+			reads++;
+			return bytes;
+		},
+	};
+	const cache = createResourceCache(scheduler);
+	const gameData = new GameData(createGameDataServices(cache, { getMilliseconds: () => now }));
+	gameData.getAnimationFPSImpl = (ref) => {
+		assert.equal(ref, "CAROT");
+		return 24;
+	};
+	cache.setBamFactoryResolver((ref) =>
+		gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+	);
+	const factory = cache.peekBamFactory("carot");
+	assert.equal(factory, gameData.getFactoryResource("CAROT", SClassID.IE_BAM_CLASS_ID, true));
+	assert.equal(factory, cache.peekBamFactory("CAROT"));
+	assert.equal(reads, 1);
+	assert.equal(factory.fps, 24);
+	const animation = factory.getCycle(0);
+	assert.equal(animation.getMilliseconds(), 123);
+	now = 456;
+	assert.equal(animation.getMilliseconds(), 456);
+});
 
 test("parses a zlib-compressed BAMCV1 (btnsqr.bam) and decodes its frames", async () => {
 	const bam = await parseBam({ name: "btnsqr.bam", bytes: load("btnsqr.bam") }, { compression });

@@ -9,8 +9,11 @@ import {
 	createGameDataServices,
 	createResourceCache,
 	createTlkStringCache,
+	guiHasResource,
+	resolveGUIScriptFunction,
 } from "../src/boot.js";
 import { Game } from "../src/core/Game.js";
+import { EventFlags, getEventFlag, setEventFlagValue } from "../src/core/Interface.js";
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Region } from "../src/core/Region.js";
@@ -38,6 +41,23 @@ function fakeScheduler(resources) {
 }
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
+
+test("GUI dispatch resolves upstream callback names to the ported exports", () => {
+	const calls = [];
+	const update = resolveGUIScriptFunction("GUICommonWindows", "UpdateAnimation");
+	assert.equal(typeof update, "function");
+	const gameData = {
+		exists: (...args) => {
+			calls.push(args);
+			return false;
+		},
+	};
+	update({ hasResource: (...args) => guiHasResource(gameData, ...args) });
+	assert.deepEqual(calls, [["ANIMS", TYPE_BY_EXT["2da"], true]]);
+	assert.equal(guiHasResource(gameData, "ANIMS", "unknown", true), false);
+	assert.equal(typeof resolveGUIScriptFunction("MessageWindow", "UpdateControlStatus"), "function");
+	assert.equal(resolveGUIScriptFunction("GUICommonWindows", "Missing"), undefined);
+});
 
 test("an empty IDS resource is an empty table, not a missing one (IDSImporter::Open)", () => {
 	const encoder = new TextEncoder();
@@ -285,6 +305,64 @@ test("area containers expose their original item instances to scripts and the ho
 	);
 	assert.equal(shelf.inventory.removeItem(0, 0).ItemResRef, "TEST");
 	assert.equal(shelf.inventory.getSlotCount(), 0);
+});
+
+test("imported containers and new ground piles resolve and release item weights", () => {
+	const sword = new Item();
+	sword.Weight = 12;
+	const calls = [];
+	const gameData = {
+		getItem(ref, silent) {
+			calls.push(["get", ref, silent]);
+			return ref === "SWORD" ? sword : null;
+		},
+		freeItem(item, ref, free) {
+			assert.equal(item, sword);
+			calls.push(["free", ref, free]);
+		},
+		getBAMSprite: () => null,
+	};
+	const map = importArea(
+		{
+			name: "ARTEST",
+			header: {},
+			entities: {
+				containers: [
+					{
+						name: "Chest",
+						type: 1,
+						pos: { x: 1, y: 2 },
+						bbox: { x: 0, y: 0, w: 3, h: 3 },
+						launchPos: { x: 0, y: 0 },
+						itemIndex: 0,
+						itemCount: 1,
+					},
+				],
+				items: [{ resref: "SWORD", expired: 0, usages: [0, 0, 0], flags: 0 }],
+			},
+		},
+		{ tileMap: new TileMap(), gameData },
+	);
+	const chest = map.tileMap.getContainer("Chest");
+	assert.equal(chest.inventory.Slots[0].Weight, 12);
+	assert.equal(chest.inventory.getWeight(), 12);
+	assert.deepEqual(calls, [
+		["get", "SWORD", true],
+		["free", "SWORD", false],
+		["get", "SWORD", true],
+		["free", "SWORD", false],
+	]);
+	const pile = map.addContainer("Pile", 4, null);
+	const item = chest.inventory.removeItem(0, 0);
+	item.Weight = -1;
+	pile.addItem(item);
+	assert.equal(pile.inventory.getWeight(), 12);
+	assert.deepEqual(calls.slice(-4), [
+		["get", "SWORD", true],
+		["free", "SWORD", false],
+		["get", "SWORD", undefined],
+		["free", "SWORD", undefined],
+	]);
 });
 
 test("embedded area actors retain their CRE state and receive authored actor overrides", () => {
@@ -545,11 +623,12 @@ test("campaign loading rejects missing or invalid required resources before chan
 		logger: quiet,
 	});
 	const getBytes = eng.scheduler.getBytes.bind(eng.scheduler);
+	const initialWorldMap = eng.game.services.getWorldMap("AR0602");
 	const assertFresh = () => {
 		assert.equal(eng.game.npcs.length, 0);
 		assert.equal(eng.game.locals.size, 0);
 		assert.equal(eng.game.gameTime, 0);
-		assert.equal(eng.game.services.getWorldMap("AR0602"), null);
+		assert.equal(eng.game.services.getWorldMap("AR0602"), initialWorldMap);
 	};
 	eng.scheduler.getBytes = (ref, type) => (type === TYPE_BY_EXT.wmp ? null : getBytes(ref, type));
 	await assert.rejects(eng.loadCampaignTemplate(), /world map worldmap.wmp not found/);
@@ -651,6 +730,12 @@ test("AR0603 loads its authored CRE records and initializes their area links", {
 	const entries = eng.cache.peekArea("AR0603").entities.actors;
 	assert.ok(entries.length > 0);
 	const map = eng.game.getMap("AR0603");
+	const door = map.tileMap.getDoors()[0];
+	assert.ok(door, "area contains a door");
+	setEventFlagValue(0);
+	door.setDoorOpen(!door.isOpen(), false, 0);
+	assert.ok(getEventFlag() & EventFlags.TARGETMODE, "door requests a cursor refresh");
+	setEventFlagValue(0);
 	for (const entry of entries) {
 		const creature = entry.embedded
 			? entry.embeddedCreature

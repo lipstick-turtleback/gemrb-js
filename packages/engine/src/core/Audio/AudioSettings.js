@@ -2,9 +2,9 @@
 // GemRB port metadata (generated)
 // Upstream: core/Audio/AudioSettings.cpp core/Audio/AudioSettings.h
 // Purpose: AudioSettings implementation for audio playback and spatial sound.
-// Readiness: ported (round 1185)
+// Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-status.md
+// Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/AudioSettings.{h,cpp} (round 1185).

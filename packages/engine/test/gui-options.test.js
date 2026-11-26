@@ -251,6 +251,10 @@ for (const [edition, install, env] of [
 			logger,
 		});
 		await eng.loadCampaignTemplate();
+		const configuredSpeed = eng.dictionary.get("Mouse Scroll Speed");
+		assert.equal(eng.getMouseScrollSpeed(), Math.max(Math.trunc(configuredSpeed), 1) * 2);
+		// Pin the input value; the install's defaults need not be 10.
+		eng.setGameplayOption("Mouse Scroll Speed", 10, { startup: true });
 		const pack = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
 		const manager = new WindowManager();
 		const loadWindow = (id) =>

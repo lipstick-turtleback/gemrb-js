@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Audio/AudioBackend.cpp core/Audio/AudioBackend.h
-// Purpose: Audio backend contract — buffer format, source/stream handles, backend plugin.
-// Readiness: ported (round 1189)
+// Purpose: AudioBackend implementation for audio playback and spatial sound.
+// Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-status.md
+// Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/AudioBackend.{h,cpp} (round 1189). The class is a

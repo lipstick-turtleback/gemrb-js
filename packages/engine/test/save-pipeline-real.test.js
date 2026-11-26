@@ -96,6 +96,8 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	const read = (slot, name) => new Uint8Array(readFileSync(join(root, "save", slot, name)));
 
 	const eng = await boot();
+	assert.ok(eng.game.services.saveGameAREExtractor, "fresh games own an empty extractor");
+	assert.equal(eng.game.services.saveGameAREExtractor.saveGame, null);
 	await eng.loadCampaignTemplate();
 	const pc = eng.createPartyMember();
 	pc.AreaName = "AR0602";
@@ -124,6 +126,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 		sav: read("000000007-First", "BALDUR.sav"),
 		wmp: read("000000007-First", "worldmap.wmp"),
 	});
+	assert.ok(next.game.services.saveGameAREExtractor.saveGame, "loading installs the SAV extractor");
 	assert.equal(next.game.partyGold, 1234);
 	assert.equal(next.game.pcs.length, 1);
 	// visit another area and save from the loaded game: AR0602 is not swapped out, so it

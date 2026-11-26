@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Audio/SpatialMonitor.cpp core/Audio/SpatialMonitor.h
-// Purpose: SpatialMonitor — occlusion state for spatial sound sources.
-// Readiness: ported (round 1187)
+// Purpose: SpatialMonitor implementation for audio playback and spatial sound.
+// Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-status.md
+// Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/SpatialMonitor.{h,cpp} (round 1187).

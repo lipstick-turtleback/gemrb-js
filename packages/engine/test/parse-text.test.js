@@ -167,7 +167,12 @@ test("compiles and runs an authored SetGlobal from the BG2 demo dialogue", {
 	const text = dialog.actions.find((value) => /^SetGlobal\([^\r\n]*\)\s*$/i.test(value ?? ""));
 	assert.ok(text);
 	const [, key, scope, value] = /SetGlobal\("([^"]+)","([^"]+)",(-?\d+)\)/i.exec(text);
-	const loadedArea = { locals: new ieVarsMap() };
+	const loadedArea = {
+		locals: new ieVarsMap(),
+		getCurrentArea() {
+			return this;
+		},
+	};
 	const game = {
 		locals: new ieVarsMap(),
 		findMap: (name) => (name === scope.toUpperCase() ? 0 : -1),
