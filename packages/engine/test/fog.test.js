@@ -2,7 +2,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FogPoint, VISIBILITY_RAYS } from "../src/core/Explore.js";
+import { FogPoint } from "../src/core/FogRenderer.js";
+import { GameData } from "../src/core/GameData.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -24,9 +25,12 @@ const tile = (x, y) => new SearchmapPoint(x, y);
 const pixel = (x, y) => tile(x, y).toNavmapOrigin();
 
 function mapWithFog(services = {}) {
+	const hasFeature = services.hasFeature ?? ((flag) => flag === GFFlags.SMALL_FOG);
 	return new AreaMap("area", new TileMap({ XCellCount: 16, YCellCount: 12 }), {
 		searchMap: { width: 64, height: 64, flags: new Uint8Array(4096).fill(F.PASSABLE) },
-		hasFeature: (flag) => flag === GFFlags.SMALL_FOG,
+		hasFeature,
+		// Map.cpp:3036 reads the global gamedata->Visibility
+		gameData: new GameData({ hasFeature }),
 		...services,
 	});
 }
@@ -45,9 +49,14 @@ test("fog packs 32-pixel cells and preserves the small/large mask offset", () =>
 	const large = mapWithFog({ hasFeature: () => false });
 	assert.deepEqual([small.fogMapSize().w, small.fogMapSize().h], [32, 24]);
 	assert.deepEqual([large.fogMapSize().w, large.fogMapSize().h], [33, 25]);
-	assert.equal(VISIBILITY_RAYS[0].length, 176);
-	assert.deepEqual(VISIBILITY_RAYS[0][1][1], tile(0, 0));
-	assert.deepEqual(VISIBILITY_RAYS[0][1][2], tile(-1, 0));
+	// Explore::Init/AddLOS (GameData.cpp:1048–1112): VisibilityMasks[distance][ray]
+	const rays = small.services.gameData.Visibility.get();
+	assert.equal(rays.VisibilityPerimeter, 176);
+	assert.deepEqual(rays.VisibilityMasks[1][1], tile(0, 0));
+	assert.deepEqual(rays.VisibilityMasks[2][1], tile(-1, 0));
+	assert.deepEqual(rays.VisibilityMasks[29][0], tile(29, 0));
+	const largeRays = large.services.gameData.Visibility.get();
+	assert.deepEqual(largeRays.VisibilityMasks[29][0], tile(30, 1), "LargeFog shifts every sample");
 	small.exploreMapChunk(tile(1, 2), 1, false);
 	large.exploreMapChunk(tile(1, 2), 1, false);
 	assert.equal(small.isVisible(new Point(31, 31)), true);
@@ -55,7 +64,11 @@ test("fog packs 32-pixel cells and preserves the small/large mask offset", () =>
 	assert.equal(large.isVisible(new Point(32, 32)), true);
 	assert.equal(large.isVisible(new Point(31, 31)), false);
 	assert.equal(small.isVisible(new Point(-32, 0)), false);
+	// C++ integer division truncates toward zero (FogRenderer.h:48–52)
 	assert.deepEqual(new FogPoint(new Point(-31, 31)), new FogPoint(new Point(0, 0)));
+	assert.deepEqual(new FogPoint(new Point(-33, 64)), new FogPoint(-1, 2));
+	assert.deepEqual(FogPoint.fromPoint(new Point(-31, 0)), new FogPoint(0, 0));
+	assert.deepEqual(new FogPoint(tile(3, 4)), new FogPoint(new Point(48, 48)));
 });
 
 test("visibility rays stop after NO_SEE and after the first tile leaving a sidewall", () => {

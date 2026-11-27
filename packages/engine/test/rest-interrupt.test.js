@@ -294,7 +294,7 @@ test("full rest restores the party and familiars, then finishes the dream and tr
 	const trace = [];
 	pc.spellbook = { chargeAllSpells: () => trace.push("spells") };
 	pc.inventory = { checkExpiry() {}, chargeAllItems: (n) => trace.push(["items", n]) };
-	game.services.playRestDream = (dream, owner) => {
+	game.playRestDream = (dream, owner) => {
 		assert.equal(owner, map);
 		trace.push(["dream", dream]);
 		return true;
@@ -337,7 +337,7 @@ test("scripted RestPartyEx pays the fee, skips area checks and selects the inn d
 		loadSymbol: (name) => ids[name],
 		loadTable: () => new Table("2DA V1.0\n0\nDATA 1\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1"),
 	});
-	game.services.playRestDream = (dream) => assert.equal(dream, 1);
+	game.playRestDream = (dream) => assert.equal(dream, 1);
 	const action = runtime.generateAction("RestPartyEx(9,2,1)");
 	pc.CurrentAction = action;
 	runtime.actions[action.actionID](pc, action, runtime);

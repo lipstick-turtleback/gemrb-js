@@ -26,6 +26,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
 import { Effect, FX_DURATION, FX_RESIST, FX_TARGET } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
+import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
 import { DiffMode, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -231,15 +232,15 @@ export function isEquipped(timingmode) {
 }
 
 /**
- * match_ids (EffectQueue.cpp:180–243) — the IDS targeting matcher used by
- * hold/charm/sleep/kill etc. `table` selects the .ids category, `value` is the
- * required value (0 = always match). The EA case (table 2) delegates to
- * GameScript::ID_Allegiance; class (5) to GetActiveClass; classmask (9) to
- * GetClassMask — injected via ctx. ALIGNMENT (8) masks law/chaos + good/evil.
+ * match_ids (EffectQueue.cpp:180–240) — the IDS targeting matcher used by
+ * projectiles and hold/charm/sleep/kill etc. `table` selects the .ids category,
+ * `value` the required value (0 = always match): EA through
+ * GameScript::ID_Allegiance, CLASS through the active class, the class mask
+ * through Actor::GetClassMask, ALIGNMENT by law/chaos and good/evil nibbles.
+ * Verified. (A trailing ctx argument from older callers is ignored.)
  */
-export function matchIds(target, table, value, ctx = {}) {
+export function matchIds(target, table, value) {
 	if (value === 0) return true;
-	const idAllegiance = ctx.idAllegiance ?? (() => false);
 	let stat;
 	switch (table) {
 		case 0:
@@ -248,26 +249,27 @@ export function matchIds(target, table, value, ctx = {}) {
 		case 1:
 			stat = IE.IE_TEAM;
 			break;
-		case 2:
-			return idAllegiance(target, value); // EA
-		case 3: // GENERAL — PST dead-only projectile hack
+		case 2: // EA
+			return idAllegiance(target, value);
+		case 3: // GENERAL
+			// this is a hack to support dead only projectiles in PST
 			if (value === IE.GEN_DEAD && target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return true;
 			stat = IE.IE_GENERAL;
 			break;
-		case 4:
+		case 4: // RACE
 			stat = IE.IE_RACE;
 			break;
-		case 5:
+		case 5: // CLASS
 			stat = IE.IE_CLASS;
 			break;
-		case 6:
+		case 6: // SPECIFIC
 			stat = IE.IE_SPECIFIC;
 			break;
-		case 7:
+		case 7: // GENDER
 			stat = IE.IE_SEX;
 			break;
 		case 8: {
-			// ALIGNMENT — match law/chaos (low nibble) + good/evil (high nibble)
+			// ALIGNMENT
 			const s = target.getStat(IE.IE_ALIGNMENT);
 			let a = value & 15;
 			if (a && a !== (s & 15)) return false;
@@ -275,17 +277,12 @@ export function matchIds(target, table, value, ctx = {}) {
 			if (a && a !== (s & 0xf0)) return false;
 			return true;
 		}
-		case 9: {
-			// class mask
-			const mask = ctx.getClassMask ? ctx.getClassMask(target) : 0;
-			return (value & mask) !== 0;
-		}
+		case 9:
+			return Boolean(value & target.getClassMask());
 		default:
 			return false;
 	}
-	if (stat === IE.IE_CLASS) {
-		return (ctx.getActiveClass ? ctx.getActiveClass(target) : 0) === value;
-	}
+	if (stat === IE.IE_CLASS) return target.getActiveClass() === value;
 	return target.getStat(stat) === value;
 }
 
@@ -1718,16 +1715,22 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** AddWeaponEffects (EffectQueue.cpp:2020–2040) — mechanical port, unverified. */
+	/** AddWeaponEffects (EffectQueue.cpp:2020–2040) — every live SetMelee/RangedEffect
+	 * contributes its EFF resource (at its power) to the attack projectile. A zero
+	 * param2 matches only effects with param2 0. Verified. */
 	addWeaponEffects(fxqueue, fxRef, param2 = 1) {
 		const opcode = this.svc().resolveEffect(fxRef);
 		if (opcode < 0) return;
+		if (!this.svc().getEffect) {
+			Log(LogLevel.ERROR, "EffectQueue", "AddWeaponEffects: no core GetEffect seam");
+			return;
+		}
 		const p = new Point(-1, -1);
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (!param2 && fx.Parameter2 !== param2) continue;
-			const fx2 = this.svc().getEffect?.(fx.Resource, fx.Power, p);
+			const fx2 = this.svc().getEffect(fx.Resource, fx.Power, p);
 			if (!fx2) continue;
 			fx2.Target = FX_TARGET.PRESET;
 			fxqueue.addEffect(fx2, true);
@@ -1903,9 +1906,15 @@ export class EffectQueue {
 		return 1;
 	}
 
-	/** RemoveMemo (EffectQueue.cpp:1331–1344) — mechanical port, unverified. */
+	/** RemoveMemo (EffectQueue.cpp:1331–1344) — drop the memorized copies the bonus
+	 * slots allowed, at most the bonus amount when one is given. Verified. */
 	#removeMemo(ownerActor, type, idx, bonus = 0) {
 		const sm = ownerActor.spellbook.getSpellMemorization(type, idx);
+		if (!sm) {
+			// :1376 lets level == GetSpellLevelCount through; upstream reads past the end.
+			Log(LogLevel.ERROR, "EffectQueue", "RemoveMemo: no spell level {} of type {}", idx, type);
+			return false;
+		}
 		let diff = sm.SlotCountWithBonus - sm.SlotCount;
 		if (diff === 0) return false;
 		if (sm.SlotCount >= sm.memorizedSpells.length) return false;
@@ -1917,7 +1926,9 @@ export class EffectQueue {
 		return true;
 	}
 
-	/** RemoveBonusMemorizations (EffectQueue.cpp:1346–1392) — mechanical port, unverified. */
+	/** RemoveBonusMemorizations (EffectQueue.cpp:1346–1392) — undo the extra
+	 * memorizations a removed spell-slot bonus granted: up to a level (param2 0),
+	 * at one level (0x200), or by the param2 level mask. Verified. */
 	removeBonusMemorizations(fx) {
 		const wizOpcode = this.svc().resolveEffect({ name: "WizardSpellSlotsModifier", opcode: -1 });
 		const priestOpcode = this.svc().resolveEffect({ name: "PriestSpellSlotsModifier", opcode: -1 });
@@ -1978,57 +1989,8 @@ export class EffectQueue {
 		return buffer;
 	}
 
-	/** match_ids (EffectQueue.cpp:180–240) — mechanical port, unverified. */
+	/** match_ids (EffectQueue.cpp:180–240) — the static member, see matchIds. */
 	match_ids(target, table, value) {
-		if (value === 0) return true;
-		let stat;
-		switch (table) {
-			case 0:
-				stat = IE.IE_FACTION;
-				break;
-			case 1:
-				stat = IE.IE_TEAM;
-				break;
-			case 2: // EA
-				return this.svc().idAllegiance?.(target, value) ?? false;
-			case 3: // GENERAL
-				// hack to support dead-only projectiles in PST
-				if (value === 5 /* GEN_DEAD */ && target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
-					return true;
-				}
-				stat = IE.IE_GENERAL;
-				break;
-			case 4:
-				stat = IE.IE_RACE;
-				break;
-			case 5:
-				stat = IE.IE_CLASS;
-				break;
-			case 6:
-				stat = IE.IE_SPECIFIC;
-				break;
-			case 7:
-				stat = IE.IE_SEX;
-				break;
-			case 8: {
-				// ALIGNMENT
-				const a = target.getStat(IE.IE_ALIGNMENT);
-				let m = value & 15;
-				if (m && m !== (a & 15)) return false;
-				m = value & 0xf0;
-				if (m && m !== (a & 0xf0)) return false;
-				return true;
-			}
-			case 9: {
-				const mask = target.getClassMask?.() ?? 0;
-				return Boolean(value & mask);
-			}
-			default:
-				return false;
-		}
-		if (stat === IE.IE_CLASS) {
-			return target.getActiveClass?.() === value;
-		}
-		return target.getStat(stat) === value;
+		return matchIds(target, table, value);
 	}
 }

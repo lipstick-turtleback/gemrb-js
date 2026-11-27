@@ -1629,16 +1629,6 @@
 			"title": "Re-pin e2e after core parity",
 			"detail": "Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.",
 			"source": "AGENTS.md rule 8"
-		},
-		{
-			"id": "interface-getstring-layer",
-			"priority": "P2",
-			"title": "Interface::GetString layer (Strref On, ALL_STRINGS_TAGGED)",
-			"detail": "boot getString calls the TLK importer directly, skipping Interface::GetString (Interface.cpp:1354–1374): the Strref On debug flags and ALL_STRINGS_TAGGED (BG1/PST/IWD resolve tags in every string). BG2 is unaffected (AllStringsTagged = 0).",
-			"cites": [
-				"Interface.cpp"
-			],
-			"source": "docs/engine/decisions.md"
 		}
 	]
 }

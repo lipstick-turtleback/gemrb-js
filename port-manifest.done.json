@@ -4937,6 +4937,84 @@
 	},
 	"entries": [
 		{
+			"id": "r1261-weapon-effects-bonusmemo",
+			"source": "core/EffectQueue.cpp:1331–1392,2020–2040 + core/Scriptable/Actor.cpp:9903–9907 + core/Interface.cpp:3721–3736",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1261,
+			"notes": "fx services gain core GetEffect so melee/ranged hit effects (248/249) reach the attack projectile; RemoveMemo/RemoveBonusMemorizations/AddWeaponEffects pinned.",
+			"tests": [
+				"packages/engine/test/effectqueue-bonusmemo.test.js"
+			]
+		},
+		{
+			"id": "r1260-matchids",
+			"source": "core/EffectQueue.cpp:180–240 + core/Inventory.cpp:1754–1826",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/core/Inventory.js",
+			"status": "verified",
+			"round": 1260,
+			"notes": "matchIds calls ID_Allegiance/GetActiveClass/GetClassMask directly (EA/class IDS targeting was silently false for projectiles); duplicate match_ids body removed. EquipBestWeapon/CanEquipRanged pinned.",
+			"tests": [
+				"packages/engine/test/effectqueue-matchids.test.js",
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/inventory-equip-laws.test.js"
+			]
+		},
+		{
+			"id": "r1259-inventory-equip-drop",
+			"source": "core/Inventory.cpp:794–891,2017–2062 + core/Game.cpp:1706–1741,1969–1988",
+			"target": "packages/engine/src/core/Inventory.js + packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 1259,
+			"notes": "WhyCantEquip and DropItemAtLocation verified and pinned; the gold drop uses GameData.GoldResRef instead of a BG2 MISC07 fallback. Rest dreams consolidated onto PlayerDream/TextDream (TextScreen member, Exists gate, IE_2DA_CLASS_ID 0x3f4).",
+			"tests": [
+				"packages/engine/test/inventory-equip-laws.test.js",
+				"packages/engine/test/rest-completion.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
+			]
+		},
+		{
+			"id": "r1258-game-verification",
+			"source": "core/Game.cpp:304–333,393–431,906–951,1330–1374",
+			"target": "packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 1258,
+			"notes": "RandomEncounter ResRef& out-parameter fixed (bounty ambush now lands on XXXX10); ChangeSong pinned. InitActorPos unsigned PlayMode + logged missing tables; CheckForReplacementActor through GameData.loadCreature/GetNPC (no inline copy); ConsolidateParty and PartyMemberDied pinned.",
+			"tests": [
+				"packages/engine/test/game-consolidate.test.js",
+				"packages/engine/test/game-replacement-actor.test.js",
+				"packages/engine/test/npc-replacement.test.js"
+			]
+		},
+		{
+			"id": "r1257-explore-fogpoint-gamedata",
+			"source": "core/GameData.h:101–121 + core/GameData.cpp:239–308,820–858,1048–1112 + core/FogRenderer.h:44–60 + core/Map.cpp:3032–3084",
+			"target": "packages/engine/src/core/GameData.js + packages/engine/src/core/FogRenderer.js + packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 1257,
+			"notes": "Explore/FogPoint consolidated to their GemRB homes (core/Explore.js deleted); Map.ExploreMapChunk reads gamedata Visibility.Get(); FogPoint truncates like C++. GameData GetBAMSprite/GetAnySprite/GetMonkBonus/GetScriptedAnimation/Explore verified and pinned.",
+			"tests": [
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/gamedata.test.js",
+				"packages/engine/test/gamedata-monkbonus.test.js"
+			]
+		},
+		{
+			"id": "r1256-live-chargen-gui-laws",
+			"source": "core/Interface.cpp:1029–1083,1892–1912,858–884 + GUIScripts/GUIPortraitCommon.py + GUIScripts/GUICG13.py + GUIScripts/bg2/GUICG19.py + GUIScripts/PaperDoll.py:19–63,219–221 + core/GUI/View.cpp:394–429 + core/GUI/TextArea.cpp:227 + plugins/GUIScript/GUIScript.cpp:523,2085–2086 + plugins/SDLVideo/SDL20Video.cpp:443–452",
+			"target": "apps/game/chargen-screen.js + packages/engine/src/boot.js + packages/engine/src/GUIScripts/{GUIPortraitCommon,GUICG13,GUICG19,PaperDoll,GUICommon,GUIRECCommon,GUIClasses}.js + packages/engine/src/core/GUI/{View,TextArea,Window,WindowManager}.js + packages/platform-web/src/canvas-video.js",
+			"status": "verified",
+			"round": 1256,
+			"notes": "Character generation runs live in the browser before any area loads, through the pre-game Interface::Main frame, and enters AR0602 via QF_ENTERGAME (verified live on BG2:EE: campaign menu → New Game → chargen → Accept → opening cutscene). GUIPortraitCommon (both modes), GUICG13, GUICG19 and the PaperDoll colour sources are ported. GUI law fixes: AddSubviewInFrontOfView with no sibling inserts at the back; TextArea attaches its scrollview through the base method; LoadWindow defaults to PosCentered; BlitVideoBuffer adds the buffer origin (modal windows); CreateView buttons get the button font; SaveStats/SetPlayerStat write base stats; host key input is not swallowed by a focused toolbar button.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js",
+				"packages/engine/test/gui-portrait-window.test.js",
+				"packages/engine/test/gui-view.test.js",
+				"packages/engine/test/gui-window-position.test.js",
+				"packages/platform-web/test/canvas-video.test.js"
+			]
+		},
+		{
 			"id": "r1255-chargen-end-lucommon",
 			"source": "GUIScripts/bg2/CharGenEnd.py:18–150 + GUIScripts/LUCommon.py:146–248,262–457 + GUIScripts/GUICommon.py:132–205 + GUIScripts/BGCommon.py:10–27 + plugins/GUIScript/GUIScript.cpp:355–359,1569–1585,3100–3112,11301–11323,11645–11656,12052–12067",
 			"target": "packages/engine/src/GUIScripts/CharGenEnd.js + packages/engine/src/GUIScripts/LUCommon.js + packages/engine/src/GUIScripts/GUICommon.js + packages/engine/src/GUIScripts/BGCommon.js + packages/engine/src/boot.js + packages/engine/src/core/Interface.js",

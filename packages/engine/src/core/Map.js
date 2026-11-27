@@ -28,9 +28,9 @@ import {
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
-import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
-import { FogMapData } from "./FogRenderer.js";
+import { FogMapData, FogPoint } from "./FogRenderer.js";
 import { RestChecks } from "./Game.js"; // Game.h:100; runtime-only use (cycle-safe, like Interface.js:33)
+import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
@@ -1354,30 +1354,54 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
-	/** ExploreMapChunk (Map.cpp:3032–3084). A blocked ray explores one more sample. */
+	/** ExploreMapChunk (Map.cpp:3032–3084) over gamedata->Visibility.Get(): each
+	 * perimeter ray from the last, a blocked ray exploring one more sample. */
 	exploreMapChunk(pos, range, los, updateSFX = true) {
 		if (!this.exploredBitmap) return false;
-		const rays = VISIBILITY_RAYS[Number(this.largeFog)];
-		const end = Math.min(range, MAX_VISIBILITY);
-		const outdoorDoorFog =
-			(this.AreaType & (AREA_TYPE.OUTDOOR | AREA_TYPE.CITY)) === AREA_TYPE.OUTDOOR;
+		const gameData = this.services.gameData ?? this.game?.services.gameData;
+		const explore = gameData?.Visibility?.get();
+		if (!explore) {
+			log(LogLevel.ERROR, "Map", "ExploreMapChunk: no GameData visibility rays");
+			return false;
+		}
+		const end = Math.min(range, MAX_VISIBILITY); // Explore::MaxVisibility
 		let explored = false;
-		for (let ray = rays.length - 1; ray >= 0; ray--) {
-			let passes = 2;
-			let blocked = false;
+		let p = explore.VisibilityPerimeter;
+		while (p--) {
+			let pass = 2;
+			let block = false;
 			let sidewall = false;
 			let fogOnly = false;
 			for (let i = 0; i < end; i++) {
-				const tile = pos.add(rays[ray][i]);
-				if (los && !blocked) {
-					const type = this.getBlockedTile(tile);
-					if (type & PATH_MAP_FLAGS.NO_SEE) blocked = true;
-					else if (type & PATH_MAP_FLAGS.SIDEWALL) sidewall = true;
-					else if (sidewall) blocked = true;
-					else if (type & PATH_MAP_FLAGS.DOOR_IMPASSABLE && outdoorDoorFog) fogOnly = true;
+				const tile = pos.add(explore.VisibilityMasks[i][p]);
+				const fogTile = new FogPoint(tile);
+				if (!los) {
+					if (this.exploreTile(fogTile, fogOnly)) explored = true;
+					continue;
 				}
-				if (blocked && --passes === 0) break;
-				if (this.exploreTile(new FogPoint(tile), fogOnly)) explored = true;
+				if (!block) {
+					const type = this.getBlockedTile(tile);
+					if (type & PATH_MAP_FLAGS.NO_SEE) {
+						block = true;
+					} else if (type & PATH_MAP_FLAGS.SIDEWALL) {
+						sidewall = true;
+					} else if (sidewall) {
+						block = true;
+						// outdoor doors are automatically transparent (DOOR_TRANSPARENT)
+						// as a heuristic, exclude cities to avoid unnecessary shrouding
+					} else if (
+						type & PATH_MAP_FLAGS.DOOR_IMPASSABLE &&
+						this.AreaType & AREA_TYPE.OUTDOOR &&
+						!(this.AreaType & AREA_TYPE.CITY)
+					) {
+						fogOnly = true;
+					}
+				}
+				if (block) {
+					pass--;
+					if (!pass) break;
+				}
+				if (this.exploreTile(fogTile, fogOnly)) explored = true;
 			}
 		}
 		if (explored && updateSFX) this.updateFogSoundEffects();

@@ -183,14 +183,14 @@ export class WorldMapControl extends Control {
 
 		// bounty encounter (GUIScript.cpp:2897–2905)
 		const linkdest = worldmap.getEntry(link.AreaIndex);
-		const tmpresref = linkdest.AreaResRef;
+		const tmpresref = { value: linkdest.AreaResRef }; // ResRef& out-parameter
 		if (game?.randomEncounter?.(tmpresref)) {
 			ambush();
-			dict.Destination = tmpresref;
+			dict.Destination = tmpresref.value;
 			dict.Entrance = "";
 			dict.Distance =
 				worldmap.getDistance(linkdest.AreaResRef) - Math.trunc((link.DistanceScale * 4) / 2);
-			worldmap.setEncounterArea(tmpresref, link);
+			worldmap.setEncounterArea(tmpresref.value, link);
 		} else {
 			// regular random encounter: find a valid encounter area (GUIScript.cpp:2906–2925)
 			const i = RAND(0, 4);

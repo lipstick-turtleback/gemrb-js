@@ -12,7 +12,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.5%** (123,955 / 132,538 must-port LOC).
 - **Remaining structural work:** **8,583 LOC** across 55 partial files.
-- **Pending work queue:** 16 items (1 P0 · 5 P1 · 5 P2 · 5 P3).
+- **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
 ## Completeness
@@ -65,19 +65,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 168     | 24.6% |
-| reviewed (code-review proven faithful) | 182     | 26.6% |
-| verified (headless unit test pins it)  | 333     | 48.8% |
-| **total**                              | **683** | 100%  |
+| unchecked (transcribed, never checked) | 164     | 24.2% |
+| reviewed (code-review proven faithful) | 182     | 26.8% |
+| verified (headless unit test pins it)  | 333     | 49.0% |
+| **total**                              | **679** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~93.5% LOC; the "Remaining
    (realistic)" line above is the ~6.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 683 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **515 (75.4%) are proven** (182 code-review,
-   333 test-pinned); **168 (24.6%) are unverified** and may carry bugs.
+2. **Verification:** the 679 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **515 (75.8%) are proven** (182 code-review,
+   333 test-pinned); **164 (24.2%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -94,13 +94,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Interface.js                   | 20        | 0        | 10       |
 | core/GameScript/GSUtils.js          | 3         | 0        | 15       |
 | core/TraversabilityCache.js         | 0         | 0        | 16       |
-| core/GameData.js                    | 8         | 0        | 6        |
 | core/GameScript/DialogLinks.js      | 2         | 0        | 12       |
 | core/Inventory.js                   | 0         | 6        | 6        |
 | core/Scriptable/Door.js             | 0         | 0        | 12       |
 | core/Map.js                         | 0         | 1        | 10       |
 | core/Projectile.js                  | 0         | 0        | 11       |
 | core/System/VFS.js                  | 10        | 0        | 1        |
+| core/GameData.js                    | 4         | 0        | 6        |
 | core/GameScript/GameScript.js       | 0         | 0        | 10       |
 | core/PathFinder.js                  | 0         | 0        | 10       |
 | core/TileProps.js                   | 0         | 0        | 10       |
@@ -151,7 +151,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-16 current work contracts (1 P0 · 5 P1 · 5 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+15 current work contracts (1 P0 · 5 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -242,14 +242,6 @@ Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216), Actor 11 (r1217), 
 Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.
 
 **Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–205`
-
-### P2 · Interface::GetString layer (Strref On, ALL_STRINGS_TAGGED)
-
-**Focus:** boot getString calls the TLK importer directly, skipping Interface::GetString (Interface.cpp:1354–1374): the Strref On debug flags and ALL_STRINGS_TAGGED (BG1/PST/IWD resolve tags in every string). BG2 is unaffected (AllStringsTagged = 0).
-
-**Source:** [docs/engine/decisions.md](./decisions.md)
-
-**Oracle cites:** `Interface.cpp`
 
 ### P2 · IWD/PST-specific effect opcodes (r863 misclassified as BG2)
 
@@ -342,7 +334,7 @@ Top 20 of 55 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-222 source→target mappings: 117 ported, 93 verified, 12 in-progress. These record the behavioral port milestones (rounds 1–1250); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+228 source→target mappings: 117 ported, 99 verified, 12 in-progress. These record the behavioral port milestones (rounds 1–1250); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 115 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

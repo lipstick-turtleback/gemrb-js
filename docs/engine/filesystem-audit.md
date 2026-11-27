@@ -11,7 +11,7 @@ counterpart (port-specific helpers, header-only ports, or module splits).
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 224        | 43    |
+| core    | 132        | 132    | 0      | 222        | 41    |
 | plugins | 70         | 70     | 0      | 85         | 3     |
 
 Deferred by owner: **video** (movies/SDLVideo) skipped; **audio** deferred. These appear
@@ -25,12 +25,11 @@ _None._
 
 - `core/Avatars.js`
 - `core/CharGen.js`
+- `core/CombatDetails.js`
 - `core/DialogFlags.js`
-- `core/Explore.js`
-- `core/FeatureBlock.js`
+- `core/DualClass.js`
 - `core/GameScript/ActionLinks.js`
 - `core/GameScript/ActionParams.js`
-- `core/GameScript/BCS.js`
 - `core/GameScript/DialogLinks.js`
 - `core/GameScript/JournalLinks.js`
 - `core/GameScript/ScriptFlags.js`
@@ -41,6 +40,7 @@ _None._
 - `core/GameScript/TravelLinks.js`
 - `core/GameScript/VariableLinks.js`
 - `core/Journal.js`
+- `core/LevelUp.js`
 - `core/Logging/MainLogger.js`
 - `core/OpcodeRegistry.js`
 - `core/Paperdoll.js`
@@ -48,17 +48,15 @@ _None._
 - `core/ResourceMgr.js`
 - `core/Resources/base64.js`
 - `core/Resources/contracts.js`
-- `core/Resources/directory-source.js`
 - `core/Resources/game-sources.js`
-- `core/Resources/key-source.js`
 - `core/Resources/memory-fs.js`
 - `core/Resources/resource-types.js`
-- `core/Resources/scheduler.js`
-- `core/Resources/unhardcoded-source.js`
 - `core/Rest.js`
 - `core/Searchmap.js`
+- `core/ServiceCache.js`
 - `core/Spawn.js`
-- `core/Streams/BinaryReader.js`
+- `core/StorePricing.js`
+- `core/StoreSession.js`
 - `core/Streams/ByteWriter.js`
 - `core/Streams/Encryption.js`
 - `core/Table.js`

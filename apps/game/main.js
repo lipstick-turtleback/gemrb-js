@@ -146,6 +146,7 @@ import {
 	mountLogPanel,
 	redrawDebugGeometry,
 } from "./log-console.js";
+import { createRandomHero } from "./random-hero.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
 
@@ -299,6 +300,32 @@ async function boot(gameFilesystem, label, source = {}) {
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
 	});
+	// Dev mode: the area switcher is usable from boot on — even on the campaign
+	// menu and during character creation (it reloads into a debug party there).
+	const areasEl = document.getElementById("areas");
+	areasEl.replaceChildren(
+		...listAreaRefs(eng.key.resources.keys(), TYPE_BY_EXT.are).map((ref) =>
+			Object.assign(document.createElement("option"), { value: ref, textContent: ref }),
+		),
+	);
+	areasEl.disabled = false;
+	areasEl.onchange = () => {
+		const url = new URL(location.href);
+		url.searchParams.delete("save");
+		url.searchParams.delete("hero");
+		url.searchParams.set("debug", "1");
+		url.searchParams.set("area", areasEl.value);
+		location.assign(url.toString());
+	};
+	// Skip the creation windows: a new campaign with a random hero (?hero=random).
+	const randomHeroButton = document.getElementById("random-hero");
+	randomHeroButton.hidden = false;
+	randomHeroButton.onclick = () => {
+		const url = new URL(location.href);
+		for (const key of ["save", "debug", "area"]) url.searchParams.delete(key);
+		url.searchParams.set("hero", "random");
+		location.assign(url.toString());
+	};
 	const gameplayConfigKey = "grb.gameplayOptions";
 	const getGameplayOption = (name) =>
 		name === "Difficulty Level"
@@ -536,7 +563,9 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 
 	const debugMode = !saveSlot && params.get("debug") === "1";
-	const useCharGen = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("chargen") !== "0";
+	const randomHero = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("hero") === "random";
+	const useCharGen =
+		!saveSlot && !debugMode && isBG2OrEE(eng) && (randomHero || params.get("chargen") !== "0");
 	let loadedCampaign = Boolean(saveSlot);
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
@@ -552,6 +581,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
 		eng.game.consolidateParty();
 		savedLeader = eng.game.getFirstSelectedPC(true);
+	} else if (randomHero) {
+		// Dev path: the ported chargen laws with random picks, then CharGenEnd → EnterGame.
+		setStatus("creating a random hero…");
+		const result = await createRandomHero(eng);
+		if (!result) throw new Error("Random hero creation failed (see the log)");
+		hero = result.pc;
 	} else if (useCharGen) {
 		setStatus("campaign menu…");
 		// The same fixed video frame and letterbox the game uses below (r1102).
@@ -632,9 +667,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		? "Saved campaign"
 		: debugMode
 			? "Debug party"
-			: useCharGen
-				? "New campaign"
-				: "New campaign · provisional fighter";
+			: randomHero
+				? "New campaign · random hero"
+				: useCharGen
+					? "New campaign"
+					: "New campaign · provisional fighter";
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
@@ -701,22 +738,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// ?area=<ref> (the host's existing area override) — a clean re-boot of that zone.
 	// The game source survives the reload: ?game= stays in the query; a picked folder
 	// is recovered from IndexedDB (see saveHandle/loadHandle below).
-	const areasEl = document.getElementById("areas");
-	const areaRefs = listAreaRefs(eng.key.resources.keys(), TYPE_BY_EXT.are);
-	areasEl.replaceChildren(
-		...areaRefs.map((ref) =>
-			Object.assign(document.createElement("option"), { value: ref, textContent: ref }),
-		),
-	);
 	areasEl.value = areaName;
-	areasEl.disabled = false;
-	areasEl.onchange = () => {
-		const url = new URL(location.href);
-		url.searchParams.delete("save");
-		url.searchParams.set("debug", "1");
-		url.searchParams.set("area", areasEl.value);
-		location.assign(url.toString());
-	};
 	const debugButton = document.getElementById("debug-party");
 	debugButton.disabled = false;
 	debugButton.onclick = () => {

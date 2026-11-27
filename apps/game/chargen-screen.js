@@ -46,7 +46,7 @@ export async function runCharGenScreen(eng, canvas, video) {
 	});
 	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => Date.now() });
 	manager.setEventMgr(events);
-	window.__grbCharGen = { manager, events }; // debug handle
+	window.__grbCharGen = { manager, events, eng }; // debug handle
 	setWindowManager(manager); // core->GetWindowManager()
 	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
 	// GUIFactory::LoadWindowPack (GUIFactory.cpp:14–22) reads the pack lazily.
@@ -107,7 +107,10 @@ export async function runCharGenScreen(eng, canvas, video) {
 	window.addEventListener(
 		"keydown",
 		(ev) => {
-			if (ev.target.closest?.("input, textarea, select, button")) return;
+			// Only a host text field keeps its own keys; a focused toolbar button must
+			// not swallow typing meant for the engine's TextEdit (SDL delivers every
+			// key and SDL_TEXTINPUT to the GemRB window, SDL20Video.cpp).
+			if (ev.target.closest?.("input, textarea, select, [contenteditable]")) return;
 			const key = keyEventFromDom(ev);
 			if (!key) return;
 			ev.preventDefault();

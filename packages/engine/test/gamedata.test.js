@@ -263,3 +263,69 @@ test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4013–4041)", () => {
 	});
 	assert.equal(gdNoWis.getWisdomBonus(0, 10), 0, "no wisbon table");
 });
+
+test("GetBAMSprite/GetAnySprite read BAM frames, else frame 0 of a static image (GameData.cpp:284–308)", async () => {
+	const { SClassID } = await import("../src/includes/SClassID.js");
+	const calls = [];
+	const af = {
+		resRef: "BAMREF",
+		SuperClassID: SClassID.IE_BAM_CLASS_ID,
+		getFrame: (frame, cycle) => (calls.push(["frame", frame, cycle]), { frame, cycle }),
+		getFrameWithoutCycle: (frame) => (calls.push(["flat", frame]), { flat: frame }),
+	};
+	const images = [];
+	const gd = new GameData({
+		getImageMgr: (ref) => {
+			images.push(ref);
+			return ref === "PICTURE" ? { getSprite2D: () => "image sprite" } : null;
+		},
+		getResourceStream: () => null,
+	});
+	gd.factory.addFactoryObject(af);
+	// (unsigned short) frame / (unsigned char) cycle casts (:288–291)
+	assert.deepEqual(gd.getBAMSprite("bamref", 257, 65537, true), { frame: 1, cycle: 1 });
+	assert.deepEqual(gd.getBAMSprite("BAMREF", -1, 3, true), { flat: 3 });
+	assert.deepEqual(calls, [
+		["frame", 1, 1],
+		["flat", 3],
+	]);
+	assert.deepEqual(gd.getAnySprite("BAMREF", 0, 2), { frame: 2, cycle: 0 });
+	assert.equal(images.length, 0, "a BAM hit never reaches the image path");
+	// no BAM: only frame 0 falls back to the static image (:299–306)
+	assert.equal(gd.getAnySprite("PICTURE", 0, 1), null);
+	assert.equal(gd.getAnySprite("PICTURE", 0, 0), "image sprite");
+	assert.equal(gd.getAnySprite("MISSING", 0, 0), null);
+	assert.deepEqual(images, ["PICTURE", "MISSING"]);
+});
+
+test("GetScriptedAnimation prefers the VVC, else wraps the BAM; ResName is the effect (GameData.cpp:239–257)", async (t) => {
+	const { ScriptedAnimation } = await import("../src/core/ScriptedAnimation.js");
+	const { SClassID } = await import("../src/includes/SClassID.js");
+	const seen = [];
+	const proto = ScriptedAnimation.prototype;
+	const { loadVVC, loadAnimationFactory } = proto;
+	proto.loadVVC = (stream) => {
+		seen.push(["vvc", stream]);
+		return true;
+	};
+	proto.loadAnimationFactory = (af, part) => {
+		seen.push(["bam", af, part]);
+	};
+	t.after(() => {
+		proto.loadVVC = loadVVC;
+		proto.loadAnimationFactory = loadAnimationFactory;
+	});
+	const gd = new GameData({});
+	gd.exists = (ref, type) => ref === "SPVVC" && type === SClassID.IE_VVC_CLASS_ID;
+	gd.getResourceStream = (ref) => `stream:${ref}`;
+	gd.getFactoryResourceAs = (ref) => (ref === "SPBAM" ? "factory" : null);
+	assert.equal(gd.getScriptedAnimation("SPVVC", false).ResName, "SPVVC");
+	assert.equal(gd.getScriptedAnimation("SPBAM", true).ResName, "SPBAM");
+	assert.equal(gd.getScriptedAnimation("SPBAM", false).ResName, "SPBAM");
+	assert.equal(gd.getScriptedAnimation("NONE", false), null);
+	assert.deepEqual(seen, [
+		["vvc", "stream:SPVVC"],
+		["bam", "factory", 2],
+		["bam", "factory", 0],
+	]);
+});

@@ -36,8 +36,7 @@ function mountGame(t, gamePath = GAME) {
 }
 
 async function loadFromCampaignMenu(eng, { tob = false, name }) {
-	console.error("PREGAME TRACE const 1577");
-const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) });
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) });
 	const events = new EventMgr({ windowManager: manager });
 	manager.setEventMgr(events);
 	manager.setGUIFactory(
@@ -63,8 +62,7 @@ const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) }
 		assert.equal(win.getControl(control).performAction(ControlAction.Click), true);
 	const svc = eng.guiScriptSvc();
 	try {
-		console.error("PREGAME TRACE svc.setNextScript("Start"); 2521");
-svc.setNextScript("Start");
+		svc.setNextScript("Start");
 		eng.updatePregameLoop();
 		if (tob) {
 			click(getScriptingView("START", 11), 2);
@@ -72,14 +70,11 @@ svc.setNextScript("Start");
 		}
 		const main = getScriptingView("START2", 0);
 		click(main, 0);
-		console.error("PREGAME TRACE click(main, 2796");
-click(main, 1);
+		click(main, 1);
 		eng.updatePregameLoop();
 		assert.equal(svc.getVar("PlayMode"), tob ? 2 : 0);
-		console.error("PREGAME TRACE let 2943");
-let load = getScriptingView("GUILOAD", 0);
-		console.error("PREGAME TRACE assert.equal(load.getControl 3029");
-assert.equal(load.getControl(0x10000008).text, name);
+		let load = getScriptingView("GUILOAD", 0);
+		assert.equal(load.getControl(0x10000008).text, name);
 		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
 		assert.equal(manager.isOpenWindow(load), false);
 		assert.ok(main.hasFocus());
@@ -87,8 +82,7 @@ assert.equal(load.getControl(0x10000008).text, name);
 		eng.updatePregameLoop();
 		load = getScriptingView("GUILOAD", 0);
 		assert.equal(eng.game.pcs.length, 0, "the menu needs no new campaign template");
-		console.error("PREGAME TRACE click(load, 3472");
-click(load, 26);
+		click(load, 26);
 		assert.equal(manager.modalWindow(), null);
 		assert.equal(load.isDisabled(), true);
 		assert.equal(entry, null, "EnterGame waits for save restoration");
@@ -96,14 +90,11 @@ click(load, 26);
 			await nextTurn();
 			eng.updatePregameLoop();
 		}
-		console.error("PREGAME TRACE assert.equal(entry?.saved, 3810");
-assert.equal(entry?.saved, true);
-		console.error("PREGAME TRACE assert.equal(entry.pc, 3910");
-assert.equal(entry.pc, eng.game.getPC(0));
+		assert.equal(entry?.saved, true);
+		assert.equal(entry.pc, eng.game.getPC(0));
 		assert.equal(manager.isOpenWindow(load), false);
 	} finally {
-		console.error("PREGAME TRACE manager.closeAllWindows(); 4079");
-manager.closeAllWindows();
+		manager.closeAllWindows();
 		eng.guiHooks.windowManager = null;
 		eng.guiHooks.windowServices = null;
 		eng.guiHooks.enterGame = null;

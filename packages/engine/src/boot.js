@@ -1824,6 +1824,9 @@ export async function bootEngine({
 		attackedBy: (target, attacker) => target.attackedBy?.(attacker),
 		displayString: (strref, target) => emitString(getString(strref), target),
 		getSpell: (ref) => gameData.getSpell(ref, true),
+		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)
+		getEffect: (ref, level, p) =>
+			interfaceGetEffect(String(ref), level, p ?? new Point(), { gamedata: gameData }),
 		gameData: null, // filled below
 	};
 
