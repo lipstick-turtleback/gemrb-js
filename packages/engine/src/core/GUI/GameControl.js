@@ -31,11 +31,14 @@ import { BitOp, GFFlags, setBits } from "../globals.js";
 import {
 	getConfig,
 	getFogRenderer,
+	getGuiScriptEngine,
+	getMessageTextArea,
 	getScrollCursorSprite,
 	getTextFont,
 	getWindowManager,
+	getString as interfaceGetString,
 } from "../Interface.js";
-import { resRefEquals, variableEquals } from "../ie_types.js";
+import { ieStrRef, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
@@ -115,6 +118,16 @@ export const SCROLL_UP = 1 << 2;
 export const SCROLL_DOWN = 1 << 3;
 
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
+/** core->GetGUIScriptEngine()->RunFunction(module, fn, params); a missing engine is logged. */
+function runGUIFunction(module, fn, params = []) {
+	const engine = getGuiScriptEngine();
+	if (!engine) {
+		Log(LogLevel.ERROR, "GameControl", "RunFunction({}, {}): no GUI script engine", module, fn);
+		return null;
+	}
+	return engine.runFunction(module, fn, params);
+}
+
 export class GameControl extends View {
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
@@ -462,7 +475,7 @@ export class GameControl extends View {
 				this.createMovement(actor, p, append, tryToRun);
 			}
 			// don't trigger the travel region, so everyone can bunch up and NIDSpecial2 takes over
-			if (doWorldMap) actor.setInternalFlag?.(0x8000 /* IF_PST_WMAPPING */);
+			if (doWorldMap) actor.setInternalFlag?.(0x8000 /* IF_PST_WMAPPING */, BitOp.OR);
 		}
 		// p is a searchmap travel region or a plain travel region in pst (matching several criteria)
 		if (party[0].getCurrentArea()?.getCursor?.(p) === 34 /* IE_CURSOR_TRAVEL */ || doWorldMap) {
@@ -1047,7 +1060,7 @@ export class GameControl extends View {
 
 	/** IsDisabledCursor (GameControl.cpp:1492–1499) — mechanical port, unverified. */
 	isDisabledCursor() {
-		let isDisabled = super.isDisabledCursor() || (this.services.viewIsDisabledCursor?.() ?? false);
+		let isDisabled = super.isDisabledCursor(); // View::IsDisabledCursor
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
 			isDisabled = isDisabled || Boolean(this.lastCursor & IE_CURSOR.IE_CURSOR_GRAY);
 		}
@@ -1074,7 +1087,8 @@ export class GameControl extends View {
 		const pp = new Point(p.x, p.y);
 		const differs = pp.x !== this.viewport.origin.x || pp.y !== this.viewport.origin.y;
 		if (center || (!(this.updateVPTimer && speed) && canMove && differs)) {
-			mwinh = this.services.messageWindowHeight?.() ?? 0;
+			const mta = getMessageTextArea();
+			if (mta) mwinh = Math.trunc((mta.getWindow().frame.h * this.getScalePercent()) / 100);
 		}
 		if (this.updateVPTimer && speed) {
 			this.updateVPTimer = false;
@@ -1195,9 +1209,9 @@ export class GameControl extends View {
 	onControllerButtonDown(ce) {
 		switch (ce.button) {
 			case "Y":
-				return this.services.runGUIFunction?.("GUIINV", "ToggleInventoryWindow") ?? false;
+				return runGUIFunction("GUIINV", "ToggleInventoryWindow") != null; // :2495
 			case "X":
-				return this.services.runGUIFunction?.("GUIMA", "ToggleMapWindow") ?? false;
+				return runGUIFunction("GUIMA", "ToggleMapWindow") != null; // :2497
 			case "BACK":
 				this.services.setEventFlag?.(EF_ACTION | EF_RESETTARGET);
 				return true;
@@ -1261,8 +1275,14 @@ export class GameControl extends View {
 			case GEM_KEY.LEFT:
 			case GEM_KEY.RIGHT: {
 				if (this.inDialog()) {
-					// the message window scrolls instead (TextArea::ScrollDelta)
-					this.services.scrollMessageWindow?.(keycode === GEM_KEY.UP ? 1 : -1);
+					// work around the fact that the MessageWindow is ignoring events (:728–733)
+					const ta = getMessageTextArea();
+					if (ta) {
+						const delta = ta.lineHeight() * (keycode === GEM_KEY.UP ? 1 : -1);
+						ta.scrollDelta(new Point(0, delta));
+					} else {
+						Log(LogLevel.WARNING, "GameControl", "KeyPress: no message text area to scroll");
+					}
 					break;
 				}
 				if (this.services.ignoreEvents?.()) break;
@@ -1375,7 +1395,7 @@ export class GameControl extends View {
 		switch (me.button) {
 			case GEM_MB.MENU: // right click
 				if (this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) && !mod) {
-					this.services.runGUIFunction?.("GUICommon", "OpenFloatMenuWindow", p);
+					runGUIFunction("GUICommon", "OpenFloatMenuWindow", [p, false]); // :2176
 				} else {
 					this.tryDefaultTalk();
 				}
@@ -1929,16 +1949,16 @@ export class GameControl extends View {
 	/** TooltipText (GameControl.cpp) — mechanical port, unverified. */
 	tooltipText() {
 		const area = this.currentArea();
-		if (!area) return this.services.viewTooltipText?.() ?? "";
+		if (!area) return super.tooltipText(); // View::TooltipText (GameControl.cpp:1193)
 		const gameMousePos = this.gameMousePos();
-		if (!area.isVisible?.(gameMousePos)) return this.services.viewTooltipText?.() ?? "";
+		if (!area.isVisible?.(gameMousePos)) return super.tooltipText();
 		const actor = area.getActorAt?.(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED);
 		if (
 			!actor ||
 			actor.getStat(IE.IE_MC_FLAGS) & IE.MC_NO_TOOLTIPS ||
 			(!actor.InParty && actor.isInvisibleTo?.(null))
 		) {
-			return this.services.viewTooltipText?.() ?? "";
+			return super.tooltipText(); // GameControl.cpp:1203
 		}
 		// pst ignores TalkCount
 		let tip = this.services.hasFeature?.(GFFlags.PST_STATE_FLAGS)
@@ -1950,9 +1970,20 @@ export class GameControl extends View {
 			tip += this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) ? ": " : "\n";
 			tip += actor.hasVisibleHP?.() ? `${hp}/${maxhp}` : "?";
 		} else {
-			// a guess at a neutral check; display injured string for non-neutral
+			// a guess at a neutral check (GameControl.cpp:1229–1250)
 			const enemy = actor.getStat(IE.IE_EA) !== IE.EA_NEUTRAL;
-			if (enemy) tip += this.services.getInjuredString?.(actor, hp, maxhp) ?? "";
+			// test for an injured string being present for this game
+			const displaymsg = this.services.displaymsg;
+			if (enemy && displaymsg?.hasStringReference(HCStrings.Uninjured)) {
+				// non-neutral, not in party: display injured string; the boundaries are a guess
+				let strIdx = HCStrings.Injured4;
+				if (hp === maxhp) strIdx = HCStrings.Uninjured;
+				else if (hp > Math.trunc((maxhp * 3) / 4)) strIdx = HCStrings.Injured1;
+				else if (hp > Math.trunc(maxhp / 2)) strIdx = HCStrings.Injured2;
+				else if (hp > Math.trunc(maxhp / 3)) strIdx = HCStrings.Injured3;
+				const strref = displaymsg.getStringReference(strIdx);
+				tip += `\n${interfaceGetString(strref, 0) ?? ""}`;
+			}
 		}
 		return tip ?? "";
 	}

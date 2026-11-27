@@ -20,6 +20,8 @@
 // IE_ANI_CAST (CharAnimations.h:33) is a local constant.
 
 import { strtounsigned } from "./globals.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
 import { Point, Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
@@ -114,6 +116,8 @@ export class Particles {
 		this.game = options.game ?? null;
 		this._videoDriver = options.videoDriver ?? null;
 		this.loadTable = options.loadTable ?? null;
+		// `new CharAnimations(FragAnimID, 0)` (Particles.cpp:79) — the boot's factory
+		this.createCharAnimations = options.createCharAnimations ?? null;
 		this.fragments = null;
 
 		this.points = Array.from({ length: s }, () => new Element());
@@ -142,9 +146,14 @@ export class Particles {
 		this._videoDriver = v;
 	}
 
-	/** SetBitmap (Particles.cpp:74–77) — fragments injected (CharAnimations). */
-	setBitmap(fragments) {
-		this.fragments = fragments;
+	/** SetBitmap (Particles.cpp:77–80) — the fragment animation for FragAnimID. */
+	setBitmap(fragAnimID) {
+		if (!this.createCharAnimations) {
+			log(LogLevel.ERROR, "Particles", "SetBitmap: no CharAnimations factory for {}", fragAnimID);
+			this.fragments = null;
+			return;
+		}
+		this.fragments = this.createCharAnimations(fragAnimID, 0);
 	}
 
 	setPhase(ph) {

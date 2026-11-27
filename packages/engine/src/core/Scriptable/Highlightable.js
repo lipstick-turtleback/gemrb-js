@@ -11,9 +11,11 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { hasItemCore, removeStoreItem } from "../GameScript/GSUtils.js";
 import { GFFlags } from "../globals.js";
+import { getAudioPlayback } from "../Interface.js";
 import { SLOT } from "../Inventory.js";
 import { ieStrRef, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -24,6 +26,17 @@ import { BlitFlags } from "../Sprite2D.js";
 import { STRING_FLAGS } from "../StringMgr.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
+
+const DS_FOUNDSECRET = 10; // defsounds.h:27
+
+/** core->GetAudioPlayback().PlayDefaultSound(DS_FOUNDSECRET, SFXChannel::Hits)
+ * (Highlightable.cpp:265, Door.cpp:289); without playback (sounds skipped) it is a
+ * debug-logged no-op. */
+export function playFoundSecret() {
+	const playback = getAudioPlayback();
+	if (playback) playback.playDefaultSound(DS_FOUNDSECRET, SFXChannel.HITS);
+	else Log(LogLevel.DEBUG, "Highlightable", "PlayDefaultSound(DS_FOUNDSECRET): no audio playback");
+}
 
 export class Highlightable extends Scriptable {
 	constructor(type, services = {}) {
@@ -135,7 +148,7 @@ export class Highlightable extends Scriptable {
 		if (this.TrapDetected === detected) return;
 		this.TrapDetected = detected;
 		if (detected) {
-			this.services.playFoundSecret?.();
+			playFoundSecret();
 			this.services.autopauseTrap?.(this);
 		}
 	}

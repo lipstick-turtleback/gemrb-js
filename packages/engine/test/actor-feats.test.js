@@ -4,19 +4,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { setGuiScriptEngine } from "../src/core/Interface.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 
-test("ApplyFeats: no GUI -> noop; party member -> LUCommon ApplyFeats", () => {
-	assert.equal(
-		Actor.prototype.applyFeats.call({ services: { getGUIScriptEngine: () => null } }),
-		undefined,
-	);
+test("ApplyFeats: no GUI -> logged noop; party member -> LUCommon ApplyFeats", () => {
+	setGuiScriptEngine(null);
+	assert.equal(Actor.prototype.applyFeats.call({ services: {} }), undefined);
 	const calls = [];
-	const ctx = {
-		InParty: 2,
-		services: { getGUIScriptEngine: () => ({ runFunction: (...a) => calls.push(a) }) },
-	};
-	Actor.prototype.applyFeats.call(ctx);
+	// core->GetGUIScriptEngine() (Actor.cpp:6213–6223)
+	setGuiScriptEngine({ runFunction: (...a) => calls.push(a) });
+	try {
+		Actor.prototype.applyFeats.call({ InParty: 2, services: {} });
+	} finally {
+		setGuiScriptEngine(null);
+	}
 	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", 2, true]]);
 });

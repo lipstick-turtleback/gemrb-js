@@ -25,17 +25,22 @@ test("party diagnostics report roster changes once and stay quiet during idle ti
 test("world script pass updates the game, drains paths, and visits maps added during the pass", () => {
 	const trace = [];
 	const game = new Game({
-		canFreeMap: () => false,
 		pathFinderScheduler: {
 			drainCompletedPathsEarly: () => trace.push(["drain", game.Ticks, game.partyAttack]),
 			sync: (maps) => trace.push(["sync", ...maps.map((map) => map.getScriptRef())]),
 		},
-		changeSong: (...args) => trace.push(["song", ...args]),
 	});
 	const first = new AreaMap("first");
 	const second = new AreaMap("second");
+	// Map::CanFree keeps both areas; Game::ChangeSong reaches the current area's
+	// PlayAreaSong (Game.cpp:2251–2274)
+	first.canFree = () => false;
+	second.canFree = () => false;
+	first.playAreaSong = (...args) => trace.push(["song", ...args]);
 	game.pcs.push(new Actor());
 	game.addMap(first);
+	game.getMap("first", true);
+	trace.length = 0; // SetCurrentMap's own ChangeSong (Game.cpp:703)
 	game.partyAttack = true;
 	game.stateOverrideTime = 2;
 	game.banterBlockTime = 1;
@@ -56,7 +61,7 @@ test("world script pass updates the game, drains paths, and visits maps added du
 		["drain", 1, true],
 		["first", false],
 		["second", 1],
-		["song", false, true],
+		["song", 3 /* AreaSong::Battle */, false, true],
 		["sync", "first", "second"],
 		["event", 1, 0],
 	]);
@@ -69,12 +74,14 @@ test("combat transitions and accumulated silent ticks drive song changes", () =>
 	let playing = false;
 	const songs = [];
 	const game = new Game({
-		time: { round_size: 2 },
-		isMusicPlaying: () => playing,
-		changeSong: (...args) => songs.push(args),
+		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1581)
+		getMusicMgr: () => ({ isPlaying: () => playing }),
 	});
+	game.time = Object.assign(Object.create(game.time), { round_size: 2 });
 	const map = new AreaMap("area");
 	game.addMap(map);
+	game.getMap("area", true); // before the hook: skip SetCurrentMap's own ChangeSong
+	map.playAreaSong = (song, always, force) => songs.push([always, force, song]);
 	game.pcs.push(new Actor());
 	game.updateScripts();
 	playing = true;
@@ -91,31 +98,30 @@ test("combat transitions and accumulated silent ticks drive song changes", () =>
 	game.combatCounter = 2;
 	game.updateScripts();
 	assert.equal(game.combatCounter, 1);
-	assert.deepEqual(songs, [
-		[false, true],
-		[false, false],
-	]);
+	// a second battle-song request while still in combat is swallowed by the
+	// function-static BattleSong counter (Game.cpp:2254–2273)
+	assert.deepEqual(songs, [[false, true, 3]]);
 	game.updateScripts();
 	assert.equal(game.combatCounter, 0);
 	assert.deepEqual(songs, [
-		[false, true],
-		[false, false],
-		[false, false],
+		[false, true, 3],
+		[false, false, 0xffff],
 	]);
 	game.updateScripts();
-	assert.equal(songs.length, 3);
+	assert.equal(songs.length, 2);
 });
 
 test("area eviction preserves the current map and keeps the forward-index pass after removal", () => {
 	const trace = [];
+	// the map's own INISpawn / CanFree / PurgeArea (Game.cpp:761–800)
+	const traced = (name) => {
+		const map = new AreaMap(name);
+		map.INISpawn = { exitSpawn: () => trace.push(["exit", name]) };
+		map.canFree = () => (trace.push(["can free", name]), true);
+		map.purgeArea = (items) => trace.push(["purge", name, items]);
+		return map;
+	};
 	const game = new Game({
-		exitSpawn: (map) => trace.push(["exit", map.getScriptRef()]),
-		canFreeMap: (map) => {
-			trace.push(["can free", map.getScriptRef()]);
-			return true;
-		},
-		purgeArea: (map) => trace.push(["purge", map.getScriptRef()]),
-		unselectAreaActors: (map) => trace.push(["unselect", map.getScriptRef()]),
 		swapOutArea: (map) => trace.push(["swap", map.getScriptRef()]),
 		pathFinderScheduler: {
 			onMapDeletion: (map) => trace.push(["delete", map.getScriptRef()]),
@@ -123,7 +129,7 @@ test("area eviction preserves the current map and keeps the forward-index pass a
 		},
 	});
 	game.setMasterArea("master");
-	for (const name of ["master", "away", "skipped", "active"]) game.addMap(new AreaMap(name));
+	for (const name of ["master", "away", "skipped", "active"]) game.addMap(traced(name));
 	game.getMap("active", true);
 	game.pcs.push(new Actor());
 
@@ -133,8 +139,7 @@ test("area eviction preserves the current map and keeps the forward-index pass a
 		["exit", "master"],
 		["exit", "away"],
 		["can free", "away"],
-		["purge", "away"],
-		["unselect", "away"],
+		["purge", "away", false],
 		["swap", "away"],
 		["delete", "away"],
 		["sync", "master", "skipped", "active"],
@@ -148,12 +153,12 @@ test("area eviction preserves the current map and keeps the forward-index pass a
 test("DelMap calls exit spawn before its size gate and preserves an area that cannot be freed", () => {
 	const trace = [];
 	let canFree = false;
-	const game = new Game({
-		exitSpawn: () => trace.push("exit"),
-		canFreeMap: () => canFree,
-		purgeArea: () => trace.push("purge"),
-	});
-	game.addMap(new AreaMap("away"));
+	const game = new Game();
+	const away = new AreaMap("away");
+	away.INISpawn = { exitSpawn: () => trace.push("exit") };
+	away.canFree = () => canFree;
+	away.purgeArea = () => trace.push("purge");
+	game.addMap(away);
 	assert.equal(game.delMap(0), 0);
 	assert.equal(game.delMap(0, true), 1);
 	assert.equal(game.maps.length, 1);
@@ -166,18 +171,19 @@ test("DelMap calls exit spawn before its size gate and preserves an area that ca
 
 test("eviction repositions resident familiars except those running EscapeArea", () => {
 	const moved = [];
-	const game = new Game({
-		canFreeMap: () => true,
-		positionFamiliar: (actor, pos) => moved.push([actor, pos]),
-	});
+	const game = new Game();
 	const map = new AreaMap("away");
+	map.canFree = () => true;
 	game.addMap(map);
 	const pc = new Actor();
 	game.pcs.push(pc);
 	const familiar = new Actor();
 	const escaping = new Actor();
 	const mapless = new Actor();
-	for (const actor of [familiar, escaping, mapless]) actor.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	for (const actor of [familiar, escaping, mapless]) {
+		actor.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+		actor.setPosition = (pos, jump) => moved.push([actor, pos, jump]); // Game.cpp:790
+	}
 	familiar.setMap(map);
 	escaping.setMap(map);
 	escaping.CurrentAction = { actionID: 108 };
@@ -185,16 +191,19 @@ test("eviction repositions resident familiars except those running EscapeArea", 
 
 	game.delMap(0, true);
 
-	assert.deepEqual(moved, [[familiar, pc.Pos]]);
+	assert.deepEqual(moved, [[familiar, pc.Pos, true]]);
 });
 
 test("timed events fire on the zero-count pass before game-over and suppress party reform on death", () => {
 	const trace = [];
 	const game = new Game({
 		gameControl: { getDialogueFlags: () => 0 },
-		openDeathWindow: () => trace.push("death"),
+		// core->GetGUIScriptEngine()->RunFunction (Game.cpp:1661,1668)
+		guiScriptEngine: {
+			runFunction: (module, fn) =>
+				trace.push(module === "GUIWORLD" && fn === "DeathWindow" ? "death" : `${module}.${fn}`),
+		},
 		toggleViewsEnabled: (...args) => trace.push(args),
-		openPartyReformWindow: () => trace.push("reform"),
 	});
 	assert.equal(game.everyoneDead(), true);
 	const pc = new Actor();
@@ -219,7 +228,12 @@ test("party overflow waits for clear dialogue flags and disarms before opening r
 	const limits = [];
 	const game = new Game({
 		gameControl: { getDialogueFlags: () => flags },
-		openPartyReformWindow: () => limits.push(game.partySizeLimit),
+		guiScriptEngine: {
+			runFunction: (module, fn) => {
+				if (module === "PartyReform" && fn === "OpenReformPartyWindow")
+					limits.push(game.partySizeLimit);
+			},
+		},
 	});
 	game.pcs.push(new Actor(), new Actor());
 	game.setPartySize(1);
@@ -240,11 +254,11 @@ test("team death uses the no-save states, and PST mode can respawn Nameless", ()
 	const respawns = [];
 	const game = new Game({
 		hasFeature: (flag) => flag === GFFlags.PST_STATE_FLAGS,
-		respawnNameless: (map) => respawns.push(map),
 	});
 	const pc = new Actor();
 	const other = new Actor();
 	const map = new AreaMap("area");
+	map.INISpawn = { respawnNameless: () => respawns.push(map) }; // Game.cpp:1553–1555
 	game.setMap(map);
 	game.pcs.push(pc, other);
 	game.setProtagonistMode(ProtagonistMode.Team);

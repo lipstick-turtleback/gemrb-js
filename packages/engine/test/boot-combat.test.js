@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { FT } from "../src/core/DisplayMessage.js";
+import { getDictionary, setFeedbackLevel } from "../src/core/Interface.js";
 import { Projectile } from "../src/core/Projectile.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
@@ -138,6 +140,11 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 }, async () => {
 	seedInstance(42);
 	const { eng, tick } = await bootCombat();
+	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (GUIOPT.py:360,
+	// Interface.h:244). The unhardcoded default 126 leaves it off, as upstream.
+	const effectText = (getDictionary().get("Effect Text Level") ?? 0) | FT.TOHIT;
+	getDictionary().set("Effect Text Level", effectText);
+	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1574–1575)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");

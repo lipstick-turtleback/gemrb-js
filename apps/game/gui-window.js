@@ -400,17 +400,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// treat that as closed (documented deviation, r1037).
 		return null;
 	};
-	/** GamePause (GUIScript.cpp:10138–10160): 0 off, 1 on, 2 toggle, 3 query;
-	 * bit 0 is quiet and bit 1 is forced. */
-	const gamePause = (mode = 0, flags = 0) => {
-		if (mode === 3) return eng.isPaused() ? 1 : 0;
-		const on = mode === 2 ? !eng.isPaused() : mode === 1;
-		eng.setPause(on, {
-			quiet: Boolean(flags & 1),
-			forced: Boolean(flags & 2),
-		});
-		return eng.isPaused() ? 1 : 0;
-	};
+	// GemRB.GamePause is the engine binding (GUIScript.cpp:10138–10160); the host's
+	// former re-implementation is retired (rule 13).
+	const gamePause = (pause, quiet = 0) => eng.guiScriptSvc().gamePause(pause, quiet);
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
 	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
 	// Which authored page currently holds WIN_TOP (the host's rail needs it for pick/give).

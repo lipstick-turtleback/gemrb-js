@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
+import { setAudioPlayback } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
 // Import Container FIRST: Door.js→Highlightable→GSUtils→EffectQueue→Actor→
 // StatTriggerLinks→Container closes a cycle whose class-body order needs
@@ -265,13 +266,17 @@ test("GetCursor: secret-door concealment + Pick modes (:327–350)", () => {
 	assert.equal(door.getCursor(2, 0), 12, ":348 default Cursor");
 });
 
-test("TryDetectSecret: skill strictly above DiscoveryDiff; EE trigger split (:283–296)", () => {
+test("TryDetectSecret: skill strictly above DiscoveryDiff; EE trigger split (:283–296)", (t) => {
+	let sounds = [];
+	// PlayDefaultSound(DS_FOUNDSECRET, SFXChannel::Hits) (Door.cpp:289)
+	setAudioPlayback({ playDefaultSound: (ds) => ds === 10 && sounds.push("found") });
+	t.after(() => setAudioPlayback(null));
 	const mk = (features = []) => {
+		sounds = [];
 		const door = mkDoor({
 			hasFeature: (f) => features.includes(f),
-			playFoundSecret: () => door.sounds.push("found"),
 		});
-		door.sounds = [];
+		door.sounds = sounds;
 		door.triggers = [];
 		door.addTrigger = (t) => door.triggers.push(t.triggerID);
 		door.getGlobalID = () => 42;

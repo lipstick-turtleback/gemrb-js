@@ -31,7 +31,7 @@ import {
 	withinRange,
 } from "../Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
-import { GUIColors } from "../DisplayMessage.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST, FX_TARGET } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
@@ -41,7 +41,10 @@ import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 import {
 	AUTOPAUSE,
+	applySpellPoint as interfaceApplySpellPoint,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
+	getDictionary as interfaceGetDictionary,
+	getGuiScriptEngine as interfaceGetGuiScriptEngine,
 	setFeedbackLevel,
 } from "../Interface.js";
 import { Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
@@ -49,7 +52,13 @@ import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
-import { getOrient, nextOrientation, prevOrientation } from "../Orientation.js";
+import {
+	getOrient,
+	nextOrientation,
+	orientedOffset,
+	prevOrientation,
+	randomOrientation,
+} from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
@@ -90,7 +99,7 @@ import {
 	PCState,
 	PCStatsStruct,
 } from "./PCStatStruct.js";
-import { IF, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
+import { IF, MAX_SCRIPTS, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
@@ -409,6 +418,16 @@ export const DNJ = Object.freeze({
 const OrientdX = [0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9, 10, 9, 7, 4];
 const OrientdY = [10, 9, 7, 4, 0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9];
 const MirrorImageLocation = [4, 12, 8, 0, 6, 14, 10, 2];
+// static EffectRefs (Actor.cpp:219–250, 6580, 7696–7697): name + lazily resolved opcode
+const FX_ITEM_USABILITY_REF = { name: "Usability:ItemUsability", opcode: -1 };
+const FX_CANT_USE_ITEM_REF = { name: "CantUseItem", opcode: -1 };
+const FX_CANT_USE_ITEM_TYPE_REF = { name: "CantUseItemType", opcode: -1 };
+const FX_MISSILE_DAMAGE_REDUCTION_REF = { name: "MissileDamageReduction", opcode: -1 };
+const FX_DAMAGE_REDUCTION_REF = { name: "DamageReduction", opcode: -1 };
+const FX_TO_HIT_MODIFIER_REF = { name: "ToHitModifier", opcode: -1 };
+const FX_DAMAGE_BONUS_MODIFIER1_REF = { name: "DamageBonusModifier", opcode: -1 };
+const FX_MODAL_MOVEMENT_CHECK_REF = { name: "ModalStateCheck", opcode: -1 };
+const FX_DISPLAY_PORTRAIT_ICON_REF = { name: "Icon:Display", opcode: -1 };
 const MirrorImageZOrder = [2, 4, 6, 0, 1, 7, 5, 3];
 
 /** WEAPON_* flags (Actor.h:245–256) — the GetDefense / GetCombatDetails mask. */
@@ -635,6 +654,63 @@ export const Modal = Object.freeze({
 	TurnUndead: 4,
 	ShamanDance: 5,
 });
+
+/** ChunkActor (Actor.cpp:4240–4280) — only the visual part of chunking: the actor
+ * becomes a body part and seven script-less, self-removing copies fly apart. */
+export function chunkActor(actor) {
+	// non-const: ClearSearchMapFor mutates the searchmap now
+	const map = actor.getCurrentArea();
+	if (!map) return;
+	if (!map.isVisible(actor.Pos)) return; // protect against ctrl-shift-y
+	// TODO: play chunky animation / particles #128
+	// for now fake a fountain by spawning more actors to explode
+	actor.setBase(IE.IE_ANIMATION_ID, 0x220);
+	// disable movement etc., just in case
+	actor.setBaseBit(IE.IE_STATE_ID, IE.STATE_STUNNED, true);
+	const game = actor.services.game;
+	const removeCreature = actor.fxqueue?.svc().resolveEffect("RemoveCreature") ?? 0xffffffff;
+	const bodyParts = [0x200, 0x200, 0x210, 0x220, 0x230, 0x240, 0x240];
+	for (const animID of bodyParts) {
+		const copy = actor.copySelf(true, false);
+		map.clearSearchMapFor(copy);
+		copy.setBase(IE.IE_GOLD, 0);
+		copy.setStance(IE_ANI.TWITCH); // force only one loop of the animation
+		copy.setAnimationID(animID);
+		copy.setBase(IE.IE_DONOTJUMP, DNJ.UNHINDERED);
+		copy.moveTo(actor.Pos.add(orientedOffset(randomOrientation(), RAND(5, 40))));
+		copy.setBase(IE.IE_DONOTJUMP, 0); // revert, so we get occlusion
+		for (let i = 0; i < MAX_SCRIPTS; ++i) copy.setScript("", i, false);
+		// make it expire
+		copy.setInternalFlag(IF.REALLYDIED, BitOp.OR);
+		const fx = copy.fxqueue?.createEffect(removeCreature, 0, 0, FX_DURATION.DELAY_PERMANENT);
+		if (!fx) {
+			Log(
+				LogLevel.ERROR,
+				"Actor",
+				"ChunkActor: no RemoveCreature effect for {}",
+				copy.getScriptName(),
+			);
+			continue;
+		}
+		fx.Target = FX_TARGET.SELF;
+		fx.Duration =
+			(game?.gameTime ?? 0) + Math.trunc((game?.time.round_size ?? 0) / 2) + RAND(-30, 30);
+		copy.fxqueue.addEffect(fx, true);
+	}
+	for (let i = 0; i < MAX_SCRIPTS; ++i) actor.setScript("", i, false);
+}
+
+/** PersonalizePSTString (Actor.cpp:6543–6555) — PST stealth messages exist once per
+ * party member: the strref is offset by the IE_SPECIFIC-derived member index. */
+export function personalizePSTString(ref, pc) {
+	if (pc.Modal.State !== Modal.Stealth) return ref;
+	if (!pc.services.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return ref;
+	let pcOffset = 8;
+	const specific = pc.getStat(IE.IE_SPECIFIC);
+	const spec2offset = [0, 7, 5, 6, 4, 3, 2, 1];
+	if (specific >= 2 && specific <= 9) pcOffset = spec2offset[specific - 2];
+	return (ref + pcOffset) >>> 0;
+}
 
 /**
  * WildSurgeSpellMods (Actor.h:228–236) — zero-initialized per Actor.h:524
@@ -2095,12 +2171,12 @@ export class Actor extends Movable {
 		if (encumbrance <= maxWeight || (this.BaseStats[IE.IE_EA] > IE.EA_GOODCUTOFF && !this.third))
 			return 1;
 		if (encumbrance <= maxWeight * 2) {
-			if (feedback && this.services.hasFeedback?.(this.services.ftStates)) {
+			if (feedback && this.services.hasFeedback?.(FT.STATES)) {
 				this.services.displayConstantStringName?.(HCStrings.HalfSpeed, this);
 			}
 			return 2; // half speed
 		}
-		if (feedback && this.services.hasFeedback?.(this.services.ftStates)) {
+		if (feedback && this.services.hasFeedback?.(FT.STATES)) {
 			this.services.displayConstantStringName?.(HCStrings.CantMove, this);
 		}
 		return 123456789; // large enough to round to 0 as a divisor
@@ -3777,10 +3853,10 @@ export class Actor extends Movable {
 		// JUSTDIED will be removed after the first script check
 		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
 		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
-		const gore = this.services.getDictionary?.("Gore", 0) ?? 0;
+		// core->GetDictionary().Get("Gore", 0) (Actor.cpp:5664)
+		const gore = interfaceGetDictionary().get("Gore") ?? 0;
 		if (this.lastDamageType & DAMAGE.DAMAGE_CHUNKING && gore) {
-			// ChunkActor is BG2-dead (STATE_EXPLODING has no consumers, r863 census)
-			this.services.chunkActor?.(this);
+			chunkActor(this);
 		} else if (this.getStance() !== IE_ANI.DIE) {
 			this.setStance(IE_ANI.DIE);
 		}
@@ -3886,7 +3962,8 @@ export class Actor extends Movable {
 	dialogInterrupt(play) {
 		if (this.getStat(IE.IE_MC_FLAGS) & IE.MC_NO_TALK) return;
 		if (this.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) play("hostile");
-		else if (this.TalkCount && this.services.hasDialogVerbal?.(this)) play("dialog");
+		else if (this.TalkCount && this.getVerbalConstant(Verbal.Dialog) !== -1)
+			play("dialog"); // :4109
 		else play("initialMeet");
 	}
 
@@ -4164,8 +4241,11 @@ export class Actor extends Movable {
 
 	/** ApplyFeats (Actor.cpp:6213–6223) — mechanical port, unverified (LUCommon scripted feats). */
 	applyFeats() {
-		const gui = this.services.getGUIScriptEngine?.();
-		if (!gui) return;
+		const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
+		if (!gui) {
+			Log(LogLevel.ERROR, "Actor", "ApplyFeats: no GUI script engine");
+			return;
+		}
 		// apply scripted feats
 		if (this.InParty) gui.runFunction?.("LUCommon", "ApplyFeats", this.InParty, true);
 		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
@@ -4215,7 +4295,7 @@ export class Actor extends Movable {
 	applyModal(modalSpell) {
 		const aoe = this.services.modalStates?.[this.Modal.State]?.aoe_spell ?? 0;
 		if (aoe === 1) {
-			this.services.applySpellPoint?.(modalSpell, this.getCurrentArea(), this.Pos, this, 0);
+			interfaceApplySpellPoint(modalSpell, this.getCurrentArea(), this.Pos, this, 0); // core->ApplySpellPoint
 		} else if (aoe === 2) {
 			// target actors around us manually (iwd2 songs, no aoe projectile)
 			if (!this.area) return;
@@ -4918,13 +4998,13 @@ export class Actor extends Movable {
 		if (this.area) this.area.clearSearchMapFor(this);
 	}
 
-	/** Disabled (Actor.cpp:10245–10262) — mechanical port, unverified (item-use disable strref). */
+	/** Disabled (Actor.cpp:10245–10262) — the strref an item-use restriction shows. Verified. */
 	disabled(name, type) {
-		let fx = this.fxqueue?.hasEffectWithResource?.(this.services.fxCantUseItemRef, name);
+		let fx = this.fxqueue?.hasEffectWithResource?.(FX_CANT_USE_ITEM_REF, name);
 		if (fx) return fx.Parameter1;
-		fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxCantUseItemTypeRef, type);
+		fx = this.fxqueue?.hasEffectWithParam?.(FX_CANT_USE_ITEM_TYPE_REF, type);
 		if (fx) return fx.Parameter1;
-		fx = this.fxqueue?.hasEffectWithSource?.(this.services.fxItemUsabilityRef, name);
+		fx = this.fxqueue?.hasEffectWithSource?.(FX_ITEM_USABILITY_REF, name);
 		if (fx && fx.Parameter3 === 1) return fx.IsVariable;
 		return -1; // ieStrRef::INVALID
 	}
@@ -4961,7 +5041,7 @@ export class Actor extends Movable {
 				damage,
 				type_name,
 			);
-			if (this.services.hasFeedback?.(this.services.ftStates)) {
+			if (this.services.hasFeedback?.(FT.STATES)) {
 				if (detailed) {
 					// 3 choices depending on resistance and boni
 					tokens.set("TYPE", type_name);
@@ -5331,11 +5411,11 @@ export class Actor extends Movable {
 		}
 		if (target.Modified[IE.IE_DISABLEBACKSTAB]) {
 			// the backstab seems to have failed
-			if (this.services.hasFeedback?.(this.services.ftCombat))
+			if (this.services.hasFeedback?.(FT.COMBAT))
 				this.svc().displaymsg?.displayConstantString(HCStrings.BackstabFail, GUIColors.WHITE);
 		} else if (wi.backstabbing) {
 			backstabDamage = multiplier * damage;
-			if (!this.services.hasFeedback?.(this.services.ftCombat)) return backstabDamage;
+			if (!this.services.hasFeedback?.(FT.COMBAT)) return backstabDamage;
 			// generate "double", "triple", up to "sextuple" strref as needed
 			const displaymsg = this.svc().displaymsg;
 			let multiplierText;
@@ -5357,7 +5437,7 @@ export class Actor extends Movable {
 					multiplier,
 				);
 			}
-		} else if (this.services.hasFeedback?.(this.services.ftCombat)) {
+		} else if (this.services.hasFeedback?.(FT.COMBAT)) {
 			// weapon is unsuitable for backstab
 			this.svc().displaymsg?.displayConstantString(HCStrings.BackstabBad, GUIColors.WHITE);
 		}
@@ -5508,8 +5588,8 @@ export class Actor extends Movable {
 		const resisted = this.getSafeStat(resistStat);
 		const ref =
 			resistStat === IE.IE_RESISTMISSILE
-				? this.services.fxMissileDamageReductionRef
-				: this.services.fxDamageReductionRef;
+				? FX_MISSILE_DAMAGE_REDUCTION_REF
+				: FX_DAMAGE_REDUCTION_REF;
 		const { remaining } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
 		// no reduction effects were found, so only use resistance
 		if (remaining === -1) return resisted;
@@ -5953,13 +6033,13 @@ export class Actor extends Movable {
 		if (dodgy && this.getStat(IE.IE_CLASSLEVELSUM) >= target.getStat(IE.IE_CLASSLEVELSUM) + 4)
 			dodgy = false;
 		if (!target.Modified[IE.IE_DISABLEBACKSTAB] && !weaponImmunity && !dodgy) {
-			if (this.services.hasFeedback?.(this.services.ftCombat))
+			if (this.services.hasFeedback?.(FT.COMBAT))
 				this.svc().displaymsg?.displayConstantString(HCStrings.BackstabFail, GUIColors.WHITE);
 			return { damage: 0, multiplier: mult };
 		}
 		if (!wi.backstabbing) {
 			// weapon is unsuitable for sneak attack
-			if (this.services.hasFeedback?.(this.services.ftCombat))
+			if (this.services.hasFeedback?.(FT.COMBAT))
 				this.svc().displaymsg?.displayConstantString(HCStrings.BackstabBad, GUIColors.WHITE);
 			return { damage: 0, multiplier: mult };
 		}
@@ -5991,7 +6071,7 @@ export class Actor extends Movable {
 		}
 		if (!sneakAttackDamage) {
 			sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
-			if (this.services.hasFeedback?.(this.services.ftCombat)) {
+			if (this.services.hasFeedback?.(FT.COMBAT)) {
 				this.svc().displaymsg?.displayConstantStringValue(
 					HCStrings.BackstabDamage,
 					GUIColors.WHITE,
@@ -6234,7 +6314,7 @@ export class Actor extends Movable {
 		this.WMLevelMod =
 			wmLevelMods[(this.services.roll ?? coreRoll)(1, modRange, -1)]?.[lvl - 1] ?? 0;
 		setTokenAsString(this, "LEVELDIF", Math.abs(this.WMLevelMod));
-		if (this.services.hasFeedback?.(this.services.ftStates)) {
+		if (this.services.hasFeedback?.(FT.STATES)) {
 			if (this.WMLevelMod > 0)
 				this.services.displayConstantStringName?.(HCStrings.CasterLvlInc, this);
 			else if (this.WMLevelMod < 0)
@@ -6718,7 +6798,7 @@ export class Actor extends Movable {
 				// Crippling Strike: -1 to hit and damage rolls, expires one turn later
 				const malus = -Math.floor((level - 1) / 4);
 				let fx = this.fxqueue.createEffect?.(
-					this.services.fxToHitModifierRef,
+					FX_TO_HIT_MODIFIER_REF,
 					malus,
 					MOD_TYPE.ADDITIVE,
 					FX_DURATION.INSTANT_LIMITED,
@@ -6728,7 +6808,7 @@ export class Actor extends Movable {
 					this.services.applyEffect?.(fx, target, this);
 				}
 				fx = this.fxqueue.createEffect?.(
-					this.services.fxDamageBonusModifier1Ref,
+					FX_DAMAGE_BONUS_MODIFIER1_REF,
 					malus,
 					MOD_TYPE.ADDITIVE,
 					FX_DURATION.INSTANT_LIMITED,
@@ -6745,7 +6825,7 @@ export class Actor extends Movable {
 			dmg = 0;
 			crit = false;
 			if (this.InParty) {
-				if (this.services.hasFeedback?.(this.services.ftCombat)) {
+				if (this.services.hasFeedback?.(FT.COMBAT)) {
 					this.displayStringOrVerbalConstant(HCStrings.WeaponIneffective, Verbal.WeaponIneffective);
 				}
 				this.svc().autopause?.(AUTOPAUSE.UNUSABLE, this);
@@ -6757,7 +6837,7 @@ export class Actor extends Movable {
 		if (crit) {
 			if (target.inventory.providesCriticalAversion?.()) {
 				// critical hit is averted by helmet
-				if (this.services.hasFeedback?.(this.services.ftCombat))
+				if (this.services.hasFeedback?.(FT.COMBAT))
 					this.services.displayConstantStringName?.(HCStrings.NoCritical, target);
 				crit = false;
 			} else {
@@ -6923,7 +7003,7 @@ export class Actor extends Movable {
 			if (!this.hasFeat(Feat.BlindFight) || this.luckyRoll(1, 100, 0) < concealment) {
 				const tokens = this.services.getTokenDictionary?.() ?? new Map(); // core->GetTokenDictionary()
 				tokens.set("TARGETNAME", target.getDefaultName?.() ?? "");
-				if (this.services.hasFeedback?.(this.services.ftCombat))
+				if (this.services.hasFeedback?.(FT.COMBAT))
 					this.services.displayConstantStringName?.(HCStrings.ConcealedMiss, this);
 				attackLog("[Concealment Miss]"); // Actor.cpp:7521
 				this.resetState();
@@ -6996,7 +7076,7 @@ export class Actor extends Movable {
 		}
 		const gc = this.services.gameControl;
 		const inDialog = gc?.inDialog?.() ?? false;
-		if (this.services.hasFeedback?.(this.services.ftToHit) && !inDialog) {
+		if (this.services.hasFeedback?.(FT.TOHIT) && !inDialog) {
 			// log the roll
 			let leftRight;
 			if (
@@ -7035,12 +7115,7 @@ export class Actor extends Movable {
 			// critical failure
 			attackLog("[Critical Miss]", rollData); // Actor.cpp:7613
 			if (!inDialog) {
-				this.services.displayMsgAtLocation?.(
-					HCStrings.CriticalMiss,
-					this.services.ftCombat,
-					this,
-					this,
-				);
+				this.services.displayMsgAtLocation?.(HCStrings.CriticalMiss, FT.COMBAT, this, this);
 				this.verbalConstant(Verbal.CritMiss);
 			}
 			Actor.applyCriticalEffect(this, target, wi, false);
@@ -7077,12 +7152,7 @@ export class Actor extends Movable {
 			// critical success
 			attackLog("[Critical Hit]", { ...rollData, damage }); // Actor.cpp:7655
 			if (!inDialog) {
-				this.services.displayMsgAtLocation?.(
-					HCStrings.CriticalHit,
-					this.services.ftCombat,
-					this,
-					this,
-				);
+				this.services.displayMsgAtLocation?.(HCStrings.CriticalHit, FT.COMBAT, this, this);
 				this.verbalConstant(
 					Verbal.CritHit,
 					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -8263,7 +8333,7 @@ export class Actor extends Movable {
 		if (this.Modal.State !== newstate) {
 			this.Modal.FirstApply = true;
 			// potentially remove fx_modal_movement_check and its parent spell
-			const fx = this.fxqueue.hasEffect?.(this.services.fxModalMovementCheckRef);
+			const fx = this.fxqueue.hasEffect?.(FX_MODAL_MOVEMENT_CHECK_REF);
 			if (fx && newstate === Modal.None) {
 				// remove this effect and any other effects applied by the same spell
 				this.fxqueue.removeAllEffects?.(fx.SourceRef);
@@ -8279,8 +8349,8 @@ export class Actor extends Movable {
 		}
 		if (this.isSelected?.()) {
 			// display the turning-off message
-			if (this.Modal.State !== Modal.None && this.services.hasFeedback?.(this.services.ftMisc)) {
-				const leaving = this.services.personalizePSTString?.(
+			if (this.Modal.State !== Modal.None && this.services.hasFeedback?.(FT.MISC)) {
+				const leaving = personalizePSTString(
 					this.services.modalStates?.[this.Modal.State]?.leaving_str,
 					this,
 				);
@@ -8708,13 +8778,13 @@ export class Actor extends Movable {
 			level,
 		);
 		if (success) {
-			if (this.services.hasFeedback?.(this.services.ftCasting)) {
+			if (this.services.hasFeedback?.(FT.CASTING)) {
 				this.services.displayStringName?.(this.services.mdSuccess, this);
 			}
 			return true;
 		}
 		// don't play with powers you don't comprehend!
-		if (this.services.hasFeedback?.(this.services.ftCasting)) {
+		if (this.services.hasFeedback?.(FT.CASTING)) {
 			this.services.displayStringName?.(this.services.mdFail, this);
 		}
 		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.MAGIC, null);
@@ -8800,7 +8870,7 @@ export class Actor extends Movable {
 	/** Unusable (Actor.cpp:10265–10290) — mechanical port, unverified (usability + IWD2 itemabil). */
 	unusable(item) {
 		// skip regular usability check if permission is granted by effect or HLA
-		const fx = this.fxqueue.hasEffectWithSource?.(this.services.fxItemUsabilityRef, item.Name);
+		const fx = this.fxqueue.hasEffectWithSource?.(FX_ITEM_USABILITY_REF, item.Name);
 		if (fx && fx.Parameter3 === 1) return HCStrings.CantUseItem;
 		if (!this.getStat(IE.IE_CANUSEANYITEM) && !fx) {
 			const unusable = this.checkUsability(item);
@@ -8973,20 +9043,17 @@ export class Actor extends Movable {
 		this.setBBox?.(box);
 		const mirrorimages = this.Modified[IE.IE_MIRRORIMAGES];
 		for (let i = 0; i < mirrorimages; i++) {
-			const dir = (this.services.mirrorImageLocation ?? [])[i] ?? 0;
+			const dir = MirrorImageLocation[i];
 			const mirrorBox = rect(this.BBox);
-			mirrorBox.x += 3 * (this.services.orientdX ?? [])[dir];
-			mirrorBox.y += 3 * (this.services.orientdY ?? [])[dir];
+			mirrorBox.x += 3 * OrientdX[dir];
+			mirrorBox.y += 3 * OrientdY[dir];
 			expandBox(box, mirrorBox);
 		}
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BLUR) {
 			const face = this.getOrientation();
-			const blurx = Math.floor(
-				((this.services.orientdX ?? [])[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20,
-			);
-			const blury = Math.floor(
-				((this.services.orientdY ?? [])[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20,
-			);
+			// C++ int division truncates toward zero (Actor.cpp:8644–8645)
+			const blurx = Math.trunc((OrientdX[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+			const blury = Math.trunc((OrientdY[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
 			const blurBox = rect(this.BBox);
 			blurBox.x -= blurx * 3;
 			blurBox.y -= blury * 3;
@@ -9089,7 +9156,8 @@ export class Actor extends Movable {
 				this.Modified[IE.IE_FATIGUE] -= fatigueBonus;
 			else this.Modified[IE.IE_FATIGUE] = 0;
 		}
-		const luckMod = this.services.resolveStatBonus?.(this, "luck") ?? 0; // fatigmod.2da
+		// core->ResolveStatBonus(this, "luck") (Actor.cpp:3209) — fatigmod.2da
+		const luckMod = this.services.gameData?.resolveStatBonus(this, "luck") ?? 0;
 		this.Modified[IE.IE_LUCK] += luckMod;
 		if (luckMod < 0) {
 			this.addPortraitIcon(PI.FATIGUE);
@@ -9100,13 +9168,8 @@ export class Actor extends Movable {
 			}
 		} else {
 			// the icon can be added manually; eg. by spcl321 in bg2 (berserker enrage)
-			if (
-				!this.fxqueue.hasEffectWithParam?.(
-					this.services.fxDisplayPortraitIconRef,
-					this.services.piFatigue,
-				)
-			) {
-				this.disablePortraitIcon(this.services.piFatigue);
+			if (!this.fxqueue.hasEffectWithParam?.(FX_DISPLAY_PORTRAIT_ICON_REF, PI.FATIGUE)) {
+				this.disablePortraitIcon(PI.FATIGUE);
 			}
 			this.Timers.fatigueComplaintDelay = 0;
 		}
@@ -9189,20 +9252,16 @@ export class Actor extends Movable {
 						(this.services.modalStates ?? [])[this.Modal.State]?.repeat_msg ||
 						this.Modal.FirstApply;
 					this.Modal.FirstApply = false;
-					if (
-						this.isInExtendedParty() &&
-						feedback &&
-						this.services.hasFeedback?.(this.services.ftMisc)
-					) {
-						const entering = this.services.personalizePSTString?.(
+					if (this.isInExtendedParty() && feedback && this.services.hasFeedback?.(FT.MISC)) {
+						const entering = personalizePSTString(
 							(this.services.modalStates ?? [])[this.Modal.State]?.entering_str,
 							this,
 						);
 						this.services.displayStringName?.(entering, this);
 					}
 				} else {
-					if (this.isInExtendedParty() && this.services.hasFeedback?.(this.services.ftMisc)) {
-						const failed = this.services.personalizePSTString?.(
+					if (this.isInExtendedParty() && this.services.hasFeedback?.(FT.MISC)) {
+						const failed = personalizePSTString(
 							(this.services.modalStates ?? [])[this.Modal.State]?.failed_str,
 							this,
 						);

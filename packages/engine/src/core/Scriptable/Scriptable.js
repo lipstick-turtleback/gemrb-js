@@ -647,8 +647,15 @@ export class Scriptable {
 	getInternalFlag() {
 		return this.InternalFlags;
 	}
+	/** SetInternalFlag (Scriptable.h) — SetBits (globals.h:228–250) leaves the flags
+	 * untouched and returns false on an unknown mode; logged (rule 12). */
 	setInternalFlag(value, mode) {
-		this.InternalFlags = setBits(this.InternalFlags, value, mode);
+		const flags = setBits(this.InternalFlags, value, mode);
+		if (flags === null) {
+			log(LogLevel.ERROR, "Scriptable", "SetInternalFlag: invalid BitOp {} for {}", mode, value);
+			return;
+		}
+		this.InternalFlags = flags;
 	}
 
 	// --- triggers (Scriptable.cpp:629–694) ---

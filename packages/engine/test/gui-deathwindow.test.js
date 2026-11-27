@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GUIWORLD.py DeathWindow / DeathWindowEnd / LoadPress / QuitPress (:107–152).
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Button } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { Label } from "../src/core/GUI/Label.js";
+import { ModalShadow, WindowPosition } from "../src/core/GUI/Window.js";
+import { BitOp } from "../src/core/globals.js";
+import { Region } from "../src/core/Region.js";
+import { DeathWindow, DeathWindowEnd } from "../src/GUIScripts/GUIWORLD.js";
+import { GS } from "../src/GUIScripts/MessageWindow.js";
+
+function deathSvc(extra = {}) {
+	const trace = [];
+	const controls = {
+		268435455: new Label(new Region(0, 0, 200, 20)),
+		1: new Button(new Region(0, 0, 80, 20)),
+		2: new Button(new Region(0, 0, 80, 20)),
+	};
+	const win = {
+		modal: null,
+		getControl: (id) => controls[id] ?? null,
+		displayModal(shadow) {
+			this.modal = shadow;
+		},
+	};
+	let timed = null;
+	const svc = {
+		trace,
+		controls,
+		win,
+		runTimed: () => timed?.(),
+		gameType: "bg2",
+		game: { setControlStatus: (flags, op) => trace.push(["status", flags, op]) },
+		endCutSceneMode: () => trace.push("end cutscene"),
+		executeString: (text) => trace.push(["exec", text]),
+		loadMusicPL: (...args) => trace.push(["music", ...args]),
+		setTimedEvent: (fn, ticks) => {
+			timed = fn;
+			trace.push(["timed", ticks]);
+		},
+		playMovie: (...args) => trace.push(["movie", ...args]),
+		gamePause: (...args) => trace.push(["pause", ...args]),
+		getWindowPack: () => "GUIW08",
+		loadWindow: (id, pack, pos) => {
+			trace.push(["load", id, pack, pos]);
+			return win;
+		},
+		getString: (ref) => `s${ref}`,
+		quitGame: () => trace.push("quit"),
+		setNextScript: (name) => trace.push(["next", name]),
+		...extra,
+	};
+	return svc;
+}
+
+test("DeathWindow leaves cutscenes, hides the GUI and schedules the window (GUIWORLD.py:107–117)", () => {
+	const svc = deathSvc();
+	DeathWindow(svc);
+	assert.deepEqual(svc.trace, [
+		"end cutscene",
+		["exec", "SetCursorState(0)"],
+		["status", GS.HIDEGUI, BitOp.OR],
+		["timed", 10],
+	]);
+});
+
+test("DeathWindowEnd plays deathand, pauses and shows window 17 (GUIWORLD.py:119–142)", () => {
+	const svc = deathSvc();
+	DeathWindow(svc);
+	svc.trace.length = 0;
+	svc.runTimed();
+	assert.deepEqual(svc.trace.slice(0, 3), [
+		["movie", "deathand", 1],
+		["pause", 1, 3],
+		["load", 17, "GUIW08", WindowPosition.Bottom | WindowPosition.Hmid],
+	]);
+	assert.equal(svc.controls[0x0fffffff].text, "s16498");
+	assert.equal(svc.controls[1].text, "s15590");
+	assert.equal(svc.controls[2].text, "s15417");
+	assert.equal(svc.win.modal, ModalShadow.Gray);
+	svc.trace.length = 0;
+	svc.controls[1].performAction(ControlAction.Click);
+	svc.controls[2].performAction(ControlAction.Click);
+	assert.deepEqual(svc.trace, ["quit", ["next", "GUILOAD"], "quit", ["next", "Start"]]);
+});
+
+test("IWD1 swaps the movie for the theme music; a missing window is a logged refusal", () => {
+	const svc = deathSvc({ gameType: "iwd", loadWindow: () => null });
+	DeathWindow(svc);
+	assert.deepEqual(svc.trace[2], ["music", "Theme.mus", 1]);
+	svc.trace.length = 0;
+	assert.equal(DeathWindowEnd(svc), null);
+	assert.deepEqual(svc.trace, [["pause", 1, 3]], "no deathand movie in IWD1");
+});

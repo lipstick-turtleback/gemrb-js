@@ -5,6 +5,14 @@ import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
 import { ACTION_DEFERRED } from "../src/core/GameScript/ScriptFlags.js";
 import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	flushLogs,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { CT, TRAVEL_PARTY } from "../src/core/Scriptable/Scriptable.js";
 import {
 	Actor,
@@ -29,6 +37,16 @@ import {
 	WorldMap,
 } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+
+let logSink = null;
+addLogWriter({
+	writeLogMessage(msg) {
+		if (msg.owner !== "Map") return;
+		if (msg.level === LogLevel.ERROR) logSink?.push("error");
+		else if (msg.level === LogLevel.WARNING) logSink?.push("warning");
+	},
+	flush() {},
+});
 
 const handlers = Object.fromEntries(travelActionLinks.map(([name, handler]) => [name, handler]));
 const actorAt = (map, party = 0) => {
@@ -259,9 +277,12 @@ test("MoveGlobal resumes a direct fallback without changing the target's facing"
 
 test("entrances preserve the facing offset and fall back in compass-flag order", () => {
 	const messages = [];
-	const map = new AreaMap("ar2000", new TileMap({ XCellCount: 10, YCellCount: 8 }), {
-		log: (level) => messages.push(level),
-	});
+	const map = new AreaMap("ar2000", new TileMap({ XCellCount: 10, YCellCount: 8 }), {});
+	// the Map's own Log calls (Map.cpp:287,313–316), not a services hook
+	const savedLevel = getMainLogLevel();
+	toggleLogging(true);
+	setMainLogLevel(LogLevel.INTERNAL);
+	logSink = messages;
 	for (const [face, x] of [
 		[Orient.N, 68],
 		[Orient.S, 132],
@@ -293,6 +314,9 @@ test("entrances preserve the facing offset and fall back in compass-flag order",
 		pos: new Point(320, 256),
 		face: -1,
 	});
+	flushLogs();
+	logSink = null;
+	setMainLogLevel(savedLevel);
 	assert.deepEqual(messages, ["warning", "error"]);
 });
 

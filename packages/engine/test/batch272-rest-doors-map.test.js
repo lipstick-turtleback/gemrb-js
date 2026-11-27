@@ -78,7 +78,10 @@ test("Game.advanceTime closes doors + plays tileset movie (Game.cpp:1480,1496)",
 	map.changeMap = () => true; // tileset truly changed
 	const g = new Game({
 		playMovie: (r) => movies.push(r),
-		gameData: { loadTable: () => ({ queryField: (row, col) => `MOV${row}_${col}` }) },
+		// a real table surface: Game's weather Particles also reads sprklclr (Particles.cpp:64)
+		gameData: {
+			loadTable: () => ({ getRowCount: () => 0, queryField: (row, col) => `MOV${row}_${col}` }),
+		},
 	});
 	g.pcs = [];
 	g.getCurrentArea = () => map;

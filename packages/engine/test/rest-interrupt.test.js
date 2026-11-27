@@ -25,9 +25,13 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 	const trace = [];
 	const game = new Game({
 		hasFeature: (flag) => iwd && flag === GFFlags.IWD_REST_SPAWNS,
-		updateClock: () => trace.push(["clock", game.gameTime / game.time.hour_size]),
-		changeSong: (...args) => trace.push(["song", ...args]),
-		displayRestEncounter: (ref) => trace.push(["message", ref]),
+		// RunFunction("Clock", "UpdateClock") (Game.cpp:1444)
+		guiScriptEngine: {
+			runFunction: (module, fn) => {
+				if (module === "Clock" && fn === "UpdateClock")
+					trace.push(["clock", game.gameTime / game.time.hour_size]);
+			},
+		},
 		gameData: new GameData({
 			loadCreature(ref) {
 				trace.push(["load", ref]);
@@ -56,6 +60,8 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 					...header,
 				};
 	const map = new AreaMap("camp", null, {
+		// displaymsg->DisplayString(strref, GOLD, STRING_FLAGS::SOUND) (Map.cpp:2971,2996)
+		displaymsg: { displayStringRef: (ref) => trace.push(["message", ref]) },
 		areaEntities: { restHeader },
 		searchMap: { width: 48, height: 48, flags: new Uint8Array(48 * 48).fill(F.PASSABLE) },
 		rand(min, max) {
@@ -68,6 +74,8 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 	});
 	game.addMap(map);
 	game.getMap("camp", true);
+	// Game::ChangeSong → the current area's PlayAreaSong (Game.cpp:2251–2274)
+	map.playAreaSong = (_song, always, force) => trace.push(["song", always, force]);
 	const pc = new Actor();
 	pc.setBase(IE.IE_LEVEL, 2);
 	game.pcs.push(pc);

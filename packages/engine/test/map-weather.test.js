@@ -20,19 +20,37 @@ test("GetWeather: rain / snow / clear", () => {
 
 test("HasWeather: requires outdoor+weather area type", () => {
 	assert.equal(AreaMap.prototype.hasWeather.call({ AreaType: 0 }), false);
+	// the map services carry core->GetDictionary() as getDictionaryValue; unset → on
+	assert.equal(
+		AreaMap.prototype.hasWeather.call({
+			AreaType: AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR,
+			services: {},
+		}),
+		true,
+	);
 	const outdoor = AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR;
 	assert.equal(
 		AreaMap.prototype.hasWeather.call({
 			AreaType: outdoor,
-			services: { getDictionary: () => false },
+			services: { getDictionaryValue: (name, def) => (name === "Weather" ? 0 : def) },
 		}),
 		false,
 	);
 	assert.equal(
 		AreaMap.prototype.hasWeather.call({
 			AreaType: outdoor,
-			services: { getDictionary: () => true },
+			services: { getDictionaryValue: (name, def) => (name === "Weather" ? 1 : def) },
 		}),
 		true,
 	);
+});
+
+test("GetWeather: lightning needs a second roll under Lightning (Map.cpp:3300–3313)", () => {
+	const rolls = (...seq) => ({ roll: () => seq.shift() });
+	const area = { Rain: 40, Lightning: 10, Snow: 30 };
+	const weather = (services) => AreaMap.prototype.getWeather.call({ ...area, services });
+	assert.equal(weather(rolls(40, 11)), 1, "WB_RAIN");
+	assert.equal(weather(rolls(40, 10)), 0x41, "WB_RARELIGHTNING | WB_RAIN");
+	assert.equal(weather(rolls(41, 30)), 2, "WB_SNOW");
+	assert.equal(weather(rolls(41, 31)), 0, "WB_NORMAL");
 });

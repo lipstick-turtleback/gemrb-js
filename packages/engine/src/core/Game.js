@@ -13,20 +13,28 @@ import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
+import { SFXChannel } from "./Audio/AudioSettings.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
 import { GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
-import { getFirstSelectedPC as interfaceGetFirstSelectedPC, SlotTable } from "./Interface.js";
+import {
+	getAudioPlayback,
+	getConfig,
+	getFirstSelectedPC as interfaceGetFirstSelectedPC,
+	SlotTable,
+} from "./Interface.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log, logData } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
+import { P_FADE, P_GROW, Particles, SP_PATH, SP_SPAWN, SP_TYPE, SPARK_COLOR } from "./Particles.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
+import { Point } from "./Region.js";
 import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
@@ -50,6 +58,14 @@ const EF_CONTROL = 1; // Interface.h:154
 export const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 const WB_HASWEATHER = 0x200; // Game.h:97
+const WB_LIGHTNINGMASK = 0xc0; // Game.h:95
+const WB_INCREASESTORM = 0x100; // Game.h:96
+// defsounds.h:32–36
+const DS_RAIN = 20;
+const DS_SNOW = 21;
+const DS_LIGHTNING1 = 22;
+const DS_LIGHTNING2 = 23;
+const DS_LIGHTNING3 = 24;
 const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
@@ -104,6 +120,13 @@ export class Game extends Scriptable {
 		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
 		this.gameTime = 0;
 		this.weatherBits = 0; // Game.h:259
+		// Game.cpp:72–73: the screen-wide weather particle system
+		const config = getConfig();
+		this.weather = new Particles(200, {
+			game: this,
+			loadTable: (name) => services.gameData?.loadTable?.(name, true) ?? null,
+		});
+		this.weather.setRegion(0, 0, config?.Width ?? 640, config?.Height ?? 480);
 		this.realTime = 0;
 		this.controlStatus = 0;
 		this.expansion = 0;
@@ -415,13 +438,14 @@ export class Game extends Scriptable {
 			this.anotherArea = name;
 			return -1;
 		}
-		this.services.exitSpawn?.(map);
+		// this was not used in the originals and may be in the wrong place (Game.cpp:761–763)
+		map.INISpawn?.exitSpawn();
 		if (!forced && this.maps.length <= MAX_MAPS_LOADED) return 0;
 		if (this.masterArea(name) && !this.anotherArea) {
 			this.anotherArea = name;
 			if (!forced) return -1;
 		}
-		if (!map.canFree(this) || this.services.canFreeMap?.(map) === false) return 1;
+		if (!map.canFree(this)) return 1;
 		const protagonist = this.pcs[0];
 		for (const npc of this.npcs) {
 			if (
@@ -430,22 +454,17 @@ export class Game extends Scriptable {
 				npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR &&
 				npc.getCurrentAction()?.actionID !== 108
 			)
-				// Game.cpp:788–792 (the host may override the warp)
-				(this.services.positionFamiliar ?? ((n, p) => n.setPosition(p, true)))(
-					npc,
-					protagonist.Pos,
-				);
+				// Game.cpp:788–792
+				npc.setPosition(protagonist.Pos, true);
 		}
 		if (this.svc().hasFeature(GFFlags.PST_STATE_FLAGS)) map.processActions();
-		map.purgeArea(false); // Map.cpp:2025–2082 (the area service may extend it)
-		this.services.purgeArea?.(map);
+		map.purgeArea(false); // Map.cpp:2025–2082
 		// Game.cpp:803–811: unselect non-party actors (e.g. summons) before they get axed
 		for (let i = 0; i < this.selected.length; ) {
 			const sel = this.selected[i];
 			if (!sel.InParty && resref(sel.AreaName) === resref(name)) this.selected.splice(i, 1);
 			else i++;
 		}
-		this.services.unselectAreaActors?.(map);
 		this.services.swapOutArea?.(map);
 		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
@@ -479,7 +498,7 @@ export class Game extends Scriptable {
 		const noSave = (actor) => Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_NOSAVE);
 		if (this.protagonistMode === ProtagonistMode.No) {
 			if (noSave(pc) && this.svc().hasFeature(GFFlags.PST_STATE_FLAGS))
-				this.services.respawnNameless?.(this.getCurrentArea());
+				this.getCurrentArea()?.INISpawn?.respawnNameless(); // Game.cpp:1553–1555
 			return false;
 		}
 		if (this.protagonistMode === ProtagonistMode.Yes)
@@ -490,7 +509,8 @@ export class Game extends Scriptable {
 	/** ShouldChangeSong (Game.cpp:1576–1596). The silence counter belongs to this Game. */
 	shouldChangeSong(combatChange) {
 		if (combatChange) return true;
-		if (this.services.isMusicPlaying?.()) return false;
+		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1581)
+		if (this.services.getMusicMgr?.()?.isPlaying()) return false;
 		if (++this.silentTicks < this.time.round_size) return false;
 		this.silentTicks = 0;
 		return true;
@@ -550,7 +570,7 @@ export class Game extends Scriptable {
 				this.lastPartyAttack?.target ?? "?",
 			);
 		if (this.shouldChangeSong(this.partyAttack || combatEnded))
-			this.services.changeSong?.(false, this.partyAttack);
+			this.changeSong(false, this.partyAttack); // Game.cpp:1627–1629
 
 		if (this.stateOverrideTime) this.stateOverrideTime--;
 		if (this.banterBlockTime) this.banterBlockTime--;
@@ -570,12 +590,23 @@ export class Game extends Scriptable {
 
 		if (this.everyoneDead()) {
 			this.setProtagonistMode(ProtagonistMode.No);
-			this.services.openDeathWindow?.();
+			// Game.cpp:1658–1664
+			this.#runGUIFunction("GUIWORLD", "DeathWindow");
 			this.services.toggleViewsEnabled?.(false, "NOT_DLG");
 		} else if (this.partyOverflow()) {
 			this.setPartySize(0);
-			this.services.openPartyReformWindow?.();
+			this.#runGUIFunction("PartyReform", "OpenReformPartyWindow"); // Game.cpp:1666–1670
 		}
+	}
+
+	/** core->GetGUIScriptEngine()->RunFunction(module, fn) — a missing engine is logged. */
+	#runGUIFunction(module, fn) {
+		const engine = this.services.guiScriptEngine;
+		if (!engine) {
+			Log(LogLevel.ERROR, "Game", "RunFunction({}, {}): no GUI script engine", module, fn);
+			return null;
+		}
+		return engine.runFunction(module, fn);
 	}
 
 	/** SetTimedEvent / SetProtagonistMode / SetPartySize (Game.cpp:1673–1690). */
@@ -850,15 +881,15 @@ export class Game extends Scriptable {
 		// Rest-until-healed suppresses clock transitions during the extra passes.
 		if (before !== after && !healOnly) {
 			this.weatherBits &= ~WB_HASWEATHER;
-			this.services.updateClock?.();
+			this.#runGUIFunction("Clock", "UpdateClock"); // update clock display (Game.cpp:1444)
 			for (const actor of map?.actors ?? []) {
 				actor.inventory?.checkExpiry(after);
 			}
-			if (this.isDay(before) !== this.isDay(after)) this.services.changeSong?.(false, true);
+			if (this.isDay(before) !== this.isDay(after)) this.changeSong(false, true); // Game.cpp:1452–1454
 		}
 		if (ticks >= hourSize) {
 			for (const pc of this.pcs) {
-				pc.services.resetCommentTime?.(pc);
+				pc.resetCommentTime();
 				const conRate = pc.getConHealAmount(this);
 				if (pc.fxqueue?.hasEffect(regeneration)) pc.heal(0);
 				else if (conRate) pc.heal(Math.trunc(ticks / conRate));
@@ -1214,17 +1245,54 @@ export class Game extends Scriptable {
 
 	/** ResetPartyCommentTimes (Game.cpp:2456–2461). */
 	resetPartyCommentTimes() {
-		for (const pc of this.pcs) pc.services.resetCommentTime?.(pc);
+		for (const pc of this.pcs) pc.resetCommentTime(); // Game.cpp:2456–2461
 	}
 
-	/** StartRainOrSnow (Game.cpp:2311–2358) — the conditional guard + weather
-	 * bits; the lightning/snow audio and particle setup ride a host seam. */
+	/** StartRainOrSnow (Game.cpp:2311–2358) — sets the weather type: the lightning,
+	 * snow and rain sounds and the weather particles' type, phase and colour. */
 	startRainOrSnow(conditional, w) {
 		if (conditional && w & (WB_RAIN | WB_SNOW)) {
 			if (this.weatherBits & (WB_RAIN | WB_SNOW)) return;
 		}
+		const playback = getAudioPlayback();
+		const play = (ds) => {
+			if (playback) playback.playDefaultSound(ds, SFXChannel.MAIN_AMBIENT);
+			else Log(LogLevel.DEBUG, "Game", "StartRainOrSnow: no audio playback for sound {}", ds);
+		};
+		// whatever was responsible for calling this, we now have some set weather
 		this.weatherBits = w | WB_HASWEATHER;
-		this.services.startWeather?.(w, this);
+		if (w & WB_LIGHTNINGMASK) {
+			if (this.weatherBits & WB_INCREASESTORM) {
+				// already raining
+				play(this.gameTime & 1 ? DS_LIGHTNING1 : DS_LIGHTNING2);
+			} else {
+				// start raining (far)
+				play(DS_LIGHTNING3);
+			}
+		}
+		if (w & WB_SNOW) {
+			play(DS_SNOW);
+			this.weather.setType(SP_TYPE.POINT, SP_PATH.FLIT, SP_SPAWN.SOME);
+			this.weather.setPhase(P_GROW);
+			this.weather.setColorIndex(SPARK_COLOR.WHITE);
+			return;
+		}
+		if (w & WB_RAIN) {
+			play(DS_RAIN);
+			this.weather.setType(SP_TYPE.LINE, SP_PATH.RAIN, SP_SPAWN.SOME);
+			this.weather.setPhase(P_GROW);
+			// colors re-d from iwd2; during lightning it's pure white
+			let rainColor = new Color(110, 110, 110, 0xff); // default and day, 7-20
+			const hour = this.time.getHour(this.gameTime);
+			if (hour === 6 || hour === 21) {
+				rainColor = new Color(90, 90, 100, 0xff); // same for dusk and dawn
+			} else if (hour < 6 || hour > 21) {
+				rainColor = new Color(70, 70, 90, 0xff);
+			}
+			this.weather.setColor(rainColor);
+			return;
+		}
+		this.weather.setPhase(P_FADE);
 	}
 
 	/** AddJournalEntry (Game.cpp:1783–1820) — delegates to the Journal. */
@@ -1523,26 +1591,23 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** DrawWeather (Game.cpp:2278–2308) — mechanical port, unverified. */
+	/** DrawWeather (Game.cpp:2278–2308) — redraws the weather; when `update` is
+	 * false (game paused) the particles don't change. Verified. */
 	drawWeather(viewport, update) {
 		if (!this.weather) return;
 		const area = this.getCurrentArea();
-		if (!area?.hasWeather?.()) return;
-		this.weather.setRegion?.(0, 0, viewport.w, viewport.h);
+		if (!area?.hasWeather()) return;
+		this.weather.setRegion(0, 0, viewport.w, viewport.h);
 		// weather just needs to occur on screen, no real coordinates
-		this.weather.draw?.({ x: 0, y: 0 });
+		this.weather.draw(new Point());
 		if (!update) return;
 		if (!(this.weatherBits & (WB_RAIN | WB_SNOW))) {
-			if (this.weather.getPhase?.() === 0 /* P_GROW */) {
-				this.weather.setPhase?.(1 /* P_FADE */);
-			}
+			if (this.weather.getPhase() === P_GROW) this.weather.setPhase(P_FADE);
 		}
-		const drawn = this.weather.update?.();
-		if (drawn) {
-			this.weatherBits &= ~0x100; // WB_INCREASESTORM
-		}
-		if (this.weatherBits & 0x200 /* WB_HASWEATHER */) return;
-		this.startRainOrSnow(true, area.getWeather?.());
+		const drawn = this.weather.update();
+		if (drawn) this.weatherBits &= ~WB_INCREASESTORM;
+		if (this.weatherBits & WB_HASWEATHER) return;
+		this.startRainOrSnow(true, area.getWeather());
 	}
 
 	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot. */

@@ -61,6 +61,23 @@ test("bootEngine supports loose data without chitin.key", async () => {
 	);
 });
 
+test("the boot wires Game's core-> seams: GUI script engine, music, views, progress", async () => {
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const svc = eng.game.services;
+	// Game.cpp:1444,1661,1668 — core->GetGUIScriptEngine()->RunFunction
+	assert.equal(typeof svc.guiScriptEngine?.runFunction, "function");
+	// Game.cpp:1581 — core->GetMusicMgr()->IsPlaying()
+	// (null until a music plugin is attached; ShouldChangeSong reads it with ?.)
+	assert.equal(typeof svc.getMusicMgr, "function");
+	assert.equal(typeof svc.toggleViewsEnabled, "function"); // Game.cpp:1662
+	assert.equal(typeof svc.playMovie, "function"); // Game.cpp:1512
+	assert.equal(typeof svc.loadProgress, "function"); // Game.cpp:862
+});
+
 test("GUI dispatch resolves upstream callback names to the ported exports", () => {
 	const calls = [];
 	const update = resolveGUIScriptFunction("GUICommonWindows", "UpdateAnimation");

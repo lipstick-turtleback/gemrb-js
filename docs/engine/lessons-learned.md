@@ -42,6 +42,15 @@ _Prevention:_
 - Seam wrappers default to the **upstream** value, never to `undefined`.
 - Unit tests assert the whole argument tuple arriving at the platform adapter
   (`gui-view.test.js` background blit, `gui-item-description.test.js` pack arg).
+- Mode arguments (`BitOp`, flags) are never optional. A call such as
+  `setInternalFlag(flag)` with the mode missing made `setBits` return `null` and
+  wiped the whole flag word (r1271). Grep single-argument calls to mode-taking
+  setters, and make the setter refuse an unknown mode loudly.
+- A seam name must match the object the boot actually builds. A
+  `services.getDictionary?.()` lookup on map services that only carry
+  `getDictionaryValue` falls through to the default forever (Weather option,
+  r1270). Before you rely on an optional seam, grep the boot's services literal
+  for it.
 
 ### 2. Platform adapters treat `undefined` as "skip"
 
