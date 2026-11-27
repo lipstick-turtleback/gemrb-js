@@ -3261,6 +3261,8 @@ export function handleFlags({
 		quitFlag &= ~QuitFlags.ENTERGAME; // :855
 		if (game) {
 			setEventFlag(EventFlags.EXPANSION); // :857
+			if (!enterGame)
+				Log(LogLevel.ERROR, "Core", "HandleFlags: QF_ENTERGAME has no EnterGame seam");
 			enterGame?.(); // :858–884 — Console OnLoad, FadeColor, ConsolidateParty,
 			// StartGameControl, Game:EnterGame, ChangeMap(protagonist), gamewin reattach
 		} else {

@@ -4,6 +4,7 @@
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
+import { slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE } from "./GameCheck.js";
 import { getClassRowName, getKitIndex, isMultiClassed } from "./GUICommon.js";
@@ -49,4 +50,10 @@ export function openCharGenSpellsWindow(pc, svc) {
 		level = pc.getStat(IE.IE_LEVEL2);
 	}
 	return openSpellsWindow(pc, ref, level, level, kit, svc, { chargen: true });
+}
+
+/** OnLoad (GUICG7.py:16) by script name: the Slot actor from the shared services. */
+export function onLoad(svc) {
+	const pc = slotActor(svc, "GUICG7");
+	return pc ? openCharGenSpellsWindow(pc, svc) : null;
 }

@@ -293,7 +293,7 @@ export class TextArea extends Control {
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
 		this.scrollview.vscroll?.setTextarea(this);
 		this.scrollview.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
-		this.addSubview(this.scrollview);
+		super.addSubviewInFrontOfView(this.scrollview); // TextArea.cpp:227 — the base attach, not the override
 		this.margins = { top: 0, right: 0, bottom: 0, left: 0 };
 		// TextArea.cpp:227–231 — the ctor body is ClearSelectOptions + ClearText.
 		this.clearText();

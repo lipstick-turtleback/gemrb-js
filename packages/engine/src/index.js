@@ -1016,8 +1016,15 @@ export {
 	setActionLevel,
 	updateActionsWindow,
 } from "./GUIScripts/ActionsWindow.js";
+export { onLoad as charGenOnLoad } from "./GUIScripts/CharGen.js";
 export { openCharGenSkillsOverview } from "./GUIScripts/CharGen6.js";
-export { positionCharGenWin } from "./GUIScripts/CharGenCommon.js";
+export {
+	backPress as charGenBackPress,
+	cancelPress as charGenCancelPress,
+	displayOverview as charGenDisplayOverview,
+	nextPress as charGenNextPress,
+	positionCharGenWin,
+} from "./GUIScripts/CharGenCommon.js";
 export {
 	getCommonTables,
 	loadCommonTables,
@@ -1309,7 +1316,14 @@ export {
 	parseGamNpcRoster,
 	serializeGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
-export { setAnimation, setBAM, setItemIcon, setSpellIcon } from "./plugins/GUIScript/GUIScript.js";
+export {
+	createPlayer,
+	setAnimation,
+	setBAM,
+	setCreatureStat,
+	setItemIcon,
+	setSpellIcon,
+} from "./plugins/GUIScript/GUIScript.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export {

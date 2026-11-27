@@ -28,7 +28,16 @@ Biography. Step six opens `GUICG15` while retaining the overview underneath.
 Back closes the overview before scheduling the preceding step.
 `GUIScripts/bg2/CharGenCommon.py:27–120,236–276,307–345`.
 
-**grb-js.** The web host generates a default human-shaped protagonist
+**grb-js.** `CharGenCommon.js` ports the whole overview hub
+(`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
+Biography handlers), and `CharGen.js`/`CharGen2–9.js` port the step entries.
+`CharGen.onLoad` creates the `charbase` actor through the ported
+`GemRB.CreatePlayer`. Authored classic and EE tests drive `GUICG:0` through
+every step. The host has no `SetNextScript` dispatcher for these scripts yet.
+The gender, class, alignment, abilities, name, appearance and import windows,
+and `CharGenEnd`, are still unported.
+
+Until that lands, the web host generates a default human-shaped protagonist
 instead of exposing the creation screens. It picks fighter, thief, or mage,
 a human body, palette colors, and a name from a preset list. There is no
 player-selected race, kit, alignment, or character-import workflow here.

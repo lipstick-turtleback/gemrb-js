@@ -28,7 +28,7 @@ import {
 } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { View, ViewFlags } from "./View.js";
-import { ModalShadow, Window, WindowFlags } from "./Window.js";
+import { ModalShadow, Window, WindowFlags, WindowPosition } from "./Window.js";
 
 /** View::~View (View.cpp:35–47) — destroying a view clears its scripting refs,
  * detaches it and recursively deletes its subviews, each clearing its own refs.
@@ -135,8 +135,9 @@ export class WindowManager {
 
 	/** LoadWindow (WindowManager.cpp:87–100) — switch the pack, then reuse the
 	 * already-aliased window (GetWindow) or instantiate it from the pack, anchor
-	 * it at the requested screen position and focus it. */
-	loadWindow(windowId, ref, pos) {
+	 * it at the requested screen position and focus it. A missing position is
+	 * GemRB.LoadWindow's default, Window::PosCentered (GUIScript.cpp:523). */
+	loadWindow(windowId, ref, pos = WindowPosition.Centered) {
 		const loaded = this.guifact?.loadWindowPack?.(ref) ?? false;
 		if (!loaded) {
 			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window pack {} is unavailable", windowId, ref);

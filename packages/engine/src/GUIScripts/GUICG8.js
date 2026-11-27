@@ -15,7 +15,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 
 /** OnLoad (GUICG8.py:18–59) — populate the authored race choices and wire navigation. */
@@ -110,10 +110,16 @@ export function openRaceWindow(pc, services) {
 		}
 		const raceId = races.queryFieldSigned(race, "ID");
 		window.close();
-		pc.setBase(IE.IE_RACE, raceId);
+		setPlayerStat(services, pc, IE.IE_RACE, raceId); // SetPlayerStat (GUICG8.py:81)
 		setNextScript("CharGen3");
 	});
 	textArea.setText(getString(17237));
 	window.focus();
 	return { window, selection: { raceCount, buttons } };
+}
+
+/** OnLoad (GUICG8.py:18) by script name: the Slot actor from the shared services. */
+export function onLoad(svc) {
+	const pc = slotActor(svc, "GUICG8");
+	return pc ? openRaceWindow(pc, svc) : null;
 }

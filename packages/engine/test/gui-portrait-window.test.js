@@ -5,7 +5,7 @@ import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Region } from "../src/core/Region.js";
-import { openPortraitWindow } from "../src/GUIScripts/GUIPortraitCommon.js";
+import { findPortraitRow, openPortraitWindow } from "../src/GUIScripts/GUIPortraitCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUIPortraitCommon.py:46–286)", () => {
@@ -20,8 +20,8 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 	const pc = {
 		InParty: 1,
 		// resrefs are lowercase; the large suffix "M" lands as "m" (:26–28, :144–148)
-		LargePortrait: "p1mm",
-		SmallPortrait: "p1mS",
+		LargePortrait: "p1qm",
+		SmallPortrait: "p1qs",
 		copyPortrait: () => null,
 		getStat: (stat) => (stat === IE.IE_SEX ? 0 : 0),
 		setPortrait: (ref, which) => applied.push(["portrait", which, ref]),
@@ -31,7 +31,7 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 	};
 	const table = {
 		getRowCount: () => 3,
-		getRowName: (i) => ["p0", "p1m", "p2"][i],
+		getRowName: (i) => ["p0", "p1q", "p2"][i],
 		queryFieldSigned: (row) => (row === 1 ? 1 : 0),
 	};
 	const pictures = [];
@@ -39,11 +39,7 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 		getPC: () => pc,
 		getString: (ref) => `[${ref}]`,
 		loadWindow: () => win,
-		isBG2OrEE: true,
-		usesBG2GUI: true,
-		isAnyEE: true,
-		isBG1: false,
-		isIWD1: false,
+		gameType: "bg2ee",
 		gs: {
 			gameData: {
 				loadTable: () => table,
@@ -58,8 +54,10 @@ test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUI
 	};
 	openPortraitWindow(svc);
 
-	// current portrait p1mL strips to p1m → row 1; preview draws row name + "L" (:420–425)
-	assert.equal(pictures[0], "p1mL");
+	// Python rstrip("[ms]") strips the whole trailing run: p1qm → p1q → row 1;
+	// the preview draws row name + "L" (:144–154, :420–425)
+	assert.equal(pictures[0], "p1qL");
+	assert.equal(findPortraitRow(table, "p1mm", svc), 0, "p1mm strips to p1, no row");
 	assert.equal(win.getControl(0).state, ButtonState.LOCKED);
 
 	// cycling skips rows of the other gender (:213–233)

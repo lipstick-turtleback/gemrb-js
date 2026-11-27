@@ -14,7 +14,7 @@ import { getWindow } from "../core/GUI/GUIScriptInterface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin } from "./CharGenCommon.js";
+import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE } from "./GameCheck.js";
 import { LUSKILLS_TYPE_CHARGEN, setupSkillsWindow } from "./LUSkillsSelection.js";
 
@@ -104,4 +104,10 @@ export function openSkillsWindow(pc, services) {
 	redrawSkills();
 	window.focus();
 	return { window, selection, redrawSkills };
+}
+
+/** OnLoad (GUICG6.py:18) by script name: the Slot actor from the shared services. */
+export function onLoad(svc) {
+	const pc = slotActor(svc, "GUICG6");
+	return pc ? openSkillsWindow(pc, svc) : null;
 }

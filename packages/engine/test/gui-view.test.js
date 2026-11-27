@@ -28,7 +28,9 @@ test("View: subviewAt returns topmost; coordinate conversion", () => {
 	const b = new View(new Region(0, 0, 50, 50));
 	root.addSubview(a);
 	root.addSubview(b);
-	assert.equal(root.subviewAt({ x: 10, y: 10 }), b, "topmost");
+	// no sibling → inserted at the back (View.cpp:398–404): a stays in front
+	assert.deepEqual(root.subViews, [b, a]);
+	assert.equal(root.subviewAt({ x: 10, y: 10 }), a, "topmost");
 	const ps = a.convertPointToSuper({ x: 5, y: 5 });
 	assert.equal(ps.x, 5);
 	assert.equal(ps.y, 5);
@@ -59,8 +61,8 @@ test("View: transparent sprite pixels let a hit reach the underlying view (View.
 	const root = new View(new Region(0, 0, 10, 10));
 	const back = new View(new Region(2, 3, 2, 1));
 	const front = new View(new Region(2, 3, 2, 1));
-	root.addSubview(back);
 	root.addSubview(front);
+	root.addSubview(back); // goes behind front (View.cpp:398–404)
 	const sprite = new Sprite2D(
 		new Region(0, 0, 2, 1),
 		Uint8Array.of(10, 20, 30, 0, 10, 20, 30, 128),

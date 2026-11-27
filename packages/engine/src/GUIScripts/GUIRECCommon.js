@@ -23,7 +23,13 @@ import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
 import { isBG1, isBG2OrEE, isPST } from "./GameCheck.js";
-import { getClassRowName, getKitRowName, isWarrior } from "./GUICommon.js";
+import {
+	addDefaultVoiceSet,
+	getClassRowName,
+	getKitRowName,
+	isWarrior,
+	overrideDefaultVoiceSet,
+} from "./GUICommon.js";
 import { openPortraitWindow } from "./GUIPortraitCommon.js";
 import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
@@ -243,29 +249,6 @@ let soundIndex = 0;
 function nextSound(sequence) {
 	soundIndex++;
 	if (soundIndex >= sequence.length) soundIndex = 0;
-}
-
-/** AddDefaultVoiceSet (GUICommon.py:792–799): BG1/BG2-EE prepend "default". */
-function addDefaultVoiceSet(voiceList, voices, svc) {
-	if (svc.isBG1 || svc.isBG2OrEE) {
-		voiceList.setSelectOptions(
-			["default", ...voices].map((text, i) => ({ value: i, text })),
-			false,
-		);
-		return true;
-	}
-	return false;
-}
-
-/** OverrideDefaultVoiceSet (GUICommon.py:801–810): a gendered stand-in for the
- * missing "defaulta" wav. */
-function overrideDefaultVoiceSet(svc, gender, charSound) {
-	let sound = charSound;
-	if (sound === "default" && !svc.hasResource?.("defaulta", SClassID.IE_WAV_CLASS_ID)) {
-		if (svc.isBG1) sound = ["", "mainm", "mainf"][gender] ?? "";
-		else if (svc.isBG2OrEE) sound = ["", "male005", "female4"][gender] ?? "";
-	}
-	return sound;
 }
 
 /** OpenSoundWindow (GUIRECCommon.py:120–156): GUIREC window 20, the voice list,

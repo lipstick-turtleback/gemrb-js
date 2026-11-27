@@ -3,6 +3,7 @@
 // window scripts use (the shared scrollbar template, ReplaceSubview/CreateSubview
 // and the CreateView control factory of GUIScript.cpp:1984–2116).
 
+import { Button } from "../core/GUI/Button.js";
 import { Console } from "../core/GUI/Console.js";
 import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { Label } from "../core/GUI/Label.js";
@@ -14,6 +15,7 @@ import { WorldMapControl } from "../core/GUI/WorldMapControl.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
+import { isBG1, isBG2OrEE } from "./GameCheck.js";
 
 /** GUIClasses.py:83–91 IE_GUI_* view types SelectView accepts. */
 export const ViewType = Object.freeze({
@@ -54,9 +56,28 @@ export function createScrollbarTemplate(getAnimationFactory) {
 export function createView(id, type, frame, services = {}, args = {}) {
 	let view = null;
 	switch (type) {
+		case ViewType.BUTTON:
+			view = new Button(frame); // GUIScript.cpp:2085–2086
+			// Button ctor: SetFont(core->GetButtonFont()) (Button.cpp:24).
+			view.font = services.getButtonFont?.() ?? null;
+			if (!view.font) Log(LogLevel.WARNING, "GUIClasses", "CreateView: no button font for {}", id);
+			break;
 		case ViewType.TEXTAREA:
 			view = new TextArea(frame, args.font ?? null);
 			break;
+		case ViewType.SCROLLBAR: {
+			// GUIScript.cpp:2021–2044 — six frames of the named BAM, by index list.
+			const af = services.getAnimationFactory?.(args.bam) ?? null;
+			if (!af) {
+				Log(LogLevel.ERROR, "GUIClasses", "CreateView: {} BAM not found!", args.bam);
+				return null;
+			}
+			view = new ScrollBar(
+				frame,
+				(args.frames ?? []).map((index) => af.getFrame(index)),
+			);
+			break;
+		}
 		case ViewType.MAP: {
 			// GUIScript.cpp:2053 — the note-flag BAM is always FLAG1.
 			const flags = services.getAnimationFactory?.("FLAG1") ?? null;
@@ -98,6 +119,72 @@ export function createView(id, type, frame, services = {}, args = {}) {
 	}
 	view.controlId = id;
 	return view;
+}
+
+/**
+ * GView.CreateSubview (GUIClasses.py:154–158) — CreateView, then AddSubview, which
+ * moves the scripting reference into the window's group.
+ */
+export function createSubview(window, newId, type, frame, services = {}, args = {}) {
+	const view = createView(newId, type, frame, services, args);
+	window.addSubview(view);
+	registerScriptableControl(view, newId);
+	return view;
+}
+
+/** GWindow.DeleteControl (GUIClasses.py:197–200) → RemoveView(view, True)
+ * (GUIScript.cpp:1926–1949): the view dies, so its scripting refs clear
+ * (View::~View, View.cpp:35–37) and it leaves its superview. */
+export function deleteControl(window, id, caller = "GUIClasses") {
+	const view = typeof id === "number" ? window.getControl(id) : id;
+	if (!view) {
+		// Upstream would pass None into RemoveView and trip its own assert.
+		Log(LogLevel.WARNING, caller, "DeleteControl: window has no control {}", id);
+		return;
+	}
+	view.clearScriptingRefs?.();
+	view.removeFromSuperview();
+}
+
+/** GUIClasses.py:15–25 DefaultScrollbars. */
+const DefaultScrollbars = Object.freeze({
+	bg1: "GUIWSBR",
+	bg2: "GUISCRCW",
+	bgee: "GUISCRCW",
+	bg2ee: "GUISCRCW",
+	iwd: "GUISBR",
+	how: "GUISBR",
+	iwd2: "GBTNSCRL",
+	pst: "CGSCRL1",
+	demo: "scrlbar1",
+});
+
+/** CreateScrollbarARGs (GUIClasses.py:26–39) — the BAM and its frame order. */
+export function createScrollbarArgs(svc, bam = null) {
+	let frames = [0, 1, 2, 3, 4, 5];
+	if (isBG2OrEE(svc)) frames = [0, 1, 2, 3, 5, 4];
+	else if (isBG1(svc)) frames = [0, 1, 2, 3, 6, 7];
+	return { bam: bam || (DefaultScrollbars[svc?.gameType] ?? "scrlbar1"), frames };
+}
+
+/** GView.CreateScrollBar (GUIClasses.py:179–181) — `(id, frame, bam)`. */
+export function createScrollBar(window, control, frame, bam, svc) {
+	const view = createView(
+		control,
+		ViewType.SCROLLBAR,
+		new Region(frame.x, frame.y, frame.w, frame.h),
+		svc,
+		createScrollbarArgs(svc, bam),
+	);
+	if (!view) return null;
+	window.addSubview(view);
+	registerScriptableControl(view, control);
+	return view;
+}
+
+/** GView.CreateButton (GUIClasses.py:175–177) — `(id, x, y, w, h)`. */
+export function createButton(window, control, x, y, w, h, services = {}) {
+	return createSubview(window, control, ViewType.BUTTON, new Region(x, y, w, h), services);
 }
 
 /**

@@ -9,7 +9,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin } from "./CharGenCommon.js";
+import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { getClassRowName } from "./GUICommon.js";
 
@@ -83,7 +83,7 @@ export function openRacialEnemyWindow(pc, svc) {
 	back.setAction(ControlAction.Click, () => {
 		// BackPress (GUICG15.py:94–99).
 		window.close();
-		pc.setBase(IE.IE_HATEDRACE, 0);
+		setPlayerStat(svc, pc, IE.IE_HATEDRACE, 0); // SetPlayerStat (GUICG15.py:97)
 		svc.setNextScript("CharGen6");
 	});
 	done.setText(svc.getString(11973));
@@ -92,7 +92,7 @@ export function openRacialEnemyWindow(pc, svc) {
 	done.setAction(ControlAction.Click, () => {
 		// NextPress (GUICG15.py:101–108).
 		window.close();
-		pc.setBase(IE.IE_HATEDRACE, vars.get("HatedRace"));
+		setPlayerStat(svc, pc, IE.IE_HATEDRACE, vars.get("HatedRace")); // SetPlayerStat (GUICG15.py:105)
 		svc.setNextScript("GUICG7");
 	});
 	description.setText(svc.getString(17256));
@@ -125,4 +125,10 @@ export function openRacialEnemyWindow(pc, svc) {
 		description.setText(svc.getString(races.queryFieldAsStrRef(row, 2)));
 		done.setState(ButtonState.UNPRESSED);
 	}
+}
+
+/** OnLoad (GUICG15.py:39) by script name: the Slot actor from the shared services. */
+export function onLoad(svc) {
+	const pc = slotActor(svc, "GUICG15");
+	return pc ? openRacialEnemyWindow(pc, svc) : null;
 }

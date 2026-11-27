@@ -3162,3 +3162,169 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   caller. The stock BG2:EE headless test exercises direct save, cancel
   back to Options, and confirmation when gameplay was running or
   explicitly paused before Options opened.
+
+## BG2 character creation overview hub (2026-11-27, r1251)
+
+- `CharGenCommon.py:27–231` is ported whole: `DisplayOverview` loads
+  `GUICG:0`, sets the step, locks the portrait button and draws the
+  `LargePortrait` token only when it or `NOPORTMD` exists as a BMP
+  (`:37–44`, `Button_SetPicture` fallback `GUIScript.cpp:3371–3401`), and
+  enables exactly one step button (`SetButtonStateFromStep :233–271`; the
+  BG2 demo locks Accept). The overview text appends one part per finished
+  step, including exceptional strength, thief skills from
+  `skills`/`thiefskl`/`thiefscl`, known arcane and divine spells, the racial
+  enemy and the BG2 proficiencies after the first eight BG1 rows.
+- Press handlers follow upstream exactly. BackPress closes the overview
+  before `CharGen<step-1>`. Start over keeps the window open and clears the
+  portrait tokens. Cancel at step 1 closes the window and frees the slot
+  through `CreatePlayer("", slot|0x8000)`. NextPress maps steps 1/2/6/7/8/9 to
+  `GUICG1/GUICG8/GUICG15/GUICG13/GUICG5/CharGenEnd` and steps 3–5 to
+  `GUICG<step-1>`.
+- `GetKnownSpellsDescription` (`Spellbook.py:93–103`) reverses the deduplicated
+  known list and then stable-sorts it by level. Both Python and JS sorts are
+  stable, so the order within a level is reversed page order.
+- `GemRB.CreatePlayer` (`GUIScript.cpp:5305–5345`) and `SetCreatureStat`
+  (`:223–256`) now live in the GUIScript plugin. The CharGen step scripts write
+  stats through `SetPlayerStat`'s default `pcf = 1` path (`SetBase` +
+  `CreateDerivedStats`), not raw base writes.
+- Fix: `CREImporter::GetActor(is_in_party)` sets `InParty` before scripts bind
+  (`CREImporter.cpp:813–816`). The JS importer ignored GameData's party slot,
+  so `LoadCreature(ref, slot)` joined at `size + 1`. It now carries the slot.
+- The slot actor lookup (`GetVar("Slot")` + `GetPlayerStat`) is a small port
+  seam in `CharGenCommon.js` (`slotActor`), not a separate file. The host's
+  `SetNextScript` dispatcher that runs these `OnLoad`s, and the remaining
+  `GUICG1/2/3/4/5/10/13/19/22/23/24` and `CharGenEnd` windows, are still
+  pending.
+
+## BG2 character creation gender, class, alignment and name (2026-11-27, r1252)
+
+- `GUICG1.py`, `GUICG3.py` and `GUICG5.py` are ported with their Back
+  and Done flows. Gender and alignment radios bind to the shared GUI
+  dictionary through `SetVarAssoc`. As upstream, binding a radio with the
+  `SET` op writes its value immediately (`Control.cpp:189–192`). GUICG1 loads
+  with `Gender = 2`, and GUICG2 opens on the last allowed class with Done
+  enabled and that class's description shown. The port keeps both quirks.
+  GUICG3 rewrites the selected index as the IDS value before Done stores it.
+  GUICG5 is modal (`MODAL_SHADOW_GRAY`) and stores `CHARNAME`.
+- `GUICG2.SetClass` (`:121–172`) uses `LUCommon.GetNextLevelFromExp`
+  (`LUCommon.py:250–260`), now ported in its home module. It applies Python 3
+  true division to the multiclass XP share. On EE, it shifts the stock class
+  buttons up by 10 pixels or creates the missing shaman slot through
+  `GView.CreateButton` (`GUIClasses.py:154–158,175–177`). It uses the
+  `CreateView` button case (`GUIScript.cpp:2085–2086`).
+- `core/CharGen.js` and `core/LevelUp.js` still have their own XP-to-level
+  helpers for the provisional protagonist. Per rule 13, remove those
+  stand-ins once the host runs the authored flow.
+- Data fix: GemRB mounts the whole `unhardcoded/<GameType>` directory, then
+  `unhardcoded/shared`, at the lowest priority (`Interface.cpp:393–402`).
+  The classic `bg2` vendor allowlist omitted tables that the original data
+  lacks: `clsrcreq`, `racethac`, `stylbonu`, `HPBARB`, `k_m_*` and others.
+  GUICG2 could not filter classes by race. `scripts/vendor-unhardcoded.mjs`
+  now vendors each game-type directory whole. The unit suites, EE suites and
+  demo suites are unchanged.
+- GUICG8 and GUICG15 now write race and racial-enemy stats through
+  `SetPlayerStat` (`SetBase` + `CreateDerivedStats`) instead of raw base
+  writes.
+
+## Chargen script dispatch, multiclass and kit windows (2026-11-27, r1253)
+
+- `Interface::HandleFlags` handles `QF_CHANGESCRIPT` by loading the next
+  script and running its `OnLoad` (`Interface.cpp:889–893`). Boot's
+  `pumpFlags` now passes a GUI ScriptEngine for that branch. `LoadScript`
+  resolves a ported module by name and logs a refusal for an unported one,
+  such as `GUICG24` or `GUIPortraitCommon` in chargen. `RunFunction` calls the
+  module function with `guiScriptSvc()`, the GemRB module facade.
+  `GetVar` returns `null` for an unset variable because scripts test `None`
+  (`CharGenCommon.py:90–94`). The older GUIWORLD view still uses numeric
+  values. Every chargen script now exposes `onLoad(svc)`; GUICG6/7/8/9/15
+  wrap their existing entries.
+- The host loop does not call `pumpFlags` yet, and no Start2 screen offers
+  New Game (`Start2.py:124–131`: PlayMode, `Slot = 1`, `LoadGame(None)`,
+  `SetNextScript("CharGen")`). Wiring the live browser path is the next step.
+- `Table_GetValue` (`GUIScript.cpp:630–672`) is ported as `tableGetValue`.
+  Scripts such as GUICG22 depend on Python's result typing: by default a
+  numeric cell becomes a number and other cells stay strings (`"*"`). `GTV_INT`
+  returns 0 for invalid values, and `GTV_REF` returns the TLK string. An
+  unknown row or column name reads the table default.
+- `CreateView` builds a scrollbar from six frames of a named BAM
+  (`GUIScript.cpp:2021–2044`). `CreateScrollbarARGs` and `CreateScrollBar` use
+  the per-game frame order and fallback BAM (`GUIClasses.py:15–39,179–181`).
+- GUICG10 creates the extra multiclass button and scrollbar beyond 10 and
+  11 rows. GUICG22 keeps its module-level `Init`/`KitSelected` redraw state.
+  `RaceAllowsKit` looks up the displayed kit name as a `clsrcreq` row and
+  falls back to the class row, as upstream does. Mages preselect the
+  generalist. NextPress stores `KITIDS` on EE and `UNUSABLE` on classic, or
+  the gnome's `magesch` value.
+
+## Chargen abilities and the live script dispatch (2026-11-27, r1254)
+
+- `GUICG4.py` is shared by BG1, BG2 and IWD1. The port runs the BG2
+  branches and logs refusals for the BG1/IWD1 continuations, whose chargen
+  modules are not ported (`:226–232,328–340`). CalcLimits reads the
+  `ABRACERQ` min/max pair, the `ABCLASRQ` minimum by kit row, and the
+  `ABRACEAD`/`ABCLSMOD` modifiers. It then clamps the result to `[1, 25]`.
+  RollPress rerolls the six scores while their total stays below 75 and the
+  maxima can reach 75. It also rolls the 1–100 exceptional strength for
+  `STREXTRA` classes. Ctrl+8 is the hidden all-18s button. Its global hotkey
+  is created through `CreateButton(2000, 0,0,0,0)`.
+- `IsBG2()` is classic-only (`GameCheck.py`). EE keeps its ability labels
+  and unlabeled buttons, while classic deletes labels `0x10000009+i` and
+  relabels buttons 30–35 (`GUICG4.py:202–209`).
+- `GWindow.DeleteControl` → `RemoveView(view, True)`
+  (`GUIClasses.py:197–200`, `GUIScript.cpp:1926–1949`) now lives once in
+  `GUIClasses.js`. GUIJRNL and GUIMG no longer keep private copies.
+- The browser host already ran `mainLoopFrame`'s `while (QuitFlag &&
+QuitFlag != QF_KILL) HandleFlags()` loop (`Interface.cpp:1040–1043`), but its
+  flag seams had no GUI ScriptEngine. Every `SetNextScript` therefore
+  disappeared silently in the live game. Now the loop runs ported scripts and
+  logs a refusal for any unported one.
+
+## Chargen finish: CharGenEnd and the LUCommon stat laws (2026-11-27, r1255)
+
+- `CharGenEnd.py:18–150` is ported. It sets reputation (`BGCommon.SetReputation`,
+  ×10 from `repstart`, and the party value for slot 1). Then it sets APR 2,
+  zero HP, saves, THAC0, lore and HP, class/kit abilities, and SoA `abstart`
+  Bhaal powers when `oldgame` is 1. It also sets `strtgold` gold, with
+  MONK→FIGHTER and SORCERER→MAGE fallbacks, BGEE's `stweapon` and EA 2.
+  CustomizeChar sets the name, `MC_EXPORTABLE` and portraits, and stores the
+  biography in `StrRefs[74]`. RunGame raises `QF_ENTERGAME` through
+  `GemRB.EnterGame` (`GUIScript.cpp:355–359`) and queues the
+  EquipWeapon/ChargeSpells timed event.
+- The LUCommon laws now live in `GUIScripts/LUCommon.js`, their upstream home:
+  `_SetupLevels`, `SetupSavingThrows`, `SetupThaco`, `SetupLore` and
+  `SetupHP`. `SetupSavingThrows` reads the base save at
+  `IE_SAVEVSDEATH + i`, where `i` is the preceding class loop's leaked index
+  (`LUCommon.py:232`). The port keeps that quirk. HP rolls follow the
+  `hpconbon` minimum roll at difficulty 3 or higher without "Maximum HP",
+  with Python `int(x + 0.5)` truncation.
+- `core/CharGen.js` still duplicates these laws for the provisional
+  protagonist. Remove it once the host enters the game through this path.
+  Not yet ported: `GemRB.SaveCharacter` (the `gembak` export), `GiveEquipment`,
+  and a host `EnterGame` seam. `HandleFlags` now logs when `QF_ENTERGAME`
+  has no seam instead of skipping it silently.
+
+## Live chargen host phase and GUI law fixes (2026-11-27, r1256)
+
+- The host runs authored character generation before any area loads when
+  `?chargen=1` is set (`apps/game/chargen-screen.js`). Boot's
+  `updatePregameLoop` is `Interface::Main` with no GameControl
+  (`Interface.cpp:1029–1083,1892–1912`). `newSingle` ports `Start2.NewSingle`,
+  and `QF_ENTERGAME` runs `runEnterGame` (`:858–884`), which hands the
+  protagonist to the host's map entry. The flow is checked live on BG2:EE from
+  gender through voice selection. Text entry in the name field still does not
+  receive text, so `CharGenEnd`'s game entry is checked headlessly only.
+- `GUIPortraitCommon` is ported for both modes. The GUIREC custom window
+  previously used the chargen control IDs (`:59–68`). `GUICG13`, `GUICG19`,
+  `ColorStatsFromPortrait` and `ColorStatsFromEETables` are ported. The voice
+  set helpers now live in `GUICommon`.
+- GUI fixes:
+  - `View.AddSubviewInFrontOfView` without a sibling now inserts at
+    `subViews.begin()` (`View.cpp:398–404`). The JS version appended at the
+    front, so authored scrollbar proxies swallowed clicks.
+  - TextArea attaches its scroll view through the base method (`TextArea.cpp:227`).
+  - `LoadWindow` defaults to `PosCentered` (`GUIScript.cpp:523`).
+  - The canvas adapter's `BlitVideoBuffer` adds the buffer origin
+    (`SDL20Video.cpp:446–447`). Modal windows had been drawn at (0,0).
+  - `CreateView` buttons receive the button font (`Button.cpp:24`).
+  - `PaperDoll.SaveStats` and boot `SetPlayerStat` write base stats with PCFs
+    (`GUIScript.cpp:223–256`). The previous code changed only Modified stats.

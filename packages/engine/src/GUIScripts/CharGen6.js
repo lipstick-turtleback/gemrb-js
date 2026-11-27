@@ -6,6 +6,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
+import { displayOverview, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { getClassRowName, isMultiClassed } from "./GUICommon.js";
 import { nullifyProfs } from "./LUProfsSelection.js";
@@ -75,4 +76,15 @@ export function openCharGenSkillsOverview(pc, svc) {
 		}
 	}
 	return svc.displayOverview(6);
+}
+
+/** The CharGen6 OnLoad entry with the Slot actor and DisplayOverview resolved
+ * from the shared chargen services (CharGen6.py:16–19, :97). */
+export function onLoad(svc) {
+	const pc = slotActor(svc, "CharGen6");
+	if (!pc) return null;
+	return openCharGenSkillsOverview(pc, {
+		...svc,
+		displayOverview: (step) => displayOverview(step, svc),
+	});
 }

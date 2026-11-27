@@ -62,14 +62,16 @@ test("PortraitPanePress toggles GS_PORTRAITPANE", () => {
 test("AddScrollbarProxy spans the column from the left control to the bar", () => {
 	const manager = new WindowManager();
 	const win = new Window(new Region(0, 0, 300, 200), manager);
-	const back = new Control(new Region(0, 0, 290, 190));
-	back.controlId = 99;
-	win.addSubview(back);
+	// AddSubview without a sibling inserts at the back (View.cpp:398–404), so
+	// adding in reverse reproduces a CHU stack with control 99 behind the rows.
+	const bar = new ScrollBar(new Region(240, 40, 16, 100));
+	win.addSubview(bar);
 	const firstRow = new Control(new Region(30, 40, 200, 20));
 	firstRow.controlId = 5;
 	win.addSubview(firstRow);
-	const bar = new ScrollBar(new Region(240, 40, 16, 100));
-	win.addSubview(bar);
+	const back = new Control(new Region(0, 0, 290, 190));
+	back.controlId = 99;
+	win.addSubview(back);
 
 	const proxy = addScrollbarProxy(win, bar, firstRow);
 	// CommonWindow.py:21–25 — frame = bar frame, w = bar.x − leftctl.x, x = leftctl.x.

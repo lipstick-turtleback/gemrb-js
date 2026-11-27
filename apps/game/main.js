@@ -135,6 +135,7 @@ import {
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { listAreaRefs } from "./area-list.js";
+import { runCharGenScreen } from "./chargen-screen.js";
 import { openHudCanvas } from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import {
@@ -551,11 +552,15 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	const saveSlot = params.get("save");
 	const debugMode = !saveSlot && params.get("debug") === "1";
+	// New campaigns run the authored character generation (bg2/CharGen*.py ports).
+	const useCharGen = !saveSlot && !debugMode && params.get("chargen") === "1";
 	const campaignLabel = saveSlot
 		? "Saved campaign"
 		: debugMode
 			? "Debug party"
-			: "New campaign · provisional fighter";
+			: useCharGen
+				? "New campaign"
+				: "New campaign · provisional fighter";
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
@@ -576,34 +581,57 @@ async function boot(gameFilesystem, label, source = {}) {
 		setStatus("loading campaign and persistent characters…");
 		await eng.loadCampaignTemplate();
 		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
+		if (useCharGen) {
+			// Start.py:15–31 picks SoA (oldgame 1) or ToB (0); without a Start screen
+			// a new campaign is SoA. Then Start2.NewSingle → CharGen … CharGenEnd →
+			// EnterGame (Interface.cpp:852–884), whose map entry continues below.
+			if (eng.guiScriptSvc().getVar("oldgame") === null) eng.guiScriptSvc().setVar("oldgame", 1);
+			setStatus("character generation…");
+			// The same fixed video frame and letterbox the game uses below (r1102).
+			const cgStage = document.getElementById("stage");
+			canvas.width = 1024;
+			canvas.height = 768;
+			canvas.style.imageRendering = "pixelated";
+			const cgScale = Math.min(cgStage.clientWidth / 1024, cgStage.clientHeight / 768);
+			canvas.style.width = `${Math.max(1, Math.floor(1024 * cgScale))}px`;
+			canvas.style.height = `${Math.max(1, Math.floor(768 * cgScale))}px`;
+			video.resize(canvas.width, canvas.height);
+			emptyEl.style.display = "none";
+			const hero = await runCharGenScreen(eng, canvas, video);
+			if (!hero) throw new Error("Character generation did not enter the game");
+			// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
+			areaName = hero.AreaName.toUpperCase();
+		}
 		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
-		const startingParty = [
-			eng.createPartyMember({
-				classId: 2,
-				level: 7,
-				animId: 0x6000,
-				name: "FIGHTER",
-				abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-			}),
-			...(debugMode
-				? [
-						eng.createPartyMember({
-							classId: 1,
-							level: 7,
-							animId: 0x6001,
-							name: "MAGE",
-							abilities: { int: 17, dex: 15, con: 12 },
-						}),
-						eng.createPartyMember({
-							classId: 3,
-							level: 7,
-							animId: 0x6003,
-							name: "CLERIC",
-							abilities: { wis: 17, str: 14, con: 14 },
-						}),
-					]
-				: []),
-		];
+		const startingParty = useCharGen
+			? []
+			: [
+					eng.createPartyMember({
+						classId: 2,
+						level: 7,
+						animId: 0x6000,
+						name: "FIGHTER",
+						abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+					}),
+					...(debugMode
+						? [
+								eng.createPartyMember({
+									classId: 1,
+									level: 7,
+									animId: 0x6001,
+									name: "MAGE",
+									abilities: { int: 17, dex: 15, con: 12 },
+								}),
+								eng.createPartyMember({
+									classId: 3,
+									level: 7,
+									animId: 0x6003,
+									name: "CLERIC",
+									abilities: { wis: 17, str: 14, con: 14 },
+								}),
+							]
+						: []),
+				];
 		for (const pc of startingParty) {
 			eng.game.joinParty(pc);
 			if (!debugMode)
@@ -611,7 +639,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
 		}
 		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
-		if (!debugMode) areaName = startingParty[0].AreaName.toUpperCase();
+		if (!debugMode && !useCharGen) areaName = startingParty[0].AreaName.toUpperCase();
 	}
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);

@@ -525,7 +525,9 @@ export function createCanvasVideo(canvas, opts = {}) {
 			withClip(t.ctx, () => {
 				t.ctx.globalAlpha = blitAlpha(flags, tint);
 				t.ctx.globalCompositeOperation = compositeOp(flags);
-				t.ctx.drawImage(buf.canvas, p.x, p.y);
+				// SDL20Video.cpp:446–447 — the buffer's own origin plus the offset.
+				const origin = buf.rect?.origin ?? { x: 0, y: 0 };
+				t.ctx.drawImage(buf.canvas, origin.x + p.x, origin.y + p.y);
 			});
 			t.version++;
 		},

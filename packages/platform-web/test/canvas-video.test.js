@@ -349,3 +349,20 @@ test("driver: a CreateLight sprite (Paletted8Bit, 1 byte a pixel) blits without 
 		globalThis.ImageData = lax;
 	}
 });
+
+test("driver: BlitVideoBuffer draws at the buffer's own origin plus the offset (SDL20Video.cpp:443–452)", () => {
+	const { video, log } = driver();
+	const buffer = video.createBuffer(new Region(131, 80, 20, 10), 0);
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	video.blitVideoBuffer(buffer, new Point(), F.BLENDED);
+	video.blitVideoBuffer(buffer, new Point(5, -3), F.BLENDED);
+	const draws = log.filter((entry) => entry[0] === "drawImage" && entry[1] === buffer.canvas.tag);
+	assert.deepEqual(
+		draws.map((entry) => entry.slice(-2)),
+		[
+			[131, 80],
+			[136, 77],
+		],
+	);
+});

@@ -21,11 +21,17 @@ const make = (w, h, screenW, screenH) => {
 	return { manager, win };
 };
 
-test("WindowPosition mirrors Window.h:38–44 and the WINDOW_* script constants", () => {
+test("WindowPosition mirrors Window.h:38–45 and the WINDOW_* script constants", () => {
 	assert.deepEqual(
 		{ ...WindowPosition },
-		{ Top: 1, Bottom: 2, Vmid: 3, Left: 4, Right: 8, Hmid: 12 },
+		{ Top: 1, Bottom: 2, Vmid: 3, Left: 4, Right: 8, Hmid: 12, Centered: 15 },
 	);
+});
+
+test("LoadWindow without a position centers the window (GUIScript.cpp:523)", () => {
+	const { win } = make(200, 100, 1024, 768);
+	win.setPosition(WindowPosition.Centered);
+	assert.deepEqual([win.frame.x, win.frame.y], [412, 334]);
 });
 
 test("LEFT|VCENTER anchors the frame top-left, then centers vertically (OptionsWin)", () => {

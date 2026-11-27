@@ -30,7 +30,7 @@ import { getGuiDictionary } from "../../core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../../core/GUI/Label.js";
 import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { ViewFlags } from "../../core/GUI/View.js";
-import { BitOp, GFFlags } from "../../core/globals.js";
+import { BitOp, GFFlags, validSignedNumber } from "../../core/globals.js";
 import {
 	canMoveItem,
 	dragItem as coreDragItem,
@@ -54,7 +54,7 @@ import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
-import { SCR } from "../../core/Scriptable/Scriptable.js";
+import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
 
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
@@ -62,6 +62,148 @@ import { DirectoryIterator } from "../../core/System/VFS.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
+
+/**
+ * GemRB_CreatePlayer (GUIScript.cpp:5305–5345). `playerSlot` is zero based; the
+ * 0x8000 bit overwrites the slot: the PC holding that party id leaves its area and
+ * the party first (GetPC / RemoveActor / DelPC). Without the bit an occupied slot
+ * is refused. A non-empty resref loads through GameData::LoadCreature; an empty one
+ * only frees the slot and returns 0. RuntimeErrors become logged -1 returns.
+ */
+export function createPlayer(
+	game,
+	gameData,
+	creResRef,
+	playerSlot,
+	importChar = 0,
+	versionOverride = 0,
+) {
+	if (!game || !gameData) {
+		Log(LogLevel.ERROR, "GUIScript", "CreatePlayer: no game or game data loaded");
+		return -1;
+	}
+	const slot = playerSlot & 0x7fff;
+	let result;
+	// overwriting original slot?
+	if (playerSlot & 0x8000) {
+		result = game.findPlayer(slot);
+		if (result >= 0) {
+			const map = game.getCurrentArea();
+			if (map) map.removeActor(game.getPC(result, false));
+			game.delPC(result, true);
+		}
+	} else {
+		result = game.findPlayer(playerSlot);
+		if (result >= 0) {
+			Log(LogLevel.ERROR, "GUIScript", "CreatePlayer: Slot is already filled! ({})", playerSlot);
+			return -1;
+		}
+	}
+	if (creResRef) {
+		result = gameData.loadCreature(creResRef, slot, Boolean(importChar), versionOverride);
+	} else {
+		// just destroyed the previous actor, not going to create one
+		result = 0;
+	}
+	if (result < 0) {
+		Log(LogLevel.ERROR, "GUIScript", "CreatePlayer: File not found! ({})", creResRef);
+		return -1;
+	}
+	return result;
+}
+
+/** GUIDefines.py GTV_* — Table.GetValue result types (-1 = number when valid, else string). */
+export const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
+
+/**
+ * GemRB_Table_GetValue (GUIScript.cpp:630–672). Rows and columns are names or
+ * indices; an unknown name reads the table default (:647). GTV_STR returns the
+ * cell text, GTV_REF the TLK string of its number, GTV_INT the number (0 when
+ * invalid), and the default type a number when the cell parses as one, else the
+ * text. GTV_STAT needs core->TranslateStat, which is not ported: logged, -1.
+ */
+export function tableGetValue(table, row, col, type = -1, getString = null) {
+	if (!table) {
+		Log(LogLevel.ERROR, "GUIScript", "Table_GetValue: no table");
+		return null;
+	}
+	const index = (key, isRow) => {
+		if (typeof key === "string") {
+			const i = isRow ? table.getRowIndex(key) : table.getColumnIndex(key);
+			return i >= 0 && i !== Number.MAX_SAFE_INTEGER ? i : -1;
+		}
+		return key;
+	};
+	const ret = String(table.queryField(index(row, true), index(col, false)));
+	switch (type) {
+		case GTV.STR:
+			return ret;
+		case GTV.STAT:
+			Log(LogLevel.ERROR, "GUIScript", "Table_GetValue: GTV_STAT needs TranslateStat ({})", ret);
+			return -1;
+		default: {
+			const { ok, val } = validSignedNumber(ret);
+			if (type === GTV.REF) return getString ? getString(val >>> 0) : "";
+			if (ok || type === GTV.INT) return val;
+			return ret; // else return string
+		}
+	}
+}
+
+// GUIScript.cpp:74–75 — the stat-id bit that addresses PCStats->ExtraSettings.
+export const EXTRASETTINGS = 0x1000;
+
+/**
+ * SetCreatureStat (GUIScript.cpp:223–256) — the GemRB.SetPlayerStat body:
+ * natural AC and base THAC0 go to their combat-info owners, EXTRASETTINGS ids
+ * write PCStats->ExtraSettings, PST's fighter level resets the voodoo visual
+ * range, and every other stat goes through SetBase (or SetBaseNoPCF without
+ * pcf) followed by CreateDerivedStats. Returns 1 on success, 0 on refusal.
+ */
+export function setCreatureStat(actor, statID, statValue, pcf = true, hasFeature = null) {
+	if (!actor) {
+		Log(LogLevel.ERROR, "GUIScript", "SetCreatureStat: no actor for stat {}", statID);
+		return 0;
+	}
+	// special AC handling
+	if (statID === IE.IE_ARMORCLASS) {
+		actor.AC.SetNatural(statValue);
+		return 1;
+	}
+	if (statID === IE.IE_TOHIT) {
+		actor.ToHit.SetBase(statValue);
+		return 1;
+	}
+	// this is a hack, if more PCStats fields are needed, improve it
+	if (statID & EXTRASETTINGS) {
+		const ps = actor.PCStats;
+		if (!ps) {
+			// Port addition (rule 12): upstream returns 0 silently.
+			Log(
+				LogLevel.WARNING,
+				"GUIScript",
+				"SetCreatureStat: {} has no PCStats",
+				actor.scriptName ?? "",
+			);
+			return 0;
+		}
+		ps.ExtraSettings[statID & 15] = statValue;
+		actor.applyExtraSettings();
+		return 1;
+	}
+	// handle pst's weird visual range
+	if (
+		statID === IE.IE_LEVELFIGHTER &&
+		hasFeature?.(GFFlags.PST_STATE_FLAGS) &&
+		actor.getStat(IE.IE_SPECIFIC) === 2
+	) {
+		Scriptable.VOODOO_VISUAL_RANGE = (14 + statValue) * 2;
+	}
+	if (pcf) actor.setBase(statID, statValue);
+	else actor.setBaseNoPCF(statID, statValue);
+	actor.createDerivedStats();
+	return 1;
+}
 
 /** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults. */
 export function applyNamedEffect(actor, name, param1, param2, resource = "") {

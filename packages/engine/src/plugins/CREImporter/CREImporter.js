@@ -108,9 +108,16 @@ function setupColor(stat, gameData) {
 	return grads[RAND(0, grads.length - 1)];
 }
 
-export function importCreature(parsed, services = {}, { deferItemExpiry = false } = {}) {
+export function importCreature(
+	parsed,
+	services = {},
+	{ deferItemExpiry = false, inParty = 0 } = {},
+) {
 	if (!parsed) return null;
 	const actor = new Actor(services);
+	// GetActor(is_in_party) (CREImporter.cpp:813–816): the party slot is set before
+	// the scripts bind (:277 reads it).
+	actor.InParty = inParty & 0xff;
 	const base = actor.BaseStats;
 
 	// Ability scores (CREImporter.cpp:994–1000)

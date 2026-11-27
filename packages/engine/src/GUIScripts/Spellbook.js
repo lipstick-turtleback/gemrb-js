@@ -35,6 +35,59 @@ import { isAnyEE, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, getKitIndex } from "./GUICommon.js";
 import { RES } from "./ieRestype.js";
 
+/**
+ * GetKnownSpells (Spellbook.py:75–91) — the deduplicated known spells of one book,
+ * levels 0–8 in page order. `svc.getSpell(resref)` stands in for GemRB.GetSpell
+ * (GUIScript.cpp:8352–8380); the engine Spell carries the same SpellName and
+ * SpellLevel fields the dictionary exposes. Unreadable spells are logged and
+ * skipped (rule 12 port addition; GetSpell raises upstream).
+ */
+export function getKnownSpells(pc, bookType, svc) {
+	const knownSpells = [];
+	const spellResRefs = [];
+	const book = pc?.spellbook;
+	if (!book) {
+		Log(LogLevel.ERROR, "Spellbook", "GetKnownSpells: actor has no spellbook");
+		return knownSpells;
+	}
+	for (let level = 0; level < 9; level++) {
+		const spellCount = book.getKnownSpellsCount(bookType, level);
+		for (let i = 0; i < spellCount; i++) {
+			const spell0 = book.getKnownSpell(bookType, level, i);
+			if (!spell0 || spellResRefs.includes(spell0.SpellResRef)) continue;
+			spellResRefs.push(spell0.SpellResRef);
+			const spell = svc?.getSpell?.(spell0.SpellResRef);
+			if (!spell) {
+				Log(LogLevel.WARNING, "Spellbook", "GetKnownSpells: {} is unavailable", spell0.SpellResRef);
+				continue;
+			}
+			knownSpells.push({
+				SpellResRef: spell0.SpellResRef,
+				SpellName: spell.SpellName,
+				SpellLevel: spell.SpellLevel,
+				BookType: bookType, // just another sorting key
+				MemoCount: 0,
+				SpellIndex: (1000 * 1) << bookType, // this gets assigned properly later
+			});
+		}
+	}
+	return knownSpells;
+}
+
+/**
+ * GetKnownSpellsDescription (Spellbook.py:93–103) — the chargen spell listing:
+ * reverse the known spells, then stable-sort them by SpellLevel (Python's
+ * list.sort is stable, as is Array.prototype.sort).
+ */
+export function getKnownSpellsDescription(pc, bookType, svc) {
+	let info = "";
+	const spells = getKnownSpells(pc, bookType, svc);
+	spells.reverse();
+	spells.sort((a, b) => a.SpellLevel - b.SpellLevel);
+	for (const spell of spells) info += `${svc.getString(spell.SpellName)}\n`;
+	return info;
+}
+
 /** IsSorcererBook (Spellbook.py:688–690) — CLSSKILL BOOKTYPE bit 1. */
 export function isSorcererBook(bookmode) {
 	return bookmode & 2;

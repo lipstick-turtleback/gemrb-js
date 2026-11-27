@@ -48,6 +48,7 @@ export const WindowPosition = Object.freeze({
 	Left: 4,
 	Right: 8,
 	Hmid: 12, // left + right = hmid
+	Centered: 15, // PosCentered = PosVmid | PosHmid (Window.h)
 });
 
 /** Window::Action (Window.h). */

@@ -79,6 +79,7 @@ import {
 	getMusicLoop,
 	getMusicMgr,
 	getMusicPlaylist,
+	getQuitFlag,
 	getResourceDirectory,
 	getScrollCursorSprite,
 	getTextFont,
@@ -126,6 +127,7 @@ import {
 	setCurrentStore as interfaceSetCurrentStore,
 	setCutSceneMode as interfaceSetCutSceneMode,
 	setCutSceneRunner as interfaceSetCutSceneRunner,
+	setNextScript as interfaceSetNextScript,
 	setPause as interfaceSetPause,
 	updateString as interfaceUpdateString,
 	updateWorldMap as interfaceUpdateWorldMap,
@@ -136,6 +138,7 @@ import {
 	mainLoopFrame,
 	mouseScrollSpeed,
 	PauseFlags,
+	QuitFlags,
 	quitGame,
 	readItemServices,
 	readMusicTable,
@@ -161,6 +164,7 @@ import {
 	setMusicLoop,
 	setMusicMgr,
 	setProjectileServer,
+	setQuitFlag,
 	setSaveGameIterator,
 	setScrollCursorBam,
 	setSpellCore,
@@ -213,6 +217,7 @@ import { ItemMgr } from "./core/ResourceMgr.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
 import { extToType } from "./core/Resources/resource-types.js";
 import {
+	Color,
 	ColorCyan,
 	ColorGreen,
 	ColorMagenta,
@@ -255,11 +260,36 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+import * as CharGenGui from "./GUIScripts/CharGen.js";
+import * as CharGen2Gui from "./GUIScripts/CharGen2.js";
+import * as CharGen3Gui from "./GUIScripts/CharGen3.js";
+import * as CharGen4Gui from "./GUIScripts/CharGen4.js";
+import * as CharGen5Gui from "./GUIScripts/CharGen5.js";
+import * as CharGen6Gui from "./GUIScripts/CharGen6.js";
+import * as CharGen7Gui from "./GUIScripts/CharGen7.js";
+import * as CharGen8Gui from "./GUIScripts/CharGen8.js";
+import * as CharGen9Gui from "./GUIScripts/CharGen9.js";
+import * as CharGenEndGui from "./GUIScripts/CharGenEnd.js";
 import { loadCommonTables } from "./GUIScripts/CommonTables.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
+import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
+import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
+import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
+import * as GUICG4Gui from "./GUIScripts/GUICG4.js";
+import * as GUICG5Gui from "./GUIScripts/GUICG5.js";
+import * as GUICG6Gui from "./GUIScripts/GUICG6.js";
+import * as GUICG7Gui from "./GUIScripts/GUICG7.js";
+import * as GUICG8Gui from "./GUIScripts/GUICG8.js";
+import * as GUICG9Gui from "./GUIScripts/GUICG9.js";
+import * as GUICG10Gui from "./GUIScripts/GUICG10.js";
+import * as GUICG13Gui from "./GUIScripts/GUICG13.js";
+import * as GUICG15Gui from "./GUIScripts/GUICG15.js";
+import * as GUICG19Gui from "./GUIScripts/GUICG19.js";
+import * as GUICG22Gui from "./GUIScripts/GUICG22.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
+import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
@@ -275,6 +305,33 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	// Interface.cpp:720/:725 EF_SELECTION/EF_UPDATEANIM callbacks (GUIScript.cpp
 	// RunFunction); functions take the GUI svc (boot's dialogGuiSvc extras).
 	GUICommonWindows: GUICommonWindowsGui,
+	// Character generation scripts, loaded by name from SetNextScript
+	// (Interface.cpp:889–893); each OnLoad takes the GemRB facade services.
+	CharGen: CharGenGui,
+	CharGen2: CharGen2Gui,
+	CharGen3: CharGen3Gui,
+	CharGen4: CharGen4Gui,
+	CharGen5: CharGen5Gui,
+	CharGen6: CharGen6Gui,
+	CharGen7: CharGen7Gui,
+	CharGen8: CharGen8Gui,
+	CharGen9: CharGen9Gui,
+	CharGenEnd: CharGenEndGui,
+	GUICG1: GUICG1Gui,
+	GUICG10: GUICG10Gui,
+	GUICG2: GUICG2Gui,
+	GUICG22: GUICG22Gui,
+	GUICG3: GUICG3Gui,
+	GUICG4: GUICG4Gui,
+	GUICG5: GUICG5Gui,
+	GUICG6: GUICG6Gui,
+	GUICG7: GUICG7Gui,
+	GUICG8: GUICG8Gui,
+	GUICG9: GUICG9Gui,
+	GUIPortraitCommon: GUIPortraitCommonGui,
+	GUICG15: GUICG15Gui,
+	GUICG19: GUICG19Gui,
+	GUICG13: GUICG13Gui,
 });
 
 /** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
@@ -317,6 +374,9 @@ import {
 	getJournalEntry,
 	getJournalSize,
 	getQuickWeapon,
+	createPlayer as guiCreatePlayer,
+	fillPlayerInfo as guiFillPlayerInfo,
+	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	pressQuickWeapon,
@@ -1114,9 +1174,11 @@ export function createGameDataServices(cache, opts = {}) {
 			const record = cache.peekEffect(ref);
 			return record ? importEffect(record, { hasFeature: opts.hasFeature }) : null;
 		},
-		loadCreature: (ref) => {
+		loadCreature: (ref, partySlot = 0) => {
 			const parsed = cache.peekCreature(ref);
-			return parsed ? importCreature(parsed, opts.actorServices ?? {}) : null;
+			return parsed
+				? importCreature(parsed, opts.actorServices ?? {}, { inParty: partySlot })
+				: null;
 		},
 		getScriptedAnimation: (effect, doublehint) =>
 			opts.actorServices?.getScriptedAnimation?.(effect, doublehint) ?? null,
@@ -2597,6 +2659,9 @@ export async function bootEngine({
 		// host owns (GUIINV/GUIREC/GUIMA/GUIOPT, MenuWindow rest/AI …) come back
 		// through this hook, which returns true when it handled the function.
 		runKeymapFunction: null,
+		// Interface.cpp:867–882 — StartGameControl, ChangeMap(protagonist) and the
+		// game window attach: the host's map entry, given the first selected PC.
+		enterGame: null,
 	};
 	// The host measures refresh after boot. Until GUIOPT supplies a live
 	// speed, derive Interface::Main's step from the current measurement.
@@ -3604,8 +3669,131 @@ export async function bootEngine({
 			gameData,
 			getVar: (name) => Number(dictionary.get(name) ?? 0),
 			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
-			setPlayerStat: (pc, stat, value) => pc?.setStat?.(stat, value),
+			// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185) → SetCreatureStat (:223–256).
+			setPlayerStat: (pc, stat, value, pcf = true) => guiSetCreatureStat(pc, stat, value, pcf, hf),
 		};
+	}
+
+	/**
+	 * The GemRB module facade the window scripts loaded by name call
+	 * (GUIScript.cpp bindings): GetVar keeps None (`null`) for unset variables,
+	 * unlike the numeric GUIWORLD view above, because scripts test it
+	 * (`GetVar("PlayMode") is not None`, CharGenCommon.py:90–94).
+	 */
+	/** GemRB.CreateString (GUIScript.cpp:5525–5534) → Interface::UpdateString (Interface.cpp:1344–1352). */
+	function guiCreateString(ref, text) {
+		return interfaceUpdateString(ref, text, {
+			getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
+			dictionary,
+			hasFeature: hf,
+			strings: tlkImporter,
+		});
+	}
+
+	function guiScriptSvc() {
+		return {
+			...dialogGuiSvc(),
+			getVar: (name) => dictionary.get(name) ?? null,
+			setVar: (name, value) => {
+				if (value === null || value === undefined) dictionary.delete(name);
+				else dictionary.set(name, value);
+			},
+			getToken: (name) => tokenDictionary.get(name) ?? null,
+			setToken: (name, value) => tokenDictionary.set(name, String(value)),
+			setNextScript: (name) => interfaceSetNextScript(name),
+			loadTable: (name) => gameData.loadTable(name, true),
+			getSpell: (ref) => gameData.getSpell(ref, true),
+			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
+			gs: guiHooks.windowServices?.gs ?? guiScript, // GUIScript-module seams
+			hasFeature: hf,
+			// SpriteFromPy for a resref (PythonConversions.cpp:94–107): an ImageMgr sprite.
+			getPicture: (ref) => cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
+			// GET_ACTOR_GLOBAL: party ids below 1000 resolve through Game::FindPC.
+			getPlayer: (slot) => game.findPC(slot),
+			createPlayer: (ref, slot, importChar = 0, version = 0) =>
+				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
+			// GemRB.ApplySpell (GUIScript.cpp:11301–11323): the target casts on itself by default.
+			applySpell: (pc, ref, caster = pc) => actorServices.applySpell(ref, pc, caster, 0),
+			// GemRB.DisplayString (GUIScript.cpp:12052–12067) without an actor.
+			displayString: (strref, color) =>
+				displaymsg.displayStringRef(strref, color, STRING_FLAGS.SOUND),
+			fillPlayerInfo: (pc, large, small, clear = 0) =>
+				guiFillPlayerInfo({ hasFeature: hf }, pc, large, small, clear),
+			createString: (ref, text) => guiCreateString(ref, text),
+			// GemRB.GameSetExpansion (GUIScript.cpp:3100–3112): only ever raises it.
+			gameSetExpansion: (value) => {
+				if (value >>> 0 <= game.expansion) return false;
+				game.setExpansion(value);
+				return true;
+			},
+			// GemRB.EnterGame (GUIScript.cpp:355–359): HandleFlags enters the game.
+			enterGame: () => setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME),
+			// GemRB.ExecuteString (GUIScript.cpp) → GameScript::ExecuteString.
+			executeString: (text, pc) => {
+				if (!script?.runtime?.executeString) {
+					Log(LogLevel.ERROR, "GUIScript", "ExecuteString: no script runtime for {}", text);
+					return;
+				}
+				script.runtime.executeString(pc, text);
+			},
+			// GemRB.ChargeSpells (GUIScript.cpp:11645–11656).
+			chargeSpells: (pc) => pc.spellbook.chargeAllSpells(),
+			// GemRB.SetTimedEvent (GUIScript.cpp:1569–1585) → Game::SetTimedEvent.
+			setTimedEvent: (fn, rounds) => game.setTimedEvent(fn, rounds),
+		};
+	}
+
+	/**
+	 * The GUI ScriptEngine Interface::HandleFlags drives (Interface.cpp:889–893):
+	 * LoadScript resolves a ported module by name, RunFunction calls its function
+	 * with the facade services. An unported script is a logged refusal (rule 12).
+	 */
+	const guiScriptEngine = {
+		loadScript(name) {
+			if (GUI_SCRIPT_MODULES[name]) return true;
+			Log(LogLevel.ERROR, "GUIScript", "LoadScript: script {} is not ported", name);
+			return false;
+		},
+		runFunction(moduleName, fnName, params = []) {
+			const fn = resolveGUIScriptFunction(moduleName, fnName);
+			if (!fn) {
+				Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
+				return null;
+			}
+			return fn(...(params.length ? params : [guiScriptSvc()]));
+		},
+	};
+
+	/**
+	 * The QF_ENTERGAME body of Interface::HandleFlags (Interface.cpp:858–884) after
+	 * CloseAllWindows: the Console script, the fade reset and ConsolidateParty run
+	 * here; StartGameControl, the area load that precedes ChangeMap(protagonist)
+	 * and the game window attach belong to the host (guiHooks.enterGame), which
+	 * prepares the uncached area asynchronously in the browser.
+	 */
+	function runEnterGame() {
+		Log(LogLevel.MESSAGE, "Core", "Setting up the Console..."); // :859
+		guiScriptEngine.runFunction("Console", "OnLoad"); // :860
+		const wm = guiHooks.windowManager;
+		if (wm) wm.fadeColor = new Color(0, 0, 0, 0); // :862 FadeColor = Color()
+		game.consolidateParty(); // :865
+		guiScriptEngine.runFunction("Game", "EnterGame"); // :868–869
+		if (!guiHooks.enterGame) {
+			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
+			return;
+		}
+		guiHooks.enterGame(game.getFirstSelectedPC(true)); // :871–882
+	}
+
+	/**
+	 * Start2.NewSingle (Start2.py:124–131). GemRB.LoadGame(None) is the async
+	 * campaign-template load the host awaits first (loadCampaignTemplate); this
+	 * keeps the variables and schedules CharGen for the flag pump.
+	 */
+	function newSingle() {
+		dictionary.set("PlayMode", dictionary.get("oldgame") === 0 ? 2 : 0);
+		dictionary.set("Slot", 1);
+		interfaceSetNextScript("CharGen");
 	}
 
 	/** HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955), once per tick. */
@@ -3915,6 +4103,32 @@ export async function bootEngine({
 	/** Interface.cpp:1029–1083 — one canonical Main frame: timers, flag drain,
 	 * events + GUI behaviour, tick-gated GameLoop, color-cycle sync. */
 	const frameState = { lastGameUpdate: 0 };
+	/**
+	 * Interface::Main before StartGameControl (Interface.cpp:1029–1083,1892–1912):
+	 * the same frame — timer sweep, HandleFlags drain, GameLoop — with no
+	 * GameControl, so HandleEvents/HandleGUIBehaviour are skipped and GSUpdate
+	 * runs without script updates. Character generation runs on this loop.
+	 */
+	function updatePregameLoop() {
+		const advanced = mainLoopFrame({
+			getMilliseconds,
+			gameControl: null,
+			flagsSeams: {
+				game,
+				loadGame: pumpLoadGame,
+				quitGame: pumpQuitGame,
+				closeAllWindows: pumpCloseWindows,
+				enterGame: runEnterGame,
+				guiscript: guiScriptEngine,
+			},
+			gameLoopSeams: { game, gameControl: null, timer },
+			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
+			lastGameUpdate: frameState.lastGameUpdate,
+		});
+		if (advanced) frameState.lastGameUpdate = getMilliseconds();
+		return advanced;
+	}
+
 	function updateGameLoop() {
 		const advanced = mainLoopFrame({
 			getMilliseconds,
@@ -3925,6 +4139,8 @@ export async function bootEngine({
 				loadGame: pumpLoadGame,
 				quitGame: pumpQuitGame,
 				closeAllWindows: pumpCloseWindows,
+				enterGame: runEnterGame,
+				guiscript: guiScriptEngine, // Interface.cpp:889–893
 			},
 			guiSeams: dialogGuiBehaviourSeams(),
 			gameLoopSeams: { game, gameControl, timer },
@@ -4476,6 +4692,8 @@ export async function bootEngine({
 			loadGame: pumpLoadGame,
 			quitGame: pumpQuitGame,
 			closeAllWindows: pumpCloseWindows,
+			enterGame: runEnterGame,
+			guiscript: guiScriptEngine, // :889–893 CHANGESCRIPT → LoadScript + OnLoad
 		});
 	}
 
@@ -4577,6 +4795,10 @@ export async function bootEngine({
 		// host queues a SaveGame holder, then drains flags each frame.
 		queueLoadGame,
 		pumpFlags,
+		guiScriptEngine,
+		guiScriptSvc,
+		newSingle,
+		updatePregameLoop,
 		/** Interface::AskAndExit (:1090–1104): first press pauses + opens the quit
 		 * message, second press exits (movies are skipped, so no movie-stop seam). */
 		askAndExit: () =>
@@ -4639,13 +4861,7 @@ export async function bootEngine({
 		},
 		openSaveAux,
 		/** GUIScript.cpp:5525–5534 and Interface::UpdateString (Interface.cpp:1344–1352). */
-		createString: (ref, text) =>
-			interfaceUpdateString(ref, text, {
-				getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
-				dictionary,
-				hasFeature: hf,
-				strings: tlkImporter,
-			}),
+		createString: (ref, text) => guiCreateString(ref, text),
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,

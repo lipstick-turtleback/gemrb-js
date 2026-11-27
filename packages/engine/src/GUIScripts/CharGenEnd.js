@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: GUIScripts/bg2/CharGenEnd.py
+// Purpose: BG2 character-generation finish: stats, abilities, gold, identity, game entry.
+// Readiness: partial
+// Priority: wave 7
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+//
+// GemRB module calls arrive as `svc` seams (see CharGenCommon.js). Those this
+// file adds: roll, applySpell(pc, ref), displayString(strref, color), game,
+// fillPlayerInfo(pc, large, small), createString(strref, text), createItem,
+// setEquippedQuickSlot, gameSetExpansion(n), saveCharacter(pc, name),
+// enterGame(), executeString(text, pc), chargeSpells(pc), setTimedEvent(fn, ticks).
+// GiveEquipment (CharGenEnd.py:152–229) is not called from this OnLoad; it is
+// left for its ToB caller.
+
+import { BitOp } from "../core/globals.js";
+import { roll } from "../core/Interface.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Verbal } from "../core/Scriptable/Actor.js";
+import { IE } from "../includes/ie_stats.js";
+import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { setReputation } from "./BGCommon.js";
+import { getCharGenWindow, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { getCommonTables } from "./CommonTables.js";
+import { setGameGUIHidden } from "./CommonWindow.js";
+import { hasTOB, isBGEE, isBGT, isTOB } from "./GameCheck.js";
+import { addClassAbilities, getClassRowName, resolveClassAbilities } from "./GUICommon.js";
+import { setupHP, setupLore, setupSavingThrows, setupThaco } from "./LUCommon.js";
+import { hasSorcererBook } from "./Spellbook.js";
+
+/** A missing GemRB binding is a logged refusal (rule 12). */
+function call(svc, name, ...args) {
+	const fn = svc?.[name];
+	if (typeof fn !== "function") {
+		Log(LogLevel.ERROR, "CharGenEnd", "GemRB.{} is not available", name);
+		return undefined;
+	}
+	return fn(...args);
+}
+
+/** OnLoad (CharGenEnd.py:18–98). Lay on hands, turn undead and the backstab
+ * multiplier are set by the core. */
+export function onLoad(svc) {
+	const myChar = slotActor(svc, "CharGenEnd");
+	const tables = getCommonTables();
+	if (!myChar || !tables) {
+		Log(LogLevel.ERROR, "CharGenEnd", "OnLoad: actor or common tables are missing");
+		return null;
+	}
+	// reputation
+	setReputation(svc);
+
+	// don't reset most stats of imported chars
+	if (svc.getVar("ImportedChar")) {
+		customizeChar(myChar, svc);
+		runGame(myChar, svc);
+		return myChar;
+	}
+	const className = getClassRowName(myChar, -1, tables);
+
+	// weapon proficiencies: set the base number of attacks; effects will add the
+	// proficiency bonus. 2 means 1 attack, because this is the number of attacks in 2 rounds
+	setPlayerStat(svc, myChar, IE.IE_NUMBEROFATTACKS, 2);
+
+	// lore, thac0, hp, and saves
+	setPlayerStat(svc, myChar, IE.IE_MAXHITPOINTS, 0);
+	setPlayerStat(svc, myChar, IE.IE_HITPOINTS, 0);
+	setupSavingThrows(myChar, svc);
+	setupThaco(myChar, svc);
+	setupLore(myChar, svc);
+	setupHP(myChar, svc);
+
+	// apply class/kit abilities
+	resolveClassAbilities(myChar, className, svc);
+
+	// alignment based bhaal powers are added in FixInnates later unless we're starting with SoA
+	if (svc.getVar("oldgame") === 1 && !isBGEE(svc)) {
+		const alignmentAbbrev = tables.Aligns.findTableValue("VALUE", myChar.getStat(IE.IE_ALIGNMENT));
+		addClassAbilities(myChar, "abstart", 6, 6, alignmentAbbrev, svc);
+	}
+
+	// setup starting gold (uses a roll dictated by class)
+	const goldTable = svc.loadTable?.("strtgold") ?? svc.gameData?.loadTable?.("strtgold", true);
+	if (goldTable) {
+		let closestClassName = className;
+		let multiplier = tableGetValue(goldTable, className, "MULTIPLIER", GTV.INT);
+		if (multiplier === 0) {
+			// bg2 is missing entries
+			if (className === "MONK") closestClassName = "FIGHTER";
+			else if (className === "SORCERER") closestClassName = "MAGE";
+			multiplier = tableGetValue(goldTable, closestClassName, "MULTIPLIER", GTV.INT);
+		}
+		const rolls = tableGetValue(goldTable, closestClassName, "ROLLS", GTV.INT);
+		const sides = tableGetValue(goldTable, closestClassName, "SIDES", GTV.INT);
+		const bonus = tableGetValue(goldTable, closestClassName, "MODIFIER", GTV.INT);
+		setPlayerStat(svc, myChar, IE.IE_GOLD, roll(rolls, sides, bonus) * multiplier);
+	} else {
+		Log(LogLevel.ERROR, "CharGenEnd", "OnLoad: strtgold is missing");
+	}
+
+	// bgee added stweapon.2da to disable monks getting the plain staff
+	if (isBGEE(svc)) {
+		const table = svc.loadTable?.("stweapon") ?? svc.gameData?.loadTable?.("stweapon", true);
+		if (table) {
+			// 10 is a weapon slot (see slottype.2da row 10)
+			const defVal = tableGetValue(table, -1, -1);
+			const cell = tableGetValue(table, className, "WEAPON");
+			// but it has invalid format ...
+			let found = false;
+			for (let row = 0; row < table.getRowCount(); row++) {
+				if (table.getRowName(row) === className) {
+					found = true;
+					break;
+				}
+			}
+			if (!found || cell !== defVal) {
+				call(svc, "createItem", myChar, cell, 10, 1, 0, 0);
+				call(svc, "setEquippedQuickSlot", myChar, 0);
+			}
+		}
+	}
+
+	setPlayerStat(svc, myChar, IE.IE_EA, 2);
+	customizeChar(myChar, svc);
+	runGame(myChar, svc);
+	return myChar;
+}
+
+/** CustomizeChar (CharGenEnd.py:100–118) — name, portraits and biography. */
+export function customizeChar(myChar, svc) {
+	// save the name and starting xp (can level right away in game) — GemRB.SetPlayerName
+	// (GUIScript.cpp:5497–5510)
+	myChar.setName(svc.getToken?.("CHARNAME") ?? "", 0);
+	myChar.setMCFlag(IE.MC_EXPORTABLE, BitOp.OR);
+
+	// does all the rest
+	const largePortrait = svc.getToken?.("LargePortrait") ?? null;
+	const smallPortrait = svc.getToken?.("SmallPortrait") ?? null;
+	call(svc, "fillPlayerInfo", myChar, largePortrait, smallPortrait);
+
+	// biography
+	const bio = svc.getToken?.("BIO");
+	let bioStrRef = 33347;
+	if (bio) {
+		bioStrRef = 62016;
+		call(svc, "createString", bioStrRef, bio);
+	}
+	// GemRB.SetPlayerString (GUIScript.cpp:5548–5568): StrRefs[74]
+	myChar.StrRefs[Verbal.Bio] = bioStrRef;
+}
+
+/** RunGame (CharGenEnd.py:120–150). */
+export function runGame(myChar, svc) {
+	// will also add the starting inventory for tob
+	if (isTOB(svc)) call(svc, "gameSetExpansion", 4);
+
+	const playmode = svc.getVar("PlayMode");
+	if (playmode !== null && playmode !== undefined) {
+		call(svc, "saveCharacter", myChar, "gembak");
+		// LETS PLAY!!
+		getCharGenWindow()?.close();
+		// avoid briefly showing the GUI before the bg2 intro cutscene starts; BGT/TUTU
+		// users starting bg1 through the same code must keep it
+		if (!isBGT(svc, "bg1") && !isBGEE(svc)) {
+			if (svc.game) setGameGUIHidden(svc.game, true);
+			else Log(LogLevel.ERROR, "CharGenEnd", "RunGame: no game to hide the GUI of");
+		}
+		call(svc, "enterGame");
+		if (svc.getVar("ImportedChar")) return;
+
+		// delay equip and sorcerer memo (class pcf needs to run first to set up their spellbook)
+		const postSetup = () => {
+			call(svc, "executeString", "EquipWeapon()", myChar);
+			if (hasSorcererBook(myChar) && (isTOB(svc) || isBGEE(svc))) call(svc, "chargeSpells", myChar);
+		};
+		call(svc, "setTimedEvent", postSetup, 1);
+	} else {
+		// when export is done, go to start
+		svc.setToken?.("NextScript", hasTOB(svc) ? "Start2" : "Start");
+		svc.setNextScript("ExportFile"); // export
+	}
+}

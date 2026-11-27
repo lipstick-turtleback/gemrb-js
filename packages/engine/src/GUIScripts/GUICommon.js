@@ -4,9 +4,14 @@
 
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
+import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG2OrEE, isHOW, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isHOW, isIWD2, isPST } from "./GameCheck.js";
+import { RES } from "./ieRestype.js";
+import { learnSpellCopies } from "./Spellbook.js";
 
 /** MC_WAS_ANY_CLASS (GUIScripts/ie_stats.py:45) — engine flag MC_WAS_ANY. */
 export const MC_WAS_ANY_CLASS = IE.MC_WAS_ANY;
@@ -432,4 +437,103 @@ export function isWarrior(actor, svc, tables = null) {
 		if (hasWarriorName(firstName)) return 0;
 	}
 	return warrior;
+}
+
+/** Gain (GUICommon.py:132–134) — announce a new special ability. ColorWhite is
+ * upstream's own FIXME colour. */
+export function gain(infostr, ability, svc) {
+	svc.setToken?.("SPECIALABILITYNAME", svc.getString(Number.parseInt(ability, 10) >>> 0));
+	if (!svc.displayString) {
+		Log(LogLevel.ERROR, "GUICommon", "Gain: no DisplayString service for {}", infostr);
+		return;
+	}
+	svc.displayString(infostr, 0xffffffff);
+}
+
+/** ResolveClassAbilities (GUICommon.py:137–156) — the chargen AddClassAbilities. */
+export function resolveClassAbilities(pc, className, svc) {
+	const tables = getCommonTables();
+	const isMulti = isMultiClassed(pc, 1, tables);
+	const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((l) => pc.getStat(l));
+	const kitIndex = getKitIndex(pc, tables);
+	const has = (ref) => ref !== "*" && svc.hasResource?.(ref, RES.RES_2DA, true);
+	if (isMulti[0] > 1) {
+		// get the class abilites for each class
+		for (let i = 0; i < isMulti[0]; i++) {
+			const tmpClassName = getClassRowName(isMulti[i + 1], "class", tables);
+			const abTable = tables.ClassSkills.queryField(tmpClassName, "ABILITIES");
+			if (has(abTable)) addClassAbilities(pc, abTable, levels[i], levels[i], -1, svc);
+		}
+		return;
+	}
+	const abTable = kitIndex
+		? tables.KitList.queryField(String(kitIndex), "ABILITIES")
+		: tables.ClassSkills.queryField(className, "ABILITIES");
+	if (has(abTable)) addClassAbilities(pc, abTable, levels[0], levels[0], -1, svc);
+}
+
+/** AddClassAbilities (GUICommon.py:159–185) — rows (or one alignment row) by level columns. */
+export function addClassAbilities(pc, table, level = 1, levelDiff = 1, align = -1, svc = null) {
+	const tmpTable = svc?.loadTable?.(table) ?? svc?.gameData?.loadTable?.(table, true) ?? null;
+	if (!tmpTable) {
+		Log(LogLevel.ERROR, "GUICommon", "AddClassAbilities: table {} is missing", table);
+		return;
+	}
+	// gotta stay positive
+	if (level - levelDiff < 0) return;
+	// we're doing alignment additions
+	const [iMin, iMax] = align === -1 ? [0, tmpTable.getRowCount()] : [align, align + 1];
+	// make sure we don't go out too far
+	const jMin = level - levelDiff;
+	const jMax = Math.min(level, tmpTable.getColumnCount());
+	for (let i = iMin; i < iMax; i++) {
+		// apply each spell from each new class
+		for (let j = jMin; j < jMax; j++)
+			addClassAbility(pc, tableGetValue(tmpTable, i, j, GTV.STR), svc);
+	}
+}
+
+/** AddClassAbility (GUICommon.py:187–205). */
+export function addClassAbility(pc, ability, svc) {
+	let ab = ability;
+	if (!ab || ab === "****") return;
+	// seems all SPINs act like GA_*
+	if (ab.slice(0, 4) === "SPIN") ab = `GA_${ab}`;
+	const kind = ab.slice(0, 3);
+	const ref = ab.slice(3);
+	if (kind === "AP_") {
+		if (svc?.applySpell) svc.applySpell(pc, ref);
+		else Log(LogLevel.ERROR, "GUICommon", "AddClassAbility: no ApplySpell service for {}", ref);
+	} else if (kind === "GA_") {
+		learnSpellCopies(pc, ref, IE_SPELL_TYPE_INNATE, 0, 1, LS_MEMO);
+	} else if (kind === "FS_") {
+		gain(26320, ref, svc);
+	} else if (kind === "FA_") {
+		gain(10514, ref, svc);
+	} else {
+		Log(LogLevel.ERROR, "AddClassAbilities", "Unknown class ability (type): {}", ab);
+	}
+}
+
+/** AddDefaultVoiceSet (GUICommon.py:792–799): BG1/BG2-EE list "default" first. */
+export function addDefaultVoiceSet(voiceList, voices, svc) {
+	if (isBG1(svc) || isBG2OrEE(svc)) {
+		voiceList.setSelectOptions(
+			["default", ...voices].map((text, i) => ({ value: i, text })),
+			false,
+		);
+		return true;
+	}
+	return false;
+}
+
+/** OverrideDefaultVoiceSet (GUICommon.py:801–810): a gendered stand-in for the
+ * missing "defaulta" wav. */
+export function overrideDefaultVoiceSet(svc, gender, charSound) {
+	let sound = charSound;
+	if (sound === "default" && !svc.hasResource?.("defaulta", SClassID.IE_WAV_CLASS_ID)) {
+		if (isBG1(svc)) sound = ["", "mainm", "mainf"][gender] ?? "";
+		else if (isBG2OrEE(svc)) sound = ["", "male005", "female4"][gender] ?? "";
+	}
+	return sound;
 }

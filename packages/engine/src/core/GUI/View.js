@@ -492,18 +492,24 @@ export class View {
 		return null;
 	}
 
-	/** AddSubviewInFrontOfView (View.cpp) — insert front after back (or at end). */
+	/** AddSubviewInFrontOfView (View.cpp:394–429) — insert front right after back;
+	 * without back, at the start of the list (behind every other subview). */
 	addSubviewInFrontOfView(front, back = null) {
 		if (!front) return;
 		if (front.superView && front.superView !== this) front.superView.removeSubview(front);
-		let idx = this.subViews.length;
-		if (back) {
-			const bi = this.subViews.indexOf(back);
-			if (bi >= 0) idx = bi + 1;
-		}
+		// already here, but may need to move the view (:407–410)
 		const existing = this.subViews.indexOf(front);
 		if (existing >= 0) this.subViews.splice(existing, 1);
-		this.subViews.splice(Math.min(idx, this.subViews.length), 0, front);
+		// View.cpp:398–404 — "being in front means coming after in the list"; with
+		// no sibling the view goes to subViews.begin(), i.e. behind every other.
+		let idx = 0;
+		if (back) {
+			const bi = this.subViews.indexOf(back);
+			if (bi < 0) {
+				Log(LogLevel.ERROR, "View", "AddSubviewInFrontOfView: sibling is not a subview");
+			} else idx = bi + 1;
+		}
+		this.subViews.splice(idx, 0, front);
 		front.superView = this;
 		front.addedToView(this);
 		front.markDirty();

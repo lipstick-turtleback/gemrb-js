@@ -15,7 +15,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { setAnimation, setBAM, setPlt } from "../plugins/GUIScript/GUIScript.js";
+import { setAnimation, setBAM, setCreatureStat, setPlt } from "../plugins/GUIScript/GUIScript.js";
 import { getClassRowName } from "./GUICommon.js";
 
 // ColorTable (PaperDoll.py:10) — the BG2/EE colour bands.
@@ -39,8 +39,10 @@ export function colorStatsFromPC(pc) {
 }
 
 /** SaveStats (:219–221) / ResetStats (:223–229). */
-export function saveStats(stats, pc) {
-	for (const [stat, color] of Object.entries(stats)) pc.setStat(Number(stat), color);
+export function saveStats(stats, pc, hasFeature = null) {
+	// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185): base stat with PCFs.
+	for (const [stat, color] of Object.entries(stats))
+		setCreatureStat(pc, Number(stat), color, true, hasFeature);
 }
 
 /** GetActorPaperDoll0 (:117–141): the paperdoll BAM resref from race/class/gender

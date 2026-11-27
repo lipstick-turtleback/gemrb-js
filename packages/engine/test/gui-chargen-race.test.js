@@ -115,6 +115,7 @@ function makeHarness({
 		getStat: (id) => stats.get(id) ?? 0,
 		getBase: (id) => stats.get(id) ?? 0,
 		setBase: (id, value) => stats.set(id, value),
+		createDerivedStats() {},
 	};
 	const vars = new Map();
 	const scripts = [];

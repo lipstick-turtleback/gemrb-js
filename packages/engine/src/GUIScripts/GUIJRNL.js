@@ -35,6 +35,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
+import { deleteControl } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
 // GUIJRNL.py:15–20 — module state, exactly like the Python globals.
@@ -81,19 +82,6 @@ function setControlColor(control, color, index = COLOR_TYPE.NORMAL) {
 			control.ControlType,
 		);
 	}
-}
-
-/** GUIClasses.py:144–148 GWindow.DeleteControl → RemoveView(view, True). The
- * view dies, so its scripting refs clear (View::~View, View.cpp:35–37). */
-function deleteControl(window, id) {
-	const view = window.getControl(id);
-	if (!view) {
-		// Upstream would pass None into RemoveView and trip its own assert.
-		Log(LogLevel.WARNING, "GUIJRNL", "DeleteControl: window has no control {}", id);
-		return;
-	}
-	view.clearScriptingRefs?.();
-	view.removeFromSuperview();
 }
 
 /** GUIClasses.py:197–200 GWindow.ReplaceSubview + 153–158 CreateSubview:

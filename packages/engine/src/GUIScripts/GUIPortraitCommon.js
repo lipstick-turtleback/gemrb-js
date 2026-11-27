@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GUIPortraitCommon.py port. The GUIREC (appearance-edit) mode is the live path;
-// the chargen mode is pending until the CharGen wiring lands.
+// GemRB port metadata (generated)
+// Upstream: GUIScripts/GUIPortraitCommon.py
+// Purpose: Portrait selection shared by character generation (GUICG 11/18) and
+//          the record sheet's appearance page (GUIREC 18/19).
+// Readiness: ported
+// Priority: wave 7
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+//
+// Both modes share the module globals, exactly as upstream. The record sheet
+// calls openPortraitWindow(svc) (OnLoad(PortraitModification=True)); the chargen
+// flow loads the script by name and calls onLoad(svc). BG1/IWD1-only branches
+// (CharGenCommon.back/next of bg1, CGPortraitChangeToRace) are logged refusals.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
-import { RESOURCE_DIRECTORY } from "../core/Interface.js";
+import { RESOURCE_DIRECTORY, roll } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
@@ -16,255 +28,436 @@ import {
 	getPlayerPortrait,
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
+import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
+import { isAnyEE, isBG1, isBG1OrEE, isBG2OrEE, isIWD1, isIWD2, usesBG2GUI } from "./GameCheck.js";
 
-// EmptyPortrait / PortraitSuffix (GUIPortraitCommon.py:20–34)
-function emptyPortrait(svc) {
-	return {
-		big: svc.isAnyEE ? "NOPORTLL" : "NOPORTLG",
-		medium: svc.isBG1 ? "NOPORTLG" : "NOPORTMD",
-		small: svc.isAnyEE ? "NOPORTLS" : "NOPORTSM",
-	};
-}
-function portraitSuffix(svc) {
-	return {
-		medium: "M",
-		large: svc.usesBG2GUI ? "M" : "L",
-		small: "S",
-		set: svc.isBG1 || svc.isIWD1 ? "G" : "L",
-	};
-}
+// GUIPortraitCommon.py:13–19 — the module globals.
+let CustomWindow = null;
+let AppearanceWindow = null;
+let PortraitButton = null;
+let PortraitsTable = null;
+let LastPortrait = 0;
+let Gender = 0;
+let InGUIRECMode = false; // It's default in false when in chargen.
+let PortraitList1 = null;
+let PortraitList2 = null;
+let RowCount1 = 0;
+let RowCount2 = 0;
+let services = null;
 
-// WindowButtonPosition for GUIREC mode (:59–68)
-const GUIREC_BUTTONS = {
+/** EmptyPortrait (:21–25). */
+const emptyPortrait = (svc) => ({
+	big: isAnyEE(svc) ? "NOPORTLL" : "NOPORTLG",
+	medium: isBG1(svc) ? "NOPORTLG" : "NOPORTMD",
+	small: isAnyEE(svc) ? "NOPORTLS" : "NOPORTSM",
+});
+
+/** PortraitSuffix (:27–32). */
+const portraitSuffix = (svc) => ({
+	medium: "M",
+	large: usesBG2GUI(svc) ? "M" : "L",
+	small: "S",
+	set: isBG1(svc) || isIWD1(svc) ? "G" : "L",
+});
+
+/** WindowButtonPosition (:34–45 chargen, :59–68 GUIREC). */
+const CHARGEN_BUTTONS = Object.freeze({
+	Portrait: 1,
+	Left: 2,
+	Right: 3,
+	Custom: 6,
+	Done: 0,
+	BackOrCancel: 5,
+	CustomPortrait: 6,
+	CustomDone: 6,
+	CustomCancel: 7,
+	CustomPortraitList: 4,
+});
+const GUIREC_BUTTONS = Object.freeze({
 	Portrait: 0,
 	Left: 1,
 	Right: 2,
 	Custom: 5,
 	Done: 3,
 	BackOrCancel: 4,
-	CustomPortrait: 6,
-	CustomDone: 6,
-	CustomCancel: 7,
-	CustomPortraitList: 4,
-};
+	CustomPortrait: 10,
+	CustomDone: 10,
+	CustomCancel: 11,
+	CustomPortraitList: 3,
+});
+let WindowButtonPosition = CHARGEN_BUTTONS;
 
-let appearanceWindow = null;
-let customWindow = null;
-let portraitsTable = null;
-let gender = 0;
-let lastPortrait = 0;
-let portraitList1 = null;
-let portraitList2 = null;
-let rowCount1 = 0;
-let rowCount2 = 0;
+const gameDataOf = (svc) => svc.gs?.gameData ?? svc.gameData ?? null;
+const getVar = (svc, name) => svc.gs?.getVar?.(name) ?? getGuiDictionary().get(name);
 
-const spriteOf = (svc, resref) => svc.gs.gameData?.getAnySprite?.(resref, 0, 0, true) ?? null;
+/** Button_SetPicture(resref, default) (GUIScript.cpp:3371–3401) through SpriteFromPy. */
+function setPicture(button, pic, defaultPic) {
+	const sprite = (ref) =>
+		services.getPicture?.(ref) ?? gameDataOf(services)?.getAnySprite?.(ref, 0, 0, true) ?? null;
+	const picture = sprite(pic) ?? sprite(defaultPic);
+	if (!picture)
+		Log(LogLevel.ERROR, "GUIScript", "Neither picture resource found! ({}, {})", pic, defaultPic);
+	button?.setPicture(picture ?? null);
+}
 
-/** FindPortraitRow (:144–154): strip the size suffix, match uppercased row names. */
-function findPortraitRow(svc, portraitName) {
-	const strip = svc.isBG2OrEE ? "ms" : "ls";
-	const needle = portraitName.replace(new RegExp(`[${strip}]$`, "i"), "").toUpperCase();
-	for (let i = 0; i < portraitsTable.getRowCount(); i++) {
-		if (needle === portraitsTable.getRowName(i).toUpperCase()) return i;
+/** The PC GetGender and the GUIREC paths read (GameGetSelectedPCSingle or Slot). */
+function currentPC(svc) {
+	return InGUIRECMode ? (svc.getPC?.() ?? null) : slotActor(svc, "GUIPortraitCommon");
+}
+
+/** OnLoad (GUIPortraitCommon.py:47–136). */
+function load(svc, portraitModification) {
+	services = svc;
+	InGUIRECMode = portraitModification;
+	const pc = currentPC(svc);
+	if (!pc) {
+		Log(LogLevel.WARNING, "GUIPortraitCommon", "OnLoad: no actor for the portrait page");
+		return null;
+	}
+	// Load the Gender
+	Gender = pc.getStat(IE.IE_SEX);
+
+	// Window
+	if (InGUIRECMode) {
+		AppearanceWindow = svc.loadWindow(18, "GUIREC");
+		WindowButtonPosition = GUIREC_BUTTONS;
+	} else {
+		AppearanceWindow = svc.loadWindow(11, "GUICG");
+		WindowButtonPosition = CHARGEN_BUTTONS;
+	}
+	if (!AppearanceWindow) {
+		Log(LogLevel.ERROR, "GUIPortraitCommon", "OnLoad: the appearance window failed to load");
+		return null;
+	}
+	if (!InGUIRECMode) {
+		// Optional extra setup
+		if (usesBG2GUI(svc)) {
+			positionCharGenWin(AppearanceWindow, undefined, -6);
+			AppearanceWindow.getControl(7)?.setText("");
+		} else if (isIWD2(svc)) {
+			Log(LogLevel.ERROR, "GUIPortraitCommon", "OnLoad: IWD2 CharOverview is not ported");
+		}
+	}
+
+	// Load the Portraits table
+	PortraitsTable = gameDataOf(svc)?.loadTable?.("PICTURES", true) ?? null;
+	if (!PortraitsTable) {
+		Log(LogLevel.ERROR, "GUIPortraitCommon", "OnLoad: PICTURES table missing");
+		AppearanceWindow.close();
+		return null;
+	}
+	if (InGUIRECMode) characterPortrait(svc, pc);
+	else randomPortrait(svc);
+
+	// Controls
+	const b = (name) => AppearanceWindow.getControl(WindowButtonPosition[name]);
+	PortraitButton = b("Portrait");
+	PortraitButton?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
+	PortraitButton?.setState(ButtonState.LOCKED);
+
+	const leftButton = b("Left");
+	leftButton?.setState(ButtonState.UNPRESSED);
+	leftButton?.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+	leftButton?.setAction(ControlAction.Click, portraitButtonLeftPress);
+
+	const rightButton = b("Right");
+	rightButton?.setState(ButtonState.UNPRESSED);
+	rightButton?.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+	rightButton?.setAction(ControlAction.Click, portraitButtonRightPress);
+
+	const backOrCancelButton = b("BackOrCancel");
+	backOrCancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
+	backOrCancelButton?.setState(ButtonState.UNPRESSED);
+	if (InGUIRECMode) {
+		const win = AppearanceWindow;
+		backOrCancelButton?.setAction(ControlAction.Click, () => win.close());
+		backOrCancelButton?.setText(svc.getString(13727));
+	} else {
+		backOrCancelButton?.setText(svc.getString(15416));
+		if (isBG1(svc)) {
+			backOrCancelButton?.setAction(ControlAction.Click, () =>
+				Log(LogLevel.ERROR, "GUIPortraitCommon", "BackPress: the BG1 CharGenCommon is not ported"),
+			);
+		} else {
+			backOrCancelButton?.setAction(ControlAction.Click, portraitBackPress);
+		}
+	}
+
+	const customButton = b("Custom");
+	customButton?.setText(svc.getString(17545));
+	customButton?.setState(ButtonState.UNPRESSED);
+	customButton?.setAction(ControlAction.Click, portraitCustomPress);
+
+	const doneButton = b("Done");
+	if (!InGUIRECMode && isIWD2(svc)) {
+		doneButton?.setText(svc.getString(36789));
+	} else {
+		doneButton?.setText(svc.getString(11973));
+		doneButton?.setState(ButtonState.UNPRESSED);
+	}
+	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
+	doneButton?.setAction(ControlAction.Click, portraitButtonNextPress);
+	portraitSetPicture();
+	AppearanceWindow.focus();
+	if (InGUIRECMode || isBG1OrEE(svc)) AppearanceWindow.displayModal(ModalShadow.Gray);
+	else if (isIWD1(svc)) AppearanceWindow.displayModal(ModalShadow.None);
+	return AppearanceWindow;
+}
+
+/** OnLoad(PortraitModification=True) — the record sheet's appearance page. */
+export function openPortraitWindow(svc) {
+	return load(svc, true);
+}
+
+/** OnLoad() by script name — the chargen appearance step. */
+export function onLoad(svc) {
+	return load(svc, false);
+}
+
+/** CharacterPortrait (:138–142). */
+function characterPortrait(svc, pc) {
+	const info = svc.gs ? getPlayerPortrait(svc.gs, pc.InParty, 0) : null;
+	LastPortrait = findPortraitRow(PortraitsTable, info?.ResRef ?? "", svc);
+}
+
+/** FindPortraitRow (:144–154) — strip trailing size letters, match row names. */
+export function findPortraitRow(table, portraitName, svc) {
+	// Python rstrip("[ms]") strips any trailing run of those characters.
+	const strip = isBG2OrEE(svc) ? /[[\]ms]+$/ : /[[\]ls]+$/;
+	const name = String(portraitName).replace(strip, "").toUpperCase();
+	for (let i = 0; i < table.getRowCount(); i++) {
+		if (name === table.getRowName(i).toUpperCase()) return i;
 	}
 	return 0;
 }
 
-/** PortraitNext (:213–222) / PortraitPrev (:224–233): wrap, skip other genders. */
+/** RandomPortrait (:162–175) — females follow the first GENDER 2 row. */
+function randomPortrait(svc) {
+	const portraitsStart = PortraitsTable.findTableValue(0, 2);
+	let femaleCountAdd = 1;
+	let lastPortraitOffset = 0;
+	if (isIWD2(svc)) {
+		femaleCountAdd = 0;
+		lastPortraitOffset = -1;
+	}
+	const femaleCount = PortraitsTable.getRowCount() - portraitsStart + femaleCountAdd;
+	if (Gender === 2) LastPortrait = roll(1, femaleCount, portraitsStart - 1);
+	else LastPortrait = roll(1, PortraitsTable.getRowCount() - femaleCount, lastPortraitOffset);
+}
+
+/** PortraitButtonRightPress / LeftPress (:182–193). */
+function portraitButtonRightPress() {
+	LastPortrait = portraitNext();
+	portraitSetPicture();
+}
+function portraitButtonLeftPress() {
+	LastPortrait = portraitPrev();
+	portraitSetPicture();
+}
+
+/** PortraitButtonCustomDone (:196–198). */
+function portraitButtonCustomDone() {
+	portraitApplyName(saveCustomPortrait());
+}
+
+/** PortraitButtonNextPress (:201–203). */
+function portraitButtonNextPress() {
+	portraitApplyName(portraitApplySelection());
+}
+
+/** PortraitApplyName (:205–211) — only BG1 and IWD1 continue from here. */
+function portraitApplyName(_portraitName) {
+	if (InGUIRECMode) return;
+	if (isBG1(services) || isIWD1(services)) {
+		Log(
+			LogLevel.ERROR,
+			"GUIPortraitCommon",
+			"PortraitApplyName: the BG1/IWD1 chargen is not ported",
+		);
+	}
+}
+
+/** PortraitNext / PortraitPrev (:214–233) — wrap, skipping the other gender. */
 function portraitNext() {
-	while (true) {
-		lastPortrait += 1;
-		if (lastPortrait >= portraitsTable.getRowCount()) lastPortrait = 0;
-		if (portraitsTable.queryFieldSigned(lastPortrait, 0) === gender) return lastPortrait;
+	for (;;) {
+		LastPortrait += 1;
+		if (LastPortrait >= PortraitsTable.getRowCount()) LastPortrait = 0;
+		if (PortraitsTable.queryFieldSigned(LastPortrait, 0) === Gender) return LastPortrait;
 	}
 }
 function portraitPrev() {
-	while (true) {
-		lastPortrait -= 1;
-		if (lastPortrait < 0) lastPortrait = portraitsTable.getRowCount() - 1;
-		if (portraitsTable.queryFieldSigned(lastPortrait, 0) === gender) return lastPortrait;
+	for (;;) {
+		LastPortrait -= 1;
+		if (LastPortrait < 0) LastPortrait = PortraitsTable.getRowCount() - 1;
+		if (PortraitsTable.queryFieldSigned(LastPortrait, 0) === Gender) return LastPortrait;
 	}
 }
 
-/** PortraitSetPicture (:420–425): row name + "G"/"L" preview picture. */
-function portraitSetPicture(svc) {
-	const button = appearanceWindow?.getControl(GUIREC_BUTTONS.Portrait);
-	if (!button) return;
-	const name = portraitsTable.getRowName(lastPortrait) + portraitSuffix(svc).set;
-	button.setPicture(spriteOf(svc, name) ?? spriteOf(svc, emptyPortrait(svc).big));
+/** SaveCustomPortrait (:236–258). */
+function saveCustomPortrait() {
+	CustomWindow?.close();
+	AppearanceWindow?.close();
+	const portraitLarge = PortraitList1?.queryText() ?? "";
+	const portraitSmall = PortraitList2?.queryText() ?? "";
+	if (InGUIRECMode) {
+		fillPlayerInfo(services.gs, services.getPC(), portraitLarge, portraitSmall);
+		return undefined;
+	}
+	services.setToken?.("LargePortrait", portraitLarge);
+	services.setToken?.("SmallPortrait", portraitSmall);
+	if (isIWD2(services) || usesBG2GUI(services)) services.setNextScript("CharGen2");
+	return portraitLarge;
 }
 
-/** OnLoad(PortraitModification=True) (:46–136): GUIREC window 18 — the current
- * portrait row, gender-filtered left/right cycling, custom portraits, Done applying
- * FillPlayerInfo. */
-export function openPortraitWindow(svc) {
-	const pc = svc.getPC?.();
-	if (!pc) {
-		Log(LogLevel.WARNING, "GUIPortraitCommon", "OnLoad: no selected PC");
-		return null;
+/** PortraitCustomAbort (:261–271). */
+function portraitCustomAbort() {
+	CustomWindow?.close();
+	if (!InGUIRECMode && AppearanceWindow) {
+		// narrower than CustomWindow, so borders will remain
+		if (isBG1OrEE(services)) AppearanceWindow.displayModal(ModalShadow.Gray);
+		else if (usesBG2GUI(services)) AppearanceWindow.displayModal(ModalShadow.None);
 	}
-	portraitsTable = svc.gs.gameData?.loadTable?.("pictures", true);
-	if (!portraitsTable) {
-		Log(LogLevel.WARNING, "GUIPortraitCommon", "OnLoad: PICTURES table missing");
-		return null;
-	}
-	gender = pc.getStat(IE.IE_SEX);
-	const window = svc.loadWindow(18, "GUIREC");
-	if (!window) {
-		Log(LogLevel.ERROR, "GUIPortraitCommon", "OnLoad: window 18 failed");
-		return null;
-	}
-	appearanceWindow = window;
-
-	// CharacterPortrait (:138–142): start at the current portrait row
-	const info = getPlayerPortrait(svc.gs, pc.InParty, 0);
-	lastPortrait = findPortraitRow(svc, info?.ResRef ?? "");
-
-	const portraitButton = window.getControl(GUIREC_BUTTONS.Portrait);
-	portraitButton?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
-	portraitButton?.setState(ButtonState.LOCKED);
-
-	const left = window.getControl(GUIREC_BUTTONS.Left);
-	left?.setState(ButtonState.ENABLED);
-	left?.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
-	left?.setAction(ControlAction.Click, () => {
-		lastPortrait = portraitPrev();
-		portraitSetPicture(svc);
-	});
-	const right = window.getControl(GUIREC_BUTTONS.Right);
-	right?.setState(ButtonState.ENABLED);
-	right?.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
-	right?.setAction(ControlAction.Click, () => {
-		lastPortrait = portraitNext();
-		portraitSetPicture(svc);
-	});
-
-	const cancel = window.getControl(GUIREC_BUTTONS.BackOrCancel);
-	cancel?.setText(svc.getString(13727));
-	cancel?.setState(ButtonState.ENABLED);
-	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape
-	cancel?.setAction(ControlAction.Click, () => window.close());
-
-	const custom = window.getControl(GUIREC_BUTTONS.Custom);
-	custom?.setText(svc.getString(17545));
-	custom?.setState(ButtonState.ENABLED);
-	custom?.setAction(ControlAction.Click, () => portraitCustomPress(svc));
-
-	const done = window.getControl(GUIREC_BUTTONS.Done);
-	done?.setText(svc.getString(11973));
-	done?.setState(ButtonState.ENABLED);
-	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault
-	done?.setAction(ControlAction.Click, () => {
-		// PortraitButtonNextPress → PortraitApplySelection (:273–286)
-		const name = portraitsTable.getRowName(lastPortrait);
-		window.close();
-		fillPlayerInfo(svc.gs, pc, name + portraitSuffix(svc).large, name + portraitSuffix(svc).small);
-	});
-
-	portraitSetPicture(svc);
-	window.focus?.();
-	window.displayModal(ModalShadow.Gray); // InGUIRECMode (:131–136)
-	return window;
 }
 
-/** PortraitCustomPress (:339–406): GUIREC window 19 — the two portrait lists
- * (medium = CHR_PORTRAITS mode 1, small = mode 0), blank previews, and Done
- * applying the chosen pair through FillPlayerInfo. */
-function portraitCustomPress(svc) {
-	const window = svc.loadWindow(19, "GUIREC");
-	if (!window) {
-		Log(LogLevel.ERROR, "GUIPortraitCommon", "PortraitCustomPress: window 19 failed");
-		return null;
+/** PortraitApplySelection (:274–287). */
+function portraitApplySelection() {
+	AppearanceWindow?.close();
+	const portraitName = PortraitsTable.getRowName(LastPortrait);
+	const suffix = portraitSuffix(services);
+	services.setToken?.("SmallPortrait", portraitName + suffix.small);
+	services.setToken?.("LargePortrait", portraitName + suffix.large);
+	if (!InGUIRECMode && (isIWD2(services) || usesBG2GUI(services))) {
+		services.setNextScript("CharGen2"); // Before race
 	}
-	customWindow = window;
-
-	const done = window.getControl(GUIREC_BUTTONS.CustomDone);
-	done?.setText(svc.getString(11973));
-	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault
-	done?.setState(ButtonState.DISABLED); // :347–352 until a pair exists
-	done?.setAction(ControlAction.Click, () => {
-		// PortraitButtonCustomDone (:195–198) → SaveCustomPortrait (:235–258)
-		customWindow?.close();
-		customWindow = null;
-		appearanceWindow?.close();
-		const pc = svc.getPC();
-		fillPlayerInfo(svc.gs, pc, portraitList1?.queryText() ?? "", portraitList2?.queryText() ?? "");
-	});
-
-	const cancel = window.getControl(GUIREC_BUTTONS.CustomCancel);
-	cancel?.setText(svc.getString(13727));
-	cancel?.setState(ButtonState.ENABLED);
-	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape
-	cancel?.setAction(ControlAction.Click, () => {
-		// PortraitCustomAbort (:261–271): discard, keep the appearance window open
-		customWindow?.close();
-		customWindow = null;
-	});
-
-	// GUIREC previews start blank (:371–377)
-	window.getControl(1)?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
-	window.getControl(0)?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
-
-	portraitList1 = window.getControl(2);
-	rowCount1 = textAreaListResources(
-		svc.gs,
-		portraitList1,
-		RESOURCE_DIRECTORY.CHR_PORTRAITS,
-		1,
-	).length;
-	portraitList1?.setAction?.(ControlAction.CustomAction, () => portraitCommonCustom(svc, "medium"));
-	portraitList1?.bindDictVariable?.("Row1", rowCount1);
-
-	portraitList2 = window.getControl(GUIREC_BUTTONS.CustomPortraitList);
-	rowCount2 = textAreaListResources(
-		svc.gs,
-		portraitList2,
-		RESOURCE_DIRECTORY.CHR_PORTRAITS,
-		0,
-	).length;
-	portraitList2?.setAction?.(ControlAction.CustomAction, () => portraitCommonCustom(svc, "small"));
-	portraitList2?.bindDictVariable?.("Row2", rowCount2);
-
-	window.displayModal(ModalShadowGray(svc));
-	return window;
+	if (InGUIRECMode) {
+		fillPlayerInfo(
+			services.gs,
+			services.getPC(),
+			portraitName + suffix.large,
+			portraitName + suffix.small,
+		);
+	}
+	return portraitName + suffix.large;
 }
 
-function ModalShadowGray(svc) {
-	// :400–404: gray for GUIREC and BG1/EE, none for IWD1
-	return svc.isIWD1 ? ModalShadow.None : ModalShadow.Gray;
-}
-
-/** PortraitCommonCustom (:289–337): relabel/preview the picked portrait and enable
- * Done only when both sizes are available; the RowVar==RowCount guard mirrors
- * upstream’s "no selection yet" hack (:311–313). */
-function portraitCommonCustom(svc, size = "small") {
-	if (!customWindow) return null;
-	const empty = emptyPortrait(svc);
-	const button = customWindow.getControl(GUIREC_BUTTONS.CustomPortrait);
+/** PortraitCommonCustom (:290–337). */
+function portraitCommonCustom(size = "small") {
+	const window = CustomWindow;
+	if (!window) return;
+	const empty = emptyPortrait(services);
+	let portrait;
+	let rowVar;
+	let rowCount;
+	let labelControl;
+	let emptyPortraitData;
+	let secondPortraitValue;
+	let previewControl;
 	if (size === "medium") {
-		if (svc.gs.getVar?.("Row1") === rowCount1) return customWindow;
-		const portrait = portraitList1?.queryText() ?? "";
-		customWindow.getControl(0x10000007)?.setText(portrait);
-		if (portrait === "") {
-			button?.setState(ButtonState.DISABLED);
-			customWindow.getControl(0)?.setPicture(spriteOf(svc, empty.medium));
-		} else {
-			button?.setState(ButtonState.ENABLED);
-			customWindow
-				.getControl(0)
-				?.setPicture(spriteOf(svc, portrait) ?? spriteOf(svc, empty.medium));
+		portrait = PortraitList1.queryText();
+		rowVar = "Row1";
+		rowCount = RowCount1;
+		labelControl = 0x10000007;
+		emptyPortraitData = empty.medium;
+		secondPortraitValue = PortraitList2.queryText();
+		previewControl = 0;
+	} else {
+		portrait = PortraitList2.queryText();
+		rowVar = "Row2";
+		rowCount = RowCount2;
+		labelControl = 0x10000008;
+		emptyPortraitData = empty.small;
+		secondPortraitValue = PortraitList1.queryText();
+		previewControl = 1;
+	}
+	// small hack
+	if (getVar(services, rowVar) === rowCount) return;
+	window.getControl(labelControl)?.setText(portrait);
+	const button = window.getControl(WindowButtonPosition.CustomPortrait);
+	if (portrait === "") {
+		portrait = emptyPortraitData;
+		if (InGUIRECMode) button?.setState(ButtonState.DISABLED);
+		else if (usesBG2GUI(services)) button?.setDisabled(true);
+		else button?.setState(ButtonState.DISABLED);
+	} else if (secondPortraitValue) {
+		if (InGUIRECMode) button?.setState(ButtonState.UNPRESSED);
+		else if (usesBG2GUI(services)) button?.setDisabled(false);
+		else button?.setState(ButtonState.UNPRESSED);
+	}
+	setPicture(window.getControl(previewControl), portrait, emptyPortraitData);
+}
+
+/** PortraitCustomPress (:339–406). */
+function portraitCustomPress() {
+	const svc = services;
+	const window = InGUIRECMode ? svc.loadWindow(19, "GUIREC") : svc.loadWindow(18, "GUICG");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIPortraitCommon", "PortraitCustomPress: the custom window failed");
+		return null;
+	}
+	CustomWindow = window;
+	const buttonDone = window.getControl(WindowButtonPosition.CustomDone);
+	buttonDone?.setText(svc.getString(11973));
+	buttonDone?.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
+	buttonDone?.setAction(ControlAction.Click, portraitButtonCustomDone);
+	if (InGUIRECMode) buttonDone?.setState(ButtonState.DISABLED);
+	else if (usesBG2GUI(svc)) buttonDone?.setDisabled(true);
+	else buttonDone?.setState(ButtonState.DISABLED);
+
+	const buttonCancel = window.getControl(WindowButtonPosition.CustomCancel);
+	if (InGUIRECMode) {
+		buttonCancel?.setText(svc.getString(13727));
+		buttonCancel?.setState(ButtonState.UNPRESSED);
+	} else {
+		buttonCancel?.setText(svc.getString(15416));
+	}
+	buttonCancel?.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
+	buttonCancel?.setAction(ControlAction.Click, portraitCustomAbort);
+
+	if (InGUIRECMode) {
+		if (!isIWD1(svc)) {
+			window.getControl(1)?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
+			window.getControl(0)?.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 		}
 	} else {
-		if (svc.gs.getVar?.("Row2") === rowCount2) return customWindow;
-		const portrait = portraitList2?.queryText() ?? "";
-		customWindow.getControl(0x10000008)?.setText(portrait);
-		if (portrait === "") {
-			button?.setState(ButtonState.DISABLED);
-			customWindow.getControl(1)?.setPicture(spriteOf(svc, empty.small));
-		} else {
-			button?.setState(ButtonState.ENABLED);
-			customWindow.getControl(1)?.setPicture(spriteOf(svc, portrait) ?? spriteOf(svc, empty.small));
-		}
+		const suffix = portraitSuffix(svc);
+		const empty = emptyPortrait(svc);
+		const large = window.getControl(0);
+		setPicture(large, PortraitsTable.getRowName(LastPortrait) + suffix.large, empty.medium);
+		large?.setState(ButtonState.LOCKED);
+		const small = window.getControl(1);
+		setPicture(small, PortraitsTable.getRowName(LastPortrait) + suffix.small, empty.small);
+		small?.setState(ButtonState.LOCKED);
 	}
-	return customWindow;
+
+	const listMode1 = isIWD2(svc) ? 2 : 1;
+	const gs = svc.gs ?? svc;
+	PortraitList1 = window.getControl(2);
+	RowCount1 = (
+		textAreaListResources(gs, PortraitList1, RESOURCE_DIRECTORY.CHR_PORTRAITS, listMode1) ?? []
+	).length;
+	PortraitList1?.setAction(ControlAction.CustomAction, () => portraitCommonCustom("medium"));
+	PortraitList1?.bindDictVariable("Row1", RowCount1);
+
+	PortraitList2 = window.getControl(WindowButtonPosition.CustomPortraitList);
+	RowCount2 = (textAreaListResources(gs, PortraitList2, RESOURCE_DIRECTORY.CHR_PORTRAITS, 0) ?? [])
+		.length;
+	PortraitList2?.setAction(ControlAction.CustomAction, () => portraitCommonCustom("small"));
+	PortraitList2?.bindDictVariable("Row2", RowCount2);
+
+	window.displayModal(InGUIRECMode || isBG1OrEE(svc) ? ModalShadow.Gray : ModalShadow.None);
+	return window;
+}
+
+/** PortraitBackPress (:408–418). */
+function portraitBackPress() {
+	AppearanceWindow?.close();
+	if (isIWD1(services)) return;
+	services.setNextScript(isIWD2(services) ? "CharGen" : "GUICG1");
+	getGuiDictionary().set("Gender", 0); // scrapping the gender value
+}
+
+/** PortraitSetPicture (:420–424). */
+function portraitSetPicture() {
+	const portraitName = PortraitsTable.getRowName(LastPortrait) + portraitSuffix(services).set;
+	setPicture(PortraitButton, portraitName, emptyPortrait(services).big);
 }

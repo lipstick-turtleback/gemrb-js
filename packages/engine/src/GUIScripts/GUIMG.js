@@ -45,6 +45,7 @@ import {
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
 import { isAnyEE, isBG2, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { deleteControl } from "./GUIClasses.js";
 import {
 	adjustWindowVisibility,
 	cantUseSpellbookWindow,
@@ -77,18 +78,6 @@ function setTextRef(control, ref, svc) {
 	} else {
 		control.setText(svc.getString?.(ref) ?? "");
 	}
-}
-
-/** GWindow.DeleteControl (GUIClasses.py:197–200) → RemoveView(view, True). */
-function deleteControl(window, id, caller = "GUIMG") {
-	const view = window.getControl(id);
-	if (!view) {
-		// Upstream would pass None into RemoveView and trip its own assert.
-		Log(LogLevel.WARNING, caller, "DeleteControl: window has no control {}", id);
-		return;
-	}
-	view.clearScriptingRefs?.();
-	view.removeFromSuperview();
 }
 
 /** ToggleSpellWindow (GUIMG.py:36–47) — pick the mage or the sorcerer page.

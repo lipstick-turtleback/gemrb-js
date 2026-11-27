@@ -13,6 +13,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
+import { slotActor } from "./CharGenCommon.js";
 import { LUPROFS_TYPE_CHARGEN, setupProfsWindow } from "./LUProfsSelection.js";
 
 /** RedrawSkills (GUICG9.py:15–18) — Done unlocks only when no points remain. */
@@ -80,4 +81,10 @@ export function openProfsWindow(pc, services) {
 	redrawSkills(done, getVar, selection);
 	window.focus();
 	return { window, selection };
+}
+
+/** OnLoad (GUICG9.py:17) by script name: the Slot actor from the shared services. */
+export function onLoad(svc) {
+	const pc = slotActor(svc, "GUICG9");
+	return pc ? openProfsWindow(pc, svc) : null;
 }

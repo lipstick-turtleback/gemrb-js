@@ -154,7 +154,9 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 		() => createWindowFromChu(chu, 0, { hasFeature, getAnimationFactory }),
 		errors,
 	);
-	const [four, three, invalid, textOnly] = window.contentView.subViews;
+	// CHUImporter.cpp:465 AddSubviewInFrontOfView(ctrl) with no sibling inserts
+	// at subViews.begin() (View.cpp:398–404): the file's first control ends last.
+	const [textOnly, invalid, three, four] = window.contentView.subViews;
 	assert.equal(window.contentView.subViews.length, 4, "the unloadable button is not a subview");
 	assert.deepEqual(four.buttonImages, [frames[3], frames[1], frames[0], frames[2]]);
 	assert.deepEqual(three.buttonImages, [frames[3], frames[1], frames[0], frames[1]]);
@@ -166,10 +168,10 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.deepEqual(errors, [["CHUImporter", "Cannot Load Button Images, skipping control"]]);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
 
-	const [explicit] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
+	const explicit = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews.at(-1);
 	assert.equal(explicit.getStateImage(ButtonState.SELECTED), frames[3]);
 	windows[0].width = 0;
-	const [hidden] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
+	const hidden = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews.at(-1);
 	assert.equal(hidden.getStateImage(), null);
 	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
 });
@@ -349,7 +351,8 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		);
 	}
 	const [text, bar] = chu.controls;
-	const [area, unlinked] = createWindowFromChu(
+	// later CHU controls land behind earlier ones (View.cpp:398–404)
+	const [unlinked, area] = createWindowFromChu(
 		{
 			...chu,
 			controls: [text, { ...bar, textareaId: 0xffffffff }],

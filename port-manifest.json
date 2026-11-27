@@ -1285,18 +1285,6 @@
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			]
-		},
-		{
-			"id": "r1249-chargen-common-positioning",
-			"source": "GUIScripts/bg2/CharGenCommon.py:19–24",
-			"target": "packages/engine/src/GUIScripts/CharGenCommon.js",
-			"status": "partial",
-			"round": 1249,
-			"notes": "PositionCharGenWin is verified through GUICG6 and GUICG9 synthetic and authored classic/EE tests. The remaining shared CharGenCommon helpers are not ported.",
-			"tests": [
-				"packages/engine/test/gui-chargen-skills.test.js",
-				"packages/engine/test/gui-chargen-profs.test.js"
-			]
 		}
 	],
 	"splitTargets": {

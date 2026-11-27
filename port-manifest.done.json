@@ -4937,6 +4937,65 @@
 	},
 	"entries": [
 		{
+			"id": "r1255-chargen-end-lucommon",
+			"source": "GUIScripts/bg2/CharGenEnd.py:18–150 + GUIScripts/LUCommon.py:146–248,262–457 + GUIScripts/GUICommon.py:132–205 + GUIScripts/BGCommon.py:10–27 + plugins/GUIScript/GUIScript.cpp:355–359,1569–1585,3100–3112,11301–11323,11645–11656,12052–12067",
+			"target": "packages/engine/src/GUIScripts/CharGenEnd.js + packages/engine/src/GUIScripts/LUCommon.js + packages/engine/src/GUIScripts/GUICommon.js + packages/engine/src/GUIScripts/BGCommon.js + packages/engine/src/boot.js + packages/engine/src/core/Interface.js",
+			"status": "verified",
+			"round": 1255,
+			"notes": "CharGenEnd OnLoad/CustomizeChar/RunGame are ported over faithful LUCommon _SetupLevels/SetupSavingThrows (incl. the leaked loop index)/SetupThaco/SetupLore/SetupHP, GUICommon ResolveClassAbilities/AddClassAbilities/AddClassAbility/Gain and BGCommon.SetReputation, in their GUIScripts homes. The facade gains ApplySpell, DisplayString, FillPlayerInfo, CreateString (shared with the host), GameSetExpansion, EnterGame (QF_ENTERGAME), ExecuteString, ChargeSpells and SetTimedEvent. Classic and EE tests finish a fighter through SetNextScript(CharGenEnd). SaveCharacter (gembak.chr export) and GiveEquipment are logged/unported; the host has no EnterGame seam yet (HandleFlags now logs it). core/CharGen.js still duplicates these laws for the provisional hero.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "r1254-chargen-abilities-live-dispatch",
+			"source": "GUIScripts/GUICG4.py + GUIScripts/GUIClasses.py:197–200 + plugins/GUIScript/GUIScript.cpp:1926–1949 + core/Interface.cpp:1040–1043,889–893",
+			"target": "packages/engine/src/GUIScripts/GUICG4.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/GUIScripts/GUIMG.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1254,
+			"notes": "GUICG4 is ported (CalcLimits over ABRACERQ/ABCLASRQ/ABRACEAD/ABCLSMOD, the 75-point reroll loop, exceptional strength, +/- redistribution with repeat interval, store/recall, the hidden Ctrl+8 GiveAll18 button, BG2-only label deletion; BG1/IWD1 continuations are logged refusals). The live main loop's flag pump (mainLoopFrame, Interface.cpp:1040–1043) now carries the GUI ScriptEngine, so SetNextScript dispatches in the browser too. GWindow.DeleteControl has one home in GUIClasses (GUIJRNL/GUIMG private copies removed). Pending: a host New Game entry (Start2.NewSingle), GUICG13/19/23/24, GUIPortraitCommon chargen mode and CharGenEnd.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "r1253-chargen-dispatch-multiclass-kit",
+			"source": "core/Interface.cpp:889–893 + plugins/GUIScript/GUIScript.cpp:630–672,2021–2044 + GUIScripts/GUIClasses.py:15–39,179–181 + GUIScripts/bg2/GUICG10.py + GUIScripts/bg2/GUICG22.py + GUIScripts/bg2/Start2.py:124–131",
+			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUICG10.js + packages/engine/src/GUIScripts/GUICG22.js + packages/engine/src/GUIScripts/GUICG{6,7,8,9,15}.js",
+			"status": "verified",
+			"round": 1253,
+			"notes": "HandleFlags' CHANGESCRIPT branch now reaches a GUI ScriptEngine: LoadScript resolves the ported module by name and RunFunction(OnLoad) runs it with the GemRB facade (GetVar keeps None, tokens, CreatePlayer, GetPlayerStat slot lookup, SpriteFromPy pictures). Every chargen script exposes onLoad. GUICG10 (multiclass, extra button + scrollbar) and GUICG22 (kits, mage schools, gnome school, EE KITIDS) are ported over the new Table_GetValue port and the ScrollBar CreateView/CreateScrollBar helpers. Classic and EE tests run Start2.NewSingle's SetNextScript(CharGen) through pumpFlags and walk gender, race, kit, school and multiclass. Pending: the host loop must call pumpFlags and offer a new-game entry; GUICG4/13/19/23/24 and CharGenEnd remain.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "r1252-chargen-gender-class-alignment-name",
+			"source": "GUIScripts/bg2/GUICG1.py + GUIScripts/bg2/GUICG2.py + GUIScripts/bg2/GUICG3.py + GUIScripts/bg2/GUICG5.py + GUIScripts/LUCommon.py:250–260 + GUIScripts/GUIClasses.py:154–158,175–177 + plugins/GUIScript/GUIScript.cpp:2085–2086 + core/Interface.cpp:393–402",
+			"target": "packages/engine/src/GUIScripts/GUICG1.js + packages/engine/src/GUIScripts/GUICG2.js + packages/engine/src/GUIScripts/GUICG3.js + packages/engine/src/GUIScripts/GUICG5.js + packages/engine/src/GUIScripts/LUCommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUICG8.js + packages/engine/src/GUIScripts/GUICG15.js + scripts/vendor-unhardcoded.mjs + packages/engine/src/data/unhardcoded/bg2.js",
+			"status": "verified",
+			"round": 1252,
+			"notes": "Gender, class, alignment and name windows are ported with their Back/Done flows; GUICG2 SetClass assigns class, gnome mage school, the barbarian HP guard, campaign starting XP and per-class levels through LUCommon.GetNextLevelFromExp; the EE shaman row moves or creates class buttons via GView.CreateButton. GUICG8/GUICG15 now write stats through SetPlayerStat. The classic unhardcoded/bg2 dir is vendored whole (clsrcreq, racethac, stylbonu, HPBARB, k_m_* were missing). Classic and EE authored tests drive every window. core/CharGen.js and core/LevelUp.js still carry their own GetNextLevelFromExp copies for the provisional protagonist; retire them once the host runs the authored flow.",
+			"tests": [
+				"packages/engine/test/gui-chargen-steps.test.js",
+				"packages/engine/test/gui-chargen-race.test.js",
+				"packages/engine/test/gui-chargen-racial-enemy.test.js"
+			]
+		},
+		{
+			"id": "r1251-chargen-common-overview",
+			"source": "GUIScripts/bg2/CharGenCommon.py:1–345 + GUIScripts/bg2/CharGen.py,CharGen2–5,7–9.py + GUIScripts/Spellbook.py:75–103 + plugins/GUIScript/GUIScript.cpp:223–256,5305–5345 + plugins/CREImporter/CREImporter.cpp:813–816",
+			"target": "packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/GUIScripts/CharGen.js + packages/engine/src/GUIScripts/CharGen{2,3,4,5,7,8,9}.js + packages/engine/src/GUIScripts/CharGen6.js + packages/engine/src/GUIScripts/Spellbook.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/boot.js + packages/engine/src/index.js",
+			"status": "verified",
+			"round": 1251,
+			"notes": "CharGenCommon is complete: DisplayOverview (portrait, step buttons, Back/Accept/Import/Cancel/Biography, the per-part stat overview incl. skills, known spells, racial enemy and proficiencies), SetButtonStateFromStep and the five press handlers. The CharGen and CharGen2–9 step entries are ported (CharGen6 gains the shared onLoad). GemRB.CreatePlayer and SetCreatureStat are ported into the GUIScript plugin; CRE import now carries GetActor's party slot. Classic and EE authored GUICG:0 tests walk every step, Back/Start over/Cancel and import. Pending: the host SetNextScript dispatcher that runs these OnLoads, and the unported GUICG1/2/3/4/5/10/13/19/22/23/24 and CharGenEnd windows.",
+			"tests": [
+				"packages/engine/test/gui-chargen-overview.test.js",
+				"packages/engine/test/gui-chargen-skills.test.js",
+				"packages/engine/test/gui-chargen-profs.test.js"
+			]
+		},
+		{
 			"source": "plugins/TLKImporter/TLKImporter.cpp",
 			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"status": "verified",

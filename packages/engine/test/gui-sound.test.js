@@ -65,8 +65,7 @@ test("the sound page lists sets, preselects the current one, and applies on Done
 			playSound: (res, channel) => {
 				played = [res, channel];
 			},
-			isBG2OrEE: true,
-			isBG1: false,
+			gameType: "bg2ee",
 			isIWD1: false,
 			isIWD2: false,
 		};

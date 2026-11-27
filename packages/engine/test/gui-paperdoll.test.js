@@ -31,9 +31,11 @@ test("the paperdoll window picks a colour band and Done saves the stats (PaperDo
 	const stats = {};
 	const actor = {
 		getStat: (stat) => (stat === IE.IE_HAIR_COLOR ? 4 : 0),
-		setStat: (stat, value) => {
+		// SaveStats → GemRB.SetPlayerStat → SetBase + CreateDerivedStats (GUIScript.cpp:223–256)
+		setBase: (stat, value) => {
 			stats[stat] = value;
 		},
+		createDerivedStats() {},
 		services: null,
 	};
 	const clowncol = {
