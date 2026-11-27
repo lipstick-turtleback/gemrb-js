@@ -3035,3 +3035,130 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   JSON validation and `git diff --check` pass. Generated coverage remains 244
   verified files and 75.3% of mechanical ports proven; the engine is not yet
   complete.
+
+## Level Up preparation and confirmation (2026-11-27)
+
+- The authored Level Up window prepares HP, saving throws, THAC0 and lore
+  when it opens. Done saves its skill and proficiency selections before
+  writing class levels and applying spell slots. This also keeps the
+  Record preview's level difference from being counted twice
+  (`LevelUp.py:148–182,442–484`).
+- The existing atomic engine entry point uses the same preparation and
+  immediate commit. The authored window defers the level callbacks and uses
+  its own spell-table save path. BG2:EE and classic tests check the early
+  HP gain, the preview level, and Return committing the level. The BG2:EE
+  sorcerer test checks that its new slot waits for the main Done action.
+
+- The same verification run exposed a race-window regression from the
+  current branch. `GUICG8.py:37–46` places Back two IDs after the last race
+  button, at control 10 in the installed classic and EE packs. The port now
+  uses that control and both real-data navigation tests exercise it.
+
+## Level Up completion refresh (2026-11-27)
+
+- `LevelUp.py:495–498` closes the picker, refreshes the portraits,
+  then updates the Record description through the `WIN_TOP` alias.
+  The stock BG2:EE and classic tests verify that ordering and confirm
+  the new class header in the Record pane.
+
+## Restore the former dual class on Level Up (2026-11-27)
+
+- The authored Done path detects the crossing from at or below the former
+  class level to above it. After saving spell slots it forces the class
+  callback, restores the higher proficiency through the Proficiency effect,
+  and compares the former THAC0 and saves
+  (`LevelUp.py:488–493,515–563`, `GUIScript.cpp:223–232,11790–11825`).
+- Former arcane and divine casters regain their slots. Former priests
+  relearn the spells their original class can cast (`LevelUp.py:565–601`).
+  The BG2:EE test exercises a tie and a crossing for former mages and
+  clerics. The legacy atomic engine call retains its existing behavior.
+
+## High-level abilities in Level Up (2026-11-27)
+
+- Throne of Bhaal data enables the class and multiclass `lunumab` budget.
+  Positive picks enable the High-Level Abilities button and gate Done
+  (`LevelUp.py:201–241,294–317,501–513`).
+- `bg2/LUHLASelection.py:29–425` opens `GUIREC:8`, reads the class/kit
+  table via `luabbr`, and applies the eligibility, prerequisite and
+  exclusion rules. On Done the picker applies or learns the spells and
+  records each pick through the HLA effect. The Proficiency and HLA calls
+  share `GUIScript.cpp:11790–11825` effect construction.
+- The stock BG2:EE test crosses fighter level 20, learns a prerequisite
+  pair, and verifies that the effect and learned spell survive the parent
+  Level Up commit. A synthetic table case checks multiclass thresholds.
+
+## Level Up news and picker budgets (2026-11-27)
+
+- `LevelUp.py:86–91,244–264,319–454` reads base stat gains and the actual
+  initial budgets from the skill and proficiency pickers. The summary
+  shows the reactivation heading on a dual-class crossing.
+- Spell-slot lines precede backstab, Lay on Hands, HP, lore and skill
+  points. The latter ability gains use the authored table columns and
+  the existing `SPCL211` spell check. The exact-output test pins the
+  order and the stock tests verify the skill budget and reactivation
+  heading through the authored windows.
+
+## BG2 character creation spell selection (2026-11-27)
+
+- `GUICG7.py:16–60` resolves the class spell table, kit and starting level,
+  skips non-arcane classes to `GUICG6`, and opens the shared picker.
+  An unset kit uses the generalist value. The EE sorcerer-kit override
+  reads `MXSPLDD` (`Spellbook.py:923–930`).
+- `LUSpellSelection.py:47–223,246–321,567–635` provides chargen positioning,
+  six-column scrolling, recommendations, page saves and navigation.
+  In the stock EE CHU, the authored Cancel and scrollbar are 42 and 40.
+  The port binds those controls where the upstream script's classic
+  Cancel lookup and generated scrollbar would miss them.
+- Classic and EE tests exercise recommendations, Escape after a partial
+  save, reopening, and advancing after the last page. This is the
+  authored script entry point. The provisional hero flow remains separate.
+
+## BG2 character creation racial enemy (2026-11-27)
+
+- `GUICG15.py:21–108` selects the table from the class's `HATERACE`
+  field and binds its race IDs to the eleven buttons in `GUICG:15`.
+  The scrollbar and radios use the shared engine dictionary and native
+  control bindings (`GUIClasses.py:320–322`, `Control.cpp:148–199`,
+  `Button.cpp:564–595`). The scrollbar's binding sets the initial
+  offset to its maximum, and rebinding a radio writes its ID.
+- Both installed CHU packs exercise scrolling, the description and
+  radio state, the Done gate, Return to confirm, and Escape to clear
+  the stat and return to `CharGen6`. Classes without a table skip the
+  window. The preceding `CharGen6` overview still needs wiring. It
+  clears prior skills, proficiency choices, and wizard and priest
+  spell picks and slots, then rebuilds slots at the appropriate casting
+  class levels and learns eligible divine spells
+  (`GUIScripts/bg2/CharGen6.py:18–105`).
+
+## BG2 character creation skills overview preparation (2026-11-27)
+
+- `CharGen6.py:16–97` resets thief skills and temporary choices, clears
+  wizard and priest spells and slots, assigns slots using the first
+  eligible class component's level, and learns the divine spells.
+  The actor's racial enemy stat and innate book survive preparation.
+  The port takes the actor and `DisplayOverview` callback from the
+  caller. The shared authored overview and campaign dispatch still
+  need wiring.
+- The skill and proficiency reset functions stay with their respective
+  allocators (`LUSkillsSelection.py:426–433`, `LUProfsSelection.py:44,73,453–459`).
+  Spellbook owns the shared slot table interpreter and EE sorcerer-kit
+  test (`Spellbook.py:624–662,923–930`). The real-data tests verify
+  distinct multiclass levels, reset on revisiting the step, and
+  Dragon Disciple slot bonuses. The synthetic test covers missing level
+  rows, druid table fallback, and the IWD2 slot branches.
+
+## Restore gameplay after saving (2026-11-27)
+
+- `GUISAVE.py:172–197` closes the confirmation, save list, and focused
+  top window in that order before writing. The port calls the shared
+  `CloseTopWindow`, whose close handler restores the Options entry pause
+  state and game input (`GUICommonWindows.py:130–167`). Cancel keeps the
+  Options window and its pause.
+- The browser also opens the same save list directly. It tracks the
+  live `GUISAVE:0` window for input blocking and restores the prior
+  input state on close or failed open. The old cached page name held the
+  simulation clock after the save list was gone. The host now suspends the
+  clock for the storage write and leaves the save list's pause to its
+  caller. The stock BG2:EE headless test exercises direct save, cancel
+  back to Options, and confirmation when gameplay was running or
+  explicitly paused before Options opened.

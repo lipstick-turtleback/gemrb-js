@@ -83,7 +83,7 @@ export function openRaceWindow(pc, services) {
 		buttons.push(button);
 	}
 
-	const back = window.getControl(raceCount + 4);
+	const back = window.getControl(raceCount + 3); // GUICG8.py:37–46 — last race button plus two.
 	const done = window.getControl(0);
 	const textArea = window.getControl(12);
 	if (!back || !done || !textArea) {

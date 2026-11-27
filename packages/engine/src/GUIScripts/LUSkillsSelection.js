@@ -9,7 +9,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp, validSignedNumber } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -34,6 +34,21 @@ export const LUSKILLS_TYPE_CHARGEN = 2;
 export const LUSKILLS_TYPE_DUALCLASS = 4;
 /** LUSKILLS_MAX (:18) — a skill caps at 250. */
 export const LUSKILLS_MAX = 250;
+
+/** SkillsNullify (LUSkillsSelection.py:426–433), before the chargen overview. */
+export function nullifySkills(gameData, pc = null) {
+	const table = gameData.loadTable("skills");
+	if (!table) {
+		Log(LogLevel.ERROR, "LUSkillsSelection", "SkillsNullify: skills table is unavailable");
+		return;
+	}
+	const vars = getGuiDictionary();
+	for (let i = 0; i < table.getRowCount(); i++) {
+		vars.set(`Skill ${i}`, 0);
+		vars.set(`SkillBase ${i}`, 0);
+		if (pc) pc.setBase(table.queryFieldUnsigned(i, "ID"), 0);
+	}
+}
 
 /** Untyped Table.GetValue returns numbers for numeric entries (GUIScript.cpp:660–671). */
 function skillRule(table, row, column) {

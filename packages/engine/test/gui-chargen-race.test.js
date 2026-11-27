@@ -105,9 +105,9 @@ function makeHarness({
 		add(i + 2, new Button(new Region(0, 0, 60, 20)));
 	}
 	const visibleRaces = Math.min(raceRows, raceControls);
-	add(visibleRaces + 4, new Button(new Region(0, 0, 40, 20)));
+	add(visibleRaces + 3, new Button(new Region(0, 0, 40, 20)));
 	if (!doneControl) window?.removeSubview(window.getControl(0));
-	if (!backControl) window?.removeSubview(window.getControl(visibleRaces + 4));
+	if (!backControl) window?.removeSubview(window.getControl(visibleRaces + 3));
 	if (!textControl) window?.removeSubview(window.getControl(12));
 
 	const stats = new Map([[IE.IE_RACE, 99]]);
@@ -170,7 +170,7 @@ for (const gameType of ["bg2", "bg2ee"]) {
 			assert.equal(button.state, ButtonState.UNPRESSED);
 		}
 		const done = h.window.getControl(0);
-		const back = h.window.getControl(7);
+		const back = h.window.getControl(6);
 		assert.equal(done.text, "String 11973");
 		assert.equal(back.text, "String 15416");
 		assert.equal(done.hotKey.key, GEM_KEY.RETURN);
@@ -200,7 +200,7 @@ test("BG2 chargen race Back discards the selection and returns to CharGen2", (t)
 	assert.ok(openRaceWindow(h.pc, h.services));
 	h.window.getControl(2).performAction(ControlAction.Click);
 	assert.equal(h.vars.get("Race"), 0);
-	assert.equal(h.window.getControl(7).performAction(ControlAction.Click), true);
+	assert.equal(h.window.getControl(6).performAction(ControlAction.Click), true);
 	assert.equal(h.manager.isOpenWindow(h.window), false);
 	assert.equal(h.pc.getBase(IE.IE_RACE), 99);
 	assert.equal(h.vars.get("Race"), 0);
@@ -217,7 +217,7 @@ test("BG2 chargen race truncates table rows to the authored button count", (t) =
 	assert.ok(opened);
 	assert.equal(opened.selection.raceCount, 3);
 	assert.equal(opened.selection.buttons.length, 3);
-	assert.ok(h.window.getControl(7));
+	assert.ok(h.window.getControl(6));
 	h.window.getControl(4).performAction(ControlAction.Click);
 	assert.equal(h.vars.get("Race"), 2);
 	assert.equal(h.window.getControl(12).text, "String 2003");
@@ -350,10 +350,7 @@ for (const [edition, install, env] of [
 		const other = raceIndex === 0 ? 1 : 0;
 		second.window.getControl(other + 2).performAction(ControlAction.Click);
 		assert.equal(vars.get("Race"), other);
-		assert.equal(
-			second.window.getControl(second.selection.raceCount + 4).performAction(ControlAction.Click),
-			true,
-		);
+		assert.equal(second.window.getControl(10).performAction(ControlAction.Click), true);
 		assert.equal(manager.isOpenWindow(second.window), false);
 		assert.equal(pc.getBase(IE.IE_RACE), savedRace);
 		assert.deepEqual(scripts, ["CharGen3", "CharGen2"]);

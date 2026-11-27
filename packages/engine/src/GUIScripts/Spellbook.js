@@ -10,23 +10,28 @@
 // ActionsWindow.js carries its own SetupSpellIcons copy until this
 // module grows the real one (ledger note, core/GUIScript seams).
 
+import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
+	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
+	LS_MEMO,
 	LS_STATS,
 	LSR_FULL,
 	LSR_INVALID,
 	LSR_KNOWN,
 	LSR_LEVEL,
+	LSR_OK,
 	LSR_STAT,
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, getKitIndex } from "./GUICommon.js";
 import { RES } from "./ieRestype.js";
 
@@ -61,6 +66,28 @@ export function hasSpell(pc, spellType, level, ref) {
 		if (known?.SpellResRef?.toLowerCase() === String(ref).toLowerCase()) return i;
 	}
 	return -1;
+}
+
+/** LearnSpell (Spellbook.py:858–878): learn once, then memorize extra copies. */
+export function learnSpellCopies(pc, ref, type, level, count, flags = 0) {
+	let index = hasSpell(pc, type, level, ref);
+	let copies = count;
+	if (index < 0) {
+		const result = pc.learnSpell(ref, flags, 1 << type);
+		if (result !== LSR_OK && result !== LSR_KNOWN) {
+			Log(LogLevel.WARNING, "Spellbook", "LearnSpell: {} returned {}", ref, result);
+			return;
+		}
+		index = hasSpell(pc, type, level, ref);
+		copies--;
+	}
+	if (copies <= 0) return;
+	const known = pc.spellbook.getKnownSpell(type, level, index);
+	if (!known) {
+		Log(LogLevel.WARNING, "Spellbook", "LearnSpell: {} is absent from its page", ref);
+		return;
+	}
+	for (let i = 0; i < copies; i++) pc.spellbook.memorizeSpell(known, Boolean(flags & LS_MEMO));
 }
 
 /** CannotLearnSlotSpell (Spellbook.py:706–730) — the soft scroll-learning gates.
@@ -111,9 +138,42 @@ export function getClassFlag(tableName) {
 /** GetPriestSpellTable (Spellbook.py:627–633): EE/Tweaks ship no separate druid
  * table, so a missing MXSPLDRU falls back to MXSPLPRS. */
 export function getPriestSpellTable(tableName, svc) {
-	if (isIWD2(svc)) return tableName;
-	if (!svc.hasResource?.(tableName, RES.RES_2DA) && tableName === "MXSPLDRU") return "MXSPLPRS";
-	return tableName;
+	if (isIWD2(svc) || tableName !== "MXSPLDRU") return tableName;
+	const exists =
+		svc.hasResource?.(tableName, RES.RES_2DA) ??
+		svc.gameData?.exists?.(tableName, RES.RES_2DA, true);
+	return exists ? tableName : "MXSPLPRS";
+}
+
+/** IsSorcererKit (Spellbook.py:923–930). */
+export function isSorcererKit(pc, svc) {
+	return isAnyEE(svc) && getClassRowName(pc) === "SORCERER" && getKitIndex(pc);
+}
+
+/** SetupSpellLevels (Spellbook.py:637–661). */
+export function setupSpellLevels(pc, tableName, type, level, svc) {
+	const ref = getPriestSpellTable(tableName, svc);
+	const table = svc.gameData.loadTable(ref);
+	if (!table) {
+		Log(LogLevel.ERROR, "Spellbook", "SetupSpellLevels: missing table {}", ref);
+		return 0;
+	}
+	const school = getGuiDictionary().get("MAGESCHOOL") || Number(isSorcererKit(pc, svc));
+	const specialist =
+		(type === IE_SPELL_TYPE_WIZARD && school !== 0) ||
+		(isIWD2(svc) && type === IE_IWD2_SPELL_WIZARD && !(pc.getStat(IE.IE_KIT) & 0x4000));
+	let count = 0;
+	for (let i = 0; i < table.getColumnCount(); i++) {
+		// Look up the numbered row by name. Some tables omit lower character levels.
+		let slots = table.queryFieldSigned(String(level), String(i + 1));
+		if (slots > 0) {
+			if (specialist) slots++;
+			else if (type === IE_IWD2_SPELL_DOMAIN) slots = 1;
+		}
+		pc.spellbook.setMemorizableSpellsCount(slots, type, i);
+		count += slots;
+	}
+	return count;
 }
 
 /** GetMageSpells (Spellbook.py:515–552), the classic/EE arcane spell walk. */
@@ -183,7 +243,7 @@ export function getLearnablePriestSpells(classFlag, alignment, level, svc) {
 	for (let i = 0; i < spellCount; i++) {
 		const ref = `SPPR${level}${String(i + 1).padStart(2, "0")}`;
 		if (hideTable && hideTable.queryFieldSigned(ref, "IS_HIDDEN")) continue;
-		const ms = svc.getSpell?.(ref, true);
+		const ms = svc.getSpell ? svc.getSpell(ref, true) : svc.gameData?.getSpell?.(ref, true);
 		if (!ms) continue; // GetSpell silent (:613–615); the missing resref is normal here
 		if (classFlag & ms.PriestType) continue; // SpellDivine
 		if (usability & ms.ExclusionSchool) continue; // SpellExclusion

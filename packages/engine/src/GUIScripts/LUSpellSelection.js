@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB port: GUIScripts/LUSpellSelection.py — the BG2/EE non-chargen spell picker.
+// GemRB port: GUIScripts/LUSpellSelection.py — the BG2/EE spell picker.
 
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { getWindow, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -15,23 +15,44 @@ import { IE_SPELL_TYPE_WIZARD, LSR_KNOWN, LSR_OK } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { setSpellIcon, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { positionCharGenWin } from "./CharGenCommon.js";
 import { isBG2EE } from "./GameCheck.js";
 import { createScrollbarTemplate } from "./GUIClasses.js";
-import { getMageSpells, getSpellLearningTable, hasSpell } from "./Spellbook.js";
+import {
+	getMageSpells,
+	getSpellLearningTable,
+	hasSorcererBook,
+	hasSpell,
+	removeKnownSpells,
+} from "./Spellbook.js";
 
 const BUTTON_COUNT = 25;
 const GENERALIST_KIT = 0x4000;
 const PROHIBITED = new Color(200, 0, 0, 100);
 const SPECIALIST = new Color(0, 200, 0, 100);
 
-/** OpenSpellsWindow (LUSpellSelection.py:47–223), the GUIREC:8 branch. */
-export function openSpellsWindow(pc, table, level, diff, kit, svc) {
+/** OpenSpellsWindow (LUSpellSelection.py:47–223), BG2/EE. */
+export function openSpellsWindow(
+	pc,
+	table,
+	level,
+	diff,
+	kit,
+	svc,
+	{ chargen = false, recommend = true } = {},
+) {
+	const advance = () => {
+		if (chargen) svc.setNextScript("GUICG6");
+	};
 	const slots = svc.gameData.loadTable(table, true);
 	if (!slots) {
 		Log(LogLevel.WARNING, "LUSpellSelection", "Missing slot table {}", table);
 		return null;
 	}
-	if (!slots.queryFieldSigned(String(level), "1")) return null;
+	if (!slots.queryFieldSigned(String(level), "1")) {
+		advance();
+		return null;
+	}
 	const learning = svc.gameData.loadTable(getSpellLearningTable(table), true);
 	if (!learning) {
 		Log(LogLevel.WARNING, "LUSpellSelection", "Missing learning table for {}", table);
@@ -48,20 +69,36 @@ export function openSpellsWindow(pc, table, level, diff, kit, svc) {
 		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc).filter(
 			({ ref }) => hasSpell(pc, IE_SPELL_TYPE_WIZARD, i - 1, ref) < 0,
 		);
-		pages.push({ level: i, points, spells, selected: new Set() });
+		pages.push({
+			level: i,
+			points: points + Number(chargen && kitMask !== GENERALIST_KIT),
+			spells,
+			selected: new Set(),
+		});
 	}
-	if (!pages.length) return null;
-	const window = svc.loadWindow(8, "GUIREC");
-	if (!window) {
-		Log(LogLevel.WARNING, "LUSpellSelection", "GUIREC:8 is unavailable");
+	if (!pages.length) {
+		advance();
 		return null;
 	}
+	const main = chargen ? getWindow(0, "GUICG") : null;
+	if (chargen && !main) {
+		Log(LogLevel.WARNING, "LUSpellSelection", "Main GUICG window unavailable");
+		return null;
+	}
+	const pack = chargen ? "GUICG" : "GUIREC";
+	const id = chargen ? 7 : 8;
+	const window = svc.loadWindow(id, pack);
+	if (!window) {
+		Log(LogLevel.WARNING, "LUSpellSelection", "{} window {} unavailable", pack, id);
+		return null;
+	}
+	if (main) positionCharGenWin(window, main);
 	const ee = isBG2EE(svc);
-	const done = window.getControl(ee ? 42 : 28);
-	const hint = window.getControl(ee ? 41 : 26);
-	const remaining = window.getControl(0x10000018);
+	const done = window.getControl(chargen ? 0 : ee ? 42 : 28);
+	const hint = window.getControl(ee ? 41 : chargen ? 27 : 26);
+	const remaining = window.getControl(chargen ? 0x1000001b : 0x10000018);
 	if (!done || !hint || !remaining) {
-		Log(LogLevel.WARNING, "LUSpellSelection", "GUIREC:8 is missing required controls");
+		Log(LogLevel.WARNING, "LUSpellSelection", "{} window {} lacks spell controls", pack, id);
 		window.close();
 		return null;
 	}
@@ -75,18 +112,29 @@ export function openSpellsWindow(pc, table, level, diff, kit, svc) {
 		if (template) {
 			scrollbar = template;
 			scrollbar.controlId = 1000;
-			scrollbar.setFrame(new Region(290, 142, 16, 252));
+			scrollbar.setFrame(chargen ? new Region(325, 42, 16, 252) : new Region(290, 142, 16, 252));
 			window.addSubview(scrollbar);
 			registerScriptableControl(scrollbar, 1000);
 		} else {
-			Log(LogLevel.WARNING, "LUSpellSelection", "GUIREC:8 scrollbar sprites are unavailable");
+			Log(
+				LogLevel.WARNING,
+				"LUSpellSelection",
+				"{} window {} scrollbar sprites unavailable",
+				pack,
+				id,
+			);
 		}
-		const button = new Button(new Region(231, 345, 42, 42));
-		button.controlId = 24;
-		window.addSubview(button);
-		registerScriptableControl(button, 24);
+		if (!chargen) {
+			const button = new Button(new Region(231, 345, 42, 42));
+			button.controlId = 24;
+			window.addSubview(button);
+			registerScriptableControl(button, 24);
+		}
 	}
-	const buttons = Array.from({ length: BUTTON_COUNT }, (_, i) => window.getControl(i));
+	const buttons = Array.from({ length: chargen ? 24 : BUTTON_COUNT }, (_, i) =>
+		window.getControl(i + (chargen ? 2 : 0)),
+	);
+	const columnCount = chargen ? 6 : 5;
 	const tokens = svc.getTokenDictionary?.();
 	let pageIndex = 0;
 	let offset = 0;
@@ -107,6 +155,16 @@ export function openSpellsWindow(pc, table, level, diff, kit, svc) {
 		remaining.setText(String(points));
 	}
 
+	function canPickSchool(page, entry) {
+		return (
+			page.points !== 1 ||
+			kitMask === GENERALIST_KIT ||
+			entry.type === 2 ||
+			!page.spells.some(({ type }) => type === 2) ||
+			[...page.selected].some((i) => page.spells[i].type === 2)
+		);
+	}
+
 	function choose(index) {
 		const page = pages[pageIndex];
 		const entry = page.spells[index];
@@ -117,15 +175,35 @@ export function openSpellsWindow(pc, table, level, diff, kit, svc) {
 		} else {
 			if (!page.points) return;
 			// LUSpellSelection.py:504–511,637–663 — reserve the last pick for the school.
-			if (
-				page.points === 1 &&
-				kitMask !== GENERALIST_KIT &&
-				entry.type !== 2 &&
-				page.spells.some(({ type }) => type === 2) &&
-				![...page.selected].some((i) => page.spells[i].type === 2)
-			) {
+			if (!canPickSchool(page, entry)) {
 				hint.setText(svc.getString(33381));
 				return;
+			}
+			page.selected.add(index);
+			page.points--;
+		}
+		done.setDisabled(page.points !== 0);
+		mark();
+	}
+
+	/** SpellsPickPress (LUSpellSelection.py:593–635). */
+	function pickRecommended() {
+		const page = pages[pageIndex];
+		const ref = (hasSorcererBook(pc) & 3) === 3 ? "splautos" : "splautop";
+		const recommendations = svc.gameData.loadTable(ref, true);
+		if (!recommendations) {
+			Log(LogLevel.WARNING, "LUSpellSelection", "Recommendation table {} missing", ref);
+			return;
+		}
+		for (let i = 0; page.points > 0 && i < recommendations.getRowCount(); i++) {
+			const spell = recommendations.queryField(i, page.level - 1).toUpperCase();
+			const index = page.spells.findIndex(
+				(entry, j) => entry.ref === spell && entry.type && !page.selected.has(j),
+			);
+			if (index < 0) continue;
+			if (!canPickSchool(page, page.spells[index])) {
+				hint.setText(svc.getString(33381));
+				continue;
 			}
 			page.selected.add(index);
 			page.points--;
@@ -173,14 +251,15 @@ export function openSpellsWindow(pc, table, level, diff, kit, svc) {
 		const count = pages[pageIndex].spells.length;
 		if (scrollbar) {
 			scrollbar.setAction(ControlAction.ValueChange, null);
-			const max = count > BUTTON_COUNT ? Math.ceil((count - BUTTON_COUNT) / 5) + 1 : 0;
+			const max =
+				count > buttons.length ? Math.ceil((count - buttons.length) / columnCount) + 1 : 0;
 			scrollbar.setVisible(max > 0);
 			scrollbar.setValueRange(0, max);
 			// UpdateScrollBar (:225–244) associates the initial value with the upper range.
 			scrollbar.setValue(max);
-			offset = max * 5;
+			offset = max * columnCount;
 			scrollbar.setAction(ControlAction.ValueChange, (bar) => {
-				offset = bar.getValue() * 5;
+				offset = bar.getValue() * columnCount;
 				showSpells();
 			});
 		}
@@ -201,11 +280,33 @@ export function openSpellsWindow(pc, table, level, diff, kit, svc) {
 		}
 		pageIndex++;
 		if (pageIndex < pages.length) showPage();
-		else window.close();
+		else {
+			window.close();
+			advance();
+		}
 	});
+	if (chargen) {
+		// LUSpellSelection.py:113–126 uses classic Cancel 29. BG2:EE places it at 42.
+		const cancel = window.getControl(ee ? 42 : 29);
+		cancel?.setDisabled(false);
+		cancel?.setText(svc.getString(13727));
+		cancel?.setHotKey(GEM_KEY.ESCAPE);
+		cancel?.setAction(ControlAction.Click, () => {
+			removeKnownSpells(pc, IE_SPELL_TYPE_WIZARD, 1, 9, true);
+			window.close();
+			svc.setNextScript("CharGen6");
+		});
+		if (recommend) {
+			const pick = window.getControl(ee ? 43 : 30);
+			pick?.setDisabled(false);
+			pick?.setText(svc.getString(34210));
+			pick?.setAction(ControlAction.Click, pickRecommended);
+		}
+	}
 	done.setText(svc.getString(11973));
 	done.setHotKey(GEM_KEY.RETURN);
 	showPage();
-	window.displayModal(ModalShadow.Gray);
+	if (chargen && recommend) window.focus();
+	else window.displayModal(ModalShadow.Gray);
 	return window;
 }

@@ -21,6 +21,7 @@ import {
 } from "../../core/CharAnimations.js";
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
+import { FX_DURATION } from "../../core/Effect.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
@@ -54,12 +55,31 @@ import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { SCR } from "../../core/Scriptable/Scriptable.js";
+
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
+
+/** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults. */
+export function applyNamedEffect(actor, name, param1, param2, resource = "") {
+	const effect = actor.fxqueue?.createEffect(
+		{ name, opcode: -1 },
+		param1,
+		param2,
+		FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES,
+	);
+	if (!effect || !actor.services?.applyEffect) {
+		Log(LogLevel.WARNING, "GUIScript", "ApplyEffect: {} unavailable ({})", name, resource);
+		return false;
+	}
+	effect.Parameter3 = 1;
+	effect.Resource = resource;
+	actor.services.applyEffect(effect, actor, actor);
+	return true;
+}
 
 // Item/spell ext header target types (Item.h:80–87).
 export const TARGET = Object.freeze({

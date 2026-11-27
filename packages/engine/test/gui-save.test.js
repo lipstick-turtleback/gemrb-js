@@ -10,6 +10,7 @@ import {
 	GEM_KEY,
 	Label,
 	ModalShadow,
+	openSaveWindow,
 	Region,
 	ScrollBar,
 	TextArea,
@@ -184,6 +185,24 @@ test("WindowManager.getScreenshotPreview reads the window buffer and scales by 5
 	assert.equal(shot.Frame.h, 10);
 });
 
+test("a failed GUISAVE open restores gameplay input after preview capture", () => {
+	const manager = new WindowManager();
+	for (const disabled of [false, true]) {
+		manager.gameWin.setDisabled(disabled);
+		let previewEnabled = false;
+		const save = openSaveWindow({
+			getView: () => manager.gameWin,
+			loadWindow: () => null,
+			gamePreview: () => {
+				previewEnabled = !manager.gameWin.isDisabled();
+			},
+		});
+		assert.equal(save, null);
+		assert.equal(previewEnabled, true);
+		assert.equal(manager.gameWin.isDisabled(), disabled);
+	}
+});
+
 test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window briefly live", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
 }, async () => {
@@ -193,7 +212,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 		CHUImporter,
 		extToType,
 		getScriptingView,
-		openSaveWindow,
+		openOptionsWindow,
 		parseChu,
 		SV_HEIGHT,
 		SV_WIDTH,
@@ -263,6 +282,8 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 	eng.game.selectPCSingle(fighter.InParty);
 
 	let previewCalls = 0;
+	const previewInputStates = [];
+	const saved = [];
 	const svc = {
 		gs: eng.guiScript,
 		game: eng.game,
@@ -279,11 +300,19 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 		getGameVar: (name) => eng.guiScript.getGameVar(name),
 		gamePreview: () => {
 			previewCalls++;
+			previewInputStates.push(manager.gameWin.isDisabled());
 			return null;
 		},
 		getSaveGames: () => [],
 		deleteSaveGame: () => false,
-		saveGame: () => false,
+		gamePause(mode) {
+			if (mode !== 3) eng.setPause(mode === 1, { quiet: true, forced: true });
+			return Number(eng.isPaused());
+		},
+		onSave: () => openSaveWindow(svc),
+		saveGame(slot, name) {
+			saved.push({ slot, name, paused: eng.isPaused(), disabled: manager.gameWin.isDisabled() });
+		},
 	};
 
 	const window = openSaveWindow(svc);
@@ -308,4 +337,45 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 
 	window.getControl(34).performAction(ControlAction.Click);
 	assert.equal(getScriptingView("GUISAVE", 0), null);
+	assert.equal(manager.gameWin.isDisabled(), false);
+
+	const direct = openSaveWindow(svc);
+	assert.equal(openSaveWindow(svc), direct, "reopening retains the pending input restoration");
+	direct.getControl(26).performAction(ControlAction.Click);
+	manager.modalWindow().getControl(3).textInput({ text: "Direct Save" });
+	manager.modalWindow().getControl(7).performAction(ControlAction.Click);
+	assert.deepEqual(saved.at(-1), {
+		slot: null,
+		name: "Direct Save",
+		paused: false,
+		disabled: false,
+	});
+
+	for (const paused of [false, true]) {
+		eng.setPause(paused, { quiet: true, forced: true });
+		const options = openOptionsWindow(svc);
+		assert.equal(eng.isPaused(), true);
+		assert.equal(manager.gameWin.isDisabled(), true);
+		options.getControl(6).performAction(ControlAction.Click);
+		const saveList = getScriptingView("GUISAVE", 0);
+		saveList.getControl(34).performAction(ControlAction.Click);
+		assert.equal(getScriptingView("WIN_TOP", 0), options);
+		assert.equal(options.hasFocus(), true);
+		assert.equal(manager.gameWin.isDisabled(), true);
+		assert.equal(eng.isPaused(), true);
+
+		options.getControl(6).performAction(ControlAction.Click);
+		const reopened = getScriptingView("GUISAVE", 0);
+		reopened.getControl(26).performAction(ControlAction.Click);
+		const confirm = manager.modalWindow();
+		confirm.getControl(3).textInput({ text: "Before Combat" });
+		confirm.getControl(7).performAction(ControlAction.Click);
+		assert.equal(getScriptingView("GUISAVE", 0), null);
+		assert.equal(getScriptingView("WIN_TOP", 0), null);
+		assert.equal(manager.modalWindow(), null);
+		assert.deepEqual(saved.at(-1), { slot: null, name: "Before Combat", paused, disabled: false });
+		assert.equal(manager.gameWin.isDisabled(), false);
+		assert.equal(eng.isPaused(), paused);
+	}
+	assert.deepEqual(previewInputStates, Array(6).fill(false));
 });

@@ -1844,14 +1844,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			// skips invisible windows, WindowManager.cpp:285–318), just a refresh.
 			hudCanvas?.refresh();
 		}
-		// Freeze the clock while the host prepares resources or waits to start a manual save.
-		if (
-			pendingLoads.size ||
-			swapping ||
-			manualSavePending ||
-			hudTopPage() === "save" ||
-			hudTopPage() === "load"
-		) {
+		// GUISAVE.py:31–93 leaves simulation pause to the underlying top window.
+		// The host suspends the clock during resource loading and the save write.
+		if (pendingLoads.size || swapping || manualSavePending || hudTopPage() === "load") {
 			suspendClock();
 			drawWorld();
 			return;

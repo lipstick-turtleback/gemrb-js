@@ -373,13 +373,14 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		return eng.isPaused() ? 1 : 0;
 	};
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
+	const getSaveWindow = () => getScriptingView("GUISAVE", 0) ?? null;
 	// Which authored page currently holds WIN_TOP (the host's rail needs it for pick/give).
 	let topPage = null;
 	const trackTop = (page, result) => {
 		topPage = result ? page : null;
 		return result;
 	};
-	const hasTopWindow = () => Boolean(getTopWindow() || manager.modalWindow());
+	const hasTopWindow = () => Boolean(getTopWindow() || getSaveWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
 	/** GetSystemVariable (GUIScript.cpp:7481–7494) — the screen dimensions the GUI
@@ -486,7 +487,7 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// saves picks, then asks the engine to switch the class.
 		dualClass: (pc, className) => eng.dualClass(pc, className),
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
-		levelUp: (pc) => eng.levelUp(pc),
+		prepareLevelUp: (pc) => eng.prepareLevelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
@@ -765,7 +766,7 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		 * (GetGamePreview, GUIScript.cpp:4537–4548). */
 		openSaveWindow(video) {
 			windowServices.gamePreview = () => manager.getScreenshotPreview(video);
-			return trackTop("save", openSaveWindow(windowServices));
+			return openSaveWindow(windowServices);
 		},
 		/** GUILOAD.py:22–67 — the authored load screen on the HUD manager. */
 		openLoadWindow() {
@@ -795,8 +796,14 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		getTopWindow,
 		hasTopWindow,
 		/** Which authored page holds WIN_TOP right now ("inventory", "records", …). */
-		getTopPage: () => topPage,
+		getTopPage() {
+			if (getSaveWindow()) return "save";
+			if (getTopWindow() || topPage === "load") return topPage;
+			return null;
+		},
 		closeTop() {
+			const saveWindow = getSaveWindow();
+			if (saveWindow?.hasFocus()) return saveWindow.close();
 			topPage = null;
 			return closeTopWindow(windowServices);
 		},

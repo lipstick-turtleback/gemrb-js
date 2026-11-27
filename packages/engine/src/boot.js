@@ -194,7 +194,7 @@ import {
 } from "./core/Inventory.js";
 import { ieStrRef, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
-import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
+import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
 import { log as Log } from "./core/Logging/Logging.js";
 import {
@@ -4822,6 +4822,11 @@ export async function bootEngine({
 			return { ok: true, text };
 		},
 		/** LevelUp.py:471–478 — class abilities follow from the level-stat callbacks. */
+		prepareLevelUp: (pc) =>
+			prepareLevelUpActor(pc, gameData, classTables, {
+				difficulty: game.difficulty,
+				maximumHP: true,
+			}),
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				difficulty: game.difficulty,

@@ -9,7 +9,7 @@
 
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { getWindow } from "../core/GUI/GUIScriptInterface.js";
+import { getGuiDictionary, getWindow } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -22,6 +22,23 @@ import { getClassRowName, isDualSwap, isMultiClassed } from "./GUICommon.js";
 export const LUPROFS_TYPE_LEVELUP = 1;
 export const LUPROFS_TYPE_DUALCLASS = 2;
 export const LUPROFS_TYPE_CHARGEN = 4;
+
+const BG2_PROFS_TABLE_OFFSET = 8;
+let profsTableOffset = 0; // LUProfsSelection.py:44,73
+
+/** ProfsNullify (LUProfsSelection.py:453–459), before the chargen overview. */
+export function nullifyProfs(gameData) {
+	const table = gameData.loadTable("weapprof");
+	if (!table) {
+		Log(LogLevel.ERROR, "LUProfsSelection", "ProfsNullify: weapprof table is unavailable");
+		return;
+	}
+	const vars = getGuiDictionary();
+	for (let i = 0; i <= table.getRowCount() - profsTableOffset; i++) {
+		vars.set(`Prof ${i}`, 0);
+		vars.set(`ProfBase ${i}`, 0);
+	}
+}
 
 /** SetupProfsWindow's BG2/EE offset ladder (:83–163). The BG1/IWD1 branches are
  * pending (those games need profsmax/clasweap); a refusal logs (rule 12). */
@@ -65,7 +82,7 @@ const OFFSETS = {
 function buildRows(pc, gameData, className, proftype) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
-	const offset = 8; // BG2/EE skip the BG1 proficiency rows (ProfsTableOffset=8)
+	const offset = BG2_PROFS_TABLE_OFFSET;
 	const column = table.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
 	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
@@ -126,6 +143,7 @@ export function setupProfsWindow(
 		);
 		return null;
 	}
+	profsTableOffset = BG2_PROFS_TABLE_OFFSET;
 	if (proftype === LUPROFS_TYPE_CHARGEN) {
 		const charGenWindow = getWindow(0, "GUICG");
 		if (charGenWindow) positionCharGenWin(window, charGenWindow);

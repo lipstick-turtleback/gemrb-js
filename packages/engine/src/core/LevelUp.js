@@ -80,14 +80,9 @@ export function canLevelUp(actor, gameData, tables) {
 	return any ? { can: true, classes: out, dual } : { can: false, reason: "not-enough-xp" };
 }
 
-/**
- * Apply every level the XP allows, class by class. HP is rolled only for the gained levels (split by the
- * number of classes); saves/THAC0 take the best across classes at their new levels; lore, CLAB and caster
- * slots follow. A dual-classed character gains no HP until its new class passes the old one (reactivation).
- * LevelUp.py:471–478 writes the level stats, which apply CLAB through the actor's post-change functions.
- * @returns {{ok: boolean, classes?: object[], hp?: number, reason?: string}}
- */
-export function levelUpActor(actor, gameData, tables, opts = {}) {
+/** LevelUp.py:148–182 prepares gains on open. Levels and their CLAB callbacks
+ * are written by Done (:471–478), after the proficiency and skill picks. */
+export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 	const check = canLevelUp(actor, gameData, tables);
 	if (!check.can) return { ok: false, reason: check.reason };
 	const classes = check.classes.map((c) => ({
@@ -96,13 +91,15 @@ export function levelUpActor(actor, gameData, tables, opts = {}) {
 		diff: c.newLevel - c.level,
 	}));
 	const oldLevel = check.dual ? actor.getBase(LEVEL_STATS[check.dual.oldIdx]) : 0;
+	const reactivatedClass =
+		check.dual && check.classes[0].level <= oldLevel && classes[0].level > oldLevel
+			? { name: check.dual.oldName, level: oldLevel }
+			: null;
 	const hpClasses = check.dual && classes[0].level <= oldLevel ? [] : classes;
 	const hp = setupHP(actor, gameData, tables, { ...opts, classes: hpClasses }) ?? 0;
 	setupSavingThrows(actor, gameData, tables, classes);
 	setupThaco(actor, gameData, tables, classes);
 	setupLore(actor, gameData, tables, classes);
-	for (const c of check.classes) actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
-	setupSpellSlots(actor, gameData, tables, classes);
 	// Proficiency points gained (LUProfsSelection.py:184–218): floor(newLevel/rate)
 	// - floor(oldLevel/rate) for the primary class (profs.2da RATE). Multi-class
 	// best-rate selection is pending; the primary class covers the common case.
@@ -114,12 +111,31 @@ export function levelUpActor(actor, gameData, tables, opts = {}) {
 		const rate = profsTable.queryFieldUnsigned(profsTable.getRowIndex(primary.name), rateCol) || 1;
 		profPoints = Math.floor(primary.newLevel / rate) - Math.floor(primary.level / rate);
 	}
+	let committed = false;
 	return {
 		ok: true,
 		classes: check.classes,
 		hp,
 		profPoints,
+		reactivatedClass,
 		from: check.classes[0].level,
 		to: check.classes[0].newLevel,
+		commit(withSpellSlots = false) {
+			if (committed) return;
+			committed = true;
+			for (const c of check.classes) actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
+			if (withSpellSlots) setupSpellSlots(actor, gameData, tables, classes);
+		},
 	};
+}
+
+/** Atomic entry point for callers without the authored Level Up window. */
+export function levelUpActor(actor, gameData, tables, opts = {}) {
+	const {
+		commit,
+		reactivatedClass: _reactivatedClass,
+		...result
+	} = prepareLevelUpActor(actor, gameData, tables, opts);
+	commit?.(true);
+	return result;
 }

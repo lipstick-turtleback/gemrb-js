@@ -1016,6 +1016,7 @@ export {
 	setActionLevel,
 	updateActionsWindow,
 } from "./GUIScripts/ActionsWindow.js";
+export { openCharGenSkillsOverview } from "./GUIScripts/CharGen6.js";
 export { positionCharGenWin } from "./GUIScripts/CharGenCommon.js";
 export {
 	getCommonTables,
@@ -1083,8 +1084,10 @@ export {
 	usesBG2GUI,
 } from "./GUIScripts/GameCheck.js";
 export { openSkillsWindow } from "./GUIScripts/GUICG6.js";
+export { openCharGenSpellsWindow } from "./GUIScripts/GUICG7.js";
 export { openRaceWindow } from "./GUIScripts/GUICG8.js";
 export { openProfsWindow } from "./GUIScripts/GUICG9.js";
+export { openRacialEnemyWindow } from "./GUIScripts/GUICG15.js";
 export {
 	createScrollbarTemplate,
 	createView,

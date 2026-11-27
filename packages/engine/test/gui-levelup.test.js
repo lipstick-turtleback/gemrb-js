@@ -3,22 +3,54 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
-import { CREKnownSpell, IE_SPELL_TYPE_PRIEST, Spellbook } from "../src/core/Spellbook.js";
+import {
+	CREKnownSpell,
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
+	Spellbook,
+} from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getLevelUpNews, openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
+import { getHLACount } from "../src/GUIScripts/LUHLASelection.js";
 import {
 	LUSKILLS_TYPE_CHARGEN,
 	LUSKILLS_TYPE_LEVELUP,
 	setupSkillsWindow,
 } from "../src/GUIScripts/LUSkillsSelection.js";
 import { IE } from "../src/includes/ie_stats.js";
+
+test("HLA budget requires expansion data and every multiclass threshold", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const classText = new Table("2DA V1.0\n*\nCLASSID\nFIGHTER_MAGE 3");
+	const budgets = new Table(
+		"2DA V1.0\n0\nFIRST_LEVEL RATE\nFIGHTER_MAGE 0 2\nMULTI2FIGHTER 14 2\nMULTI2MAGE 13 2",
+	);
+	loadCommonTables({ loadTable: () => classText, hasResource: (name) => name === "clastext" });
+	const pc = { getStat: (stat) => (stat === IE.IE_CLASS ? 3 : 0) };
+	const svc = {
+		gameType: "bg2ee",
+		hasResource: (name) => name === "worldm25",
+		gameData: { loadTable: () => budgets },
+	};
+	const classes = [
+		{ name: "FIGHTER", level: 13, newLevel: 15 },
+		{ name: "MAGE", level: 12, newLevel: 12 },
+	];
+	assert.equal(getHLACount(pc, classes, svc), 0);
+	classes[1].newLevel = 14;
+	assert.equal(getHLACount(pc, classes, svc), 2, "count each crossed threshold before dividing");
+	assert.equal(getHLACount(pc, classes, { ...svc, hasResource: () => false }), 0);
+});
 
 test("Level Up uses cleric slots and learns both divine lists in either class order", async (t) => {
 	resetCommonTables();
@@ -49,6 +81,7 @@ test("Level Up uses cleric slots and learns both divine lists in either class or
 		const pc = {
 			spellbook: book,
 			getStat: (stat) => (stat === IE.IE_ALIGNMENT ? 0x22 : 0),
+			getBase: () => 0,
 			learnSpell(ref) {
 				book.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_PRIEST));
 			},
@@ -63,7 +96,11 @@ test("Level Up uses cleric slots and learns both divine lists in either class or
 			getString: String,
 			getSpell: (ref) => spellResources.get(ref),
 			loadWindow: () => window,
-			levelUp: () => ({ classes: order.map((name) => ({ name, level: 1, newLevel: 2 })) }),
+			prepareLevelUp: () => ({
+				ok: true,
+				commit() {},
+				classes: order.map((name) => ({ name, level: 1, newLevel: 2 })),
+			}),
 		});
 		assert.equal(done.performAction(ControlAction.Click), true);
 		assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 2);
@@ -229,13 +266,60 @@ test("GetLevelUpNews omits unchanged stats", () => {
 	assert.ok(!news.includes("[5277]"), "no save line when unchanged");
 });
 
+test("Level Up news reports the prepared ability gains and actual pick budgets in GemRB order", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map([
+		["clastext", new Table("2DA V1.0\n*\nCLASSID\nTHIEF 4\nPALADIN 6")],
+		["clskills", new Table("2DA V1.0\n*\nLAYHANDS\nPALADIN LAYHANDS")],
+		["backstab", new Table("2DA V1.0\n0\n0 1 2 3\nMULTIPLIER 1 2 2 3")],
+		["layhands", new Table("2DA V1.0\n0\n0 1 2 3\nAMOUNT 0 2 4 6")],
+	]);
+	const loadTable = (name) => tables.get(name.toLowerCase());
+	loadCommonTables({ loadTable, hasResource: (name) => tables.has(name) });
+	const book = new Spellbook();
+	const type = IE_SPELL_TYPE_INNATE;
+	book.addKnownSpell(new CREKnownSpell("SPCL211", 0, type));
+	const pc = {
+		spellbook: book,
+		getStat: () => 99,
+		getBase: (stat) =>
+			({
+				[IE.IE_TOHIT]: 19,
+				[IE.IE_MAXHITPOINTS]: 11,
+				[IE.IE_LORE]: 2,
+				[IE.IE_BACKSTABDAMAGEMULTIPLIER]: 2,
+			})[stat] ?? 10,
+	};
+	const old = { hp: 10, thaco: 20, lore: 1, saves: [11, 10, 10, 10, 10] };
+	const spells = { deltaD: 1, newD: [1], oldD: [0] };
+	const tokens = new Map();
+	const svc = { gameData: { loadTable }, setToken: (key, value) => tokens.set(key, value) };
+	const gains = {
+		classes: [
+			{ name: "THIEF", level: 2, newLevel: 3 },
+			{ name: "PALADIN", level: 2, newLevel: 3 },
+		],
+		reactivatedClass: "FIGHTER",
+		skillPoints: 25,
+	};
+	const text = () => getLevelUpNews(pc, old, String, 2, spells, svc, gains);
+	assert.equal(
+		text(),
+		"5261\n\n5271: 2\n\n5277: 1\n\n5305: 1\n\n5373\n61269: 1\n\n5375: 1\n\n5376: 2\n\n5293: 1\n5377: 1\n\n5378: 25\n",
+	);
+	assert.equal(tokens.get("LEVEL"), "1");
+	book.removeSpell("SPCL211");
+	assert.ok(!text().includes("5376"), "only characters who know Lay on Hands report a gain");
+});
+
 for (const [edition, install, env] of [
 	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
 	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
 ]) {
 	test(`BG2 ${edition} LevelUp window applies the level-up and shows news`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
-	}, async () => {
+	}, async (t) => {
 		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
 			"@grb/engine"
 		);
@@ -264,6 +348,7 @@ for (const [edition, install, env] of [
 		const pc = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
 		pc.setBase(IE.IE_XP, 32000);
 		assert.equal(eng.canLevelUp(pc).can, true, "fighter can level up");
+		const oldHP = pc.getStat(IE.IE_MAXHITPOINTS);
 		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
 		const manager = new WindowManager();
 		const loadWindow = (id) =>
@@ -278,16 +363,29 @@ for (const [edition, install, env] of [
 					getAnimationFactory: eng.cache.peekBamFactory,
 				},
 			);
+		const records = loadWindow(2);
+		viewAddAlias(records, "WIN_TOP", 0, true);
+		t.after(() => records.close());
+		const description = records.getControl(45);
+		description.setText("Old record");
+		let portraitRefreshes = 0;
 		await openLevelUpWindow(pc, {
 			loadWindow,
 			getString: eng.getString,
+			getTokenDictionary: () => eng.getTokenDictionary(),
 			gameData: eng.gameData,
 			gameType: eng.gameType,
-			levelUp: (a) => eng.levelUp(a),
+			prepareLevelUp: (a) => eng.prepareLevelUp(a),
+			updatePortraitWindow() {
+				assert.equal(manager.modalWindow(), null, "Level Up closes before the portrait refresh");
+				assert.equal(description.queryText(), "Old record", "records refresh follows portraits");
+				portraitRefreshes++;
+			},
 		});
 		const lu = manager.modalWindow();
 		assert.equal(lu.windowId, 3, "LevelUp window opens modally");
-		assert.ok(pc.getStat(IE.IE_LEVEL) >= 6, "level-up applied past level 5");
+		assert.equal(pc.getStat(IE.IE_LEVEL), 5, "opening does not commit the level");
+		assert.ok(pc.getStat(IE.IE_MAXHITPOINTS) > oldHP, "HP is prepared before Done");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
 		// LevelUpInfoPress (:442–456): the second press shows the post-level-up
 		// stat overview (GUIREC.GetStatOverview), not the news.
@@ -302,6 +400,7 @@ for (const [edition, install, env] of [
 		assert.ok(overview.includes(eng.getString(17379)), "saving throws heading");
 		assert.ok(overview.includes(eng.getString(32204)), "BG2 resistances heading");
 		assert.ok(overview.includes(eng.getString(16480)), "<CLASS>: Level <LEVEL> header");
+		assert.equal(eng.getTokenDictionary().get("LEVEL"), "6", "preview adds the level gain once");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
 		// Star.SetSprites("GUIPFC") + NO_IMAGE law (ProfsRedraw :358–371): stars show
 		// only while the allocated stars exceed the index; unusable rows keep their
@@ -327,8 +426,12 @@ for (const [edition, install, env] of [
 			sb.performAction(ControlAction.ValueChange);
 			assert.notEqual(lu.getControl(0x10000000 + 24).text, firstLabel, "scroll shifts weapon list");
 		}
-		lu.getControl(0).performAction(0);
+		lu.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.RETURN, mod: 0 });
+		lu.dispatchEvent({ type: EventType.KeyUp, keycode: GEM_KEY.RETURN, mod: 0 });
 		assert.equal(manager.modalWindow(), null, "Done closes the window");
+		assert.equal(pc.getStat(IE.IE_LEVEL), 6, "Done commits the new level");
+		assert.equal(portraitRefreshes, 1);
+		assert.ok(description.queryText().includes(eng.getString(16480)), "the Record pane refreshes");
 	});
 }
 
@@ -389,7 +492,7 @@ for (const [edition, install, env] of [
 			getString: eng.getString,
 			gameData: eng.gameData,
 			gameType: eng.gameType,
-			levelUp: (a) => eng.levelUp(a),
+			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 		});
 		const lu = manager.modalWindow();
 		// BG2/EE levelup branch (:69–77): names at 32, +/- pairs at 17–24, sum at 37.
@@ -397,6 +500,13 @@ for (const [edition, install, env] of [
 		const sum = lu.getControl(0x10000000 + 37);
 		const start = Number(sum.text);
 		assert.ok(start > 0, `thief gets skill points (${start})`);
+		assert.ok(
+			lu
+				.getControl(110)
+				.queryText()
+				.includes(`${eng.getString(5378)}: ${start}`),
+			"news reflects the picker budget",
+		);
 		assert.equal(lu.getControl(0).state, ButtonState.DISABLED, "Done locked while points remain");
 		const pickRow = lu.getControl(17);
 		assert.equal(pickRow.flags & ButtonFlags.NO_IMAGE, 0, "skill + enabled");
@@ -484,7 +594,7 @@ for (const [edition, install, env] of [
 			getString: eng.getString,
 			gameData: eng.gameData,
 			gameType: eng.gameType,
-			levelUp: (a) => eng.levelUp(a),
+			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 			getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
 			setToken: (name, value) => eng.getTokenDictionary?.().set(name, value),
 		});
@@ -510,7 +620,7 @@ for (const [edition, install, env] of [
 	});
 }
 
-test("BG2 EE sorcerer Level Up offers each gained known-spell page before Done", {
+test("BG2 EE Level Up commits spell progression, reactivation and high-level abilities", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async () => {
 	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
@@ -568,15 +678,17 @@ test("BG2 EE sorcerer Level Up offers each gained known-spell page before Done",
 		getTokenDictionary: () => eng.getTokenDictionary(),
 		gameData: eng.gameData,
 		gameType: eng.gameType,
-		levelUp: (actor) => eng.levelUp(actor),
+		prepareLevelUp: (actor) => eng.prepareLevelUp(actor),
+		getSpell: (name) => eng.gameData.getSpell(name, true),
 	};
 	pc.setBase(IE.IE_XP, 2500);
 	await openLevelUpWindow(pc, services);
-	assert.equal(pc.getStat(IE.IE_LEVEL), 2);
+	assert.equal(pc.getStat(IE.IE_LEVEL), 1);
 	assert.equal(manager.modalWindow().windowId, 3, "extra slots alone do not open the picker");
 	assert.equal(windows.has(8), false);
 	assert.equal(windows.get(3).getControl(0).performAction(ControlAction.Click), true);
 	assert.equal(manager.modalWindow(), null);
+	assert.equal(pc.getStat(IE.IE_LEVEL), 2);
 	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 4);
 
 	pc.setBase(IE.IE_XP, 10000);
@@ -584,7 +696,8 @@ test("BG2 EE sorcerer Level Up offers each gained known-spell page before Done",
 	const levelUp = windows.get(3);
 	const picker = windows.get(8);
 	assert.equal(manager.modalWindow(), picker);
-	assert.equal(pc.getStat(IE.IE_LEVEL), 4);
+	assert.equal(pc.getStat(IE.IE_LEVEL), 2);
+	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 1), 0);
 	assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 2);
 	assert.equal(book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, 1), 0);
 
@@ -604,6 +717,7 @@ test("BG2 EE sorcerer Level Up offers each gained known-spell page before Done",
 	assert.equal(manager.modalWindow(), levelUp);
 	assert.equal(levelUp.getControl(0).performAction(ControlAction.Click), true);
 	assert.equal(manager.modalWindow(), null);
+	assert.equal(pc.getStat(IE.IE_LEVEL), 4);
 	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 6);
 	assert.equal(book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 1), 3);
 
@@ -620,4 +734,94 @@ test("BG2 EE sorcerer Level Up offers each gained known-spell page before Done",
 	assert.equal(windows.get(3).getControl(0).performAction(ControlAction.Click), true);
 	const mageSlots = eng.gameData.loadTable("MXSPLWIZ", true).queryFieldSigned("2", "1");
 	assert.equal(mage.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), mageSlots + 1);
+
+	for (const [classId, type, slotTable] of [
+		[1, IE_SPELL_TYPE_WIZARD, "MXSPLWIZ"],
+		[3, IE_SPELL_TYPE_PRIEST, "MXSPLPRS"],
+	]) {
+		const dual = eng.createPartyMember({
+			classId,
+			level: 2,
+			name: "DUAL CASTER",
+			abilities: { int: 17, wis: 17, str: 18 },
+		});
+		dual.setBase(IE.IE_ALIGNMENT, 0x22);
+		assert.equal((await eng.dualClass(dual, "FIGHTER")).ok, true);
+		dual.spellbook.setMemorizableSpellsCount(0, type, 0); // Dual Class GUI clears it.
+		const dagger = IE.IE_PROFICIENCYDAGGER;
+		dual.setBase(dagger, (3 << 3) | 1);
+		for (const [xp, restored] of [
+			[2000, false],
+			[4000, true],
+		]) {
+			dual.setBase(IE.IE_XP, xp);
+			await openLevelUpWindow(dual, services);
+			const window = windows.get(3);
+			assert.ok(
+				window
+					.getControl(110)
+					.queryText()
+					.startsWith(eng.getString(restored ? 5261 : 5259)),
+			);
+			assert.equal(dual.isDualInactive(), true, "the old class is inactive before Done");
+			const points = window.getControl(0x10000000 + 36);
+			if (Number(points.text) > 0) {
+				const plus = Array.from({ length: 7 }, (_, i) => window.getControl(i * 2 + 1)).find(
+					(button) => !(button.flags & ButtonFlags.NO_IMAGE),
+				);
+				assert.ok(plus);
+				assert.equal(plus.performAction(ControlAction.Click), true);
+			}
+			assert.equal(window.getControl(0).performAction(ControlAction.Click), true);
+			assert.equal(dual.isDualInactive(), !restored);
+			assert.equal(
+				dual.spellbook.getMemorizableSpellsCount(type, 0),
+				restored ? eng.gameData.loadTable(slotTable, true).queryFieldSigned("2", "1") : 0,
+			);
+			assert.equal(dual.getStat(dagger) & 7, restored ? 3 : 1);
+		}
+		if (type === IE_SPELL_TYPE_PRIEST) assert.ok(dual.spellbook.getKnownSpellsCount(type, 0) > 0);
+	}
+	const fighter = eng.createPartyMember({ classId: 2, level: 19, name: "EPIC FIGHTER" });
+	const xp = eng.gameData.loadTable("xplevel", true).queryFieldSigned("FIGHTER", "21");
+	fighter.setBase(IE.IE_XP, xp);
+	const hlaServices = {
+		...services,
+		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
+	};
+	await openLevelUpWindow(fighter, hlaServices);
+	const parent = manager.modalWindow();
+	const openHLA = parent.getControl(126);
+	assert.equal(fighter.getStat(IE.IE_LEVEL), 19);
+	assert.equal(parent.getControl(0).state, ButtonState.DISABLED);
+	assert.equal(openHLA.performAction(ControlAction.Click), true);
+	const hla = manager.modalWindow();
+	assert.equal(hla.windowId, 8);
+	const picks = hla.getControl(0x10000018);
+	const basic = hla.getControl(0);
+	const advanced = hla.getControl(1);
+	assert.equal(picks.queryText(), "2");
+	assert.equal(advanced.state, ButtonState.LOCKED);
+	basic.performAction(ControlAction.Click);
+	assert.equal(advanced.state, ButtonState.UNPRESSED);
+	advanced.performAction(ControlAction.Click);
+	basic.performAction(ControlAction.Click);
+	assert.equal(basic.state, ButtonState.SELECTED, "cannot refund a required pick");
+	assert.equal(picks.queryText(), "0");
+	assert.equal(hla.getControl(42).performAction(ControlAction.Click), true);
+	assert.equal(manager.modalWindow(), parent);
+	const mask = { name: "HLA", opcode: -1 };
+	assert.equal(fighter.fxqueue.countEffects(mask, 0xffffffff, 0xffffffff, "SPCL900"), 1);
+	assert.equal(fighter.fxqueue.countEffects(mask, 0xffffffff, 0xffffffff, "SPCL901"), 1);
+	assert.equal(fighter.spellbook.knowSpell("SPCL900", IE_SPELL_TYPE_INNATE, 0), true);
+	assert.equal(fighter.spellbook.knowSpell("SPCL901", IE_SPELL_TYPE_INNATE, 0), true);
+	assert.equal(openHLA.state, ButtonState.DISABLED);
+	const points = parent.getControl(0x10000000 + 36);
+	for (let row = 0; row < 7 && Number(points.text) > 0; row++) {
+		const plus = parent.getControl(row * 2 + 1);
+		if (!(plus.flags & ButtonFlags.NO_IMAGE)) plus.performAction(ControlAction.Click);
+	}
+	assert.equal(parent.getControl(0).performAction(ControlAction.Click), true);
+	assert.equal(fighter.getStat(IE.IE_LEVEL), 21);
+	assert.equal(fighter.fxqueue.countEffects(mask, 0xffffffff, 0xffffffff, "SPCL901"), 1);
 });

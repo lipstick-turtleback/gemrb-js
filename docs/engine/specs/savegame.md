@@ -412,6 +412,15 @@ overwrite. The iterator writes the new snapshot and reuses the selected slot's
 number. Delete has a separate confirmation and moves the scrollbar back one
 row after the slot is removed (`GUISAVE.py:31–151,175–305`).
 
+Confirm closes the name dialog, the save list and the focused Options
+window before calling the save writer. Closing Options restores the prior
+pause state and enables gameplay input. Cancel closes the save list and
+returns to the caller. The browser's direct Save button also restores the
+game window's previous input state when the list closes. Its save list
+leaves the simulation clock running, with a suspension only during the
+actual browser storage transaction (`GUISAVE.py:172–197,308–319`,
+`GUICommonWindows.py:130–167`).
+
 The browser captures the world preview at one fifth the canvas dimensions
 when the menu opens, before any save controls are drawn. GemRB captures the
 game window's buffer and calls `Video::SpriteScaleDown` with the same ratio

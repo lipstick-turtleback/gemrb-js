@@ -5298,7 +5298,7 @@
 			"source": "GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635 + core/GUI/Window.cpp:361–419,540–611 (records text and scrollbar dispatch)",
 			"target": "packages/engine/src/GUIScripts/GUIREC.js + apps/game/gui-window.js",
 			"status": "verified",
-			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars. The main window now calls the full GetStatOverview (GUIREC.py:256–282) with the original initials color, shared UpdateMageSchool (GUICommon.py:673–680), and the base-stat and proficiency formatting laws (GUIRECCommon.py:611–655). Class headers resolve kits, XP thresholds and reactivation against the correct old/new or multiclass row (GUIREC.py:283–394; gui-records.test.js). Thief skill rows use thiefscl class/kit eligibility (GUIRECCommon.py:23,481–500), with the vendored classic table pair enabling the Level Up allocation test. Level Up shares the resolved class fallback for point budgets and uses numeric rules and bound skill indices (LUSkillsSelection.py:177–193,223–274,331–414; gui-levelup.test.js). Corrected the game/mode offsets, EE dual class button remap and scrollbar setup (:74–150; gui-dualclass.test.js, gui-levelup.test.js). Dual Class preserves child modal order, keyboard Back/Cancel and spellbook rollback/cleanup (DualClass.py:64–95,168–185,247–287,474–625; Spellbook.py:778–856). The BG2/EE mage path opens GUIREC:8 and learns page selections (DualClass.py:511–519; LUSpellSelection.py:47–305,421–565,637–689; Spellbook.py:515–552,906–922). Level Up opens the same picker for spontaneous casters with wizard slot gains and uses numeric specialist slot bonuses (LevelUp.py:269–277,629–645; gui-levelup.test.js). Level Up uses cleric slot precedence while learning from all divine classes (LevelUp.py:646–701; gui-levelup.test.js).",
+			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars. The main window now calls the full GetStatOverview (GUIREC.py:256–282) with the original initials color, shared UpdateMageSchool (GUICommon.py:673–680), and the base-stat and proficiency formatting laws (GUIRECCommon.py:611–655). Class headers resolve kits, XP thresholds and reactivation against the correct old/new or multiclass row (GUIREC.py:283–394; gui-records.test.js). Thief skill rows use thiefscl class/kit eligibility (GUIRECCommon.py:23,481–500), with the vendored classic table pair enabling the Level Up allocation test. Level Up shares the resolved class fallback for point budgets and uses numeric rules and bound skill indices (LUSkillsSelection.py:177–193,223–274,331–414; gui-levelup.test.js). Corrected the game/mode offsets, EE dual class button remap and scrollbar setup (:74–150; gui-dualclass.test.js, gui-levelup.test.js). Dual Class preserves child modal order, keyboard Back/Cancel and spellbook rollback/cleanup (DualClass.py:64–95,168–185,247–287,474–625; Spellbook.py:778–856). The BG2/EE mage path opens GUIREC:8 and learns page selections (DualClass.py:511–519; LUSpellSelection.py:47–305,421–565,637–689; Spellbook.py:515–552,906–922). Level Up opens the same picker for spontaneous casters with wizard slot gains and uses numeric specialist slot bonuses (LevelUp.py:269–277,629–645; gui-levelup.test.js). Level Up uses cleric slot precedence while learning from all divine classes (LevelUp.py:646–701; gui-levelup.test.js). Authored Level Up separates stat preparation from the Done commit (LevelUp.py:148–182,442–484). Done closes before refreshing portraits and the active Record description (LevelUp.py:495–498). Done reactivates a former dual class on the strict level crossing and restores stats, proficiencies and casting (LevelUp.py:488–493,515–601). The ToB High-Level Abilities picker uses the authored grid, threshold budgets, prerequisites and persistent HLA effects (LevelUp.py:201–241,501–513; bg2/LUHLASelection.py:29–425). Level Up news uses base stats, the actual picker budgets, reactivation and ability gains (LevelUp.py:86–91,244–264,319–454).",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -5405,10 +5405,10 @@
 			]
 		},
 		{
-			"source": "GUIScripts/GUISAVE.py:31–151,175–305 + core/GUI/TextEdit.cpp:52–124 (BG2 Save window)",
+			"source": "GUIScripts/GUISAVE.py:31–151,172–319 + GUIScripts/GUICommonWindows.py:130–167 + core/GUI/TextEdit.cpp:52–124 (BG2 Save window)",
 			"target": "packages/engine/src/GUIScripts/GUISAVE.js + packages/engine/src/core/GUI/TextEdit.js + apps/game/gui-window.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "r985: authored rows, previews, new name dialog, rename/overwrite, and confirmed delete. Classic and EE CHU headless tests exercise the native writers through the browser adapter.",
+			"notes": "r985: authored rows, previews, new name dialog, rename/overwrite, and confirmed delete. Classic and EE CHU headless tests exercise the native writers through the browser adapter. Confirm closes Options before the write, restoring the preceding pause and game input. Direct opens track the live save window and restore input on close or failed open. The stock EE test covers both entry points and Cancel.",
 			"tests": [
 				"packages/engine/test/gui-save.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
@@ -5772,6 +5772,42 @@
 			"notes": "Ported the owning GUICG9 screen. setupProfsWindow remains the single allocator and now owns chargen positioning, the initial description, ProfsPointsLeft initialization/capping/publication and spend/refund updates. Done reads the published pool, stays disabled while points remain, closes before saving, and advances to CharGen7; Back closes without saving and returns to CharGen6. Synthetic and authored classic/EE tests cover allocation, refunds, positioning, disabled Done, save, reopen, Back discard, navigation, public export and logged refusals. The allocator's pre-existing BG1/IWD1 layout branches and chargen proficiency effect-dispel seam remain unfinished.",
 			"tests": [
 				"packages/engine/test/gui-chargen-profs.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-spell-screen",
+			"priority": "P0",
+			"title": "BG2 character-generation arcane spell screen",
+			"source": "GUIScripts/bg2/GUICG7.py:16–60 + GUIScripts/LUSpellSelection.py:47–223,246–321,567–635",
+			"target": "packages/engine/src/GUIScripts/GUICG7.js + packages/engine/src/GUIScripts/LUSpellSelection.js",
+			"status": "verified",
+			"notes": "The stock GUICG:7 picker supports recommended selections, page saves, Cancel rollback and next-script transitions. EE control IDs follow the installed CHU.",
+			"tests": [
+				"packages/engine/test/gui-chargen-spells.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-racial-enemy",
+			"priority": "P0",
+			"title": "BG2 character-generation racial enemy screen",
+			"source": "GUIScripts/bg2/GUICG15.py:21–108 + GUIScripts/GUIClasses.py:320–322 + core/GUI/Control.cpp:148–199",
+			"target": "packages/engine/src/GUIScripts/GUICG15.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "Uses the stock GUICG:15 control bindings, with the class table's race IDs and descriptions, the authored scrollbar as event proxy, and Back, Done and skip transitions. Headless tests use the classic and EE CHU packs.",
+			"tests": [
+				"packages/engine/test/gui-chargen-racial-enemy.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-skills-overview",
+			"priority": "P0",
+			"title": "BG2 character-generation skills overview preparation",
+			"source": "GUIScripts/bg2/CharGen6.py:16–97 + GUIScripts/Spellbook.py:624–662,923–930 + GUIScripts/LUSkillsSelection.py:426–433 + GUIScripts/LUProfsSelection.py:453–459",
+			"target": "packages/engine/src/GUIScripts/CharGen6.js + packages/engine/src/GUIScripts/Spellbook.js + packages/engine/src/GUIScripts/LUSkillsSelection.js + packages/engine/src/GUIScripts/LUProfsSelection.js",
+			"status": "verified",
+			"notes": "Clears inherited choices and known spells, assigns slots at the correct multiclass levels, learns eligible divine spells and calls the step-six overview. The host dispatcher and authored overview are still pending. Classic, EE and synthetic tests exercise resets, table lookups and specialist slot rules.",
+			"tests": [
+				"packages/engine/test/gui-chargen-skills-overview.test.js"
 			]
 		}
 	]

@@ -4,6 +4,10 @@
 
 ## Identity, race, class, and alignment
 
+In the BG2 and BG2:EE race window, Back is two control IDs past the last
+visible race button. The stock packs have seven race buttons at controls
+2–8 and Back at control 10 (`GUICG8.py:25–46`).
+
 **GemRB.** The BG2 character creation overview sequences gender and portrait,
 race, class and kit, alignment, abilities, skills, appearance, and name.
 Import and biography are separate options. The class screen filters options
@@ -17,6 +21,12 @@ reputation initialization. `GUIScripts/bg2/CharGenCommon.py:27–120`,
 `GUIScripts/bg2/GUICG2.py:61–79,124–172`,
 `GUIScripts/bg2/GUICG3.py:23–39,71–79`, `GUIScripts/BGCommon.py:11–27`,
 `GUIScripts/bg2/CharGenEnd.py:18–48`.
+
+The shared overview uses `GUICG:0`. Steps one through eight enable and
+focus the corresponding choice button, and step nine enables Accept and
+Biography. Step six opens `GUICG15` while retaining the overview underneath.
+Back closes the overview before scheduling the preceding step.
+`GUIScripts/bg2/CharGenCommon.py:27–120,236–276,307–345`.
 
 **grb-js.** The web host generates a default human-shaped protagonist
 instead of exposing the creation screens. It picks fighter, thief, or mage,
@@ -118,7 +128,18 @@ columns in `25stweap`. `GUIScripts/bg2/GUICG6.py:26–75`,
 `GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–207`,
 `GUIScripts/bg2/CharGenEnd.py:112–140,149–211`.
 
-**grb-js.** The canonical `GUICG6` skills screen is ported. It resolves the
+**grb-js.** The `CharGen6` entry point clears thief skill stats and
+temporary skill, proficiency, and racial-enemy choices. It clears known
+priest and wizard spells and their base slots, then uses the first
+applicable multiclass component's level to rebuild each book. A
+cleric/druid caster uses the cleric slot table and can learn from both
+divine lists. Priest spells are learned through the first gap in base
+slots before handing off to overview step 6
+(`GUIScripts/bg2/CharGen6.py:16–97`,
+`GUIScripts/LUSkillsSelection.py:426–433`,
+`GUIScripts/LUProfsSelection.py:453–459`).
+
+The canonical `GUICG6` skills screen is ported. It resolves the
 main `GUICG:0` window through the scripting registry, bottom-aligns `GUICG:6`,
 passes all three class-level stats to `setupSkillsWindow`, and mirrors the
 remaining pool into `SkillPointsLeft`. Done stays disabled until every point
@@ -134,8 +155,28 @@ updates it after every spend or refund. Done remains disabled until the pool is
 zero, closes before writing the proficiency stats, and advances to `CharGen7`.
 Back closes without writing and returns to `CharGen6`. Synthetic and authored
 classic/EE tests cover allocation, refunds, positioning, save, reopen, discard
-and navigation. The broader class/kit selection and full memorization workflow
-remain unfinished, and the provisional host still generates its hero separately.
+and navigation.
+
+The preceding `GUICG15` racial-enemy step opens only for classes with a
+`HATERACE` table. The authored window displays eleven rows and forwards
+scroll input to the list scrollbar. The scrollbar's variable binding
+starts at `max(0, row count − 11)`. Rebinding the radio buttons writes
+`HatedRace`, and pressing a race button looks up the description by race
+ID and enables Done. Done saves the bound ID and advances to `GUICG7`.
+Back clears the actor's racial enemy and returns to `CharGen6`.
+Classes without the table go directly to `GUICG7`
+(`GUIScripts/bg2/GUICG15.py:21–108`, `GUIScripts/GUIClasses.py:320–322`,
+`core/GUI/Control.cpp:148–199`, `core/GUI/Button.cpp:564–595`).
+
+The `GUICG7` arcane step opens the shared picker with its own 24-slot grid
+and applies each page to the wizard book on Done. Recommended choices
+use `splautop` (or `splautos` for a divine spontaneous book). On
+completion it advances to `GUICG6`. Cancel removes the wizard picks and
+slots and returns to `CharGen6`. BG2:EE places Cancel at control 42 and
+the scrollbar at 40 in its CHU pack
+(`GUIScripts/bg2/GUICG7.py:16–60`,
+`GUIScripts/LUSpellSelection.py:47–223,246–321,567–635`).
+The provisional host still generates its hero separately.
 [Skills engine law](../../../packages/engine/src/GUIScripts/GUICG6.js) ·
 [Skills tests](../../../packages/engine/test/gui-chargen-skills.test.js) ·
 [Proficiency engine law](../../../packages/engine/src/GUIScripts/GUICG9.js) ·
