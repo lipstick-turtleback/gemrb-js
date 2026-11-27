@@ -110,6 +110,7 @@ import {
 	getEffect as interfaceGetEffect,
 	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
+	getResRefFrom2DA as interfaceGetResRefFrom2DA,
 	getRumour as interfaceGetRumour,
 	getString as interfaceGetString,
 	getToken as interfaceGetToken,
@@ -208,6 +209,7 @@ import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
 import { Point, Region } from "./core/Region.js";
+import { ItemMgr } from "./core/ResourceMgr.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
 import { extToType } from "./core/Resources/resource-types.js";
 import {
@@ -1042,7 +1044,7 @@ export function createGameDataServices(cache, opts = {}) {
 	const wrapped = new Map();
 	const warnedTables = new Set();
 	const logger = opts.logger ?? mainLogger;
-	return {
+	const services = {
 		// Engine subsystems expect the engine Table wrapper (getRowCount/queryFieldUnsigned/
 		// findTableValue…), not the raw core Table2da — e.g. Game's SlotTable slot config.
 		// GameData's Log(level, owner, message) calls (ResolveRandomItem, SPLImporter, …)
@@ -1093,7 +1095,6 @@ export function createGameDataServices(cache, opts = {}) {
 			wrapped.set(key, w);
 			return w;
 		},
-		loadItem: (ref, silent) => importItem(cache.peekItem(ref, silent)), // GetItem(resname, silent)
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		// SaveStore wrote the STO into CachePath; the next GetStore reads that file
 		forgetStore: (ref) => cache.forgetParsed?.(ref, "sto"),
@@ -1125,6 +1126,14 @@ export function createGameDataServices(cache, opts = {}) {
 		getMaximumAbility: opts.getMaximumAbility ?? (() => 25),
 		useAsLibrary: opts.useAsLibrary ?? false,
 	};
+	const itemMgr = new ItemMgr({ loadTable: services.loadTable }); // ItemMgr.cpp:14–19
+	services.loadItem = (ref, silent) =>
+		importItem(cache.peekItem(ref, silent), {
+			name: ref,
+			itemMgr,
+			loadTable: services.loadTable,
+		}); // GameData.cpp:166–168, GetItem(resname, silent)
+	return services;
 }
 
 export function createCharAnimationsFactory(avatarRows, services = {}) {
@@ -2034,6 +2043,8 @@ export async function bootEngine({
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
 		freeItem: (item, ref, free) => actorServices.gameData?.freeItem(item, ref, free),
+		// Inventory::FindStealableItem (Inventory.cpp:2098) randomizes its start slot.
+		roll: interfaceRoll,
 		// Actor.CheckUsability translates class/race/kit stats to usability bits.
 		resolveTableValue: (t, s, m, v) => actorServices.gameData?.resolveTableValue(t, s, m, v) ?? 0,
 		// Interface.cpp:2813–2850 QuerySlot* canonical in Interface.js — the slottype.2da
@@ -3090,6 +3101,9 @@ export async function bootEngine({
 	// bind the opcode handlers now that the Game/GameData exist (ctx is spread)
 	fxctx.game = game;
 	fxctx.gameData = gameData;
+	// core->GetResRefFrom2DA (Interface.cpp:4108–4126) returns three output ResRefs.
+	fxctx.getResRefFrom2DA = (ref) =>
+		interfaceGetResRefFrom2DA(ref, { loadTable: (name) => gameData.loadTable(name) });
 	// core->InCutSceneMode() (six FXOpcodes checks, e.g. MovementRateModifier :4097) and
 	// gamedata->GetSpellAbilityDie (:1532, 2347) — the handler defaults were constants
 	fxctx.inCutSceneMode = () => gameControl.inCutSceneMode();
@@ -3956,6 +3970,7 @@ export async function bootEngine({
 		hp = null,
 		abilities = {},
 		name = "",
+		campaign = {},
 	} = {}) {
 		// the charbase template carries THAC0 20 / saves 20 / the voodoo ranges
 		const actor =
@@ -3985,7 +4000,8 @@ export async function bootEngine({
 		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
-		finishChargen(actor, gameData, classTables);
+		// This harness supplies its level explicitly; canonical chargen derives it from starting XP.
+		finishChargen(actor, gameData, classTables, { ...campaign, deriveLevels: false });
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
 		const startSpells =

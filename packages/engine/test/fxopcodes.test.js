@@ -5054,24 +5054,37 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 	// MonsterSummoning: no area → APPLIED
 	const noAreaOwner = wiredActor(reg);
 	assert.equal(D("MonsterSummoning").fn(noAreaOwner, noAreaOwner, fx({})), FX_RESULT.APPLIED);
-	// MonsterSummoning: summon with hostile eamod (Parameter2=5)
+	// MonsterSummoning: canonical core->GetResRefFrom2DA + Resource2 fallback
 	const summons = [];
+	const lookups = [];
 	const so = wiredActor(reg);
 	so.setMap(stubMap({}));
 	const st = wiredActor(reg);
-	st.fxqueue = { createUnsummonEffect: () => null };
+	st.fxqueue = { createUnsummonEffect: () => ({ unsummon: true }) };
 	const sctx = {
 		...ctx,
-		gameData: { getResRefFrom2DA: () => ({ monster: "MON1", hit: "HIT1" }) },
+		getResRefFrom2DA: (name) => {
+			lookups.push(name);
+			return name === "CUSTOM" ? ["MON2", "", "AREA2"] : ["MON1", "HIT1", "AREA1"];
+		},
 		summonCreature: (...args) => summons.push(args),
 		getCasterObject: () => null,
 	};
-	buildFxOpcodes(sctx)
-		.find((d) => d.name === "MonsterSummoning")
-		.fn(so, st, fx({ Parameter2: 5, Parameter1: 3 }));
-	assert.equal(summons[0][0], "MON1");
-	assert.equal(summons[0][5], 2, "EAM_ENEMY for Parameter2 5");
-	assert.equal(summons[0][6], 3, "level");
+	const monsterSummoning = buildFxOpcodes(sctx).find((d) => d.name === "MonsterSummoning");
+	const pos = { x: 11, y: 12 };
+	monsterSummoning.fn(so, st, fx({ Parameter2: 5, Parameter1: 3, Resource2: "IGNORED", Pos: pos }));
+	assert.deepEqual(lookups, ["MONSUM01"]);
+	assert.deepEqual(summons[0], ["MON1", "HIT1", null, st, pos, 2, 3, { unsummon: true }]);
+	monsterSummoning.fn(
+		so,
+		st,
+		fx({ Resource: "CUSTOM", Resource2: "FALLBACK", Parameter2: 10, Parameter1: 7 }),
+	);
+	assert.deepEqual(lookups, ["MONSUM01", "CUSTOM"]);
+	assert.equal(summons[1][0], "MON2");
+	assert.equal(summons[1][1], "FALLBACK", "empty table hit falls back to Resource2");
+	monsterSummoning.fn(so, st, fx({ Parameter2: 99, Parameter1: 1 }));
+	assert.equal(lookups[2], "ANISUM03", "out-of-range Parameter2 uses the final table");
 });
 
 // ── restore/iwdee-summoning/sequencer-create/resist3/replace (round 635) ────
@@ -5086,8 +5099,9 @@ test("RestoreSpells/IWDEEMonsterSummoning/Sequencer:Create/Protection:Spell3/Rep
 	a.restoreSpellLevel = (lvl, type) => restored.push([lvl, type]);
 	D("RestoreSpells").fn(a, a, fx({ Parameter1: 3, Parameter2: 1 }));
 	assert.deepEqual(restored, [[3, 1]]);
-	// IWDEEMonsterSummoning: smtables lookup + source-ally
+	// IWDEEMonsterSummoning: smtables lookup + canonical resref array + source-ally
 	const summons = [];
+	const lookups = [];
 	const b = wiredActor(reg);
 	b.setMap(stubMap({}));
 	const t = wiredActor(reg);
@@ -5095,16 +5109,30 @@ test("RestoreSpells/IWDEEMonsterSummoning/Sequencer:Create/Protection:Spell3/Rep
 	const ictx = {
 		...ctx,
 		gameData: {
-			loadTable: () => ({ getRowCount: () => 5, queryField: () => "SM01" }),
-			getResRefFrom2DA: () => ({ monster: "M1", areahit: "AH1" }),
+			loadTable: (name) => {
+				assert.equal(name, "smtables");
+				return {
+					getRowCount: () => 5,
+					queryField: (row, column) => {
+						assert.equal(row, 2);
+						assert.equal(column, 0);
+						return "SM01";
+					},
+				};
+			},
+		},
+		getResRefFrom2DA: (name) => {
+			lookups.push(name);
+			return ["M1", "HIT1", "AH1"];
 		},
 		summonCreature: (...args) => summons.push(args),
 	};
+	const pos = { x: 21, y: 22 };
 	buildFxOpcodes(ictx)
 		.find((d) => d.name === "IWDEEMonsterSummoning")
-		.fn(b, t, fx({ Parameter2: 2, Parameter1: 4 }));
-	assert.equal(summons[0][0], "M1");
-	assert.equal(summons[0][5], 0, "EAM_SOURCEALLY");
+		.fn(b, t, fx({ Parameter2: 2, Parameter1: 4, Pos: pos }));
+	assert.deepEqual(lookups, ["SM01"]);
+	assert.deepEqual(summons[0], ["M1", "AH1", b, t, pos, 0, 4, null]);
 	// Sequencer:Create: dupe guard
 	const c = wiredActor(reg);
 	c.fxqueue = { hasEffectWithSource: () => ({}) };

@@ -158,12 +158,60 @@ test("GameData services read synchronously from the cache", async () => {
 	assert.equal(svc.hasFeature(0), false);
 });
 
+test("GameData item loader supplies ItemMgr tables and the resref before import", () => {
+	const tables = {
+		TOOLTIP: "2DA V1.0\n0\nSTRREF\n",
+		ITEMEXCL: "2DA V1.0\n0\nEXCLUSION\nSWORD 18\n",
+		ITEMDIAL: "2DA V1.0\n0\nRESREF\n",
+		PROFTYPE: "2DA V1.0\n0\nPROFICIENCY\n0 0\n1 258\n",
+	};
+	const tableLoads = [];
+	const itemLoads = [];
+	const cache = {
+		peekTable(ref) {
+			tableLoads.push(ref);
+			return tables[ref] ?? null;
+		},
+		peekItem(ref, silent) {
+			itemLoads.push([ref, silent]);
+			return ref === "SWORD"
+				? {
+						longNameStrRef: 100,
+						identifiedNameStrRef: 101,
+						replacementItem: "BROKEN1",
+						flags: 0x40,
+						itemType: 1,
+						animationType: "2",
+						stackAmount: 1,
+						inventoryIcon: "ISW1H01",
+						groundIcon: "GSW1H01",
+						weight: 10,
+						extHeaders: [],
+						equippingEffects: [],
+					}
+				: null;
+		},
+	};
+	const svc = createGameDataServices(cache, { logger: quiet });
+	const item = svc.loadItem("SWORD", true);
+	assert.ok(item instanceof Item);
+	assert.deepEqual(itemLoads, [["SWORD", true]]);
+	assert.deepEqual(tableLoads, ["TOOLTIP", "ITEMEXCL", "ITEMDIAL", "PROFTYPE"]);
+	assert.equal(item.Name, "SWORD");
+	assert.equal(item.ReplacementItem, "BROKEN1");
+	assert.equal(item.AnimationType, "2");
+	assert.equal(item.WeaProf, 2, "proftype row 1 value 258 narrows to ieByte");
+	assert.equal(item.ItemExcl, 18, "itemexcl is looked up by the item resref");
+	assert.equal(svc.loadItem("MISSING", true), null);
+});
+
 test("importItem maps parsed ITM onto an engine Item (stack 1->0 hack)", () => {
 	const parsed = {
 		longNameStrRef: 100,
 		identifiedNameStrRef: 101,
 		flags: 0x40,
 		itemType: 20,
+		weaProf: 0x2a,
 		price: 25,
 		stackAmount: 1,
 		inventoryIcon: "ISW1H01",

@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: GUIScripts/bg2/GUICG6.py
+// Purpose: BG2 character-generation thief skill allocation window (GUICG 6).
+// Readiness: ported
+// Priority: wave 7
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+import { ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { getWindow } from "../core/GUI/GUIScriptInterface.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { IE } from "../includes/ie_stats.js";
+import { positionCharGenWin } from "./CharGenCommon.js";
+import { isAnyEE } from "./GameCheck.js";
+import { LUSKILLS_TYPE_CHARGEN, setupSkillsWindow } from "./LUSkillsSelection.js";
+
+/**
+ * OnLoad (GUICG6.py:26–60) — open the authored skill window and gate Done on
+ * allocation. The upstream CharGenWindow global resolves through the scripting
+ * registry; the Slot actor lookup arrives through the explicit pc argument.
+ */
+export function openSkillsWindow(pc, services) {
+	const { loadWindow, getString, setVar, setNextScript } = services ?? {};
+	if (!pc || !loadWindow || !getString || !setVar || !setNextScript) {
+		Log(
+			LogLevel.ERROR,
+			"GUICG6",
+			"OnLoad refused: actor, window, string, variable or script service is missing",
+		);
+		return null;
+	}
+	const charGenWindow = getWindow(0, "GUICG");
+	if (!charGenWindow) {
+		Log(LogLevel.ERROR, "GUICG6", "OnLoad refused: main GUICG window 0 is unavailable");
+		return null;
+	}
+	const window = loadWindow(6, "GUICG");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUICG6", "OnLoad refused: GUICG window 6 is unavailable");
+		return null;
+	}
+	positionCharGenWin(window, charGenWindow);
+
+	// SetupSkillsWindow resets this before testing the class (:56–67).
+	setVar("SkillPointsLeft", 0);
+	const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((stat) => pc.getStat(stat));
+	let selection = null;
+	let done = null;
+	/** RedrawSkills (GUICG6.py:18–24) — Done unlocks only at zero points. */
+	const redrawSkills = () => {
+		const pointsLeft = selection?.pointsLeft ?? 0;
+		setVar("SkillPointsLeft", pointsLeft);
+		done?.setState(pointsLeft === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	};
+
+	selection = setupSkillsWindow(
+		pc,
+		LUSKILLS_TYPE_CHARGEN,
+		window,
+		redrawSkills,
+		[0, 0, 0],
+		levels,
+		services,
+	);
+	setVar("SkillPointsLeft", selection?.pointsLeft ?? 0);
+	if (!selection) {
+		Log(LogLevel.ERROR, "GUICG6", "OnLoad refused: skill allocation setup failed");
+		window.close();
+		return null;
+	}
+
+	// No assignable class skills: skip this step (:40–45).
+	if (selection.pointsLeft === 0) {
+		window.close();
+		setNextScript("GUICG9");
+		return { window, selection, redrawSkills };
+	}
+
+	const back = window.getControl(isAnyEE(services) ? 31 : 25);
+	done = window.getControl(0);
+	if (!back || !done) {
+		Log(LogLevel.ERROR, "GUICG6", "OnLoad refused: Back or Done control is missing");
+		window.close();
+		return null;
+	}
+	back.setText(getString(15416));
+	back.setHotKey(GEM_KEY.ESCAPE);
+	back.setAction(ControlAction.Click, () => {
+		window.close();
+		setNextScript("CharGen6");
+	});
+
+	done.setText(getString(11973));
+	done.setHotKey(GEM_KEY.RETURN);
+	done.setAction(ControlAction.Click, () => {
+		window.close();
+		selection.save(pc);
+		setNextScript("GUICG9");
+	});
+	redrawSkills();
+	window.focus();
+	return { window, selection, redrawSkills };
+}

@@ -1,38 +1,62 @@
 # Inventory, item icons & the trade view
 
-**Status: ported (paperdoll-lite)** — `packages/sim/src/inventory.js`
-(model), `apps/web/icons.js` (ITM→icon raster), `apps/web/ui/inventory.jsx`
-(two Preact windows), host wiring in `apps/web/main.js`
-(`openContainerView`/`pushTrade`). Tests: `packages/sim/test/inventory.test.js`,
-`packages/core/test/itm.test.js` + `itm-real-disc.test.js`,
-`e2e/viewer.spec.js` ("chest opens the trade windows…"). Cites are GemRB
-master (`_blobs_/gemrb-master/gemrb/`). Container _blocking/trap/lock_ law
-lives in [containers.md](./containers.md) and thieving verbs in
-[thieving.md](./thieving.md); this file covers stacks, icons, and the view.
+Canonical implementation: `packages/engine/src/plugins/ITMImporter/ITMImporter.js`,
+`packages/engine/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
+the active host is `apps/game`. Tests live under `packages/engine/test/`.
+Cites are GemRB master (`_blobs_/gemrb-master/gemrb/`). Container
+_blocking/trap/lock_ law lives in [containers.md](./containers.md) and thieving
+verbs in [thieving.md](./thieving.md); this file covers item data, stacks, icons,
+and the view. Older sim/Preact implementation notes below are historical context,
+not the canonical port; progress status lives in [port-status.md](../port-status.md).
 
 ## ITM V1 header layout (what the parser reads)
 
 `plugins/ITMImporter/ITMImporter.cpp:130–178` (verified against IESDP):
 
-| offset  | field                    | note                                          |
-| ------- | ------------------------ | --------------------------------------------- |
-| 0x08    | longName strref          | un-identified name                            |
-| 0x0c    | identifiedName strref    | identified name                               |
-| 0x18    | flags dword              | —                                             |
-| 0x1c    | itemType word            | —                                             |
-| 0x34    | price dword              | —                                             |
-| 0x38    | stackAmount word         | 0 = not stackable (`ITMImporter.cpp:171–173`) |
-| 0x3a    | **inventoryIcon resref** | the 8-char BAM drawn in any paperdoll         |
-| 0x44    | groundIcon resref        | —                                             |
-| 0x4c    | weight dword             | —                                             |
-| 0x64/66 | abilities offset/count   | —                                             |
+| offset  | field                    | note                                  |
+| ------- | ------------------------ | ------------------------------------- |
+| 0x08    | longName strref          | un-identified name                    |
+| 0x0c    | identifiedName strref    | identified name                       |
+| 0x10    | replacementItem resref   | used when a breakable item expires    |
+| 0x18    | flags dword              | —                                     |
+| 0x1c    | itemType word            | proficiency fallback row              |
+| 0x22    | AnimationType            | two-byte `AnimRef`, not a number      |
+| 0x31    | WeaProf byte             | 0 falls back to `proftype.2da`        |
+| 0x34    | price dword              | —                                     |
+| 0x38    | stackAmount word         | raw 1 maps to 0 = not stackable       |
+| 0x3a    | **inventoryIcon resref** | the 8-char BAM drawn in any paperdoll |
+| 0x42    | LoreToID word            | 0 auto-identifies                     |
+| 0x44    | groundIcon resref        | —                                     |
+| 0x4c    | weight dword             | —                                     |
+| 0x64/68 | ext-header offset/count  | 56 bytes per extended header          |
 
 An older version of `packages/core/src/formats/itm.js` misread
 flags/weight/price from the `ReplacementItem` region (the offsets the
 summary of the V2 layout lists first); the corrected V1 offsets above are
 locked by `itm-real-disc.test.js` (SW1H20: icon `ISW1H20`, weight 4, price
-55, stackAmount 1 — real BG2 disc). ResRefs trim NULs **only** — IESDP pads
-with NULs, trailing spaces are data.
+55, stackAmount 1 — real BG2 disc). Fixed-width strings stop at the first NUL,
+then right-trim space, tab, carriage return and newline (`DataStream.h:36,
+142–146`; `CString.h:211–214`). Case is preserved.
+
+### Table-backed item fields
+
+`GameData::GetItem` assigns `newItem->Name = resname` **before** calling
+`ItemMgr::GetItem` (`GameData.cpp:166–168`). The importer therefore looks up
+`itemexcl.2da` by that name and stores column 0 as `ItemExcl`
+(`ITMImporter.cpp:217–222`); looking up before assigning `Name` silently loses
+every exclusion mask. `ItemMgr` owns the `tooltip`, `itemexcl` and `itemdial`
+tables (`ItemMgr.cpp:14–19`), and boot injects that canonical manager into the
+item loader.
+
+An explicit nonzero `WeaProf` byte wins. Otherwise `GetProficiency(itemType)`
+lazily loads `proftype.2da`, reads signed column 0 at the item-type row, and
+narrows the integer result to the `ieByte` member (`ITMImporter.cpp:63–73,
+158–163`). Missing tables/rows leave 0 and log. `AnimationType` remains the
+upstream fixed string consumed by armor classification as `AnimationType[0]`.
+
+Pinned by `packages/engine/test/itm-decode.test.js`, the production-loader
+contract in `packages/engine/test/boot.test.js`, and real-byte/table comparisons
+in `packages/engine/test/itm-real-disc.test.js`.
 
 ## Item icons: BAM V1 carries its own palette
 

@@ -84,6 +84,31 @@ import {
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
+export function createSaveWindowServices(eng, saves, runSave) {
+	const unavailable = (operation, name) => {
+		mainLogger.warning("GUI", `Save window ${operation} unavailable for '{}'`, name);
+		return false;
+	};
+	return {
+		saveGame(slot, name, preview) {
+			if (!saves) return unavailable("save", name);
+			return runSave(
+				() => eng.saveGame(name, slot ?? null, preview, { displaySuccess: false }),
+				"Save stored in browser storage",
+				"The game could not be saved",
+			);
+		},
+		deleteSaveGame(slot) {
+			if (!saves) return unavailable("delete", slot?.getName?.() ?? slot);
+			return runSave(
+				() => (eng.deleteSaveGame(slot) ? 0 : -1),
+				"Save deleted from browser storage",
+				"The game could not delete the save",
+			);
+		},
+	};
+}
+
 /** ScrollView.cpp:65–84 clips children of ContentView to each scroll viewport. */
 function clipToContent(view, frame) {
 	let visible = frame;
@@ -376,6 +401,7 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	 * the same functions, and loadWindow goes through the CHUImporter above so a
 	 * script-opened window lands on THIS manager (WindowManager.cpp:87–100). */
 	const windowServices = {
+		...createSaveWindowServices(eng, services.saves, services.saveOperation),
 		gs: eng.guiScript,
 		game: eng.game,
 		// GameCheck reads GemRB.GameType directly.
@@ -481,11 +507,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			}
 			return services.onOpenBag(ref, pc);
 		},
-		// GUISAVE.py seams: the save slot list, delete, and save through the host overlay.
+		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
-		deleteSaveGame: (slot) => eng.deleteSaveGame(slot),
-		saveGame: (slot, name, preview) =>
-			eng.saveGame(name, slot ?? null, preview, { displaySuccess: false }),
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
 		loadGame: (slot) => {
 			if (!services.onLoadGame) {

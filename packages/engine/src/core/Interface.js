@@ -3,7 +3,7 @@
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
 // Readiness: 99% (partial) / 36% (partial)
-// Priority: wave 5; target packages/engine/src/core/GameData.js
+// Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
@@ -2506,7 +2506,7 @@ export function readSoundChannelsTable({ loadTable, audioSettings } = {}) {
 	return true;
 }
 
-/** GetResRefFrom2DA (Interface.cpp:4108–4126) — unverified, mechanically translated. */
+/** GetResRefFrom2DA (Interface.cpp:4108–4126) — verified, unit-tested. */
 export function getResRefFrom2DA(resref, { loadTable } = {}) {
 	const resources = ["", "", ""];
 	if (typeof loadTable !== "function") {

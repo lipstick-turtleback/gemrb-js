@@ -1624,10 +1624,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Item.js",
 			"tests": [
-				"packages/engine/test/item.test.js"
+				"packages/engine/test/item.test.js",
+				"packages/engine/test/itm-decode.test.js"
 			],
-			"round": 313,
-			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)",
+			"round": 1244,
+			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services. · r1244: AnimationType defaults to the canonical empty AnimRef string (CharAnimations.h:148), matching fixed-width ITM decoding and [0] armor classification.",
 			"portPercent": 100
 		},
 		"core/ItemMgr.cpp": {
@@ -1638,10 +1639,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": [
-				"packages/engine/test/table.test.js"
+				"packages/engine/test/table.test.js",
+				"packages/engine/test/boot.test.js"
 			],
-			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"round": 1244,
+			"notes": "ItemMgr loads tooltip/itemexcl/itemdial (ItemMgr.cpp:14–19); production boot now constructs it over the canonical Table wrapper and supplies it to ITM import, pinned by the GameData item-loader test.",
 			"portPercent": 100
 		},
 		"core/ItemMgr.h": {
@@ -1652,10 +1654,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": [
-				"packages/engine/test/table.test.js"
+				"packages/engine/test/table.test.js",
+				"packages/engine/test/boot.test.js"
 			],
-			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"round": 1244,
+			"notes": "ItemMgr's tooltip/itemexcl/itemdial table contract is wired through production GameData services and consumed by ITMImporter's exclusion lookup.",
 			"portPercent": 100
 		},
 		"core/KeyMap.cpp": {
@@ -4294,11 +4297,14 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): ITM byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/itm.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseItm header on MemoryStream (readDword/readWord/readByte/readWordSigned; version raw 8-char read for 'ITM V1  ' trailing spaces; header ResRefs NUL-trim case-preserved). Effect blocks via readEffectV1(ms, offset). Real-disc ITM layout + equipping blocks green.",
-			"round": 908,
+			"notes": "Phase 2 folded the byte decoder into the engine's canonical ITMImporter home; MemoryStream reads the complete header and effect blocks. · r1244 (verified): restored ReplacementItem, AnimationType, WeaProf, LoreToID and table-backed ItemExcl mapping; fixed-width strings now stop at the first NUL and right-trim whitespace (DataStream.h:36,142–146; FixedSizeString::length), AnimationType is an AnimRef string, and zero WeaProf uses lazy proftype.2da fallback narrowed to ieByte. Production boot constructs ItemMgr and passes the resref before import so itemexcl lookup sees Item.Name (GameData.cpp:166–168; ITMImporter.cpp:217–222). Synthetic, boot and real-disc tests pin the contracts; missing tables/rows log instead of failing silently.",
+			"round": 1244,
 			"tests": [
 				"packages/engine/test/itm-decode.test.js",
-				"packages/engine/test/itm-real-disc.test.js"
+				"packages/engine/test/itm-real-disc.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
 			],
 			"portPercent": 100
 		},
@@ -5649,6 +5655,123 @@
 				"packages/engine/test/actionlinks-sweep.test.js",
 				"packages/engine/test/boot-scripts.test.js",
 				"packages/engine/test/gui-container.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUISAVE.py:31–305 + core/System/VFS.cpp:439–498,637–655 (save draft writes/deletes)",
+			"target": "apps/game/gui-window.js + apps/game/main.js + packages/platform-web/src/save-filesystem.js",
+			"status": "verified",
+			"notes": "r1242: the authored Save window's save and delete callbacks now use the same SaveFilesystem draft transaction as quick/autosaves. Previously the HUD called eng.saveGame/deleteSaveGame directly; overwriting Auto-Save deleted the old slot, then MakeDirectory was refused with 'no save in progress'. The host adapter keeps the intentional write guard and runs the entire engine operation inside commitNow, including deletion, directory creation and file writes. Missing browser save storage logs and refuses instead of falling back to an untransactional engine write.",
+			"tests": [
+				"apps/game/save-window.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			]
+		},
+		{
+			"id": "r1243-monster-summoning-2da",
+			"priority": "P1",
+			"title": "BG2 and IWDEE monster-summoning resref lookup",
+			"source": "core/Interface.cpp:4108–4126; plugins/FXOpcodes/FXOpcodes.cpp:4130–4185,8431–8451",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/plugins/FXOpcodes/handlers.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Replaced the nonexistent GameData.getResRefFrom2DA object-shaped receiver with core->GetResRefFrom2DA's canonical three-ResRef result, injected the Interface delegate before opcode registration, preserved Resource2 hit fallback and IWDEE source-ally arguments, and logged a missing delegate. Real BG2 demo boot test proves MONSUM01's selected row reaches GetCreature and spawns the creature.",
+			"tests": [
+				"packages/engine/test/interface-lists.test.js",
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/boot-summon.test.js"
+			]
+		},
+		{
+			"id": "r1244-inventory-item-data-contracts",
+			"priority": "P1",
+			"title": "Canonical inventory RNG and ITM item-data contracts",
+			"source": "core/Inventory.cpp:2095–2122; core/GameData.cpp:166–168; core/ItemMgr.cpp:14–19; plugins/ITMImporter/ITMImporter.cpp:63–73,130–235; core/Streams/DataStream.h:36,142–146",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/Inventory.js + packages/engine/src/core/Item.js + packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"status": "verified",
+			"notes": "Wired Interface::Roll into production FindStealableItem. Restored ReplacementItem, AnimationType, WeaProf, LoreToID and itemexcl-backed ItemExcl, including lazy proftype fallback and ieByte narrowing. Boot constructs ItemMgr and sets Item.Name before exclusion lookup. Fixed-width strings now use first-NUL plus right-trim semantics. Real-disc action-bar tests explicitly identify LoreToID items before exercising identify-required equipment abilities.",
+			"tests": [
+				"packages/engine/test/inventory.test.js",
+				"packages/engine/test/itm-decode.test.js",
+				"packages/engine/test/itm-real-disc.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
+			]
+		},
+		{
+			"id": "r1245-character-ability-rolling",
+			"priority": "P0",
+			"title": "Canonical character ability bounds and rolling",
+			"source": "GUIScripts/GUICG4.py:34–69,96–147; GUIScripts/GUICommon.py:327–338",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"notes": "Ported CalcLimits and RollPress: race/class minima, racial and optional class modifiers, rejection-rolled 3d6 scores, the 75-point whole-set reroll, all-18 behavior, and one d100 exceptional-Strength roll. Unkitted characters use the class row for ABCLASRQ/ABCLSMOD. Required-table failures log and throw; optional ABCLSMOD remains optional. Synthetic tests pin bounds, rerolls, call order and degenerate maxima; a real-demo test validates the actual tables. Creation screens and point redistribution remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			]
+		},
+		{
+			"id": "r1246-ability-redistribution-assignment",
+			"priority": "P0",
+			"title": "Canonical ability point redistribution and stat assignment",
+			"source": "GUIScripts/GUICG4.py:239–280,315–340",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"notes": "Ported PlusPress/MinusPress as adjustAbilityPoints: a fresh roll starts with zero available points, decreases release a point only above the legal minimum, increases consume a point only below the legal maximum, and the score total is conserved. Ported NextPress as applyAbilityRoll, reading ABILITY.2DA column 3 and calling Actor.setStat for all six abilities plus IE_STREXTRA, matching the SetPlayerStat seam. Guard refusals log with ability context; invalid indexes/steps and missing tables log and throw. Synthetic tests pin arithmetic, guard ordering, table mapping and failures; the real-disc test applies a canonical roll to an engine actor. Creation screens and store/recall controls remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			]
+		},
+		{
+			"id": "r1247-ability-roll-store-recall",
+			"priority": "P0",
+			"title": "Canonical ability-roll store and recall",
+			"source": "GUIScripts/GUICG4.py:288–307",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"notes": "Ported StorePress/RecallPress as an isolated snapshot of the six abilities, available points and exceptional Strength, followed by restoration and score-plus-points total recomputation. Store/recall controls and creation screens remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			]
+		},
+		{
+			"id": "r1248-starting-xp-class-levels",
+			"priority": "P0",
+			"title": "Canonical starting XP and class-level derivation",
+			"source": "GUIScripts/bg2/GUICG2.py:123–172; GUIScripts/LUCommon.py:250–260",
+			"target": "packages/engine/src/core/CharGen.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Ported campaign-aware STARTXP/STARTXP2/BGT/CA selection, barbarian fighter-row substitution, XPLEVEL threshold derivation with equality and cap behavior, multiclass XP division and IE_LEVEL/2/3 assignment. finishChargen derives levels before dependent stats; the explicit-level harness preserves its requested level. Synthetic and real-disc tests cover campaign branches, three-class division, HP ordering and SoA/ToB/fighter-mage starts. Corrected four invalid class-ID-0 fighter fixtures and added contextual missing-table logs. Creation screens and the provisional protagonist remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js",
+				"packages/engine/test/gui-options.test.js",
+				"packages/engine/test/gui-guima.test.js",
+				"packages/engine/test/gui-journal.test.js",
+				"packages/engine/test/gui-inventory.test.js"
+			]
+		},
+		{
+			"id": "r1249-bg2-chargen-skills-screen",
+			"priority": "P0",
+			"title": "Canonical BG2 character-generation skills screen",
+			"source": "GUIScripts/bg2/GUICG6.py:18–76 + GUIScripts/bg2/CharGenCommon.py:19–24 + GUIScripts/LUSkillsSelection.py",
+			"target": "packages/engine/src/GUIScripts/GUICG6.js + packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "Ported the owning GUICG6 screen and PositionCharGenWin. The main window resolves through getWindow(0, \"GUICG\"); the actor, variable and next-script services are injected, and setupSkillsWindow remains the single allocator. Done gates on zero remaining points, saves before GUICG9, Back discards before CharGen6, and classes without assignable points skip directly to GUICG9. Classic/EE controls and hotkeys follow upstream. Synthetic and authored classic/EE tests cover positioning, allocation, disabled Done, save, reopen, Back discard, skip navigation and logged refusals. Only PositionCharGenWin is ported from CharGenCommon; its other helpers remain unfinished.",
+			"tests": [
+				"packages/engine/test/gui-chargen-skills.test.js"
+			]
+		},
+		{
+			"id": "r1250-bg2-chargen-profs-screen",
+			"priority": "P0",
+			"title": "Canonical BG2 character-generation proficiency screen",
+			"source": "GUIScripts/bg2/GUICG9.py:15–47 + GUIScripts/LUProfsSelection.py:65–163,280–312,429–451",
+			"target": "packages/engine/src/GUIScripts/GUICG9.js + packages/engine/src/GUIScripts/LUProfsSelection.js + packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "Ported the owning GUICG9 screen. setupProfsWindow remains the single allocator and now owns chargen positioning, the initial description, ProfsPointsLeft initialization/capping/publication and spend/refund updates. Done reads the published pool, stays disabled while points remain, closes before saving, and advances to CharGen7; Back closes without saving and returns to CharGen6. Synthetic and authored classic/EE tests cover allocation, refunds, positioning, disabled Done, save, reopen, Back discard, navigation, public export and logged refusals. The allocator's pre-existing BG1/IWD1 layout branches and chargen proficiency effect-dispel seam remain unfinished.",
+			"tests": [
+				"packages/engine/test/gui-chargen-profs.test.js"
 			]
 		}
 	]

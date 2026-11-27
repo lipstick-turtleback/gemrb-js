@@ -560,7 +560,7 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 	viewAddAlias(messages, "MSGWIN", 0, true);
 	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
 
-	const fighter = eng.createPartyMember({ classId: 0, level: 5, name: "FIGHTER" });
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
 	eng.game.joinParty(fighter);
 	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
 

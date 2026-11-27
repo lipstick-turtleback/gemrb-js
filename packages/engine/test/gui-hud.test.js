@@ -571,9 +571,11 @@ for (const [edition, install, env, packs] of [
 		// equip a sword: the weapon button shows its icon; an amulet's equipment
 		// ability (Location 3, amulet slot effects != 0) enables Use — a plain
 		// sword header is Location 1 and backpack slots have effects 0.
-		const { Inventory } = await import("../src/core/Inventory.js");
+		const { IE_INV_ITEM, Inventory } = await import("../src/core/Inventory.js");
 		pc.inventory.addSlotItemRes("SW1H01", Inventory.getWeaponSlot(), 0, 0, 0);
 		pc.inventory.addSlotItemRes("AMUL01", 0 /* amulet slot */, 0, 0, 0);
+		// AMUL01's restored LoreToID keeps it unidentified until the player identifies it.
+		pc.inventory.getSlotItem(0).Flags |= IE_INV_ITEM.IDENTIFIED;
 		pc.PCStats.QuickWeaponSlots[0] = Inventory.getWeaponSlot();
 		binding.refresh();
 		const wIdx = row.indexOf(16 /* ACT_WEAPON1 */);

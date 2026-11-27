@@ -6,7 +6,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getListFrom2DA, getListFrom2DAInternal, resetLists } from "../src/core/Interface.js";
+import {
+	getListFrom2DA,
+	getListFrom2DAInternal,
+	getResRefFrom2DA,
+	resetLists,
+} from "../src/core/Interface.js";
+import { seedInstance } from "../src/core/RNG.js";
 import { Table } from "../src/core/Table.js";
 
 const gamedata = {
@@ -31,4 +37,20 @@ test("a missing table's empty list is cached like any other (:4145–4148)", () 
 	assert.deepEqual(empty, []);
 	assert.equal(getListFrom2DA(gamedata, "absent"), empty);
 	resetLists();
+});
+
+test("GetResRefFrom2DA picks a random row and returns only three columns (:4108–4126)", () => {
+	const table = new Table(
+		"2DA V1.0\n0\nMONSTER HIT AREA EXTRA\nR0 M0 H0 A0 X0\nR1 M1 H1 A1 X1\nR2 M2 H2 A2 X2",
+	);
+	seedInstance(2);
+	assert.deepEqual(getResRefFrom2DA("summons", { loadTable: () => table }), ["M2", "H2", "A2"]);
+});
+
+test("GetResRefFrom2DA leaves absent outputs empty for short, missing, and empty tables (:4108–4126)", () => {
+	const short = new Table("2DA V1.0\n0\nMONSTER HIT\nR0 MON HIT");
+	const empty = new Table("2DA V1.0\n0\nMONSTER HIT AREA");
+	assert.deepEqual(getResRefFrom2DA("short", { loadTable: () => short }), ["MON", "HIT", ""]);
+	assert.deepEqual(getResRefFrom2DA("missing", { loadTable: () => null }), ["", "", ""]);
+	assert.deepEqual(getResRefFrom2DA("empty", { loadTable: () => empty }), ["", "", ""]);
 });

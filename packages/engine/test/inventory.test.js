@@ -491,6 +491,32 @@ test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2095–2122)", ()
 	assert.equal(j.findStealableItem(), -1, "shield excluded");
 });
 
+test("FindStealableItem follows the injected roll's parity and wraps (Inventory.cpp:2095–2118)", () => {
+	const rolls = [];
+	let start = 1;
+	const i = inv(10, {
+		roll: (dice, sides, add) => {
+			rolls.push([dice, sides, add]);
+			return start;
+		},
+		querySlotFlags: () => 1,
+	});
+	i.Slots[4] = cre({ ItemResRef: "GOLD01", Flags: IE_INV_ITEM.MOVABLE });
+	i.Slots[6] = cre({ ItemResRef: "GOLD02", Flags: IE_INV_ITEM.MOVABLE });
+	assert.equal(i.findStealableItem(), 4, "odd start scans upward from slot 0");
+	i.Slots[4] = null;
+	assert.equal(i.findStealableItem(), 6, "upward scan reaches slot 6");
+	start = 9;
+	i.Slots[6] = null;
+	i.Slots[0] = cre({ ItemResRef: "GOLD03", Flags: IE_INV_ITEM.MOVABLE });
+	assert.equal(i.findStealableItem(), 0, "odd start wraps past the final slot");
+	assert.deepEqual(rolls, [
+		[1, 10, -1],
+		[1, 10, -1],
+		[1, 10, -1],
+	]);
+});
+
 test("autoequip skips a weapon slot whose quick slot the actor disabled (Inventory.cpp:643–646)", () => {
 	// only slot 3 (melee) accepts the item; the Owner's quick slot 0 is 0xffff
 	const i = inv(8, { getItem: () => ({ Weight: 1 }), querySlotType: (s) => (s === 3 ? 1 : 0) });

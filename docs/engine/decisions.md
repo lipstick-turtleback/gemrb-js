@@ -2780,3 +2780,258 @@ true)` (:393, :439) — added; both are resource-refcount fidelity.
   (74.7% proven), with 171 still unchecked.
 - Verification: focused item-type 7/7; unit 3705/3705, BG2:EE 3766/3766, demo
   3880/3880; lint/format, engine purity and web build pass.
+
+## Round 1242 — transactional authored Save window (2026-11-27)
+
+- Fixed the reported `Auto-Save` overwrite failure. `openHudCanvas` wired
+  `GUISAVE` directly to `eng.saveGame`/`eng.deleteSaveGame`, bypassing the browser
+  save overlay's draft. Overwriting a slot therefore deleted the old directory
+  outside a transaction and the following `MakeDirectory("save")` was correctly
+  refused with `no save in progress` (`VFS.cpp:439–461`).
+- The host's Save window services now run both operations through the existing
+  `saveOperation` → `SaveFilesystem.commitNow` path (`GUISAVE.py:31–305`). The
+  whole delete/recreate/write sequence sees one draft; publication remains
+  ordered and atomic, and the intentional no-draft write guard is unchanged.
+  Missing browser save storage logs and refuses rather than using a direct,
+  untransactional fallback.
+- Added host-boundary tests proving engine save/delete calls happen only inside
+  the transaction. The real-data web-save round trip now writes Auto-Save twice
+  and reloads the second value on BG2:EE and the classic demo. The final r1241
+  item-type fixture correction is also included: focused item-type 8/8.
+- Verification: unit 3708/3708, BG2:EE 3769/3769, demo 3883/3883; lint/format,
+  engine purity, web build and `git diff --check` pass. Structural and
+  verification coverage are unchanged.
+
+### Round 1242 addendum — real BG2:EE browser round trip
+
+- Drove the authored canvas Save window against the live BG2:EE mount: created
+  `TX Probe 20261127`, changed party gold, overwrote the same slot, and loaded it
+  through the authored Load window. The reloaded campaign reflected the second
+  write; the console showed both ordered publications and no `no save in progress`
+  refusal. The probe slot was then deleted through the same transactional service.
+- The in-app browser exposed no pointer surface, so control actions were invoked
+  through page evaluation against the real engine window/control objects; this was
+  not a visual pointer-click or screenshot validation.
+
+### Round 1243 — canonical monster-summoning 2DA lookup
+
+- Fixed a production-only receiver/result-shape defect in `MonsterSummoning` and
+  `IWDEEMonsterSummoning`: both handlers called a nonexistent
+  `GameData::getResRefFrom2DA` and consumed an object, while GemRB calls
+  `core->GetResRefFrom2DA` with three output `ResRef`s
+  (`core/Interface.cpp:4108–4126`; `plugins/FXOpcodes/FXOpcodes.cpp:4130–4185,
+8431–8451`). The old object-shaped test mock concealed the missing lookup.
+- The canonical JS seam now returns `[monster, hit, areahit]`; boot injects the
+  `Interface.js` helper into `fxctx` before descriptor registration. BG2 retains
+  the empty-hit `Resource2` fallback and table selection; IWDEE retains its
+  `smtables` row lookup and `EAM_SOURCEALLY` argument. A missing boot delegate
+  logs instead of silently producing an empty lookup.
+- Deterministic helper and handler tests pin the random row, first three columns,
+  short/missing tables, full summon argument tuples, and fallbacks. A real-demo
+  boot test loads `MONSUM01`, observes the selected resref at
+  `GameData::GetCreature`, and verifies the controlled actor is added to the map.
+- Retired stale pending entries `core-scattered-gaps` and `ee-support-gaps` after
+  a current-source census: every helper they called missing is implemented,
+  including `CanUseItemType`, `GetShieldFailure`, `GetRumour`, `GetToken`,
+  `MakeAction`, `CleanupIEScript`, `PermanentStatChangeFeedback`, and `pcf_xp`.
+  EE-only script registrations/collision overrides are present; ARE semantic
+  round-trip was already proven, and source-byte order/stride identity is not the
+  runtime contract.
+- Verification: unit 3710/3710, BG2:EE 3771/3771, demo 3886/3886; lint/format,
+  engine purity, web build and `git diff --check` pass. `GetResRefFrom2DA` is now
+  marked `verified, unit-tested`; no commit was created.
+
+### Round 1244 — canonical inventory item-data contracts
+
+- Closed the production inventory-service gap: `FindStealableItem` calls
+  `core->Roll(1, slotcnt, -1)` before its parity-derived direction/wraparound
+  scan (`Inventory.cpp:2095–2122`). Boot now injects canonical `Interface::Roll`;
+  deterministic tests pin odd/even starts and the full slot walk.
+- Restored ITM fields the mapper was dropping: `ReplacementItem`,
+  `AnimationType`, `WeaProf`, `LoreToID` and `ItemExcl`
+  (`ITMImporter.cpp:130–235`). `AnimationType` is an `AnimRef`, so the engine
+  default is an empty string, not a number (`CharAnimations.h:148`). Zero
+  `WeaProf` now performs the lazy `proftype.2da` fallback (`:63–73,158–163`) and
+  narrows the integer result to `ieByte`; the cache is keyed by loader identity.
+- Production boot now constructs `ItemMgr` over the canonical `Table` wrapper
+  (`ItemMgr.cpp:14–19`) and passes the resref into `importItem`. This preserves
+  `GameData::GetItem`'s ordering — `newItem->Name = resname` before
+  `sm->GetItem(newItem)` (`GameData.cpp:166–168`) — so the `itemexcl.2da` lookup
+  sees the name (`ITMImporter.cpp:217–222`). Missing tables/rows log with item
+  context rather than silently returning incomplete data.
+- Corrected fixed-width string decoding to `DataStream.h` law: stop at the first
+  NUL (`FixedSizeString::length`), then right-trim newline/tab/carriage-return
+  and spaces (`DataStream.h:36,142–146`). Synthetic tests cover embedded NULs,
+  trailing whitespace and case preservation; real-disc tests derive expected
+  values from the actual ITM bytes and tables through the production loader.
+- The restored `LoreToID` exposed two stale action-bar assumptions: stock
+  `AMUL01` remains unidentified, so its identify-required equipment ability is
+  correctly hidden. Both real-data tests now assert that gate, identify the
+  item, then verify Use; engine behavior was not weakened to satisfy the old
+  fixture.
+- Verification: focused inventory/ITM/boot and real-disc suites pass; unit
+  3714/3714, BG2:EE 3775/3775, demo 3892/3892; lint/format, engine purity and web
+  build pass. Four canonical methods now carry `verified, unit-tested` markers.
+  No commit was created.
+
+### Round 1245 — canonical character ability rolling
+
+- Added `getAbilityLimits` and `rollAbilities` to the existing character-generation
+  numeric module, mirroring `GUIScripts/GUICG4.py:34–69,96–147` rather than
+  inventing a host-side roller. Bounds combine the race minima/maxima with the
+  class or kit requirements; racial modifiers affect minimum, maximum and the
+  dice total, while the optional class modifier affects maximum and the dice
+  total. Minimums clamp to 1 and maximums to 25 as upstream does.
+- Preserved `GUICommon.GetKitRowName`'s class-row fallback for unkitted
+  characters (`GUIScripts/GUICommon.py:327–338`) when reading `ABCLASRQ` and
+  `ABCLSMOD`. This matters during ordinary class selection: passing an empty kit
+  row would silently lose the class requirements and modifiers. As in
+  `GUICG4.py:170–172`, both class tables deliberately share the single `KitIndex`
+  resolved from `ABCLASRQ`; this shared-row behavior is pinned even when a
+  synthetic modifier table has a different row order.
+- Ported the complete ordering: roll exceptional Strength once on d100, roll
+  each ability with rejection-rolled 3d6 plus its modifier, then reroll the whole
+  set while its total is below 75 and the legal maxima can reach 75. All-18 mode
+  assigns 18/100 without consuming dice. A legal maximum no greater than the
+  minimum terminates after one deterministic pass, matching the GUI's empty
+  rejection loop.
+- Required tables log and throw when unavailable; `ABCLSMOD` stays optional.
+  Deterministic tests pin bounds, class fallback, illegal-roll rejection, dice
+  call order, whole-set reroll, low-maximum termination, exceptional Strength,
+  all-18 behavior and missing-table failures. The demo-disc test exercises the
+  actual tables and asserts every score is within its canonical bounds.
+- This is the numeric law only: character-creation screens, point redistribution
+  and replacing the explicitly provisional host protagonist remain unfinished.
+  Verification: focused synthetic and real-disc suites pass; unit 3720/3720,
+  BG2:EE 3781/3781, demo 3899/3899; lint/format, engine purity, web build,
+  manifest validation and `git diff --check` pass. No commit was created.
+
+### Round 1246 — canonical ability redistribution and stat assignment
+
+- Completed the remaining numeric `GUICG4` laws with `adjustAbilityPoints` and
+  `applyAbilityRoll`. `PlusPress`/`MinusPress` (`GUIScripts/GUICG4.py:239–280`)
+  start from `RollPress`'s zero available-point budget: a decrease releases one
+  point only above the class/race minimum, while an increase consumes one only
+  below the maximum. The six-score total is conserved; expected refusals log the
+  ability and reason, and invalid indexes or step sizes log and throw.
+- `NextPress` (`GUIScripts/GUICG4.py:315–340`) now reads each `ABILITY.2DA` row's
+  stat id from column 3 and assigns the matching ability plus `IE_STREXTRA`.
+  Assignment uses `Actor.setStat`, matching the engine's canonical
+  `SetPlayerStat` seam (`boot.js:3607`, `Actor.cpp:2524–2543`) rather than writing
+  base stats directly. A missing `ABILITY.2DA` logs and throws.
+- Synthetic tests pin the exact plus/minus guard order, point and score
+  conservation, minimum/maximum refusals, invalid inputs, stat-id table mapping,
+  exceptional Strength and missing-table failures. The real-disc test applies a
+  canonical roll to an engine actor and verifies all six effective stats and
+  exceptional Strength.
+- Character-creation screens, store/recall controls and replacing the explicitly
+  provisional host protagonist remain unfinished; this round ports their numeric
+  prerequisites without introducing a host-side substitute. Verification: focused
+  synthetic and real-disc suites pass; unit 3723/3723, BG2:EE 3784/3784, demo
+  3902/3902; lint/format, engine purity, web build, manifest validation and
+  `git diff --check` pass. No commit was created.
+
+### Round 1247 — canonical ability-roll store and recall
+
+- Added `storeAbilityRoll` and `recallAbilityRoll` for `GUICG4.py:288–307`.
+  Store snapshots the six ability values, the `Ability -1` available-point
+  budget and `StrExtra`; recall restores all three and recomputes the displayed
+  total as the six scores plus unspent points, matching `UpdatePointsLabel`.
+- The snapshot copies the ability map so later plus/minus edits cannot mutate
+  stored values. Recall replaces the live values rather than retaining aliases
+  to the snapshot, and leaves the race/class-derived limits untouched.
+- Synthetic tests pin snapshot isolation, exceptional-Strength restoration,
+  point-budget restoration and total recomputation even when the live total is
+  stale. Character-creation screens and the store/recall controls remain
+  unfinished; this round ports only their numeric state law. Verification:
+  focused synthetic and real-disc suites pass; unit 3724/3724, BG2:EE
+  3785/3785, demo 3903/3903; lint/format, engine purity, web build, manifest
+  validation and `git diff --check` pass. No commit was created.
+
+### Round 1248 — canonical starting XP and class-level derivation
+
+- Ported `GUICG2.SetClass`'s numeric handoff as `getStartingXP` and
+  `setupStartingXP`. ToB reads `STARTXP2`; BGT's BG1 mode assigns zero;
+  Classic Adventures assigns 100; normal SoA reads `STARTXP`. Barbarians use
+  the fighter XP row, while level derivation still follows the selected class.
+- Added `getLevelFromExp` for `LUCommon.GetNextLevelFromExp`: scan `XPLEVEL`
+  from column 1, return the first threshold strictly above XP, and return the
+  table width when XP reaches or exceeds the cap. Equality therefore advances
+  to the next level. Multiclass XP is divided without truncation and the
+  resulting levels are assigned to `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3` in
+  class-row order.
+- `finishChargen` now initializes XP and levels before HP, THAC0, saves, lore,
+  class abilities and gold. The explicit-level `createPartyMember` harness
+  passes `deriveLevels: false` and can receive campaign flags, preserving its
+  requested debug level without bypassing campaign XP selection.
+- Synthetic tests pin campaign precedence, barbarian substitution, threshold
+  equality/cap behavior, three-class XP division and stat assignment,
+  explicit-level preservation, and missing-table/class failures. Real-disc
+  tests cover SoA, ToB and fighter/mage starts, and compare canonical
+  derived-level HP against an explicitly created actor at the same level.
+- Corrected four stale GUI fixtures that used invalid class ID 0 for fighters
+  to BG2's fighter ID 2; the canonical class-row validation was not weakened.
+  Missing save/THAC0/lore/HP/gold tables now log contextual errors instead of
+  silently leaving baseline stats. Character-creation screens and replacement
+  of the provisional protagonist remain unfinished. No commit was created.
+- Verification: unit 3729/3729, BG2:EE 3790/3790, demo 3909/3909; lint/format,
+  engine purity, web build, split-manifest JSON validation and `git diff --check`
+  pass. Generated coverage remains 244 verified files, 75.3% of mechanical ports
+  verified; the engine is not yet complete.
+
+### Round 1249 — canonical BG2 chargen skills screen
+
+- Ported the owning BG2 skills screen (`GUIScripts/bg2/GUICG6.py:18–76`) as
+  `GUIScripts/GUICG6.js`. It loads `GUICG:6`, resolves `GUICG:0` through the
+  canonical scripting registry, delegates allocation to `setupSkillsWindow`,
+  and mirrors the remaining pool into `SkillPointsLeft`.
+- Added `PositionCharGenWin` (`GUIScripts/bg2/CharGenCommon.py:19–24`) with the
+  upstream bottom-alignment and x/y-offset formula. Only this helper is ported
+  from `CharGenCommon`; the rest of that module remains partial.
+- Preserved the screen contract: Done remains disabled until all points are
+  spent, saves before advancing to `GUICG9`, Back discards unsaved picks before
+  returning to `CharGen6`, and classes with no assignable points skip directly
+  to `GUICG9`. Classic/EE control ids and Return/Escape hotkeys follow upstream
+  (`GUIClasses.py:346–350`).
+- The selected actor is an explicit argument instead of the Python `Slot`
+  global; variable writes and script navigation are injected services. Missing
+  actors, services, windows or controls log contextual refusals rather than
+  failing silently.
+- Synthetic tests pin positioning, both control layouts, point gating, save and
+  discard ordering, skip navigation and refusal logs. Authored classic and EE
+  `GUICG` packs exercise allocate → Done/save → reopen → unsaved pick →
+  Back/discard. Broader class/kit selection, proficiency, memorization and host
+  integration remain unfinished. No commit was created.
+- Verification: unit 3735/3735, BG2:EE 3797/3797, demo 3916/3916; lint/format,
+  engine purity, web build, split-manifest JSON validation and `git diff --check`
+  pass. Generated coverage remains 244 verified files and 75.3% of mechanical
+  ports proven; the engine is not yet complete.
+
+### Round 1250 — canonical BG2 chargen proficiency screen
+
+- Ported the owning BG2 proficiency screen (`GUIScripts/bg2/GUICG9.py:15–47`)
+  as `GUIScripts/GUICG9.js`. It loads `GUICG:9`, reads all three class-level stats,
+  delegates allocation to `setupProfsWindow`, and keeps Done disabled while
+  `ProfsPointsLeft` is nonzero.
+- Completed the chargen duties in the canonical allocator
+  (`GUIScripts/LUProfsSelection.py:65–163,280–312,429–451`): resolve `GUICG:0`
+  through the scripting registry, apply `PositionCharGenWin`, set the initial
+  description (`9588`), publish the capped point pool, and republish it after
+  every spend, refund or nullify. The service remains optional for existing
+  level-up callers that consume selection state directly.
+- Preserved the screen contract: Done closes before writing proficiency stats
+  and advances to `CharGen7`; Back closes without saving and returns to
+  `CharGen6`. Return/Escape hotkeys follow upstream. The selected actor and
+  variable/navigation services remain explicit injection seams, and all new
+  refusal paths log contextual diagnostics.
+- Synthetic tests pin classic/EE geometry, initial text, disabled Done,
+  allocation, refunds, point-variable updates, save/discard ordering,
+  navigation, the public export and refusal logs. Authored classic and EE
+  `GUICG` packs exercise allocate → Done/save → reopen → unsaved pick →
+  Back/discard. The allocator's BG1/IWD1 layouts and its existing chargen
+  proficiency effect-dispel seam remain unfinished; no commit was created.
+- Verification: unit 3739/3739, BG2:EE 3802/3802, demo 3921/3921; lint/format
+  (no errors), engine purity, report regeneration, web build, split-manifest
+  JSON validation and `git diff --check` pass. Generated coverage remains 244
+  verified files and 75.3% of mechanical ports proven; the engine is not yet
+  complete.

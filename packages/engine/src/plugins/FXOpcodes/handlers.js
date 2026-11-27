@@ -3710,9 +3710,8 @@ function fxMonsterSummoning(owner, target, fx, ctx) {
 	if (fx.Resource) table = fx.Resource;
 	else if (fx.Parameter2 >= MONSTER_SUMMONING_2DA.length) table = "ANISUM03";
 	else table = MONSTER_SUMMONING_2DA[fx.Parameter2];
-	const refs = ctx.gameData?.getResRefFrom2DA?.(table) ?? {};
-	const monster = refs.monster ?? "";
-	let hit = refs.hit ?? "";
+	const [monster, tableHit] = ctx.getResRefFrom2DA(table);
+	let hit = tableHit;
 	if (!hit) hit = fx.Resource2;
 	const newfx = target?.fxqueue?.createUnsummonEffect?.(fx) ?? null;
 	const eamod = fx.Parameter2 >= 5 && fx.Parameter2 <= 9 ? EAM_ENEMY : EAM_ALLY;
@@ -3736,11 +3735,11 @@ function fxIwdeeMonsterSummoning(owner, target, fx, ctx) {
 		if (!smTables || fx.Parameter2 >= smTables.getRowCount()) return FX_RESULT.NOT_APPLIED;
 		table = smTables.queryField(fx.Parameter2, 0);
 	}
-	const refs = ctx.gameData?.getResRefFrom2DA?.(table) ?? {};
+	const [monster, , areaHit] = ctx.getResRefFrom2DA(table);
 	const newfx = target?.fxqueue?.createUnsummonEffect?.(fx) ?? null;
 	ctx.summonCreature?.(
-		refs.monster ?? "",
-		refs.areahit ?? "",
+		monster,
+		areaHit,
 		owner,
 		target,
 		fx.Pos,
@@ -5432,6 +5431,15 @@ export function buildFxOpcodes(ctx = {}) {
 		getClassMask: () => 0,
 		useAsLibrary: false,
 		getCasterObject: () => null,
+		getResRefFrom2DA: (ref) => {
+			log(
+				LogLevel.ERROR,
+				"FXOpcodes",
+				"GetResRefFrom2DA '{}': no Interface delegate injected",
+				ref,
+			);
+			return ["", "", ""];
+		},
 		addHitterTrigger: null,
 		game: null,
 		time: null,

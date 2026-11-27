@@ -9,10 +9,12 @@
 
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { getWindow } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
+import { positionCharGenWin } from "./CharGenCommon.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { getClassRowName, isDualSwap, isMultiClassed } from "./GUICommon.js";
 
@@ -113,6 +115,7 @@ export function setupProfsWindow(
 	svc = {},
 ) {
 	const { gameData, getString } = svc;
+	svc.setVar?.("ProfsPointsLeft", 0);
 	const offsets = OFFSETS[proftype];
 	if (!offsets || !window || !gameData) {
 		Log(
@@ -122,6 +125,12 @@ export function setupProfsWindow(
 			proftype,
 		);
 		return null;
+	}
+	if (proftype === LUPROFS_TYPE_CHARGEN) {
+		const charGenWindow = getWindow(0, "GUICG");
+		if (charGenWindow) positionCharGenWin(window, charGenWindow);
+		else Log(LogLevel.WARNING, "LUProfsSelection", "chargen main GUICG window 0 is unavailable");
+		window.getControl(offsets.textarea)?.setText(getString(9588));
 	}
 	const classTables = svc.classTables ?? null;
 	// Class name (:176–184): a dual-class window cannot read the class being
@@ -174,6 +183,7 @@ export function setupProfsWindow(
 	let assignable = 0;
 	for (const r of rows) if (r.valid) assignable += Math.max(0, r.max - r.current);
 	if (pointsLeft > assignable) pointsLeft = assignable;
+	svc.setVar?.("ProfsPointsLeft", pointsLeft);
 
 	// ProfCount (:264–266): rows minus the visible buttons, minus invalid rows.
 	const { num } = offsets;
@@ -243,6 +253,7 @@ export function setupProfsWindow(
 			if (!r || !r.valid || r.current >= r.max) return;
 			r.current++;
 			pointsLeft--;
+			svc.setVar?.("ProfsPointsLeft", pointsLeft);
 			redraw();
 			callback?.();
 		});
@@ -253,6 +264,7 @@ export function setupProfsWindow(
 			if (!r || r.current <= 0 || r.current <= r.base) return;
 			r.current--;
 			pointsLeft++;
+			svc.setVar?.("ProfsPointsLeft", pointsLeft);
 			redraw();
 			callback?.();
 		});
@@ -304,6 +316,7 @@ export function setupProfsWindow(
 				r.current = r.base;
 			}
 			pointsLeft += spent;
+			svc.setVar?.("ProfsPointsLeft", pointsLeft);
 			redraw();
 		},
 		redraw,

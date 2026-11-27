@@ -20,7 +20,7 @@ import {
 	TargetMode,
 	WindowManager,
 } from "@grb/engine";
-import { Inventory, SLOT } from "../src/core/Inventory.js";
+import { IE_INV_ITEM, Inventory, SLOT } from "../src/core/Inventory.js";
 import { ITEM_LOC } from "../src/core/Item.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
@@ -195,8 +195,16 @@ for (const [edition, install, env, packs] of [
 		const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
 		eng.game.joinParty(pc);
 		eng.game.selectActor(pc, true, 1);
-		// an amulet carries an equipment-location ability header (Use becomes enabled)
+		// an amulet carries an identify-required equipment-location ability header
 		pc.inventory.addSlotItemRes("AMUL01", 0, 0, 0, 0);
+		const amulet = pc.inventory.getSlotItem(0);
+		assert.equal(
+			amulet.Flags & IE_INV_ITEM.IDENTIFIED,
+			0,
+			"LoreToID keeps the amulet unidentified",
+		);
+		assert.equal(pc.inventory.getEquipmentInfo([], 0, 0), false, "unidentified ability is hidden");
+		amulet.Flags |= IE_INV_ITEM.IDENTIFIED;
 		assert.equal(pc.inventory.getEquipmentInfo([], 0, 0), true, "equipped ability present");
 
 		let chu = null;

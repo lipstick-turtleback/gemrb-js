@@ -1208,6 +1208,7 @@ export class Inventory {
 	 * walk up or down (start odd → +1, even → -1) looking for a stealable
 	 * slot: non-empty, slot flag bit 1, not the wielded/shield weapon, and
 	 * flags MOVABLE without UNSTEALABLE/EQUIPPED (ITM_STEALING, :2094).
+	 * verified, unit-tested.
 	 */
 	findStealableItem() {
 		const { roll, querySlotFlags, querySlot } = this.svc();

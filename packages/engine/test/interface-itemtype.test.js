@@ -104,11 +104,9 @@ test("InitItemTypes caps slot columns at 32 and itemdata fields at four (:2684â€
 	const header = Array.from({ length: 33 }, (_, i) => `C${i}`).join(" ");
 	const values = Array.from({ length: 33 }, (_, i) => (i === 31 || i === 32 ? 1 : 0)).join(" ");
 	const rules = new Table(`2DA V1.0\n0\n ${header}\nA ${values}\n`);
-	const data = new Table(
-		"2DA V1.0\n0\n  TYPE FAIL RANGE MULTI SKILL EXTRA\nX 0 1 2 3 4 99\n",
-	);
+	const data = new Table("2DA V1.0\n0\n  TYPE FAIL RANGE MULTI SKILL EXTRA\nX 0 1 2 3 4 99\n");
 	const table = new ItemTypeTable(rules, data);
-	assert.equal(table.slotmatrix[0], SLOT.INVENTORY | 0x80000000);
+	assert.equal(table.slotmatrix[0], (SLOT.INVENTORY | 0x80000000) >>> 0);
 	assert.deepEqual(table.itemtypedata[0], [1, 2, 3, 4]);
 });
 

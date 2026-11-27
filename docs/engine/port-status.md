@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1241** · 2026-11-27 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1250** · 2026-11-27 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -12,7 +12,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **93.5%** (123,955 / 132,538 must-port LOC).
 - **Remaining structural work:** **8,583 LOC** across 55 partial files.
-- **Pending work queue:** 18 items (1 P0 · 6 P1 · 6 P2 · 5 P3).
+- **Pending work queue:** 16 items (1 P0 · 5 P1 · 5 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
 ## Completeness
@@ -65,24 +65,24 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 171     | 25.3% |
-| reviewed (code-review proven faithful) | 182     | 26.9% |
-| verified (headless unit test pins it)  | 324     | 47.9% |
-| **total**                              | **677** | 100%  |
+| unchecked (transcribed, never checked) | 169     | 24.7% |
+| reviewed (code-review proven faithful) | 182     | 26.6% |
+| verified (headless unit test pins it)  | 333     | 48.7% |
+| **total**                              | **684** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~93.5% LOC; the "Remaining
    (realistic)" line above is the ~6.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 677 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **506 (74.7%) are proven** (182 code-review,
-   324 test-pinned); **171 (25.3%) are unverified** and may carry bugs.
+2. **Verification:** the 684 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **515 (75.3%) are proven** (182 code-review,
+   333 test-pinned); **169 (24.7%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (43 files)</summary>
+<summary>Per-file marker counts (44 files)</summary>
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
@@ -91,13 +91,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ActionLinks.js      | 0         | 72       | 7        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 54        | 0        | 0        |
 | core/Video/Video.js                 | 37        | 0        | 0        |
-| core/Interface.js                   | 21        | 0        | 9        |
+| core/Interface.js                   | 20        | 0        | 10       |
 | core/GameScript/GSUtils.js          | 3         | 0        | 15       |
 | core/TraversabilityCache.js         | 0         | 0        | 16       |
 | core/GameData.js                    | 9         | 0        | 6        |
 | core/GameScript/DialogLinks.js      | 2         | 0        | 12       |
+| core/Inventory.js                   | 0         | 6        | 6        |
 | core/Scriptable/Door.js             | 0         | 0        | 12       |
-| core/Inventory.js                   | 0         | 6        | 5        |
 | core/Map.js                         | 0         | 1        | 10       |
 | core/Projectile.js                  | 0         | 0        | 11       |
 | core/System/VFS.js                  | 10        | 0        | 1        |
@@ -113,9 +113,11 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/TileMap.js                     | 0         | 0        | 6        |
 | core/GameScript/ScriptFlags.js      | 5         | 0        | 0        |
 | core/CharAnimations.js              | 0         | 1        | 3        |
+| core/CharGen.js                     | 0         | 0        | 4        |
 | core/EffectQueue.js                 | 3         | 0        | 0        |
 | core/Game.js                        | 0         | 3        | 0        |
 | core/Scriptable/InfoPoint.js        | 0         | 0        | 3        |
+| plugins/ITMImporter/ITMImporter.js  | 0         | 0        | 3        |
 | core/GUI/GameControl.js             | 2         | 0        | 0        |
 | core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
 | core/Scriptable/Scriptable.js       | 0         | 0        | 2        |
@@ -128,7 +130,6 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | plugins/AREImporter/AREImporter.js  | 1         | 0        | 0        |
 | plugins/CREImporter/CREImporter.js  | 1         | 0        | 0        |
 | plugins/FXOpcodes/handlers.js       | 1         | 0        | 0        |
-| plugins/ITMImporter/ITMImporter.js  | 1         | 0        | 0        |
 
 </details>
 
@@ -150,7 +151,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-18 current work contracts (1 P0 · 6 P1 · 6 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+16 current work contracts (1 P0 · 5 P1 · 5 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -185,20 +186,6 @@ GSUtils.cpp (53%, ~1,280 LOC left) and GameScript.h (40%, ~870 LOC left) are the
 Interface.cpp is the biggest remaining file (~2,790 LOC unported, 35%). Slice by consumer, not by order: GetRumour (rumour dialogs), GetToken/SetToken, CanUseItemType/GetShieldFailure on slotmatrix+itemtypedata, and the remaining Main/loop pieces the host still owns. Each slice: cite, port into its GemRB home, unit test.
 
 **Oracle cites:** `Interface.cpp`, `Interface.h`
-
-### P1 · Scattered genuinely-missing core functions (BG2-relevant)
-
-**Focus:** Function census r863, corrected r865–869. Done: Projectile geometry (r865), SavedExtension/ProtectedExtension/ResolveStringRef (r866), RemoveAllEffects(resource) (r867), clab application (r868), IsBlobSaveItem (r869). Already…
-
-**Source:** [port-manifest.json meta.census (r863)](../../port-manifest.json)
-
-<details><summary>Full detail and 9 oracle cites</summary>
-
-Function census r863, corrected r865–869. Done: Projectile geometry (r865), SavedExtension/ProtectedExtension/ResolveStringRef (r866), RemoveAllEffects(resource) (r867), clab application (r868), IsBlobSaveItem (r869). Already ported/inlined/dead: IsInstant, Game tints, GetDeathVarFormat, GetLocalActorByGlobalID, SetVar. Remaining genuinely-missing: Actor combat: ApplyCriticalEffect (r870) + AdjustEnchantment/WeaponSlotMatchesHand (r871, wired into modifyWeaponDamage) ported; sim combat-seam wiring of crit-spells still pending, InitActorTables/UpdateActorConfig (config); Interface CanUseItemType/GetShieldFailure (need slotmatrix+itemtypedata)/GetRumour (DialogMgr)/GetToken (no JS token mechanism); GameScript MakeAction (new Action factory)/CleanupIEScript (table-reset lifecycle); Actions PermanentStatChangeFeedback (displaymsg helper). Shared level callbacks now grant class and kit abilities and update dual-class state. Remaining level-related feedback: pcf_xp (Actor.cpp:1258–1274).
-
-**Oracle cites:** `Actor.cpp`, `Projectile.cpp`, `Game.cpp`, `EffectQueue.cpp`, `Inventory.cpp`, `Interface.cpp`, `GameScript.cpp`, `DialogHandler.cpp`, `DisplayMessage.cpp`
-
-</details>
 
 ### P1 · Verify native save-state parity
 
@@ -245,20 +232,6 @@ Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216), Actor 11 (r1217), 
 **Focus:** Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
-
-### P2 · BG2:EE support gaps (script symbols + ARE serializer round-trip)
-
-**Focus:** Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE…
-
-**Source:** [docs/engine/decisions.md](./decisions.md)
-
-<details><summary>Full detail and 3 oracle cites</summary>
-
-EE data loads and parses cleanly (CRE/ITM/SPL/STO census; TLK lang/en_US UTF-8 fixed). Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE areas (-96B: section ordering + EE map-note stride) while parseAre/parseAreEntities load fine. Port EE symbols from IESDP/EE behavior and make serializeAre preserve original section offsets/note stride.
-
-**Oracle cites:** `AREImporter.cpp`, `GameScript.cpp`, `Interface.cpp`
-
-</details>
 
 ### P2 · Correct PST VAR records before wiring initial variables
 
@@ -369,7 +342,7 @@ Top 20 of 55 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-199 source→target mappings: 117 ported, 70 verified, 12 in-progress. These record the behavioral port milestones (rounds 1–1241); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+209 source→target mappings: 117 ported, 79 verified, 12 in-progress, 1 partial. These record the behavioral port milestones (rounds 1–1250); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 115 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

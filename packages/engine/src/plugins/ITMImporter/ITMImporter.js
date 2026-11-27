@@ -8,13 +8,14 @@
 // End GemRB port metadata
 
 //
-// The byte-level decode lives in @grb/core parseItm (the sim-consumed ITM subset); this
-// module maps that parsed record onto the faithful engine Item/ITMExtHeader classes,
-// mirroring ITMImporter.cpp's GetItem/GetExtHeader field order. Unverified, mechanically translated. Fields parseItm does not read (usability bitmask, minimum abilities, lore,
-// description icon) keep their Item defaults until the full header decode is wired.
+// Maps the decoded ITM record onto the faithful engine Item/ITMExtHeader classes,
+// mirroring ITMImporter.cpp's GetItem/GetExtHeader field order. Table-backed
+// proficiency and exclusion data arrive through the injected ItemMgr services.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { ITMExtHeader, Item } from "../../core/Item.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
@@ -47,15 +48,51 @@ function importExtHeader(h) {
 	return eh;
 }
 
-/** GetItem (ITMImporter.cpp:120–235) — build an engine Item from a parsed ITM. */
-export function importItem(parsed) {
+let proficiencyRows = [];
+let proficiencyLoader = null;
+
+/** GetProficiency (ITMImporter.cpp:63–73) — lazy proftype.2da fallback; verified, unit-tested. */
+function getProficiency(itemType, loadTable) {
+	if (proficiencyRows.length === 0 || proficiencyLoader !== loadTable) {
+		proficiencyLoader = loadTable;
+		const table = loadTable?.("proftype", true);
+		if (!table) {
+			Log(
+				LogLevel.ERROR,
+				"ITMImporter",
+				"Cannot find proftype.2da, proficiency data is incomplete.",
+			);
+			return 0;
+		}
+		proficiencyRows = Array.from({ length: table.getRowCount() }, (_, row) =>
+			table.queryFieldSigned(row, 0),
+		);
+	}
+	if (itemType < 0 || itemType >= proficiencyRows.length) {
+		Log(
+			LogLevel.DEBUG,
+			"ITMImporter",
+			"GetProficiency {}: proftype.2da has no row ({} rows); using 0 (port addition).",
+			itemType,
+			proficiencyRows.length,
+		);
+		return 0;
+	}
+	return proficiencyRows[itemType] & 0xff; // GetProficiency returns int; WeaProf is ieByte
+}
+
+/** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested. */
+export function importItem(parsed, { name = "", itemMgr = null, loadTable = null } = {}) {
 	if (!parsed) return null;
 	const item = new Item();
+	item.Name = name; // GameData.cpp:166–168 sets the resref before GetItem
 	item.ItemName = parsed.longNameStrRef; // :137
 	item.ItemNameIdentified = parsed.identifiedNameStrRef; // :138
+	item.ReplacementItem = parsed.replacementItem ?? ""; // :139
 	item.Flags = parsed.flags; // :140
 	item.ItemType = parsed.itemType;
 	item.UsabilityBitmask = parsed.usabilityBitmask ?? 0; // :142
+	item.AnimationType = parsed.animationType ?? ""; // :143
 	item.KitUsability = parsed.kitUsability ?? 0; // :156
 	item.MinLevel = parsed.minLevel ?? 0;
 	item.MinStrength = parsed.minStrength ?? 0;
@@ -64,10 +101,13 @@ export function importItem(parsed) {
 	item.MinDexterity = parsed.minDexterity ?? 0;
 	item.MinWisdom = parsed.minWisdom ?? 0;
 	item.MinConstitution = parsed.minConstitution ?? 0;
+	item.WeaProf = parsed.weaProf ?? 0; // :158
+	if (!item.WeaProf) item.WeaProf = getProficiency(item.ItemType, loadTable); // :160–163
 	item.Price = parsed.price; // :167
 	// :168–172 — hack for non-stacked items so MaxStackAmount works as a boolean
 	item.MaxStackAmount = parsed.stackAmount === 1 ? 0 : parsed.stackAmount;
 	item.ItemIcon = parsed.inventoryIcon;
+	item.LoreToID = parsed.loreToID ?? 0; // :176
 	item.GroundIcon = parsed.groundIcon;
 	item.Weight = parsed.weight; // :178
 	item.ItemDesc = parsed.descUnidentified;
@@ -77,6 +117,18 @@ export function importItem(parsed) {
 	item.FeatureBlockOffset = parsed.featuresOffset;
 	item.EquippingFeatureOffset = parsed.equippingOffset;
 	item.EquippingFeatureCount = parsed.equippingCount;
+	if (itemMgr?.exclusionTable) {
+		// :217–222 — ItemMgr owns itemexcl.2da; GameData has already set Item.Name
+		const row = itemMgr.exclusionTable.getRowIndex(item.Name);
+		item.ItemExcl = itemMgr.exclusionTable.queryFieldUnsigned(row, 0);
+	} else if (itemMgr) {
+		Log(
+			LogLevel.WARNING,
+			"ITMImporter",
+			"{}: itemexcl.2da unavailable; ItemExcl stays 0 (port addition).",
+			name,
+		);
+	}
 	item.extHeaders = (parsed.extHeaders ?? []).map(importExtHeader); // :227–229
 	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
 	return item;
@@ -101,7 +153,7 @@ export function importItem(parsed) {
 //   0x0000  signature+version (8 bytes, "ITM V1  " / "ITM V2.0")
 //   0x0008  long name strref
 //   0x000c  identified name strref
-//   0x0010  replacement item resref (8) — never parsed here
+//   0x0010  replacement item resref (8)
 //   0x0018  flags (dword)
 //   0x001c  item category (word) — "ITEMCAT is offset 0x1C" (iesdp)
 //   0x0034  price (dword)
@@ -136,15 +188,19 @@ export function importItem(parsed) {
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-/** ITM header ResRef: NUL-trimmed, case-preserved (BinaryReader.readResRef semantics). */
-function readResRef(ms) {
-	const b = ms.read(8);
+/** ReadRTrimString (DataStream.h:142–146) over a fixed-width byte field; verified, unit-tested. */
+function readRTrimString(ms, length) {
+	const bytes = ms.read(length);
+	let end = bytes.indexOf(0);
+	if (end === -1) end = bytes.length;
 	let out = "";
-	for (let i = 0; i < 8; i++) {
-		if (b[i] === 0) break;
-		out += String.fromCharCode(b[i]);
-	}
-	return out;
+	for (let i = 0; i < end; i++) out += String.fromCharCode(bytes[i]);
+	return out.replace(/[\n\t\r ]+$/, "");
+}
+
+/** ITM header ResRef: right-trimmed, case-preserved (DataStream.h:36,142–146). */
+function readResRef(ms) {
+	return readRTrimString(ms, 8);
 }
 
 export const ITM_V1 = "ITM V1  ";
@@ -159,7 +215,7 @@ export const ITEM_AT_MELEE = 1;
 
 /** @typedef {{ attackType: number, idReq: number, location: number, altDiceSides: number, useIcon: string, target: number, targetNumber: number, range: number, projectileType: number, altDiceThrown: number, speed: number, altDamageBonus: number, thac0Bonus: number, diceSides: number, diceThrown: number, damageBonus: number, damageType: number, featureCount: number, featureOffset: number, charges: number, chargeDepletion: number, rechargeFlags: number, projectileAnimation: number }} ItmExtHeader */
 
-/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, price: number, stackAmount: number, inventoryIcon: string, groundIcon: string, weight: number, itemType: number, enchantment: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
+/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, replacementItem: string, flags: number, price: number, stackAmount: number, inventoryIcon: string, loreToID: number, groundIcon: string, weight: number, itemType: number, animationType: string, weaProf: number, enchantment: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
@@ -176,15 +232,14 @@ export function parseItm({ bytes, name = "itm" }) {
 		longNameStrRef: ms.readDword(),
 		identifiedNameStrRef: ms.readDword(),
 	};
-	// 0x10 ReplacementItem resref (ITMImporter.cpp:139) is not consumed.
-	ms.read(0x18 - 0x10);
+	itm.replacementItem = readResRef(ms); // 0x10 (ITMImporter.cpp:139)
 	itm.flags = ms.readDword(); // 0x18
 	// 0x1e usability bitmask + 0x20–0x33 minimum-ability bytes are not
 	// consumed by the sim; the item category (ITEMCAT.IDS) sits at 0x1c.
 	itm.itemType = ms.readWord(); // 0x1c
 	// ITMImporter.cpp:142–156 — usability bitmask + minimum abilities + kit bytes.
 	itm.usabilityBitmask = ms.readDword(); // 0x1e
-	itm.animationType = ms.read(2); // 0x22
+	itm.animationType = readRTrimString(ms, 2); // 0x22 (ITMImporter.cpp:143)
 	itm.minLevel = ms.readByte(); // 0x24
 	ms.readByte(); // unknown1 0x25
 	itm.minStrength = ms.readByte(); // 0x26
@@ -204,7 +259,7 @@ export function parseItm({ bytes, name = "itm" }) {
 	itm.price = ms.readDword(); // 0x34
 	itm.stackAmount = ms.readWord(); // 0x38 — GemRB maps 1 → 0 (see header)
 	itm.inventoryIcon = readResRef(ms); // 0x3a
-	ms.read(0x44 - 0x42); // Lore to ID (word)
+	itm.loreToID = ms.readWord(); // 0x42 (ITMImporter.cpp:176)
 	itm.groundIcon = readResRef(ms); // 0x44 (Container.cpp:128 pile sprite)
 	itm.weight = ms.readDword(); // 0x4c
 	// IESDP itm_v1: 0x50 unidentified / 0x54 identified description strrefs.

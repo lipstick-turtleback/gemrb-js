@@ -125,7 +125,7 @@ export class Item {
 		this.Flags = 0;
 		this.ItemType = 0;
 		this.UsabilityBitmask = 0;
-		this.AnimationType = 0;
+		this.AnimationType = ""; // AnimRef (CharAnimations.h:148)
 		this.MinLevel = 0;
 		this.unknown1 = 0; // ee: part of MinLevel word — useless
 		this.MinStrength = 0;

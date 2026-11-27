@@ -160,6 +160,78 @@ test("real items carry inventory+ground icons that resolve as BAMs", { skip }, a
 	assert.equal(misc.groundIcon, "GMISC01");
 });
 
+test("production item loading preserves table-backed fields from real ITM bytes", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
+	const { createGameDataServices, createResourceCache } = await import("../src/boot.js");
+	const { scheduler, key } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	assert.ok(key, "the demo chitin.key indexes candidate items");
+	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
+	const cache = createResourceCache(scheduler, { logger: quiet });
+	const services = createGameDataServices(cache, { logger: quiet });
+	const itemexcl = services.loadTable("itemexcl");
+	const proftype = services.loadTable("proftype");
+	assert.ok(itemexcl && proftype, "the demo provides ItemMgr and proficiency tables");
+
+	let fallbackRef = null;
+	let exclusionRef = null;
+	for (const { resRef, type } of key.resources.values()) {
+		if (type !== TYPE_BY_EXT.itm) continue;
+		if (fallbackRef && exclusionRef) break;
+		const bytes = scheduler.getBytesSync(resRef, type);
+		if (!bytes || bytes.length < 0x44) continue;
+		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		if (!fallbackRef && bytes[0x31] === 0) {
+			const itemType = view.getUint16(0x1c, true);
+			if (
+				itemType < proftype.getRowCount() &&
+				(proftype.queryFieldSigned(itemType, 0) & 0xff) !== 0
+			) {
+				fallbackRef = resRef;
+			}
+		}
+		if (!exclusionRef) {
+			const row = itemexcl.getRowIndex(resRef);
+			if (row >= 0 && itemexcl.queryFieldUnsigned(row, 0) !== 0) exclusionRef = resRef;
+		}
+	}
+	assert.ok(fallbackRef, "the demo has an item needing proftype.2da fallback");
+	assert.ok(exclusionRef, "the demo has an item with a nonzero itemexcl row");
+
+	for (const ref of new Set([fallbackRef, exclusionRef])) {
+		const bytes = await scheduler.getBytes(ref, TYPE_BY_EXT.itm);
+		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const fixedString = (offset, length) => {
+			const field = bytes.subarray(offset, offset + length);
+			const nul = field.indexOf(0);
+			const end = nul === -1 ? field.length : nul;
+			return String.fromCharCode(...field.subarray(0, end)).replace(/[\n\t\r ]+$/, "");
+		};
+		const itemType = view.getUint16(0x1c, true);
+		const proficiency =
+			bytes[0x31] ||
+			(itemType < proftype.getRowCount() ? proftype.queryFieldSigned(itemType, 0) & 0xff : 0);
+		const exclusionRow = itemexcl.getRowIndex(ref);
+		const exclusion = exclusionRow >= 0 ? itemexcl.queryFieldUnsigned(exclusionRow, 0) : 0;
+
+		await cache.prefetchItem(ref);
+		const item = services.loadItem(ref);
+		assert.equal(item.Name, ref, "GameData's resref reaches the importer before itemexcl lookup");
+		assert.equal(item.ReplacementItem, fixedString(0x10, 8), `${ref} replacement resref`);
+		assert.equal(item.AnimationType, fixedString(0x22, 2), `${ref} animation type`);
+		assert.equal(item.WeaProf, proficiency, `${ref} explicit or table-backed proficiency`);
+		assert.equal(item.LoreToID, view.getUint16(0x42, true), `${ref} lore requirement`);
+		assert.equal(item.ItemExcl, exclusion, `${ref} itemexcl flags`);
+	}
+});
+
 test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–252)", {
 	skip,
 }, async () => {

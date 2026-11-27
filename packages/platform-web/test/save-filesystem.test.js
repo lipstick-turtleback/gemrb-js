@@ -457,6 +457,9 @@ for (const { label, flag, folder, enhancedEdition } of [
 		engine.scriptRuntime.executeAction(pc, action);
 		engine.game.partyGold = 4321;
 		assert.equal(await pendingSave, 0);
+		engine.game.partyGold = 9876;
+		engine.scriptRuntime.executeAction(pc, action);
+		assert.equal(await pendingSave, 0, "overwriting Auto-Save stays inside the draft");
 		assert.equal(engine.quickSaveKey, "q".charCodeAt(0));
 		for (const gold of [300, 600]) {
 			engine.game.partyGold = gold;
@@ -466,7 +469,7 @@ for (const { label, flag, folder, enhancedEdition } of [
 			);
 			assert.equal(await pendingSave, 0);
 		}
-		assert.deepEqual(requests, ["autosave", "quicksave", "quicksave"]);
+		assert.deepEqual(requests, ["autosave", "autosave", "quicksave", "quicksave"]);
 		if (enhancedEdition) {
 			engine.game.currentCampaign = "TOB";
 			engine.control.onKeyPress({ keycode: engine.quickSaveKey, character: "q" }, 0);
@@ -527,7 +530,7 @@ for (const { label, flag, folder, enhancedEdition } of [
 			sav,
 			wmp: hasLooseWmp ? await read("worldmap.wmp") : undefined,
 		});
-		assert.equal(next.game.partyGold, 1234);
+		assert.equal(next.game.partyGold, 9876);
 		const restored = next.game.getPC(0, true);
 		assert.equal(restored.AreaName.toUpperCase(), "AR0602");
 		assert.equal(restored.getVerbalConstant(Verbal.Bio), ref);

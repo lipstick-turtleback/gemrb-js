@@ -1136,6 +1136,53 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 	};
 	eng.guiHooks.updateActionBar = () => bottomPane?.refresh();
+	saveButton.disabled = !saves;
+	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
+	let manualSavePending = false;
+	const saveOperation = async (write, success, failure) => {
+		if (manualSavePending || saveButton.onclick !== openSaveScreen) {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"SaveGame",
+				{ manualSavePending, attached: saveButton.onclick === openSaveScreen },
+				"Save request ignored: {}",
+				manualSavePending ? "another save is in progress" : "this game is no longer active",
+			);
+			return false;
+		}
+		saveButton.disabled = true;
+		loadButton.disabled = true;
+		manualSavePending = true;
+		try {
+			const result = await saves.commitNow(write);
+			mainLogger.event(
+				result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+				"SaveGame",
+				{ result },
+				"{}",
+				result === GEM_OK ? success : `${failure} (engine result ${result})`,
+			);
+			if (saveButton.onclick === openSaveScreen) setStatus(result === GEM_OK ? success : failure);
+			return result === GEM_OK;
+		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"SaveGame",
+				{ stack: error?.stack },
+				"{}: {}",
+				failure,
+				error?.message,
+			);
+			if (saveButton.onclick === openSaveScreen) setStatus(`${failure} (${error.message})`);
+			return false;
+		} finally {
+			manualSavePending = false;
+			if (saveButton.onclick === openSaveScreen) {
+				saveButton.disabled = false;
+				loadButton.disabled = false;
+			}
+		}
+	};
 	// MessageWindow.py:22–63 loads the window pack chosen by
 	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
 	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
@@ -1153,6 +1200,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		});
 		hudCanvas = await openHudCanvas(eng, pack, {
 			hud,
+			saves,
+			saveOperation,
 			// GameControl (GameControl.cpp:116–118) registers its MouseMove/KeyDown
 			// event taps on the HUD's EventMgr; the host feeds the rest of its
 			// handlers only when the window manager reports an event unconsumed.
@@ -1211,53 +1260,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			PixelFormat.rgba32Bit(),
 		);
 		return gameVideo.spriteScaleDown(shot, 5);
-	};
-	saveButton.disabled = !saves;
-	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
-	let manualSavePending = false;
-	const saveOperation = async (write, success, failure) => {
-		if (manualSavePending || saveButton.onclick !== openSaveScreen) {
-			mainLogger.event(
-				LOG_LEVEL.WARNING,
-				"SaveGame",
-				{ manualSavePending, attached: saveButton.onclick === openSaveScreen },
-				"Save request ignored: {}",
-				manualSavePending ? "another save is in progress" : "this game is no longer active",
-			);
-			return false;
-		}
-		saveButton.disabled = true;
-		loadButton.disabled = true;
-		manualSavePending = true;
-		try {
-			const result = await saves.commitNow(write);
-			mainLogger.event(
-				result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
-				"SaveGame",
-				{ result },
-				"{}",
-				result === GEM_OK ? success : `${failure} (engine result ${result})`,
-			);
-			if (saveButton.onclick === openSaveScreen) setStatus(result === GEM_OK ? success : failure);
-			return result === GEM_OK;
-		} catch (error) {
-			mainLogger.event(
-				LOG_LEVEL.ERROR,
-				"SaveGame",
-				{ stack: error?.stack },
-				"{}: {}",
-				failure,
-				error?.message,
-			);
-			if (saveButton.onclick === openSaveScreen) setStatus(`${failure} (${error.message})`);
-			return false;
-		} finally {
-			manualSavePending = false;
-			if (saveButton.onclick === openSaveScreen) {
-				saveButton.disabled = false;
-				loadButton.disabled = false;
-			}
-		}
 	};
 	const openSaveScreen = () => {
 		if (pendingLoads.size || swapping) {
