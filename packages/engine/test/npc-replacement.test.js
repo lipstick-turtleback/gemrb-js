@@ -39,10 +39,11 @@ function setup(partyLevel, npcs) {
 	const game = new Game({
 		loadTable: (n) => (n === "npclevel" ? levels : null),
 		gameData: {
-			getCreature(ref) {
+			// GameData::LoadCreature (GameData.cpp:60–105): a party slot of 0 adds an NPC.
+			loadCreature(ref) {
 				const a = fakeActor(ref, "", 1);
 				created.push(a);
-				return a;
+				return game.addNPC(a);
 			},
 		},
 	});

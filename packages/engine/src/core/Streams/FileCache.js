@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Streams/FileCache.cpp core/Streams/FileCache.h
 // Purpose: FileCache implementation for binary resource stream I/O.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,7 +16,13 @@ import { ZLibManager } from "../../plugins/ZLibManager/ZLibManager.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { extractFileFromPath, pathJoin } from "../System/VFS.js";
-import { GEM_CURRENT_POS } from "./DataStream.js";
+import {
+	DataStream,
+	GEM_CURRENT_POS,
+	GEM_STREAM_END,
+	GEM_STREAM_START,
+	StreamError,
+} from "./DataStream.js";
 import { MemoryStream } from "./MemoryStream.js";
 
 /** The in-memory CachePath directory: cache path → file bytes. */
@@ -33,18 +39,65 @@ function cacheKey(path) {
 	return null;
 }
 
-/** A growable write-only stream: the `FileStream out; out.Create(path)` of the cache file. */
-export class CacheFileStream {
+/**
+ * A growable write-only stream: the `FileStream out; out.Create(path)` of the cache file.
+ * Deviation: CachePath is this in-memory map, so close() commits the bytes instead of a
+ * real file (this file's header). It extends DataStream like upstream's FileStream so the
+ * scalar writers (WriteDword/WriteString) the archive writers need are available.
+ */
+export class CacheFileStream extends DataStream {
 	constructor(path) {
+		super();
 		this.path = path;
-		this.chunks = [];
-		this.Pos = 0;
+		this.data = new Uint8Array(0);
+		this.filename = String(path).split("/").pop() ?? "";
+		this.originalfile = path;
 	}
 
 	write(bytes) {
-		this.chunks.push(bytes);
-		this.Pos += bytes.length;
-		return bytes.length;
+		const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+		const end = this.Pos + src.length;
+		if (end > this.data.length) {
+			let capacity = Math.max(16, this.data.length);
+			while (capacity < end) capacity *= 2;
+			const grown = new Uint8Array(capacity);
+			grown.set(this.data);
+			this.data = grown;
+		}
+		this.data.set(src, this.Pos);
+		this.Pos = end;
+		if (this.Pos > this.size) this.size = this.Pos; // FileStream.cpp:130–146
+		return src.length;
+	}
+
+	/** FileStream::Seek (FileStream.cpp:154–181): seeking past EOF is an error. */
+	seek(newpos, type = GEM_CURRENT_POS) {
+		switch (type) {
+			case GEM_STREAM_END:
+				this.Pos = this.size - newpos;
+				break;
+			case GEM_CURRENT_POS:
+				this.Pos += newpos;
+				break;
+			case GEM_STREAM_START:
+				this.Pos = newpos;
+				break;
+			default:
+				Log(LogLevel.ERROR, "Streams", "Invalid seek origin {} in file {}", type, this.filename);
+				return StreamError;
+		}
+		if (this.Pos < 0 || this.Pos > this.size) {
+			Log(
+				LogLevel.ERROR,
+				"Streams",
+				"Invalid seek position {} in file {} (limit: {})",
+				this.Pos,
+				this.filename,
+				this.size,
+			);
+			return StreamError;
+		}
+		return 0;
 	}
 
 	getPos() {
@@ -53,19 +106,14 @@ export class CacheFileStream {
 
 	/** out.Close(): commit the file into the cache directory. */
 	close() {
-		const all = new Uint8Array(this.Pos);
-		let off = 0;
-		for (const c of this.chunks) {
-			all.set(c, off);
-			off += c.length;
-		}
+		const all = this.data.slice(0, this.size);
 		// FileStream::Create resolves the existing spelling (VFS.cpp ResolveCase);
 		// a differently cased area name must replace the same cache file.
 		const folded = this.path.toLowerCase();
 		for (const key of cacheDirectory.keys())
 			if (key.toLowerCase() === folded) cacheDirectory.delete(key);
 		cacheDirectory.set(this.path, all);
-		this.chunks = [];
+		this.data = new Uint8Array(0);
 		return all;
 	}
 }
@@ -78,6 +126,16 @@ export function openCacheFile(path) {
 		return null;
 	}
 	return new MemoryStream(path, cacheDirectory.get(key));
+}
+
+/**
+ * `FileStream cacheStream; cacheStream.Create(PathJoin(config.CachePath, name))` — a
+ * writable cache file whose close() commits the bytes into CachePath
+ * (SaveGameAREExtractor.cpp:81–84; upstream writes a real file, here the directory is
+ * this in-memory map).
+ */
+export function createCacheStream(name) {
+	return new CacheFileStream(pathJoin(CachePath, name));
 }
 
 /** CacheCompressedStream (FileCache.cpp:20–43). */

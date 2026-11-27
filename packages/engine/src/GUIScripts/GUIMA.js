@@ -11,7 +11,7 @@
 //   revealArea(x, y, r, flags), gamePause(mode, flags),
 //   setMapnote(x, y, color, text), gs (the GUIScript facade for setSprites)
 // plus the kernel the mapped controls read: getGame, getWorldMap, getGameData,
-// getCursorSprite, getDictionary, getDebugFlags, setMoveViewPort, displaymsg,
+// cursorAt, getDictionary, getDebugFlags, setMoveViewPort, displaymsg,
 // hasFeature, and the GameCheck booleans isBG2OrEE / isBG1 / isIWD2 / isPST.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";

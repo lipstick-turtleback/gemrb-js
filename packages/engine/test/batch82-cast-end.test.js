@@ -5,13 +5,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import {
+	getSpellDistance as getGSUtilsSpellDistance,
+	MIC,
+	MNT,
+} from "../src/core/GameScript/GSUtils.js";
 import {
 	Actor,
 	AreaMap,
 	angleFromPoints,
 	Door,
 	feet2Pixels,
+	GameData,
 	getSpellDistance,
 	IE,
 	IE_ANI,
@@ -233,6 +238,31 @@ test("GetSpellDistance: special values, angle adjust, door origin (GSUtils.cpp:2
 	// non-actor: voodoo range 28, header range 30 → min 28; angle from
 	// TrapLaunch to the target (zero delta → angle 0)
 	assert.equal(dd, feet2Pixels(28, angleFromPoints(new Point(30, 40), new Point(30, 40))));
+});
+
+test("GetSpellDistance releases every acquired spell reference and GSUtils preserves its defaults", () => {
+	const spl = mkSpell();
+	const gameData = new GameData({ loadSpell: (ref) => (ref === "SPWI112" ? spl : null) });
+	const sender = {
+		Type: 0,
+		Pos: new Point(10, 20),
+		services: { gameData },
+		getVisualRange: () => 28,
+		getCasterLevel: () => 5,
+	};
+	assert.equal(gameData.SpellCache.refCount("SPWI112"), -1);
+	assert.equal(getGSUtilsSpellDistance("SPWI112", sender), 0);
+	assert.equal(gameData.SpellCache.refCount("SPWI112"), 0, "zero target still releases");
+	assert.ok(getGSUtilsSpellDistance("SPWI112", sender, new Point(100, 20)) > 0);
+	assert.equal(gameData.SpellCache.refCount("SPWI112"), 0, "targeted lookup stays balanced");
+	spl.ext_headers[0].Target = 1;
+	spl.getCastingDistance = () => 0xff000001;
+	assert.equal(getSpellDistance("SPWI112", sender, new Point(), gameData), 0x7fffffff);
+	assert.equal(gameData.SpellCache.refCount("SPWI112"), 0, "special return still releases");
+	assert.equal(getSpellDistance("NOPE", sender, new Point(), gameData), 0);
+	assert.equal(gameData.SpellCache.refCount("NOPE"), -1, "missing spells acquire nothing");
+	assert.deepEqual(MIC, { Invalid: -2, Full: -1, NoItem: 0, GotItem: 1 });
+	assert.deepEqual(MNT, { None: 0, NoRelease: 1, FinalDistance: 2 });
 });
 
 test("Map.getScriptable: actors first, then doors/containers/infopoints (Map.cpp:1878–1896)", () => {

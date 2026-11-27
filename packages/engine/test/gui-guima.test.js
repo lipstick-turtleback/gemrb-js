@@ -136,7 +136,7 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 		getGame: () => game,
 		getWorldMap: () => worldmap,
 		getGameData: () => ({ getAreaAlias: () => -1 }),
-		getCursorSprite: () => null,
+		cursorAt: () => null,
 		getDictionary: () => dict,
 		hasFeature: () => false,
 		displaymsg: {
@@ -334,13 +334,17 @@ function makeDestination({
 	const game = makeGame({
 		currentArea,
 		worldMapArea: currentArea,
-		randomEncounter: () => randomEncounter,
+		// Game::RandomEncounter rewrites its ResRef& argument (Game.cpp:2451)
+		randomEncounter: (ref) => {
+			if (randomEncounter) ref.value = `${ref.value.slice(0, 4)}10`;
+			return randomEncounter;
+		},
 	});
 	const services = {
 		getGame: () => game,
 		getWorldMap: () => worldmap,
 		getGameData: () => ({ getAreaAlias: () => -1 }),
-		getCursorSprite: () => null,
+		cursorAt: () => null,
 		getDictionary: () => new Map(),
 		displaymsg: { displayConstantString: (...args) => worldmap.calls.ambush.push(args) },
 		hasFeature: () => false,
@@ -427,12 +431,12 @@ test("GetDestinationArea: a bounty encounter redirects to the link area", () => 
 		randomEncounter: true,
 	});
 	const dict = control.getDestinationArea(true);
-	assert.equal(dict.Destination, "ENCLINK");
+	assert.equal(dict.Destination, "ENCL10", "the rewritten bounty area (GUIScript.cpp:2900–2902)");
 	assert.equal(dict.Entrance, "");
 	assert.equal(dict.Distance, 16); // 20 - (2*4/2)
 	assert.equal(link.EncounterChance, 0); // >=100 decremented (GUIScript.cpp:2894)
 	assert.deepEqual(worldmap.calls.ambush[0], [HCStrings.Ambush, GUIColors.XPCHANGE]);
-	assert.deepEqual(worldmap.calls.encounterAreas[0].area, "ENCLINK");
+	assert.deepEqual(worldmap.calls.encounterAreas[0].area, "ENCL10");
 });
 
 test("GetDestinationArea: a regular encounter picks a valid encounter area, centered", () => {

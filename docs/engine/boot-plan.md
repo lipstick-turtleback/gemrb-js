@@ -169,7 +169,11 @@ and live use over new transcription.
 ## Next moves (ordered; ids from the ledger `pending` queue)
 
 1. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
-   actually runs. Start with StatTriggerLinks (29) and the Actor clab path that is now live.
+   actually runs. StatTriggerLinks, the Actor CLAB path, GetSpellDistance's cache
+   release, GameData's resource-access laws, DataStream's write/endian laws,
+   VFS's constants/host-path seams, and TlkOverride's lifecycle/accessor laws are
+   now pinned (r1263–r1268); continue with ScriptFlags, ResolveCase/native mmap
+   and the remaining GSUtils seams.
    Leave IWDOpcodes for last.
 2. **`save-writing` (P1)**: audit the remaining edition-specific save state
    (ARE projectile traps landed in round 991).

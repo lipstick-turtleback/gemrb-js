@@ -17,7 +17,13 @@ import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import { CursorFeedback, WindowManager } from "../src/core/GUI/WindowManager.js";
 import { BitOp } from "../src/core/globals.js";
-import { getCursorSprite, loadSprites } from "../src/core/Interface.js";
+import {
+	cursorAt,
+	getCursorSprite,
+	loadGemRBFeatures,
+	loadSprites,
+} from "../src/core/Interface.js";
+import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { Point, Region, Size } from "../src/core/Region.js";
 import { ColorGray } from "../src/core/RGBAColor.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
@@ -260,9 +266,9 @@ test("LoadSprites: a BAM cursor pack gives one sprite per cycle and sets the sta
 		imageSprite: () => null,
 	});
 	assert.equal(count, IE_CURSOR.IE_CURSOR_WAY + 1);
-	assert.equal(getCursorSprite(IE_CURSOR.IE_CURSOR_NORMAL), frames[0]);
-	assert.equal(getCursorSprite(IE_CURSOR.IE_CURSOR_PRESSED), frames[1]);
-	assert.equal(getCursorSprite(999), null, "an out-of-range index is a plain miss");
+	assert.equal(cursorAt(IE_CURSOR.IE_CURSOR_NORMAL), frames[0]);
+	assert.equal(cursorAt(IE_CURSOR.IE_CURSOR_PRESSED), frames[1]);
+	assert.equal(cursorAt(999), null, "an out-of-range index is a plain miss");
 	assert.equal(WindowManager.CursorMouseUp, frames[IE_CURSOR.IE_CURSOR_NORMAL]);
 	assert.equal(WindowManager.CursorMouseDown, frames[IE_CURSOR.IE_CURSOR_PRESSED]);
 });
@@ -312,8 +318,52 @@ test("LoadSprites: a second call rebuilds the table instead of appending (Interf
 		imageSprite: () => null,
 	});
 	assert.equal(count, IE_CURSOR.IE_CURSOR_WAY);
-	assert.equal(getCursorSprite(0).tag, "b0");
-	assert.equal(getCursorSprite(IE_CURSOR.IE_CURSOR_WAY), null);
+	assert.equal(cursorAt(0).tag, "b0");
+	assert.equal(cursorAt(IE_CURSOR.IE_CURSOR_WAY), null);
+});
+
+test("GetCursorSprite is frame 0 / palette 0 of TextCursorBam (Interface.cpp:1516, 3611–3614)", () => {
+	const caret = sprite("carot");
+	const seen = [];
+	loadGemRBFeatures({
+		getKeyAsBool: () => false,
+		getKeyAsString: (tag, key, def) => (key === "TextCursorBAM" ? "CAROT" : (def ?? "")),
+	});
+	loadSprites({
+		cursorResref: "CURSORS",
+		bamFactory: () => ({
+			getCycleCount: () => IE_CURSOR.IE_CURSOR_WAY,
+			getFrame: (c, i) => sprite(`c${i}`),
+		}),
+		imageSprite: () => null,
+		getBAMSprite: (ref, cycle, palette) => {
+			seen.push([ref, cycle, palette]);
+			return ref === "CAROT" ? caret : null;
+		},
+	});
+	assert.equal(getCursorSprite(), caret);
+	assert.deepEqual(seen.at(-1), ["CAROT", 0, 0], "cycle 0, palette 0");
+
+	// A missing BAM seam is reported, not swallowed silently (rule 12).
+	loadSprites({
+		cursorResref: "CURSORS",
+		bamFactory: () => ({
+			getCycleCount: () => IE_CURSOR.IE_CURSOR_WAY,
+			getFrame: (c, i) => sprite(`c${i}`),
+		}),
+		imageSprite: () => null,
+	});
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage: (m) => lines.push(typeof m === "string" ? m : `${m.message ?? ""}`),
+		flush() {},
+	});
+	assert.equal(getCursorSprite(), null);
+	assert.ok(
+		lines.some((line) => line.includes("text cursor sprite")),
+		"the missing seam logs",
+	);
 });
 
 // The View base class is the priority-1 slot; keep that fact pinned.
@@ -346,7 +396,7 @@ test("SetTargetMode installs the action cursor on the portrait window (GameContr
 		[IE_CURSOR.IE_CURSOR_ATTACK]: sprite("attack"),
 	};
 	const gc = new GameControl(new Region(0, 0, 800, 600), {
-		getCursorSprite: (i) => art[i] ?? null,
+		cursorAt: (i) => art[i] ?? null,
 	});
 	gc.setTargetMode(TargetMode.Talk);
 	assert.equal(portwin.cursor(), art[IE_CURSOR.IE_CURSOR_TALK]);
@@ -372,7 +422,7 @@ test("gameWin hover routes the world cursor through its GameControl subview", ()
 	const { manager, video } = makeEnv();
 	const attack = sprite("world-attack");
 	const gc = new GameControl(new Region(0, 0, 800, 600), {
-		getCursorSprite: (index) => (index === IE_CURSOR.IE_CURSOR_ATTACK ? attack : null),
+		cursorAt: (index) => (index === IE_CURSOR.IE_CURSOR_ATTACK ? attack : null),
 	});
 	manager.gameWin.addSubviewInFrontOfView(gc);
 	manager.gameWin.setVisible(true);

@@ -2881,8 +2881,7 @@ export const statTriggerLinks = [
 	],
 	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage
 	// (Triggers.cpp:4754–4763) — upstream EE TODOs: they still require both
-	// sender and target to be Actors, then log and fail. — unverified,
-	// mechanically translated.
+	// sender and target to be Actors, then log and fail. — verified, unit-tested.
 	...["WeaponEffectiveVs", "WeaponCanDamage"].map((label) => [
 		label.toLowerCase(),
 		(sender, trigger, runtime) => {
@@ -2896,8 +2895,7 @@ export const statTriggerLinks = [
 	]),
 	// INI (Triggers.cpp:4765–4778) — BG:EE lua-config probe. Upstream caches the
 	// stream in a function-local static, so it is resolved once per process;
-	// hosts without "baldur"/"engine" .lua streams get 0. — unverified,
-	// mechanically translated.
+	// hosts without "baldur"/"engine" .lua streams get 0. — verified, unit-tested.
 	[
 		"ini",
 		(sender, trigger, runtime) => {
@@ -3033,8 +3031,7 @@ let iniStream;
 
 // GetPolygon2DA (GSUtils.cpp:2157–2188) — ISLANDxx.2da vertex lists, cached per
 // index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154); the upstream function-local
-// static `polygons` array is a module-level cache here. — unverified, mechanically
-// translated.
+// static `polygons` array is a module-level cache here. — verified, unit-tested.
 const MAX_ISLAND_POLYGONS = 10;
 const islandPolygons = new Array(MAX_ISLAND_POLYGONS).fill(null);
 function getPolygon2DA(index, gameData) {

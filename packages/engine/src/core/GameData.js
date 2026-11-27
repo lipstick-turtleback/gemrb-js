@@ -27,7 +27,6 @@ import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
-import { MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef, isStar } from "./ie_types.js";
@@ -35,6 +34,7 @@ import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
 import { Palette } from "./Palette.js";
+import { SearchmapPoint } from "./Region.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorRed } from "./RGBAColor.js";
 import { RAND, roll } from "./RNG.js";
@@ -105,29 +105,94 @@ const BONUS_NAMES = [
 const NO_BONUS = new Array(9).fill(0);
 const badSpellProtEntry = Object.freeze({ value: 0, stat: 0, relation: 0 }); // GameData.cpp:659 badEntry = {}
 
-/** Explore (GameData.h:101–121) — unverified, mechanically translated. */
+// Explore::MaxVisibility (GameData.h:103–104) — "iwds supported also much higher
+// values than 30, but there is no known need for that".
+export const MAX_VISIBILITY = 30;
+
+/** Explore (GameData.h:101–121) — the visibility rays shared by every map:
+ * VisibilityMasks[distance][ray], built lazily by Get() so the game's feature
+ * flags (SMALL_FOG) are loaded first. Verified. */
 export class Explore {
+	static MaxVisibility = MAX_VISIBILITY;
+
 	constructor(hasFeature = () => false) {
 		this.hasFeature = hasFeature;
 		this.LargeFog = 0;
-		this.VisibilityPerimeter = 0;
+		this.VisibilityPerimeter = 0; // calculated from MaxVisibility
 		this.VisibilityMasks = Array.from({ length: MAX_VISIBILITY }, () => []);
 		this.inited = false;
 	}
 
-	/** Init (GameData.cpp:1048–1112) — unverified, mechanically translated. */
+	/** Init (GameData.cpp:1048–1097) — the midpoint circle twice: once to size the
+	 * perimeter, once to add the eight octant rays per step. */
 	init() {
 		this.LargeFog = this.hasFeature(GFFlags.SMALL_FOG) ? 0 : 1;
-		// Explore.js already owns the canonical Init/AddLOS circle. Transpose its ray-major
-		// samples into GameData's distance-major VisibilityMasks without reimplementing it.
-		const rays = VISIBILITY_RAYS[this.LargeFog];
-		this.VisibilityPerimeter = rays.length;
-		this.VisibilityMasks = Array.from({ length: MAX_VISIBILITY }, (_, distance) =>
-			rays.map((ray) => ray[distance]),
-		);
+		// circle perimeter size for MaxVisibility
+		let x = MAX_VISIBILITY;
+		let y = 0;
+		let xc = 1 - 2 * MAX_VISIBILITY;
+		let yc = 1;
+		let re = 0;
+		this.VisibilityPerimeter = 0;
+		while (x >= y) {
+			this.VisibilityPerimeter += 8;
+			y++;
+			re += yc;
+			yc += 2;
+			if (2 * re + xc > 0) {
+				x--;
+				re += xc;
+				xc += 2;
+			}
+		}
+		for (let i = 0; i < MAX_VISIBILITY; i++) {
+			this.VisibilityMasks[i] = Array.from(
+				{ length: this.VisibilityPerimeter },
+				() => new SearchmapPoint(0, 0),
+			);
+		}
+		x = MAX_VISIBILITY;
+		y = 0;
+		xc = 1 - 2 * MAX_VISIBILITY;
+		yc = 1;
+		re = 0;
+		this.VisibilityPerimeter = 0;
+		while (x >= y) {
+			this.addLOS(x, y, this.VisibilityPerimeter++);
+			this.addLOS(-x, y, this.VisibilityPerimeter++);
+			this.addLOS(-x, -y, this.VisibilityPerimeter++);
+			this.addLOS(x, -y, this.VisibilityPerimeter++);
+			this.addLOS(y, x, this.VisibilityPerimeter++);
+			this.addLOS(-y, x, this.VisibilityPerimeter++);
+			this.addLOS(-y, -x, this.VisibilityPerimeter++);
+			this.addLOS(y, -x, this.VisibilityPerimeter++);
+			y++;
+			re += yc;
+			yc += 2;
+			if (2 * re + xc > 0) {
+				x--;
+				re += xc;
+				xc += 2;
+			}
+		}
 	}
 
-	/** Get (GameData.h:110–117) — unverified, mechanically translated. */
+	/** AddLOS (GameData.cpp:1099–1112) — one ray, C++ integer division. */
+	addLOS(destx, desty, slot) {
+		for (let i = 0; i < MAX_VISIBILITY; i++) {
+			// C++ int division truncates toward zero (| 0 also avoids a -0)
+			let x = ((destx * i + MAX_VISIBILITY / 2) / MAX_VISIBILITY) | 0;
+			let y = ((desty * i + MAX_VISIBILITY / 2) / MAX_VISIBILITY) | 0;
+			if (this.LargeFog) {
+				x++;
+				y++;
+			}
+			this.VisibilityMasks[i][slot].x = x;
+			this.VisibilityMasks[i][slot].y = y;
+		}
+	}
+
+	/** Get (GameData.h:110–117) — used to delay init until GFFlags are loaded. */
 	get() {
 		if (!this.inited) {
 			this.init();
@@ -283,7 +348,7 @@ export class GameData {
 		};
 	}
 
-	/** GetCreature (GameData.cpp:49–58) — unverified, mechanically translated. */
+	/** GetCreature (GameData.cpp:49–58) — verified, unit-tested. */
 	getCreature(ref, partySlot = 0) {
 		if (!ref) {
 			Log(LogLevel.WARNING, "GameData", "GetCreature refused an empty resref");
@@ -1150,7 +1215,8 @@ export class GameData {
 		this.TextScreenSpeed = speed;
 	}
 
-	/** GetAnySprite (GameData.cpp:296–308) — mechanical port, unverified. */
+	/** GetAnySprite (GameData.cpp:296–308) — a BAM frame, else for frame 0 the
+	 * static image of the same name (PNG/BMP through ImageMgr). Verified. */
 	getAnySprite(resRef, cycle, frame, silent = true) {
 		const img = this.getBAMSprite(resRef, cycle, frame, silent);
 		if (img) return img;
@@ -1182,12 +1248,14 @@ export class GameData {
 		return this.AreaAliasTable.has(areaName) ? this.AreaAliasTable.get(areaName) : -1;
 	}
 
-	/** GetBAMSprite (GameData.cpp:284–294) — mechanical port, unverified. */
+	/** GetBAMSprite (GameData.cpp:284–294) — cycle -1 reads the flat frame list;
+	 * frame and cycle pass through the upstream (unsigned short)/(unsigned char)
+	 * casts. Verified. */
 	getBAMSprite(resRef, cycle, frame, silent) {
 		const af = this.getFactoryResource(resRef, SClassID.IE_BAM_CLASS_ID, silent);
 		if (!af) return null;
-		if (cycle === -1) return af.getFrameWithoutCycle?.(frame) ?? null;
-		return af.getFrame?.(frame, cycle) ?? null;
+		if (cycle === -1) return af.getFrameWithoutCycle?.(frame & 0xffff) ?? null;
+		return af.getFrame?.(frame & 0xffff, cycle & 0xff) ?? null;
 	}
 
 	/** GetColor (GameData.cpp:1010–1017) — the named color, defaulting to red. */
@@ -1195,7 +1263,7 @@ export class GameData {
 		return this.colors.get(row) ?? ColorRed;
 	}
 
-	/** GetFactoryResource (GameData.cpp:310–360) — unverified, mechanically translated. */
+	/** GetFactoryResource (GameData.cpp:310–360) — verified, unit-tested. */
 	getFactoryResource(resName, type, silent = false) {
 		if (!resName) {
 			Log(LogLevel.WARNING, "GameData", "GetFactoryResource refused an empty resref");
@@ -1208,7 +1276,7 @@ export class GameData {
 				const stream = this.getResourceStream(resName, type, silent);
 				if (!stream) return null;
 				if (!(stream.data instanceof Uint8Array)) {
-					// TODO(unverified): GameData.cpp:321–328 — AnimationMgr needs a byte-readable BAM stream seam.
+					// Port addition (rule 12): GameData.cpp:321–328 requires a byte-readable BAM stream.
 					Log(LogLevel.WARNING, "GameData", "BAM factory stream is not byte-readable: {}", resName);
 					return null;
 				}
@@ -1248,12 +1316,12 @@ export class GameData {
 		}
 	}
 
-	/** GetFactoryResourceAs (GameData.h:168–173) — unverified, mechanically translated. */
+	/** GetFactoryResourceAs (GameData.h:168–173) — verified, unit-tested. */
 	getFactoryResourceAs(resName, type, silent = false) {
 		return this.getFactoryResource(resName, type, silent);
 	}
 
-	/** AddFactoryResource (GameData.h:175–182) — unverified, mechanically translated. */
+	/** AddFactoryResource (GameData.h:175–182) — verified, unit-tested. */
 	addFactoryResource(FactoryClass, ...args) {
 		const object = new FactoryClass(...args);
 		this.factory.addFactoryObject(object);
@@ -1374,7 +1442,9 @@ export class GameData {
 		return this.itemUse;
 	}
 
-	/** GetMonkBonus (GameData.cpp:820–858) — mechanical port, unverified. */
+	/** GetMonkBonus (GameData.cpp:820–858) — 0 for non-monks; type 0 (APR) is
+	 * level / (class + kit UNARMED_DIVISOR) capped at 6; other types read monkbon
+	 * at level-1, the last column extending to every higher level. Verified. */
 	getMonkBonus(bonusType, level, actor = null) {
 		if (level === 0) return 0; // not a monk
 		if (this._ignoreMonkBonus) return 0;
@@ -1401,8 +1471,9 @@ export class GameData {
 			if (bonus === 0) return 0;
 			return Math.min(6, Math.trunc(level / bonus));
 		}
-		// extend the last level value to infinity
-		const cols = monkBon.getColumnCount();
+		// extend the last level value to infinity; `static int cols` (:853) is read once
+		this._monkBonCols ??= monkBon.getColumnCount();
+		const cols = this._monkBonCols;
 		const lvl = level >= cols ? cols : level;
 		return monkBon.queryFieldSigned(bonusType, lvl - 1);
 	}
@@ -1424,7 +1495,8 @@ export class GameData {
 		return palette;
 	}
 
-	/** GetScriptedAnimation (GameData.cpp:239–257) — unverified, mechanically translated. */
+	/** GetScriptedAnimation (GameData.cpp:239–257) — the VVC when it exists, else a
+	 * ScriptedAnimation over the BAM factory (doublehint → part 2). Verified. */
 	getScriptedAnimation(effect, doublehint) {
 		const options = {
 			getFactoryResource: (ref, type = SClassID.IE_BAM_CLASS_ID, silent = false) =>

@@ -6,9 +6,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { SClassID } from "../src/includes/SClassID.js";
 
 import {
 	Effect,
+	FactoryObject,
 	GameData,
 	GFFlags,
 	Item,
@@ -77,6 +79,57 @@ test("GetSpell + GetEffect clone + GetStore/SaveStore (GameData.cpp:179–400)",
 		() => gd.saveStore(Object.assign(new Store(), { Name: "UNCACHED" })),
 		/wasn't cached/,
 	);
+});
+
+test("GetCreature preserves the importer PartySlot contract (GameData.cpp:49–58)", () => {
+	const calls = [];
+	const actor = { Name: "ACTOR" };
+	const gd = new GameData({
+		loadCreature: (ref, partySlot) => {
+			calls.push([ref, partySlot]);
+			return ref === "ACTOR" ? actor : null;
+		},
+	});
+	assert.equal(gd.getCreature(""), null);
+	assert.equal(gd.getCreature("ACTOR", 3), actor);
+	assert.equal(gd.getCreature("MISSING"), null);
+	assert.deepEqual(calls, [
+		["ACTOR", 3],
+		["MISSING", 0],
+	]);
+});
+
+test("Factory resources cache by type/name and AddFactoryResource forwards constructor args (GameData.cpp:310–349, GameData.h:168–182)", () => {
+	const imageFactory = new FactoryObject("PICTURE", SClassID.IE_BMP_CLASS_ID);
+	const imageCalls = [];
+	const gd = new GameData({
+		getImageMgr: (ref, silent) => {
+			imageCalls.push([ref, silent]);
+			return ref === "PICTURE" ? { getImageFactory: () => imageFactory } : null;
+		},
+		getResourceStream: (ref) => {
+			if (ref === "OPAQUE") return { data: "opaque stream" };
+			if (ref === "BROKEN") return { data: new Uint8Array(8) };
+			return null;
+		},
+	});
+	assert.equal(gd.getFactoryResource("", SClassID.IE_BMP_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("PICTURE", SClassID.IE_BMP_CLASS_ID, true), imageFactory);
+	assert.equal(gd.getFactoryResourceAs("picture", SClassID.IE_BMP_CLASS_ID), imageFactory);
+	assert.deepEqual(imageCalls, [["PICTURE", true]], "the typed lookup reuses the cached object");
+	class CustomFactory extends FactoryObject {
+		constructor(name, type, marker) {
+			super(name, type);
+			this.marker = marker;
+		}
+	}
+	const added = gd.addFactoryResource(CustomFactory, "EXTRA", SClassID.IE_BMP_CLASS_ID, 42);
+	assert.equal(added.marker, 42);
+	assert.equal(gd.getFactoryResource("extra", SClassID.IE_BMP_CLASS_ID), added);
+	assert.equal(gd.getFactoryResource("MISSING", SClassID.IE_BMP_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("OPAQUE", SClassID.IE_BAM_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("BROKEN", SClassID.IE_BAM_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("UNSUPPORTED", SClassID.IE_CRE_CLASS_ID), null);
 });
 
 test("GetMiscRule + GetReputationMod clamp (GameData.cpp:672–686,995–1001)", () => {
@@ -262,4 +315,70 @@ test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4013–4041)", () => {
 		loadTable: (ref) => (ref === "strmod" ? bonus2da(26, 4, () => 0) : null),
 	});
 	assert.equal(gdNoWis.getWisdomBonus(0, 10), 0, "no wisbon table");
+});
+
+test("GetBAMSprite/GetAnySprite read BAM frames, else frame 0 of a static image (GameData.cpp:284–308)", async () => {
+	const { SClassID } = await import("../src/includes/SClassID.js");
+	const calls = [];
+	const af = {
+		resRef: "BAMREF",
+		SuperClassID: SClassID.IE_BAM_CLASS_ID,
+		getFrame: (frame, cycle) => (calls.push(["frame", frame, cycle]), { frame, cycle }),
+		getFrameWithoutCycle: (frame) => (calls.push(["flat", frame]), { flat: frame }),
+	};
+	const images = [];
+	const gd = new GameData({
+		getImageMgr: (ref) => {
+			images.push(ref);
+			return ref === "PICTURE" ? { getSprite2D: () => "image sprite" } : null;
+		},
+		getResourceStream: () => null,
+	});
+	gd.factory.addFactoryObject(af);
+	// (unsigned short) frame / (unsigned char) cycle casts (:288–291)
+	assert.deepEqual(gd.getBAMSprite("bamref", 257, 65537, true), { frame: 1, cycle: 1 });
+	assert.deepEqual(gd.getBAMSprite("BAMREF", -1, 3, true), { flat: 3 });
+	assert.deepEqual(calls, [
+		["frame", 1, 1],
+		["flat", 3],
+	]);
+	assert.deepEqual(gd.getAnySprite("BAMREF", 0, 2), { frame: 2, cycle: 0 });
+	assert.equal(images.length, 0, "a BAM hit never reaches the image path");
+	// no BAM: only frame 0 falls back to the static image (:299–306)
+	assert.equal(gd.getAnySprite("PICTURE", 0, 1), null);
+	assert.equal(gd.getAnySprite("PICTURE", 0, 0), "image sprite");
+	assert.equal(gd.getAnySprite("MISSING", 0, 0), null);
+	assert.deepEqual(images, ["PICTURE", "MISSING"]);
+});
+
+test("GetScriptedAnimation prefers the VVC, else wraps the BAM; ResName is the effect (GameData.cpp:239–257)", async (t) => {
+	const { ScriptedAnimation } = await import("../src/core/ScriptedAnimation.js");
+	const { SClassID } = await import("../src/includes/SClassID.js");
+	const seen = [];
+	const proto = ScriptedAnimation.prototype;
+	const { loadVVC, loadAnimationFactory } = proto;
+	proto.loadVVC = (stream) => {
+		seen.push(["vvc", stream]);
+		return true;
+	};
+	proto.loadAnimationFactory = (af, part) => {
+		seen.push(["bam", af, part]);
+	};
+	t.after(() => {
+		proto.loadVVC = loadVVC;
+		proto.loadAnimationFactory = loadAnimationFactory;
+	});
+	const gd = new GameData({});
+	gd.exists = (ref, type) => ref === "SPVVC" && type === SClassID.IE_VVC_CLASS_ID;
+	gd.getResourceStream = (ref) => `stream:${ref}`;
+	gd.getFactoryResourceAs = (ref) => (ref === "SPBAM" ? "factory" : null);
+	assert.equal(gd.getScriptedAnimation("SPVVC", false).ResName, "SPVVC");
+	assert.equal(gd.getScriptedAnimation("SPBAM", true).ResName, "SPBAM");
+	assert.equal(gd.getScriptedAnimation("SPBAM", false).ResName, "SPBAM");
+	assert.equal(gd.getScriptedAnimation("NONE", false), null);
+	assert.deepEqual(seen, [
+		["vvc", "stream:SPVVC"],
+		["bam", "factory", 2],
+		["bam", "factory", 0],
+	]);
 });

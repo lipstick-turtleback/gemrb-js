@@ -21,7 +21,7 @@
 
 import { LogLevel } from "./Logging/Logger.js";
 import { log } from "./Logging/Logging.js";
-import { BasePoint, Point, Region, Size } from "./Region.js";
+import { BasePoint, Point, Region, SearchmapPoint, Size } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
@@ -40,11 +40,22 @@ export class FogMapData {
 // Size of the fog-of-war shadow tile (FogRenderer.h:82).
 export const CELL_SIZE = 32;
 
-/** FogPoint (FogRenderer.h:44–60) — a fog cell coordinate. */
+/** FogPoint (FogRenderer.h:44–60) — a fog cell coordinate. Built from (x, y),
+ * from a Point (C++ integer division by CELL_SIZE, truncating toward zero), or
+ * from a SearchmapPoint through its navmap origin. */
 export class FogPoint extends BasePoint {
-	/** FogPoint(const Point&) — divide by CELL_SIZE. */
+	constructor(x = 0, y = 0) {
+		if (x !== null && typeof x === "object") {
+			const pixel = x instanceof SearchmapPoint ? x.toNavmapOrigin() : x;
+			super((pixel.x / CELL_SIZE) | 0, (pixel.y / CELL_SIZE) | 0); // C++ int division
+		} else {
+			super(x, y);
+		}
+	}
+
+	/** FogPoint(const Point&) (FogRenderer.h:48–52). */
 	static fromPoint(p) {
-		return new FogPoint(Math.floor(p.x / CELL_SIZE), Math.floor(p.y / CELL_SIZE));
+		return new FogPoint(p);
 	}
 
 	/** operator+ (FogRenderer.h:55–58). */

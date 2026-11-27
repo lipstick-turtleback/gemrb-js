@@ -17,7 +17,7 @@
 //   getGame()/game                 core->GetGame (WorldMapArea)
 //   getWorldMap(area)/worldMap     core->GetWorldMap (current WMP)
 //   getGameData()                  gamedata (GetAreaAlias for PST aliases)
-//   getCursorSprite(index)         core->Cursors[…] (IE_CURSOR_GRAB/NORMAL)
+//   cursorAt(index)                core->Cursors[…] (IE_CURSOR_GRAB/NORMAL)
 //   getDictionary()                core->GetDictionary ("Keyboard Scroll Speed")
 //   getString(ref)                 core->GetString (area captions, TravelTime)
 //   displaymsg.getColor(index)     displaymsg->GetColor (MAPICNBG/MAPTXTBG)
@@ -86,7 +86,7 @@ export class WorldMapControl extends Control {
 		); // WorldMapControl.cpp:28
 
 		this.ControlType = ControlType.WORLDMAP;
-		this.setCursor(this.services.getCursorSprite?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
+		this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
 
 		const game = this.game;
 		const worldmap = this.worldMap();
@@ -183,14 +183,14 @@ export class WorldMapControl extends Control {
 
 		// bounty encounter (GUIScript.cpp:2897–2905)
 		const linkdest = worldmap.getEntry(link.AreaIndex);
-		const tmpresref = linkdest.AreaResRef;
+		const tmpresref = { value: linkdest.AreaResRef }; // ResRef& out-parameter
 		if (game?.randomEncounter?.(tmpresref)) {
 			ambush();
-			dict.Destination = tmpresref;
+			dict.Destination = tmpresref.value;
 			dict.Entrance = "";
 			dict.Distance =
 				worldmap.getDistance(linkdest.AreaResRef) - Math.trunc((link.DistanceScale * 4) / 2);
-			worldmap.setEncounterArea(tmpresref, link);
+			worldmap.setEncounterArea(tmpresref.value, link);
 		} else {
 			// regular random encounter: find a valid encounter area (GUIScript.cpp:2906–2925)
 			const i = RAND(0, 4);
@@ -384,7 +384,7 @@ export class WorldMapControl extends Control {
 			return true;
 		}
 
-		this.setCursor(this.services.getCursorSprite?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
+		this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
 		const worldmap = this.worldMap();
 		if (!worldmap) {
 			this.warnOnce("OnMouseOver without a world map");
@@ -434,7 +434,7 @@ export class WorldMapControl extends Control {
 		}
 
 		if (closest) {
-			this.setCursor(this.services.getCursorSprite?.(IE_CURSOR.IE_CURSOR_NORMAL) ?? null);
+			this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_NORMAL) ?? null);
 			this.Area = closest;
 			if (oldArea !== closest) {
 				const str = this.services.getString?.(HCStrings.TravelTime) ?? "";
@@ -469,7 +469,7 @@ export class WorldMapControl extends Control {
 	/** OnMouseDown (WorldMapControl.cpp:276–283) — the pressed grab cursor. */
 	onMouseDown(point, event) {
 		if (event?.button === GEM_MB.ACTION) {
-			this.setCursor(this.services.getCursorSprite?.(IE_CURSOR.IE_CURSOR_GRAB + 1) ?? null);
+			this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_GRAB + 1) ?? null);
 		}
 		return true;
 	}
@@ -477,7 +477,7 @@ export class WorldMapControl extends Control {
 	/** OnMouseUp (WorldMapControl.cpp:285–293). */
 	onMouseUp(point, event) {
 		if (event?.button === GEM_MB.ACTION) {
-			this.setCursor(this.services.getCursorSprite?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
+			this.setCursor(this.services.cursorAt?.(IE_CURSOR.IE_CURSOR_GRAB) ?? null);
 			Control.prototype.onMouseUp.call(this, point, event);
 		}
 		return true;

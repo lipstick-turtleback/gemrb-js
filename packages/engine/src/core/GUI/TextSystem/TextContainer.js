@@ -671,14 +671,18 @@ export class TextContainer extends ContentContainer {
 		this.focused = false;
 		this.cursorPoint = new Point();
 		this.callback = null; // EditCallback → TextEdit::TextChanged (:273–274)
-		// Port seam for core->GetCursorSprite() (:714, 755): the owning TextEdit
-		// hands over the CHU caret BAM frame (CHUImporter.cpp:243–253).
-		this.cursorSprite = null;
 	}
 
 	/** Editable (TextContainer.h:214). */
 	editable() {
 		return this.isReceivingEvents?.() ?? false;
+	}
+
+	textCursorSprite() {
+		const services = this.services ?? this.window?.manager?.services;
+		return typeof services?.getCursorSprite === "function"
+			? (services.getCursorSprite() ?? null)
+			: null;
 	}
 
 	/** TextFont (TextContainer.h:222). */
@@ -765,15 +769,24 @@ export class TextContainer extends ContentContainer {
 		return out;
 	}
 
-	/** DrawSelf (TextContainer.cpp:677–687) — cursor at the top-left of an
-	 * empty editable container. */
+	/** DrawSelf (TextContainer.cpp:677–687) — caret at the top-left of an
+	 * empty editable container. The caret is `core->GetCursorSprite()`
+	 * (TextCursorBam), never a control-supplied sprite. */
 	drawSelf(video, drawFrame, clip) {
 		this.printPos = 0; // :678
 		super.drawSelf(video, drawFrame, clip);
-		if (!this.layout.length && this.editable() && this.focused && this.cursorSprite) {
-			const spriteY = this.cursorSprite.frame?.y ?? this.cursorSprite.Frame?.y ?? 0;
-			const p = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top + spriteY);
-			video.blitSprite(this.cursorSprite, p); // :717
+		if (!this.layout.length && this.editable() && this.focused) {
+			const sprite = this.textCursorSprite(); // :714
+			if (!sprite) {
+				// Upstream dereferences the holder; rule 12 reports the missing art.
+				log(LogLevel.ERROR, "TextContainer", "DrawSelf: no text cursor sprite (TextCursorBAM)");
+				return;
+			}
+			const p = new Point(
+				drawFrame.x + this.margin.left,
+				drawFrame.y + this.margin.top + (sprite.Frame?.y ?? 0),
+			);
+			video.blitSprite(sprite, p); // :717
 		}
 	}
 
@@ -796,8 +809,7 @@ export class TextContainer extends ContentContainer {
 			this.editable() &&
 			this.printPos <= this.cursorPos &&
 			this.printPos + textLength >= this.cursorPos &&
-			this.focused &&
-			this.cursorSprite
+			this.focused
 		) {
 			const printFont = ts.layoutFont();
 			const cursorRegion = this.findCursorRegion(layout);
@@ -808,9 +820,17 @@ export class TextContainer extends ContentContainer {
 					ts.text.slice(begin, this.cursorPos - begin),
 				);
 			}
-			const spriteY = this.cursorSprite.frame?.y ?? this.cursorSprite.Frame?.y ?? 0;
-			const point = new Point(this.cursorPoint.x + dp.x, this.cursorPoint.y + dp.y + spriteY);
-			video.blitSprite(this.cursorSprite, point); // :725–727
+			const sprite = this.textCursorSprite(); // :755
+			if (!sprite) {
+				// Upstream dereferences the holder; rule 12 reports the missing art.
+				log(LogLevel.ERROR, "TextContainer", "DrawContents: no text cursor sprite (TextCursorBAM)");
+			} else {
+				const point = new Point(
+					this.cursorPoint.x + dp.x,
+					this.cursorPoint.y + dp.y + (sprite.Frame?.y ?? 0),
+				);
+				video.blitSprite(sprite, point); // :725–727
+			}
 		}
 		this.printPos += textLength; // :728
 	}

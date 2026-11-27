@@ -902,11 +902,15 @@ test("matchIds: table-driven IDS targeting (EffectQueue.cpp:180–243)", () => {
 	const dead = wiredActor(buildRegistry(), {}, { [IE.IE_GENERAL]: 1 });
 	dead.stateSet(IE.STATE_DEAD);
 	assert.ok(matchIds(dead, 3, IE.GEN_DEAD), "dead target matches GEN_DEAD");
-	// EA delegates to idAllegiance; class to getActiveClass; classmask to getClassMask
-	assert.ok(matchIds(a, 2, 99, { idAllegiance: (_t, v) => v === 99 }));
-	assert.ok(matchIds(a, 5, 7, { getActiveClass: () => 7 }));
-	assert.ok(matchIds(a, 9, 0b10, { getClassMask: () => 0b11 }));
-	assert.ok(!matchIds(a, 9, 0b100, { getClassMask: () => 0b11 }));
+	// EA through ID_Allegiance on IE_EA; class through the actor's own methods
+	a.setBase(IE.IE_EA, IE.EA_ENEMY);
+	assert.ok(matchIds(a, 2, IE.EA_EVILCUTOFF));
+	assert.ok(!matchIds(a, 2, IE.EA_GOODCUTOFF));
+	a.getActiveClass = () => 7;
+	a.getClassMask = () => 0b11;
+	assert.ok(matchIds(a, 5, 7));
+	assert.ok(matchIds(a, 9, 0b10));
+	assert.ok(!matchIds(a, 9, 0b100));
 	assert.ok(!matchIds(a, 99, 1), "unknown table → false");
 });
 

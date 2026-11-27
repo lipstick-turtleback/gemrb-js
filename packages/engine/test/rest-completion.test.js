@@ -125,7 +125,11 @@ test("text dream advances only after its chapter and chance gates and grants the
 	const text = new Table("2DA V1.0\n*\nSPELL\nGOOD_POWER good\nBAD_POWER bad");
 	let roll = 34;
 	const game = new Game({
-		gameData: new GameData({ loadTable: (name) => (name === "drmtxt2" ? text : null) }),
+		gameData: new GameData({
+			loadTable: (name) => (name === "drmtxt2" ? text : null),
+			// gamedata->Exists(TextScreen, IE_2DA_CLASS_ID) (Game.cpp:1722)
+			exists: (name) => name === "drmtxt2",
+		}),
 		rand: () => roll,
 		setEventFlag: (flag) => events.push(flag),
 	});

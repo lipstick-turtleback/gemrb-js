@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FogPoint } from "../src/core/Explore.js";
+import { FogPoint } from "../src/core/FogRenderer.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import {
 	Actor,

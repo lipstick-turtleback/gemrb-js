@@ -9,10 +9,12 @@ import test from "node:test";
 
 import {
 	Bitmap,
+	DataStream,
 	GEM_CURRENT_POS,
 	GEM_STREAM_END,
 	GEM_STREAM_START,
 	HCStrings,
+	isBigEndian,
 	MemoryStream,
 	OpcodeParams,
 	PI,
@@ -166,6 +168,40 @@ test("Clone deep-copies (MemoryStream.cpp:25–30)", () => {
 	assert.deepEqual([...s.read(1)], [1], "original untouched");
 	c.seek(0, GEM_STREAM_START);
 	assert.deepEqual([...c.read(1)], [9]);
+});
+
+test("WriteFilling chunks zero bytes and always performs the final write (DataStream.cpp:62–74)", () => {
+	for (const len of [0, 255, 256, 257, 513]) {
+		const s = new MemoryStream("t", new Uint8Array(len).fill(0xaa));
+		const writes = [];
+		const write = s.write.bind(s);
+		s.write = (chunk) => {
+			writes.push(chunk.length);
+			return write(chunk);
+		};
+		assert.equal(s.writeFilling(len), len);
+		assert.equal(s.getPos(), len);
+		assert.ok(s.data.every((value) => value === 0));
+		assert.deepEqual(writes, [...Array(Math.floor(len / 256)).fill(256), len % 256]);
+	}
+
+	const stream = new DataStream();
+	const results = [2, 3, 4];
+	const writes = [];
+	stream.write = (chunk) => {
+		writes.push(chunk.length);
+		return results.shift();
+	};
+	assert.equal(stream.writeFilling(513), 9, "return values are summed");
+	assert.deepEqual(writes, [256, 256, 1]);
+});
+
+test("NeedEndianSwap compares host and declared byte order (DataStream.cpp:13–16)", () => {
+	const stream = new DataStream();
+	stream.setBigEndianness(false);
+	assert.equal(stream.needEndianSwap(), isBigEndian());
+	stream.setBigEndianness(true);
+	assert.equal(stream.needEndianSwap(), !isBigEndian());
 });
 
 test("Bitmap: LSB-first packing, point indexing, oob GetAt (Bitmap.h)", () => {

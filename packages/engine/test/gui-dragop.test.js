@@ -269,7 +269,7 @@ test("Debug VIEWS mode gives the swap cursor and highlights the hovered view", (
 	const swap = new Sprite2D(new Region(0, 0, 8, 8));
 	let asked = null;
 	const win = makeWindow({
-		getCursorSprite: (index) => {
+		cursorAt: (index) => {
 			asked = index;
 			return swap;
 		},

@@ -479,11 +479,21 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
 			ctrl.setFont(services.getFont?.(c.font) ?? null);
-			// CHUImporter.cpp:243–253 — the caret BAM frame (GetFrame(cycle, frame)).
-			const caret = c.cursor
-				? services.getAnimationFactory?.(c.cursor)?.getFrame(c.carotFrame ?? 0, c.carotCycle ?? 0)
-				: null;
-			ctrl.setCursor(caret ?? null);
+			// CHUImporter.cpp:243–253 — the BAM frame from cursorResRef is the view's
+			// cursor override (View::SetCursor), not the text caret; the caret is
+			// core->GetCursorSprite() (TextCursorBam) drawn by TextContainer.
+			const cursorAnim = c.cursor ? (services.getAnimationFactory?.(c.cursor) ?? null) : null;
+			if (c.cursor && !cursorAnim) {
+				// Upstream leaves the holder empty; rule 12 names the missing BAM.
+				Log(
+					LogLevel.WARNING,
+					"CHUImporter",
+					"GetTextEdit: cursor BAM '{}' has no animation factory",
+					c.cursor,
+				);
+			}
+			const cursor = cursorAnim?.getFrame(c.carotCycle ?? 0, c.carotFrame ?? 0) ?? null;
+			ctrl.setCursor(cursor ?? null);
 			ctrl.setBackgroundRef(c.background1 ?? null, TextEditBG.Normal);
 			// TextEdit.cpp:133 gamedata->GetResourceHolder seam for SetBackground(type)
 			ctrl.services = services;

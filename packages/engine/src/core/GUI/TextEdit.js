@@ -120,15 +120,6 @@ export class TextEdit extends Control {
 		super.setBackground(spriteOrType);
 	}
 
-	/** View::SetCursor (CHUImporter.cpp:243–253 owns the CHU caret BAM frame).
-	 * Deviation: the host draws no engine cursors, so the TextContainer uses this
-	 * sprite as the text caret in place of core->GetCursorSprite()
-	 * (TextContainer.cpp:714,755). */
-	setCursor(sprite) {
-		this.cursorSprite = sprite ?? null;
-		this.textContainer.cursorSprite = this.cursorSprite;
-	}
-
 	/** DidFocus / DidUnFocus (TextEdit.h:88–89) forward to the container. */
 	didFocus() {
 		this.textContainer.didFocus();

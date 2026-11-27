@@ -1462,7 +1462,9 @@ export class Inventory {
 	}
 
 	/**
-	 * CanEquipRanged (Inventory.cpp:1754–1782) — mechanical port, unverified.
+	 * CanEquipRanged (Inventory.cpp:1754–1782) — the best ranged damage potential
+	 * over the ranged and melee slots (upper bounds exclusive, as upstream); a
+	 * cursed weapon forces the fist. Verified.
 	 * The upstream `int& maxDamage` / `ieDword& bestSlot` out-params become the
 	 * returned `{ maxDamage, bestSlot, ok }`.
 	 */
@@ -1499,7 +1501,9 @@ export class Inventory {
 		return HCStrings.count;
 	}
 
-	/** DropItemAtLocation (Inventory.cpp:794–838) — mechanical port, unverified. */
+	/** DropItemAtLocation (Inventory.cpp:794–891) — the slot overload drops one
+	 * droppable item; the ResRef overload drops the first match, or with an
+	 * empty resref every droppable item plus the owner's gold. Verified. */
 	dropItemAtLocation(slotOrResRef, flags, map, loc) {
 		if (!map) return false;
 		const droppable = (item) =>
@@ -1525,8 +1529,11 @@ export class Inventory {
 				const gold = this.Owner.BaseStats?.[IE.IE_GOLD] ?? 0;
 				if (gold) {
 					const goldItem = { Usages: [0, 0, 0], Flags: 0 };
-					const goldRef = this.services.goldResRef ?? "MISC07"; // BG2 gold coin
-					if (createItemCore(goldItem, goldRef, gold, 0, 0, 0, this.services)) {
+					// core->GoldResRef (Interface.cpp:3201): the first randitem.2da cell
+					const goldRef = this.services.gameData?.GoldResRef || this.services.goldResRef || "";
+					if (!goldRef) {
+						Log(LogLevel.ERROR, "Inventory", "DropItemAtLocation: no GoldResRef for {} gold", gold);
+					} else if (createItemCore(goldItem, goldRef, gold, 0, 0, 0, this.services)) {
 						map.addItemToLocation?.(loc, goldItem);
 					}
 					this.Owner.BaseStats[IE.IE_GOLD] = 0;
@@ -1595,7 +1602,8 @@ export class Inventory {
 		}
 	}
 
-	/** EquipBestWeapon (Inventory.cpp:1784–1826) — mechanical port, unverified. */
+	/** EquipBestWeapon (Inventory.cpp:1784–1826) — ranged then melee by damage
+	 * potential; magic weapons hold without FORCE, cursed ones always. Verified. */
 	equipBestWeapon(flags) {
 		let damage = -1;
 		let bestSlot = SLOT_FIST;
@@ -1948,7 +1956,8 @@ export class Inventory {
 		this.Owner?.setUsedWeapon?.(animationType, meleeAnimation, weaponType);
 	}
 
-	/** WhyCantEquip (Inventory.cpp:2017–2062) — mechanical port, unverified. */
+	/** WhyCantEquip (Inventory.cpp:2017–2062) — hand slots only: magic lock, shield
+	 * law, two-handed offhand rules (BG2 SLOT_LEFT, IWD2 paired sets). Verified. */
 	whyCantEquip(slot, twohanded, ranged = false) {
 		// check only for hand slots
 		if (IWD2) {

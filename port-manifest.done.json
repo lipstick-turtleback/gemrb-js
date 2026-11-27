@@ -1292,7 +1292,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "verified",
-			"notes": "r1208: full content model port — Content/TextSpan/ImageSpan/TextLayoutRegion, wrap loop :75–147 (goto newline, npos :161–164, emptyPrints cap :199–202), LayoutInFrameAtPoint :45–73 incl. the frame.h=-1 quirk :67, LayoutContentsFrom :512–586, DeleteContentsInRect :588–610 (metrics-less wipe = marked port addition), LayoutAtPoint :433–467, cursor laws :689–907, Insert/DeleteText :909–967, margin clip WillDraw/DidDraw :293–313",
+			"notes": "r1208: full content model port — Content/TextSpan/ImageSpan/TextLayoutRegion, wrap loop :75–147 (goto newline, npos :161–164, emptyPrints cap :199–202), LayoutInFrameAtPoint :45–73 incl. the frame.h=-1 quirk :67, LayoutContentsFrom :512–586, DeleteContentsInRect :588–610 (metrics-less wipe = marked port addition), LayoutAtPoint :433–467, cursor laws :689–907, Insert/DeleteText :909–967, margin clip WillDraw/DidDraw :293–313 · r1262: the caret is core->GetCursorSprite (TextCursorBAM) through the WindowManager service seam, not a CHU view-cursor stand-in; missing art logs and unfocused edits draw no caret.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js",
@@ -2369,10 +2369,11 @@
 			"target": "packages/engine/src/core/SaveGameAREExtractor.js",
 			"tests": [
 				"packages/engine/test/batch31-savegameareextractor.test.js",
-				"packages/engine/test/save-pipeline-real.test.js"
+				"packages/engine/test/save-pipeline-real.test.js",
+				"packages/engine/test/save-pipeline.test.js"
 			],
-			"round": 407,
-			"notes": "copyRetainedAREs SAV format, extractARE/extractByEntry, updateSaveGame, createCacheBlob; GetSave/cache/fs injected · r989: Wired to the live save loader and writer. Validates the decoded byte count before publishing an extracted ARE.",
+			"round": 1262,
+			"notes": "copyRetainedAREs SAV format, extractARE/extractByEntry, updateSaveGame, createCacheBlob; GetSave/cache decompression injected · r989: Wired to the live save loader and writer. Validates the decoded byte count before publishing an extracted ARE. · r1262: createCacheBlob owns the engine CachePath stream by default, closes it at scope end and logs refusal; running-save overwrite copies ares.blb raw and rebases the extractor.",
 			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.h": {
@@ -2678,8 +2679,8 @@
 				"packages/engine/test/batch81-create-projectile.test.js",
 				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 549,
-			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils)",
+			"round": 1264,
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils) · r1264: GetSpellDistance releases every acquired spell reference before both return branches (GSUtils.cpp:2029), pinned with real RCCache counts in batch82-cast-end.test.js.",
 			"portPercent": 100
 		},
 		"core/Spell.h": {
@@ -2835,8 +2836,8 @@
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
-			"round": 874,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold. Phase 2: IE encryption (GEM_ENCRYPTION_KEY/isEncrypted/decryptEncrypted/decryptIfEncrypted) moved from @grb/core formats/encr.js into engine/core/Streams/Encryption.js (DataStream.cpp:13-56 encryption law); DataStream + scheduler import it.",
+			"round": 1266,
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold. Phase 2: IE encryption (GEM_ENCRYPTION_KEY/isEncrypted/decryptEncrypted/decryptIfEncrypted) moved from @grb/core formats/encr.js into engine/core/Streams/Encryption.js (DataStream.cpp:13-56 encryption law); DataStream + scheduler import it. r1266: streams.test.js pins WriteFilling's 256-byte chunks, unconditional final zero-length write, zero output, position, and summed transport returns across 0/255/256/257/513; NeedEndianSwap is checked against isBigEndian for both declared orders. Both stale markers cleared.",
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
@@ -2863,6 +2864,38 @@
 			"round": 309,
 			"purpose": "abstract file interface — platform fs contract (platform-interface.md)",
 			"portPercent": 0
+		},
+		"core/Streams/FileCache.cpp": {
+			"loc": 46,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"round": 1262,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): CacheCompressedStream; CachePath is an in-memory map (deviation: no filesystem write seam) · r989: Retained ARE extraction checks the declared length before cache publication. · r1262: CacheFileStream now mirrors FileStream random-access writes, seek origins/EOF refusal and close-at-size; createCacheStream owns the engine cache write used by running-save ARE extraction.",
+			"target": "packages/engine/src/core/Streams/FileCache.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/sav.test.js",
+				"packages/engine/test/area-swapout.test.js",
+				"packages/engine/test/save-pipeline.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/Streams/FileCache.h": {
+			"loc": 17,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"round": 1262,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): CacheCompressedStream; r1262 cache-stream contract pinned with the implementation.",
+			"target": "packages/engine/src/core/Streams/FileCache.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/area-swapout.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
 			"loc": 114,
@@ -4106,7 +4139,7 @@
 				"packages/engine/test/gui-scripting-controls.test.js",
 				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, caret BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281).",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, view-cursor BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281). · r1262: CHU cursorResRef is the View hover cursor, not the TextCursorBAM caret; GetFrame argument order corrected and a missing cursor BAM logs a warning.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
@@ -4936,6 +4969,84 @@
 		}
 	},
 	"entries": [
+		{
+			"id": "r1261-weapon-effects-bonusmemo",
+			"source": "core/EffectQueue.cpp:1331–1392,2020–2040 + core/Scriptable/Actor.cpp:9903–9907 + core/Interface.cpp:3721–3736",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1261,
+			"notes": "fx services gain core GetEffect so melee/ranged hit effects (248/249) reach the attack projectile; RemoveMemo/RemoveBonusMemorizations/AddWeaponEffects pinned.",
+			"tests": [
+				"packages/engine/test/effectqueue-bonusmemo.test.js"
+			]
+		},
+		{
+			"id": "r1260-matchids",
+			"source": "core/EffectQueue.cpp:180–240 + core/Inventory.cpp:1754–1826",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/core/Inventory.js",
+			"status": "verified",
+			"round": 1260,
+			"notes": "matchIds calls ID_Allegiance/GetActiveClass/GetClassMask directly (EA/class IDS targeting was silently false for projectiles); duplicate match_ids body removed. EquipBestWeapon/CanEquipRanged pinned.",
+			"tests": [
+				"packages/engine/test/effectqueue-matchids.test.js",
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/inventory-equip-laws.test.js"
+			]
+		},
+		{
+			"id": "r1259-inventory-equip-drop",
+			"source": "core/Inventory.cpp:794–891,2017–2062 + core/Game.cpp:1706–1741,1969–1988",
+			"target": "packages/engine/src/core/Inventory.js + packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 1259,
+			"notes": "WhyCantEquip and DropItemAtLocation verified and pinned; the gold drop uses GameData.GoldResRef instead of a BG2 MISC07 fallback. Rest dreams consolidated onto PlayerDream/TextDream (TextScreen member, Exists gate, IE_2DA_CLASS_ID 0x3f4).",
+			"tests": [
+				"packages/engine/test/inventory-equip-laws.test.js",
+				"packages/engine/test/rest-completion.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
+			]
+		},
+		{
+			"id": "r1258-game-verification",
+			"source": "core/Game.cpp:304–333,393–431,906–951,1330–1374",
+			"target": "packages/engine/src/core/Game.js",
+			"status": "verified",
+			"round": 1258,
+			"notes": "RandomEncounter ResRef& out-parameter fixed (bounty ambush now lands on XXXX10); ChangeSong pinned. InitActorPos unsigned PlayMode + logged missing tables; CheckForReplacementActor through GameData.loadCreature/GetNPC (no inline copy); ConsolidateParty and PartyMemberDied pinned.",
+			"tests": [
+				"packages/engine/test/game-consolidate.test.js",
+				"packages/engine/test/game-replacement-actor.test.js",
+				"packages/engine/test/npc-replacement.test.js"
+			]
+		},
+		{
+			"id": "r1257-explore-fogpoint-gamedata",
+			"source": "core/GameData.h:101–121 + core/GameData.cpp:239–308,820–858,1048–1112 + core/FogRenderer.h:44–60 + core/Map.cpp:3032–3084",
+			"target": "packages/engine/src/core/GameData.js + packages/engine/src/core/FogRenderer.js + packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 1257,
+			"notes": "Explore/FogPoint consolidated to their GemRB homes (core/Explore.js deleted); Map.ExploreMapChunk reads gamedata Visibility.Get(); FogPoint truncates like C++. GameData GetBAMSprite/GetAnySprite/GetMonkBonus/GetScriptedAnimation/Explore verified and pinned.",
+			"tests": [
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/gamedata.test.js",
+				"packages/engine/test/gamedata-monkbonus.test.js"
+			]
+		},
+		{
+			"id": "r1256-live-chargen-gui-laws",
+			"source": "core/Interface.cpp:1029–1083,1892–1912,858–884 + GUIScripts/GUIPortraitCommon.py + GUIScripts/GUICG13.py + GUIScripts/bg2/GUICG19.py + GUIScripts/PaperDoll.py:19–63,219–221 + core/GUI/View.cpp:394–429 + core/GUI/TextArea.cpp:227 + plugins/GUIScript/GUIScript.cpp:523,2085–2086 + plugins/SDLVideo/SDL20Video.cpp:443–452",
+			"target": "apps/game/chargen-screen.js + packages/engine/src/boot.js + packages/engine/src/GUIScripts/{GUIPortraitCommon,GUICG13,GUICG19,PaperDoll,GUICommon,GUIRECCommon,GUIClasses}.js + packages/engine/src/core/GUI/{View,TextArea,Window,WindowManager}.js + packages/platform-web/src/canvas-video.js",
+			"status": "verified",
+			"round": 1256,
+			"notes": "Character generation runs live in the browser before any area loads, through the pre-game Interface::Main frame, and enters AR0602 via QF_ENTERGAME (verified live on BG2:EE: campaign menu → New Game → chargen → Accept → opening cutscene). GUIPortraitCommon (both modes), GUICG13, GUICG19 and the PaperDoll colour sources are ported. GUI law fixes: AddSubviewInFrontOfView with no sibling inserts at the back; TextArea attaches its scrollview through the base method; LoadWindow defaults to PosCentered; BlitVideoBuffer adds the buffer origin (modal windows); CreateView buttons get the button font; SaveStats/SetPlayerStat write base stats; host key input is not swallowed by a focused toolbar button.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js",
+				"packages/engine/test/gui-portrait-window.test.js",
+				"packages/engine/test/gui-view.test.js",
+				"packages/engine/test/gui-window-position.test.js",
+				"packages/platform-web/test/canvas-video.test.js"
+			]
+		},
 		{
 			"id": "r1255-chargen-end-lucommon",
 			"source": "GUIScripts/bg2/CharGenEnd.py:18–150 + GUIScripts/LUCommon.py:146–248,262–457 + GUIScripts/GUICommon.py:132–205 + GUIScripts/BGCommon.py:10–27 + plugins/GUIScript/GUIScript.cpp:355–359,1569–1585,3100–3112,11301–11323,11645–11656,12052–12067",

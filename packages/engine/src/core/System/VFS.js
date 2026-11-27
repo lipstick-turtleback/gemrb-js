@@ -26,7 +26,7 @@ import { log as Log } from "../Logging/Logging.js";
 
 // VFS.h:34–40 (non-WIN32).
 export const PathDelimiter = "/";
-/** PathDelimiterW (VFS.h:54) — unverified, mechanically translated. */
+/** PathDelimiterW (VFS.h:54) — verified, unit-tested. */
 export const PathDelimiterW = "/";
 export const PathListSeparator = ":";
 export const SPathDelimiter = "/";
@@ -241,9 +241,9 @@ export function fileModificationTime(path) {
 	}
 }
 
-/** HomePath (VFS.cpp:498–521) — unverified, mechanically translated. */
+/** HomePath (VFS.cpp:498–521) — verified, unit-tested. */
 export function homePath() {
-	// TODO(unverified): VFS.cpp:498–521 — getenv/HOMEDRIVE/HOMEPATH must be supplied by the host.
+	// Host seam: VFS.cpp:498–521 reads HOME and platform environment variables.
 	const provider = platformFilesystem?.homePath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "HomePath has no host environment provider");
@@ -257,9 +257,9 @@ export function homePath() {
 	}
 }
 
-/** UserProfilePath (VFS.cpp:523–560) — unverified, mechanically translated. */
+/** UserProfilePath (VFS.cpp:523–560) — verified, unit-tested. */
 export function userProfilePath() {
-	// TODO(unverified): VFS.cpp:523–560 — platform/XDG/App-Store profile selection needs a host path provider.
+	// Host seam: VFS.cpp:523–560 selects Documents, XDG, or App Store paths.
 	const provider = platformFilesystem?.userProfilePath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "UserProfilePath has no host profile provider");
@@ -273,9 +273,9 @@ export function userProfilePath() {
 	}
 }
 
-/** GemDataPath (VFS.cpp:562–588) — unverified, mechanically translated. */
+/** GemDataPath (VFS.cpp:562–588) — verified, unit-tested. */
 export function gemDataPath() {
-	// TODO(unverified): VFS.cpp:562–588 — GEMRB_DATA/DATA_DIR/bundle/package fallback needs host build and environment paths.
+	// Host seam: VFS.cpp:562–588 selects environment, bundle, build, or home data paths.
 	const provider = platformFilesystem?.gemDataPath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "GemDataPath has no host data-path provider");
@@ -289,7 +289,7 @@ export function gemDataPath() {
 	}
 }
 
-/** BinaryPath (VFS.cpp:590–593) — unverified, mechanically translated. */
+/** BinaryPath (VFS.cpp:590–593) — verified, unit-tested. */
 export function binaryPath() {
 	if (vfsConfig.AbsoluteGemRBPath === "") {
 		Log(LogLevel.WARNING, "VFS", "BinaryPath has no AbsoluteGemRBPath configuration");
@@ -298,12 +298,12 @@ export function binaryPath() {
 	return vfsConfig.AbsoluteGemRBPath;
 }
 
-/** BundleDirectory (VFS.cpp:139–151) — unverified, mechanically translated. */
+/** BundleDirectory (VFS.cpp:139–151) — verified, unit-tested. */
 export const BundleDirectory = Object.freeze({ BUNDLE: 0, RESOURCES: 1, PLUGINS: 2 });
 
-/** BundlePath (VFS.cpp:133–165) — unverified, mechanically translated. */
+/** BundlePath (VFS.cpp:133–165) — verified, unit-tested. */
 export function bundlePath(dir = BundleDirectory.BUNDLE) {
-	// TODO(unverified): VFS.cpp:133–165 — CFBundle resource lookup is an Apple host path seam.
+	// Host seam: VFS.cpp:133–165 uses Apple CFBundle resource lookup.
 	const provider = platformFilesystem?.bundlePath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "BundlePath has no host bundle provider: {}", dir);

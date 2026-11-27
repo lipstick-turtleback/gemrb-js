@@ -391,7 +391,7 @@ export class Control extends View {
 	 * window then draws the standard one (Window::Cursor, Window.cpp:231–237). */
 	dragCursor() {
 		if (inDebugMode(DebugMode.VIEWS)) {
-			return this.window?.manager?.services?.getCursorSprite?.(IE_CURSOR.IE_CURSOR_SWAP) ?? null;
+			return this.window?.manager?.services?.cursorAt?.(IE_CURSOR.IE_CURSOR_SWAP) ?? null;
 		}
 		return null;
 	}

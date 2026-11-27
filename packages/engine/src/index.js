@@ -84,6 +84,7 @@ export {
 	setupGlobalRGBModification,
 	WeaponType,
 } from "./core/CharAnimations.js";
+export { rollAbilities as charGenRollAbilities } from "./core/CharGen.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export { damageRange, getCombatDetailsReport } from "./core/CombatDetails.js";
 export { Compressor } from "./core/Compressor.js";
@@ -1090,6 +1091,7 @@ export {
 	SV_WIDTH,
 	usesBG2GUI,
 } from "./GUIScripts/GameCheck.js";
+export { setClass as charGenSetClass } from "./GUIScripts/GUICG2.js";
 export { openSkillsWindow } from "./GUIScripts/GUICG6.js";
 export { openCharGenSpellsWindow } from "./GUIScripts/GUICG7.js";
 export { openRaceWindow } from "./GUIScripts/GUICG8.js";
@@ -1104,6 +1106,9 @@ export {
 export {
 	displayAC,
 	getACStyleBonus,
+	getClassRowName,
+	getKitRowName,
+	getRaceRowName,
 	getWindowPack,
 	setCurrentDateTokens,
 } from "./GUIScripts/GUICommon.js";
@@ -1318,11 +1323,13 @@ export {
 } from "./plugins/GAMImporter/GAMImporter.js";
 export {
 	createPlayer,
+	GTV,
 	setAnimation,
 	setBAM,
 	setCreatureStat,
 	setItemIcon,
 	setSpellIcon,
+	tableGetValue,
 } from "./plugins/GUIScript/GUIScript.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";

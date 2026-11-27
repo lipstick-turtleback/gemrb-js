@@ -24,14 +24,13 @@ import { IE_INV_ITEM } from "./Inventory.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { logData } from "./Logging/Logging.js";
+import { log as Log, logData } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { MAX_LEVEL } from "./Scriptable/Actor.js";
-import { IE_ANI } from "./Scriptable/Movable.js";
 import {
 	IF,
 	MAX_TRAVELING_DISTANCE,
@@ -770,46 +769,23 @@ export class Game extends Scriptable {
 		return table?.queryField(areatype, day ? 1 : 2) ?? "********";
 	}
 
-	/** PlayerDream and TextDream (Game.cpp:1705–1741,1971–1980). */
+	/** The dream block of RestParty (Game.cpp:1969–1988): a player1d.bcs cutscene
+	 * (PlayerDream), else the BG2 drmtxt text dream (TextDream), then the movie. */
 	playRestDream(dream, map) {
 		if (dream < 0) return false;
-		const { gameData, playMovie, playRestDream: legacy } = this.services;
-		const runtime = this.services.scriptRuntime ?? this.getPC(0, true)?.services.scriptRuntime;
+		const { gameData, playMovie } = this.services;
 		let cutscene = false;
-		// gamedata->Exists("player1d", IE_BCS_CLASS_ID, true) (:1973); was an unset service
-		if (this.services.gameData?.exists?.("player1d", SClassID.IE_BCS_CLASS_ID, true)) {
-			const sender = this.getPC(0, true);
-			if (sender && runtime) {
-				const script = runtime.createScript("player1d", sender, 0);
-				try {
-					script.update();
-				} finally {
-					script.dispose();
-				}
-			}
+		// cutscene dreams
+		if (gameData?.exists?.("player1d", SClassID.IE_BCS_CLASS_ID, true)) {
 			cutscene = true;
+			this.playerDream();
+			// all games have these bg1 leftovers, but only bg2 replaced the content
 		} else if (gameData?.loadTable?.("drmtxt2", true)) {
-			this.#textRestDream(gameData);
 			cutscene = true;
-		} else if (legacy) {
-			cutscene = Boolean(legacy(dream, map, this));
+			this.textDream();
 		}
 		playMovie?.(this.getRestMovie(dream, map));
 		return cutscene;
-	}
-
-	#textRestDream(data) {
-		const chapter = this.getGlobal("CHAPTER", 0);
-		const dream = this.getGlobal("DREAM", 1);
-		this.textScreen = `drmtxt${dream + 1}`;
-		if (chapter <= dream || (this.services.rand ?? RAND)(1, 100) > 33) return;
-		const table = data.loadTable(this.textScreen, true);
-		if (!table) return;
-		const row = table.getRowIndex(this.reputation >= 100 ? "GOOD_POWER" : "BAD_POWER");
-		const actor = this.getPC(0);
-		if (actor && row >= 0) actor.learnSpell(table.queryField(row, 0), learnedAndMemorized);
-		this.locals.set("DREAM", dream + 1);
-		this.services.setEventFlag?.(EF_TEXTSCREEN);
 	}
 
 	/** Suppress delayed healed messages from recovery spells (Game.cpp:1956–1967). */
@@ -1350,7 +1326,9 @@ export class Game extends Scriptable {
 		return { tint: outTint, flags: outFlags };
 	}
 
-	/** ChangeSong (Game.cpp:2251–2274) — mechanical port, unverified. */
+	/** ChangeSong (Game.cpp:2251–2274) — combat plays AreaSong::Battle once per
+	 * battle (the function-static BattleSong counter; called once per party
+	 * member), peace resets it and lets the area pick day/night. Verified. */
 	changeSong(always, force) {
 		const area = this.getCurrentArea();
 		if (!area) return;
@@ -1426,7 +1404,9 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckForReplacementActor (Game.cpp:906–951) — mechanical port, unverified. */
+	/** CheckForReplacementActor (Game.cpp:906–951) — a never-recruited NPC below the
+	 * party's average level is swapped for its npclevel.2da variant, loaded
+	 * through GameData::LoadCreature with the original's CRE version. Verified. */
 	checkForReplacementActor(i) {
 		if (this.services.inCutSceneMode?.() || this.npclevels.length === 0) return false;
 		const act = this.npcs[i];
@@ -1450,17 +1430,23 @@ export class Game extends Scriptable {
 			}
 		}
 		if (newcre !== "****") {
-			// GameData::LoadCreature (GameData.cpp:60–105) for a .cre: fetch, face S in
-			// the awake/twitch stance, stamp the current area, AddNPC (partySlot 0).
-			const newact = this.services.gameData?.getCreature?.(newcre);
-			if (!newact) return false; // upstream raises an error here
-			newact.AreaName = this.currentArea;
-			newact.setStance(
-				newact.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD ? IE_ANI.TWITCH : IE_ANI.AWAKE,
-			);
-			newact.setOrientation(0 /* S */, false);
-			if (this.addNPC(newact) < 0) return false;
-			newact.setPos(act.Pos); // map not loaded yet, so no SetPosition
+			const gameData = this.services.gameData;
+			const pos = gameData?.loadCreature?.(newcre, 0, false, act.creVersion) ?? -1;
+			if (pos < 0) {
+				// :937 error() is fatal upstream; the port logs and keeps the old NPC.
+				Log(
+					LogLevel.ERROR,
+					"Game::CheckForReplacementActor",
+					"LoadCreature failed: pos is negative!",
+				);
+				return false;
+			}
+			const newact = this.getNPC(pos);
+			if (!newact) {
+				Log(LogLevel.ERROR, "Game::CheckForReplacementActor", "GetNPC failed: cannot find act!");
+				return false;
+			}
+			newact.setPos(act.Pos); // the map is not loaded yet, so no SetPosition
 			newact.TalkCount = act.TalkCount;
 			newact.InteractCount = act.InteractCount;
 			newact.AreaName = act.AreaName;
@@ -1511,7 +1497,8 @@ export class Game extends Scriptable {
 		return bantered;
 	}
 
-	/** ConsolidateParty (Game.cpp:304–333) — mechanical port, unverified. */
+	/** ConsolidateParty (Game.cpp:304–333) — close the InParty numbering gaps,
+	 * refresh effects and restore each PC's modal (bard song) spell. Verified. */
 	consolidateParty() {
 		const max = this.pcs.length;
 		for (let i = 1; i <= max; ) {
@@ -1609,16 +1596,23 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** InitActorPos (Game.cpp:393–431) — mechanical port, unverified. */
+	/** InitActorPos (Game.cpp:393–431) — the START row for the play mode picks
+	 * the STARTPOS position/facing columns of this party slot and the STARTARE
+	 * area. Verified. */
 	initActorPos(actor) {
 		const ip = actor.InParty - 1;
 		const gd = this.services.gameData;
 		const start = gd?.loadTable?.("start");
 		const strta = gd?.loadTable?.("startpos");
-		if (!start || !strta) return; // missing character start data
-		// 0 - single player, 1 - tutorial, 2 - expansion
-		let playmode = this.services.getDictionary?.("PlayMode", 0) ?? 0;
-		if (playmode >= 3 /* PMODE_COUNT */) playmode = 0; // pregenerate may set -1
+		if (!start || !strta) {
+			// :399–401 error() is fatal upstream; the port logs and leaves the actor.
+			Log(LogLevel.ERROR, "Game", "Game is missing character start data.");
+			return;
+		}
+		// 0 - single player, 1 - tutorial, 2 - expansion; an unsigned ieDword, so the
+		// -1 pregenerate sometimes leaves behind falls back to 0 (:403–410)
+		let playmode = (this.services.getDictionary?.("PlayMode", 0) ?? 0) >>> 0;
+		if (playmode >= 3 /* PMODE_COUNT */) playmode = 0;
 		const mode = ["NORMAL", "TUTORIAL", "EXPANSION"];
 		const xpos = start.queryField(mode[playmode], "XPOS");
 		const ypos = start.queryField(mode[playmode], "YPOS");
@@ -1704,7 +1698,6 @@ export class Game extends Scriptable {
 		return ret;
 	}
 
-	/** PartyMemberDied (Game.cpp:1339–1374) — mechanical port, unverified. */
 	/** HasSpecialDeathReaction (Game.cpp:1330–1336): death.2da, row = the reacting PC's
 	 * script name, column = the dead one's; any value not starting with '0' reacts. */
 	hasSpecialDeathReaction(scriptName, deadName) {
@@ -1715,6 +1708,9 @@ export class Game extends Scriptable {
 		return String(value ?? "0")[0] !== "0";
 	}
 
+	/** PartyMemberDied (Game.cpp:1339–1374) — from a random start, the first living,
+	 * non-exportable PC in the same area reacts, a death.2da special reaction
+	 * winning; the reaction length becomes its wait. Verified. */
 	partyMemberDied(actor) {
 		const area = actor.getCurrentArea(); // may be null in extreme cases
 		const size = this.pcs.length;
@@ -1742,25 +1738,38 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** PlayerDream (Game.cpp:1706–1713) — mechanical port, unverified. */
+	/** PlayerDream (Game.cpp:1706–1713) — run player1d.bcs once on the protagonist;
+	 * the script holder is released afterwards. Verified. */
 	playerDream() {
 		const sender = this.getPC(0, true);
 		if (!sender) return;
 		const runtime = this.services.scriptRuntime ?? sender.services?.scriptRuntime;
 		const gs = runtime?.createScript?.("player1d", sender, 0);
-		gs?.update();
+		if (!gs) {
+			Log(LogLevel.ERROR, "Game", "PlayerDream: no script runtime for player1d");
+			return;
+		}
+		try {
+			gs.update();
+		} finally {
+			gs.dispose?.();
+		}
 	}
 
-	/** RandomEncounter (Game.cpp:2442–2453) — mechanical port, unverified. */
+	/** RandomEncounter (Game.cpp:2442–2453) — the bounty chance by reputation band
+	 * (bntychnc.2da). `BaseArea` is a ResRef& upstream: pass a `{ value }` holder,
+	 * which is rewritten to the "XXXX10" encounter area before the existence check.
+	 * Verified. */
 	randomEncounter(baseArea) {
 		const table = this.services.gameData?.loadTable?.("bntychnc");
 		if (!table) return false;
 		const rep = Math.floor(this.reputation / 10);
 		if (rep >= table.getRowCount()) return false;
 		if (RAND(1, 100) > table.queryFieldSigned(rep, 0)) return false;
-		// non-encounter areas match the pattern but aren't reachable via worldmap
-		const encounterArea = `${baseArea.slice(0, 4)}10`;
-		return this.services.gameData?.exists?.(encounterArea, 0x404 /* IE_ARE_CLASS_ID */) ?? false;
+		// there are non-encounter areas matching the pattern, but they are
+		// not reachable via the worldmap
+		baseArea.value = `${String(baseArea.value).slice(0, 4)}10`;
+		return this.services.gameData?.exists?.(baseArea.value, 0x404 /* IE_ARE_CLASS_ID */) ?? false;
 	}
 
 	/**
@@ -1852,24 +1861,27 @@ export class Game extends Scriptable {
 		this.familiars[index] = familiar;
 	}
 
-	/** TextDream (Game.cpp:1716–1741) — mechanical port, unverified. */
+	/** TextDream (Game.cpp:1716–1741) — after the chapter passes the dream counter,
+	 * a 33% roll shows drmtxt<DREAM+1> (the TextScreen member) and grants its
+	 * reputation-dependent innate power. Verified. */
 	textDream() {
 		const chapter = this.getGlobal("CHAPTER", 0);
 		const dream = this.getGlobal("DREAM", 1);
-		const textScreen = `drmtxt${dream + 1}`;
+		this.textScreen = `drmtxt${dream + 1}`;
+		// core->Roll(1, 100, 0) is RAND(1, 100) for a single die
+		const roll = (this.services.rand ?? RAND)(1, 100);
 		if (
 			chapter > dream &&
-			this.svc().roll(1, 100, 0) <= 33 &&
-			this.services.gameData?.exists?.(textScreen, 0x402 /* IE_2DA_CLASS_ID */)
+			roll <= 33 &&
+			this.services.gameData?.exists?.(this.textScreen, SClassID.IE_2DA_CLASS_ID)
 		) {
 			// give innate spell to protagonist
-			const drm = this.services.gameData?.loadTable?.(textScreen);
+			const drm = this.services.gameData?.loadTable?.(this.textScreen);
 			if (drm) {
-				const row =
-					this.reputation >= 100 ? drm.getRowIndex("GOOD_POWER") : drm.getRowIndex("BAD_POWER");
+				const row = drm.getRowIndex(this.reputation >= 100 ? "GOOD_POWER" : "BAD_POWER");
 				if (row !== -1 /* TableMgr::npos */) {
 					const actor = this.getPC(0, false);
-					actor.learnSpell?.(drm.queryField(row, 0), learnedAndMemorized);
+					actor?.learnSpell?.(drm.queryField(row, 0), learnedAndMemorized);
 				}
 			}
 			this.locals.set("DREAM", dream + 1);

@@ -6,7 +6,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fileModificationTime, setPlatformFilesystem } from "../src/core/System/VFS.js";
+import {
+	BundleDirectory,
+	binaryPath,
+	bundlePath,
+	fileModificationTime,
+	gemDataPath,
+	homePath,
+	PathDelimiter,
+	PathDelimiterW,
+	setPlatformFilesystem,
+	setVFSConfig,
+	userProfilePath,
+} from "../src/core/System/VFS.js";
 import {
 	extractFileFromPath,
 	fixPath,
@@ -48,6 +60,78 @@ test("ResolveFilePath ~ expansion + FixPath (VFS.cpp:413–426)", () => {
 	assert.equal(resolveFilePath("~/saves", "/home/user"), "/home/user/saves");
 	assert.equal(resolveFilePath("/game//data/"), "/game/data");
 	assert.equal(resolveFilePath("~/x", ""), "~/x", "no home → unchanged");
+});
+
+test("VFS platform constants match the non-Windows branch (VFS.h:38–55)", () => {
+	assert.equal(PathDelimiterW, PathDelimiter);
+	assert.deepEqual(BundleDirectory, { BUNDLE: 0, RESOURCES: 1, PLUGINS: 2 });
+});
+
+test("BinaryPath returns AbsoluteGemRBPath or the empty fallback (VFS.cpp:590–593)", (t) => {
+	t.after(() => setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" }));
+	setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "/opt/gemrb" });
+	assert.equal(binaryPath(), "/opt/gemrb");
+	setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" });
+	assert.equal(binaryPath(), "");
+});
+
+test("VFS host path providers preserve receiver, arguments, and results (VFS.cpp:133–165,498–588)", (t) => {
+	t.after(() => setPlatformFilesystem(null));
+	const calls = [];
+	const host = {
+		homePath() {
+			assert.equal(this, host);
+			calls.push(["homePath"]);
+			return "/home/test";
+		},
+		userProfilePath() {
+			assert.equal(this, host);
+			calls.push(["userProfilePath"]);
+			return "/home/test/.local/share";
+		},
+		gemDataPath() {
+			assert.equal(this, host);
+			calls.push(["gemDataPath"]);
+			return "/usr/share/gemrb";
+		},
+		bundlePath(dir) {
+			assert.equal(this, host);
+			calls.push(["bundlePath", dir]);
+			return `/bundle/${dir}`;
+		},
+	};
+	setPlatformFilesystem(host);
+	assert.equal(homePath(), "/home/test");
+	assert.equal(userProfilePath(), "/home/test/.local/share");
+	assert.equal(gemDataPath(), "/usr/share/gemrb");
+	assert.equal(bundlePath(), "/bundle/0", "BUNDLE is the default");
+	assert.equal(bundlePath(BundleDirectory.PLUGINS), "/bundle/2");
+	assert.deepEqual(calls, [
+		["homePath"],
+		["userProfilePath"],
+		["gemDataPath"],
+		["bundlePath", BundleDirectory.BUNDLE],
+		["bundlePath", BundleDirectory.PLUGINS],
+	]);
+});
+
+test("VFS host path providers return empty for missing or throwing seams", (t) => {
+	t.after(() => setPlatformFilesystem(null));
+	for (const [key, provider] of [
+		["homePath", homePath],
+		["userProfilePath", userProfilePath],
+		["gemDataPath", gemDataPath],
+		["bundlePath", bundlePath],
+	]) {
+		setPlatformFilesystem({});
+		assert.equal(provider(), "", `${key} missing`);
+		setPlatformFilesystem({
+			[key]() {
+				throw new Error(`${key} failed`);
+			},
+		});
+		assert.equal(provider(), "", `${key} threw`);
+	}
 });
 
 test("FileModificationTime returns local tm fields for Date and epoch metadata", (t) => {

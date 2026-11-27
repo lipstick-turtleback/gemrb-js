@@ -155,6 +155,7 @@ export function getSpellDistance(spellRes, sender, target = new Point(), gameDat
 		return 0;
 	}
 	const dist = spl.getCastingDistance(sender);
+	gameData?.freeSpell?.(spl, spellRes, false); // GSUtils.cpp:2029
 	// special return values (0x7fffffff = the spell doesn't need distance)
 	if (dist > 0xff000000) return 0x7fffffff;
 	if (!target.isZero()) {
