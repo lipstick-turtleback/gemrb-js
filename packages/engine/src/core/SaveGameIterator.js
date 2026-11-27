@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/SaveGameIterator.cpp core/SaveGameIterator.h
 // Purpose: SaveGameIterator implementation for core engine behavior.
-// Readiness: 98% (partial) / seam
+// Readiness: 100% (verified) / seam
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -30,6 +30,8 @@ import {
 	delTree,
 	dirExists,
 	fileExists,
+	fileModificationTime,
+	makeDirectories,
 	makeDirectory,
 	pathJoin,
 	pathJoinExt,
@@ -42,6 +44,16 @@ const disableRest = { name: "DisableRest", opcode: -1 };
 /** SaveDir (SaveGameIterator.cpp:175–178) — the "SaveDir" token, "save" by default. */
 function saveDir(tokens) {
 	return tokens?.get?.("SaveDir") ?? "save";
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pad2 = (value) => String(value).padStart(2, "0");
+
+/** SaveGame date, fmt "{:%a %Od %b %T %EY}" (SaveGameIterator.cpp:113–126) — verified, unit-tested. */
+export function formatSaveDate(time) {
+	const year = time.tm_year + 1900;
+	return `${WEEKDAYS[time.tm_wday]} ${pad2(time.tm_mday)} ${MONTHS[time.tm_mon]} ${pad2(time.tm_hour)}:${pad2(time.tm_min)}:${pad2(time.tm_sec)} ${String(year).padStart(4, "0")}`;
 }
 
 /** ParseGameDate (SaveGameIterator.cpp:42–50,74–110), BG2 and BG2EE. */
@@ -143,7 +155,7 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 	}
 
 	const leader = game.getPC(0, true);
-	// The browser can call this before a party exists. GemRB's GUI assumes a leader.
+	// A host can call this before a party exists. GemRB's GUI assumes a leader.
 	if (!leader) return reject(GEM_ERROR);
 	const neighbours = area.getAllActorsInRadius(leader.Pos, GA.NO_DEAD | GA.NO_UNSCHEDULED, 15);
 	for (const neighbour of neighbours) {
@@ -158,33 +170,46 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 export class SaveGameIterator {
 	constructor(services) {
 		this.services = services;
+		this.saveSlots = [];
 	}
 
-	getSaveGames() {
-		const { prefix, worldMapName, enhancedEdition } = this.services;
-		// GUICommon.py:723–729 selects "save" for BG2. A missing folder is empty
-		// on the read-only mount, which cannot create it (SaveGameIterator.cpp:269–280).
+	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — verified, unit-tested. */
+	#rescanSaveGames() {
+		this.saveSlots = [];
 		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
-		if (!dirExists(root)) return [];
+		if (!dirExists(root) && !makeDirectories(root)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", root);
+			return false;
+		}
 		const entries = new DirectoryIterator(root);
+		if (!entries.valid()) {
+			// Port addition (rule 12): GemRB returns silently here.
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save game directory '{}'", root);
+			return false;
+		}
+
 		entries.setFlags(DirectoryIterator.Directories);
-		const slots = [];
+		const slots = new Set();
 		for (; entries.valid(); entries.next()) {
 			const slotname = entries.getName();
-			const match = /^(\d+)\s*-\s*([^\r\n\\/]+)$/u.exec(slotname); // SaveGameIterator.h:16
-			if (!match) continue;
-			const path = pathJoin(root, slotname);
-			if (!fileExists(pathJoinExt(path, prefix, "bmp"))) continue;
-			if (
-				!enhancedEdition &&
-				!worldMapName.every((ref) => fileExists(pathJoinExt(path, ref, "wmp")))
-			)
-				continue;
-			slots.push({ path, slotname, name: match[2], id: Number(match[1]) });
+			if (isSaveGameSlot(root, slotname, this.services)) slots.add(slotname);
 		}
-		return slots
-			.sort((a, b) => (a.slotname < b.slotname ? -1 : a.slotname > b.slotname ? 1 : 0))
-			.map((slot) => this.#buildSaveGame(slot));
+		for (const slotname of [...slots].sort()) {
+			const save = this.#buildSaveGame({
+				path: pathJoin(root, slotname),
+				slotname,
+				name: saveSlotName(slotname),
+				id: saveSlotId(slotname),
+			});
+			if (save) this.saveSlots.push(save);
+		}
+		return true;
+	}
+
+	/** GetSaveGames (SaveGameIterator.cpp:301–306) — verified, unit-tested. */
+	getSaveGames() {
+		this.#rescanSaveGames();
+		return this.saveSlots;
 	}
 
 	/** GetSaveGame (SaveGameIterator.cpp:308–318) — match the displayed name exactly. */
@@ -216,7 +241,7 @@ export class SaveGameIterator {
 	/** PruneQuickSave (SaveGameIterator.cpp:342–382). Move older entries first. */
 	#pruneQuickSave(saves, index, slotname, preview, feedback) {
 		const history = saves
-			.filter((save) => save.getSaveID() > 0 && sameSlotName(save.getName(), slotname))
+			.filter((save) => isQuickSaveSlot(slotname, save.getSlotName()) !== 0)
 			.sort((a, b) => a.getSaveID() - b.getSaveID());
 		if (!history.length) return this.#writeSlot(index, slotname, preview, false, feedback);
 		const oldest = history.at(-1).getSaveID();
@@ -231,7 +256,7 @@ export class SaveGameIterator {
 			.map((save) => [save.getPath(), slotPath(save.getSaveID() + 1)]);
 		let backup = null;
 		if (pruned) {
-			// Hold the pruned entry until the new slot succeeds. The browser also
+			// Hold the pruned entry until the new slot succeeds. A host may also
 			// commits all changes together; direct filesystems can reverse the moves.
 			const prefix = pathJoin(root, `.${pruned.getSlotName()}.pruned`);
 			backup = prefix;
@@ -388,7 +413,12 @@ export class SaveGameIterator {
 		return deleted;
 	}
 
+	/** BuildSaveGame (SaveGameIterator.cpp:319–340) — verified, unit-tested. */
 	#buildSaveGame({ path, slotname, name, id }) {
+		if (!dirExists(path)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save slot '{}'", path);
+			return null;
+		}
 		const entries = new DirectoryIterator(path);
 		let portraits = 0;
 		for (; entries.valid(); entries.next()) {
@@ -422,12 +452,86 @@ export class SaveGameIterator {
 		return new SaveGame(path, name, prefix, slotname, portraits, id, {
 			manager,
 			worldMapName,
+			getSaveDate: (slotPath, resRef) => {
+				const time = fileModificationTime(pathJoinExt(slotPath, resRef, "bmp"));
+				return time ? formatSaveDate(time) : "n/a";
+			},
 			parseGameDate: (stream) => parseGameDate(stream, this.services),
 		});
 	}
 }
 
-const sameSlotName = (a, b) => a.toLowerCase() === b.toLowerCase();
+/** IsSaveGameSlot (SaveGameIterator.cpp:214–260) — verified, unit-tested. */
+function isSaveGameSlot(root, slotname, services) {
+	if (slotname.startsWith(".")) return false;
+	const match = saveSlotMatch(slotname);
+	if (!match) {
+		Log(
+			LogLevel.ERROR,
+			"SaveGameIterator",
+			"Invalid savegame directory '{}' in {}",
+			slotname,
+			root,
+		);
+		return false;
+	}
+	const path = pathJoin(root, slotname);
+	if (!fileExists(pathJoinExt(path, services.prefix, "bmp"))) {
+		Log(
+			LogLevel.WARNING,
+			"SaveGameIterator",
+			"Ignoring slot {} because of no appropriate preview!",
+			path,
+		);
+		return false;
+	}
+	if (services.enhancedEdition) return true;
+	const firstWorldMap = services.worldMapName?.[0];
+	if (!firstWorldMap || !fileExists(pathJoinExt(path, firstWorldMap, "wmp"))) {
+		// Port addition (rule 12): upstream intentionally skips expansion-only slots silently.
+		Log(
+			LogLevel.DEBUG,
+			"SaveGameIterator",
+			"Ignoring slot {} because of no appropriate worldmap!",
+			path,
+		);
+		return false;
+	}
+	const secondWorldMap = services.worldMapName?.[1];
+	if (secondWorldMap && !fileExists(pathJoinExt(path, secondWorldMap, "wmp"))) {
+		Log(
+			LogLevel.WARNING,
+			"SaveGameIterator",
+			"Ignoring slot {} because of no appropriate second worldmap!",
+			path,
+		);
+		return false;
+	}
+	return true;
+}
+
+function saveSlotMatch(slotname) {
+	return /^[ \t\n\r\v\f]*([+-]?\d+)[ \t\n\r\v\f]*-[ \t\n\r\v\f]*([^\n\\/]+)/u.exec(slotname); // SaveGameIterator.h:16
+}
+
+function saveSlotName(slotname) {
+	const bytes = new TextEncoder().encode(saveSlotMatch(slotname)[2]);
+	return new TextDecoder().decode(bytes.subarray(0, 254)); // char savegameName[255]
+}
+
+function saveSlotId(slotname) {
+	return Number(saveSlotMatch(slotname)[1]);
+}
+
+/** IsQuickSaveSlot (SaveGameIterator.cpp:197–209) — verified, unit-tested. */
+function isQuickSaveSlot(match, slotname) {
+	const parsed = saveSlotMatch(slotname);
+	if (!parsed || !sameSlotName(parsed[2], match)) return 0;
+	return Number(parsed[1]);
+}
+
+const asciiLower = (value) => value.replace(/[A-Z]/g, (char) => char.toLowerCase());
+const sameSlotName = (a, b) => asciiLower(a) === asciiLower(b); // strnicmp, C locale
 
 function numberedSlot(saves, index, slotname, table) {
 	const candidates = saves.filter((save) => save.getSaveID() === index);
@@ -439,9 +543,9 @@ function numberedSlot(saves, index, slotname, table) {
 	const quickNames = new Set();
 	for (let row = 0; row < (table.getRowCount?.() ?? 0); row++) {
 		if (strtosigned(table.queryField(row, 1)).val)
-			quickNames.add(table.queryField(row, 0).toLowerCase());
+			quickNames.add(asciiLower(table.queryField(row, 0)));
 	}
-	return candidates.find((save) => !quickNames.has(save.getName().toLowerCase()));
+	return candidates.find((save) => !quickNames.has(asciiLower(save.getName())));
 }
 
 /** GetHole (SaveGameIterator.cpp:181–193) returns the first zero bit. */

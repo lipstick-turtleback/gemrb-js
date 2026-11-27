@@ -13,6 +13,8 @@ import { GA } from "../includes/ie_stats.js";
 import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { distance, withinRange } from "./Core.js";
 import { area2, squaredDistance } from "./Geometry.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log } from "./Logging/Logging.js";
 import {
 	getOrient,
 	nextOrientation,
@@ -31,9 +33,40 @@ import {
 import { RAND, RandomFlip } from "./RNG.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
-import { ACTOR_TOKEN, computeActorFootprint, SOLID_ACTOR_TOKEN } from "./TraversabilityCache.js";
+import {
+	ACTOR_TOKEN,
+	computeActorFootprint,
+	EMPTY_ACTOR_TOKEN,
+	SOLID_ACTOR_TOKEN,
+} from "./TraversabilityCache.js";
 
 export const PF = Object.freeze({ SIGHT: 1, BACKAWAY: 2, ACTORS_ARE_BLOCKING: 4 }); // PathFinder.h:150–154
+
+/** LineActorBlockingData (PathFinder.cpp:273–287) — verified, unit-tested. */
+export class LineActorBlockingData {
+	constructor(
+		cache,
+		footprint,
+		threshold = EMPTY_ACTOR_TOKEN,
+		selfToken = ACTOR_TOKEN,
+		mapWidth = 0,
+	) {
+		this.cache = cache;
+		this.footprint = footprint;
+		this.threshold = threshold;
+		this.selfToken = selfToken;
+		this.mapWidth = mapWidth;
+	}
+
+	blocks(point) {
+		const cell = this.cache[point.y * this.mapWidth + point.x];
+		return (
+			cell >= this.threshold &&
+			(!this.footprint.covers(point) || cell - this.selfToken >= this.threshold)
+		);
+	}
+}
+
 const neighbors = [
 	[1, 0],
 	[0, 1],
@@ -86,15 +119,16 @@ const randomY = [
 ];
 export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
 
-/** ScaleDeltas and NormalizeDeltas (PathFinder.cpp:612–637). */
-export function scaleDeltas(dx, dy, factor) {
-	if (!dx && !dy) return [0, 0];
+/** ScaleDeltas (PathFinder.cpp:612–622) — verified, unit-tested. */
+export function scaleDeltas(dx, dy, factor = 1) {
+	if (!dx && !dy) return [dx, dy];
 	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
 	const scale = Math.min(f(f(2 / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
 	return [f(dx * scale), f(dy * scale)];
 }
 
-function normalizeDeltas(dx, dy, factor) {
+/** NormalizeDeltas (PathFinder.cpp:624–637) — verified, unit-tested. */
+export function normalizeDeltas(dx, dy, factor = 1) {
 	return scaleDeltas(dx, dy, factor).map((value) => Math.sign(value) * Math.ceil(Math.abs(value)));
 }
 
@@ -152,7 +186,12 @@ export function calculateRandomWalkPoint(
 	stepTime,
 	rand = RAND,
 ) {
-	if (!speed || !stepTime) return null; // Avoid GemRB's unbounded zero-delta loop.
+	if (!speed) return null;
+	// TODO(unverified): zero stepTime returns null instead of upstream's unbounded zero-delta loop (PathFinder.cpp:170–210).
+	if (!stepTime) {
+		log(LogLevel.WARNING, "PathFinder", "Random walk rejected: zero stepTime would not advance");
+		return null;
+	}
 	const factor = f(stepTime / speed);
 	const choose = () => {
 		const i = rand(0, 15);
@@ -178,12 +217,15 @@ export function calculateRandomWalkPoint(
 			point = new Point(source.x, source.y);
 		}
 	}
-	// A wholly blocked ray otherwise retreats forever after leaving the map.
+	// TODO(unverified): the retreat safety cap prevents an unbounded loop when a wholly blocked ray leaves the map (PathFinder.cpp:170–210).
 	const retreatLimit =
 		tileProps.size.w * SEARCHMAP_TILE_WIDTH + tileProps.size.h * SEARCHMAP_TILE_HEIGHT + 2;
 	let retreat = 0;
 	while (!(ahead() & (PASSABLE | ACTOR))) {
-		if (++retreat > retreatLimit) return null;
+		if (++retreat > retreatLimit) {
+			log(LogLevel.WARNING, "PathFinder", "Random walk retreat failed to find passable space");
+			return null;
+		}
 		point.x -= dx;
 		point.y -= dy;
 	}
@@ -249,22 +291,22 @@ function fixedDistance(a, b, weight = 1) {
 }
 
 /** Parent-chain reconstruction and pixel-based straightening (PathFinder.cpp:550–603). */
-function buildPath(parents, width, start, source, end, walkable, flags) {
+function buildPath(parents, width, start, source, end, walkableFromPixel, flags) {
 	const waypoints = [];
 	for (let index = end; index !== start; index = parents[index])
-		waypoints.push(new SearchmapPoint(index % width, Math.trunc(index / width)).toNavmapCenter());
+		waypoints.push(new SearchmapPoint(index % width, Math.trunc(index / width)));
 	waypoints.reverse();
 	const sourceCenter = new SearchmapPoint(source).toNavmapCenter();
-	if (!sourceCenter.equals(source)) waypoints.unshift(sourceCenter);
+	if (!sourceCenter.equals(source)) waypoints.unshift(new SearchmapPoint(source));
 	let anchor = source;
 	const points = [];
 	for (let i = 0; i + 1 < waypoints.length; i++) {
-		if (!walkable(anchor, waypoints[i + 1])) {
-			anchor = waypoints[i];
+		if (!walkableFromPixel(anchor, waypoints[i + 1])) {
+			anchor = waypoints[i].toNavmapCenter();
 			points.push(anchor);
 		}
 	}
-	points.push(waypoints.at(-1));
+	points.push(waypoints.at(-1).toNavmapCenter());
 	return points.map((point, i) => {
 		const previous = points[i - 1] ?? source;
 		const next = points[i + 1];
@@ -277,6 +319,7 @@ function buildPath(parents, width, start, source, end, walkable, flags) {
 	});
 }
 
+// TODO(unverified): deferred performance-only divergence: request-local search arrays replace the thread-local generation-stamped SearchState (PathFinder.cpp:100–130,293–610).
 /** FindPath (PathFinder.cpp:293–610), using request-local search arrays. */
 export function findPath(
 	traversability,
@@ -317,30 +360,46 @@ export function findPath(
 	const { w, h } = tileProps.size;
 	const footprint = computeActorFootprint(src, circleSize, w, h);
 	const indexOf = (tile) => tile.y * w + tile.x;
-	const occupied = (tile) => {
-		const token = traversability[indexOf(tile)];
-		return token >= threshold && (!footprint.covers(tile) || token - selfToken >= threshold);
-	};
-	const walkable = (from, to) =>
-		isWalkableTo(tileProps, from, to, actorsBlock, circleSize, actorsBlock ? undefined : occupied);
+	const actorBlockingData = new LineActorBlockingData(
+		traversability,
+		footprint,
+		threshold,
+		selfToken,
+		w,
+	);
+	const actorView = actorsBlock ? null : actorBlockingData;
+	const walkableLine = (walk) =>
+		isLineWalkable(
+			accumulateAlongTheLine(tileProps, walk, true, circleSize, actorView),
+			actorsBlock,
+		);
+	const walkableTo = (from, to) => walkableLine(gridRayCast(from, to));
+	const walkableFromPixel = (from, to) => walkableLine(gridRayCast(from, to.toNavmapCenter()));
 
 	const startIndex = indexOf(start);
 	const open = new BucketPriorityQueue();
+	open.reserve(w * h); // BucketPriorityQueue.h:46–77
 	const closed = new Uint8Array(w * h);
 	const parents = new Int32Array(w * h);
 	const distances = new Uint32Array(w * h).fill(0xffffffff);
 	distances[startIndex] = 0;
 	parents[startIndex] = startIndex;
-	open.push(startIndex, 0);
+	open.push(start, startIndex, 0);
 	const minDistanceSquared = Math.imul(minDistance, minDistance) >>> 0;
 	const startTime = getMilliseconds?.();
 	let iterations = 0;
 
-	while (open.size) {
-		if (getMilliseconds && ++iterations % 25 === 0 && getMilliseconds() - startTime > 15000)
+	while (!open.isEmpty()) {
+		if (getMilliseconds && ++iterations % 25 === 0 && getMilliseconds() - startTime > 15000) {
+			log(LogLevel.WARNING, "PathFinder", "Path search timed out", {
+				source: { x: source.x, y: source.y },
+				destination: { x: destination.x, y: destination.y },
+			});
 			return [];
-		const index = open.pop();
-		const current = new SearchmapPoint(index % w, Math.trunc(index / w));
+		}
+		const current = open.pop(); // Pop returns the SearchmapPoint (:110–139)
+		if (!current) break;
+		const index = indexOf(current);
 		if (
 			current.equals(goal) ||
 			(minDistance &&
@@ -348,7 +407,7 @@ export function findPath(
 				squaredDistance(current.toNavmapCenter(), dst) < minDistanceSquared &&
 				(!(flags & PF.SIGHT) || isVisibleLOS(tileProps, current, originalGoal)))
 		)
-			return buildPath(parents, w, startIndex, src, index, walkable, flags);
+			return buildPath(parents, w, startIndex, src, index, walkableFromPixel, flags);
 
 		closed[index] = 1;
 		const parentIndex = parents[index];
@@ -359,18 +418,18 @@ export function findPath(
 			const childIndex = indexOf(child);
 			if (closed[childIndex]) continue;
 			const block = getBlockedTile(tileProps, child, circleSize > 2 ? circleSize : -1);
-			if (!(block & (PASSABLE | ACTOR)) || occupied(child)) continue;
+			if (!(block & (PASSABLE | ACTOR)) || actorBlockingData.blocks(child)) continue;
 			const oldDistance = distances[childIndex];
 			let bestDistance = (distances[parentIndex] + fixedDistance(parent, child)) >>> 0;
 			if (bestDistance >= oldDistance) continue;
 			let bestParent = parentIndex;
-			if (!walkable(parent, child)) {
+			if (!walkableTo(parent, child)) {
 				bestDistance = 0xffffffff;
 				for (const [vx, vy] of neighbors) {
 					const visited = new SearchmapPoint(child.x + vx, child.y + vy);
 					if (!tileProps.size.pointInside(visited)) continue;
 					const visitedIndex = indexOf(visited);
-					if (!closed[visitedIndex] || (vx && vy && !walkable(visited, child))) continue;
+					if (!closed[visitedIndex] || (vx && vy && !walkableTo(visited, child))) continue;
 					const distance = (distances[visitedIndex] + fixedDistance(visited, child)) >>> 0;
 					if (distance < bestDistance) {
 						bestDistance = distance;
@@ -381,7 +440,7 @@ export function findPath(
 			}
 			parents[childIndex] = bestParent;
 			distances[childIndex] = bestDistance;
-			open.push(childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
+			open.push(child, childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
 		}
 	}
 	return [];
@@ -408,6 +467,25 @@ const fixup = Uint8Array.from({ length: 256 }, (_, raw) => {
 	return flags & DOOR_OPAQUE ? SIDEWALL : flags;
 });
 
+/** RadiusFixupEntry (PathFinder.h:194–218) — composed onto SearchMapFixupEntry. */
+const radiusFixup = Uint8Array.from({ length: 256 }, (_, raw) => {
+	let flags = fixup[raw];
+	if (flags & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) flags &= ~PASSABLE;
+	if (flags & DOOR_OPAQUE) flags = SIDEWALL;
+	return flags;
+});
+
+/** GetChildBlockedStatusForBigSize (PathFinder.h:245–251) — verified, unit-tested. */
+export function getChildBlockedStatusForBigSize(tileProps, smptChild, size) {
+	if (size <= 2) return radiusFixup[tileProps.querySearchMap(smptChild)];
+	return getBlockedInRadiusTile(tileProps, smptChild, size);
+}
+
+/** GetChildBlockedStatusForSmallSize (PathFinder.h:253–256) — verified, unit-tested. */
+export function getChildBlockedStatusForSmallSize(tileProps, smptChild, _size) {
+	return getBlockedTile(tileProps, smptChild);
+}
+
 /** GetBlockedTile / GetBlockedInRadiusTile (PathFinder.h:296–303, PathFinder.cpp:703–762). */
 export function getBlockedTile(tileProps, point, size = -1) {
 	if (size === -1) return fixup[tileProps.querySearchMap(point)];
@@ -428,6 +506,7 @@ export function getBlockedInRadiusTile(tileProps, point, size, stopOnImpassable 
 		}
 	}
 	if (result & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) result &= ~PASSABLE;
+	if (result & DOOR_OPAQUE) result = SIDEWALL;
 	return result;
 }
 
@@ -440,14 +519,14 @@ export function* gridRayCast(from, to) {
 	const sy = tiles ? 2 * from.y + 1 : from.y;
 	const dx = tiles ? 2 * to.x + 1 : to.x;
 	const dy = tiles ? 2 * to.y + 1 : to.y;
-	// port safety: the C++ walk on garbage coords is UB; here a non-finite
-	// input would spin the while-loop forever (NaN !== NaN), so yield nothing.
+	// TODO(unverified): non-finite coordinates yield nothing; the C++ walk on garbage coordinates is undefined (PathFinder.cpp:774–795).
 	if (
 		!Number.isFinite(sx) ||
 		!Number.isFinite(sy) ||
 		!Number.isFinite(dx) ||
 		!Number.isFinite(dy)
 	) {
+		log(LogLevel.WARNING, "PathFinder", "Grid ray cast rejected non-finite coordinates");
 		return;
 	}
 	let x = Math.trunc(sx / w);
@@ -484,33 +563,23 @@ export function isVisibleLOS(tileProps, from, to) {
 	return true;
 }
 
-/**
- * GetBlockedInLine / GetBlockedInLineTile (PathFinder.cpp:796–814) — both are
- * AccumulateAlongTheLine (:766–795) over a GridRayCast; the engine raycast
- * dispatches on point type, so the tile overload is the same walk.
- * `occupied` stands in for upstream's LineActorBlockingData: a solid occupant
- * blocks the line like a wall (walkability only; sight lines pass null).
- * The size<=2 RadiusFixupTable fast path (PathFinder.h:245–251) folds into
- * getBlockedInRadiusTile's single-tile radius-0 case plus its final fixup.
- */
-export function getBlockedInLine(
+/** AccumulateAlongTheLine (PathFinder.cpp:766–795). */
+function accumulateAlongTheLine(
 	tileProps,
-	s,
-	d,
+	walk,
 	stopOnImpassable,
-	circleSize = 0,
-	occupied = null,
+	actorCircleSize,
+	actorBlockingData = null,
 ) {
 	let ret = IMPASSABLE;
-	// do a wider check for bigger actors (for the common case it's the same)
-	const useBigSize = stopOnImpassable && circleSize;
-	for (const tile of gridRayCast(s, d)) {
+	const useBigSize = stopOnImpassable && actorCircleSize;
+	for (const tile of walk) {
 		const flags =
-			stopOnImpassable && occupied?.(tile)
+			stopOnImpassable && actorBlockingData?.blocks(tile)
 				? IMPASSABLE
 				: useBigSize
-					? getBlockedInRadiusTile(tileProps, tile, circleSize)
-					: getBlockedTile(tileProps, tile);
+					? getChildBlockedStatusForBigSize(tileProps, tile, actorCircleSize)
+					: getChildBlockedStatusForSmallSize(tileProps, tile, actorCircleSize);
 		if (stopOnImpassable && flags === IMPASSABLE) return IMPASSABLE;
 		ret |= flags;
 	}
@@ -519,16 +588,18 @@ export function getBlockedInLine(
 	return ret;
 }
 
+/** GetBlockedInLine (PathFinder.cpp:796–814) — pixel or search-map endpoints. */
+export function getBlockedInLine(tileProps, s, d, stopOnImpassable, callerOrSize = 0) {
+	const circleSize =
+		typeof callerOrSize === "object" && callerOrSize !== null
+			? callerOrSize.circleSize
+			: callerOrSize;
+	return accumulateAlongTheLine(tileProps, gridRayCast(s, d), stopOnImpassable, circleSize);
+}
+
 /** GetBlockedInLineTile (PathFinder.cpp:806–814) — searchmap-point endpoints. */
-export function getBlockedInLineTile(
-	tileProps,
-	s,
-	d,
-	stopOnImpassable,
-	circleSize = 0,
-	occupied = null,
-) {
-	return getBlockedInLine(tileProps, s, d, stopOnImpassable, circleSize, occupied);
+export function getBlockedInLineTile(tileProps, s, d, stopOnImpassable, circleSize = 0) {
+	return getBlockedInLine(tileProps, s, d, stopOnImpassable, circleSize);
 }
 
 /**
@@ -544,54 +615,111 @@ export function isLineWalkable(accumulatedFlags, areActorsBlocking) {
 }
 
 /** IsWalkableTo (PathFinder.cpp:851–867) — accumulate the line, then judge it. */
-export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0, occupied) {
-	const flags = getBlockedInLine(tileProps, from, to, true, circleSize, occupied);
+export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0) {
+	const flags = getBlockedInLine(tileProps, from, to, true, circleSize);
 	return isLineWalkable(flags, actorsAreBlocking);
 }
 
-/** BlockSearchMapFor / ClearSearchMapFor (PathFinder.cpp:640–680). */
-export function blockSearchMapFor(tileProps, actor) {
-	tileProps.paintSearchMap(actor.SMPos, actor.isPC() ? PC : NPC, actor.circleSize);
-}
-
-export function clearSearchMapFor(tileProps, actors, actor, game) {
-	const flags = GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED;
-	const radiusFeet = 3 * 3; // MAX_CIRCLE_SIZE (Interface.h:194) × 3.
-	const nearby = actors.filter(
-		(other) => withinRange(other, actor.Pos, radiusFeet) && other.validTarget(flags, null, game),
-	);
-	tileProps.paintSearchMap(actor.SMPos, UNMARKED, actor.circleSize);
-	for (const other of nearby) {
-		if (other !== actor && other.blocksSearchMap()) blockSearchMapFor(tileProps, other);
+/** ActorSearchMapData (PathFinder.h:40–51) — verified, unit-tested. */
+export class ActorSearchMapData {
+	constructor() {
+		this.identity = null;
+		this.pos = new Point();
+		this.smPos = new SearchmapPoint();
+		this.circleSize = 0;
+		this.isPC = false;
+		this.blocksSearchMap = false;
 	}
 }
 
-/** AdjustPositionX / AdjustPositionY (PathFinder.cpp:869–936). */
-function scanEdges(tileProps, goal, radius, size, alongX) {
+/** BlockSearchMapFor (PathFinder.cpp:640–644) — verified, unit-tested. */
+export function blockSearchMapFor(tileProps, actor) {
+	tileProps.paintSearchMap(actor.SMPos, actor.circleSize, actor.isPC() ? PC : NPC);
+}
+
+/** ClearSearchMapFor overloads (PathFinder.cpp:647–700) — verified, unit-tested. */
+export function clearSearchMapFor(
+	tileProps,
+	actors,
+	actorOrIdentity,
+	gameOrActorPos,
+	actorSMPos,
+	actorCircleSize,
+) {
+	if (actorSMPos === undefined) {
+		const actor = actorOrIdentity;
+		const game = gameOrActorPos;
+		const flags = GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED;
+		const radiusFeet = MAX_CIRCLESIZE * 3; // Interface.h:194 × 3.
+		const nearby = actors.filter(
+			(other) => withinRange(other, actor.Pos, radiusFeet) && other.validTarget(flags, null, game),
+		);
+		tileProps.paintSearchMap(actor.SMPos, actor.circleSize, UNMARKED);
+		for (const other of nearby) {
+			if (other !== actor && other.blocksSearchMap()) blockSearchMapFor(tileProps, other);
+		}
+		return;
+	}
+
+	const actorPos = gameOrActorPos;
+	const radius = MAX_CIRCLESIZE * 3 * SEARCHMAP_TILE_WIDTH;
+	const radiusSquared = radius * radius;
+	tileProps.paintSearchMap(actorSMPos, actorCircleSize, UNMARKED);
+	for (const other of actors) {
+		if (
+			!other.blocksSearchMap ||
+			other.identity === actorOrIdentity ||
+			squaredDistance(other.pos, actorPos) > radiusSquared
+		) {
+			continue;
+		}
+		tileProps.paintSearchMap(other.smPos, other.circleSize, other.isPC ? PC : NPC);
+	}
+}
+
+/** AdjustPositionX (PathFinder.cpp:869–905) — verified, unit-tested. */
+export function adjustPositionX(tileProps, goal, radius, size = -1) {
 	const { w, h } = tileProps.size;
-	const start = alongX ? goal.x : goal.y;
-	const spread = alongX ? radius.w : radius.h;
-	const across = alongX ? goal.y : goal.x;
-	const depth = alongX ? radius.h : radius.w;
-	const limit = alongX ? h : w;
-	const low = across - depth;
-	const high = across + depth;
-	const edges = [low, high];
+	const minx = goal.x > radius.w ? goal.x - radius.w : 0;
+	const maxx = Math.min(goal.x + radius.w + 1, w);
 	const point = new SearchmapPoint();
-	for (
-		let offset = Math.max(0, start - spread);
-		offset < Math.min(alongX ? w : h, start + spread + 1);
-		offset++
-	) {
-		for (const edge of edges) {
-			if (edge < 0 || edge >= limit) continue;
-			point.x = alongX ? offset : edge;
-			point.y = alongX ? edge : offset;
-			if (getBlockedTile(tileProps, point, size) & PASSABLE) {
-				goal.x = point.x;
-				goal.y = point.y;
-				return true;
-			}
+	for (let scanx = minx; scanx < maxx; scanx++) {
+		point.x = scanx;
+		point.y = goal.y - radius.h;
+		if (point.y >= 0 && point.y < h && getBlockedTile(tileProps, point, size) & PASSABLE) {
+			goal.x = point.x;
+			goal.y = point.y;
+			return true;
+		}
+		point.y = goal.y + radius.h;
+		if (point.y >= 0 && point.y < h && getBlockedTile(tileProps, point, size) & PASSABLE) {
+			goal.x = point.x;
+			goal.y = point.y;
+			return true;
+		}
+	}
+	return false;
+}
+
+/** AdjustPositionY (PathFinder.cpp:907–936) — verified, unit-tested. */
+export function adjustPositionY(tileProps, goal, radius, size = -1) {
+	const { w, h } = tileProps.size;
+	const miny = goal.y > radius.h ? goal.y - radius.h : 0;
+	const maxy = Math.min(goal.y + radius.h + 1, h);
+	const point = new SearchmapPoint();
+	for (let scany = miny; scany < maxy; scany++) {
+		point.y = scany;
+		point.x = goal.x - radius.w;
+		if (point.x >= 0 && point.x < w && getBlockedTile(tileProps, point, size) & PASSABLE) {
+			goal.x = point.x;
+			goal.y = point.y;
+			return true;
+		}
+		point.x = goal.x + radius.w;
+		if (point.x >= 0 && point.x < w && getBlockedTile(tileProps, point, size) & PASSABLE) {
+			goal.x = point.x;
+			goal.y = point.y;
+			return true;
 		}
 	}
 	return false;
@@ -654,8 +782,10 @@ export function adjustPosition(
 	while (radius.w < w || radius.h < h) {
 		const alongX = flip();
 		if (
-			scanEdges(tileProps, goal, radius, size, alongX) ||
-			scanEdges(tileProps, goal, radius, size, !alongX)
+			(alongX && adjustPositionX(tileProps, goal, radius, size)) ||
+			(!alongX && adjustPositionY(tileProps, goal, radius, size)) ||
+			(alongX && adjustPositionY(tileProps, goal, radius, size)) ||
+			(!alongX && adjustPositionX(tileProps, goal, radius, size))
 		)
 			return;
 		if (radius.w < w) radius.w++;

@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createLogger, mainLogger, routeGemRBLog } from "../src/core/Logging/MainLogger.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { SaveGameIterator } from "../src/core/SaveGameIterator.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
@@ -56,7 +57,7 @@ test("SaveGameIterator lists native slots, reads game time and loads previews on
 	const tokens = new Map();
 	const services = {
 		prefix: "baldur",
-		worldMapName: ["worldmap"],
+		worldMapName: ["worldmap", "world25"],
 		enhancedEdition: false,
 		time: { hour_sec: 300 },
 		tokens,
@@ -84,13 +85,21 @@ test("SaveGameIterator lists native slots, reads game time and loads previews on
 	gam.set(new TextEncoder().encode("GAMEV2.0"));
 	new DataView(gam.buffer).setUint32(8, 25 * 300, true);
 	const image = bmp();
+	const previewDate = new Date(2025, 0, 1, 12, 34, 56);
+	const portraitDate = new Date(2024, 5, 15, 9, 8, 7);
 	filesystem
-		.addFile("save/000000007 - Elsewhere/BALDUR.BMP", image)
-		.addFile("save/000000002 - First/BALDUR.BMP", image)
-		.addFile("save/000000002 - First/WORLDMAP.WMP", "")
-		.addFile("save/000000002 - First/BALDUR.GAM", gam)
-		.addFile("save/000000002 - First/PORTRT0.BMP", image)
+		.addFile("save/000000007 - Elsewhere/BALDUR.BMP", image, previewDate)
+		.addFile("save/000000002 - First/BALDUR.BMP", image, previewDate)
+		.addFile("save/000000002 - First/WORLDMAP.WMP", "", previewDate)
+		.addFile("save/000000002 - First/WORLD25.WMP", "", previewDate)
+		.addFile("save/000000002 - First/BALDUR.GAM", gam, portraitDate)
+		.addFile("save/000000002 - First/PORTRT0.BMP", image, portraitDate)
+		.addFile("save/000000002 - First/portrt1.bmp", image, portraitDate)
+		.addFile("save/000000003 - Second/BALDUR.BMP", image, previewDate)
+		.addFile("save/000000003 - Second/WORLDMAP.WMP", "", previewDate)
 		.addFile("save/000000001 - Missing preview/WORLDMAP.WMP", "")
+		.addFile("save/.000000009-Hidden/BALDUR.BMP", image)
+		.addFile("save/000000010MissingDash/BALDUR.BMP", image)
 		.addFile("save/not a native slot/baldur.bmp", image)
 		.addFile("save/not a native slot/worldmap.wmp", "");
 
@@ -102,11 +111,13 @@ test("SaveGameIterator lists native slots, reads game time and loads previews on
 	const [slot] = classic;
 	assert.equal(slot.getName(), "First");
 	assert.equal(slot.getPath(), "save/000000002 - First");
-	assert.equal(slot.getPortraitCount(), 1);
+	assert.equal(slot.getDate(), "Wed 01 Jan 12:34:56 2025", "preview BMP time, not portrait time");
+	assert.equal(slot.getPortraitCount(), 2, "PORTRT prefix matching is case-insensitive");
 	assert.equal(slot.getGameDate(), "1 day and 1 hour");
 	assert.equal(slot.getPreview().Frame.w, 4);
 	assert.equal(slot.getPortrait(0).Frame.h, 2);
-	assert.equal(slot.getPortrait(1), null);
+	assert.equal(slot.getPortrait(1).Frame.h, 2);
+	assert.equal(slot.getPortrait(2), null);
 	const preview = new Button(new Region(4, 6, 3, 5));
 	preview.setPicture(slot.getPreview());
 	assert.equal(preview.picture.Frame.w, 2);
@@ -118,11 +129,95 @@ test("SaveGameIterator lists native slots, reads game time and loads previews on
 	preview.setPicture(null);
 	assert.equal(preview.flags & ButtonFlags.PICTURE, 0);
 
+	const rescanned = iterator.getSaveGames();
+	assert.notEqual(rescanned[0], slot, "every listing rebuilds the slot objects");
+	const exact = iterator.getSaveGame("First");
+	assert.notEqual(exact, rescanned[0], "exact-name lookup also rescans");
+	assert.equal(exact.getPath(), slot.getPath());
+	assert.equal(iterator.getSaveGame("first"), null, "displayed-name lookup is case-sensitive");
+	const modificationTimeSync = filesystem.modificationTimeSync;
+	filesystem.modificationTimeSync = () => null;
+	assert.equal(iterator.getSaveGame("First").getDate(), "n/a");
+	filesystem.modificationTimeSync = modificationTimeSync;
+
+	filesystem.addFile("save/000000003 - Second/WORLD25.WMP", "", previewDate);
+	assert.deepEqual(
+		iterator.getSaveGames().map((item) => item.getSaveID()),
+		[2, 3],
+		"classic slots require both configured world maps",
+	);
+	filesystem.unlinkSync("save/000000003 - Second/BALDUR.BMP");
+	assert.deepEqual(
+		iterator.getSaveGames().map((item) => item.getSaveID()),
+		[2],
+		"a later listing observes the removed preview",
+	);
+	filesystem.addFile("save/000000003 - Second/BALDUR.BMP", image, previewDate);
+
 	services.enhancedEdition = true;
 	assert.deepEqual(
 		iterator.getSaveGames().map((item) => item.getSaveID()),
-		[2, 7],
+		[2, 3, 7],
+		"EE accepts expansion-only slots without world maps",
 	);
+});
+
+test("SaveGameIterator treats an empty visible save directory as unopenable", (t) => {
+	const filesystem = new MemoryFilesystem();
+	setPlatformFilesystem(filesystem);
+	const events = [];
+	routeGemRBLog(
+		createLogger({ level: "debug", now: () => 0, sink: (event) => events.push(event) }),
+	);
+	t.after(() => {
+		routeGemRBLog(mainLogger);
+		setPlatformFilesystem(null);
+	});
+	filesystem.makeDirectorySync("save");
+	const iterator = new SaveGameIterator({ enhancedEdition: true, tokens: new Map() });
+	assert.deepEqual(iterator.getSaveGames(), []);
+	assert.equal(
+		events.filter((event) => event.text.includes("Unable to open save game directory 'save'"))
+			.length,
+		1,
+		"DirectoryIterator has no visible entry, matching C++ operator bool",
+	);
+	events.length = 0;
+	filesystem.addFile("save/.hidden/file", new Uint8Array(1));
+	assert.deepEqual(iterator.getSaveGames(), []);
+	assert.equal(
+		events.filter((event) => event.text.includes("Unable to open save game directory 'save'"))
+			.length,
+		1,
+		"hidden entries do not make the iterator valid",
+	);
+});
+
+test("SaveGameIterator parses slot folders with the upstream sscanf scanset", (t) => {
+	const filesystem = new MemoryFilesystem();
+	setPlatformFilesystem(filesystem);
+	t.after(() => setPlatformFilesystem(null));
+	const longName = "x".repeat(300);
+	const unicodeName = "é".repeat(200);
+	filesystem
+		.addFile("save/000000004 - Kept\\ignored/BALDUR.BMP", new Uint8Array(1))
+		.addFile(`save/000000005 - ${longName}/BALDUR.BMP`, new Uint8Array(1))
+		.addFile(`save/000000006 - ${unicodeName}/BALDUR.BMP`, new Uint8Array(1))
+		.addFile("save/\u00a0000000007 - Unicode whitespace/BALDUR.BMP", new Uint8Array(1));
+	const iterator = new SaveGameIterator({
+		prefix: "baldur",
+		enhancedEdition: true,
+		tokens: new Map(),
+	});
+	assert.deepEqual(
+		iterator.getSaveGames().map((slot) => [slot.getSaveID(), slot.getName()]),
+		[
+			[4, "Kept"],
+			[5, longName.slice(0, 254)],
+			[6, "é".repeat(127)],
+		],
+	);
+	assert.equal(iterator.getSaveGame("Kept").getSlotName(), "000000004 - Kept\\ignored");
 });
 
 function add(window, id, control) {
@@ -174,7 +269,7 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	// ScrollBar is not per-pixel scrollable, so each wheel notch is one row (ScrollBar.cpp:211–221).
 	const wheel = () =>
 		root.dispatchEvent({
-			type: EventType.MouseWheel,
+			type: EventType.MouseScroll,
 			pos: new Point(70, 4),
 			delta: new Point(0, 1),
 		});
@@ -201,4 +296,99 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	assert.equal(root.getControl(0x10000008).text, "");
 	assert.equal(row.isDisabled(), true);
 	assert.equal(row.performAction(ControlAction.Click), false);
+});
+
+test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		CHUImporter,
+		extToType,
+		getScriptingView,
+		openLoadWindow,
+		SV_HEIGHT,
+		SV_WIDTH,
+		viewAddAlias,
+		WindowFlags,
+		WindowPosition,
+		createWindowFromChu,
+		BitOp,
+		ButtonState,
+	} = await import("@grb/engine");
+	const { bootEngine } = await import("../src/boot.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	let loaded = null;
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => (name === "GAMEWIN" ? manager.gameWin : null),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUILOAD", pos),
+		getSaveGames: () => eng.getSaveGames(),
+		loadGame: (slot) => {
+			loaded = slot;
+		},
+	};
+
+	// Clear a stale GUILOAD alias left by earlier tests (Window.cpp:38–39).
+	getScriptingView("GUILOAD", 0)?.close();
+
+	const window = openLoadWindow(svc);
+	assert.equal(window?.windowId, 0, "authored GUILOAD screen");
+	assert.equal(window.getControl(34)?.text, eng.getString(13727), "cancel label");
+	assert.equal(window.getControl(26)?.text, eng.getString(15590), "load label");
+	// With no slots the load row stays disabled and clicking it opens no dialog.
+	assert.equal(window.getControl(26)?.state, ButtonState.DISABLED);
+	window.getControl(26).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(loaded, null);
+
+	// Cancel closes the screen (GUILOAD.py:26–29).
+	window.getControl(34).performAction(ControlAction.Click);
+	assert.equal(getScriptingView("GUILOAD", 0), null);
 });

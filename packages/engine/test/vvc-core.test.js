@@ -6,7 +6,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createVisualEffectCore } from "../src/core/GameScript/ActionLinks.js";
+import {
+	createVisualEffectCore,
+	createVisualEffectCorePoint,
+} from "../src/core/GameScript/GSUtils.js";
 
 function mk() {
 	const calls = { playOnce: 0, setDefaultDuration: null, added: [] };
@@ -49,8 +52,7 @@ test("CreateVisualEffectCore: missing vvc noop", () => {
 	assert.equal(t.calls.added.length, 0);
 });
 
-test("CreateVisualEffectCore point overload: VEF on the area, else a VVC at the point (GSUtils.cpp:960–979)", async () => {
-	const { createVisualEffectCorePoint } = await import("../src/core/GameScript/ActionLinks.js");
+test("CreateVisualEffectCore point overload: VEF on the area, else a VVC at the point (GSUtils.cpp:960–979)", () => {
 	const t = mk();
 	const area = [];
 	const sender = { getCurrentArea: () => ({ addVVCell: (v) => area.push(v) }) };

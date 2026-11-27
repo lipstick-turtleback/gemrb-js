@@ -3,6 +3,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_LEFT,
@@ -20,8 +21,10 @@ import {
 	getSlotType,
 	isDraggingItem,
 	setSprites,
+	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getActorClassTitle } from "./GUICommon.js";
+import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	bindItemSlotActions,
 	createButtonLabel,
@@ -38,6 +41,8 @@ const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 
 /** InitInventoryWindow (GUIINV.py:23–103). */
 export function initInventoryWindow(window, svc) {
+	// GUIINV.py:27 — the inventory window's scripting alias.
+	viewAddAlias(window, "WIN_INV", 0, true);
 	// info label, game paused, etc: the EEs use a text area instead of a label
 	window.msgSys = window.getControl(svc.isEE ? 64 : 0x1000003f) ?? null;
 	window.msgSys?.setText?.("");
@@ -79,8 +84,8 @@ export function initInventoryWindow(window, svc) {
 			IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM | IE_FONT_SINGLE_LINE,
 		);
 	}
-	window.getControl(0x10000039)?.setTooltip(17184); // hp current
-	window.getControl(0x1000003a)?.setTooltip(17378); // hp max
+	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
+	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
 	const slotCount = getSlotType(svc.gs, -1).Count;
 	for (let slot = 0; slot < slotCount; slot++) {
 		const slotType = getSlotType(svc.gs, slot + 1);
@@ -105,7 +110,7 @@ export function updateInventoryWindow(window, svc) {
 	}
 	let count = 0;
 	if (!(pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
-		const container = getContainer(pc);
+		const container = getContainer(svc.gs, pc, 1); // GUIINV.py:112 autoselect
 		count = Math.max(0, (container?.ItemCount ?? 0) - 4);
 	}
 	const scrollBar = window.getControl(66);
@@ -121,6 +126,35 @@ export function updateInventoryWindow(window, svc) {
 /** Close handler: InventoryClosed (InventoryCommon.py:32–43). */
 export function closeInventoryWindow(svc) {
 	inventoryClosed(svc);
+}
+
+/** ToggleInventoryWindow (bg2/GUIINV.py:124) — top window 2, pausing. The
+ * pressed button arrives through the keymap's RunFunction seam (GUIScript.cpp
+ * passes it); GUIINV.py declares none, but CreateTopWinLoader's closure takes it
+ * for OPTBTN. */
+export function toggleInventoryWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIINV",
+		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
+		(window) => initInventoryWindow(window, svc),
+		(window) => updateInventoryWindow(window, svc),
+		true,
+	)(button);
+}
+
+/** OpenInventoryWindow (bg2/GUIINV.py:125) — open once, pausing. */
+export function openInventoryWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIINV",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(window) => initInventoryWindow(window, svc),
+		(window) => updateInventoryWindow(window, svc),
+		true,
+	)(button);
 }
 
 /** RefreshInventoryWindow (GUIINV.py:132–226): labels and the ground pile, keeping TopIndex. */

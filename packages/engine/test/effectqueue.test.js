@@ -38,8 +38,9 @@ test("timing classification tables (EffectQueue.cpp:267–305)", () => {
 	assert.equal(delayType(FX_DURATION.DELAY_LIMITED), TimingType.Delayed);
 	assert.equal(delayType(FX_DURATION.INSTANT_LIMITED_TICKS), TimingType.Duration);
 	assert.equal(delayType(99), TimingType.Invalid);
-	// ABSOLUTE bit masked (ieByte truncation)
-	assert.equal(delayType(FX_DURATION.ABSOLUTE | FX_DURATION.INSTANT_LIMITED), TimingType.Duration);
+	// FX_DURATION_ABSOLUTE (0x1000) is a timing-mode sentinel outside the table:
+	// DelayType only special-cases it via equality checks, never through the table.
+	assert.equal(delayType(FX_DURATION.ABSOLUTE | FX_DURATION.INSTANT_LIMITED), TimingType.Invalid);
 	assert.ok(isLive(FX_DURATION.INSTANT_LIMITED));
 	assert.ok(!isLive(FX_DURATION.DELAY_LIMITED));
 	assert.ok(!isLive(FX_DURATION.JUST_EXPIRED));

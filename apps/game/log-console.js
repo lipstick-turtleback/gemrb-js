@@ -16,6 +16,7 @@ import {
 } from "@grb/engine";
 
 export const LOG_STORAGE_KEY = "grb.log.v1";
+const GUI_GEOMETRY = DebugMode.VIEWS | DebugMode.WINDOWS | DebugMode.TEXT;
 
 /** Levels a category can be set to, chattiest last ("inherit" follows the global level). */
 export const LEVEL_CHOICES = [
@@ -47,9 +48,13 @@ function readStored(storage) {
 /**
  * Build the console control for `logger` (a createLogger instance).
  * @param {ReturnType<typeof import("@grb/engine").createLogger>} logger
- * @param {{ storage?: Storage|null, urlLevel?: string|null, out?: Console }} [opts]
+ * @param {{ storage?: Storage|null, urlLevel?: string|null, urlGeometry?: string|null,
+ *   onGeometryChange?: () => void, out?: Console }} [opts]
  */
-export function createLogControl(logger, { storage = null, urlLevel = null, out = console } = {}) {
+export function createLogControl(
+	logger,
+	{ storage = null, urlLevel = null, urlGeometry = null, onGeometryChange, out = console } = {},
+) {
 	const listeners = new Set();
 	const save = () => {
 		try {
@@ -62,6 +67,16 @@ export function createLogControl(logger, { storage = null, urlLevel = null, out 
 	logger.setConfig(readStored(storage) ?? DEFAULT_LOG_CONFIG);
 	// ?grbLog=<level> overrides the global level for this page load only (not saved).
 	if (urlLevel) logger.setLevel(urlLevel);
+	const setGeometryBits = (bits, on) => {
+		const previous = getDebugModes() & GUI_GEOMETRY;
+		setDebugMode(bits, on ? BitOp.OR : BitOp.NAND);
+		if (previous !== (getDebugModes() & GUI_GEOMETRY)) {
+			onGeometryChange?.();
+			for (const fn of listeners) fn();
+		}
+	};
+	if (urlGeometry === "1" || urlGeometry === "0")
+		setGeometryBits(GUI_GEOMETRY, urlGeometry === "1");
 
 	const control = {
 		/** The fixed categories and what each covers. */
@@ -124,6 +139,11 @@ export function createLogControl(logger, { storage = null, urlLevel = null, out 
 		config: () => logger.getConfig(),
 		/** The last emitted events, e.g. recent({ category: "combat", limit: 20 }). */
 		recent: (opts) => logger.recent(opts),
+		/** Toggle the layout overlays for this page. */
+		geometry(on) {
+			if (on !== undefined) setGeometryBits(GUI_GEOMETRY, on);
+			return Boolean(getDebugModes() & GUI_GEOMETRY);
+		},
 		/**
 		 * Raw GemRB DebugMode bits (Debug.h:14): debugMode() lists them, debugMode("TRIGGERS", true)
 		 * flips one. The category filter re-syncs ACTIONS/TRIGGERS/CUTSCENE/VARIABLES/… on change.
@@ -133,7 +153,7 @@ export function createLogControl(logger, { storage = null, urlLevel = null, out 
 				const bit = DebugMode[String(name).toUpperCase()];
 				if (!bit)
 					throw new Error(`unknown DebugMode "${name}" (${Object.keys(DebugMode).join(", ")})`);
-				setDebugMode(bit, on === false ? BitOp.NAND : BitOp.OR);
+				setGeometryBits(bit, on !== false);
 			}
 			const bits = getDebugModes();
 			return Object.fromEntries(
@@ -162,11 +182,33 @@ export function createLogControl(logger, { storage = null, urlLevel = null, out 
 					"  __grbLog.all() / reset()           inherit everything / factory defaults",
 					'  __grbLog.recent({ category: "dialog", limit: 20 })',
 					'  __grbLog.debugMode("TRIGGERS", true)  raw GemRB DebugMode bits',
+					"  __grbLog.geometry(true)            GUI debug geometry (also ?debugGeometry=1)",
 				].join("\n"),
 			);
 		},
 	};
 	return control;
+}
+
+export function mountDebugGeometry(checkbox, control) {
+	if (!checkbox) return;
+	const sync = () => {
+		checkbox.checked = control.geometry();
+	};
+	control.onChange(sync);
+	checkbox.addEventListener("change", () => control.geometry(checkbox.checked));
+	sync();
+}
+
+/** Geometry spans can cover translucent controls, so erase the old pixels
+ * before invalidating the windows and letting their normal draw path repaint. */
+export function redrawDebugGeometry(manager) {
+	if (!manager) return;
+	for (const win of manager.windows) {
+		win.backBuffer?.clear();
+		win.scaleBuffer?.clear();
+	}
+	manager.markAllDirty();
 }
 
 /** Render the filter as a small form (one <select> per category) inside `root`. */

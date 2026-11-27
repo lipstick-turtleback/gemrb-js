@@ -1,11 +1,10 @@
 # Thieving law (lockpicking, bashing, traps, pickpocket)
 
-**Status: ported** — `packages/sim/src/thieving.js`, tests
-`packages/sim/test/thieving.test.js` + `thieving-real-disc.test.js`.
-All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`);
-"BG2 branch" means the `game->GetGameType()` non-IWD path (the 3ED and IWD2
-branches are out of scope — deviation). Host: `apps/web/main.js`
-`executeAction` dispatch + tables loaded at area boot.
+The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js`
+and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
+`core/Scriptable/Highlightable.js` and its subclasses. The BG2 and BG2:EE
+branches are the current gameplay targets. Source citations refer to the local
+GemRB oracle under `_blobs_/gemrb-master/gemrb/`.
 
 ## Feedback gate (everything below inherits it)
 
@@ -20,20 +19,36 @@ FT_SELECTION=16 FT_MISC=32 FT_CASTING=64 FT_ANY=0xffff`. Mirrored as
 `Game.feedbackLevel` + `Game.hasFeedback()`; **documented deviation**: the
 web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
-## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–213`)
+## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–210`)
+
+Select a single thief or bard and press Thieving on their action bar.
+The browser tooltip shows the F-key for that slot and the button stays
+selected until Pick mode ends. The button arms Pick mode with the authored
+self, enemy, dead and hidden filters
+(`ActionsWindow.py:1245–1250`). The hovered target chooses the operation.
+A locked door or chest shows a lock cursor in Pick mode, a discovered trap
+takes precedence, and an eligible creature shows the pickpocket cursor
+(`GameControl.cpp:1479–1484`, `Door.cpp:327–341`, `Container.cpp:64–78`).
+Left-clicking queues `PickLock`, `RemoveTraps`, or `PickPockets`
+(`GameControl.cpp:1819–1850`). Search reveals traps before disarming them.
+Escape or a stationary right-click cancels the mode. The port applies the
+existing hover self-filter to Pick clicks as well, so clicking the selected
+thief keeps the mode available (`GameControl.cpp:1334–1336,2352–2358,2580–2586`).
 
 - `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
   (or the container's `openFailureText` custom string) `FT_ANY`.
 - BG2: `stat = GetStat(IE_LOCKPICKING)`.
 - Fail iff `stat < difficulty` (success on equal): `LockpickFailed`
-  (`XPCHANGE`, `FT_ANY`), sound `DS_PICKFAIL`,
-  `TRIGGER_PICK_LOCKFAILED (0x60)`.
-- Success: `LockpickDone` (`XPCHANGE`, `FT_ANY`), sound `DS_PICKLOCK`,
-  `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`, XP
-  `GetXPBonus(SX_PICKLOCK, level)` → `ShareXP(xp, party, SX_DIVIDE)`,
-  `SetContainerLocked(false)` (`Container.cpp:83–88`, clears `CONT_LOCKED`).
+  (`XPCHANGE`, `FT_ANY`), then `TRIGGER_PICK_LOCKFAILED (0x60)`, then sound
+  `DS_PICKFAIL` (`Highlightable.cpp:193–198`).
+- Success, in upstream order: `ResetTargetMode()`, `LockpickDone` (default
+  LIGHTGREY, `FT_ANY`), sound `DS_PICKLOCK`, `TRIGGER_UNLOCKED (0x57)`,
+  `ImmediateEvent()`, then XP `GetXPBonus(XP_LOCKPICK, level)` →
+  `ShareXP(xp, party, SX_DIVIDE)` (`Highlightable.cpp:200–209`).
+  `Container::TryPickLock` finally clears `CONT_LOCKED`
+  (`Container.cpp:133–138`).
 
-## Bashing — `Container::TryBashLock` (`Container.cpp:140–145`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–167`)
+## Bashing — `Container::TryBashLock` (`Container.cpp:140–146`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–169`)
 
 - `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
   `strmod[col*19 + clamp(str,0,max)]` + (`str == 18 ? strmodex[col*101 + clamp(ex,0,100)] : 0`);
@@ -46,25 +61,29 @@ web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 - `roll = LuckyRoll(1, 10, bonus, 0)`; fail iff `roll < lockDifficulty ||
 lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
   18/00 max roll = 20+25+10 = 55 → difficulty 56+ is bash-proof for humans.
-- Success: `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`,
-  `ContBashDone` (`XPCHANGE`); `SetContainerLocked(false)` via caller.
+- Success: `TRIGGER_UNLOCKED (0x57)`, `ImmediateEvent()`, then
+  `ResetTargetMode()` (`Highlightable.cpp:165–167`). The container caller then
+  displays `ContBashDone` (default LIGHTGREY) and clears `CONT_LOCKED`
+  (`Container.cpp:142–145`).
 - `Actor::LuckyRoll` (`Actor.cpp:10866–10917`, `Actor.h:45–47`
   `LR_CRITICAL=1 LR_DAMAGELUCK=2 LR_NEGATIVE=4`): dice clamped to ≥1,
   `dice<1||size<1 → max(1, add+luck)`; counts all-misses→1, all-hits→
   `size*dice`, `LR_CRITICAL && result+add >= size*dice → size*dice-1`;
   luck added per-die only with `LR_DAMAGELUCK`, else as `add`.
 
-## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–239`)
+## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–238`)
 
 - Bail unless `CanDetectTrap() && !TrapDetected && Scripts[0]`.
   `CanDetectTrap` is **virtual** (base `Highlightable.h:21`: `return true`) —
   the overrides carry the law; see the section below.
-- `skill = GetStat(IE_TRAPS)`; `skill >= 100 && skill != 256 → 100`
-  (256 = no-skill sentinel). `skill < 1` bail.
-- `half = skill/2; check = half + Roll(1, half, 0)`; success iff **strict**
-  `check > TrapDetectionDifficulty` → `SetTrapDetected(1)`
-  (`Highlightable.cpp:259–266`), `TRIGGER_TRAP_DETECTED (0x54)`, sound
-  `DS_FOUNDSECRET`, autopause, `TrapFound` (`WHITE`, `FT_ANY`).
+- The caller supplies the modified trap-detection skill;
+  `skill >= 100 && skill != 256 → 100` (256 = no-skill sentinel). There is no
+  additional low-skill bail in `DetectTrap`.
+- BG2: `half = skill/2; check = half + Roll(1, half, 0)`; success iff **strict**
+  `check > TrapDetectionDifficulty`. `SetTrapDetected(1)` plays
+  `DS_FOUNDSECRET` and autopauses first (`Highlightable.cpp:259–267`), then
+  `TRIGGER_TRAP_DETECTED (0x54)` is queued, then `TrapFound` is displayed
+  (`WHITE`, `FT_ANY`; :233–237).
 
 ## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`thieving.js`, `doors.js`)
 
@@ -129,25 +148,57 @@ the modal subsystem is backlog (doors.md §10). The gameplay loop upstream
 is therefore: FindTraps = "enter search mode" cursor state; the sim model
 holds no per-tick detector behind it.
 
-## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–316`)
+## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–317`)
 
 - Bail (silent) unless `Trapped && TrapDetected`.
 - BG2: `roll = Roll(1, skill/2, 0); skill /= 2;` success iff **strict**
   `skill + roll > TrapRemovalDifficulty`.
 - Success: `TRIGGER_TRAP_DISARMED (0x56)`, `Trapped = 0`, `DisarmDone`
-  (`XPCHANGE`), XP `SX_DISARM` shared, `ResetTargetMode()`, sound
+  (default LIGHTGREY), XP `XP_DISARM` shared, `ResetTargetMode()`, sound
   `DS_DISARMED`.
-- **Fail: `TRIGGER_DISARM_FAILED (0x5f)`, `DisarmFail` (`XPCHANGE`) and the
-  triggers of `TriggerTrap(skill, actorID)` are appended (`:318`) — failing
-  a disarm springs the trap on you.**
+- **Fail: `TRIGGER_DISARM_FAILED (0x5f)`, `DisarmFail` (default LIGHTGREY) and
+  the triggers of `TriggerTrap(skill, actorID)` are appended — failing a
+  disarm springs the trap on you.**
+- 3ED: `skill = GetSkill(IE_TRAPS)`, `roll = Roll(1,20,0)`, INT bonus is added,
+  and `trapDC = TrapRemovalDiff/7 + 10`; a zero trained skill forces DC 100.
+  The `ROLL6` message is emitted **inside each outcome branch**, after its
+  trigger (and after `Trapped=0` on success), before `DisarmDone`/`DisarmFail`
+  (`Highlightable.cpp:292–315`).
 
 ## Triggering — `Highlightable::TriggerTrap` (`Highlightable.cpp:53–79`)
 
 - Requires `Trapped` and either script slot zero or a validated enter WAV.
-- `TrapResets()` (`flags & CONT_RESETS`, `Container.h:44`) →
+- `TrapResets()` (`flags & CONT_RESET`, `Container.h:44`) →
   `TRIGGER_RESET (0x55)`. Otherwise clear `Trapped`, except for the
   classic `muck` lava trap. Third-edition rules clear it for `muck` too.
 - Always: `TRIGGER_ENTERED (0x4c)` + `TRIGGER_TRAP_TRIGGERED (0x87)`.
+
+## 3ED branches and engine verification corrections (2026-11-26)
+
+- **Bashing:** the C++ local `roll` is `unsigned int`
+  (`Highlightable.cpp:138`). Both assignments (:143, :149) therefore convert to
+  uint32; the JS port uses `>>> 0` rather than preserving a negative signed
+  total. Under 3ED, `roll = Roll(1,20,0) + STR ability bonus`,
+  `adjLockDiff = lockDifficulty/6 + 9`, and `ROLL1` reports the unsigned roll.
+  A negative pre-conversion total wraps to a large positive value and succeeds
+  against an ordinary positive DC; difficulty 100 still always fails.
+- **Lockpicking:** 3ED uses `GetSkill(IE_LOCKPICKING)` as the trained-skill gate,
+  scales the legacy stat by 7, subtracts the DEX bonus for `ROLL11`, and forces
+  failure when the trained skill is zero (`Highlightable.cpp:182–192`).
+- **Detection:** 3ED reports `ROLL13` with the INT bonus, divides the displayed
+  trap difficulty by 5, but compares `skill * 7` against the full
+  `TrapDetectionDiff` (`Highlightable.cpp:225–233`).
+- **Feedback identity:** `DisplayMsgAtLocation` takes positional `HCStrings`
+  indices, not symbolic names: `LockpickDone=71`, `LockpickFailed=72`,
+  `DisarmDone=86`, `DisarmFail=87`, `TrapFound=189`
+  (`includes/strrefs.h`; `DisplayMessage.cpp:112–118`). The live port had passed
+  names for five Highlightable messages, which resolved to nothing through the
+  canonical `DisplayMessage`; those calls now pass the numeric constants.
+- **Ordering:** detection runs sound/autopause inside `SetTrapDetected` before
+  the detected trigger; pick success resets target mode before its message;
+  disarm queues its outcome trigger before branch-local 3ED roll feedback.
+  These orders are pinned with the real `DisplayMessage` resolver in
+  `batch63-highlightable.test.js`.
 
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
@@ -178,22 +229,26 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
 ## Opening — `UseContainer` tail (`GameScript/Actions.cpp:5820–5862`)
 
 - Reach precondition (`PersonalDistance`, `GSUtils.cpp:65` / caller
-  `MoveNearerTo`), then `Container::TryUnlock(actor, false)`
-  (`Container.cpp:168–172`): **not locked → true**; locked →
-  `Highlightable::TryUnlock` (`Highlightable.cpp:81–110`).
-- `Highlightable::TryUnlock`: empty `KeyResRef` → false; BG2 loop over
-  party members' inventories (`HasItemCore`); **BG2 calls it with
-  `removeKey = false` → the key is never consumed**, and no path clears
-  `CONT_LOCKED` — a key-unlocked container stays locked to bashes/picks
-  (law, not bug). No holder → `false` → caller shows `ContLocked`
-  (`FT_MISC`) and aborts. Containers and doors share the live-inventory
-  lookup, including case-insensitive resrefs and the party-member rule.
+  `MoveNearerTo`), then `Container::TryUnlock(actor)`
+  (`Container.cpp:168–173`): **not locked → true**; locked →
+  `Highlightable::TryUnlock(actor, false)` (`Highlightable.cpp:81–132`).
+- `Highlightable::TryUnlock`: empty `KeyResRef` → false; a party actor searches
+  every party member's inventory (`HasItemCore`), while a non-party actor checks
+  only their own. **Container calls it with `removeKey = false` → the key is
+  never consumed**, and no path clears `CONT_LOCKED` — a key-unlocked container
+  stays locked to bashes/picks (law, not bug). No holder → `false` → caller
+  shows `ContLocked` (`FT_MISC`) and aborts. Containers and doors share the
+  live-inventory lookup, including case-insensitive resrefs and the
+  party-member rule. The general `removeKey=true` path checks bags when the
+  direct inventory removal returns `-1` (`Highlightable.cpp:110–127`).
 - Unlocked: `Trapped ? TRIGGER_OPENED (0x52) : TRIGGER_HARMLESS_OPENED
 (0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
   `SetCurrentContainer` (trade window).
 
 ## Pickpocket — `Actions.cpp:4647–4790` (Pickpockets action)
 
+- The action approaches until the actor-to-actor personal distance is at most
+  10 (`Actions.cpp:4661–4671`). `Core.cpp:83–97` subtracts both feet circles.
 - `turnHostile = HasFeature(STEAL_IS_ATTACK)` — **true for BG2**
   (`globals.h:88`); `reportFailure = HasFeedback(FT_MISC)` (computed once).
 - `IE_EA > 200` aborts **before any roll**: `PickpocketEvil`
@@ -206,9 +261,11 @@ FindStealableItem(victim)`. `FindStealableItem`
   non-container slots / equipped+shield slots / items whose
   `(flags & 0x442) != IE_INV_ITEM_MOVABLE (0x400)`.
 - BG2 skill: `tgt = victim.GetStat(IE_PICKPOCKET)`; `tgt != 255` →
-  `skill = own - tgt + LuckyRoll(1, 100, 0, LR_CRITICAL)`, else `skill = 0`
-  (victim unarmed in stealing). Fail iff `skill < 50` — DC constant:
-  `SLTSTEAL.2DA` absent from the demo install.
+  `skill = own - tgt + LuckyRoll(1, 100, 0)`, else `skill = 0`
+  (victim unarmed in stealing). GemRB fails below DC 50 or uses an authored
+  slot DC from `SLTSTEAL.2DA` when available. Its source describes the
+  classic executable as comparing the skill difference against zero without
+  the additional roll (`Actions.cpp:4718–4730`).
 - Fail: `PickpocketFail` (gated `reportFailure`), BG2 →
   `victim->AttackedBy(ours)` (victim turns hostile, **no trigger**; EE-only
   `TRIGGER_PICKPOCKETFAILED 0x5d` not taken).
@@ -221,10 +278,76 @@ FindStealableItem(victim)`. `FindStealableItem`
   Else `victim.gold -= money`, stolen amount reported.
 - Then (only if gold rolled): `PickpocketDone` (gated `reportFailure`,
   live `FT_MISC`), verbal `PickedPocket` ungated `DS_CONSOLE`, XP
-  `GetXPBonus(SX_PICKPOCKET, level)` shared. **Demo: XPBONUS.2DA has no
-  PICKPOCKET row → 0 XP.** `MIC::Full && InParty` →
-  `PickpocketInventoryFull` (unreachable: our port has no PC inventory,
-  deviation).
+  `GetXPBonus(SX_PICKPOCKET, victim level)` shared. **Demo: XPBONUS.2DA has no
+  PICKPOCKET row → 0 XP.** When the thief's pack is full the item or gold
+  drops at the thief's feet and a party thief receives inventory-full feedback.
+
+## How the Pick-mode cursor reaches the pointer — the chain that arms the whole flow
+
+The law above is invisible unless this chain is intact, because the mode never sets a
+CSS/browser cursor — upstream draws the cursor sprite itself:
+
+1. `Interface::EnterGameWorld` attaches the GameControl **as a subview of the game
+   window**: `gamewin->AddSubviewInFrontOfView(gc)` then `SetDisabled(false)`,
+   `SetVisible(true)`, `Focus()` (`Interface.cpp:878–882`); it is detached and deleted on
+   world exit (`Interface.cpp:832`).
+2. `WindowManager::NextEventWindow` walks the window list and, when nothing else is under
+   the pointer, returns the game window ("we made it though with no takers… send it to the
+   game win", `WindowManager.cpp:394–397`); `DispatchEvent` then records it as the hovered
+   window (`:457–461`). Over the world `hoverWin` **is** the game window.
+3. `WindowManager::DrawCursor` tries, in order: `gameWin->View::Cursor()` — a _qualified_
+   call, deliberately bypassing `Window::Cursor()` so only the game window's own override
+   (drag art, `Interface.cpp:3138,3155`) trumps everything — then `hoverWin->Cursor()`,
+   then the `CursorMouseUp`/`CursorMouseDown` statics (`:503–517`).
+4. `Window::Cursor()` (`Window.cpp:234–245`) returns drag art, else its own
+   `View::Cursor()` (`View.h:253`, the `cursor` field — null on the game window), else
+   **`hoverView->Cursor()`** — and the hovered view is the GameControl subview from step 1.
+5. `GameControl::Cursor()` (`GameControl.cpp:1284–1295`) maps `lastCursor & ~IE_CURSOR_GRAY`
+   (plus 1 while a button is held) to `core->Cursors[idx]`. `lastCursor` is the value
+   `UpdateCursor` chose from the mode and the hovered target (`:1349–1487`; the Pick branch
+   at `:1479–1485`, with the door/container overrides from `Door::GetCursor`
+   (`Door.cpp:327–341`: trap → `IE_CURSOR_TRAP`, locked → `IE_CURSOR_LOCK`) and
+   `Container::GetCursor` (`Container.cpp:64–78`: trap → `IE_CURSOR_TRAP`, locked →
+   `IE_CURSOR_LOCK2`, pickable-but-nothing-to-take → `IE_CURSOR_STEALTH | IE_CURSOR_GRAY`).
+6. The grey half of that value is what paints the "not a legal target" look:
+   `Window::IsDisabledCursor()` (`Window.cpp:247–253`) ORs in
+   `GameControl::IsDisabledCursor()` (`GameControl.cpp:1492–1499`), and `DrawCursor`
+   responds with `BlitGameSprite(cur, pos, GREY | BLENDED, ColorGray)`.
+
+`SetTargetMode` installs the _same_ sprite on the portrait window too
+(`GameControl.cpp:2650–2658` → `GetTargetActionCursor` → `IE_CURSOR_PICK`), so the mode is
+legible while the pointer sits over the party sheet; the two paths are independent and both
+are required. The mode is also entered implicitly: clicking an actor while the pick cursor
+is already up switches to it (`:2276–2300`).
+
+**Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
+`Door#getCursor` (`Door.js:155`), `Container#getCursor` (`Container.js:101`),
+`getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
+dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
+path (r1058). **Two links are still missing on the host side**: `GameControl` is not a
+`View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
+`Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
+default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
+the mouse — the CHUI action bar is composited (`gui-window.js:596`, painted by
+`renderGuiWindow`) but the host routes no pointer events into the window manager, while the
+interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
+and spells only — no Thieving button. Wiring those two is the increment that makes thieving
+playable, and it belongs with moving the GUI onto the engine's own surface rather than
+patching the DOM.
+
+## Shop theft — `GUISTORE.py:537–632,1041–1051,1584–1641`
+
+Open a merchant that offers Steal and choose the Steal service in the
+bottom toolbar. The authored window shows stock on the left and the
+selected portrait's backpack on the right. Choose one item, then press
+Steal. Right-click a row for item information. An empty backpack slot is
+required, and stock cannot be selected without a positive base Pick Pockets
+score (`GUIScript.cpp:7248–7251,8972–9032`).
+
+The action rolls `1d100 + store StealFailure` against modified Pick Pockets.
+The skill must strictly beat the roll. Success moves one copy and marks it
+stolen. Failure applies `StealFailed` and closes the merchant
+(`GUIScript.cpp:11996–12031`).
 
 ## XP + tables
 

@@ -4,6 +4,10 @@
 
 ## Identity, race, class, and alignment
 
+In the BG2 and BG2:EE race window, Back is two control IDs past the last
+visible race button. The stock packs have seven race buttons at controls
+2–8 and Back at control 10 (`GUICG8.py:25–46`).
+
 **GemRB.** The BG2 character creation overview sequences gender and portrait,
 race, class and kit, alignment, abilities, skills, appearance, and name.
 Import and biography are separate options. The class screen filters options
@@ -18,7 +22,22 @@ reputation initialization. `GUIScripts/bg2/CharGenCommon.py:27–120`,
 `GUIScripts/bg2/GUICG3.py:23–39,71–79`, `GUIScripts/BGCommon.py:11–27`,
 `GUIScripts/bg2/CharGenEnd.py:18–48`.
 
-**grb-js.** The web host generates a default human-shaped protagonist
+The shared overview uses `GUICG:0`. Steps one through eight enable and
+focus the corresponding choice button, and step nine enables Accept and
+Biography. Step six opens `GUICG15` while retaining the overview underneath.
+Back closes the overview before scheduling the preceding step.
+`GUIScripts/bg2/CharGenCommon.py:27–120,236–276,307–345`.
+
+**grb-js.** `CharGenCommon.js` ports the whole overview hub
+(`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
+Biography handlers), and `CharGen.js`/`CharGen2–9.js` port the step entries.
+`CharGen.onLoad` creates the `charbase` actor through the ported
+`GemRB.CreatePlayer`. Authored classic and EE tests drive `GUICG:0` through
+every step. The host has no `SetNextScript` dispatcher for these scripts yet.
+The gender, class, alignment, abilities, name, appearance and import windows,
+and `CharGenEnd`, are still unported.
+
+Until that lands, the web host generates a default human-shaped protagonist
 instead of exposing the creation screens. It picks fighter, thief, or mage,
 a human body, palette colors, and a name from a preset list. There is no
 player-selected race, kit, alignment, or character-import workflow here.
@@ -33,16 +52,32 @@ die total, apply the optional class modifier to the upper bound and die
 total, and cap the allowed range to the engine's outer bounds. For each
 of the six scores, roll `3d6 + modifier` until the value is legal. Reroll
 the whole set while it totals under 75 and the allowed maxima can reach 75. If the class enables exceptional Strength, roll a separate d100.
-The display uses it at Strength 18, with 100 displayed as `00`. The
-player can redistribute points within the score limits. Tables are
-`ABRACERQ`, `ABCLASRQ`, `ABRACEAD`, and optional `ABCLSMOD`.
-`GUIScripts/GUICG4.py:26–67,82–144,155–173,239–280,315–340`.
+The display uses it at Strength 18, with 100 displayed as `00`. A roll
+starts with zero available redistribution points: lowering a score above its
+minimum frees one point, and raising a score below its maximum spends one, so
+the six-score total stays fixed. Store preserves the six scores, the available
+point budget and exceptional Strength; recall restores them and displays the
+score total plus the unspent budget. Tables are `ABRACERQ`, `ABCLASRQ`,
+`ABRACEAD`, and optional `ABCLSMOD`.
+`GUIScripts/GUICG4.py:26–67,82–147,155–173,239–307,315–340`;
+an unkitted character uses its class row for the requirement and modifier
+tables (`GUIScripts/GUICommon.py:327–338`).
 
-**grb-js.** Six independent 3d6 rolls plus +2 to the prime ability
-(fighter STR, thief DEX, mage INT). The generator caps DEX at 18 and
-sets exceptional Strength to zero when it applies the roll. The
-75-point floor, legal bounds by race and kit, and point redistribution
-are absent. [Generator](../../../packages/sim/src/chargen.js)
+**grb-js.** The engine's `getAbilityLimits`, `rollAbilities`,
+`adjustAbilityPoints`, `storeAbilityRoll`, `recallAbilityRoll`, and
+`applyAbilityRoll` implement `CalcLimits`, `RollPress`,
+`PlusPress`/`MinusPress`, `StorePress`/`RecallPress`, and `NextPress`: race and class/kit
+minima, racial and optional class modifiers, rejection-rolled 3d6 values,
+the 75-point whole-set reroll, a separate d100 exceptional-Strength roll,
+point redistribution within the legal bounds, an isolated saved-roll snapshot,
+restoration of scores/points/exceptional Strength, and final `ABILITY.2DA`
+stat-id assignment. An unkitted character uses the class row for both
+requirement tables, matching `GUICommon.GetKitRowName`; the all-18 debug
+path sets exceptional Strength to 100 without rolling dice. The numeric
+redistribution, store/recall and assignment laws are ported, but the creation
+screens, store/recall controls, and replacement of the explicitly provisional host
+protagonist remain unfinished. [Engine law](../../../packages/engine/src/core/CharGen.js) ·
+[Tests](../../../packages/engine/test/boot-chargen.test.js)
 
 ## Starting XP, level, and derived stats
 
@@ -53,30 +88,38 @@ their classes. For each class, the first higher threshold in the
 the next level. Starting level is therefore data-driven.
 `GUIScripts/bg2/GUICG2.py:140–172`, `GUIScripts/LUCommon.py:250–260`.
 
-| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                         | grb-js behavior                                                                                                                                                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`. | Single-class maximum-HP calculation. If its table is unavailable, fighter/thief/mage use 10/6/4 HP per level. This omits the chargen Constitution and rolled-HP branches.                             |
-| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                    | Read the single-class level column from the loaded row. Fallback starts at 20 and improves by 1 per fighter level, per two thief levels, or per three mage levels after level one, with a floor of 1. |
-| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                     | Imported CREs supply saving throw bytes. The generated hero has no class/race save and lore initialization.                                                                                           |
-| AC and APR     | The character starts with doubled APR 2, or one attack per round before bonuses. Equipment and Dexterity contribute to effective defense. `GUIScripts/bg2/CharGenEnd.py:34–45`, `core/Scriptable/Actor.cpp:2803–2807,7219–7300`.                                                                                                                                                          | Base AC 10 and doubled APR 2. [Effective defense and attack cadence](combat.md).                                                                                                                      |
-| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`. A zero multiplier sends monk to the fighter row and sorcerer to the mage row. `GUIScripts/bg2/CharGenEnd.py:56–71`.                                                                                                                                                                                                         | Reads the table or falls back to the demo rows. Fighter `5d4 × 10`, thief `2d6 × 10`, mage `(1d4 + 1) × 10`.                                                                                          |
+**grb-js.** `getStartingXP` and `setupStartingXP` implement `SetClass`: ToB
+uses `STARTXP2`, BGT's BG1 mode uses zero, Classic Adventures uses 100, and
+normal SoA uses `STARTXP`; barbarians read the fighter row. `getLevelFromExp`
+ports `GetNextLevelFromExp`, including threshold equality and the table cap.
+`setupStartingXP` divides XP across the class-row components and assigns
+`IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`. `finishChargen` runs this before HP,
+THAC0, saves, lore, class abilities and gold so those rules see the derived
+levels. The explicit-level `createPartyMember` harness preserves its requested
+level; the creation screens and provisional protagonist remain unfinished.
+[Engine law](../../../packages/engine/src/core/CharGen.js) ·
+[Tests](../../../packages/engine/test/boot-chargen.test.js)
 
-The default JS hero rolls level 3–5 independently and starts with zero
-XP. For example, a generated level-4 fighter reads THAC0 17 from column
-`4`, starts at 40/40 HP from the first four `HPWAR` rows, and receives
-50–200 gp from `5d4 × 10`. The starting AC is 10 before Dexterity
-and equipment, and doubled APR 2 means one base swing per round.
-The campaign starts with reputation 10 in the sim.
-[Level-up table tests](../../../packages/sim/test/levelup.test.js) ·
-[Demo rows in the chargen tests](../../../packages/sim/test/chargen.test.js)
+| Starting value | GemRB calculation                                                                                                                                                                                                                                                                                                                                                                         | grb-js behavior                                                                                                                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`. | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
+| THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                    | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
+| Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                     | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
+| AC and APR     | The character starts with doubled APR 2, or one attack per round before bonuses. Equipment and Dexterity contribute to effective defense. `GUIScripts/bg2/CharGenEnd.py:34–45`, `core/Scriptable/Actor.cpp:2803–2807,7219–7300`.                                                                                                                                                          | Base AC 10 and doubled APR 2. [Effective defense and attack cadence](combat.md).                                                                                                                                                                                      |
+| Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`. A zero multiplier sends monk to the fighter row and sorcerer to the mage row. `GUIScripts/bg2/CharGenEnd.py:56–71`.                                                                                                                                                                                                         | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
 
-The demo's HP tables are `HPWAR` for fighters, `HPWIZ` for mages,
-and `HPROG` for thieves. The loader follows the `HPCLASS.TABLE`
-indirection first and retries the demo's `HPROG` alias if a thief
-lookup for `HPROC` misses. The fallback dice and THAC0 progressions
-only apply when the required table lookup fails. Test each lookup
-independently so a plausible default cannot hide a missing table.
-[Chargen table loader](../../../packages/sim/src/chargen.js)
+The active `createPartyMember` harness still accepts an explicit level and
+defaults to a provisional level-7 fighter. It assigns the campaign starting XP
+but deliberately preserves the requested level; for example, a requested
+level-7 fighter reads THAC0 14 from column `7`. This is a debug/provisional
+path, not canonical character creation. Canonical `setupStartingXP` derives
+the level from `XPLEVEL`, and the real-disc tests exercise SoA, ToB and
+fighter/mage starts. [Chargen tests](../../../packages/engine/test/boot-chargen.test.js)
+
+The engine's HP loader follows `HPCLASS.TABLE` to the per-class table and
+uses its sides, rolls and flat bonus; it does not substitute hard-coded class
+dice when a table is missing. Demo coverage includes `HPWAR`, `HPWIZ` and the
+thief `HPROG` alias. [Engine law](../../../packages/engine/src/core/CharGen.js)
 
 ## Skills, spells, and equipment
 
@@ -94,14 +137,60 @@ columns in `25stweap`. `GUIScripts/bg2/GUICG6.py:26–75`,
 `GUIScripts/bg2/GUICG7.py:16–60`, `GUIScripts/GUICommon.py:137–207`,
 `GUIScripts/bg2/CharGenEnd.py:112–140,149–211`.
 
-**grb-js.** Thieves get a generated skill spread with a budget based on
-`26 + 1d6 + 8 × (level − 1)`. Generated mages carry Magic Missile
-(`SPWI112`) and add Web (`SPWI212`) at level 5. The browser uses that
-separate spell list for the generated hero. The starting kit contains a
-longsword, two potions, and an amulet, plus leather armor for fighters and
-thieves and three `MISC01` items for thieves. These are demo-compatible
-fallbacks. Class/kit skill allocation, weapon proficiency selection, and
-a full memorization workflow remain open.
+**grb-js.** The `CharGen6` entry point clears thief skill stats and
+temporary skill, proficiency, and racial-enemy choices. It clears known
+priest and wizard spells and their base slots, then uses the first
+applicable multiclass component's level to rebuild each book. A
+cleric/druid caster uses the cleric slot table and can learn from both
+divine lists. Priest spells are learned through the first gap in base
+slots before handing off to overview step 6
+(`GUIScripts/bg2/CharGen6.py:16–97`,
+`GUIScripts/LUSkillsSelection.py:426–433`,
+`GUIScripts/LUProfsSelection.py:453–459`).
+
+The canonical `GUICG6` skills screen is ported. It resolves the
+main `GUICG:0` window through the scripting registry, bottom-aligns `GUICG:6`,
+passes all three class-level stats to `setupSkillsWindow`, and mirrors the
+remaining pool into `SkillPointsLeft`. Done stays disabled until every point
+is spent, saves the allocation before advancing to `GUICG9`, and Back discards
+unsaved picks before returning to `CharGen6`; classes with no assignable points
+skip directly to `GUICG9`. Authored classic and EE tests exercise allocation,
+saving, reopening and Back against both window packs.
+
+The canonical `GUICG9` weapon-proficiency screen is also ported. It delegates to
+`setupProfsWindow`, which resolves and bottom-aligns `GUICG:0`, initializes the
+description, publishes the capped point pool through `ProfsPointsLeft`, and
+updates it after every spend or refund. Done remains disabled until the pool is
+zero, closes before writing the proficiency stats, and advances to `CharGen7`.
+Back closes without writing and returns to `CharGen6`. Synthetic and authored
+classic/EE tests cover allocation, refunds, positioning, save, reopen, discard
+and navigation.
+
+The preceding `GUICG15` racial-enemy step opens only for classes with a
+`HATERACE` table. The authored window displays eleven rows and forwards
+scroll input to the list scrollbar. The scrollbar's variable binding
+starts at `max(0, row count − 11)`. Rebinding the radio buttons writes
+`HatedRace`, and pressing a race button looks up the description by race
+ID and enables Done. Done saves the bound ID and advances to `GUICG7`.
+Back clears the actor's racial enemy and returns to `CharGen6`.
+Classes without the table go directly to `GUICG7`
+(`GUIScripts/bg2/GUICG15.py:21–108`, `GUIScripts/GUIClasses.py:320–322`,
+`core/GUI/Control.cpp:148–199`, `core/GUI/Button.cpp:564–595`).
+
+The `GUICG7` arcane step opens the shared picker with its own 24-slot grid
+and applies each page to the wizard book on Done. Recommended choices
+use `splautop` (or `splautos` for a divine spontaneous book). On
+completion it advances to `GUICG6`. Cancel removes the wizard picks and
+slots and returns to `CharGen6`. BG2:EE places Cancel at control 42 and
+the scrollbar at 40 in its CHU pack
+(`GUIScripts/bg2/GUICG7.py:16–60`,
+`GUIScripts/LUSpellSelection.py:47–223,246–321,567–635`).
+The provisional host still generates its hero separately.
+[Skills engine law](../../../packages/engine/src/GUIScripts/GUICG6.js) ·
+[Skills tests](../../../packages/engine/test/gui-chargen-skills.test.js) ·
+[Proficiency engine law](../../../packages/engine/src/GUIScripts/GUICG9.js) ·
+[Proficiency allocator](../../../packages/engine/src/GUIScripts/LUProfsSelection.js) ·
+[Proficiency tests](../../../packages/engine/test/gui-chargen-profs.test.js) ·
 [Default hero implementation](../../../packages/sim/src/chargen.js)
 
 ## Starting area, position, and facing

@@ -92,3 +92,49 @@ test("BAM state font corrects icon anchors without mutating the shared sprite", 
 	assert.equal(sprite.Frame.y, 0);
 	assert.deepEqual(sprite.pixels, pixels);
 });
+
+test("BAM background fonts carry the inverted glyph sheet for the fg add-blit", () => {
+	const palette = new Palette();
+	palette.setColor(0, new Color(10, 20, 30, 255));
+	palette.setColor(1, new Color(200, 100, 50, 255));
+	const sprite = new Sprite2D(
+		new Region(0, 0, 2, 2),
+		Uint8Array.of(1, 1, 1, 1),
+		PixelFormat.paletted8Bit(palette, false, 0),
+		2,
+	);
+	const factory = new AnimationFactory("GRBTESTBG", [sprite], [new CycleEntry(1, 0)], [0]);
+	const plain = loadBamFontFromFactory(factory, "GRBTESTBG", false);
+	assert.ok(plain.glyphs.get(48).sprite);
+	assert.equal(plain.glyphs.get(48).spriteInverted, null);
+	const bg = loadBamFontFromFactory(factory, "GRBTESTBG", true);
+	const glyph = bg.glyphs.get(48);
+	// Font.cpp:139–149 law: palette r/g/b flipped, alpha kept; index 1 is not the color key
+	assert.deepEqual(Array.from(glyph.spriteInverted.pixels.slice(0, 4)), [55, 155, 205, 255]);
+	assert.notEqual(glyph.spriteInverted, glyph.sprite);
+});
+
+test("the font sheet preserves the authored grayscale ramp and keys index zero", () => {
+	const rgba = new Uint8Array(256 * 4);
+	for (let i = 0; i < 256; i++) {
+		const value = 255 - i;
+		rgba.set([value, value, value, 255], i * 4);
+	}
+	const palette = Palette.fromRGBA(rgba);
+	const sprite = new Sprite2D(
+		new Region(0, 0, 3, 1),
+		Uint8Array.of(0, 127, 255),
+		PixelFormat.paletted8Bit(palette, true, 0),
+		3,
+	);
+	const factory = new AnimationFactory("RAMP", [sprite], [new CycleEntry(1, 0)], [0]);
+	const glyph = loadBamFontFromFactory(factory, "RAMP", true).findGlyph(48);
+	assert.deepEqual(
+		glyph.sprite.pixels,
+		Uint8Array.of(255, 255, 255, 0, 128, 128, 128, 255, 0, 0, 0, 255),
+	);
+	assert.deepEqual(
+		glyph.spriteInverted.pixels,
+		Uint8Array.of(0, 0, 0, 0, 127, 127, 127, 255, 255, 255, 255, 255),
+	);
+});

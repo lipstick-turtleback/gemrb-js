@@ -1,7 +1,8 @@
-// StoreSession: sell/identify/rooms/drinks/cures/buy-space rollback over synthetic stores
+// StoreSession: buy/sell/steal/identify/store services over synthetic stores
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ASI, IE_INV_ITEM } from "../src/core/Inventory.js";
+import { ASI, IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
+import { StoreActionType } from "../src/core/Store.js";
 import { StoreSession, storeFromRecord } from "../src/core/StoreSession.js";
 
 const rec = (over = {}) => ({
@@ -40,6 +41,8 @@ function make(over, space = true, gold = 1000) {
 	const pc = {
 		inventory: {
 			Slots: slots,
+			storeCalls: [],
+			pstState: false,
 			getSlotItem: (i) => slots[i] ?? null,
 			removeItem: (i) => slots.splice(i, 1)[0] ?? null,
 			addSlotItem(item) {
@@ -47,6 +50,11 @@ function make(over, space = true, gold = 1000) {
 				slots.push(item);
 				return ASI.SUCCESS;
 			},
+			addStoreItem(item, action) {
+				this.storeCalls.push([item, action]);
+				return Inventory.prototype.addStoreItem.call(this, item, action);
+			},
+			svc: () => ({ hasFeature: () => pc.inventory.pstState }),
 		},
 	};
 	const game = {
@@ -72,31 +80,41 @@ function make(over, space = true, gold = 1000) {
 
 test("buy: stock decrements, sold-out entries vanish, no space refunds nothing", () => {
 	const t = make();
+	const entry = t.sess.store.items[0];
+	entry.Flags |= IE_INV_ITEM.SELECTED;
 	assert.equal(t.sess.buy(t.pc, 0).ok, true);
+	assert.equal(t.pc.inventory.storeCalls[0][1], StoreActionType.BuySell);
 	assert.equal(t.game.partyGold, 900);
-	assert.equal(t.sess.store.items[0].AmountInStock, 1);
+	assert.equal(entry.AmountInStock, 1);
+	assert.equal(entry.Flags & IE_INV_ITEM.SELECTED, 0);
 	assert.equal(t.sess.buy(t.pc, 0).ok, true);
 	assert.equal(t.sess.store.items.length, 0, "sold out");
 	const full = make({}, false);
+	full.sess.store.items[0].Flags |= IE_INV_ITEM.SELECTED;
 	assert.deepEqual(full.sess.buy(full.pc, 0), { ok: false, reason: "space" });
+	assert.equal(full.sess.store.items[0].PurchasedAmount, 1);
+	assert.equal(full.sess.store.items[0].Flags & IE_INV_ITEM.SELECTED, IE_INV_ITEM.SELECTED);
 	assert.equal(full.game.partyGold, 1000);
 	assert.equal(make({ flags: 0x4 }).sess.buy(make().pc, 0).reason, "not-for-sale");
 });
 
-test("a failed purchase restores existing stacks, and batch sales use the displayed quote", () => {
+test("a partial purchase keeps earlier copies but charges no gold; batch sales use the displayed quote", () => {
 	const t = make();
 	const stack = { ItemResRef: "SW1H01", Usages: [4, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE };
 	t.slots.push(stack);
 	let calls = 0;
 	t.pc.inventory.addSlotItem = () => {
+		if (++calls !== 1) return ASI.FAILED;
 		stack.Usages[0]++;
-		return ++calls === 1 ? ASI.SUCCESS : ASI.PARTIAL;
+		return ASI.SUCCESS;
 	};
 	assert.deepEqual(t.sess.buy(t.pc, 0, 2), { ok: false, reason: "space" });
 	assert.equal(t.game.partyGold, 1000);
-	assert.equal(t.sess.store.items[0].AmountInStock, 2);
+	assert.equal(t.sess.store.items[0].AmountInStock, 1);
+	assert.equal(t.sess.store.items[0].PurchasedAmount, 1);
 	assert.equal(t.slots[0], stack);
-	assert.equal(stack.Usages[0], 4);
+	assert.equal(stack.Usages[0], 5, "successful copy stays despite the failed purchase");
+	assert.equal(t.pc.inventory.storeCalls[0][1], StoreActionType.BuySell);
 
 	// The synthetic inventory removes items with splice, so sell in reverse slot order.
 	t.slots.push({ ...stack, Usages: [...stack.Usages] });
@@ -151,10 +169,18 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	};
 	const ok = mk(90, 30); // difficulty 30 + 0 (stealFailureChance applied by the store below)
 	ok.sess.store.StealFailureChance = 20;
+	ok.sess.store.items[0].Flags |= IE_INV_ITEM.SELECTED;
 	assert.equal(ok.sess.steal(ok.pc, 0).ok, true, "90 > 50");
 	assert.equal(ok.slots[0].Flags & IE_INV_ITEM.STOLEN, IE_INV_ITEM.STOLEN);
+	assert.equal(ok.pc.inventory.storeCalls[0][1], StoreActionType.Steal);
 	assert.equal(ok.game.partyGold, 1000, "no gold changes hands");
 	assert.equal(ok.sess.store.items[0].AmountInStock, 1);
+	assert.equal(ok.sess.store.items[0].Flags & IE_INV_ITEM.SELECTED, 0);
+	const pst = mk(90, 30);
+	pst.sess.store.StealFailureChance = 20;
+	pst.pc.inventory.pstState = true;
+	assert.equal(pst.sess.steal(pst.pc, 0).ok, true);
+	assert.equal(pst.slots[0].Flags & IE_INV_ITEM.STOLEN, 0, "PST theft is not marked stolen");
 	const caught = mk(40, 30);
 	caught.sess.store.StealFailureChance = 20;
 	const r = caught.sess.steal(caught.pc, 0);
@@ -166,4 +192,10 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	closed.sess.sv.pickpocket = () => 100;
 	closed.sess.sv.roll = () => 1;
 	assert.equal(closed.sess.steal(closed.pc, 0).reason, "no-steal");
+	for (const flag of [IE_INV_ITEM.UNSTEALABLE, IE_INV_ITEM.UNDROPPABLE]) {
+		const blocked = mk(100, 1);
+		blocked.sess.store.items[0].Flags |= flag;
+		assert.equal(blocked.sess.steal(blocked.pc, 0).reason, "no-steal");
+		assert.equal(blocked.slots.length, 0);
+	}
 });

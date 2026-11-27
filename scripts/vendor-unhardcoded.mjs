@@ -25,27 +25,13 @@ const SRC = process.argv[2] ?? "_blobs_/gemrb-master/gemrb/unhardcoded";
 const OUT = "packages/engine/src/data/unhardcoded";
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 // Optional third element = allowlist of files to vendor from that dir.
-// The classic-BG2 dir is mounted by GemRB when GameType is "bg2"
-// (Interface.cpp:328-401 uses config.GameType); its itemtype.2da is the
-// item→slot matrix for classic BG2 (Interface.cpp:2676-2700) and moverate.2da
-// the per-animation movement rates (Actor.cpp:410-418) — both ship in no game
-// data, so we vendor them (plus wildmag/modal) for the boot path. gemrb.ini feeds
-// LoadGemRBINI's GFFlags loop (Interface.cpp:1584-1591) for classic bg2 / the demo.
+// GemRB mounts the whole `unhardcoded/<GameType>` dir, then `unhardcoded/shared`,
+// as the lowest-priority sources (Interface.cpp:393–402), so each game-type dir
+// is vendored whole. The classic-BG2 dir carries tables the original data lacks
+// (clsrcreq, racethac, stylbonu, HPBARB, the k_m_* kit lists, ...).
 const DIRS = [
 	["bg2ee", "UNHARDCODED_BG2EE"],
-	[
-		"bg2",
-		"UNHARDCODED_BG2",
-		[
-			"itemtype.2da",
-			"wildmag.2da",
-			"modal.2da",
-			"moverate.2da",
-			"clastext.2da",
-			"racetext.2da",
-			"gemrb.ini",
-		],
-	],
+	["bg2", "UNHARDCODED_BG2"],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 

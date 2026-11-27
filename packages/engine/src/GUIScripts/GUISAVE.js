@@ -2,8 +2,13 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { ModalShadow } from "../core/GUI/Window.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
+import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { closeTopWindow } from "./GUICommonWindows.js";
 
 const ROWS = 4;
 const PORTRAITS = 6;
@@ -33,6 +38,7 @@ function setupPicture(button) {
 function bindCancel(window, id, getString) {
 	const button = window.getControl(id);
 	button.setText(getString(CANCEL));
+	button.setHotKey(GEM_KEY.ESCAPE);
 	button.setAction(ControlAction.Click, () => window.close());
 }
 
@@ -55,7 +61,7 @@ export function bindSaveWindow(
 		if (!window.manager) return;
 		window.setDisabled(false);
 		if (!deleted) {
-			// The selected slot may have changed in another browser tab.
+			// The selected slot may have changed in another host session elsewhere.
 			window.close();
 			return;
 		}
@@ -120,6 +126,54 @@ export function bindSaveWindow(
 	window.setEventProxy(scrollbar);
 	window.setFocused(rows[0].save);
 	update();
+}
+
+/** OpenSaveWindow (GUISAVE.py:31–151) — the save screen does not pause: the game
+ * window is re-enabled only while the preview screenshot is taken (GUISAVE.py:35–38,
+ * GetGamePreview via WindowManager::GetScreenshotPreview, WindowManager.cpp:757–762),
+ * then disabled again. */
+export function openSaveWindow(svc) {
+	const current = getScriptingView("GUISAVE", 0);
+	if (current) {
+		current.focus();
+		return current;
+	}
+	const gameWin = svc.getView?.("GAMEWIN") ?? null;
+	const wasDisabled = gameWin?.isDisabled() ?? false;
+	let preview = null;
+	try {
+		gameWin?.setDisabled(false);
+		preview = svc.gamePreview?.() ?? null;
+	} catch (error) {
+		Log(LogLevel.ERROR, "GUISAVE", "Save preview capture failed: {}", error?.message ?? error);
+	} finally {
+		gameWin?.setDisabled(wasDisabled);
+	}
+	const window = svc.loadWindow(0, "GUISAVE");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIScript", "OpenSaveWindow: the GUISAVE pack is unavailable");
+		return null;
+	}
+	// The web host can open GUISAVE directly from gameplay. Restore the input
+	// state owned by the caller on close; Options retains its own close handler.
+	gameWin?.setDisabled(true);
+	window.setEventHandler(WindowAction.Closed, () => gameWin?.setDisabled(wasDisabled));
+	bindSaveWindow(window, {
+		saves: svc.getSaveGames?.() ?? [],
+		getString: svc.getString,
+		loadWindow: (id) => svc.loadWindow(id, "GUISAVE"),
+		preview,
+		chapter: svc.getGameVar?.("CHAPTER") ?? 0,
+		onSave(slot, name, screenshot) {
+			// ConfirmedSaveGame (GUISAVE.py:187–197): close the Options top window
+			// before saving. TopWindowClosed then restores pause and gameplay input.
+			closeTopWindow(svc);
+			svc.saveGame(slot, name, screenshot);
+		},
+		onDelete: svc.deleteSaveGame,
+	});
+	window.focus();
+	return window;
 }
 
 /** OpenConfirmWindow / ConfirmedSaveGame / EditChange (GUISAVE.py:175–267). */

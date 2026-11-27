@@ -3,90 +3,457 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { registerScriptableControl, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	IE_FONT_SINGLE_LINE,
+} from "../core/GUI/TextSystem/Font.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import {
+	openInventoryWindowClick,
+	portraitButtonOnPress,
+	portraitButtonOnShiftPress,
+} from "./GUICommonWindows.js";
+import { createButtonLabel } from "./InventoryCommon.js";
+import { aiPress, createButton, initOptionButton, restPress } from "./MenuWindow.js";
 
-const CS_PARTY_AI = 1; // Game.h:68
+// PortraitWindow.py:18–19 — the two border slots.
+export const FRAME_PC_SELECTED = 0;
+const FRAME_PC_TARGET = 1;
+// GUIDefines.py:180 GS_PORTRAITPANE — the portrait-pane hide bit (GameScreen flags).
+const GS_PORTRAITPANE = 64;
 
-/** SetupPortraitButton, SetupDamageInfo and UpdatePortraitWindow
- * (PortraitWindow.py:27–81,183–219,316–397). */
-export function bindPortraitWindow(win, svc) {
-	const { game, gs, isEE, getFont, getTarget, getSingleSelection, pick, openInventory } = svc;
-	const buttons = Array.from({ length: 6 }, (_, i) => {
-		const button = win.getControl(i);
-		button.value = i + 1;
-		button.font = getFont("STATES2");
-		button.setFlags(ButtonFlags.PICTURE | ButtonFlags.HORIZONTAL | ButtonFlags.ALIGN_LEFT | ButtonFlags.ALIGN_BOTTOM, BitOp.SET);
-		button.setState(ButtonState.LOCKED);
-		button.setAction(ControlAction.Click, () => pick(game.findPC(button.value), false));
-		button.setAction(ControlAction.ShiftClick, () => pick(game.findPC(button.value), true));
-		button.setAction(ControlAction.ControlClick, () => pick(game.findPC(button.value), true));
-		button.setAction(ControlAction.DragDropDest, () => pick(game.findPC(button.value), false));
-		button.setAction(ControlAction.RightClick, () => openInventory(game.findPC(button.value)));
-		return button;
+/** MinimizePortraits (PortraitWindow.py:239–240): BG2/EE hiding of the portrait
+ * pane via the GS_ screen flags. */
+export function minimizePortraits(svc) {
+	svc.setGUIFlags?.(GS_PORTRAITPANE, BitOp.OR);
+}
+
+/**
+ * GetPortraitButtons (PortraitWindow.py:83–183): the authored slots, each with
+ * its global hotkey and the `portrait` var association (which also sets the
+ * control Value — Control::BindDictVariable, Control.cpp:179–203 — so Button.Value
+ * is the party slot exactly like upstream). `extraSlots` widens the authored
+ * count for the party-reform window (PortraitWindow.py:81).
+ *
+ * The generation path for parties larger than the authored slots (:104–183)
+ * is unreachable with MAX_PARTY_SIZE = 6 — every call has PartySize > 6 return
+ * at the MAX_PARTY_SIZE guard before the loop — so the port keeps the same
+ * early-return order and logs the overflow instead of inventing layouts.
+ */
+export function getPortraitButtons(win, svc, extraSlots = 0) {
+	const maxPartySize = svc.maxPartySize ?? 6;
+	const oldSlotCount = 6 + extraSlots;
+	const list = [];
+	for (let i = 0; i < Math.min(oldSlotCount, maxPartySize + extraSlots); i++) {
+		const btn = win.getControl(i);
+		if (!btn) {
+			Log(LogLevel.WARNING, "PortraitWindow", "GetPortraitButtons: control {} missing", i);
+			continue;
+		}
+		btn.setHotKey(0x31 + i, 0, true); // chr(ord('1') + i)
+		btn.bindDictVariable("portrait", i + 1);
+		list.push(btn);
+	}
+	// nothing left to do
+	const partySize = svc.getPartySize?.() ?? 0;
+	if (partySize <= oldSlotCount) return list;
+
+	if (svc.isIWD2) {
+		// PortraitWindow.py:100–102 returns early for IWD2 (logged ERROR upstream).
+		Log(
+			LogLevel.ERROR,
+			"PortraitWindow",
+			"Parties larger than {} are currently not supported in IWD2! Using {} ...",
+			oldSlotCount,
+			oldSlotCount,
+		);
+		return list;
+	}
+	// GUIWORLD doesn't have a separate portraits window, so skip the generation
+	// magic when reforming an overflowing party (:104–106).
+	if (partySize > maxPartySize) {
+		Log(
+			LogLevel.WARNING,
+			"PortraitWindow",
+			"GetPortraitButtons: party size {} over the generated slots is not supported yet",
+			partySize,
+		);
+		return list;
+	}
+	return list;
+}
+
+/** SetupButtonBorders (PortraitWindow.py:222–237): green selection, yellow target. */
+function setupButtonBorders(button, isIWD2) {
+	const yellow = new Color(255, 255, 0, 255);
+	const green = new Color(0, 255, 0, 255);
+	if (isIWD2) {
+		// iwd2's second frame already carries the groove (but miscolored).
+		button.setBorder(FRAME_PC_SELECTED, green);
+		button.setBorder(FRAME_PC_TARGET, yellow, false, false, button.getInsetFrame(2, 2, 3, 3));
+	} else {
+		button.setBorder(FRAME_PC_SELECTED, green, false, false, button.getInsetFrame(4, 3, 4, 3));
+		button.setBorder(FRAME_PC_TARGET, yellow, false, false, button.getInsetFrame(2, 2, 3, 3));
+	}
+}
+
+/**
+ * AddStatusFlagLabel (PortraitWindow.py:222–230): the label that carries the
+ * dialog / shopping / level-up icons (glyph indices in the States BAM font).
+ */
+function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
+	// :223–226 — BG2/EE centers the label; classic aligns it top-right.
+	const align = svc.isBG2OrEE
+		? IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_CENTER | IE_FONT_SINGLE_LINE
+		: IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_RIGHT | IE_FONT_SINGLE_LINE;
+	// PortraitWindow.py:20–22 resolves StatesFont once; the label draws glyph
+	// indices through the loaded BAM font (GUIScript.cpp CreateView label args).
+	const label = createButtonLabel(button, 199 + pcID, svc.getFont(statesFontRef), "", align);
+	label.frame = button.getInsetFrame(4); // :226 SetFrame(GetInsetFrame(4))
+	// GUIScript.cpp:2102–2105 RegisterScriptableControl — Window.GetControl(199+pcID)
+	// must find the created label (:349 FlagLabel.SetText).
+	registerScriptableControl(label, 199 + pcID);
+	return label;
+}
+
+/**
+ * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
+ * (154) / shopping (155) icon, then the level-up icon (255) with padding.
+ * BARTER_PC is set by Interface::OpenStore (Interface.cpp:3514–3534); until that
+ * slice lands the shopping icon simply never appears.
+ */
+function portraitFlagText(pcID, svc, views) {
+	const blank = svc.isBG2OrEE ? String.fromCharCode(238) : String.fromCharCode(32);
+	let flag = blank;
+	if (svc.getVar?.("DLG_SPEAKER") === pcID) flag = String.fromCharCode(154);
+	else if (svc.getVar?.("BARTER_PC") === pcID && !views.inventory) flag = String.fromCharCode(155);
+	const levelUp = svc.canLevelUp ? Boolean(svc.canLevelUp(svc.game?.findPC(pcID) ?? null)) : false;
+	if (levelUp)
+		return svc.isBG2OrEE ? flag + blank + String.fromCharCode(255) : String.fromCharCode(255);
+	return svc.isBG2OrEE ? flag + blank + blank : "";
+}
+
+/**
+ * SetupDamageInfo (PortraitWindow.py:25–81) — the portrait health law. The blood
+ * overlay is `Button.SetOverlay` → `Button::SetHorizontalOverlay`
+ * (Button.cpp:669–677): clipping `ratio` keeps the top `ratio` of the portrait
+ * picture untinted and colours the damaged band with the animated src→dest pair
+ * (Button.cpp:159–172); a dead actor gets a full grey overlay (:40–42). BG2/EE
+ * always takes the blood path; the IWD2 branch scales the authored GUIHITPT bar
+ * (:66–71). `hp == "?"` has no JS equivalent — engine stats are numeric.
+ */
+function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
+	// :31–38 the damage ratio
+	const ratio = maxHP < 1 ? 0.0 : hp / maxHP;
+
+	// :40–42 dead → grey overlay over the whole portrait
+	if (hp < 1 || dead) {
+		const grey = new Color(64, 64, 64, 255);
+		button.setHorizontalOverlay(0, grey, grey);
+	}
+
+	// :44–58 the severity band and label colour
+	let band = 0;
+	let color;
+	if (ratio === 1.0) {
+		band = 0;
+		color = new Color(255, 255, 255);
+	} else if (ratio >= 0.75) {
+		band = 1;
+		color = new Color(0, 255, 0);
+	} else if (ratio >= 0.5) {
+		band = 2;
+		color = new Color(255, 255, 0);
+	} else if (ratio >= 0.25) {
+		band = 3;
+		color = new Color(255, 128, 0);
+	} else {
+		band = 4;
+		color = new Color(255, 0, 0);
+	}
+
+	if (svc.getVar?.("Old Portrait Health") || !isIWD2) {
+		// :61–64 the blood overlay on a living, non-dead actor
+		if (hp >= 1 && !dead) {
+			button.setHorizontalOverlay(ratio, new Color(0x70, 0, 0, 0xff), new Color(0xf7, 0, 0, 0xff));
+		}
+	} else {
+		// :66–71 the IWD2 hp bar: GUIHITPT frame `band` (SetBAM = SetPicture of
+		// GetSprite, GUIClasses.py:343–344) clipped to `ratio`
+		const hpBar = button.window?.getControl(button.value - 1 + 50);
+		if (hpBar) {
+			const barAnim = svc.getAnimationFactory?.("GUIHITPT");
+			if (barAnim) hpBar.setPicture(barAnim.getFrame(band, 0));
+			else
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"SetupDamageInfo: GUIHITPT bar art missing for pc {}",
+					button.value,
+				);
+			hpBar.setPictureClipping(ratio);
+			hpBar.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			hpBar.setState(ButtonState.LOCKED);
+		} else {
+			// rule 12: the authored IWD2 bar is missing from this CHU pack
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"SetupDamageInfo: no HP bar (control {}) for pc {}",
+				button.value - 1 + 50,
+				button.value,
+			);
+		}
+	}
+
+	// :73–75 the tooltip carries the name and the HP ratio
+	button.setTooltip(`${actor.getName()}\n${hp}/${maxHP}`);
+
+	// :77–81 the IWD HP label recolours with the severity band
+	if (svc.isIWD1 || isIWD2) {
+		const hpLabel = button.window?.getControl(99 + button.value);
+		if (hpLabel) hpLabel.setTextColor(color);
+		else
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"SetupDamageInfo: no HP label (control {}) for pc {}",
+				99 + button.value,
+				button.value,
+			);
+	}
+
+	// `band` is consumed by the GUIHITPT frame above; unused on the BG2 path.
+	return band;
+}
+
+/** SetupPortraitButton (PortraitWindow.py:185–220) — flags, anchors, borders,
+ * the click/drag/hover actions and the per-PC hotkey. The GameControl target
+ * mode and selection rules live in the host's pick handler
+ * (GUICommonWindows.PortraitButtonOnPress / …OnShiftPress). */
+function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
+	const { locateActor } = svc;
+	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
+	button.font = svc.getFont(statesFont); // :188
+	button.setFlags(
+		ButtonFlags.PICTURE |
+			ButtonFlags.HORIZONTAL |
+			ButtonFlags.ALIGN_LEFT |
+			ButtonFlags.ALIGN_BOTTOM,
+		BitOp.SET,
+	); // :189
+	button.setState(ButtonState.LOCKED); // :190
+	// :191–196 SetButtonAnchor (GUICommon.py:813–817): ANCHOR flag + per-game inset.
+	const [xAnchor, yAnchor] = svc.isIWD1 ? [5, 5] : svc.isIWD2 ? [2, 2] : [7, 7];
+	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
+	button.setAnchor(xAnchor, yAnchor);
+
+	// :198–205 — GUICommonWindows handlers verbatim: OpenInventoryWindowClick on the
+	// main pane, PortraitButtonOnPress otherwise (target-mode ActOnPC, the top-window
+	// selection handler narrowing, SF_CENTERONACTOR on re-click), OnShiftPress toggles,
+	// Ctrl-click maps to the same toggle (Control_SetAction GEM_MOD_CTRL).
+	button.setAction(ControlAction.RightClick, () => {
+		if (needcontrols || svc.isIWD2) openInventoryWindowClick(button, svc);
+		else portraitButtonOnPress(button, svc);
 	});
+	button.setAction(ControlAction.Click, () => portraitButtonOnPress(button, svc));
+	button.setAction(ControlAction.ShiftClick, () => portraitButtonOnShiftPress(button, svc));
+	button.setAction(ControlAction.ControlClick, () => portraitButtonOnShiftPress(button, svc));
 
-	// OpenPortraitWindow (PortraitWindow.py:287–301) and AIPress (MenuWindow.py:277–304).
-	const ai = win.getControl(6);
-	if (!isEE) setSprites(gs, ai, "GUIBTACT", 0, 46, 47, 48, 49);
-	ai.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
-	ai.setAction(ControlAction.Click, () => game.setControlStatus(CS_PARTY_AI, BitOp.XOR));
-	const all = win.getControl(7);
-	all.setTooltip(10485);
-	all.setAction(ControlAction.Click, () => svc.selectAll());
-	for (const id of [8, 9, 10]) win.getControl(id)?.setState(ButtonState.DISABLED);
+	// :206–211 drag source/destination (GUICommonWindows.ButtonDrag*Handler) and
+	// the hover locate (GameControlLocateActor). Bindings are per window instance;
+	// upstream keeps one module-level DragButton.
+	button.setAction(ControlAction.DragDropSource, () => {
+		svc._dragButton = button;
+	});
+	button.setAction(ControlAction.DragDropDest, () => {
+		const drag = svc._dragButton;
+		if (drag) {
+			// :304–309 — only portrait-to-portrait drags swap party slots.
+			if (drag.varName === "portrait" && button.varName === "portrait") {
+				svc.swapPortraits?.(drag.value, pcID);
+			}
+		} else if (button.varName === "portrait") {
+			// :310–313 — DragButton is null for an inventory item drag; a portrait
+			// under the pointer receives it via InventoryCommon.OnDropItemToPC.
+			if (svc.dropItemToPC) svc.dropItemToPC(pcID);
+			else
+				Log(
+					LogLevel.WARNING,
+					"PortraitWindow",
+					"ButtonDragDestHandler: no dropItemToPC seam, item-to-portrait drop refused",
+				);
+		}
+		svc._dragButton = null;
+	});
+	button.setAction(ControlAction.HoverBegin, () => locateActor?.(pcID));
+	button.setAction(ControlAction.HoverEnd, () => locateActor?.(-1));
 
-	let previousAI;
-	return {
-		refresh() {
-			let changed = false;
-			const single = getSingleSelection();
-			const aiEnabled = Boolean(game.controlStatus & CS_PARTY_AI);
-			if (aiEnabled !== previousAI) {
-				previousAI = aiEnabled;
-				ai.setTooltip(aiEnabled ? 15918 : 15917);
-				ai.setState(aiEnabled ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+	// :212–215 — AddStatusFlagLabel (the HP label is IWD-only, :214–215).
+	addStatusFlagLabel(button, pcID, svc, statesFont);
+	setupButtonBorders(button, svc.isIWD2);
+
+	// :218–220 — per-PC hotkeys ('0' selects the tenth slot).
+	button.setHotKey(pcID === 10 ? 0x30 : 0x30 + pcID, 0, true);
+}
+
+/**
+ * OpenPortraitWindow (PortraitWindow.py:242–304) + UpdatePortraitWindow
+ * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
+ * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
+ */
+export function bindPortraitWindow(win, svc, needcontrols = 1) {
+	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
+	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getTarget, getSingleSelection } = svc;
+	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
+
+	// :250–293 — the extra controls of the main game pane.
+	if (needcontrols) {
+		// :254–263 — portrait pane hide strip (BG2/EE) or IWD's rest button.
+		const eight = win.getControl(8);
+		if (eight) {
+			if (isIWD1 || isIWD2) {
+				setViewTooltip(gs, eight, 11942);
+				eight.setAction(ControlAction.Click, () => restPress(svc));
+			} else {
+				eight.setAction(ControlAction.Click, () => minimizePortraits(svc));
+			}
+		} else if (hasHOW) {
+			// :258–269 — HOW builds the rest button and a placeholder control 6.
+			let pos = win.frame.h - 37;
+			const rest = createButton(win, 8, 6, pos, 55, 37);
+			setSprites(gs, rest, "GUIRSBUT", 0, 0, 1, 0, 0);
+			setViewTooltip(gs, rest, 11942);
+			rest.setAction(ControlAction.Click, () => restPress(svc));
+			pos -= 37;
+			createButton(win, 6, 6, pos, 27, 36);
+		}
+
+		// :271–277 — AI. SetSprites always runs (newer upstream fixed the GUI bug);
+		// InitOptionButton repoints OnPress at the keymap's Toggle_AI function and
+		// AIPress(0) initializes the state/tooltip.
+		const ai = win.getControl(6);
+		setSprites(gs, ai, "GUIBTACT", 0, 46, 47, 48, 49);
+		initOptionButton(win, "Toggle_AI", svc);
+		aiPress(0, svc);
+
+		// :279–287 — Select All.
+		let all;
+		if (hasHOW) {
+			all = createButton(win, 7, 33, win.frame.h - 74, 27, 36);
+			setSprites(gs, all, "GUIBTACT", 0, 50, 51, 50, 51);
+		} else {
+			all = win.getControl(7);
+		}
+		setViewTooltip(gs, all, 10485);
+		all?.setAction(ControlAction.Click, () => svc.selectAll?.());
+	} else if (!isIWD2) {
+		// :289–293 — the framed-view pane uses control 6 as Rest.
+		const rest = win.getControl(6);
+		if (rest) {
+			setViewTooltip(gs, rest, 11942);
+			rest.setAction(ControlAction.Click, () => restPress(svc));
+		}
+	}
+
+	const buttons = getPortraitButtons(win, svc);
+	for (const button of buttons)
+		setupPortraitButton(button, button.value, svc, statesFont, needcontrols);
+
+	const windowViews = () => ({
+		store: svc.getView?.("WIN_STORE") ?? null,
+		inventory: svc.getView?.("WIN_INV") ?? null,
+		heal: svc.getView?.("WINHEAL") ?? null,
+	});
+	const partySize = () => svc.getPartySize?.() ?? 0;
+
+	function refresh() {
+		let changed = false;
+		const single = getSingleSelection();
+		const target = getTarget();
+		const size = partySize();
+		const views = windowViews();
+		for (const button of buttons) {
+			const pcID = button.value;
+			const actor = svc.game?.findPC(pcID) ?? null;
+			// UpdatePortraitWindow (PortraitWindow.py:376–388) visibility rules.
+			const dead = Boolean(actor) && Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+			let visible = Boolean(actor) && pcID <= size;
+			if (visible && single && single !== actor && views.store && views.inventory) visible = false; // a bag is open in the inventory
+			if (visible && dead && views.store && !views.heal) visible = false; // dead in a store
+			if (button.isVisible() !== visible) {
+				button.setVisible(visible);
 				changed = true;
 			}
-			for (const button of buttons) {
-				const actor = game.findPC(button.value);
-				if (button.isVisible() !== Boolean(actor)) {
-					button.setVisible(Boolean(actor));
-					changed = true;
-				}
-				if (!actor) {
-					button.portrait = null;
-					continue;
-				}
-				const portrait = actor.SmallPortrait;
-				const hp = actor.getStat(IE.IE_HITPOINTS);
-				const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
-				const dead = hp < 1 || Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
-				const selected = single ? single === actor : game.selected.includes(actor);
-				const target = getTarget() === actor;
-				const states = actor.PCStats?.getStateString() ?? "";
-				const name = actor.getName();
-				const old = button.portrait;
-				if (old?.actor !== actor || old.ref !== portrait) {
-					button.setPicture(actor.copyPortrait(1) ?? gs.gameData.getAnySprite("NOPORTSM", 0, 0, true));
-				}
-				if (
-					old?.actor === actor && old.ref === portrait && old.hp === hp && old.maxHP === maxHP &&
-					old.dead === dead && old.selected === selected && old.target === target &&
-					old.states === states && old.name === name
-				) continue;
-
-				const columns = isEE ? 4 : 3;
-				const icons = [];
-				const extra = states.length % columns;
-				if (extra) icons.push(states.slice(0, extra));
-				for (let i = extra; i < states.length; i += columns) icons.push(states.slice(i, i + columns));
-				button.portrait = { actor, ref: portrait, hp, maxHP, dead, selected, target, states, name, icons };
-				button.setTooltip(`${name}\n${hp}/${maxHP}`);
-				changed = true;
+			if (!visible) continue;
+			const portrait = actor.SmallPortrait;
+			const hp = actor.getStat(IE.IE_HITPOINTS);
+			const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
+			const states = actor.PCStats?.getStateString() ?? "";
+			const name = actor.getName();
+			const selected = single ? single === actor : Boolean(svc.game?.selected?.includes(actor));
+			const targetHere = target === actor;
+			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
+			const flag = portraitFlagText(pcID, svc, views);
+			const old = button.portrait;
+			if (old?.actor !== actor || old.ref !== portrait) {
+				button.setPicture(
+					actor.copyPortrait(1) ?? gs.gameData.getAnySprite("NOPORTSM", 0, 0, true),
+				);
 			}
-			return changed;
-		},
-	};
+			if (
+				old?.actor === actor &&
+				old.ref === portrait &&
+				old.hp === hp &&
+				old.maxHP === maxHP &&
+				old.dead === dead &&
+				old.selected === selected &&
+				old.target === targetHere &&
+				old.states === states &&
+				old.name === name &&
+				old.flag === flag
+			)
+				continue;
+
+			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
+			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
+			const columns = isIWD2 || isEE ? 4 : 3;
+			const rows = [];
+			const extra = states.length % columns;
+			if (extra) rows.push(states.slice(0, extra));
+			for (let i = extra; i < states.length; i += columns) rows.push(states.slice(i, i + columns));
+			button.portrait = {
+				actor,
+				ref: portrait,
+				hp,
+				maxHP,
+				dead,
+				selected,
+				target: targetHere,
+				states,
+				name,
+				flag,
+			};
+			button.setText(rows.join("\n")); // Button.SetText (Button.cpp:549–557)
+			// :349–350 FlagLabel.SetText — the label carries the icon glyph string.
+			win.getControl(199 + pcID)?.setText(flag);
+			// EnablePortrait (:376–378): SetIcons, then SetupDamageInfo.
+			setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2);
+			button.enableBorder(FRAME_PC_SELECTED, selected);
+			button.enableBorder(FRAME_PC_TARGET, targetHere);
+			changed = true;
+		}
+		return changed;
+	}
+	// OpenPortraitWindow ends with UpdatePortraitWindow() (:302).
+	refresh();
+	return { refresh };
 }

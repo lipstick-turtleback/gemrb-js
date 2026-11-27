@@ -21,6 +21,13 @@ import {
 } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
+// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+const stubMap = (o = {}) => {
+	o.getCurrentArea = () => o;
+	return o;
+};
+
 function scene(features = [], map = null) {
 	const pc = new Actor({ InParty: 1 });
 	const npc = new Actor();
@@ -32,6 +39,7 @@ function scene(features = [], map = null) {
 		getActor: (name) => actors.find((actor) => actor.getScriptName() === name),
 		getActorByGlobalID: (id) => actors.find((actor) => actor.globalID === id),
 		getScriptableByGlobalID: (id) => actors.find((actor) => actor.globalID === id),
+		getCurrentArea: () => area,
 	};
 	for (const actor of actors) {
 		if (map) {
@@ -276,7 +284,7 @@ test("distance checks approach using the final-distance range and retry the bloc
 
 test("off-map dialogue approach resolves the connecting exit", () => {
 	const { pc, npc, area, run, moves } = scene();
-	pc.setMap({ getScriptRef: () => "ar0200" });
+	pc.setMap(stubMap({ getScriptRef: () => "ar0200" }));
 	const exit = { Pos: new Point(60, 70), getGlobalID: () => 77 };
 	area.getTileMap = () => ({ getTravelTo: (ref) => (ref === "ar0200" ? exit : null) });
 	run(npc, 'Dialogue("pc")');

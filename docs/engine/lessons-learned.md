@@ -1,0 +1,354 @@
+# Lessons learned — recurring error classes and how to prevent them
+
+Distilled from the recent commit history (`git log`, rounds ~1090–1119). This file
+is the **pre-flight checklist** for porting and UI work: read it before wiring a
+new mechanism or debugging a live UI flow. It is refreshed on a cadence — every
+10–20 commits, re-audit the commits since the last refresh and append any new
+recurring error class as a generic rule (AGENTS.md rule 17). Generic rules only:
+each entry names the error family, not the one-off detail; the per-round history
+lives in [`decisions.md`](decisions.md).
+
+## The meta-rule
+
+Most bugs here are not logic bugs — they are **contract bugs**: an argument, a
+default, a clock, a key, or a settle ordering diverged from upstream while the
+logic stayed right. So the prevention pattern is always the same:
+
+1. **Read the upstream call site, not just the function.** Arguments, order,
+   flags, and defaults are part of the law (`File.cpp:NNNN` / `File.py:NNNN`).
+2. **Mirror defaults verbatim** — struct fields, class members, and optional
+   arguments included.
+3. **Pin the full contract in a unit test** — assert the exact arguments that
+   reach the platform seam, not just the visible outcome.
+4. **Verify live with real events and settle the awaits**, dumping the live
+   structures first instead of assuming their shape.
+5. **Every refusal logs** (rule 12); a live "does nothing" is a missing log,
+   not a mystery.
+
+## Error classes
+
+### 1. Dropped or defaulted arguments at a seam
+
+_Symptom:_ a window script rewires the wrong window (HUD action bar mutated by
+LevelUp, r1119); a background never blits and glyphs ghost (r1117).
+_Root cause:_ wrapping an upstream binding with a host/engine seam that omits
+"optional" arguments (`LoadWindow(3)` instead of `LoadWindow(3, "GUIREC")`,
+`blitSprite(spr, dp, frame)` with no flags). Upstream's optional arguments
+change behavior; they are part of the law.
+_Prevention:_
+
+- Diff every ported call against the upstream call site line by line: pack,
+  position, flags, cycle/frame indices — none may be defaulted away.
+- Seam wrappers default to the **upstream** value, never to `undefined`.
+- Unit tests assert the whole argument tuple arriving at the platform adapter
+  (`gui-view.test.js` background blit, `gui-item-description.test.js` pack arg).
+
+### 2. Platform adapters treat `undefined` as "skip"
+
+_Symptom:_ drawing silently no-ops; nothing logs (r1117, `blitAlpha(undefined)
+<= 0`).
+_Prevention:_ an adapter must treat a missing parameter exactly as upstream
+would (opaque default), and must **never** early-return because a parameter is
+absent unless upstream would. Flag math runs on defaults, not on `undefined`.
+
+### 3. Two clocks
+
+_Symptom:_ timers never fire (drag never lifted, r1109).
+_Root cause:_ host clock (`performance.now`) and engine timer dates
+(`Date.now`) disagree, so the MainLoop sweep always lagged the fire dates.
+GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1030–1039`).
+_Prevention:_ one injected clock through the DI seam (`Interface.setTimerClock`);
+anything that compares fire dates, tick counters or timeouts reads the same
+clock. Pin it (`gui-dragop.test.js`).
+
+### 4. Header/struct defaults diverge
+
+_Symptom:_ "no selected PC" right after boot (r1108, `SelectedSingle`), empty
+handlers with no error.
+_Prevention:_ port default member values from the headers verbatim (`Game.h:246`
+style). When a live flow yields _nothing selected / no target / no window_,
+check the default value before suspecting the logic.
+
+### 5. Window-id collisions across packs
+
+_Symptom:_ script opens "window 3" and gets the HUD bar; labels land on the
+wrong window (r1119).
+_Root cause:_ scripting refs are keyed by **(pack, id)** (`GUIFactory.cpp:14–21`,
+`GetWindow(id, group)`); bare-id lookups cross packs.
+_Prevention:_ GUI scripts always pass the pack to `LoadWindow`; never resolve a
+window by numeric id alone; a pack switch is part of load (`WindowManager.cpp:87–100`).
+
+### 6. Asserting state before an async flow settles
+
+_Symptom:_ "no modal after LEVEL UP" although the handler opened the window
+(r1119 probe).
+_Root cause:_ GUI script flows `await` (levelUp, dialogue, resource loads); a
+synchronous probe read the pre-await state.
+_Prevention:_ after invoking an async handler (live or direct), settle (await /
+short wait) before asserting; assert through the engine's own state getters
+(`manager.modalWindow()`), not through UI text timing.
+
+### 7. Probes guessing live shapes
+
+_Symptom:_ dumps returning `0`/`undefined` for `controls`, stale click coords,
+`performAction(0)` firing nothing (packed action keys).
+_Prevention:_ dump the live object's keys first (`controls` is a Map keyed by
+controlId; `subViews` casing); map screen coords from the canvas that actually
+receives host events (`#view`, engine-space × canvas scale); prefer **real mouse
+events** over synthetic `performAction` guesses; consult
+[`testing-areas.md`](testing-areas.md) (AR0601 UI, AR0604 dialogue, AR0602
+cutscene) before any live probe.
+
+### 8. "Looks wrong" may be authored geometry
+
+_Symptom:_ black strip / oversized cell reported as a rendering bug (r1118).
+_Prevention:_ before touching the renderer, dump the CHU window geometry and the
+background MOS dimensions from the pack and compare with upstream caveats
+(`View.cpp:216–221`). The renderer is innocent until a dump proves it guilty.
+Look improvements belong at a documented seam later, not in a "fix".
+
+### 9. Host gates intercepting engine event law
+
+_Symptom:_ hotkeys dead on second press, pages stuck open (r1106); modal buttons
+render and hover but never receive a click (r1125).
+_Root cause:_ host keyboard or pointer gates standing in for `EventMgr::DispatchEvent`
+/ `WindowManager::NextEventWindow`. Cancelling `pointerdown` also suppresses the
+compatibility mouse press before the engine canvas sees it.
+_Prevention:_ never gate keys the EventMgr hotkey table handles; dialogue
+greying is `ToggleViewsEnabled("NOT_DLG")` (`DialogHandler.cpp:112,166`) — a
+dead menu hotkey during dialogue is upstream law, not a bug. Likewise, do not
+cancel surface presses to imitate a modal: `NextEventWindow` already makes the
+modal the only target (`WindowManager.cpp:362–397`). Host owns camera mouse only.
+
+### 10. Erase/dirty law (ghost trails)
+
+_Symptom:_ scrolled text leaves ghost rows (r1117).
+_Root cause:_ the window background is what erases the previous frame, via
+`BlitFlags::NONE` (`View.cpp:204–235`, `Video.h:150–157`); scrolling never
+`MarkDirty` — animated views propagate dirty regions upward
+(`View.cpp:166–176`).
+_Prevention:_ any leftover-pixels report starts at the background/erase path and
+the redraw condition (`dirty || IsAnimated()`), not at the text drawing.
+
+### 11. Silent refusals
+
+_Symptom:_ a live flow "does nothing" with zero console output.
+_Prevention:_ rule 12 — every null/false early-return logs what failed and why
+with context (window id, pack, strref, actor). When debugging a no-op, grep for
+the missing refusal log first; if none exists, the refusal path itself is the bug.
+
+### 12. 2DA numeric semantics
+
+_Symptom:_ a table lookup refuses unexpectedly (alignment hex columns
+`0x11…0x33` vs a 0 byte stat, dual-class gate).
+_Root cause:_ GemRB parses table ints with base-0 `strtoll` (`globals.h:187–193`)
+— hex cells parse as hex; JS `Number()` matches, but empty/garbage cells do not
+match C behavior, and stat bytes may legitimately differ from table cells.
+_Prevention:_ port the parse law with cites; when a table comparison fails, dump
+both sides (raw cell string + stat value) before concluding either side is wrong.
+
+### 13. Tests hard-coded on remembered constants
+
+_Symptom:_ a level-up test fails because fighter XP thresholds doubled
+(r1119 probe: level 3→4 grants no proficiency point).
+_Prevention:_ derive expectations from the loaded tables in the test (XP
+thresholds, prof RATE crossings, strref existence), never from memory of the
+game's numbers; pick fixture levels that actually cross the relevant table step.
+
+## Refresh cadence
+
+Every 10–20 commits: read `git log` since the last refresh, find any error class
+that recurred (or a new one), and append/edit a rule here. Keep entries generic
+(the family + prevention), cite the exemplar rounds lightly, and never turn this
+file into a round-by-round log — that is `decisions.md`'s job.
+
+### 14. Numeric identity vs table row index
+
+- **Symptom:** a fixture asks for "classId 6 = THIEF" and gets PALADIN; the skills
+  window silently finds no thief rows.
+- **Root cause:** stat ids and 2DA row indices are different namespaces.
+  `IE_CLASS` is the `CLASSID` column of `clastext.2da` (GUICommon.GetClassRowName
+  resolves it via `FindTableValue("CLASSID", …)`), not the `classes.2da` row index.
+- **Prevention:** resolve any id through the upstream lookup helper/table
+  (`getClassRowName`, `columnIndex`, `rowIndex`) — never through a remembered
+  positional number; derive fixture ids from the table itself in tests. When a
+  compatibility data set lacks a table the law needs (BG2 demo has no
+  `THIEFSCL.2DA`/`THIEFSKL.2DA`), name the gap as a skip reason, not a failure.
+
+- **Also covers helper seams:** script service bags (`getSpell`, `loadTable`,
+  `setToken`) must be provided by every caller — a missing one makes a learn/save
+  path silently learn nothing; test fixtures replicate the host's service bag.
+
+- **Numeric ids collide across packs at runtime too:** live probes must select the
+  pack instance (control count, modal, pack name), not `windows.find(id === N)` —
+  the HUD action bar shares ids with CHU pages (GUIW10 window 3 vs GUIREC window 3).
+
+- **Fixture actors must mirror real CRE data for gating laws:** eligibility
+  tables read authentic bytes — CRE extended alignment (hex `aligns` col3) and
+  prime-stat gates (`abdcdsrq` 17). A synthesized member with defaults refuses,
+  exactly like upstream; pin the refusal _reason_, not just the button state.
+- **Scrollbar topIndex breaks visible-index assumptions:** +/- button `i` acts on
+  `rows[topIndex + i]` (the skip-adjusted start), so never pin an allocation by
+  mapping button index to table row; pin the stars/points projection instead.
+- **Canonical-home moves must not add class-graph import edges:** moving a
+  function to its GemRB home file (e.g. Interface.cpp → `core/Interface.js`) is
+  safe only when the _callers_ gain the import. A new edge from a class-heavy
+  module (GameData, Scriptable graph) INTO Interface.js breaks ESM class
+  initialization (`Cannot access 'Scriptable' before initialization`) because
+  Interface.js pulls class definitions at load. After any home move, run the
+  full suite — TDZ cycles surface as mass failures, not in the moved module's
+  own tests.
+- **Ported locals can collide with JS reserved words or another module's scope:**
+  a C++ local named `var`/`class`/`new` breaks compilation, and a faithful body
+  may reference a constant that lives in a different home module (colors, enums).
+  Run the error-level lint immediately after adding a ported function — it names
+  the undeclared identifier; fix by importing from the canonical home, never by
+  redefining the constant locally. Rename reserved-word locals and say so in the
+  comment (behavior unchanged).
+
+### 15. 2DA fixture alignment: row name ≠ column 0
+
+- **Symptom:** a `.mov` subtitle fixture keys frames by the row name and the
+  lookup returns strrefs as frames (or finds nothing); a `fonts.2da` fixture
+  registers the font NAME under the wrong key.
+- **Root cause:** upstream `QueryField(row, 0)` / `QueryFieldSigned(i, 0)` read
+  the FIRST VALUE, which aligns under the header's first column; the row name is
+  a separate namespace (`GetRowName`). Fixtures that put the frame number in the
+  row name only and start values at the strref invert the table.
+- **Prevention:** write fixture rows as `name value1 value2 …` with `value1`
+  matching the header's first column (real EE tables duplicate it), then assert
+  through the same accessors the port uses (`queryFieldSigned(i, 0)`,
+  `getColumnName(0)` — remember the engine store uppercases headers,
+  2DAImporter.js:97).
+
+- **Also covers the reverse TDZ direction:** importing Interface.js FROM a module
+  in the Scriptable class graph (OverHeadText, Highlightable …) breaks class
+  initialization just like importing a graph module INTO Interface — the cycle
+  resolves classes mid-evaluation (`Cannot access 'Scriptable' before
+initialization`, mass failures across the suite). For engine-side globals
+  (`core->GetGameControl()`, `displaymsg`, `GetTextFont`) read at runtime, inject
+  them as services seams wired by boot, never as a static import from Interface.js
+  inside the graph.
+
+### 16. Stub seams must honour the real contract, and one-shot timers linger in the deque
+
+- **Symptom:** a test stub font made `TextArea.trimHistory` silently delete
+  nothing (layout produced lines with `end: NaN`); a fired one-shot timer still
+  counted in `timerCount()` after its handler ran, so "timer retired" asserts
+  failed.
+- **Root cause:** `Font::StringSize(text, metrics)` mutates `metrics.numChars`
+  (`GUI/TextSystem/Font.js`) and returns the size; a stub returning only `{w,h}`
+  leaves `numChars` undefined and the layout produces garbage rows. `Interface::SetTimer`
+  keeps timers in the deque; `updateTimers` prunes an invalidated timer only on
+  the _next_ sweep, so a fired one-shot is still counted until then.
+- **Prevention:** stubs must implement the full contract (mutate the metrics
+  object), never a convenience subset; assert timer lifecycle through the
+  timer's own `valid` flag plus a second `updateTimers` sweep, not a raw deque
+  count immediately after firing.
+
+## Lesson 17 — core-> globals have exactly one canonical home each; grep the export before wiring (r1186–r1187)
+
+- **Error class:** a ported class reaches for `core->GetGame()` (or another
+  upstream global) and imports a name that `Interface.js` does not export
+  (`getGame`) — every test importing that module dies with a SyntaxError, and
+  boot collapses. There is no engine-wide `Game` global; the game object is
+  injected through DI seams (boot's `gameRef`, `services.game`).
+- **Prevention:** before importing from `Interface.js`, grep its actual
+  exports (`grep -n "export function <name>" core/Interface.js`). Upstream
+  globals fall into three buckets: canonical store (import it), host-injected
+  service seam (`services.x` — record the deviation), or not modelled at all.
+  Class-level ports of `core->GetGame()` consumers take a `services` seam,
+  never a fabricated global. Also: private fields are `this.#method()` — a
+  plain `this.method()` call is a TypeError at the first real invocation, so
+  every new class needs at least one test that exercises the happy path, not
+  just the guards.
+
+## Lesson 18 — port the upstream token walk literally, and pin the surprising cases (r1190)
+
+- **Error class:** a parser ported from memory of the _intent_ instead of the
+  literal character walk (`fillVar` advancing the pointer, `SKIP_BLANKS`, the
+  token-skip before `PLEnd`) produced plausible but wrong fields (`PLLoop` vs
+  `PLEnd`, `@` treated as a separator). Tests written from the same intent then
+  "confirmed" the wrong law.
+- **Prevention:** translate the pointer mutations line by line and cite them;
+  when a test expectation disagrees with the trace, re-read the upstream lines
+  before editing either side. Fixed-size slots (`MUSString`) truncate — assert
+  the truncated value, not the input. Case-sensitive upstream branches
+  (`BeginsWith("mx0000")`) are law: BG2 playlists use uppercase names and fall
+  to the BG2 mangling branch; lowercase prefixes are the IWD branch.
+
+## Lesson 19 — similar upstream functions are not interchangeable; cite the exact one (r1191)
+
+- **Error class:** a seam wired to the "obvious" engine helper (`Game::isDay`,
+  hours 6–20) where the call site actually uses `GameScript::TimeOfDay(0)`
+  (Triggers.cpp:3965–3978: DAY = 7–21) — a one-hour-off law, invisible in most
+  tests, wrong at dusk/dawn.
+- **Prevention:** when a port cites `core->X(...)` at a call site, port _that_
+  function's law into the seam, not a nearby helper that "means the same".
+  Record which function the seam stands for in the comment.
+
+## Lesson 20 — host stand-ins crash only in the browser; migrate whole seams, not methods (r1192)
+
+- **Error class:** the interim host video adapter lacked `Video::BlitSpriteRegion`
+  (`Video.h:153`), so engine `Font::DrawGlyph` threw at the first glyph blit —
+  the unit suite stayed green because no test runs the browser path.
+- **Prevention:** when an engine class gains a Video/audio/filesystem method
+  contract, the live host must use the faithful platform driver (here:
+  `canvas-video`'s engine `Video`) rather than patching the old adapter method
+  by method. After the swap, delete the retired adapter from the host imports;
+  its module may remain only while its own legacy tests pin it.
+
+## Lesson 21 — pins must speak the ported API, not stub shapes (r1194–r1200)
+
+- **Error class:** tests written from intent crashed on the real class surface:
+  a stub view without `assignScriptingRef` (`View.cpp:937–946`), a stub
+  `PlaybackHandle` lacking `getSourceHandle`, `Region` lacking `clone`, and
+  `deepEqual` against a `Point` instance. Each failure was the test's fault,
+  discovered after the engine port was already faithful.
+- **Prevention:** when a port introduces an accessor/class contract, write its
+  pin against real engine objects (or stubs that implement the full cited API),
+  compare instance fields individually (`a.x`, `a.y`) rather than plain object
+  shapes, and trace expected values through the cited law (e.g.
+  `Region::Scale` re-centres the origin, Region.cpp:249–252).
+- **Related class:** an `edit` anchored on a neighbouring comment or test header
+  silently deleted that header. Anchor edits on a unique body fragment, and
+  re-read the neighbouring header after inserting code between members.
+
+## Lesson 22 — C++ sentinels are not JS values; translate every one (r1208)
+
+- **Error class:** upstream `String::npos` / `-1` flex sizes / `SHRT_MAX` read
+  as ordinary JS numbers. `text.slice(numPrinted, -1)` dropped the last
+  character where `substr(numPrinted, npos)` means "the whole remainder", and
+  a wrap loop that kept `numPrinted` unchanged spun forever — the owner saw it
+  as a Node memory leak. Same class as the `Size(-1,0)` flex frame law: `-1`
+  is a sentinel meaning _take the remainder_, never an index.
+- **Prevention:** at every port of a loop that consumes an upstream sentinel
+  (`npos`, `-1`, `SHRT_MAX`, `INVALID_VALUE`), write the sentinel branch
+  explicitly with its `File.cpp:NN` cite; guarantee the loop advances or has
+  the upstream stop counter (here `emptyPrints`, TextContainer.cpp:199–202);
+  run the scenario headlessly with an oversized glyph that fits zero chars.
+
+## Lesson 23 — iterator arguments carry exact positions; a one-off strands state (r1208)
+
+- **Error class:** `InsertContentAfter` was ported relaying from the _previous_
+  content instead of the new one (TextContainer.cpp:343–354 passes `it`
+  pointing at the inserted content), so appended spans never got a layout
+  region: colored markup, TextArea dialog options and the GUISAVE wipe all
+  silently kept stale text. Nothing threw; the state was just never updated.
+- **Prevention:** when upstream passes an iterator/index argument into a
+  relayout helper, pin in a comment what the iterator points at _after_ the
+  mutation, and test the multi-piece case (append a second content, assert it
+  received its own layout region). A single-piece test cannot catch this class.
+
+## Lesson 24 — fixture fonts must implement the metrics seam or the engine logs (r1208)
+
+- **Error class:** `TextSpan` layout calls `Font::StringSize`
+  (TextContainer.cpp:78 assert). Fixture fonts (GUIMA/GUISAVE stubs) lacked
+  `stringSize`/`stringSizeWidth`, so the engine threw (`stringSize is not a
+function`) instead of refusing, and `DeleteContentsInRect` found no regions
+  to delete — the slot text appended instead of wiping.
+- **Prevention:** the engine treats an unusable font as a logged refusal
+  (rule 12), never a TypeError; test stubs implement the cited font surface
+  (`stringSize(text, metrics)` mutating `numChars`, `stringSizeWidth(string,
+width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
+  wrap/print laws are exercised rather than bypassed.

@@ -1,5 +1,5 @@
 // Software RGBA canvas: the dependency-free renderer primitive.
-// Hosts (browser Canvas2D/WebGL, Electron, Node) may swap in hardware
+// Hosts (any GPU or CPU raster backend) may swap in hardware
 // blitters behind the same semantics; this one always works and is fully
 // deterministic, which makes it the reference for pixel tests.
 // SPDX-License-Identifier: GPL-2.0-or-later

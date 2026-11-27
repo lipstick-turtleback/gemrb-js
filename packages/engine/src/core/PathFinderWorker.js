@@ -7,13 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { squaredDistance } from "./Geometry.js";
-import { findPath, PF } from "./PathFinder.js";
-import { SEARCHMAP_TILE_WIDTH } from "./Region.js";
-import { PATH_MAP_FLAGS } from "./Searchmap.js";
+import { clearSearchMapFor, findPath, PF } from "./PathFinder.js";
 import { TileProps } from "./TileProps.js";
-
-const restoreRadiusSquared = (3 * 3 * SEARCHMAP_TILE_WIDTH) ** 2;
 
 /** PerformPathCalculation (PathFinderScheduler.cpp:788–819). */
 export function calculateRequestedPath(traversability, tileProps, request, options) {
@@ -44,13 +39,14 @@ export function calculateRequestedPath(traversability, tileProps, request, optio
 export function calculateQueuedPath(snapshot, request, options) {
 	const tileProps = new TileProps(snapshot.terrain);
 	if (request.blocksSearchMaps) {
-		const { UNMARKED, PC, NPC } = PATH_MAP_FLAGS;
-		tileProps.paintSearchMap(request.actorSMPos, UNMARKED, request.actorCircleSize);
-		for (const actor of snapshot.actors) {
-			if (actor.identity === request.instigatorIdentity) continue;
-			if (squaredDistance(actor.pos, request.source) > restoreRadiusSquared) continue;
-			tileProps.paintSearchMap(actor.smPos, actor.isPC ? PC : NPC, actor.circleSize);
-		}
+		clearSearchMapFor(
+			tileProps,
+			snapshot.actors,
+			request.instigatorIdentity,
+			request.source,
+			request.actorSMPos,
+			request.actorCircleSize,
+		);
 	}
 	return calculateRequestedPath(snapshot.traversability, tileProps, request, options);
 }

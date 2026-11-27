@@ -72,14 +72,14 @@ test("GameControl::CanRun probes RunToPoint once (GameControl.cpp:290 static boo
 	const { GameControl } = await import("../src/core/GUI/GameControl.js");
 	const gc = new GameControl();
 	let probes = 0;
-	gc.services = { ...gc.services, generateActionDirect: () => (probes++, null) };
+	gc.services = { ...gc.services, hasAction: () => (probes++, false) };
 	const actor = { getEncumbranceFactor: () => 1 };
 	assert.equal(gc.canRun(actor), false, "BG2 has no RunToPoint");
 	assert.equal(gc.canRun(actor), false);
-	assert.equal(probes, 1, "each click used to re-parse and log 'Invalid scripting action'");
+	assert.equal(probes, 1, "capability is cached without compiling and logging a missing action");
 	assert.equal(gc.canRun(null), false);
 	const gc2 = new GameControl();
-	gc2.services = { ...gc2.services, generateActionDirect: () => ({}) };
+	gc2.services = { ...gc2.services, hasAction: () => true };
 	assert.equal(gc2.canRun(actor), true);
 	assert.equal(gc2.canRun({ getEncumbranceFactor: () => 2 }), false, "encumbered: walk");
 });
@@ -160,15 +160,38 @@ test("GameData::GetVEFObject: VEF, else 2DA, else a lone VVC (GameData.cpp:259�
 	const { SClassID } = await import("../src/includes/SClassID.js");
 	const { Table } = await import("../src/core/Table.js");
 	const game = { gameTime: 100 };
-	const sca = { ResName: "SPFIRE", Duration: 30, Pos: { x: 1, y: 2 } };
+	// ScriptedAnimation is now built through GameData itself: exists(VVC) + a
+	// scripted stream (ScriptedAnimation.cpp:196–312), with Duration = 30.
+	class FakeVVCStream {
+		constructor() {
+			this.dwords = [0, 0, 0, 0, 15, 1, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0];
+			this.resrefs = ["", "", "", ""];
+			this.d = 0;
+			this.r = 0;
+		}
+		read(n) {
+			if (n === 8) return new Uint8Array(Buffer.from("VVC V1.0"));
+			return new Uint8Array(n).fill(0);
+		}
+		readResRef() {
+			return this.resrefs[this.r++];
+		}
+		readDword() {
+			return this.dwords[this.d++];
+		}
+		seek() {}
+	}
 	const gd = new GameData({
 		getGame: () => game,
-		exists: (ref, type) => ref === "TRAIL2DA" && type === SClassID.IE_2DA_CLASS_ID,
-		getScriptedAnimation: (ref) => (ref === "SPFIRE" ? sca : null),
+		getResourceStream: (ref, type) =>
+			ref === "SPFIRE" && type === SClassID.IE_VVC_CLASS_ID ? new FakeVVCStream() : null,
+		exists: (ref, type) =>
+			(ref === "TRAIL2DA" && type === SClassID.IE_2DA_CLASS_ID) ||
+			(ref === "SPFIRE" && type === SClassID.IE_VVC_CLASS_ID),
 	});
 	gd.loadTable = () => new Table("2DA V1.0\n*\n  X Y RES DELAY DUR\n0 4 5 SPFIRE 2 10\n");
 	const lone = gd.getVEFObject("SPFIRE", false);
-	assert.ok(lone, "the service this asked was never set: no trail ever spawned");
+	assert.ok(lone, "a lone VVC still yields a VEFObject");
 	assert.equal(lone.SingleObject, true);
 	assert.equal(lone.entries[0].start, 100, "Game.gameTime — VEFObject read a GameTime field");
 	assert.equal(lone.entries[0].length, 130);

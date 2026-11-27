@@ -26,6 +26,13 @@ MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   overlay (`:76–148`): overlay 0 is the base; overlays 1.. are loaded only if the base
   layer's tile `om` bits reference them (`usedoverlays`), each as a `TileOverlay` of
   `Tile`s; a rain twin list exists for weather. The TIS file is opened per overlay.
+- **BAM factory identity**: `GameData::GetFactoryResource` first looks up the
+  case-insensitive resource name and class in its single `Factory`; it creates
+  and registers an `AnimationFactory` only on a miss (`GameData.cpp:310–328`,
+  `Factory.cpp:14–28`). Its frame rate comes from `Interface::GetAnimationFPS`
+  (`AnimationFactory.cpp:15–23`, `Interface.cpp:4244–4257`). Boot's cache
+  facade delegates to that same factory after GameData is installed, so GUI,
+  animation and direct resource callers share the actual sprites and clock.
 - **Day/night**: `GetMap(resRef, IsDay())` picks the night tileset/lightmap/searchmap
   (`xxxxN` names) at load time — `MakeTileProps` (`AREImporter.cpp:192–268`) loads the
   lightmap `LM` / searchmap `SR` / height-map images into one `TileProps` pixel
@@ -116,6 +123,11 @@ GemRB never redraws terrain over actors. Strategy comment `Map.cpp:941–950`:
 
 `Map::GetLighting(p)` (`Map.cpp:2288–2292`) = `tileProps.QueryLighting(SearchmapPoint)`
 = the lightmap `LM` palette color at the object's searchmap cell (`TileProps.cpp:113–122`).
+`NavmapPoint` is a world-pixel `Point` (`Scriptable.h:104`), so the conversion must use
+`SearchmapPoint(p)` and divide by 16×12 (`Region.h:92–117`). The numeric
+`SearchmapPoint(x, y)` overload already denotes tile coordinates; feeding it `p.x, p.y`
+skips the conversion, usually queries outside the map and selects default lighting index 0. With the usual black index-0 palette entry this renders every actor as an opaque black
+silhouette. `Map::GetHeight` and `Map::WhichEdge` perform the same conversion.
 Applied as a `COLOR_MOD` tint, then `Game::ApplyGlobalTint` (multiplies/replaces with
 the day/night/dream tint, `Game.cpp:2227–2239`):
 
@@ -125,6 +137,12 @@ flags|BLENDED)` (`Map.cpp:1062–1065`).
   already ported in `Projectile.js:1475`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
 - Terrain: global tint only (§3.4).
+
+The JS area loader logs an error when `LM`/`LN` is missing or decodes without a
+palette; it does not silently accept unusable actor lighting. The black
+`TileProps::QueryLighting` fallback itself remains upstream-faithful
+(`TileProps.cpp:113–122`). GemRB's area importer rejects a missing lightmap outright
+(`AREImporter.cpp:202–205`).
 
 ## 6. Animated map parts (`AreaAnimation`, `core/AreaAnimation.cpp`)
 
@@ -206,3 +224,43 @@ generic "rendering" task):
   **render** is the approximation in gap 1.
 - `ONE_MINUS_DST` for VVC (`screen`), global tint multiply, per-actor draw-state update
   before draw, wall-time animation clocks.
+
+## Map accessor + dump law (round 1224, verified)
+
+**GetProjectileCount (Map.cpp:891–895)** — sets the iterator to `begin()` and
+returns `projectiles.size()`; JS resets `iter.value`/`iter.index` to 0.
+
+**GetEntrance (Map.cpp:2566–2574)** — linear name scan with **case-insensitive**
+`ieVariable ==` (JS `variableEquals`; r1224 bug fix — was strict `===`, which
+forked ARE entrance lookups like `"Exit0602"` vs stored `exit0602`). Index
+overload `GetEntrance(int i)` (Map.h:505) reads the slot directly.
+`GetEntranceCount` = entrances.size (Map.h:506).
+
+**GetSpawn (Map.cpp:3121–3129)** — same case-insensitive name scan over spawns;
+`GetSpawnCount` (Map.h:587). `GetSpawnRadius (:3131–3139)` = first spawn strictly
+inside the radius.
+
+**RandomWalk (Map.cpp:2696–2699)** — delegates
+`PathFinder::CalculateRandomWalkPoint(tileProps, s, circleSize, radius,
+caller ? caller->GetSpeed() : 0, outStep)`; step time comes from
+`gamedata->GetStepTime()` (JS DI seam `Map.getStepTime`). Law
+(PathFinder.cpp:169–210): zero speed → false; random 16-way deltas
+(dxRand/dyRand × 3) normalized in **tile space** (an 16×12-tile step covers equal
+ground, PathFinder.cpp:613–637 `STEP_RADIUS=2`, cap scale ≤ 1) then
+`ceil/copysign` so a step is ≥ 1 px; wander while inside
+`radius²·SEARCHMAP_TILE_DIAGONAL²` (=20², Region.h:90), re-roll on blocked ahead
+with give-up after 16 tries (:177–186); retreat while the next cell isn't
+PASSABLE|ACTOR (:190–194); clamp result to navmap (1,1)..(w−1,h−1) origins and
+`orient = GetOrient(s, p)` (:201–202). JS marked additions: zero-stepTime →
+false (upstream would loop with zero deltas) and a retreat cap on a fully
+blocked ray.
+
+**Dump (Map.cpp:2640–2669)** — DEBUG one-shot: `Debugdump of Area <script>`,
+`Scripts:` line (slot name or `<none>`), Global ID, OutDoor/Day/Night/Extended
+night/Weather Yes/No from AreaType, `Area Type: AreaType & (AT_CITY|AT_FOREST|
+AT_DUNGEON)` numeric (:2655), `Can rest:` via `GetGame()->CanPartyRest(
+RestChecks::Area)` (:2656), projectile count; actors listed only when requested
+and only `ValidTarget(GA_NO_DEAD|GA_NO_UNSCHEDULED)` (:2662–2665) as
+`Actor: Name (GlobalID ScriptName) at Pos`.
+
+Pinned in `packages/engine/test/map-verify.test.js` (5 tests).

@@ -59,7 +59,8 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	const move = makeAction(1);
 	setDebugMode(DebugMode.NONE, BitOp.SET);
 	runtime.executeAction(s, move);
-	assert.equal(lines.length, 0, "no trace without DebugMode.ACTIONS");
+	const traced = () => lines.filter((l) => l.owner === "GameScript");
+	assert.equal(traced().length, 0, "no trace without DebugMode.ACTIONS");
 
 	setDebugMode(DebugMode.ACTIONS, BitOp.SET);
 	s.CurrentAction = move;
@@ -67,8 +68,8 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	runtime.executeAction(s, move);
 	s.CurrentActionTicks = 3;
 	runtime.executeAction(s, move); // blocking re-dispatch: not traced again
-	assert.equal(lines.length, 1);
-	const [e] = lines;
+	assert.equal(traced().length, 1);
+	const [e] = traced();
 	assert.equal(e.levelName, "message");
 	assert.equal(e.owner, "GameScript");
 	assert.equal(e.category, "script");
@@ -90,7 +91,9 @@ test("an action whose target object selects nothing is a warning (Player2–6 ex
 	const player3 = { objectName: "", objectFilters: [23], objectFields: [] };
 	runtime.executeAction(sender(), makeAction(1, [null, player3, null]));
 	assert.deepEqual(logs, [
-		["warning", 'Attack(O:Target*): target "GHOST" not found (sender THIEF)'],
+		// The port addition reuses the upstream object dump (GameScript.cpp PrintAction
+		// debug style): an unnamed object prints "Object: <name>".
+		["warning", "Attack(O:Target*): target Object: GHOST\n not found (sender THIEF)"],
 	]);
 });
 

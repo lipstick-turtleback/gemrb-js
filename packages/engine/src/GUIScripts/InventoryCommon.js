@@ -22,18 +22,130 @@ import { ASI, IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventor
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
-import { ColorWhite } from "../core/RGBAColor.js";
+import { ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
+import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import {
 	dragItem,
 	dropDraggedItem,
 	getContainerItem,
 	getSlotItem,
 	getSlotType,
+	hasSpecialItem,
+	hasSpecialSpell,
 	isDraggingItem,
 	setItemIcon,
 	setSprites,
+	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
+import { getCommonTables } from "./CommonTables.js";
+import { getClassRowName } from "./GUICommon.js";
+import { cannotLearnSlotSpell, learnFromScroll } from "./Spellbook.js";
+
+/** GUIEnhancements bits (GUIDefines.py:323–331). */
+export const GUI_ENHANCEMENTS = Object.freeze({
+	CONTAINERS: 1,
+	TRY_IDENTIFY_ON_TRANSFER: 2,
+	ALWAYS_OPEN_CONTAINER_ITEMS: 4,
+	UNFOCUS_STOPS_SCROLLING: 8,
+	MARK_SCROLLS: 16,
+	PERSISTENT_IDENTIFICATION: 32,
+	SNAP_PORTWIN: 64,
+});
+
+/** ie_spells.py:24 — SP_IDENTIFY: any spell that cannot be cast from the menu. */
+export const SP_IDENTIFY = 1;
+
+/** ie_sounds.py:25 — DEF_IDENTIFY, the identify sound index into defsound.2da. */
+export const DEF_IDENTIFY = 30;
+
+/** InventoryCommon.py:571–582 — the persistent IdentifiedItems set (global). */
+const identifiedItems = new Set();
+
+/** MarkAsIdentified (InventoryCommon.py:585–592). */
+function markAsIdentified(pc, nativeSlot, slotItem) {
+	pc.inventory.changeItemFlag(nativeSlot, IE_INV_ITEM.IDENTIFIED, BitOp.OR);
+	slotItem.Flags |= IE_INV_ITEM.IDENTIFIED;
+	identifiedItems.add(String(slotItem.ItemResRef).toUpperCase());
+}
+
+/** TryAutoIdentification (InventoryCommon.py:595–630). The BG2/EE law is the lore
+ * check; the persistent-identification enhancement bit rides GUIEnhancements. The
+ * IWD2 arcana/alchemy roll-feedback branch (:612–630) is pending (ledger). */
+function tryAutoIdentification(svc, pc, item, nativeSlot, slotItem, enabled = true) {
+	if (!enabled || slotItem.Flags & IE_INV_ITEM.IDENTIFIED) return false;
+	const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
+	if (enhancements & GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION) {
+		if (identifiedItems.has(String(slotItem.ItemResRef).toUpperCase())) {
+			markAsIdentified(pc, nativeSlot, slotItem);
+			return true;
+		}
+	}
+	if (svc.isIWD2?.()) {
+		Log(LogLevel.DEBUG, "GUIScript", "TryAutoIdentification: IWD2 arcana/alchemy branch pending");
+	}
+	if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
+		markAsIdentified(pc, nativeSlot, slotItem);
+		return true;
+	}
+	return false;
+}
+
+/** IdentifyUseSpell / IdentifyUseScroll (InventoryCommon.py:970–994): identify with a
+ * memorised Identify spell or a charged scroll-like item, then reopen the info window
+ * (ItemPress closes the pressed window; OpenItemInfoWindow follows). */
+function identifyUseSpell(svc, pc, entry, nativeSlot) {
+	hasSpecialSpell(svc.gs, pc, SP_IDENTIFY, 1);
+	markAsIdentified(pc, nativeSlot, entry);
+	svc.playDefaultSound?.(DEF_IDENTIFY);
+	openItemInfoWindow(svc, { value: entry.Slot }, false);
+}
+
+function identifyUseScroll(svc, pc, entry, nativeSlot) {
+	if (hasSpecialItem(svc.gs, pc, 1, 1)) markAsIdentified(pc, nativeSlot, entry);
+	svc.playDefaultSound?.(DEF_IDENTIFY);
+	openItemInfoWindow(svc, { value: entry.Slot }, false);
+}
+
+/** IdentifyItemWindow (InventoryCommon.py:996–1023): GUIINV window 9 — spell and item
+ * buttons, disabled when the actor has neither, escape, and the prompt text. */
+function identifyItemWindow(svc, pc, entry, nativeSlot) {
+	const pst = svc.isPST?.() ?? false;
+	// InventoryCommon.py:997 — the party picker window lives in the GUIINV pack.
+	const window = svc.loadWindow(9, "GUIINV");
+	bindDialogButton(window, 0, svc.getString(pst ? 4259 : 17105), () => {
+		window.close();
+		identifyUseSpell(svc, pc, entry, nativeSlot);
+	});
+	if (!hasSpecialSpell(svc.gs, pc, SP_IDENTIFY, 0)) {
+		window.getControl(0).setState(ButtonState.DISABLED);
+	}
+	bindDialogButton(window, 1, svc.getString(pst ? 4260 : 17106), () => {
+		window.close();
+		identifyUseScroll(svc, pc, entry, nativeSlot);
+	});
+	if (!hasSpecialItem(svc.gs, pc, 1, 0)) {
+		window.getControl(1).setState(ButtonState.DISABLED);
+	}
+	bindDialogButton(window, 2, svc.getString(pst ? 4196 : 13727), () => window.close());
+	window.getControl(3).setText(svc.getString(pst ? 4258 : 19394));
+	window.displayModal(ModalShadow.Gray);
+}
+
+/** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of GemRB.GetItem(). */
+export const ITM_ACTIONS = Object.freeze({
+	DRINK: 1, // potions
+	READ: 2, // scrolls
+	STUFF: 4, // containers
+	SELECT: 8, // items with more abilities
+});
+
+/** InventoryCommon.py:462–466: only mages and some bards learn spells from scrolls. */
+function scrollLearnerClass(pc) {
+	const classNames = getClassRowName(pc, -1, getCommonTables()).split("_");
+	return classNames.includes("MAGE") || classNames.includes("BARD");
+}
 
 /** The MsgSys alias (InitInventoryWindow): feedback control cleared before every move. */
 function clearMsgSys(svc) {
@@ -97,7 +209,10 @@ export function onDragItem(svc, btn) {
 	}
 	clearMsgSys(svc);
 	if (!isDraggingItem(svc.gs)) {
-		if (!slotItem) return;
+		if (!slotItem) {
+			Log(LogLevel.DEBUG, "GUIScript", "OnDragItem: slot {} is empty, nothing to lift", slot);
+			return;
+		}
 		dragItem(svc.gs, pc, slot, 0, 0);
 		if (slot === 2) svc.setGlobal?.("APPEARANCE", "GLOBAL", 0); // reset disguise
 	} else {
@@ -190,6 +305,24 @@ export function bindItemSlotActions(svc, button, slot, location) {
 		ControlAction.ShiftClick,
 		slot ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
+	if (slot && !ground) {
+		// "characters should auto-identify any item they receive" (:795–804)
+		const pc = svc.getPC();
+		const entry = getSlotItem(svc.gs, pc, slot);
+		if (!entry) return;
+		const item = svc.gs.gameData.getItem(entry.ItemResRef, true);
+		if (!item) return;
+		const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
+		const nativeSlot = svc.gs.getGame().slotTable.querySlot(slot);
+		tryAutoIdentification(
+			svc,
+			pc,
+			item,
+			nativeSlot,
+			entry,
+			Boolean(enhancements & GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER),
+		);
+	}
 }
 
 function readSlot(svc, pc, slot, ground) {
@@ -215,7 +348,8 @@ function openItemAmountWindow(svc, button, ground) {
 	const entry = readSlot(svc, pc, slot, ground);
 	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
 	if (!(item?.MaxStackAmount > 1 && entry.Usages0 > 1)) return;
-	const window = svc.loadWindow(4);
+	// InventoryCommon.py:705 — the item amount window lives in the GUIINV pack.
+	const window = svc.loadWindow(4, "GUIINV");
 	const icon = window.getControl(0);
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(gs, icon, entry.ItemResRef);
@@ -254,7 +388,7 @@ function openItemAmountWindow(svc, button, ground) {
 }
 
 /** OpenItemInfoWindow / UpdateItemDisplay (InventoryCommon.py:376–553,571–603), BG2. */
-function openItemInfoWindow(svc, button, ground) {
+export function openItemInfoWindow(svc, button, ground) {
 	const { gs } = svc;
 	if (isDraggingItem(gs)) return;
 	const pc = svc.getPC();
@@ -264,12 +398,22 @@ function openItemInfoWindow(svc, button, ground) {
 	if (!item) return;
 	let identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const nativeSlot = ground ? -1 : gs.getGame().slotTable.querySlot(slot);
-	if (!ground && !identified && item.LoreToID <= pc.getStat(IE.IE_LORE)) {
-		pc.inventory.getSlotItem(nativeSlot).Flags |= IE_INV_ITEM.IDENTIFIED;
+	// OpenItemInfoWindow (InventoryCommon.py:571–582): auto-identify before the display.
+	if (!ground && tryAutoIdentification(svc, pc, item, nativeSlot, entry)) {
 		identified = true;
 		svc.refresh();
 	}
-	const window = svc.loadWindow(5);
+	// InventoryCommon.py:457–469: read = copyable scroll, mage/bard only (IWD2: any
+	// mage level), and school exclusions are filtered by CanUseItemType.
+	const fn = itemFunction(gs, item);
+	let read = !ground && (fn.function & ITM_ACTIONS.READ) !== 0 && fn.spell !== null;
+	if (read) {
+		if (svc.isIWD2?.()) read = pc.getStat(IE.IE_LEVELMAGE) !== 0;
+		else read = scrollLearnerClass(pc);
+	}
+	if (read) read = Boolean(gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false));
+	// InventoryCommon.py:370 — the item info window lives in the GUIINV pack.
+	const window = svc.loadWindow(5, "GUIINV");
 	window.getControl(0x10000000).setText(svc.getString(item.getItemName(identified)));
 	window.getControl(0x1000000b)?.setText(identified ? "" : svc.getString(17108));
 	const icon = window.getControl(2);
@@ -294,24 +438,60 @@ function openItemInfoWindow(svc, button, ground) {
 			svc.useItem(pc, nativeSlot);
 			svc.refresh();
 		});
-	} else if (
-		!ground &&
-		gs.itemTypes.checkItemType(item, SLOT.BAG) &&
-		gs.gameData.getStore(entry.ItemResRef)?.isBag()
-	) {
+	} else if (read) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
-		bindDialogButton(window, 9, svc.getString(44002) || "Open container", () =>
-			svc.openBag(entry.ItemResRef, pc),
-		);
+		bindDialogButton(window, 9, svc.getString(17104), () => {
+			window.close();
+			readItemWindow(svc, pc, entry, nativeSlot, fn.spell);
+		});
+	} else if (!ground && fn.function & ITM_ACTIONS.STUFF) {
+		// GE_ALWAYS_OPEN_CONTAINER_ITEMS (:483–486): skip the page, open the store.
+		if ((svc.gs.getVar?.("GUIEnhancements") ?? 0) & GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS) {
+			svc.openBag(entry.ItemResRef, pc);
+			window.close();
+			return;
+		}
+		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+		use.setState(ButtonState.UNPRESSED);
+		// InventoryCommon.py:487–492 per-game strrefs.
+		const containerText = svc.isIWD2?.()
+			? svc.getString(24891)
+			: svc.isBG2OrEE?.()
+				? svc.getString(44002)
+				: "Open container";
+		bindDialogButton(window, 9, containerText, () => svc.openBag(entry.ItemResRef, pc));
+	} else if (!ground && item.Dialog !== "" && item.Dialog !== "*") {
+		// InventoryCommon.py:497–505: 'use item' when drinkable, else 'talk to item'.
+		const drink = svc.isPST?.() && entry.Flags & IE_INV_ITEM.CONVERSABLE;
+		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+		use.setState(ButtonState.UNPRESSED);
+		bindDialogButton(window, 9, svc.getString(drink ? 19392 : item.DialogName), () => {
+			window.close();
+			dialogItemWindow(svc, pc, item.Dialog);
+		});
+	} else if (!ground && item.ItemType === 38 && entry.Flags & IE_INV_ITEM.UNDROPPABLE) {
+		// ReleaseFamiliar (InventoryCommon.py:512–516, 865–870); PST earrings share type 38.
+		if (!svc.isPST?.()) {
+			use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+			use.setState(ButtonState.UNPRESSED);
+			bindDialogButton(window, 9, svc.getString(4373), () => {
+				window.close();
+				svc.useItem(pc, nativeSlot);
+			});
+		}
 	}
 	const headers = item.extHeaders.slice(0, 3);
-	if (
-		!ground &&
-		identified &&
-		headers.length > 1 &&
-		!gs.itemTypes.checkItemType(item, SLOT.SCROLL)
-	) {
+	// Identify first (InventoryCommon.py:430–436), then the select branch (:427): the
+	// item's CAN_SELECT bit — header count > 1 on a non-scroll.
+	if (!ground && !identified) {
+		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+		abilities.setState(ButtonState.UNPRESSED);
+		bindDialogButton(window, 8, svc.getString(14133), () => {
+			window.close();
+			identifyItemWindow(svc, pc, entry, nativeSlot);
+		});
+	} else if (fn.function & ITM_ACTIONS.SELECT) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
 		bindDialogButton(window, 8, svc.getString(11960), () => {
@@ -323,9 +503,93 @@ function openItemInfoWindow(svc, button, ground) {
 	window.setFocused(window.getControl(4));
 }
 
+/** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),
+ * CAN_READ (copyable scroll: 2nd header's 1st feature is Spell:Learn, with its spell
+ * resref), CAN_STUFF (bag itemtype + a store file exists), CAN_SELECT (more headers).
+ * `gs.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
+ * (GUIScript.cpp:9181); an unresolved ref keeps opcode -1, so the scroll stays unread —
+ * upstream's own behavior before the table binds. */
+export function itemFunction(gs, item) {
+	let function_ = 0;
+	let spell = null;
+	if (gs.itemTypes.checkItemType(item, SLOT.SCROLL)) {
+		// determining if this is a copyable scroll (GUIScript.cpp:9170–9187)
+		const headers = item.extHeaders;
+		if (headers.length >= 2 && (headers[1].features?.length ?? 0) >= 1) {
+			const learn = gs.resolveEffect?.("Spell:Learn") ?? -1;
+			const feature = headers[1].features[0];
+			if (feature.Opcode === learn) {
+				function_ |= ITM_ACTIONS.READ;
+				spell = feature.Resource;
+			}
+		}
+	} else if (item.extHeaders.length > 1) {
+		function_ |= ITM_ACTIONS.SELECT;
+	}
+	if (gs.itemTypes.checkItemType(item, SLOT.POTION)) function_ |= ITM_ACTIONS.DRINK;
+	if (
+		gs.itemTypes.checkItemType(item, SLOT.BAG) &&
+		gs.gameData.exists(item.ItemResRef, SClassID.IE_STO_CLASS_ID, true)
+	) {
+		function_ |= ITM_ACTIONS.STUFF;
+	}
+	return { function: function_, spell };
+}
+
+/** ReadItemWindow (InventoryCommon.py:897–945), BG2/EE branches. The failures are
+ * soft — the scroll is not destroyed; only a successful learn consumes one copy. */
+function readItemWindow(svc, pc, entry, slot, spellRef) {
+	const ret = cannotLearnSlotSpell(svc, pc, spellRef);
+	if (ret) {
+		svc.playSound?.("EFF_M10"); // failure!
+		openErrorWindow(svc, scrollFailureRef(svc, ret));
+		return;
+	}
+	const learned = learnFromScroll(svc, pc, slot, entry.ItemResRef, spellRef);
+	if (learned === LSR_OK) {
+		svc.playSound?.("GAM_44"); // success!
+		openErrorWindow(svc, 10830);
+	} else {
+		svc.playSound?.("EFF_M10"); // failure!
+		openErrorWindow(svc, 10831);
+	}
+}
+
+/** The strref table of ReadItemWindow (:901–915). BG2:EE ships Throne of Bhaal, so
+ * HasTOB's branches apply; the PST/demo strrefs (:910–911, :924–928) land with those
+ * games (ledger pending). Default 10831 = "You failed to learn this spell!". */
+function scrollFailureRef(svc, ret) {
+	const tob = svc.isBG2OrEE?.() ?? false;
+	if (ret === LSR_KNOWN && tob) return 72873;
+	if (ret === LSR_STAT && tob) return 72874; // your spell school does not permit you to learn
+	if (ret === LSR_LEVEL && tob) return 48806; // inadequate intelligence (good approximation)
+	if (ret === LSR_FULL && svc.isBG2OrEE?.()) return 32097;
+	return 10831;
+}
+
+/** OpenErrorWindow (InventoryCommon.py:872–881): GUIINV window 7, one close button
+ * (BG2 strref 11973) and the message text area. */
+function openErrorWindow(svc, strref) {
+	// InventoryCommon.py:883 — the item name window lives in the GUIINV pack.
+	const window = svc.loadWindow(7, "GUIINV");
+	bindDialogButton(window, 0, svc.getString(11973), () => window.close());
+	window.getControl(3).setText(svc.getString(strref));
+	window.displayModal(ModalShadow.Gray);
+}
+
+/** DialogItemWindow (InventoryCommon.py:960–968): converse with an item through its
+ * scripted dialog. ExecuteString runs on the acting PC, so `Myself` is that actor. */
+function dialogItemWindow(svc, pc, dialogRef) {
+	const run = svc.executeStringForActor?.(pc, `StartDialogOverride("${dialogRef}",Myself,0,0,1)`);
+	if (!run) {
+		Log(LogLevel.WARNING, "GUIScript", "DialogItemWindow: dialog {} did not start", dialogRef);
+	}
+}
+
 /** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
 function openAbilitiesWindow(svc, pc, entry, headers, slot) {
-	const window = svc.loadWindow(6);
+	// InventoryCommon.py:1037 — the item amount (stack) window lives in the GUIINV pack.
+	const window = svc.loadWindow(6, "GUIINV");
 	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
 	const refresh = () => {
 		for (let i = 0; i < headers.length; i++) {
@@ -363,22 +627,45 @@ function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	window.setFocused(window.getControl(7));
 }
 
-/** SetEncumbranceLabels (InventoryCommon.py:1154–1194), the two-label BG2 branch. */
-export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont) {
+/** SetEncumbranceLabels (InventoryCommon.py:1154–1194). PST uses one button,
+ * IWD2 one label, everything else two labels. `ctx` carries the GameCheck
+ * family probes plus GetString and Control.SetColor for the colour branches. */
+export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont, ctx = {}) {
 	const encumbrance = pc.getStat(IE.IE_ENCUMBRANCE);
 	const maxEncumb = pc.getMaxEncumbrance();
 	const control = window.getControl(controlId);
-	const control2 = window.getControl(control2Id);
-	if (!control || !control2) {
-		Log(LogLevel.WARNING, "GUIScript", "Missing encumbrance labels {}/{}", controlId, control2Id);
+	if (!control) {
+		Log(LogLevel.WARNING, "GUIScript", "Missing encumbrance label {}", controlId);
 		return;
 	}
-	control.setText(`${encumbrance}:`);
-	control2.setText(`${maxEncumb}:`);
+	if (ctx.isPST) {
+		control.setText(`${encumbrance}:\n\n${maxEncumb}:`);
+	} else if (ctx.isIWD2 && control2Id == null) {
+		control.setText(`${encumbrance}/${maxEncumb}${ctx.getString?.(39537) ?? ""}`);
+	} else {
+		control.setText(`${encumbrance}:`);
+		if (control2Id == null) {
+			// shouldn't happen (InventoryCommon.py:1176)
+			Log(
+				LogLevel.WARNING,
+				"GUIScript",
+				"Missing second control parameter to SetEncumbranceLabels!",
+			);
+			return;
+		}
+		window.getControl(control2Id)?.setText(`${maxEncumb}:`);
+	}
 	const ratio = encumbrance / maxEncumb;
-	control.font =
-		getFont(ratio > 1.0 ? "NUMBER3" : ratio > 0.8 ? "NUMBER2" : "NUMBER") ?? control.font;
-	control.markDirty();
+	if (ctx.isIWD2 || ctx.isPST) {
+		const color = ratio > 1.0 ? ColorRed : ratio > 0.8 ? ColorYellow : ColorWhite;
+		ctx.setColor?.(control, color);
+		if (control2Id != null) ctx.setColor?.(window.getControl(control2Id), ColorRed);
+	} else {
+		control.setFont?.(
+			getFont(ratio > 1.0 ? "NUMBER3" : ratio > 0.8 ? "NUMBER2" : "NUMBER") ?? control.font,
+		);
+		control.markDirty();
+	}
 }
 
 /**
@@ -394,7 +681,7 @@ export function updateInventorySlot(svc, button, slot, type) {
 	);
 	if (!slot) {
 		button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
-		button.setTooltip({ inventory: 12013, ground: 12011, container: "" }[type]);
+		setViewTooltip(svc.gs, button, { inventory: 12013, ground: 12011, container: "" }[type]);
 		return;
 	}
 	const item = svc.gs.gameData.getItem(slot.ItemResRef, true);
@@ -430,7 +717,7 @@ export function updateSlot(svc, pc, slot) {
 	if (!slotItem) {
 		if (slotType.ResRef === "*") {
 			button.setPicture(null);
-			button.setTooltip(slotType.Tip);
+			setViewTooltip(svc.gs, button, slotType.Tip);
 		} else if (slotType.ResRef === "") {
 			button.setPicture(null);
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -438,7 +725,7 @@ export function updateSlot(svc, pc, slot) {
 		} else {
 			// SetPicture (Flags & 2) and SetBAM both resolve through GetSprite/GetAnySprite
 			button.setPicture(svc.gs.gameData.getAnySprite(slotType.ResRef, 0, 0, true));
-			button.setTooltip(slotType.Tip);
+			setViewTooltip(svc.gs, button, slotType.Tip);
 		}
 	}
 	const usable = () => {

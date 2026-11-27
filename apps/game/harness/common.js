@@ -20,15 +20,16 @@ export const quiet = {
 export async function mountGame() {
 	const params = new URLSearchParams(location.search);
 	const url = params.get("game") ?? "/game";
+	const filesystem = new HttpFilesystem(url);
 	const { scheduler, key } = await createGameSources(
-		new HttpFilesystem(url),
+		filesystem,
 		{},
 		{
 			compression: webCompression,
 			logger: quiet,
 		},
 	);
-	return { scheduler, key, url };
+	return { filesystem, scheduler, key, url };
 }
 
 export { webCompression };

@@ -8,7 +8,7 @@ import test from "node:test";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 
 test("CanRun: null false; encumbrance 1 true; heavy false", () => {
-	const ctx = { services: { generateActionDirect: () => ({}) } };
+	const ctx = { services: { hasAction: () => true } };
 	assert.equal(GameControl.prototype.canRun.call(ctx, null), false);
 	assert.equal(GameControl.prototype.canRun.call(ctx, { getEncumbranceFactor: () => 1 }), true);
 	assert.equal(GameControl.prototype.canRun.call(ctx, { getEncumbranceFactor: () => 2 }), false);

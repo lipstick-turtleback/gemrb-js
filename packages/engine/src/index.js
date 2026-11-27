@@ -14,6 +14,8 @@ export {
 	bootEngine,
 	createGameDataServices,
 	createResourceCache,
+	createTlkStringCache,
+	loadGameFonts,
 } from "./boot.js";
 export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
 export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
@@ -24,6 +26,34 @@ export {
 	AreaAnimationFlags,
 	areaAnimStartFrame,
 } from "./core/AreaAnimation.js";
+export {
+	Ambient,
+	IE_AMBI_ENABLED,
+	IE_AMBI_LOOPING,
+	IE_AMBI_MAIN,
+	IE_AMBI_NOSAVE,
+	IE_AMBI_RANDOM,
+} from "./core/Audio/Ambient.js";
+export { AmbientMgr } from "./core/Audio/AmbientMgr.js";
+export {
+	AudioBackend,
+	AudioBufferFormat,
+	SoundBufferHandle,
+	SoundSourceHandle,
+	SoundStreamSourceHandle,
+	STREAM_QUEUE_MIN_SIZE,
+} from "./core/Audio/AudioBackend.js";
+// Audio mixer channels + playback presets (core/Audio/AudioSettings.{h,cpp}).
+export {
+	AudioPreset,
+	AudioSettings,
+	getChannelByName,
+	SFXChannel,
+} from "./core/Audio/AudioSettings.js";
+export { MusicLoop } from "./core/Audio/MusicLoop.js";
+export { AudioPlayback, PlaybackHandle } from "./core/Audio/Playback.js";
+export { AudioPlaybackConfig, AudioPoint } from "./core/Audio/PlaybackConfig.js";
+export { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
 export {
 	AV_TYPE,
 	avatarStance,
@@ -203,8 +233,32 @@ export {
 } from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
 export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button.js";
-export { Control, ControlAction, ControlType } from "./core/GUI/Control.js";
-export { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "./core/GUI/EventMgr.js";
+export { Console, HistoryMaxSize } from "./core/GUI/Console.js";
+export { Control, ControlAction, ControlType, INVALID_VALUE } from "./core/GUI/Control.js";
+export {
+	ControllerButton,
+	controllerButtonState,
+	EventMgr,
+	EventType,
+	FINGER_MAX,
+	fingerDown,
+	fingerState,
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
+	gemFunctionX,
+	InputAxis,
+	keyEventFromController,
+	MOUSE_DRAG_RADIUS,
+	modState,
+	mouseButtonState,
+	mouseDown,
+	mouseEventFromController,
+	mouseEventFromTouch,
+	mousePos,
+	numFingersDown,
+	setModState,
+} from "./core/GUI/EventMgr.js";
 export {
 	DF,
 	GameControl,
@@ -216,12 +270,25 @@ export {
 	SK,
 	TargetMode,
 } from "./core/GUI/GameControl.js";
+export { ColorAnimation, ColorCycle, globalColorCycle } from "./core/GUI/GUIAnimation.js";
+export {
+	getControl,
+	getControlRef,
+	getGuiDictionary,
+	getScriptingView,
+	registerScriptableControl,
+	registerScriptableWindow,
+	setGuiDictionary,
+	viewAddAlias,
+} from "./core/GUI/GUIScriptInterface.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
+export { MapControl, MapNoteState } from "./core/GUI/MapControl.js";
+export { Progressbar } from "./core/GUI/Progressbar.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { ScrollView } from "./core/GUI/ScrollView.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";
-export { TextArea } from "./core/GUI/TextArea.js";
-export { TextEdit } from "./core/GUI/TextEdit.js";
+export { COLOR_TYPE, TextArea, TextAreaFlags } from "./core/GUI/TextArea.js";
+export { TextEdit, TextEditBG, TextEditFlags } from "./core/GUI/TextEdit.js";
 export {
 	Font,
 	FontStyle,
@@ -230,10 +297,18 @@ export {
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 } from "./core/GUI/TextSystem/Font.js";
+export { GemMarkupParser, markupToPlainText, parseColor } from "./core/GUI/TextSystem/GemMarkup.js";
 export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
-export { ModalShadow, Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
+export {
+	ModalShadow,
+	Window,
+	WindowAction,
+	WindowFlags,
+	WindowPosition,
+} from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";
+export { WorldMapControl } from "./core/GUI/WorldMapControl.js";
 export {
 	BitOp,
 	CHARGE_COUNTERS,
@@ -257,7 +332,151 @@ export {
 	VariableSpec,
 	varHasContext,
 } from "./core/IniSpawn.js";
-export { getDraggedItem, initializeSearchPath } from "./core/Interface.js";
+export {
+	AUTOPAUSE,
+	applyEffect,
+	applyEffectQueue,
+	applyEffectQueueAt,
+	applySpell,
+	applySpellPoint,
+	askAndExit,
+	autopause,
+	ControlStatus,
+	canUseItemType,
+	checkItemType,
+	clearFeature,
+	closeCurrentContainer,
+	closeCurrentStore,
+	consumeControlFlag,
+	consumeLoadGame,
+	createTooltip,
+	EventFlags,
+	findSlot,
+	gameLoop,
+	getAmbientManager,
+	getAnimationFPS,
+	getArmorFailure,
+	getArmorPenalty,
+	getAudioDrv,
+	getAudioPlayback,
+	getAudioSettings,
+	getAudioSpatialMonitor,
+	getConfig,
+	getCriticalMultiplier,
+	getCriticalRange,
+	getCurrentContainer,
+	getCurrentStore,
+	getCurrentWorldMap,
+	getCutSceneRunner,
+	getDeathVarFormat,
+	getDictionary,
+	getDisplayMessage,
+	getDraggedItem,
+	getEffect,
+	getFirstSelectedActor,
+	getFirstSelectedPC,
+	getFogRenderer,
+	getFont,
+	getGameControl,
+	getGlobalScript,
+	getGroundCircle,
+	getGuiScriptEngine,
+	getIniResdata,
+	getInventorySize,
+	getItemTypeTable,
+	getListFrom2DA,
+	getListFrom2DAInternal,
+	getMusicLoop,
+	getMusicMgr,
+	getPluginFlags,
+	getProjectileServer,
+	getRumour,
+	getSaveGameIterator,
+	getScrollCursorBam,
+	getScrollCursorSprite,
+	getShieldFailure,
+	getShieldPenalty,
+	getSlotTypes,
+	getTLKEncoding,
+	getToken,
+	getTokenDictionary,
+	getTooltipBackground,
+	getTooltipFontResRef,
+	getUseContainer,
+	getVideoDriver,
+	getWindowManager,
+	getWorldMap,
+	getWorldMapForArea,
+	getWorldMapNames,
+	handleEvents,
+	handleFlags,
+	handleGUIBehaviour,
+	hasFeature,
+	hasFeedback,
+	initAudio,
+	initializeSearchPath,
+	initVideo,
+	isAvailable,
+	loadEncoding,
+	loadPlugins,
+	mainLoopFrame,
+	playMovie,
+	protectedExtension,
+	querySlot,
+	querySlotEffects,
+	querySlotFlags,
+	querySlotID,
+	querySlotResRef,
+	querySlotTip,
+	querySlotType,
+	quitGame,
+	resetDictionaries,
+	resetLists,
+	roll,
+	STAT_CON,
+	STAT_INT,
+	sanitizeItem,
+	savedExtension,
+	setAmbientManager,
+	setAudioDriver,
+	setAudioPlayback,
+	setAudioSettings,
+	setAudioSpatialMonitor,
+	setConfig,
+	setCurrentContainer,
+	setCurrentStore,
+	setCutSceneMode,
+	setCutSceneRunner,
+	setDeathVarFormatFromFeature,
+	setDisplayMessage,
+	setFeature,
+	setFeedbackLevel,
+	setFogRenderer,
+	setGameControl,
+	setGameFeatures,
+	setGetStringSeams,
+	setGlobalScript,
+	setGroundCircle,
+	setGuiScriptEngine,
+	setItemTypeTable,
+	setMasterScript,
+	setPluginFlag,
+	setProjectileServer,
+	setSaveGameIterator,
+	setScrollCursorBam,
+	setSpellCore,
+	setTooltipBackground,
+	setTooltipFontResRef,
+	setupInputStatics,
+	setupLoadGame,
+	setWindowManager,
+	setWorldMap,
+	setWorldMapNames,
+	throwException,
+	toggleViewsEnabled,
+	toggleViewsVisible,
+	updateWorldMap,
+} from "./core/Interface.js";
 export {
 	CoreInitializationException,
 	CoreSettings,
@@ -343,7 +562,14 @@ export {
 	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
 export { LRUCache } from "./core/LRUCache.js";
-export { ADIRF, AnimationObjectType, AreaMap, MapDebugFlags, selectObject } from "./core/Map.js";
+export {
+	ADIRF,
+	AnimationObjectType,
+	AreaMap,
+	MapDebugFlags,
+	MapNote,
+	selectObject,
+} from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export {
 	EFX_PROFILE_DEFAULT,
@@ -499,6 +725,7 @@ export {
 	MAX_STATS,
 	MAXIMUM_VALUES,
 	MOD_TYPE,
+	Modal,
 	makeWildSurgeMods,
 	OVERLAY_COUNT,
 	PCF_NAMES,
@@ -785,21 +1012,252 @@ export {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 export {
+	bindActionsWindow,
+	setActionLevel,
+	updateActionsWindow,
+} from "./GUIScripts/ActionsWindow.js";
+export { onLoad as charGenOnLoad } from "./GUIScripts/CharGen.js";
+export { openCharGenSkillsOverview } from "./GUIScripts/CharGen6.js";
+export {
+	backPress as charGenBackPress,
+	cancelPress as charGenCancelPress,
+	displayOverview as charGenDisplayOverview,
+	nextPress as charGenNextPress,
+	positionCharGenWin,
+} from "./GUIScripts/CharGenCommon.js";
+export {
+	getCommonTables,
+	loadCommonTables,
+	resetCommonTables,
+} from "./GUIScripts/CommonTables.js";
+export {
+	addScrollbarProxy,
+	isGameGUIHidden,
+	portraitPanePress,
+	setGameGUIHidden,
+	toggleGUIHidden,
+} from "./GUIScripts/CommonWindow.js";
+export {
+	consoleScope,
+	exec as execConsoleCommand,
+	onLoad as initConsoleWindow,
+	toggleConsole,
+} from "./GUIScripts/Console.js";
+export {
+	bindContainer,
+	CONTAINER_WINDOW_ID,
+	CONTAINER_WINDOW_POS,
+	closeContainerWindow,
+	dropItemContainer,
+	getContainerWindowState,
+	openContainerWindow,
+	redrawContainerWindow,
+	setItemButton,
+	takeItemContainer,
+	updateContainerWindow,
+} from "./GUIScripts/Container.js";
+export {
+	hasBGT,
+	hasCA,
+	hasHOW,
+	hasMod,
+	hasTOB,
+	hasTOTL,
+	hasTOTSC,
+	hasTobEx,
+	hasTutu,
+	hasWideScreenMod,
+	isAnyEE,
+	isBG1,
+	isBG1OrEE,
+	isBG2,
+	isBG2Demo,
+	isBG2EE,
+	isBG2OrEE,
+	isBGEE,
+	isBGT,
+	isGemRBDemo,
+	isHOW,
+	isIWD,
+	isIWD1,
+	isIWD2,
+	isPST,
+	isPSTEE,
+	isTOB,
+	MAX_PARTY_SIZE,
+	maxPartySize,
+	SV_HEIGHT,
+	SV_WIDTH,
+	usesBG2GUI,
+} from "./GUIScripts/GameCheck.js";
+export { openSkillsWindow } from "./GUIScripts/GUICG6.js";
+export { openCharGenSpellsWindow } from "./GUIScripts/GUICG7.js";
+export { openRaceWindow } from "./GUIScripts/GUICG8.js";
+export { openProfsWindow } from "./GUIScripts/GUICG9.js";
+export { openRacialEnemyWindow } from "./GUIScripts/GUICG15.js";
+export {
+	createScrollbarTemplate,
+	createView,
+	replaceSubview,
+	ViewType,
+} from "./GUIScripts/GUIClasses.js";
+export {
+	displayAC,
+	getACStyleBonus,
+	getWindowPack,
+	setCurrentDateTokens,
+} from "./GUIScripts/GUICommon.js";
+export {
+	buttonDragDestHandler,
+	buttonDragSourceHandler,
+	closeTopWindow,
+	createTopWinLoader,
+	defaultWinPos,
+	getSelectionChangeHandler,
+	openInventoryWindowClick,
+	openPSTDeathWindow,
+	openWaitForDiscWindow,
+	openWindowOnce,
+	portraitButtonOnPress,
+	portraitButtonOnShiftPress,
+	selectionChanged,
+	setSelectionChangeHandler,
+	setTopWindow,
+	snapPortraitWindow,
+	toggleAlwaysRun,
+	toggleWindow,
+	topWindowClosed,
+} from "./GUIScripts/GUICommonWindows.js";
+export {
 	closeInventoryWindow,
 	initInventoryWindow,
+	openInventoryWindow,
 	refreshInventoryWindow,
+	toggleInventoryWindow,
 	updateInventoryWindow,
 } from "./GUIScripts/GUIINV.js";
-export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
-export { bindOptionsWindow, gameplayOptionDefaults } from "./GUIScripts/GUIOPT.js";
-export { bindRecordsWindow, updateActorDescription } from "./GUIScripts/GUIREC.js";
-export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
-export { bindStoreShoppingWindow } from "./GUIScripts/GUISTORE.js";
-export { bindMenuWindow } from "./GUIScripts/MenuWindow.js";
-export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export {
+	addUserEntry,
+	deleteEntry,
+	getGameTime as getJournalGameTime,
+	initJournalWindow,
+	nextChapterPress,
+	openJournalWindow,
+	prevChapterPress,
+	saveEntry as saveJournalEntry,
+	toggleJournalWindow,
+	toggleOrderWindow,
+	updateLogWindow,
+} from "./GUIScripts/GUIJRNL.js";
+export { bindLoadWindow, openLoadWindow } from "./GUIScripts/GUILOAD.js";
+export {
+	addNoteWindow,
+	changeTooltip,
+	getWorldMapControl,
+	hasMapNotes,
+	initMapWindow,
+	initWorldMapWindow,
+	mapC,
+	mapE,
+	mapN,
+	mapNE,
+	mapNW,
+	mapS,
+	mapSE,
+	mapSW,
+	mapW,
+	openMapWindow,
+	openTravelMapWindow,
+	openTravelWindow,
+	revealMap,
+	showMap,
+	toggleMapWindow,
+} from "./GUIScripts/GUIMA.js";
+export { moveToNewArea } from "./GUIScripts/GUIMACommon.js";
+export { toggleSpellWindow } from "./GUIScripts/GUIMG.js";
+export {
+	creditsPress as movieCreditsPress,
+	movieState,
+	onLoad as initMovieWindow,
+	playPress as playMoviePress,
+} from "./GUIScripts/GUIMOVIE.js";
+export {
+	bindOptionsWindow,
+	gameplayOptionDefaults,
+	openCharacterSoundsWindow,
+	openFeedbackOptions,
+	openGameplayOptions,
+	openOptionsWindow,
+	toggleOptionsWindow,
+} from "./GUIScripts/GUIOPT.js";
+export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
+export {
+	bindRecordsWindow,
+	openKitInfoWindow,
+	openRecordsWindow,
+	toggleRecordsWindow,
+	updateActorDescription,
+	updateRecordsWindow,
+} from "./GUIScripts/GUIREC.js";
+export { bindSaveWindow, openSaveWindow, quickSavePressed } from "./GUIScripts/GUISAVE.js";
+export {
+	creditsPress as songsCreditsPress,
+	donePress as songsDonePress,
+	onLoad as initSongsWindow,
+	playPress as playSongsPress,
+	songsState,
+} from "./GUIScripts/GUISONGS.js";
+export {
+	bindStoreDonateWindow,
+	bindStoreHealWindow,
+	bindStoreIdentifyWindow,
+	bindStoreRumourWindow,
+	bindStoreShoppingWindow,
+	bindStoreStealWindow,
+	closeStoreWindow,
+	openStoreDonateWindow,
+	openStoreHealWindow,
+	openStoreIdentifyWindow,
+	openStoreRentWindow,
+	openStoreRumourWindow,
+	openStoreShoppingWindow,
+	openStoreStealWindow,
+	openStoreWindow,
+} from "./GUIScripts/GUISTORE.js";
+export {
+	CloseContinueWindow,
+	DialogEnded,
+	DialogStarted,
+	GetContinueWindow,
+	NextDialogState,
+	OpenContinueMessageWindow,
+	OpenDialogButton,
+	OpenEndMessageWindow,
+} from "./GUIScripts/GUIWORLD.js";
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+export { RES } from "./GUIScripts/ieRestype.js";
+export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
+export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
+export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
+export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
+export {
+	openReformPartyWindow,
+	removePlayer as removePartyPlayer,
+	updateReformWindow,
+} from "./GUIScripts/PartyReform.js";
+export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export {
+	endTextScreen,
+	findTextRow,
+	reactivateGame,
+	replayTextScreen,
+	startTextScreen,
+	textScreenState,
+	toggleAmbients,
+} from "./GUIScripts/TextScreen.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
+export { UAW } from "./includes/ie_action.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
 export { Feat } from "./includes/ie_feats.js";
 export { GA, IE } from "./includes/ie_stats.js";
@@ -830,8 +1288,12 @@ export {
 	openBifArchive,
 } from "./plugins/BIFImporter/BIFImporter.js";
 export { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
-export { CHU_CONTROL, createWindowFromChu, parseChu } from "./plugins/CHUImporter/CHUImporter.js";
-
+export {
+	CHU_CONTROL,
+	CHUImporter,
+	createWindowFromChu,
+	parseChu,
+} from "./plugins/CHUImporter/CHUImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export {
 	DLG_TR_ACTION,
@@ -854,6 +1316,14 @@ export {
 	parseGamNpcRoster,
 	serializeGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
+export {
+	createPlayer,
+	setAnimation,
+	setBAM,
+	setCreatureStat,
+	setItemIcon,
+	setSpellIcon,
+} from "./plugins/GUIScript/GUIScript.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export {
@@ -866,6 +1336,7 @@ export {
 	splitResourceId,
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
+export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
 export { encodePng } from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
@@ -882,6 +1353,7 @@ export {
 	TLK_FLAG_PRESENT,
 	TLK_FLAG_SOUND,
 	TLK_FLAG_WILD_SURROUND,
+	TLKImporter,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";

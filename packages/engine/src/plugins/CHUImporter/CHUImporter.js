@@ -22,11 +22,17 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { GUIFactory } from "../../core/GUI/GUIFactory.js";
+import {
+	registerScriptableControl,
+	registerScriptableWindow,
+} from "../../core/GUI/GUIScriptInterface.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
+import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
-import { TextArea } from "../../core/GUI/TextArea.js";
-import { TextEdit } from "../../core/GUI/TextEdit.js";
+import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
+import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
@@ -37,11 +43,13 @@ import {
 } from "../../core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
-import { mainLogger } from "../../core/Logging/MainLogger.js";
-import { Region } from "../../core/Region.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+import { Point, Region } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { SClassID } from "../../includes/SClassID.js";
 
 export const CHU_HEADER_SIZE = 20;
 export const CHU_WINDOW_SIZE = 0x1c;
@@ -49,6 +57,7 @@ export const CHU_WINDOW_SIZE = 0x1c;
 /** Control type codes (IESDP "known control types"). */
 export const CHU_CONTROL = Object.freeze({
 	BUTTON: 0,
+	PROGRESSBAR: 1, // GemRB-specific (CHUImporter.cpp:443–445)
 	SLIDER: 2,
 	TEXTEDIT: 3,
 	TEXTAREA: 5,
@@ -99,6 +108,19 @@ function readControlBody(s, type) {
 				anchorY1: s.readByte(), // 0x1d
 				frameDisabled: s.readByte(), // 0x1e
 				anchorY2: s.readByte(), // 0x1f
+			};
+		case CHU_CONTROL.PROGRESSBAR:
+			// GetProgressbar (CHUImporter.cpp:118–166) sequential reads.
+			return {
+				mosFile: readResRef(s), // 0x0e
+				mosFile2: readResRef(s), // 0x16
+				bamFile: readResRef(s), // 0x1e
+				knobStepsCount: s.readWord(), // 0x26
+				cycle: s.readWord(), // 0x28
+				knobX: s.readWord(), // 0x2a
+				knobY: s.readWord(), // 0x2c
+				capX: s.readWord(), // 0x2e
+				capY: s.readWord(), // 0x30
 			};
 		case CHU_CONTROL.SLIDER:
 			return {
@@ -183,6 +205,8 @@ export function parseChu(input, name = "<memory>") {
 	const signature = sig.slice(0, 4);
 	const version = sig.slice(4, 8);
 	if (signature !== "CHUI" || version !== "V1  ") {
+		// CHUImporter.cpp:31–33 logs the refusal before failing the import.
+		Log(LogLevel.ERROR, "CHUImporter", "Not a Valid CHU File");
 		throw new UnsupportedFormatError(`CHU ${name}: bad signature "${sig}"`, {
 			name,
 			signature,
@@ -230,9 +254,18 @@ export function parseChu(input, name = "<memory>") {
 	return { name, signature, version, windows, controls };
 }
 
-/** GetButton (CHUImporter.cpp:41–116). */
+/** GetButton (CHUImporter.cpp:41–116). Returns null when the control's button
+ * BAM cannot be loaded: upstream ERROR-logs and skips the control
+ * (CHUImporter.cpp:88–93), and the caller's `if (ctrl)` gate (CHUImporter.cpp:463)
+ * drops it.
+ * @returns {import("../../core/GUI/Button.js").Button|null}
+ */
 function getButton(c, frame, noImage, services) {
 	const button = new Button(frame);
+	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24): CHU carries a font
+	// only for TEXTEDIT (CHUImporter.cpp:250) and TEXTAREA (:278), so the engine's
+	// button font is injected by the creator (DI seam; no global core).
+	button.font = services.getButtonFont?.() ?? null;
 	button.setImages({
 		bam: c.image,
 		cycle: c.cycle,
@@ -249,9 +282,18 @@ function getButton(c, frame, noImage, services) {
 		button.setAnchor(c.anchorX1 | (c.anchorX2 << 8), c.anchorY1 | (c.anchorY2 << 8));
 	}
 
+	// CHUImporter.cpp:84–86 — a "guictrl" button authored with frame 0 is an empty
+	// slot: upstream returns before touching the resource store. (readResRef
+	// uppercases, so this comparison matches upstream's case-insensitive ResRef.)
 	if (!c.image || (c.image === "GUICTRL" && c.frameUnpressed === 0)) return button;
 	const bam = services.getAnimationFactory?.(c.image);
-	if (!bam) return button;
+	if (!bam) {
+		// CHUImporter.cpp:88–93 — a button whose BAM is missing is skipped entirely
+		// (IWD2 carries fake ResRefs): the control never enters the window, so a
+		// script's GetControl(id) gets None instead of an image-less button.
+		Log(LogLevel.ERROR, "CHUImporter", "Cannot Load Button Images, skipping control");
+		return null;
+	}
 	const cycle = c.cycle;
 	const cycleSize = bam.getCycleSize(cycle);
 	const resetIndex =
@@ -264,6 +306,36 @@ function getButton(c, frame, noImage, services) {
 		bam.getFrame(resetIndex && cycleSize === 4 ? 3 : c.frameDisabled, cycle),
 	);
 	return button;
+}
+
+/** GetProgressbar (CHUImporter.cpp:118–166) — a GemRB-specific CHU control. */
+function getProgressbar(c, frame, services) {
+	const pbar = new Progressbar(frame, c.knobStepsCount ?? 0);
+	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));
+
+	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the bar.
+	pbar.setBackground(services.getBackgroundSprite?.(c.mosFile) ?? null);
+	const fill = services.getBackgroundSprite?.(c.mosFile2) ?? null;
+	let cap = null;
+	if (c.knobStepsCount) {
+		const af = services.getAnimationFactory?.(c.bamFile);
+		if (af) {
+			// CHUImporter.cpp:153 — cycle & 0xff selects the knob animation.
+			pbar.setAnimation(af.getCycle((c.cycle ?? 0) & 0xff));
+		} else if (services.getAnimationFactory) {
+			Log(
+				LogLevel.ERROR,
+				"CHUImporter",
+				"Couldn't create animationfactory for knob: {}",
+				c.bamFile,
+			);
+		}
+	} else {
+		// the linear (PST/IWD) bar reuses the BAM slot as the cap MOS (:160)
+		cap = services.getBackgroundSprite?.(c.bamFile) ?? null;
+	}
+	pbar.setImages(fill, cap);
+	return pbar;
 }
 
 /** GetSlider (CHUImporter.cpp:167–203). */
@@ -292,11 +364,7 @@ function getSlider(c, frame, services) {
 function getScrollbar(c, frame, services) {
 	const bam = services.getAnimationFactory?.(c.image);
 	if (services.getAnimationFactory && !bam) {
-		(services.logger ?? mainLogger).error(
-			"CHUImporter",
-			"Unable to create scrollbar, no BAM: {}",
-			c.image,
-		);
+		Log(LogLevel.ERROR, "CHUImporter", "Unable to create scrollbar, no BAM: {}", c.image);
 		return null;
 	}
 	const {
@@ -359,6 +427,18 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		new Region(w.x, w.y, w.width, w.height),
 		scrollbarTemplate,
 	);
+	// GUIFactory::CreateWindow (core/GUI/GUIFactory.cpp:14–21) gives every CHU
+	// window the (chuPack, windowId) scripting alias, and logs at DEBUG when the
+	// alias could not be registered.
+	if (!registerScriptableWindow(win, chu.name, w.windowId)) {
+		Log(
+			LogLevel.DEBUG,
+			"GUIFactory",
+			"Unable to register window {} from CHU {}",
+			w.windowId,
+			chu.name,
+		);
+	}
 	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
@@ -394,10 +474,21 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			);
 		} else if (c.type === CHU_CONTROL.SLIDER) {
 			ctrl = getSlider(c, frame, services);
+		} else if (c.type === CHU_CONTROL.PROGRESSBAR) {
+			ctrl = getProgressbar(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
-			ctrl.font = services.getFont?.(c.font) ?? null;
-			// CHUImporter.cpp:234–255 ignores DefaultString and starts with the normal MOS.
+			ctrl.setFont(services.getFont?.(c.font) ?? null);
+			// CHUImporter.cpp:243–253 — the caret BAM frame (GetFrame(cycle, frame)).
+			const caret = c.cursor
+				? services.getAnimationFactory?.(c.cursor)?.getFrame(c.carotFrame ?? 0, c.carotCycle ?? 0)
+				: null;
+			ctrl.setCursor(caret ?? null);
+			ctrl.setBackgroundRef(c.background1 ?? null, TextEditBG.Normal);
+			// TextEdit.cpp:133 gamedata->GetResourceHolder seam for SetBackground(type)
+			ctrl.services = services;
+			// CHUImporter.cpp:234–258 ignores DefaultString and shows the normal MOS;
+			// the ref→sprite resolution is the loader's gamedata seam.
 			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			ctrl = new TextArea(
@@ -407,22 +498,97 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				scrollbarTemplate,
 			);
 			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
-			const rgb = c.textColour;
-			if (rgb != null) ctrl.textColor = new Color(rgb, rgb >>> 8, rgb >>> 16, 255);
+			for (const [rgb, which] of [
+				[c.textColour, COLOR_TYPE.NORMAL],
+				[c.initialsColour, COLOR_TYPE.INITIALS],
+				[c.backgroundColour, COLOR_TYPE.BACKGROUND],
+			]) {
+				if (rgb != null) ctrl.setColor(new Color(rgb, rgb >>> 8, rgb >>> 16, 255), which);
+			}
 			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
 			ctrl = getScrollbar(c, frame, services);
 			linked = getLinkedControl(win, c.textareaId, CHU_CONTROL.TEXTAREA);
+		} else {
+			// CHUImporter.cpp:461–462 — upstream's switch default: an unsupported
+			// IE_GUI_* type is reported, and no control is created for it.
+			Log(LogLevel.ERROR, "CHUImporter", "Control Not Supported");
 		}
 		if (ctrl) {
-			ctrl.controlId = c.controlId;
 			// Attach before linking so both views can convert their window-local positions.
 			win.addSubviewInFrontOfView(ctrl);
 			if (linked) {
 				if (c.type === CHU_CONTROL.TEXTAREA) ctrl.setScrollbar(linked);
 				else linked.setScrollbar(ctrl);
 			}
+			// CHUImporter.cpp:466 — every instantiated control is a scripting alias;
+			// a linked scrollbar is registered too (CHUImporter.cpp:372) once it is
+			// parented into the text area's scroll view, so it resolves under the
+			// window's pack.
+			registerScriptableControl(ctrl, c.controlId ?? 0);
 		}
 	}
 	return win;
+}
+
+/**
+ * CHUImporter (plugins/CHUImporter/CHUImporter.cpp) — the concrete GUIFactory:
+ * holds the currently loaded window pack and instantiates its windows on demand.
+ * `services` are the CHUImporter services createWindowFromChu takes (strings,
+ * fonts, MOS/BAM lookups, feature flags) plus `getBytes(ref, type)` — the sync
+ * GameData::GetResourceStream seam (ResourceManager.cpp:166) — and the
+ * `windowManager` that owns the created windows.
+ */
+export class CHUImporter extends GUIFactory {
+	constructor(services = {}) {
+		super();
+		this.services = services;
+		this.chu = null;
+	}
+
+	/** LoadWindowPack (CHUImporter.cpp:479–495) — read the pack CHU through the
+	 * GameData stream (IE_CHU_CLASS_ID). A ref that is already loaded is a no-op;
+	 * a missing or undecodable pack is logged and refused (rule 12). */
+	loadWindowPack(ref) {
+		if (ref === this.winPack && this.chu) return true;
+		const bytes = this.services.getBytes?.(ref, SClassID.IE_CHU_CLASS_ID) ?? null;
+		if (!bytes) {
+			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot find {}.chu!", ref);
+			return false;
+		}
+		let chu = null;
+		try {
+			chu = parseChu(bytes, ref);
+		} catch (e) {
+			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot load {}.chu! ({})", ref, e?.message ?? e);
+			return false;
+		}
+		if (!chu) {
+			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot load {}.chu!", ref);
+			return false;
+		}
+		this.chu = chu;
+		this.winPack = ref;
+		return true;
+	}
+
+	/** GetWindowsCount (CHUImporter.cpp:477). */
+	getWindowsCount() {
+		return this.chu?.windows?.length ?? 0;
+	}
+
+	/** GetWindow (CHUImporter.cpp:377–475) — scan the loaded pack for the authored
+	 * window id, then instantiate it (controls + scripting aliases) in the manager. */
+	getWindow(wid) {
+		if (!this.chu) {
+			Log(LogLevel.ERROR, "CHUImporter", "No data stream to read from, skipping controls");
+			return null;
+		}
+		const index = this.chu.windows.findIndex((w) => w.windowId === wid);
+		if (index < 0) return null;
+		return createWindowFromChu(this.chu, index, {
+			...this.services,
+			windowManager: this.winmgr ?? this.services.windowManager,
+		});
+	}
 }

@@ -55,8 +55,9 @@ the click actions are the engine's.
 | Left click on an exit           | Every selected member flags `UseExit` and walks there (:2378–2392).                                                                                                               |
 | Left click on ground            | `CommandSelectedMovement` (:2402–2452): the party walks to integer formation points (`GetFormationPoint`, :137–229). Shift appends a waypoint; double click runs and centres.     |
 | Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                        |
-| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point. Right drag rotates the formation.               |
-| Middle drag / click             | Pans (deltas are previous − current, `EventMgr.cpp:397–399`); a click without moving resets the zoom to 100%.                                                                     |
+| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                 |
+| Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                            |
+| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1554,2139–2152`). A stationary wheel click resets zoom to 100%.               |
 | Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).           |
 | Arrow keys                      | Scroll by "Keyboard Scroll Speed" (64 px) per frame while held; the newest of two opposite keys wins (:704–809, 1153–1189).                                                       |
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
@@ -96,9 +97,10 @@ shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–19
 the projectile there (`Actions.cpp:6923–6970`, `Actor.cpp:9488–9535`). Creature-targeted
 item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
 
-Host-side by design: the keymap.ini GUI hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) open
-the interim DOM windows; TAB toggles the overhead names (owner
-preference, GemRB shows them while held). Edge scrolling is ported but off: the browser window
+The browser routes window hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) to the GUI.
+Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–684,1153–1161`): classic BG2
+shows party HP ratios, and EE also names visible actors. Releasing Tab clears the overhead text.
+Edge scrolling is ported but off: the browser window
 edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
@@ -113,8 +115,20 @@ switches use searchmap cells (`Triggers.cpp:1554–1577`, `Region.h:92–100`).
 The demo's demon release wheel verifies that the script can change its
 area variable through a click. The port uses region centers and supports
 existing action handlers. The keyed Jail Portal transfers the party
-through its original script. Authored use-point walking and region
-overhead text remain pending.
+through its original script. Authored use-point walking remains pending.
+
+The pointer uses frame 0 of the chosen cycle in the configured cursor BAM
+(`Interface.cpp:1194–1223`). In the world, `GameControl::Cursor` uses the odd
+cycle while a button is held and separates the disabled grey bit from the
+sprite index (`GameControl.cpp:1284–1295,1492–1499`). The portrait pane uses the
+current action cursor (`GameControl.cpp:1256–1282,2652–2658`). The game-window
+override for item drags and scroll arrows takes precedence over the hover
+cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
+the full draw rule, including "no arrow while a text hint is up", is §8).
+The interim host cursor surface uses the sprite hotspot and lets inputs reach the
+underlying control. Doors, containers and discovered traps retain their engine
+outline rules (`GameControl.cpp:466–554`). The host also outlines a hovered
+clickable information or travel region, as requested.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path
@@ -178,20 +192,69 @@ APR/saving throws/moverate.2da), container item transfer window (`OpenContainer`
 `GameControl.cpp:2040`), door `openText`/`unlockUI`, spellcasting-on-target cursor, party AI
 follow-on-click.
 
-## 8. Hover info chip (web host, not engine)
+## 8. Hint and cursor law (`WindowManager::DrawMouse`/`DrawCursor`/`DrawTooltip`)
 
-`apps/web/main.js updateActorTip` paints a DOM chip above the hovered actor's head every frame
-(`draw()` phase 3), showing name / `hp cur/max` / race+class (CRE bytes resolved through the IDS
-tables) / hostility word. **Deviation:** upstream tooltips exist only for GUI chrome — the
-Tooltip widget class (`GUI/Tooltip.h:35`, built by `Interface::CreateTooltip`
-`Interface.cpp:1973`, hung on the `WindowManager` `WindowManager.cpp:37`), content fed from
-`tooltips.2da` (`ItemMgr.h:29 tooltipTable`) via `Item.h:123 ieStrRef Tooltip`, plus worldmap
-points of interest (`WorldMap.h:66 GetTooltip`) — **no world-space actor tooltip exists
-anywhere in the tree**. The chip is a web-native convenience (text → DOM per the rendering
-split); every field it shows is live sim state read-only: `hp/hpMax` from Actor, race/class
-from the parsed CRE, and the same hostility verdict as §1 (`isHostileTo` → _hostile_,
-`isTalkable` → _talkable_, else _friendly_). It never mutates the sim (rule 5); the PC is
-excluded. It sits alongside the canvas hover-HP bar, not instead of it.
+The hint and the cursor are one decision made per frame in `WindowManager::DrawMouse`
+(`core/GUI/WindowManager.cpp:476–497`):
+
+- `cursorPos = EventMgr::MousePos()` and `tooltipPos = cursorPos` — the hint is **centered on the
+  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:109–130`) does `Region textr(pos,
+textSize); textr.x -= textr.w / 2;` under the comment "the tooltip is centered at pos", and with a
+  background also `textr.h = maxs.h; textr.y = pos.y - textr.h / 2;`, then `Print` with
+  `IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`.
+- Only PST lifts it: `if (HasFeature(GFFlags::ONSCREEN_TEXT) && gc && gc->IsOverLastActor(tooltipPos))
+tooltipPos.y -= gc->GetOverHeadOffset();` (`:486–490`). `ONSCREEN_TEXT` = "OnScreenText"
+  (`Interface.cpp:1446`); BG2 does not set it, so BG2 never lifts.
+- **The arrow is not drawn at all while a hint with text is up**:
+  `if (tooltip.tt.TextSize().IsZero() || HasFeature(GFFlags::ONSCREEN_TEXT)) DrawCursor(cursorPos);`
+  (`:492–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling scroll
+  (`TooltipBackground`, `Tooltip.cpp`, `margin` + animated `animationPos`,
+  `MaxTextSize() = (bg->Frame.w − margin*2, bg->Frame.h)`) _is_ the pointer visual while the hint shows.
+- Draw order is cursor then tooltip (`:494–496`), so even where both exist the hint wins the pixel.
+
+`DrawCursor` (`:499–527`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
+`gameWin->View::Cursor()` ("gamewin cursor trumps all (we use this for drag items)") →
+`hoverWin->Cursor()` → `(EventMgr::MouseDown()) ? CursorMouseDown : CursorMouseUp`; then
+`hoverWin->IsDisabledCursor()` blits with `GREY | BLENDED` and `ColorGray`, else `BlitSprite(cur, pos)`.
+`CursorMouseUp`/`CursorMouseDown` are `WindowManager` statics (`WindowManager.h:45–46`), assigned from
+`Cursors[0]`/`Cursors[1]` in `Interface.cpp:1222–1223` (cleared `:679–680`). Virtuals: `View::Cursor()`
+returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), overridden by
+`Window::Cursor()/IsDisabledCursor()` (`Window.h:128–129`) and `GameControl::Cursor()/IsDisabledCursor()`
+(`GameControl.h:194,121`).
+
+The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1192–1224`, called
+from `MainInit` `:548`): `MainCursorsImage` (assigned `:1515`) is loaded, and either — for a BAM —
+`GetFrame(0, i)` runs once per cycle frame (`:1196–1204`), or — for a non-BAM pack — `"{resref}{NN}"`
+names are read with a two-digit index until 99 or the **first miss** (`:1205–1217`; an odd index is the
+pressed frame). Fewer than `IE_CURSOR_WAY` (46) loaded cursors is fatal: `ThrowException` (`:1219–1222`).
+`Cursors` (`Interface.h:374`) is then what `GameControl::GetTargetActionCursor`
+(`GameControl.cpp:1256–1282`) indexes for the talk/attack/cast/defend/pick sprites, and
+`GameControl::SetTargetMode` (`:2650–2658`) **installs** that sprite on the portrait window
+(`GetWindow(0, "PORTWIN")` → `Window::SetCursor`, the alias registered by `PortraitWindow.py:262`) —
+upstream has no separate cursor channel, so a target mode reaches the pointer purely through
+`DrawCursor`'s priority chain; `ResetTargetMode` (`:2661–2665`) runs the same call with `None`, i.e.
+`SetCursor(nullptr)`.
+
+`DrawTooltip` (`:531–585`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
+(:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
+sound plays once per reset (:557–568); then the position is clamped with
+`halfW = TextSize().w / 2 + 16`, `halfH = TextSize().h / 2 + 11`,
+`pos.x = Clamp(pos.x, halfW, screen.w − halfW)`, `pos.y = Clamp(pos.y, halfW, screen.h − halfH)`
+(:575–581 — the y lower bound using `halfW` is an upstream quirk we keep).
+
+The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
+`hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's
+`Tooltip` strref and an equipped item's `tooltips.2da` entry (`ItemMgr.h:29 tooltipTable`,
+`Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **No
+world-space actor tooltip exists anywhere upstream.**
+
+**Host stand-ins to delete (rule 13):** the browser-native `title=`/`aria-label` hint on CHUI buttons
+(`apps/game/gui-window.js`) still stands in for `DrawTooltip`. The host's DOM cursor canvas is **gone**
+(r1058): `DrawCursor` is the visible path, the canvas keeps `cursor: none` so the browser arrow does not
+double the engine arrow, and `GameControl::SetTargetMode` installs the action cursor on the portrait window
+as upstream does. The remaining host-side cursor resolver (`boot.js getGameCursor`) survives only for the
+interim DOM chrome panes and retires with them. Together these stand-ins were exactly why a hint read as
+unreadable — the host painted the arrow straight through the hint that upstream would have replaced.
 
 ## 9. Door targets (round 73)
 
@@ -243,3 +306,29 @@ click paths drive:
   `selected` and `Select(0)`.
 - Unless `SELECT_QUIET`, fire `EF_SELECTION` (128) and re-run `Infravision`.
   `Select` takes an int (1/0), matching upstream `Selectable::Select(int)`.
+
+## 7. Touch-input law — one shared `EventMgr::TouchInputEnabled` static (round 1216)
+
+Pinned by `touch-static-parity.test.js`. GemRB keeps touch state as a **class
+static**, not per-instance (`GUI/EventMgr.cpp:47–49`: `DCDelay=250`,
+`DPDelay=250`, `TouchInputEnabled=false`); every reader consults the one value:
+
+- **Latch** — `Interface::Setup` sets it once, right after `InitVideo`:
+  `config.TouchInput < 0 ? VideoDriver->TouchInputEnabled() : config.TouchInput`
+  (`Interface.cpp:322`; `CoreSettings.TouchInput` defaults −1, `InterfaceConfig.h`).
+  The driver probe is the video boundary (`Video.h:144 TouchInputEnabled()`).
+  The JS port mirrors this as `setupInputStatics()` (`core/Interface.js`), called
+  by `boot.js` after the video driver is installed; the same call lands
+  `EventMgr.DCDelay`, `Control::ActionRepeatDelay` (`Control.cpp:22`) and
+  `GameControl::DebugFlags` (`GameControl.cpp:80`) from config (`Interface.cpp:323–325`).
+  Port addition (rule 12): with no driver headless the probe reads false — upstream
+  `Setup` throws in `InitVideo` before reaching this line.
+- **Dispatch filter** — `DispatchEvent` drops touch gestures while the static is
+  false (`EventMgr.cpp:176–178`); mouse/keyboard never gate on it. Finger bookkeeping
+  follows (`EventMgr.cpp:283–305`).
+- **Consumers** — `TextArea::SpanSelector` uses the static to widen hit spans
+  (`TextArea.cpp:52,92`); `Projectile::GetEllipseSize` multiplies the selection
+  circle by **1.4 on touch, else 1.1** (`Projectile.cpp:2186`); the `IsTouchGUI`
+  trigger is `return EventMgr::TouchInputEnabled` (`Triggers.cpp:4312–4315`).
+  No host may set a private touch flag — the engine owns the latch (rule 13);
+  hosts only supply the video driver's probe.

@@ -128,6 +128,8 @@ test("SpriteGetPixelSum averages a ratio block (Video.cpp:243–265)", () => {
 	]);
 	const sprite = { getPixel: (p) => new Color(pixels.get(`${p.x},${p.y}`), 0, 0, 255) };
 	const sum = v.spriteGetPixelSum(sprite, 0, 0, 2);
-	assert.equal(sum.r, 25);
+	// Gamma-correct averaging (Video.cpp:243–265): Gamma22toGamma10 → mean →
+	// Gamma10toGamma22; the naive mean (25) is not the upstream law.
+	assert.equal(sum.r, 21);
 	assert.equal(sum.a, 255);
 });

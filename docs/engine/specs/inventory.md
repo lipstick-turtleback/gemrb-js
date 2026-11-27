@@ -1,38 +1,62 @@
 # Inventory, item icons & the trade view
 
-**Status: ported (paperdoll-lite)** — `packages/sim/src/inventory.js`
-(model), `apps/web/icons.js` (ITM→icon raster), `apps/web/ui/inventory.jsx`
-(two Preact windows), host wiring in `apps/web/main.js`
-(`openContainerView`/`pushTrade`). Tests: `packages/sim/test/inventory.test.js`,
-`packages/core/test/itm.test.js` + `itm-real-disc.test.js`,
-`e2e/viewer.spec.js` ("chest opens the trade windows…"). Cites are GemRB
-master (`_blobs_/gemrb-master/gemrb/`). Container _blocking/trap/lock_ law
-lives in [containers.md](./containers.md) and thieving verbs in
-[thieving.md](./thieving.md); this file covers stacks, icons, and the view.
+Canonical implementation: `packages/engine/src/plugins/ITMImporter/ITMImporter.js`,
+`packages/engine/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
+the active host is `apps/game`. Tests live under `packages/engine/test/`.
+Cites are GemRB master (`_blobs_/gemrb-master/gemrb/`). Container
+_blocking/trap/lock_ law lives in [containers.md](./containers.md) and thieving
+verbs in [thieving.md](./thieving.md); this file covers item data, stacks, icons,
+and the view. Older sim/Preact implementation notes below are historical context,
+not the canonical port; progress status lives in [port-status.md](../port-status.md).
 
 ## ITM V1 header layout (what the parser reads)
 
 `plugins/ITMImporter/ITMImporter.cpp:130–178` (verified against IESDP):
 
-| offset  | field                    | note                                          |
-| ------- | ------------------------ | --------------------------------------------- |
-| 0x08    | longName strref          | un-identified name                            |
-| 0x0c    | identifiedName strref    | identified name                               |
-| 0x18    | flags dword              | —                                             |
-| 0x1c    | itemType word            | —                                             |
-| 0x34    | price dword              | —                                             |
-| 0x38    | stackAmount word         | 0 = not stackable (`ITMImporter.cpp:171–173`) |
-| 0x3a    | **inventoryIcon resref** | the 8-char BAM drawn in any paperdoll         |
-| 0x44    | groundIcon resref        | —                                             |
-| 0x4c    | weight dword             | —                                             |
-| 0x64/66 | abilities offset/count   | —                                             |
+| offset  | field                    | note                                  |
+| ------- | ------------------------ | ------------------------------------- |
+| 0x08    | longName strref          | un-identified name                    |
+| 0x0c    | identifiedName strref    | identified name                       |
+| 0x10    | replacementItem resref   | used when a breakable item expires    |
+| 0x18    | flags dword              | —                                     |
+| 0x1c    | itemType word            | proficiency fallback row              |
+| 0x22    | AnimationType            | two-byte `AnimRef`, not a number      |
+| 0x31    | WeaProf byte             | 0 falls back to `proftype.2da`        |
+| 0x34    | price dword              | —                                     |
+| 0x38    | stackAmount word         | raw 1 maps to 0 = not stackable       |
+| 0x3a    | **inventoryIcon resref** | the 8-char BAM drawn in any paperdoll |
+| 0x42    | LoreToID word            | 0 auto-identifies                     |
+| 0x44    | groundIcon resref        | —                                     |
+| 0x4c    | weight dword             | —                                     |
+| 0x64/68 | ext-header offset/count  | 56 bytes per extended header          |
 
 An older version of `packages/core/src/formats/itm.js` misread
 flags/weight/price from the `ReplacementItem` region (the offsets the
 summary of the V2 layout lists first); the corrected V1 offsets above are
 locked by `itm-real-disc.test.js` (SW1H20: icon `ISW1H20`, weight 4, price
-55, stackAmount 1 — real BG2 disc). ResRefs trim NULs **only** — IESDP pads
-with NULs, trailing spaces are data.
+55, stackAmount 1 — real BG2 disc). Fixed-width strings stop at the first NUL,
+then right-trim space, tab, carriage return and newline (`DataStream.h:36,
+142–146`; `CString.h:211–214`). Case is preserved.
+
+### Table-backed item fields
+
+`GameData::GetItem` assigns `newItem->Name = resname` **before** calling
+`ItemMgr::GetItem` (`GameData.cpp:166–168`). The importer therefore looks up
+`itemexcl.2da` by that name and stores column 0 as `ItemExcl`
+(`ITMImporter.cpp:217–222`); looking up before assigning `Name` silently loses
+every exclusion mask. `ItemMgr` owns the `tooltip`, `itemexcl` and `itemdial`
+tables (`ItemMgr.cpp:14–19`), and boot injects that canonical manager into the
+item loader.
+
+An explicit nonzero `WeaProf` byte wins. Otherwise `GetProficiency(itemType)`
+lazily loads `proftype.2da`, reads signed column 0 at the item-type row, and
+narrows the integer result to the `ieByte` member (`ITMImporter.cpp:63–73,
+158–163`). Missing tables/rows leave 0 and log. `AnimationType` remains the
+upstream fixed string consumed by armor classification as `AnimationType[0]`.
+
+Pinned by `packages/engine/test/itm-decode.test.js`, the production-loader
+contract in `packages/engine/test/boot.test.js`, and real-byte/table comparisons
+in `packages/engine/test/itm-real-disc.test.js`.
 
 ## Item icons: BAM V1 carries its own palette
 
@@ -167,6 +191,41 @@ verbs use it. Slot **labels**: BG2's row 9 reads "Shield", rows 15–17
 `slots.js` are overridden asynchronously at boot. Quick slots 15–17/35–38
 render under the paperdoll in ours; BG2 drew them on the main toolbar
 (web-native deviation).
+
+## Item-type slot rules and equipment queries (round 1241, verified)
+
+`ItemTypeTable` owns the item-type half of `Interface::InitItemTypes`
+(`core/Interface.cpp:2676–2727`). Each `itemtype.2da` column sets one slot bit;
+the matrix is capped at 32 columns and every row also gets `SLOT_INVENTORY`.
+Weapon rows default to critical range 20 and multiplier 2; other rows default
+to zero. Optional `itemdata.2da` rows override failure, range, multiplier and
+skill penalty after narrowing their type to 16 bits, with out-of-range types
+ignored.
+
+- `GetArmorFailure`, `GetShieldFailure`, `GetArmorPenalty` and
+  `GetShieldPenalty` return the requested field only when the row carries the
+  matching armor/shield bit; otherwise they return 0
+  (`Interface.cpp:2869–2903`).
+- `GetCriticalMultiplier` and `GetCriticalRange` likewise require `SLOT_WEAPON`,
+  falling back to 2 and 20 for non-weapons and out-of-range types
+  (`Interface.cpp:2906–2922`). `CheckItemType` is the direct matrix intersection
+  and includes the forced inventory bit (`Interface.cpp:3019–3022`).
+- `CanUseItemType` accepts `-1` as unrestricted inventory before validating the
+  item type. A two-handed item drops the shield bit from a multi-slot request
+  but is refused in a shield-only request. Actor `Disabled` custom strings and
+  `Unusable` constants gate new equipment; already-equipped items bypass only
+  the custom-string gate (`Interface.cpp:2926–2969`).
+- A usable matrix match gains `SLOT_UMD` when the actor requires Use Magic
+  Device. With feedback enabled, quiver/weapon/item matches also require a
+  ranged weapon header, either weapon header, or equipment header 0
+  respectively; otherwise they report `ItemUnusable` (`Interface.cpp:2971–3016`).
+
+Pinned through the real `ItemTypeTable` in
+`packages/engine/test/interface-itemtype.test.js`: matrix/default/override
+construction, all six queries, direct slot checks, two-handed handling, actor
+restrictions, UMD, and each feedback/header branch. Boot already registers this
+canonical table for actor and inventory services; structural coverage is
+unchanged.
 
 ## Launcher and ammunition lookups
 
@@ -347,3 +406,100 @@ transfer. (`GUIScripts/InventoryCommon.py:117–137`,
 `GUIScripts/GUISTORE.py:111–165,282–433,1050–1063,1097–1108,1300–1385`,
 `plugins/GUIScript/GUIScript.cpp:7206–7289,7496–7594`,
 `core/Store.cpp:270–313`.)
+
+## Sanitization and KillSlot law (round 1220, verified)
+
+**SanitizeItem (Interface.cpp:3298–3356)** — makes a CREItem slot valid on load:
+
+- Clears `IE_INV_ITEM_STACKED | IE_INV_ITEM_EQUIPPED` **first** (:3305, before
+  any lookup — so a missing item still gets the reset).
+- IWD→BG2 conversion: `UNDROPPABLE` → `MAGICAL` iff `GFFlags::MAGICBIT`
+  (:3307–3311); `GFFlags::NO_UNDROPPABLE` games strip the bit outright (:3313–3315).
+- `GetItem(resref, true)`; missing item → silent return (:3317).
+- Copies `NO_DISPEL`/`NOT_OFFHAND`/`ADAMANTINE` from the item (:3318–3320);
+  `MaxStackAmount` copied; stacked items set `STACKED` and seed `Usages[0]=1`
+  (:3322–3328), else `SanitizeCharges` (:3330).
+- Item flags mirrored `<<8` into the slot; under MAGICBIT the `MAGICAL` bit is
+  cleared **pre-shift** (:3334–3337). Note the ieDword wrap: `NO_DISPEL (0x1000000) << 8`
+  wraps out of 32 bits and is mirrored nowhere — same truncation in C++.
+- Non-`CRITICAL` items become `DESTRUCTIBLE` (:3341–3343).
+- `STOLEN2 (0x40000)` → `STOLEN (4)` unless PST (`PST_STATE_FLAGS`: steel, not stolen,
+  Inventory.h:74,98).
+- `LoreToID == 0` auto-identifies (:3350–3352); `FreeItem` at the end (:3354).
+
+**SanitizeCharges (Interface.cpp:3260–3292)** — per extended header:
+
+- Library mode → skip entirely (:3261).
+- Empty header or non-`ITEM_AT_MAGIC` header → `Usages[i] = 0` (:3266–3270;
+  bg1 scrl2k/hamm03 law).
+- Nonzero usage with `Charges == 0` → `Usages[i] = 1` (:3272–3275).
+- `UseCharge(..., false)` returning `CHG_NONE`/`CHG_DAY` → keep (rechargeable
+  depleted today, bg1 clck08, :3277–3281).
+- Zero usage on non-rechargeable magic header → `max(1, Charges)` — the bg2
+  0-charged-gem hack (:3283–3288).
+
+**InvalidSlot (Inventory.cpp:45–49)** — `error()` noreturn; JS mirror logs
+ERROR + throws.
+
+**KillSlot (Inventory.cpp:329–474)** — the used-up item vanishes:
+
+- HEAP inventory → plain erase (:331–334).
+- Empty CREATURE slot → `CacheAllWeaponInfo` only (:337–340).
+- Selected owner → `SetEventFlag(EF_ACTION)` (quickslot refresh, :342–344;
+  `EF_ACTION = 8`, Interface.h:157).
+- Slot nulled, weight recalculated (:348–349).
+- `QuerySlotEffects(index)` falsy → cache + return (:352–355); else
+  `RemoveSlotEffects(index)` (:357); `GetItem(resref, true)`; invalid item
+  upstream `error()`s (:393–398) — JS logs + recaches (marked port addition).
+- `ItemExcl &= ~itm->ItemExcl` (:399).
+- Switch on effect: LEFT → `UpdateShieldAnimation(nullptr)` (:401–404);
+  MISSILE with equipped quiver (`eqslot == index && Equipped < 0`) → weapon
+  header (:405, null deref upstream — JS guard added), remove launcher-slot
+  effects (:408), `FindRangedProjectile` → equip its weapon slot, else
+  `EquipBestWeapon(EQUIP_MELEE)` (:410–413), refresh anim (:414).
+  MAGIC/MELEE: equipped-slot removed → SLOT_MAGIC re-equips ALL styles
+  (`EQUIP_MELEE|RANGED|FORCE`, :423–425) else `SetEquippedSlot(IW_NO_EQUIPPED, 0)`
+  - anim (:427–429); not-equipped slot with Equipped ≥ 0 → anim only
+    (:432–434); Equipped < 0 (bow killed): header null → anim (:437–440);
+    `FindTypedRangedWeapon(type)` == fist → `EquipBestWeapon(EQUIP_MELEE)` + anim
+    (:444–447); slot item missing/invalid → anim (:450–456); else equip projectile
+    or best melee, **FreeItem(itm2)** (:455), anim (:456).
+    HEAD → `SetUsedHelmet({})`, recache=false (:457–460); ITEM → armor type reset
+    only when `AnimationType[0]-'1' == GetBase(IE_ARMOR_TYPE)` (:462–465);
+    ALIAS → nothing (:466); unknown → FATAL log (:467–469).
+- `recache` → `CacheAllWeaponInfo` (:471); tail **FreeItem(itm)** (:473).
+  Round 1220 added the two missing `FreeItem` calls and `GetItem(..., true)`
+  hard-mode lookups to killSlot.
+
+Pinned in `packages/engine/test/inventory-verify.test.js` (7 tests).
+
+## Canonical store acquisition (round 1239, verified)
+
+Normal store purchases and steals use `Inventory::AddStoreItem`, not a
+session-local copy/rollback loop. Bag-to-bag transfers remain the separate
+`SellBetweenStores` path.
+
+- `SetPurchasedAmount` clamps a finite-stock request to `AmountInStock`, narrows
+  it to `ieWord`, and marks the STO entry `SELECTED`
+  (`plugins/GUIScript/GUIScript.cpp:7348–7384`).
+- `ChangeStoreItem` forces steals to one copy, sets the requested
+  `PurchasedAmount`, and calls `Inventory::AddStoreItem` with `Steal` or
+  `BuySell` (`GUIScript.cpp:7493–7539`). The pickpocket check happens first
+  (`GUIScripts/GUISTORE.py:1584–1600`).
+- `AddStoreItem` copies the STO item into a fresh `CREItem`, resets expiry,
+  clears `SELECTED`, and marks the copy `STOLEN` only for theft outside
+  `PST_STATE_FLAGS` (`core/Inventory.cpp:677–710`).
+- Each successful insertion decrements finite stock and `PurchasedAmount`.
+  Infinite supply (`InfiniteSupply == -1`) never decrements stock. Any result
+  other than `ASI_SUCCESS` stops the loop; earlier copies and their stock
+  decrements remain. There is no upstream rollback.
+- A remaining `PurchasedAmount` makes `ChangeStoreItem` fail before clearing
+  the store entry's selection or removing depleted stock. Only complete
+  success clears `SELECTED` or removes the entry. `BuyPressed` deducts gold
+  only after `ChangeStoreItem` succeeds (`GUISTORE.py:1066–1086`), so a partial
+  transfer leaves acquired copies while charging nothing.
+
+Pinned by `packages/engine/test/inventory.test.js` and
+`packages/engine/test/store-session.test.js`: copy/expiry/selection law,
+finite and infinite stock, partial insertion, caller action dispatch, no-gold
+partial purchase, depleted-entry removal, and PST theft flags.

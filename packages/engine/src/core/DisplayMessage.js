@@ -11,7 +11,7 @@
 // (round 411, wave 8 — stage 1). The console/overhead message dispatcher:
 // GUIColors, the markup format strings, speaker colors, and the display
 // dispatch. The GUI sink (TextArea/Label) is injected — the host renders to
-// DOM/canvas (the rendering-layer split).
+// onto its own surface (the rendering-layer split).
 //
 // Stage 1: GUIColors + color lookup + speaker color + the display dispatch +
 // markup formats. Stage 2: the StrRefs HCStrings table (PST personalized

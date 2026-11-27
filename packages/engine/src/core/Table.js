@@ -54,6 +54,11 @@ export class Table {
 		if (typeof row === "string") {
 			return this.queryField(this.getRowIndex(row), this.getColumnIndex(column));
 		}
+		// Mixed numeric row + named column: resolve the header name first
+		// (upstream's overload pair takes both indexes; callers here mix them).
+		if (typeof column === "string") {
+			return this.t.queryField(row, this.getColumnIndex(column));
+		}
 		return this.t.queryField(row, column);
 	}
 

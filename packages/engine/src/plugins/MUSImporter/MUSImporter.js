@@ -6,3 +6,306 @@
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful port of plugins/MUSImporter/MUSImporter.{h,cpp} (round 1190).
+// MUSImporter is a MusicMgr plugin: it parses the playlist text under
+// <GamePath>/music, walks entries with the loop/end law, and hands decoded
+// sounds to the MusicLoop. File access and sound decoding are platform
+// seams (rule 14): `services.openPlaylist(name)` returns a sync line reader,
+// `services.getSound(name)` a SoundMgr resource holder.
+
+import { isStar } from "../../core/ie_types.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+import { MusicMgr } from "../../core/MusicMgr.js";
+
+// static char musicsubfolder[6] = "music" (MUSImporter.cpp:14)
+const musicsubfolder = "music";
+
+// MUSString = FixedSizeString<10> (MUSImporter.h:16) — 9 chars + terminator.
+const MUS_SIZE = 9;
+
+/** PLString (MUSImporter.h:17–23). */
+class PLString {
+	constructor() {
+		this.PLFile = "";
+		this.PLLoop = "";
+		this.PLTag = "";
+		this.PLEnd = "";
+		this.soundID = 0; // :22
+	}
+}
+
+const isblank = (ch) => ch === " " || ch === "\t"; // isblank (:63)
+
+/** MUSImporter (MUSImporter.h:25–56). */
+export class MUSImporter extends MusicMgr {
+	/**
+	 * @param {{
+	 *   services?: { openPlaylist?: (name:string) => {readLine:()=>string|null}|null,
+	 *                getSound?: (name:string) => object|null,
+	 *                musicLoop?: object|null, audioDriverName?: string },
+	 *   gamePath?: string,
+	 *   log?: Function,
+	 * }} [opts]
+	 */
+	constructor(opts = {}) {
+		super();
+		this.services = opts.services ?? {};
+		this.gamePath = opts.gamePath ?? "";
+		this.initialized = false; // Initialized (MUSImporter.h:28)
+		this.playing = false; // Playing (:29)
+		this.plName = ""; // PLName (:30)
+		this.plNameNew = ""; // PLNameNew (:31)
+		this.plPos = 0; // PLpos (:32)
+		this.plNext = -1; // PLnext (:33)
+		/** @type {PLString[]} */
+		this.playlist = []; // playlist (:35)
+		this.lastSound = 0xffffffff; // lastSound (:36)
+	}
+
+	/** Init (MUSImporter.cpp:30–34). */
+	init() {
+		this.initialized = true; // :31
+		return true; // :32
+	}
+
+	/** OpenPlaylist (MUSImporter.cpp:50–139). */
+	openPlaylist(name) {
+		// :63 — already playing or already loaded: nothing to do
+		if (this.playing || this.isCurrentPlayList(name)) return true;
+		this.playlist = []; // :65
+		this.plPos = 0; // :66
+		this.plName = ""; // :67
+		if (isStar(name)) return false; // :68–70
+
+		const path = `${this.gamePath}/${musicsubfolder}/${name}`; // :71
+		Log(LogLevel.MESSAGE, "MUSImporter", `Loading ${path}...`); // :72
+		const str = this.services.openPlaylist?.(name); // :73 (FileStream::Open seam)
+		if (!str) {
+			Log(LogLevel.ERROR, "MUSImporter", `Didn't find playlist '${path}'.`); // :74–76
+			return false;
+		}
+
+		// :78–86 — playlist display name, trailing blanks trimmed
+		const nameLine = str.readLine() ?? "";
+		this.plName = nameLine;
+		let c = this.plName.length;
+		while (c > 0) {
+			if (isblank(this.plName[c - 1])) this.plName = this.plName.slice(0, c - 1);
+			else break;
+			c--;
+		}
+
+		// :88–89 — entry count
+		const countLine = str.readLine() ?? "";
+		let count = parseInt(countLine, 10);
+		if (!Number.isFinite(count)) count = 0; // atoi (:89)
+
+		while (count !== 0) {
+			// :91–137 — one entry: PLFile [PLTag [@PLLoop]] PLEnd
+			const line = str.readLine() ?? "";
+			let i = 0;
+			const len = line.length;
+			const pls = new PLString();
+
+			// :94–102 — PLFile token, then skip blanks
+			let p = 0;
+			while (i < len) {
+				if (!isblank(line[i])) {
+					pls.PLFile += line[i++]; // :96
+					p++;
+				} else {
+					while (i < len && isblank(line[i])) i++; // SKIP_BLANKS (:62–68)
+					break;
+				}
+			}
+
+			if (i < len && line[i] !== "@") {
+				// :105–114 — tag token; a following '@' aliases the loop to the tag
+				const tag = this.#fillVar(line, i);
+				i += tag.length; // fillVar advances i (:55–63)
+				pls.PLTag = tag;
+				while (i < len && isblank(line[i])) i++; // SKIP_BLANKS (:107)
+				if (line[i] === "@") {
+					pls.PLLoop = tag; // :108–110
+					// cpp leaves the pointer at '@'; the token-skip below absorbs it
+				} else {
+					const loop = this.#fillVar(line, i); // :112
+					i += loop.length;
+					pls.PLLoop = loop;
+				}
+				while (i < len && isblank(line[i])) i++; // SKIP_BLANKS (:114)
+			} else {
+				pls.PLTag = ""; // :116–118
+				pls.PLLoop = "";
+			}
+			// :121–127 — skip the (optional) loop token, land on PLEnd
+			while (i < len) {
+				if (!isblank(line[i])) i++;
+				else {
+					while (i < len && isblank(line[i])) i++;
+					break;
+				}
+			}
+			pls.PLEnd = this.#fillVar(line, i); // :128
+			pls.PLFile = pls.PLFile.slice(0, MUS_SIZE); // MUSString cap (:53–60)
+			pls.PLTag = pls.PLTag.slice(0, MUS_SIZE);
+			pls.PLLoop = pls.PLLoop.slice(0, MUS_SIZE);
+			pls.PLEnd = pls.PLEnd.slice(0, MUS_SIZE);
+			this.playlist.push(pls); // :130
+			count--; // :131
+		}
+		return true; // :138
+	}
+
+	// fillVar (:55–63): copy non-blank chars into a fixed slot, terminate.
+	// (JS deviation: the caller advances its own index by the returned length.)
+	#fillVar(line, from) {
+		let out = "";
+		let i = from;
+		while (i < line.length) {
+			if (line[i] === " " || line[i] === "\t") break; // !isblank (:57)
+			out += line[i++]; // :58
+		}
+		return out.slice(0, MUS_SIZE); // var[var.Size-1] = 0 (:60)
+	}
+
+	/** Start (MUSImporter.cpp:141–157). */
+	start() {
+		if (this.playing) return; // :143
+		if (this.playlist.length === 0) return; // :144
+		this.plPos = 0; // :145
+		if (this.playlist[this.plPos].PLLoop) {
+			// :146–151 — loop target: first entry whose file matches the loop tag
+			for (let i = 0; i < this.playlist.length; i++) {
+				if (this.playlist[i].PLFile === this.playlist[this.plPos].PLLoop) {
+					this.plNext = i;
+					break;
+				}
+			}
+		} else {
+			// :152–155 — sequential, wrapping
+			this.plNext = this.plPos + 1;
+			if (this.plNext >= this.playlist.length) this.plNext = 0;
+		}
+		this.#playMusicPos(this.plPos); // :156
+		this.lastSound = this.playlist[this.plPos].soundID; // :157 (unsaved here)
+		this.playing = true; // :158
+	}
+
+	/** End (MUSImporter.cpp:159–172). */
+	end() {
+		if (!this.playing) return; // :161
+		if (this.playlist.length === 0) return; // :162
+		const cur = this.playlist[this.plPos]; // :163
+		if (cur.PLEnd && cur.PLEnd !== "end") {
+			this.#playMusicName(cur.PLEnd); // :164
+		} else {
+			this.hardEnd(); // :166
+		}
+		this.plName = ""; // :168
+		this.plNext = -1; // :169
+	}
+
+	/** HardEnd (MUSImporter.cpp:174–180). */
+	hardEnd() {
+		this.#musicLoop()?.stop?.(); // :175
+		this.playing = false; // :176
+		this.plName = ""; // :177
+		this.plPos = 0; // :178
+	}
+
+	/** SwitchPlayList (MUSImporter.cpp:182–201) — nonzero on error. */
+	switchPlayList(name, hard) {
+		if (this.playing) {
+			// "don't do anything if the requested song is already playing" (:184–187)
+			if (this.isCurrentPlayList(name)) return 0; // :185–187
+			if (hard)
+				this.hardEnd(); // :188–190
+			else this.end(); // :191
+			// "if still playing, then don't insist on trying to open it now" (:192–198)
+			if (this.playing) {
+				this.plNameNew = name; // :194
+				return 0; // :195
+			}
+		}
+		if (this.openPlaylist(name)) {
+			this.start(); // :199
+			return 0; // :200
+		}
+		return -1; // :202
+	}
+
+	/** PlayNext (MUSImporter.cpp:204–235). */
+	playNext() {
+		if (!this.playing) return; // :206–208
+		if (this.plNext !== -1) {
+			this.#playMusicPos(this.plNext); // :210
+			this.plPos = this.plNext; // :211
+			if (this.playlist[this.plPos].PLLoop) {
+				// :212–217 — loop jump
+				for (let i = 0; i < this.playlist.length; i++) {
+					if (this.playlist[i].PLFile === this.playlist[this.plPos].PLLoop) {
+						this.plNext = i;
+						break;
+					}
+				}
+			} else {
+				// :219–224 — "end" terminates the playlist, else advance/wrap
+				if (this.playlist[this.plNext].PLEnd === "end") this.plNext = -1;
+				else this.plNext = this.plPos + 1;
+				if (this.plNext >= this.playlist.length) this.plNext = 0;
+			}
+		} else {
+			this.playing = false; // :226
+			// "start new music after the old faded out" (:227–233)
+			if (this.plNameNew) {
+				if (this.openPlaylist(this.plNameNew)) this.start();
+				this.plNameNew = ""; // :232
+			}
+		}
+	}
+
+	// PlayMusic(int pos) (MUSImporter.cpp:237–240).
+	#playMusicPos(pos) {
+		this.#playMusicName(this.playlist[pos].PLFile); // :239
+	}
+
+	/** PlayMusic(const ResRef&) (MUSImporter.cpp:242–262). */
+	#playMusicName(name) {
+		let fName;
+		if (name.startsWith("mx9000")) {
+			fName = `mx9000/${name}`; // :244–246 (iwd2)
+		} else if (name.startsWith("mx0000")) {
+			fName = `mx0000/${name}`; // :247–249 (iwd)
+		} else if (!name.startsWith("SPC")) {
+			// :250–253 (bg2) — file = PLName + name, path = PLName/file
+			fName = `${this.plName}/${this.plName}${name}`;
+		} else {
+			fName = name; // :254–256
+		}
+
+		const sound = this.services.getSound?.(fName) ?? null; // :258
+		if (sound && (this.services.audioDriverName ?? "none") !== "none") {
+			this.#musicLoop()?.load?.(sound); // :259–261
+			Log(LogLevel.MESSAGE, "MUSImporter", `Playing ${fName}...`); // :260
+		} else {
+			this.#musicLoop()?.stop?.(); // :262–263 (rule 12: refusal logged by MusicLoop.stop)
+		}
+	}
+
+	/** IsPlaying (MUSImporter.h:53). */
+	isPlaying() {
+		return this.playing; // :53
+	}
+
+	/** IsCurrentPlayList (MUSImporter.cpp:265–269) — ignores the ".mus" suffix. */
+	isCurrentPlayList(name) {
+		return name.startsWith(this.plName) && name.length - 4 === this.plName.length; // :267–268
+	}
+
+	#musicLoop() {
+		return this.services.musicLoop ?? null;
+	}
+}

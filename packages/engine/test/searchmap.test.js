@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import {
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,
@@ -13,6 +14,7 @@ import {
 	SEARCHMAP_TILE_WIDTH,
 } from "../src/core/Searchmap.js";
 import { ByteWriter } from "../src/core/Streams/ByteWriter.js";
+import { loadAreaSearchmap } from "../src/core/Video/AreaView.js";
 
 /** Minimal 8bpp BI_RGB BMP (bottom-up), like the area SR/HT/LM files. */
 function synthBmp({ width, height, indices, palette = [] }) {
@@ -41,6 +43,31 @@ function synthBmp({ width, height, indices, palette = [] }) {
 		for (let p = width; p < pitch; p++) w.u8(0);
 	}
 	return { name: "fixture-sr.bmp", bytes: w.build() };
+}
+
+function synthRgbBmp(width, height) {
+	const pitch = (width * 3 + 3) & ~3;
+	const w = new ByteWriter();
+	w.bytes([...new TextEncoder().encode("BM")]);
+	w.u32(54 + pitch * height);
+	w.pad(4);
+	w.u32(54);
+	w.u32(40);
+	w.i32(width);
+	w.i32(height);
+	w.u16(1);
+	w.u16(24);
+	w.u32(0);
+	w.u32(pitch * height);
+	w.i32(2835);
+	w.i32(2835);
+	w.u32(0);
+	w.u32(0);
+	for (let y = height - 1; y >= 0; y--) {
+		for (let x = 0; x < width; x++) w.bytes([x * 16, y * 16, 255]);
+		for (let p = width * 3; p < pitch; p++) w.u8(0);
+	}
+	return { name: "fixture-rgb.bmp", bytes: w.build() };
 }
 
 test("searchmap constants (Region.h)", () => {
@@ -75,6 +102,61 @@ test("terrainTable override (terrain.2da hook)", () => {
 		terrainTable: Array.from({ length: 16 }, (_, i) => (i === 8 ? 1 : 0)),
 	});
 	assert.deepEqual(Array.from(flags), [1, 1, 1, 1]);
+});
+
+test("loadAreaSearchmap carries the lightmap indices and palette into terrain", () => {
+	const sr = synthBmp({ width: 3, height: 2, indices: [1, 1, 1, 1, 1, 1] });
+	const lm = synthBmp({
+		width: 2,
+		height: 1,
+		indices: [1, 0],
+		palette: [
+			[0, 0, 0, 0],
+			[255, 255, 255, 0],
+		],
+	});
+	const resources = { AR0609SR: sr.bytes, AR0609LM: lm.bytes };
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref, type) => (type === TYPE_BY_EXT.bmp ? resources[ref] : null) },
+		ref: "AR0609",
+		wedName: "AR0609",
+		logger: { error() {}, warning() {}, message() {} },
+	});
+	assert.deepEqual(Array.from(sm.lighting), [1, 0, 0, 0, 0, 0]);
+	const lit = sm.lightPalette.getColorAt(1);
+	assert.deepEqual([lit.r, lit.g, lit.b, lit.a], [255, 255, 255, 255]);
+});
+
+test("loadAreaSearchmap logs a missing lightmap instead of silently blackening actors", () => {
+	const sr = synthBmp({ width: 2, height: 1, indices: [1, 1] });
+	const errors = [];
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref) => (ref === "AR0609SR" ? sr.bytes : null) },
+		ref: "AR0609",
+		wedName: "AR0609",
+		logger: { error: (...args) => errors.push(args), warning() {}, message() {} },
+	});
+	assert.equal(sm.lightPalette, undefined);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0][1], /no lightmap/);
+	assert.equal(errors[0][3], "AR0609LM");
+});
+
+test("loadAreaSearchmap logs a truecolor lightmap that has no palette", () => {
+	const sr = synthBmp({ width: 2, height: 1, indices: [1, 1] });
+	const lm = synthRgbBmp(2, 1);
+	const resources = { AR0609SR: sr.bytes, AR0609LM: lm.bytes };
+	const errors = [];
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref) => resources[ref] ?? null },
+		ref: "AR0609",
+		wedName: "AR0609",
+		logger: { error: (...args) => errors.push(args), warning() {}, message() {} },
+	});
+	assert.equal(sm.lightPalette, undefined);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0][1], /has no palette/);
+	assert.equal(errors[0][3], "AR0609LM");
 });
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";

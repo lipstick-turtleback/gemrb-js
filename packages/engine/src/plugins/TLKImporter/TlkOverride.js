@@ -2,13 +2,15 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TLKImporter/TlkOverride.cpp plugins/TLKImporter/TlkOverride.h
 // Purpose: TlkOverride implementation for resource or engine plugin behavior.
-// Readiness: 95% (partial) / 100% (verified)
+// Readiness: 97% (partial) / 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { BinaryFormatError } from "../../core/errors.js";
 import { ieStrRef } from "../../core/ie_types.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { ByteWriter } from "../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -24,14 +26,31 @@ const INVALID_OFFSET = 0xffffffff;
 
 /** Save-local talk table. TlkOverride.cpp:19–285. */
 export class TlkOverride {
+	// TODO(unverified): ClaimFreeSegment, ReleaseSegment, GetAuxHdr and GetAuxTlk remain file-stream seams; compact snapshots own allocation and boot supplies bytes (TlkOverride.cpp:163–203,287–337).
+	// TODO(unverified): Init keeps the existing BinaryFormatError contract instead of upstream false on malformed TOH/TOT (TlkOverride.cpp:19–48).
 	constructor(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
+		this.init(toh, tot, { encoding, combined });
+	}
+
+	/** Init (TlkOverride.cpp:19–48) — unverified, mechanically translated. */
+	init(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
 		this.version = combined ? 2 : 0;
 		this.language = 0;
 		this.encoding = encoding;
 		this.entries = new Map();
+		this.auxCount = 0;
+		this.freeOffset = INVALID_OFFSET;
 		this.dirty = false;
 		this.nextStrRef = null;
-		if (!toh) return;
+		if (!toh) {
+			this.data = null;
+			Log(
+				LogLevel.DEBUG,
+				"TLKImporter",
+				"No auxiliary TOH supplied; using an empty override table",
+			);
+			return false;
+		}
 		const header = new MemoryStream("default.toh", toh);
 		if (header.size < HEADER_SIZE || header.readDword() !== SIGNATURE)
 			throw new BinaryFormatError("Invalid TOH header", { file: "default.toh" });
@@ -41,6 +60,7 @@ export class TlkOverride {
 		this.version = header.readDword();
 		this.language = header.readDword();
 		const count = header.readDword();
+		this.auxCount = count;
 		const storedOffset = header.readDword();
 		const start = this.combined && count ? storedOffset : HEADER_SIZE;
 		const entrySize = this.combined ? COMBINED_ENTRY_SIZE : ENTRY_SIZE;
@@ -60,17 +80,76 @@ export class TlkOverride {
 			// LocateString returns the first entry when a ref occurs twice.
 			if (!this.entries.has(ref)) this.entries.set(ref, { offset, metadata });
 		}
+		return true;
+	}
+
+	/** CloseResources (TlkOverride.cpp:50–54) — unverified, mechanically translated. */
+	closeResources() {
+		this.data = null;
+		this.entries.clear();
 	}
 
 	get combined() {
 		return this.version === 2;
 	}
 
-	/** A missing or damaged entry returns null, independently of other strings. */
+	/** LocateString (TlkOverride.cpp:251–266) — unverified, mechanically translated. */
+	locateString(ref) {
+		return this.entries.get(ref)?.offset ?? INVALID_OFFSET;
+	}
+
+	/** GetLength (TlkOverride.cpp:57–81) — unverified, mechanically translated. */
+	getLength(offset) {
+		if (!this.data) {
+			Log(
+				LogLevel.DEBUG,
+				"TLKImporter",
+				"Cannot get override length at {}: resources are closed",
+				offset,
+			);
+			return 0;
+		}
+		const entry = this.#entryAtOffset(offset);
+		const bytes = entry && this.#readBytes(entry);
+		return bytes?.length ?? 0;
+	}
+
+	/** GetString (TlkOverride.cpp:84–109) — unverified, mechanically translated. */
+	getString(offset) {
+		if (!this.data) {
+			Log(
+				LogLevel.DEBUG,
+				"TLKImporter",
+				"Cannot get override string at {}: resources are closed",
+				offset,
+			);
+			return null;
+		}
+		const entry = this.#entryAtOffset(offset);
+		const bytes = entry && this.#readBytes(entry);
+		return bytes ? new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes) : null;
+	}
+
+	#entryAtOffset(offset) {
+		for (const entry of this.entries.values()) if (entry.offset === offset) return entry;
+		return null;
+	}
+
+	/** LocateString (TlkOverride.cpp:240–252) — does the aux table hold this
+	 * ref? An entry that exists but reads damaged is still "present": upstream
+	 * ResolveAuxString then returns an empty string, never null. */
+	hasEntry(ref) {
+		return this.entries.has(ref);
+	}
+
+	/** ResolveAuxString (TlkOverride.cpp:269–284) — upstream returns an EMPTY
+	 * string with Length=0 for a missing or damaged entry, never null: a
+	 * combined EE override that lacks the ref blanks the string instead of
+	 * falling back to the base talk table. */
 	resolveAuxString(ref) {
 		const entry = this.entries.get(ref);
 		const bytes = entry && this.#readBytes(entry);
-		return bytes ? new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes) : null;
+		return bytes ? new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes) : "";
 	}
 
 	#readBytes({ bytes, offset }) {
@@ -106,26 +185,44 @@ export class TlkOverride {
 		return result.build();
 	}
 
+	/** GetNextStrRef (TlkOverride.cpp:205–225) — unverified, mechanically translated. */
+	getNextStrRef() {
+		if (this.nextStrRef === null) {
+			let last = 0;
+			for (const ref of this.entries.keys()) if (ref > last) last = ref;
+			this.nextStrRef = Math.max(ieStrRef.OVERRIDE_START, (last + 1) >>> 0);
+		}
+		while (this.entries.has(this.nextStrRef)) this.nextStrRef++;
+		if (this.nextStrRef >= ieStrRef.INVALID) return ieStrRef.INVALID;
+		return this.nextStrRef++;
+	}
+
+	/** GetNewStrRef (TlkOverride.cpp:227–249) — unverified, mechanically translated. */
+	getNewStrRef(strref) {
+		const ref =
+			strref >= ieStrRef.BIO_START && strref <= ieStrRef.BIO_END ? strref : this.getNextStrRef();
+		if (ref === ieStrRef.INVALID) return ref;
+		if (!this.entries.has(ref)) this.entries.set(ref, { bytes: new Uint8Array(0), metadata: null });
+		this.auxCount++;
+		return ref;
+	}
+
 	/** UpdateString and GetNewStrRef (TlkOverride.cpp:111–151,196–248). */
 	updateString(requestedRef, text) {
 		let ref = requestedRef;
-		const existing = this.entries.get(ref);
+		let existing = this.entries.get(ref);
 		if (
-			(!existing || existing.offset === INVALID_OFFSET) &&
+			(!existing || (existing.offset === INVALID_OFFSET && existing.bytes === undefined)) &&
 			!(ref >= ieStrRef.BIO_START && ref <= ieStrRef.BIO_END)
 		) {
-			if (this.nextStrRef === null) {
-				const last = [...this.entries.keys()].findLast((key) => key >= ieStrRef.OVERRIDE_START);
-				this.nextStrRef = last === undefined ? ieStrRef.OVERRIDE_START : last + 1;
-			}
-			while (this.entries.has(this.nextStrRef)) this.nextStrRef++;
-			if (this.nextStrRef >= ieStrRef.INVALID) return ieStrRef.INVALID;
-			ref = this.nextStrRef++;
+			ref = this.getNewStrRef(ref);
+			if (ref === ieStrRef.INVALID) return ref;
+			existing = this.entries.get(ref);
 		}
 		const encoding = this.combined ? "utf-8" : this.encoding;
 		const encoded = tlkStringFromString(text, { encoding });
 		const bytes = this.combined ? encoded : encoded.subarray(0, 0xffff);
-		this.entries.set(ref, { bytes, metadata: this.entries.get(ref)?.metadata });
+		this.entries.set(ref, { bytes, offset: existing?.offset, metadata: existing?.metadata });
 		this.dirty = true;
 		return ref;
 	}

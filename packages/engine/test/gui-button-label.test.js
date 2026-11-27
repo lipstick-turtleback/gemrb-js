@@ -8,7 +8,15 @@ import test from "node:test";
 import { Button, ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlType } from "../src/core/GUI/Control.js";
 import { Label, LabelFlags } from "../src/core/GUI/Label.js";
-import { IE_FONT_ALIGN_RIGHT, IE_FONT_ALIGN_TOP } from "../src/core/GUI/TextSystem/Font.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	IE_FONT_NO_CALC,
+	IE_FONT_SINGLE_LINE,
+} from "../src/core/GUI/TextSystem/Font.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
 import { BitOp, GFFlags } from "../src/core/globals.js";
 import { Region } from "../src/core/Region.js";
 import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
@@ -57,14 +65,17 @@ test("Button uses its unpressed alpha for hit testing and its state image for dr
 	assert.equal(button.hitTest({ x: 2, y: 0 }), false);
 	button.setDisabled(true);
 	button.setFlags(ButtonFlags.SHADE_BASE);
+	// r1018 law: DrawSelf reads the grey-vs-sepia feature through the DI seam
+	// (Button.cpp:100 core->HasFeature) and blits the STATE image, not the
+	// DISABLED image — SetDisabled only sets the View flag, never the state.
+	button.window = {
+		manager: { services: { hasFeature: (flag) => flag === GFFlags.GREY_DISABLED_CONTROLS } },
+	};
 	const calls = [];
 	const video = { blitSprite: (...args) => calls.push(args) };
-	button.drawImage(video, {
-		state: ButtonState.FAKEDISABLED,
-		hasFeature: (flag) => flag === GFFlags.GREY_DISABLED_CONTROLS,
-	});
+	button.drawImage(video);
 	assert.deepEqual(calls, [
-		[disabled, button.frame.origin, button.frame, BlitFlags.HALFTRANS | BlitFlags.GREY],
+		[unpressed, button.frame.origin, null, BlitFlags.HALFTRANS | BlitFlags.GREY],
 	]);
 	button.setFlags(ButtonFlags.NO_IMAGE);
 	button.drawImage(video);
@@ -80,10 +91,52 @@ test("Label: type, colors, alignment, UseColor", () => {
 	const l = new Label(new Region(0, 0, 10, 10), null, "Hi");
 	assert.equal(l.ControlType, ControlType.LABEL);
 	assert.equal(l.text, "Hi");
+	assert.equal(l.queryText(), "Hi");
 	l.setColors({ r: 1 }, { r: 2 });
 	assert.deepEqual(l.textColor, { r: 1 });
 	l.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_TOP);
-	assert.equal(l.alignment, IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_TOP);
+	// No font means "single line" (Label.cpp:52–54), so the bit rides along.
+	assert.equal(l.alignment, IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_TOP | IE_FONT_SINGLE_LINE);
 	l.setFlags(LabelFlags.UseColor, BitOp.OR);
 	assert.ok(l.flags & LabelFlags.UseColor);
+});
+
+test("Label ctor: ignores events, empty-then-SetText order", () => {
+	const l = new Label(new Region(0, 0, 10, 10), null, "Hi");
+	assert.ok(l.flags & ViewFlags.IgnoreEvents);
+	assert.equal(l.isReceivingEvents(), false);
+	assert.equal(l.text, "Hi");
+	l.setFont({ LineHeight: 9 });
+	assert.equal(l.font.LineHeight, 9);
+});
+
+test("Label: setAlignment derives SINGLE_LINE / NO_CALC from the frame height", () => {
+	const font = { LineHeight: 10 };
+	const short = new Label(new Region(0, 0, 40, 10), font, "A");
+	short.setAlignment(IE_FONT_ALIGN_CENTER);
+	assert.equal(short.alignment, IE_FONT_ALIGN_CENTER | IE_FONT_SINGLE_LINE);
+
+	const tall = new Label(new Region(0, 0, 40, 19), font, "A");
+	tall.setAlignment(IE_FONT_ALIGN_CENTER);
+	assert.equal(tall.alignment, IE_FONT_ALIGN_CENTER | IE_FONT_NO_CALC);
+
+	const multi = new Label(new Region(0, 0, 40, 20), font, "A");
+	multi.setAlignment(IE_FONT_ALIGN_CENTER);
+	assert.equal(multi.alignment, IE_FONT_ALIGN_CENTER);
+});
+
+test("Label: LOWER_LABEL_TEXT lowercases only the exact CENTER alignment", () => {
+	const l = new Label(new Region(0, 0, 40, 40), { LineHeight: 10 }, "MixedCase");
+	l.addedToWindow({ manager: { services: { hasFeature: (f) => f === GFFlags.LOWER_LABEL_TEXT } } });
+	l.setAlignment(IE_FONT_ALIGN_CENTER);
+	assert.equal(l.text, "mixedcase");
+	// CENTER|MIDDLE is not the literal CENTER value upstream (Label.cpp:61).
+	l.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
+	l.setText("AnotherCase");
+	l.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
+	assert.equal(l.text, "AnotherCase");
+	// Feature off (BG2 gemrb.ini LowerLabelText=0): no pass at all.
+	l.window.manager.services.hasFeature = () => false;
+	l.setAlignment(IE_FONT_ALIGN_CENTER);
+	assert.equal(l.text, "AnotherCase");
 });

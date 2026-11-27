@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
-import { createPathFinderWorker } from "../src/core/PathFinderWorker.js";
+import { PF } from "../src/core/PathFinder.js";
+import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -90,7 +91,7 @@ test("worker results publish before actor steps and restore Point methods across
 	await finished.promise;
 	await Promise.resolve(); // allow the scheduler's continuation to publish
 	assert.equal(scheduler.isRequestLive(id), true);
-	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	assert.equal(scheduler.isPathCalculated(id), false);
 	game.updateScripts();
 	assert.equal(scheduler.isRequestLive(id), false);
 	assert.equal(actor.getMovementState(), MovementState.Moving);
@@ -116,8 +117,8 @@ test("worker slots claim oldest requests by tier and reuse the same snapshot", a
 	jobs[1].complete();
 	await Promise.resolve();
 	scheduler.drainCompletedPathsEarly();
-	assert.ok(scheduler.takeCompletedPath(npc.pathRequestId).path.length);
-	assert.ok(scheduler.takeCompletedPath(pc.pathRequestId).path.length);
+	assert.ok(scheduler.takeCalculatedPath(npc.pathRequestId).length);
+	assert.ok(scheduler.takeCalculatedPath(pc.pathRequestId).length);
 	scheduler.stop();
 });
 
@@ -134,7 +135,8 @@ test("an idle slot starts a second job and claim time selects the latest publish
 	scheduler.sync(game.maps);
 	assert.equal(first.jobs.length, 1);
 	assert.equal(second.jobs.length, 1);
-	map.tileProps.searchMap.fill(F.SIDEWALL);
+	// Live terrain rewrite goes through the packed-buffer setter (TileProps.cpp).
+	map.tileProps.searchMap = new Uint8Array(60).fill(F.SIDEWALL);
 	north.clearPath();
 	north.walkTo(pixel(12, 0));
 	scheduler.sync(game.maps);
@@ -154,9 +156,11 @@ test("expired requests publish an empty result after 60 syncs and late paths are
 	const id = actor.pathRequestId;
 	scheduler.sync(game.maps);
 	for (let frame = 0; frame < 59; frame++) scheduler.sync(game.maps);
-	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	assert.equal(scheduler.isPathCalculated(id), false);
 	scheduler.sync(game.maps);
-	assert.deepEqual(scheduler.takeCompletedPath(id).path, []);
+	assert.equal(scheduler.isPathCalculated(id), true, "timeout publishes an empty result");
+	assert.deepEqual(scheduler.takeCalculatedPath(id), []);
+	scheduler.removeFoundPath(id);
 	jobs[0].complete();
 	await Promise.resolve();
 	scheduler.drainCompletedPathsEarly();
@@ -174,7 +178,7 @@ test("a ready result at the expiration boundary wins over timeout", async () => 
 	jobs[0].complete();
 	await Promise.resolve();
 	scheduler.sync(game.maps);
-	assert.ok(scheduler.takeCompletedPath(actor.pathRequestId).path.length);
+	assert.ok(scheduler.takeCalculatedPath(actor.pathRequestId).length);
 	scheduler.stop();
 });
 
@@ -196,13 +200,69 @@ test("map eviction, cancellation and stop discard results from running jobs", as
 		await Promise.resolve();
 		scheduler.drainCompletedPathsEarly();
 		assert.equal(scheduler.isRequestLive(id), false);
-		assert.equal(scheduler.takeCompletedPath(id), undefined);
+		assert.equal(scheduler.isPathCalculated(id), false);
 	}
 	scheduler.start({ mode: "immediate" });
 	actor.clearPath();
 	actor.walkTo(pixel(11));
 	assert.equal(actor.pathRequestId, 0);
 	assert.ok(actor.path.length);
+});
+
+test("worker snapshots retain nonblocking actors for the canonical restore filter", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const mover = addActor(map, 1, IE.EA_PC);
+	const ghost = addActor(map, 0);
+	ghost.blocksSearchMap = () => false;
+	mover.walkTo(pixel(10));
+	scheduler.sync(game.maps);
+	const actors = jobs[0].input.snapshot.actors;
+	assert.equal(actors.length, 2);
+	assert.equal(
+		actors.find((actor) => actor.identity === ghost.getGlobalID()).blocksSearchMap,
+		false,
+	);
+	assert.equal(
+		actors.find((actor) => actor.identity === mover.getGlobalID()).blocksSearchMap,
+		true,
+	);
+	jobs[0].complete();
+	await Promise.resolve();
+	scheduler.stop();
+});
+
+test("worker repaint restores only snapshot actors that block the search map", () => {
+	const snapshot = {
+		terrain: { width: 3, height: 1, flags: new Uint8Array(3).fill(F.PASSABLE) },
+		traversability: new Uint8Array(3),
+		actors: [
+			{
+				identity: 2,
+				pos: pixel(1, 0),
+				smPos: { x: 1, y: 0 },
+				circleSize: 1,
+				isPC: false,
+				blocksSearchMap: false,
+			},
+		],
+	};
+	const request = {
+		instigatorIdentity: 1,
+		source: pixel(0, 0),
+		destination: pixel(1, 0),
+		actorSMPos: { x: 0, y: 0 },
+		actorCircleSize: 1,
+		minDistance: 0,
+		selfBumpable: true,
+		pathfindingFlags: PF.SIGHT | PF.ACTORS_ARE_BLOCKING,
+		canRePathIgnoringActors: false,
+		blocksSearchMaps: true,
+	};
+	const options = { randomFlip: () => true };
+	assert.deepEqual(calculateQueuedPath(snapshot, request, options).at(-1).point, pixel(1, 0));
+	snapshot.actors[0].blocksSearchMap = true;
+	assert.notDeepEqual(calculateQueuedPath(snapshot, request, options).at(-1)?.point, pixel(1, 0));
 });
 
 test("worker failures fall back to queued calculation and startup failure respects immediate mode", async () => {
@@ -214,7 +274,7 @@ test("worker failures fall back to queued calculation and startup failure respec
 	jobs[0].fail(new Error("worker failed"));
 	await Promise.resolve();
 	scheduler.sync(game.maps);
-	assert.ok(scheduler.takeCompletedPath(actor.pathRequestId).path.length);
+	assert.ok(scheduler.takeCalculatedPath(actor.pathRequestId).length);
 	scheduler.stop();
 
 	const immediate = new PathFinderScheduler({

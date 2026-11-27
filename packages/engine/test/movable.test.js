@@ -31,6 +31,14 @@ import {
 	seedInstance,
 } from "../src/index.js";
 
+/** In GemRB, an ST_ACTOR object is always a full Actor (Movable.cpp:69 casts As<Actor>),
+ * so a bare-Movable stub must carry Actor::PlayArmorSound (Actor.cpp:6997). */
+function movableActor(services = {}) {
+	const m = new Movable(ScriptableType.ST_ACTOR, services);
+	m.playArmorSound = () => {};
+	return m;
+}
+
 test("orientation helpers (Orientation.h)", () => {
 	assert.equal(Orient.S, 0);
 	assert.equal(Orient.N, 8);
@@ -95,7 +103,7 @@ test("Selectable select/unselectable + SetCircle (Selectable.cpp:86–115)", () 
 });
 
 test("Movable movement state machine (Movable.h:53–107)", () => {
-	const m = new Movable(ScriptableType.ST_ACTOR);
+	const m = movableActor();
 	assert.equal(m.getMovementState(), MovementState.NoMovement);
 	assert.ok(!m.hasMovementInProgress());
 	m.setMovementState(MovementState.FindPathScheduled);
@@ -108,7 +116,7 @@ test("Movable movement state machine (Movable.h:53–107)", () => {
 
 test("Movable SetStance: death guard, invalid, random attack (Movable.cpp:49–93)", () => {
 	seedInstance(1);
-	const m = new Movable(ScriptableType.ST_ACTOR, { rand: () => 0 });
+	const m = movableActor({ rand: () => 0 });
 	m.setStance(IE_ANI.AWAKE);
 	assert.equal(m.getStance(), IE_ANI.AWAKE);
 	m.setStance(99);
@@ -120,17 +128,17 @@ test("Movable SetStance: death guard, invalid, random attack (Movable.cpp:49–9
 	m.setStance(IE_ANI.AWAKE);
 	assert.equal(m.getStance(), IE_ANI.DIE, "dead stance not overridden");
 	// random attack: rand 0 < AttackMovements[0]=100 → BACKSLASH
-	const m2 = new Movable(ScriptableType.ST_ACTOR, { rand: () => 0 });
+	const m2 = movableActor({ rand: () => 0 });
 	m2.setStance(IE_ANI.ATTACK);
 	assert.equal(m2.getStance(), IE_ANI.ATTACK_BACKSLASH);
-	const m3 = new Movable(ScriptableType.ST_ACTOR, { rand: () => 99 });
+	const m3 = movableActor({ rand: () => 99 });
 	m3.setAttackMoveChances([50, 30, 20]);
 	m3.setStance(IE_ANI.ATTACK);
 	assert.equal(m3.getStance(), IE_ANI.ATTACK_JAB, "99 >= 50+30 → JAB");
 });
 
 test("Movable orientation + ClearPath + Stop (Movable.cpp:95–110,943–975)", () => {
-	const m = new Movable(ScriptableType.ST_ACTOR);
+	const m = movableActor();
 	m.setOrientation(Orient.E, false);
 	assert.equal(m.getOrientation(), Orient.E);
 	m.setOrientation(Orient.W, true);
@@ -156,7 +164,7 @@ test("Movable orientation + ClearPath + Stop (Movable.cpp:95–110,943–975)", 
 
 test("Movable Backoff + GetMostLikelyPosition (Movable.cpp:26–42,154–162)", () => {
 	seedInstance(5);
-	const m = new Movable(ScriptableType.ST_ACTOR);
+	const m = movableActor();
 	m.backoff();
 	assert.equal(m.getStance(), IE_ANI.READY);
 	assert.ok(m.getRandomBackoff() >= 8 && m.getRandomBackoff() <= 16, "walk backoff range");

@@ -13,6 +13,7 @@ import {
 	buildFxOpcodes,
 	CREItem,
 	DAMAGE,
+	EFFECT_FLAGS,
 	Effect,
 	EffectQueue,
 	FX_DURATION,
@@ -32,6 +33,13 @@ import {
 	Point,
 	RL,
 } from "../src/index.js";
+
+// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+const stubMap = (o = {}) => {
+	o.getCurrentArea = () => o;
+	return o;
+};
 
 const fx = (o) => Object.assign(new Effect(), o);
 
@@ -106,9 +114,16 @@ function buildRegistry(ctx = {}) {
 
 // An Actor with a live fxqueue + an EffectQueue wired to the registry.
 function wiredActor(reg, services = {}, stats = {}) {
-	const svc = { rand: (lo) => lo, hasPCStats: true, ...services };
+	// BG2:EE ships splstate.ids whose highest value reaches SS_DISEASED=250
+	// (opcode_params.h:207), so InitActorTables sizes the spell-state bitfield to
+	// ≥8 words (Actor.cpp:2290–2302); the headless CFGCache default (6) would gate it out.
+	const svc = { rand: (lo) => lo, hasPCStats: true, spellStatesSize: 8, ...services };
 	const a = new Actor(svc);
 	a.registerDefaultPCFs();
+	// Upstream ctor checkHP=2 (Actor.h:326) skips pcf_hitpoint until the tick
+	// transition (Actor.cpp:2827) clears it; these opcode tests exercise HP law
+	// post-transition (the hack itself is pinned in actor-pcf.test.js).
+	a.Timers.checkHP = 0;
 	a.InternalFlags |= IF.INITIALIZED | IF.USEDSAVE;
 	for (const [k, v] of Object.entries(stats)) a.BaseStats[k] = v;
 	a.Modified = [...a.BaseStats];
@@ -142,13 +157,20 @@ test("OpcodeRegistry binds names ↔ opcodes from effects.ids (EffectQueue.cpp:3
 	assert.ok(desc && desc.name === "StrengthModifier");
 	assert.equal(desc.opcode, 44, "reverse-linked");
 	assert.equal(reg.getOpcodeDesc(999), null, "out of range");
-	assert.equal(reg.getOpcodeFlags(44), 0);
+	// Stat modifiers carry EFFECT_SPECIAL_UNDO (FXOpcodes.cpp:560 effectnames[]) —
+	// RemoveEffectsFromLevel (EffectQueue.cpp:843) relies on it.
+	assert.equal(reg.getOpcodeFlags(44), EFFECT_FLAGS.SPECIAL_UNDO);
 });
 
-test("OpcodeRegistry: unregistered names in effects.ids are skipped", () => {
+test("OpcodeRegistry: unregistered names in effects.ids abort init (EffectQueue.cpp:87 assert)", () => {
 	const reg = new OpcodeRegistry();
 	reg.registerOpcodes(buildFxOpcodes());
-	reg.init({ 44: "StrengthModifier", 500: "SomeUnregisteredEffect" });
+	// Upstream asserts the handler exists for every effects.ids name; our error()
+	// seam surfaces the abort as a throw (rule 12 — never silent).
+	assert.throws(
+		() => reg.init({ 44: "StrengthModifier", 500: "SomeUnregisteredEffect" }),
+		/unregistered effect/,
+	);
 	assert.equal(reg.resolveEffect("StrengthModifier"), 44);
 	assert.equal(reg.getOpcodeDesc(500), null, "no handler → not bound");
 });
@@ -3035,7 +3057,7 @@ test("State:Imprisonment avatar removal + familiar special-casing (FXOpcodes.cpp
 	// familiar IsVariable=1 → removeActor, NOT_APPLIED
 	const fam = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_FAMILIAR });
 	let removedActor = 0;
-	fam.setMap({ removeActor: () => removedActor++ });
+	fam.setMap(stubMap({ removeActor: () => removedActor++ }));
 	assert.equal(desc.fn(fam, fam, fx({ IsVariable: 1 })), FX_RESULT.NOT_APPLIED);
 	assert.equal(removedActor, 1, "familiar removed");
 	// familiar IsVariable=2 → dead + neutral
@@ -4059,7 +4081,7 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 	assert.equal(sparkles.length, 0);
 	// Sparkle: with map → sparkle seam
 	const withMap = wiredActor(reg);
-	withMap.setMap({});
+	withMap.setMap(stubMap({}));
 	D("Sparkle").fn(withMap, withMap, fx({ Parameter1: 1 }));
 	assert.equal(sparkles.length, 1);
 	// PlayVisualEffect: dead veto
@@ -4109,7 +4131,7 @@ test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), gameData };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "VisualSpellHit");
 	const a = wiredActor(reg);
-	a.setMap({ addVVCell: (v) => cells.push(v) });
+	a.setMap(stubMap({ addVVCell: (v) => cells.push(v) }));
 	a.Pos = new Point(100, 200);
 	const point = new Point(30, 40);
 	// Parameter1 0: at the effect point (bg2 Dimension Door destination portal)
@@ -4270,7 +4292,7 @@ test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2899)", ()
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "UnsummonCreature");
 	// non-party with area → destroySelf + NOT_APPLIED
 	const a = wiredActor(reg);
-	a.setMap({});
+	a.setMap(stubMap({}));
 	let destroyed = 0;
 	a.destroySelf = () => destroyed++;
 	assert.equal(D.fn(a, a, fx({ Resource: "SPGFLSH1" })), FX_RESULT.NOT_APPLIED);
@@ -4278,7 +4300,7 @@ test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2899)", ()
 	// party member → APPLIED (keeps effect)
 	const b = wiredActor(reg);
 	b.InParty = true;
-	b.setMap({});
+	b.setMap(stubMap({}));
 	assert.equal(D.fn(b, b, fx({})), FX_RESULT.APPLIED);
 	// no area → APPLIED
 	const c = wiredActor(reg);
@@ -4369,11 +4391,13 @@ test("InvisibleDetection/Reveal:Creatures/PortraitChange/Reveal:Area (FXOpcodes.
 	// Reveal:Area: fillExplored
 	let filled = null;
 	const c = wiredActor(reg);
-	c.setMap({
-		fillExplored: (v) => {
-			filled = v;
-		},
-	});
+	c.setMap(
+		stubMap({
+			fillExplored: (v) => {
+				filled = v;
+			},
+		}),
+	);
 	D("Reveal:Area").fn(c, c, fx({ Parameter2: 0 }));
 	assert.equal(filled, true);
 	// Reveal:Area: no map → APPLIED
@@ -4565,17 +4589,19 @@ test("PlayMovie/SetMapNote/RemoveMapNote/MirrorImage/FloatText (FXOpcodes.cpp)",
 	// SetMapNote: with map → addMapNote
 	const notes = [];
 	const b = wiredActor(reg);
-	b.setMap({ addMapNote: (pos, color, str) => notes.push([color, str]) });
+	b.setMap(stubMap({ addMapNote: (pos, color, str) => notes.push([color, str]) }));
 	D("SetMapNote").fn(b, b, fx({ Pos: { x: 1, y: 2 }, Parameter1: 100, Parameter2: 3 }));
 	assert.deepEqual(notes.at(-1), [3, 100]);
 	// RemoveMapNote: with map
 	let removedPos = null;
 	const c = wiredActor(reg);
-	c.setMap({
-		removeMapNote: (pos) => {
-			removedPos = pos;
-		},
-	});
+	c.setMap(
+		stubMap({
+			removeMapNote: (pos) => {
+				removedPos = pos;
+			},
+		}),
+	);
 	D("RemoveMapNote").fn(c, c, fx({ Pos: { x: 5, y: 6 } }));
 	assert.deepEqual(removedPos, { x: 5, y: 6 });
 	// MirrorImage: reflection → 1 image, translates to MirrorImageModifier
@@ -4653,7 +4679,7 @@ test("Timestop/Disintegrate/Farsee (FXOpcodes.cpp:6439,6899,6919)", () => {
 	let flag = 0;
 	const e = wiredActor(reg);
 	e.InParty = true;
-	e.setMap({});
+	e.setMap(stubMap({}));
 	e.getVisualRange = () => 30;
 	const ectx = {
 		...ctx,
@@ -4668,12 +4694,14 @@ test("Timestop/Disintegrate/Farsee (FXOpcodes.cpp:6439,6899,6919)", () => {
 	// Farsee: non-party explored → exploreMapChunk
 	let explored = null;
 	const f = wiredActor(reg);
-	f.setMap({
-		isExplored: () => true,
-		exploreMapChunk: (pos, range, los) => {
-			explored = [range, los];
-		},
-	});
+	f.setMap(
+		stubMap({
+			isExplored: () => true,
+			exploreMapChunk: (pos, range, los) => {
+				explored = [range, los];
+			},
+		}),
+	);
 	f.getVisualRange = () => 25;
 	D("Farsee").fn(f, f, fx({ Parameter2: 0, Pos: { x: 1, y: 2 } }));
 	assert.deepEqual(explored, [25, 0]);
@@ -5001,7 +5029,7 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 		cleanup: () => cleaned.push(["pro", type, inside]),
 	});
 	const c = wiredActor(reg);
-	c.setMap({ projectiles: [pro(7, true), pro(7, false), pro(8, true)] });
+	c.setMap(stubMap({ projectiles: [pro(7, true), pro(7, false), pro(8, true)] }));
 	c.fxqueue = { removeAllEffectsWithProjectile: (p) => cleaned.push(["fx", p]) };
 	buildFxOpcodes(ctx)
 		.find((d) => d.name === "RemoveProjectile")
@@ -5026,24 +5054,37 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 	// MonsterSummoning: no area → APPLIED
 	const noAreaOwner = wiredActor(reg);
 	assert.equal(D("MonsterSummoning").fn(noAreaOwner, noAreaOwner, fx({})), FX_RESULT.APPLIED);
-	// MonsterSummoning: summon with hostile eamod (Parameter2=5)
+	// MonsterSummoning: canonical core->GetResRefFrom2DA + Resource2 fallback
 	const summons = [];
+	const lookups = [];
 	const so = wiredActor(reg);
-	so.setMap({});
+	so.setMap(stubMap({}));
 	const st = wiredActor(reg);
-	st.fxqueue = { createUnsummonEffect: () => null };
+	st.fxqueue = { createUnsummonEffect: () => ({ unsummon: true }) };
 	const sctx = {
 		...ctx,
-		gameData: { getResRefFrom2DA: () => ({ monster: "MON1", hit: "HIT1" }) },
+		getResRefFrom2DA: (name) => {
+			lookups.push(name);
+			return name === "CUSTOM" ? ["MON2", "", "AREA2"] : ["MON1", "HIT1", "AREA1"];
+		},
 		summonCreature: (...args) => summons.push(args),
 		getCasterObject: () => null,
 	};
-	buildFxOpcodes(sctx)
-		.find((d) => d.name === "MonsterSummoning")
-		.fn(so, st, fx({ Parameter2: 5, Parameter1: 3 }));
-	assert.equal(summons[0][0], "MON1");
-	assert.equal(summons[0][5], 2, "EAM_ENEMY for Parameter2 5");
-	assert.equal(summons[0][6], 3, "level");
+	const monsterSummoning = buildFxOpcodes(sctx).find((d) => d.name === "MonsterSummoning");
+	const pos = { x: 11, y: 12 };
+	monsterSummoning.fn(so, st, fx({ Parameter2: 5, Parameter1: 3, Resource2: "IGNORED", Pos: pos }));
+	assert.deepEqual(lookups, ["MONSUM01"]);
+	assert.deepEqual(summons[0], ["MON1", "HIT1", null, st, pos, 2, 3, { unsummon: true }]);
+	monsterSummoning.fn(
+		so,
+		st,
+		fx({ Resource: "CUSTOM", Resource2: "FALLBACK", Parameter2: 10, Parameter1: 7 }),
+	);
+	assert.deepEqual(lookups, ["MONSUM01", "CUSTOM"]);
+	assert.equal(summons[1][0], "MON2");
+	assert.equal(summons[1][1], "FALLBACK", "empty table hit falls back to Resource2");
+	monsterSummoning.fn(so, st, fx({ Parameter2: 99, Parameter1: 1 }));
+	assert.equal(lookups[2], "ANISUM03", "out-of-range Parameter2 uses the final table");
 });
 
 // ── restore/iwdee-summoning/sequencer-create/resist3/replace (round 635) ────
@@ -5058,25 +5099,40 @@ test("RestoreSpells/IWDEEMonsterSummoning/Sequencer:Create/Protection:Spell3/Rep
 	a.restoreSpellLevel = (lvl, type) => restored.push([lvl, type]);
 	D("RestoreSpells").fn(a, a, fx({ Parameter1: 3, Parameter2: 1 }));
 	assert.deepEqual(restored, [[3, 1]]);
-	// IWDEEMonsterSummoning: smtables lookup + source-ally
+	// IWDEEMonsterSummoning: smtables lookup + canonical resref array + source-ally
 	const summons = [];
+	const lookups = [];
 	const b = wiredActor(reg);
-	b.setMap({});
+	b.setMap(stubMap({}));
 	const t = wiredActor(reg);
 	t.fxqueue = { createUnsummonEffect: () => null };
 	const ictx = {
 		...ctx,
 		gameData: {
-			loadTable: () => ({ getRowCount: () => 5, queryField: () => "SM01" }),
-			getResRefFrom2DA: () => ({ monster: "M1", areahit: "AH1" }),
+			loadTable: (name) => {
+				assert.equal(name, "smtables");
+				return {
+					getRowCount: () => 5,
+					queryField: (row, column) => {
+						assert.equal(row, 2);
+						assert.equal(column, 0);
+						return "SM01";
+					},
+				};
+			},
+		},
+		getResRefFrom2DA: (name) => {
+			lookups.push(name);
+			return ["M1", "HIT1", "AH1"];
 		},
 		summonCreature: (...args) => summons.push(args),
 	};
+	const pos = { x: 21, y: 22 };
 	buildFxOpcodes(ictx)
 		.find((d) => d.name === "IWDEEMonsterSummoning")
-		.fn(b, t, fx({ Parameter2: 2, Parameter1: 4 }));
-	assert.equal(summons[0][0], "M1");
-	assert.equal(summons[0][5], 0, "EAM_SOURCEALLY");
+		.fn(b, t, fx({ Parameter2: 2, Parameter1: 4, Pos: pos }));
+	assert.deepEqual(lookups, ["SM01"]);
+	assert.deepEqual(summons[0], ["M1", "AH1", b, t, pos, 0, 4, null]);
 	// Sequencer:Create: dupe guard
 	const c = wiredActor(reg);
 	c.fxqueue = { hasEffectWithSource: () => ({}) };
@@ -5147,7 +5203,7 @@ test("RandomTeleport/DimensionDoor/SevenEyes/TeleportToTarget (FXOpcodes.cpp)", 
 	assert.equal(D("RandomTeleport").fn(noMap, noMap, fx({ Parameter1: 10 })), FX_RESULT.NOT_APPLIED);
 	// RandomTeleport: setPosition (roll returns add=-10 → pos-10)
 	const a = wiredActor(reg);
-	a.setMap({});
+	a.setMap(stubMap({}));
 	const positions = [];
 	a.setPosition = (p) => positions.push(p);
 	D("RandomTeleport").fn(a, a, fx({ Parameter1: 10, Pos: { x: 100, y: 200 } }));
@@ -5186,7 +5242,7 @@ test("RandomTeleport/DimensionDoor/SevenEyes/TeleportToTarget (FXOpcodes.cpp)", 
 	assert.equal(D("TeleportToTarget").fn(dead, dead, fx({})), FX_RESULT.NOT_APPLIED);
 	// TeleportToTarget: enemy > 20 → jump
 	const f = wiredActor(reg);
-	f.setMap({});
+	f.setMap(stubMap({}));
 	const fpos = [];
 	f.setPosition = (p) => fpos.push(p);
 	const enemy = { Pos: { x: 50, y: 50 } };
@@ -5219,33 +5275,37 @@ test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
 	// Unlock: door unlock
 	let doorLocked = null;
 	const b = wiredActor(reg);
-	b.setMap({
-		tileMap: {
-			getDoorByPosition: () => ({
-				LockDifficulty: 50,
-				setDoorLocked: (v) => {
-					doorLocked = v;
-				},
-			}),
-			getContainerByPosition: () => null,
-		},
-	});
+	b.setMap(
+		stubMap({
+			tileMap: {
+				getDoorByPosition: () => ({
+					LockDifficulty: 50,
+					setDoorLocked: (v) => {
+						doorLocked = v;
+					},
+				}),
+				getContainerByPosition: () => null,
+			},
+		}),
+	);
 	D("Unlock").fn(b, b, fx({ Pos: { x: 1, y: 2 } }));
 	assert.equal(doorLocked, false);
 	// Unlock: container unlock (difficulty >= 100 stays locked)
 	let contLocked = "unchanged";
 	const c = wiredActor(reg);
-	c.setMap({
-		tileMap: {
-			getDoorByPosition: () => null,
-			getContainerByPosition: () => ({
-				LockDifficulty: 100,
-				setContainerLocked: (v) => {
-					contLocked = v;
-				},
-			}),
-		},
-	});
+	c.setMap(
+		stubMap({
+			tileMap: {
+				getDoorByPosition: () => null,
+				getContainerByPosition: () => ({
+					LockDifficulty: 100,
+					setContainerLocked: (v) => {
+						contLocked = v;
+					},
+				}),
+			},
+		}),
+	);
 	D("Unlock").fn(c, c, fx({ Pos: { x: 1, y: 2 } }));
 	assert.equal(contLocked, "unchanged", "difficulty 100 not unlocked");
 	// CastingGlow (FXOpcodes.cpp:4561–4605): out of the cgtable → a Sparkle copy
@@ -5456,7 +5516,7 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	// stored spell directly; a contingency (Parameter3) then removes itself
 	const casts = [];
 	const e = wiredActor(reg);
-	e.setMap({});
+	e.setMap(stubMap({}));
 	e.directlyCastSpell = (t, ref) => casts.push([t, ref]);
 	const cond = buildFxOpcodes(ctx).find((x) => x.name === "CastSpellOnCondition");
 	assert.equal(
@@ -5619,7 +5679,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	assert.equal(D("FindFamiliar").fn(a, a, fx({})), FX_RESULT.APPLIED);
 	// FindFamiliar: familiarBlock → NOT_APPLIED
 	const b = wiredActor(reg);
-	b.setMap({});
+	b.setMap(stubMap({}));
 	const bctx = { ...ctx, game: { familiarBlock: true } };
 	assert.equal(
 		buildFxOpcodes(bctx)
@@ -5633,7 +5693,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	const c = wiredActor(reg);
 	c.fxqueue.createEffect = (ref, p1) => ({ Opcode: ref.name, Parameter1: p1 });
 	const added = [];
-	c.setMap({ addActor: (a) => added.push(a) });
+	c.setMap(stubMap({ addActor: (a) => added.push(a) }));
 	const fam = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 20 });
 	fam.setPosition = (p) => {
 		fam.Pos = p;
@@ -5698,7 +5758,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	assert.equal(D("SetTrap").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);
 	// SetTrap: trap limit → NOT_APPLIED
 	const g = wiredActor(reg);
-	g.setMap({ getTrapCount: () => 5 });
+	g.setMap(stubMap({ getTrapCount: () => 5 }));
 	const said = [];
 	const gctx = {
 		...ctx,
@@ -5715,7 +5775,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	// SetTrap success (FXOpcodes.cpp:7097–7113): a skilled thief with no enemy in sight casts the
 	// trap at the point and keeps the snare spell's own resref
 	const thief = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC, [IE.IE_SETTRAPS]: 100 });
-	thief.setMap({ getTrapCount: () => 0, getActorCount: () => 0, getActor: () => null });
+	thief.setMap(stubMap({ getTrapCount: () => 0, getActorCount: () => 0, getActor: () => null }));
 	thief.luckyRoll = () => 50;
 	thief.getThiefLevel = () => 9;
 	thief.verbalConstant = () => {};
@@ -5790,14 +5850,16 @@ test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes
 	const far = { ...near("far"), Pos: new Point(5000, 0) };
 	const d = wiredActor(reg);
 	d.Pos = new Point(0, 0);
-	d.setMap({
-		getAllActorsInRadius: () => [],
-		tileMap: {
-			getDoors: () => [near("door"), far],
-			getContainers: () => [near("container")],
-			getInfoPoints: () => [near("region")],
-		},
-	});
+	d.setMap(
+		stubMap({
+			getAllActorsInRadius: () => [],
+			tileMap: {
+				getDoors: () => [near("door"), far],
+				getContainers: () => [near("container")],
+				getInfoPoints: () => [near("region")],
+			},
+		}),
+	);
 	d.getVisualRange = () => 30;
 	assert.equal(
 		buildFxOpcodes(ctx)
@@ -5834,6 +5896,9 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	assert.equal(it.ItemResRef, "SW1H01");
 	assert.equal(it.Expired, 1);
 	assert.deepEqual(it.Usages, [5, 3, 1]);
+	const wrapped = new CREItem();
+	assert.ok(createItemCore(wrapped, "SW1H01", -2, 0x10001, 0x1ffff, 0, {}));
+	assert.deepEqual(wrapped.Usages, [0xfffe, 1, 0xffff]);
 	// createItemCore: a=-1 uses item defaults
 	const it2 = new CREItem();
 	createItemCore(it2, "SW1H01", -1, 0, 0, 0, {
@@ -5979,7 +6044,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	const victim = wiredActor(reg);
 	victim.damage = (amount, type, from) => hits.push([amount, type, from]);
 	const charged = wiredActor(reg);
-	charged.setMap({ getRandomEnemySeen: () => victim });
+	charged.setMap(stubMap({ getRandomEnemySeen: () => victim }));
 	const sctx = { ...ctx, roll: (n, s) => n * s, time: { rounds_per_turn: 10, round_size: 90 } };
 	const sfx = fx({ Parameter1: 3, DiceThrown: 2, DiceSides: 6 });
 	assert.equal(
@@ -6001,7 +6066,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	// WingBuffet: FirstApply → Parameter4 = gameTime
 	const e = wiredActor(reg);
 	e.getAnims = () => ({ getCircleSize: () => 1, getFlags: () => 0 });
-	e.setMap({});
+	e.setMap(stubMap({}));
 	const ectx = { ...ctx, game: { gameTime: 500 } };
 	const efx = fx({ FirstApply: 1 });
 	buildFxOpcodes(ectx)
@@ -6033,7 +6098,7 @@ test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.c
 	const mkTarget = (diSkill, neighbours) => {
 		const t = wiredActor(reg, {}, { [IE.IE_TRAPS]: 50, [IE.IE_DETECTILLUSIONS]: diSkill });
 		t.getVisualRange = () => 30;
-		t.setMap({ getAllActorsInRadius: () => neighbours });
+		t.setMap(stubMap({ getAllActorsInRadius: () => neighbours }));
 		return t;
 	};
 	// illusion-sex neighbour → destroyed
@@ -6115,7 +6180,7 @@ test("AlterAnimation changes the matching area animations' sequence and restarts
 	const other = mk("WATERA01", 0);
 	const projectiles = [];
 	const owner = wiredActor(reg);
-	owner.setMap({ animations: [hit, other], addProjectile: (p) => projectiles.push(p) });
+	owner.setMap(stubMap({ animations: [hit, other], addProjectile: (p) => projectiles.push(p) }));
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
 		getProjectileByIndex: (i) => ({ index: i, setCaster() {} }),
@@ -6136,9 +6201,11 @@ test("IWDVisualSpellHit launches the 0x1001+type spell-hit projectile at the tar
 	const reg = buildRegistry();
 	const launched = [];
 	const owner = wiredActor(reg);
-	owner.setMap({
-		addProjectile: (p, src, dest, fake) => launched.push([p.index, src, dest, fake]),
-	});
+	owner.setMap(
+		stubMap({
+			addProjectile: (p, src, dest, fake) => launched.push([p.index, src, dest, fake]),
+		}),
+	);
 	const target = wiredActor(reg);
 	target.Pos = new Point(5, 6);
 	const ctx = {

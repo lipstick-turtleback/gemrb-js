@@ -18,13 +18,14 @@ export function optButton(window, svc, id, strref, action) {
 }
 
 /** OptHelpText / OptBuddyLabel (GUIOPTControls.py:133–164). */
-function bindHelp(window, svc, control, label, help) {
-	const show = () => window.getControl(svc.helpControl).setText(svc.getString(help));
+function bindHelp(window, svc, control, label, help, copyTooltip = true) {
+	const show = () =>
+		window.getControl(svc.helpControl).setText(help == null ? "" : svc.getString(help));
 	const buddy = window.getControl(label);
 	buddy.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 	buddy.setState(ButtonState.LOCKED);
 	buddy.setAction(ControlAction.Click, show);
-	buddy.setTooltip(control.tooltip);
+	if (copyTooltip) buddy.setTooltip(control.tooltip);
 	return show;
 }
 
@@ -32,16 +33,18 @@ function bindHelp(window, svc, control, label, help) {
 export function optSlider(
 	window,
 	svc,
-	{ id, label, name, help, variable, factor = 1, enabled = true },
+	{ id, label, name, help, variable, factor = 1, offset = 0, enabled = true },
 ) {
 	const slider = window.getControl(id);
 	slider.setTooltip(svc.getString(name));
 	const show = bindHelp(window, svc, slider, label, help);
 	const value = svc.getOption(variable);
 	// Match the pointer range when a loaded config value is beyond the last tick.
-	slider.setPosition(Math.max(0, Math.min(slider.knobStepsCount - 1, Math.trunc(value / factor))));
+	slider.setPosition(
+		Math.max(0, Math.min(slider.knobStepsCount - 1, Math.trunc((value - offset) / factor))),
+	);
 	slider.setAction(ControlAction.ValueChange, () => {
-		svc.setOption(variable, slider.getPosition() * factor);
+		svc.setOption(variable, slider.getPosition() * factor + offset);
 		show();
 	});
 	slider.setDisabled(!enabled);
@@ -64,10 +67,36 @@ export function optCheckbox(window, svc, { id, label, name, help, variable, bit 
 	refresh();
 }
 
+/** OptRadio (GUIOPTControls.py:51–66) + PreselectRadioGroup (GUIOPT.py:116–125):
+ * a radio group sets the variable to the chosen button's value. */
+export function optRadio(
+	window,
+	svc,
+	{ id, label, name = null, help = null, variable, value, group, action = null },
+) {
+	const button = window.getControl(id);
+	button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+	if (name != null) button.setTooltip(svc.getString(name));
+	button.value = value;
+	const show = bindHelp(window, svc, button, label, help, name != null);
+	button.setAction(ControlAction.Click, () => {
+		svc.setOption(variable, value);
+		for (const sib of group) {
+			window.getControl(sib)?.setState(sib === id ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+		}
+		if (action) action();
+		else show();
+	});
+	button.setState(svc.getOption(variable) === value ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+}
+
 /** OptDone / OptCancel (GUIOPTControls.py:109–131). Both close the current window. */
-export function showOptionsDialog(window, svc, { done, cancel, help }) {
+export function showOptionsDialog(window, svc, { done, cancel, help, onClose = null }) {
 	window.getControl(svc.helpControl).setText(svc.getString(help));
-	const close = () => window.close();
+	const close = () => {
+		window.close();
+		onClose?.();
+	};
 	const doneButton = optButton(window, svc, done, 11973, close);
 	optButton(window, svc, cancel, 13727, close);
 	window.displayModal(ModalShadow.Gray);

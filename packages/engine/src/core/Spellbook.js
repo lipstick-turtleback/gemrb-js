@@ -20,6 +20,8 @@
 import { SpecialSpell } from "./GameData.js";
 import { GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
 export const HS_DEPLETE = 1; // Spellbook.h:21
@@ -389,6 +391,22 @@ export class Spellbook {
 		return true;
 	}
 
+	/** UnmemorizeSpell(const CREMemorizedSpell*) (Spellbook.cpp:765–780) — drop one
+	 * memorized entry by identity; the GemRB.UnmemorizeSpell binding resolves the
+	 * object from the type/level/index first. */
+	unmemorizeKnownSpell(spell) {
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				const at = sm.memorizedSpells.indexOf(spell);
+				if (at === -1) continue;
+				sm.memorizedSpells.splice(at, 1);
+				this.clearSpellInfo();
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** UnmemorizeSpell(resref, deplete, flags) (Spellbook.cpp:782–813). */
 	unmemorizeSpell(spellRef, deplete = false, flags = 0) {
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
@@ -571,6 +589,24 @@ export class Spellbook {
 				this.clearSpellInfo();
 			}
 		}
+	}
+
+	/** RemoveSpell(const CREKnownSpell*) (Spellbook.cpp:374–387) — drop one known
+	 * spell by identity (the index-based GemRB.RemoveSpell binding resolves the
+	 * object first, so only that entry and its memorizations go, not every book
+	 * holding the same resref). */
+	removeKnownSpell(spell) {
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				const at = sm.knownSpells.indexOf(spell);
+				if (at === -1) continue;
+				sm.knownSpells.splice(at, 1);
+				this.removeMemorization(sm, spell.SpellResRef);
+				this.clearSpellInfo();
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** LearnSpell (Spellbook.cpp:459–501). The IWD2 FindSpellType lookup is
@@ -856,6 +892,31 @@ export class Spellbook {
 				}
 			}
 		}
+	}
+
+	/** dump (Spellbook.cpp:1126–1154) — unverified, mechanically translated. */
+	dump(print = true) {
+		let buffer = "SPELLBOOK:\n";
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
+			for (const spellMemo of this.spells[type]) {
+				if (spellMemo.knownSpells.length) buffer += " Known spells:\n";
+				let index = 0;
+				for (const knownSpell of spellMemo.knownSpells) {
+					if (!knownSpell) continue;
+					buffer += ` ${String(index).padStart(2)}: ${knownSpell.SpellResRef} L: ${knownSpell.Level} T: ${knownSpell.Type}\n`;
+					index++;
+				}
+				if (spellMemo.memorizedSpells.length) buffer += " Memorized spells:\n";
+				index = 0;
+				for (const memorizedSpell of spellMemo.memorizedSpells) {
+					if (!memorizedSpell) continue;
+					buffer += ` ${String(index).padStart(2)}: ${memorizedSpell.SpellResRef} 0x${(memorizedSpell.Flags >>> 0).toString(16)}\n`;
+					index++;
+				}
+			}
+		}
+		if (print) Log(LogLevel.DEBUG, "Spellbook", "{}", buffer);
+		return buffer;
 	}
 }
 

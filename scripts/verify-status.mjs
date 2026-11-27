@@ -27,9 +27,13 @@ let unchecked = 0,
 const perFile = [];
 for (const f of files) {
 	const txt = readFileSync(f, "utf8");
-	const u = (txt.match(/unverified, mechanically translated/gi) || []).length;
-	const r = (txt.match(/reviewed against upstream/g) || []).length;
-	const v = (txt.match(/verified, unit-tested/g) || []).length;
+	// Tolerant of word-wrapping across comment lines (r1217: wrapped markers
+	// like "Unverified, mechanically\n * translated." escaped the tiers).
+	const sep = "\\s+(?:[*/]+\\s+)?";
+	const u = (txt.match(new RegExp(`unverified,${sep}mechanically${sep}translated`, "gi")) || [])
+		.length;
+	const r = (txt.match(new RegExp(`reviewed${sep}against${sep}upstream`, "g")) || []).length;
+	const v = (txt.match(new RegExp(`verified,${sep}unit-tested`, "g")) || []).length;
 	if (u + r + v > 0) perFile.push({ f, u, r, v });
 	unchecked += u;
 	reviewed += r;
@@ -59,7 +63,7 @@ const remainingPct = locPct(mustPortLoc - realisticDoneLoc);
 const total = unchecked + reviewed + verified;
 const pct = (n) => (total ? ((100 * n) / total).toFixed(1) : "0.0");
 const lines = [
-	"",
+	"<!-- VERIFICATION_STATUS_START -->",
 	"## Verification status (mechanical ports)",
 	"",
 	"Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime warn or JSDoc comment) →",
@@ -83,19 +87,37 @@ const lines = [
 	`The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked`,
 	`ports, wire their injected services, and pin the behavior with headless tests.`,
 	"",
-	"| File | unchecked | reviewed | verified |",
-	"| --- | --- | --- | --- |",
-	...perFile.map(
-		({ f, u, r, v }) => `| ${f.replace("packages/engine/src/", "")} | ${u} | ${r} | ${v} |`,
-	),
+	...(perFile.length
+		? [
+				"<details>",
+				`<summary>Per-file marker counts (${perFile.length} files)</summary>`,
+				"",
+				"| File | unchecked | reviewed | verified |",
+				"| --- | --- | --- | --- |",
+				...perFile.map(
+					({ f, u, r, v }) => `| ${f.replace("packages/engine/src/", "")} | ${u} | ${r} | ${v} |`,
+				),
+				"",
+				"</details>",
+			]
+		: []),
+	"",
+	"<!-- VERIFICATION_STATUS_END -->",
 	"",
 ];
 
 const report = "docs/engine/port-status.md";
+const marker = "<!-- VERIFICATION_STATUS -->";
 let md = readFileSync(report, "utf8");
-// strip any previously appended section, then re-append
-md = md.split("\n## Verification status (mechanical ports)")[0].replace(/\s+$/, "");
-writeFileSync(report, `${md}\n${lines.join("\n")}`);
+const sectionPattern = /<!-- VERIFICATION_STATUS_START -->[\s\S]*?<!-- VERIFICATION_STATUS_END -->/;
+if (sectionPattern.test(md)) {
+	md = md.replace(sectionPattern, marker);
+} else {
+	// Older reports appended this section at the end and have no markers.
+	md = md.split("\n## Verification status (mechanical ports)")[0].replace(/\s+$/, "");
+}
+const section = lines.join("\n").trim();
+writeFileSync(report, md.includes(marker) ? md.replace(marker, section) : `${md}\n${section}`);
 console.log(
 	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
 );

@@ -492,10 +492,24 @@ export function loadAreaSearchmap({
 						lighting.set(lm.indices.subarray(y * lm.width, y * lm.width + w), y * searchmap.width);
 					searchmap.lighting = lighting;
 					searchmap.lightPalette = lm.palette;
+				} else {
+					logger.error(
+						"ARE",
+						"{}: lightmap {} has no palette — actor lighting will fall back to black",
+						ref,
+						lmName,
+					);
 				}
 			} catch (err) {
 				logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
 			}
+		} else {
+			logger.error(
+				"ARE",
+				"{}: no lightmap {} — actor lighting will fall back to black",
+				ref,
+				lmName,
+			);
 		}
 	}
 	return searchmap;

@@ -135,128 +135,194 @@
 			"functions": 3,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Variance getters ported r1188 (:13-40): gain/interval capped at half base, pitch base 100 uncapped.",
+			"portPercent": 100
 		},
 		"core/Audio/Ambient.h": {
 			"loc": 65,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Flag vocabulary (:13-18), fields, getters, operator== ported r1188.",
+			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.cpp": {
 			"loc": 346,
 			"functions": 20,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Full law ported r1188: AmbientSource.Tick (:197-287), GetBuffer (:289-310), Enqueue (:312-323), IsHeard (:327), HardStop (:330-336), SetVolume (:341), manager (:32-193). Play thread → boot-frame tick (deviation).",
+			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.h": {
 			"loc": 98,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Members ported r1188 (bufferCache 60 :87).",
+			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.cpp": {
 			"loc": 12,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-backend.test.js"
+			],
+			"notes": "Header-only plugin contract; ported with AudioBackend.js r1189.",
+			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.h": {
 			"loc": 100,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-backend.test.js"
+			],
+			"notes": "Full contract ported r1189: buffer format (:17-31), source/stream handles (:33-74), backend defaults (:83,:93), StreamMode (:78-79). Abstract members throw in JS.",
+			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.cpp": {
 			"loc": 237,
 			"functions": 19,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"notes": "Class fully ported r1185: channel enum map (cpp:11-37), GetChannelByName (:39-47), UpdateChannel clamp (:54-65), heights (:67-74), volumes (:76-88), music/ambient (:90-98), EFX (:100-103), all 10 ConfigPreset* (:105-234) incl. integer-trunc divisions and the orientation→direction rotation (:139-144). DI deviation: dictionary via ctor seam instead of core->GetDictionary (rule 14). Boot wires setAudioSettings + the sndchann read (Interface.cpp:1136-1142).",
+			"tests": [
+				"packages/engine/test/audio-settings.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.h": {
 			"loc": 86,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-settings.test.js"
+			],
+			"notes": "SFXChannel full enum incl. count (:14-42), AudioPreset (:44-50), fields channels/screenSize defaults (h:74-75) ported r1185.",
+			"portPercent": 100
 		},
 		"core/Audio/BufferCache.h": {
 			"loc": 37,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-playback.test.js",
+				"packages/engine/test/audio-ambient.test.js"
+			],
+			"notes": "Canonical home BufferCache.js r1188: entry + LRU with BufferInUse protection; recency via Map touch (JS deviation).",
+			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.cpp": {
 			"loc": 140,
 			"functions": 7,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"notes": "Full law ported r1190: Load format/buffer (:36-54), ramp (:98-101), PlayNext on exhaustion (:103-107), FillBuffers (:113-137). Thread → frame tick (deviation).",
+			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.h": {
 			"loc": 51,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"notes": "Members ported r1190.",
+			"portPercent": 100
 		},
 		"core/Audio/Playback.cpp": {
 			"loc": 223,
 			"functions": 16,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-playback.test.js",
+				"packages/engine/test/audio-spatial-monitor.test.js"
+			],
+			"notes": "AudioPlayback fully ported r1186: PlaybackHandle (:12-55), preset dispatch (:61-92), core Play (:94-122), PlayDefaultSound (:124-152), PlaySpeech (:154-178), StopSpeech (:180-186), GetBuffer (:188-209), Housekeeping (:211-220). Driver = AudioBackend seam; silent early-returns logged (rule 12). Spatial registration (:116-119) wired to SpatialMonitor r1187. · r1200: GetSourceHandle (:21-24) ported; SpatialMonitor (:21,:60) reads it.",
+			"portPercent": 100
 		},
 		"core/Audio/Playback.h": {
 			"loc": 67,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-playback.test.js"
+			],
+			"notes": "PlaybackHandle + AudioPlayback members ported r1186 (bufferCache capacity 40 :54, speech :57, activeSources :56).",
+			"portPercent": 100
 		},
 		"core/Audio/PlaybackConfig.h": {
 			"loc": 52,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-settings.test.js"
+			],
+			"notes": "AudioPoint + AudioPlaybackConfig structs ported r1185 with upstream defaults (h:19-47).",
+			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.cpp": {
 			"loc": 106,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-spatial-monitor.test.js"
+			],
+			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3080/3113, GameControl.cpp:1791). · r1200: handle identity law now via PlaybackHandle::GetSourceHandle (:21,:60).",
+			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.h": {
 			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"tests": [
+				"packages/engine/test/audio-spatial-monitor.test.js"
+			],
+			"notes": "Members ported r1187 (active :27, monitoredHandles :28).",
+			"portPercent": 100
 		},
 		"core/Bitmap.h": {
 			"loc": 141,
@@ -279,7 +345,7 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/BucketPriorityQueue.js",
-			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage.",
+			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage. · r1207: faithful rewrite — chunk pool (TakeChunk/FreeChunk bump+free list), occupancy-bitmap bucket jump, gen-stamped cellState, dirty-range Clear, Pop copies Entry before Detach (:132–138).",
 			"tests": [
 				"packages/engine/test/find-path.test.js"
 			],
@@ -456,10 +522,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": [
-				"packages/engine/test/dialog-handler.test.js"
+				"packages/engine/test/dialog-handler.test.js",
+				"packages/engine/test/dialog-display.test.js"
 			],
 			"round": 346,
-			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap. r922 (verified end-to-end): wired at boot (loadDialog→importDialog, emit→host DOM panel, dictionary, gameControl flags); driven by the Interface.cpp:1924–1955 pump port (eng.updateDialogBehaviour). Pinned by boot-dialog.test.js: Imoen tree opens (trigger-filtered options), reply/journal/state advance, textless-FINAL end window, PLAYER1 story gates. BG2 parity: ForceDialogPause=0 → no DF_FREEZE_SCRIPTS (time flows during dialog).",
+			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap. r922 (verified end-to-end): wired at boot (loadDialog→importDialog, emit→host DOM panel, dictionary, gameControl flags); driven by the Interface.cpp:1924–1955 pump port (eng.updateDialogBehaviour). Pinned by boot-dialog.test.js: Imoen tree opens (trigger-filtered options), reply/journal/state advance, textless-FINAL end window, PLAYER1 story gates. BG2 parity: ForceDialogPause=0 → no DF_FREEZE_SCRIPTS (time flows during dialog). r1233: actor targets always call SetSpeakerPicture, including null CopyPortrait results, so an ongoing dialog clears stale portraits (DialogHandler.cpp:422–429).",
 			"portPercent": 100
 		},
 		"core/DialogHandler.h": {
@@ -803,80 +870,117 @@
 			"functions": 36,
 			"kind": "seam",
 			"wave": 7,
-			"status": "partial",
-			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation.",
+			"status": "verified",
+			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation. · r997: SetBorder/EnableBorder (369–388) and the ButtonBorder[3] registry (Button.h:55–63); the host draws enabled borders blended (DrawSelf 227–238). The BG2 action bar disabled overlay (border 1, filled {50,30,10,120}) is wired in ActionsWindow.js. · r998: portrait selection/target borders migrated onto SetBorder/EnableBorder (PortraitWindow.py SetupButtonBorders 249–250, UpdatePortraitWindow 381/383); the host border pass draws last, over the damage overlay. · r1018: full faithful DrawSelf (107–240) + DrawLabel (243–312) in the engine: state image + SHADE_BASE half-trans, GREY_DISABLED_CONTROLS grey vs SEPIA picture, pushOffset sink on PRESSED, centered picture (vertical Frame.origin-biased blit vs HORIZONTAL rb.origin asymmetry) with ColorAnimation overlay via BlitGameSprite COLOR_MOD, BAM animation blit centered on this.frame with ONE_MINUS_DST for BlendBlack, pictureList composite stacks (center-first / BG1_PAPERDOLL / CENTER_PICTURES), label with anchor-branch asymmetry + single-line −5 margin shrink + 0.66-truncating disabled dim, borders after label with pulseBorder via GlobalColorCycle.Blend(White, color); WillDraw converts an ended SpriteAnimation to a static Picture + PerformAction(EndReached); DidDraw advances overlayAnim/animation through the DI clock (services.getMilliseconds). GlobalColorCycle/HasFeature are documented DI seams. CHUImporter injects services.getButtonFont. · r1020: OnMouseOver swallows the lock (LOCKED), OnMouseEnter presses when focused with the button held (PRESSED) and pulses a bordered button, OnMouseLeave unpresses and stops the pulse. · r1025: GetDictOp (CHECKBOX ⇒ XOR, cpp:560–571), UpdateState radio exact / checkbox bit (cpp:573–590), DoToggle (cpp:592–595), SetState(state,setval) writes the dict on SELECTED (cpp:315–335), OnMouseUp toggles per button class (cpp:501–505). · r1054: SetState re-enables the control — SetDisabled(state == DISABLED) (Button.cpp:322) — so a LOCKED button's press/release pair is an ordinary click (two tests had been asserting the opposite); pinned that DoToggle writes the dict (Button.cpp:592–595) before Control::OnMouseUp reads it. · r1055: drag half ported — CompleteDragOperation clears border 1 only when the dragged control is this one (:440–445), DragCursor rides the button picture else the VIEWS swap cursor (:450–456), OnMouseDown absorbs a press on a control that cannot take the item in hand before touching any state (:462–465), and OnMouseUp's drop branch returns the DragDropDest action (or false: it did not happen) and otherwise unwinds PRESSED/LOCKED_PRESSED before DoToggle (:482–506). Pinned: the drop branch keys on the interface-level GetDraggedItem(), NOT on the window's DragOp — an accepted control drop never reaches MouseUp at all (Window.cpp:406–408) — and it leaves the pressed state alone; OnMouseLeave, not the release, is what un-presses a dragged button (:534–541), and the repeats>1 retry inside Control::OnMouseUp turns a non-drop release back into a drop (:285–288). · r1199: SetPushOffset (:685-688) ported for the GUI script API (GUIClasses.py:332). · r1201: TooltipText (:396-438) ported — hotkey-name prefix law (Esc/Enter/PgUp/PgDn/F1..F16/towupper) + NO_TOOLTIP/disabled guard; Control::QueryText base (:Control.h:157).",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
+				"packages/engine/test/gui-button-draw.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
-				"packages/engine/test/gui-control-window.test.js"
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-dictvar.test.js",
+				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"portPercent": null
+			"portPercent": 100
 		},
 		"core/GUI/Button.h": {
 			"loc": 222,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1018: ButtonFlags/ALIGNMENT_FLAGS, ButtonImage, State enum, ButtonBorder[3], PushOffset(2,2), Clipping=1.0, default-ended overlayAnim, hasText ported (Button.h:13–33,41,65–72,87–98,154–174).",
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Console.cpp": {
 			"loc": 166,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"notes": "r1029: full port — ctor (TextEdit(frame,-1,Point(3,3)), Done→Execute(QueryText), Select→recall/ALT-execute, LoadHistory), UpdateTextArea (1-based options over Retrieve(0..)=newest first), Execute (RunFunction Console.Exec, success = !IsNull, HistoryAdd runs either way), OnKeyPress Up/Down, HistorySetPos/Back/Forward (size_t unsigned wrap + clamp to Size), HistoryAdd (records the edit field's text), LoadHistory (ReadLine→StringFromUtf8, append, UpdateTextArea) and SaveHistory (Retrieve(size-1)..Retrieve(0), chronological file). Deviations: history stores the command string (upstream pair's first member is never read); RunFunction and GamePath are ctor services; SaveHistory is explicit (no destructor).",
+			"tests": [
+				"packages/engine/test/gui-console.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Console.h": {
 			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"notes": "r1029: HistoryMaxSize 10, the History circular buffer, HistPos and the Execute/History* method surface all mirrored in Console.js.",
+			"tests": [
+				"packages/engine/test/gui-console.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Control.cpp": {
 			"loc": 353,
 			"functions": 30,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click.",
+			"status": "verified",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets. · r1014: Control::CreateScriptingRef override (cpp:347–350) lands with the alias block; rest still uncensused. · r1020: ControlAction renumbered to the GUIDefines.py IE_ACT_* values the GUI scripts pass (Click 0, Drag 1, Hover 2, HoverBegin 3, HoverEnd 4, ValueChange 5, DragDrop* 6–8, CustomAction/EndReached 9); SetFocus/IsFocused; OnMouseEnter/OnMouseLeave perform HoverBegin/HoverEnd (:296–304). · r1021: Control.h:118/218 INVALID_VALUE default + SetValueRange (:136–141 skips an unset value) + UpdateState (:135) hook pinned. · r1025: dictionary binding ported — BindDictVariable/IsDictBound/UpdateStateForVar/DictVariable (cpp:101–106,179–204), SetValue writes the bound variable before ValueChange (cpp:119–132), UpdateDictValue applies GetDictOp (SET/XOR/OR/AND/NAND) and redraws the window (cpp:148–177), SetValueRange default max 0xffffffff (h:167), GetValue (h:162). Dictionary comes from the GUIScriptInterface seam (core->GetDictionary). · r1032: SetAction/Scripting SetAction keyed by the packed ControlActionKey (Control.cpp:34–39, BuildKeyValue h:170–182), SetActionInterval retimes the live timer (:52–55), PerformAction() = ACTION_DEFAULT + the no-window WARNING (:58–92), FlagsChanged clears a disabled control's timer (:98–103), Clear/StartActionTimer via core->SetTimer with ActionRepeatDelay=250 then the control interval and the dict-bound SetValue refresh (:215–232), OnMouseUp/OnMouseDown dispatch (Click, mod, button, repeats) with the >1-repeats single-click fallback (:270–294), OnMouseEnter/Leave hover actions (:296–304), OnTouchDown/Up long-press → GEM_MB_MENU click (:306–347), OnKeyPress RETURN → PerformAction() (:326–333). JS selectors normalize: bare Click = the GUIClasses OnPress key (GUIClasses.py:269), RightClick/ShiftClick/ControlClick/DoubleClick strings = OnRightPress/OnShiftPress/OnDoublePress packed keys (GUIClasses.py:272–282). Remaining: DragOperation/AcceptsDragOperation/DragCursor (drag op slice). · r1054: Control::OnMouseUp (Control.cpp:270–284) has no \"was pressed\" precondition — it fires ControlActionKey(Click, mod, button, repeats) and performs it, so a release over a control really does act upstream; pinned together with Window::DispatchMouseUp. · r1055: drag-operation slice ported — DragOperation (:232–250: no drag while the action timer runs, the DragDropCreate one-shot parked via core->SetTimer(h, 0) so the operation is installed before the callback, and an operation returned even for a control with no create action), AcceptsDragOperation (:251–261: a ControlDragOp only, and only for a control sharing the source's VarName — two unbound controls share the empty ieVariable and are swappable), DragCursor (:262–268: IE_CURSOR_SWAP under DebugMode::VIEWS only) and TracksMouseDown = bool(actionTimer) (Control.h:141), which the window release law keys on (Window.cpp:411) and which the port lacked (a touch release elsewhere now reaches the pressed control and becomes a synthetic tap per :313–325). ControlDragOp (Control.h:82–115) runs DragDropSource then DragDropDest then the base's CompleteDragOperation, all from dispose(). Every upstream Control:: symbol now has a counterpart. Deviations recorded: JS has no destructors so dispose() stands in for drag = NULL; the create one-shot is deliberately NOT stored in actionTimer (upstream leaves a stale non-null pointer there, which in JS would make TracksMouseDown permanently true); the assert that the target is not the source became a WARNING (rule 12).",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
-				"packages/engine/test/gui-control-window.test.js"
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-dictvar.test.js",
+				"packages/engine/test/gui-scripting-controls.test.js",
+				"packages/engine/test/gui-control-actions.test.js",
+				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"core/GUI/Control.h": {
 			"loc": 232,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1031: Control type/Action enums + INVALID_VALUE + ControlID (h:121, default 0) ported in Control.js. Remaining header law: drag operations (DragOperation/AcceptsDragOperation/DragCursor), QueryText default. r1032: ControlActionKey packing + repeatDelay/actionTimer members ported. · r1055: the drag-operation header law closed — ControlDragOp (h:82–115) with Source()/Destination() and the destructor protocol (source action, destination action, then the base's CompleteDragOperation), the DragOperation/AcceptsDragOperation/DragCursor virtuals and TracksMouseDown = bool(actionTimer) (h:141) all land in Control.js, so the Remaining clause above now covers only the QueryText default. · r1056: ControlDragOp's law is also what the interface item drag rides — Interface::ItemDragOp reuses the drag protocol over the static dummy control (`ControlDragOp(&dragDummy)`, Interface.h:252–266, Interface.cpp:175–196) with Source()/Destination(), and the base's drop actions stay silent there because an interface drag has no destination (h:97–115 `if (dst)`). Pinned by packages/engine/test/gui-actionbar-reset.test.js.",
+			"tests": [
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-control-actions.test.js",
+				"packages/engine/test/gui-dragop.test.js",
+				"packages/engine/test/gui-actionbar-reset.test.js"
+			],
+			"portPercent": 90
 		},
 		"core/GUI/EventMgr.cpp": {
 			"loc": 536,
 			"functions": 22,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input.",
+			"status": "partial",
+			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it. · r1033: upstream re-port (cpp:175–334): EventType renumbered to EventMgr.h:153–179 (MouseScroll), all masks exported; module statics mouseButtonFlags/fingerStates with MouseButtonState/MouseDown/FingerDown (cpp:51–54,155–168); shared mouse/touch press-repeat counter (DCDelay 250, MouseClickRadius 5, cpp:243–265) with the count riding the release; captureMouse/stopTextInput seams; RegisterHotKeyCallback refuses key<0x20 (cpp:328–354); AllMouseMask mirrors buttonStates (cpp:279–282), touch down/up/gesture bookkeeping (cpp:283–305), non-screen events stop text input (cpp:307–310). Remaining: Create*Event helpers for touch/wheel/redraw/controller. · r1034: creation surface ported (cpp:380–530): CreateMouseMotion/Btn/Wheel, CreateKey (character + SHIFT towupper), CreateTouch (FINGER_MAX, averaged pos, max-abs delta), CreateTouchGesture, CreateText, CreateControllerAxis/Button, CreateRedrawRequest; free converters MouseEventFromTouch/MouseEventFromController/KeyEventFromController (cpp:66–148); controller-button dispatch branch (cpp:215–241: controllerButtonStates, A/B/LEFTSTICK mirror into the mouse flags, DCDelay double-press count riding the release); static MousePos/FingerState/NumFingersDown/ControllerButtonState; isScreen gate (host events without the flag count as screen); keys no longer stop text input (only non-screen events do, cpp:307–310). · r1054: mouse-repeat law pinned through the full window stack — a press inside DCDelay (250 ms, EventMgr.cpp:404–430) stamps repeats>1 on press and release and Button::OnMouseUp still acts per release, so the second click of a double click works; mouseButtonFlags is module state, so a harness must release any press it leaves behind.",
 			"tests": [
 				"packages/engine/test/gamecontrol-input.test.js",
-				"packages/platform-web/test/time-input.test.js"
+				"packages/platform-web/test/time-input.test.js",
+				"packages/engine/test/gui-eventmgr.test.js",
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-console.test.js",
+				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"portPercent": 0
+			"portPercent": 85
 		},
 		"core/GUI/EventMgr.h": {
 			"loc": 316,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1033–r1034: GEM_MB/GEM_MOD/GEM_KEY (incl. ALT/PGUP/PGDOWN/GRAB, gemFunctionX), EventType 0–13 and every EventTypeMask, MouseClickRadius 5 / MouseDragRadius 10, FINGER_MAX, InputAxis, ControllerButton, all Event creators and converters, MousePos/FingerState/NumFingersDown/ControllerButtonState accessors ported. Remaining: View-side controller consumption of the converters.",
+			"tests": [
+				"packages/engine/test/gui-eventmgr.test.js"
+			],
+			"portPercent": 85
 		},
 		"core/GUI/GameControlDefs.h": {
 			"loc": 47,
@@ -891,24 +995,36 @@
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1018: full port — ColorCycle (steps[6,4,2,0,2,4,6,8], uint32 `>>>` AdvanceTime, Blend (c1*step+c2*(8−step))>>3 with alpha=c1.a), PointAnimation (truncating lerp, Next stops generating once ended), ColorAnimation (default = ended no-op; alpha forced 0xff; timeOffset=(now>>>7)&7; GenerateNext reverses Blend(end, begin) so HasEnded converges; repeat never ends), SpriteAnimation (wraps BAM Animation, null-frame keeps current, endReached), GlobalColorCycle instance (advance wiring lands with the shared-WindowManager round).",
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.h": {
 			"loc": 143,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1018: Next/HasEnded/IsPlaying/IsOpaque-free base class + subclass members ported alongside the .cpp (GUIAnimation.h:26–158).",
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/GUIFactory.cpp": {
 			"loc": 26,
 			"functions": 1,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1014: CreateWindow (cpp:14–22) mirrored in createWindowFromChu — MakeWindow + RegisterScriptableWindow(pack alias) + DEBUG refusal log; DestroyWindow path not wired. · r1039: real GUIFactory class (h:31–50) — winPack/winmgr, SetWindowManager and the GetWindow/GetWindowsCount/LoadWindowPack hooks; CreateWindow (cpp:14–22) = MakeWindow + RegisterScriptableWindow pack alias, refusals logged (rule 12). CHUImporter extends it (loadWindowPack/getWindow/getWindowsCount). · r1053: first consumer wired at the host — openHudCanvas hands the factory a synchronous getBytes seam (eng.scheduler.getBytesSync ↔ ResourceManager::GetResourceStream, ResourceManager.cpp:166), so a GUIScript LoadWindow parses the CHU on first use and only early-returns when the pack already is winPack.",
+			"tests": [
+				"packages/engine/test/chu-createwindow.test.js"
+			],
+			"portPercent": null
 		},
 		"core/GUI/GUIFactory.h": {
 			"loc": 45,
@@ -923,122 +1039,167 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending. · r1025: port seam for core->GetDictionary() (Interface.cpp:2009–2013) — setGuiDictionary/getGuiDictionary; bootEngine installs the shared variable Map. · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place). · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place). · r1039: GetView with a string alias (GUIScript.cpp:1129–1159) — getScriptingView(group, id = 0) resolves any aliased view.",
+			"tests": [
+				"packages/engine/test/gui-hide-cut.test.js",
+				"packages/engine/test/gui-dictvar.test.js",
+				"packages/engine/test/gui-scripting-controls.test.js"
+			],
+			"portPercent": null
 		},
 		"core/GUI/GUIScriptInterface.h": {
 			"loc": 149,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer). · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported. · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported.",
+			"portPercent": null
 		},
 		"core/GUI/Label.cpp": {
 			"loc": 73,
 			"functions": 5,
-			"kind": "seam",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1026: full Label mirror - ctor order (SetAlignment CENTER|MIDDLE, SetFlags IgnoreEvents, SetText; cpp:18-23), SetText lowercase pass gated on literal CENTER + LowerLabelText feature (cpp:35-42), SetColors (cpp:44-48), SetAlignment derives IE_FONT_SINGLE_LINE when !font or frame.h <= LineHeight and IE_FONT_NO_CALC when frame.h < LineHeight*2 (cpp:50-63), SetFont inline helper, QueryText (cpp:65-68), DrawSelf via Font::Print with/without PrintColors (cpp:25-33). LOWER_LABEL_TEXT is 0 in bg2 gemrb.ini (inert on target, law ported).",
+			"round": 1026,
+			"tests": [
+				"packages/engine/test/gui-button-label.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Label.h": {
 			"loc": 65,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 1026,
+			"notes": "r1026: LabelFlags UseColor (h) + class surface matched: ctor, SetText, SetColors, SetFont (inline), SetAlignment, QueryText, DrawSelf.",
+			"portPercent": 100
 		},
 		"core/GUI/MapControl.cpp": {
 			"loc": 379,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/MapControl.js",
+			"round": 1041,
+			"notes": "r1041: full mirror — NOTE_STATE value range, UpdateMap (current area + SmallMap), WillDraw (MOS centering, linked-label IgnoreEvents/focus), DrawFog, ConvertPointTo/FromGame, GetViewport, DrawSelf (black fill, MOS, fog debug flag, viewport outline, party ellipses, FLAG1/ellipse notes with the unexplored skip), ClickHandle (MapControlX/Y + TextEditBG Editing), UpdateViewport via SetMoveViewPort, UpdateCursor, MapNoteAtPoint radius, OnMouseDown/Over/Drag/Up state machine, arrow key forwarding. Core seams injected: getGame/getGameControl/getCursorSprite/getDebugFlags/hasFeature/setMoveViewPort; ClickHandle defaults to the shared GUI dictionary.",
+			"tests": [
+				"packages/engine/test/gui-map-control.test.js",
+				"packages/engine/test/batch299-map-cursor-notes.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/MapControl.h": {
 			"loc": 92,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/MapControl.js",
+			"round": 1041,
+			"notes": "r1041: class surface matched — NOTE_STATE enum as MapNoteState, mosRgn/notePos/mapFlags/MapMOS/MyMap/LinkedLabel fields, IsAnimated true, and the private handler set (ClickHandle, UpdateViewport, UpdateCursor, UpdateMap, MapNoteAtPoint, GetViewport, WillDraw, DrawSelf, DrawFog, ConvertPoint*, OnKeyPress, OnMouse*).",
+			"tests": [
+				"packages/engine/test/gui-map-control.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Progressbar.cpp": {
 			"loc": 96,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1021: faithful Progressbar (Progressbar.cpp:29–100): linear (PST/IWD) fill clipped from KnobPos + cap right-aligned to Count; animated (BG2) one BAM frame per knob step at Point() (upstream quirk :62), end stage blits BackGround2 when Value >= 100 and KnobStepsCount; EndReached fires through Control::UpdateState; CHUImporter::GetProgressbar parses the sequential fields and dispatches IE_GUI_PROGRESSBAR.",
+			"tests": [
+				"packages/engine/test/gui-progressbar.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Progressbar.h": {
 			"loc": 69,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1021: Progressbar.h:26–97 shape (KnobStepsCount, KnobPos/CapPos, PBarAnim/PBarCap/BackGround2, Action::EndReached = ControlAction.EndReached) mirrored in Progressbar.js.",
+			"tests": [
+				"packages/engine/test/gui-progressbar.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.cpp": {
 			"loc": 265,
 			"functions": 15,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. · r964: the CHU preview routes wheel and tracked mouse events through Window. · r965: focused bars handle arrows using the configured step when idle.",
+			"status": "verified",
+			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. · r964: the CHU preview routes wheel and tracked mouse events through Window. · r965: focused bars handle arrows using the configured step when idle. · r1018: faithful DrawSelf (114–157): up/down press-swap sprites, trough tiling (x = Frame.x + (frame.w−w−1)/2, shared rect, upstream unsigned domy + maxy > upMy+doMy skip kept), slider via AxisPosFromValue (Math.round) with NULL clip, all blits through the video driver. ScrollTo/ScrollDelta/SliderPxRange verified.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-button-draw.test.js",
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.h": {
 			"loc": 109,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "partial",
-			"portPercent": null
+			"status": "verified",
+			"notes": "r1018: IMAGE_TYPE order, StepIncrement, TracksMouseDown, and the UP_PRESS/DOWN_PRESS/SLIDER_GRAB/SLIDER_HORIZONTAL #defines (h:22–26) exported.",
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/ScrollView.cpp": {
 			"loc": 403,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
-			"status": "partial",
-			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. · r965: arrows use ten-pixel offsets and CanScroll. · r966: Window shares the ScrollView hierarchy and BG2 SBGLOB templates can be cloned. Animated transitions and content drag remain pending.",
+			"status": "verified",
+			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. · r965: arrows use ten-pixel offsets and CanScroll. · r966: Window shares the ScrollView hierarchy and BG2 SBGLOB templates can be cloned. Animated transitions and content drag remain pending. · r1017: ContentView WillDraw clips to parent ContentRegion translated to window/screen space and DidDraw restores the incoming clip (cpp:72–91). | r1027: complete mirror -- PointAnimation member with timed ScrollTo(duration) (Clamp target applied immediately, current = running animation origin, duration 0 resets to an ended PointAnimation, cpp:331-352); WillDraw/DidDraw swap the content origin to animation.Next(now)/animation.end while playing (cpp:219-233); IsAnimated() = animation playing (h:64); bar-generic ToggleScrollbar with savedSBSize w/h (cpp:154-176); UpdateScrollbars from ContentRegion size with overflow-gated range and IgnoreEvents hide (cpp:178-202); ContentRegion reserves hscroll height and left/right vscroll only (cpp:235-258); ScrollbarValueChange behind the bar action (cpp:204-217); ResizeToSubviews uses parent dimensions and skips the bar update while animating (cpp:39-68); OnMouseDrag scrolls by the event delta when the action button is held (cpp:392-400, buttonStates instead of the global static); SetHScroll stays the upstream empty TODO. Deviations: injected SBGLOB template, injected clock via manager.services.getMilliseconds, previous-owner bar transfer.",
 			"tests": [
 				"packages/engine/test/gui-scrollview.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"portPercent": null
+			"portPercent": 100
 		},
 		"core/GUI/ScrollView.h": {
 			"loc": 88,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r1027: members and virtuals ported with the .cpp -- PointAnimation animation, hscroll/vscroll, savedSBSize, ContentView (canLockFocus false, SizeChanged/SubviewAdded/SubviewRemoved, WillDraw/DidDraw clip), IsAnimated (:64), ToggleScrollbar/UpdateScrollbars private helpers, Scroll/CanScroll/ContentRegion API.",
+			"tests": [
+				"packages/engine/test/gui-scrollview.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/Slider.cpp": {
 			"loc": 159,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r960: step positions, authored knob states and draw coordinates wired into CHU preview. GUIOPT now uses pointer grab and track selection, drag, release, and keyboard steps.",
+			"status": "verified",
+			"notes": "r1025: full Slider law — ctor SetValueRange(1) (cpp:24), SetImage/DrawSelf state sprites (cpp:22–35,93–109), Get/SetPosition with the signed-short KnobStep and nearest-step rounding (cpp:38–81) plus the bound-variable write pos*GetValue (cpp:50), UpdateState divide-by-value (cpp:84–90), OnMouseDown knob grab vs jump, OnMouseUp/OnMouseDrag state and ValueChange (cpp:111–156). Port addition: arrow-key stepping for the browser-focusable control (documented deviation). Dictionary comes from the GUIScriptInterface seam.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js",
-				"packages/engine/test/gui-options.test.js"
+				"packages/engine/test/gui-options.test.js",
+				"packages/engine/test/gui-dictvar.test.js"
 			],
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"core/GUI/Slider.h": {
 			"loc": 85,
@@ -1054,58 +1215,68 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea.",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea. · r995: AppendText (446–515) plain-text branch with AutoScroll bottom-pin and ClearHistory 100-line trim (TrimHistory 425–444); TextAreaFlags AutoScroll/ClearHistory/Editable (TextArea.h:225–227). Drives the authored GUIW message pane. · r996: AppendText markup branch (466–467) parses via GemMarkupParser into colored spans; the host projects them as DOM runs. · r1013: SpanSelector selectable option spans + SetSelectOptions/UpdateStateWithSelection (TextArea); SetColors (TextContainer) — dialog/listbox option foundation. · r1017: DrawSelf blits the speaker picture at the draw frame (cpp:245–250); UpdateTextFrame shifts/shrinks the container past the pic (cpp:292–302); SetScrollbar keeps the upstream authored-window-space law for the scrollbar frame (cpp:652–678). · r1023: SpanSelector mouse law ported (TextAtPoint/OnMouseOver/OnMouseUp/OnMouseLeave, TextArea.cpp:159–201) and UpdateStateWithSelection reports through onSelectOption (GUIWORLD CloseContinueWindow DialogChoose write). · r1028: the selection law is complete — UpdateState (539–570) finds the value, clamps unknown values to INVALID_VALUE + MakeSelection(-1), and fires Action::Select (ACTION_CUSTOM(0), TextArea.h:220) only when the OptionContext id/idx changed; UpdateStateWithSelection delegates span index → value (573–581); SelectAvailableOption (772–776); SetSelectOptions margins follow the content (dialog 10/20 w/ speaker pic, LineHeight/40/10 dialog text, (0,3) text-only list, textMargins when empty, 696–706) with the initial selectIdx = GetValue() on the text-only branch; ClearSelectOptions resets values/context/dialogBeginNode (637–650). SpanSelector carries the monitor-id context law (numbered ids from a counter, -1 for list selectors, 65–72). The host seam is now Action::Select (onSelectOption removed). · r1029: QueryText returns the selected span's text when options are installed (ERROR log + \"\" without a selection, cpp:623–636); the console recall path reads it. · r1030: API completion — ctor body is ClearSelectOptions+ClearText then BindDictVariable(\"Selected\", INVALID_VALUE); SetText = ClearText + AppendText (+ CursorEnd when Editable); ClearText rebuilds the container (parser reset, margins/colors/callback, Editable-aware event proxies/containers) and scrolls home; appendText gains the cap-font initials span and the upstream AutoScroll guard (!selectOptions) with a 500ms scroll; ContentHeight = TextHeight + OptionsHeight; TrimHistory returns early for dialogs (dialogBeginNode); GetMargins/SetMargins, MarkDialogStart/ClearDialogStart (dialogScrollTarget), SetFont(which), DidFocus/DidUnFocus (Editable-gated), AddSubviewInFrontOfView (null → in front of the scrollview) and FlagsChanged (IgnoreEvents + Editable proxy switch). SetSelectable is declared in TextArea.h but never defined upstream — nothing to port. | r1208: SpanSelector OptSpan rows (cpp:26–57: right-aligned numFrame prefix + w=-1 flex option), SizeChanged restack :78–95, UpdateTextFrame container h=0 auto-grow :294 | r1209: UpdateScrollview dialog law :311–348 (options re-seat :317–320/:344–348, node scroll node.y-LineHeight :341, DIALOGUE_SCROLLS anim seam :326–330, blank-height absorb :331–336); dialogBeginNode ported as Content* (:686); UpdateTextFrame returns a frame copy (:306–309); callers AppendText:501 ClearText:749 ClearSelectOptions:648 SetSelectOptions:714 r1216a: unmarked initials use their glyph bounds and the tall-cap gutter (:469–495); markup uses the configured font and color pairs. r1233: UpdateTextFrame consumes canonical Sprite2D.Frame.w (TextArea.cpp:292–302; Sprite2D.h:85), fixing the AR0607 portrait crash; real Sprite2D and BMP-backed Actor portrait tests pin layout and null clearing.",
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js",
-				"packages/engine/test/gui-records.test.js"
+				"packages/engine/test/gui-records.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-markup.test.js",
+				"packages/engine/test/gui-spanselector.test.js",
+				"packages/engine/test/gui-textarea-api.test.js",
+				"packages/engine/test/gui-draw.test.js",
+				"packages/engine/test/actor-portrait.test.js"
 			],
-			"portPercent": null
+			"portPercent": 80
 		},
 		"core/GUI/TextArea.h": {
 			"loc": 236,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1028: OptionContext (37–55, id+idx value type with equality), SpanSelector public API (NumOpts/MakeSelection/Selection/SelectionIdx/Context, 104–112), COLOR_TYPE enum and the colors table, SelectAvailableOption/UpdateState/UpdateStateWithSelection. Not yet: SetFont/ClearText/MarkDialogStart/TextHeight/InsertText and the SelectOption pair type (the port uses {value, text} objects). · r1030: dialogScrollTarget and the full method surface are now ported (see TextArea.cpp); SetSelectable (h:160) has no upstream definition and stays unported. | r1208: OptSpan struct :58–72 (preset colors, Editable=false, OnMouseLeave→MouseOver) ported inside SpanSelector",
+			"tests": [
+				"packages/engine/test/gui-spanselector.test.js",
+				"packages/engine/test/gui-textarea-api.test.js"
+			],
+			"portPercent": null
 		},
 		"core/GUI/TextEdit.h": {
 			"loc": 95,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 1041,
+			"notes": "r1041: class surface complete — TextEditBG slots + the SetBackground(ResRef, type) / SetBackground(type) overload pair (type re-resolves the stored MOS through the CHU getBackgroundSprite seam) now mirror TextEdit.h:84–86 alongside the r1024 TextEdit body.",
+			"tests": [
+				"packages/engine/test/gui-textedit.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/Font.cpp": {
 			"loc": 668,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. Font drawing remains a seam.",
+			"status": "partial",
+			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. · r1191: RenderText uses VideoDriver->GetScreenClip() (:254) via the engine Video method (browser crash fixed). | r1208: StringSizeWidth(string,width,out-chars) overload :539–567 (break at width, out param counts chars) — used by MoveCursorToPoint :757 and numWidth :28",
 			"tests": [
-				"packages/engine/test/font-core.test.js"
+				"packages/engine/test/font-core.test.js",
+				"packages/engine/test/font-render.test.js",
+				"packages/engine/test/bam-font.test.js"
 			],
-			"portPercent": 0
+			"portPercent": 70
 		},
 		"core/GUI/TextSystem/Font.h": {
 			"loc": 202,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"core/GUI/TextSystem/GemMarkup.cpp": {
-			"loc": 252,
-			"functions": 3,
-			"kind": "seam",
-			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/GUI/TextSystem/GemMarkup.h": {
 			"loc": 88,
@@ -1120,37 +1291,56 @@
 			"functions": 54,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r963: plain single-font line layout with margins and automatic height used by TextArea. Mixed spans, exclusions, editing and host projection remain pending.",
+			"status": "verified",
+			"notes": "r1208: full content model port — Content/TextSpan/ImageSpan/TextLayoutRegion, wrap loop :75–147 (goto newline, npos :161–164, emptyPrints cap :199–202), LayoutInFrameAtPoint :45–73 incl. the frame.h=-1 quirk :67, LayoutContentsFrom :512–586, DeleteContentsInRect :588–610 (metrics-less wipe = marked port addition), LayoutAtPoint :433–467, cursor laws :689–907, Insert/DeleteText :909–967, margin clip WillDraw/DidDraw :293–313",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
-				"packages/engine/test/ee-real-data.test.js"
+				"packages/engine/test/ee-real-data.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-markup.test.js",
+				"packages/engine/test/gui-spanselector.test.js",
+				"packages/engine/test/gui-textedit.test.js"
 			],
-			"portPercent": 0
+			"round": 1208,
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.h": {
 			"loc": 299,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 1208,
+			"notes": "r1208: class surfaces ported (Margin, ContentLayout, TextLayoutRegion :63–69, ImageSpan :90–99, ContentContainer :102–194, TextContainer :197–287)",
+			"portPercent": 100
 		},
 		"core/GUI/Tooltip.cpp": {
 			"loc": 129,
 			"functions": 8,
-			"kind": "seam",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/Tooltip.js",
+			"tests": [
+				"packages/engine/test/gui-tooltip.test.js"
+			],
+			"round": 1020,
+			"notes": "r1020: full port — TooltipBackground (ctor curl pairing assert, Reset seeds animationPos from left.w+right.w when animated else 9999, MaxTextSize = bg.w−margin*2 × bg.h, Draw paper/curl blits + bgclip SetScreenClip + trunc unroll advance; upstream keeps the overshoot of one step and clamps on the NEXT draw — no same-frame clamp, pinned). Tooltip (SetText stringSize with maxTextSize/forceBreak metrics + background reset, Draw centered at pos with text height forced to MaxTextSize().h then re-centered vertically, CENTER|MIDDLE print). Deviations: curl-less background draws the center paper with a DEBUG log where upstream dereferences leftbg (marked addition, Tooltip.cpp:57); a missing font is logged once (rule 12) instead of crashing.",
+			"portPercent": 100
 		},
 		"core/GUI/Tooltip.h": {
 			"loc": 55,
 			"functions": 0,
-			"kind": "seam",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/Tooltip.js",
+			"tests": [
+				"packages/engine/test/gui-tooltip.test.js"
+			],
+			"round": 1020,
+			"notes": "r1020: data layout ported — animationSpeed/animationPos(9999)/margin(5) fields and the public textSize Size (Tooltip.h:46).",
+			"portPercent": 100
 		},
 		"core/GUI/View.cpp": {
 			"loc": 967,
@@ -1158,10 +1348,15 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references.",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references. · r1014: scripting-alias block ported — Create/Assign/Replace/Remove/Clear/GetScriptingRef (cpp:895–966), __DEL__ tombstone; no-arg GetScriptingRef surfaced as firstScriptingRef(). · r1017: real View::Draw chain ported (cpp:237–273) — screenClip save/narrow/restore, needsDraw gates on DrawBackground/DrawSelf/DrawAfterSubviews (cpp:256–267), DidDraw unconditional, dirty cleared only after a real draw, subviews drawn even when clean (cpp:264). ToWindow/FromWindow/ToScreen/FromScreen alias pair ending screen-absolute (deviation: direct-to-screen drawing folds the root-window origin from the back-buffer SetOrigin, Window.cpp:170–177, into the convert chain). · r1020: tooltip string + SetTooltip TrimString (:658–662) and TooltipText (:251); MouseEnter/MouseLeave fire the OnMouse* hooks (:710–727). · r1022: convert chain terminates at the window-local frame — the root Window back buffer takes the screen origin on WillDraw (Window.cpp:170–179), so ToScreen/FromScreen end window-local; hit tests and event dispatch stay screen-absolute in, window-local out. · r1024: IsReceivingEvents full chain (cpp:153–159) — own IgnoreEvents/Invisible/Disabled flags AND every superview; TextInput to the proxy or OnTextInput (cpp:702–708); DidFocus/DidUnFocus hooks (h:220–221). | r1027: NeedsDraw completed (cpp:92-103) -- invalid-size or invisible frames culled outright, else dirty || IsAnimated(); View::IsAnimated virtual (h:154) returns false, overridden by Button/GameControl/ScrollView so ports of pulse/overlay animations repaint every frame. · r1055: View::DragOp ported (View.h:205–235, View.cpp:20–28) — dragView/dropView/cursor plus the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio (View.h:225–227), the TracksMouseDown default (:223, overridden by Control.h:141 and ScrollBar.h:61) and the DebugMode::VIEWS highlight MouseEnter/MouseLeave flip (:710–727); ~DragOp calling dragView->CompleteDragOperation now runs from DragOp.dispose() (JS has no destructors). | r1210: MouseDrag dispatch (:830,:841) reaches the base OnMouseDrag law",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
-				"packages/engine/test/chu-createwindow.test.js"
+				"packages/engine/test/chu-createwindow.test.js",
+				"packages/engine/test/gui-hide-cut.test.js",
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-draw.test.js",
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-scrollview.test.js"
 			],
 			"portPercent": null
 		},
@@ -1171,6 +1366,10 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
+			"notes": "r1014: scriptingRefs storage + ref-class forward declarations land with the View.cpp alias block. | r1027: IsAnimated virtual (:154) declared; the NeedsDraw cull + animated contract documented (:167-171). · r1055: DragOp declared and ported (h:205–235 — dragView/dropView/cursor and the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio h:225–227), TracksMouseDown default false (h:223, the value View::OnMouseDrag returns by default, h:141) and the debuginfo highlight flag (h:160). | r1210: View::OnMouseDrag default (View.h:141) ported — returns TracksMouseDown(); engine call sites use the base method instead of optional chaining",
+			"tests": [
+				"packages/engine/test/gui-scrollview.test.js"
+			],
 			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
@@ -1187,10 +1386,19 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus. · r1019: Window::SetPosition anchor law (cpp:262–280): Hmid/Vmid ORed pairs checked first (screen/2 − w/2 int halves), else Right/Bottom flush to the screen edge the WindowManager reports; LoadWindow's SetPosition call anchors OptionsWin left and PortraitWin right on the canvas HUD. · r1020: hoverView (Window.h) tracked in DispatchMouseMotion with leave/enter around the move (:361–386); Window::TooltipText delegates to hoverView (:226–231); OnMouseLeave clears the hover (:668–671); SubviewRemoved hands the hover to the former parent when the removed subtree owned it (:104–108). · r1022: window back buffers (cpp:130–179) — RecreateBuffer sizes a DISPLAY/DISPLAY_ALPHA buffer to the frame on WillDraw, SetOrigin puts it at the screen origin, drawWithoutComposition pops and hands the buffer to the manager composite (modal path), drawAfterSubviews darkens a disabled window buffer-local. · r1023: IsReceivingEvents override (Window.cpp:257–260) keeps an IgnoreEvents window receiving mouse events while View::HandleEvent superview checks resolve through it; DispatchMouseDown skips Focus() for event-ignoring windows. · r1024: DispatchEvent routes TextInput to the focused view before the receiving-events gate (cpp:489–491); TrySetFocus fires DidUnFocus/DidFocus around the switch (cpp:293–314). · r1025: RedrawControls (cpp:284–291) offers a changed variable to every control's UpdateStateForVar. · r1039: Close (cpp:27–46) — Closed handler only while aliased; DestroyOnClose clears refs then CloseWindow, else OrderBack + hide; drops trackingView/hoverView. FocusLost/FocusGained (cpp:54–66) fire window handlers with this; HasFocus/Focus (cpp:68–71,212–219). TrySetFocus (cpp:293–314) keeps only DidUnFocus/DidFocus at control-focus level. · r1054: DispatchMouseUp re-ported to Window.cpp:404–419 — the release goes to trackingView when it is the target or TracksMouseDown, ELSE to the target under the cursor, and drag/trackingView are cleared only after the dispatch (the port dispatched to the tracking view only, swallowing a release that arrived with no press); DispatchEvent's disabled-target absorb (Window.cpp:585–588) also covers the release. Deviation recorded: the port's cancel guard (cancelPointerTracking — upstream has no CancelTracking/OnMouseCancel) runs first, so a control disabled or hidden mid-drag is reset rather than absorbing the release. · r1055: drag half re-ported to the upstream order — DispatchMouseMotion carries the live operation into the MouseLeave/MouseEnter pair and creates it only while the tracked view is still the hovered one and past mouseDragRadius (:350–384; EventMgr.h:249–250); DispatchMouseUp accepts a drop before anything else (dropView + CompleteDragOperation) and, when the drop is refused and the tracked view neither is the target nor TracksMouseDown, dispatches NOTHING and only clears drag/trackingView (:400–420); DispatchTouchUp tests AcceptsDragOperation before the source test — the reverse of the mouse path — a multi-finger release ignores the drag, and touch never creates one (:434–451); Cursor prefers the operation's cursor (:231–242); SubviewRemoved ends a drag whose tracked subtree left the tree, exactly once (:93–112). · r1056: DispatchEvent's GEM_MB_MENU arm ported (Window.cpp:579–592) — a right-press that hits nothing retargets to the window itself and one that hits a disabled control is absorbed, and BOTH call Interface::ResetActionBar through the host seam `services.resetActionBar` (boot zeroes ActionLevel + raises EF_ACTION, Interface.h:723–727); the action button never resets. A target-less press now runs the whole DispatchMouseDown tail on the window (Window.cpp:388–401: raise, TrySetFocus(this), trackingView = this, dragOrigin). Pinned by packages/engine/test/gui-actionbar-reset.test.js. · r1063: OnKeyPress restores the upstream IgnoreEvents guard (cpp:673–678) before Escape, ScrollView key handling and the event proxy; an event-ignoring authored window can no longer close itself or leak keys through its proxy. Pinned by packages/engine/test/gui-control-window.test.js. · r1194: UseScaleBuffer/DropScaleBuffer (:712-736) ported — recreate-buffer force (:144), WillDraw double-push (:175-178), DidDraw pop+BlitVideoBufferFully (:206-209), disabled rect at scaled size (:162-164); pinned window-scale-buffer.test.js. · r1195: DidDraw DebugMode::WINDOWS outlines (:192-205) ported — clip cleared, HUDLock draw, focus white / hover blue -5 / tracking red -10. · r1196: InActionHandler (:618-627) ported; Responder.responderStack now lives on View (ViewInterfaces.h:57-64/:91) and Control::PerformAction keeps it for the handler.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
-				"packages/engine/test/ee-real-data.test.js"
+				"packages/engine/test/gui-window-position.test.js",
+				"packages/engine/test/ee-real-data.test.js",
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-draw.test.js",
+				"packages/engine/test/gui-windowmanager.test.js",
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-dictvar.test.js",
+				"packages/engine/test/gui-container-interaction.test.js",
+				"packages/engine/test/gui-dragop.test.js",
+				"packages/engine/test/gui-actionbar-reset.test.js"
 			],
 			"portPercent": null
 		},
@@ -1199,44 +1407,62 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1019: WindowPosition enum (Window.h:38–44 = WINDOW_* of GUIDefines.py:155–160) ported alongside the SetPosition declaration. · r1055: the UniqueDragOp drag member plus trackingView/hoverView/dragOrigin carry their upstream semantics now — creation in DispatchMouseMotion, the drop/dispatch order in DispatchMouseUp and DispatchTouchUp, teardown in SubviewRemoved and the cursor override in Cursor.",
+			"portPercent": null
 		},
 		"core/GUI/WindowManager.cpp": {
 			"loc": 808,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor.",
+			"status": "partial",
+			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor. · r1017: DrawWindows back-to-front with gameWin, modal shadow and occlusion (cpp:624–712); event routing keeps pos screen-absolute — Window.hitTest and Window.dispatchEvent own the single conversion (cpp:515); pointer-capture drag coords stay screen. · r1019: ScreenSize()/screen Region (cpp:53 seeding) re-synced at DrawWindows top so the canvas HUD's SetPosition anchors (Window.cpp:262–280) read the live video size. · r1020: CursorFeedback (h:42–47) + static ToolTipDelay 500 / TooltipTime; ToolTipData {tt,time,tooltipSound,reset}. DispatchEvent restarts TooltipTime and re-evaluates hoverWin on mouse/touch events (cpp:440–449: MouseLeave when the pointer leaves the hover window), TAB drops the remaining delay (:450–453); consumed screen targets become hoverWin and, on press, trackingWin (:458–467). DrawMouse (:476–497) + DrawTooltip (:531–585): MOUSE_NO_TOOLTIPS skip, held-press clock nudge, delay only while the current text is empty (flicker law), reset+SetText, halfW/halfH clamp keeping the upstream y lower-bound halfW quirk (:580), then tt.draw. DrawWindows ends with SetScreenClip(null) (:727). Deviations: the cursor sprite stays host-side (apps/game draws it) and the ONSCREEN_TEXT overhead branch is inert until GameControl exposes IsOverLastActor; tooltip audio goes through optional playTooltipSound/stopTooltipSound seams until the sound slicer lands. · r1022: DrawWindows composites each window through its back buffer in z-order with gameWin, then the modal window via drawWithoutComposition, into the HUD buffer the host swaps after the world scene — the CHU HUD draws above the world raster. Event taps registered in the ctor receive every event first (WindowManager.cpp:47). · r1023: GetFocusWindow ports the raw-flags loop (IgnoreEvents|Invisible) verbatim; with Window::IsReceivingEvents overridden to !IsDisabled the HUD panes stay clickable but never become the focus target. · r1033: DispatchEvent re-ported to WindowManager.cpp:399–474 — gated on EventMgr::MouseDown/FingerDown (module statics); unmatched releases without trackingWin return false; trackingWin receives every event while held (no pos requirement) and a controller release clears it; TouchGesture keeps tracking; empty stack returns false; AllMouseMask restarts TooltipTime and leaves hoverWin; TAB skips the delay; a press sets hoverWin+trackingWin; ESC closes a Disabled-but-not-Ignoring window. · r1039: LoadWindow (cpp:87–100) — pack load, alias reuse, AlphaChannel OR (GUIScript.cpp:527–529 folded in), SetPosition, FocusWindow; CreateWindow seam. FocusWindow (cpp:161–181): modal-index guard incl. absent windows, EF_CONTROL on gameWin, disabled-state return. CloseWindow (cpp:252–310): closedWindows queue, DS_WINDOW_CLOSE for borderless modals, revealed front window MarkDirty + Focus/FocusGained. DestroyClosedWindows (cpp:111–124) runs from MakeWindow. OrderRelativeTo (cpp:194–244): TooltipTime reset, tracking/hover at the pointer, FocusLost/FocusGained across a front change. PresentModalWindow plays DS_WINDOW_OPEN. Deviation: closed subtrees drop scripting refs at CloseWindow (View.cpp:35–47) instead of deferred deletion so several engines in one JS process can reuse pack/window aliases. · r1053: the missing factory now has a real host consumer — apps/game/openHudCanvas installs CHUImporter via setGUIFactory, so GUIScript LoadWindow (GUIScript.cpp:527–529) resolves authored packs through loadWindowPack/getWindow; the pack-unavailable ERROR + null contract, the missing-alias WARNING and the AlphaChannel|setPosition|focusWindow tail are pinned headlessly, plus GUIW/GUIW10 window 8 on the real disc. · r1058: DrawMouse re-ported to cpp:476–497 — cursorPos and tooltipPos both from EventMgr::MousePos, the PST ONSCREEN_TEXT overhead lift live through the getGameControl seam, and the arrow drawn only while the hint is empty or ONSCREEN_TEXT is on (:492–495); DrawCursor ported (:499–527) with the gameWin View::Cursor → hoverWin Cursor → pressed/released static-pair priority, a logged refusal in place of the assert when no cursor art is loaded (:519), and IsDisabledCursor blitting GREY|BLENDED over ColorGray (:521–522); the CursorMouseUp/CursorMouseDown statics now live on WindowManager (WindowManager.h:45–46), assigned by Interface::LoadSprites. Deviation retired: the host no longer paints a cursor (rule 13). · r1059: the window frame is live — DrawWindowFrame (cpp:588–618) draws the four STON edges on the HUD buffer above every window once the stack says a frame is needed (:658–690, 708–710), and WinFrameEdge (:764–802) loads/caches them (STON + 08/10 by width + L/R/T/B, through the getImageMgr seam, misses cached too); the modal Grey shadow hands HALFTRANS to all four edges. The old deviation (flag tracked but inert) is retired. Pinned headlessly by packages/engine/test/gui-windowframe.test.js. · r1142 (verified): DrawHUD/HUDLock (WindowManager.cpp:619–621, WindowManager.h:50–63) ported as a JS disposable (`using`) pushing HUDBuf per scoped draw; the WindowManager instance is canonically stored in core/Interface.js (setWindowManager/getWindowManager). Used by GameControl::DrawArrowMarker.",
 			"tests": [
-				"packages/engine/test/gui-windowmanager.test.js"
+				"packages/engine/test/gui-windowmanager.test.js",
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-draw.test.js",
+				"packages/engine/test/gui-cursor.test.js",
+				"packages/engine/test/gui-windowframe.test.js"
 			],
-			"portPercent": 0
+			"portPercent": null
 		},
 		"core/GUI/WindowManager.h": {
 			"loc": 155,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1019: ScreenSize() accessor (WindowManager.h:141) ported — Window::SetPosition reads the manager's screen Region through it. · r1033: DispatchEvent law comments point at WindowManager.cpp:399–474; trackingWin/hoverWin roles pinned headlessly.",
+			"portPercent": null
 		},
 		"core/GUI/WorldMapControl.cpp": {
 			"loc": 330,
 			"functions": 11,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
+			"round": 1042,
+			"notes": "r1042: full mirror — ctor colors + ColorAnimation(MAPICNBG, selected, repeat), WORLDMAP type, GRAB cursor, currentArea via game.WorldMapArea→GetAreaAlias→entry ResRef, CalculateDistances(NONE) and the ValueChange action recalculating with the value byte; WillDraw advancing the shimmer; DrawSelf (MapToScreen origin−Pos+p, MOS blit, icon pass with BLENDED/COLOR_MOD/GREY flags and visited/unvisited/hover tints, area-indicator placement with the two-match defer and JOURNAL_HAS_SECTIONS centering, caption pass with +10 width centering below the icon and MAPTXTBG background); ScrollDelta/ScrollTo (zero-pos area centering, Clamp to MOS−frame); OnMouseOver walkable hit test (icon rect + caption band, closest squared distance, GRAB/NORMAL cursors, TravelTime tooltip), OnMouseDrag delta pan, OnMouseLeave, OnMouseDown/Up cursors, wheel y-inversion, and arrow keys via 'Keyboard Scroll Speed' (default 64). Services injected: getGame/getWorldMap/getGameData/getCursorSprite/getDictionary/getString/displaymsg.hasFeature; event-space deviation documented (dispatch already gives view-local points).",
+			"tests": [
+				"packages/engine/test/gui-worldmap-control.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/WorldMapControl.h": {
 			"loc": 84,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
+			"round": 1042,
+			"notes": "r1042: class surface matched — Pos/Area/areaIndicator/hoverAnim fields, currentArea + the three label colors, the View::Scrollable pair (ScrollDelta/ScrollTo), and the private handler set (WillDraw, DrawSelf, OnMouseOver/Drag/Leave/Down/Up/WheelScroll, OnKeyPress).",
+			"tests": [
+				"packages/engine/test/gui-worldmap-control.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/Holder.h": {
 			"loc": 24,
@@ -1398,10 +1624,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Item.js",
 			"tests": [
-				"packages/engine/test/item.test.js"
+				"packages/engine/test/item.test.js",
+				"packages/engine/test/itm-decode.test.js"
 			],
-			"round": 313,
-			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)",
+			"round": 1244,
+			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services. · r1244: AnimationType defaults to the canonical empty AnimRef string (CharAnimations.h:148), matching fixed-width ITM decoding and [0] armor classification.",
 			"portPercent": 100
 		},
 		"core/ItemMgr.cpp": {
@@ -1412,10 +1639,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": [
-				"packages/engine/test/table.test.js"
+				"packages/engine/test/table.test.js",
+				"packages/engine/test/boot.test.js"
 			],
-			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"round": 1244,
+			"notes": "ItemMgr loads tooltip/itemexcl/itemdial (ItemMgr.cpp:14–19); production boot now constructs it over the canonical Table wrapper and supplies it to ITM import, pinned by the GameData item-loader test.",
 			"portPercent": 100
 		},
 		"core/ItemMgr.h": {
@@ -1426,10 +1654,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": [
-				"packages/engine/test/table.test.js"
+				"packages/engine/test/table.test.js",
+				"packages/engine/test/boot.test.js"
 			],
-			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"round": 1244,
+			"notes": "ItemMgr's tooltip/itemexcl/itemdial table contract is wired through production GameData services and consumed by ITMImporter's exclusion lookup.",
 			"portPercent": 100
 		},
 		"core/KeyMap.cpp": {
@@ -1835,13 +2064,13 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
-			"notes": "Immediate, zero-worker and parallel worker modes. Engine-owned priorities, versioned snapshot publication, early drain, timeout, cancellation and teardown. Message channels replace native mutexes and worker wakeups. Route worker in PathFinderWorker.js. CENSUS r863: name-absent functions are the worker-thread pathfinding loop — deferred perf (engine rebuilds the equivalent snapshot), not a behavior gap.",
+			"notes": "Immediate, zero-worker and parallel worker modes. Engine-owned priorities, versioned snapshot publication, early drain, timeout, cancellation and teardown. Message channels replace native mutexes and worker wakeups. Route worker in PathFinderWorker.js. CENSUS r863: name-absent functions are the worker-thread pathfinding loop — deferred perf (engine rebuilds the equivalent snapshot), not a behavior gap. · r1197: IsPathCalculated (:137-141), TakeCalculatedPath (:151-160), TakeCompletedRequest (:162-170), RemoveFoundPath (:172-179) ported — entry survives until consumed; takeCompletedPath removed. · r1231 (verified): actor snapshots retain all live actors and BlocksSearchMap(); worker repaint uses canonical PathFinder::ClearSearchMapFor snapshot overload.",
 			"tests": [
 				"packages/engine/test/find-path.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/pathfinder-worker.test.js"
 			],
-			"round": 371,
+			"round": 1231,
 			"portPercent": 100
 		},
 		"core/PathFinderScheduler.h": {
@@ -1851,12 +2080,12 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
-			"notes": "Engine-owned request lifecycle, 60-frame expiry and injected worker pool with zero-worker fallback and shutdown.",
+			"notes": "Engine-owned request lifecycle, 60-frame expiry and injected worker pool with zero-worker fallback and shutdown. · r1231 (verified): ActorSearchMapData snapshot fields, including nonblocking actors and BlocksSearchMap(), match PathFinder.h:40–51 and PathFinderScheduler.cpp:658–670.",
 			"tests": [
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/pathfinder-worker.test.js"
 			],
-			"round": 371,
+			"round": 1231,
 			"portPercent": 100
 		},
 		"core/Plugin.h": {
@@ -2160,6 +2389,29 @@
 			"notes": "SAV ARE-extractor contract + registry",
 			"portPercent": 100
 		},
+		"core/SaveGameIterator.cpp": {
+			"loc": 715,
+			"functions": 15,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"round": 1229,
+			"notes": "save-folder enumeration/create/delete — platform fs adapter | SaveGame resource accessors ported (round 414) | r973: read-only GetSaveGames + ParseGameDate in core/SaveGameIterator.js; create/delete pending · r977 re-assessed as a port (was marked a 100% seam): ParseGameDate, GetSaveGames, CreateSaveGame(named slot), CreateSavePath, DoSaveGame (live writers injected), DeleteSaveGame ported; CanSave, CreateSaveGame(index, quicksave), PruneQuickSave/GetHole/IsQuickSaveSlot and GetSaveGame(name) pending · r982: DoSaveGame is wired in boot (eng.saveGame) with the real writers; a demo game saves, lists, loads and saves again. · r983: CanSave restrictions verified and wired into eng.saveGame; browser named saves persist through the OPFS VFS overlay. · r984: numbered SaveGame slots and exact name lookup, including script and Map::MoveToNewArea autosaves. · r986: PruneQuickSave/GetHole/IsQuickSaveSlot ported with corrected countdown, reversible directory moves and same-index series protection. · r1128 mechanical sweep (unverified): RescanSaveGames now owns save_slots, first-access MakeDirectories, ordered rescan, IsSaveGameSlot diagnostics and IsQuickSaveSlot; GetSaveGames/GetSaveGame use the upstream rescan lifecycle. · r1229: RescanSaveGames/GetSaveGames/BuildSaveGame/IsSaveGameSlot/IsQuickSaveSlot verified; save dates now use the preview BMP mtime with fmt's exact classic-locale format; sscanf slot parsing keeps its scanset and 255-byte name-buffer law; host metadata survives offline imports and browser save publication/rename.",
+			"tests": [
+				"packages/engine/test/batch30-savegame.test.js",
+				"packages/engine/test/gui-load.test.js",
+				"packages/engine/test/save-writing.test.js",
+				"packages/engine/test/save-pipeline-real.test.js",
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/batch49-vfs.test.js",
+				"packages/platform-node/test/filesystem-write.test.js",
+				"packages/platform-web/test/filesystem.test.js",
+				"packages/platform-web/test/cache-filesystem.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			],
+			"target": "packages/engine/src/core/SaveGameIterator.js",
+			"portPercent": 100
+		},
 		"core/SaveGameIterator.h": {
 			"loc": 42,
 			"functions": 0,
@@ -2223,7 +2475,7 @@
 				"packages/engine/test/overhead-text.test.js"
 			],
 			"round": 353,
-			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292). · r927 (truthfulness sweep 1): methods camelCase; callers that crashed or no-oped now work.",
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292). · r927 (truthfulness sweep 1): methods camelCase; callers that crashed or no-oped now work. | Draw (round 52): engine-side raster per OverHeadText.cpp:104-127/131-197 — anchor owner-(100,height)-viewport.origin, PST scroll -2/tick, fade alpha, EE/IWD2 translucent bg rect, TextFont print CENTER|TOP through the video/font seams (boot-wired); host DOM label stand-in deleted (rule 13).",
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.h": {
@@ -2980,6 +3232,36 @@
 			"notes": "repeating/one-shot timer; GetMilliseconds platform time injected",
 			"portPercent": 100
 		},
+		"core/TraversabilityCache.cpp": {
+			"loc": 334,
+			"functions": 12,
+			"kind": "port",
+			"wave": 8,
+			"status": "verified",
+			"target": "packages/engine/src/core/TraversabilityCache.js",
+			"notes": "Complete r1228: ComputeActorFootprint, uint8 token arithmetic, size validation, frame latch and the incremental CachedActorsState add/remove/update algorithm are ported and unit-pinned, including reverse erasure, dead/revived actors, combined flag transitions and dumpster preservation. Dynamic JS arrays replace C++ vector reserve; buildTraversabilitySnapshot is the scheduler's equivalent fresh snapshot seam.",
+			"tests": [
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/batch68-traversability.test.js"
+			],
+			"round": 1228,
+			"portPercent": 100
+		},
+		"core/TraversabilityCache.h": {
+			"loc": 209,
+			"functions": 0,
+			"kind": "port",
+			"wave": 8,
+			"status": "verified",
+			"target": "packages/engine/src/core/TraversabilityCache.js",
+			"notes": "Complete r1228: ActorFootprint, Data_t token contract, CachedActorsState flags/vectors, frame/data accessors and cache members are represented. TraversabilityDataSnapshot's data+version pair is represented by PathFinderScheduler snapshot entries; C++ vector reserve and deleted copy/move operations have no JS behavioral counterpart.",
+			"tests": [
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/batch68-traversability.test.js"
+			],
+			"round": 1228,
+			"portPercent": 100
+		},
 		"core/TypeID.h": {
 			"loc": 18,
 			"functions": 0,
@@ -3608,9 +3890,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"round": 856,
-			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from @grb/core formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. GemRB oracle 2DA suite green.",
+			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from @grb/core formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. Numeric FindTableValue uses the base-zero valid_signednumber law (:158–168).",
 			"tests": [
-				"packages/core/test/gemrb-oracle-2da.test.js"
+				"packages/engine/test/gemrb-oracle-2da.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3635,7 +3917,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 981,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip.",
 			"tests": [
 				"packages/core/test/area.test.js",
 				"packages/core/test/are-writer.test.js",
@@ -3778,7 +4060,8 @@
 			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
 			"tests": [
 				"packages/core/test/bmp.test.js",
-				"packages/engine/test/bmp.test.js"
+				"packages/engine/test/bmp.test.js",
+				"packages/engine/test/actor-portrait.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): BMP decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r936: BMPImporter is an ImageMgr (Import/GetSprite2D/GetPalette) over decodeBmp; boot resolves GetResourceHolder<ImageMgr> through it.",
 			"portPercent": 100
@@ -3819,9 +4102,11 @@
 				"packages/engine/test/chu-decode.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js",
-				"packages/platform-web/test/save-filesystem.test.js"
+				"packages/platform-web/test/save-filesystem.test.js",
+				"packages/engine/test/gui-scripting-controls.test.js",
+				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference.",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, caret BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281).",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
@@ -3831,7 +4116,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock.",
+			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock. · r1005: putActor/exportCreature drive the Records Export window (eng.exportCharacterBytes → SaveCharacter).",
 			"round": 980,
 			"tests": [
 				"packages/engine/test/cre-decode.test.js",
@@ -3840,7 +4125,8 @@
 				"packages/engine/test/boot-scripts.test.js",
 				"packages/engine/test/boot-items.test.js",
 				"packages/engine/test/cre-write.test.js",
-				"packages/engine/test/save-pipeline-real.test.js"
+				"packages/engine/test/save-pipeline-real.test.js",
+				"packages/engine/test/gui-records.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3913,11 +4199,17 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef. · r1020: SetActionIcon resolves button_0_0 tooltip StrRefs through the guiScript getString seam (SetViewTooltipFromRef, cpp:1399–1405) instead of setting the raw StrRef as text; a missing seam logs a script error. · r1020b: setViewTooltip (GUIScript.cpp:1431–1447) is now the single seam for every GUI-script Tooltip call: MenuWindow option tips, PortraitWindow AI/select-all, GUIINV HP labels, ActionsWindow action/spell/item tips, InventoryCommon slot tips (12013/12011, SlotType.Tip) and GUISTORE service tips all resolve integer StrRefs through GetString; literal strings pass through, and View::SetTooltip trims (View.cpp:661). · r1040: journal bindings GetJournalSize/GetJournalEntry/SetJournalEntry (cpp:4985–5121) ported — INVALID strref clears all, section -1 deletes one, text allocated via GetNextStrRef+UpdateString, chapter -1 resolves GLOBAL CHAPTER; boot guiScript facade gains getVar/setVar/getGameVar/getGameTime and the journal calls for GUIJRNL.js. · r1061: the spellbook window bindings — GetMemorizableSpellsCount/GetKnownSpellsCount/GetKnownSpell/GetMemorizedSpellsCount/GetMemorizedSpell (GUIScript.cpp:8094–8313) + RemoveSpell/MemorizeSpell/UnmemorizeSpell (:8613–8760); the data path GUIMG/GUIPR read and write through · r1062: GUIScripts/GUIMG.js (the mage spellbook page) lands on these bindings + setSprites/setSpellIcon/setAnimation/setViewTooltip · r1064: GUIScripts/GUIPR.js ports the priest page, level navigation, memorize/unmemorize confirmations and spell-info modal; apps/game menu control 6 opens the authored pack instead of the host panel. Mage and priest spell-info windows proxy events through Window.SetEventProxy(Text), and modal load failures log context. · r1065: GUIJRNL.ToggleJournalWindow routes to the authored journal page (journal seams and IsTOB on the HUD svc); the pressed option button reaches CreateTopWinLoader so the OPTBTN/SELECTED law matches GUIMG/GUIPR; the native title= hint on CHU icon buttons is retired — WindowManager hover/DrawTooltip is the visible hint path. · r1066: GUIMA.ToggleMapWindow opens the authored GUIMAP:2 page (RevealArea/SetMapnote seams per GUIScript.cpp:10042–10054, 9845–9862); GUIMA.py:170 omits the pause parameter, so the map page disables the game window without pausing; MapControl mouse-up publishes MapControlX/Y per MapControl.cpp:199–208. · r1067: GUIOPT.ToggleOptionsWindow opens the authored GUIOPT:2 page with bindOptionsWindow; getOption/setOption dictionary seams feed GUIOPTControls.js; the difficulty slider lock follows GUIOPT.py:310–313 (Nightmare Mode) inside the engine, replacing the host seam. · r1068: GUIINV.ToggleInventoryWindow opens the authored GUIINV:2 page paused; InitInventoryWindow aliases WIN_INV per GUIINV.py:27 so InventoryCommon.getWindow/updateSlot resolve; inventory seams (getPC, vars, refresh, useItem, openBag) sit on the HUD svc. · r1069: GUIREC.ToggleRecordsWindow opens the authored GUIREC:2 page paused with the full UpdateRecordsWindow label law; CommonTables.Load now runs at the GUI-boot moment (GUICommon.py:18); Table.queryField resolves named columns for numeric rows. · r1070: the authored GUISAVE screen opens on the HUD (openSaveWindow mirrors GUISAVE.py:35–39: preview via WindowManager::GetScreenshotPreview through the Video::GetScreenshot seam, game window live only during the shot, no pause). · r1071: the authored GUILOAD screen opens on the HUD (openLoadWindow mirrors GUILOAD.py:22–67 directly — no top-window law, no pause; LoadGamePress reaches the host reload seam). · r1072: the GUIWMAP travel pane opens from the authored map page on the HUD; GemRB.CreateMovement (GUIScript.cpp:2773–2789) is ported on boot with the TEAM_MOVEMENT CT dispatch. · r1073: the authored store pane opens on the HUD (openStoreWindow: service top window first, GUISTORE:3 bar snapped below with IgnoreEvents + WIN_STORE alias, menu dimmed, pause only outside an inventory; Close restores). · r1074: the store identify window (GUISTORE:4) opens from footer radio 2 — UpdateStoreCommon labels, IsValidStoreItem ITEM_PC rows with borders and tokens, aggregate IDPrice, gold-checked IdentifyPressed. · r1075: the temple cure pane (GUISTORE:5) lands — StoreButtons per-type footer order, raisdead cure pricing, non-living shading, owner-cast raise dead, GUISTORE:14 cureinfo modal. · r1076: the donate pane (GUISTORE:9) lands — numeric entry clamp, DONATE animation, Interface::GetRumour (DLG FindRandomState) on the boot API, repmod reputation feedback. · r1077: the tavern rumour pane (GUISTORE:8) lands — TVRNQUL quality image, ITEMNAMECOST drink rows, GulpDrink intoxication + GetRumour, scroll-shifted rows. · r1078: the inn rent pane (GUISTORE:7) + GUISTORE:11 confirm modal land — room radios, restheal/RestParty, restedfor feedback; SetVar(None) now round-trips Py_NoneAsInt (GUIScript.cpp:3924). · r1079: rule-13 store stand-ins deleted — the DOM barter window, the second renderGuiWindow store projection and openAuthoredStore/openLegacyStore are gone; hudCanvas.openStore (engine GUISTORE) is the only store path, with a rule-12 warning when the HUD is not mounted. · r1080: the whole renderGuiWindow harness is deleted — openHudCanvas is the only window stack; the rail APIs (getTopPage/hasModal/giveItem/selectPC/showFeedback) delegate to InventoryCommon/GUIINV/GUIREC engine law, records export seams ride windowServices, and the DOM CharacterWin/SpellsWin plus the no-HUD keyboard fallbacks are gone. · r1081: the DOM ActionBar/Dock stand-in and the host onCast/onUseItem arming hooks are deleted — the HUD's authored ActionsWindow rows are the only action UI. · r1082: the DOM dialog panel is deleted — message-pane lines with speaker markup, SpanSelector options and the GUIW 9 continue/end pane are the only dialog path; dead record/spells/action-dock/dialog CSS sections removed. · r1083: portraits own the drag law (item drop via OnDropItemToPC, portrait swap), the status-flag label + SetIcons glyphs and Button.SetText effect rows are engine-drawn, and the DOM party rail is deleted. · r1084: Interface::SetCurrentStore sets/clears BARTER_PC (:3512–3536) so the shopping portrait icon is live; the flag label draws through the resolved States BAM font; dead DOM chrome (spell rows, slots, paperdoll, party, tabs, foot) and their tokens are deleted. · r1085: portrait hover resolves the Actor for SetLastActor (:2808–2826); host glyph-row painting deleted (engine DrawLabel owns it); tooltip unroll law dug + pinned (Tooltip.cpp:47–80). · r1086: SetupDamageInfo (PortraitWindow.py:25–81) is the visible blood/grey overlay path; host paintPortraits deleted. · r1087: portrait DOM targets are hit areas only (aria mirrors the engine tooltip); dead party-picker jsx/css deleted. · r1126: authored GUIOPT Gameplay Options binds all sliders/checkboxes with their upstream ids, strrefs, factors, help and defaults; Tooltips/Gore/Infravision/Weather are enabled and live, and BG2/EE Assign Keys dispatches the upstream logged TODO. · r1127: authored GUIOPT Character Sounds window binds Subtitles/Attack Sounds/Footsteps plus Command and Selection frequency radios, help and close-save boundaries; gameplay option writes refresh Actor config per GemRB.SetVar. · r1193: RunFunction registry gained GUICommonWindows; runGUIScript default svc (Python-API DI seam).",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js",
-				"packages/engine/test/gui-inventory.test.js"
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-spellbar.test.js",
+				"packages/engine/test/gui-hide-cut.test.js",
+				"packages/engine/test/gui-spellbook.test.js",
+				"packages/engine/test/gui-spellbook-window.test.js",
+				"packages/engine/test/gui-options.test.js"
 			],
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"portPercent": 0
@@ -4005,11 +4297,14 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): ITM byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/itm.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseItm header on MemoryStream (readDword/readWord/readByte/readWordSigned; version raw 8-char read for 'ITM V1  ' trailing spaces; header ResRefs NUL-trim case-preserved). Effect blocks via readEffectV1(ms, offset). Real-disc ITM layout + equipping blocks green.",
-			"round": 908,
+			"notes": "Phase 2 folded the byte decoder into the engine's canonical ITMImporter home; MemoryStream reads the complete header and effect blocks. · r1244 (verified): restored ReplacementItem, AnimationType, WeaProf, LoreToID and table-backed ItemExcl mapping; fixed-width strings now stop at the first NUL and right-trim whitespace (DataStream.h:36,142–146; FixedSizeString::length), AnimationType is an AnimRef string, and zero WeaProf uses lazy proftype.2da fallback narrowed to ieByte. Production boot constructs ItemMgr and passes the resref before import so itemexcl lookup sees Item.Name (GameData.cpp:166–168; ITMImporter.cpp:217–222). Synthetic, boot and real-disc tests pin the contracts; missing tables/rows log instead of failing silently.",
+			"round": 1244,
 			"tests": [
 				"packages/engine/test/itm-decode.test.js",
-				"packages/engine/test/itm-real-disc.test.js"
+				"packages/engine/test/itm-real-disc.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
 			],
 			"portPercent": 100
 		},
@@ -4033,20 +4328,26 @@
 			"functions": 10,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "ID MUS music needs a synth; host audio seam, not a JS port",
+			"status": "done",
+			"notes": "Playlist parse (:50-139), lifecycle (:141-202), PlayNext (:204-235), PlayMusic mangling (:242-262) ported r1190.",
 			"round": 482,
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
 			"loc": 73,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 0,
-			"status": "not-started",
-			"notes": "ID MUS music needs a synth; host audio seam",
+			"status": "done",
+			"notes": "PLString/MUSString + members ported r1190.",
 			"round": 482,
-			"portPercent": 0
+			"tests": [
+				"packages/engine/test/audio-music.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/MVEPlayer/gstmvedemux.h": {
 			"loc": 66,
@@ -4467,7 +4768,8 @@
 			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
 			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseSpl DataView -> MemoryStream seek-per-field helpers (u32/u16/u8/ref/ascii) preserving every offset; ResRefs NUL-trim + upper-case. Effect blocks via readEffectV1(ms, offset). SPL layout pins green. · r933: the cgtable Initializer (GameData.initCastingGraphics).",
 			"tests": [
-				"packages/engine/test/spl-decode.test.js"
+				"packages/engine/test/spl-decode.test.js",
+				"packages/engine/test/boot-spells.test.js"
 			],
 			"portPercent": 100
 		},
@@ -4514,7 +4816,7 @@
 				"packages/engine/test/tlk-tags.test.js",
 				"packages/engine/test/tlk-override.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table.",
+			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries. r1215: GetStringBlock reads the base sound and resolves text flags (:432–447), verified by tlk-override.test.js.",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
@@ -4550,16 +4852,6 @@
 			"round": 482,
 			"portPercent": 0
 		},
-		"plugins/TTFImporter/TTFFont.cpp": {
-			"loc": 199,
-			"functions": 3,
-			"kind": "seam",
-			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font rendering is native in the browser; host font seam",
-			"round": 482,
-			"portPercent": 0
-		},
 		"plugins/TTFImporter/TTFFont.h": {
 			"loc": 32,
 			"functions": 0,
@@ -4567,16 +4859,6 @@
 			"wave": 0,
 			"status": "not-started",
 			"notes": "TTF font rendering is native in the browser; host font seam",
-			"round": 482,
-			"portPercent": 0
-		},
-		"plugins/TTFImporter/TTFFontManager.cpp": {
-			"loc": 166,
-			"functions": 3,
-			"kind": "seam",
-			"wave": 0,
-			"status": "not-started",
-			"notes": "TTF font management is native in the browser; host font seam Phase 2: FNT (BAM-font) decode moved from @grb/core formats/fnt.js into engine/plugins/TTFImporter/FNT.js.",
 			"round": 482,
 			"portPercent": 0
 		},
@@ -4655,6 +4937,65 @@
 	},
 	"entries": [
 		{
+			"id": "r1255-chargen-end-lucommon",
+			"source": "GUIScripts/bg2/CharGenEnd.py:18–150 + GUIScripts/LUCommon.py:146–248,262–457 + GUIScripts/GUICommon.py:132–205 + GUIScripts/BGCommon.py:10–27 + plugins/GUIScript/GUIScript.cpp:355–359,1569–1585,3100–3112,11301–11323,11645–11656,12052–12067",
+			"target": "packages/engine/src/GUIScripts/CharGenEnd.js + packages/engine/src/GUIScripts/LUCommon.js + packages/engine/src/GUIScripts/GUICommon.js + packages/engine/src/GUIScripts/BGCommon.js + packages/engine/src/boot.js + packages/engine/src/core/Interface.js",
+			"status": "verified",
+			"round": 1255,
+			"notes": "CharGenEnd OnLoad/CustomizeChar/RunGame are ported over faithful LUCommon _SetupLevels/SetupSavingThrows (incl. the leaked loop index)/SetupThaco/SetupLore/SetupHP, GUICommon ResolveClassAbilities/AddClassAbilities/AddClassAbility/Gain and BGCommon.SetReputation, in their GUIScripts homes. The facade gains ApplySpell, DisplayString, FillPlayerInfo, CreateString (shared with the host), GameSetExpansion, EnterGame (QF_ENTERGAME), ExecuteString, ChargeSpells and SetTimedEvent. Classic and EE tests finish a fighter through SetNextScript(CharGenEnd). SaveCharacter (gembak.chr export) and GiveEquipment are logged/unported; the host has no EnterGame seam yet (HandleFlags now logs it). core/CharGen.js still duplicates these laws for the provisional hero.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "r1254-chargen-abilities-live-dispatch",
+			"source": "GUIScripts/GUICG4.py + GUIScripts/GUIClasses.py:197–200 + plugins/GUIScript/GUIScript.cpp:1926–1949 + core/Interface.cpp:1040–1043,889–893",
+			"target": "packages/engine/src/GUIScripts/GUICG4.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/GUIScripts/GUIMG.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1254,
+			"notes": "GUICG4 is ported (CalcLimits over ABRACERQ/ABCLASRQ/ABRACEAD/ABCLSMOD, the 75-point reroll loop, exceptional strength, +/- redistribution with repeat interval, store/recall, the hidden Ctrl+8 GiveAll18 button, BG2-only label deletion; BG1/IWD1 continuations are logged refusals). The live main loop's flag pump (mainLoopFrame, Interface.cpp:1040–1043) now carries the GUI ScriptEngine, so SetNextScript dispatches in the browser too. GWindow.DeleteControl has one home in GUIClasses (GUIJRNL/GUIMG private copies removed). Pending: a host New Game entry (Start2.NewSingle), GUICG13/19/23/24, GUIPortraitCommon chargen mode and CharGenEnd.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "r1253-chargen-dispatch-multiclass-kit",
+			"source": "core/Interface.cpp:889–893 + plugins/GUIScript/GUIScript.cpp:630–672,2021–2044 + GUIScripts/GUIClasses.py:15–39,179–181 + GUIScripts/bg2/GUICG10.py + GUIScripts/bg2/GUICG22.py + GUIScripts/bg2/Start2.py:124–131",
+			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUICG10.js + packages/engine/src/GUIScripts/GUICG22.js + packages/engine/src/GUIScripts/GUICG{6,7,8,9,15}.js",
+			"status": "verified",
+			"round": 1253,
+			"notes": "HandleFlags' CHANGESCRIPT branch now reaches a GUI ScriptEngine: LoadScript resolves the ported module by name and RunFunction(OnLoad) runs it with the GemRB facade (GetVar keeps None, tokens, CreatePlayer, GetPlayerStat slot lookup, SpriteFromPy pictures). Every chargen script exposes onLoad. GUICG10 (multiclass, extra button + scrollbar) and GUICG22 (kits, mage schools, gnome school, EE KITIDS) are ported over the new Table_GetValue port and the ScrollBar CreateView/CreateScrollBar helpers. Classic and EE tests run Start2.NewSingle's SetNextScript(CharGen) through pumpFlags and walk gender, race, kit, school and multiclass. Pending: the host loop must call pumpFlags and offer a new-game entry; GUICG4/13/19/23/24 and CharGenEnd remain.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "r1252-chargen-gender-class-alignment-name",
+			"source": "GUIScripts/bg2/GUICG1.py + GUIScripts/bg2/GUICG2.py + GUIScripts/bg2/GUICG3.py + GUIScripts/bg2/GUICG5.py + GUIScripts/LUCommon.py:250–260 + GUIScripts/GUIClasses.py:154–158,175–177 + plugins/GUIScript/GUIScript.cpp:2085–2086 + core/Interface.cpp:393–402",
+			"target": "packages/engine/src/GUIScripts/GUICG1.js + packages/engine/src/GUIScripts/GUICG2.js + packages/engine/src/GUIScripts/GUICG3.js + packages/engine/src/GUIScripts/GUICG5.js + packages/engine/src/GUIScripts/LUCommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GUICG8.js + packages/engine/src/GUIScripts/GUICG15.js + scripts/vendor-unhardcoded.mjs + packages/engine/src/data/unhardcoded/bg2.js",
+			"status": "verified",
+			"round": 1252,
+			"notes": "Gender, class, alignment and name windows are ported with their Back/Done flows; GUICG2 SetClass assigns class, gnome mage school, the barbarian HP guard, campaign starting XP and per-class levels through LUCommon.GetNextLevelFromExp; the EE shaman row moves or creates class buttons via GView.CreateButton. GUICG8/GUICG15 now write stats through SetPlayerStat. The classic unhardcoded/bg2 dir is vendored whole (clsrcreq, racethac, stylbonu, HPBARB, k_m_* were missing). Classic and EE authored tests drive every window. core/CharGen.js and core/LevelUp.js still carry their own GetNextLevelFromExp copies for the provisional protagonist; retire them once the host runs the authored flow.",
+			"tests": [
+				"packages/engine/test/gui-chargen-steps.test.js",
+				"packages/engine/test/gui-chargen-race.test.js",
+				"packages/engine/test/gui-chargen-racial-enemy.test.js"
+			]
+		},
+		{
+			"id": "r1251-chargen-common-overview",
+			"source": "GUIScripts/bg2/CharGenCommon.py:1–345 + GUIScripts/bg2/CharGen.py,CharGen2–5,7–9.py + GUIScripts/Spellbook.py:75–103 + plugins/GUIScript/GUIScript.cpp:223–256,5305–5345 + plugins/CREImporter/CREImporter.cpp:813–816",
+			"target": "packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/GUIScripts/CharGen.js + packages/engine/src/GUIScripts/CharGen{2,3,4,5,7,8,9}.js + packages/engine/src/GUIScripts/CharGen6.js + packages/engine/src/GUIScripts/Spellbook.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/boot.js + packages/engine/src/index.js",
+			"status": "verified",
+			"round": 1251,
+			"notes": "CharGenCommon is complete: DisplayOverview (portrait, step buttons, Back/Accept/Import/Cancel/Biography, the per-part stat overview incl. skills, known spells, racial enemy and proficiencies), SetButtonStateFromStep and the five press handlers. The CharGen and CharGen2–9 step entries are ported (CharGen6 gains the shared onLoad). GemRB.CreatePlayer and SetCreatureStat are ported into the GUIScript plugin; CRE import now carries GetActor's party slot. Classic and EE authored GUICG:0 tests walk every step, Back/Start over/Cancel and import. Pending: the host SetNextScript dispatcher that runs these OnLoads, and the unported GUICG1/2/3/4/5/10/13/19/22/23/24 and CharGenEnd windows.",
+			"tests": [
+				"packages/engine/test/gui-chargen-overview.test.js",
+				"packages/engine/test/gui-chargen-skills.test.js",
+				"packages/engine/test/gui-chargen-profs.test.js"
+			]
+		},
+		{
 			"source": "plugins/TLKImporter/TLKImporter.cpp",
 			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"status": "verified",
@@ -4715,9 +5056,10 @@
 			"tests": [
 				"packages/engine/test/boot-dialog.test.js",
 				"scripts/probe-boot-combat.mjs",
-				"packages/engine/test/boot-scripts.test.js"
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/gui-dialog.test.js"
 			],
-			"notes": "r922 dialog wiring: DLG prefetch cache (CRE dialogResRef + ARE overrides + PLAYER1); DialogHandler assembled with the script runtime; GameControl stub grew real dialogue-flag storage (BitOp switch) + inDialog/hasDialogParticipant/cutscene; the DialogChoose variable pump ported (continue/end windows → emit events, the GUI-script callbacks are presentation); eng.tryToTalk (NIDSpecial1 command with the upstream guards); host DOM panel renders lines/options via async TLK prefetch and writes DialogChoose responses. Demo PCs get PLAYER1 dialog. Field fix: CRE/ARE dialog now setDialog (Dialog, not DialogResRef). 2026-11-17: End now chooses DialogOption instead of aborting the conversation, preserving final-transition actions. Real-demo opening test verifies original Imoen recruitment, NPC-store removal and IMOENJ; PDIALOG and joined/post-party DLG variants are prefetched. Minimal host chrome refreshed without changing engine command paths.",
+			"notes": "r922 dialog wiring: DLG prefetch cache (CRE dialogResRef + ARE overrides + PLAYER1); DialogHandler assembled with the script runtime; GameControl stub grew real dialogue-flag storage (BitOp switch) + inDialog/hasDialogParticipant/cutscene; the DialogChoose variable pump ported (continue/end windows → emit events, the GUI-script callbacks are presentation); eng.tryToTalk (NIDSpecial1 command with the upstream guards); host DOM panel renders lines/options via async TLK prefetch and writes DialogChoose responses. Demo PCs get PLAYER1 dialog. Field fix: CRE/ARE dialog now setDialog (Dialog, not DialogResRef). 2026-11-17: End now chooses DialogOption instead of aborting the conversation, preserving final-transition actions. Real-demo opening test verifies original Imoen recruitment, NPC-store removal and IMOENJ; PDIALOG and joined/post-party DLG variants are prefetched. Minimal host chrome refreshed without changing engine command paths. · r1023: host ports OpenDialogButton (GUIWORLD.py:25–47) on the HUD window stack — GUIW 9 anchored at the message pane bottom, IgnoreEvents, OPTWIN/PORTWIN re-focused; NextDialogState also performs MSGWIN.Focus (GUIWORLD.py:79).",
 			"round": 922
 		},
 		{
@@ -5015,7 +5357,7 @@
 			"source": "GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635 + core/GUI/Window.cpp:361–419,540–611 (records text and scrollbar dispatch)",
 			"target": "packages/engine/src/GUIScripts/GUIREC.js + apps/game/gui-window.js",
 			"status": "verified",
-			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars.",
+			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars. The main window now calls the full GetStatOverview (GUIREC.py:256–282) with the original initials color, shared UpdateMageSchool (GUICommon.py:673–680), and the base-stat and proficiency formatting laws (GUIRECCommon.py:611–655). Class headers resolve kits, XP thresholds and reactivation against the correct old/new or multiclass row (GUIREC.py:283–394; gui-records.test.js). Thief skill rows use thiefscl class/kit eligibility (GUIRECCommon.py:23,481–500), with the vendored classic table pair enabling the Level Up allocation test. Level Up shares the resolved class fallback for point budgets and uses numeric rules and bound skill indices (LUSkillsSelection.py:177–193,223–274,331–414; gui-levelup.test.js). Corrected the game/mode offsets, EE dual class button remap and scrollbar setup (:74–150; gui-dualclass.test.js, gui-levelup.test.js). Dual Class preserves child modal order, keyboard Back/Cancel and spellbook rollback/cleanup (DualClass.py:64–95,168–185,247–287,474–625; Spellbook.py:778–856). The BG2/EE mage path opens GUIREC:8 and learns page selections (DualClass.py:511–519; LUSpellSelection.py:47–305,421–565,637–689; Spellbook.py:515–552,906–922). Level Up opens the same picker for spontaneous casters with wizard slot gains and uses numeric specialist slot bonuses (LevelUp.py:269–277,629–645; gui-levelup.test.js). Level Up uses cleric slot precedence while learning from all divine classes (LevelUp.py:646–701; gui-levelup.test.js). Authored Level Up separates stat preparation from the Done commit (LevelUp.py:148–182,442–484). Done closes before refreshing portraits and the active Record description (LevelUp.py:495–498). Done reactivates a former dual class on the strict level crossing and restores stats, proficiencies and casting (LevelUp.py:488–493,515–601). The ToB High-Level Abilities picker uses the authored grid, threshold budgets, prerequisites and persistent HLA effects (LevelUp.py:201–241,501–513; bg2/LUHLASelection.py:29–425). Level Up news uses base stats, the actual picker budgets, reactivation and ability gains (LevelUp.py:86–91,244–264,319–454).",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -5122,10 +5464,10 @@
 			]
 		},
 		{
-			"source": "GUIScripts/GUISAVE.py:31–151,175–305 + core/GUI/TextEdit.cpp:52–124 (BG2 Save window)",
+			"source": "GUIScripts/GUISAVE.py:31–151,172–319 + GUIScripts/GUICommonWindows.py:130–167 + core/GUI/TextEdit.cpp:52–124 (BG2 Save window)",
 			"target": "packages/engine/src/GUIScripts/GUISAVE.js + packages/engine/src/core/GUI/TextEdit.js + apps/game/gui-window.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "r985: authored rows, previews, new name dialog, rename/overwrite, and confirmed delete. Classic and EE CHU headless tests exercise the native writers through the browser adapter.",
+			"notes": "r985: authored rows, previews, new name dialog, rename/overwrite, and confirmed delete. Classic and EE CHU headless tests exercise the native writers through the browser adapter. Confirm closes Options before the write, restoring the preceding pause and game input. Direct opens track the live save window and restore input on close or failed open. The stock EE test covers both entry points and Cancel.",
 			"tests": [
 				"packages/engine/test/gui-save.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
@@ -5183,6 +5525,348 @@
 			"tests": [
 				"packages/engine/test/inventory.test.js",
 				"packages/engine/test/save-pipeline-real.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/View.cpp:79–134,162–185,250–262 (dirty-invalidation law)",
+			"target": "packages/engine/src/core/GUI/View.js",
+			"status": "verified",
+			"notes": "r1035: MarkDirty(region) accepts the upstream region (unused, boolean flag); DirtySuperViewRegions / InvalidateDirtySubviewRegions / InvalidateSubviews ported verbatim. A repainting view now dirties every intersecting subview (fixing clean-controls holes after a window background repaint — the left/right HUD panel buttons vanished until clicked) and a dirty non-opaque subview dirties its parent. Live check on AR0601: menu and portrait panel buttons persist.",
+			"tests": [
+				"packages/engine/test/gui-draw.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/View.cpp:62–65,382–390,475–489,555–563,749–770 + core/GUI/Window.cpp:231–253 (View surface completion)",
+			"target": "packages/engine/src/core/GUI/View.js + packages/engine/src/core/GUI/Window.js",
+			"status": "verified",
+			"notes": "r1036: AddedToView/RemovedFromView/GetWindow, ConvertRegionToScreen/FromScreen, GetEventProxy, SetCursor/Cursor override and IsDisabledCursor ported; the wheel-scaling law moved onto View as MouseWheelScroll, deleting the Window #mouseWheelScroll fold. RemovedFromView clears only the removed view (upstream keeps stale descendant window pointers).",
+			"tests": [
+				"packages/engine/test/gui-view.test.js",
+				"packages/engine/test/mouse-scroll-speed.test.js",
+				"packages/engine/test/gui-control-window.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/MenuWindow.py:65–79,81–333 + GUIScripts/Clock.py:10–52 (BG2 option pane and pause dial)",
+			"target": "packages/engine/src/GUIScripts/MenuWindow.js + packages/engine/src/GUIScripts/Clock.js + packages/engine/src/index.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "r1037: InitOptionButton/SetupMenuWindowControls/UpdateMenuWindowControls/OnLockViewPress/AIPress/RestPress/RealRestPress and the per-game option tables; createClockButton/updateClock (CGEAR gameanim ring, CPEN hand sub-button, CDIAL hour frame, tooltip 16041). GS_* flags ride GameSetScreenFlags and SF_* flags GameControlSetScreenFlags, matching GUIScript.cpp:3136–3170. · r1039: bindMenuWindow no longer invents the OPT_BTN pressed-state poll — top-window open/close (GUICommonWindows) and SelectionChanged own the button states; the host refresh hook only advances the Clock.UpdateClock dial.",
+			"tests": [
+				"packages/engine/test/gui-hud.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/PortraitWindow.py:83–304,316–397 (BG2 portrait pane)",
+			"target": "packages/engine/src/GUIScripts/PortraitWindow.js + packages/engine/src/index.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "r1037: six authored slots with digit global hotkeys and the portrait var, SetupPortraitButton (PICTURE/ANCHOR/LOCKED, pick/shift/control, OpenInventoryWindowClick right press, drag swap, hover locate, per-PC hotkey), SetupButtonBorders, MinimizePortraits (GS_PORTRAITPANE) and UpdatePortraitWindow visibility/icon-row/border/tooltip law.",
+			"tests": [
+				"packages/engine/test/gui-hud.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/Button.cpp:22,39–47,690–724 + core/GUI/WindowManager.h:76 + plugins/GUIScript/GUIScript.cpp:2950–3005,3583–3650,11597–11635,12033–12064 + core/KeyMap.cpp:94–128 + core/GUI/GameControl.cpp:704–809 (hotkeys, keymap and GUIScript rest/string law)",
+			"target": "packages/engine/src/core/GUI/Button.js + packages/engine/src/core/GUI/WindowManager.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "r1037: Button SetHotKey/UnregisterHotKey/HandleHotKey (global bindings on the EventMgr hotkey table); WindowManager setEventMgr seam; GemRB_Button_SetHotKey row-name form repointing OnPress at the keymap function; Button_SetAnimation with the A_ANI_GAMEANIM flag; GemRB.RestParty { Error, ErrorMsg, Cutscene } using RestChecks.Area|NoRepeats and GemRB.DisplayString into the feedback sink. Unhandled keymap rows log at WARNING (rule 12).",
+			"tests": [
+				"packages/engine/test/gui-hud.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/bg2/GUIJRNL.py:24–279 + plugins/GUIScript/GUIScript.cpp:4985–5121 (journal window and journal bindings)",
+			"target": "packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
+			"tests": [
+				"packages/engine/test/gui-journal.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/MapControl.cpp:21–376 + core/GUI/MapControl.h (small-map MOS, fog, viewport rect, party circles, note states); core/Map.cpp:144–174,2770–2806 + core/Map.h:287 (MapNote class, note overloads, SmallMap); core/GUI/TextEdit.cpp:126–138 (SetBackground(type))",
+			"target": "packages/engine/src/core/GUI/MapControl.js + packages/engine/src/core/Map.js + packages/engine/src/core/GUI/TextEdit.js + packages/engine/src/plugins/CHUImporter/CHUImporter.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1041: the GUIMA area-map control as engine code — NOTE_STATE value range, UpdateMap adopting Map::SmallMap, WillDraw MOS centering + linked-label focus, DrawFog, ConvertPointTo/FromGame, GetViewport scaling, DrawSelf (black fill/MOS/fog debug flag/green viewport/party ellipses/FLAG1 notes with ellipse fallback and the unexplored skip), ClickHandle writing MapControlX/Y, UpdateViewport via SetMoveViewPort, UpdateCursor, MapNoteAtPoint radius, and the OnMouse* note state machine + arrow forwarding to GameControl. MapNote is now a class (GetColor table, color clamp, strref→text seam); addMapNote keeps all three overloads and stores MapNote instances. TextEdit gained SetBackground(type) resolving the stored MOS through the CHU gamedata seam. Still ahead: CreateView IE_GUI_MAP branch + GUIClasses ReplaceSubview for GUIMA.py, and AREImporter loading the WED small map into Map::SmallMap (boot changeMapTerrain).",
+			"tests": [
+				"packages/engine/test/gui-map-control.test.js",
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/batch299-map-cursor-notes.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/WorldMapControl.cpp:21–329 + core/GUI/WorldMapControl.h (WMP panning, area icons, indicator, captions, scroll/hover laws)",
+			"target": "packages/engine/src/core/GUI/WorldMapControl.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1042: the GUIWMAP travel control as engine code — default and explicit-color constructors, hover ColorAnimation from GUIColors MAPICNBG, currentArea resolution through game.WorldMapArea/GetAreaAlias, CalculateDistances(NONE) at build and on ValueChange (value byte as WMPDirection), DrawSelf (MOS at origin−Pos+p, icon flags BLENDED/COLOR_MOD/GREY incl. EE Flags 1/2 and AUTOMAP_INI, color_notvisited vs MAPICNBG vs the hover shimmer, area indicator with the two-indicator defer + JOURNAL_HAS_SECTIONS vertical centering, caption pass centered +10px wide under the icon with MAPTXTBG), ScrollTo/ScrollDelta with zero-pos area centering and MOS clamps, and the mouse/key laws (walkable hit test with the caption band, TravelTime tooltip, GRAB/NORMAL/pressed cursors, drag delta, y-inverted wheel, Keyboard Scroll Speed arrows). Still ahead: CreateView IE_GUI_WORLDMAP branch (font + areaIndicator BAM) and GUIMA/GUIWMAP wiring.",
+			"tests": [
+				"packages/engine/test/gui-worldmap-control.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUIMA.py:16–304 + GUIScripts/GUIMACommon.py:12–57 + GUIScripts/GUIClasses.py:145–177 + plugins/GUIScript/GUIScript.cpp CreateView (IE_GUI_MAP/IE_GUI_WORLDMAP branches)",
+			"target": "packages/engine/src/GUIScripts/GUIMA.js + packages/engine/src/GUIScripts/GUIMACommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). Deviation: TextArea SetBackground(None) is a host no-op; ColorWhitish is defined locally (GUIDefines.py:71) since the engine Color table has no such entry. Still ahead: host svc wiring in apps/game and the WED small-map load into Map::SmallMap.",
+			"tests": [
+				"packages/engine/test/gui-guima.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/Console.py:12–117 + plugins/GUIScript/GUIScript.cpp:2103–2111 (CreateView IE_GUI_CONSOLE)",
+			"target": "packages/engine/src/GUIScripts/Console.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1044: the debug console window as engine code — OnLoad (console.chu: Invisible|Borderless|AlphaChannel OR, DESTROY_ON_CLOSE NAND, WIN_CON alias, translucent black window background, History: label, control 0 replaced by the Console control over the history TextArea with CONSOLE_CTL alias and OnFocus→focus, output control 1 as autoscrolling CONSOLE alias with the same background), ToggleConsole (close when visible, focus when hidden, silent outside a game), the gps/sps/mta/debug/cast/cc/ci/cv/ex/ev shorthands over GemRB seams, and Exec with the stdout capture (white cmd header + green/red output lines) driven by the host evaluation seam; createView gained the IE_GUI_CONSOLE branch. Marked deviation: upstream eval() has a live Python runtime, so the port takes evalConsoleCommand(cmd, scope, write) and logs a dropped command when absent; the Ctrl+Space hotkey registration (Interface.cpp:665–671) still awaits the Interface init port.",
+			"tests": [
+				"packages/engine/test/gui-console-window.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/TextScreen.py:1–209 + plugins/GUIScript/GUIScript.cpp:383–440 (TextArea_SetChapterText)",
+			"target": "packages/engine/src/GUIScripts/TextScreen.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1045: the inter-chapter text screen (GUICHAP) as engine code — StartTextScreen (GemRB-demo SkipIntroVideos early GamePause(0,3), GamePause(1,3) + ambient mute, STR_TEXTSCREEN table name, IWD1 chap0/chap1 vs IWD2/GemRB-demo chapters, textscrn row → window ID/MusicName/Message, DisplayString(ColorRed), BG2/EE default-value picture (leading * → window 63 epilogue PicButton SetPicture + LOCKED, else window 62 SetBackground; NONE → none), non-BG2 ID=CHAPTER&0x7fffffff + Row=Chapter+1, HardEndPL + LoadMusicPL(name.mus), GUICHAP load with OnClose→ReactivateGame, text area IgnoreEvents + ColorWhitish INITIALS, GAMEWIN disable, FindTextRow reputation rows, caption 0x10000000 only for positive numeric strrefs, done button 84/11973 + GEM_RETURN MakeDefault, replay button 85/16510, CloseTopWindow, modal shadow none, then ReplayTextScreen), ToggleAmbients save/zero/restore over the Volume Ambients var, EndTextScreen (Close, HardEndPL, GUI speech sound, ReactivateGame), ReactivateGame (enable GAMEWIN, unmute, GamePause(0,3), 25ecred → SetNextScript(QuitGame)), ReplayTextScreen (GetColumnCount, IWD count hack 2, blank-paragraph separator outside the demo, GetString(cell,14)) and the TextArea_SetChapterText binding (CeilDiv lead padding, text, +1 trailing newlines, IgnoreEvents OR, lines = ContentHeight/rowHeight, ticksPerLine = int(11*12/rowHeight*640/width*textspeed), ScrollToY(-ContentHeight)). Marked deviations: strings resolve through the svc getString seam (the sound/speech flags reach the host, sounds still skipped per boot plan); gs defaults to svc when the facade is absent.",
+			"tests": [
+				"packages/engine/test/gui-textscreen.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUIMOVIE.py:1–60 + plugins/GUIScript/GUIScript.cpp:1854–1885 (Control_SetVarAssoc) + GUIScript.cpp:4695–4740 (TextArea_SetOptions)",
+			"target": "packages/engine/src/GUIScripts/GUIMOVIE.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1046: the Play Movies window as engine code — OnLoad (GUIMOVIE window 0, list control 0, play/credits/done buttons 2/3/4, MOVIDESC filtered by the game variables named in its rows into the TextArea options, GTextArea.SetOptions = TextArea_SetOptions + SetVarAssoc(MovieIndex, 0), button strrefs 17318/15591/11973, PlayPress/CreditsPress/Close handlers, MakeEscape hotkey, window Focus), PlayPress (MovieIndex as a countdown over the enabled rows, PlayMovie(resref, 1)) and CreditsPress (BG1/BG2: close + SetNextScript(GUISONGS), else PlayMovie(CREDITS, 1)). New GUIScript bindings: textAreaSetOptions (list of strings/strrefs → selectable {value: index, text} spans, bad items refused with a log) and controlSetVarAssoc (BindDictVariable with optional range over the GUI dictionary; sliders keep the variable as a multiplier via updateState + position). Both sit on the already-ported Control.BindDictVariable/updateDictValue and TextArea.setSelectOptions/updateState paths. GUISONGS.py is the next sibling (needs LoadMusicPL + HasTOB).",
+			"tests": [
+				"packages/engine/test/gui-movie.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUISONGS.py:1–61",
+			"target": "packages/engine/src/GUIScripts/GUISONGS.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1047: the songs jukebox window (same GUIMOVIE pack) as engine code — OnLoad picks MUSIC with ColOffset 1 and CreditsRef \"credits\" on BG1, SONGLIST with ColOffset 0 and \"endcrdit\" on BG2/EE, lists column 0 from ColOffset to the row count through TextArea_SetOptions + SetVarAssoc(MovieIndex, 0), sets the play/credits/done texts and binds PlayPress/CreditsPress/DonePress (no default/escape hotkeys upstream). PlayPress reads row MovieIndex+ColOffset and column 1−ColOffset for the LoadMusicPL playlist resref; CreditsPress plays the credits movie; DonePress closes and sends Start2 when hasTOB, else Start. Playback and music remain host seams (services.playMovie / the music player), sounds skipped per the boot plan.",
+			"tests": [
+				"packages/engine/test/gui-songs.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/PartyReform.py:1–128 + GUIScripts/PortraitWindow.py:83–183 (ExtraSlots)",
+			"target": "packages/engine/src/GUIScripts/PartyReform.js + packages/engine/src/GUIScripts/PortraitWindow.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1048: the party-reformation windows as engine code — UpdateReformWindow (excess-player label 0x1000000f, Done disabled on overflow, remove button 15 text 42514/17507 bound only while the selected PC is not MC_EXPORTABLE, the GetPortraitButtons(ExtraSlots 1) loop hiding slots past the party size and stopping, MC_EXPORTABLE → NO_IMAGE+LOCKED vs enabled with the green selection border on the select match, NOPORTSM portrait fallback, close when nobody can be removed), RemovePlayer (window 25, HOW 0, PST 26, label 0x0fffffff 28071/17518, confirm 1 42514/17507 MakeDefault → LeaveParty with dialog 2 BG2/EE, 1 BG1, 0 else and both windows closed through the WIN_REFORM alias, cancel 2 4196/13727 MakeEscape), OpenReformPartyWindow (window 24 bottom+hcenter, WIN_REFORM alias, PICTURE/ALIGN_BOTTOM/ALIGN_LEFT portrait buttons with the green frame-0 border inset(1,1,2,2) and the UpdateReformWindow(Value) press, Done 1403/11973 re-binding Escape so overflow keeps the window open, GS hide-flag save/restore, ModalShadow Gray, UpdateReformWindow(1)). PortraitWindow.GetPortraitButtons gained the ExtraSlots argument (7 authored slots, the MAX_PARTY_SIZE/IWD2 overflow guards before the generation loop that is unreachable at MAX_PARTY_SIZE 6).",
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js"
+			]
+		},
+		{
+			"source": "plugins/GUIScript/GUIScript.cpp:10417–10455 (LeaveParty) + GUIScript.cpp:8778 (GetPlayerPortrait)",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"notes": "r1048: LeaveParty(globalID, InitDialog) and GetPlayerPortrait(partyID, Which) bindings — GetPlayerPortrait returns { Sprite: actor.copyPortrait(which), ResRef: Small/LargePortrait }; LeaveParty finds the actor by global id (logged refusal), with InitDialog 2 swaps the dialog through the pdialog POST row (25POST_DIALOG_FILE on expansion 5, POST_DIALOG_FILE otherwise; the Actions.cpp:3676–3695 SetLeavePartyDialogFile path), a living actor stops and queues the Dialogue([PC]) action, then Game::LeaveParty(actor, false) removes it without returning critical items. Used by the PartyReform confirmation.",
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GameCheck.py:1–116 + GUIScripts/ie_restype.py:1–57",
+			"target": "packages/engine/src/GUIScripts/GameCheck.js + packages/engine/src/GUIScripts/ieRestype.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1049: the game-family and installation probes all GUI scripts branch on, as engine code on a documented svc seam (gameType, getVar, hasResource(name, SClassID, silent?), getSystemVariable, readTextFile, bg2Demo): IsPST…IsAnyEE, IsBG2Demo (the BG2Demo flag), IsGemRBDemo, IsBGT over the PlayMode row (unknown mode logs and refuses like the Python KeyError), IsTOB (worldm25 WMP + oldgame 0), UsesBG2GUI, HasTOB (BGEE excluded), HasHOW/HasTOTL/HasBGT/HasTutu/HasTOTSC/HasCA over the resource class ids, HasMod (weidu.log scan skipping Uninstalled lines; the latin-1 read is the host seam readTextFile and a missing file is the normal unmodded case logged at DEBUG, missing seam/exception logged), HasWideScreenMod/HasTobEx, and MAX_PARTY_SIZE (GetVar MaxPartySize, InterfaceConfig default 6). ie_restype.py is transcribed verbatim as ieRestype.js (RES_* class ids mirroring SClassID.h). Existing scripts keep their svc boolean fields until their rounds migrate them onto this module.",
+			"tests": [
+				"packages/engine/test/gui-gamecheck.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/CommonTables.py:1–56",
+			"target": "packages/engine/src/GUIScripts/CommonTables.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1050: the lazily loaded shared 2DA cache the character and spellbook screens read — Load loads classes/clskills/racetext/racedata(IWD2: racetext)/xplevel/strmod/strmodex/spldisp/itemtype/ability silently (loadTable(name, silent) seam; a failed required table logs a warning, the rule 12 addition over GemRB's Silent=True None), then the presence-gated kitlist/pdolls/aligns/weapprof/charprof/clastext, with ClassText aliasing Classes on IWD2. Module globals stay per-process like upstream (getCommonTables); Load is idempotent, resetCommonTables is test isolation. A missing svc.loadTable seam or thrown load is not swallowed.",
+			"tests": [
+				"packages/engine/test/gui-commontables.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUICommon.py:249–545 (GetRaceRowName … NamelessOneClass) + GUIScripts/ie_stats.py:45 (MC_WAS_ANY_CLASS)",
+			"target": "packages/engine/src/GUIScripts/GUICommon.js + packages/engine/test/gui-common-classes.test.js",
+			"status": "verified",
+			"notes": "r1051: the class/kit/race row helpers every character screen branches on, as engine code over the r1050 CommonTables state (tables param, getCommonTables fallback; a missing Load logs an error instead of GemRB's AttributeError): GetRaceRowName (explicit race id or IE_RACE through racetext ID; the IWD2 IDLUCommon.GetRace branch logs as unported), GetClassRowName (actor IE_CLASS / \"class\" id / \"index\" row modes, unknown type logs and throws like the Python RuntimeError, CLASSID miss answers \"\"), HasMultiClassBits (classes MULTI, wildcard/empty/NaN → 0 for npc classes), GetKitIndex (0xc000/0x4000 old-save encoding, the barbarian no-kit collision skip, KitList UNUSABLE lookup), GetKitRowName (ROWNAME or the class row when unkitted), IsDualClassed/IsDualClassedDetailed (MC_WAS_ANY_CLASS + classes MC_WAS_ID first class, the clastext CLASSID 1..15 second class, kit class status 1 old / 3 new / 2 otherwise, kit row name in slot 5, the invalid-combination warning), IsDualSwap (override old/new/mc tuple, \"*\" boilerplate refused), IsMultiClassed (name-ordered ids over the mask walk, verbose 0 and IWD2 short-circuits), IsNamelessOne/NamelessOneClass (PST IE_SPECIFIC 2). GetActorClassTitle was rewritten on top of these helpers (upstream call order) keeping its gameData fallback for hosts that have not loaded CommonTables; gui-records now uses decimal MC_WAS_ID/UNUSABLE values since TableMgr::FindValue matches numbers strictly.",
+			"tests": [
+				"packages/engine/test/gui-common-classes.test.js",
+				"packages/engine/test/gui-records.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/Container.py:1–300 + GUIScripts/InventoryCommon.py:1074–1194 + GUIScripts/GUIClasses.py:171–173 + plugins/GUIScript/GUIScript.cpp:6713–7010,8993–9050,1224–1249 + core/Interface.cpp:1957–1971,3477–3501",
+			"target": "packages/engine/src/GUIScripts/Container.js + packages/engine/src/GUIScripts/InventoryCommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GameCheck.js + packages/engine/src/GUIScripts/GUIINV.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/engine/src/index.js + packages/engine/test/gui-container.test.js",
+			"status": "verified",
+			"notes": "r1052: the authored loot window and its core bindings — Container Open/Update/Redraw/Close, BG2 six-slot vs IWD2 ten-slot ground geometry (3/5-column scroll units), backpack rows, full-inventory icon shading, PST numeric/one-button encumbrance branch, containr.2da type art/sounds, clock/Done/Escape and hidden-GUI save/restore; GetContainer/GetContainerItem PartyID-0/autoselect semantics, GetSlots row indices and filled/empty/all flags, ChangeContainerItem both directions with gold/full-inventory/rollback and OverrideSound HAS_PICK_SOUND precedence, LeaveContainer, Control_SetColor per control type, the complete SetEncumbranceLabels family branches and GWindow.CreateLabel. boot now mirrors SetCurrentContainer's selected-PC guard, CloseCurrentContainer pile cleanup and HandleGUIBehaviour's DF_IN_CONTAINER open/close pump; GUIINV's autoselect call follows the new GetContainer signature. Marked host-boundary deviation: apps/game does not yet expose CHU window-pack loading services, so Container remains unbound there and RunFunction logs the missing svc; the existing DOM loot projection is interim. Item sound selection is ported, while actual playback remains the host audio seam. · r1054: the whole click path is proven on a byte-synthesized CHUIV1 pack (test/helpers/chu-pack.js): a real mouse press/release through EventMgr → WindowManager → Window → Button moves an item from the pile into the backpack and back, the left scrollbar drives LeftTopIndex in column units, an empty ground slot keeps its handler while binding INVALID_VALUE, and a whole open-and-click cycle logs no refusal. Two laws pinned the hard way: post-redraw dict ownership (Container.py:63–70 re-binds all six ground slots and Control::BindDictVariable writes the dict on bind, so after a redraw the variable holds the LAST bound control's value — assert control.getValue() and the visible item move, never the dict), and the close law (Interface.cpp:1957–1971: leaveContainerAction ≠ close; the window closes on the next GUI-behaviour tick). Fix: the PST right-press handler had been registered under the ControlAction.RightPress key, which no upstream event produces — it is now keyed on GEM_MB_MENU (GUIClasses.py:269–273).",
+			"tests": [
+				"packages/engine/test/gui-container.test.js",
+				"packages/engine/test/gui-container-interaction.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/WindowManager.cpp:87–100,111–124 + core/GUI/GUIFactory.cpp:14–22 + plugins/GUIScript/GUIScript.cpp:527–529 (LoadWindow) + core/ResourceManager.cpp:166 (sync read) + core/GameScript/Actions.cpp:5799–5862 (UseContainer) + core/Interface.cpp:3494–3501 (SetCurrentContainer)",
+			"target": "apps/game/gui-window.js + apps/game/main.js + packages/engine/src/index.js + packages/engine/src/GUIScripts/Container.js + packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/test/gui-loadwindow.test.js + packages/engine/test/actionlinks-sweep.test.js + packages/engine/test/boot-scripts.test.js",
+			"status": "verified",
+			"notes": "r1053: the authored CHU path finally reaches the player — openHudCanvas installs CHUImporter as WindowManager's GUI factory (setGUIFactory) over the scheduler's synchronous getBytes seam and binds the ported Container.py script to host services, so clicking a container loads authored window 8 from GUIW/GUIW10; apps/game keeps the DOM LootWin only as a capability-gated fallback (hasContainerWindow() probes the parsed pack, never runtime state), honouring rule 11's one-UI law. The engine index exports CHUImporter/parseChu/createWindowFromChu/CHU_CONTROL and Container's CONTAINER_WINDOW_ID/CONTAINER_WINDOW_POS so the host imports its own API, not internal paths. svc seam law recorded here: GameCheck functions read svc.gameType while Clock/MenuWindow/PortraitWindow read boolean fields (isPST/isBG2OrEE/…), so the host derives both families from one probe. · r1053 (rule 12): UseContainer now logs both refusals upstream prints (Actions.cpp:5817 no container armed for this actor, :5822 could not get close enough); the real-disc boot-scripts loot harness selects the PC it clicks with, matching the first-selected-PC guard of Interface.cpp:3494–3501.",
+			"tests": [
+				"packages/engine/test/gui-loadwindow.test.js",
+				"packages/engine/test/actionlinks-sweep.test.js",
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/gui-container.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUISAVE.py:31–305 + core/System/VFS.cpp:439–498,637–655 (save draft writes/deletes)",
+			"target": "apps/game/gui-window.js + apps/game/main.js + packages/platform-web/src/save-filesystem.js",
+			"status": "verified",
+			"notes": "r1242: the authored Save window's save and delete callbacks now use the same SaveFilesystem draft transaction as quick/autosaves. Previously the HUD called eng.saveGame/deleteSaveGame directly; overwriting Auto-Save deleted the old slot, then MakeDirectory was refused with 'no save in progress'. The host adapter keeps the intentional write guard and runs the entire engine operation inside commitNow, including deletion, directory creation and file writes. Missing browser save storage logs and refuses instead of falling back to an untransactional engine write.",
+			"tests": [
+				"apps/game/save-window.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			]
+		},
+		{
+			"id": "r1243-monster-summoning-2da",
+			"priority": "P1",
+			"title": "BG2 and IWDEE monster-summoning resref lookup",
+			"source": "core/Interface.cpp:4108–4126; plugins/FXOpcodes/FXOpcodes.cpp:4130–4185,8431–8451",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/plugins/FXOpcodes/handlers.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Replaced the nonexistent GameData.getResRefFrom2DA object-shaped receiver with core->GetResRefFrom2DA's canonical three-ResRef result, injected the Interface delegate before opcode registration, preserved Resource2 hit fallback and IWDEE source-ally arguments, and logged a missing delegate. Real BG2 demo boot test proves MONSUM01's selected row reaches GetCreature and spawns the creature.",
+			"tests": [
+				"packages/engine/test/interface-lists.test.js",
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/boot-summon.test.js"
+			]
+		},
+		{
+			"id": "r1244-inventory-item-data-contracts",
+			"priority": "P1",
+			"title": "Canonical inventory RNG and ITM item-data contracts",
+			"source": "core/Inventory.cpp:2095–2122; core/GameData.cpp:166–168; core/ItemMgr.cpp:14–19; plugins/ITMImporter/ITMImporter.cpp:63–73,130–235; core/Streams/DataStream.h:36,142–146",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/Inventory.js + packages/engine/src/core/Item.js + packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"status": "verified",
+			"notes": "Wired Interface::Roll into production FindStealableItem. Restored ReplacementItem, AnimationType, WeaProf, LoreToID and itemexcl-backed ItemExcl, including lazy proftype fallback and ieByte narrowing. Boot constructs ItemMgr and sets Item.Name before exclusion lookup. Fixed-width strings now use first-NUL plus right-trim semantics. Real-disc action-bar tests explicitly identify LoreToID items before exercising identify-required equipment abilities.",
+			"tests": [
+				"packages/engine/test/inventory.test.js",
+				"packages/engine/test/itm-decode.test.js",
+				"packages/engine/test/itm-real-disc.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/gui-hud.test.js",
+				"packages/engine/test/gui-spellbar.test.js"
+			]
+		},
+		{
+			"id": "r1245-character-ability-rolling",
+			"priority": "P0",
+			"title": "Canonical character ability bounds and rolling",
+			"source": "GUIScripts/GUICG4.py:34–69,96–147; GUIScripts/GUICommon.py:327–338",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"notes": "Ported CalcLimits and RollPress: race/class minima, racial and optional class modifiers, rejection-rolled 3d6 scores, the 75-point whole-set reroll, all-18 behavior, and one d100 exceptional-Strength roll. Unkitted characters use the class row for ABCLASRQ/ABCLSMOD. Required-table failures log and throw; optional ABCLSMOD remains optional. Synthetic tests pin bounds, rerolls, call order and degenerate maxima; a real-demo test validates the actual tables. Creation screens and point redistribution remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			]
+		},
+		{
+			"id": "r1246-ability-redistribution-assignment",
+			"priority": "P0",
+			"title": "Canonical ability point redistribution and stat assignment",
+			"source": "GUIScripts/GUICG4.py:239–280,315–340",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"notes": "Ported PlusPress/MinusPress as adjustAbilityPoints: a fresh roll starts with zero available points, decreases release a point only above the legal minimum, increases consume a point only below the legal maximum, and the score total is conserved. Ported NextPress as applyAbilityRoll, reading ABILITY.2DA column 3 and calling Actor.setStat for all six abilities plus IE_STREXTRA, matching the SetPlayerStat seam. Guard refusals log with ability context; invalid indexes/steps and missing tables log and throw. Synthetic tests pin arithmetic, guard ordering, table mapping and failures; the real-disc test applies a canonical roll to an engine actor. Creation screens and store/recall controls remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			]
+		},
+		{
+			"id": "r1247-ability-roll-store-recall",
+			"priority": "P0",
+			"title": "Canonical ability-roll store and recall",
+			"source": "GUIScripts/GUICG4.py:288–307",
+			"target": "packages/engine/src/core/CharGen.js",
+			"status": "verified",
+			"notes": "Ported StorePress/RecallPress as an isolated snapshot of the six abilities, available points and exceptional Strength, followed by restoration and score-plus-points total recomputation. Store/recall controls and creation screens remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			]
+		},
+		{
+			"id": "r1248-starting-xp-class-levels",
+			"priority": "P0",
+			"title": "Canonical starting XP and class-level derivation",
+			"source": "GUIScripts/bg2/GUICG2.py:123–172; GUIScripts/LUCommon.py:250–260",
+			"target": "packages/engine/src/core/CharGen.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Ported campaign-aware STARTXP/STARTXP2/BGT/CA selection, barbarian fighter-row substitution, XPLEVEL threshold derivation with equality and cap behavior, multiclass XP division and IE_LEVEL/2/3 assignment. finishChargen derives levels before dependent stats; the explicit-level harness preserves its requested level. Synthetic and real-disc tests cover campaign branches, three-class division, HP ordering and SoA/ToB/fighter-mage starts. Corrected four invalid class-ID-0 fighter fixtures and added contextual missing-table logs. Creation screens and the provisional protagonist remain separate work.",
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js",
+				"packages/engine/test/gui-options.test.js",
+				"packages/engine/test/gui-guima.test.js",
+				"packages/engine/test/gui-journal.test.js",
+				"packages/engine/test/gui-inventory.test.js"
+			]
+		},
+		{
+			"id": "r1249-bg2-chargen-skills-screen",
+			"priority": "P0",
+			"title": "Canonical BG2 character-generation skills screen",
+			"source": "GUIScripts/bg2/GUICG6.py:18–76 + GUIScripts/bg2/CharGenCommon.py:19–24 + GUIScripts/LUSkillsSelection.py",
+			"target": "packages/engine/src/GUIScripts/GUICG6.js + packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "Ported the owning GUICG6 screen and PositionCharGenWin. The main window resolves through getWindow(0, \"GUICG\"); the actor, variable and next-script services are injected, and setupSkillsWindow remains the single allocator. Done gates on zero remaining points, saves before GUICG9, Back discards before CharGen6, and classes without assignable points skip directly to GUICG9. Classic/EE controls and hotkeys follow upstream. Synthetic and authored classic/EE tests cover positioning, allocation, disabled Done, save, reopen, Back discard, skip navigation and logged refusals. Only PositionCharGenWin is ported from CharGenCommon; its other helpers remain unfinished.",
+			"tests": [
+				"packages/engine/test/gui-chargen-skills.test.js"
+			]
+		},
+		{
+			"id": "r1250-bg2-chargen-profs-screen",
+			"priority": "P0",
+			"title": "Canonical BG2 character-generation proficiency screen",
+			"source": "GUIScripts/bg2/GUICG9.py:15–47 + GUIScripts/LUProfsSelection.py:65–163,280–312,429–451",
+			"target": "packages/engine/src/GUIScripts/GUICG9.js + packages/engine/src/GUIScripts/LUProfsSelection.js + packages/engine/src/GUIScripts/CharGenCommon.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "Ported the owning GUICG9 screen. setupProfsWindow remains the single allocator and now owns chargen positioning, the initial description, ProfsPointsLeft initialization/capping/publication and spend/refund updates. Done reads the published pool, stays disabled while points remain, closes before saving, and advances to CharGen7; Back closes without saving and returns to CharGen6. Synthetic and authored classic/EE tests cover allocation, refunds, positioning, disabled Done, save, reopen, Back discard, navigation, public export and logged refusals. The allocator's pre-existing BG1/IWD1 layout branches and chargen proficiency effect-dispel seam remain unfinished.",
+			"tests": [
+				"packages/engine/test/gui-chargen-profs.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-spell-screen",
+			"priority": "P0",
+			"title": "BG2 character-generation arcane spell screen",
+			"source": "GUIScripts/bg2/GUICG7.py:16–60 + GUIScripts/LUSpellSelection.py:47–223,246–321,567–635",
+			"target": "packages/engine/src/GUIScripts/GUICG7.js + packages/engine/src/GUIScripts/LUSpellSelection.js",
+			"status": "verified",
+			"notes": "The stock GUICG:7 picker supports recommended selections, page saves, Cancel rollback and next-script transitions. EE control IDs follow the installed CHU.",
+			"tests": [
+				"packages/engine/test/gui-chargen-spells.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-racial-enemy",
+			"priority": "P0",
+			"title": "BG2 character-generation racial enemy screen",
+			"source": "GUIScripts/bg2/GUICG15.py:21–108 + GUIScripts/GUIClasses.py:320–322 + core/GUI/Control.cpp:148–199",
+			"target": "packages/engine/src/GUIScripts/GUICG15.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "Uses the stock GUICG:15 control bindings, with the class table's race IDs and descriptions, the authored scrollbar as event proxy, and Back, Done and skip transitions. Headless tests use the classic and EE CHU packs.",
+			"tests": [
+				"packages/engine/test/gui-chargen-racial-enemy.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-skills-overview",
+			"priority": "P0",
+			"title": "BG2 character-generation skills overview preparation",
+			"source": "GUIScripts/bg2/CharGen6.py:16–97 + GUIScripts/Spellbook.py:624–662,923–930 + GUIScripts/LUSkillsSelection.py:426–433 + GUIScripts/LUProfsSelection.py:453–459",
+			"target": "packages/engine/src/GUIScripts/CharGen6.js + packages/engine/src/GUIScripts/Spellbook.js + packages/engine/src/GUIScripts/LUSkillsSelection.js + packages/engine/src/GUIScripts/LUProfsSelection.js",
+			"status": "verified",
+			"notes": "Clears inherited choices and known spells, assigns slots at the correct multiclass levels, learns eligible divine spells and calls the step-six overview. The host dispatcher and authored overview are still pending. Classic, EE and synthetic tests exercise resets, table lookups and specialist slot rules.",
+			"tests": [
+				"packages/engine/test/gui-chargen-skills-overview.test.js"
 			]
 		}
 	]

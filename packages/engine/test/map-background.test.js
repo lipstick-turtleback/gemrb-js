@@ -1,5 +1,5 @@
 // Synthetic pins for Map::SetBackground (image-mgr sprite + duration) +
-// DrawOverheadText (host delegation), Map.cpp.
+// DrawOverheadText (engine-side owner walk), Map.cpp.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -17,15 +17,21 @@ test("SetBackground: sprite + duration; missing -> null", () => {
 	assert.equal(none.Background, null);
 });
 
-test("DrawOverheadText: delegates to host", () => {
-	let called = false;
+test("DrawOverheadText walks every owner in upstream order (:1183–1201)", () => {
+	const drawn = [];
+	const oh = (name) => ({ draw: () => drawn.push(name) });
 	const ctx = {
-		services: {
-			drawOverheadText: () => {
-				called = true;
-			},
+		tileMap: {
+			getInfoPoints: () => [{ overHead: oh("ip") }],
+			getContainers: () => [{ overHead: oh("cont") }],
+			getDoors: () => [{ overHead: oh("door") }],
 		},
+		actors: [{ overHead: oh("a0") }, { overHead: oh("a1") }],
 	};
 	AreaMap.prototype.drawOverheadText.call(ctx);
-	assert.equal(called, true);
+	assert.deepEqual(
+		drawn,
+		["ip", "cont", "door", "a1", "a0"],
+		"actors walk in reverse (:1197–1199)",
+	);
 });

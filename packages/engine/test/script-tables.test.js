@@ -205,6 +205,10 @@ test("initialized runtime decodes IDS-selected action and trigger records and ex
 		getActorCount: () => 0,
 		getScriptableByGlobalID: () => owner,
 		isExplored: () => true,
+		// SetMap's guard: a real map points to itself (Scriptable.cpp:110, Map.cpp:197).
+		getCurrentArea() {
+			return this;
+		},
 	});
 	owner.setScript("wait", 0);
 	owner.update();

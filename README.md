@@ -90,7 +90,8 @@ port-manifest.json       single source of truth: completeness ledger + behaviora
 
 ```sh
 npm install
-npm test                          # unit tests (node --test)
+npm test                          # failures and a one-line summary
+npm run test:verbose              # per-test results, diagnostics, and totals
 GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
 npm run check                     # biome lint + format
 npm run build:web                 # web bundle
@@ -99,6 +100,34 @@ npx playwright test               # e2e — deferred: run on demand, not per com
 node apps/cli/index.js inspect _blobs_/gemrb-master/demo
 npm run dev                       # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
 ```
+
+### Isolated rendering harnesses
+
+Start `npm run dev` with `GRB_DEV_GAME` pointing to your game folder. Open
+`/harness/chu.html?game=/game&pack=GUIREC&window=2` on the dev server to
+render a single CHU window without loading a campaign or area. The page lists
+its control IDs and accepts JSON keyed by those IDs. For example:
+
+```json
+{
+  "0x10000002": { "text": "Strength", "font": "NORMAL" },
+  "0x1000002f": { "text": "18/50" },
+  "45": { "text": "Saving throws\nSpell: 13" }
+}
+```
+
+Fixtures can set `visible`, `disabled`, or a button's numeric `state`.
+Use `bam` with `cycle` and `frame` for a still, `animation` with `cycle`
+for a moving BAM, and `item` or `spell` for a resource icon. For selectable
+dialogue text, try GUIW10 window 12 with
+`{"1":{"text":"Test line","options":["Continue","Leave"]}}`. The separate
+`dialog.html` harness follows DLG state links and shows conditions and actions
+without executing them. The CHU page also links to the sprite, icon, and sound
+harnesses.
+
+The **GUI debug geometry** checkbox is available on the CHU page and in the
+game's **Debug → World → Overlays** panel. Use `?debugGeometry=1` to enable
+it for a page load or `?debugGeometry=0` to turn it off.
 
 `npm run dev` bundles on every change (esbuild watch), serves `apps/web` only — the
 repo and `_blobs_` stay out of reach — and reloads via esbuild's `/esbuild` SSE

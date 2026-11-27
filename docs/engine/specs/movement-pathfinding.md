@@ -138,8 +138,11 @@ one-tile diagonal scales to exactly 0.5 → (8,6) px/tick. `scale < 1` on
 full legs happens only at extreme rates (`speed > 1132`, e.g. rate 1),
 which is the sub-pixel carry case; on the final short remainder of any leg
 the scale clamps to 1, landing the actor exactly on the node.
-`NormalizeDeltas` (8-way snapping) is only used by GemRB's spell/cone code,
-not DoStep — the port omits it here.
+All arithmetic is float32 at the same points as C++ (`dx/16`, `dy/12`, `hypot`,
+`scale`, and the final products). The zero-delta branch returns the original
+values unchanged, preserving signed zero. `NormalizeDeltas` applies
+`sign(v) * ceil(abs(v))` to both scaled components; GemRB uses it for
+spell/cone snapping rather than `DoStep`, and it is ported in `PathFinder.js`.
 
 ## 4. A* (PathFinder::FindPath, PathFinder.cpp:970, sync spec)
 
@@ -152,6 +155,21 @@ removes the old mark and repaints nearby valid blocking actors in area order.
 The proximity limit is nine feet via `WithinRange`. The actor mark uses
 `IsPC` (EA at most CHARMED)
 (`TileProps.cpp:124–175`, `PathFinder.cpp:640–680`, `Interface.h:194`).
+
+Packed `TileProps` stores one 32-bit pixel per cell: search-map flags in bits
+31–24, material in 23–16, greyscale elevation in 15–8 and the lightmap palette
+index in 7–0 (`TileProps.cpp:20–25`). The sprite constructor retains a tightly
+pitched 32-bit buffer; decoded terrain is a compatibility input packed into the
+same canonical representation. `PaintSearchMap(point, value)` replaces one
+search-map byte. Its footprint overload is exactly
+`PaintSearchMap(point, uint16_t blocksize, value)`: clamp the block size to
+1–8, paint radius `blocksize - 1`, touch only cells carrying `PASSABLE|TRAVEL`,
+and replace only the `PC|NPC` bits while preserving terrain and door flags.
+`PlotCircle` is second-order Bresenham, so radius one fills the full 3×3 square,
+not a plus (`TileProps.cpp:124–175`, `Geometry.cpp:132–194`).
+`OwningTileProps::CopyFrom` deep-copies pixels without the source image or
+palette; `MakeEmpty` creates a zeroed buffer, or an empty instance for an
+invalid size (`TileProps.cpp:177–185`).
 
 Tile queries add PASSABLE to TRAVEL, clear PASSABLE for actors or impassable
 doors, and replace opaque doors with SIDEWALL. Radius queries sample
@@ -197,9 +215,15 @@ copies tile flags, traversability and actor marks. With zero workers, the
 next sync processes that batch in priority order and exposes its results
 to the following actor step. Each search clears the request's original
 footprint on a private tile copy and repaints nearby captured blocking
-actors within 144 pixels. A consumed result is removed. A new request
-supersedes the actor's pending order, stopping cancels it, and area removal
-purges orders, results and snapshots. JS can remove an order
+actors within 144 pixels. Snapshots retain every area actor in area order,
+including nonblocking actors, with numeric identity, pixel position,
+search-map position, circle size, PC state and `BlocksSearchMap()`. The
+snapshot restore overload filters the captured blocking state and identity,
+then delegates through the same canonical `ClearSearchMapFor` helper used
+by zero-worker calculation; it never consults live actors. A consumed
+result is removed. A new request supersedes the actor's pending order,
+stopping cancels it, and area removal purges orders, results and snapshots.
+JS can remove an order
 directly because only the game realm owns the queues
 (`Game.cpp:1608,1645–1646`, `PathFinderScheduler.cpp:112–179,341–468,614–705,709–764,1021–1030`,
 `PathFinder.cpp:682–699`, `Movable.cpp:949–975`).
@@ -241,6 +265,42 @@ and above. The search subtracts the mover's token inside its footprint.
 With bumping enabled, line queries still reject non-bumpable occupants
 (`TraversabilityCache.cpp:36–61,68–84,305–318`,
 `PathFinder.cpp:274–289,324–340,397–409,493–501`).
+
+`LineActorBlockingData` owns the token cache, exact actor footprint, rejection
+threshold, self token and map width. Its defaults are `EMPTY_ACTOR_TOKEN`,
+`ACTOR_TOKEN` and zero map width (`PathFinder.cpp:273–287`). A cell blocks
+exactly when `cell >= threshold && (!footprint.covers(point) ||
+cell - selfToken >= threshold)`: the mover's own footprint is ignored, but a
+bumpable co-occupant still blocks its line. `FindPath` applies this predicate
+to every child tile and passes the same data to both center-to-center and
+pixel-to-center line accumulation. With `PF_ACTORS_ARE_BLOCKING`, actor
+terrain marks block and the cache view passed to line accumulation is null;
+sight-only public line APIs never receive actor-blocking context
+(`PathFinder.cpp:324–340,397–409,493–501,766–814`). Reconstruction straightens
+against the pixel-derived lines, then emits search-map centers
+(`PathFinder.cpp:550–603`).
+
+The live cache is incremental. `Update` sets its once-per-frame latch before
+scanning, compares each cached actor's position, alive flag, bumpable flag and
+size category, and returns `false` without allocating when nothing changed.
+New, removed and changed actors are collected first. Removed actors clear
+their complete old footprints; moved or resized actors clear then stamp their
+new footprints; alive-to-dead actors clear without restamping; dead-to-alive
+actors stamp. A simultaneous bumpable/alive transition stamps only once
+because `MarkNewPosition` refreshes both cached flags. New actors stamp last,
+removed cached entries are erased in reverse index order, and new entries are
+appended. Roster reordering alone is not a state change
+(`TraversabilityCache.cpp:68–198,201–260`).
+
+Token addition and subtraction retain `uint8_t` modulo-256 wrap. The backing
+store has one extra dumpster cell, which incremental updates neither clear nor
+stamp; a map-size mismatch allocates a fresh zeroed store. `ActorFootprint`
+uses upstream's unsigned-wrap range comparison, so an empty clamped range can
+report `covers` true even though the stamping loops skip that range
+(`TraversabilityCache.h:53–78`, `TraversabilityCache.cpp:36–61,86–130,322–332`).
+The scheduler's worker snapshot remains a fresh equivalent token grid; it
+carries the same data plus a monotonically increasing version
+(`PathFinderScheduler.cpp:640–689`).
 
 The direct search visits eight neighbors in upstream order, uses fixed-point
 Euclidean costs scaled by 256, and applies a 1.5-weighted heuristic. It
@@ -409,8 +469,11 @@ fallback (`Movable.cpp:246–268/482–495`). The sim still avoids
 bumping party members. The real rescue test issues a separate move
 to Imoen first because she joins while standing in the doorway.
 
-- `ScaleDeltas` table: straight/half/diagonal/sub-pixel cases vs hand-
-  computed values (this math is pure — cover exhaustively).
+- `find-path.test.js` pins `ScaleDeltas` straight/half/diagonal/sub-pixel
+  float32 values, clamping and signed zero; `NormalizeDeltas` component signs
+  and ceilings; child blocked-status fixup/radius dispatch; and
+  `AdjustPositionX/Y` scan order, edge clamping, circle-size forwarding and
+  exhausted-goal immutability.
 - A* on synthetic 30×20 searchmaps (maze fixtures): path exists, first
   node adjacent, all cells walkable; `goalDistance` early-stop test
   (path to a blocked door stops just outside).
@@ -439,3 +502,67 @@ to Imoen first because she joins while standing in the doorway.
   out-of-range cells never block; AttackCore integration: in reach behind a
   wall ⇒ walk, wall gone ⇒ swing. `los-real-disc.test.js`: AR0601 SR census
   (zero SIDEWALL cells — the leg is inert on demo data).
+
+## Movable stance/oracle batch (round 1222, verified)
+
+**SetStance (Movable.cpp:49–93)**
+
+- Death override gate: if current stance is `IE_ANI_TWITCH`/`IE_ANI_DIE` and the
+  new arg is **not** TWITCH, and `IF_REALLYDIED` is set → warning, no change
+  (:51–57). TWITCH→TWITCH passes through.
+- `arg >= MAX_ANIMS` (19, CharAnimations.h:29) → `SetStanceDirect(IE_ANI_AWAKE)`
+  - ERROR (:59–63).
+- Leaving `IE_ANI_CONJURE` stops and releases the actor's casting sound (:65–70);
+  setting CONJURE again keeps it.
+- `IE_ANI_ATTACK` is re-rolled: `RAND(0,99)` vs `AttackMovements[0]`
+  (backslash), `+[1]` (slash), else jab (:74–83) — the Actor's
+  `setAttackMoveChances` distribution from the CRE header.
+- Actor tail: `PlayArmorSound()` on every stance change (:88–92); movement
+  stances bypass this call path (they set stance directly).
+
+**SetOrientation (Movable.cpp:95–105)** — `NewOrientation = value`; actors play
+the armor sound whenever `NewOrientation != Orientation` — a _slow_ change
+re-announces on every call until it lands (:97–101); `!slow` applies it
+immediately (:102–104).
+
+**GetMostLikelyPosition (Movable.cpp:26–42)** — no path → `Pos`; else
+`path.GetNextStep(len/2)` (Path::GetNextStep = `currentStep + x`,
+PathFinder.h:109–117, zero node past end); zero node → `Destination`, else
+`node.point + Point(8, 6)` (:38).
+
+**~Movable / cancelPathRequest (Movable.cpp:164–169)** — a non-null request id
+is cancelled exactly once; scheduling cancels the pending request **before**
+filing (:646–649).
+
+**ScheduleFindPath (Movable.cpp:644–697)** — request data is read on the main
+thread (actor speed, bumpability, circle size, SMPos); flags = `PF_SIGHT |
+extra` and `PF_ACTORS_ARE_BLOCKING` **only for WalkTo** (:659–662);
+`canRePathIgnoringActors` = WalkTo + actor + `GA_CAN_BUMP` (:660);
+`selfBumpable` = non-actor or `GA_ONLY_BUMPABLE` (:653); map defaults to the
+current area (:651); state → `FindPathScheduled` (:692) and the request is
+submitted (:695). `Map::RunAway` uses the upstream call shape `(…, this,
+extraFlags)` (Map.cpp:2693) — JS migrated r1222, the legacy fifth-slot flags
+shim deleted.
+
+**BumpBack (Movable.cpp:270–309)** — actors only (:271, rule-12 log added).
+Clear footprint; if `GetBlocked(oldPos)` is PASSABLE → un-bump, `MoveTo(oldPos)`,
+tries=0 (:275–280). If the cell is ACTOR-marked **and** `GetActor(oldPos,
+GA_NO_DEAD|GA_NO_UNSCHEDULED)` is this actor → same un-bump (:283–288).
+Otherwise re-block (:291); EA < `EA_GOODCUTOFF` (30, ie_stats.h) increments
+`bumpBackTries`; after `MAX_BUMP_BACK_TRIES` (16, Actor.h:81) with
+`SquaredDistance(Pos, oldPos) < (circleSize*32)²` → `oldPos = Pos`, un-bump,
+tries=0; if destination is within the same cutoff → `ClearPath(true)` abandon
+(:292–306).
+
+**Scriptable SetScript (Scriptable.cpp:120–138)** — idx ≥ MAX_SCRIPTS → error
+(JS also rejects negative idx, marked addition); a **running** script gets
+`dead = true` and stays in its slot until the update loop releases it (:126–127);
+non-running slots are reset (:128–131); script load only when name non-empty and
+(`UseAsLibrary || name != "NONE"` — ResRef compare is case-insensitive, JS
+matches with `toLowerCase`) (:133–136); `ai` is honored **only** at
+`AI_SCRIPT_LEVEL` (= 4, GameScript.h:340) (:135).
+
+**AddAction(string) (Scriptable.cpp:371–375)** — `GenerateAction(actStr)` then
+the holder overload; JS logs seam failures (rule 12).
+
+Pinned in `packages/engine/test/movable-verify.test.js` (8 tests).

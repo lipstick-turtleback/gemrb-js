@@ -19,7 +19,7 @@ import { GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
-import { SlotTable } from "./Interface.js";
+import { getFirstSelectedPC as interfaceGetFirstSelectedPC, SlotTable } from "./Interface.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
@@ -48,7 +48,7 @@ const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_PORTRAIT = 4; // Interface.h:156
 const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
-const EF_SELECTION = 128; // Interface.h:161
+export const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 const WB_HASWEATHER = 0x200; // Game.h:97
 const regeneration = { name: "State:Regenerating", opcode: -1 };
@@ -140,7 +140,7 @@ export class Game extends Scriptable {
 		this.kaputz = new ieVarsMap();
 		this.pcs = [];
 		this.selected = []; // Game.h — selected actors
-		this.selectedSingle = -1; // Game.h — SelectedSingle
+		this.selectedSingle = 1; // Game.h:246 — SelectedSingle defaults to 1 (the first PC)
 		this.crtable = null; // Game.h — moncrate.2da
 		this.restmovies = []; // Game.h — rest movie list by area type
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
@@ -495,6 +495,35 @@ export class Game extends Scriptable {
 		if (++this.silentTicks < this.time.round_size) return false;
 		this.silentTicks = 0;
 		return true;
+	}
+
+	/** dump (Game.cpp:2385–2408) — debug buffer: loaded areas, area refs, the
+	 * global script, game time in days/hours, combat counter, party roster and NPCs. */
+	dump() {
+		const lines = ["Currently loaded areas:\n"];
+		for (const map of this.maps) {
+			lines.push(`${map.getScriptName()}\n`);
+		}
+		lines.push(`Current area: ${this.currentArea}   Worldmap area: ${this.worldMapArea}\n\n`);
+		if (this.Scripts[0]) {
+			lines.push(`Global script: ${this.Scripts[0].getName?.() ?? this.scriptName}\n`);
+		}
+		const hours = Math.trunc(this.gameTime / this.time.hour_size); // Game.cpp:2394 int division
+		lines.push(
+			`Game time: ${this.gameTime} (${Math.trunc(hours / 24)} days, ${hours % 24} hours)\n`,
+		);
+		lines.push(`CombatCounter: ${this.combatCounter}\n`);
+		lines.push(`Party size: ${this.pcs.length}\n`);
+		for (const actor of this.pcs) {
+			lines.push(
+				`Name: ${actor.getShortName()} Order ${actor.InParty} ${actor.Selected ? "x" : "-"}\n`,
+			);
+		}
+		lines.push(`\nNPC count: ${this.npcs.length}\n`);
+		for (const actor of this.npcs) {
+			lines.push(`Name: ${actor.getShortName()}\tSelected: ${actor.Selected ? "x " : "-"}\n`);
+		}
+		return lines.join("");
 	}
 
 	/** UpdateScripts (Game.cpp:1599–1671). */
@@ -895,27 +924,13 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * GetFirstSelectedPC (Interface.cpp:3573–3594). Upstream this lives on
-	 * Interface; the port has no Interface class, so it sits on Game (the
-	 * roster owner) and is exposed through the actor/game service seams.
-	 * Returns the selected PC with the lowest InParty slot; `forced` falls
-	 * back to FindPC(1) when nothing is selected.
+	 * GetFirstSelectedPC (Interface.cpp:3573–3594). The canonical law lives on
+	 * Interface (core-> home); Game delegates with itself as the roster.
+	 * Returns the selected PC with the lowest InParty slot; `forced` falls back
+	 * to FindPC(1) when nothing is selected.
 	 */
 	getFirstSelectedPC(forced = false) {
-		let ret = null;
-		let slot = 0;
-		const partySize = this.getPartySize(false);
-		if (!partySize) return null;
-		for (let i = 0; i < partySize; i++) {
-			const actor = this.getPC(i, false);
-			if (!actor.isSelected()) continue;
-			if (actor.InParty < slot || !ret) {
-				ret = actor;
-				slot = actor.InParty;
-			}
-		}
-		if (forced && !ret) return this.findPC(1);
-		return ret;
+		return interfaceGetFirstSelectedPC(this, forced);
 	}
 
 	/** OnlyNPCsSelected (Game.cpp:1515–1526). */
@@ -998,11 +1013,12 @@ export class Game extends Scriptable {
 		this.pcs[idx2].InParty = tmp;
 	}
 
-	/** SelectPCSingle (Game.cpp:1654–1662). */
+	/** SelectPCSingle (Game.cpp:535–545). */
 	selectPCSingle(index) {
 		const actor = this.findPC(index);
 		if (!actor) return false;
 		this.selectedSingle = index;
+		this.services.setEventFlag?.(EF_SELECTION);
 		return true;
 	}
 
@@ -1659,8 +1675,8 @@ export class Game extends Scriptable {
 			sE.runFunction?.("LoadScreen", "StartLoadScreen");
 			sE.runFunction?.("LoadScreen", "SetLoadScreen");
 		}
-		// A new game has no SAV extractor; the host's absence means there is
-		// nothing to extract, matching the empty extractor's GEM_OK result.
+		// Interface owns an empty extractor for a new game; stripped-down test
+		// harnesses may omit the service and have no retained areas to extract.
 		const extracted = this.services.saveGameAREExtractor?.extractARE?.(resref(resRef)) ?? 0;
 		if (extracted !== 0 /* GEM_OK */) {
 			this.services.loadProgress?.(100);

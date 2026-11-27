@@ -25,6 +25,7 @@ export function createAudioService(deps = {}) {
 	let musicSource = null;
 	let handleSeq = 1;
 	const live = new Map(); // handle → source node
+	const gains = new Map(); // handle → gain node (setVolume / spatial occlusion)
 	let muted = false;
 	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
 	const warn = deps.warn ?? ((msg) => console.warn(`[audio] ${msg}`));
@@ -62,7 +63,11 @@ export function createAudioService(deps = {}) {
 		src.start();
 		const handle = handleSeq++;
 		live.set(handle, src);
-		src.onended = () => live.delete(handle);
+		gains.set(handle, gain);
+		src.onended = () => {
+			live.delete(handle);
+			gains.delete(handle);
+		};
 		return handle;
 	}
 
@@ -78,6 +83,11 @@ export function createAudioService(deps = {}) {
 					if (node) {
 						live.delete(real);
 						live.set(handle, node);
+						const gain = gains.get(real);
+						if (gain) {
+							gains.delete(real);
+							gains.set(handle, gain);
+						}
 					}
 				})
 				// a decode/playback failure must be visible, not an unhandled rejection
@@ -116,7 +126,128 @@ export function createAudioService(deps = {}) {
 					/* already stopped */
 				}
 				live.delete(handle);
+				gains.delete(handle);
 			}
+		},
+		/** Per-source gain — the AudioBackend occlusion hook (AudioBackend.h:55). */
+		setVolume(handle, volume) {
+			const gain = gains.get(handle);
+			if (gain) gain.gain.value = volume;
+		},
+		/** Per-source pitch — AudioBackend SetPitch (OpenALAudio.cpp:276–278 percent). */
+		setPlaybackRate(handle, rate) {
+			const node = live.get(handle);
+			if (node) node.playbackRate.value = rate;
+		},
+		/**
+		 * Decode a music file to interleaved stereo PCM. Used by the engine's
+		 * MusicLoop stream adapter (core/Audio/MusicLoop.cpp) — decoding is a
+		 * platform boundary, so the async shape stays here.
+		 * @returns {Promise<{sampleRate: number, data: Float32Array}>}
+		 */
+		async decodeMusic(bytes) {
+			if (!ctx) throw new Error("no audio context for music decode");
+			const buf = await decodeBuffer(bytes);
+			const frames = buf.length;
+			const data = new Float32Array(frames * 2);
+			const ch0 = buf.getChannelData(0);
+			const ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : ch0;
+			for (let i = 0; i < frames; i++) {
+				data[i * 2] = ch0[i];
+				data[i * 2 + 1] = ch1[i];
+			}
+			return { sampleRate: buf.sampleRate, data, buffer: buf };
+		},
+		/**
+		 * Streaming music sink for MusicLoop (SDLAudio's queue law): chunks are
+		 * AudioBuffers scheduled back-to-back at `sampleRate`.
+		 */
+		createMusicStream(volume = 1) {
+			if (!ctx) return null;
+			const gain = ctx.createGain();
+			gain.gain.value = volume;
+			gain.connect(master);
+			let started = false;
+			let nextStart = 0;
+			let fedFrames = 0;
+			let playedFrames = 0;
+			let paused = false;
+			let pausedAt = 0;
+			/** @type {AudioBufferSourceNode[]} */
+			const nodes = [];
+
+			return {
+				/** Feed interleaved stereo frames; returns false if the context died. */
+				feed(sampleRate, data) {
+					if (!ctx || paused) return false;
+					const frames = data.length / 2;
+					if (frames === 0) return true;
+					const buf = ctx.createBuffer(2, frames, sampleRate);
+					buf.getChannelData(0).set(data.subarray(0, frames * 2));
+					buf.getChannelData(1).set(data.subarray(frames * 2));
+					const src = ctx.createBufferSource();
+					src.buffer = buf;
+					src.connect(gain);
+					const t = started ? nextStart : Math.max(ctx.currentTime, nextStart);
+					started = true;
+					src.start(t);
+					nextStart = t + frames / sampleRate;
+					fedFrames += frames;
+					nodes.push(src);
+					src.onended = () => {
+						playedFrames += frames;
+						const idx = nodes.indexOf(src);
+						if (idx >= 0) nodes.splice(idx, 1);
+					};
+					return true;
+				},
+				/** SDLAudio's queue-drained signal (SDLAudio.cpp HasProcessed). */
+				hasProcessed() {
+					return fedFrames === 0 || playedFrames >= fedFrames - 1;
+				},
+				/** SDLAudio Reclaim: drop the queued future buffers (:64). */
+				reclaim() {
+					for (const n of nodes) {
+						try {
+							n.stop();
+						} catch {
+							/* already stopped */
+						}
+					}
+					nodes.length = 0;
+					fedFrames = 0;
+					playedFrames = 0;
+					started = false;
+					nextStart = 0;
+				},
+				pause() {
+					if (paused) return;
+					paused = true;
+					pausedAt = ctx.currentTime;
+					for (const n of nodes) {
+						try {
+							n.stop();
+						} catch {
+							/* already stopped */
+						}
+					}
+					nodes.length = 0;
+					started = false;
+				},
+				resume() {
+					if (!paused) return;
+					paused = false;
+					// queued chunks resume from where playback was cut
+					nextStart += ctx.currentTime - pausedAt;
+				},
+				stop() {
+					this.reclaim();
+					paused = false;
+				},
+				setVolume(v) {
+					gain.gain.value = v;
+				},
+			};
 		},
 		setMasterVolume(v) {
 			volume = v;

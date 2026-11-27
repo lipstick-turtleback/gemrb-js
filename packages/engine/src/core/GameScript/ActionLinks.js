@@ -33,8 +33,15 @@ import { FX_DURATION } from "../Effect.js";
 import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
+import { CursorFeedback } from "../GUI/WindowManager.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { AUTOPAUSE, readItemServices } from "../Interface.js";
+import {
+	AUTOPAUSE,
+	checkItemType,
+	getConfig,
+	getWindowManager,
+	readItemServices,
+} from "../Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -49,7 +56,7 @@ import {
 import { IE_ITEM } from "../Item.js";
 import { ieStrRef, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { logData } from "../Logging/Logging.js";
+import { log as Log, logData } from "../Logging/Logging.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -89,9 +96,12 @@ import {
 	canSee,
 	createItemCore,
 	createMovementEffect,
+	createVisualEffectCore,
+	createVisualEffectCorePoint,
+	getItemContainer,
 	getNearestEnemyOf,
 	getNearestOf,
-	getVVCEffect,
+	moveActorWithTravelEffect,
 	moveBetweenAreasCore,
 	ORIGIN_SEES_ENEMY,
 	paramCopyNoOverride,
@@ -277,21 +287,26 @@ function restActor(sender, restoreSpells) {
 
 /** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
  * NORETICLE|RUNNING, NoRelease guard, release when unable to move. Pinned by
- * attack-approach.test.js. */
+ * attack-approach.test.js. Returns the MNT result (GSUtils.cpp:1666–1681):
+ * the passed flags when the actor cannot move and NoRelease was asked,
+ * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
 function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
+		runtime.log?.("error", "MoveNearerTo only works with actors");
 		sender.releaseCurrentAction();
-		return;
+		return 0; // MNT::None
 	}
 	if (!actor.inMove() || !actor.Destination.equals(p)) {
 		const f = IF.NORETICLE | (runtime.gameControl?.shouldRun?.(actor) ? IF.RUNNING : 0);
 		actor.walkTo(p, f, distance);
 	}
 	if (!actor.inMove()) {
-		if (flags & 1 /* MNT.NoRelease */) return;
+		// didn't release: give the caller the flag value (target unreachable)
+		if (flags & 1 /* MNT.NoRelease */) return flags;
 		sender.releaseCurrentAction(); // can't walk any nearer, give up
 	}
+	return 0; // MNT::None
 }
 
 /** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — verified: cross-area
@@ -517,7 +532,7 @@ export function polymorphCopyCore(src, tar) {
 
 /** InspectEdges (GSUtils.cpp:746–788) — verified: the four viewport edges with
  * offset bounds. Pinned by offscreen-point.test.js. */
-export function inspectEdges(vp, currentStep, offset) {
+export function inspectEdges(vp, currentStep, offset, runtime) {
 	switch (currentStep) {
 		case 0:
 			return offset < vp.w ? { x: vp.x + offset, y: vp.y } : null;
@@ -528,6 +543,8 @@ export function inspectEdges(vp, currentStep, offset) {
 		case 3:
 			return offset < vp.h ? { x: vp.x + vp.w, y: vp.y + offset } : null;
 		default:
+			// GSUtils.cpp:781 — unreachable unless the caller broke the step cycle
+			runtime?.log?.("error", "Someone broke FindOffScreenPoint, file a bug!", "GSUtils");
 			return null;
 	}
 }
@@ -554,7 +571,7 @@ function findOffScreenPoint(sender, flags, phase, runtime) {
 	do {
 		const finalRandStep = (firstRandStep + slowlyIncrements) % maxRand;
 		for (let attempt = 0; attempt < 4; attempt++) {
-			const p = inspectEdges(vp, currentStep, phase ? slowlyIncrements : finalRandStep);
+			const p = inspectEdges(vp, currentStep, phase ? slowlyIncrements : finalRandStep, runtime);
 			currentStep = (currentStep + 1) % 4;
 			if (!p) continue;
 			if (!(map.getBlocked(p) & PATH_MAP_FLAGS.PASSABLE)) continue;
@@ -569,24 +586,6 @@ function findOffScreenPoint(sender, flags, phase, runtime) {
 	return phase ? vpCenter : { x: 0, y: 0 };
 }
 
-/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:933–950). */
-function vvcEffect(effect, iterations, runtime) {
-	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	if (!gameData) return null;
-	const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
-	return getVVCEffect(effect, iterations, gameData, ticks, runtime.log);
-}
-
-/**
- * CreateVisualEffectCore actor overload (GSUtils.cpp:952–958): the effect sticks to the actor.
- * Upstream has no position here; every (Scriptable, Point, …) call is the point overload
- * below, which this function used to stand in for by attaching to the target instead of the area.
- */
-export function createVisualEffectCore(target, effect, iterations, runtime) {
-	const vvc = vvcEffect(effect, iterations, runtime);
-	if (vvc) target.addVVCell?.(vvc);
-}
-
 /** CreateCreatureCore (GSUtils.cpp:849–931) — verified: copy guard, STRING1 resref,
  * offscreen/object/offset/at-feet placement, addActor+position+orientation, LastMarked,
  * play-anim/death-variable, polymorph copy. Pinned by creature-core.test.js. */
@@ -598,7 +597,11 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	const creRef = flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter;
 	const ab = gameData?.getCreature(creRef);
 	if (!ab) {
-		runtime.log?.("warning", `CreateCreature: creature ${creRef} not found`);
+		// upstream logs ERROR naming the script's string0 parameter (GSUtils.cpp:863–865)
+		runtime.log?.(
+			"error",
+			`Failed to create creature! (missing creature file ${action.string0Parameter}?)`,
+		);
 		return;
 	}
 	// iwd2 allows an optional scriptname; bg2 doesn't, but this works for both
@@ -638,7 +641,12 @@ export function createCreatureCore(sender, action, flags, runtime) {
 			break;
 	}
 	const map = origin.getCurrentArea();
-	map?.addActor(ab, true);
+	if (!map) {
+		// port addition (rule 12): upstream derefs the map unconditionally
+		runtime.log?.("error", `CreateCreature: sender has no area; ${creRef} not spawned`);
+		return;
+	}
+	map.addActor(ab, true);
 	ab.setPosition(pnt, !!(flags & CC.CHECK_IMPASSABLE));
 	ab.setOrientation(clampToOrientation(action.int0Parameter), false);
 	// also set as Sender's LastMarkedObject (fixes worg rider dismount killing players)
@@ -707,8 +715,9 @@ function interruptSpellcasting(sender, runtime) {
 }
 
 /** SpellCore (GSUtils.cpp:2236–2404) — reviewed against upstream (line-by-line, every branch matches).
- * Deviations: log-only lines ("lost spell/target somewhere") and the red colour argument of the NoSeeNoCast
- * message are host/log concerns; a missing spell resource is tolerated (C++ would dereference null). */
+ * Deviations: the red colour argument of the NoSeeNoCast message is a host concern; a missing spell
+ * resource is tolerated (C++ would dereference null). FreeSpell calls and the lost-spell/lost-target
+ * logs mirror upstream (:2263, :2313–2345, :2398). */
 function spellCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let spellRes = "";
@@ -733,7 +742,13 @@ function spellCore(sender, action, flags, runtime) {
 		}
 		spellRes = r.spellRes;
 	}
-	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) sender.setSpellResRef(spellRes);
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
+		if (sender.CurrentActionTicks) {
+			// GSUtils.cpp:2263 — the action lost its spell mid-cast
+			runtime.log?.("warning", `SpellCore: Action (${action.actionID}) lost spell somewhere!`);
+		}
+		sender.setSpellResRef(spellRes);
+	}
 	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
 	if (flags & SC.SETLEVEL)
 		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
@@ -769,25 +784,31 @@ function spellCore(sender, action, flags, runtime) {
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
 			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
 			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
+			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
 			return;
 		}
 		// move near to target
 		if (flags & SC.RANGE_CHECK && dist !== 0x7fffffff) {
 			if (personalDistanceScriptables(tar, sender) > dist) {
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2320
 				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
 				return;
 			}
-			if (
-				!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos) &&
-				!(spl?.Flags & SPL_FLAGS.NO_LOS)
-			) {
-				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
-				return;
+			if (!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos)) {
+				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
+					gameData?.freeSpell(spl, sender.SpellResRef, false); // :2326
+					moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
+					return;
+				}
 			}
-			if (act.inMove()) return; // finish approach before casting
+			if (act.inMove()) {
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2335 (finish approach first)
+				return; // finish approach before casting
+			}
 		}
 		if (tar !== sender) act.setOrientationFromPoints(act.Pos, tar.Pos, false);
 		act.setModal(Modal.None); // stop doing anything else
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // :2345
 	}
 	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
 	sender.CurrentActionInterruptible = false; // guard the casting part
@@ -828,13 +849,16 @@ function spellCore(sender, action, flags, runtime) {
 		sender.castSpellEnd(level, !!(flags & SC.INSTANT));
 	} else if (!sender.objects.LastTargetPos.isInvalid()) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	} else {
+		// GSUtils.cpp:2398 — the cast lost its target mid-flight
+		runtime.log?.("error", `SpellCore: Action (${action.actionID}) lost target somewhere!`);
 	}
 	action.int2Parameter = 0;
 	sender.releaseCurrentAction();
 }
 
 /** SpellPointCore (GSUtils.cpp:2407–2517) — reviewed against upstream (line-by-line, every branch matches).
- * Deviations: log-only "lost spell/target" lines omitted; a missing spell resource is tolerated. */
+ * Deviation: a missing spell resource is tolerated (C++ would dereference null). */
 function spellPointCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let level = 0;
@@ -844,7 +868,13 @@ function spellPointCore(sender, action, flags, runtime) {
 		return;
 	}
 	const spellRes = r.spellRes;
-	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) sender.setSpellResRef(spellRes);
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
+		if (sender.CurrentActionTicks) {
+			// GSUtils.cpp:2413
+			runtime.log?.("warning", `SpellPointCore: Action (${action.actionID}) lost spell somewhere!`);
+		}
+		sender.setSpellResRef(spellRes);
+	}
 	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
 	if (flags & SC.SETLEVEL)
 		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
@@ -864,11 +894,21 @@ function spellPointCore(sender, action, flags, runtime) {
 			if (
 				!sender
 					.getCurrentArea()
-					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter)) &&
-				!(spl?.Flags & SPL_FLAGS.NO_LOS)
+					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter))
 			) {
-				moveNearerToPoint(sender, action.pointParameter, dist, 2 /* MNT.FinalDistance */, runtime);
-				return;
+				// GSUtils.cpp:2446–2453: free the spell in BOTH arms of the LOS check
+				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
+					gameData?.freeSpell(spl, sender.SpellResRef, false);
+					moveNearerToPoint(
+						sender,
+						action.pointParameter,
+						dist,
+						2 /* MNT.FinalDistance */,
+						runtime,
+					);
+					return;
+				}
+				gameData?.freeSpell(spl, sender.SpellResRef, false);
 			}
 			if (act.inMove()) return;
 		}
@@ -908,6 +948,9 @@ function spellPointCore(sender, action, flags, runtime) {
 	}
 	if (!sender.objects.LastTargetPos.isInvalid()) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	} else {
+		// GSUtils.cpp:2512 — the point cast lost its target mid-flight
+		runtime.log?.("error", `SpellPointCore: Action (${action.actionID}) lost target somewhere!`);
 	}
 	sender.releaseCurrentAction();
 }
@@ -936,29 +979,6 @@ export function moveGlobalObjectCore(sender, action, flags, runtime) {
 		if (actor === game?.getPC(0, false)) {
 			game.moveFamiliars(map.getScriptRef(), dest, -1);
 		}
-	}
-}
-
-/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979): a VEF composition, else a
- * VVC, placed on the area at `position`. The VEF branch was deferred until GetVEFObject existed. */
-export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
-	const area = sender.getCurrentArea();
-	if (!area) {
-		runtime.log?.("warning", "Skipping visual effect positioning due to missing area!");
-		return;
-	}
-	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	if (gameData?.exists?.(effect, SClassID.IE_VEF_CLASS_ID, true)) {
-		const vef = gameData.getVEFObject(effect, false);
-		if (!vef) return;
-		vef.Pos = new Point(position.x, position.y);
-		area.addVVCell(vef);
-		return;
-	}
-	const vvc = vvcEffect(effect, iterations, runtime);
-	if (vvc) {
-		vvc.setPos?.(position);
-		area.addVVCell(vvc);
 	}
 }
 
@@ -1043,15 +1063,20 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	if (sender.CurrentActionTicks < 100) {
 		const invalid = p.isInvalid ? p.isInvalid() : p.x === -1 && p.y === -1;
 		if (!invalid && personalDistance(p, sender) > (runtime.maxOperatingDistance ?? 40)) {
-			moveNearerToPoint(
+			// MoveNearerTo returns 0 while the actor is in move, the flags value
+			// (unreachable); blocking only when it is still moving and not near an edge
+			// (GSUtils.cpp:1012–1020).
+			const ret = moveNearerToPoint(
 				sender,
 				p,
 				runtime.maxOperatingDistance ?? 40,
 				1 /* MNT.NoRelease */,
 				runtime,
 			);
-			const mover = asActor(sender);
-			if (mover?.inMove() && !nearEdge(sender)) {
+			if (!ret && !nearEdge(sender)) {
+				if (!sender.inMove?.()) {
+					runtime.log?.("warning", "At least it said so...", "GSUtils");
+				}
 				// ensure the action doesn't get interrupted (Nalia Coronet #253)
 				sender.CurrentActionInterruptible = false;
 				return;
@@ -1064,14 +1089,18 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	} else {
 		tmp = `MoveBetweenAreas("${area}",[${enter.x}.${enter.y}],0)`;
 	}
-	if (wait) sender.setWait(wait);
+	runtime.log?.("message", `Executing ${tmp} in EscapeAreaCore`, "GSUtils");
+	if (wait) {
+		runtime.log?.("warning", `But wait a bit... (${wait})`, "GSUtils");
+		sender.setWait(wait);
+	}
 	sender.releaseCurrentAction();
 	sender.addActionInFront(runtime.generateAction(tmp));
 }
 
-/** MoveItemCore (GSUtils.cpp:646–730) — verified: MIC Invalid=-2/Full=-1/NoItem=0/
- * GotItem=1; actor/container inventories, familiar retarget, setflag, drop-at-feet on
- * full, lost/got feedback. Bag arm deferred. Pinned by move-item.test.js. */
+/** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested: MIC Invalid=-2/Full=-1/NoItem=0/
+ * GotItem=1; reverse-slot actor/container removal, carried-bag fallback, familiar
+ * retarget, setflag, drop-at-feet on full, lost/got feedback. Pinned by move-item.test.js. */
 export function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
 	if (!target) return -2; // MIC.Invalid
 	const map = sender.getCurrentArea();
@@ -1088,10 +1117,20 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 		return -2; // MIC.Invalid
 	}
 	if (!myinv) return -2;
-	const slot = myinv.findItem(resref, flags);
-	const item = slot >= 0 ? myinv.removeItem(slot, count) : null;
-	// GetItemContainer (bag) arm deferred
-	if (!item) return 0; // MIC.NoItem
+	let item = myinv.removeItemByRef(resref, flags, count).item;
+	if (!item) {
+		const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+		if (!gameData) {
+			runtime.log?.("warning", `MoveItemCore: game data unavailable while searching ${resref}`);
+			return 0; // MIC.NoItem
+		}
+		const itemTypeChecker = myinv.svc?.().checkItemType ?? runtime.checkItemType ?? checkItemType;
+		item = new CREItem();
+		if (!getItemContainer(item, myinv, resref, count <= 0 ? 1 : count, gameData, itemTypeChecker)) {
+			runtime.log?.("warning", `MoveItemCore: no ${resref} found in inventory or carried bags`); // port addition: upstream returns MIC.NoItem silently
+			return 0; // MIC.NoItem
+		}
+	}
 	item.Flags |= setflag;
 	let targetActor = asActor(target);
 	if (target.Type === ST_ACTOR) {
@@ -1195,8 +1234,8 @@ export function changeAnimationCore(src, replacement, effect, runtime) {
 	if (effect) createVisualEffectCorePoint(tar, tar.Pos, "spsmpuff", 1, runtime); // point overload
 }
 
-/** GetItemDistance (GSUtils.cpp:2050–2070) — reviewed against upstream (matches; only the log text differs). */
-function getItemDistance(itemres, header, angle, runtime) {
+/** GetItemDistance (GSUtils.cpp:2050–2067) — verified, unit-tested: cache item released before return. */
+export function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
 	if (!itm) {
@@ -1204,6 +1243,7 @@ function getItemDistance(itemres, header, angle, runtime) {
 		return 0;
 	}
 	const dist = itm.getCastingDistance(header);
+	gameData.freeItem(itm, itemres, false);
 	// special return values (0x7fffffff = item needs no distance, targeting mode 3)
 	if (dist > 0xff000000) return 0x7fffffff;
 	return feet2Pixels(dist, angle);
@@ -1286,7 +1326,8 @@ function toggleDoor(sender, action, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** PlaySequenceCore (GSUtils.cpp:294–330) — verified (2026-11-20 sweep). */
+/** PlaySequenceCore (GSUtils.cpp:294–349) — verified: target/animation arm, AWAKE↔EMERGE
+ * swap, stance set, then the blocking-duration tail (:338–349). */
 function playSequenceCore(sender, action, value, runtime) {
 	let tar;
 	if (action.objects[1]) {
@@ -1313,6 +1354,21 @@ function playSequenceCore(sender, action, value, runtime) {
 	else if (v === IE_ANI.EMERGE) v = IE_ANI.AWAKE;
 	// plays out the sequence once and stops; does not reset the stance back
 	actor.setStance(v);
+	// pst keeps the action non-blocking (ONE_BYTE_ANIMID, GSUtils.cpp:338)
+	if (runtime.hasFeature(GFFlags.ONE_BYTE_ANIMID)) return;
+	// give some time for 1 cycle of the new stance animation to play out (:342–349)
+	const ca = actor.getAnims?.();
+	const face = actor.getOrientation();
+	const stanceAnim = ca?.getAnimation(v, face)?.[0] ?? null;
+	if (!stanceAnim) {
+		// port addition (rule 12): upstream would deref at(0) unconditionally
+		runtime.log?.("warning", `PlaySequence: stance animation ${v} missing for ${actor.Name}`);
+		return;
+	}
+	const duration = Math.trunc(
+		(stanceAnim.getFrameCount() * runtime.timeStruct.defaultTicksPerSec) / stanceAnim.fps,
+	);
+	actor.setWait(duration);
 }
 
 /** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified (2026-11-20 sweep). */
@@ -2907,12 +2963,16 @@ export const actionLinksBatch = [
 				return;
 			}
 			const game = runtime.matching.game;
-			if (
-				actor.persistent() ||
-				!createMovementEffect(game, actor, action.resref0Parameter, action.pointParameter, 0)
-			) {
-				moveBetweenAreasCore(game, actor, action.resref0Parameter, action.pointParameter, -1, true);
-			}
+			return moveActorWithTravelEffect(
+				game,
+				actor,
+				action.resref0Parameter,
+				action.pointParameter,
+				-1,
+				{
+					effectFace: 0,
+				},
+			);
 		},
 		0,
 	],
@@ -3392,7 +3452,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalBAnd (Actions.cpp:3511–3517) — registered as "globalband"
-	// (GameScript.cpp:730); bitwise AND with int0. Unverified, mechanically translated.
+	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested.
 	[
 		"globalband",
 		(sender, action, runtime) => {
@@ -3402,7 +3462,8 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
-	// int1 BitOp; unknown op leaves the value unchanged. Unverified, mechanically translated.
+	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
+	// writes it). — verified, unit-tested.
 	[
 		"bitglobal",
 		(sender, action, runtime) => {
@@ -3415,7 +3476,7 @@ export const actionLinksBatch = [
 	],
 	// GlobalBitGlobal (Actions.cpp:3772–3778) — HandleBitMod/SetBits on str0's
 	// value with str1's value as the operand and int1 as the BitOp.
-	// Unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"globalbitglobal",
 		(sender, action, runtime) => {
@@ -6271,7 +6332,7 @@ export const actionLinksBatch = [
 	],
 	// ForceMarkedSpell (Actions.cpp:5678–5685) — unconditional LastMarkedSpell
 	// stamp (no HaveSpell / already-set guard, unlike SetMarkedSpell).
-	// Unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"forcemarkedspell",
 		(sender, action) => {
@@ -6633,10 +6694,21 @@ export const actionLinksBatch = [
 			}
 			const container = runtime.getCurrentContainer?.(actor);
 			if (!container) {
+				// Actions.cpp:5817 — only Interface::SetCurrentContainer (Interface.cpp:3494–3501)
+				// arms this for the first selected PC, so a command from an unselected actor
+				// (or one superseded by a new selection) lands here and must say so.
+				runtime.log?.(
+					"warning",
+					`UseContainer: no container selected for ${sender.getScriptName?.()}`,
+				);
 				sender.releaseCurrentAction();
 				return;
 			}
 			if (action.int2Parameter > 20) {
+				runtime.log?.(
+					"warning",
+					`UseContainer: could not get close enough to container ${container.getScriptName?.()}`,
+				); // Actions.cpp:5822
 				sender.releaseCurrentAction(); // could not get close enough
 				return;
 			}
@@ -6802,15 +6874,18 @@ export const actionLinksBatch = [
 		0,
 	],
 	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16 — reviewed against upstream (body matches).
+	// r1145: cursor feedback goes through the canonical WindowManager instance
+	// (core->GetWindowManager) and core->config.MouseFeedback, not a host seam.
 	[
 		"setcursorstate",
 		(sender, action, runtime) => {
 			const active = action.int0Parameter;
 			runtime.matching.game?.setControlStatus(16 /* CS_HIDEGUI */, active ? BitOp.OR : BitOp.NAND);
+			const wm = getWindowManager();
 			if (active) {
-				runtime.setCursorFeedback?.(0 /* MOUSE_NONE */);
+				wm?.setCursorFeedback(CursorFeedback.MOUSE_NONE);
 			} else {
-				runtime.setCursorFeedback?.(runtime.mouseFeedback ?? 0);
+				wm?.setCursorFeedback(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 			}
 		},
 		0,
@@ -7155,22 +7230,25 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const snd = asActor(sender);
 			if (!snd) {
+				Log(LogLevel.WARNING, "PickPockets", "{} is not an actor", sender.getScriptName());
 				sender.releaseCurrentAction();
 				return;
 			}
 			const tar = runtime.matching.getStoredActorFromObject(sender, action);
 			const scr = asActor(tar);
 			if (!scr) {
+				Log(LogLevel.WARNING, "PickPockets", "{} has no pickpocket target", sender.getScriptName());
 				sender.releaseCurrentAction();
 				return;
 			}
 			const map = sender.getCurrentArea();
 			if (!map) {
+				Log(LogLevel.WARNING, "PickPockets", "{} has no current area", sender.getScriptName());
 				sender.releaseCurrentAction();
 				return;
 			}
-			// for PP one must go REALLY close
-			if (personalDistance(sender, tar) > 10) {
+			// Actions.cpp:4668 uses PersonalDistance(Scriptable*, Scriptable*), counting both circles.
+			if (personalDistanceScriptables(sender, tar) > 10) {
 				moveNearerTo(sender, tar, 10, 0, runtime);
 				return;
 			}
@@ -7178,7 +7256,7 @@ export const actionLinksBatch = [
 			let turnHostile = runtime.hasFeature(GFFlags.STEAL_IS_ATTACK);
 			let reportFailure = runtime.hasFeedback?.(32 /* FT_MISC */) ?? false;
 			let breakInvisibility = true;
-			const ppBehave = gameData?.loadTable("ppbehave");
+			const ppBehave = gameData?.loadTable("ppbehave", true);
 			if (ppBehave) {
 				turnHostile = ppBehave.queryFieldSigned("TURN_HOSTILE", "VALUE") === 1;
 				reportFailure = reportFailure && ppBehave.queryFieldSigned("REPORT_FAILURE", "VALUE") === 1;
@@ -7282,7 +7360,7 @@ export const actionLinksBatch = [
 					return;
 				}
 				const item = new CREItem();
-				createItemCore(
+				const created = createItemCore(
 					item,
 					(runtime.gameData ?? runtime.matching.game?.services?.gameData)?.GoldResRef ??
 						"MISC07" /* core->GoldResRef */,
@@ -7292,6 +7370,12 @@ export const actionLinksBatch = [
 					0,
 					itemCoreSvc(runtime),
 				);
+				// Actions.cpp:4771–4773 reports creation failure before debiting the victim.
+				if (!created) {
+					ppLog(LogLevel.ERROR, "could not create stolen gold", { money });
+					sender.releaseCurrentAction();
+					return;
+				}
 				scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) - money);
 				if (ASI.SUCCESS !== snd.inventory.addSlotItem(item, SLOT_ONLYINVENTORY)) {
 					map.addItemToLocation(snd.Pos, item); // drop it at my feet

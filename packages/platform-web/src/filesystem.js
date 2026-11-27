@@ -198,6 +198,11 @@ export class WebFilesystem {
 		return st?.node.dir ? [...st.node.children.values()].map((c) => c.name) : [];
 	}
 
+	modificationTimeSync(relPosix) {
+		const st = this.#statSync(relPosix);
+		return st && !st.node.dir ? st.node.file.lastModified : null;
+	}
+
 	async open(relPosix) {
 		const actual = await this.resolve(relPosix);
 		if (actual === null) {

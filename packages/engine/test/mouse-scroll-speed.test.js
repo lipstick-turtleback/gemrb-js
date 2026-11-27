@@ -33,7 +33,7 @@ test("View::MouseWheelScroll divides speed-scaled clicks back into scrollbar ste
 	bar.setValueRange(0, 10);
 	bar.setValue(5);
 	const wheel = (pos, y) =>
-		win.dispatchEvent({ type: EventType.MouseWheel, pos, delta: new Point(0, y) });
+		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, y) });
 
 	// Over the bar itself: one click (14 px) is one step; a partial delta still moves one.
 	wheel(new Point(85, 10), 14);

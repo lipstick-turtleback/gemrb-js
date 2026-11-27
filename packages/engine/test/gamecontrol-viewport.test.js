@@ -6,21 +6,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { GameControl } from "../src/core/GUI/GameControl.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
+import { BitOp } from "../src/core/globals.js";
 
 test("FlagsChanged: IgnoreEvents clears mouse/scroll state", () => {
-	let cleared = false;
-	const ctx = {
-		controlFlags: 1,
-		clearMouseState: () => {
-			cleared = true;
-		},
-		scrollKeysDown: 5,
-		scrollKeysActive: 5,
-	};
-	GameControl.prototype.flagsChanged.call(ctx, 0);
-	assert.equal(cleared, true);
-	assert.equal(ctx.scrollKeysDown, 0);
-	assert.equal(ctx.scrollKeysActive, 0);
+	const gc = new GameControl();
+	gc.isSelectionRect = true;
+	gc.vpVector = { x: 3, y: 4 };
+	gc.scrollKeysDown = 5;
+	gc.scrollKeysActive = 5;
+	gc.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+	assert.equal(gc.isSelectionRect, false);
+	assert.equal(gc.vpVector.x, 0);
+	assert.equal(gc.vpVector.y, 0);
+	assert.equal(gc.scrollKeysDown, 0);
+	assert.equal(gc.scrollKeysActive, 0);
 });
 
 test("TooltipText: no area -> view tooltip", () => {

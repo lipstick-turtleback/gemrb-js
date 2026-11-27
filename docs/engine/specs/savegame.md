@@ -39,6 +39,10 @@ files except at load / slot listing.
 6. portraits + preview BMPs via ImageWriter
 ```
 
+`WriteWorldMap` reads the Interface's current world map and map names
+(`Interface.cpp:3847–3884`). A successful `UpdateWorldMap` replaces that
+same map before the next save (`:2624–2652`).
+
 Load restores the GAM clock, rosters, journal and globals, then runs
 `ResolveItemExpiry` on the GAM inventories. `ChangeMap` loads the saved ARE
 and reads its local inventories against the clock at area entry
@@ -68,6 +72,12 @@ bytes. The consumer requests the entries it needs by case-insensitive
 filename. The codec checks the signature, record bounds, the terminating
 NUL, and the inflated size. It rejects duplicate names and directory
 paths so consumers can resolve each cache filename unambiguously.
+`Interface` owns an empty `SaveGameAREExtractor` even before a save is loaded;
+copying its retained areas succeeds without writing entries. Loading a save
+replaces it with an extractor for that archive (`Interface.h:368`,
+`Interface.cpp:2533`, `SaveGameAREExtractor.cpp:16–20`). Cache-file creation
+resolves filename case, so extracting `ar0602.are` and later writing
+`AR0602.are` update the same file (`FileCache.cpp:20–36`, `FileStream.cpp:91–105`).
 `serializeSav` compresses entries in caller-supplied order through the
 injected compression service. Choosing and ordering cache files belongs
 to the save iterator.
@@ -366,6 +376,34 @@ for `AF_DIALOG`. The runtime's action table holds those flags. The host can
 call before a party exists, so that call returns an error. In BG2, the first
 cutscene check includes dialogue (`Interface.h:457`, `Interface.cpp:2452–2463`).
 
+`GetSaveGames` and `GetSaveGame` call `RescanSaveGames` on every access
+(`SaveGameIterator.cpp:262–317`). The iterator clears `save_slots`, creates the
+save root on first access, collects matching slot directories in sorted order,
+and rebuilds each `SaveGame`. `IsSaveGameSlot` requires the preview BMP and,
+outside EE, the first world map plus the optional second world map
+(`SaveGameIterator.cpp:214–260`). Invalid directory names and missing previews
+or second world maps are logged; the port also logs the upstream-silent first
+world-map rejection at debug level (rule 12). `IsQuickSaveSlot` supplies the
+case-insensitive slot-name/age match used by quicksave pruning
+(`SaveGameIterator.cpp:197–209`).
+
+`BuildSaveGame` counts every directory entry whose name begins with `PORTRT`,
+case-insensitively (`SaveGameIterator.cpp:319–340`). Slot folders are parsed by
+`sscanf("%d - %[^\n\\/]")`, not by requiring the nine-digit writer format: the
+number permits surrounding whitespace and a sign, the scanset stops at a
+newline, backslash or slash and ignores the remaining suffix, and the displayed
+name is truncated to the 254 bytes that fit `char savegameName[255]`
+(`SaveGameIterator.h:16`; `SaveGameIterator.cpp:222–239,326–328`).
+
+The listed save date comes from the **preview BMP**, not a portrait or the GAM:
+`PathJoinExt(Path, Prefix, "bmp")` → `FileModificationTime` → fmt
+`"{:%a %Od %b %T %EY}"` (`SaveGameIterator.cpp:113–129`). In fmt's default
+classic locale this is an English abbreviated weekday and month, a zero-padded
+day and time, and a full year padded to at least four digits, for example
+`Wed 01 Jan 12:34:56 2025`. A missing modification time produces `n/a`.
+`VFS.fileModificationTime` converts the host's `Date`, epoch milliseconds or
+`null` into local `tm` fields (`VFS.cpp:231–283`).
+
 The browser's **Save game** button opens the mounted installation's GUISAVE
 window. It shows four rows, including a trailing empty slot. The date combines
 the live chapter title and saved game time. A name confirmation opens with
@@ -373,6 +411,15 @@ the current preview for a new slot or the old preview and portraits for an
 overwrite. The iterator writes the new snapshot and reuses the selected slot's
 number. Delete has a separate confirmation and moves the scrollbar back one
 row after the slot is removed (`GUISAVE.py:31–151,175–305`).
+
+Confirm closes the name dialog, the save list and the focused Options
+window before calling the save writer. Closing Options restores the prior
+pause state and enables gameplay input. Cancel closes the save list and
+returns to the caller. The browser's direct Save button also restores the
+game window's previous input state when the list closes. Its save list
+leaves the simulation clock running, with a suspension only during the
+actual browser storage transaction (`GUISAVE.py:172–197,308–319`,
+`GUICommonWindows.py:130–167`).
 
 The browser captures the world preview at one fifth the canvas dimensions
 when the menu opens, before any save controls are drawn. GemRB captures the
@@ -384,6 +431,10 @@ CHU reads the limit at `0x64`, after the sequence word at `0x42` and the
 unused default string (`CHUImporter.cpp:205–255`). The engine owns changes
 and Return submission (`TextEdit.cpp:52–66,90–124`).
 
+Scaling averages through 8-bit gamma lookup tables initialized with rounded
+values (`Video.cpp:17–23,243–265`). The two conversions can quantize even a
+uniform colour, so BMP round-trip checks compare with the scaled sprite.
+
 The browser mounts an origin-private filesystem overlay over the installation
 and selects the save store by the SHA-256 of `chitin.key`. A picked folder, HTTP
 mount and browser copy using the same KEY share the store on that origin. The
@@ -392,6 +443,15 @@ BG2 or the archived WMP in BG2:EE. After all new files have been written, the
 browser commits their manifest together. A failed write preserves the previous
 manifest and the base installation. The next session indexes the published
 slots before listing or loading them.
+
+Save metadata follows the same persistence boundaries as bytes. Overlay writes
+stamp `Date.now()`, the save manifest carries each file's mtime, and moving a
+slot preserves it. Moving an installation file into the overlay preserves the
+source mtime. Whole-install imports likewise record source mtimes in
+`__tree.json`, so offline slots retain the installation's preview date instead
+of the OPFS copy time. Older manifests without mtimes fall back to the stored
+file's `lastModified`; an explicit missing source mtime stays `null`, so save
+files without metadata list as `n/a`.
 
 Both slot windows refresh the manifest on open. When a selected save is
 overwritten or deleted, the browser commits against that revision and

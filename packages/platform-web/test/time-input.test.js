@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EventType, GEM_KEY, GEM_MOD } from "@grb/engine";
+import { EventType, GEM_KEY, GEM_MOD, gemFunctionX } from "@grb/engine";
 import { createInputService, keyEventFromDom } from "../src/input.js";
 import { createTimeService } from "../src/time.js";
 
@@ -92,6 +92,7 @@ test("DOM keys map to shared GemRB keycodes and modifier bits", () => {
 			keycode: GEM_KEY.DOWN,
 			character: "",
 			mod: GEM_MOD.SHIFT | GEM_MOD.ALT,
+			isScreen: false,
 		},
 	);
 	assert.deepEqual(keyEventFromDom({ type: "keyup", key: "R", ctrlKey: true }), {
@@ -99,8 +100,20 @@ test("DOM keys map to shared GemRB keycodes and modifier bits", () => {
 		keycode: 114,
 		character: "r",
 		mod: GEM_MOD.CTRL,
+		isScreen: false,
 	});
 	assert.equal(keyEventFromDom({ type: "keydown", key: "Enter" }).keycode, GEM_KEY.RETURN);
 	assert.equal(keyEventFromDom({ type: "keydown", key: "Escape" }).keycode, GEM_KEY.ESCAPE);
-	assert.equal(keyEventFromDom({ type: "keydown", key: "PageDown" }), null);
+	// SDLVideo.cpp:57–110 TranslateKeycode — the message-pane PGUP/PGDOWN
+	// hotkeys and the rest of the special-key table.
+	assert.equal(keyEventFromDom({ type: "keydown", key: "PageUp" }).keycode, GEM_KEY.PGUP);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "PageDown" }).keycode, GEM_KEY.PGDOWN);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "Home" }).keycode, GEM_KEY.HOME);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "End" }).keycode, GEM_KEY.END);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "Delete" }).keycode, GEM_KEY.DELETE);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "Backspace" }).keycode, GEM_KEY.BACKSPACE);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "ScrollLock" }).keycode, GEM_KEY.GRAB);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "F1" }).keycode, gemFunctionX(1));
+	assert.equal(keyEventFromDom({ type: "keydown", key: "F12" }).keycode, gemFunctionX(12));
+	assert.equal(keyEventFromDom({ type: "keydown", key: "F13" }), null);
 });

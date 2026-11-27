@@ -1,0 +1,1051 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/ActionsWindow.py — the bottom BG2 action bar (GUIW 3).
+// The single-PC and group rows, spell and equipment sub-rows, and quick slots.
+
+import { SpecialSpell } from "../core/GameData.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { TargetMode } from "../core/GUI/GameControl.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { BitOp } from "../core/globals.js";
+import { getDraggedItem } from "../core/Interface.js";
+import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
+import { CHG, ITEM_LOC } from "../core/Item.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Color } from "../core/RGBAColor.js";
+import { Modal } from "../core/Scriptable/Actor.js";
+import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
+import { SPL_FLAGS } from "../core/Spell.js";
+import {
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+} from "../core/Spellbook.js";
+import { UAW } from "../includes/ie_action.js";
+import { GA, IE } from "../includes/ie_stats.js";
+import {
+	consolidateLoot,
+	dragItem,
+	dropDraggedItem,
+	getInventoryInfo,
+	setActionIcon,
+	setBAM,
+	setItemIcon,
+	setSpellIcon,
+	setSprites,
+	setupQuickItemSlot,
+	setupQuickSpell,
+	setViewTooltip,
+} from "../plugins/GUIScript/GUIScript.js";
+import { createClockButton } from "./Clock.js";
+import { getEquippedAmmunition } from "./InventoryCommon.js";
+
+// ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
+const IS = {
+	FIGHTER: 0,
+	MAGE: 1,
+	THIEF: 2,
+	BARD: 4,
+	CLERIC: 5,
+	DRUID: 6,
+	MONK: 7,
+	PALADIN: 8,
+	RANGER: 9,
+	SORCERER: 10,
+	SHAMAN: 11,
+};
+
+/** The usable memo count SetQSpellBtn reads from GetUsableMemorizedSpells
+ * (Spellbook.py:32–54, ActionsWindow.py:281–293): non-depleted memorized entries. */
+function usableMemoCount(pc, bookType, resRef) {
+	let count = 0;
+	for (const sm of pc.spellbook?.spells[bookType] ?? []) {
+		for (const m of sm.memorizedSpells) {
+			if (m.Flags && m.SpellResRef.toUpperCase() === resRef.toUpperCase()) count++;
+		}
+	}
+	return count;
+}
+
+/** UnshiftBookType (ActionsWindow.py:1669–1670) — lowest set bit position. */
+function unshiftBookType(value) {
+	let v = value;
+	let i = 0;
+	while (v > 1) {
+		v >>= 1;
+		i++;
+	}
+	return i;
+}
+
+/** SetItemText (ActionsWindow.py:1568–1578). oneIsNone === -1 always shows the count. */
+function setItemText(btn, charges, oneIsNone) {
+	if (oneIsNone === -1) btn.setText(String(charges));
+	else if (charges && (charges > 1 || !oneIsNone)) btn.setText(String(charges));
+	else btn.setText("");
+}
+
+/** HasAnyActiveCasterLevel (ActionsWindow.py:497–509). */
+function hasAnyActiveCasterLevel(pc) {
+	let levels =
+		pc.getClassLevel(IS.MAGE) +
+		pc.getClassLevel(IS.SORCERER) +
+		pc.getClassLevel(IS.BARD) +
+		pc.getClassLevel(IS.CLERIC) +
+		pc.getClassLevel(IS.DRUID) +
+		pc.getClassLevel(IS.SHAMAN);
+	levels += Number(pc.getClassLevel(IS.PALADIN) >= 4);
+	levels += Number(pc.getClassLevel(IS.RANGER) >= 4);
+	return levels > 0;
+}
+
+/** CanUseActionButton (ActionsWindow.py:478–495) — BG2 uses class levels. */
+function canUseActionButton(pc, btnType) {
+	let capability = 0;
+	if (btnType === ACT.STEALTH) {
+		capability =
+			pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.MONK) + pc.getClassLevel(IS.RANGER);
+	} else if (btnType === ACT.THIEVING) {
+		capability = pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.BARD);
+	} else if (btnType === ACT.SEARCH) {
+		capability = pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.SHAMAN);
+	}
+	return capability > 0;
+}
+
+let boundActionsWindow = null;
+let boundVars = null;
+
+/** Bind the GUIW action bar (OpenActionsWindowControls, ActionsWindow.py:127–131).
+ * svc: { gs, game, isEE, getFont, gc, pressQuickWeapon, spellCast, useItem,
+ *        vars, playSound(ref) }. */
+export function bindActionsWindow(win, svc) {
+	const { gs, game, isEE, getFont, gc, vars = new Map() } = svc;
+	// ActionsWindow.py:125 — the alias "needs to happen before the first update or
+	// it will be a noop" (Clock.py:50 and GUICommonWindows.py:215 read ACTWIN).
+	viewAddAlias(win, "ACTWIN", 0, true);
+	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i));
+	createClockButton(win.getControl(62), svc); // ActionsWindow.py:124 — only packs with a dial
+	// BG2EE GUIW control 63 opens the consolidated ground pile (ActionsWindow.py:1322–1325).
+	const loot = win.getControl(63);
+	if (loot) {
+		loot.setTooltip("Quick loot");
+		loot.setAction(ControlAction.Click, () => consolidateLoot(gs));
+	}
+	// UpdateActionsWindow sets the disabled overlay border and count font (ActionsWindow.py:419–436).
+	const numberFont = getFont(isEE ? "NUMBER2" : "NUMBER");
+	for (const btn of buttons) {
+		btn.font = numberFont;
+		btn.setText("");
+		btn.setTooltip("");
+		// BG2 disabled overlay (ActionsWindow.py:423–424): filled brown tint, border 1.
+		btn.setBorder(1, new Color(50, 30, 10, 120), false, true);
+	}
+
+	const firstSelected = () => game.selected[0] ?? null;
+	const setTooltip = (btn, tip) => setViewTooltip(gs, btn, tip);
+	const target = (mode, flags) => {
+		gc.setTargetMode(mode);
+		gc.targetTypes = flags;
+		refresh();
+	};
+	const modal = (state, sound) => {
+		const pc = firstSelected();
+		if (!pc) return Log(LogLevel.WARNING, "GUI", "Action bar: no actor for modal state {}", state);
+		pc.setModal(state);
+		if (sound) svc.playSound?.(sound);
+		refresh();
+	};
+	const assignQuickSpell = (which) => {
+		qSpellSlot = which;
+		setActionLevel(UAW.QSPELLS);
+		spellBookType =
+			(1 << IE_SPELL_TYPE_PRIEST) | (1 << IE_SPELL_TYPE_WIZARD) | (1 << IE_SPELL_TYPE_INNATE);
+		refresh();
+	};
+	const qspell = (which) => {
+		const pc = firstSelected();
+		if (pc) svc.spellCast?.(pc, -2, which);
+		refresh();
+	};
+	const qitem = (action) => {
+		const pc = firstSelected();
+		if (pc) svc.useItem?.(pc, -2, action, -1);
+		refresh();
+	};
+	const qweapon = (which) => {
+		const pc = firstSelected();
+		if (pc) svc.pressQuickWeapon?.(pc, which);
+		refresh();
+	};
+	const stop = () => {
+		for (const actor of game.selected) actor.clearActions();
+		refresh();
+	};
+
+	// SetActionIcon resolves `${rowName}Pressed` (GUIScript.cpp:10543–10550).
+	const handlers = {
+		StealthPressed: () => modal(Modal.Stealth, "act_07"),
+		// ActionsWindow.py:1236–1250 applies a distinct target filter to each action.
+		ThievingPressed: () =>
+			target(TargetMode.Pick, GA.NO_DEAD | GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN),
+		CastPressed: () => {
+			setActionLevel(UAW.SPELLS);
+			spellBookType = (1 << IE_SPELL_TYPE_PRIEST) | (1 << IE_SPELL_TYPE_WIZARD);
+			refresh();
+		},
+		QSpell1Pressed: () => qspell(0),
+		QSpell2Pressed: () => qspell(1),
+		QSpell3Pressed: () => qspell(2),
+		QSpell1RightPressed: () => assignQuickSpell(0),
+		QSpell2RightPressed: () => assignQuickSpell(1),
+		QSpell3RightPressed: () => assignQuickSpell(2),
+		TurnPressed: () => modal(Modal.TurnUndead, "act_06"),
+		TalkPressed: () => target(TargetMode.Talk, GA.NO_DEAD | GA.NO_ENEMY | GA.NO_HIDDEN),
+		UseItemPressed: () => {
+			setActionLevel(UAW.EQUIPMENT);
+			refresh();
+		},
+		QItem1Pressed: () => qitem(ACT.QSLOT1),
+		QItem2Pressed: () => qitem(ACT.QSLOT2),
+		QItem3Pressed: () => qitem(ACT.QSLOT3),
+		QItem4Pressed: () => qitem(ACT.QSLOT4),
+		QItem5Pressed: () => qitem(ACT.QSLOT5),
+		QItem1RightPressed: () => selectAbility(0, UAW.QITEMS),
+		QItem2RightPressed: () => selectAbility(1, UAW.QITEMS),
+		QItem3RightPressed: () => selectAbility(2, UAW.QITEMS),
+		QItem4RightPressed: () => selectAbility(3, UAW.QITEMS),
+		QItem5RightPressed: () => selectAbility(4, UAW.QITEMS),
+		InnatePressed: () => {
+			setActionLevel(UAW.INNATES);
+			spellBookType = 1 << IE_SPELL_TYPE_INNATE;
+			refresh();
+		},
+		DefendPressed: () => target(TargetMode.Defend, GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN),
+		AttackPressed: () => target(TargetMode.Attack, GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN),
+		QWeapon1Pressed: () => qweapon(0),
+		QWeapon2Pressed: () => qweapon(1),
+		QWeapon3Pressed: () => qweapon(2),
+		QWeapon4Pressed: () => qweapon(3),
+		QWeapon1RightPressed: () => selectAbility(0, UAW.QWEAPONS),
+		QWeapon2RightPressed: () => selectAbility(1, UAW.QWEAPONS),
+		QWeapon3RightPressed: () => selectAbility(2, UAW.QWEAPONS),
+		QWeapon4RightPressed: () => selectAbility(3, UAW.QWEAPONS),
+		BardSongPressed: () => modal(Modal.BattleSong, "act_01"),
+		StopPressed: stop,
+		SearchPressed: () => modal(Modal.DetectTraps),
+		LeftPressed: () => actionLeftPressed(),
+		RightPressed: () => actionRightPressed(),
+		DancePressed: () => modal(Modal.ShamanDance),
+	};
+
+	/** SetQSpellBtn (ActionsWindow.py:247–299). */
+	function setQSpellBtn(btn, pc, tmp, i) {
+		if (!pc.PCStats) return ButtonState.DISABLED;
+		const poi = pc.PCStats.QuickSpells[tmp].toLowerCase();
+		if (poi === "") return ButtonState.LOCKED; // unset slot, waiting to be used
+		setSpellIcon(gs, btn, poi, 1, 1, i + 1);
+		let bookType = pc.PCStats.QuickSpellBookType[tmp];
+		if (bookType > 0) bookType = unshiftBookType(bookType);
+		const memorizedCount = usableMemoCount(pc, bookType, poi);
+		setItemText(btn, memorizedCount, -1); // always display memo count like the EEs
+		return memorizedCount ? ButtonState.UNPRESSED : ButtonState.LOCKED;
+	}
+
+	/** SetQSlotBtn (ActionsWindow.py:301–322). */
+	function setQSlotBtn(btn, pc, tmp, i) {
+		setBAM(gs, btn, "stonitem", 0, 0);
+		if (!pc.PCStats) return ButtonState.DISABLED;
+		const slot = pc.PCStats.QuickItemSlots[tmp];
+		if (slot !== 0xffff) {
+			const item = pc.inventory.getSlotItem(slot);
+			if (item) {
+				const header = pc.PCStats.QuickItemHeaders[tmp];
+				const usages = item.Usages[header];
+				setItemIcon(
+					gs,
+					btn,
+					item.ItemResRef,
+					header + 6,
+					item.Flags & IE_INV_ITEM.IDENTIFIED ? 2 : 1,
+					i + 1,
+				);
+				setItemText(btn, usages, false);
+			}
+		}
+		return ButtonState.UNPRESSED;
+	}
+
+	/** SetWeaponButton (ActionsWindow.py:1580–1637). fistDrawn is per-refresh. */
+	function setWeaponButton(btn, action, pc, invInfo, fistDrawnIn) {
+		let fistDrawn = fistDrawnIn;
+		const {
+			MagicSlot: magicSlot,
+			FistSlot: fistSlot,
+			WeaponSlot: weaponSlot,
+			UsedSlot: usedSlot,
+		} = invInfo;
+		setBAM(gs, btn, "stonweap", 0, 0);
+		let state = ButtonState.UNPRESSED;
+		const weaponNumber = action - ACT.WEAPON1;
+		let slot;
+		if (magicSlot === null) {
+			slot = pc.PCStats ? pc.PCStats.QuickWeaponSlots[weaponNumber] : weaponSlot + weaponNumber;
+		} else {
+			slot = magicSlot;
+			// upstream resets action to ACT_WEAPON1 here for IWD2 header indexing;
+			// the BG2 path reads QuickWeaponHeaders[weaponNumber] regardless.
+		}
+		if (slot === 0xffff) return { state, fistDrawn };
+		const item = pc.inventory.getSlotItem(slot);
+		if (!item) return { state, fistDrawn };
+		let item2ResRef = "";
+		const launcherSlot = item.LauncherSlot;
+		if (launcherSlot && launcherSlot !== fistSlot) {
+			const item2 = pc.inventory.getSlotItem(launcherSlot);
+			item2ResRef = item2?.ItemResRef ?? "";
+		}
+		if (slot === fistSlot) {
+			if (fistDrawn) fistDrawn = false;
+			else return { state, fistDrawn }; // empty weapon slot, already drawn
+		}
+		setItemIcon(
+			gs,
+			btn,
+			item.ItemResRef,
+			4,
+			item.Flags & IE_INV_ITEM.IDENTIFIED ? 2 : 1,
+			weaponNumber + 2,
+			item2ResRef,
+		);
+		if (pc.PCStats) {
+			setItemText(btn, item.Usages[pc.PCStats.QuickWeaponHeaders[weaponNumber]], true);
+		} else {
+			setItemText(btn, 0, true);
+		}
+		if (usedSlot === slot) {
+			// BG2 leaves border 0 unset (ActionsWindow.py:419–424,1630–1637).
+			state =
+				gc.getTargetMode() === TargetMode.Attack ? ButtonState.SELECTED : ButtonState.FAKEDISABLED;
+		}
+		return { state, fistDrawn };
+	}
+
+	/** SetupActionButton (ActionsWindow.py:324–547) — the BG2 branches. */
+	function setupActionButton(pc, action, btn, i, invInfo, fistDrawnIn) {
+		let fistDrawn = fistDrawnIn;
+		let state = ButtonState.UNPRESSED;
+		const modalState = pc.Modal.State;
+		if (action === ACT.INNATE) {
+			// GUICommon.GetClassRowName (GUICommon.py:342–356): clerics/thieves keep turning
+			const clastext = gs.gameData.loadTable("clastext");
+			const classRow = clastext?.findTableValue("CLASSID", pc.getStat(IE.IE_CLASS)) ?? -1;
+			const extraTurning = classRow >= 0 && clastext.getRowName(classRow) === "CLERIC_THIEF";
+			if (!pc.spellbook?.getSpellInfoSize(1 << IE_SPELL_TYPE_INNATE) && !extraTurning)
+				state = ButtonState.DISABLED;
+		} else if (action === ACT.CAST) {
+			if (
+				!pc.spellbook?.getSpellInfoSize((1 << IE_SPELL_TYPE_INNATE) - 1) ||
+				!hasAnyActiveCasterLevel(pc)
+			) {
+				state = ButtonState.DISABLED;
+			}
+		} else if (action === ACT.WIZARD || action === ACT.CLERIC) {
+			const spellType =
+				action === ACT.WIZARD ? 1 << IE_SPELL_TYPE_WIZARD : 1 << IE_SPELL_TYPE_PRIEST;
+			if (!pc.spellbook?.getSpellInfoSize(spellType)) state = ButtonState.DISABLED;
+		} else if (action === ACT.NONE) {
+			state = ButtonState.FAKEDISABLED;
+		} else if (action === ACT.USE) {
+			if (!invInfo.HasEquippedAbilities) state = ButtonState.DISABLED;
+		} else if (action === ACT.BARDSONG) {
+			if (!pc.getClassLevel(IS.BARD)) state = ButtonState.DISABLED;
+			else if (modalState === Modal.BattleSong) state = ButtonState.SELECTED;
+		} else if (action === ACT.TURN) {
+			if (pc.getStat(IE.IE_TURNUNDEADLEVEL) < 1) state = ButtonState.DISABLED;
+			else if (modalState === Modal.TurnUndead) state = ButtonState.SELECTED;
+		} else if (action === ACT.STEALTH) {
+			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			else if (modalState === Modal.Stealth) state = ButtonState.SELECTED;
+		} else if (action === ACT.SEARCH) {
+			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			else if (modalState === Modal.DetectTraps) state = ButtonState.SELECTED;
+		} else if (action === ACT.THIEVING) {
+			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			// Host feedback for the Pick mode armed by ActionsWindow.py:1245–1250.
+			else if (gc.getTargetMode() === TargetMode.Pick) state = ButtonState.SELECTED;
+		} else if (action === ACT.DANCE) {
+			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;
+		} else if (action === ACT.TAMING) {
+			if (pc.getStat(IE.IE_ANIMALS) <= 0) state = ButtonState.DISABLED;
+		} else if (action >= ACT.WEAPON1 && action <= ACT.WEAPON4) {
+			const res = setWeaponButton(btn, action, pc, invInfo, fistDrawn);
+			state = res.state;
+			fistDrawn = res.fistDrawn;
+		} else if (action >= ACT.QSPELL1 && action <= ACT.QSPELL3) {
+			setBAM(gs, btn, "stonspel", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.QSPELL1, i);
+		} else if (
+			action === ACT.QSLOT1 ||
+			action === ACT.QSLOT2 ||
+			action === ACT.QSLOT3 ||
+			action === ACT.QSLOT4 ||
+			action === ACT.QSLOT5
+		) {
+			const tmp = {
+				[ACT.QSLOT1]: 0,
+				[ACT.QSLOT2]: 1,
+				[ACT.QSLOT3]: 2,
+				[ACT.QSLOT4]: 3,
+				[ACT.QSLOT5]: 4,
+			}[action];
+			state = setQSlotBtn(btn, pc, tmp, i);
+		}
+		return { state, fistDrawn };
+	}
+
+	/** SetupControls (ActionsWindow.py:1259–1321). */
+	function setupControls(pc, summons) {
+		const actionRow = pc.getActionButtonRow(new Array(GUIBT_COUNT));
+		const invInfo = getInventoryInfo(gs, pc);
+		let fistDrawn = true;
+		for (let i = 0; i < GUIBT_COUNT; i++) {
+			const btn = buttons[i];
+			const action = actionRow[i];
+			btn.setFlags(
+				ButtonFlags.NO_IMAGE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+				BitOp.SET,
+			);
+			setActionIcon(gs, btn, action === ACT.NONE ? -1 : action, i + 1, handlers);
+			if (action === ACT.THIEVING)
+				btn.setTooltip(`F${i + 1} · Thieving — pick locks, disarm detected traps, or pick pockets`);
+			const res = setupActionButton(pc, action, btn, i, invInfo, fistDrawn);
+			let state = res.state;
+			fistDrawn = res.fistDrawn;
+
+			// IE_DISABLEDBUTTON effect bits (ActionsWindow.py:1284–1300)
+			const disabledButton = pc.getStat(IE.IE_DISABLEDBUTTON);
+			const disablableAction =
+				action <= ACT.SKILLS || (action >= ACT.QSPELL1 && action <= ACT.QSPELL3);
+			let check = action;
+			if (disabledButton & (1 << 10) && action === ACT.BARDSONG) check = 10;
+			else if (disabledButton & (1 << 14) && action === ACT.SEARCH) check = 14;
+			if (action < 0 || (disablableAction && disabledButton & (1 << check)))
+				state = ButtonState.DISABLED;
+			// mage quick spells disabled while casting is disabled (IE_CASTING bit 2)
+			const disabledCasting = pc.getStat(IE.IE_CASTING);
+			if (action >= ACT.QSPELL1 && action <= ACT.QSPELL3 && pc.PCStats && disabledCasting & 4) {
+				let bookType = pc.PCStats.QuickSpellBookType[action - ACT.QSPELL1];
+				if (bookType > 0) bookType = unshiftBookType(bookType);
+				if (bookType === IE_SPELL_TYPE_WIZARD) state = ButtonState.DISABLED;
+			}
+			btn.setState(state);
+			btn.enableBorder(1, state === ButtonState.DISABLED);
+		}
+		if (summons) {
+			// UAW_BG2SUMMONS (ActionsWindow.py:487–503): group attack, no second
+			// weapon, quick spell slots disabled.
+			setActionIcon(gs, buttons[1], ACT.ATTACK, 2, handlers);
+			setActionIcon(gs, buttons[2], -1, 3, handlers);
+			for (let i = 0; i < 3; i++) {
+				setActionIcon(gs, buttons[3 + i], ACT.QSPELL1 + i, 4 + i, handlers);
+				buttons[3 + i].setState(ButtonState.DISABLED);
+			}
+		}
+	}
+
+	/** GroupControls (ActionsWindow.py:72–125) — talk/attack/stop + formations. */
+	function groupControls() {
+		setActionIcon(gs, buttons[0], ACT.TALK, 1, handlers); // BG2 leads with Talk (BG1: Defend)
+		buttons[0].setState(ButtonState.UNPRESSED);
+		setActionIcon(gs, buttons[1], ACT.ATTACK, 2, handlers);
+		buttons[1].setState(ButtonState.UNPRESSED);
+		setActionIcon(gs, buttons[2], ACT.STOP, 3, handlers);
+		buttons[2].setState(ButtonState.UNPRESSED);
+		for (let i = 3; i < 7; i++) setActionIcon(gs, buttons[i], -1, i + 1, handlers);
+		const formation = game.whichFormation;
+		for (let i = 0; i < 5; i++) {
+			const btn = buttons[7 + i];
+			const idx = game.formations[i];
+			btn.setFlags(ButtonFlags.RADIOBUTTON, BitOp.SET); // IE_GUI_BUTTON_NORMAL is 0
+			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
+			setBAM(gs, btn, `FORM${idx.toString(16)}`, 0, 0); // ActionsWindow.py:105 uses %x.
+			btn.value = i;
+			btn.setAction(ControlAction.Click, () => {
+				game.whichFormation = btn.value; // GameSetFormation (GUIScript.cpp:4973–4975)
+				refresh();
+			});
+			btn.setAction(ControlAction.RightClick, () => {
+				vars.set("FormationPreset", i);
+				refresh();
+			});
+			setTooltip(btn, 4935);
+			btn.setState(i === formation ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+		}
+	}
+
+	/** SetupFormation / SelectFormationPreset (ActionsWindow.py:50–69). */
+	function setupFormation(preset) {
+		for (const [i, btn] of buttons.entries()) {
+			btn.setFlags(0, BitOp.SET);
+			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
+			setBAM(gs, btn, `FORM${i.toString(16)}`, 0, 0);
+			btn.setState(ButtonState.UNPRESSED);
+			btn.setTooltip(`Formation ${i + 1}`);
+			btn.setAction(ControlAction.Click, () => {
+				game.formations[preset] = i;
+				game.whichFormation = preset;
+				vars.delete("FormationPreset");
+				refresh();
+			});
+		}
+	}
+
+	/** EmptyControls (ActionsWindow.py:28–41). */
+	function emptyControls() {
+		for (const btn of buttons) btn.setVisible(false);
+	}
+
+	// --- action-bar sub-rows (UAW_SPELLS / UAW_INNATES) -------------------------
+	// SetActionLevel (ActionsWindow.py:1665–1668). GameControl and ResetActionBar
+	// share ActionLevel through the dictionary. The row's other values stay local.
+	let topIndex = 0;
+	let spellBookType = 0;
+	let qSpellSlot = null; // quick-spell slot being assigned (UAW_QSPELLS), else null
+	let abilitySlot = 0xffff; // inventory slot for ability selection (UAW_QWEAPONS/QITEMS)
+	let abilityOnly = UAW.QWEAPONS;
+	function setActionLevel(level) {
+		vars.set("ActionLevel", level);
+		if (level !== UAW.STANDARD) return;
+		topIndex = 0;
+		qSpellSlot = null;
+		abilitySlot = 0xffff;
+	}
+
+	/** GetSpelldataIndex (GUIScript.cpp:8435–8448): the spell's index in the
+	 * type-filtered spellinfo list, which getSpellInfo(type, index) reads back. */
+	function spellDataIndex(book, type, level, resref) {
+		book.getSpellInfoSize(type); // ensure spellinfo is generated
+		let idx = 0;
+		for (const seh of book.spellinfo) {
+			if (!((1 << seh.type) & type)) continue;
+			if (seh.level === level && seh.spellName === resref) return idx;
+			idx++;
+		}
+		return -1;
+	}
+
+	/** GetUsableMemorizedSpells (Spellbook.py:32–73): non-depleted memorized spells,
+	 * deduplicated with a memo count, each carrying its spellinfo index. */
+	function getUsableMemorizedSpells(pc, bookType) {
+		const book = pc.spellbook;
+		if (!book) return [];
+		const counts = new Map();
+		for (let level = 0; level < 20; level++) {
+			for (const ms of book.spells[bookType]?.[level]?.memorizedSpells ?? []) {
+				if (!ms.Flags) continue; // depleted
+				const ref = ms.SpellResRef.toLowerCase();
+				counts.set(ref, (counts.get(ref) ?? 0) + 1);
+			}
+		}
+		const out = [];
+		const seen = new Set();
+		for (let level = 0; level < 20; level++) {
+			for (const ms of book.spells[bookType]?.[level]?.memorizedSpells ?? []) {
+				if (!ms.Flags) continue;
+				const ref = ms.SpellResRef.toLowerCase();
+				if (seen.has(ref)) continue;
+				seen.add(ref);
+				const spell = gs.gameData.getSpell(ref, true);
+				if (!spell) continue;
+				const index = spellDataIndex(book, 1 << bookType, level, ms.SpellResRef);
+				if (index < 0) continue;
+				out.push({
+					resref: ref,
+					name: spell.SpellName,
+					memoCount: counts.get(ref),
+					type: 1 << bookType,
+					index,
+					spellType: spell.SpellType,
+					spellLevel: level,
+					bookType,
+					nonHostile: 0,
+					spellSchool: spell.PrimaryType,
+					flags: spell.Flags,
+				});
+			}
+		}
+		return out;
+	}
+
+	/** SortUsableSpells (Spellbook.py:76–95) via spldisp.2da. BG2's USE_ROW resolves
+	 * to DEFAULT (keys 0), so the list stays in memorization order. */
+	function sortUsableSpells(spells) {
+		const tab = gs.gameData.loadTable("spldisp");
+		if (!tab) return spells;
+		const layout = tab.getRowName(tab.queryFieldUnsigned("USE_ROW", "ROWS"));
+		const descending = tab.queryFieldUnsigned("DESCENDING", "ROWS");
+		const keys = ["KEY1", "KEY2", "KEY3"]
+			.map((k) => tab.queryField(layout, k))
+			.filter((k) => k && k !== "0" && k !== "*");
+		if (!keys.length) return spells;
+		const field = (sp, k) =>
+			({
+				SpellType: sp.spellType,
+				SpellLevel: sp.spellLevel,
+				BookType: sp.bookType,
+				NonHostile: sp.nonHostile,
+				SpellSchool: sp.spellSchool,
+			})[k] ?? 0;
+		return [...spells].sort((a, b) => {
+			for (const k of keys) {
+				const d = field(a, k) - field(b, k);
+				if (d) return descending ? -d : d;
+			}
+			return 0;
+		});
+	}
+
+	/** ActionQWeapon/QItemRightPressed: open ability selection for a quick slot's item. */
+	const selectAbility = (which, only) => {
+		const pc = firstSelected();
+		if (!pc?.PCStats) return;
+		const slot =
+			only === UAW.QITEMS ? pc.PCStats.QuickItemSlots[which] : pc.PCStats.QuickWeaponSlots[which];
+		if (slot === 0xffff || slot == null) return;
+		abilitySlot = slot;
+		abilityOnly = only;
+		setActionLevel(only);
+		refresh();
+	};
+
+	/** SelectItemAbility (ActionsWindow.py:148–155): bind the chosen ability header. */
+	function selectItemAbility(pc, slot, ability) {
+		setupQuickItemSlot(gs, pc, 0, slot, ability, 1);
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** SetupItemAbilities (ActionsWindow.py:201–290) — the item ability-header core.
+	 * Ranged ammo choices precede headers. A single choice returns to standard. */
+	function setupItemAbilities(pc, slot, only) {
+		const slotItem = pc.inventory.getSlotItem(slot);
+		const item = slotItem && gs.gameData.getItem(slotItem.ItemResRef, true);
+		if (!item) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"Action bar: {} has no item ability in slot {}",
+				pc.getName(),
+				slot,
+			);
+			return false;
+		}
+		const headers = item.extHeaders ?? [];
+		const itemtype = gs.gameData.loadTable("itemtype");
+		// EE's itemtype.2da uses numeric row names, so fall back to the stable IE type IDs.
+		const rowIdx = (n, id) => {
+			const i = itemtype?.getRowIndex(n);
+			return i != null && i >= 0 ? i : id;
+		};
+		// ranged weapons list their quiver ammo first (SetupItemAbilities:212–258)
+		let ammotype = 0;
+		if (item.ItemType === rowIdx("BOW", 15)) ammotype = rowIdx("ARROW", 5);
+		else if (item.ItemType === rowIdx("XBOW", 27)) ammotype = rowIdx("BOLT", 31);
+		else if (item.ItemType === rowIdx("SLING", 18)) ammotype = rowIdx("BULLET", 14);
+		let ammoSlotCount = 0;
+		let currentButton = null;
+		if (ammotype && only === UAW.QWEAPONS) {
+			const st = gs.getGame().slotTable;
+			const currentAmmo = getEquippedAmmunition({ gs }, pc);
+			for (let row = 0; row < st.slots.length && ammoSlotCount < GUIBT_COUNT; row++) {
+				const qslot = st.querySlot(row);
+				if (st.querySlotType(qslot) !== SLOT.QUIVER) continue;
+				const ammoItem = pc.inventory.getSlotItem(qslot);
+				if (!ammoItem) continue;
+				const ammoData = gs.gameData.getItem(ammoItem.ItemResRef, true);
+				if (!ammoData || ammoData.ItemType !== ammotype) continue;
+				const btn = buttons[ammoSlotCount];
+				btn.setFlags(
+					ButtonFlags.RADIOBUTTON | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+					BitOp.SET,
+				);
+				setSprites(gs, btn, "guibtbut", 0, 0, 1, 3, 5);
+				setItemIcon(gs, btn, ammoItem.ItemResRef);
+				btn.setText(String(ammoItem.Usages[0]));
+				btn.setAction(ControlAction.Click, () => selectQuiverSlot(pc, qslot));
+				btn.setAction(ControlAction.RightClick, () => selectQuiverSlot(pc, qslot));
+				btn.setState(ButtonState.UNPRESSED);
+				btn.enableBorder(1, false);
+				const tip = ammoData.extHeaders?.[0]?.Tooltip;
+				if (tip != null && tip >= 0) btn.setTooltip(svc.getString?.(tip) ?? "");
+				if (currentAmmo === st.findSlot(qslot)) currentButton = btn;
+				ammoSlotCount++;
+			}
+			if (currentButton) currentButton.setState(ButtonState.SELECTED);
+		}
+		if (ammoSlotCount === 1) ammoSlotCount = 0; // skip when there is only one choice
+		// ability headers, filtered by location (SetupItemAbilities:260–290)
+		const wantLoc = only === UAW.QITEMS ? ITEM_LOC.EQUIPMENT : ITEM_LOC.WEAPON;
+		const abilIdx = [];
+		for (let i = 0; i < headers.length; i++) {
+			if (headers[i].Location === wantLoc) abilIdx.push(i);
+		}
+		const weaps = headers.filter((h) => h.Location === ITEM_LOC.WEAPON).length;
+		const abils = headers.filter((h) => h.Location === ITEM_LOC.EQUIPMENT).length;
+		let rmax = abilIdx.length;
+		if (only === UAW.QWEAPONS && weaps === 1 && ammoSlotCount <= 1) rmax = 0;
+		if (only === UAW.QITEMS && abils === 1) rmax = 0;
+		if (only === UAW.QWEAPONS && ammoSlotCount > 1) rmax = 0; // launchers handled by ammo
+		if (ammoSlotCount === 0 && rmax === 0) return false;
+		for (let i = 0; i < GUIBT_COUNT - ammoSlotCount; i++) {
+			const btn = buttons[i + ammoSlotCount];
+			if (i >= rmax) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setText("");
+				btn.setTooltip("");
+				btn.setPicture(null);
+				btn.enableBorder(1, false);
+				continue;
+			}
+			const hdr = abilIdx[i];
+			btn.setFlags(ButtonFlags.RADIOBUTTON, BitOp.SET);
+			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 5);
+			setItemIcon(gs, btn, slotItem.ItemResRef, hdr + 6);
+			btn.setText("");
+			btn.setAction(ControlAction.Click, () => selectItemAbility(pc, slot, hdr));
+			btn.setAction(ControlAction.RightClick, () => selectItemAbility(pc, slot, hdr));
+			btn.setState(ButtonState.UNPRESSED);
+			btn.enableBorder(1, false);
+			const tip = headers[hdr].Tooltip;
+			if (tip != null && tip >= 0) btn.setTooltip(`F${hdr} - ${svc.getString?.(tip) ?? ""}`);
+		}
+	}
+
+	/** SelectQuiverSlot (ActionsWindow.py:158–168): equip the chosen ammo via drag/drop. */
+	function selectQuiverSlot(pc, qslot) {
+		if (!getDraggedItem(gs.gameData)) {
+			dragItem(gs, pc, qslot);
+			dropDraggedItem(gs, pc, qslot);
+		}
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** SpellPressed (ActionsWindow.py:1129–1163) — the JS port binds each button's
+	 * own (type, index) closure instead of the shared Spell/Type script vars. */
+	function spellPressed(pc, type, index) {
+		let target = null;
+		if (qSpellSlot !== null) {
+			// assigning a quick spell (SetupQuickSpell); self/none targets don't cast
+			target = setupQuickSpell(gs, pc, qSpellSlot, index, type);
+			qSpellSlot = null;
+		}
+		if (target === 5 || target === 7) {
+			gc.setTargetMode(TargetMode.None);
+			svc.spellCast?.(pc, -1, 0);
+		} else {
+			gc.setTargetMode(TargetMode.Cast);
+			svc.spellCast?.(pc, type, index);
+			svc.spellCast?.(pc, -1, 0); // reinit the spell list (SpellCast(pc,-1,0))
+		}
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** ActionLeftPressed / ActionRightPressed (ActionsWindow.py:684–712): scroll by 10. */
+	function actionLeftPressed() {
+		topIndex = topIndex > 10 ? topIndex - 10 : 0;
+		refresh();
+	}
+	function actionRightPressed() {
+		topIndex += 10;
+		refresh();
+	}
+
+	/** SetupSpellIcons (Spellbook.py:192–360) — the BG2 core path.
+	 * IWD2 modal feats, cleric/thief extra turning and wild surges are pending. */
+	function setupSpellIcons(pc, bookType, start) {
+		// SetupSpellIcons:222–227 aggregates usable spells across the book-type mask.
+		const allSpells = [];
+		for (let t = 0; t < 16; t++) {
+			if (bookType & (1 << t)) allSpells.push(...getUsableMemorizedSpells(pc, t));
+		}
+		const spells = sortUsableSpells(allSpells);
+		if (!spells.length) {
+			// bail back to the standard row (SetupSpellIcons:228–233)
+			Log(
+				LogLevel.DEBUG,
+				"GUI",
+				"Action bar: {} has no usable spells for book mask {}",
+				pc.getName(),
+				bookType,
+			);
+			return false;
+		}
+		const more = spells.length > 12 || start > 0;
+		const buttonCount = GUIBT_COUNT - (more ? 2 : 0);
+		if (more) {
+			const btn = buttons[0];
+			btn.setText("");
+			if (start) {
+				setActionIcon(gs, btn, ACT.LEFT, 1, handlers);
+				btn.setState(ButtonState.UNPRESSED);
+			} else {
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setState(ButtonState.DISABLED);
+			}
+		}
+		// IE_CASTING order: item, cleric, mage, innate, class, song (Spellbook.py:262–266)
+		const disabledCasting = pc.getStat(IE.IE_CASTING);
+		const spellSections = [1, 4, 2, 1, 8, 1];
+		for (let i = 0; i < buttonCount; i++) {
+			const btn = buttons[i + (more ? 1 : 0)];
+			btn.setAction(ControlAction.RightClick, null);
+			const spellIdx = i + start;
+			if (spellIdx >= spells.length) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setText("");
+				btn.setTooltip("");
+				btn.setPicture(null);
+				btn.enableBorder(1, false);
+				continue;
+			}
+			const spell = spells[spellIdx];
+			const section = spell.spellType > 4 ? 1 : spellSections[spell.spellType];
+			// Spellbook.py:261–266,312–330 uses the SPL header type (not the book
+			// index), blocks Identify here, and leaves only HLAs under the EE class bit.
+			const identify =
+				gs.gameData.checkSpecialSpell(spell.resref.toUpperCase(), pc) & SpecialSpell.Identify;
+			const disabled =
+				identify ||
+				(disabledCasting === 16 ? !(spell.flags & SPL_FLAGS.HLA) : disabledCasting & section);
+			if (disabled) {
+				btn.setState(ButtonState.DISABLED);
+			} else {
+				btn.setState(ButtonState.UNPRESSED);
+				btn.setAction(ControlAction.Click, () => spellPressed(pc, spell.type, spell.index));
+			}
+			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
+			setSpellIcon(gs, btn, spell.resref, 1);
+			btn.setFlags(
+				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+				BitOp.SET,
+			);
+			setTooltip(btn, spell.name);
+			btn.setText(spell.memoCount > 0 ? String(spell.memoCount) : "");
+		}
+		if (more) {
+			const btn = buttons[buttonCount + 1];
+			setActionIcon(gs, btn, ACT.RIGHT, GUIBT_COUNT, handlers);
+			btn.setText("");
+			if (spells.length - start > 10) {
+				btn.setState(ButtonState.UNPRESSED);
+			} else {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+			}
+		}
+	}
+
+	/** EquipmentPressed (ActionsWindow.py:1190–1200): use the equipped ability by
+	 * its equipment index (UseItem slot -1). */
+	function equipmentPressed(pc, index) {
+		gc.setTargetMode(TargetMode.Cast);
+		svc.useItem?.(pc, -1, index, -1);
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** Window_SetupEquipmentIcons (GUIScript.cpp:10625–10710): equipped items with
+	 * usable ability headers, as item icons with charge counts. */
+	function setupEquipmentIcons(pc, start) {
+		const items = [];
+		const pageSize = GUIBT_COUNT - 2;
+		const overflow = pc.inventory.getEquipmentInfo(
+			items,
+			start,
+			start ? pageSize + 1 : GUIBT_COUNT,
+		);
+		// Reserve both arrow positions on paged rows, as in SetupSpellIcons
+		// (Spellbook.py:246–260,346–359). GUIScript.cpp:10667,10713 can address
+		// a thirteenth control on full or trailing pages of a twelve-button bar.
+		const paged = start > 0 || overflow;
+		const more = paged && (overflow || items.length > pageSize);
+		if (paged) {
+			if (start) setActionIcon(gs, buttons[0], ACT.LEFT, 1, handlers);
+			else buttons[0].setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+			buttons[0].setState(start ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		}
+		let foundAny = false;
+		const loopCount = paged ? pageSize : GUIBT_COUNT;
+		for (let i = 0; i < loopCount; i++) {
+			const btn = buttons[i + (paged ? 1 : 0)];
+			const item = items[i];
+			let picture = null;
+			if (item?.UseIcon) {
+				// cycle 1, falling back to cycle 0 (GUIScript.cpp:10665–10670)
+				picture =
+					gs.gameData.getBAMSprite(item.UseIcon, 1, 0, true) ??
+					gs.gameData.getBAMSprite(item.UseIcon, 0, 0, true);
+			}
+			if (!picture) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setTooltip("");
+				btn.setPicture(null);
+				btn.enableBorder(1, false);
+			} else {
+				foundAny = true;
+				btn.setAction(ControlAction.Click, () => equipmentPressed(pc, start + i));
+				setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
+				btn.setPicture(picture);
+				btn.setState(ButtonState.UNPRESSED);
+				btn.setFlags(
+					ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+					BitOp.SET,
+				);
+				setTooltip(btn, item.Tooltip);
+				if (item.Charges && item.Charges !== 0xffff) setItemText(btn, item.Charges, false);
+				else if (!item.Charges && item.ChargeDepletion === CHG.NONE)
+					btn.setState(ButtonState.DISABLED);
+				btn.enableBorder(1, btn.state === ButtonState.DISABLED);
+			}
+		}
+		if (paged) {
+			const btn = buttons[GUIBT_COUNT - 1];
+			if (more) setActionIcon(gs, btn, ACT.RIGHT, GUIBT_COUNT, handlers);
+			else btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+			btn.setState(more ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		}
+		// core->ResetActionBar (GUIScript.cpp:10723): an empty row goes back to standard.
+		if (!foundAny)
+			Log(
+				LogLevel.DEBUG,
+				"GUI",
+				"Action bar: {} has no equipment icons at index {}",
+				pc.getName(),
+				start,
+			);
+		return foundAny;
+	}
+
+	let lastSnapshot = [];
+	let lastSelection = []; /** UpdateActionsWindow (ActionsWindow.py:384–547). */
+	function refresh() {
+		const selected = game.selected.length;
+		const pc = selected === 1 ? firstSelected() : null;
+		// GUICommonWindows.py:343–353 resets the row on selection changes, including
+		// a single-PC to single-PC switch. An external ResetActionBar clears it too.
+		if (
+			selected !== lastSelection.length ||
+			game.selected.some((actor, i) => actor !== lastSelection[i])
+		) {
+			setActionLevel(UAW.STANDARD);
+			vars.delete("FormationPreset");
+			lastSelection = [...game.selected];
+		}
+		if (!vars.get("ActionLevel")) setActionLevel(UAW.STANDARD);
+		const actionLevel = vars.get("ActionLevel");
+		// UpdateActionsWindow resets each button before redrawing (ActionsWindow.py:425–431)
+		// so that artwork, borders and press handlers belong to the current row.
+		for (const btn of buttons) {
+			btn.setText("");
+			btn.setTooltip("");
+			btn.setPicture(null);
+			btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+			btn.enableBorder(1, false);
+			btn.setAction(ControlAction.Click, null);
+			btn.setAction(ControlAction.RightClick, null);
+		}
+		if (selected === 0) {
+			setActionLevel(UAW.STANDARD);
+			emptyControls();
+		} else if (selected > 1) {
+			setActionLevel(UAW.STANDARD);
+			for (const btn of buttons) btn.setVisible(true);
+			const preset = vars.get("FormationPreset");
+			if (preset === undefined) groupControls();
+			else setupFormation(preset);
+		} else {
+			for (const btn of buttons) btn.setVisible(true);
+			let row;
+			if (
+				actionLevel === UAW.SPELLS ||
+				actionLevel === UAW.INNATES ||
+				actionLevel === UAW.QSPELLS
+			) {
+				row = setupSpellIcons(pc, spellBookType, topIndex);
+			} else if (actionLevel === UAW.QWEAPONS || actionLevel === UAW.QITEMS) {
+				row = setupItemAbilities(pc, abilitySlot, abilityOnly);
+			} else if (actionLevel === UAW.EQUIPMENT) {
+				row = setupEquipmentIcons(pc, topIndex);
+			} else {
+				// BG2 summons use the group-style row (ActionsWindow.py:447–455)
+				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;
+				setupControls(pc, summons);
+			}
+			if (row === false) {
+				setActionLevel(UAW.STANDARD);
+				return refresh();
+			}
+		}
+		const snapshot = buttons.flatMap((b) => [
+			b.flags,
+			b.state,
+			b.text,
+			b.tooltip,
+			b.getStateImage(),
+			b.picture,
+			b.borders[1].enabled,
+			b.supportsAction(ControlAction.Click),
+			b.supportsAction(ControlAction.RightClick),
+			b.pictureList.length,
+			...b.pictureList,
+		]);
+		const changed =
+			snapshot.length !== lastSnapshot.length ||
+			snapshot.some((value, i) => value !== lastSnapshot[i]);
+		lastSnapshot = snapshot;
+		return changed;
+	}
+
+	refresh();
+	const api = {
+		refresh,
+		// SetActionIcon registers the row's function key (GUIScript.cpp:10563–10564).
+		pressButton(index) {
+			const button = buttons[index];
+			return button?.isVisible() && button.performAction(ControlAction.Click);
+		},
+	};
+	// ActionsWindow.py binds SetActionLevel/UpdateActionsWindow as module globals;
+	// the registry keeps that module-level surface for GUICommonWindows.
+	boundActionsWindow = api;
+	boundVars = vars;
+	return api;
+}
+
+/** SetActionLevel (ActionsWindow.py:1665–1668) — module-level form: park the
+ * level in the GUI dictionary for the bound bar's next refresh. */
+export function setActionLevel(level) {
+	if (!boundVars) {
+		Log(LogLevel.WARNING, "ActionsWindow", "setActionLevel({}) with no bound action bar", level);
+		return false;
+	}
+	boundVars.set("ActionLevel", level);
+	if (level === UAW.STANDARD) boundVars.set("SettingButtons", 0);
+	return true;
+}
+
+/** UpdateActionsWindow (ActionsWindow.py:384) — redraw the bound action bar. */
+export function updateActionsWindow() {
+	if (!boundActionsWindow) {
+		Log(LogLevel.WARNING, "ActionsWindow", "updateActionsWindow with no bound action bar");
+		return false;
+	}
+	return boundActionsWindow.refresh();
+}

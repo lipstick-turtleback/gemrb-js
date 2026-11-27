@@ -1,6 +1,6 @@
 /**
- * Platform-injected contracts shared by every GemRB.js host (Node, browser,
- * Electron). The engine core must never import `node:*` or use DOM globals;
+ * Platform-injected contracts shared by every GemRB.js host (Node, web,
+ * native). The engine core must never import `node:*` or use host globals;
  * it talks to the world exclusively through these interfaces.
  *
  * @module resources/contracts
@@ -27,6 +27,8 @@
  * @property {(path: string) => boolean} existsSync file or directory exists
  * @property {(path: string) => boolean} isDirectorySync
  * @property {(path: string) => string[]} listSync direct children (not recursive)
+ * @property {(path: string) => Date|number|null} [modificationTimeSync] local modification time as a
+ *   Date or epoch milliseconds; null when missing or unavailable (VFS.cpp:231–283)
  * @property {(path: string) => boolean} [makeDirectorySync] mkdir; true when created or already
  *   present (VFS.cpp:439–456). Hosts without it are read-only, as is the original data folder.
  * @property {(path: string, bytes: Uint8Array) => boolean} [writeFileSync] create or truncate a
@@ -72,7 +74,7 @@
 /**
  * @typedef {Object} VideoService
  * The raster seam (GemRB `Video` plugin). World raster only; text/windows may use
- * a DOM/UiService overlay (pixels-vs-DOM law). See docs/engine/platform-interface.md.
+ * a host UI overlay (the interim rendering-layer split). See docs/engine/platform-interface.md.
  * @property {(w: number, h: number) => Surface} createCanvas
  * @property {(src: Surface, dx: number, dy: number, opts?: object) => void} blit
  * @property {(src: Surface, dx: number, dy: number, dw: number, dh: number, opts?: object) => void} blitScaled

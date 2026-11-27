@@ -154,13 +154,8 @@ export function setBits(flag, value, mode) {
 
 const WS = /^[ \t\n\r\f\v]*/;
 
-/**
- * Parse one C strtol/strtoul token (base 0 detects hex and octal, base 10
- * parses decimal; leading whitespace; optional sign; stops at the first invalid
- * digit). Returns { val, end } — end is the endptr analog (0 = nothing
- * consumed, the valid_*number failure case).
- */
-function strToNum(str, signed, bits, base = 0) {
+/** Extract the signed digit prefix consumed by C strtol/strtoul. */
+function readIntegerPrefix(str, base) {
 	const s = String(str);
 	const ws = WS.exec(s)[0].length;
 	const rest = s.slice(ws);
@@ -179,8 +174,19 @@ function strToNum(str, signed, bits, base = 0) {
 		digits = /^[0-9]+/.exec(body)[0];
 		radix = 10;
 	} else {
-		return { val: 0, end: 0 };
+		return null;
 	}
+	return { digits, radix, sign, end: ws + (rest.length - body.length) + digits.length };
+}
+
+/**
+ * Parse one C strtol/strtoul token (base 0 detects hex and octal, base 10
+ * parses decimal). End is the endptr analog (0 = nothing consumed).
+ */
+function strToNum(str, signed, bits, base = 0) {
+	const prefix = readIntegerPrefix(str, base);
+	if (!prefix) return { val: 0, end: 0 };
+	const { digits, radix, sign, end } = prefix;
 	let val = sign * parseInt(digits, radix);
 	// clamp to the C++ type's limits (globals.h:166–172 / 196–199)
 	if (signed) {
@@ -193,7 +199,22 @@ function strToNum(str, signed, bits, base = 0) {
 		const max = 2 ** bits - 1;
 		val = val < 0 ? max : Math.min(max, val);
 	}
-	return { val, end: ws + (rest.length - body.length) + digits.length };
+	return { val, end };
+}
+
+/** Unclamped-to-destination unsigned long conversion for GemMarkup.cpp:229.
+ * Preserve the low bits through the 64-bit return value used by the port. */
+export function strtoul(str) {
+	const prefix = readIntegerPrefix(str, 0);
+	if (!prefix) return 0n;
+	const { digits, radix, sign } = prefix;
+	const max = (1n << 64n) - 1n;
+	const significant = digits.replace(/^(?:0[xX])?0*/, "");
+	if (significant.length > max.toString(radix).length) return max;
+	const radixPrefix = radix === 16 ? "0x" : radix === 8 ? "0o" : "";
+	const magnitude = BigInt(radixPrefix + (significant || "0"));
+	if (magnitude > max) return max;
+	return BigInt.asUintN(64, BigInt(sign) * magnitude);
 }
 
 /** strtosigned<T> (globals.h:158–175) — default int32. */

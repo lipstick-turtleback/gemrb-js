@@ -182,6 +182,17 @@ and live use over new transcription.
 6. **Render fidelity** (carried over): faithful frame timing, PRO orientation
    cycles, area-animation flags, VVC layers, fog borders, wall occlusion (see
    `rendering-order.md`).
+7. **Make target modes visible**: `GameControl` is View-derived here, so the
+   `Interface.cpp:878–882` attach happens (`gui-window.js` adds it as a gameWin
+   subview) and pointer hover, press and drag already reach the WindowManager
+   chain (window-level mousemove tap + the preview overlays' captured press/move
+   dispatch; `DrawCursor` draws the mode cursor, `specs/thieving.md`). The World
+   Map travel pane (`GUIWMAP:0`) now rides the engine chain: the map page's
+   control 1 opens it (`GUIMA.py:65, 174–182`) and travel runs
+   `GUIMACommon.MoveToNewArea` through the boot `createMovement` port of
+   `GemRB.CreateMovement` (`GUIScript.cpp:2773–2789` — the binding, not
+   `Map.cpp`; the Thieving button already rides `setupControls`' action row —
+   `ActionsWindow.py:1245–1252, 1259–1321`).
 
 ## Archive
 

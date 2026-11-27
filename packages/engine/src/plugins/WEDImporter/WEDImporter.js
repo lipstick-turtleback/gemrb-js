@@ -12,8 +12,10 @@
 
 import { ANI_DEFAULT_FRAMERATE } from "../../core/Animation.js";
 import { BinaryFormatError } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { WallPolygon } from "../../core/Polygon.js";
-import { Point } from "../../core/Region.js";
+import { Point, Region } from "../../core/Region.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -358,21 +360,88 @@ export function readWallGroups(wed) {
  * @returns {WallPolygon[]}
  */
 /** Build one WallPolygon from a readPolygon record (null for degenerate slots). */
-export function wallPolygonFromRecord(p) {
+export function wallPolygonFromRecord(p, pstStateFlags = false) {
 	if (!p || p.points.length < 3) return null; // null slot / degenerate hover polygon
 	let wp;
 	try {
-		// bounds computed from the vertices (the WED rect is a hover-inclusive
-		// envelope, not the polygon bbox)
-		wp = new WallPolygon(p.points.map((pt) => new Point(pt.x, pt.y)));
-	} catch {
-		return null; // zero-area bounds are not occluders
+		// ReadWallPolygons passes the authored WED bounds to WallPolygon
+		// (WEDImporter.cpp:334–340), including for hover baselines.
+		wp = new WallPolygon(
+			p.points.map((pt) => new Point(pt.x, pt.y)),
+			new Region(p.rect.x, p.rect.y, p.rect.w, p.rect.h),
+		);
+	} catch (err) {
+		// Port addition (rule 12): upstream ignores invalid, zero-area polygons.
+		Log(LogLevel.DEBUG, "WEDImporter", "Skipping invalid wall polygon: {}", err?.message ?? err);
+		return null;
 	}
-	wp.wallFlag = p.flags;
+	// ReadWallPolygons strips the on-disk HOVER marker, promotes its explicit
+	// baseline, and forces COVERANIMS in PST (WEDImporter.cpp:314–346).
+	wp.wallFlag = p.flags & ~(WALL_FLAGS.BASELINE | WALL_FLAGS.HOVER);
 	if (p.base0 && p.base1) {
 		wp.setBaseline(new Point(p.base0.x, p.base0.y), new Point(p.base1.x, p.base1.y));
+		wp.wallFlag |= WALL_FLAGS.BASELINE;
 	}
+	if (pstStateFlags) wp.wallFlag |= WALL_FLAGS.COVERANIMS;
 	return wp;
+}
+
+/** ReadWallPolygons / MakeGroupFromTableEntries (WEDImporter.cpp:192–217,255–275,352–359).
+ * Door groups and spatial buckets must refer to the same polygon objects. */
+export function buildPolygonTable(wed, pstStateFlags = false) {
+	const base = wed.secondary.polygonsOffset;
+	const doors = Array.from({ length: wed.doorsCount }, (_, i) => readDoor(wed, i));
+	const maxCount = Math.floor((wed.bytes.length - base) / POLYGON_HEADER_SIZE);
+	let count = wed.secondary.wallPolygonsCount;
+	const groupStart = (offset, size, door) => {
+		if (!size) return null;
+		const delta = offset - base;
+		const start = Math.floor(delta / POLYGON_HEADER_SIZE);
+		if (delta < 0 || start + size > maxCount) {
+			Log(
+				LogLevel.WARNING,
+				"WEDImporter",
+				"Invalid wall polygon range for door {} in {}",
+				door,
+				wed.name,
+			);
+			return null;
+		}
+		if (delta % POLYGON_HEADER_SIZE) {
+			Log(
+				LogLevel.WARNING,
+				"WEDImporter",
+				"Found broken door polygon header for {} in {}",
+				door,
+				wed.name,
+			);
+		}
+		// GetDoorPolygonCount rounds a malformed header up when sizing the table;
+		// MakeGroupFromTableEntries still truncates the index (WEDImporter.cpp:194–215).
+		count = Math.max(count, Math.ceil(delta / POLYGON_HEADER_SIZE) + size);
+		return start;
+	};
+	const ranges = doors.map((d) => ({
+		door: d,
+		open: groupStart(d.openPolyOffset, d.openPolyCount, d.name),
+		closed: groupStart(d.closedPolyOffset, d.closedPolyCount, d.name),
+	}));
+	if (count > maxCount) throw new BinaryFormatError(`WED ${wed.name}: polygon table out of range`);
+	const polygons = Array.from({ length: count }, (_, i) =>
+		wallPolygonFromRecord(readPolygon(wed, i), pstStateFlags),
+	);
+	const group = (start, size) =>
+		start === null ? [] : polygons.slice(start, start + size).filter(Boolean);
+	const doorGroups = new Map(
+		ranges.map(({ door, open, closed }) => [
+			door.name.toUpperCase(),
+			{
+				openWalls: group(open, door.openPolyCount),
+				closedWalls: group(closed, door.closedPolyCount),
+			},
+		]),
+	);
+	return { polygons, doorGroups };
 }
 
 /** Dense list of the area's occluding WallPolygons (host painter pass). */

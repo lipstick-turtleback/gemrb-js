@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	importSpell,
 	parseSpl,
 	SPL_EFFECT_V1_SIZE,
 	SPL_EXT_HEADER_SIZE,
@@ -28,6 +29,8 @@ function buildSpl({
 	flags = 0,
 	spellType = 4,
 	spellLevel = 0,
+	spellDesc = 0x9abc,
+	spellDescIdentified = 0xdef0,
 	completionSound = "SPINHIT",
 	extHeaders = [{ castingTime: 1, featureCount: 1 }],
 	effects = [],
@@ -41,6 +44,8 @@ function buildSpl({
 	writeAscii(dv, 0, signature, 8);
 	dv.setUint32(8, 0x1234, true); // spellName strref
 	dv.setUint32(12, 0x5678, true); // spellNameIdentified strref
+	dv.setUint32(80, spellDesc, true); // SpellDesc strref
+	dv.setUint32(84, spellDescIdentified, true); // SpellDescIdentified strref
 	writeAscii(dv, 16, completionSound, 8);
 	dv.setUint32(24, flags, true);
 	dv.setUint16(28, spellType, true);
@@ -119,6 +124,8 @@ test("parseSpl reads header, extended header and effect fields at disc offsets",
 	assert.equal(spl.name, "SPIN938");
 	assert.equal(spl.spellName, 0x1234);
 	assert.equal(spl.spellNameIdentified, 0x5678);
+	assert.equal(spl.spellDesc, 0x9abc);
+	assert.equal(spl.spellDescIdentified, 0xdef0);
 	assert.equal(spl.completionSound, "SPINHIT");
 	assert.equal(spl.flags, 0x10000);
 	assert.equal(spl.spellType, 4);
@@ -158,6 +165,10 @@ test("parseSpl reads header, extended header and effect fields at disc offsets",
 		isSaveForHalfDamage: 0,
 	});
 	assert.deepEqual(spl.castingFeatures, []);
+
+	const engineSpell = importSpell(spl);
+	assert.equal(engineSpell.SpellDesc, 0x9abc);
+	assert.equal(engineSpell.SpellDescIdentified, 0xdef0);
 });
 
 test("parseSpl keeps signed Parameter1/SavingThrowBonus as int32 views", () => {

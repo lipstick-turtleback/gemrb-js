@@ -125,6 +125,16 @@ Types: 1 entrance, 2 container?, 3 info (overhead text on hover),
 4 exit… (`IE_INFOPOINT_*`); flags include `INFO_DOOR` (door-linked —
 `Door::UpdateDoor` toggles it so the cursor changes when the door opens).
 
+**Runtime lock and dump law (verified 2026-11-26):** `TryBashLock` and
+`TryPickLock` are intentional empty overrides (`InfoPoint.h:32–33`): regions
+have no lock and these calls must neither inspect nor mutate the actor.
+`InfoPoint::dump` (`InfoPoint.cpp:213–256`) selects InfoPoint/Trap/Travel/
+Unsupported headings, formats every `Point` as `(x, y)`
+(`Region.h:259–262`), prints `TrapDetected` numerically and `Trapped` as
+Yes/No, then the type-specific payload, script/key/dialog and deactivated/
+active flags. `packages/engine/test/info-point.test.js` pins each branch and
+the exact Point output.
+
 ### 3.3 Container (`GetContainer` :703, stride 0xC0)
 
 name(32), pos(4), type word, lockDiff word, flags dword, trapDetect/

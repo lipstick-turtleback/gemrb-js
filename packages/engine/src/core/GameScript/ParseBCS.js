@@ -11,9 +11,8 @@
 // (GameScript.cpp:1830–1847). Callers supply the stream and handle caching.
 
 import { strtounsigned } from "../globals.js";
-import { IE_VARIABLE_SIZE } from "../ie_types.js";
 import { Point, Region } from "../Region.js";
-import { defineStringUnion } from "./ActionParams.js";
+import { makeAction, makeObject, makeTrigger, objectIsNull } from "./GameScript.js";
 import {
 	ACF_MISSING_OBJECT,
 	ACF_PRECOMPILED,
@@ -161,8 +160,8 @@ export class ParseBCS {
 	/** DecodeObject (ParseBCS.cpp:48–101). */
 	decodeObject(line) {
 		const cursor = { rest: cString(line) };
-		const objectFields = Array(MAX_OBJECT_FIELDS).fill(0);
-		const objectFilters = Array(MAX_NESTING).fill(0);
+		const object = makeObject();
+		const { objectFields, objectFilters } = object;
 		for (let i = 0; i < this.objectFieldsCount; i++) {
 			objectFields[i] = parseIntField(cursor, this.log);
 		}
@@ -200,20 +199,10 @@ export class ParseBCS {
 		// Object::isNull (GameScript.cpp:2342–2355) examines only the primary
 		// IDS fields, first filter and name. The rectangle and trailing IDS
 		// parameters cannot make an otherwise empty selector non-null.
-		if (
-			!objectName &&
-			!objectFilters[0] &&
-			!objectFields.slice(0, this.objectFieldsCount).some(Boolean)
-		) {
-			return null;
-		}
-		return {
-			objectFields,
-			objectFilters,
-			objectRect,
-			objectName,
-			objectNameVar: objectName.slice(0, IE_VARIABLE_SIZE),
-		};
+		object.objectRect = objectRect;
+		object.objectName = objectName;
+		if (objectIsNull(object, this.objectFieldsCount)) return null;
+		return object;
 	}
 
 	/** ReadTrigger (ParseBCS.cpp:103–140). */
@@ -242,7 +231,7 @@ export class ParseBCS {
 		stream.readLine(); // closing TR is consumed without validation
 		if (triggerID >= MAX_TRIGGERS) return null;
 		const missing = this.triggerFlags[triggerID] & TF_HAS_OBJECT && !objectParameter;
-		return defineStringUnion({
+		return Object.assign(makeTrigger(), {
 			triggerID,
 			int0Parameter,
 			flags: flags | TF_PRECOMPILED | (missing ? TF_MISSING_OBJECT : 0),
@@ -325,7 +314,7 @@ export class ParseBCS {
 			const scriptLevel = actionID < MAX_ACTIONS && this.actionFlags[id] & AF_SCRIPTLEVEL;
 			const missing = this.actionFlags[id] & AF_HAS_OBJECT && !objects[0] && !objects[1];
 			actions.push(
-				defineStringUnion({
+				Object.assign(makeAction(), {
 					actionID: id,
 					objects,
 					int0Parameter: scriptLevel ? -1 : int0Parameter,

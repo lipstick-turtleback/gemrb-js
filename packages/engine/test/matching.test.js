@@ -27,6 +27,13 @@ import {
 	xthNearestOf,
 } from "../src/index.js";
 
+// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+const stubMap = (o = {}) => {
+	o.getCurrentArea = () => o;
+	return o;
+};
+
 const { ST_ACTOR, ST_ANY, ST_CONTAINER, ST_DOOR, ST_PROXIMITY, ST_TRIGGER } = ScriptableType;
 const anyoneTrigger = { objectParameter: null, flags: 8 };
 const ids = (...objectFields) => ({ objectFields });
@@ -66,6 +73,7 @@ function scene(actors, { doors = [], containers = [], infoPoints = [], los = () 
 		getScriptRef: () => "ar0001",
 		getTileMap: () => tileMap,
 		isVisibleLOS: los,
+		getCurrentArea: () => map,
 	};
 	const game = {
 		gameTime: 123,
@@ -787,8 +795,18 @@ test("groupof selects everyone with the same IE_SPECIFIC (Objects.cpp:265–285)
 });
 
 test("party ranking selectors: StrongestOf/WeakestOf/BestAC/WorstAC/damaged (Objects.cpp:633–793)", () => {
-	const area = { name: "here" };
-	const elsewhere = { name: "elsewhere" };
+	const area = {
+		name: "here",
+		getCurrentArea() {
+			return this;
+		},
+	};
+	const elsewhere = {
+		name: "elsewhere",
+		getCurrentArea() {
+			return this;
+		},
+	};
 	const mk = (name, hp, { sex = IE.SEX_MALE, ac = 0, maxhp = hp, map = area } = {}) => {
 		const a = actor(name, 0, IE.EA_PC);
 		a.setBase(IE.IE_HITPOINTS, hp);
@@ -822,7 +840,11 @@ test("party ranking selectors: StrongestOf/WeakestOf/BestAC/WorstAC/damaged (Obj
 });
 
 test("PlayerN/PlayerNFill/PartySlotN + Nothing + NearestPC (Objects.cpp:460–631,1011–1039,1194)", () => {
-	const area = {};
+	const area = {
+		getCurrentArea() {
+			return this;
+		},
+	};
 	const mk = (name, x, pid, { dead = false, map = area } = {}) => {
 		const a = actor(name, x, IE.EA_PC);
 		a.InParty = pid;
@@ -834,7 +856,7 @@ test("PlayerN/PlayerNFill/PartySlotN + Nothing + NearestPC (Objects.cpp:460–63
 	const p1 = mk("p1", 16, 2);
 	const p2 = mk("p2", 48, 3);
 	const dead = mk("dead", 4, 4, { dead: true });
-	const away = mk("away", 1, 5, { map: {} });
+	const away = mk("away", 1, 5, { map: stubMap({}) });
 	const pcs = [p0, p1, p2, dead, away];
 	const living = pcs.filter((p) => !(p.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD));
 	const game = {
@@ -910,14 +932,14 @@ test("Gabber/Protagonist: dialog speaker + party fallbacks (Objects.cpp:99–154
 	const gc = { dialogHandler: { getSpeaker: () => speaker } };
 	const sender = new Actor({ gameControl: gc });
 	sender.setPos(new Point(0, 0));
-	sender.setMap({});
+	sender.setMap(stubMap({}));
 	const run = (name, hasFeature = () => false, s = sender) =>
 		link(name)(s, targets(), 0, new Matching({ game, hasFeature }));
 	// Gabber: the dialog speaker
 	assert.equal(run("gabber").GetTarget(0, ST_ANY), speaker);
 	// no game control → empty
 	const bare = new Actor();
-	bare.setMap({});
+	bare.setMap(stubMap({}));
 	assert.equal(link("gabber")(bare, targets(), 0, new Matching({ game })).Count(), 0);
 	// Protagonist without CHARNAMEISGABBER → first PC
 	assert.equal(run("protagonist").GetTarget(0, ST_ANY), pc0);
@@ -928,7 +950,7 @@ test("Gabber/Protagonist: dialog speaker + party fallbacks (Objects.cpp:99–154
 	const noSpeakerGC = { dialogHandler: { getSpeaker: () => null } };
 	const s2 = new Actor({ gameControl: noSpeakerGC });
 	s2.setPos(new Point(0, 0));
-	s2.setMap({});
+	s2.setMap(stubMap({}));
 	game.selected = [pc1, pc0];
 	const both = (f) => f === GFFlags.CHARNAMEISGABBER || f === GFFlags.RULES_3ED;
 	assert.equal(run("protagonist", both, s2).GetTarget(0, ST_ANY), pc0, "lowest InParty");

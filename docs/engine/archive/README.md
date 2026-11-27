@@ -14,6 +14,7 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log rounds 574–823](decisions-rounds-574-823.md)
 - [Decision log rounds 824–893](decisions-rounds-824-893.md)
 - [Decision log rounds 894–937 and early core absorption](decisions-rounds-894-937-and-core-absorption.md)
+- [Decision log rounds 1038–1100](decisions-rounds-1038-1100.md)
 - [Decision log from early boot](decisions-early-boot.md)
 - [Decision log 2026-11-17 to 2026-11-18](decisions-2026-11-17-to-18.md)
 - [Decision log 2026-11-19](decisions-2026-11-19.md)
@@ -25,6 +26,11 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log 2026-11-21, inventory and actor rules](decisions-2026-11-21-inventory-and-actor-rules.md)
 
 - [Decision log 2026-11-21, action and effect rules](decisions-2026-11-21-action-and-effect-rules.md)
+
+- [Decision log 2026-11-21, save writing, authored GUI and boot](decisions-2026-11-21-save-gui-and-boot.md)
+
+- [Decision log 2026-11-22, authored GUIW panel, options windows and proficiency flow](decisions-2026-11-22-authored-guiw-and-windows.md)
+- [Decision log rounds 1101–1124, export window, dialogue law, hotkeys, spellbook and options](decisions-rounds-1101-1124.md)
 
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into

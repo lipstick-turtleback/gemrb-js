@@ -9,72 +9,83 @@
 
 import { ScriptableType } from "../Core.js";
 import { RESREF_SIZE } from "../ie_types.js";
-import { createMovementEffect, getEntryPoint, moveBetweenAreasCore } from "./GSUtils.js";
+import {
+	createVisualEffectCorePoint,
+	getEntryPoint,
+	moveActorWithTravelEffect,
+} from "./GSUtils.js";
 import { ACTION_DEFERRED, AF_BLOCKING } from "./ScriptFlags.js";
 
 const asActor = (sender) => (sender?.Type === ScriptableType.ST_ACTOR ? sender : null);
 const resref = (value = "") => value.slice(0, RESREF_SIZE).toLowerCase();
 const getGame = (sender, runtime) => runtime.variables?.game ?? sender.services.game;
 
-// GSUtils.cpp:1382–1389 loads synchronously. Browser hosts can request an
-// uncached destination asynchronously; retain the action (and its followers)
-// until ready. A failed preparation falls through to the ordinary failure path.
-function deferTravel(game, actor, action) {
-	const area = resref(action.string0Parameter);
-	// Nonpersistent actors normally travel through MoveToArea's persistent
-	// effect, which must not eagerly load their destination (GSUtils.cpp:1363).
-	if (!actor.persistent() || !game.services.prepareScriptTravel) return false;
-	if (!area || area === resref(actor.getCurrentArea()?.getScriptRef() ?? "")) return false;
-	if (game.getMap(area, false)) return false;
-	return game.services.prepareScriptTravel?.(area, actor) === "pending";
-}
-
-function moveActor(game, actor, area, point, face) {
-	if (!actor.persistent() && createMovementEffect(game, actor, area, point, face)) return false;
-	return moveBetweenAreasCore(game, actor, area, point, face, true);
-}
-
-/** LeaveAreaLUA / ForceLeaveAreaLUA (Actions.cpp:3194–3235). */
-function leaveArea(actor, action, game) {
-	const area = resref(action.string0Parameter);
-	const loadingArt = resref(action.string1Parameter);
+function setLoadingArt(game, name) {
+	const loadingArt = resref(name);
 	if (loadingArt) game.loadMos = loadingArt;
-	if (
-		moveActor(game, actor, area, action.pointParameter, action.int0Parameter) &&
-		actor === game.getPC(0)
-	)
-		game.moveFamiliars(area, action.pointParameter, action.int0Parameter);
+}
+
+/** LeaveAreaLUA / ForceLeaveAreaLUA / LeaveAreaLUAEntry (Actions.cpp:3194–3255). */
+function leaveArea(actor, action, game, runtime, atEntry = false) {
+	const area = resref(action.string0Parameter);
+	const point = atEntry
+		? getEntryPoint(area, resref(action.string1Parameter), game.services)
+		: action.pointParameter;
+	if (atEntry && point.isInvalid()) {
+		setLoadingArt(game, action.string1Parameter);
+		runtime.log?.(
+			"warning",
+			`LeaveAreaLUAEntry: invalid entry ${area} / ${action.string1Parameter}`,
+		);
+		return;
+	}
+	const result = moveActorWithTravelEffect(game, actor, area, point, action.int0Parameter, {
+		beforeMove() {
+			setLoadingArt(game, action.string1Parameter);
+			if (atEntry) {
+				action.pointParameter = point;
+				action.string1Parameter = "";
+			}
+		},
+	});
+	if (result === true && actor === game.getPC(0))
+		game.moveFamiliars(area, point, action.int0Parameter);
+	return result;
 }
 
 const leaveSender = (sender, action, runtime) => {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
-	if (actor && game) {
-		if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
-		leaveArea(actor, action, game);
-	}
+	if (actor && game) return leaveArea(actor, action, game, runtime);
+	runtime.log?.("warning", "LeaveArea: missing actor or game");
 };
 
-function setLoadingArt(sender, action, runtime) {
+function leaveAreaPanic(sender, action, runtime) {
 	const game = getGame(sender, runtime);
-	const loadingArt = resref(action.string1Parameter);
-	if (asActor(sender) && game && loadingArt) game.loadMos = loadingArt;
+	if (asActor(sender) && game) setLoadingArt(game, action.string1Parameter);
+	else runtime.log?.("warning", "LeaveAreaLUAPanic: missing actor or game");
 }
 
 /** MoveBetweenAreas / MoveBetweenAreasEffect (Actions.cpp:2671–2684). */
 function moveBetweenAreas(sender, action, runtime) {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
-	if (!actor || !game) return;
-	if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
+	if (!actor || !game) {
+		runtime.log?.("warning", "MoveBetweenAreas: missing actor or game");
+		return;
+	}
 	const visual = resref(action.string1Parameter);
-	if (visual) game.services.createTravelVisual?.(actor, actor.Pos, visual);
-	moveActor(
+	return moveActorWithTravelEffect(
 		game,
 		actor,
 		resref(action.string0Parameter),
 		action.pointParameter,
 		action.int0Parameter,
+		{
+			beforeMove() {
+				if (visual) createVisualEffectCorePoint(actor, actor.Pos, visual, 0, runtime);
+			},
+		},
 	);
 }
 
@@ -86,10 +97,8 @@ export const travelActionLinks = [
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			const game = getGame(sender, runtime);
-			if (actor && game) {
-				if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
-				leaveArea(actor, action, game);
-			}
+			if (actor && game) return leaveArea(actor, action, game, runtime);
+			runtime.log?.("warning", "ForceLeaveAreaLUA: missing target actor or game");
 		},
 		0,
 	],
@@ -100,25 +109,17 @@ export const travelActionLinks = [
 			const actor = asActor(sender);
 			const game = getGame(sender, runtime);
 			if (actor && game) {
-				if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
-				setLoadingArt(actor, action, runtime);
-				const point = getEntryPoint(
-					resref(action.string0Parameter),
-					resref(action.string1Parameter),
-					game.services,
-				);
-				if (!point.isInvalid()) {
-					action.string1Parameter = "";
-					action.pointParameter = point;
-					leaveArea(actor, action, game);
-				}
+				const result = leaveArea(actor, action, game, runtime, true);
+				if (result === ACTION_DEFERRED) return result;
+			} else {
+				runtime.log?.("warning", "LeaveAreaLUAEntry: missing actor or game");
 			}
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
 	],
-	["leavearealuapanic", setLoadingArt, 0], // Actions.cpp:3263–3275
-	["leavearealuapanicentry", setLoadingArt, 0],
+	["leavearealuapanic", leaveAreaPanic, 0], // Actions.cpp:3263–3275
+	["leavearealuapanicentry", leaveAreaPanic, 0],
 	["movebetweenareas", moveBetweenAreas, 0],
 	["movebetweenareaseffect", moveBetweenAreas, 0],
 ];

@@ -376,3 +376,41 @@ Ulvaryl), 0x6102/0x5102 → `CDMB1`, 0x6210 → `CHFW1`, 0xc800 → type 18
 (fallback path). Law vectors encoded as tests in
 `packages/core/test/avatars.test.js`; e2e poll: `e2e/viewer.spec.js`
 "AR0602 monsters resolve real body sprites (avatars table law)".
+
+## Palette build law — SetupRGBModification / SetupPaperdollColours / LockPalette (round 1221, verified)
+
+**SetupRGBModification (CharAnimations.cpp:2855–2908)** — static per-part recolor
+of a loaded palette; `tmods = mods + 8*UnderType(type)` selects the actor's
+ColorMod group (`Actor.cpp` ColorModStorage = 8 entries per PaletteType):
+
+- entries 0–3 copied unchanged (transparency/shadow block, :2864);
+- twelve-color gradient bands at 0x04/0x10/0x1c/0x28/0x34/0x40/0x4c driven by
+  tmods[0..6] (:2867–2879) — bands **overlap**, later writes win (0x1c–0x1f
+  ends up tmods[2]);
+- eight-color blocks: 0x58→tmods[1], 0x60→tmods[2], 0x68→tmods[1],
+  0x70→tmods[0], 0x78/0x80→tmods[4], 0x88→tmods[1], 0x90–0xa7→tmods[4]
+  (:2881–2895);
+- 0xA8–0xAF copied unchanged (:2898); 0xB0–0xB7→tmods[3]; 0xB8–0xFF→tmods[4]
+  (:2901–2903). ApplyMod semantics (ADD/HARD/BRIGHTEN/TINT clamps) are the
+  existing law; `dest.a = src.a` always (:2745ff).
+
+**SetupPaperdollColours (CharAnimations.cpp:2930–2984)** — the paperdoll
+palette from `Actor::Colors`:
+
+- `s = Clamp(8*type, 0, 31)`; gradient index value = `colors[idx] >> s`
+  **unsigned** (:2931, :2944) — type 0 takes the low byte, type 4 shifts by 31.
+- Seven 12-color gradients (METAL/MINOR/MAJOR/SKIN/LEATHER/ARMOR/HAIR) land at
+  `0x04 + idx*12` — the FIXME offset only skips the transparency colors
+  (:2944–2948, upstream comment kept).
+- memcpy chains (:2952–2978): 0x58←0x11 minor, 0x60←0x1d major, 0x68←0x11,
+  0x70←0x05 metal, 0x78/0x80←0x35 leather, 0x88←0x11, band 0x90–0xa7←0x35,
+  0xB0←0x29 skin, tail 0xB8–0xF8←0x35.
+- `buffer[1] = Color(0,0,0,255)` — shadow, half-trans'ed downstream (:2981).
+
+**LockPalette (CharAnimations.cpp:439–452)** — locks the color palette once
+usable: already-locked → no-op (:441); `GetAnimType() >= IE_ANI_PST_ANIMATION_1`
+(=56, CharAnimations.h:79) → PST animations never lock (:443–446); else
+**force init**: `SetColors(gradients)` + `GetAnimation(stanceID, S)` (:448–450),
+and lock only if `PartPalettes[MAIN]` materialized (:451–452).
+
+Pinned in `packages/engine/test/charanimations-palette-verify.test.js` (4 tests).

@@ -7,20 +7,198 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BitOp } from "../globals.js";
-import { Region } from "../Region.js";
-import { EventType, GEM_KEY } from "./EventMgr.js";
-import { ViewFlags } from "./View.js";
-import { Window, WindowFlags } from "./Window.js";
+import { BitOp, GFFlags } from "../globals.js";
+import { EventFlags, getDictionary } from "../Interface.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { Point, Region } from "../Region.js";
+import { Color, ColorBlack, ColorGray } from "../RGBAColor.js";
+import { BlitFlags } from "../Sprite2D.js";
+import { BufferFormat } from "../Video/Video.js";
+import {
+	AllMouseMask,
+	ControllerButtonDownMask,
+	ControllerButtonUpMask,
+	EventType,
+	eventMaskFromType,
+	fingerDown,
+	GEM_KEY,
+	GEM_MOD,
+	mouseDown,
+} from "./EventMgr.js";
+import { getWindow } from "./GUIScriptInterface.js";
+import { View, ViewFlags } from "./View.js";
+import { ModalShadow, Window, WindowFlags, WindowPosition } from "./Window.js";
+
+/** View::~View (View.cpp:35–47) — destroying a view clears its scripting refs,
+ * detaches it and recursively deletes its subviews, each clearing its own refs.
+ * The port frees objects by GC, so CloseWindow runs this purge for the whole
+ * closed window subtree. */
+function destroyViewTree(view) {
+	view.clearScriptingRefs?.();
+	for (const sub of view.subViews) destroyViewTree(sub);
+}
+
+/** WindowManager::CursorFeedback (WindowManager.h:42–47). */
+export const CursorFeedback = Object.freeze({
+	MOUSE_ALL: 0,
+	MOUSE_NO_CURSOR: 1,
+	MOUSE_NO_TOOLTIPS: 2,
+	MOUSE_NONE: 3,
+});
 
 /** WindowManager (WindowManager.cpp) — the window stack (front = topmost). */
 export class WindowManager {
-	/** @param {{ getMouseScrollSpeed?: () => number }} [services] core->GetMouseScrollSpeed */
+	/** static tick_t ToolTipDelay = 500 (WindowManager.cpp:25, :31–34). */
+	static ToolTipDelay = 500;
+	/** static tick_t TooltipTime = 0 (WindowManager.cpp:26). */
+	static TooltipTime = 0;
+	/** static Holder<Sprite2D> CursorMouseUp/CursorMouseDown (WindowManager.h:45–46),
+	 * the standard arrow pair assigned from the engine cursor table by
+	 * Interface::LoadSprites (Interface.cpp:1222–1223) and cleared again when the
+	 * interface tears down (Interface.cpp:677–678). */
+	static CursorMouseUp = null;
+	static CursorMouseDown = null;
+
+	/** @param {{ getMouseScrollSpeed?: () => number, getScreenSize?: () => {w:number,h:number}, createTooltip?: () => any, getMilliseconds?: () => number }} [services] */
 	constructor(services = {}) {
 		this.services = services;
 		this.windows = [];
-		this.gameWin = null;
 		this.trackingWin = null;
+		// guifact (WindowManager.h) — the GUI factory that owns the window pack
+		// (WindowManager::LoadWindow / CreateWindow go through it).
+		this.guifact = null;
+		// closedWindows (WindowManager.h:69) — windows closed but kept around
+		// until DestroyClosedWindows runs (WindowManager.cpp:111–124).
+		this.closedWindows = [];
+		// hoverWin (WindowManager.h:82) — the window under the pointer; owns the tooltip.
+		this.hoverWin = null;
+		// ToolTipData (WindowManager.h:27–36): the tooltip instance, its deadline,
+		// sound handle and reset flag. The tooltip itself comes from the DI seam
+		// that stands in for core->CreateTooltip() (WindowManager.cpp:37).
+		this.tooltip = {
+			tt: services.createTooltip?.() ?? null,
+			time: 0,
+			tooltipSound: null,
+			reset: false,
+		};
+		this.cursorFeedback = CursorFeedback.MOUSE_ALL;
+		// HUDBuf (WindowManager.h) — the screen-sized overlay buffer for the modal
+		// and the tooltip; upstream allocates it in the ctor, this port on the
+		// first DrawWindows (the Video arrives with the draw call).
+		this.hudBuf = null;
+		// winframes (WindowManager.h:83) — the STON* window-frame edge sprites live in the
+		// #winFrames field declared below (upstream keeps them non-static so they are
+		// released before the video driver is unloaded).
+		// Port addition: upstream reads EventMgr::MousePos() in DrawMouse; the
+		// port keeps the last event position on the manager (dispatchEvent below).
+		this.mousePos = { x: 0, y: 0 };
+		// screen (WindowManager.cpp:53) — the upstream ctor seeds it from the
+		// video device; this port's DI seam is services.getScreenSize, refreshed
+		// from the draw video each frame (WindowManager.h:141 ScreenSize()).
+		const seed = services.getScreenSize?.() ?? { w: 0, h: 0 };
+		this.screen = new Region(0, 0, seed.w ?? 0, seed.h ?? 0);
+		// WindowManager.cpp:57–59 — the real game window exists before any CHU
+		// window, starts hidden and is not part of the ordered windows collection.
+		this.gameWin = new Window(this.screen, this);
+		this.gameWin.setFlags(WindowFlags.Borderless | ViewFlags.Invisible, BitOp.SET);
+		this.gameWin.setFrame(this.screen);
+		// FadeColor (WindowManager.h) — a default-constructed Color is transparent;
+		// GlobalTimer mutates this instance while drawing reads its alpha.
+		this.fadeColor = new Color(0, 0, 0, 0);
+		// EventMgr eventMgr (WindowManager.h:76). Upstream the manager owns the
+		// EventMgr it registers its own tap on; this port's host constructs the
+		// EventMgr (it also wires the GameControl taps) and attaches it here so
+		// Button::SetHotKey's global branch can reach it.
+		this.events = null;
+	}
+
+	/** Port seam for the WindowManager-owned `EventMgr eventMgr` member
+	 * (WindowManager.h:76): the host attaches the instance it dispatches through. */
+	setEventMgr(events) {
+		this.events = events;
+		// WindowManager.cpp:49–51: Ctrl-F and the grab pseudo-key reach HotKey.
+		// Port deviation: upstream registers in the ctor (it owns the EventMgr);
+		// this host-supplied manager registers on attach.
+		if (events?.registerHotKeyCallback) {
+			events.registerHotKeyCallback((ev) => this.hotKey(ev), 0x66 /* 'f' */, GEM_MOD.CTRL);
+			events.registerHotKeyCallback((ev) => this.hotKey(ev), GEM_KEY.GRAB, 0);
+		}
+	}
+
+	/** SetGUIFactory (WindowManager.h) — bind the CHU importer (GUIFactory). */
+	setGUIFactory(guifact) {
+		this.guifact = guifact;
+		guifact?.setWindowManager?.(this);
+		return guifact;
+	}
+
+	/** LoadWindow (WindowManager.cpp:87–100) — switch the pack, then reuse the
+	 * already-aliased window (GetWindow) or instantiate it from the pack, anchor
+	 * it at the requested screen position and focus it. A missing position is
+	 * GemRB.LoadWindow's default, Window::PosCentered (GUIScript.cpp:523). */
+	loadWindow(windowId, ref, pos = WindowPosition.Centered) {
+		const loaded = this.guifact?.loadWindowPack?.(ref) ?? false;
+		if (!loaded) {
+			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window pack {} is unavailable", windowId, ref);
+			return null;
+		}
+		let win = getWindow(windowId, ref);
+		if (!win) win = this.guifact?.getWindow?.(windowId) ?? null;
+		if (!win) {
+			// GUIScript.cpp:528 ABORT_IF_NULL — the script aborts on a missing window;
+			// rule 12 turns that into a logged refusal instead of a silent null.
+			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window {} not found in the pack", windowId, ref);
+			return null;
+		}
+		if (win) {
+			// upstream assert(win->GetScriptingRef()): a pack window is always aliased
+			if (!win.firstScriptingRef?.()) {
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"LoadWindow {}: window {} has no scripting alias",
+					windowId,
+					ref,
+				);
+			}
+			// GUIScript.cpp:527–529: the GemRB.LoadWindow binding turns the RGBA
+			// buffer on for every loaded window (top-window loaders clear it again);
+			// that binding is folded into this seam.
+			win.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
+			win.setPosition(pos);
+			this.focusWindow(win);
+		}
+		return win;
+	}
+
+	/** CreateWindow (WindowManager.cpp:102–108) — create under the current pack. */
+	createPackWindow(windowId, frame) {
+		return this.guifact?.createWindow(windowId, frame) ?? null;
+	}
+
+	/** SetTooltipDelay (WindowManager.cpp:31–34). */
+	static setTooltipDelay(delay) {
+		WindowManager.ToolTipDelay = delay;
+	}
+
+	/** SetCursorFeedback (WindowManager.cpp) — returns the previous mode. */
+	setCursorFeedback(feedback) {
+		const old = this.cursorFeedback;
+		this.cursorFeedback = feedback;
+		return old;
+	}
+
+	/** winframes (WindowManager.h:83) — STON* window-frame edge sprites, cached per manager. */
+	#winFrames = new Map();
+
+	#milliseconds() {
+		return this.services.getMilliseconds?.() ?? Date.now();
+	}
+
+	/** ScreenSize (WindowManager.h:141) — Window::SetPosition anchors to this. */
+	screenSize() {
+		return { w: this.screen.w, h: this.screen.h };
 	}
 
 	/** MakeWindow (WindowManager.cpp) — new window at the back of the stack. */
@@ -49,11 +227,15 @@ export class WindowManager {
 		return fwin && fwin.flags & WindowFlags.Modal ? fwin : null;
 	}
 
-	/** GetFocusWindow (WindowManager.cpp:334–349). */
+	/** GetFocusWindow (WindowManager.cpp:334–349) — modal, then the first window
+	 * whose flags are free of IgnoreEvents/Invisible; gameWin is the fallback. */
 	getFocusWindow() {
-		return (
-			this.modalWindow() ?? this.windows.find((win) => win.isReceivingEvents()) ?? this.gameWin
-		);
+		const modal = this.modalWindow();
+		if (modal) return modal;
+		for (const win of this.windows) {
+			if ((win.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible)) === 0) return win;
+		}
+		return this.gameWin;
 	}
 
 	/** NextEventWindow (WindowManager.cpp:362–397). Mouse points are screen-relative at this layer. */
@@ -70,7 +252,9 @@ export class WindowManager {
 		}
 		let hitGameWindow = false;
 		for (const win of this.windows) {
-			if (win.isVisible() && win.hitTest(win.convertPointFromSuper(event.pos))) {
+			// Event positions stay in screen space; Window.hitTest converts once
+			// (the Window.cpp:515 ConvertPointFromScreen step lives inside Window).
+			if (win.isVisible() && win.hitTest(event.pos)) {
 				if (win === this.gameWin) hitGameWindow = true;
 				yield win;
 			}
@@ -78,34 +262,438 @@ export class WindowManager {
 		if (this.gameWin && !hitGameWindow) yield this.gameWin;
 	}
 
-	/** DispatchEvent (WindowManager.cpp:399–474), for mouse, key and redraw events. */
+	/**
+	 * DrawHUD (WindowManager.cpp:619–621) + HUDLock (WindowManager.h:50–63): push
+	 * HUDBuf as the drawing target for the scoped HUD draw and pop it on dispose.
+	 * Deviation: C++ RAII becomes a JS disposable (`using`); the video driver is
+	 * passed per call (this engine injects video instead of holding a member).
+	 */
+	drawHUD(video) {
+		if (!this.hudBuf) {
+			Log(LogLevel.ERROR, "GUI", "DrawHUD: HUD buffer is not allocated");
+			return { [Symbol.dispose]: () => {} };
+		}
+		video?.pushDrawingBuffer?.(this.hudBuf);
+		let popped = false;
+		return {
+			[Symbol.dispose]: () => {
+				if (!popped) {
+					popped = true;
+					video?.popDrawingBuffer?.();
+				}
+			},
+		};
+	}
+
+	/** DrawWindows (WindowManager.cpp:624–727). Faithful composition law: every
+	 * visible window draws into its persistent back buffer (Window::WillDraw
+	 * pushes it with the window's screen origin), then the HUD buffer (screen
+	 * sized, cleared every frame) takes the modal window and the mouse tooltip.
+	 * The pushed buffers stay on the Video stack; the driver's SwapBuffers
+	 * composites them in push order (SDL20Video.cpp:293–313). The drawFrame flag drives
+	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–618), which lands
+	 * on the HUD buffer above every window. */
+	drawWindows(video) {
+		// Keep the ScreenSize() seam aligned with the actual video device
+		// (upstream screen is the video's size; our hosts resize freely).
+		this.screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
+		const screen = this.screen;
+		if (this.gameWin && (this.gameWin.frame.w !== screen.w || this.gameWin.frame.h !== screen.h)) {
+			this.gameWin.setFrame(screen);
+		}
+
+		// HUDBuf (WindowManager.h; created in the upstream ctor) — the screen-sized
+		// overlay buffer for the modal window and the tooltip.
+		if (!this.hudBuf || this.hudBuf.rect.w !== screen.w || this.hudBuf.rect.h !== screen.h) {
+			if (this.hudBuf) video.destroyBuffer?.(this.hudBuf);
+			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY);
+		}
+		if (!this.hudBuf) {
+			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);
+			return;
+		}
+		this.hudBuf.clear();
+
+		// Draw the game window beneath everything else; it is not in the windows collection.
+		// A host that already pushed its world raster keeps this as an input/cursor View
+		// without compositing a second, empty game-window buffer over that raster.
+		if (!this.services.gameWindowDrawnExternally) {
+			if (this.gameWin?.isVisible()) {
+				this.gameWin.draw(video);
+			} else if (this.gameWin) {
+				// something must get drawn or else we get smearing (:649–655)
+				const buffer = this.gameWin.drawWithoutComposition(video);
+				if (buffer) {
+					buffer.clear();
+					video.pushDrawingBuffer(buffer);
+				}
+			}
+		}
+		if (this.gameWin?.isVisible() && (this.fadeColor?.a ?? 0) > 0) {
+			// fade in the screen (WindowManager.cpp:634–637), including an externally drawn world
+			video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
+		}
+
+		const frontWin = this.windows[0];
+		const modalWin = this.modalWindow();
+		let drawFrame = false;
+
+		// draw windows back-to-front so the front window lands last
+		for (let i = this.windows.length - 1; i >= 0; --i) {
+			const win = this.windows[i];
+			if (!win.isVisible()) continue;
+			if (win === modalWin) {
+				// draw it later, over the modal shadow
+				drawFrame ||= !(win.flags & WindowFlags.Borderless);
+				continue;
+			}
+			// Note: occlusion is only checked against the front window, so
+			// windows under other windows are still drawn (upstream comment).
+			if (
+				(frontWin.flags & (WindowFlags.AlphaChannel | ViewFlags.Invisible)) === 0 &&
+				win !== frontWin &&
+				win.needsDraw()
+			) {
+				const intersect = frontWin.frame.intersect(win.frame);
+				if (intersect.w === win.frame.w && intersect.h === win.frame.h) {
+					continue; // obscured!
+				}
+			}
+			if (
+				!drawFrame &&
+				!(win.flags & WindowFlags.Borderless) &&
+				(win.frame.w < screen.w || win.frame.h < screen.h)
+			) {
+				drawFrame = true;
+			}
+			win.draw(video);
+		}
+
+		video.pushDrawingBuffer(this.hudBuf);
+
+		let frameFlags = BlitFlags.NONE;
+		if (modalWin) {
+			if (modalWin.modalShadow !== ModalShadow.None) {
+				if (modalWin.modalShadow === ModalShadow.Gray) frameFlags = BlitFlags.HALFTRANS;
+				video.drawRect(screen, ColorBlack, true, frameFlags);
+			}
+			const modalBuffer = modalWin.drawWithoutComposition(video);
+			if (modalBuffer) video.blitVideoBuffer(modalBuffer, new Point(), BlitFlags.BLENDED);
+		}
+		if (drawFrame) {
+			this.drawWindowFrame(video, frameFlags);
+		}
+
+		this.drawMouse(video);
+
+		// upstream clears the screen clip at the end of DrawWindows (:727)
+		video.setScreenClip?.(null);
+	}
+
+	/**
+	 * DrawMouse (WindowManager.cpp:476–497). The hint and the cursor are one decision:
+	 * the arrow is drawn only while the tooltip has no text (or the game shows text
+	 * on-screen, PST), so a hint is never overdrawn by the pointer it sits on
+	 * (:492–495 — the only DrawCursor call site; on BG2 the unrolling scroll
+	 * `TooltipBackground` is the pointer visual while the hint is up). The PST
+	 * overhead lift needs GameControl::IsOverLastActor/GetOverheadOffset, both ported.
+	 */
+	drawMouse(video) {
+		if (this.cursorFeedback === CursorFeedback.MOUSE_NONE) return;
+
+		const cursorPos = new Point(this.mousePos.x, this.mousePos.y);
+		const tooltipPos = new Point(cursorPos.x, cursorPos.y);
+
+		// pst displays actor name tooltips overhead, not at the mouse position
+		// to disambiguate for portrait buttons, we unfortunately can't just check for
+		// gameWin/gc focus (:483–490; core->GetGameControl is the getGameControl seam)
+		const gc = this.services.getGameControl?.() ?? null;
+		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) && gc?.isOverLastActor(tooltipPos)) {
+			tooltipPos.y -= gc.getOverheadOffset();
+		}
+
+		const tt = this.tooltip?.tt;
+		if (!tt || tt.textSize.isZero() || this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+			this.drawCursor(video, cursorPos);
+		}
+		this.drawTooltip(video, tooltipPos);
+	}
+
+	/**
+	 * DrawCursor (WindowManager.cpp:499–527) — the cursor draw priority is gamewin
+	 * (its View::cursor, what Interface installs for drag items), then hoverwin
+	 * (Window::Cursor, which falls through to the hovered view), then the pressed or
+	 * released default pair. `assert(cur)` (:519) becomes a logged refusal: a host may
+	 * boot without cursor art (Interface::LoadSprites is what fills the pair).
+	 */
+	drawCursor(video, pos) {
+		if (this.cursorFeedback & CursorFeedback.MOUSE_NO_CURSOR) return;
+
+		// Cursor draw priority (:503–507):
+		// 1. gamewin cursor trumps all (we use this for drag items and some others)
+		// 2. hoverwin cursor
+		// 3. hoverview cursor
+		// 4. WindowManager cursors
+		let cur = this.gameWin ? (View.prototype.cursor.call(this.gameWin) ?? null) : null;
+		if (!cur && this.hoverWin) cur = this.hoverWin.cursor();
+		if (!cur) {
+			// no cursor override (:516)
+			cur = mouseDown() ? WindowManager.CursorMouseDown : WindowManager.CursorMouseUp;
+		}
+		if (!cur) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"No cursor sprite to draw at ({}, {}): no cursor art is loaded",
+				pos.x,
+				pos.y,
+			);
+			return;
+		}
+
+		if (this.hoverWin?.isDisabledCursor()) {
+			// draw greyed cursor (:521–522)
+			video.blitGameSprite(cur, pos, BlitFlags.GREY | BlitFlags.BLENDED, ColorGray);
+		} else {
+			// draw normal cursor (:525)
+			video.blitSprite(cur, pos);
+		}
+	}
+
+	/** GetScreenshot (WindowManager.cpp:734–756): a shot of one window's buffer, or
+	 * the whole screen redrawn without mouse elements, scaled down by ratio. The
+	 * video driver's GetScreenshot is the injected seam (Video.js, Video.h:169). */
+	getScreenshot(video, win = null, scaleDownRatio = 0) {
+		let screenshot;
+		if (win) {
+			// "we don't really care if we are managing the window" (:737)
+			const winBuf = win.drawWithoutComposition(video);
+			screenshot = video.getScreenshot(new Region(new Point(0, 0), win.frame.size), winBuf);
+		} else {
+			const mouseState = this.setCursorFeedback(CursorFeedback.MOUSE_NONE);
+			this.drawWindows(video);
+			video.swapBuffers?.(0);
+			screenshot = video.getScreenshot(this.screen);
+			this.setCursorFeedback(mouseState);
+		}
+		if (scaleDownRatio) screenshot = video.spriteScaleDown(screenshot, scaleDownRatio);
+		return screenshot;
+	}
+
+	/** GetScreenshotPreview (WindowManager.cpp:757–762) — the save-preview shot. */
+	getScreenshotPreview(video) {
+		return this.getScreenshot(video, this.gameWin, 5);
+	}
+
+	/**
+	 * WinFrameEdge (WindowManager.cpp:764–802) — the ornate frame's edge image for the
+	 * current screen width: `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024), plus
+	 * `L`/`R`/`T`/`B` per edge (0–3). Loaded as an image resource
+	 * (`gamedata->GetResourceHolder<ImageMgr>(refstr)->GetSprite2D()`, :796–799, the
+	 * `getImageMgr` seam) and cached — including a miss, so a screen without frame art
+	 * asks once (winframes, WindowManager.h:83). Upstream's note about probing
+	 * `CSTON<width><height>` custom art stands.
+	 */
+	winFrameEdge(edge) {
+		const screen = this.screen;
+		let ref = "STON";
+		if (screen.w >= 800 && screen.w < 1024) ref += "08";
+		else if (screen.w >= 1024) ref += "10";
+		switch (edge) {
+			case 0:
+				ref += "L";
+				break;
+			case 1:
+				ref += "R";
+				break;
+			case 2:
+				ref += "T";
+				break;
+			case 3:
+				ref += "B";
+				break;
+			default:
+				break;
+		}
+		if (this.#winFrames.has(ref)) return this.#winFrames.get(ref);
+		let frame = null;
+		const im = this.services.getImageMgr?.(ref) ?? null;
+		if (im) frame = im.getSprite2D?.() ?? null;
+		if (!frame) {
+			// Port addition (rule 12): upstream is silent, a missing border pack is loud.
+			Log(LogLevel.WARNING, "GUI", "Window frame edge '{}' unavailable", ref);
+		}
+		this.#winFrames.set(ref, frame);
+		return frame;
+	}
+
+	/**
+	 * DrawWindowFrame (WindowManager.cpp:588–618). The window buffers have no room for
+	 * the frame and it applies once per frame no matter how many windows ask for it, so
+	 * it is drawn on the current (HUD) buffer above everything else: the four edges
+	 * centered against the screen — left/right vertically centered with the pair
+	 * horizontally centered as a block, top/bottom filling between them.
+	 */
+	drawWindowFrame(video, flags) {
+		// the frame is screen-space, so drop any window clip (:594)
+		video.setScreenClip?.(null);
+		const screen = this.screen;
+		const leftEdge = this.winFrameEdge(0);
+		if (!leftEdge) return; // "we assume if one fails, they all do" (:600–601)
+		const rightEdge = this.winFrameEdge(1);
+		const topEdge = this.winFrameEdge(2);
+		const botEdge = this.winFrameEdge(3);
+
+		const leftW = leftEdge.Frame.w;
+		const rightW = rightEdge.Frame.w;
+		const vMargin = Math.trunc((screen.h - leftEdge.Frame.h) / 2);
+		// Also assume top and bottom are the same width. (:607)
+		const hMargin = Math.trunc((screen.w - leftW - rightW - topEdge.Frame.w) / 2);
+		// upstream's `const static Color dummy` is the all-zero tint; Video.blitGameSprite
+		// only reads it under COLOR_TINT/GREY, which the frame never sets.
+		const dummy = new Color();
+		video.blitGameSprite(leftEdge, new Point(hMargin, vMargin), flags, dummy);
+		video.blitGameSprite(rightEdge, new Point(screen.w - rightW - hMargin, vMargin), flags, dummy);
+		video.blitGameSprite(topEdge, new Point(hMargin + leftW, vMargin), flags, dummy);
+		video.blitGameSprite(
+			botEdge,
+			new Point(hMargin + leftW, screen.h - botEdge.Frame.h - vMargin),
+			flags,
+			dummy,
+		);
+	}
+
+	/** DrawTooltip (WindowManager.cpp:531–585) — delayed, clamped, hover-driven. */
+	drawTooltip(video, pos) {
+		if (this.cursorFeedback & CursorFeedback.MOUSE_NO_TOOLTIPS) return;
+		const tt = this.tooltip?.tt;
+		if (!tt) return; // headless/no-tooltip seam (core->CreateTooltip returned nothing)
+
+		if (this.trackingWin) {
+			// if the mouse is held down we don't want tooltips
+			WindowManager.TooltipTime = this.#milliseconds();
+		}
+
+		const currentText = tt.getText();
+		// only use the delay the first time, otherwise drawing can flicker
+		const delay = currentText.length === 0 ? WindowManager.ToolTipDelay : 0;
+		if (this.tooltip.time !== WindowManager.TooltipTime + delay) {
+			this.tooltip.time = WindowManager.TooltipTime + delay;
+			if (this.hoverWin) {
+				const text = this.hoverWin.tooltipText();
+				// avoid a cacophony when long-pressing tab
+				if (text !== currentText) this.tooltip.reset = true;
+			} else {
+				this.tooltip.reset = true;
+			}
+		}
+
+		if (this.hoverWin && WindowManager.TooltipTime && this.#milliseconds() >= this.tooltip.time) {
+			if (this.tooltip.reset) {
+				// reset the tooltip and restart the sound
+				const text = this.hoverWin.tooltipText();
+				tt.setText(text);
+				// Audio seam: upstream (re)plays DS_TOOLTIP (WindowManager.cpp:562–568);
+				// the port exposes it as a service until the sound slicer lands.
+				this.services.stopTooltipSound?.();
+				this.tooltip.tooltipSound = text.length
+					? (this.services.playTooltipSound?.() ?? null)
+					: null;
+				this.tooltip.reset = false;
+			}
+			if (tt.getText().length === 0) {
+				// nothing to draw
+				return;
+			}
+
+			// clamp pos so that the TT is all visible (TT draws centered at pos)
+			const halfW = Math.trunc(tt.textSize.w / 2) + 16;
+			const halfH = Math.trunc(tt.textSize.h / 2) + 11;
+			const p = new Point(
+				// upstream also clamps y's lower bound to halfW (WindowManager.cpp:580) — kept
+				Math.min(Math.max(pos.x, halfW), this.screen.w - halfW),
+				Math.min(Math.max(pos.y, halfW), this.screen.h - halfH),
+			);
+
+			tt.draw(video, p);
+		} else if (this.tooltip.reset && currentText.length !== 0) {
+			tt.setText("");
+		}
+	}
+
+	/** DispatchEvent (WindowManager.cpp:399–474), for mouse, key and redraw events.
+	 * The press/release routing keys off the EventMgr's live button state
+	 * (EventMgr::MouseDown/FingerDown), exactly like upstream. */
 	dispatchEvent(event) {
 		if (event.type === EventType.RedrawRequest) {
 			this.markAllDirty();
 			return true;
 		}
-		const tracking = this.trackingWin;
-		if (event.type === EventType.MouseUp && !event.buttonStates) {
-			if (!tracking) return false;
-			this.trackingWin = null;
-			if (tracking.isVisible() && !tracking.isDisabled()) this.#dispatchTo(tracking, event);
-			else tracking.cancelPointerTracking();
-			return false; // WindowManager.cpp:409–417 leaves the final release unconsumed.
-		}
-		if (event.pos && tracking) {
-			if (event.buttonStates) {
-				if (!tracking.isDisabled()) this.#dispatchTo(tracking, event);
-				return true;
+		const eventMask = eventMaskFromType(event.type);
+		const isControllerButton = eventMask & (ControllerButtonUpMask | ControllerButtonDownMask);
+
+		if (!mouseDown() && !fingerDown() && !isControllerButton) {
+			if (event.type === EventType.MouseUp || event.type === EventType.TouchUp) {
+				// we don't deliver mouse up events if there isn't a corresponding
+				// mouse down (no trackingWin) (WindowManager.cpp:407–417)
+				if (!this.trackingWin) return false;
+				const tracking = this.trackingWin;
+				this.trackingWin = null;
+				if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+				return false; // the final release stays unconsumed
 			}
-			this.cancelPointerTracking();
+			if (event.type !== EventType.TouchGesture) this.trackingWin = null;
+		} else if (event.pos && this.trackingWin && !isControllerButton) {
+			const tracking = this.trackingWin;
+			if (!tracking.isDisabled()) tracking.dispatchEvent(event);
+			return true;
+		}
+
+		// controller button UP: deliver to trackingWin if set, then clear it
+		if (event.type === EventType.ControllerButtonUp && this.trackingWin) {
+			const tracking = this.trackingWin;
+			this.trackingWin = null;
+			if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+			return true;
+		}
+
+		// Mouse events restart the tooltip clock and re-evaluate hoverWin
+		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.
+		if (eventMask & AllMouseMask) {
+			WindowManager.TooltipTime = this.#milliseconds();
+			if (event.pos) {
+				this.mousePos = event.pos;
+				// handle when mouse leaves the window
+				if (this.hoverWin && !this.hoverWin.hitTest(event.pos)) {
+					this.hoverWin.mouseLeave(event);
+					this.hoverWin = null;
+				}
+			}
+		} else if (event.type === EventType.KeyDown && event.keycode === GEM_KEY.TAB) {
+			if (WindowManager.TooltipTime + WindowManager.ToolTipDelay > this.#milliseconds()) {
+				WindowManager.TooltipTime -= WindowManager.ToolTipDelay;
+			}
 		}
 
 		const modal = this.modalWindow();
+		// Upstream checks event.isScreen (WindowManager.cpp:458–467); hosts build
+		// mouse/touch events directly, so a missing flag with a position counts as
+		// screen — controller button events are flagged screen and carry no pos.
+		const isScreenEvent = event.isScreen ?? Boolean(event.pos);
 		for (const target of this.nextEventWindows(event)) {
 			const handled = target.isDisabled() || this.#dispatchTo(target, event);
-			if (!handled && !(event.pos && target === modal)) continue;
-			if (event.type === EventType.MouseDown && target.isVisible() && this.isOpenWindow(target)) {
-				this.trackingWin = target;
+			if (!handled && !(isScreenEvent && target === modal)) continue;
+			// WindowManager.cpp:458–467 — a visible screen-event target becomes the
+			// hover window and, on a press, the tracking window.
+			if (isScreenEvent && target.isVisible()) {
+				this.hoverWin = target;
+				if (
+					event.type === EventType.MouseDown ||
+					event.type === EventType.TouchDown ||
+					event.type === EventType.ControllerButtonDown
+				) {
+					this.trackingWin = target;
+				}
 			} else if (
 				event.type === EventType.KeyDown &&
 				event.keycode === GEM_KEY.ESCAPE &&
@@ -119,9 +707,8 @@ export class WindowManager {
 	}
 
 	#dispatchTo(window, event) {
-		return window.dispatchEvent(
-			event.pos ? { ...event, pos: window.convertPointFromSuper(event.pos) } : event,
-		);
+		// Screen-space event pos; Window::DispatchEvent converts once (Window.cpp:515).
+		return window.dispatchEvent(event);
 	}
 
 	cancelPointerTracking() {
@@ -130,20 +717,50 @@ export class WindowManager {
 		tracking?.cancelPointerTracking();
 	}
 
-	/** CloseWindow (WindowManager.cpp) — drop from stack, clear modal. */
+	/** CloseWindow (WindowManager.cpp:252–310) — drop from stack, clear modal,
+	 * hover and tracking; the window beneath the closed front window is redrawn
+	 * and focused (the manual FocusGained is upstream's, because Focus() would
+	 * think the closed window is still in front). Borderless modal closes play
+	 * DS_WINDOW_CLOSE through the audio seam. */
 	closeWindow(win) {
 		if (!win || win === this.gameWin) return;
 		const idx = this.windows.indexOf(win);
 		if (idx < 0) return;
 		if (win === this.trackingWin) this.cancelPointerTracking();
 		if (win === this.modalWindow()) {
+			if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
+				this.services.playDefaultSound?.("DS_WINDOW_CLOSE", "GUI");
+			}
 			win.setFlags(WindowFlags.Modal, BitOp.NAND);
 		}
+		if (win === this.hoverWin) this.hoverWin = null;
+		const isFront = idx === 0;
 		this.windows.splice(idx, 1);
-		win.manager = null;
+		const newFrontWin = this.windows[0] ?? null;
+		if (newFrontWin) {
+			newFrontWin.markDirty();
+			if (isFront && newFrontWin.isVisible()) {
+				newFrontWin.focus();
+				newFrontWin.focusGained();
+			}
+		}
+		win.setVisible(false);
+		win.setDisabled(true);
+		// WindowManager.cpp:298 — the window object is queued, not deleted: a
+		// control callback may still be running inside it. Port deviation: the
+		// scripting refs are dropped right away (upstream keeps the controls'
+		// refs until DestroyClosedWindows deletes the object) because several
+		// engines may live in one JS process and the alias registry is process
+		// wide; the closed window is already script-inaccessible by contract
+		// ("regardless, the closed window is inaccessible for gui scripts").
+		this.closedWindows.push(win);
+		destroyViewTree(win);
 	}
 
-	/** OrderRelativeTo (WindowManager.cpp) — move win to front/back. */
+	/** OrderRelativeTo (WindowManager.cpp:194–244) — move win next to win2;
+	 * when the front window changes the tracking window drops (when it was the
+	 * moved window in that direction), hoverWin is recomputed at the current
+	 * pointer position, and the old/new front windows see FocusLost/FocusGained. */
 	orderRelativeTo(win, win2, front) {
 		if (!win || win === win2) return false;
 		const idx = this.windows.indexOf(win);
@@ -152,8 +769,22 @@ export class WindowManager {
 		this.windows.splice(idx, 1);
 		const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
 		this.windows.splice(targetIndex, 0, win);
-		if (oldFront !== this.windows[0] && this.trackingWin === (front ? win2 : win))
-			this.cancelPointerTracking();
+		const frontWin = this.windows[0];
+		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
+		if (oldFront !== frontWin) {
+			if (front) {
+				if (this.trackingWin === win2) this.trackingWin = null;
+			} else if (this.trackingWin === win) {
+				this.trackingWin = null;
+			}
+			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+			for (const target of this.nextEventWindows(motion)) {
+				this.hoverWin = target;
+				break;
+			}
+			oldFront?.focusLost();
+			frontWin?.focusGained();
+		}
 		return true;
 	}
 
@@ -166,33 +797,85 @@ export class WindowManager {
 		return this.orderRelativeTo(win, this.windows[this.windows.length - 1], false);
 	}
 
-	/** FocusWindow (WindowManager.cpp) — modal guard + order front + focus. */
+	/** FocusWindow (WindowManager.cpp:161–181) — focus is only possible above the
+	 * topmost modal; ordering the game window to the front raises EF_CONTROL so
+	 * the GUI follows the game layer. A disabled window can be raised but not
+	 * focused (the return reports that). */
 	focusWindow(win) {
 		const modal = this.modalWindow();
 		if (modal && win !== modal) {
 			const mi = this.windows.indexOf(modal);
 			const wi = this.windows.indexOf(win);
-			if (wi < mi) return false; // behind the modal window
+			if (wi === -1 || wi < mi) return false; // behind the modal window
 		}
 		if (this.orderFront(win)) {
-			win.setFocused(win.focusedView());
-			return true;
+			if (win === this.gameWin) this.services.setEventFlag?.(EventFlags.CONTROL);
+			return !win.isDisabled();
 		}
 		return false;
 	}
 
-	/** PresentModalWindow (WindowManager.cpp). */
+	/** PresentModalWindow (WindowManager.cpp:132–148). */
 	presentModalWindow(win) {
 		if (!this.isOpenWindow(win)) return false;
 		this.orderFront(win);
 		win.setDisabled(false);
 		win.setFlags(WindowFlags.Modal, BitOp.OR);
+		if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
+			this.services.playDefaultSound?.("DS_WINDOW_OPEN", "GUI");
+		}
 		return true;
 	}
 
-	/** DestroyClosedWindows (WindowManager.cpp) — purge windows marked closed. */
+	/** DestroyClosedWindows (WindowManager.cpp:111–124) — drop the queued
+	 * windows once no callback is running inside them. A JS object is freed by
+	 * GC, so all that remains here is detaching it from the manager; the
+	 * scripting-ref purge (View.cpp:35–47) already happened in CloseWindow.
+	 * Called from MakeWindow (WindowManager.cpp:246) like upstream. */
 	destroyClosedWindows() {
-		this.windows = this.windows.filter((w) => !w.closed);
+		const doomed = this.closedWindows;
+		this.closedWindows = [];
+		for (const win of doomed) win.manager = null;
+	}
+
+	/** CloseAllWindows (WindowManager.cpp:304–310): force every window to close
+	 * and delete itself. The upstream assert(windows.empty()) becomes a logged
+	 * refusal (rule 12) — a surviving window means a Close callback kept it. */
+	closeAllWindows() {
+		for (const win of [...this.windows]) {
+			win.setFlags(WindowFlags.DestroyOnClose, BitOp.OR); // :306 force delete
+			win.close(); // :307
+		}
+		if (this.windows.length) {
+			Log(
+				LogLevel.ERROR,
+				"WindowManager",
+				`CloseAllWindows: ${this.windows.length} window(s) survived (:309)`,
+			);
+		}
+	}
+
+	/** HotKey (WindowManager.cpp:313–329): Ctrl-F toggles fullscreen (the
+	 * dictionary mirrors the mode), the grab pseudo-key toggles input grab.
+	 * Only a fresh key-down counts (:314). video seam: toggleFullscreenMode /
+	 * toggleGrabInput on services. */
+	hotKey(event) {
+		if (event.type !== EventType.KeyDown || event.repeats !== 1) return false; // :314
+		const vars = getDictionary();
+		switch (event.keycode) {
+			case 0x66 /* 'f' */:
+				{
+					this.services.toggleFullscreenMode?.(); // :318
+					const fullscreen = vars?.get?.("Full Screen", 0) ?? 0; // :319
+					vars?.set?.("Full Screen", fullscreen ? 0 : 1); // :320
+					return true; // :321
+				}
+			case GEM_KEY.GRAB:
+				this.services.toggleGrabInput?.(); // :323
+				return true; // :324
+			default:
+				return false; // :326
+		}
 	}
 
 	/** MarkAllDirty (WindowManager.cpp). */

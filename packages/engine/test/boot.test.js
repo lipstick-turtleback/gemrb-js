@@ -9,11 +9,15 @@ import {
 	createGameDataServices,
 	createResourceCache,
 	createTlkStringCache,
+	guiHasResource,
+	resolveGUIScriptFunction,
 } from "../src/boot.js";
 import { Game } from "../src/core/Game.js";
+import { EventFlags, getEventFlag, setEventFlagValue } from "../src/core/Interface.js";
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Region } from "../src/core/Region.js";
+import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -38,6 +42,41 @@ function fakeScheduler(resources) {
 }
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
+
+test("bootEngine supports loose data without chitin.key", async () => {
+	const messages = [];
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({
+		filesystem,
+		logger: { ...quiet, message: (...args) => messages.push(args) },
+	});
+	assert.equal(eng.key, null);
+	assert.equal(eng.gameData.loadTable("fonts").getRowCount(), 0);
+	assert.ok(eng.game instanceof Game);
+	assert.ok(
+		messages.some(([owner, format]) => owner === "Boot" && format.includes("without chitin.key")),
+	);
+});
+
+test("GUI dispatch resolves upstream callback names to the ported exports", () => {
+	const calls = [];
+	const update = resolveGUIScriptFunction("GUICommonWindows", "UpdateAnimation");
+	assert.equal(typeof update, "function");
+	const gameData = {
+		exists: (...args) => {
+			calls.push(args);
+			return false;
+		},
+	};
+	update({ hasResource: (...args) => guiHasResource(gameData, ...args) });
+	assert.deepEqual(calls, [["ANIMS", TYPE_BY_EXT["2da"], true]]);
+	assert.equal(guiHasResource(gameData, "ANIMS", "unknown", true), false);
+	assert.equal(typeof resolveGUIScriptFunction("MessageWindow", "UpdateControlStatus"), "function");
+	assert.equal(resolveGUIScriptFunction("GUICommonWindows", "Missing"), undefined);
+});
 
 test("an empty IDS resource is an empty table, not a missing one (IDSImporter::Open)", () => {
 	const encoder = new TextEncoder();
@@ -119,12 +158,60 @@ test("GameData services read synchronously from the cache", async () => {
 	assert.equal(svc.hasFeature(0), false);
 });
 
+test("GameData item loader supplies ItemMgr tables and the resref before import", () => {
+	const tables = {
+		TOOLTIP: "2DA V1.0\n0\nSTRREF\n",
+		ITEMEXCL: "2DA V1.0\n0\nEXCLUSION\nSWORD 18\n",
+		ITEMDIAL: "2DA V1.0\n0\nRESREF\n",
+		PROFTYPE: "2DA V1.0\n0\nPROFICIENCY\n0 0\n1 258\n",
+	};
+	const tableLoads = [];
+	const itemLoads = [];
+	const cache = {
+		peekTable(ref) {
+			tableLoads.push(ref);
+			return tables[ref] ?? null;
+		},
+		peekItem(ref, silent) {
+			itemLoads.push([ref, silent]);
+			return ref === "SWORD"
+				? {
+						longNameStrRef: 100,
+						identifiedNameStrRef: 101,
+						replacementItem: "BROKEN1",
+						flags: 0x40,
+						itemType: 1,
+						animationType: "2",
+						stackAmount: 1,
+						inventoryIcon: "ISW1H01",
+						groundIcon: "GSW1H01",
+						weight: 10,
+						extHeaders: [],
+						equippingEffects: [],
+					}
+				: null;
+		},
+	};
+	const svc = createGameDataServices(cache, { logger: quiet });
+	const item = svc.loadItem("SWORD", true);
+	assert.ok(item instanceof Item);
+	assert.deepEqual(itemLoads, [["SWORD", true]]);
+	assert.deepEqual(tableLoads, ["TOOLTIP", "ITEMEXCL", "ITEMDIAL", "PROFTYPE"]);
+	assert.equal(item.Name, "SWORD");
+	assert.equal(item.ReplacementItem, "BROKEN1");
+	assert.equal(item.AnimationType, "2");
+	assert.equal(item.WeaProf, 2, "proftype row 1 value 258 narrows to ieByte");
+	assert.equal(item.ItemExcl, 18, "itemexcl is looked up by the item resref");
+	assert.equal(svc.loadItem("MISSING", true), null);
+});
+
 test("importItem maps parsed ITM onto an engine Item (stack 1->0 hack)", () => {
 	const parsed = {
 		longNameStrRef: 100,
 		identifiedNameStrRef: 101,
 		flags: 0x40,
 		itemType: 20,
+		weaProf: 0x2a,
 		price: 25,
 		stackAmount: 1,
 		inventoryIcon: "ISW1H01",
@@ -285,6 +372,64 @@ test("area containers expose their original item instances to scripts and the ho
 	);
 	assert.equal(shelf.inventory.removeItem(0, 0).ItemResRef, "TEST");
 	assert.equal(shelf.inventory.getSlotCount(), 0);
+});
+
+test("imported containers and new ground piles resolve and release item weights", () => {
+	const sword = new Item();
+	sword.Weight = 12;
+	const calls = [];
+	const gameData = {
+		getItem(ref, silent) {
+			calls.push(["get", ref, silent]);
+			return ref === "SWORD" ? sword : null;
+		},
+		freeItem(item, ref, free) {
+			assert.equal(item, sword);
+			calls.push(["free", ref, free]);
+		},
+		getBAMSprite: () => null,
+	};
+	const map = importArea(
+		{
+			name: "ARTEST",
+			header: {},
+			entities: {
+				containers: [
+					{
+						name: "Chest",
+						type: 1,
+						pos: { x: 1, y: 2 },
+						bbox: { x: 0, y: 0, w: 3, h: 3 },
+						launchPos: { x: 0, y: 0 },
+						itemIndex: 0,
+						itemCount: 1,
+					},
+				],
+				items: [{ resref: "SWORD", expired: 0, usages: [0, 0, 0], flags: 0 }],
+			},
+		},
+		{ tileMap: new TileMap(), gameData },
+	);
+	const chest = map.tileMap.getContainer("Chest");
+	assert.equal(chest.inventory.Slots[0].Weight, 12);
+	assert.equal(chest.inventory.getWeight(), 12);
+	assert.deepEqual(calls, [
+		["get", "SWORD", true],
+		["free", "SWORD", false],
+		["get", "SWORD", true],
+		["free", "SWORD", false],
+	]);
+	const pile = map.addContainer("Pile", 4, null);
+	const item = chest.inventory.removeItem(0, 0);
+	item.Weight = -1;
+	pile.addItem(item);
+	assert.equal(pile.inventory.getWeight(), 12);
+	assert.deepEqual(calls.slice(-4), [
+		["get", "SWORD", true],
+		["free", "SWORD", false],
+		["get", "SWORD", undefined],
+		["free", "SWORD", undefined],
+	]);
 });
 
 test("embedded area actors retain their CRE state and receive authored actor overrides", () => {
@@ -651,6 +796,12 @@ test("AR0603 loads its authored CRE records and initializes their area links", {
 	const entries = eng.cache.peekArea("AR0603").entities.actors;
 	assert.ok(entries.length > 0);
 	const map = eng.game.getMap("AR0603");
+	const door = map.tileMap.getDoors()[0];
+	assert.ok(door, "area contains a door");
+	setEventFlagValue(0);
+	door.setDoorOpen(!door.isOpen(), false, 0);
+	assert.ok(getEventFlag() & EventFlags.TARGETMODE, "door requests a cursor refresh");
+	setEventFlagValue(0);
 	for (const entry of entries) {
 		const creature = entry.embedded
 			? entry.embeddedCreature
@@ -919,7 +1070,8 @@ test("store session: buy, sell, identify, rooms and rollback against a real stor
 	assert.ok(sess, "store opens");
 	const idx = sess.store.items.findIndex((i) => sess.price("sell", i.ItemResRef) > 0);
 	const entry = sess.store.items[idx];
-	const cost = sess.price("sell", entry.ItemResRef);
+	// SelectBuy prices the entry's actual charge/stack count (GUISTORE.py:1033–1039).
+	const cost = sess.purchasePrice(entry);
 	// not enough gold: nothing changes
 	eng.game.partyGold = cost - 1;
 	const before = sess.store.items.length;

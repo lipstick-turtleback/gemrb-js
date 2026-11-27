@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/GameControl.cpp core/GUI/GameControl.h
 // Purpose: GameControl implementation for game controls and interface behavior.
-// Readiness: 92% (partial) / 60% (partial)
+// Readiness: 98% (partial) / 60% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,27 +16,44 @@
 // Stage: the state, the flag accessors, the targeting actions and (draw-move milestone 5,
 // 2026-11-20) the input handlers — OnMouseOver/Down/Drag/Up/WheelScroll, OnGlobalMouseMove,
 // OnKeyPress/Release, DispatchEvent, UpdateCursor and WillDraw — are ported. The host turns
-// its DOM events into these calls. Formation/reticle drawing stays a host seam.
+// its pointer/keyboard events into GemRB events; WindowManager routes them through this
+// View exactly as upstream does. Formation/reticle drawing is engine law (r1143).
 //
-// Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View
-// base class (window/cursor) is host-side. SetTargetMode's cursor update is
-// injected.
+// Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; cursor sprites arrive as
+// the getCursorSprite service (core->Cursors, Interface.h:374).
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { angleFromPoints, rotatePoint } from "../Geometry.js";
-import { GFFlags, setBits } from "../globals.js";
+import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
+import { BitOp, GFFlags, setBits } from "../globals.js";
+import {
+	getConfig,
+	getFogRenderer,
+	getScrollCursorSprite,
+	getTextFont,
+	getWindowManager,
+} from "../Interface.js";
 import { resRefEquals, variableEquals } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
+import { ColorBlack, ColorGreen } from "../RGBAColor.js";
 import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
-import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
+import { BlitFlags } from "../Sprite2D.js";
+import { TileProperty } from "../TileProps.js";
+import { GEM_KEY, GEM_MB, GEM_MOD, modState } from "./EventMgr.js";
+import { globalColorCycle } from "./GUIAnimation.js";
+import { getWindow } from "./GUIScriptInterface.js";
+import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
+import { View, ViewFlags } from "./View.js";
+import { CursorFeedback } from "./WindowManager.js";
 
 export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
@@ -77,6 +94,19 @@ export const TargetMode = Object.freeze({
 const EF_RESETTARGET = 2048; // Interface.h:165
 const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
+const DEBUG_SHOW_CONTAINERS = 0x02; // Map.h:230
+const DEBUG_SHOW_DOORS = 0x04; // Map.h:231
+const DEBUG_SHOW_DOORS_SECRET = 0x08; // Map.h:232
+const DEBUG_SHOW_DOORS_DISABLED = 0x10; // Map.h:233
+const DEBUG_SHOW_SEARCHMAP = 0x20; // Map.h:235
+const DEBUG_SHOW_MATERIALMAP = 0x40; // Map.h:236
+const DEBUG_SHOW_HEIGHTMAP = 0x80; // Map.h:237
+const DEBUG_SHOW_LIGHTMAP = 0x100; // Map.h:238
+const DEBUG_SHOW_MAPS_ALL =
+	DEBUG_SHOW_SEARCHMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_LIGHTMAP;
+
+/** ActorDump (GameControl.h:143–144). */
+export const ActorDump = Object.freeze({ Anims: 0, Stats: 1 });
 
 // Scroll direction bits (GameControl.h:70–73).
 export const SCROLL_LEFT = 1 << 0;
@@ -84,10 +114,13 @@ export const SCROLL_RIGHT = 1 << 1;
 export const SCROLL_UP = 1 << 2;
 export const SCROLL_DOWN = 1 << 3;
 
-/** GameControl (GameControl.h:44–100) — the state slice. */
-export class GameControl {
+/** GameControl (GameControl.h:44–100) — the world View and its control state. */
+export class GameControl extends View {
+	static DebugFlags = 0; // GameControl.h:88
+	static DebugPropVal = 0; // GameControl.h:89
+
 	constructor(frame = new Region(), services = {}) {
-		this.frame = frame;
+		super(frame);
 		this.services = services;
 		// the dialog handler (host-injected) — Protagonist/Gabber read its speaker
 		this.dialogHandler = services.dialogHandler ?? null;
@@ -104,6 +137,8 @@ export class GameControl {
 		this.formationBaseAngle = 0.0;
 		this.targetMode = TargetMode.None;
 		this.lastCursor = 0;
+		this.cursorIndex = null;
+		this.pointerOverWorld = true;
 		this.vpVector = new Point(0, 0);
 		this.numScrollCursor = 0;
 		this.screenFlags = 1 << ScreenFlags.CenterOnActor; // EnumBitset default
@@ -167,9 +202,18 @@ export class GameControl {
 		return this.targetMode;
 	}
 
-	/** SetTargetMode (GameControl.cpp:2652–2659) — cursor update is host-side. */
+	/**
+	 * SetTargetMode (GameControl.cpp:2650–2658). The mode also installs the action
+	 * cursor on the portrait window (`GetWindow(0, "PORTWIN")` → `Window::SetCursor`),
+	 * which WindowManager::DrawCursor then reads through its normal priority chain
+	 * (WindowManager.cpp:509–517): upstream has no separate cursor channel. The window
+	 * resolves through the "PORTWIN" alias PortraitWindow.py registers (:262), so with
+	 * no portrait window loaded — headless runs, or before the CHU HUD opens — there is
+	 * nothing to install and the standard arrow stays.
+	 */
 	setTargetMode(mode) {
 		this.targetMode = mode;
+		getWindow(0, "PORTWIN")?.setCursor(this.getTargetActionCursor(mode));
 	}
 
 	/** GetScreenFlags (GameControl.h:161). */
@@ -197,7 +241,7 @@ export class GameControl {
 		if (updated !== null) this.DialogueFlags = updated;
 		const ignore =
 			this.DialogueFlags & DF.IN_DIALOG || this.screenFlags & (1 << ScreenFlags.Cutscene);
-		this.services.setIgnoreEvents?.(ignore);
+		this.setFlags(ViewFlags.IgnoreEvents, ignore ? BitOp.OR : BitOp.NAND);
 	}
 
 	/** InDialog (GameControl.h:163). */
@@ -221,7 +265,7 @@ export class GameControl {
 	clearMouseState() {
 		this.isSelectionRect = false;
 		this.isFormationRotation = false;
-		this.setCursor?.(null);
+		this.cursorIndex = null;
 	}
 
 	/**
@@ -252,16 +296,19 @@ export class GameControl {
 		this.services.setDictionary?.("Always Run", this.AlwaysRun);
 	}
 
-	/** SetCutSceneMode (GameControl.cpp:2695–2708). */
+	/** SetCutSceneMode (GameControl.cpp:2695–2708): the cursor feedback is taken
+	 * down to MOUSE_NONE while cutting, restored from core->config.MouseFeedback. */
 	setCutSceneMode(active) {
+		const wm = this.services.windowManager ?? getWindowManager();
 		if (active) {
 			this.screenFlags |= 1 << ScreenFlags.Cutscene;
-			this.vpVector = { x: 0, y: 0 };
-			this.services.setCursorFeedback?.(0 /* MOUSE_NONE */);
+			this.vpVector = new Point(0, 0);
+			wm?.setCursorFeedback(CursorFeedback.MOUSE_NONE);
 		} else {
 			this.screenFlags &= ~(1 << ScreenFlags.Cutscene);
-			this.services.setCursorFeedback?.(this.services.mouseFeedback ?? 0);
+			wm?.setCursorFeedback(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 		}
+		this.setFlags(ViewFlags.IgnoreEvents, active || this.inDialog() ? BitOp.OR : BitOp.NAND);
 	}
 
 	/** CurrentArea (GameControl.cpp:2789) — the game's current area, injected. */
@@ -281,9 +328,9 @@ export class GameControl {
 		return actor ? actor.overHead.getHeightOffset() : 0;
 	}
 
-	/** IsDisabled — host View state (later stage). */
+	/** IsDisabled (View.cpp): the View flag, plus the host's legacy state seam. */
 	isDisabled() {
-		return this.services.isDisabled?.() ?? false;
+		return super.isDisabled() || (this.services.isDisabled?.() ?? false);
 	}
 
 	/** IsAnimated (GameControl.h:150) — always redraw unless disabled. */
@@ -347,9 +394,9 @@ export class GameControl {
 	/** CanRun (GameControl.cpp:287–293) — verified (2026-11-20 sweep). */
 	canRun(actor) {
 		if (!actor) return false;
-		// `static bool hasRun` upstream (GameControl.cpp:291): probed once — on BG2 the action
-		// doesn't exist, so probing on every click logged "Invalid scripting action" each time
-		this.hasRun ??= this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
+		// `static bool hasRun` upstream (GameControl.cpp:291) is probed once. Port addition:
+		// query the action table directly so BG2's expected missing action is not logged as an error.
+		this.hasRun ??= this.services.hasAction?.("RunToPoint(") === true;
 		if (!this.hasRun) return false;
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}
@@ -452,9 +499,40 @@ export class GameControl {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
 
-	/** Cursor (GameControl.cpp) — mechanical port, unverified. */
-	cursor() {
-		return this.services.getCursorSprite?.() ?? null;
+	/** DisplayHeadHPNames (GameControl.cpp:651–683). */
+	displayHeadHPNames(show, viewport = this.viewport) {
+		const game = this.services.game;
+		const area = this.currentArea();
+		if (!area) return;
+		const names = this.services.hasFeature?.(GFFlags.NAME_EVERYONE_ON_TAB);
+		if (show && !names) {
+			for (let i = 0; i < game.getPartySize(false); i++) game.getPC(i, true)?.displayHeadHPRatio();
+			return;
+		}
+		for (const actor of area.getActorsInRect(viewport, GA.NO_DEAD | GA.NO_UNSCHEDULED)) {
+			if (!show) actor.overHead.display(false);
+			else if (actor.InParty) actor.displayHeadHPRatio(true);
+			else actor.overHead.setText(actor.getName(), true, false);
+		}
+	}
+
+	/** Port seam for leaving the game viewport over host chrome. */
+	setPointerOverWorld(inside) {
+		this.pointerOverWorld = inside;
+		if (inside) return;
+		this.setLastActor(null);
+		if (this.overMe) this.overMe.Highlight = false;
+		this.overMe = null;
+	}
+
+	/** Cursor (GameControl.cpp:1284–1295): explicit override, then the hover frame pair. */
+	cursor(mouseDown = false) {
+		const override = super.cursor();
+		if (override) return override;
+		let index = this.cursorIndex;
+		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
+			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown);
+		return index === null ? null : (this.services.getCursorSprite?.(index) ?? null);
 	}
 
 	/**
@@ -483,46 +561,246 @@ export class GameControl {
 		target.overHead.display?.(true, 0);
 	}
 
-	/** DrawArrowMarker (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawArrowMarker (GameControl.cpp:301–315): HUD-scoped edge arrow — outside
+	 * the viewport only, direction from the viewport center, blitted color-modulated
+	 * at the viewport-edge intercept minus the origin. */
 	drawArrowMarker(p, color) {
-		this.services.drawArrowMarker?.(this, p, color);
+		const wm = this.services.windowManager ?? getWindowManager();
+		if (!wm) {
+			Log(LogLevel.ERROR, "GUI", "DrawArrowMarker: no WindowManager instance");
+			return;
+		}
+		using _hudLock = wm.drawHUD(this.services.video); // HUDLock pushes HUDBuf (WindowManager.h:50–63)
+		const bounds = this.viewport;
+		if (bounds.pointInside(p)) return;
+		const dir = getOrient(bounds.center(), p);
+		const arrow = getScrollCursorSprite(dir, 0, this.services.gameData ?? null);
+		if (!arrow) return; // GetScrollCursorSprite already logged (rule 12)
+		const dp = bounds.intercept(p).add(new Point(-bounds.origin.x, -bounds.origin.y));
+		this.services.video?.blitGameSprite?.(
+			arrow,
+			dp,
+			BlitFlags.COLOR_MOD | BlitFlags.BLENDED,
+			color,
+		);
 	}
 
-	/** DrawFormation (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawFormation (GameControl.cpp:155–170): every member gets a reticle at its
+	 * formation point, translated into viewport space. */
 	drawFormation(actors, formationPoint, angle) {
 		const formationPoints = this.getFormationPoints(formationPoint, actors, angle);
 		for (let i = 0; i < actors.length; i++) {
 			const fp = formationPoints[i];
-			this.services.drawTargetReticleForActor?.(this, actors[i], {
-				x: fp.x - this.viewport.origin.x,
-				y: fp.y - this.viewport.origin.y,
-			});
+			this.drawTargetReticleForActor(
+				actors[i],
+				new Point(fp.x - this.viewport.origin.x, fp.y - this.viewport.origin.y),
+			);
 		}
 	}
 
-	/** DrawSelf (GameControl.cpp) — mechanical port, unverified. */
-	drawSelf(screen, clip) {
-		this.services.drawSelf?.(this, screen, clip);
+	/** DrawSelf (GameControl.cpp:560–606): info outlines, the fog-updating map,
+	 * tracking arrows, the hover arrow, the selection rect, and the on-screen
+	 * DisplayText countdown. `screen` is the draw region for the centered text. */
+	drawSelf(video, screen, clip) {
+		const game = this.services.game ?? null;
+		const area = game?.getCurrentArea?.() ?? null;
+		if (!area) return;
+
+		this.outlineInfoPoints();
+		this.outlineDoors();
+		this.outlineContainers();
+
+		let tmpflags = GameControl.DebugFlags;
+		if (modState(GEM_MOD.ALT)) {
+			tmpflags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS; // :571–574
+		}
+		// drawmap must run here so it updates the fog of war (:576)
+		area.drawMap(this.viewport, this.services.fogRenderer ?? getFogRenderer(), tmpflags);
+
+		this.drawTrackingArrows();
+
+		if (this.lastActorID && !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS)) {
+			const actor = this.getLastActor();
+			if (actor) this.drawArrowMarker(actor.Pos, ColorGreen); // :581–585
+		}
+
+		if (this.isSelectionRect) {
+			const r = this.selectionRect();
+			r.x -= this.viewport.origin.x;
+			r.y -= this.viewport.origin.y;
+			video?.drawRect?.(r, ColorGreen, false); // :587–593
+		}
+
+		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) && this.DisplayText) {
+			const colors = {
+				fg: this.services.displaymsg?.getColor?.(GUIColors.FLOAT_TXT_INFO) ?? ColorBlack,
+				bg: ColorBlack,
+			};
+			getTextFont()?.print?.(
+				screen,
+				this.DisplayText,
+				IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE,
+				colors,
+				video,
+			);
+			if (!(this.getDialogueFlags() & DF.FREEZE_SCRIPTS)) {
+				// replicating original engine behaviour (:600–605)
+				if (this.DisplayTextTime === 0) {
+					this.setDisplayText("", 0);
+				} else {
+					this.DisplayTextTime--;
+				}
+			}
+		}
 	}
 
-	/** DrawTargetReticle (GameControl.cpp) — mechanical port, unverified. */
-	drawTargetReticle(size, color, p, radialOffset) {
-		this.services.drawTargetReticle?.(this, size, color, p, radialOffset);
+	/**
+	 * DrawTargetReticle (GameControl.cpp:317–380) — the selection ellipse broken
+	 * into four segments around the color-cycle shimmer offset. Ellipse points come
+	 * from PlotEllipse in quadrant order (I, II, III, IV per step); the diagonal
+	 * bisector `left()` marks where each side segment ends, then straight lines run
+	 * from the segment tips to the reticle center.
+	 */
+	drawTargetReticle(size, color, p, radialOffset = 0) {
+		const video = this.services.video;
+		if (!video) {
+			// Rule 12 port addition: upstream's VideoDriver is always present.
+			Log(LogLevel.ERROR, "GUI", "DrawTargetReticle: no video driver injected");
+			return;
+		}
+		const offset = globalColorCycle.stepValue() >> 1; // :319
+		const offsetH = new Point(offset, 0);
+		const offsetV = new Point(0, offset);
+		// segments should not go outside the selection radius (:322–325)
+		const xradius = size * 4 - 5 + radialOffset;
+		const yradius = size * 3 - 5 + radialOffset;
+		// r = p - s.Center(), s = (2xr, 2yr) → center (xr, yr)
+		const r = new Region(p.x - xradius, p.y - yradius, xradius * 2, yradius * 2);
+		const points = plotEllipse(r);
+
+		// a line bisecting the ellipse diagonally (:333–335)
+		const adj = new Point(size + 1, 0);
+		let b1 = r.origin.sub(adj);
+		let b2 = r.maximum().add(adj);
+
+		let i = 0;
+		// points are ordered per quadrant: 2 left-segment, 2 right-segment each step
+		for (; i < points.length; i += 4) {
+			const q1 = points[i];
+			const q2 = points[i + 1];
+			const q3 = points[i + 2];
+			const q4 = points[i + 3];
+			if (left(b1, b2, q1)) break; // remaining points are top/bottom segments
+			video.drawPoint(q1.add(offsetH), color);
+			video.drawPoint(q2.sub(offsetH), color);
+			video.drawPoint(q3.sub(offsetH), color);
+			video.drawPoint(q4.add(offsetH), color);
+		}
+		if (i >= points.length - 4) {
+			// Upstream asserts (:351); rule 12 turns the failure into a logged refusal.
+			Log(LogLevel.ERROR, "GUI", `DrawTargetReticle: ellipse geometry exhausted at size ${size}`);
+			return;
+		}
+
+		// the current points are the ends of the side segments (:354–358)
+		const p2 = new Point(p.x, p.y);
+		video.drawLine(points[i++].add(offsetH), p2.add(offsetH), color); // begin right segment
+		video.drawLine(points[i++].sub(offsetH), p2.sub(offsetH), color); // begin left segment
+		video.drawLine(points[i++].sub(offsetH), p2.sub(offsetH), color); // end left segment
+		video.drawLine(points[i++].add(offsetH), p2.add(offsetH), color); // end right segment
+
+		b1 = r.origin.add(adj);
+		b2 = r.maximum().sub(adj);
+		for (; i < points.length; i += 4) {
+			if (left(b1, b2, points[i])) break; // skip the void between segments
+		}
+
+		// the current points are the ends of the top/bottom segments (:367–370)
+		video.drawLine(points[i++].add(offsetV), p2.add(offsetV), color); // begin top segment
+		video.drawLine(points[i++].add(offsetV), p2.add(offsetV), color); // end top segment
+		video.drawLine(points[i++].sub(offsetV), p2.sub(offsetV), color); // begin bottom segment
+		video.drawLine(points[i++].sub(offsetV), p2.sub(offsetV), color); // end bottom segment
+
+		// remaining points are top/bottom segments (:373–379)
+		for (; i < points.length; i += 4) {
+			const q1 = points[i];
+			const q2 = points[i + 1];
+			const q3 = points[i + 2];
+			const q4 = points[i + 3];
+			video.drawPoint(q1.add(offsetV), color);
+			video.drawPoint(q2.add(offsetV), color);
+			video.drawPoint(q3.sub(offsetV), color);
+			video.drawPoint(q4.sub(offsetV), color);
+		}
 	}
 
-	/** DrawTargetReticles (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawTargetReticle(Movable variant, GameControl.cpp:382–388) — the target's own
+	 * circle size, selected color, and the over blend from GlobalColorCycle.
+	 * JS cannot overload: the actor variant is named explicitly. */
+	drawTargetReticleForActor(target, p, offset = 0) {
+		const size = target.circleSize2Radius?.() ?? 0;
+		const green = target.selectedColor;
+		const color = target.over ? globalColorCycle.blend(target.overColor, green) : green;
+		this.drawTargetReticle(size, color, p, offset);
+	}
+
+	/** DrawTargetReticles (GameControl.cpp:390–413): formation rotation draws the
+	 * formation instead; otherwise waypoint reticles plus the final destination. */
 	drawTargetReticles() {
-		this.services.drawTargetReticles?.(this);
+		const game = this.services.game ?? null;
+		if (this.isFormationRotation) {
+			const angle = angleFromPoints(this.gameMousePos(), this.gameClickPoint);
+			this.drawFormation(game?.selected ?? [], this.gameClickPoint, angle);
+			return;
+		}
+		for (const selectee of game?.selected ?? []) {
+			if (!selectee) continue;
+			if (!selectee.shouldDrawReticle?.()) continue;
+			const path = selectee.getPath?.() ?? [];
+			for (const step of path) {
+				if (!step.waypoint) continue;
+				const wp = step.point.sub(this.viewport.origin);
+				this.drawTargetReticleForActor(selectee, wp);
+			}
+			// always draw the last step (:411)
+			this.drawTargetReticleForActor(selectee, selectee.Destination.sub(this.viewport.origin));
+		}
 	}
 
-	/** DrawTrackingArrows (GameControl.cpp) — mechanical port, unverified. */
+	/** DrawTrackingArrows (GameControl.cpp:424–440): black edge arrows around the
+	 * tracked actor, excluding party members and untrackedable monsters; a dead
+	 * tracker id is cleared. */
 	drawTrackingArrows() {
-		this.services.drawTrackingArrows?.(this);
+		if (!this.trackerID) return;
+		const game = this.services.game ?? null;
+		const area = game?.getCurrentArea?.() ?? null;
+		if (!area) {
+			// Rule 12 port addition: upstream dereferences area blindly.
+			Log(LogLevel.ERROR, "GUI", "DrawTrackingArrows: no current area for tracker id");
+			this.trackerID = 0;
+			return;
+		}
+		const actor = area.getActorByGlobalID?.(this.trackerID) ?? null;
+		if (actor) {
+			const monsters =
+				area.getAllActorsInRadius?.(
+					actor.Pos,
+					GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED,
+					this.distance,
+				) ?? [];
+			for (const monster of monsters) {
+				if (monster.isInExtendedParty?.()) continue;
+				if (monster.getStat(IE.IE_NOTRACKING)) continue;
+				this.drawArrowMarker(monster.Pos, ColorBlack);
+			}
+		} else {
+			this.trackerID = 0; // :439
+		}
 	}
 
 	/** FlagsChanged (GameControl.cpp:2766–2773) — mechanical port, unverified. */
-	flagsChanged(oldflags) {
-		if ((this.controlFlags ?? 0) & 1 /* IgnoreEvents */) {
+	flagsChanged(_oldflags) {
+		if (this.flags & ViewFlags.IgnoreEvents) {
 			this.clearMouseState();
 			this.vpVector = new Point(0, 0);
 			this.scrollKeysDown = 0;
@@ -630,7 +908,7 @@ export class GameControl {
 			default:
 				break;
 		}
-		if (curIdx !== -1) return this.services.getCursor?.(curIdx) ?? null;
+		if (curIdx !== -1) return this.services.getCursorSprite?.(curIdx) ?? null;
 		return null;
 	}
 
@@ -764,12 +1042,12 @@ export class GameControl {
 		const selectedActor = this.getMainSelectedActor();
 		this.isFormationRotation = rotating;
 		this.formationBaseAngle = angleFromPoints(clickPoint, selectedActor.Pos);
-		this.services.setCursor?.(8 /* IE_CURSOR_USE */);
+		this.cursorIndex = IE_CURSOR.IE_CURSOR_USE;
 	}
 
 	/** IsDisabledCursor (GameControl.cpp:1492–1499) — mechanical port, unverified. */
 	isDisabledCursor() {
-		let isDisabled = this.services.viewIsDisabledCursor?.() ?? false;
+		let isDisabled = super.isDisabledCursor() || (this.services.viewIsDisabledCursor?.() ?? false);
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
 			isDisabled = isDisabled || Boolean(this.lastCursor & IE_CURSOR.IE_CURSOR_GRAY);
 		}
@@ -858,6 +1136,61 @@ export class GameControl {
 		return this.services.onCheatKeyRelease?.(this, key, mod) ?? false;
 	}
 
+	/** DumpActorInfo (GameControl.cpp:842–873) — unverified, mechanically translated. */
+	dumpActorInfo(dump, area) {
+		if (!area) {
+			Log(LogLevel.ERROR, "GameControl", "DumpActorInfo: no current area");
+			return;
+		}
+		const mouse = this.gameMousePos();
+		let actor = area.getActorByGlobalID?.(this.lastActorID) ?? area.getActorAt?.(mouse, 0);
+		if (!actor) {
+			for (let i = area.getActorCount(true) - 1; i >= 0; i--) {
+				const candidate = area.getActor(i, true);
+				if (candidate?.isOver?.(mouse)) {
+					actor = candidate;
+					break;
+				}
+			}
+		}
+		if (!actor) {
+			Log(LogLevel.DEBUG, "GameControl", "DumpActorInfo: no actor at {}", mouse);
+			return;
+		}
+		if (dump === ActorDump.Stats) Log(LogLevel.MESSAGE, "GameControl", "{}", actor.dump());
+		else if (dump === ActorDump.Anims) {
+			const anims = actor.getAnims?.();
+			if (!anims) {
+				Log(
+					LogLevel.ERROR,
+					"GameControl",
+					"DumpActorInfo: {} has no animations",
+					actor.getScriptName?.(),
+				);
+				return;
+			}
+			Log(LogLevel.MESSAGE, "GameControl", "Anim ID: {:#x}", anims.getAnimationID());
+			Log(LogLevel.MESSAGE, "GameControl", "BloodColor: {}", anims.getBloodColor());
+			Log(LogLevel.MESSAGE, "GameControl", "Flags: {:#x}", anims.getFlags());
+		}
+	}
+
+	/** DebugPaint (GameControl.cpp:1501–1521) — unverified, mechanically translated. */
+	debugPaint(point, sample) {
+		if (!(GameControl.DebugFlags & DEBUG_SHOW_MAPS_ALL)) return;
+		const area = this.currentArea();
+		if (!area) {
+			Log(LogLevel.ERROR, "GameControl", "DebugPaint: no current area");
+			return;
+		}
+		let property = TileProperty.SEARCH_MAP;
+		if (GameControl.DebugFlags & DEBUG_SHOW_MATERIALMAP) property = TileProperty.MATERIAL;
+		else if (GameControl.DebugFlags & DEBUG_SHOW_HEIGHTMAP) property = TileProperty.ELEVATION;
+		else if (GameControl.DebugFlags & DEBUG_SHOW_LIGHTMAP) property = TileProperty.LIGHTING;
+		if (sample) GameControl.DebugPropVal = area.tileProps.queryTileProp(point, property);
+		else area.tileProps.setTileProp(point, property, GameControl.DebugPropVal);
+	}
+
 	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
 	onControllerButtonDown(ce) {
 		switch (ce.button) {
@@ -886,8 +1219,13 @@ export class GameControl {
 		}
 		const mask = new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h);
 		mask.expandAllSides(-1 * this.edgeScrollOffset);
-		this.screenMousePos = new Point(e.x, e.y);
-		const mp = new Point(e.x, e.y); // View::ConvertPointFromScreen, unscaled
+		// Upstream reads the Event's mouse position (GameControl.cpp:1685). The port
+		// Event carries it as `pos` (EventMgr.js) while a host-built MouseEvent uses
+		// x/y directly — reading only x/y pinned screenMousePos to (0,0) under the
+		// HUD's event tap, so every hover/click resolved at the screen origin.
+		const pos = e.pos ?? { x: e.x, y: e.y };
+		this.screenMousePos = new Point(pos.x, pos.y);
+		const mp = new Point(pos.x, pos.y); // View::ConvertPointFromScreen, unscaled
 		let mousescrollspd = this.services.getMouseScrollSpeed?.() ?? 0;
 		mousescrollspd = Math.trunc((mousescrollspd * this.getScalePercent()) / 100);
 		if (mp.x < mask.x) this.vpVector.x = -mousescrollspd;
@@ -1007,11 +1345,30 @@ export class GameControl {
 		return true;
 	}
 
+	// Window's View dispatch supplies (point, event); direct callers supply (mouse, mod).
+	#mouseArgs(point, eventOrMod) {
+		if (eventOrMod && typeof eventOrMod === "object" && "pos" in eventOrMod) {
+			const { pos, delta } = eventOrMod;
+			return {
+				me: {
+					...eventOrMod,
+					x: pos.x,
+					y: pos.y,
+					deltaX: eventOrMod.deltaX ?? delta?.x ?? 0,
+					deltaY: eventOrMod.deltaY ?? delta?.y ?? 0,
+				},
+				mod: eventOrMod.mod ?? 0,
+			};
+		}
+		return { me: point, mod: eventOrMod ?? 0 };
+	}
+
 	/**
 	 * OnMouseDown (GameControl.cpp:2164–2190). `me` = { x, y, button, buttonStates,
 	 * repeats, deltaX, deltaY } in the control's logical pixels (EventMgr.h MouseEvent).
 	 */
-	onMouseDown(me, mod) {
+	onMouseDown(point, eventOrMod) {
+		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) return true; // debug paint mode
 		const p = this.convertPointFromScreen(new Point(me.x, me.y));
 		this.gameClickPoint = new Point(p.x + this.viewport.x, p.y + this.viewport.y);
@@ -1032,9 +1389,11 @@ export class GameControl {
 	}
 
 	/** OnMouseDrag (GameControl.cpp:1523–1565). */
-	onMouseDrag(me) {
+	onMouseDrag(point, event) {
+		const { me } = this.#mouseArgs(point, event);
 		if ((me.mod ?? 0) & GEM_MOD.CTRL) {
-			this.services.debugPaint?.(this, me, false);
+			const p = this.convertPointFromScreen(new Point(me.x, me.y));
+			this.debugPaint(new Point(p.x + this.viewport.x, p.y + this.viewport.y), false);
 			return true;
 		}
 		// at closer zoom, mouse and move speed may not be colinear due to hitting almost 0
@@ -1057,7 +1416,7 @@ export class GameControl {
 		if (this.overMe) return true;
 		if (states & GEM_MB.ACTION && !this.isFormationRotation) {
 			this.isSelectionRect = true;
-			this.services.setCursor?.(IE_CURSOR.IE_CURSOR_PRESSED);
+			this.cursorIndex = IE_CURSOR.IE_CURSOR_PRESSED;
 		}
 		return true;
 	}
@@ -1090,9 +1449,14 @@ export class GameControl {
 	}
 
 	/** OnMouseUp (GameControl.cpp:2233–2350). */
-	onMouseUp(me, mod) {
+	onMouseUp(point, eventOrMod) {
+		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) {
-			this.services.debugPaint?.(this, me, me.button === GEM_MB.MENU);
+			const p = this.convertPointFromScreen(new Point(me.x, me.y));
+			this.debugPaint(
+				new Point(p.x + this.viewport.x, p.y + this.viewport.y),
+				me.button === GEM_MB.MENU,
+			);
 			return true;
 		}
 		// "heh, i found no better place"
@@ -1255,6 +1619,15 @@ export class GameControl {
 						? this.#guiColor(GUIColors.HOVERTARGETABLE, ip.outlineColor)
 						: this.#guiColor(GUIColors.TRAPCOLOR, ip.outlineColor);
 				ip.Highlight = true;
+			} else if (
+				this.overMe === ip &&
+				this.targetMode === TargetMode.None &&
+				(ip.Type === 2 /* ST_TRIGGER */ || ip.Type === 3) /* ST_TRAVEL */
+			) {
+				// Owner-requested host affordance: ordinary clickable regions also get
+				// a hover outline; GemRB outlines detected traps here (GameControl.cpp:466–484).
+				ip.Highlight = true;
+				ip.outlineColor = this.#guiColor(GUIColors.HOVERDOOR, ip.outlineColor);
 			}
 		}
 	}
@@ -1331,6 +1704,17 @@ export class GameControl {
 		else if (this.targetMode === TargetMode.Cast) type = 2;
 		else if (this.targetMode === TargetMode.Defend) type = 14;
 		else if (this.targetMode === TargetMode.Pick) type = 1;
+		// Keep Pick clicks consistent with the self-filtered cursor (GameControl.cpp:1334–1336).
+		// PerformSelectedAction's positional lookup can still find the actor under that cursor.
+		if (type === 1 && this.targetTypes & GA.NO_SELF && actor === game?.selected?.[0]) {
+			Log(
+				LogLevel.WARNING,
+				"GameControl",
+				"Pick cannot target the selected actor ({})",
+				actor.getGlobalID(),
+			);
+			return;
+		}
 		if (type !== 100 /* ACT_NONE */ && !actor.validTarget?.(this.targetTypes)) return;
 		// don't zero this for spell/item (multiple targets; target mode important)
 		if (this.targetMode !== TargetMode.Cast || !this.spellCount) this.resetTargetMode();
@@ -1734,6 +2118,10 @@ export class GameControl {
 
 	/** UpdateCursor (GameControl.cpp:1349–1490): the cursor over the map, objects and actors. */
 	updateCursor() {
+		// Clear the prior object before early exits on unexplored tiles so the
+		// a host cannot keep a stale hover or act on it after the cursor moves.
+		if (this.overMe) this.overMe.Highlight = false;
+		this.overMe = null;
 		const area = this.currentArea();
 		if (!area) {
 			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
@@ -1754,13 +2142,9 @@ export class GameControl {
 			}
 		}
 		const tm = area.tileMap;
-		let overDoor = this.overMe?.Type === 4 /* ST_DOOR */ ? this.overMe : null;
-		if (overDoor) overDoor.Highlight = false;
-		let overContainer = this.overMe?.Type === 5 /* ST_CONTAINER */ ? this.overMe : null;
-		if (overContainer) overContainer.Highlight = false;
-		overDoor = tm?.getDoor(gameMousePos) ?? null;
+		const overDoor = tm?.getDoor(gameMousePos) ?? null;
 		this.overMe = overDoor;
-		overContainer = null;
+		let overContainer = null;
 		// ignore infopoints and containers beneath doors (pst mortuary door test)
 		if (overDoor) {
 			if (overDoor.visible()) nextCursor = overDoor.getCursor(this.targetMode, this.lastCursor);
@@ -1855,7 +2239,7 @@ export class GameControl {
 	 * The scale screen-clip is the host's (it scales the world buffer).
 	 */
 	willDraw() {
-		this.updateCursor();
+		if (this.pointerOverWorld) this.updateCursor();
 		const updateScripts = !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS);
 		// keep the actor in the spotlight, but only when unpaused
 		if (this.screenFlags & (1 << ScreenFlags.AlwaysCenter) && updateScripts) {

@@ -13,6 +13,7 @@ import {
 	FX_RESULT,
 	IE,
 	OpcodeParams,
+	OpcodeRegistry,
 	PI,
 } from "../src/index.js";
 
@@ -55,7 +56,17 @@ const mkTarget = () => {
 		},
 	};
 };
-const getDesc = (name) => buildIwdOpcodes().find((d) => d.name === name);
+// GemRB binds opcode numbers in Globals::Init from effects.ids (EffectQueue.cpp:
+// 65–123); the descriptor table itself starts with opcode == -1.
+const registry = new OpcodeRegistry();
+registry.registerOpcodes(buildIwdOpcodes());
+registry.init({
+	132: "DrawUponHolyMight",
+	218: "IronSkins",
+	234: "ColdDamage",
+	237: "CrushingDamage",
+});
+const getDesc = (name) => registry.findEffect(name);
 
 test("IWD opcode registration (IWDOpcodes.cpp)", () => {
 	assert.equal(getDesc("DrawUponHolyMight").opcode, 0x84);

@@ -1,18 +1,53 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { WindowAction } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE } from "../core/Interface.js";
-import { optButton, optCheckbox, optSlider, showOptionsDialog } from "./GUIOPTControls.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
+import {
+	optButton,
+	optCheckbox,
+	optRadio,
+	optSlider,
+	showOptionsDialog,
+} from "./GUIOPTControls.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
+	Tooltips: 50,
 	"Mouse Scroll Speed": 10,
 	"Keyboard Scroll Speed": 64,
 	"Difficulty Level": 0,
 	"Always Dither": 0,
+	Gore: 0,
+	Infravision: 1,
+	Weather: 1,
 	"Heal Party on Rest": 0,
 	"Auto Pause State": 0,
 	"Auto Pause Center": 0,
+	"Effect Text Level": 126,
+	"GUI Feedback Level": 5,
+	"Locator Feedback Level": 2,
+	"Volume Ambients": 100,
+	"Volume SFX": 100,
+	"Volume Voices": 100,
+	"Volume Music": 100,
+	"Volume Movie": 100,
+	"Environmental Audio": 1,
+	Subtitles: 0,
+	"Attack Sounds": 1,
+	Footsteps: 1,
+	"Command Sounds Frequency": 2,
+	"Selection Sounds Frequency": 2,
+	"Brightness Correction": 0,
+	"Gamma Correction": 0,
+	BitsPerPixel: 16,
+	"Full Screen": 0,
+	"Translucent Shadows": 0,
+	SoftMirrorBlt: 0,
+	SoftSrcKeyBlt: 0,
+	SoftBltFast: 0,
 });
 
 const AUTO_PAUSE = [
@@ -32,20 +67,72 @@ const AUTO_PAUSE = [
 /** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
 export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 11, 10308, () => window.close());
-	optButton(window, svc, 10, 13731, null);
+	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
 	optButton(window, svc, 5, 13729, svc.onLoad);
 	optButton(window, svc, 6, 13730, svc.onSave);
-	optButton(window, svc, 7, 17162, null);
-	optButton(window, svc, 8, 17164, null);
+	optButton(window, svc, 7, 17162, () => openVideoOptions(svc));
+	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
 	window.getControl(0x1000000b)?.setText("");
 }
 
+/** ToggleOptionsWindow (GUIOPT.py:104) — top window 2, pausing. The pressed
+ * option button arrives through the keymap's RunFunction seam (GUIScript.cpp
+ * passes it); GUIOPT.py declares none, but CreateTopWinLoader's closure takes it
+ * for OPTBTN. */
+export function toggleOptionsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIOPT",
+		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
+		(window) => bindOptionsWindow(window, svc),
+		null,
+		true,
+	)(button);
+}
+
+/** OpenOptionsWindow (GUIOPT.py:105) — open once, pausing. */
+export function openOptionsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIOPT",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(window) => bindOptionsWindow(window, svc),
+		null,
+		true,
+	)(button);
+}
+
+/** OpenQuitMsgWindow (GUIOPT.py:241–273): Save / Quit / Cancel confirmation. */
+function openQuitMsgWindow(svc) {
+	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
+	if (!window) return;
+	optButton(window, svc, 0, 15589, () => {
+		window.close();
+		svc.onSave?.();
+	});
+	optButton(window, svc, 1, 15417, () => {
+		window.close();
+		svc.onQuit?.();
+	});
+	optButton(window, svc, 2, 13727, () => window.close());
+	window.getControl(3)?.setText(svc.getString(16456));
+	window.displayModal(ModalShadow.Gray);
+}
+
+/** OpenHotkeyOptionsWindow (GUIOPT.py:528–531) remains an authored button and a logged TODO. */
+function openHotkeyOptions() {
+	Log(LogLevel.WARNING, "GUIOPT", "OpenHotkeyOptionsWindow is not implemented (GUIOPT.py:528–531)");
+}
+
 /** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */
-function openGameplayOptions(svc) {
-	const window = svc.loadWindow(8);
+export function openGameplayOptions(svc) {
+	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
 	const controls = { ...svc, helpControl: 40 };
 	for (const [id, label, name, help, variable, factor] of [
+		[1, 21, 17143, 18017, "Tooltips", 10],
 		[2, 22, 17144, 18018, "Mouse Scroll Speed", 5],
 		[3, 23, 17145, 18019, "Keyboard Scroll Speed", 5],
 		[12, 24, 13911, 18020, "Difficulty Level", 1],
@@ -57,7 +144,8 @@ function openGameplayOptions(svc) {
 			help,
 			variable,
 			factor,
-			enabled: id !== 12 || !svc.isDifficultyLocked(),
+			// GUIOPT.py:310–313 — Nightmare Mode locks the difficulty slider.
+			enabled: id !== 12 || svc.getVar?.("Nightmare Mode") !== 1,
 		});
 	}
 	optCheckbox(window, controls, {
@@ -68,24 +156,231 @@ function openGameplayOptions(svc) {
 		variable: "Always Dither",
 	});
 	optCheckbox(window, controls, {
+		id: 19,
+		label: 27,
+		name: 17182,
+		help: 18023,
+		variable: "Gore",
+	});
+	optCheckbox(window, controls, {
+		id: 42,
+		label: 44,
+		name: 11795,
+		help: 11797,
+		variable: "Infravision",
+	});
+	optCheckbox(window, controls, {
+		id: 47,
+		label: 46,
+		name: 20618,
+		help: 20619,
+		variable: "Weather",
+	});
+	optCheckbox(window, controls, {
 		id: 50,
 		label: 48,
 		name: 2241,
 		help: 2242,
 		variable: "Heal Party on Rest",
 	});
-	optButton(window, svc, 5, 17163, null);
-	optButton(window, svc, 51, 816, null);
-	// These controls stay visible for their authored labels and artwork.
-	for (const id of [1, 19, 42, 47]) window.getControl(id).setDisabled(true);
+	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
+	optButton(window, svc, 51, 816, openHotkeyOptions);
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
 }
 
+/** OpenVideoOptionsWindow (GUIOPT.py:131–174). EE wires only Full Screen; the
+ * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
+export function openVideoOptions(svc) {
+	const window = svc.loadWindow(6, "GUIOPT"); // GUIOPT.py:134
+	const controls = { ...svc, helpControl: 33 };
+	if (!svc.isEE) {
+		optSlider(window, controls, {
+			id: 3,
+			label: 35,
+			name: 17129,
+			help: 17203,
+			variable: "Brightness Correction",
+			factor: 4,
+		});
+		optSlider(window, controls, {
+			id: 22,
+			label: 36,
+			name: 17128,
+			help: 17204,
+			variable: "Gamma Correction",
+		});
+		for (const [id, value] of [
+			[5, 16],
+			[6, 24],
+			[7, 32],
+		]) {
+			optRadio(window, controls, {
+				id,
+				label: 37,
+				name: 17205,
+				help: 18038,
+				variable: "BitsPerPixel",
+				value,
+				group: [5, 6, 7],
+			});
+		}
+	}
+	optCheckbox(window, controls, {
+		id: 9,
+		label: svc.isEE ? 15 : 38,
+		name: 17131,
+		help: 18000,
+		variable: "Full Screen",
+	});
+	if (!svc.isEE) {
+		optCheckbox(window, controls, {
+			id: 51,
+			label: 50,
+			name: 20617,
+			help: 20620,
+			variable: "Translucent Shadows",
+		});
+		optCheckbox(window, controls, {
+			id: 40,
+			label: 44,
+			name: 17134,
+			help: 15135,
+			variable: "SoftMirrorBlt",
+		});
+		optCheckbox(window, controls, {
+			id: 41,
+			label: 46,
+			name: 17136,
+			help: 18006,
+			variable: "SoftSrcKeyBlt",
+		});
+		optCheckbox(window, controls, {
+			id: 42,
+			label: 48,
+			name: 17135,
+			help: 18007,
+			variable: "SoftBltFast",
+		});
+	}
+	showOptionsDialog(window, controls, { done: 21, cancel: 32, help: 18038 });
+}
+
+/** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The host audio
+ * service is a skipped no-op seam, so volumes persist for a future consumer. */
+export function openAudioOptions(svc) {
+	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
+	const controls = { ...svc, helpControl: 14 };
+	for (const [id, label, name, help, variable] of [
+		[1, 16, 16514, 18008, "Volume Ambients"],
+		[2, 17, 16515, 18009, "Volume SFX"],
+		[3, 18, 16512, 18010, "Volume Voices"],
+		[4, 19, 16511, 18011, "Volume Music"],
+		[22, 20, 16546, 18012, "Volume Movie"],
+	]) {
+		optSlider(window, controls, { id, label, name, help, variable, factor: 10 });
+	}
+	// Environmental Audio is classic-only (GUIOPT.py:227–228).
+	if (window.getControl(26)) {
+		optCheckbox(window, controls, {
+			id: 26,
+			label: 28,
+			name: 20689,
+			help: 18022,
+			variable: "Environmental Audio",
+		});
+	}
+	// Character Sounds (GUIOPT.py:218,242–282).
+	optButton(window, svc, 13, 17778, () => openCharacterSoundsWindow(svc));
+	showOptionsDialog(window, controls, {
+		done: 24,
+		cancel: 25,
+		help: 18040,
+		onClose: svc.saveConfig,
+	});
+}
+
+/** OpenCharacterSoundsWindow (GUIOPT.py:242–282). */
+export function openCharacterSoundsWindow(svc) {
+	const window = svc.loadWindow(12, "GUIOPT"); // GUIOPT.py:245
+	const controls = { ...svc, helpControl: 16 };
+	for (const [id, label, name, help, variable] of [
+		[5, 20, 17138, 18015, "Subtitles"],
+		[6, 18, 17139, 18013, "Attack Sounds"],
+		[7, 19, 17140, 18014, "Footsteps"],
+	]) {
+		optCheckbox(window, controls, { id, label, name, help, variable });
+	}
+	const showHelp = (help) => () => window.getControl(16).setText(svc.getString(help));
+	for (const [id, value] of [
+		[8, 3],
+		[9, 2],
+		[10, 1],
+	]) {
+		optRadio(window, controls, {
+			id,
+			label: 21,
+			variable: "Command Sounds Frequency",
+			value,
+			group: [8, 9, 10],
+			action: showHelp(18016),
+		});
+	}
+	for (const [id, value] of [
+		[58, 3],
+		[59, 2],
+		[60, 1],
+	]) {
+		optRadio(window, controls, {
+			id,
+			label: 57,
+			variable: "Selection Sounds Frequency",
+			value,
+			group: [58, 59, 60],
+			action: showHelp(11352),
+		});
+	}
+	showOptionsDialog(window, controls, { done: 24, cancel: 25, help: 18041 });
+}
+
+/** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
+export function openFeedbackOptions(svc) {
+	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
+	const controls = { ...svc, helpControl: 28 };
+	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
+	optSlider(window, controls, {
+		id: 8,
+		label: 30,
+		name: 13688,
+		help: 18024,
+		variable: "GUI Feedback Level",
+		offset: 1,
+	});
+	optSlider(window, controls, {
+		id: 9,
+		label: 31,
+		name: 17769,
+		help: 18025,
+		variable: "Locator Feedback Level",
+	});
+	// to-hit, combat, actions, states, selection, misc (GUIOPT.py:360–366)
+	for (const [id, label, name, help, bit] of [
+		[10, 32, 17149, 18026, 1],
+		[11, 33, 17150, 18027, 2],
+		[12, 34, 17151, 18028, 4],
+		[13, 35, 17152, 18029, 8],
+		[14, 36, 17181, 18030, 16],
+		[15, 37, 17153, 18031, 32],
+	]) {
+		optCheckbox(window, controls, { id, label, name, help, variable: "Effect Text Level", bit });
+	}
+	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
+}
+
 /** OpenAutopauseOptionsWindow (GUIOPT.py:379–412). */
 function openAutopauseOptions(svc) {
-	const window = svc.loadWindow(10);
+	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
 	const controls = { ...svc, helpControl: 15 };
 	for (const [id, label, name, help, flag] of AUTO_PAUSE) {
 		if (id === 26 && !window.getControl(id)) continue; // GUIOPT.py:404

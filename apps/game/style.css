@@ -5,7 +5,7 @@
 		14px / 1.5 system-ui,
 		sans-serif;
 	color: #e3e6eb;
-	background: #101216;
+	background: #000;
 	--panel: rgba(21, 25, 31, 0.97);
 	--border: #343c48;
 	--muted: #9da7b6;
@@ -18,6 +18,7 @@ body {
 	margin: 0;
 	height: 100dvh;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
 	overflow: hidden;
 }
@@ -264,126 +265,39 @@ input[type="checkbox"] {
 	position: relative;
 	min-height: 0;
 	overflow: hidden;
-	background: #050607;
+	background: #000;
+	/* The engine renders a fixed video frame (main.js FRAME_W/FRAME_H); the host
+	   letterboxes it and scales it smoothly to whatever viewport it has. */
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 #view {
 	display: block;
-	width: 100%;
-	height: 100%;
-	image-rendering: pixelated;
+	image-rendering: auto;
 	outline: none;
+	/* The engine draws the arrow itself (WindowManager::DrawCursor,
+	   WindowManager.cpp:499–527) into this canvas, so the browser arrow is hidden
+	   over the game surface. DOM panes keep the browser arrow: they are the host's
+	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
+	cursor: none;
 }
-.chu-preview {
-	position: absolute;
-	z-index: 10;
-	overflow: hidden;
-	touch-action: none;
-}
-.chu-slot-menu {
-	z-index: 16;
-	transform-origin: top left;
-}
-.chu-top-window {
-	overflow: visible;
-	transform-origin: top left;
-}
-.chu-hud {
-	z-index: 8;
-	transform-origin: top left;
-}
-.chu-hud-party {
-	transform-origin: top right;
-}
-.chu-hud .chu-button {
-	cursor: pointer;
-}
-.chu-hud .chu-button:disabled {
-	cursor: default;
-}
-.chu-hud .chu-portrait {
-	padding: 3px 5px;
-	color: white;
-	font: bold 13px Georgia, serif;
-	text-align: left;
-	align-content: start;
-	text-shadow: 1px 1px 2px black, -1px -1px 2px black;
-}
-.has-chu-hud #gameui > :is(.rail, .party) {
+
+/* The authored CHU HUD replaces the interim dock; the message pane replaces the
+   game log drawer (still toggleable inline via Debug). */
+.has-chu-hud #gameui .dock,
+.has-chu-hud #combatlog {
 	display: none;
 }
+/* GUICommonWindows.py:215–218 hides the action bar and log behind top windows.
+   The action bar lives on the engine canvas now, so only the DOM chrome hides. */
 .chu-top-window-open #gameui :is(.dock, .win),
 .chu-top-window-open #combatlog {
 	visibility: hidden;
 }
-.chu-close {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 6px);
-}
-.chu-art {
-	position: absolute;
-	inset: 0;
+#worldinfo {
 	pointer-events: none;
-}
-.chu-window-content {
-	position: absolute;
-	overflow: hidden;
-}
-.chu-label,
-.chu-button,
-.chu-edit {
-	position: absolute;
-	overflow: hidden;
-	font:
-		16px Georgia,
-		serif;
-	color: #f4ead6;
-}
-.chu-label {
-	pointer-events: none;
-}
-.chu-button,
-.chu-button:hover:not(:disabled),
-.chu-button:active:not(:disabled) {
-	padding: 0;
-	border: 0;
-	background: transparent;
-}
-.chu-scrollbar,
-.chu-slider {
-	position: absolute;
-}
-.chu-edit {
-	box-sizing: border-box;
-	padding: 0 3px;
-	border: 0;
-	background: transparent;
-}
-textarea.chu-edit {
-	overflow: auto;
-	overscroll-behavior: contain;
-	resize: none;
-}
-.chu-button:focus-visible,
-.chu-scrollbar:focus-visible,
-.chu-slider:focus-visible,
-.chu-edit:focus-visible,
-.chu-text-area:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
-}
-.chu-text-area {
-	position: absolute;
-	overflow: hidden;
-	font-family: Georgia, serif;
-	color: #f4ead6;
-	white-space: pre;
-}
-.chu-text-area div {
-	position: absolute;
-}
-.chu-text-area > div {
-	inset: 0;
+	user-select: none;
 }
 #empty {
 	position: absolute;
@@ -412,76 +326,6 @@ fieldset {
 	padding: 0;
 	margin: 0;
 	min-inline-size: 0;
-}
-
-#world-labels {
-	position: absolute;
-	inset: 0;
-	z-index: 1;
-	pointer-events: none;
-}
-.world-label {
-	position: absolute;
-	top: 0;
-	left: 0;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 3px;
-	width: max-content;
-	max-width: min(250px, 70vw);
-	text-align: center;
-}
-.world-name,
-.world-hp,
-.world-damage {
-	line-height: 1.1;
-	text-shadow:
-		0 1px 2px #000,
-		0 0 4px #000,
-		0 0 2px #000;
-}
-.world-name {
-	font-size: 13px;
-	font-weight: 700;
-	color: var(--actor-color);
-	overflow-wrap: anywhere;
-}
-.world-hp {
-	color: #eef1f7;
-	font-size: 11px;
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-}
-.world-hp-bar {
-	width: 42px;
-	height: 5px;
-	border: 1px solid #11131a;
-	border-radius: 2px;
-	overflow: hidden;
-	background: #292c36;
-}
-.world-hp-fill {
-	height: 100%;
-	background: var(--actor-color);
-	transform-origin: left;
-}
-.world-speech {
-	padding: 5px 9px;
-	border-radius: 5px;
-	background: rgb(15 17 22 / 88%);
-	color: #fff6e5;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 1.35;
-	white-space: pre-line;
-	overflow-wrap: anywhere;
-}
-.world-damage {
-	color: #ffb39e;
-	font-size: 19px;
-	font-weight: 800;
-	font-variant-numeric: tabular-nums;
 }
 
 /* Debug drawer › Log (log-console.js): one compact select per category. */

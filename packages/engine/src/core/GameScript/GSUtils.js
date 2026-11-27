@@ -10,23 +10,32 @@
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.
 
 import { GA, IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
+import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { SLOT } from "../Inventory.js";
-import { DiffMode, RESREF_SIZE } from "../ie_types.js";
+import { DiffMode, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { Scriptable } from "../Scriptable/Scriptable.js";
+import { getSpellDistance as canonicalGetSpellDistance } from "../Spell.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
+import { ACTION_DEFERRED, DSF } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+// TODO(unverified): DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) remain host-injected seams in boot.js; migrating their text/audio policy requires cross-file service wiring.
 
 /** SetMarkedSpell (Actions.cpp:5687–5703), also used by Triggers.cpp:2343–2349. */
 export function setMarkedSpell(sender, spellID) {
@@ -40,31 +49,76 @@ export function setMarkedSpell(sender, spellID) {
 
 /** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
 export function createMovementEffect(game, actor, area, position, face) {
-	if (actor.AreaName.slice(0, RESREF_SIZE).toLowerCase() === area.toLowerCase()) return false;
-	if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty)
-		return true;
+	const apply = prepareMovementEffect(game, actor, area, face);
+	if (!apply) return false;
+	apply(position);
+	return true;
+}
+
+// The host must know whether the opcode exists before preparing a map.
+// Keep the effect application after authored loading art and departure visuals.
+function prepareMovementEffect(game, actor, area, face) {
+	if (resRefEquals(actor.AreaName, area)) return null;
+	if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty) {
+		// IWD2 original saves fake success for nonparty NPCs.
+		return () => {};
+	}
 
 	const effects = actor.fxqueue;
-	if (!effects) return false;
+	if (!effects) return null;
 	const opcode = effects.svc().resolveEffect({ name: "MoveToArea", opcode: -1 });
-	if (!Number.isInteger(opcode) || opcode < 0 || opcode >= MAX_EFFECTS) return false;
+	if (!Number.isInteger(opcode) || opcode < 0 || opcode >= MAX_EFFECTS) return null;
 	const effect = effects.createEffect(opcode, 0, face >>> 0, FX_DURATION.INSTANT_PERMANENT);
-	if (!effect) return false;
-	effect.setPosition(position);
-	effect.Source.invalidate();
-	effect.Resource = area;
-	const queue = new EffectQueue(effects.services);
-	queue.setOwner(actor);
-	queue.addEffect(effect);
-	// Interface's generic CheckImmunity is still pending. The generated effect
-	// has no source ref, power, school or secondary type, but can hit projectile immunity.
-	const protection = effects.svc().resolveEffect({ name: "Protection:Projectile", opcode: -1 });
+	if (!effect) return null;
+	return (position) => {
+		effect.setPosition(position);
+		effect.Source.invalidate();
+		effect.Resource = area;
+		const queue = new EffectQueue(effects.services);
+		queue.setOwner(actor);
+		queue.addEffect(effect);
+		// Interface's generic CheckImmunity is still pending. The generated effect
+		// has no source ref, power, school or secondary type, but can hit projectile immunity.
+		const protection = effects.svc().resolveEffect({ name: "Protection:Projectile", opcode: -1 });
+		if (
+			!actor.immuneToProjectile(effect.Projectile) &&
+			!(protection >= 0 && effects.hasEffectWithParam(protection, effect.Projectile))
+		)
+			queue.addAllEffects(actor, new Point(-1, -1));
+	};
+}
+
+/**
+ * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
+ * direct destination synchronously (GSUtils.cpp:1382–1395). A host resource cache
+ * miss holds the action and its followers until the destination is prepared.
+ * Returns true only for a successful direct move.
+ */
+export function moveActorWithTravelEffect(
+	game,
+	actor,
+	area,
+	position,
+	face,
+	{ effectFace = face, beforeMove } = {},
+) {
+	const apply = actor.persistent() ? null : prepareMovementEffect(game, actor, area, effectFace);
 	if (
-		!actor.immuneToProjectile(effect.Projectile) &&
-		!(protection >= 0 && effects.hasEffectWithParam(protection, effect.Projectile))
+		!apply &&
+		area &&
+		game.services.prepareScriptTravel &&
+		!resRefEquals(area, actor.getCurrentArea()?.getScriptRef() ?? "") &&
+		!game.getMap(area, false) &&
+		game.services.prepareScriptTravel(area, actor) === "pending"
 	)
-		queue.addAllEffects(actor, new Point(-1, -1));
-	return true;
+		return ACTION_DEFERRED;
+
+	beforeMove?.();
+	if (apply) {
+		apply(position);
+		return false;
+	}
+	return moveBetweenAreasCore(game, actor, area, position, face, true);
 }
 
 /** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
@@ -74,10 +128,17 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	if (destination && destination !== source?.getScriptRef().toLowerCase()) {
 		const map = game.getMap(area, false);
 		if (!map) {
-			// Browser destinations can be absent from the synchronous cache. Unlike
-			// a clicked exit, this one-shot script action currently cannot retry;
-			// expose the failure instead of silently losing the transfer.
-			source?.services.onDebugEvent?.({ type: "script-travel-failed", actor, area });
+			const report = source?.services.onDebugEvent ?? game.services.onDebugEvent;
+			if (report) report({ type: "script-travel-failed", actor, area });
+			else
+				Log(
+					LogLevel.WARNING,
+					"GSUtils",
+					"{} ({}) could not travel to {}",
+					actor.getScriptName(),
+					actor.getGlobalID(),
+					area,
+				);
 			return false;
 		}
 		source?.removeActor(actor);
@@ -101,6 +162,12 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	if (actor.InParty) game.services.centerOnActor?.(actor);
 	return true;
 }
+
+/** MIC (GSUtils.h:54–60) — unverified, mechanically translated. */
+export const MIC = Object.freeze({ Invalid: -2, Full: -1, NoItem: 0, GotItem: 1 });
+
+/** MNT (GSUtils.h:62–67) — unverified, mechanically translated. */
+export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
@@ -245,6 +312,16 @@ export function getHPPercent(sender) {
 // Spell-number resolution lives in Spell.js (the cast pipeline needs it
 // without importing GSUtils, which would close an import cycle via Movable).
 export { resolveSpellName, resolveSpellNameFromNumber, resolveSpellNumber } from "../Spell.js";
+
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — unverified, mechanically translated. */
+export function getSpellDistance(
+	spellRes,
+	sender,
+	target = new Point(),
+	gameData = sender?.services?.gameData,
+) {
+	return canonicalGetSpellDistance(spellRes, sender, target, gameData);
+}
 
 /**
  * ResolveItemName (GSUtils.cpp:195–204) — the item in the actor's slot, if
@@ -439,9 +516,9 @@ export function paramCopyNoOverride(action) {
 }
 
 /**
- * CreateItemCore (GSUtils.cpp:1485–1509) — fill a CREItem from a resref with
- * charge counts (a=-1 uses the item defaults); the random-item resolution and
- * sanitization ride seams.
+ * CreateItemCore (GSUtils.cpp:1485–1509) — verified, unit-tested: fill a CREItem from a resref with
+ * charge counts (a=-1 uses the item defaults); explicit charges and expiry are
+ * unsigned 16-bit casts, while random-item resolution and sanitization ride seams.
  */
 export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 	item.ItemResRef = resref;
@@ -457,9 +534,9 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 			svc.freeItem?.(origitem, item.ItemResRef, false);
 		}
 	} else {
-		item.Usages[0] = a;
-		item.Usages[1] = b;
-		item.Usages[2] = c;
+		item.Usages[0] = a & 0xffff;
+		item.Usages[1] = b & 0xffff;
+		item.Usages[2] = c & 0xffff;
 	}
 	item.Flags = 0;
 	item.Expired = expiry & 0xffff; // CreateItemCore takes an ieWord (GSUtils.cpp:1485).
@@ -605,12 +682,17 @@ export function objectCopy(object) {
 	// The spread carries objectName/objectNameVar (the union storage views) when
 	// present; re-setting objectName explicitly would add an undefined key to
 	// selectors that have none, so only the array/region members need deep copies.
-	return {
+	const copy = {
 		...object,
 		objectFields: [...object.objectFields],
 		objectFilters: [...object.objectFilters],
 		objectRect: new Region(object.objectRect),
 	};
+	for (const alias of ["objectNameVar", "objectNameRef"]) {
+		if (Object.hasOwn(object, alias))
+			Object.defineProperty(copy, alias, Object.getOwnPropertyDescriptor(object, alias));
+	}
+	return copy;
 }
 
 /**
@@ -647,7 +729,7 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
 	if (!vvc) {
-		log("error", "Failed to create effect.");
+		log("error", `Failed to create effect ${effect}`);
 		return null;
 	}
 	if (iterations > 1) {
@@ -656,6 +738,53 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 		vvc.playOnce();
 	}
 	return vvc;
+}
+
+/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:933–950). */
+function vvcEffect(effect, iterations, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+	if (!gameData) {
+		runtime.log?.("warning", `Cannot create visual effect ${effect} without game data`);
+		return null;
+	}
+	const ticks = runtime.matching?.game?.time?.defaultTicksPerSec ?? 15;
+	return getVVCEffect(effect, iterations, gameData, ticks, runtime.log);
+}
+
+/**
+ * CreateVisualEffectCore actor overload (GSUtils.cpp:952–958): the effect sticks to the actor.
+ * Upstream has no position here; every (Scriptable, Point, …) call is the point overload
+ * below, which places it on the area.
+ */
+export function createVisualEffectCore(target, effect, iterations, runtime) {
+	const vvc = vvcEffect(effect, iterations, runtime);
+	if (vvc) target.addVVCell?.(vvc);
+}
+
+/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979): a VEF composition, else a
+ * VVC, placed on the area at `position`. The VEF branch was deferred until GetVEFObject existed. */
+export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
+	const area = sender.getCurrentArea();
+	if (!area) {
+		runtime.log?.("warning", "Skipping visual effect positioning due to missing area!");
+		return;
+	}
+	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+	if (gameData?.exists?.(effect, SClassID.IE_VEF_CLASS_ID, true)) {
+		const vef = gameData.getVEFObject(effect, false);
+		if (!vef) {
+			runtime.log?.("warning", `Cannot create visual effect ${effect}: VEF load failed`);
+			return;
+		}
+		vef.Pos = new Point(position.x, position.y);
+		area.addVVCell(vef);
+		return;
+	}
+	const vvc = vvcEffect(effect, iterations, runtime);
+	if (vvc) {
+		vvc.setPos?.(position);
+		area.addVVCell(vvc);
+	}
 }
 
 /** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested. */
@@ -696,3 +825,137 @@ export function getItemContainer(itemslot2, inventory, itemname, count, gameData
 	}
 	return false;
 }
+
+// DisplayStringCore / DisplayStringCoreVC (GSUtils.cpp:468–557, 434–466).
+// svc seams (the platform boundary stays outside): dictionary ("Subtitles"),
+// hasFeature, getStringBlock(strref) → StringBlock,
+// displaymsg, audio {settings, playback}, time {defaultTicksPerSec},
+// inCutScene(), inDialog().
+
+/** SFXChannel voice choice (:523–531): party slot, monster, or dialog. */
+function voiceChannel(sender, flags) {
+	if (!(flags & DSF.CONST)) return SFXChannel.DIALOG;
+	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+	if (!actor) return SFXChannel.DIALOG;
+	if (actor.InParty > 0) return SFXChannel.CHAR0 + actor.InParty - 1; // CharN derived (:527)
+	if (actor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return SFXChannel.MONSTER; // :529
+	return SFXChannel.DIALOG;
+}
+
+/** DisplayStringCore (GSUtils.cpp:468–557). */
+export function displayStringCore(sender, strref, flags = 0, soundpath = null, svc = {}) {
+	// :469 — nothing to show and nothing to hear
+	if (strref === ieStrRef.INVALID && !soundpath) return;
+	if (!sender) {
+		Log(LogLevel.ERROR, "GameScript", `displayStringCore: no sender for ${strref}`);
+		return;
+	}
+
+	// :472–479 — subtitles on: echo to the console unless the head text is
+	// outside the sender area's visible fog (GSUtils.cpp:474–478).
+	const charactersubtitles = svc.dictionary?.get?.("Subtitles", 0) ?? 0;
+	let f = flags;
+	if (
+		charactersubtitles &&
+		(!(f & DSF.HEAD) || sender.getCurrentArea?.()?.isVisible?.(sender.Pos))
+	) {
+		f |= DSF.CONSOLE; // :478
+	}
+	// :481–487 — onscreen-text games (PST) never console-echo; an actor's
+	// string without subtitles is speech only, but area strings stay
+	if (
+		svc.hasFeature?.(GFFlags.ONSCREEN_TEXT) ||
+		(sender.Type === ScriptableType.ST_ACTOR && !charactersubtitles)
+	) {
+		f &= ~DSF.CONSOLE;
+	}
+
+	// :489–499 — the string block's own sound wins when none was given
+	let path = soundpath;
+	if (!path || path[0] === "\0") {
+		const sb = svc.getStringBlock?.(strref) ?? {
+			text: svc.getString?.(strref) ?? "",
+			Sound: "",
+		};
+		if (sb.Sound) path = sb.Sound; // :492–495
+		if (sb.text) {
+			// :497–510 console limb (sound delayed: the length is needed first)
+			if (f & DSF.CONSOLE && svc.displaymsg) {
+				if (f & DSF.NONAME) {
+					svc.displaymsg.displayStringSimple?.(sb.text); // :503 DisplayString(text)
+				} else {
+					// :506–509 white, party colour for party speakers
+					const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+					const color = actor?.InParty ? GUIColors.MSGPARTY : GUIColors.MSG;
+					svc.displaymsg.displayStringNameRef?.(strref, color, sender, 0);
+				}
+			}
+			// :512–517 head / area limbs
+			if (f & (DSF.HEAD | DSF.AREA)) {
+				sender.overHead?.setText?.(sb.text, true, Boolean(f & DSF.APPEND));
+				if (f & DSF.AREA) sender.overHead?.fixPos?.(new Point(sender.Pos.x, sender.Pos.y));
+			}
+		}
+	}
+
+	// :521–556 audio limb
+	if (path && path[0] && !(f & DSF.SILENT)) {
+		const audio = svc.audio;
+		if (!audio?.playback) {
+			// marked port addition (rule 12): upstream plays through the audio plugin
+			Log(LogLevel.DEBUG, "GameScript", `displayStringCore: no audio playback for '${path}'`);
+			return;
+		}
+		const channel = voiceChannel(sender, f); // :522–531
+		const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+		let config = audio.settings?.configPresetEnvVoice?.(channel); // :533
+		// :535–538 spatial unless PC, cutscene or dialog
+		if (actor && !actor.InParty && !svc.inCutScene?.() && !svc.inDialog?.()) {
+			config = audio.settings?.configPresetSpatialVoice?.(channel, sender.Pos);
+		}
+		let length = 0; // :540–546
+		if (f & DSF.SPEECH) {
+			length = audio.playback.playSpeech?.(path, config, !(f & DSF.QUEUE)) ?? 0;
+		} else {
+			const handle = audio.playback.play?.(path, config);
+			length = handle?.getLengthMs?.() ?? 0;
+		}
+		const counter = Math.trunc(((svc.time?.defaultTicksPerSec ?? 15) * length) / 1000); // :547
+		if (actor && length > 0 && f & DSF.CIRCLE) actor.setAnimatedTalking?.(length); // :549–551
+		if (counter !== 0 && f & DSF.WAIT) sender.setWait?.(counter); // :553–555
+	}
+}
+
+/** DisplayStringCoreVC (GSUtils.cpp:434–466). */
+export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
+	// :436–439 nobody hears you in Limbo
+	if (!sender || !sender.getCurrentArea?.()) return;
+	Log(LogLevel.MESSAGE, "GameScript", `Displaying string on: ${sender.getScriptName?.() ?? ""}`); // :441
+
+	const f = flags | DSF.CONST; // :444
+	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
+	if (!actor) {
+		// :446–449 verbal constants only exist on actors
+		Log(
+			LogLevel.ERROR,
+			"GameScript",
+			`displayStringCoreVC: verbal constant on non-actor ${sender.Type}`,
+		);
+		return;
+	}
+
+	const strref = actor.getVerbalConstant?.(vc) ?? ieStrRef.INVALID;
+	// :453–465 no text (or an exported iwd soundset): play the soundset WAV instead
+	if (strref === ieStrRef.INVALID || actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) {
+		const soundRef = { ref: "" };
+		actor.getVerbalConstantSound?.(soundRef, vc, f & DSF.RESOLVED); // :458
+		let sound = soundRef.ref;
+		// :460–464 a PC's soundset lives in its own folder
+		const folder = actor.PCStats?.SoundFolder ?? "";
+		if (folder && folder[0]) sound = `${folder}${DELIMITER}${sound}`;
+		return displayStringCore(sender, strref, f, sound || null, svc);
+	}
+	displayStringCore(sender, strref, f, null, svc); // :465
+}
+
+const DELIMITER = "/"; // PathDelimiter (System/Paths.h), kept platform-neutral here

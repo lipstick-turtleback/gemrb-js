@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
 import {
+	ActorSearchMapData,
 	adjustPosition,
 	adjustPositionDirected,
+	blockSearchMapFor,
+	clearSearchMapFor,
 	getBlockedInRadiusTile,
 	getBlockedTile,
 	gridRayCast,
@@ -15,6 +18,7 @@ import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
 	AreaMap,
+	GA,
 	Game,
 	IE,
 	Orient,
@@ -82,6 +86,97 @@ test("footprints paint walkable spans only, and clearing restores an overlapping
 	map.removeActor(pc);
 	assert.equal(map.getBlockedTile(cell(5, 4)), F.NPC);
 	assert.equal(map.getBlockedTile(cell(3, 4)), F.TRAVEL | F.PASSABLE);
+});
+
+test("live search-map restore filters nearby valid blockers and preserves area order", () => {
+	const props = new TileProps(terrain(60, 3));
+	const pos = (x, y = 1) => cell(x, y).toNavmapCenter();
+	const game = {};
+	const validations = [];
+	const actor = (x, { pc = false, blocks = true, valid = true, y = 1 } = {}) => ({
+		Pos: pos(x, y),
+		SMPos: cell(x, y),
+		circleSize: 2,
+		isPC: () => pc,
+		blocksSearchMap: () => blocks,
+		validTarget: (flags, los, currentGame) => {
+			validations.push({ flags, los, currentGame });
+			return valid;
+		},
+	});
+	const mover = actor(5, { pc: true });
+	const neighbour = actor(6);
+	neighbour.circleSize = 1;
+	const nonblocking = actor(5, { pc: true, blocks: false });
+	const invalid = actor(5, { pc: true, valid: false });
+	const far = actor(59);
+	blockSearchMapFor(props, mover);
+	blockSearchMapFor(props, neighbour);
+
+	clearSearchMapFor(props, [mover, neighbour, nonblocking, invalid, far], mover, game);
+
+	assert.equal(props.querySearchMap(cell(5, 1)), F.PASSABLE, "the instigator stays clear");
+	assert.equal(
+		props.querySearchMap(cell(6, 1)),
+		F.PASSABLE | F.NPC,
+		"the overlapping valid neighbour is restored",
+	);
+	assert.equal(props.querySearchMap(cell(4, 1)), F.PASSABLE);
+	assert.equal(props.querySearchMap(cell(59, 1)), F.PASSABLE, "distant actors are not restored");
+	assert.ok(validations.some((entry) => entry.currentGame === game && entry.los === null));
+	assert.ok(
+		validations.every((entry) => entry.flags === (GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED)),
+	);
+	assert.equal(validations.length, 4, "the distant actor is excluded before ValidTarget");
+});
+
+test("snapshot search-map restore honors blocking state, identity and the pixel radius", () => {
+	const props = new TileProps(terrain(60, 3));
+	const pos = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
+	const data = (identity, x, { pc = false, blocks = true, size = 2, y = 1 } = {}) => ({
+		identity,
+		pos: pos(x, y),
+		smPos: cell(x, y),
+		circleSize: size,
+		isPC: pc,
+		blocksSearchMap: blocks,
+	});
+	const mover = data("mover", 5, { pc: true });
+	const neighbour = data("neighbour", 6, { size: 1 });
+	const nonblocking = data("ghost", 5, { pc: true, blocks: false });
+	const instigatorEcho = data("mover", 7, { pc: true, size: 1 });
+	const far = data("far", 59, { size: 1 });
+	for (const actor of [mover, neighbour, nonblocking]) {
+		props.paintSearchMap(actor.smPos, actor.circleSize, actor.isPC ? F.PC : F.NPC);
+	}
+
+	clearSearchMapFor(
+		props,
+		[mover, neighbour, nonblocking, instigatorEcho, far],
+		"mover",
+		pos(5),
+		cell(5, 1),
+		2,
+	);
+
+	assert.equal(props.querySearchMap(cell(5, 1)), F.PASSABLE);
+	assert.equal(props.querySearchMap(cell(6, 1)), F.PASSABLE | F.NPC);
+	assert.equal(
+		props.querySearchMap(cell(7, 1)),
+		F.PASSABLE,
+		"the instigator identity is never repainted",
+	);
+	assert.equal(props.querySearchMap(cell(59, 1)), F.PASSABLE);
+});
+
+test("ActorSearchMapData keeps the upstream worker-snapshot defaults", () => {
+	const data = new ActorSearchMapData();
+	assert.equal(data.identity, null);
+	assert.deepEqual(data.pos, new Point(0, 0));
+	assert.deepEqual(data.smPos, cell(0, 0));
+	assert.equal(data.circleSize, 0);
+	assert.equal(data.isPC, false);
+	assert.equal(data.blocksSearchMap, false);
 });
 
 test("radius queries sample the smaller collision circle and can accumulate through impassable cells", () => {

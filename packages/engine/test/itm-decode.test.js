@@ -8,12 +8,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { Item } from "../src/core/Item.js";
 import {
 	findWeaponExtHeader,
 	ITEM_AT_MELEE,
 	ITEM_LOC_WEAPON,
 	ITM_V1,
 	ITM_V2,
+	importItem,
 	parseItm,
 } from "../src/plugins/ITMImporter/ITMImporter.js";
 
@@ -45,7 +47,11 @@ function writeEffect(d, offset, fx) {
 function itmBytes({
 	version = ITM_V1,
 	itemType = 1,
+	replacementItem = "REPL001\u0000",
 	flags = 0x2c,
+	animationType = "1\u0000",
+	weaProf = 0,
+	loreToID = 0,
 	price = 123456,
 	stackAmount = 20,
 	inventoryIcon = "ICONS01\u0000",
@@ -65,11 +71,15 @@ function itmBytes({
 		for (let i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i);
 	};
 	text(0, version);
+	text(0x10, replacementItem);
 	d.setUint32(0x18, flags, true);
 	d.setUint16(0x1c, itemType, true);
+	text(0x22, animationType);
+	d.setUint8(0x31, weaProf);
 	d.setUint32(0x34, price, true);
 	d.setUint16(0x38, stackAmount, true);
 	text(0x3a, inventoryIcon);
+	d.setUint16(0x42, loreToID, true);
 	text(0x44, groundIcon);
 	d.setUint32(0x4c, weight, true);
 	d.setUint32(0x64, exOff, true); // ExtHeaderOffset (ITMImporter.cpp:183)
@@ -176,6 +186,94 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 		rechargeFlags: 1,
 		projectileAnimation: 78,
 	});
+});
+
+test("ITM item-data fields survive fixed-width decode and Item mapping", () => {
+	assert.equal(
+		new Item().AnimationType,
+		"",
+		"Item.h initializes AnimationType as an empty AnimRef",
+	);
+	const parsed = parseItm({
+		bytes: itmBytes({
+			replacementItem: "BROKEN1\t",
+			animationType: "A ",
+			weaProf: 0xab,
+			loreToID: 321,
+		}),
+	});
+	assert.equal(parsed.replacementItem, "BROKEN1", "ReadResRef right-trims whitespace");
+	assert.equal(parsed.animationType, "A", "AnimationType is a two-byte AnimRef");
+	assert.equal(parsed.weaProf, 0xab);
+	assert.equal(parsed.loreToID, 321);
+
+	const item = importItem(parsed, {
+		name: "TEST01",
+		itemMgr: {
+			exclusionTable: {
+				getRowIndex(name) {
+					assert.equal(name, "TEST01", "GameData sets Name before GetItem runs");
+					return 7;
+				},
+				queryFieldUnsigned(row, column) {
+					assert.equal(row, 7);
+					assert.equal(column, 0);
+					return 0x2a;
+				},
+			},
+		},
+		loadTable: () => assert.fail("explicit WeaProf bypasses proftype.2da"),
+	});
+	assert.equal(item.Name, "TEST01");
+	assert.equal(item.ReplacementItem, "BROKEN1");
+	assert.equal(item.AnimationType, "A");
+	assert.equal(item.WeaProf, 0xab);
+	assert.equal(item.LoreToID, 321);
+	assert.equal(item.ItemExcl, 0x2a);
+
+	const nulTerminated = parseItm({
+		bytes: itmBytes({ replacementItem: "AB\u0000CD   ", animationType: "\u0000X" }),
+	});
+	assert.equal(nulTerminated.replacementItem, "AB", "FixedSizeString stops at the first NUL");
+	assert.equal(nulTerminated.animationType, "", "bytes after an embedded NUL are not data");
+});
+
+test("GetProficiency lazily loads proftype.2da and narrows its result to ieByte", () => {
+	let loads = 0;
+	const values = [0x101, 0x1ff, -1];
+	const loadTable = (ref, silent) => {
+		assert.equal(ref, "proftype");
+		assert.equal(silent, true);
+		loads++;
+		return {
+			getRowCount: () => values.length,
+			queryFieldSigned(row, column) {
+				assert.equal(column, 0);
+				return values[row];
+			},
+		};
+	};
+	assert.equal(importItem({ itemType: 0 }, { loadTable }).WeaProf, 1);
+	assert.equal(importItem({ itemType: 1 }, { loadTable }).WeaProf, 0xff);
+	assert.equal(importItem({ itemType: 2 }, { loadTable }).WeaProf, 0xff);
+	assert.equal(importItem({ itemType: 3 }, { loadTable }).WeaProf, 0, "missing row defaults to 0");
+	assert.equal(
+		importItem({ itemType: -1 }, { loadTable }).WeaProf,
+		0,
+		"negative row defaults to 0",
+	);
+	assert.equal(loads, 1, "the loaded proficiency rows are cached");
+
+	const otherLoader = () => ({
+		getRowCount: () => 1,
+		queryFieldSigned: () => 9,
+	});
+	assert.equal(importItem({ itemType: 0 }, { loadTable: otherLoader }).WeaProf, 9);
+	assert.equal(
+		importItem({ itemType: 0 }, { loadTable: () => null }).WeaProf,
+		0,
+		"missing proftype.2da leaves the default and logs",
+	);
 });
 
 test("parseItm strides extended headers by 56 in every version", () => {

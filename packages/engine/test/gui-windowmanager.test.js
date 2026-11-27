@@ -4,9 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Control } from "../src/core/GUI/Control.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { Control, ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { BitOp } from "../src/core/globals.js";
@@ -78,6 +80,50 @@ test("WindowManager routes screen points and keeps drag and release with the pre
 	assert.equal(manager.trackingWin, null);
 });
 
+test("WindowManager: modal controls receive press and release while the world is blocked", () => {
+	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager });
+	const game = manager.createWindow(0, new Region(0, 0, 120, 120));
+	manager.gameWin = game;
+	const world = new Control(game.frame);
+	game.addSubview(world);
+	let worldDowns = 0;
+	world.onMouseDown = () => ++worldDowns;
+	const modal = manager.createWindow(3, new Region(0, 0, 120, 120));
+	const back = new Button(new Region(20, 70, 80, 30));
+	modal.addSubview(back);
+	let clicks = 0;
+	back.setAction(ControlAction.Click, () => {
+		clicks++;
+		modal.close();
+	});
+	assert.equal(manager.presentModalWindow(modal), true);
+	const point = new Point(60, 85);
+	assert.equal(
+		events.dispatchEvent({
+			type: EventType.MouseDown,
+			pos: point,
+			button: GEM_MB.ACTION,
+			buttonStates: GEM_MB.ACTION,
+		}),
+		true,
+	);
+	assert.equal(manager.trackingWin, modal);
+	assert.equal(
+		events.dispatchEvent({
+			type: EventType.MouseUp,
+			pos: point,
+			button: GEM_MB.ACTION,
+			buttonStates: 0,
+		}),
+		false,
+	);
+	assert.equal(clicks, 1);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(manager.trackingWin, null);
+	assert.equal(worldDowns, 0);
+});
+
 test("WindowManager treats disabled and modal windows as input barriers", () => {
 	const manager = new WindowManager();
 	const top = manager.createWindow(1, new Region(0, 0, 60, 60));
@@ -135,4 +181,37 @@ test("WindowManager orders relative to the named window and hits controls on tra
 	center.addSubview(control);
 	assert.equal(center.hitTest(new Point(6, 6)), true);
 	assert.equal(center.hitTest(new Point(30, 30)), false);
+});
+
+test("IgnoreEvents HUD panes take clicks, are never focus, and are never raised (Window.cpp:257,392; WindowManager.cpp:341)", () => {
+	const manager = new WindowManager();
+	const normal = manager.createWindow(1, new Region(0, 0, 200, 40));
+	const hud = manager.createWindow(12, new Region(0, 40, 200, 40));
+	hud.setFlags(WindowFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
+	const game = manager.createWindow(0, new Region(0, 80, 200, 20));
+	manager.gameWin = game;
+	const button = new Control(new Region(0, 0, 40, 40));
+	let clicks = 0;
+	button.onMouseDown = () => {
+		clicks += 1;
+		return true;
+	};
+	hud.addSubview(button);
+	// Window::IsReceivingEvents (Window.cpp:257–260) ignores the flag on the window itself.
+	assert.equal(hud.isReceivingEvents(), true);
+	// GetFocusWindow's flag loop (WindowManager.cpp:341) skips it.
+	assert.equal(manager.getFocusWindow(), normal);
+	assert.equal(
+		manager.dispatchEvent({
+			type: EventType.MouseDown,
+			pos: new Point(10, 50),
+			button: GEM_MB.ACTION,
+			buttonStates: GEM_MB.ACTION,
+		}),
+		true,
+	);
+	assert.equal(clicks, 1, "the pane's control still receives the click");
+	manager.cancelPointerTracking();
+	// DispatchMouseDown (Window.cpp:392–394): an event-ignoring window does not Focus().
+	assert.deepEqual(manager.windows, [normal, hud, game], "the click does not raise the pane");
 });

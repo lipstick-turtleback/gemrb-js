@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
 import { ACTION_DEFERRED } from "../src/core/GameScript/ScriptFlags.js";
 import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
@@ -68,59 +69,68 @@ test("scripted transfers report a failed load and a real area change, but not sa
 	assert.equal(events.length, 2);
 });
 
-test("scripted travel waits for an uncached destination and retains subsequent actions", () => {
-	const events = [];
-	let state = "pending";
-	const game = new Game({ prepareScriptTravel: () => state });
-	const source = new AreaMap("AR1000", new TileMap(), {
-		onDebugEvent: (event) => events.push(event),
+for (const [kind, party] of [
+	["persistent", 1],
+	["area-local", 0],
+]) {
+	test(`${kind} actors retain their scripted travel and subsequent actions on a cache miss`, () => {
+		const events = [];
+		let state = "pending";
+		const game = new Game({ prepareScriptTravel: () => state });
+		const source = new AreaMap("AR1000", new TileMap(), {
+			onDebugEvent: (event) => events.push(event),
+		});
+		const destination = new AreaMap("AR2000", new TileMap());
+		game.addMap(source);
+		const actor = actorAt(source, party);
+		if (party) game.pcs.push(actor);
+		assert.equal(actor.persistent(), Boolean(party));
+		const calls = [];
+		const runtime = new ScriptRuntime({
+			variables: { game },
+			actions: { 1: handlers.leavearealua, 2: () => calls.push("after") },
+			actionFlags: { 1: 0, 2: 0 },
+			onDebugEvent: (event) => events.push(event),
+		});
+		const action = {
+			actionID: 1,
+			flags: 0,
+			objects: [null, null, null],
+			string0Parameter: "AR2000",
+			string1Parameter: "GATE",
+			pointParameter: new Point(32, 24),
+			int0Parameter: -1,
+		};
+		actor.actionQueue.push(action, { actionID: 2, flags: 0, objects: [null, null, null] });
+		for (let i = 0; i < 5; i++) actor.processActions(runtime);
+		assert.equal(actor.CurrentAction, action);
+		assert.equal(actor.getCurrentArea(), source);
+		assert.equal(game.loadMos, "");
+		assert.deepEqual(calls, []);
+		assert.equal(events.filter((event) => event.type === "script-action").length, 1);
+		game.addMap(destination);
+		state = "ready";
+		actor.processActions(runtime);
+		assert.equal(actor.getCurrentArea(), destination);
+		assert.equal(game.loadMos, "gate");
+		assert.deepEqual(calls, ["after"]);
+		assert.equal(actor.CurrentAction, null);
 	});
-	const destination = new AreaMap("AR2000", new TileMap());
-	game.addMap(source);
-	const actor = actorAt(source, 1);
-	game.pcs.push(actor);
-	const calls = [];
-	const runtime = new ScriptRuntime({
-		variables: { game },
-		actions: { 1: handlers.leavearealua, 2: () => calls.push("after") },
-		actionFlags: { 1: 0, 2: 0 },
-		onDebugEvent: (event) => events.push(event),
-	});
-	const action = {
-		actionID: 1,
-		flags: 0,
-		objects: [null, null, null],
-		string0Parameter: "AR2000",
-		string1Parameter: "",
-		pointParameter: new Point(32, 24),
-		int0Parameter: -1,
-	};
-	actor.actionQueue.push(action, { actionID: 2, flags: 0, objects: [null, null, null] });
-	for (let i = 0; i < 5; i++) actor.processActions(runtime);
-	assert.equal(actor.CurrentAction, action);
-	assert.equal(actor.getCurrentArea(), source);
-	assert.deepEqual(calls, []);
-	assert.equal(events.filter((event) => event.type === "script-action").length, 1);
-	game.addMap(destination);
-	state = "ready";
-	actor.processActions(runtime);
-	assert.equal(actor.getCurrentArea(), destination);
-	assert.deepEqual(calls, ["after"]);
-	assert.equal(actor.CurrentAction, null);
-});
+}
 
-test("failed destination preparation releases the scripted action and reports the failure", () => {
+test("failed preparation releases an area-local actor's fallback and reports the failure once", () => {
 	const events = [];
 	const game = new Game({ prepareScriptTravel: () => "failed" });
 	const source = new AreaMap("AR1000", new TileMap(), {
 		onDebugEvent: (event) => events.push(event),
 	});
 	game.addMap(source);
-	const actor = actorAt(source, 1);
+	const actor = actorAt(source);
+	const calls = [];
 	const runtime = new ScriptRuntime({
 		variables: { game },
-		actions: { 1: handlers.leavearealua },
-		actionFlags: { 1: 0 },
+		actions: { 1: handlers.leavearealua, 2: () => calls.push("after") },
+		actionFlags: { 1: 0, 2: 0 },
 	});
 	actor.actionQueue.push({
 		actionID: 1,
@@ -131,9 +141,11 @@ test("failed destination preparation releases the scripted action and reports th
 		pointParameter: new Point(32, 24),
 		int0Parameter: -1,
 	});
+	actor.actionQueue.push({ actionID: 2, flags: 0, objects: [null, null, null] });
 	actor.processActions(runtime);
 	assert.equal(actor.CurrentAction, null);
 	assert.equal(actor.getCurrentArea(), source);
+	assert.deepEqual(calls, ["after"]);
 	assert.equal(events.filter((event) => event.type === "script-travel-failed").length, 1);
 });
 
@@ -144,8 +156,8 @@ test("entry and overridden travel defer before changing parameters or moving the
 	});
 	const source = new AreaMap("AR1000", new TileMap());
 	game.addMap(source);
-	const sender = actorAt(source, 1);
-	const target = actorAt(source, 1);
+	const sender = actorAt(source);
+	const target = actorAt(source);
 	const runtime = { variables: { game }, matching: { getScriptableFromObject: () => target } };
 	const action = {
 		string0Parameter: "AR2000",
@@ -156,10 +168,93 @@ test("entry and overridden travel defer before changing parameters or moving the
 	sender.CurrentAction = action;
 	assert.equal(handlers.leavearealuaentry(sender, action, runtime), ACTION_DEFERRED);
 	assert.equal(sender.CurrentAction, action);
+	assert.equal(game.loadMos, "");
 	assert.equal(action.string1Parameter, "GATE");
 	assert.deepEqual(action.pointParameter, new Point(1, 2));
 	assert.equal(handlers.forceleavearealua(sender, action, runtime), ACTION_DEFERRED);
 	assert.equal(target.getCurrentArea(), source);
+	const destination = new AreaMap("AR2000", new TileMap());
+	game.addMap(destination);
+	handlers.forceleavearealua(sender, action, runtime);
+	assert.equal(target.getCurrentArea(), destination);
+	handlers.leavearealuaentry(sender, action, runtime);
+	assert.equal(sender.getCurrentArea(), destination);
+	assert.deepEqual(sender.Pos, new Point(45, 54));
+	assert.equal(sender.CurrentAction, null);
+	assert.equal(game.loadMos, "gate");
+});
+
+test("MoveBetweenAreasEffect spawns one departure visual on the source map after preparation", () => {
+	const game = new Game({ prepareScriptTravel: () => "pending" });
+	const source = new AreaMap("AR1000", new TileMap());
+	const destination = new AreaMap("AR2000", new TileMap());
+	game.addMap(source);
+	const actor = actorAt(source);
+	const position = new Point(actor.Pos.x, actor.Pos.y);
+	const visuals = [];
+	source.addVVCell = (visual) => {
+		assert.equal(actor.getCurrentArea(), source);
+		visuals.push(visual);
+	};
+	const run = () =>
+		handlers.movebetweenareaseffect(
+			actor,
+			{
+				string0Parameter: "AR2000",
+				string1Parameter: "DEPART",
+				pointParameter: new Point(88, 90),
+				int0Parameter: -1,
+			},
+			{
+				variables: { game },
+				gameData: {
+					getScriptedAnimation(ref) {
+						assert.equal(ref, "depart");
+						return {
+							playOnce() {},
+							setPos(point) {
+								this.Pos = point;
+							},
+						};
+					},
+				},
+			},
+		);
+	for (let i = 0; i < 3; i++) assert.equal(run(), ACTION_DEFERRED);
+	assert.deepEqual(visuals, []);
+	game.addMap(destination);
+	run();
+	assert.equal(visuals.length, 1);
+	assert.deepEqual(visuals[0].Pos, position);
+	assert.equal(actor.getCurrentArea(), destination);
+	assert.deepEqual(actor.Pos, new Point(88, 90));
+});
+
+test("MoveGlobal resumes a direct fallback without changing the target's facing", () => {
+	let ready = false;
+	const source = new AreaMap("AR1000", new TileMap());
+	const destination = new AreaMap("AR2000", new TileMap());
+	const game = new Game({
+		loadMapResource: () => (ready ? destination : null),
+		prepareScriptTravel: () => "pending",
+	});
+	game.addMap(source);
+	const sender = actorAt(source, 1);
+	const target = actorAt(source);
+	target.setOrientation(Orient.E, false);
+	const [, moveGlobal] = actionLinksBatch.find(([name]) => name === "moveglobal");
+	const action = {
+		resref0Parameter: "AR2000",
+		pointParameter: new Point(44, 22),
+	};
+	const runtime = { matching: { game, getScriptableFromObject: () => target } };
+	assert.equal(moveGlobal(sender, action, runtime), ACTION_DEFERRED);
+	assert.equal(target.getCurrentArea(), source);
+	ready = true;
+	moveGlobal(sender, action, runtime);
+	assert.equal(target.getCurrentArea(), destination);
+	assert.deepEqual(target.Pos, new Point(44, 22));
+	assert.equal(target.getOrientation(), Orient.E);
 });
 
 test("entrances preserve the facing offset and fall back in compass-flag order", () => {
@@ -187,7 +282,14 @@ test("entrances preserve the facing offset and fall back in compass-flag order",
 	]) {
 		assert.deepEqual(map.resolveEntrance("", flags), { pos: new Point(x, y), face: -1 });
 	}
+	// the name scan is case-insensitive (Map.cpp:2568, ieVariable ==): "Gate8"
+	// finds the stored gate entrance
 	assert.deepEqual(map.resolveEntrance("Gate8", ADIRF.CENTER), {
+		pos: new Point(68, 120),
+		face: Orient.N,
+	});
+	// a genuinely missing name errors out and falls back to CENTER
+	assert.deepEqual(map.resolveEntrance("GateXX", ADIRF.CENTER), {
 		pos: new Point(320, 256),
 		face: -1,
 	});

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 90% (partial) / 65% (partial)
+// Readiness: 90% (partial) / 68% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,11 +13,7 @@ import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
-import {
-	readPolygon,
-	readWallGroups,
-	wallPolygonFromRecord,
-} from "./../plugins/WEDImporter/WEDImporter.js";
+import { buildPolygonTable, readWallGroups } from "./../plugins/WEDImporter/WEDImporter.js";
 import { AreaAnimation, AreaAnimationFlags } from "./AreaAnimation.js";
 import { Bitmap } from "./Bitmap.js";
 import {
@@ -34,11 +30,14 @@ import { GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { FogMapData } from "./FogRenderer.js";
+import { RestChecks } from "./Game.js"; // Game.h:100; runtime-only use (cycle-safe, like Interface.js:33)
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { AUTOPAUSE } from "./Interface.js";
-import { isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
+import { ieStrRef, isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { error as fatalError, log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
 import { P_EMPTY } from "./Particles.js";
 import {
@@ -66,10 +65,24 @@ import {
 	SearchmapPoint,
 	Size,
 } from "./Region.js";
-import { Color } from "./RGBAColor.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorBlueDark,
+	ColorGray,
+	ColorGreen,
+	ColorGreenDark,
+	ColorMagenta,
+	ColorOrange,
+	ColorRed,
+	ColorViolet,
+	ColorWhite,
+	ColorYellow,
+} from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
-import { Container } from "./Scriptable/Container.js";
-import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
+import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
+import { DOOR_FOUND, DOOR_OPEN, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -87,6 +100,7 @@ import { STRING_FLAGS } from "./StringMgr.js";
 import { TileProps } from "./TileProps.js";
 import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
+import { AREVersion } from "./versions.js";
 import { WMPDirection } from "./WorldMap.js";
 
 // ieVariable comparison (ie_types.h:103): no case, 32 characters
@@ -103,23 +117,57 @@ const DEBUG_SHOW_CONTAINERS = 0x02;
 const DEBUG_SHOW_DOORS = 0x04;
 const DEBUG_SHOW_DOORS_SECRET = 0x08;
 const DEBUG_SHOW_DOORS_DISABLED = 0x10;
+const DEBUG_SHOW_DOORS_ALL = DEBUG_SHOW_DOORS | DEBUG_SHOW_DOORS_SECRET | DEBUG_SHOW_DOORS_DISABLED;
+const DEBUG_SHOW_SEARCHMAP = 0x20;
+const DEBUG_SHOW_MATERIALMAP = 0x40;
+const DEBUG_SHOW_HEIGHTMAP = 0x80;
+const DEBUG_SHOW_LIGHTMAP = 0x0100;
+const DEBUG_SHOW_MAPS_ALL =
+	DEBUG_SHOW_LIGHTMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_SEARCHMAP;
 const DEBUG_SHOW_WALLS = 0x0200;
-const DEBUG_SHOW_WALLS_ALL = 0x0200 | 0x0400;
+const DEBUG_SHOW_WALLS_ANIM_COVER = 0x0400;
+const DEBUG_SHOW_WALLS_ALL = DEBUG_SHOW_WALLS | DEBUG_SHOW_WALLS_ANIM_COVER;
 const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800;
 const DEBUG_SHOW_FOG_INVISIBLE = 0x1000;
+const DEBUG_SHOW_FOG_ALL = DEBUG_SHOW_FOG_UNEXPLORED | DEBUG_SHOW_FOG_INVISIBLE;
 export const MapDebugFlags = Object.freeze({
 	SHOW_INFOPOINTS: DEBUG_SHOW_INFOPOINTS,
 	SHOW_CONTAINERS: DEBUG_SHOW_CONTAINERS,
 	SHOW_DOORS: DEBUG_SHOW_DOORS,
 	SHOW_DOORS_SECRET: DEBUG_SHOW_DOORS_SECRET,
+	SHOW_DOORS_DISABLED: DEBUG_SHOW_DOORS_DISABLED,
+	SHOW_DOORS_ALL: DEBUG_SHOW_DOORS_ALL,
+	SHOW_SEARCHMAP: DEBUG_SHOW_SEARCHMAP,
+	SHOW_MATERIALMAP: DEBUG_SHOW_MATERIALMAP,
+	SHOW_HEIGHTMAP: DEBUG_SHOW_HEIGHTMAP,
+	SHOW_LIGHTMAP: DEBUG_SHOW_LIGHTMAP,
+	SHOW_MAPS_ALL: DEBUG_SHOW_MAPS_ALL,
 	SHOW_WALLS: DEBUG_SHOW_WALLS,
+	SHOW_WALLS_ANIM_COVER: DEBUG_SHOW_WALLS_ANIM_COVER,
+	SHOW_WALLS_ALL: DEBUG_SHOW_WALLS_ALL,
 	SHOW_FOG_UNEXPLORED: DEBUG_SHOW_FOG_UNEXPLORED,
 	SHOW_FOG_INVISIBLE: DEBUG_SHOW_FOG_INVISIBLE,
+	SHOW_FOG_ALL: DEBUG_SHOW_FOG_ALL,
 });
 const AF_DREAM = 8; // Map.h:60
 const ANI_PRI_BACKGROUND = -9999; // AreaAnimation.h:18
+const WF_BASELINE = 1; // Polygon.h:53
 const WF_DITHER = 2; // Polygon.h:54
 const WF_COVERANIMS = 8; // Polygon.h:58
+const WF_DISABLED = 0x80; // Polygon.h:64
+const emptyRestHeader = () => ({
+	strrefs: new Array(10).fill(0),
+	creatureRefs: new Array(10).fill(""),
+	creatureNum: 0,
+	difficulty: 0,
+	duration: 0,
+	randomWalkDistance: 0,
+	followDistance: 0,
+	maximum: 0,
+	enabled: 0,
+	dayChance: 0,
+	nightChance: 0,
+});
 
 /** AnimationObjectType (Map.h) — what SelectObject picks next. */
 const ObjectType = Object.freeze({
@@ -161,24 +209,106 @@ const toRegion = (r) =>
 	r instanceof Region ? r : new Region(r?.x ?? 0, r?.y ?? 0, r?.w ?? 0, r?.h ?? 0);
 const AF_NOSAVE = 1; // Map.h:56
 
+/** MapNote::GetColor table (Map.cpp:158–176) — index 0..8. */
+const MAP_NOTE_COLORS = Object.freeze([
+	ColorBlack,
+	ColorGray,
+	ColorViolet,
+	ColorGreen,
+	ColorOrange,
+	ColorRed,
+	ColorBlue,
+	ColorBlueDark,
+	ColorGreenDark,
+]);
+
+/** MapNote (Map.h:147–162) — a map note anchored at Pos; a StrRef note resolves
+ * its text through core->GetString (Map.cpp:152–156). */
+export class MapNote {
+	constructor(strref, color, readonly, services = null) {
+		this.strref = strref ?? ieStrRef.INVALID;
+		this.color = Math.max(0, Math.min(8, color | 0));
+		this.text = null;
+		this.Pos = new Point();
+		this.readonly = Boolean(readonly);
+		this.unknowns = [0, 0, 0, 0, 0];
+		if (
+			typeof this.strref === "number" &&
+			this.strref !== Number(ieStrRef.INVALID) &&
+			services?.getString
+		) {
+			this.text = services.getString(this.strref);
+		}
+	}
+
+	/** MapNote::GetColor (Map.cpp:160–176). */
+	getColor() {
+		return MAP_NOTE_COLORS[this.color];
+	}
+}
+
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
 		this.setScriptName(name);
-		this.setMap(this);
+		// Map.cpp:197 — the ctor assigns the self-reference directly, bypassing the
+		// SetMap guard (area is still null before this line).
+		this.area = this;
 		this.tileMap = tileMap;
 		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
 		this.actors = [];
 		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles
 		this.mapnotes = []; // Map.h — map notes
+		this.SmallMap = services.smallMap ?? null; // Map.h:287 — the MapControl MOS
 		this.runQueue = [];
 		this.displayQueue = [];
 		this.hostilesVisible = false;
 		this.lastGoCloser = 0;
 		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
+		this.INISpawn = services.INISpawn ?? null;
+		this.Rain = services.Rain ?? services.area?.rainProbability ?? 0;
+		this.Snow = services.Snow ?? services.area?.snowProbability ?? 0;
+		this.Fog = services.Fog ?? services.area?.fogProbability ?? 0;
+		this.Lightning = services.Lightning ?? services.area?.lightningProbability ?? 0;
+		this.version = services.version ?? services.area?.version ?? AREVersion.V1_0;
+		this.WEDResRef = services.WEDResRef ?? services.area?.wedResRef ?? "";
+		this.Background = services.Background ?? null;
+		this.BgDuration = services.BgDuration ?? 0;
+		this.LastSaveTime = services.LastSaveTime ?? 0;
+		this.AreaDifficulty = services.AreaDifficulty ?? 0;
+		this.origAreaDiff = services.origAreaDiff ?? this.AreaDifficulty;
+		this.SongList = services.SongList ?? services.area?.songs?.songList ?? new Array(10).fill(0);
+		this.debugFlags = services.debugFlags ?? 0;
+		this.tracking = services.tracking ?? {
+			areaName: "",
+			text: ieStrRef.INVALID,
+			enabled: false,
+			difficulty: 0,
+		};
+		this.animations = services.animations ?? [];
+		this.wallPolygons = services.wallPolygons ?? [];
+		this.wallGroups = services.wallGroups ?? [];
+		this.vvcCells = services.vvcCells ?? [];
+		this.particles = services.particles ?? [];
+		this.ambients = services.ambients ?? [];
+		this.wallStencil = services.wallStencil ?? null;
+		this.stencilViewport = services.stencilViewport ?? new Region();
+		this.objectStencils = services.objectStencils ?? new Map();
+		this.reverb = services.reverb ?? null;
+		this.reverbID = services.reverbID ?? -1;
+		this.dayAmbients = services.dayAmbients ?? {
+			Ambient1: services.area?.songs?.dayAmbients?.ambient1 ?? "",
+			Ambient2: services.area?.songs?.dayAmbients?.ambient2 ?? "",
+			AmbientVol: services.area?.songs?.dayAmbients?.volume ?? 0,
+		};
+		this.nightAmbients = services.nightAmbients ?? {
+			Ambient1: services.area?.songs?.nightAmbients?.ambient1 ?? "",
+			Ambient2: services.area?.songs?.nightAmbients?.ambient2 ?? "",
+			AmbientVol: services.area?.songs?.nightAmbients?.volume ?? 0,
+		};
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
-		this.AreaType = services.AreaType ?? services.area?.areaType ?? 0;
+		this.AreaType = services.AreaType ?? services.area?.areaType ?? AREA_TYPE.UNINITIALIZED;
 		this.DayNight = services.DayNight ?? false; // Map.h — current day/night tileset
 		this.AreaFlags = services.AreaFlags ?? services.area?.areaFlags ?? 0;
 		this.entrances = [];
@@ -187,7 +317,11 @@ export class AreaMap extends Scriptable {
 		);
 		// AREImporter.cpp:1485–1486. Slot zero is night and slot one is day.
 		this.dreams = [services.area?.dream1 ?? "", services.area?.dream2 ?? ""];
-		this.restHeader = services.restHeader ?? services.areaEntities?.restHeader ?? null;
+		this.restHeader =
+			services.restHeader ??
+			services.areaEntities?.restHeader ??
+			services.area?.restHeader ??
+			emptyRestHeader();
 		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
 		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);
 		const fogSize = this.fogMapSize();
@@ -219,6 +353,26 @@ export class AreaMap extends Scriptable {
 		return this.actors.includes(actor);
 	}
 
+	/** DeleteActor (Map.cpp:1773–1795): stop, demote a PC to NPC, clear the
+	 * search-map footprint, drop the area reference and the object stencil.
+	 * Upstream frees the actor unless a store still holds it; JS relies on GC,
+	 * so only the store-held case differs (no dead reference on save). */
+	deleteActor(idx) {
+		const actor = this.actors[idx];
+		if (actor) {
+			const game = this.game ?? this.services.game;
+			actor.stop(); // :1777 just in case
+			// game->LeaveParty(actor): a PC is demoted to NPC (:1778–1780)
+			(this.services.leaveParty ?? ((a, g) => g?.leaveParty(a)))(actor, game);
+			this.clearSearchMapFor(actor); // :1782 frees the feet-circle slot
+			actor.setMap(null); // :1784 remove the area reference
+			actor.AreaName = ""; // :1785 ResRef::Reset
+			this.objectStencils.delete(actor); // :1786
+			// :1788–1790: a store-held actor must survive for the save (JS: GC)
+		}
+		this.actors.splice(idx, 1); // :1793 remove from the area's list
+	}
+
 	/** CountSummons (Map.cpp:260–272). */
 	countSummons(flags, sex) {
 		let count = 0;
@@ -229,8 +383,12 @@ export class AreaMap extends Scriptable {
 		return count;
 	}
 
-	/** GetProjectileCount (Map.cpp:274–278). */
-	getProjectileCount() {
+	/** GetProjectileCount (Map.cpp:891–895) — iterator to begin, count returned. — verified, unit-tested. */
+	getProjectileCount(iter) {
+		if (iter && typeof iter === "object") {
+			if ("value" in iter) iter.value = 0;
+			else iter.index = 0;
+		}
 		return this.projectiles.length;
 	}
 
@@ -274,6 +432,16 @@ export class AreaMap extends Scriptable {
 		caster.addTrigger(new TriggerEntry(triggerType, caster.getGlobalID(), spell));
 	}
 
+	/** GetMapNoteCount (Map.h:571). */
+	getMapNoteCount() {
+		return this.mapnotes.length;
+	}
+
+	/** GetMapNote (Map.h:569). */
+	getMapNote(i) {
+		return this.mapnotes[i];
+	}
+
 	/** MapNoteAtPoint (Map.cpp:292–301). */
 	mapNoteAtPoint(point, radius) {
 		for (let i = this.mapnotes.length - 1; i >= 0; i--) {
@@ -299,7 +467,44 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** GetActorsInRect (Map.cpp:325–337). */
+	/** GetAllActors (Map.h:363) — the live actor vector, no filtering. */
+	getAllActors() {
+		return this.actors;
+	}
+
+	/** GetAmbients (Map.h:392) — the live ambient list. */
+	getAmbients() {
+		return this.ambients;
+	}
+
+	/** GetAnimationCount (Map.h:417). */
+	getAnimationCount() {
+		return this.animations.length;
+	}
+
+	/** GetFirstAnimation (Map.h:425) — iterator cursor over animations; JS mirrors
+	 * the C++ iterator with an index cursor object consumed by getNextAnimation. */
+	getFirstAnimation() {
+		return { i: 0 };
+	}
+
+	/** GetNextAnimation (Map.h:429–436) — returns the entry and advances the cursor. */
+	getNextAnimation(iter) {
+		if (!iter || iter.i >= this.animations.length) return null;
+		return this.animations[iter.i++];
+	}
+
+	/** SetWallGroups (Map.h:438–441). */
+	setWallGroups(walls) {
+		this.wallGroups = walls;
+	}
+
+	/** ResetStencilViewport (Map.h:443–446). */
+	resetStencilViewport() {
+		this.stencilViewport = new Region();
+	}
+
+	/** GetActorsInRect (Map.cpp:2194–2208). */
 	getActorsInRect(rgn, excludeFlags = 0) {
 		const list = [];
 		for (const actor of this.actors) {
@@ -346,11 +551,11 @@ export class AreaMap extends Scriptable {
 		return neighbours;
 	}
 
-	/** WhichEdge (Map.cpp:380–402) — the world-map edge of a travel region. */
+	/** WhichEdge (Map.cpp:2722–2744) — the world-map edge of a travel region. */
 	whichEdge(s) {
 		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) return WMPDirection.NONE;
 		const mapSize = this.tileProps.size;
-		const tileP = new SearchmapPoint(s.x, s.y);
+		const tileP = new SearchmapPoint(s);
 		tileP.x *= mapSize.h;
 		tileP.y *= mapSize.w;
 		if (tileP.x > tileP.y) {
@@ -397,15 +602,15 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** GetPile (Map.cpp:440–457) — the ground pile container at a position. */
+	/** GetPile (Map.cpp:3237–3254) — the ground pile in this point's searchmap cell. */
 	getPile(position) {
-		const smPos = new SearchmapPoint(position.x, position.y);
+		const smPos = new SearchmapPoint(position);
 		const pileName = `heap_${smPos.x}.${smPos.y}`;
 		const center = smPos.toNavmapCenter();
-		let container = this.tileMap?.getContainer?.(pileName);
+		let container = this.tileMap?.getContainerByPosition(center, IE_CONTAINER_PILE);
 		if (!container) {
 			// upstream calls the map's own AddContainer (Map.cpp:3247), not a seam
-			container = this.addContainer(pileName, 4 /* IE_CONTAINER_PILE */, null);
+			container = this.addContainer(pileName, IE_CONTAINER_PILE, null);
 			if (!container) return null;
 			container.setPos?.(center);
 			// bounding box covers the search square.
@@ -424,15 +629,15 @@ export class AreaMap extends Scriptable {
 		container?.addItem?.(item);
 	}
 
-	/** GetHeight (Map.cpp:465–469) — the search-map elevation at a point. */
+	/** GetHeight (Map.cpp:2282–2286) — the search-map elevation at a point. */
 	getHeight(p) {
-		const tilePos = new SearchmapPoint(p.x, p.y);
+		const tilePos = new SearchmapPoint(p);
 		return this.tileProps?.queryElevation?.(tilePos) ?? 0;
 	}
 
-	/** GetLighting (Map.cpp:471–475) — the lightmap color at a point. */
+	/** GetLighting (Map.cpp:2288–2292) — the lightmap color at a point. */
 	getLighting(p) {
-		const tilePos = new SearchmapPoint(p.x, p.y);
+		const tilePos = new SearchmapPoint(p);
 		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
 	}
 
@@ -472,11 +677,13 @@ export class AreaMap extends Scriptable {
 			this.services.randomFlip,
 		);
 		if (point) {
+			// Map.cpp:2693 — (RunAway, s, p, minDistance, this, extraFlags)
 			actor.scheduleFindPath(
 				FindPathRequestType.RunAway,
 				actor.Pos,
 				point,
 				actor.circleSize,
+				this,
 				backAway ? PF.BACKAWAY : 0,
 			);
 		}
@@ -618,7 +825,7 @@ export class AreaMap extends Scriptable {
 			const actor = this.actors[index];
 			// CheckOnDeath finalization is injected pending the Actor death port.
 			if (actor.getInternalFlag() & IF.CLEANUP || this.services.checkOnDeath?.(actor, game)) {
-				this.#deleteActor(index, game);
+				this.deleteActor(index);
 				continue;
 			}
 			const priority = this.#setPriority(actor, game);
@@ -651,16 +858,6 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** DeleteActor (Map.cpp:1773–1795). Roster demotion and spatial cleanup use services. */
-	#deleteActor(index, game) {
-		const actor = this.actors[index];
-		actor.stop();
-		// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1779)
-		(this.services.leaveParty ?? ((a, g) => g?.leaveParty(a)))(actor, game);
-		this.clearSearchMapFor(actor);
-		actor.setMap(null);
-		actor.AreaName = "";
-		this.actors.splice(index, 1);
-	}
 
 	/** Movement phase (Map.cpp:530–563). WalkTo, DoStep, and effect application are separate ports. */
 	#updateMovement(actor, time, game, control) {
@@ -758,8 +955,16 @@ export class AreaMap extends Scriptable {
 		this.entrances.push({ name, pos: new Point(pos.x, pos.y), face: face & 0xffff });
 	}
 
-	getEntrance(name) {
-		return this.entrances.find((entrance) => entrance.name === name) ?? null;
+	/** GetEntrance (Map.cpp:2566–2574) + Map.h:505 index overload — names compare
+	 * case-insensitively (ieVariable ==). — verified, unit-tested. */
+	getEntrance(nameOrIndex) {
+		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
+		return this.entrances.find((entrance) => sameName(entrance.name, nameOrIndex)) ?? null;
+	}
+
+	/** GetEntranceCount (Map.h:506) — verified, unit-tested. */
+	getEntranceCount() {
+		return this.entrances.length;
 	}
 
 	/** Entrance placement (Map.cpp:284–330). */
@@ -798,7 +1003,7 @@ export class AreaMap extends Scriptable {
 			if (destination && !destination.isNoSave()) game.services.autosaveTravel?.();
 		}
 		if (!destination) {
-			// A browser cache miss may persist for many ticks while the party stands
+			// A host resource-cache miss may persist for many ticks while the party stands
 			// on an exit. Surface it once per destination, not once per simulation tick.
 			this._unavailableDestinations ??= new Set();
 			const key = newArea.toUpperCase();
@@ -916,7 +1121,7 @@ export class AreaMap extends Scriptable {
 		else this.services.blockSearchMapFor?.(actor);
 	}
 
-	adjustPosition(point, radius, size) {
+	adjustPosition(point, radius = new Size(), size = -1) {
 		if (this.tileProps)
 			adjustPosition(this.tileProps, point, radius, size, this.services.randomFlip);
 		else this.services.adjustPosition?.(point, radius, size);
@@ -952,7 +1157,7 @@ export class AreaMap extends Scriptable {
 	/** Immediate search against live tile flags (PathFinderScheduler.cpp:766–786). */
 	calculateImmediatePath(request) {
 		if (!this.tileProps) return [];
-		// PathFinderScheduler.cpp:93: one snapshot per tick (TraversabilityCache::Update rebuilds
+		// PathFinderScheduler.cpp:93: one snapshot per tick (TraversabilityCache::Update runs
 		// only on the first call after MarkNewFrame), not one per request
 		this.updateTraversabilityCache();
 		const traversability = this.getTraversabilityCacheData();
@@ -1371,9 +1576,15 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetSpawn (Map.cpp:3121–3129, ie_types.h:103). */
-	getSpawn(name) {
-		return this.spawns.find((spawn) => sameName(spawn.name, name)) ?? null;
+	/** GetSpawn (Map.cpp:3121–3129) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested. */
+	getSpawn(nameOrIndex) {
+		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
+		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
+	}
+
+	/** GetSpawnCount (Map.h:587) — verified, unit-tested. */
+	getSpawnCount() {
+		return this.spawns.length;
 	}
 
 	/** GetSpawnRadius (Map.cpp:3131–3139). First authored spawn inside the strict radius. */
@@ -1437,11 +1648,15 @@ export class AreaMap extends Scriptable {
 
 	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
+		const gameData = this.services.gameData ?? this.services.game?.services?.gameData;
 		const c = new Container({
 			autopauseTrap: this.services.autopauseTrap,
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,
-			gameData: this.services.gameData ?? this.services.game?.services?.gameData,
+			gameData,
+			// Inventory::CalculateWeight and SanitizeItem use gamedata (Inventory.cpp:147–155).
+			getItem: (ref, silent) => gameData?.getItem?.(ref, silent) ?? null,
+			freeItem: (item, ref, free) => gameData?.freeItem?.(item, ref, free),
 		});
 		c.setScriptName(name);
 		c.containerType = cType;
@@ -1460,12 +1675,24 @@ export class AreaMap extends Scriptable {
 	addMapNote(point, noteOrColor, textOrStrref, readonly = false, unknowns = null) {
 		// Overloads (Map.cpp:2770–2785): (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
 		// fx_set_map_note (FXOpcodes.cpp:7118) uses the (point, color, strref) form.
-		const note =
-			typeof noteOrColor === "object" && noteOrColor !== null
-				? noteOrColor
-				: typeof textOrStrref === "string"
-					? { text: textOrStrref, strref: undefined, color: noteOrColor, readonly, unknowns }
-					: { strref: textOrStrref, color: noteOrColor, readonly, text: null };
+		let note;
+		if (typeof noteOrColor === "object" && noteOrColor !== null) {
+			note =
+				noteOrColor instanceof MapNote
+					? noteOrColor
+					: new MapNote(noteOrColor.strref, noteOrColor.color, noteOrColor.readonly, this.services);
+			if (noteOrColor.text != null) note.text = noteOrColor.text;
+			if (noteOrColor.unknowns != null) note.unknowns = noteOrColor.unknowns;
+		} else if (typeof textOrStrref === "string") {
+			// MapNote(txt, c, readonly, garbage) also runs core->UpdateString (Map.cpp:149);
+			// the dynamic-string table is not ported, so the text is held inline instead.
+			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly);
+			note.text = textOrStrref;
+			note.unknowns = unknowns;
+		} else {
+			note = new MapNote(textOrStrref, noteOrColor, readonly, this.services);
+			note.unknowns = unknowns;
+		}
 		this.removeMapNote(point);
 		this.mapnotes.push(note);
 		this.mapnotes[this.mapnotes.length - 1].Pos = new Point(point.x, point.y); // Point value copy
@@ -1505,7 +1732,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** AdjustPositionNavmap (Map.cpp:2673–2678) — mechanical port, unverified. */
-	adjustPositionNavmap(goal, radius) {
+	adjustPositionNavmap(goal, radius = new Size()) {
 		const smptGoal = { x: Math.floor(goal.x / 16), y: Math.floor(goal.y / 12) }; // SearchmapPoint(goal)
 		this.adjustPosition(smptGoal, radius);
 		// goal = smptGoal.ToNavmapCenter()
@@ -1519,13 +1746,22 @@ export class AreaMap extends Scriptable {
 	 * objects by polygon index (ReadWallPolygons / GetWallGroups). */
 	setWallGeometry(wed) {
 		this.wed = wed;
-		const count = wed?.secondary?.wallPolygonsCount ?? 0;
-		const polys = new Array(count).fill(null);
-		for (let i = 0; i < count; i++) polys[i] = wallPolygonFromRecord(readPolygon(wed, i));
+		const { polygons: polys, doorGroups } = buildPolygonTable(
+			wed,
+			Boolean(this.services.hasFeature?.(GFFlags.PST_STATE_FLAGS)),
+		);
 		this.wallPolygons = polys;
 		this.wallGroups = readWallGroups(wed).map((bucket) =>
 			bucket.map((i) => polys[i]).filter(Boolean),
 		);
+		for (const door of this.tileMap?.getDoors?.() ?? []) {
+			const group = doorGroups.get(String(door.ID).toUpperCase());
+			if (!group) continue; // GetDoorIndices reports missing WED entries during terrain loading.
+			door.doorTrigger.openWalls = group.openWalls;
+			door.doorTrigger.closedWalls = group.closedWalls;
+			// Door::UpdateDoor uses the stored DOOR_OPEN bit, including REVERSE_DOOR games.
+			door.doorTrigger.setState(Boolean(door.Flags & DOOR_OPEN), this);
+		}
 	}
 
 	/** BehindWall (Map.cpp:2389–2393) — is the point occluded by a wall covering r. */
@@ -1548,8 +1784,8 @@ export class AreaMap extends Scriptable {
 		return itemcount;
 	}
 
-	// DeleteActor is ported as the private #deleteActor above (private upstream);
-	// the round-650 public duplicate stub was removed (r659).
+	// DeleteActor lives as the public method near HasActor (Map.cpp:1773–1795,
+	// canonical r1182); the round-650 duplicate stub was removed (r659).
 
 	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
 	displayTrackString(target) {
@@ -2029,9 +2265,17 @@ export class AreaMap extends Scriptable {
 		vd.popDrawingBuffer();
 	}
 
-	/** DrawOverheadText (Map.cpp) — mechanical port, unverified (host text raster). */
+	/** DrawOverheadText (Map.cpp:1183–1201) — engine-side, painted by OverHeadText. */
 	drawOverheadText() {
-		this.services.drawOverheadText?.(this);
+		const tileMap = this.tileMap;
+		for (const owner of [
+			...(tileMap?.getInfoPoints?.() ?? []),
+			...(tileMap?.getContainers?.() ?? []),
+			...(tileMap?.getDoors?.() ?? []),
+			...this.actors.toReversed(), // :1197–1199 count-- walks in reverse
+		]) {
+			owner.overHead?.draw();
+		}
 	}
 
 	/** DrawPortal (Map.cpp) — mechanical port, unverified (host raster). */
@@ -2233,7 +2477,7 @@ export class AreaMap extends Scriptable {
 		return cnt;
 	}
 
-	/** GetTraversabilityCacheData (Map.cpp:696–699) — mechanical port, unverified. */
+	/** GetTraversabilityCacheData (Map.cpp:696–699) — verified, unit-tested. */
 	getTraversabilityCacheData() {
 		return this.traversabilityCache.getData();
 	}
@@ -2404,7 +2648,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** PlayAreaSong (Map.cpp:2222–2281) — mechanical port, unverified (music playlist continuation). */
-	playAreaSong(songType, restart, hard) {
+	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
 		this._silentAreas ??= new Set();
 		const scriptName = this.getScriptName();
@@ -2464,7 +2708,7 @@ export class AreaMap extends Scriptable {
 				if (ac.Modified[IE.IE_MC_FLAGS] & IE.MC_KEEP_CORPSE) continue;
 				if ((ac.Timers?.removalTime ?? 0) > (this.services.game?.gameTime ?? 0)) continue;
 				if (ac.persistent?.()) continue; // don't delete persistent actors
-				this.#deleteActor(i, this.services.game);
+				this.deleteActor(i);
 			}
 		}
 		// 2. remove any non critical items
@@ -2501,18 +2745,50 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** RandomWalk (Map.cpp:2696–2699) — mechanical port, unverified (PathFinder seam). */
+	/** RandomWalk (Map.cpp:2696–2699) — delegates CalculateRandomWalkPoint with game step time (gamedata->GetStepTime via DI seam). — verified, unit-tested. */
 	randomWalk(s, size, radius, caller, outStep) {
-		return (
-			this.services.calculateRandomWalkPoint?.(
-				this.tileProps,
-				s,
-				size,
-				radius,
-				caller?.getSpeed?.() ?? 0,
-				outStep,
-			) ?? false
+		const step = calculateRandomWalkPoint(
+			this.tileProps,
+			s,
+			size,
+			radius,
+			caller?.getSpeed?.() ?? 0,
+			caller ? this.getStepTime(caller) : 0,
 		);
+		if (!step) return false;
+		if (outStep && typeof outStep === "object") Object.assign(outStep, step);
+		return true;
+	}
+
+	/** Dump (Map.cpp:2640–2669) — DEBUG one-shot area state: scripts list, global
+	 * id, outdoor/daynight/extended-night/weather flags, city|forest|dungeon
+	 * subtype, rest availability, projectile count, and (when asked) live actors.
+	 * Point renders as x,y (fmt parity). — verified, unit-tested. */
+	dump(showActors = false, game = this.services?.game ?? this.game) {
+		const yesNo = (value) => (value ? "Yes" : "No");
+		let buffer = `Debugdump of Area ${this.getScriptName()}:\nScripts:`;
+		for (const script of this.Scripts) {
+			buffer += ` ${script?.getName?.() ?? "<none>"}`;
+		}
+		buffer += "\n";
+		buffer += `Area Global ID:  ${this.getGlobalID()}\n`;
+		buffer += `OutDoor: ${yesNo(this.AreaType & AREA_TYPE.OUTDOOR)}\n`;
+		buffer += `Day/Night: ${yesNo(this.AreaType & AREA_TYPE.DAYNIGHT)}\n`;
+		buffer += `Extended night: ${yesNo(this.AreaType & AREA_TYPE.EXTENDED_NIGHT)}\n`;
+		buffer += `Weather: ${yesNo(this.AreaType & AREA_TYPE.WEATHER)}\n`;
+		buffer += `Area Type: ${this.AreaType & (AREA_TYPE.CITY | AREA_TYPE.FOREST | AREA_TYPE.DUNGEON)}\n`;
+		buffer += `Can rest: ${yesNo(game?.canPartyRest(RestChecks.Area) ?? false)}\n`;
+		buffer += `Projectile count: ${this.projectiles.length}\n`;
+		if (showActors) {
+			buffer += "\n";
+			for (const actor of this.actors) {
+				if (actor.validTarget(GA.NO_DEAD | GA.NO_UNSCHEDULED)) {
+					buffer += `Actor: ${actor.getName()} (${actor.getGlobalID()} ${actor.getScriptName()}) at ${actor.Pos.x},${actor.Pos.y}\n`;
+				}
+			}
+		}
+		log(LogLevel.DEBUG, "Map", buffer);
+		return buffer;
 	}
 
 	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
@@ -2561,7 +2837,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetAmbients (Map.cpp:2747–2761) — mechanical port, unverified (ambient/reverb seam). */
-	setAmbients(ambs, id) {
+	setAmbients(ambs, id = -1) {
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
 		this.reverbID = id;
@@ -2621,7 +2897,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** Sparkle (Map.cpp:3330–3380) — mechanical port, unverified (particle spawn). */
-	sparkle(duration, color, type, pos, fragAnimID, zpos) {
+	sparkle(duration, color, type, pos, fragAnimID = 0, zpos = 0) {
 		const Zpos = zpos || 30;
 		let path = 2; // SP_PATH_FLIT
 		let grow = 2; // SP_SPAWN_SOME
@@ -2692,10 +2968,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** UpdateTraversabilityCache (Map.cpp:691–694) — mechanical port, unverified. */
-	// UpdateTraversabilityCache (Map.cpp:691–694) — delegates to the per-frame token
-	// cache (TraversabilityCache.update, pinned by batch68-traversability.test.js; the
-	// full-rebuild vs upstream incremental diff is a documented performance deviation).
+	/** UpdateTraversabilityCache (Map.cpp:691–694) — verified, unit-tested. */
 	updateTraversabilityCache() {
 		return this.traversabilityCache.update();
 	}

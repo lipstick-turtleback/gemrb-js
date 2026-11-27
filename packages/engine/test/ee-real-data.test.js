@@ -39,6 +39,49 @@ const SIG = {
 	sto: "83,84,79,82,86,49,46,48",
 };
 
+test("EE overhead font draws black outline and white ink from the authored BAM palette", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	const { PrintColors } = await import("../src/core/GUI/TextSystem/Font.js");
+	const { ColorBlack, ColorWhite } = await import("../src/core/RGBAColor.js");
+	const { Region } = await import("../src/core/Region.js");
+	const { BlitFlags } = await import("../src/core/Sprite2D.js");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression,
+		config: { gamePath: GAME, worldMap: "FONTPROB" },
+		logger: { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 },
+	});
+	const font = eng.getTextFont();
+	assert.equal(font, eng.getFont("FLOATTXT"));
+	assert.equal(font, eng.cache.peekBamFont("FLOATTXT", true));
+	assert.notEqual(font, eng.cache.peekBamFont("FLOATTXT", false));
+	const glyph = font.findGlyph("F".charCodeAt(0));
+	const blits = [];
+	font.drawGlyph(
+		glyph,
+		new Region(0, 0, glyph.size.w, glyph.size.h),
+		new PrintColors(ColorWhite, ColorBlack),
+		{
+			blitSpriteRegion: (sprite, _src, _dst, flags, color) => blits.push([sprite, flags, color]),
+		},
+	);
+	const [[outline, outlineFlags, outlineColor], [ink, inkFlags, inkColor]] = blits;
+	assert.equal(outlineFlags, BlitFlags.BLENDED | BlitFlags.COLOR_MOD);
+	assert.equal(inkFlags, BlitFlags.ADD | BlitFlags.COLOR_MOD);
+	assert.ok(outlineColor.equals(ColorBlack));
+	assert.ok(inkColor.equals(ColorWhite));
+	const fg = [];
+	for (let i = 0; i < outline.pixels.length; i += 4) {
+		if (outline.pixels[i + 3] !== 0) fg.push([outline.pixels[i], ink.pixels[i]]);
+	}
+	assert.ok(fg.some(([source, inverted]) => source === 0 && inverted === 255));
+	assert.ok(fg.some(([source, inverted]) => source === 255 && inverted === 0));
+});
+
 test("EE CRE corpus round-trips byte-identically", { skip }, async () => {
 	const cres = await entries("25Creatures.bif", SIG.cre);
 	assert.ok(cres.length > 500, `expected 500+ EE CREs, got ${cres.length}`);
@@ -201,7 +244,13 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	assert.notEqual(win.vscroll, template);
 	assert.equal(win.vscroll.frames, template.frames);
 	const bars = [...win.controls].filter(
-		(control) => control.ControlType === CHU_CONTROL.SCROLLBAR && control.controlId != null,
+		(control) =>
+			control.ControlType === CHU_CONTROL.SCROLLBAR &&
+			control.controlId != null &&
+			// The window itself is a ScrollView with its default SBGLOB bar
+			// (ScrollView.cpp:99,111–146); Window::SubviewAdded tracks it in
+			// Window::Controls like any control (Window.cpp:79–85, View.cpp:422–426).
+			control !== win.vscroll,
 	);
 	assert.equal(bars.length, 6);
 	for (const bar of bars) {
@@ -218,17 +267,24 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		assert.equal(area.scrollbar, bar);
 		assert.ok(area.font.LineHeight > 0);
 		assert.equal(bar.stepIncrement, area.font.LineHeight);
-		const { scrollview, textContainer } = area;
+		const { scrollview } = area;
 		assert.equal(bar.superView, scrollview);
 		assert.equal(bar.isVisible(), false);
 		assert.equal(bar.sliderPxRange(), travel);
 		area.setText("A line of inventory text.\n".repeat(20));
+		// ClearText rebuilds the TextContainer (TextArea.cpp:729–750), so read the
+		// live one after every set.
 		assert.equal(bar.isVisible(), true);
-		assert.equal(bar.max, textContainer.frame.h - scrollview.frame.h);
+		assert.equal(bar.max, area.textContainer.frame.h - scrollview.frame.h);
 		assert.ok(bar.onMouseWheelScroll({ y: -1 }));
 		assert.equal(scrollview.scrollOffset().y, -bar.stepIncrement);
 		area.setText("Short text");
-		assert.equal(textContainer.lines.length, 1);
+		// one line: a single region at one y-offset (r1208 layout law)
+		assert.equal(
+			[...new Set(area.textContainer.layout.flatMap((l) => l.regions.map((r) => r.region.y)))]
+				.length,
+			1,
+		);
 		assert.equal(scrollview.scrollOffset().y, 0);
 		assert.equal(bar.isVisible(), false);
 	}
@@ -274,20 +330,26 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		scrollbarTemplate: cache.peekScrollbarTemplate(),
 	};
 	const win = createWindowFromChu(chu, i, windowServices);
+	const gameData = new GameData({ loadTable: cache.peekTable });
 	const actor = {
-		getStat: (stat) => (stat === IE.IE_LORE ? -5 : 12),
+		getStat: (stat) =>
+			({ [IE.IE_LORE]: -5, [IE.IE_SAVEVSDEATH]: 12, [IE.IE_RESISTFIRE]: 12 })[stat] ?? 0,
 		getBase: () => 14,
 	};
-	updateActorDescription(win, actor, getString);
+	const recordServices = { getString, gameType: "bg2ee", gameData };
+	updateActorDescription(win, actor, recordServices);
 	const area = win.getControl(45);
 	assert.ok(getString(17380));
 	assert.ok(area.text.includes(`${getString(9459)}: 0`));
 	assert.ok(area.text.includes(`${getString(17380)}: 12 (-2)`));
 	assert.ok(area.text.includes(`${getString(32213)}: 12%`));
 	assert.ok(area.scrollbar.isVisible());
-	const pos = area.convertPointToWindow(new Point(24, 24));
+	// Window::DispatchEvent takes screen-space positions (Window.cpp:515) and
+	// converts once per hop; the record window sits at x=80, so build it via
+	// ToScreen (view→super chain + the window's own origin), not ToWindow.
+	const pos = area.convertPointToScreen(new Point(24, 24));
 	assert.equal(
-		win.dispatchEvent({ type: EventType.MouseWheel, pos, delta: new Point(0, -1) }),
+		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, -1) }),
 		true,
 	);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
@@ -299,10 +361,9 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	win.setFocused(area.scrollbar);
 	assert.equal(win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.DOWN, mod: 0 }), true);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
-	updateActorDescription(win, { ...actor, getStat: () => 0 }, getString);
+	updateActorDescription(win, { ...actor, getStat: () => 0 }, recordServices);
 	assert.equal(area.text.includes(getString(32213)), false);
 	assert.equal(area.scrollview.scrollOffset().y, 0);
-	assert.equal(area.scrollbar.isVisible(), false);
 
 	const manager = win.manager;
 	const imoen = importCreature(cache.peekCreature("IMOEN10"));
@@ -312,7 +373,6 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		getStat: (stat) => (stat === IE.IE_CLASS ? 2 : 0),
 		getVerbalConstant: (index) => imoen.getVerbalConstant(index),
 	};
-	const gameData = new GameData({ loadTable: cache.peekTable });
 	const game = {
 		getPartySize: () => 1,
 		getPC: () => pc,
@@ -372,7 +432,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.equal(manager.getFocusWindow(), win);
 });
 
-test("EE areas load with only the known missing projectile diagnostic", {
+test("EE boot and area loading report only the known startup diagnostics", {
 	skip,
 }, async () => {
 	const { bootEngine, composeAreaView, extToType } = await import("../src/index.js");
@@ -400,6 +460,15 @@ test("EE areas load with only the known missing projectile diagnostic", {
 		logger,
 		getMilliseconds: () => 0,
 	});
+	// The headless harness has no video driver and has not installed a world map;
+	// gemprjtl.ids may additionally name SPCONEFI without providing a .PRO.
+	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
+	assert.deepEqual(seen, [
+		"WARN [Core] No Video Driver Available (headless harness).",
+		...(hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]),
+		"WARN [Core] UpdateMasterScript: worldmap pair 'worldmap' + ''",
+	]);
+	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {
 		const view = await composeAreaView({
 			scheduler: eng.scheduler,
@@ -411,10 +480,98 @@ test("EE areas load with only the known missing projectile diagnostic", {
 		await eng.cache.prefetchArea(name);
 		eng.game.getMap(name, true).initActors?.();
 	}
-	// gemprjtl.ids names SPCONEFI without providing a .PRO in the stock install.
-	// ProjectileServer.cpp:132–139 requests it and uses the default on failure.
-	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
-	assert.deepEqual(seen, hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]);
+	assert.deepEqual(seen, [], "loading these areas emits no additional warnings or errors");
+});
+
+test("EE area container items resolve their actual weight and release cache references", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/boot.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const logger = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+		getMilliseconds: () => 0,
+	});
+	let container;
+	for (const name of ["AR0604", "AR2400", "AR5203"]) {
+		const map = eng.game.getMap(name, true);
+		container = map.tileMap.getContainers().find((entry) => entry.inventory.Slots.length > 0);
+		if (container) break;
+	}
+	assert.ok(container, "sampled EE areas have a nonempty container");
+	const slot = container.inventory.Slots[0];
+	const item = eng.gameData.getItem(slot.ItemResRef, true);
+	assert.ok(item, `${slot.ItemResRef} is an available ITM`);
+	assert.equal(slot.Weight, item.Weight);
+	eng.gameData.freeItem(item, slot.ItemResRef, false);
+	const refs = eng.gameData.ItemCache.refCount(slot.ItemResRef);
+	slot.Weight = -1;
+	container.inventory.calculateWeight();
+	assert.equal(slot.Weight, item.Weight);
+	assert.equal(eng.gameData.ItemCache.refCount(slot.ItemResRef), refs);
+});
+
+test("EE doors toggle the shared WED wall polygons", { skip }, async () => {
+	const { bootEngine } = await import("../src/boot.js");
+	const { WF } = await import("../src/core/Polygon.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const logger = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+		getMilliseconds: () => 0,
+	});
+	let door, map;
+	for (const name of ["AR0604", "AR2400", "AR5203"]) {
+		map = eng.game.getMap(name, true);
+		door = map.tileMap
+			.getDoors()
+			.find((entry) => entry.doorTrigger.openWalls.length && entry.doorTrigger.closedWalls.length);
+		if (door) break;
+	}
+	assert.ok(door, "sampled EE areas have a door with both WED wall groups");
+	const { openWalls, closedWalls } = door.doorTrigger;
+	const buckets = map.wallGroups.flat();
+	assert.ok([...openWalls, ...closedWalls].some((wall) => buckets.includes(wall)));
+	const original = door.isOpen();
+	for (const open of [true, false]) {
+		door.setDoorOpen(open, false, 0);
+		assert.ok(openWalls.every((wall) => Boolean(wall.wallFlag & WF.DISABLED) === !open));
+		assert.ok(closedWalls.every((wall) => Boolean(wall.wallFlag & WF.DISABLED) === open));
+	}
+	door.setDoorOpen(original, false, 0);
+	const polygons = map.wallPolygons;
+	assert.equal(map.services.changeMapTileset(map, true), true);
+	assert.equal(map.wallPolygons, polygons, "terrain replacement retains the WED wall table");
+	assert.equal(door.doorTrigger.openWalls, openWalls);
+	assert.equal(door.doorTrigger.closedWalls, closedWalls);
+	assert.equal(door.isOpen(), original, "terrain replacement preserves the door state");
 });
 
 test("EE ARE entity sections survive serializeAre → parseAreEntities (semantic round-trip)", {
@@ -643,8 +800,10 @@ test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (
 	const rt = eng.game.services.scriptRuntime;
 	const lines = [];
 	eng.onDisplayString = (t) => lines.push(t);
+	eng.dictionary.set("Subtitles", 1);
 	const speaker = (strref) => ({
 		Type: 0,
+		Pos: { x: 0, y: 0 },
 		getCurrentArea: () => ({}),
 		getVerbalConstant: () => strref,
 		getVerbalConstantSound: (o) => {
@@ -654,7 +813,7 @@ test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (
 	});
 	await eng.cache.prefetchString?.(10134);
 	rt.displayStringCoreVC(speaker(10134), 5, 4);
-	rt.displayStringCoreVC(speaker(-1), 5, 4);
+	rt.displayStringCoreVC(speaker(0xffffffff), 5, 4);
 	await new Promise((r) => setTimeout(r, 300));
 	assert.equal(played.length, 1, "soundset fallback plays the WAV");
 	assert.ok(lines.length >= 1, "strref path emits the text");

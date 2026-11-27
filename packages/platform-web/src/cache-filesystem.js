@@ -140,7 +140,7 @@ export class CachedFilesystem {
 		if (!this.syncIndex) await this.prepareSync();
 		const dir = await this.#dir();
 		if (!dir) throw new Error("Browser storage (OPFS) is unavailable");
-		/** @type {{path: string, dir: boolean, size: number}[]} */
+		/** @type {{path: string, dir: boolean, size: number, mtime?: Date|number|null}[]} */
 		const entries = [];
 		const walk = (rel) => {
 			for (const name of this.inner.listSync(rel)) {
@@ -150,7 +150,18 @@ export class CachedFilesystem {
 					entries.push({ path, dir: true, size: 0 });
 					walk(path);
 				} else {
-					entries.push({ path, dir: false, size: this.inner.openSync(path).size });
+					const file = this.inner.openSync(path);
+					try {
+						const mtime = this.inner.modificationTimeSync?.(path) ?? null;
+						entries.push({
+							path,
+							dir: false,
+							size: file.size,
+							mtime: mtime instanceof Date ? mtime.getTime() : mtime,
+						});
+					} finally {
+						file.close?.();
+					}
 				}
 			}
 		};
@@ -204,6 +215,10 @@ export class CachedFilesystem {
 
 	listSync(relDir) {
 		return this.inner.listSync(relDir);
+	}
+
+	modificationTimeSync(relPosix) {
+		return this.inner.modificationTimeSync?.(relPosix) ?? null;
 	}
 
 	async open(relPosix) {
@@ -377,7 +392,13 @@ export class ImportedFilesystem {
 				const last = i === parts.length - 1;
 				let child = node.children.get(part.toLowerCase());
 				if (!child) {
-					child = { name: part, dir: !last || e.dir, children: new Map(), size: e.size };
+					child = {
+						name: part,
+						dir: !last || e.dir,
+						children: new Map(),
+						size: e.size,
+						...(Object.hasOwn(e, "mtime") ? { mtime: e.mtime } : {}),
+					};
 					node.children.set(part.toLowerCase(), child);
 				}
 				node = child;
@@ -424,6 +445,13 @@ export class ImportedFilesystem {
 	listSync(relDir) {
 		const st = this.#stat(relDir);
 		return st?.node.dir ? [...st.node.children.values()].map((c) => c.name) : [];
+	}
+
+	modificationTimeSync(relPosix) {
+		const st = this.#stat(relPosix);
+		if (!st || st.node.dir) return null;
+		if (Object.hasOwn(st.node, "mtime")) return st.node.mtime;
+		return this.files.get(cacheKey(st.path))?.lastModified ?? null;
 	}
 
 	async open(relPosix) {

@@ -52,6 +52,8 @@ test("importSpell maps the SPL record onto the engine Spell (real disc)", {
 	assert.ok(spl, "engine Spell object (not the raw parsed record)");
 	assert.equal(spl.SpellType, 1, "wizard");
 	assert.equal(spl.SpellLevel, 1);
+	assert.notEqual(spl.SpellDesc, 0xffffffff, "description strref imported");
+	assert.ok(eng.getString(spl.SpellDesc).length > 0, "description resolves to text");
 	assert.equal(spl.ext_headers.length, 5, "one header per caster-level band");
 	// "for some odd reasons 0 and 1 are the same" (SPLImporter.cpp:210–212)
 	assert.equal(spl.ext_headers[0].ProjectileAnimation, 66, "disk 67 → engine 66");

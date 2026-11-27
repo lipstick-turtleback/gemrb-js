@@ -9,6 +9,13 @@
 //    clastext.2da class system (levelStats / className2ID / multiclassIDs /
 //    maxLevelForHpRoll / classesiwd2 / xpCap). The r863 census flagged this as a
 //    genuine gap; getClassLevel/getFighterLevel/GetHpAdjustment all ride on it.
+//  - GUICG2.py:123–172: class/kit handoff, campaign-specific starting XP,
+//    multiclass XP division and XP-derived class levels.
+//  - GUICG4.py:34–69,96–147: ability bounds from ABRACERQ/ABCLASRQ, modifiers
+//    from ABRACEAD/ABCLSMOD, 3d6 rejection rolls, the 75-point reroll and the
+//    separate exceptional-Strength percentage.
+//  - GUICG4.py:239–340: point redistribution within CalcLimits bounds, stored-roll
+//    recall and the final ABILITY.2DA stat-id assignment.
 //  - CharGenEnd.py:19–90 (OnLoad): base APR 2, zero HP, saves/thac0/lore/HP,
 //    class abilities, starting gold, EA_PC.
 //  - LUCommon.py:192–457: SetupSavingThrows / SetupThaco / SetupLore / SetupHP.
@@ -23,6 +30,8 @@
 import { IE } from "../includes/ie_stats.js";
 import { GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { RAND } from "./RNG.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
@@ -132,6 +141,212 @@ const rollDice = (rolls, sides, bonus = 0) => {
 	for (let i = 0; i < rolls; i++) total += RAND(1, sides);
 	return total;
 };
+
+const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "chr"];
+
+function loadAbilityTable(gameData, ref, optional = false) {
+	const table = gameData.loadTable(ref, true);
+	if (!table && !optional) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot load character ability table: {} is unavailable.", ref);
+		throw new Error(`Character ability table ${ref} is unavailable`);
+	}
+	return table;
+}
+
+function abilityLimits(tables, index, raceName, kitName) {
+	const raceRequirements = tables.raceRequirements.getRowIndex(raceName);
+	// GUICG4.py:170–172: OnLoad resolves KitIndex once for both class tables.
+	const classRow = tables.classRequirements.getRowIndex(kitName);
+	const raceModifiers = tables.raceModifiers.getRowIndex(raceName);
+	let minimum = Math.max(
+		3,
+		tables.raceRequirements.queryFieldSigned(raceRequirements, index * 2),
+		tables.classRequirements.queryFieldSigned(classRow < 0 ? 9999999 : classRow, index),
+	);
+	let maximum = Math.max(
+		18,
+		tables.raceRequirements.queryFieldSigned(raceRequirements, index * 2 + 1),
+	);
+	let add = tables.raceModifiers.queryFieldSigned(raceModifiers, index);
+	minimum += add;
+	maximum += add;
+	if (tables.classModifiers) {
+		const modifier = tables.classModifiers.queryFieldSigned(
+			classRow < 0 ? 9999999 : classRow,
+			index,
+		);
+		maximum += modifier;
+		add += modifier;
+	}
+	minimum = Math.max(1, minimum); // GUICG4.py:64–65
+	maximum = Math.min(25, maximum); // GUICG4.py:66–67
+	return { minimum, maximum, add };
+}
+
+/** CalcLimits (GUICG4.py:34–69) — legal ability range and die modifier. verified, unit-tested. */
+export function getAbilityLimits(gameData, index, { raceName, className = "", kitName = "" } = {}) {
+	if (!Number.isInteger(index) || index < 0 || index > 5) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot calculate ability limits for invalid index {}.", index);
+		throw new RangeError(`Invalid ability index ${index}`);
+	}
+	if (!raceName) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot calculate ability limits without a race row.");
+		throw new Error("Character ability rolling requires a race row name");
+	}
+	const tables = {
+		raceRequirements: loadAbilityTable(gameData, "abracerq"),
+		classRequirements: loadAbilityTable(gameData, "abclasrq"),
+		raceModifiers: loadAbilityTable(gameData, "abracead"),
+		classModifiers: loadAbilityTable(gameData, "abclsmod", true),
+	};
+	return abilityLimits(tables, index, raceName, kitName || className);
+}
+
+/**
+ * RollPress (GUICG4.py:96–147) — roll 3d6 within the legal bounds until the set
+ * totals at least 75 when the legal maxima permit it; exceptional Strength is
+ * one d100 roll made before the ability passes. verified, unit-tested.
+ */
+export function rollAbilities(
+	gameData,
+	{ raceName, className = "", kitName = "", hasStrExtra, roll = rollDice, all18 = false } = {},
+) {
+	if (!raceName) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot roll abilities without a race row.");
+		throw new Error("Character ability rolling requires a race row name");
+	}
+	const tables = {
+		raceRequirements: loadAbilityTable(gameData, "abracerq"),
+		classRequirements: loadAbilityTable(gameData, "abclasrq"),
+		raceModifiers: loadAbilityTable(gameData, "abracead"),
+		classModifiers: loadAbilityTable(gameData, "abclsmod", true),
+	};
+	let extraStrength = Boolean(hasStrExtra);
+	if (hasStrExtra === undefined && className) {
+		const classes = loadAbilityTable(gameData, "classes");
+		extraStrength = classes.queryFieldSigned(className, "STREXTRA") !== 0;
+	}
+	const strextra = extraStrength ? (all18 ? 100 : roll(1, 100, 0)) : 0;
+	const requirementName = kitName || className; // GetKitRowName falls back to the class row
+	let total = 0;
+	let totalMaximum = 108;
+	let scores;
+	let limits;
+	do {
+		total = 0;
+		totalMaximum = 0;
+		scores = [];
+		limits = [];
+		for (let index = 0; index < 6; index++) {
+			const limit = abilityLimits(tables, index, raceName, requirementName);
+			limits.push(limit);
+			totalMaximum += limit.maximum;
+			let value;
+			if (all18) value = 18;
+			else if (limit.maximum <= limit.minimum) value = limit.maximum;
+			else {
+				do value = roll(3, 6, limit.add);
+				while (value < limit.minimum || value > limit.maximum);
+			}
+			scores.push(value);
+			total += value;
+		}
+	} while (total < 75 && totalMaximum >= 75);
+	return {
+		abilities: {
+			str: scores[0],
+			dex: scores[1],
+			con: scores[2],
+			int: scores[3],
+			wis: scores[4],
+			chr: scores[5],
+		},
+		strextra,
+		total,
+		points: 0,
+		limits,
+	};
+}
+
+/**
+ * PlusPress/MinusPress (GUICG4.py:239–280) — move one point between the available
+ * budget and an ability without changing the roll total. verified, unit-tested.
+ */
+export function adjustAbilityPoints(state, index, change, limit) {
+	if (!Number.isInteger(index) || index < 0 || index >= ABILITY_KEYS.length) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot adjust invalid ability index {}.", index);
+		throw new RangeError(`Invalid ability index ${index}`);
+	}
+	if (change !== -1 && change !== 1) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot adjust ability {} by {} points.", index, change);
+		throw new RangeError(`Invalid ability point change ${change}`);
+	}
+	const key = ABILITY_KEYS[index];
+	const value = state.abilities[key];
+	if (change === 1) {
+		if (state.points === 0) {
+			Log(LogLevel.DEBUG, "CharGen", "Cannot increase ability {}: no points are available.", key);
+			return false;
+		}
+		if (value >= limit.maximum) {
+			Log(
+				LogLevel.DEBUG,
+				"CharGen",
+				"Cannot increase ability {} above its {}-point maximum.",
+				key,
+				limit.maximum,
+			);
+			return false;
+		}
+	} else if (value <= limit.minimum) {
+		Log(
+			LogLevel.DEBUG,
+			"CharGen",
+			"Cannot decrease ability {} below its {}-point minimum.",
+			key,
+			limit.minimum,
+		);
+		return false;
+	}
+	state.abilities[key] = value + change;
+	state.points -= change;
+	state.total += change;
+	return true;
+}
+
+/** StorePress (GUICG4.py:288–294) — snapshot abilities, available points and extra Strength. */
+export function storeAbilityRoll(state) {
+	return {
+		abilities: { ...state.abilities },
+		points: state.points,
+		strextra: state.strextra,
+	};
+}
+
+/** RecallPress (GUICG4.py:296–307) — restore the stored roll and its displayed total. */
+export function recallAbilityRoll(state, stored) {
+	state.strextra = stored.strextra;
+	state.points = stored.points;
+	let total = state.points;
+	for (const key of ABILITY_KEYS) {
+		const value = stored.abilities[key];
+		state.abilities[key] = value;
+		total += value;
+	}
+	state.total = total;
+}
+
+/**
+ * NextPress (GUICG4.py:315–340) — assign the six ability vars and exceptional
+ * Strength through ABILITY.2DA's stat-id column. verified, unit-tested.
+ */
+export function applyAbilityRoll(actor, gameData, state) {
+	const table = loadAbilityTable(gameData, "ability");
+	for (let index = 0; index < table.getRowCount(); index++) {
+		actor.setStat(table.queryFieldSigned(index, 3), state.abilities[ABILITY_KEYS[index]]);
+	}
+	actor.setStat(IE.IE_STREXTRA, state.strextra);
+}
 
 /**
  * class2kits (Actor.cpp:150–157, 1689–1761, 2113–2131): a std::map<int, ClassKits> keyed by
@@ -326,6 +541,47 @@ export function getNextLevelExp(gameData, className, level) {
 	return t.queryFieldSigned(row, level);
 }
 
+/** GetNextLevelFromExp (LUCommon.py:250–260) — first threshold above XP, or the table cap. */
+export function getLevelFromExp(gameData, className, xp) {
+	const table = gameData.loadTable("xplevel", true);
+	if (!table) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot derive {} level: xplevel is unavailable.", className);
+		throw new Error("Character level table xplevel is unavailable");
+	}
+	const row = table.getRowIndex(className);
+	if (row < 0) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot derive level for unknown class {}.", className);
+		throw new Error(`Unknown class in xplevel: ${className}`);
+	}
+	const columns = table.getColumnCount(row);
+	for (let level = 1; level < columns; level++) {
+		if (xp < table.queryFieldSigned(row, level)) return level;
+	}
+	return columns;
+}
+
+/** SetClass (GUICG2.py:140–154) — campaign-specific starting XP for the selected class. */
+export function getStartingXP(
+	gameData,
+	className,
+	{ isTOB = false, isBGT = false, hasCA = false } = {},
+) {
+	const table = gameData.loadTable("clskills", true);
+	if (!table) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot determine starting XP: clskills is unavailable.");
+		throw new Error("Character class table clskills is unavailable");
+	}
+	const xpClass = className === "BARBARIAN" ? "FIGHTER" : className; // GUICG2.py:141–142
+	if (table.getRowIndex(xpClass) < 0) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot determine starting XP for unknown class {}.", xpClass);
+		throw new Error(`Unknown class in clskills: ${xpClass}`);
+	}
+	if (isTOB) return table.queryFieldSigned(xpClass, "STARTXP2");
+	if (isBGT) return 0;
+	if (hasCA) return 100;
+	return table.queryFieldSigned(xpClass, "STARTXP");
+}
+
 /**
  * Per-class progress for a (multi)class character (LUCommon.GetNextLevels/GetNextLevelExp): the class
  * names come from the class row name ("FIGHTER_DRUID"), levels ride IE_LEVEL/2/3 in that order, and XP
@@ -376,6 +632,36 @@ export function actorClasses(actor, tables) {
 		});
 }
 
+/** SetClass (GUICG2.py:156–172) — split starting XP and derive each class level. */
+export function setupStartingXP(
+	actor,
+	gameData,
+	tables,
+	{ isTOB = false, isBGT = false, hasCA = false, deriveLevels = true } = {},
+) {
+	const className = classNameOf(actor, tables);
+	if (!className) {
+		Log(
+			LogLevel.ERROR,
+			"CharGen",
+			"Cannot initialize starting XP for class id {}.",
+			actor.getBase(IE.IE_CLASS),
+		);
+		throw new Error("Cannot initialize starting XP without a class row");
+	}
+	const xp = getStartingXP(gameData, className, { isTOB, isBGT, hasCA });
+	actor.setBase(IE.IE_XP, xp);
+	if (!deriveLevels) return { xp, levels: [] };
+	const classes = actorClasses(actor, tables);
+	const share = xp / classes.length;
+	const levels = classes.map(({ name }, index) => {
+		const level = getLevelFromExp(gameData, name, share);
+		actor.setBase(LEVEL_STATS[index], level);
+		return { name, level };
+	});
+	return { xp, levels };
+}
+
 /**
  * SetupSavingThrows (LUCommon.py:192–250) — per class save tables at (level-1), the best (lowest) value across
  * the classes, then racial and summed class bonuses. The table column is level-1 (capped to the table).
@@ -383,16 +669,36 @@ export function actorClasses(actor, tables) {
 export function setupSavingThrows(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const classTable = gameData.loadTable("classes", true);
 	const clskills = gameData.loadTable("clskills", true);
+	if (!classTable) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot setup saving throws: classes is unavailable.");
+		return;
+	}
+	if (!clskills) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot setup saving throws: clskills is unavailable.");
+		return;
+	}
 	const saveTables = [];
 	let classBonus = 0;
 	for (const c of classes) {
-		const name = classTable?.queryField(c.name, "SAVE");
+		const name = classTable.queryField(c.name, "SAVE");
 		const t = name ? gameData.loadTable(name, true) : null;
-		if (!t) return;
+		if (!t) {
+			Log(
+				LogLevel.ERROR,
+				"CharGen",
+				"Cannot setup {} saving throws: table {} is unavailable.",
+				c.name,
+				name ?? "SAVE",
+			);
+			return;
+		}
 		saveTables.push(t);
 		classBonus += clskills?.queryFieldSigned(c.name, "SAVEBONUS") ?? 0; // paladin
 	}
-	if (!saveTables.length) return;
+	if (!saveTables.length) {
+		Log(LogLevel.DEBUG, "CharGen", "Cannot setup saving throws without class levels.");
+		return;
+	}
 	// racial bonuses (small PCs): racedata SAVE → a con-indexed table
 	let raceSaveTable = null;
 	let con = actor.getStat(IE.IE_CON) - 1;
@@ -400,6 +706,14 @@ export function setupSavingThrows(actor, gameData, tables, classes = actorClasse
 	const raceSaveName = raceData?.queryField(raceNameOf(actor, gameData), "SAVE");
 	if (raceSaveName && raceSaveName !== "-1" && raceSaveName !== "*") {
 		raceSaveTable = gameData.loadTable(raceSaveName, true);
+		if (!raceSaveTable) {
+			Log(
+				LogLevel.ERROR,
+				"CharGen",
+				"Cannot setup racial saving throws: {} is unavailable.",
+				raceSaveName,
+			);
+		}
 		if (raceSaveTable && con >= raceSaveTable.getColumnCount())
 			con = raceSaveTable.getColumnCount() - 1;
 	}
@@ -427,7 +741,10 @@ export function setupSavingThrows(actor, gameData, tables, classes = actorClasse
 /** SetupThaco (LUCommon.py:262–290) — thac0.2da[class][level], the best across the classes, only if better. */
 export function setupThaco(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const thac0 = gameData.loadTable("thac0", true);
-	if (!thac0) return;
+	if (!thac0) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot setup THAC0: thac0 is unavailable.");
+		return;
+	}
 	let current = actor.getBase(IE.IE_TOHIT);
 	let better = false;
 	for (const c of classes) {
@@ -444,7 +761,10 @@ export function setupThaco(actor, gameData, tables, classes = actorClasses(actor
 /** SetupLore (LUCommon.py:297–325) — lore.2da RATE × gained levels, summed over the classes. */
 export function setupLore(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const lore = gameData.loadTable("lore", true);
-	if (!lore) return;
+	if (!lore) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot setup lore: lore is unavailable.");
+		return;
+	}
 	let total = actor.getBase(IE.IE_LORE);
 	for (const c of classes) {
 		let name = c.name;
@@ -468,13 +788,29 @@ export function setupHP(
 ) {
 	const hpclass = gameData.loadTable("hpclass", true);
 	const conBonTable = gameData.loadTable("hpconbon", true);
+	if (!hpclass) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot setup HP: hpclass is unavailable.");
+		return 0;
+	}
+	if (!conBonTable) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot setup HP minimum roll: hpconbon is unavailable.");
+	}
 	const minRoll = conBonTable?.queryFieldSigned(String(actor.getStat(IE.IE_CON)), "MIN_ROLL") ?? 1;
 	const divisor = classes.length;
 	let currentHP = 0;
 	for (const c of classes) {
-		const hpName = hpclass?.queryField(c.name, "TABLE");
+		const hpName = hpclass.queryField(c.name, "TABLE");
 		const hpTable = hpName ? gameData.loadTable(hpName, true) : null;
-		if (!hpTable) continue;
+		if (!hpTable) {
+			Log(
+				LogLevel.ERROR,
+				"CharGen",
+				"Cannot setup {} HP: table {} is unavailable.",
+				c.name,
+				hpName ?? "TABLE",
+			);
+			continue;
+		}
 		const maxLevel = hpTable.getRowCount() - 1;
 		const hi = Math.min(c.level, maxLevel + 1);
 		const low = Math.max(0, Math.min(c.level - c.diff, maxLevel));
@@ -506,7 +842,10 @@ export function setupHP(
 /** Starting gold (CharGenEnd.py:56–66) — strtgold ROLLS/SIDES/MODIFIER × MULTIPLIER. */
 export function startingGold(actor, gameData, tables) {
 	const gold = gameData.loadTable("strtgold", true);
-	if (!gold) return 0;
+	if (!gold) {
+		Log(LogLevel.ERROR, "CharGen", "Cannot determine starting gold: strtgold is unavailable.");
+		return 0;
+	}
 	let className = classNameOf(actor, tables);
 	let multiplier = gold.queryFieldSigned(className, "MULTIPLIER");
 	if (!multiplier) {
@@ -584,6 +923,7 @@ export function setupSpellSlots(actor, gameData, tables, classes = actorClasses(
  * (the CON HP adjustment rides GetHpAdjustment there).
  */
 export function finishChargen(actor, gameData, tables, opts = {}) {
+	setupStartingXP(actor, gameData, tables, opts);
 	actor.setBase(IE.IE_NUMBEROFATTACKS, 2); // CharGenEnd.py:34 — 1 attack (doubled)
 	actor.setBase(IE.IE_MAXHITPOINTS, 0); // :39–40
 	actor.setBase(IE.IE_HITPOINTS, 0);
@@ -594,10 +934,5 @@ export function finishChargen(actor, gameData, tables, opts = {}) {
 	resolveClassAbilities(actor, gameData, tables); // :47
 	setupSpellSlots(actor, gameData, tables); // LevelUp.py:565–591 (caster slots)
 	actor.setBase(IE.IE_GOLD, startingGold(actor, gameData, tables)); // :56–66
-	// starting XP (GUICG2.py:154, SoA branch; STARTXP2 is the ToB expansion)
-	const startxp =
-		gameData.loadTable("clskills", true)?.queryFieldSigned(classNameOf(actor, tables), "STARTXP") ??
-		0;
-	actor.setBase(IE.IE_XP, startxp);
 	actor.setBase(IE.IE_EA, IE.EA_PC); // :77
 }

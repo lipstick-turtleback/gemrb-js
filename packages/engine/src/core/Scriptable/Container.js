@@ -10,10 +10,14 @@
 // Container.cpp / Container.h — ground piles and locked containers.
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
+import { HCStrings } from "../../includes/strrefs.js";
+import { FT } from "../DisplayMessage.js";
 import { GFFlags } from "../globals.js";
-import { ASI, Inventory } from "../Inventory.js";
+import { ASI, Inventory, ieInventoryType } from "../Inventory.js";
 import { ieStrRef } from "../ie_types.js";
-import { Point } from "../Region.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Highlightable } from "./Highlightable.js";
@@ -26,15 +30,17 @@ export const CONT_DISABLED = 32 | 128; // bg2 and pst use different, non-overlap
 export const IE_CONTAINER_PILE = 4;
 
 export class Container extends Highlightable {
+	/** Container (Container.cpp:23–27, Container.h:22–25) — verified, unit-tested. */
 	constructor(services = {}) {
 		super(5, services); // ST_CONTAINER (Core.js:42)
-		this.toOpen = new Point(-1, -1);
+		this.toOpen = new Point(0, 0); // Container.h:52 — Point's default ctor (Region.h:31)
 		this.containerType = 0;
 		this.Flags = 0;
 		this.LockDifficulty = 0;
-		this.inventory = new Inventory();
+		this.inventory = new Inventory(services);
+		this.inventory.setInventoryType(ieInventoryType.HEAP);
 		this.OpenFail = ieStrRef.INVALID;
-		this.groundicons = [];
+		this.groundicons = [null, null, null];
 	}
 
 	/** IsLocked / TrapResets (Container.h inline overrides). */
@@ -80,58 +86,108 @@ export class Container extends Highlightable {
 		return ret;
 	}
 
-	/** RefreshGroundIcons (Container.cpp:115–131): the first three items' ground-icon BAM
-	 * (cycle 0, frame 0), highest slot first; empty slots clear their icon. */
+	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested. */
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
-		this.groundicons ??= [];
+		if (!gd) {
+			Log(
+				LogLevel.ERROR,
+				"Container",
+				`RefreshGroundIcons ${this.getScriptName()}: missing gameData`,
+			);
+			return;
+		}
+		this.groundicons ??= [null, null, null];
 		let i = Math.min(this.inventory.getSlotCount(), MAX_GROUND_ICON_DRAWN);
 		let count = MAX_GROUND_ICON_DRAWN;
 		while (count > i) this.groundicons[--count] = null;
 		while (i--) {
 			const slot = this.inventory.getSlotItem(i); // borrowed reference
-			const itm = gd?.getItem?.(slot.ItemResRef, true); // cached reference
+			const itm = gd.getItem(slot.ItemResRef); // cached reference
 			if (!itm) continue;
-			// "required in PST, needs more work if some other game is broken by not using -1,0"
-			this.groundicons[i] = gd.getBAMSprite(itm.GroundIcon, 0, 0) ?? null;
+			try {
+				// "required in PST, needs more work if some other game is broken by not using -1,0"
+				this.groundicons[i] = gd.getBAMSprite(itm.GroundIcon, 0, 0) ?? null;
+			} finally {
+				gd.freeItem(itm, slot.ItemResRef); // decref
+			}
 		}
 	}
 
-	/** GetCursor (Container.cpp). */
+	/** GetCursor (Container.cpp:64–81) — verified, unit-tested. */
 	getCursor(targetMode, lastCursor) {
 		if (this.Flags & CONT_DISABLED) return lastCursor;
 		if (targetMode === 5) {
 			// TargetMode::Pick
 			if (this.visibleTrap(false)) return IE_CURSOR.IE_CURSOR_TRAP;
 			if (this.Flags & CONT_LOCKED) return IE_CURSOR.IE_CURSOR_LOCK2;
+			return IE_CURSOR.IE_CURSOR_STEALTH | IE_CURSOR.IE_CURSOR_GRAY;
 		}
-		return this.Cursor;
+		return IE_CURSOR.IE_CURSOR_TAKE;
 	}
 
-	/** DrawingRegion (Container.cpp). */
+	/** DrawingRegion (Container.cpp:29–43) — verified, unit-tested. */
 	drawingRegion() {
-		return this.BBox;
+		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
+		for (const icon of this.groundicons) {
+			if (!icon) continue;
+			const frame = new Region(icon.Frame.x, icon.Frame.y, icon.Frame.w, icon.Frame.h);
+			frame.x = this.Pos.x - frame.x;
+			frame.y = this.Pos.y - frame.y;
+			r.expandToRegion(frame);
+		}
+		return r;
 	}
 
-	/** TryPickLock (Container.cpp:133–138) — unlock on success. */
+	/** TryPickLock (Container.cpp:133–138) — unlock on success; HCStrings
+	 * strref constants (DisplayMessage.cpp:112–118), not names. */
 	tryPickLock(actor) {
-		if (!super.tryPickLock(actor, this.LockDifficulty, this.OpenFail, "ContNotpickable")) return;
+		if (!super.tryPickLock(actor, this.LockDifficulty, this.OpenFail, HCStrings.ContNotpickable))
+			return;
 		this.setContainerLocked(false);
 	}
 
-	/** TryBashLock (Container.cpp:140–146) — unlock on success. */
+	/** TryBashLock (Container.cpp:140–146) — HCStrings constants; bash unlocks
+	 * (no broken flag — containers stay reusable). — verified, unit-tested. */
 	tryBashLock(actor) {
-		if (!super.tryBashLock(actor, this.LockDifficulty, "ContBashFail")) return;
-		this.services.displayMsg?.("ContBashDone", actor);
+		if (!super.tryBashLock(actor, this.LockDifficulty, HCStrings.ContBashFail)) return;
+		const s = this.svc();
+		if (s.displaymsg)
+			s.displaymsg.displayMsgAtLocation(HCStrings.ContBashDone, FT.ANY, actor, actor);
+		else {
+			Log(
+				LogLevel.WARNING,
+				"Container",
+				"TryBashLock: missing displaymsg; using legacy message seam",
+			);
+			s.displayMsg?.(HCStrings.ContBashDone, actor);
+		}
 		this.setContainerLocked(false);
 	}
 
-	/** TryUnlock (Container.cpp:168). */
+	/** TryUnlock (Container.cpp:168) — verified, unit-tested. */
 	tryUnlock(actor) {
 		return !this.isLocked() || super.tryUnlock(actor, false);
 	}
 
-	/** Draw (Container.cpp:45–62) — mechanical port, unverified (host blit). */
+	/** dump (Container.cpp:148–166) — verified, unit-tested. */
+	dump() {
+		const yesNo = (value) => (value ? "Yes" : "No");
+		const script = this.Scripts[0]?.getName?.() ?? "NONE";
+		const buffer =
+			`Debugdump of Container ${this.getScriptName()}\n` +
+			`Container Global ID: ${this.getGlobalID()}\n` +
+			`Position: (${this.Pos.x}, ${this.Pos.y})\n` + // Region.h:259–262 Point formatter
+			`Type: ${this.containerType}, Locked: ${yesNo(this.Flags & CONT_LOCKED)}, LockDifficulty: ${this.LockDifficulty}\n` +
+			`Flags: ${this.Flags}, Trapped: ${yesNo(this.Trapped)}, Detected: ${this.TrapDetected}\n` +
+			`Trap detection: ${this.TrapDetectionDiff}%, Trap removal: ${this.TrapRemovalDiff}%\n` +
+			`Script: ${script}, Key: ${this.KeyResRef}\n` +
+			this.inventory.dump(false);
+		Log(LogLevel.DEBUG, "Container", buffer);
+		return buffer;
+	}
+
+	/** Draw (Container.cpp:45–62) — verified, unit-tested (host blit). */
 	draw(highlight, vp, tint, flags) {
 		for (const icon of this.groundicons ?? []) {
 			if (!icon) continue;

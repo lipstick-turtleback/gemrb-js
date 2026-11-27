@@ -113,12 +113,24 @@ test("FogRenderer.drawFog: unexplored opaque, shrouded translucent, visible clea
 	renderer.drawFog(new FogMapData(explored, visible, vp, { w: 128, h: 32 }, fogSize, 0));
 	const opaque = fills.filter((f) => f.flags === OPAQUE_FOG);
 	const shrouded = fills.filter((f) => f.flags === TRANSPARENT_FOG);
-	assert.equal(shrouded.length, 1, "one shrouded run (cell 1)");
-	assert.equal(shrouded[0].n, 1);
-	assert.equal(shrouded[0].x, CELL_SIZE);
-	assert.equal(opaque.length, 1, "one unexplored run (cells 2-3)");
-	assert.equal(opaque[0].n, 2);
-	assert.equal(opaque[0].x, 2 * CELL_SIZE);
-	// the visible cell (0) draws no fog fill
-	assert.ok(!fills.some((f) => f.x === 0), "visible cell unfogged");
+	// GemRB fills the run AND the per-cell edge fallbacks (FogRenderer.cpp:153–157
+	// DrawVisibleCell, :127–130 DrawExploredCell): cell 0 is visible but has an
+	// unexplored/unvisible neighbour, so its edge is fogged too.
+	assert.deepEqual(
+		shrouded.map((f) => [f.x, f.n]),
+		[
+			[0, 1],
+			[CELL_SIZE, 1],
+		],
+		"visible-edge fill at cell 0 + shrouded run at cell 1",
+	);
+	assert.deepEqual(
+		opaque.map((f) => [f.x, f.n]),
+		[
+			[0, 1],
+			[CELL_SIZE, 1],
+			[2 * CELL_SIZE, 2],
+		],
+		"explored-edge fills at cells 0-1 + opaque run at cells 2-3",
+	);
 });

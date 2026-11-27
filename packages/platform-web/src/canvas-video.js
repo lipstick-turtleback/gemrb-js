@@ -16,7 +16,15 @@
 // - Dither parity uses top-left screen coordinates (GL's gl_FragCoord is bottom-left).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { BlitFlags, BufferFormat, Region, Sprite2D, Video, VideoBuffer } from "@grb/engine";
+import {
+	BlitFlags,
+	BufferFormat,
+	PixelFormat,
+	Region,
+	Sprite2D,
+	Video,
+	VideoBuffer,
+} from "@grb/engine";
 
 const F = BlitFlags;
 
@@ -150,6 +158,58 @@ export function stencilMaskRGBA(stencilRGBA, w, h, channel, dither, ox = 0, oy =
 }
 
 const css = (c) => `rgba(${c.r},${c.g},${c.b},${(c.a ?? 255) / 255})`;
+let nextFontFace = 0;
+
+/** Raster service for TTFFont (TTFFont.cpp:71–158). The web driver uses the
+ * platform face and glyph metrics in place of the FreeType face. */
+async function loadFontFace(bytes, pxSize, makeCanvas) {
+	const face = await new FontFace(`grb-font-${++nextFontFace}`, bytes).load();
+	document.fonts.add(face);
+	const font = `${pxSize}px "${face.family}"`;
+	const scratch = makeCanvas(1, 1);
+	const ctx = scratch.getContext("2d", { willReadFrequently: true });
+	const configure = () => {
+		ctx.font = font;
+		ctx.fontKerning = "normal";
+		ctx.textAlign = "left";
+		ctx.textBaseline = "alphabetic";
+	};
+	configure();
+	const metrics = ctx.measureText("M");
+	const baseline = Math.ceil(metrics.fontBoundingBoxAscent);
+	const lineHeight = baseline + Math.floor(metrics.fontBoundingBoxDescent);
+	return {
+		baseline,
+		lineHeight,
+		getGlyph(chr) {
+			const text = String.fromCharCode(chr);
+			const m = ctx.measureText(text);
+			const left = Math.ceil(m.actualBoundingBoxLeft);
+			const top = Math.ceil(m.actualBoundingBoxAscent);
+			const width = left + Math.ceil(m.actualBoundingBoxRight);
+			const height = top + Math.ceil(m.actualBoundingBoxDescent);
+			if (width <= 0 || height <= 0) return null;
+			if (scratch.width < width || scratch.height < height) {
+				scratch.width = Math.max(scratch.width, width);
+				scratch.height = Math.max(scratch.height, height);
+				configure();
+			}
+			ctx.clearRect(0, 0, width, height);
+			ctx.fillText(text, left, top);
+			const pixels = ctx.getImageData(0, 0, width, height).data;
+			const coverage = new Uint8Array(width * height);
+			for (let i = 0; i < coverage.length; i++) coverage[i] = pixels[i * 4 + 3];
+			return { width, height, top, coverage };
+		},
+		getKerningOffset(prev, cur) {
+			const a = String.fromCharCode(prev);
+			const b = String.fromCharCode(cur);
+			return Math.round(
+				ctx.measureText(a).width + ctx.measureText(b).width - ctx.measureText(a + b).width,
+			);
+		},
+	};
+}
 
 /**
  * Create the engine Video with a canvas 2D driver drawing to `canvas`. The returned
@@ -177,7 +237,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 			super(r);
 			this.format = fmt;
 			this.canvas = cv ?? mkCanvas(Math.max(1, r.w), Math.max(1, r.h));
-			this.ctx = this.canvas.getContext("2d");
+			this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
 			this.ctx.imageSmoothingEnabled = false;
 			this.version = 0; // bumped on every change so stencil masks rebuild
 		}
@@ -209,7 +269,8 @@ export function createCanvasVideo(canvas, opts = {}) {
 	const warnedShort = new WeakSet(); // sprites already reported with a short pixel buffer
 	const toCanvas = (rgba, w, h) => {
 		const c = mkCanvas(Math.max(1, w), Math.max(1, h));
-		if (w > 0 && h > 0) c.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
+		const ctx = c.getContext("2d", { willReadFrequently: true });
+		if (w > 0 && h > 0) ctx.putImageData(new ImageData(rgba, w, h), 0, 0);
 		return c;
 	};
 	const textureFor = (spr) => {
@@ -232,7 +293,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 				base = px;
 			} else {
 				base = mkCanvas(Math.max(1, px.width), Math.max(1, px.height));
-				base.getContext("2d").drawImage(px, 0, 0);
+				base.getContext("2d", { willReadFrequently: true }).drawImage(px, 0, 0);
 			}
 		} else if (pal) {
 			base = toCanvas(
@@ -390,9 +451,30 @@ export function createCanvasVideo(canvas, opts = {}) {
 		// CreateSprite (SDLVideo.cpp:340–366): the surface pitch follows the format's
 		// bytes per pixel — a paletted light is w bytes a row, not w * 4
 		createSprite: (rgn, pixels, fmt) => new Sprite2D(rgn, pixels, fmt, rgn.w * (fmt?.Bpp ?? 4)),
+		/** GetScreenshot (SDL20Video.cpp:732–754): read the renderer target — the
+		 * given buffer's canvas, else the display — into an RGBA sprite. The engine
+		 * scales previews itself (WindowManager.cpp:750–754). */
+		getScreenshot: (rgn, buffer = null) => {
+			const w = rgn.w || video.screenSize.w;
+			const h = rgn.h || video.screenSize.h;
+			const ctx =
+				buffer?.ctx ?? video.display?.ctx ?? canvas.getContext("2d", { willReadFrequently: true });
+			if (!ctx) return null;
+			const data = ctx.getImageData(rgn.x, rgn.y, w, h).data;
+			const fmt = PixelFormat.rgba32Bit();
+			return new Sprite2D(new Region(0, 0, w, h), new Uint8Array(data.buffer), fmt, w * 4);
+		},
 		getMilliseconds,
 		getVirtualRefreshCap: () => 0,
 		getDisplayRefreshRate: () => refreshRate,
+		/** PollEvents (SDLVideo.cpp:502–528): SDL pumps its event queue. Browser
+		 * events arrive through the host's DOM listeners — nothing to pump.
+		 * Platform-boundary deviation (decisions.md r1193). */
+		pollEvents: () => 0,
+		/** Wait (Video.cpp:194–203): SDL_Delay for frame pacing. The host drives
+		 * frames from requestAnimationFrame at 60 Hz, so an engine-side sleep
+		 * would only block the UI thread. Deviation recorded with r1193. */
+		wait: (_ms) => {},
 
 		/** BlitSpriteNativeClipped (SDL20Video.cpp:380–441). */
 		blitSpriteNativeClipped(spr, src, dst, flags, tint) {
@@ -443,7 +525,9 @@ export function createCanvasVideo(canvas, opts = {}) {
 			withClip(t.ctx, () => {
 				t.ctx.globalAlpha = blitAlpha(flags, tint);
 				t.ctx.globalCompositeOperation = compositeOp(flags);
-				t.ctx.drawImage(buf.canvas, p.x, p.y);
+				// SDL20Video.cpp:446–447 — the buffer's own origin plus the offset.
+				const origin = buf.rect?.origin ?? { x: 0, y: 0 };
+				t.ctx.drawImage(buf.canvas, origin.x + p.x, origin.y + p.y);
 			});
 			t.version++;
 		},
@@ -482,11 +566,34 @@ export function createCanvasVideo(canvas, opts = {}) {
 			primitive(color, flags, (ctx, replace) => fillPx(ctx, replace, p.x, p.y, 1, 1));
 		},
 
-		/** DrawPointsImp (SDL20Video.cpp:651–663). */
+		/** DrawPointsImp (SDL20Video.cpp:651–663). SDL blits the contiguous point
+		 * vector; a per-pixel canvas fillRect is 300k+ calls for the map-page fog,
+		 * so contiguous runs (row-major, as MapControl::DrawFog emits) collapse into
+		 * one fill span per run — same pixels, same order. Accepts packed x,y pairs
+		 * (typed array) or {x,y} objects. */
 		drawPointsImp(points, color, flags) {
 			if (!points.length) return;
 			primitive(color, flags, (ctx, replace) => {
-				for (const p of points) fillPx(ctx, replace, p.x, p.y, 1, 1);
+				const flat = typeof points[0] === "number";
+				let runY = -1;
+				let runStart = 0;
+				let runLen = 0;
+				const flush = () => {
+					if (runLen) fillPx(ctx, replace, runStart, runY, runLen, 1);
+				};
+				for (let i = 0; i < points.length; i += flat ? 2 : 1) {
+					const x = flat ? points[i] : points[i].x;
+					const y = flat ? points[i + 1] : points[i].y;
+					if (y === runY && x === runStart + runLen) {
+						runLen++;
+						continue;
+					}
+					flush();
+					runY = y;
+					runStart = x;
+					runLen = 1;
+				}
+				flush();
 			});
 		},
 
@@ -549,6 +656,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 	};
 
 	const video = new Video(services);
+	video.loadFontFace = (bytes, pxSize) => loadFontFace(bytes, pxSize, mkCanvas);
 	video.display = null;
 	video.createDisplay({ w: canvas.width, h: canvas.height }, 32, false, "", false);
 	/** Follow a resized canvas (the stage is fluid): new screen size, full clip. */

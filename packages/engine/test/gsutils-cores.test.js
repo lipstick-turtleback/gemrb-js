@@ -279,7 +279,7 @@ test("GetVVCEffect: empty/missing → null, iterations>1 sets duration else play
 	assert.equal(getVVCEffect("", 1, {}, 15, log), null);
 	assert.equal(getVVCEffect(null, 1, {}, 15, log), null);
 	assert.equal(getVVCEffect("FIRE", 1, { getScriptedAnimation: () => null }, 15, log), null);
-	assert.deepEqual(logs, ["Failed to create effect."]);
+	assert.deepEqual(logs, ["Failed to create effect FIRE"]);
 	const calls = [];
 	const vvc = {
 		setDefaultDuration: (d) => calls.push(["dur", d]),

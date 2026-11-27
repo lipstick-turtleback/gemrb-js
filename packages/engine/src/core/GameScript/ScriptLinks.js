@@ -11,10 +11,18 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
-import { GFFlags } from "../globals.js";
+import { GFFlags, setBits } from "../globals.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
+import { setMarkedSpell } from "./GSUtils.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
-import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
+import {
+	AF_BLOCKING,
+	AF_CONTINUE,
+	AF_IMMEDIATE,
+	AF_INSTANT,
+	AF_INVALID,
+	TF_MERGESTRINGS,
+} from "./ScriptFlags.js";
 import { idAlignment, idAllegiance, idClass, idClassMask } from "./StatTriggerLinks.js";
 
 // Actions.cpp:1076–1122. The count lives in CurrentActionState.
@@ -68,6 +76,97 @@ export const triggerLinks = [
 	// NextTriggerObjectID (GameScript.cpp:305,1604); the entry exists so the IDS
 	// row resolves without a "couldn't assign" warning.
 	["nexttriggerobject", null, 0],
+	// Bit-family triggers (Triggers.cpp:530–604; registered GameScript.cpp:80,
+	// 161–163). Unlike the actions, they never SetVariable — HandleBitMod works
+	// on the local copy and the trigger tests the result against zero. An
+	// invalid variable scope (checkVariable null) fails the trigger.
+	// — verified, unit-tested.
+	[
+		"bitglobal",
+		(sender, trigger, runtime) => {
+			let value = runtime.variables.checkVariable(sender, trigger.string0Parameter);
+			if (value === null) return 0; // Triggers.cpp:534–535
+			const mod = setBits(value, trigger.int0Parameter, trigger.int1Parameter);
+			if (mod !== null) value = mod;
+			return value !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	// GlobalBAndGlobal_Trigger (Triggers.cpp:567–577): AND of two variables is
+	// nonzero. — verified, unit-tested.
+	[
+		"globalbandglobal",
+		(sender, trigger, runtime) => {
+			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter);
+			if (value1 === null) return 0;
+			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter);
+			if (value2 === null) return 0;
+			return (value1 & value2) !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	// GlobalBAndGlobalExact (Triggers.cpp:579–589): value2's bits are all set
+	// in value1. — verified, unit-tested.
+	[
+		"globalbandglobalexact",
+		(sender, trigger, runtime) => {
+			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter);
+			if (value1 === null) return 0;
+			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter);
+			if (value2 === null) return 0;
+			return (value1 & value2) === value2 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	// GlobalBitGlobal_Trigger (Triggers.cpp:591–604): BitOp(value1, value2) is
+	// nonzero; value1 is never written back. — verified, unit-tested.
+	[
+		"globalbitglobal",
+		(sender, trigger, runtime) => {
+			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter);
+			if (value1 === null) return 0;
+			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter);
+			if (value2 === null) return 0;
+			const mod = setBits(value1, value2, trigger.int1Parameter);
+			return (mod !== null ? mod : value1) !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	// MarkedSpell trigger family (Triggers.cpp:2343–2370; registered
+	// GameScript.cpp:151,256,424). SetMarkedSpell_Trigger delegates to the same
+	// GSUtils.setMarkedSpell as the action and always returns true.
+	// — verified, unit-tested.
+	[
+		"setmarkedspell",
+		(sender, trigger) => {
+			setMarkedSpell(sender, trigger.int0Parameter);
+			return 1;
+		},
+		0,
+	],
+	// ForceMarkedSpell_Trigger (Triggers.cpp:2351–2360): unconditional stamp,
+	// 0 for non-actors. — verified, unit-tested.
+	[
+		"forcemarkedspell",
+		(sender, trigger) => {
+			const actor = sender?.Type === ScriptableType.ST_ACTOR ? sender : null;
+			if (!actor) return 0;
+			actor.objects.LastMarkedSpell = trigger.int0Parameter;
+			return 1;
+		},
+		0,
+	],
+	// IsMarkedSpell (Triggers.cpp:2362–2370): equality test, actor-only.
+	// — verified, unit-tested.
+	[
+		"ismarkedspell",
+		(sender, trigger) => {
+			const actor = sender?.Type === ScriptableType.ST_ACTOR ? sender : null;
+			if (!actor) return 0;
+			return Number(actor.objects.LastMarkedSpell === trigger.int0Parameter);
+		},
+		0,
+	],
 ];
 
 // Objects.cpp selector families — thin wrappers over the ported Matching

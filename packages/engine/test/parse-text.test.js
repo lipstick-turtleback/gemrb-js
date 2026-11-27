@@ -73,6 +73,16 @@ test("actions prefer overrides while the main table resolves duplicate prototype
 	assert.equal(compiler.generateAction("NoAction()").actionID, 9);
 });
 
+test("action capability checks use override-first lookup without logging expected misses", () => {
+	const { compiler, loadSymbol, logs } = fixture();
+	loadSymbol("gemact").addSymbol("CapabilityOnly(", 40);
+	assert.equal(compiler.hasAction("CapabilityOnly()"), true);
+	assert.equal(compiler.hasAction("SetGlobal("), true);
+	assert.equal(compiler.hasAction("RunToPoint("), false);
+	assert.equal(compiler.hasAction("RunToPoint"), false);
+	assert.deepEqual(logs, []);
+});
+
 test("typed IDS operands accept numeric precedence and distinguish unresolved symbols from zero", () => {
 	const { compiler, logs } = fixture();
 	assert.equal(compiler.generateAction("SetInterrupt(FALSE)").int0Parameter, 0);
@@ -167,7 +177,12 @@ test("compiles and runs an authored SetGlobal from the BG2 demo dialogue", {
 	const text = dialog.actions.find((value) => /^SetGlobal\([^\r\n]*\)\s*$/i.test(value ?? ""));
 	assert.ok(text);
 	const [, key, scope, value] = /SetGlobal\("([^"]+)","([^"]+)",(-?\d+)\)/i.exec(text);
-	const loadedArea = { locals: new ieVarsMap() };
+	const loadedArea = {
+		locals: new ieVarsMap(),
+		getCurrentArea() {
+			return this;
+		},
+	};
 	const game = {
 		locals: new ieVarsMap(),
 		findMap: (name) => (name === scope.toUpperCase() ? 0 : -1),

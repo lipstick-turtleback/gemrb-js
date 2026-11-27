@@ -161,6 +161,17 @@ export class NodeFilesystem {
 		return [...this.#listingSync(relDir).values()];
 	}
 
+	modificationTimeSync(relPosix) {
+		const actual = this.resolveSync(relPosix);
+		if (actual === null) return null;
+		try {
+			return fsSync.statSync(path.join(this.root, ...actual.split("/"))).mtimeMs;
+		} catch (err) {
+			if (err.code === "ENOENT") return null;
+			throw err;
+		}
+	}
+
 	/**
 	 * Absolute path for a write target: the parent resolves case-insensitively like the
 	 * reads, and the leaf keeps an existing entry's case or the requested one.

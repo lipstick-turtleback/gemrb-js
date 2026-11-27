@@ -188,13 +188,13 @@ test("CheckColorMod expires finished mods (CharAnimations.cpp:475–495)", () =>
 	ca.GlobalColorMod = { locked: false, type: RGBModifier.TINT, speed: 5 };
 	ca.ColorMods[0] = { phase: 0, type: RGBModifier.TINT, speed: 3 };
 	ca.ColorMods[1] = { phase: 2, type: RGBModifier.TINT, speed: 3 }; // still running
-	ca.lockPalette = true;
+	ca.paletteLocked = true; // JS field renamed: CharAnimations.h bool lockPalette vs the lockPalette() method
 	ca.checkColorMod();
 	assert.equal(ca.GlobalColorMod.type, RGBModifier.NONE);
 	assert.equal(ca.ColorMods[0].type, RGBModifier.NONE, "phase 0 expired");
 	assert.equal(ca.ColorMods[1].type, RGBModifier.TINT, "phase 2 still running");
 	assert.equal(ca.change[0], true);
-	assert.equal(ca.lockPalette, false);
+	assert.equal(ca.paletteLocked, false);
 });
 
 test("CheckColorMod locked global mod untouched (CharAnimations.cpp:476)", () => {

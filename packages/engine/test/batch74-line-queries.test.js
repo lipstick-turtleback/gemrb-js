@@ -11,8 +11,15 @@ import {
 	getBlockedInLineTile,
 	isLineWalkable,
 	isWalkableTo,
+	LineActorBlockingData,
 } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
+import {
+	ACTOR_TOKEN,
+	computeActorFootprint,
+	EMPTY_ACTOR_TOKEN,
+	SOLID_ACTOR_TOKEN,
+} from "../src/core/TraversabilityCache.js";
 import { SearchmapPoint, TileProps } from "../src/index.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
@@ -82,14 +89,44 @@ test("GetBlockedInLineTile: searchmap endpoints walk the same tiles (PathFinder.
 	assert.equal(getBlockedInLineTile(props, tile(1, 1), tile(10, 1), false), F.SIDEWALL);
 });
 
-test("GetBlockedInLine: occupied context blocks like a wall (LineActorBlockingData)", () => {
-	const props = new TileProps(grid(12, 8));
-	const s = tile(1, 1).toNavmapCenter();
-	const d = tile(10, 1).toNavmapCenter();
-	const occupied = (p) => p.x === 5 && p.y === 1;
-	assert.equal(getBlockedInLine(props, s, d, true, 0, occupied), F.IMPASSABLE);
-	assert.equal(isWalkableTo(props, s, d, false, 0, occupied), false);
-	assert.equal(isWalkableTo(props, s, d, false), true, "without the occupant the line is open");
+test("LineActorBlockingData applies thresholds and subtracts self only inside the mover footprint", () => {
+	const width = 12;
+	const cache = new Uint8Array(width * 8);
+	const footprint = computeActorFootprint(tile(2, 1).toNavmapCenter(), 2, width, 8);
+	const index = (x, y) => y * width + x;
+	const defaults = new LineActorBlockingData(cache, footprint);
+	assert.equal(defaults.threshold, EMPTY_ACTOR_TOKEN);
+	assert.equal(defaults.selfToken, ACTOR_TOKEN);
+	assert.equal(defaults.mapWidth, 0);
+	const blocking = new LineActorBlockingData(cache, footprint, ACTOR_TOKEN, ACTOR_TOKEN, width);
+
+	cache[index(2, 1)] = ACTOR_TOKEN;
+	assert.equal(blocking.blocks(tile(2, 1)), false, "the mover ignores its own token");
+	cache[index(2, 1)] += ACTOR_TOKEN;
+	assert.equal(blocking.blocks(tile(2, 1)), true, "a second bumpable actor still blocks");
+	cache[index(5, 1)] = ACTOR_TOKEN;
+	assert.equal(
+		blocking.blocks(tile(5, 1)),
+		true,
+		"actors outside the footprint are not subtracted",
+	);
+
+	const solid = new LineActorBlockingData(cache, footprint, SOLID_ACTOR_TOKEN, ACTOR_TOKEN, width);
+	assert.equal(solid.blocks(tile(5, 1)), false, "bumpable actors do not meet the solid threshold");
+	cache[index(5, 1)] = SOLID_ACTOR_TOKEN;
+	assert.equal(solid.blocks(tile(5, 1)), true);
+
+	const nonBumpableSelf = new LineActorBlockingData(
+		cache,
+		footprint,
+		ACTOR_TOKEN,
+		SOLID_ACTOR_TOKEN,
+		width,
+	);
+	cache[index(2, 1)] = SOLID_ACTOR_TOKEN;
+	assert.equal(nonBumpableSelf.blocks(tile(2, 1)), false);
+	cache[index(2, 1)] += ACTOR_TOKEN;
+	assert.equal(nonBumpableSelf.blocks(tile(2, 1)), true);
 });
 
 test("IsWalkableTo composes accumulation + judgment (PathFinder.cpp:851–867)", () => {

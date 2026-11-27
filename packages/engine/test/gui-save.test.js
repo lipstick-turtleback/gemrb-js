@@ -10,6 +10,7 @@ import {
 	GEM_KEY,
 	Label,
 	ModalShadow,
+	openSaveWindow,
 	Region,
 	ScrollBar,
 	TextArea,
@@ -95,7 +96,11 @@ test("GUISAVE presents an empty row and accepts a name through the edit control"
 	assert.deepEqual(saved, []);
 	assert.equal(manager.modalWindow(), dialog);
 
-	name.setText("Camp/rest challenge");
+	// SetText is silent upstream (TextEdit.cpp:91–102); EditChange is wired to
+	// Action::Change (GUISAVE.py:224), which only typed input raises. The filter
+	// only rejects a wrong character class (TextEdit.cpp:74–88); a space is none
+	// of alpha/punct/digit, so it passes, and max clamps the insert to 12.
+	name.textInput({ text: "Camp/rest challenge" });
 	assert.equal(name.queryText(), "Camp/rest ch");
 	assert.equal(dialog.getControl(7).isDisabled(), false);
 	menu.key(GEM_KEY.RETURN);
@@ -153,4 +158,224 @@ test("GUISAVE confirms deletion before refreshing its slots and scroll position"
 	assert.equal(scrollbar.value, 2);
 	assert.equal(window.getControl(0x1000000a).text, "Slot 5");
 	assert.equal(window.getControl(0x1000000b).text, "15304");
+});
+
+test("WindowManager.getScreenshotPreview reads the window buffer and scales by 5", async () => {
+	const { PixelFormat, Sprite2D, Video } = await import("../src/index.js");
+	const sprite = new Sprite2D(
+		new Region(0, 0, 100, 50),
+		new Uint8Array(100 * 50 * 4),
+		PixelFormat.rgba32Bit(),
+		400,
+	);
+	const video = new Video({
+		getScreenshot: () => sprite,
+		createSprite: (rgn, pixels, fmt) => new Sprite2D(rgn, pixels, fmt, rgn.w * (fmt?.Bpp ?? 4)),
+		createBuffer: () => ({ frame: new Region(0, 0, 100, 50), version: 0 }),
+		pushDrawingBuffer() {},
+		popDrawingBuffer() {},
+		drawRect() {},
+		screenClip: new Region(0, 0, 100, 50),
+		swapBuffers() {},
+	});
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 100, h: 50 }) });
+	// WindowManager.cpp:757–762: the save preview is the game window at 1/5 scale.
+	const shot = manager.getScreenshotPreview(video);
+	assert.equal(shot.Frame.w, 20);
+	assert.equal(shot.Frame.h, 10);
+});
+
+test("a failed GUISAVE open restores gameplay input after preview capture", () => {
+	const manager = new WindowManager();
+	for (const disabled of [false, true]) {
+		manager.gameWin.setDisabled(disabled);
+		let previewEnabled = false;
+		const save = openSaveWindow({
+			getView: () => manager.gameWin,
+			loadWindow: () => null,
+			gamePreview: () => {
+				previewEnabled = !manager.gameWin.isDisabled();
+			},
+		});
+		assert.equal(save, null);
+		assert.equal(previewEnabled, true);
+		assert.equal(manager.gameWin.isDisabled(), disabled);
+	}
+});
+
+test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window briefly live", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		ButtonState,
+		CHUImporter,
+		extToType,
+		getScriptingView,
+		openOptionsWindow,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		WindowFlags,
+		WindowPosition,
+		createWindowFromChu,
+		viewAddAlias,
+	} = await import("@grb/engine");
+	const { bootEngine } = await import("../src/boot.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+	const hudChu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		hudChu,
+		hudChu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	eng.game.selectPCSingle(fighter.InParty);
+
+	let previewCalls = 0;
+	const previewInputStates = [];
+	const saved = [];
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => (name === "GAMEWIN" ? manager.gameWin : name === "OPTWIN" ? menu : null),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISAVE", pos),
+		getGameVar: (name) => eng.guiScript.getGameVar(name),
+		gamePreview: () => {
+			previewCalls++;
+			previewInputStates.push(manager.gameWin.isDisabled());
+			return null;
+		},
+		getSaveGames: () => [],
+		deleteSaveGame: () => false,
+		gamePause(mode) {
+			if (mode !== 3) eng.setPause(mode === 1, { quiet: true, forced: true });
+			return Number(eng.isPaused());
+		},
+		onSave: () => openSaveWindow(svc),
+		saveGame(slot, name) {
+			saved.push({ slot, name, paused: eng.isPaused(), disabled: manager.gameWin.isDisabled() });
+		},
+	};
+
+	const window = openSaveWindow(svc);
+	assert.equal(window?.windowId, 0, "authored GUISAVE screen");
+	assert.equal(previewCalls, 1, "GetGamePreview taken once (GUISAVE.py:38)");
+	// The game window is disabled again after the screenshot (GUISAVE.py:39).
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(eng.isPaused(), false, "the save screen does not pause");
+
+	// Empty slot row: name 15304, save row labelled 15588.
+	assert.equal(window.getControl(0x10000008)?.text, eng.getString(15304));
+	assert.equal(window.getControl(26)?.text, eng.getString(15588));
+	assert.equal(window.getControl(30)?.state, ButtonState.DISABLED);
+
+	// Save row opens the confirm dialog (GUISAVE.py:175–267); Cancel closes it.
+	window.getControl(26).performAction(ControlAction.Click);
+	const dialog = manager.modalWindow();
+	assert.equal(dialog?.windowId, 1, "GUISAVE confirm dialog");
+	assert.equal(dialog.getControl(7).state, ButtonState.DISABLED, "Done needs a name");
+	dialog.getControl(8).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), null);
+
+	window.getControl(34).performAction(ControlAction.Click);
+	assert.equal(getScriptingView("GUISAVE", 0), null);
+	assert.equal(manager.gameWin.isDisabled(), false);
+
+	const direct = openSaveWindow(svc);
+	assert.equal(openSaveWindow(svc), direct, "reopening retains the pending input restoration");
+	direct.getControl(26).performAction(ControlAction.Click);
+	manager.modalWindow().getControl(3).textInput({ text: "Direct Save" });
+	manager.modalWindow().getControl(7).performAction(ControlAction.Click);
+	assert.deepEqual(saved.at(-1), {
+		slot: null,
+		name: "Direct Save",
+		paused: false,
+		disabled: false,
+	});
+
+	for (const paused of [false, true]) {
+		eng.setPause(paused, { quiet: true, forced: true });
+		const options = openOptionsWindow(svc);
+		assert.equal(eng.isPaused(), true);
+		assert.equal(manager.gameWin.isDisabled(), true);
+		options.getControl(6).performAction(ControlAction.Click);
+		const saveList = getScriptingView("GUISAVE", 0);
+		saveList.getControl(34).performAction(ControlAction.Click);
+		assert.equal(getScriptingView("WIN_TOP", 0), options);
+		assert.equal(options.hasFocus(), true);
+		assert.equal(manager.gameWin.isDisabled(), true);
+		assert.equal(eng.isPaused(), true);
+
+		options.getControl(6).performAction(ControlAction.Click);
+		const reopened = getScriptingView("GUISAVE", 0);
+		reopened.getControl(26).performAction(ControlAction.Click);
+		const confirm = manager.modalWindow();
+		confirm.getControl(3).textInput({ text: "Before Combat" });
+		confirm.getControl(7).performAction(ControlAction.Click);
+		assert.equal(getScriptingView("GUISAVE", 0), null);
+		assert.equal(getScriptingView("WIN_TOP", 0), null);
+		assert.equal(manager.modalWindow(), null);
+		assert.deepEqual(saved.at(-1), { slot: null, name: "Before Combat", paused, disabled: false });
+		assert.equal(manager.gameWin.isDisabled(), false);
+		assert.equal(eng.isPaused(), paused);
+	}
+	assert.deepEqual(previewInputStates, Array(6).fill(false));
 });

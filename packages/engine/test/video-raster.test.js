@@ -30,14 +30,12 @@ test("BlitGameSpriteWithPalette: swaps palette then restores", () => {
 
 test("DrawRect: delegates to host drawRectImp", () => {
 	let call = null;
-	const ctx = {
-		services: {
-			drawRectImp: (r, c, fill, f) => {
-				call = { c, fill };
-			},
+	const video = new Video({
+		drawRectImp: (r, c, fill, f) => {
+			call = { c, fill };
 		},
-	};
-	Video.prototype.drawRect.call(ctx, { x: 0, y: 0, w: 1, h: 1 }, 0xff0000, true, 0);
+	});
+	video.drawRect({ x: 0, y: 0, w: 1, h: 1 }, 0xff0000, true, 0);
 	assert.equal(call.fill, true);
 });
 
@@ -48,6 +46,18 @@ test("SpriteScaleDown scales the frame and creates an RGBA sprite with averaged 
 	const sprite = createSprite(new Region(5, -3, 2, 2), pixels, PixelFormat.rgba32Bit());
 	const scaled = video.spriteScaleDown(sprite, 2);
 	assert.deepEqual(scaled.Frame, new Region(2, -1, 1, 1));
+	// Averaging is gamma-correct (Video.cpp:243–265): each channel goes through
+	// Gamma22toGamma10, averages, then Gamma10toGamma22 back — not a naive mean.
 	const { r, g, b, a } = scaled.getPixel({ x: 0, y: 0 });
-	assert.deepEqual([r, g, b, a], [10, 50, 60, 255]);
+	assert.deepEqual([r, g, b, a], [0, 56, 64, 255]);
+});
+
+test("SpriteScaleDown quantizes even a uniform color through both gamma tables", () => {
+	const createSprite = (frame, pixels, format) => new Sprite2D(frame, pixels, format, frame.w * 4);
+	const video = new Video({ createSprite });
+	const pixels = new Uint8Array(5 * 5 * 4);
+	for (let i = 0; i < pixels.length; i += 4) pixels.set([123, 45, 67, 255], i);
+	const sprite = createSprite(new Region(0, 0, 5, 5), pixels, PixelFormat.rgba32Bit());
+	const pixel = video.spriteScaleDown(sprite, 5).getPixel({ x: 0, y: 0 });
+	assert.deepEqual([pixel.r, pixel.g, pixel.b, pixel.a], [123, 46, 66, 255]);
 });

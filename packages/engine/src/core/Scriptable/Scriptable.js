@@ -37,7 +37,7 @@ import {
 import { GFFlags, setBits, strtosigned } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log, logData } from "../Logging/Logging.js";
+import { error, log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
@@ -384,14 +384,21 @@ export class Scriptable {
 	getCurrentArea() {
 		return this.area;
 	}
+	/** SetMap (Scriptable.cpp:108–115) — a real map points to itself; anything
+	 * else is a broken back-reference and GemRB's error() aborts. */
 	setMap(map) {
+		if (map && map.getCurrentArea() !== map) {
+			error("Scriptable", "Invalid map set!");
+		}
 		this.area = map;
 	}
 
-	/** SetScript (Scriptable.cpp:120–138). */
+	/** SetScript (Scriptable.cpp:120–138) — running script gets dead, not reset; NONE inert unless library mode; ai only at AI_SCRIPT_LEVEL. — verified, unit-tested. */
 	setScript(name, index, ai = false) {
 		if (!Number.isInteger(index) || index < 0 || index >= MAX_SCRIPTS) {
-			throw new RangeError("Invalid script index");
+			// Scriptable.cpp:122–124: error() aborts. JS safety addition: a negative
+			// index is also rejected (C++ would corrupt the array).
+			error("Scriptable", "Invalid script index!");
 		}
 		const previous = this.Scripts[index];
 		if (previous?.running) {
@@ -584,6 +591,13 @@ export class Scriptable {
 			if (script) {
 				try {
 					changed = script.update(continuing, done) || changed;
+				} catch (error) {
+					// Repository logging addition: upstream lets this exception escape.
+					log(
+						LogLevel.ERROR,
+						"Scriptable",
+						`Script ${script.getName?.() ?? this.scriptName} failed: ${error.message}`,
+					);
 				} finally {
 					if (script.dead) {
 						script.dispose();
@@ -700,6 +714,21 @@ export class Scriptable {
 
 	// --- action queue (Scriptable.cpp:371–505) ---
 	/** AddAction (Scriptable.cpp:377–411). */
+	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested. */
+	addActionString(actStr) {
+		const s = this.svc();
+		const generateAction = s.generateAction ?? s.scriptRuntime?.generateAction;
+		if (typeof generateAction !== "function") {
+			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}): missing GenerateAction seam`);
+			return;
+		}
+		try {
+			this.addAction(generateAction(actStr), s.scriptRuntime);
+		} catch (error) {
+			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}) failed: ${error.message}`);
+		}
+	}
+
 	addAction(aC, runtime = this.services.scriptRuntime) {
 		if (!aC) {
 			runtime?.log("warning", `AA: NULL action encountered for ${this.scriptName}!`);

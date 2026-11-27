@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { roll as interfaceRoll } from "../src/core/Interface.js";
 import { IW_NO_EQUIPPED } from "../src/core/Inventory.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
@@ -33,6 +34,23 @@ async function boot() {
 	};
 	return { eng, pump };
 }
+
+test("boot inventory services use the canonical Interface roll (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng } = await boot();
+	const fighter = eng.createPartyMember({
+		classId: 2,
+		level: 1,
+		name: "FIGHTER",
+		abilities: { str: 18, con: 16, dex: 14 },
+	});
+	assert.equal(
+		fighter.inventory.svc().roll,
+		interfaceRoll,
+		"FindStealableItem reaches Interface::Roll",
+	);
+});
 
 test("leather armor sets AC 8 via the op-0 natural-cap branch (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",

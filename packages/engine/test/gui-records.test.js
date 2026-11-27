@@ -2,9 +2,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -16,9 +17,21 @@ import { ieStrRef } from "../src/core/ie_types.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
+import {
+	DirectoryIterator,
+	getPlatformFilesystem,
+	pathJoin,
+	setPlatformFilesystem,
+} from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
-import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
+import { bindRecordsWindow, getStatOverview } from "../src/GUIScripts/GUIREC.js";
+import {
+	getValidSkill,
+	openCustomizeWindow,
+	openExportWindow,
+} from "../src/GUIScripts/GUIRECCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const classTables = new Map([
@@ -26,18 +39,127 @@ const classTables = new Map([
 		"clastext",
 		new Table("2DA V1.0\n*\nCLASSID MIXED\nMAGE 1 3001\nFIGHTER 2 3002\nFIGHTER_MAGE 3 3003"),
 	],
-	[
-		"classes",
-		new Table("2DA V1.0\n*\nMULTI MC_WAS_ID\nMAGE 0 0x0010\nFIGHTER 0 0x0008\nFIGHTER_MAGE 3 0"),
-	],
+	["classes", new Table("2DA V1.0\n*\nMULTI MC_WAS_ID\nMAGE 0 16\nFIGHTER 0 8\nFIGHTER_MAGE 3 0")],
 	[
 		"kitlist",
 		new Table(
-			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 0x4000 0\n1 KIT 4000 4001 0x80000000 2",
+			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 16384 0\n1 KIT 4000 4001 2147483648 2",
 		),
 	],
 ]);
 const loadTable = (name) => classTables.get(name);
+
+test("Record skills use thiefscl rows and check both the class and kit columns", () => {
+	const skills = new Table(
+		"2DA V1.0\n0\nFIGHTER KIT\nOPEN_LOCKS 0 1\nFIND_TRAPS 1 0\nMOVE_SILENTLY 1 0\nSTEALTH 0 0",
+	);
+	const tables = {
+		ClassText: loadTable("clastext"),
+		KitList: loadTable("kitlist"),
+	};
+	const stats = new Map([
+		[IE.IE_CLASS, 2],
+		[IE.IE_KIT, 0x4001],
+		[IE.IE_LOCKPICKING, 67],
+		[IE.IE_TRAPS, 32],
+		[IE.IE_STEALTH, 22],
+	]);
+	const pc = { getStat: (stat) => stats.get(stat) ?? 0 };
+	const skill = (stat, gameType = "bg2ee") => getValidSkill(pc, stat, { gameType }, skills, tables);
+	assert.equal(skill(IE.IE_LOCKPICKING), 67, "kit-only skill");
+	assert.equal(skill(IE.IE_TRAPS), 32, "class-only skill");
+	assert.equal(skill(IE.IE_STEALTH), 22, "BG2:EE uses MOVE_SILENTLY");
+	assert.equal(skill(IE.IE_STEALTH, "bg1"), 0, "BG1 uses STEALTH");
+	stats.set(IE.IE_TRAPS, -5);
+	assert.equal(skill(IE.IE_TRAPS), 0, "negative values are omitted");
+	stats.set(IE.IE_KIT, 0x4000);
+	assert.equal(skill(IE.IE_LOCKPICKING), 0, "no class or kit grants it");
+});
+
+test("Records class overview resolves each class title, level and XP with its own tokens", (t) => {
+	resetCommonTables();
+	t.after(resetCommonTables);
+	const tables = new Map(classTables);
+	tables.set(
+		"kitlist",
+		new Table(
+			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 16384 0\n1 BERSERKER 4000 4001 2147483648 2\n2 ILLUSIONIST 4002 4003 2147483649 1",
+		),
+	);
+	tables.set(
+		"xplevel",
+		new Table(
+			"2DA V1.0\n*\n1 2 3 4 5\nFIGHTER 0 2000 4000 8000 16000\nMAGE 0 2500 5000 10000 20000",
+		),
+	);
+	const table = (name) => tables.get(name);
+	loadCommonTables({ loadTable: table, hasResource: (name) => tables.has(name) });
+	const stats = new Map([
+		[IE.IE_CLASS, 3],
+		[IE.IE_KIT, 0x4001],
+		[IE.IE_LEVEL, 3], // FIGHTER_MAGE stores fighter first
+		[IE.IE_LEVEL2, 2],
+		[IE.IE_XP, 7001],
+	]);
+	const pc = { getStat: (stat) => stats.get(stat) ?? 0, getBase: () => 0 };
+	const tokens = new Map();
+	const names = {
+		3001: "Mage",
+		3002: "Fighter",
+		4001: "Berserker",
+		4003: "Illusionist",
+		19721: "Multiclassed",
+		19722: "Dual classed",
+	};
+	const expand = (...keys) => keys.map((key) => tokens.get(key)).join(" / ");
+	const svc = {
+		gameType: "bg2ee",
+		gameData: { loadTable: table },
+		getTokenDictionary: () => tokens,
+		getString(ref) {
+			if (ref === 16480) return expand("CLASS", "LEVEL", "EXPERIENCE", "NEXTLEVEL");
+			if (ref === 19719 || ref === 19720)
+				return `${ref === 19719 ? "Inactive" : "Active"} ${expand("CLASS", "LEVEL", "EXPERIENCE")}`;
+			if (ref === 57435) return "Level drained";
+			return names[ref] ?? "";
+		},
+	};
+	const classBlock = (diff = [0, 0, 0]) => getStatOverview(pc, diff, svc).split("[/p]", 1)[0];
+
+	assert.equal(
+		classBlock([1, 0, 0]),
+		"[p]Multiclassed\nBerserker / 4 / 3500 / 16000\n\nMage / 2 / 3500 / 5000\n",
+	);
+
+	stats.set(IE.IE_MC_FLAGS, IE.MC_WAS_FIGHTER);
+	assert.equal(
+		classBlock([1, 0, 0]),
+		"[p]Dual classed\nMage / 3 / 7001 / 10000\n\nInactive Berserker / 3 / 4000\n",
+	);
+	assert.equal(
+		classBlock([2, 0, 0]),
+		"[p]Dual classed\nMage / 4 / 7001 / 20000\n\nActive Berserker / 3 / 4000\n",
+	);
+
+	stats.set(IE.IE_KIT, 0x4002);
+	assert.equal(
+		classBlock(),
+		"[p]Dual classed\nIllusionist / 2 / 7001 / 5000\n\nInactive Fighter / 3 / 4000\n",
+	);
+	stats.set(IE.IE_LEVELDRAIN, 1);
+	assert.equal(
+		classBlock(),
+		"[p]Dual classed\nActive Illusionist / 1 / 7001\nLevel drained\n\nInactive Fighter / 3 / 4000\n",
+	);
+
+	stats.set(IE.IE_LEVELDRAIN, 0);
+	stats.set(IE.IE_KIT, 0x4000);
+	stats.set(IE.IE_MC_FLAGS, IE.MC_WAS_MAGE);
+	assert.equal(
+		classBlock(),
+		"[p]Dual classed\nFighter / 3 / 7001 / 8000\n\nActive Mage / 2 / 2500\n",
+	);
+});
 
 test("Records class title uses overrides, class and kit tables, and dual-class order", () => {
 	const stats = new Map([
@@ -328,4 +450,533 @@ test("Records biography follows export, Clear, Revert, Done and Escape rules", (
 	press(editor, 1);
 	assert.equal(actor.StrRefs[Verbal.Bio], ieStrRef.OVERRIDE_START);
 	assert.deepEqual(updates.at(-1), [ieStrRef.OVERRIDE_START, "Changed imported biography"]);
+});
+
+test("Records level-up/export buttons reflect canLevelUp and exportable, and dispatch", () => {
+	const manager = new WindowManager();
+	const records = manager.createWindow(2, new Region(0, 0, 400, 400));
+	for (const id of [0, 1, 36, 37, 50, 51, 52]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		records.addSubview(b);
+	}
+	const stats = new Map([
+		[IE.IE_MC_FLAGS, IE.MC_EXPORTABLE],
+		[IE.IE_POLYMORPHED, 0],
+		[IE.IE_STATE_ID, 0],
+	]);
+	const actor = {
+		getStat: (key) => stats.get(key) ?? 0,
+		getBase: (key) => stats.get(key) ?? 0,
+		getScriptName: () => "F",
+		name: "F",
+	};
+	let leveled = 0;
+	let canLevel = true;
+	const services = {
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id) => (id === 3 ? manager.createWindow(3, new Region(0, 0, 640, 480)) : null),
+		gameData: { loadTable: () => null },
+		canLevelUp: () => canLevel,
+		prepareLevelUp: () => {
+			leveled++;
+			return { ok: true, commit() {} };
+		},
+	};
+	bindRecordsWindow(records, actor, services);
+	assert.equal(records.getControl(37).text, "[7175]");
+	assert.equal(
+		records.getControl(37).state,
+		ButtonState.UNPRESSED,
+		"level-up enabled when canLevelUp",
+	);
+	assert.equal(
+		records.getControl(36).state,
+		ButtonState.UNPRESSED,
+		"export enabled when exportable",
+	);
+	records.getControl(37).performAction(ControlAction.Click);
+	assert.equal(leveled, 1, "level-up click opens the window and prepares the level-up");
+
+	// not enough XP → level-up disabled; dead → export disabled
+	canLevel = false;
+	stats.set(IE.IE_STATE_ID, IE.STATE_DEAD);
+	bindRecordsWindow(records, actor, services);
+	assert.equal(records.getControl(37).state, ButtonState.DISABLED, "level-up disabled without XP");
+	assert.equal(records.getControl(36).state, ButtonState.DISABLED, "export disabled when dead");
+	records.getControl(37).performAction(ControlAction.Click);
+	assert.equal(leveled, 1, "disabled level-up does not dispatch");
+});
+
+test("Export window enables Done on name and saves the character", () => {
+	const manager = new WindowManager();
+	const win = manager.createWindow(13, new Region(0, 0, 512, 480));
+	const font = new Font(null, 10, 8);
+	const add = (id, ctrl) => {
+		ctrl.controlId = id;
+		win.addSubview(ctrl);
+		return ctrl;
+	};
+	const list = add(0, new TextArea(new Region(10, 10, 200, 100), font));
+	add(2, new TextArea(new Region(10, 120, 200, 40), font));
+	const done = add(4, new Button(new Region(10, 200, 80, 20)));
+	add(5, new Button(new Region(100, 200, 80, 20)));
+	const name = add(6, new TextEdit(new Region(10, 170, 200, 20)));
+	let saved = null;
+	const previous = getPlatformFilesystem();
+	setPlatformFilesystem({
+		listSync: (path) => (path === "/game/characters" ? ["existing.chr"] : []),
+		isDirectorySync: (path) => path === "/game/characters",
+		existsSync: (path) => path === "/game/characters" || path.startsWith("/game/characters/"),
+	});
+	try {
+		openExportWindow(
+			{},
+			{
+				loadWindow: () => win,
+				getString: (ref) => `[${ref}]`,
+				gs: {
+					getResourceDirectory: (_type, profile = false) =>
+						new DirectoryIterator(
+							profile ? pathJoin("", "gemrb", "characters") : pathJoin("/game", "characters"),
+						),
+					writeCharacter: (name) => {
+						saved = name;
+						return 0;
+					},
+				},
+			},
+		);
+		assert.deepEqual(
+			list.selectOptions.spans.map((span) => span.text()),
+			["existing"],
+			"exports listed via ListResources (CHR_EXPORTS)",
+		);
+		assert.equal(done.state, ButtonState.DISABLED, "Done disabled without a name");
+		// SetText is silent upstream (TextEdit.cpp:91–102); only typed input fires
+		// Action::Change, which ExportEditChanged watches (GUIRECCommon.py:152–159).
+		name.textInput({ text: "HERO" });
+		assert.equal(done.state, ButtonState.UNPRESSED, "Done enabled once a name is typed");
+		done.performAction(ControlAction.Click);
+		assert.equal(saved, "HERO", "Done saves the named character");
+		assert.equal(manager.windows.length, 0, "ExportDonePress closes the window (:459–465)");
+	} finally {
+		setPlatformFilesystem(previous);
+	}
+});
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} Records Kit Info shows the class description`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
+		const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		openKitInfoWindow(pc, {
+			loadWindow,
+			getString: eng.getString,
+			gameData: eng.gameData,
+		});
+		const kitWin = manager.modalWindow();
+		assert.equal(kitWin.windowId, 24, "Kit Info window opens modally");
+		const text = kitWin.getControl(0).queryText();
+		assert.ok(text.length > 0, "class description shown");
+		assert.equal(kitWin.getControl(2).text, eng.getString(11973), "Done button labeled");
+		kitWin.getControl(2).performAction(ControlAction.Click);
+		assert.equal(manager.modalWindow(), null, "Done closes the window");
+	});
+}
+
+test("BG2:EE stock GUIREC opens behind the top-window law and fills the record labels", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		CHUImporter,
+		getScriptingView,
+		selectionChanged,
+		SV_HEIGHT,
+		SV_WIDTH,
+		toggleRecordsWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowPosition,
+	} = await import("@grb/engine");
+	const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	const hudChu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const createHudWindow = (id) =>
+		createWindowFromChu(
+			hudChu,
+			hudChu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				hasFeature: eng.gameData.services.hasFeature,
+			},
+		);
+	const menu = createHudWindow(0);
+	const actions = createHudWindow(3);
+	const messages = createHudWindow(12);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+	messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+	viewAddAlias(actions, "ACTWIN", 0, true);
+	viewAddAlias(messages, "MSGWIN", 0, true);
+	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	// A fresh PC has alignment 0 (no aligns row); the stock label needs a real value.
+	fighter.setBase(IE.IE_ALIGNMENT, 0x22);
+	eng.game.joinParty(fighter);
+	const thief = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
+	thief.setBase(IE.IE_LOCKPICKING, 67);
+	eng.game.joinParty(thief);
+	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
+
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+		return eng.isPaused() ? 1 : 0;
+	};
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		getString: (ref) => eng.getString(ref),
+		getTokenDictionary: () => eng.getTokenDictionary(),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => views[name] ?? null,
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIREC", pos),
+		gamePause,
+		getPC: () => eng.game.getSelectedPCSingle(),
+		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
+		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
+		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
+		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
+		updatePortraitWindow: () => false,
+		closeContainerWindow: () => false,
+		playSound: () => false,
+	};
+	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
+
+	// Clear a stale GUIREC alias left by earlier tests (Window.cpp:38–39).
+	getScriptingView("GUIREC", 2)?.close();
+
+	toggleRecordsWindow(svc, menu.getControl(4));
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored records page");
+	assert.equal(eng.isPaused(), true, "GUIREC.py:218 pauses");
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(actions.isVisible(), false);
+	assert.equal(messages.isVisible(), false);
+	assert.equal(menu.getControl(4).state, ButtonState.SELECTED);
+
+	// UpdateRecordsWindow labels (GUIREC.py:98–193).
+	assert.equal(page.getControl(0x1000000e)?.text, fighter.getName(), "name label");
+	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
+	assert.match(page.getControl(0x10000028)?.text ?? "", /^\d+$/, "AC label numeric");
+	assert.equal(page.getControl(0x10000029)?.text, String(fighter.getStat(IE.IE_HITPOINTS)));
+	assert.equal(page.getControl(0x1000002a)?.text, String(fighter.getStat(IE.IE_MAXHITPOINTS)));
+	assert.equal(page.getControl(0x1000002f)?.text, String(fighter.getStat(IE.IE_STR)));
+	assert.ok(page.getControl(0x1000000f)?.text.length > 0, "race label filled");
+	assert.ok(page.getControl(0x10000010)?.text.length > 0, "alignment label filled");
+	assert.equal(page.getControl(0x10000011)?.text, eng.getString(7198), "gender label");
+	assert.ok(page.getControl(0x10000030)?.text.length > 0, "class title filled");
+	assert.ok(page.getControl(45)?.text.length > 0, "stat overview filled");
+	const stats = page.getControl(45);
+	assert.ok(stats.text.includes(eng.getString(9458)), "attacks per round are in the main pane");
+	assert.ok(stats.text.includes(eng.getString(9466)), "weapon proficiencies are in the main pane");
+	assert.ok(stats.text.includes(eng.getString(32131)), "weapon style is in the main pane");
+	const initials = stats.colors.initials;
+	assert.deepEqual([initials.r, initials.g, initials.b, initials.a], [215, 215, 215, 255]);
+	const lockpicking = eng.getString(9460);
+	assert.ok(lockpicking);
+	assert.ok(!stats.text.includes(lockpicking), "fighter has no lockpicking row");
+	assert.equal(eng.game.selectPCSingle(thief.InParty), true);
+	selectionChanged(svc); // Dispatch the EF_SELECTION event queued by SelectPCSingle.
+	assert.equal(page.getControl(0x1000000e)?.text, thief.getName(), "record pane refreshed");
+	assert.ok(stats.text.includes(`${lockpicking}: ${thief.getStat(IE.IE_LOCKPICKING)}`));
+
+	toggleRecordsWindow(svc, null);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+	assert.equal(actions.isVisible(), true);
+	assert.equal(messages.isVisible(), true);
+	assert.equal(menu.getControl(4).state, ButtonState.UNPRESSED);
+});
+
+test("The reform party button returns to the game and opens the reform page (GUIREC.py:222–225)", () => {
+	const manager = new WindowManager();
+	const records = manager.createWindow(2, new Region(0, 0, 400, 400));
+	for (const id of [0, 1, 36, 37, 50, 51, 52]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		records.addSubview(b);
+	}
+	const reform = manager.createWindow(24, new Region(0, 0, 400, 200));
+	for (const id of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		reform.addSubview(b);
+	}
+	const actor = { getStat: () => 0, getScriptName: () => "F", name: "F", PCStats: null };
+	const packs = [];
+	const services = {
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id, pack) => {
+			packs.push([id, pack ?? ""]);
+			return id === 24 ? reform : id === 2 ? records : null;
+		},
+		getWindowPack: () => "GUIW",
+		getPC: () => actor,
+		game: {
+			controlStatus: 0,
+			setControlStatus: () => {},
+			findPC: (i) => ({
+				getStat: () => 0,
+				InParty: i,
+				copyPortrait: () => null,
+				SmallPortrait: "",
+				LargePortrait: "",
+			}),
+			party: [],
+		},
+		gs: { gameData: { getAnySprite: () => null, loadTable: () => null } },
+		getPartySize: () => 6,
+		maxPartySize: 6,
+		isBG2OrEE: true,
+		isPST: false,
+		gameData: { loadTable: () => null },
+	};
+	bindRecordsWindow(records, actor, services);
+	assert.equal(records.getControl(51).text, "[16559]");
+	records.getControl(51).performAction(ControlAction.Click);
+	// ToggleRecordsWindow then PartyReform.OpenReformPartyWindow (window 24, GUIW pack)
+	assert.deepEqual(packs.at(-1), [24, "GUIW"]);
+	assert.equal(reform.getControl(8).text, "[11973]"); // Done, BG2/EE strref
+	assert.ok(getScriptingView("WIN_REFORM", 0), "the reform page carries its alias");
+});
+
+test("Kit info opens on its own GUIREC pack (GUIREC.py:771–774)", () => {
+	const manager = new WindowManager();
+	const records = manager.createWindow(2, new Region(0, 0, 400, 400));
+	for (const id of [52]) {
+		const b = new Button(new Region(10, 20, 80, 18));
+		b.controlId = id;
+		records.addSubview(b);
+	}
+	const kit = manager.createWindow(24, new Region(0, 0, 300, 200));
+	for (const id of [0, 2]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		kit.addSubview(b);
+	}
+	const packs = [];
+	const actor = { getStat: () => 0, getScriptName: () => "F", name: "F" };
+	const services = {
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id, pack) => {
+			packs.push([id, pack ?? ""]);
+			return kit;
+		},
+		gameData: { loadTable: () => null },
+	};
+	bindRecordsWindow(records, actor, services);
+	records.getControl(52).performAction(ControlAction.Click);
+	assert.deepEqual(packs.at(-1), [24, "GUIREC"]);
+	assert.equal(kit.getControl(2).text, "[11973]");
+});
+
+test("The customize page gates on MC_EXPORTABLE and the game checks (GUIRECCommon.py:54–113)", () => {
+	const manager = new WindowManager();
+	function makePage(id) {
+		const win = manager.createWindow(id, new Region(0, 0, 300, 200));
+		for (const cid of [0, 1, 2, 3, 5, 7, 8, 9]) {
+			const b = new Button(new Region(10, cid * 20, 80, 18));
+			b.controlId = cid;
+			win.addSubview(b);
+		}
+		return win;
+	}
+	const packs = [];
+	const services = (flags) => ({
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id, pack) => {
+			packs.push([id, pack ?? ""]);
+			return makePage(17);
+		},
+		createString: () => 0,
+		...flags,
+	});
+	const actor = (mcFlags) => ({ getStat: (s) => (s === IE.IE_MC_FLAGS ? mcFlags : 0) });
+
+	// exportable BG2/EE: portrait/sound/biography enabled, colour enabled
+	const win = openCustomizeWindow(
+		actor(IE.MC_EXPORTABLE),
+		services({ isBG2OrEE: true, isPST: false, isBG1: false, isIWD2: false }),
+	);
+	assert.deepEqual(packs.at(-1), [17, "GUIREC"]);
+	assert.equal(win.getControl(0).state, ButtonState.UNPRESSED, "portrait enabled when exportable");
+	assert.equal(win.getControl(9).state, ButtonState.UNPRESSED, "biography enabled when exportable");
+	assert.equal(win.getControl(2).text, "[10646]");
+	assert.equal(win.getControl(5).text, "[11327]");
+
+	// not exportable: portrait/sound/colour/biography disabled, script stays live
+	const locked = openCustomizeWindow(
+		actor(0),
+		services({ isBG2OrEE: true, isPST: false, isBG1: false, isIWD2: false }),
+	);
+	assert.equal(locked.getControl(0).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(1).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(2).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(9).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(3).state, ButtonState.UNPRESSED, "script button is not gated");
+
+	// IWD2 has no colour control; PST has no biography control
+	const iwd = openCustomizeWindow(
+		actor(IE.MC_EXPORTABLE),
+		services({ isIWD2: true, isBG1: false, isPST: false }),
+	);
+	assert.equal(iwd.getControl(2).text, "", "no colour button in IWD2");
+	const pst = openCustomizeWindow(
+		actor(IE.MC_EXPORTABLE),
+		services({ isPST: true, isBG1: false, isIWD2: false }),
+	);
+	assert.equal(pst.getControl(9).text, "", "no biography button in PST");
+});
+
+test("the kit info window assembles the dual-class previous+current texts (GUIREC.py:779–799)", async () => {
+	const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
+	const manager = new WindowManager();
+	const win = manager.createWindow(24, new Region(0, 0, 300, 220));
+	const area = new TextArea(new Font(null, 10, 8), new Region(10, 10, 280, 180));
+	area.controlId = 0;
+	win.addSubview(area);
+	const done = new Button(new Region(10, 200, 60, 20));
+	done.controlId = 2;
+	win.addSubview(done);
+
+	const classText = {
+		findTableValue: (col, value) => (col === "CLASSID" ? Number(value) : -1),
+		getRowName: (i) => ["FIGHTER", "MAGE"][i] ?? "",
+		getRowIndex: (name) => (name === "FIGHTER" ? 0 : name === "MAGE" ? 1 : -1),
+		getColumnIndex: (col) => (col === "DESCSTR" ? 0 : -1),
+		queryFieldAsStrRef: (row) => 1000 + row,
+	};
+	const tables = {
+		Classes: {
+			findTableValue: (col, value) => (col === "MC_WAS_ID" && value === IE.MC_WAS_FIGHTER ? 0 : -1),
+			getRowName: () => "FIGHTER",
+			queryField: () => "17", // MULTI bits 1|5 (fighter + mage)
+			queryDefault: () => "*",
+			queryFieldUnsigned: (row, col) => (col === "MULTI" ? 0x11 : 0),
+		},
+		ClassText: classText,
+		KitList: null,
+	};
+	const pc = {
+		getStat: (stat) => (stat === IE.IE_MC_FLAGS ? IE.MC_WAS_FIGHTER : stat === IE.IE_CLASS ? 1 : 0),
+	};
+	openKitInfoWindow(pc, {
+		loadWindow: () => win,
+		// plain strings: TextArea treats "[" as markup (TextArea.cpp:464–467)
+		getString: (ref) => `d${ref}`,
+		gameData: {
+			loadTable: (name) =>
+				name === "clastext" ? classText : name === "classes" ? tables.Classes : null,
+		},
+		gs: { tables },
+	});
+	// dual status 2: previous class + blank line + current class (:787–795)
+	assert.equal(area.queryText(), "d1000\n\nd1001");
 });

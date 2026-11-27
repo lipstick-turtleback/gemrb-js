@@ -135,13 +135,16 @@ test("SwapPCs swaps party slots (Game.cpp:1634–1652)", () => {
 	assert.equal(a.InParty, 2);
 });
 
-test("SelectPCSingle sets the selection (Game.cpp:1654–1662)", () => {
-	const g = new Game();
+test("SelectPCSingle sets the selection and raises EF_SELECTION (Game.cpp:535–545)", () => {
+	const events = [];
+	const g = new Game({ setEventFlag: (flag) => events.push(flag) });
 	const pc = mkPC({ InParty: 1 });
 	g.pcs = [pc];
 	assert.equal(g.selectPCSingle(1), true);
 	assert.equal(g.selectedSingle, 1);
+	assert.deepEqual(events, [0x80]);
 	assert.equal(g.selectPCSingle(99), false, "not found");
+	assert.deepEqual(events, [0x80], "invalid slots do not raise selection events");
 });
 
 // ── join/leave party (round 503) ────────────────────────────────────────────

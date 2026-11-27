@@ -4,7 +4,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BlitFlags as F, Point, Region, Sprite2D } from "@grb/engine";
+import {
+	BlitFlags as F,
+	Font,
+	OverHeadText,
+	Point,
+	Region,
+	ScriptableType,
+	Sprite2D,
+} from "@grb/engine";
 import {
 	blitAlpha,
 	compositeOp,
@@ -119,28 +127,69 @@ function fakeCanvas(w, h, log) {
 		ellipse() {},
 		arc() {},
 		putImageData() {},
-		getImageData: (x, y, gw, gh) => ({ data: new Uint8ClampedArray(gw * gh * 4).fill(255) }),
+		readbacks: 0,
+		getImageData(x, y, gw, gh) {
+			this.readbacks++;
+			return { data: new Uint8ClampedArray(gw * gh * 4).fill(255) };
+		},
 		drawImage(img, ...a) {
 			log.push(["drawImage", img.tag, ctx.globalAlpha, ctx.globalCompositeOperation, ...a]);
 		},
 	};
-	return { width: w, height: h, tag: `canvas${w}x${h}`, getContext: () => ctx, ctx };
+	const canvas = {
+		width: w,
+		height: h,
+		tag: `canvas${w}x${h}`,
+		getContext(_type, options) {
+			if (!("contextOptions" in canvas)) canvas.contextOptions = options;
+			return ctx;
+		},
+		ctx,
+	};
+	return canvas;
 }
 
 function driver() {
 	const log = [];
 	const screen = fakeCanvas(320, 200, log);
+	const canvases = [screen];
 	let n = 0;
 	const video = createCanvasVideo(screen, {
 		createCanvas: (w, h) => {
 			const c = fakeCanvas(w, h, log);
 			c.tag = `off${n++}`;
+			canvases.push(c);
 			return c;
 		},
 		getMilliseconds: () => 0,
 	});
-	return { video, log, screen };
+	return { video, log, screen, canvases };
 }
+
+test("overhead text renders glyphs through the live canvas video contract", () => {
+	const { video, log } = driver();
+	const font = new Font(null, 14, 7, false);
+	font.createGlyphForCharSprite(97, {
+		Frame: { w: 8, h: 14, y: 7 },
+		pixels: new Uint8Array(8 * 14 * 4).fill(255),
+	});
+	const overhead = new OverHeadText(
+		{ Type: ScriptableType.ST_ACTOR, circleSize: 0, Pos: new Point(160, 50) },
+		{
+			game: { gameTime: 10 },
+			time: { ticksPerSec: 15, defaultTicksPerSec: 15, ticks2Ms: (t) => t },
+			hasFeature: () => false,
+			video,
+			getTextFont: () => font,
+		},
+	);
+	overhead.setText("a");
+	overhead.draw();
+	assert.ok(
+		log.some(([op]) => op === "drawImage"),
+		"glyph reaches the canvas driver",
+	);
+});
 
 const spr = (w = 8, h = 8) => {
 	const s = new Sprite2D(
@@ -158,6 +207,40 @@ test("driver: the display buffer wraps the canvas at its size", () => {
 	assert.deepEqual(video.getScreenSize(), { w: 320, h: 200 });
 	video.resize(640, 400);
 	assert.equal(video.display.size().w, 640);
+});
+
+test("driver: display, buffer, and shaded-sprite readbacks opt into CPU canvases", () => {
+	const { video, screen, canvases } = driver();
+	assert.deepEqual(screen.contextOptions, { willReadFrequently: true });
+	const buffer = video.createBuffer(new Region(0, 0, 2, 2), 0);
+	assert.deepEqual(buffer.canvas.contextOptions, { willReadFrequently: true });
+	video.pushDrawingBuffer(video.display);
+	video.blitGameSprite(spr(2, 2), new Point(0, 0), F.GREY);
+	const shadedBase = canvases.find((canvas) => canvas.ctx.readbacks > 0);
+	assert.ok(shadedBase, "shading reads a sprite base");
+	assert.deepEqual(shadedBase.contextOptions, { willReadFrequently: true });
+});
+
+test("driver: resize() follows a grown display and reopens the full screen clip", () => {
+	// Law the message-window host relies on: when the pane canvas grows
+	// (SetMWSize small→large, MessageWindow.py:133–155) and this canvas *is* the
+	// Video display, resize() must update screenSize and reset screenClip
+	// (setScreenClip(null) = full screen, Video.cpp:148–158), else everything
+	// below the old height is silently clipped (View blits hit an empty rect).
+	const { video, log } = driver();
+	assert.deepEqual(video.screenClip, new Region(0, 0, 320, 200));
+	video.resize(1024, 237);
+	assert.deepEqual(video.screenClip, new Region(0, 0, 1024, 237));
+	// A button blit in the grown area must survive the clip (not w=h=0).
+	const r = video.clippedDrawingRect(new Region(725, 177, 22, 22));
+	assert.deepEqual({ w: r.w, h: r.h }, { w: 22, h: 22 });
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	video.blitSprite(spr(), new Point(725, 177), null, 0);
+	assert.ok(
+		log.some((c) => c[0] === "drawImage"),
+		"blit must reach the display ctx",
+	);
 });
 
 test("driver: a mirrored, half-transparent blit flips around the destination", () => {
@@ -265,4 +348,21 @@ test("driver: a CreateLight sprite (Paletted8Bit, 1 byte a pixel) blits without 
 	} finally {
 		globalThis.ImageData = lax;
 	}
+});
+
+test("driver: BlitVideoBuffer draws at the buffer's own origin plus the offset (SDL20Video.cpp:443–452)", () => {
+	const { video, log } = driver();
+	const buffer = video.createBuffer(new Region(131, 80, 20, 10), 0);
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	video.blitVideoBuffer(buffer, new Point(), F.BLENDED);
+	video.blitVideoBuffer(buffer, new Point(5, -3), F.BLENDED);
+	const draws = log.filter((entry) => entry[0] === "drawImage" && entry[1] === buffer.canvas.tag);
+	assert.deepEqual(
+		draws.map((entry) => entry.slice(-2)),
+		[
+			[131, 80],
+			[136, 77],
+		],
+	);
 });

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { fileModificationTime, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import {
 	extractFileFromPath,
 	fixPath,
@@ -47,4 +48,50 @@ test("ResolveFilePath ~ expansion + FixPath (VFS.cpp:413–426)", () => {
 	assert.equal(resolveFilePath("~/saves", "/home/user"), "/home/user/saves");
 	assert.equal(resolveFilePath("/game//data/"), "/game/data");
 	assert.equal(resolveFilePath("~/x", ""), "~/x", "no home → unchanged");
+});
+
+test("FileModificationTime returns local tm fields for Date and epoch metadata", (t) => {
+	const date = new Date(2025, 0, 1, 12, 34, 56, 789);
+	const standardOffset = Math.min(
+		new Date(2025, 0, 1).getTimezoneOffset(),
+		new Date(2025, 6, 1).getTimezoneOffset(),
+	);
+	const expected = {
+		tm_sec: 56,
+		tm_min: 34,
+		tm_hour: 12,
+		tm_mday: 1,
+		tm_mon: 0,
+		tm_year: 125,
+		tm_wday: 3,
+		tm_yday: 0,
+		tm_isdst: date.getTimezoneOffset() > standardOffset ? 1 : 0,
+	};
+	t.after(() => setPlatformFilesystem(null));
+	for (const value of [date, date.getTime()]) {
+		setPlatformFilesystem({
+			modificationTimeSync(path) {
+				assert.equal(path, "save/slot/BALDUR.bmp");
+				return value;
+			},
+		});
+		assert.deepEqual(fileModificationTime("save/slot/BALDUR.bmp"), expected);
+	}
+});
+
+test("FileModificationTime returns null when metadata is absent or unusable", (t) => {
+	t.after(() => setPlatformFilesystem(null));
+	for (const provider of [
+		undefined,
+		() => null,
+		() => Number.NaN,
+		() => {
+			throw new Error("stat failed");
+		},
+	]) {
+		setPlatformFilesystem(
+			provider ? { modificationTimeSync: provider } : { existsSync: () => false },
+		);
+		assert.equal(fileModificationTime("save/slot/BALDUR.bmp"), null);
+	}
 });

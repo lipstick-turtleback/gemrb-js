@@ -55,6 +55,8 @@ function setup({ resident = false } = {}) {
 
 test("LeaveArea makes a local NPC global until the destination is current", () => {
 	const { game, source, destination, loads, npc, effects, registry } = setup();
+	game.services.prepareScriptTravel = () =>
+		assert.fail("a MoveToArea effect must not prepare the destination");
 	const id = npc.getGlobalID();
 	const pos = new Point(301, 251);
 	npc.setMovementState(MovementState.Moving);

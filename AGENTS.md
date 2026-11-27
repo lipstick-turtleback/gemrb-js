@@ -29,6 +29,16 @@ filesystem read/write — implemented by `@grb/platform-node` / `@grb/platform-w
 against the engine's contracts, targeting the web UI for now. Everything else stays
 platform-free inside the engine.
 
+**Default target and sequencing — BG2:EE first.** Make the original **BG2:EE**
+game files work perfectly with their **normal CHU UI and UI scripts**. That stock
+BG2:EE UI is the required target for all UI/UX, cursor, CHU, window-layout and
+button-behaviour checks; classic BG2 and demo packs are compatibility references,
+not the visual parity target. After BG2:EE is complete, add **IWD2:EE** and
+**PST:EE** support in that order. Keep the engine generic and game-neutral: mirror
+GemRB's game-type/feature branches and inject game data and configuration, but
+never hard-code BG2:EE layouts, resource names, control ids or behaviour into
+shared engine modules.
+
 The intent is **preservation**: original game data files are platform-agnostic
 and will outlive every executable, while engine binaries rot. Reimplementing
 the engine once, portably, means these legendary games run on any platform
@@ -104,7 +114,8 @@ exists".)
 
    ```sh
    npm test                          # unit tests (node --test)
-   GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
+   GRB_TEST_EE=1 npm test            # + real BG2:EE checks (default real-data target)
+   GRB_TEST_DATA=1 npm test          # + classic BG2 demo compatibility checks
    npm run check:fix && npm run check # biome lint+format
    npm run build:web                 # web bundle builds
    ```
@@ -165,9 +176,66 @@ exists".)
     saves "did nothing" for days because a TypeError, a dropped `CanSave` message and
     host guards never reached the console.
 
+13. **1:1 port first — host conveniences never stand in for engine mechanisms.**
+    (owner directive, 2026-11-24) The target of `packages/engine` is a faithful 1:1
+    port of GemRB with as few differences as possible. Every "improvement" — crisper
+    4K text, a styled or external tooltip, custom hover behaviour, layout tweaks — is
+    added **later, by overriding a part of the proven 1:1 port** at a seam, not by
+    writing our own version now and not by letting the host do instead of the engine
+    what upstream does. So:
+    - No host stand-in for an upstream mechanism. A native `title=` attribute is not
+      our tooltip — `WindowManager::DrawMouse`/`DrawTooltip`
+      (`core/GUI/WindowManager.cpp:476–497, 531–585`) plus `Tooltip`/`TooltipBackground`
+      (`core/GUI/Tooltip.cpp`) are; a host DOM cursor painter is not our cursor —
+      `WindowManager::DrawCursor` (`:499–527`) is. A stand-in hides engine bugs behind
+      host behaviour and forks the law the engine is supposed to own.
+    - Where a platform boundary is genuinely unavoidable (rendering, control/input,
+      filesystem, time), the difference lives in `@grb/platform-*` or in a one-line host
+      seam, never inside `packages/engine/src/core/**` — and it is cited (`File.cpp:NN`)
+      and recorded in `docs/engine/decisions.md` the same session.
+    - Port order when a stand-in already exists: port upstream's mechanism → make it the
+      visible path → **delete the stand-in**. Leaving both in place is a bug.
+    - A deviation that merely convenience's a host (rather than being forced by a
+      platform boundary) is rejected; if upstream's behavior looks wrong in the harness,
+      the harness is the thing that is wrong.
+
+14. **The engine knows nothing about the browser.** (owner hard rule, 2026-11-24)
+    `packages/engine` is universal, standalone JS: the same code must be able to drive a
+    native Vulkan/GL host tomorrow. Therefore the engine source must not reference,
+    assume, or even mention the DOM, `document`/`window`/`navigator`, canvas elements,
+    HTML, CSS, element ids, `elementFromPoint`, `title=`/`aria-*` or any other
+    browser-only concept — neither in code nor in comments (write "the host", not "the
+    DOM"). The set of externally replaceable boundaries is **closed** and defined by the
+    GemRB platform classes the engine mirrors:
+    **video/drawing, audio, mouse + keyboard events, filesystem, time** (see
+    [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)), plus the
+    DI seams that stand in for `core->` globals. Everything else — windowing, layout,
+    fonts, tooltips, cursors, hit-testing, text popups — is engine logic that receives
+    those contracts and returns state; hosts observe and paint. If a piece of engine
+    behavior can only be seen in a browser, that is a leak to fix, not a host detail.
+
+15. **Port the generic GemRB engine, not a BG2:EE fork.** BG2:EE with its stock
+    CHU UI/scripts is the first completeness target, but shared engine code must remain valid for later
+    IWD2:EE and PST:EE support. Preserve upstream's generic classes, call order and
+    game/feature dispatch; keep per-game differences in GemRB's own configuration,
+    data tables, feature checks and game-specific script/module seams. A special case
+    that belongs to one game's CHU pack stays out of `core/` and `plugins/`; a BG2:EE
+    workaround must not silently become the behaviour of every Infinity Engine game.
+
 ## Rendering layer split — pixels vs DOM
 
-The one rule that decides where any new visual belongs:
+> **Read this section as describing the _interim_ host, not the target.** (owner
+> directive, 2026-11-24; see rule 13) The target is the ported engine drawing its own
+> GUI — `WindowManager::DrawWindows`/`DrawMouse`/`DrawCursor`/`DrawTooltip`, CHU windows,
+> BAM fonts — through the video platform seam, exactly as upstream does. The DOM layer
+> below may **project engine state only**; it must never stand in for a mechanism that
+> exists upstream, and every such stand-in is deleted once its upstream mechanism lands.
+> Two live examples to retire: the native `title=` hint on CHUI buttons (upstream's hint
+> is `WindowManager.cpp:531–585` + `Tooltip.cpp`, drawn centered on the pointer with
+> `WindowManager.cpp:492–495` hiding the cursor while it is up) and the host's DOM cursor
+> canvas (upstream's cursor is `WindowManager.cpp:499–527`).
+
+The rule that decides where any _interim_ visual belongs:
 
 > **Glyphs and UI chrome → DOM. Bitmap art and world raster → canvas.**
 
@@ -185,7 +253,8 @@ The one rule that decides where any new visual belongs:
   message window, journal, dialog and tooltips were never world pixels. The
   DOM layer is our GUI layer; it gets crisp fonts, hit-testing, a11y and CSS
   animation for free, while the canvas stays 1:1 faithful to the original's
-  pixel output.
+  pixel output. (The separation is of _subsystems_, not of "chrome is ours to
+  design": the `core/GUI` side is ported and owns the look.)
 - World popups are still **engine state** projected by the view (e.g.
   `Scriptable.overHead` mirrors `OverHeadText`), so Node/headless parity is
   preserved: the DOM is a projection, never a source of truth.
@@ -196,8 +265,11 @@ small and easy as possible. The faithful end-state is to **port the real game UI
 logic, look — CHU/BAM windows, controls, BAM fonts — and GUI scripts); the assets
 (`GUIINV`/`GUIMG`/…) and much of the GUI logic (`WindowManager`, `CHUImporter`, controls,
 fonts) are already present/ported, so that is a dedicated future milestone. DOM chrome is
-therefore the _interim_, not the final look. See [`boot-plan.md`](docs/engine/boot-plan.md)
-§ "UI strategy" and § "Next moves".
+therefore the _interim_, not the final look, and it shrinks per rule 13's order: port the
+upstream mechanism → make it the visible path → delete the DOM stand-in. Later polish
+(4K-crisp text, styled tooltips, themes) is layered by **overriding** parts of that
+proven 1:1 port at a seam, never by editing the engine toward the polish. See
+[`boot-plan.md`](docs/engine/boot-plan.md) § "UI strategy" and § "Next moves".
 
 ## Tech stack
 
@@ -223,28 +295,30 @@ therefore the _interim_, not the final look. See [`boot-plan.md`](docs/engine/bo
 
 Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find player-facing rules, port coverage, and links to the subsystem specs.
 
-| Path                                                                           | Purpose                                                                                                                            |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [`_plan_/plan.md`](_plan_/plan.md)                                             | original high-level architecture + milestones (spec)                                                                               |
-| [`README.md`](README.md)                                                       | what is actually built; status table; usage                                                                                        |
-| [`docs/engine/overview.md`](docs/engine/overview.md)                           | how the Infinity Engine works (behavioral model)                                                                                   |
-| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)         | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                                                              |
-| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)               | faithful full GemRB-core port: C++→JS conventions + subsystem map                                                                  |
-| [`docs/engine/boot-plan.md`](docs/engine/boot-plan.md)                         | **ACTIVE plan — make the game bootable**: wire engine to platform proxies, read files/render/input/loop; movies/sounds skipped     |
-| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)         | (superseded as priority) the plan to port ALL of GemRB: completeness contract, waves, per-file loop                                |
-| [`docs/engine/port-status.md`](docs/engine/port-status.md)                     | **single source of truth for progress** (generated; `npm run port:report`)                                                         |
-| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)       | strict portability layer (video/audio/input/time/fs) — swap per device                                                             |
-| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)         | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                     |
-| [`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md) | **core→engine consolidation status**: done / partial / missing / dual-ports-to-reconcile                                           |
-| [`docs/engine/README.md`](docs/engine/README.md)                               | engine doc guide — themed index to status, specs, mechanics, platform, history                                                     |
-| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)     | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                        |
-| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)             | player-facing BG2 rules in gameplay order, with port-coverage links                                                                |
-| [`docs/engine/specs/`](docs/engine/specs/)                                     | per-subsystem behavior specs (the law for each port), indexed in overview.md                                                       |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                         | dated log of design decisions (append-only; archived past ~500–700 lines)                                                          |
-| [`docs/engine/archive/`](docs/engine/archive/README.md)                        | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)                                                    |
-| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                               | BG2 demo data provenance + extraction                                                                                              |
-| `_blobs_/iesdp-master`                                                         | IESDP mirror (read-only, local only)                                                                                               |
-| [`port-manifest.json`](port-manifest.json) + `.unverified.json` / `.done.json` | **single source of truth**, split by attention (active / ported-unverified / done+host-seams); merged by `scripts/manifest-io.mjs` |
+| Path                                                                           | Purpose                                                                                                                                                   |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`_plan_/plan.md`](_plan_/plan.md)                                             | original high-level architecture + milestones (spec)                                                                                                      |
+| [`README.md`](README.md)                                                       | what is actually built; status table; usage                                                                                                               |
+| [`docs/engine/overview.md`](docs/engine/overview.md)                           | how the Infinity Engine works (behavioral model)                                                                                                          |
+| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)         | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                                                                                     |
+| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)               | faithful full GemRB-core port: C++→JS conventions + subsystem map                                                                                         |
+| [`docs/engine/boot-plan.md`](docs/engine/boot-plan.md)                         | **ACTIVE plan — make the game bootable**: wire engine to platform proxies, read files/render/input/loop; movies/sounds skipped                            |
+| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)         | (superseded as priority) the plan to port ALL of GemRB: completeness contract, waves, per-file loop                                                       |
+| [`docs/engine/port-status.md`](docs/engine/port-status.md)                     | **single source of truth for progress** (generated; `npm run port:report`)                                                                                |
+| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)       | strict portability layer (video/audio/input/time/fs) — swap per device                                                                                    |
+| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)         | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                                            |
+| [`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md) | **core→engine consolidation status**: done / partial / missing / dual-ports-to-reconcile                                                                  |
+| [`docs/engine/README.md`](docs/engine/README.md)                               | engine doc guide — themed index to status, specs, mechanics, platform, history                                                                            |
+| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)     | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                                               |
+| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)             | player-facing BG2 rules in gameplay order, with port-coverage links                                                                                       |
+| [`docs/engine/testing-areas.md`](docs/engine/testing-areas.md)                 | live-test area map: `AR0601` = UI pages/hotkeys/spells/character (no dialogue), `AR0604` = dialogue, `AR0602` = cutscene — check before any live UI probe |
+| [`docs/engine/lessons-learned.md`](docs/engine/lessons-learned.md)             | recurring error classes + generic prevention checklist (rule 17): consult before porting/UI work; refresh every 10–20 commits                             |
+| [`docs/engine/specs/`](docs/engine/specs/)                                     | per-subsystem behavior specs (the law for each port), indexed in overview.md                                                                              |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                         | dated log of design decisions (append-only; archived past ~500–700 lines)                                                                                 |
+| [`docs/engine/archive/`](docs/engine/archive/README.md)                        | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)                                                                           |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                               | BG2 demo data provenance + extraction                                                                                                                     |
+| `_blobs_/iesdp-master`                                                         | IESDP mirror (read-only, local only)                                                                                                                      |
+| [`port-manifest.json`](port-manifest.json) + `.unverified.json` / `.done.json` | **single source of truth**, split by attention (active / ported-unverified / done+host-seams); merged by `scripts/manifest-io.mjs`                        |
 
 ## Repo layout
 
@@ -254,7 +328,8 @@ packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream)
 apps/cli                 inspect CLI
 apps/game                browser boot host: engine-driven canvas viewport + click-to-select/move
-scripts                  demo extraction + build-web.mjs + server.mjs (dev server) + probes
+scripts                  demo extraction + build-web.mjs + server.mjs (dev server) — permanent tooling only
+grb-tmp                  throwaway artifacts (probes, screenshots, exports, dumps) — gitignored, never committed (rule 16)
 tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
 _archive_                archived reference (old apps/web UI, e2e, old server, legacy sim) — committed hints, excluded from build/lint/test
 ```
@@ -304,3 +379,20 @@ native GAM/SAV save/load work on the demo. The combat re-census is complete —
 weapon-style AC and chunky-death were both dug **dead** on BG2 (no code writes the
 proficiency-style stats; `STATE_EXPLODING` has zero consumers), so there is nothing to
 port there.
+
+16. **Temp files live under `./grb-tmp` only — never committed.** (owner directive,
+    2026-11-25) Every throwaway artifact — repro/probe scripts, screenshots
+    (`diag-*.png`), exports, dumps, scratch notes — is written under
+    [`grb-tmp/`](grb-tmp/) (already gitignored) and never enters git. `scripts/`
+    holds only permanent tooling; if a probe earns a lasting home, promote it
+    deliberately, otherwise it stays in `grb-tmp/`. Delete stale `grb-tmp/` items
+    when they stop mattering instead of committing them.
+
+17. **Lessons-learned loop — check the file, refresh the rules.** (owner directive,
+    2026-11-25) Before starting any porting/UI work, consult
+    [`docs/engine/lessons-learned.md`](docs/engine/lessons-learned.md): it carries the
+    recurring error classes (dropped seam arguments, one-clock, pack/id collisions,
+    async-settle probes, authored geometry, silent refusals) and the generic prevention
+    checklist. **Every 10–20 commits**, re-audit the commits since the last refresh and
+    append any new recurring error family as a generic prevention rule there — generic
+    rules only; per-round detail stays in `decisions.md`.

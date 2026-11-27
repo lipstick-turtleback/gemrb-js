@@ -399,6 +399,37 @@ test("multiple quicksaves age by the first zero bit and preserve other numbered 
 	]);
 });
 
+test("quicksave aging recognizes an existing slot name case-insensitively", (t) => {
+	const fs = mount(t);
+	fs.addFile("save/000000001-quick-save/BALDUR.bmp", Uint8Array.of(1));
+	const payload = 2;
+	const { services } = slotServices({
+		loadTable: () => ({
+			getRowCount: () => 1,
+			queryField: (_row, column) => (column === 0 ? "Quick-Save" : "1"),
+		}),
+		doSaveGame(path) {
+			fs.addFile(`${path}/BALDUR.bmp`, Uint8Array.of(payload));
+			return true;
+		},
+	});
+	const iterator = new SaveGameIterator(services);
+	assert.equal(iterator.createSaveGameAtIndex(1, null, true, true), GEM_OK);
+	assert.deepEqual(
+		iterator
+			.getSaveGames()
+			.map((slot) => [
+				slot.getSaveID(),
+				slot.getName(),
+				fs.openSync(`${slot.getPath()}/BALDUR.bmp`).readSync(0, 1)[0],
+			]),
+		[
+			[1, "Quick-Save", 2],
+			[2, "Quick-Save", 1],
+		],
+	);
+});
+
 test("DoSaveGame swaps areas out, writes state, then portraits and the preview", (t) => {
 	const fs = mount(t);
 	fs.makeDirectorySync("slot");

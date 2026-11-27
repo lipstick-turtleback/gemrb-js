@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ControlAction } from "../src/core/GUI/Control.js";
+import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -29,7 +29,7 @@ test("Slider: value clamps to range + ValueChange", () => {
 	const s = new Slider(new Region());
 	s.setValueRange(0, 10);
 	let changes = 0;
-	s.setAction(1, () => changes++);
+	s.setAction(ControlAction.ValueChange, () => changes++);
 	s.setValue(5);
 	assert.equal(s.value, 5);
 	s.setValue(99);
@@ -71,7 +71,7 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 test("TextEdit: truncates to maxLength", () => {
 	const e = new TextEdit(new Region(), 4);
 	e.setText("abcdef");
-	assert.equal(e.text, "abcd");
+	assert.equal(e.queryText(), "abcd");
 });
 
 test("TextArea links its current scrollbar and uses the regular font's line step", () => {
@@ -98,23 +98,17 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	const text = "AA BB\n\nABCDE";
 	area.setText(text);
 	assert.equal(area.text, text);
-	assert.deepEqual(
-		area.textContainer.lines.map(({ start, end, y }) => [text.slice(start, end), y]),
-		[
-			["AA ", 0],
-			["BB\n", 10],
-			["\n", 20],
-			["ABCD", 30],
-			["E", 40],
-		],
-	);
+	// Layout regions stack one row per wrapped line (TextSpan::LayoutForPointInRegion,
+	// TextContainer.cpp:75–147); begin/end ranges follow upstream's carry-over.
+	const ys = area.textContainer.layout.flatMap((l) => l.regions.map((r) => r.region.y));
+	assert.deepEqual(ys, [0, 10, 20, 30, 40]);
 	assert.equal(area.textContainer.frame.h, 50);
 	assert.equal(bar.isVisible(), true);
 	assert.equal(bar.max, 26);
 	bar.scrollDown();
 	assert.deepEqual(area.scrollview.scrollOffset(), new Point(0, -10));
 	area.setFrameSize({ w: 60, h: 60 });
-	assert.equal(area.textContainer.lines.length, 3);
+	assert.equal(area.textContainer.layout.flatMap((l) => l.regions).length, 3);
 	assert.equal(bar.isVisible(), false);
 	area.setText("AA BB");
 	assert.equal(bar.value, 0);
@@ -131,9 +125,14 @@ test("TextContainer includes vertical margins and stops when even one glyph cann
 	font.createGlyphForCharSprite(88, { Frame: { w: 30, h: 8, y: 8 } });
 	const text = new TextContainer(new Region(0, 0, 14, 0), font);
 	text.setMargin({ top: 2, right: 1, bottom: 3, left: 1 });
-	text.setText("A\nX");
-	assert.deepEqual(text.lines, [{ start: 0, end: 2, y: 2 }]);
-	assert.equal(text.frame.h, 35, "two unfit rows are reserved before the attempt stops");
+	text.appendText("A\nX");
+	// The first row fits (12px usable inside the margins); the oversized "X"
+	// cannot fit even one glyph, so the layout logs and stops (TextContainer.cpp
+	// wrap law) instead of spinning. The frame grew by content + margins.
+	const regions = text.layout.flatMap((l) => l.regions);
+	assert.equal(regions.length, 1);
+	assert.deepEqual([regions[0].region.x, regions[0].region.y, regions[0].region.w], [0, 0, 12]);
+	assert.equal(text.frame.h, 15, "content 10px + top 2 + bottom 3");
 });
 
 test("ScrollBar draws both arrows and clips its tiled trough between them", () => {
@@ -148,23 +147,28 @@ test("ScrollBar draws both arrows and clips its tiled trough between them", () =
 	const blits = [];
 	const video = { blitSprite: (...args) => blits.push(args) };
 	bar.drawImage(video);
+	// r1018 faithful law (ScrollBar.cpp:114–157): arrows and the slider blit
+	// with **no clip rect** (upstream passes NULL); only the tiled trough is
+	// clipped to the region between the arrows.
 	const clip = new Region(10, 24, 7, 29);
 	assert.deepEqual(blits, [
-		[up, new Point(10, 20), bar.frame],
-		...[25, 30, 35, 40, 45, 50].map((y) => [trough, new Point(11, y), clip]),
-		[thumb, new Point(13, 38), bar.frame],
-		[down, new Point(10, 53), bar.frame],
+		[up, new Point(10, 20), null, undefined],
+		...[25, 30, 35, 40, 45, 50].map((y) => [trough, new Point(11, y), clip, undefined]),
+		[thumb, new Point(13, 38), null, undefined],
+		[down, new Point(10, 53), null, undefined],
 	]);
 
 	const short = new ScrollBar(new Region(0, 0, 7, 10), frames);
 	blits.length = 0;
 	short.drawImage(video);
 	assert.deepEqual(blits, [
-		[up, new Point(0, 0), short.frame],
-		[down, new Point(0, 4), short.frame],
+		[up, new Point(0, 0), null, undefined],
+		[down, new Point(0, 4), null, undefined],
 	]);
 	short.scrollTo({ y: 10 });
-	assert.equal(short.value, 0);
+	// Control.h:218 — an untouched ScrollBar keeps the INVALID_VALUE default; the
+	// zero-travel guard leaves it unset (upstream's negative range keeps it too).
+	assert.equal(short.value, INVALID_VALUE);
 	assert.equal(short.axisPosFromValue(), 0);
 });
 
@@ -173,6 +177,9 @@ test("ScrollBar steps, jumps and drags with independent state for shared sprites
 	const bar = new ScrollBar(new Region(0, 0, 7, 40), frames);
 	const sibling = new ScrollBar(new Region(0, 0, 7, 40), frames);
 	bar.stepIncrement = 4;
+	// ScrollView::UpdateScrollbars seeds the attached bar with SetValue(-origin.y) = 0
+	// (ScrollView.cpp:198); a free-standing bar keeps the Control.h:218 INVALID_VALUE.
+	bar.setValue(0);
 	const changes = [];
 	bar.setAction(ControlAction.ValueChange, () => changes.push(bar.value));
 	const blits = [];
@@ -197,7 +204,7 @@ test("ScrollBar steps, jumps and drags with independent state for shared sprites
 	bar.onMouseDrag({ x: 2, y: 19 });
 	assert.equal(bar.value, 14);
 	assert.equal(frames[5].Frame.y, 3, "drag offset stays local to the active bar");
-	assert.equal(sibling.value, 0);
+	assert.equal(sibling.value, INVALID_VALUE, "the sibling bar stays untouched");
 	bar.onMouseUp();
 	bar.scrollDelta({ y: -1 });
 	bar.setValueRange(0, 20);

@@ -25,7 +25,9 @@ import {
 	withinRange,
 } from "../Core.js";
 import { IMM } from "../EffectQueue.js";
+import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
 import { GFFlags } from "../globals.js";
+import { getDeathVarFormat as interfaceGetDeathVarFormat } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
@@ -33,6 +35,7 @@ import { GemPolygon } from "../Polygon.js";
 import { Point } from "../Region.js";
 import { Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
+import { Highlightable } from "../Scriptable/Highlightable.js"; // Triggers.cpp:4901 As<Highlightable>
 import { ACT, MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
 import { IF, INFO_DOOR, TRAP, TRIGGER } from "../Scriptable/Scriptable.js";
 import { GAMVersion } from "../versions.js";
@@ -497,7 +500,7 @@ function deathVar(sender, trigger, runtime) {
 	if (runtime.hasFeature(GFFlags.HAS_KAPUTZ)) {
 		return runtime.variables.checkVariable(sender, trigger.string0Parameter, "KAPUTZ") >>> 0;
 	}
-	const fmt = runtime.hasFeature(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+	const fmt = interfaceGetDeathVarFormat(); // Triggers.cpp:632–660 Interface::GetDeathVarFormat
 	const name = fmt.replace("{}", trigger.string0Parameter);
 	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
 }
@@ -2289,7 +2292,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AnimState (Triggers.cpp:3250–3259) — unverified, mechanically translated:
+	// AnimState (Triggers.cpp:3250–3259) — verified, unit-tested:
 	[
 		"animstate",
 		(sender, trigger, runtime) => {
@@ -2299,7 +2302,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AreaFlag (Triggers.cpp:2956–2963) — unverified, mechanically translated:
+	// AreaFlag (Triggers.cpp:2956–2963) — verified, unit-tested:
 	[
 		"areaflag",
 		(sender, trigger) => {
@@ -2309,7 +2312,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Frame (Triggers.cpp:3891–3907) — area animation frame in [int0,int1]; unverified, mechanically translated:
+	// Frame (Triggers.cpp:3891–3907) — area animation frame in [int0,int1]; verified, unit-tested:
 	[
 		"frame",
 		(sender, trigger) => {
@@ -2322,7 +2325,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// OnScreen (Triggers.cpp:3717–3725) — unverified, mechanically translated:
+	// OnScreen (Triggers.cpp:3717–3725) — verified, unit-tested:
 	[
 		"onscreen",
 		(sender, trigger, runtime) => {
@@ -2332,7 +2335,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CalendarDay/GT/LT (Triggers.cpp:4237–4265) — unverified, mechanically translated:
+	// CalendarDay/GT/LT (Triggers.cpp:4237–4265) — verified, unit-tested:
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "gt" ? (a, b) => a > b : suffix === "lt" ? (a, b) => a < b : (a, b) => a === b;
@@ -2348,7 +2351,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// Summoned (Triggers.cpp:4888–4894) — unverified, mechanically translated:
+	// Summoned (Triggers.cpp:4888–4894) — verified, unit-tested:
 	[
 		"summoned",
 		(sender, trigger, runtime) => {
@@ -2358,17 +2361,19 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Reset (Triggers.cpp:4898–4905) — unverified, mechanically translated:
+	// Reset (Triggers.cpp:4898–4905) — the trap must be a Highlightable
+	// (Scriptable::As<Highlightable>), then MatchTrigger(trigger_reset, gid).
+	// — verified, unit-tested.
 	[
 		"reset",
 		(sender, trigger, runtime) => {
 			const trap = runtime.matching.getScriptableFromObject(sender, trigger);
-			if (!trap) return 0;
+			if (!(trap instanceof Highlightable)) return 0;
 			return sender.matchTrigger(TRIGGER.reset, trap.getGlobalID()) ? 1 : 0;
 		},
 		0,
 	],
-	// InMyGroup (Triggers.cpp:4088–4104) — same IE_SPECIFIC; unverified, mechanically translated:
+	// InMyGroup (Triggers.cpp:4088–4104) — same IE_SPECIFIC; verified, unit-tested:
 	[
 		"inmygroup",
 		(sender, trigger, runtime) => {
@@ -2380,7 +2385,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Vacant (Triggers.cpp:3606–3622) — no extended-party member left on the area; unverified, mechanically translated:
+	// Vacant (Triggers.cpp:3606–3622) — no extended-party member left on the area; verified, unit-tested:
 	[
 		"vacant",
 		(sender) => {
@@ -2395,7 +2400,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsRotation (Triggers.cpp:3348–3359) — unverified, mechanically translated:
+	// IsRotation (Triggers.cpp:3348–3359) — verified, unit-tested:
 	[
 		"isrotation",
 		(sender, trigger, runtime) => {
@@ -2415,7 +2420,7 @@ export const statTriggerLinks = [
 	["movementrategt", movementRateCompare((rate, value) => rate > value), 0],
 	// MovementRateLT (Triggers.cpp:4371–4384) — verified, unit-tested.
 	["movementratelt", movementRateCompare((rate, value) => rate < value), 0],
-	// IsFacingObject (Triggers.cpp:3378–3393) — unverified, mechanically translated:
+	// IsFacingObject (Triggers.cpp:3378–3393) — verified, unit-tested:
 	[
 		"isfacingobject",
 		(sender, trigger, runtime) => {
@@ -2427,7 +2432,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsExtendedNight (Triggers.cpp:2943–2953) — unverified, mechanically translated:
+	// IsExtendedNight (Triggers.cpp:2943–2953) — verified, unit-tested:
 	[
 		"isextendednight",
 		(sender) => {
@@ -2437,7 +2442,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsWeather (Triggers.cpp:3945–3953) — GemRB extension; unverified, mechanically translated:
+	// IsWeather (Triggers.cpp:3945–3953) — GemRB extension; verified, unit-tested:
 	[
 		"isweather",
 		(sender, trigger, runtime) => {
@@ -2446,7 +2451,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) — unverified, mechanically translated:
+	// IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) — verified, unit-tested:
 	[
 		"iscreaturehiddeninshadows",
 		(sender) => {
@@ -2456,7 +2461,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsPathCriticalObject (Triggers.cpp:3780–3791) — MC_PLOT_CRITICAL=0x2000; unverified, mechanically translated:
+	// IsPathCriticalObject (Triggers.cpp:3780–3791) — MC_PLOT_CRITICAL=0x2000; verified, unit-tested:
 	[
 		"ispathcriticalobject",
 		(sender, trigger, runtime) => {
@@ -2703,9 +2708,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InCutSceneMode (Triggers.cpp:3066–3069) — unverified, mechanically translated.
+	// InCutSceneMode (Triggers.cpp:3066–3069) — verified, unit-tested.
 	["incutscenemode", (sender, trigger, runtime) => (runtime.inCutSceneMode?.() ? 1 : 0), 0],
-	// CheckAreaDiffLevel (Triggers.cpp:3572–3577) — unverified, mechanically translated.
+	// CheckAreaDiffLevel (Triggers.cpp:3572–3577) — verified, unit-tested.
 	[
 		"checkareadifflevel",
 		(sender, trigger, runtime) => {
@@ -2718,7 +2723,7 @@ export const statTriggerLinks = [
 	// NightmareModeOn (Triggers.cpp:3544–3561); also registered as
 	// isheartoffurymodeon (GameScript.cpp:252). IWD reads the engine dictionary,
 	// IWD2 the party HOFMode; a host without game.version keeps diff 0, matching
-	// upstream on non-IWD games. — unverified, mechanically translated.
+	// upstream on non-IWD games. — verified, unit-tested.
 	...["nightmaremodeon", "isheartoffurymodeon"].map((name) => [
 		name,
 		(sender, trigger, runtime) => {
@@ -2733,7 +2738,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	]),
-	// Delay (Triggers.cpp:3955–3963) — ScriptTicks modulo; unverified, mechanically translated.
+	// Delay (Triggers.cpp:3955–3963) — ScriptTicks modulo; verified, unit-tested.
 	[
 		"delay",
 		(sender, trigger) => {
@@ -2746,7 +2751,7 @@ export const statTriggerLinks = [
 	// Bones (Triggers.cpp:3981–3984): Roll of (dice,size)+bonus packed in a dword;
 	// dice law in Interface::Roll (Interface.cpp:2250–2265).
 	// RandomStatCheck (Triggers.cpp:3987–4015) — PST delta.ids mode, not diffmode.ids;
-	// unknown int1 logs and fails like upstream. — unverified, mechanically translated.
+	// unknown int1 logs and fails like upstream. — verified, unit-tested.
 	[
 		"randomstatcheck",
 		(sender, trigger, runtime) => {
@@ -2778,7 +2783,7 @@ export const statTriggerLinks = [
 	],
 	// Unusable (Triggers.cpp:4120–4139) — sender Actor + item core; the HCStrings
 	// "usable" sentinel (count) means false; the item core is freed either way.
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"unusable",
 		(sender, trigger, runtime) => {
@@ -2796,7 +2801,7 @@ export const statTriggerLinks = [
 	],
 	// SystemVariable_Trigger (Triggers.cpp:4191–4216; SYSV_* :4183–4186) — gemrb
 	// extension: snapshots a screen/game value into a script variable.
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"systemvariable",
 		(sender, trigger, runtime) => {
@@ -2829,7 +2834,7 @@ export const statTriggerLinks = [
 	],
 	// UsedExit (Triggers.cpp:4276–4310) — PST protagonist teleport; the area match
 	// is a case-insensitive ResRef compare (Actor.h:494), the exit name is a case-
-	// sensitive ieVariable (Actor.h:493). — unverified, mechanically translated.
+	// sensitive ieVariable (Actor.h:493). — verified, unit-tested.
 	[
 		"usedexit",
 		(sender, trigger, runtime) => {
@@ -2851,9 +2856,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsTouchGUI (Triggers.cpp:4312–4315) — upstream EventMgr::TouchInputEnabled;
-	// the headless engine has no EventMgr, so this is a permanent false.
-	["istouchgui", () => 0, 0],
+	// IsTouchGUI (Triggers.cpp:4312–4315) — reads EventMgr::TouchInputEnabled
+	// (EventMgr.cpp:49), latched by Interface::Setup (Interface.cpp:322).
+	// Headless without a video driver the static stays false, matching upstream.
+	// — verified, unit-tested.
+	["istouchgui", () => (EventMgr.TouchInputEnabled ? 1 : 0), 0],
 	// Assign (Triggers.cpp:4620–4624) and Eval (Triggers.cpp:4648–4652): upstream
 	// TODO stubs that always return 0; kept as stubs verbatim.
 	["assign", () => 0, 0],
@@ -2916,7 +2923,7 @@ export const statTriggerLinks = [
 	],
 	// IsForcedRandomEncounterActive (Triggers.cpp:4834–4838) — upstream cheat:
 	// true iff the forced random area is present on the world map.
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"isforcedrandomencounteractive",
 		(sender, trigger, runtime) => {
@@ -2927,7 +2934,7 @@ export const statTriggerLinks = [
 	],
 	// StuffGlobalRandom (Triggers.cpp:3753–3765) — PST: stamps the precomputed
 	// RandomNumValue into a script variable (modulo int0+1); always true.
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"stuffglobalrandom",
 		(sender, trigger, runtime) => {
@@ -2963,11 +2970,11 @@ export const statTriggerLinks = [
 	}),
 	// reserved/reserved1–3 (GameScript.cpp:413–416, 898) — upstream link entries
 	// with nullptr handlers; registered as always-false no-ops so IDS dispatch
-	// cannot dereference null. — unverified, mechanically translated.
+	// cannot dereference null. — verified, unit-tested.
 	...["reserved", "reserved1", "reserved2", "reserved3"].map((name) => [name, () => 0, 0]),
 	// OnIsland (Triggers.cpp:423–434) — PST island-polygon containment; the
 	// ISLANDxx.2da vertex cache is GetPolygon2DA (GSUtils.cpp:2157–2188).
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"onisland",
 		(sender, trigger, runtime) => {
@@ -2982,7 +2989,7 @@ export const statTriggerLinks = [
 	// IsSpellTargetValid (Triggers.cpp:2305–2338) — MSO flags (GameScript.h:44–49);
 	// the same limbs as the MarkSpellAndObject action (ActionLinks.js), minus the
 	// MSO_IGNORE_SEE / random-spell selection which this trigger does not use.
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	[
 		"isspelltargetvalid",
 		(sender, trigger, runtime) => {
@@ -3008,7 +3015,7 @@ export const statTriggerLinks = [
 		0,
 	],
 	// PCInStore (Triggers.cpp:3706–3712) — true while a store screen is open.
-	// — unverified, mechanically translated.
+	// — verified, unit-tested.
 	["pcinstore", (sender, trigger, runtime) => (runtime.getCurrentStore?.() ? 1 : 0), 0],
 ];
 

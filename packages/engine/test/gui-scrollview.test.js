@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -87,6 +87,79 @@ test("ScrollView arrow keys respect the content-region checks on both axes", () 
 	assert.deepEqual(view.scrollOffset(), new Point(-10, -10));
 	assert.equal(view.onKeyPress({ keycode: GEM_KEY.LEFT }), true);
 	assert.deepEqual(view.scrollOffset(), new Point(0, -10));
+});
+
+test("ScrollView time-animates ScrollTo and only needs redraws while animating", () => {
+	let now = 1000;
+	const view = new ScrollView(new Region(0, 0, 80, 40));
+	view.addedToWindow({ manager: { services: { getMilliseconds: () => now } } });
+	const content = new View(new Region(0, 0, 80, 140));
+	view.addSubview(content);
+
+	assert.equal(view.isAnimated(), false);
+	view.scrollTo(new Point(0, -100), 100);
+	assert.equal(view.isAnimated(), true);
+	assert.deepEqual(
+		view.contentView.frame.origin,
+		new Point(0, -100),
+		"ScrollTo applies the target origin immediately (ScrollView.cpp:342)",
+	);
+	view.dirty = false;
+	assert.equal(view.needsDraw(), true, "an animating view redraws without being dirty");
+
+	const video = { setScreenClip() {} };
+	view.willDraw(video, null, null);
+	assert.deepEqual(view.contentView.frame.origin, new Point(0, 0), "first frame sits at the start");
+	view.didDraw(video, null, null);
+	assert.deepEqual(
+		view.contentView.frame.origin,
+		new Point(0, -100),
+		"DidDraw restores the target",
+	);
+
+	now = 1050;
+	view.willDraw(video, null, null);
+	assert.deepEqual(view.contentView.frame.origin, new Point(0, -50));
+	assert.equal(view.isAnimated(), true);
+
+	now = 1100;
+	view.willDraw(video, null, null);
+	assert.deepEqual(view.contentView.frame.origin, new Point(0, -100));
+	assert.equal(view.isAnimated(), false, "the animation ends exactly at its duration");
+	view.dirty = false;
+	assert.equal(view.needsDraw(), false);
+});
+
+test("ScrollView restores a hidden bar from savedSBSize", () => {
+	const view = new ScrollView(new Region(0, 0, 80, 40));
+	const bar = new ScrollBar(new Region(72, 0, 8, 40));
+	view.setVScroll(bar);
+	assert.equal(bar.isVisible(), false);
+	assert.equal(bar.frame.w, 0);
+	assert.equal(view.savedSBSize.w, 8);
+
+	view.addSubview(new View(new Region(0, 0, 110, 140)));
+	assert.equal(bar.isVisible(), true);
+	assert.equal(bar.frame.w, 8);
+
+	view.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+	assert.equal(bar.isVisible(), false);
+	assert.equal(bar.frame.w, 0);
+	view.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
+	view.update();
+	assert.equal(bar.isVisible(), true);
+	assert.equal(bar.frame.w, 8);
+});
+
+test("ScrollView drags the content by the mouse delta while the action button is held", () => {
+	const view = new ScrollView(new Region(0, 0, 80, 40));
+	view.addSubview(new View(new Region(0, 0, 110, 140)));
+	assert.equal(view.onMouseDrag({ buttonStates: GEM_MB.MENU, deltaX: 0, deltaY: -10 }), false);
+	assert.deepEqual(view.scrollOffset(), new Point(0, 0));
+	assert.equal(view.onMouseDrag({ buttonStates: GEM_MB.ACTION, deltaX: -5, deltaY: -10 }), true);
+	assert.deepEqual(view.scrollOffset(), new Point(-5, -10));
+	assert.equal(view.onMouseDrag({ buttonStates: GEM_MB.ACTION, deltaX: 0, deltaY: 40 }), true);
+	assert.deepEqual(view.scrollOffset(), new Point(-5, 0), "drags clamp at the content edge");
 });
 
 test("TextArea clones the shared bar and restores it when an authored bar is detached", () => {

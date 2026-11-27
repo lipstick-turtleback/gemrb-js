@@ -9,6 +9,7 @@ import test from "node:test";
 
 import { bootEngine } from "../src/boot.js";
 import { FX_DURATION } from "../src/core/Effect.js";
+import { RAND, seedInstance } from "../src/core/RNG.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -108,6 +109,39 @@ test("fx_summon_creature on a PC adds a controlled summon to the map (op 0x43)",
 	assert.notEqual(summon, pc);
 	assert.equal(summon.getBase(IE.IE_EA), IE.EA_CONTROLLED, "a PC's ally summon is controlled");
 	assert.equal(summon.objects.LastSummoner, pc.getGlobalID());
+});
+
+test("fx_monster_summoning uses the boot-wired Interface 2DA lookup (op 0x7f)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc } = await boot();
+	const table = eng.gameData.loadTable("MONSUM01");
+	assert.ok(table && table.getRowCount() > 0, "the BG2 summoning table loaded");
+	seedInstance(2);
+	const row = RAND(0, table.getRowCount() - 1);
+	const creature = table.queryField(row, 0);
+	assert.ok(creature, "the selected row names a creature");
+	seedInstance(2);
+	const requested = [];
+	const getCreature = eng.gameData.getCreature.bind(eng.gameData);
+	eng.gameData.getCreature = (ref, ...args) => {
+		requested.push(ref);
+		return getCreature(ref, ...args);
+	};
+	const before = map.actors.length;
+	const fx = pc.fxqueue.createEffect(
+		{ name: "MonsterSummoning", opcode: -1 },
+		0,
+		0,
+		FX_DURATION.INSTANT_PERMANENT,
+	);
+	assert.ok(fx, "the opcode resolves");
+	fx.Pos = pc.Pos;
+	eng.scriptRuntime.applyEffect(fx, pc, pc);
+	assert.equal(map.actors.length, before + 1, "the table-selected creature was summoned");
+	const summon = map.actors.at(-1);
+	assert.deepEqual(requested, [creature], "the selected table row reached GetCreature");
+	assert.equal(summon.getBase(IE.IE_EA), IE.EA_CONTROLLED);
 });
 
 test("fx_teleport_to_target jumps a PC onto a random [ENEMY] of the area (op 0x10e)", {

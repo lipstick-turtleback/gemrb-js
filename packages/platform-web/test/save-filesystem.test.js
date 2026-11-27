@@ -107,6 +107,42 @@ test("browser saves share a store by installation KEY and overlay original data"
 	assert.deepEqual(other.listSync("save"), ["000000001-Old"]);
 });
 
+test("save metadata persists across publication, rewrites and slot renames", async (t) => {
+	let now = 1000;
+	t.mock.method(Date, "now", () => now);
+	const opfs = fakeDir();
+	const open = async () => {
+		const fs = new SaveFilesystem(game(), { root: async () => opfs });
+		await fs.prepareSync();
+		return fs;
+	};
+	const fs = await open();
+	const original = "save/000000008-Dated/BALDUR.gam";
+	const renamed = "save/000000009-Renamed/BALDUR.gam";
+	const write = (value) =>
+		fs.commit(() => {
+			assert.equal(fs.makeDirectorySync("save/000000008-Dated"), true);
+			assert.equal(fs.writeFileSync(original, new TextEncoder().encode(value)), true);
+			return 0;
+		});
+	await write("first");
+	assert.equal(fs.modificationTimeSync(original), 1000);
+	assert.equal((await open()).modificationTimeSync(original), 1000);
+
+	now = 2000;
+	await write("second");
+	assert.equal(fs.modificationTimeSync(original), 2000);
+	now = 3000;
+	await fs.commit(() => {
+		assert.equal(fs.renameDirectorySync("save/000000008-Dated", "save/000000009-Renamed"), true);
+		return 0;
+	});
+	assert.equal(fs.modificationTimeSync(renamed), 2000, "renaming preserves the file timestamp");
+	const reloaded = await open();
+	assert.equal(reloaded.modificationTimeSync(renamed), 2000);
+	assert.equal(reloaded.modificationTimeSync(original), null);
+});
+
 test("a failed engine save or OPFS commit preserves the previous slot and permits retries", async () => {
 	let failOnManifest = false;
 	const opfs = fakeDir((name) => {
@@ -189,7 +225,8 @@ test("autosave captures now, publishes in order, and detects changes from anothe
 test("aging a slot moves its files without touching the mounted installation", async () => {
 	const nativeSlot = "save/000000001-Quick-Save";
 	const originalFile = `${nativeSlot}/extra/state`;
-	const base = game().addFile(originalFile, "installed");
+	const sourceMtime = new Date("2024-02-03T04:05:06.000Z").getTime();
+	const base = game().addFile(originalFile, "installed", sourceMtime);
 	let rejectManifest = false;
 	const opfs = fakeDir((name) => {
 		if (rejectManifest && name === "__saves.json") throw new Error("publish failed");
@@ -208,6 +245,7 @@ test("aging a slot moves its files without touching the mounted installation", a
 	assert.equal(text(base, originalFile), "installed");
 	assert.equal(saved.existsSync(originalFile), false);
 	assert.equal(text(saved, `${ageTwo}/extra/state`), "installed");
+	assert.equal(saved.modificationTimeSync(`${ageTwo}/extra/state`), sourceMtime);
 
 	const age = () =>
 		saved.commitNow(() => {
@@ -223,6 +261,7 @@ test("aging a slot moves its files without touching the mounted installation", a
 	const reloaded = open();
 	await reloaded.prepareSync();
 	assert.equal(text(reloaded, `${ageThree}/extra/state`), "installed");
+	assert.equal(reloaded.modificationTimeSync(`${ageThree}/extra/state`), sourceMtime);
 	assert.equal(reloaded.existsSync(ageTwo), false);
 });
 
@@ -288,6 +327,10 @@ for (const { label, flag, folder, enhancedEdition } of [
 					{
 						windowManager: windows,
 						getFont: engine.cache.peekBamFont,
+						// GetButton skips a control whose button BAM cannot be loaded
+						// (CHUImporter.cpp:88–93), so a real CHU pack needs the host's
+						// synchronous BAM seam or every button vanishes from the window.
+						getAnimationFactory: engine.cache.peekBamFactory,
 						getString: engine.getString,
 					},
 				);
@@ -341,7 +384,10 @@ for (const { label, flag, folder, enhancedEdition } of [
 				createWindowFromChu(
 					chu,
 					chu.windows.findIndex((window) => window.windowId === id),
-					{ windowManager: windows },
+					{
+						windowManager: windows,
+						getAnimationFactory: engine.cache.peekBamFactory,
+					},
 				);
 			const panel = loadWindow(0);
 			const saves = engine.getSaveGames();
@@ -370,8 +416,13 @@ for (const { label, flag, folder, enhancedEdition } of [
 			panel.getControl(26 + index - scroll.value).performAction(ControlAction.Click);
 			const dialog = windows.modalWindow();
 			const field = dialog.getControl(3);
-			assert.equal(field.maxLength, 100, "the authored field length is read at 0x64");
-			field.setText(name);
+			assert.equal(field.max, 100, "the authored field length is read at 0x64");
+			// SetText is silent upstream (TextEdit.cpp:91–102); typed input raises
+			// Action::Change, which is what enables Save (GUISAVE.py:224). Clear the
+			// overwrite prefill first, standing in for the user's edit.
+			field.setText("");
+			field.textInput({ text: name });
+			assert.equal(field.queryText(), name);
 			assert.equal(dialog.getControl(7).performAction(ControlAction.Click), true);
 			assert.equal(await writeSlot, 0);
 		};
@@ -406,6 +457,9 @@ for (const { label, flag, folder, enhancedEdition } of [
 		engine.scriptRuntime.executeAction(pc, action);
 		engine.game.partyGold = 4321;
 		assert.equal(await pendingSave, 0);
+		engine.game.partyGold = 9876;
+		engine.scriptRuntime.executeAction(pc, action);
+		assert.equal(await pendingSave, 0, "overwriting Auto-Save stays inside the draft");
 		assert.equal(engine.quickSaveKey, "q".charCodeAt(0));
 		for (const gold of [300, 600]) {
 			engine.game.partyGold = gold;
@@ -415,7 +469,7 @@ for (const { label, flag, folder, enhancedEdition } of [
 			);
 			assert.equal(await pendingSave, 0);
 		}
-		assert.deepEqual(requests, ["autosave", "quicksave", "quicksave"]);
+		assert.deepEqual(requests, ["autosave", "autosave", "quicksave", "quicksave"]);
 		if (enhancedEdition) {
 			engine.game.currentCampaign = "TOB";
 			engine.control.onKeyPress({ keycode: engine.quickSaveKey, character: "q" }, 0);
@@ -452,7 +506,9 @@ for (const { label, flag, folder, enhancedEdition } of [
 		const screenshot = slot.getPreview();
 		assert.equal(screenshot.Frame.w, 1);
 		const { r, g, b } = screenshot.getPixel({ x: 0, y: 0 });
-		assert.deepEqual([r, g, b], [123, 45, 67]);
+		const savedPixel = preview.getPixel({ x: 0, y: 0 });
+		// SpriteScaleDown applies GemRB's quantized gamma tables before BMP storage.
+		assert.deepEqual([r, g, b], [savedPixel.r, savedPixel.g, savedPixel.b]);
 		assert.equal(base.existsSync(slot.getPath()), false);
 
 		const read = async (name, save = slot) => {
@@ -474,12 +530,17 @@ for (const { label, flag, folder, enhancedEdition } of [
 			sav,
 			wmp: hasLooseWmp ? await read("worldmap.wmp") : undefined,
 		});
-		assert.equal(next.game.partyGold, 1234);
+		assert.equal(next.game.partyGold, 9876);
 		const restored = next.game.getPC(0, true);
 		assert.equal(restored.AreaName.toUpperCase(), "AR0602");
 		assert.equal(restored.getVerbalConstant(Verbal.Bio), ref);
 		assert.equal(next.getString(ref), bio);
 		next.game.getMap(restored.AreaName, true);
+		assert.equal(
+			next.game.services.saveGameAREExtractor.areLocations.has(restored.AreaName.toLowerCase()),
+			false,
+			"the loaded area is no longer retained in the source archive",
+		);
 		const editedBio = openEditor(next, restored);
 		assert.equal(editedBio.field.queryText(), bio);
 		editedBio.field.setText("Revised biography");
@@ -525,4 +586,32 @@ test("the save overlay logs captured changes, publication and refused writes", a
 	assert.equal(published.data.newFiles, 1);
 	assert.equal(await saved.commitNow(() => 3), 3);
 	assert.equal(lines.at(-1).message, "Engine save returned 3; nothing published");
+});
+
+test("slot deletes outside a draft are allowed for save paths (DeleteSaveGame)", async () => {
+	const lines = [];
+	const saved = new SaveFilesystem(game(), {
+		root: async () => fakeDir(),
+		log: (level, message, data) => lines.push({ level, message, data }),
+	});
+	await saved.prepareSync();
+	await saved.commitNow(() => {
+		saved.makeDirectorySync("save/000000007-A");
+		saved.writeFileSync("save/000000007-A/BALDUR.gam", new Uint8Array(1));
+		return 0;
+	});
+	assert.ok(saved.isDirectorySync("save/000000007-A"));
+
+	// no draft: DeleteSaveGame's DelTree + RemoveDirectory must still work
+	assert.equal(saved.unlinkSync("save/000000007-A/BALDUR.gam"), true);
+	assert.equal(saved.existsSync("save/000000007-A/BALDUR.gam"), false);
+	assert.equal(saved.removeDirectorySync("save/000000007-A"), true);
+	assert.equal(saved.isDirectorySync("save/000000007-A"), false);
+	await saved.whenIdle(); // the queued manifest publish
+	assert.equal(await saved.refresh().then(() => saved.isDirectorySync("save/000000007-A")), false);
+	assert.ok(!lines.some((line) => line.message.startsWith("unlink refused")));
+
+	// writes and deletes outside the save tree stay refused
+	assert.equal(saved.unlinkSync("data/anything.txt"), false);
+	assert.equal(lines.at(-1).message, "unlink refused: data/anything.txt");
 });

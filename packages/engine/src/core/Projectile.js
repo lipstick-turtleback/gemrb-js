@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 90% (partial) / 80% (partial)
+// Readiness: 94% (partial) / 80% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,12 +25,16 @@
 
 import { GA, IE } from "../includes/ie_stats.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
-import { distance, ScriptableType } from "./Core.js";
+import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
+import { angleFromPoints } from "./Geometry.js";
+import { EventMgr } from "./GUI/EventMgr.js"; // Projectile.cpp:2186 — TouchInputEnabled static
 import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { createLight } from "./Light.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { error, log } from "./Logging/Logging.js";
 import {
 	flipOrientation,
 	getMathyOrientation,
@@ -39,17 +43,41 @@ import {
 	MAX_ORIENT,
 	Orient,
 	orientedOffset,
-	SixteenToFive,
+	SixteenToFive2,
 	SixteenToNine,
 } from "./Orientation.js";
+import { RGBModifier } from "./Palette.js";
 import { GemPolygon } from "./Polygon.js";
 import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
+import { P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
+const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
+
+/** EffectQueue copy construction (Projectile.cpp:1034–1102,1011–1015) — the
+ * implicit copy copies each Effect by value (queue_t + Owner, EffectQueue.h:224–240);
+ * JS mirrors that with Effect.clone(). — verified, unit-tested. */
+export function copyEffectQueue(eq) {
+	const copy = new EffectQueue(eq.services);
+	copy.effects = eq.effects.map((fx) => fx.clone());
+	copy.Owner = eq.Owner;
+	return copy;
+}
+
+/** GameTime (Projectile.cpp:1047,1718,1744) — core->GetGame()->GameTime behind
+ * the DI seams; 0 when no game is wired. — verified, unit-tested. */
+export function projectileGameTime(services = {}) {
+	return (
+		services.getGameTime?.() ??
+		services.getGame?.()?.gameTime ??
+		services.getGame?.()?.GameTime ??
+		0
+	);
+}
 
 // GA_BIGBAD (Actor.h:157).
 const GA_BIGBAD = 131072;
@@ -57,9 +85,9 @@ const GA_BIGBAD = 131072;
 /**
  * GetCastingOffset (Projectile.cpp:2109–2160) — hardcoded casting-glow offset for
  * huge (GA_BIGBAD) monsters, mirrored across the N–S axis for the east half.
- * Unverified, mechanically translated.
+ * — verified, unit-tested.
  */
-function getCastingOffset(actor) {
+export function getCastingOffset(actor) {
 	const offset = new Point(0, 0);
 	if (!actor) return offset;
 	if (!actor.validTarget(GA_BIGBAD)) return offset;
@@ -104,7 +132,7 @@ function getCastingOffset(actor) {
 			offset.y = -0x90;
 			break;
 		default:
-			break; // upstream error("Mishandled orientation mirroring")
+			error("Projectile", "Mishandled orientation mirroring: {}!", direction);
 	}
 	if (origDirection > Orient.N) offset.x = -offset.x;
 	return offset;
@@ -120,14 +148,15 @@ function getEllipseOffset(ellipse) {
 
 /**
  * GetEllipseSize (Projectile.cpp:2180–2191) — selection-circle ellipse from the
- * avatar circle size (lifted from the EEs). The touch-input multiplier is a host
- * input seam (EventMgr::TouchInputEnabled); headless it is false → 1.1.
- * Unverified, mechanically translated.
+ * avatar circle size (lifted from the EEs). The touch-input multiplier reads the
+ * EventMgr::TouchInputEnabled static (Projectile.cpp:2186), latched by
+ * Interface::Setup (Interface.cpp:322). Exported for the headless pin.
+ * — verified, unit-tested.
  */
-function getEllipseSize(circleSize) {
+export function getEllipseSize(circleSize) {
 	let w = 2 * Math.max(1, (circleSize - 1) * 8);
 	let h = Math.trunc(w * 0.6); // NOTE: not quite 12/16!
-	const multiplier = 1.1;
+	const multiplier = EventMgr.TouchInputEnabled ? 1.4 : 1.1; // Projectile.cpp:2186
 	w = Math.trunc(w * multiplier);
 	h = Math.trunc(h * multiplier);
 	return { w, h };
@@ -189,6 +218,7 @@ export const PEF = Object.freeze({
 	FADE: 0x80000,
 	TEXT: 0x100000,
 	WANDERING: 0x200000,
+	TOUCH: 0x1000000,
 	CYCLE: 0x400000,
 	RGB: 0x800000,
 	NOTIDS: 0x2000000,
@@ -346,6 +376,9 @@ export class Projectile {
 		this.bend = 0;
 		this.drawSpark = 0;
 		this.duration = 0;
+		this.soundFallbackActive = false;
+		this.soundFallbackWarned = false;
+		this.explosionSoundWarned = false;
 
 		// Projectile.cpp:41–42
 		this.travelData.anim = new Array(MAX_ORIENT).fill(null);
@@ -368,9 +401,9 @@ export class Projectile {
 		this.state = newState;
 	}
 
-	/** GetPos (Projectile.h:316). */
+	/** GetPos (Projectile.h:316) — C++ returns a Point value. */
 	getPos() {
-		return this.Pos;
+		return new Point(this.Pos.x, this.Pos.y);
 	}
 
 	/** GetZPos (Projectile.cpp:2024–2027). */
@@ -378,9 +411,9 @@ export class Projectile {
 		return this.ZPos;
 	}
 
-	/** GetDestination (Projectile.h:318). */
+	/** GetDestination (Projectile.h:319) — C++ returns a Point value. */
 	getDestination() {
-		return this.Destination;
+		return new Point(this.Destination.x, this.Destination.y);
 	}
 
 	/** GetName (Projectile.h:319). */
@@ -464,7 +497,7 @@ export class Projectile {
 
 	/** InCone (Projectile.cpp:1121–1147). */
 	inCone(actor, cone) {
-		if (this.Caster === actor.globalId) return false; // never affects the caster
+		if (this.Caster === actor.getGlobalID()) return false; // never affects the caster
 		const xDiff = actor.Pos.x - this.Pos.x;
 		const yDiff = this.Pos.y - actor.Pos.y;
 		let deg;
@@ -563,6 +596,59 @@ export class Projectile {
 		return threshold > time;
 	}
 
+	/** LineTarget (Projectile.cpp:1034–1102) — orient-grouped line sweep; hits actors
+	 * within 1px of the segment, once per group run; never hits the caster twice.
+	 * — verified, unit-tested. */
+	lineTarget(beg = null, end = null) {
+		if (!this.effects) return; // Projectile.cpp:1041
+		// The iterator overload becomes an optional path subset; no arguments scans all nodes.
+		const nodes = Array.isArray(beg) ? beg : this.path;
+		if (!nodes?.length) {
+			log(LogLevel.WARNING, "Projectile", `no path for line targeting of ${this.projectileName}`);
+			return;
+		}
+		const first = Array.isArray(beg) ? 0 : (beg ?? 0);
+		const lastEnd = Array.isArray(beg) ? nodes.length : (end ?? nodes.length);
+		if (first < 0 || lastEnd > nodes.length || first >= lastEnd) {
+			log(LogLevel.WARNING, "Projectile", `invalid line-target range ${first}..${lastEnd}`);
+			return;
+		}
+		const original = this.area?.getActorByGlobalID?.(this.Caster);
+		const targetFlags = this.calculateTargetFlag();
+		const time = projectileGameTime(this.services);
+		let iter = first;
+		do {
+			const groupStart = iter;
+			let groupEnd = iter;
+			const orient = nodes[iter].orient;
+			while (iter < lastEnd && nodes[iter].orient === orient) {
+				groupEnd = iter;
+				iter++;
+			}
+			const s = nodes[groupStart].point;
+			const d = nodes[groupEnd].point;
+			const bbox = Region.regionFromPoints(s, d);
+			const actors = this.area?.getActorsInRect?.(bbox, targetFlags) ?? [];
+			for (const target of actors) {
+				const targetID = target.getGlobalID();
+				if (targetID === this.Caster || this.hasBeenHitRecently(targetID, time)) continue;
+				const { distance: lineDistance, proj } = personalLineDistance(s, d, target);
+				if (lineDistance > 1) continue;
+				if (proj < 0 && groupStart !== 0 && nodes[groupStart - 1].orient === orient) continue;
+				if (proj > 1 && groupEnd !== nodes.length - 1 && nodes[groupEnd + 1].orient === orient)
+					continue;
+				if (this.effects.checkImmunity(target) <= 0) continue;
+				const effects = copyEffectQueue(this.effects);
+				effects.setOwner(original);
+				if (this.ExtFlags & PEF.RGB) {
+					target.setColorMod(0xff, RGBModifier.ADD, this.ColorSpeed, this.RGB);
+				}
+				effects.addAllEffects(target, target.Pos);
+				this.lineTargets.set(targetID, time);
+			}
+		} while (iter < lastEnd);
+	}
+
 	/** NextTarget (Projectile.cpp:805–833) — (re)plan the travel path. */
 	nextTarget(p) {
 		this.path = null; // path.Clear()
@@ -590,8 +676,9 @@ export class Projectile {
 		if (this.path) this.path.currentStep = 0; // Path::Clear resets the step cursor
 	}
 
-	/** SetTarget (Projectile.cpp:835–891) — Point or global-ID overload. The
-	 * PEF_CONTINUE range projection and line-source reorientation are deferred. */
+	/** SetTarget (Projectile.cpp:835–891) — point overload replans; fake marks the
+	 * fake target; missing actor expires; CONTINUE re-aims past the target; path
+	 * replanned when the target or (for LINE) the caster moved. — verified, unit-tested. */
 	setTarget(tar, fake = false) {
 		if (typeof tar === "object") {
 			this.Target = 0;
@@ -606,20 +693,109 @@ export class Projectile {
 		this.Target = tar;
 		const target = this.area?.getActorByGlobalID?.(tar);
 		if (!target) {
+			// Port addition (rule 12): upstream expires silently (:854–857).
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				`target ${tar} not found; expiring ${this.projectileName}`,
+			);
 			this.state = ProjectileState.EXPIRED;
 			return;
 		}
-		// replan the path in case the target moved.
+		if (this.ExtFlags & PEF.CONTINUE) {
+			const angle = Math.fround(angleFromPoints(target.Pos, this.Origin));
+			const adjustedRange = Math.fround(feet2Pixels(this.Range, angle));
+			const destination = new Point(
+				Math.trunc(this.Origin.x + adjustedRange * Math.cos(angle)),
+				Math.trunc(this.Origin.y + adjustedRange * Math.sin(angle)),
+			);
+			this.setTarget(destination);
+			return;
+		}
+		// Replan the path in case the target moved, before considering the source.
 		if (target.Pos.x !== this.Destination.x || target.Pos.y !== this.Destination.y) {
 			this.nextTarget(target.Pos);
+			return;
+		}
+		if (this.ExtFlags & PEF.LINE) {
+			const caster = this.area?.getActorByGlobalID?.(this.Caster);
+			if (!caster) return;
+			if (getOrient(caster.Pos, target.Pos) !== caster.getOrientation()) {
+				caster.setOrientation(caster.Pos, target.Pos, false);
+			}
+			const start = this.getStartOffset(caster);
+			if (caster.Pos.x !== this.Pos.x - start.x || caster.Pos.y !== this.Pos.y - start.y) {
+				this.Pos = new Point(caster.Pos.x + start.x, caster.Pos.y + start.y);
+				this.nextTarget(target.Pos);
+			}
 		}
 	}
 
-	/** StopSound (Projectile.cpp:528–533) — host audio seam. */
-	stopSound() {}
+	/** MissileSound (Projectile.cpp:327–332) — play on the missile-channel preset;
+	 * PSF.SOUND2 belongs to the arrival respawn only (:547): firing leaves it
+	 * unset so UpdateSound stops the firing sound at arrival (r1219 fix — the
+	 * port had wrongly marked SOUND2 here, silencing arrival sounds). */
+	missileSound(ref, looping) {
+		const audio = this.services.audio;
+		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
+			const config = audio.settings.configPresetByChannel(SFX_CHANNEL_MISSILE, this.Pos);
+			config.loop = looping;
+			this.travelData.sound = audio.playback.play(ref, config);
+			return;
+		}
+		// Fallback for hosts without the audio seam; boot supplies audioSvc
+		// (settings+playback), so this only runs before audio wiring.
+		if (!this.soundFallbackWarned) {
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				"missile PlaybackHandle seam missing; using one-shot audio fallback",
+			);
+			this.soundFallbackWarned = true;
+		}
+		if (!this.soundFallbackActive) {
+			this.travelData.sound = this.services.playSound?.(ref, this.Pos) ?? null;
+			this.soundFallbackActive = true;
+		}
+	}
 
-	/** UpdateSound (Projectile.cpp:535–553) — host audio seam. */
-	updateSound() {}
+	/** StopSound (Projectile.cpp:528–533) — stop the handle; the pointer and
+	 * SOUND2 stay set (UpdateSound respawns from them, :540–548). */
+	stopSound() {
+		if (this.travelData.sound?.stop) this.travelData.sound.stop();
+	}
+
+	/** UpdateSound (Projectile.cpp:535–553) — pinned (projectile-missile-sound.test.js). */
+	updateSound() {
+		if (!(this.SFlags & PSF.SOUND2)) this.stopSound();
+		if (this.soundFallbackActive) return;
+		if (!this.travelData.sound || !this.travelData.sound.isPlaying?.()) {
+			this.missileSound(this.ArrivalSound, Boolean(this.SFlags & PSF.LOOPING2));
+			this.SFlags |= PSF.SOUND2; // Projectile.cpp:547
+		}
+	}
+
+	/** ExplosionSound (Projectile.cpp:1492, 1787) — pinned: non-looping missile-channel play. */
+	explosionSound(ref) {
+		const audio = this.services.audio;
+		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
+			const config = audio.settings.configPresetByChannel(SFX_CHANNEL_MISSILE, this.Pos);
+			config.loop = false;
+			audio.playback.play(ref, config);
+			return;
+		}
+		// Fallback for hosts without the audio seam (Projectile.cpp:1492,1787);
+		// boot supplies audioSvc, so the canonical preset path runs there.
+		if (!this.explosionSoundWarned) {
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				"spatial missile playback seam missing; using playAreaSound fallback",
+			);
+			this.explosionSoundWarned = true;
+		}
+		this.services.playAreaSound?.(ref, this.Pos);
+	}
 
 	/** ApplyDefault (Projectile.cpp:518–526) — the projectile's namesake spell on the caster. */
 	applyDefault() {
@@ -770,7 +946,7 @@ export class Projectile {
 			}
 			if (this.Extension.AFlags & PAF.TARGET) checkingEA = true;
 			// the only way to affect neutrals and enemies.
-			if (this.Extension.APFlags & APF_INVERT_TARGET) flags ^= GA.NO_ALLY | GA.NO_ENEMY;
+			if (this.Extension.APFlags & APF.INVERT_TARGET) flags ^= GA.NO_ALLY | GA.NO_ENEMY;
 		}
 		const caster = this.area?.getScriptableByGlobalID?.(this.Caster);
 		const act = caster && caster.Type === ScriptableType.ST_ACTOR ? caster : null;
@@ -830,7 +1006,7 @@ export class Projectile {
 	/**
 	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
 	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
-	 * Unverified, mechanically translated.
+	 * — verified, unit-tested.
 	 */
 	getStartOffset(actor) {
 		const start = new Point(0, 0);
@@ -891,7 +1067,7 @@ export class Projectile {
 				start.y += offset;
 				break;
 			default:
-				break; // upstream error("Bad orientation!") — currently impossible
+				error("Projectile", "Bad orientation!");
 		}
 		return start;
 	}
@@ -940,8 +1116,7 @@ export class Projectile {
 			this.Orientation = act ? act.getOrientation() : getOrient(this.Pos, this.Destination);
 			this.NewOrientation = this.Orientation;
 			this.Pos = this.Destination;
-			this.duration =
-				(s.getGame?.()?.gameTime ?? 0) + this.Extension.Delay * this.Extension.ExplosionCount;
+			this.duration = projectileGameTime(s) + this.Extension.Delay * this.Extension.ExplosionCount;
 			this.initExplodingPhase1(); // draw immediately (host seam)
 			this.setupWall?.(); // the wall area of effect is not circular
 		}
@@ -1009,8 +1184,8 @@ export class Projectile {
 				videoDriver: s.videoDriver,
 			});
 		}
-		// audio seam: the missile-channel firing sound (looping per PSF_LOOPING)
-		this.travelData.sound = s.playSound?.(this.FiringSound, this.Pos) ?? null;
+		// Missile-channel firing sound, looping per PSF_LOOPING (Projectile.cpp:327–332).
+		this.missileSound(this.FiringSound, Boolean(this.SFlags & PSF.LOOPING));
 		// create more projectiles
 		if (this.ExtFlags & PEF.ITERATION) {
 			this.createIteration();
@@ -1122,15 +1297,12 @@ export class Projectile {
 		return this.state;
 	}
 
-	/** LineTarget (Projectile.cpp:1034) — line AoE targeting, later stage. */
-	lineTarget() {}
-
-	/** SpawnFragments (Projectile.cpp:1476–1489) — fragment projectiles over the radius. */
-	spawnFragments() {
-		const radius = this.Extension.ExplosionRadius;
-		const tc = this.Extension.tileCoord ?? { x: 16, y: 16 };
-		for (let i = -radius; i < radius; i += tc.x) {
-			for (let j = -radius; j < radius; j += tc.y) {
+	/** SpawnFragments (Projectile.cpp:1476–1489) — tile grid inside the explosion
+	 * circle (strict `i*i+j*j < r*r`). — verified, unit-tested. */
+	spawnFragments(extension) {
+		const radius = extension.ExplosionRadius;
+		for (let i = -radius; i < radius; i += extension.tileCoord.x) {
+			for (let j = -radius; j < radius; j += extension.tileCoord.y) {
 				if (i * i + j * j < radius * radius) {
 					this.spawnFragment({ x: this.Pos.x + i, y: this.Pos.y + j });
 				}
@@ -1162,30 +1334,74 @@ export class Projectile {
 		if (apFlags & 2 /* FILL */) this.Extension.APFlags |= 4 /* SCATTER */;
 	}
 
-	/** InitExplodingPhase1 (Projectile.cpp) — explosion VVC, host raster seam. */
-	/** InitExplodingPhase1 (Projectile.cpp:1491–1545) — center explosion VVC + sound. */
+	/** InitExplodingPhase1 (Projectile.cpp:1490–1557) — explosion sound, center VVC
+	 * (VEF single object or scripted animation), palette/tint, trail orientation,
+	 * wall hold vs play-once, the BG2 SPCOMEX1 twin hack. — verified, unit-tested. */
 	initExplodingPhase1() {
 		const s = this.services;
-		s.playAreaSound?.(this.Extension.SoundRes, this.Pos);
-		if (!((this.Extension.AFlags & 1024) /* PAF_VVC */)) return;
-		const sca = s.getScriptedAnimation?.(this.Extension.VVCRes, false);
-		if (!sca) return;
-		if (this.Extension.APFlags & 8 /* APF_VVCPAL */ && !((this.Extension.APFlags & 1) /* TINT */)) {
-			sca.setPalette?.(this.Extension.ExplColor);
-		}
-		if (this.ExtFlags & PEF.TRAIL) sca.setOrientation?.(this.Orientation);
-		sca.setPos?.(this.Pos);
-		if (this.ExtFlags & PEF.WALL) {
-			sca.setDefaultDuration?.(this.duration - (s.getGameTime?.() ?? 0));
+		this.explosionSound(this.Extension.SoundRes);
+		if (!(this.Extension.AFlags & PAF.VVC)) return;
+		let vef = s.getVEFObject?.(this.Extension.VVCRes, false) ?? null;
+		let vvc = null;
+		if (vef) {
+			if (vef.getSingleObject?.()) vvc = vef.getSingleObjectUptr?.() ?? null;
+			else vef = null;
 		} else {
-			sca.playOnce?.();
+			vvc = s.getScriptedAnimation?.(this.Extension.VVCRes, false) ?? null;
 		}
-		sca.setBlend?.();
-		this.area?.addVVCell?.(sca);
+		if (!vvc) {
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				`explosion VVC ${this.Extension.VVCRes} could not be loaded`,
+			);
+			return;
+		}
+		if (this.Extension.APFlags & APF.VVCPAL) {
+			if (this.Extension.APFlags & APF.TINT) {
+				const pal32 = s.getPalette32?.(this.Extension.ExplColor);
+				if (!pal32) {
+					// TODO(unverified): upstream dereferences the missing palette; JS logs instead of
+					// throwing an unlogged TypeError (Projectile.cpp:1517–1518).
+					log(
+						LogLevel.WARNING,
+						"Projectile",
+						`explosion palette ${this.Extension.ExplColor} not found`,
+					);
+					return;
+				}
+				vvc.Tint = pal32[PALSIZE / 2];
+				vvc.Transparency |= BlitFlags.COLOR_MOD;
+			} else {
+				vvc.setPalette(this.Extension.ExplColor);
+			}
+		}
+		if (this.ExtFlags & PEF.TRAIL) vvc.setOrientation(this.Orientation);
+		vvc.setPos(this.Pos);
+		if (this.ExtFlags & PEF.WALL) {
+			vvc.setDefaultDuration(this.duration - projectileGameTime(s));
+			vvc.setSound(P_HOLD, this.Extension.AreaSound);
+		} else {
+			vvc.playOnce();
+		}
+		vvc.setBlend();
+		if (vef) this.area?.addVVCell?.(vef);
+		else this.area?.addVVCell?.(vvc);
+		if (this.Extension.VVCRes === "SPCOMEX1") {
+			const secondVVC = s.getScriptedAnimation?.("SPCOMEX2", false);
+			if (secondVVC) {
+				secondVVC.setPos(this.Pos);
+				secondVVC.playOnce();
+				secondVVC.setBlend();
+				this.area?.addVVCell?.(secondVVC);
+			}
+		}
 	}
 
-	/** GetNextExplosionState (Projectile.cpp:1363–1430) — explosion sequencing. */
-	getNextExplosionState(ctx = {}) {
+	/** GetNextExplosionState (Projectile.cpp:1715–1805) — delay/decrement, throttled
+	 * scorch line-target, secondary target, shake, fragments, phase flip, wall burn.
+	 * — verified, unit-tested. */
+	getNextExplosionState() {
 		if (!this.Extension) return ProjectileState.EXPIRED;
 		this.stopSound();
 		this.updateChildren();
@@ -1193,7 +1409,8 @@ export class Projectile {
 		if (this.extensionDelay) {
 			this.extensionDelay--;
 			// scorchers hit at the start then have a delayed hit at the end.
-			if (this.ExtFlags & PEF.LINE && (ctx.getGameTime?.() ?? 0) % 5 === 0) this.lineTarget();
+			if (this.ExtFlags & PEF.LINE && projectileGameTime(this.services) % 5 === 0)
+				this.lineTarget();
 			return this.state;
 		}
 		// 0 and 1 have the same effect (1 explosion).
@@ -1203,21 +1420,29 @@ export class Projectile {
 			if (this.Target) this.setTarget(this.Target, false);
 			this.lineTarget();
 		}
-		// all area effects are created by secondary projectiles (Projectile.cpp:1757)
+		// All area effects are created by secondary projectiles (Projectile.cpp:1757).
 		this.secondaryTarget();
-		if (this.Extension.FragProjIdx) this.spawnFragments();
+		if (this.Shake) {
+			this.services.setScreenShake?.({ x: this.Shake, y: this.Shake }, this.Shake);
+			this.Shake = 0;
+		}
+		if (this.Extension.AFlags & PAF.SECONDARY && this.Extension.FragProjIdx) {
+			if (this.Extension.APFlags & APF.TILED) this.spawnFragments(this.Extension);
+			else this.spawnFragment(this.Pos);
+		}
 		// the explosion center is based on the hardcoded explosion type (areapro.2da).
 		let nextState = this.state;
 		if (this.state === ProjectileState.EXPLODING) {
 			if (!(this.ExtFlags & PEF.WALL)) this.initExplodingPhase1(); // walls init immediately
 			nextState = ProjectileState.EXPLODING_AGAIN;
 		} else {
-			ctx.playAreaSound?.(this.Extension.AreaSound, this.Pos);
+			this.explosionSound(this.Extension.AreaSound);
 		}
 		if (this.Extension.Spread) this.spawnChildren();
 		if (this.ExtFlags & PEF.WALL) {
 			this.extensionDelay = 5; // check more often; limiting is per-actor
-			if (this.duration < (ctx.getGameTime?.() ?? 0)) nextState = ProjectileState.BURNING_DOWN;
+			if (this.duration < projectileGameTime(this.services))
+				nextState = ProjectileState.BURNING_DOWN;
 		} else if (this.extensionExplosionCount) {
 			this.extensionDelay = this.Extension.Delay;
 		} else {
@@ -1234,7 +1459,9 @@ export class Projectile {
 		});
 	}
 
-	/** Update (Projectile.cpp:1303–1343) — the per-tick state machine. */
+	/** Update (Projectile.cpp:1303–1355) — EXPIRED/NEW short-circuits, freeze and
+	 * timestop gates, target re-plan, per-state dispatch, children burn-down.
+	 * — verified, unit-tested. */
 	update(ctx = {}) {
 		if (this.state === ProjectileState.EXPIRED) return;
 		if (this.state === ProjectileState.NEW) {
@@ -1242,8 +1469,8 @@ export class Projectile {
 			this.state = ProjectileState.TRAVELLING;
 			return;
 		}
-		if (ctx.isFreezed?.()) return;
-		const game = ctx.getGame?.();
+		if (ctx.isFreezed?.() ?? this.services.isFreezed?.()) return;
+		const game = ctx.getGame?.() ?? this.services.getGame?.();
 		if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) return;
 		// recreate path if the target has moved.
 		if (this.Target) this.setTarget(this.Target, false);
@@ -1263,7 +1490,7 @@ export class Projectile {
 					this.state === ProjectileState.EXPLODING ||
 					this.state === ProjectileState.EXPLODING_AGAIN
 				) {
-					this.state = this.getNextExplosionState(ctx);
+					this.state = this.getNextExplosionState();
 				}
 				break;
 			case ProjectileState.BURNING_DOWN:
@@ -1306,7 +1533,14 @@ export class Projectile {
 		const travelledDistance = distance(this.Origin, this.Pos);
 		// distance travelled along the line, 0.0 → 1.0
 		let travelled = travelledDistance / totalDistance;
-		if (travelled > 1.0) travelled = 1.0;
+		if (travelled > 1.0) {
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				`Travelled over full distance (${travelled} = ${travelledDistance} / ${totalDistance})! Origin: ${JSON.stringify(this.Origin)}, Destination: ${JSON.stringify(this.Destination)}, Pos: ${JSON.stringify(this.Pos)}`,
+			);
+			travelled = 1.0;
+		}
 		// input to sin(): 0 to pi gives us an arc
 		const arcAngle = travelled * Math.PI;
 		let lengthOfNormal =
@@ -1379,7 +1613,7 @@ export class Projectile {
 			let c;
 			switch (this.Aim) {
 				case 5:
-					c = SixteenToFive[cycle];
+					c = SixteenToFive2[cycle];
 					// orientations go counter-clockwise, starting south
 					if (cycle > 4 && cycle <= 8)
 						mirrorFlags = BlitFlags.MIRRORY; // top-left
@@ -1599,6 +1833,10 @@ export class Projectile {
 			}
 			this.draw(frame, pos, f, tint2);
 		}
+		if (this.drawSpark) {
+			this.area?.sparkle?.(0, this.SparkColor, 2 /* SPARKLE_EXPLOSION */, pos, 0, this.ZPos);
+			this.drawSpark = 0;
+		}
 	}
 
 	/** DrawingRegion (Projectile.cpp:1363–1407) — mechanical port, unverified. */
@@ -1616,8 +1854,8 @@ export class Projectile {
 			pos.x += viewPort.origin.x;
 			pos.y += viewPort.origin.y;
 		}
-		const sz = this.size?.() ?? { w: 0, h: 0 };
-		const r = new Region(pos.x, pos.y, sz.w, sz.h);
+		// Upstream's Size() is a default-constructed zero-size temporary (Projectile.cpp:1363).
+		const r = new Region(new Point(pos.x, pos.y), new Size());
 		r.y -= this.ZPos;
 		for (const child of this.children) {
 			r.expandToRegion?.(child.drawingRegion(viewPort));
@@ -1671,7 +1909,7 @@ export class Projectile {
 			}
 		}
 		// turn off smoke animation if its animation was not found
-		this.travelData.flags &= PTF.SMOKE;
+		this.travelData.flags &= ~PTF.SMOKE;
 	}
 
 	/** GetTarget (Projectile.cpp:340–380) — mechanical port, unverified. */
@@ -1807,8 +2045,8 @@ export class Projectile {
 
 	/** SetEffectsCopy (Projectile.cpp:1011–1015) — mechanical port, unverified. */
 	setEffectsCopy(eq, source) {
-		this.effects = eq;
-		this.effects.modifyAllEffectSources?.(source);
+		this.effects = copyEffectQueue(eq);
+		this.effects.modifyAllEffectSources(source);
 	}
 
 	/** SetupPalette (Projectile.cpp:149–160) — verified (2026-11-20 sweep); returns `pal`. */
@@ -1953,7 +2191,7 @@ export class Projectile {
 	}
 }
 
-/** PAF — projectile area flags (Projectile.h:98–113). */
+/** PAF — projectile area flags (Projectile.h:98–114). */
 export const PAF = Object.freeze({
 	VISIBLE: 1,
 	INANIMATE: 2,
@@ -1966,11 +2204,28 @@ export const PAF = Object.freeze({
 	TARGET: 64 | 128,
 	LEV_MAGE: 256,
 	LEV_CLERIC: 512,
+	VVC: 1024,
 	CONE: 2048,
-	DELAY: 0x4000,
 	NO_WALL: 0x1000,
 	TRIGGER_D: 0x2000,
+	DELAY: 0x4000,
+	AFFECT_ONE: 0x8000,
 });
 
-// APF_INVERT_TARGET (Projectile.h:142).
-const APF_INVERT_TARGET = 2048;
+/** APF — area projectile flags (Projectile.h:116–145). */
+export const APF = Object.freeze({
+	TINT: 1,
+	FILL: 2,
+	SCATTER: 4,
+	VVCPAL: 8,
+	SPREAD: 16,
+	PALETTE: 32,
+	BOTH: 64,
+	MORE: 128,
+	SPELLFAIL: 256,
+	MULTIDIR: 512,
+	COUNT_HD: 1024,
+	INVERT_TARGET: 2048,
+	TILED: 4096,
+	PLAYONCE: 8192,
+});

@@ -10,8 +10,10 @@
 		"apps/*"
 	],
 	"scripts": {
-		"test": "node --test \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
-		"check": "biome check . && prettier --check \"**/*.md\"",
+		"test": "node --test --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"test:verbose": "node --test --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"check": "biome check . && prettier --check \"**/*.md\" && node scripts/engine-purity.mjs",
+		"check:purity": "node scripts/engine-purity.mjs",
 		"check:fix": "biome check --write . && prettier --write \"**/*.md\"",
 		"format:md": "prettier --write \"**/*.md\"",
 		"inspect": "node apps/cli/index.js inspect",
@@ -27,6 +29,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
 		"esbuild": "^0.28.2",
+		"playwright": "^1.65.1",
 		"prettier": "^3.10.1",
 		"puppeteer-core": "^25.17.0"
 	},

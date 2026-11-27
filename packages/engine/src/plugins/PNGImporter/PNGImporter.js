@@ -13,7 +13,7 @@
 import { BinaryFormatError } from "./../../core/errors.js";
 
 // Minimal PNG encoder (RGBA8, non-interlaced). Core stays dependency-free:
-// compression is injected so the Node host can use zlib while a browser could
+// compression is injected so one host can use zlib while another could
 // use CompressionStream. Uncompressed (stored) deflate blocks keep the
 // encoder trivially correct; hosts can swap in a real compressor later.
 // SPDX-License-Identifier: GPL-2.0-or-later

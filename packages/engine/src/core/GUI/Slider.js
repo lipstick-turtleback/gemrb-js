@@ -7,9 +7,12 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point } from "../Region.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
 import { GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { getGuiDictionary } from "./GUIScriptInterface.js";
 
 /** IE_GUI_SLIDER_* (Slider.h:21–23). */
 export const SliderImage = Object.freeze({ Knob: 0, GrabbedKnob: 1, Background: 2 });
@@ -25,7 +28,7 @@ export class Slider extends Control {
 		this.knobImages = [null, null];
 		this.position = 0;
 		this.state = SliderImage.Knob;
-		this.setValueRange(0, 0);
+		this.setValueRange(1); // Slider.cpp:24 — range (1, MaxValueRange)
 	}
 
 	/** SetImage (Slider.cpp:93–109). */
@@ -42,7 +45,8 @@ export class Slider extends Control {
 		this.state = state & 0xff; // Slider.h:52 casts to an unsigned byte.
 	}
 
-	/** GetPosition / SetPosition (Slider.cpp:38–54). The position is a step index. */
+	/** GetPosition / SetPosition (Slider.cpp:38–54). The position is a step index;
+	 * a bound slider mirrors `pos * GetValue()` into its variable. */
 	getPosition() {
 		return this.position;
 	}
@@ -51,7 +55,22 @@ export class Slider extends Control {
 		if (Number.isInteger(position) && position >= 0 && position <= this.knobStepsCount) {
 			this.position = position;
 		}
+		if (this.isDictBound()) {
+			getGuiDictionary().set(this.dictVariable(), position * this.getValue());
+		}
 		this.markDirty();
+	}
+
+	/** UpdateState (Slider.cpp:84–90) — the dictionary value is expressed in the
+	 * control's own units, so divide it down to a step index. */
+	updateState(sum) {
+		const base = this.getValue();
+		if (!base) {
+			Log(LogLevel.ERROR, "GUI", "Slider {}: zero base value in UpdateState", this.controlId);
+			return;
+		}
+		const step = Math.trunc(sum / base);
+		if (step <= this.knobStepsCount) this.position = step;
 	}
 
 	/** SetPosition(Point) (Slider.cpp:56–81). The point is local to the control. */
@@ -115,7 +134,7 @@ export class Slider extends Control {
 	}
 
 	onKeyPress({ keycode, mod }) {
-		// Keyboard access for the browser's focusable slider. Use the pointer's step range.
+		// Keyboard access for a host's focusable slider. Use the pointer's step range.
 		if (mod || (keycode !== GEM_KEY.LEFT && keycode !== GEM_KEY.RIGHT)) return false;
 		const last = Math.max(0, this.knobStepsCount - 1);
 		const position = Math.max(

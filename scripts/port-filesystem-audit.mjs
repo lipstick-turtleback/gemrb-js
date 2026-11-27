@@ -86,10 +86,10 @@ const pluginPorted = [];
 const pluginMissed = [];
 for (const cpp of gemrbPluginsCpp.sort()) {
 	const pluginDir = cpp.split("/")[0];
-	const sameDir = enginePluginsJs.filter((j) => j.startsWith(pluginDir + "/"));
+	const sameDir = enginePluginsJs.filter((j) => j.startsWith(`${pluginDir}/`));
 	const idx = indexEngine(sameDir);
 	const m = matchCpp(cpp, idx);
-	if (m) pluginPorted.push({ cpp, js: m.map((x) => pluginDir + "/" + x) });
+	if (m) pluginPorted.push({ cpp, js: m.map((x) => `${pluginDir}/${x}`) });
 	else pluginMissed.push(cpp);
 }
 

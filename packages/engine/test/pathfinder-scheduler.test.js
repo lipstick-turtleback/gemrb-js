@@ -104,12 +104,20 @@ test("dispatch snapshots terrain and request coordinates without touching live s
 	const id = scheduler.requestPath(makeRequest(map, actor, dest, Priority.Normal));
 	dest.x = 2;
 	scheduler.sync(game.maps);
-	map.tileProps.searchMap.fill(F.SIDEWALL);
+	// TileProps.searchMap is unpacked from the packed buffer on each read, so
+	// rewriting the live terrain goes through the setter (TileProps.cpp pack/unpack).
+	map.tileProps.searchMap = new Uint8Array(60).fill(F.SIDEWALL);
 	scheduler.sync(game.maps);
-	const result = scheduler.takeCompletedPath(id);
-	assert.deepEqual(result.path.at(-1).point, pixel(10));
+	const path = scheduler.takeCalculatedPath(id); // PathFinderScheduler.cpp:151–160
+	assert.deepEqual(path.at(-1).point, pixel(10));
 	assert.ok(map.tileProps.searchMap.every((flag) => flag === F.SIDEWALL));
-	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	assert.deepEqual(
+		scheduler.takeCalculatedPath(id),
+		[],
+		"the entry keeps an empty path (:183–188)",
+	);
+	scheduler.removeFoundPath(id); // :172–179
+	assert.equal(scheduler.isRequestLive(id), false);
 });
 
 test("same-instigator orders supersede pending requests, and area deletion purges delivered results", () => {
@@ -127,7 +135,7 @@ test("same-instigator orders supersede pending requests, and area deletion purge
 	assert.ok(scheduler.isRequestLive(third));
 	const fourth = order();
 	scheduler.onMapDeletion(map);
-	assert.equal(scheduler.takeCompletedPath(third), undefined);
+	assert.equal(scheduler.isPathCalculated(third), false, ":137–141 — entry purged with the map");
 	assert.equal(scheduler.isRequestLive(fourth), false);
 });
 
@@ -139,7 +147,7 @@ test("stopping cancels a queued result, and a vanished request releases the acto
 	scheduler.sync(game.maps);
 	actor.stop();
 	scheduler.sync(game.maps);
-	assert.equal(scheduler.takeCompletedPath(first), undefined);
+	assert.equal(scheduler.isPathCalculated(first), false, "stop cancelled the result (:112–134)");
 	actor.walkTo(pixel(12));
 	scheduler.cancelPath(actor.pathRequestId);
 	actor.doStep(100, 1, game);

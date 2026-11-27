@@ -124,9 +124,21 @@ test("InCone excludes the caster and gates by angle (Projectile.cpp:1121–1147)
 	cone.minDeg = 0;
 	cone.maxDeg = 90;
 	cone.degOffset = 0;
-	assert.equal(p.inCone({ globalId: 1, Pos: new Point(100, 0) }, cone), false, "caster excluded");
-	assert.equal(p.inCone({ globalId: 2, Pos: new Point(100, 0) }, cone), true, "deg 0 in [0,90]");
-	assert.equal(p.inCone({ globalId: 2, Pos: new Point(-100, 0) }, cone), false, "deg 180 outside");
+	assert.equal(
+		p.inCone({ getGlobalID: () => 1, Pos: new Point(100, 0) }, cone),
+		false,
+		"caster excluded",
+	);
+	assert.equal(
+		p.inCone({ getGlobalID: () => 2, Pos: new Point(100, 0) }, cone),
+		true,
+		"deg 0 in [0,90]",
+	);
+	assert.equal(
+		p.inCone({ getGlobalID: () => 2, Pos: new Point(-100, 0) }, cone),
+		false,
+		"deg 180 outside",
+	);
 });
 
 // ── FailedIDS ───────────────────────────────────────────────────────────────
@@ -454,12 +466,13 @@ test("GetNextExplosionState EXPLODING→EXPLODING_AGAIN→BURNING_DOWN (Projecti
 });
 
 test("GetNextExplosionState wall burning-down on duration expiry (Projectile.cpp:1418–1424)", () => {
-	const p = new Projectile();
+	// Game time arrives through the projectile's injected services (Projectile.cpp:1718).
+	const p = new Projectile({ services: { getGameTime: () => 100 } });
 	p.Extension = new ProjectileExtension();
 	p.ExtFlags = PEF.WALL;
 	p.setState(ProjectileState.EXPLODING_AGAIN);
 	p.duration = 50;
-	assert.equal(p.getNextExplosionState({ getGameTime: () => 100 }), ProjectileState.BURNING_DOWN);
+	assert.equal(p.getNextExplosionState(), ProjectileState.BURNING_DOWN);
 	assert.equal(p.extensionDelay, 5);
 });
 

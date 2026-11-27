@@ -11,16 +11,14 @@
 // action and trigger records as ParseBCS.
 
 import { strtosigned } from "../globals.js";
-import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
-import { Point, Region } from "../Region.js";
-import { defineStringUnion } from "./ActionParams.js";
+import { RESREF_SIZE } from "../ie_types.js";
+import { makeAction, makeObject, makeTrigger } from "./GameScript.js";
 import {
 	ACF_MISSING_OBJECT,
 	AF_DIRECT,
 	AF_HAS_OBJECT,
 	AF_MERGESTRINGS,
 	MAX_ACTIONS,
-	MAX_NESTING,
 	MAX_OBJECT_FIELDS,
 	MAX_TRIGGERS,
 	STRING_PARAM_SIZE,
@@ -31,16 +29,6 @@ import {
 } from "./ScriptFlags.js";
 
 const intKeys = ["int0Parameter", "int1Parameter", "int2Parameter"];
-
-function newObject() {
-	return {
-		objectFields: Array(MAX_OBJECT_FIELDS).fill(0),
-		objectFilters: Array(MAX_NESTING).fill(0),
-		objectRect: new Region(),
-		objectName: "",
-		objectNameVar: "",
-	};
-}
 
 /** IsParamDelimiter (ParseText.cpp:148–156). A # within a name is ordinary text. */
 function isParamDelimiter(text, pos) {
@@ -124,7 +112,7 @@ export class ParseText {
 
 	/** ParseObject (ParseText.cpp:97–146). Nested filters are stored inside first. */
 	#object(cursor) {
-		const object = newObject();
+		const object = makeObject();
 		switch (cursor.peek()) {
 			case ")":
 				this.log("warning", "ParseObject expected an object when parsing dialog");
@@ -135,7 +123,6 @@ export class ParseText {
 				const end = cursor.text.indexOf('"', start);
 				if (end < 0) return null;
 				object.objectName = cursor.text.slice(start, end).slice(0, STRING_PARAM_SIZE);
-				object.objectNameVar = object.objectName.slice(0, IE_VARIABLE_SIZE);
 				cursor.pos = end + 1;
 				return object;
 			}
@@ -226,20 +213,15 @@ export class ParseText {
 		const metadata = action ? this.actionFlags[id] : this.triggerFlags[id];
 		const mergeFlag = action ? AF_MERGESTRINGS : TF_MERGESTRINGS;
 		let merge = Boolean(metadata & mergeFlag);
-		let record = defineStringUnion({
-			int0Parameter: 0,
-			int1Parameter: 0,
-			int2Parameter: 0,
-			pointParameter: new Point(),
-			string0Parameter: "",
-			string1Parameter: "",
-			...(action
-				? { actionID: id, flags: 0, objects: [null, null, null] }
-				: { triggerID: id, flags: negate, objectParameter: null }),
-		});
+		let record = action ? makeAction() : makeTrigger();
+		if (action) record.actionID = id;
+		else {
+			record.triggerID = id;
+			record.flags = negate;
+		}
 		let objectIndex = id === 1 ? 0 : 1;
 		if (action && metadata & AF_DIRECT) {
-			const target = newObject();
+			const target = makeObject();
 			target.objectFields[0] = -1;
 			record.objects[objectIndex++] = target;
 		}
@@ -342,6 +324,20 @@ export class ParseText {
 
 	generateAction(text) {
 		return this.#generate(text, true);
+	}
+
+	/** Port addition: GameControl.cpp:287–293 probes an optional action once. Check the
+	 * same override-first IDS lookup as GenerateAction (ParseText.cpp:507–518), without
+	 * reporting an expected table miss as a scripting error. */
+	hasAction(text) {
+		const source = text.toLowerCase().split("\0", 1)[0];
+		const open = source.indexOf("(");
+		if (open < 0) return false;
+		const key = source.slice(0, open + 1);
+		return (
+			(this.overrideActions?.findString(key) ?? -1) >= 0 ||
+			(this.actionSymbols?.findString(key) ?? -1) >= 0
+		);
 	}
 
 	generateTrigger(text) {

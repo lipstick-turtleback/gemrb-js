@@ -76,7 +76,7 @@ export class HttpFilesystem {
 		this.base = baseUrl.replace(/\/+$/, "");
 		/** @type {Map<string, Promise<Uint8Array>>} lower path → bytes */
 		this.fileCache = new Map();
-		/** @type {Map<string, Map<string, {name: string, dir: boolean, size: number}>>} */
+		/** @type {Map<string, Map<string, {name: string, dir: boolean, size: number, mtimeMs?: number}>>} */
 		this.syncListings = new Map();
 	}
 
@@ -213,6 +213,11 @@ export class HttpFilesystem {
 		const st = this.#statSync(relDir);
 		if (!st?.dir) return [];
 		return [...this.#listingSync(st.path).values()].map((e) => e.name);
+	}
+
+	modificationTimeSync(relPosix) {
+		const st = this.#statSync(relPosix);
+		return st && !st.dir ? (st.mtimeMs ?? null) : null;
 	}
 
 	/** @param {string} relPosix */

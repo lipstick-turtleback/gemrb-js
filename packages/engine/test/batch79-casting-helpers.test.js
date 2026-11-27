@@ -119,7 +119,9 @@ test("ResetCommentTime: boredom timer re-arm (Actor.cpp:11359–11368)", () => {
 		assert.equal(b.Timers.nextComment, 1000 + 5 + 50);
 		const c = new Actor({ roll });
 		c.resetCommentTime(); // no game — no crash
-		assert.equal(c.Timers.nextComment, 0);
+		// The ctor always randomizes the comment delay (Actor.cpp:265); resetCommentTime
+		// without a game leaves it untouched, not zero.
+		assert.ok(c.Timers.nextComment >= 100 && c.Timers.nextComment <= 350);
 	} finally {
 		CFGCache.boredTimeout = saved;
 	}

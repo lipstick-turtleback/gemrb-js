@@ -8,6 +8,29 @@ import test from "node:test";
 import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { Region } from "../src/core/Region.js";
+import { GetContinueWindow } from "../src/GUIScripts/GUIWORLD.js";
+
+/** The authored GUIW 9 continue/end window (GUIWORLD.py OpenDialogButton) needs
+ * a window stack; the headless arena supplies a stand-in factory. */
+function fakeWindowStack() {
+	const manager = new WindowManager();
+	manager.setGUIFactory({
+		loadWindowPack: () => true,
+		getWindow: () => {
+			const win = manager.createWindow(9, new Region(37, 798, 846, 58));
+			const button = new Button(new Region(0, 0, 846, 58));
+			button.controlId = 0;
+			win.addSubview(button);
+			return win;
+		},
+		getWindowsCount: () => 1,
+	});
+	return manager;
+}
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -42,6 +65,8 @@ async function bootDialogArena() {
 	eng.game.joinParty(pc);
 	const events = [];
 	eng.onDialogEvent = (ev) => events.push(ev);
+	eng.guiHooks.windowManager = fakeWindowStack();
+	eng.guiHooks.windowPack = () => "GUIW13";
 	const pump = (ticks = 60) => {
 		for (let t = 0; t < ticks; t++) {
 			clock += 66;
@@ -82,6 +107,7 @@ test("Imoen dialog opens: state line + trigger-filtered options, scripts freeze 
 		"BG2 dialog keeps time flowing",
 	);
 	assert.ok(eng.gameControl.getDialogueFlags() & DF_IN_DIALOG);
+	assert.ok(eng.game.controlStatus & 8, "DialogStarted sets the message-pane flag");
 });
 
 test("dialog choice: reply line, journal entry, next state, natural end (real disc)", {
@@ -102,18 +128,19 @@ test("dialog choice: reply line, journal entry, next state, natural end (real di
 	eng.chooseDialogOption(0);
 	pump();
 	assert.equal(eng.dialogHandler.ds?.StrRef, 16399, "advanced to state 6");
-	assert.ok(
-		events.some((e) => e.type === "end"),
-		"textless FINAL opened the end window",
-	);
-	// the end-window response closes the conversation
-	eng.closeDialogChoice();
+	// GUIWORLD.py:94–105: the textless FINAL transition opens the End button on
+	// window 9; pressing it writes DialogChoose = DialogOption (CloseContinueWindow).
+	const endWin = GetContinueWindow();
+	assert.ok(endWin, "textless FINAL opened the continue/end window");
+	assert.equal(endWin.getControl(0).text, eng.getString(9371), "END Dialog label");
+	endWin.getControl(0).performAction(ControlAction.Click);
 	pump();
 	assert.ok(
 		events.some((e) => e.type === "ended"),
 		"dialog ended",
 	);
 	assert.ok(!eng.gameControl.inDialog(), "DF_IN_DIALOG cleared");
+	assert.equal(eng.game.controlStatus & 8, 0, "ending dialogue restores gameplay message size");
 	assert.equal(eng.dialogHandler.dlg, null);
 });
 

@@ -12,7 +12,10 @@
 [2026-11-21 early parity](archive/decisions-2026-11-21-early-parity.md) and
 [2026-11-21 party, actors and GUI](archive/decisions-2026-11-21-party-and-gui.md) and
 [2026-11-21 inventory and actor rules](archive/decisions-2026-11-21-inventory-and-actor-rules.md) and
-[2026-11-21 action and effect rules](archive/decisions-2026-11-21-action-and-effect-rules.md) preserve the earlier
+[2026-11-21 action and effect rules](archive/decisions-2026-11-21-action-and-effect-rules.md) and
+[2026-11-21 save, GUI and boot](archive/decisions-2026-11-21-save-gui-and-boot.md) and
+[rounds 1101–1124 (export window, dialogue law, hotkeys, spellbook, options)](archive/decisions-rounds-1101-1124.md) and
+[2026-11-22 authored GUIW panel, options windows and proficiency flow](archive/decisions-2026-11-22-authored-guiw-and-windows.md) preserve the earlier
 entries, dates and headings. Append new decisions at the end of this file.
 Record the reason and authority for each decision. Put behavioral detail in
 [engine specs](specs/) and use [port status](port-status.md) for progress.
@@ -45,594 +48,3283 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   deferred Playwright until full code parity so the settled host can be
   tested against the direct runtime. [Repository rules](../../AGENTS.md)
 
-## 2026-11-21 — WindowManager routes CHU preview input
-
-- EventMgr forwards preview keys and mouse events to WindowManager. The
-  manager picks the focused or hit window, honors modal and disabled
-  barriers, and keeps the original press window through motion and final
-  release. It converts screen points before dispatching to each window
-  (`WindowManager.cpp:334–474`, `Window.cpp:326–339,388–399`).
-- Relative ordering uses the requested neighbor. Closing or moving a
-  tracked window out of the front position clears its capture
-  (`WindowManager.cpp:196–239,260–298`). The world still uses its existing
-  GameControl input path.
-
-## 2026-11-21 — CHU Records Information action
-
-- The Records Information button now opens the authored `GUIREC` window 4.
-  Its labels read live PCStats, the party totals, the class tables, and TLK
-  time and favorite names. Done and Escape return to Records
-  (`GUIScripts/GUIREC.py:31–74,666–769`, `GUIScripts/GUICommon.py:263–431,682–722`).
-- The CHU preview projects the modal captions and accessible buttons as
-  DOM text over a canvas in the same layer, above the interim HUD and combat
-  log. Mouse down changes the BAM state and a
-  tracked primary release dispatches the default action. Lost capture
-  clears the press. Biography is disabled pending its GUI script
-  (`Button.cpp:315–335,460–505`, `Control.cpp:271–294`,
-  `Window.cpp:403–419`, `WindowManager.cpp:691–707`).
-
-## 2026-11-21 — CHU Biography and CRE verbal references
-
-- Records Information now opens the BG2 Biography modal and displays the
-  selected actor's TLK entry from CRE slot 74. The importer restores the
-  whole verbal table, and new BG2 characters use the standard biography
-  (`GUIScripts/GUIRECCommon.py:25–28,402–417`, `CREImporter.cpp:1339–1342`,
-  `GUIScripts/bg2/CharGenEnd.py:103–110`). Saved custom biographies still
-  need auxiliary TLK support.
-- Window follows GemRB's default destroy-on-close and DisplayModal path
-  (`Window.cpp:18–26,32–50,73–77`). The browser restores focus at each
-  level of the modal stack and includes scrollable text and scrollbars
-  in keyboard navigation.
-
-## 2026-11-21 — Read save-local strings from SAV
-
-- `TlkOverride` reads the classic TOH index and follows the TOT segment
-  chain on demand (`TlkOverride.cpp:19–47,56–108,251–285`). A malformed
-  replacement leaves the current string table installed. Invalid offsets
-  or loops affect only the damaged entry.
-- GemRB's source covers the classic pair. For EE's combined TOH use
-  NearInfinity's UTF-8 decoder (`StringEntry2.java:31–42`) where IESDP
-  describes ASCII. The engine reads the SAV entries in memory at the
-  equivalent of `Interface.cpp:2595–2611`. Saved-world loading can call this
-  stage when it replaces the world.
-
-## 2026-11-21 — Boot a native BG2 saved campaign
-
-- The GAM importer restores the party and NPC rosters, selection, PCStats
-  and quick slots. The save's viewed party member picks the starting area.
-  The clock and rosters are restored before item expiry
-  (`GAMImporter.cpp:158–200,309–318,336–356,423–452,459–532`).
-- Before publishing the save, boot checks the starting ARE, world map and
-  auxiliary talk table. A lazy SAV source provides saved ARE, STO and WMP
-  bytes through the resource search in place of GemRB's on-disk CachePath.
-  Classic BG2 takes the slot's loose WMP. EE resolves the archive WMP
-  (`Interface.cpp:2507–2611`, `SAVImporter.cpp:44–55`,
-  `SaveGameAREExtractor.cpp:98–127`).
-- The browser accepts a relative slot path in its startup URL and enters the
-  saved area without moving or reselecting the party. The development file
-  mount decodes URL escapes so native slot names containing spaces resolve.
-  Full save-menu and save-writing support remain pending.
-
-## 2026-11-21 — Saved-game viewport and Enhanced Edition GAM header
-
-- Save startup follows EnterGame: consolidate the party, enter the first
-  selected PC's map with the usual slot-1 fallback, center through
-  ChangeMap, then restore the scale (`Interface.cpp:864–876,3573–3594`,
-  `GameControl.cpp:2726–2764,2902–2913`). GemRB keeps the GAM per-PC view
-  coordinates in its ignored fields for round trips (`GAMImporter.cpp:497,873`).
-- With the EE feature flag, the GAM codec decodes and writes its 52-byte
-  header suffix. The live game restores zoom, encounter area and entrance,
-  world map and campaign identifiers, and familiar owner. Persisted zero
-  becomes the live 100% scale (`GAMImporter.cpp:146–155,838–846`).
-
-## 2026-11-21 — Authored BG2 Load menu
-
-- `SaveGameIterator` lists `save/` slots read-only: names match
-  `SaveGameIterator.h:16`; classic slots need the BMP preview and every world
-  map, EE only the preview (`SaveGameIterator.cpp:213–305`). Game dates follow
-  `ParseGameDate` (`SaveGameIterator.cpp:42–50,74–110`). The read-only mount
-  cannot create a missing `save/` folder, so it lists nothing.
-- `GUILOAD` binds the four authored rows, the scrollbar and the GUIOPT
-  window 4 confirmation (`GUILOAD.py:22–150`). Delete stays disabled while the
-  mount is read-only. The window's event proxy takes wheel events, one row
-  per notch, because ScrollBar is not per-pixel scrollable
-  (`View.cpp:749–770`, `ScrollBar.cpp:211–221`).
-- `Button.SetPicture` scales oversized pictures down to the button width and
-  draws them centered (`Button.cpp:154–181,598–614`).
-- The browser reloads into the chosen slot with the same game source. Pending:
-  the mouse-scroll-speed scaling for larger wheel deltas, deleting slots and
-  saving.
-
-## 2026-11-21 — Derived mouse scroll speed
-
-- `GetMouseScrollSpeed` is not the raw "Mouse Scroll Speed" variable.
-  `Interface::Main` sets `(speed + 1) * 2`, then replaces it with
-  `max(1080 * speed / 36 / fps, 1) * 2` using the display refresh rate when
-  `CapFPS` is 0, or the cap when it is at least 30 (`Interface.cpp:996–1013,
-3541–3549`). Edge scrolling therefore moves the same distance per second at
-  any refresh rate. The previous raw value scrolled twice as fast at 120 Hz.
-- Browsers have no refresh-rate API. The web video reports the median of 31
-  animation-frame intervals through `Video.getDisplayRefreshRate`
-  (`Video.h:137`, `SDL20Video.cpp:252`). Since that measurement finishes after
-  boot, the engine derives the step on each read instead of fixing it once
-  in Main. Until it finishes, GemRB's unknown-refresh fallback applies.
-
-## 2026-11-21 — Mouse-wheel speed scaling
-
-- SDL multiplies each wheel click by `GetMouseScrollSpeed` unless the device
-  reports pixels (`SDL20Video.cpp:919–938`). The browser hosts treat each DOM
-  wheel event as one click and apply the same multiplier.
-- `View::MouseWheelScroll` divides the delta by the speed, keeping at least one
-  step, when the receiver (the event proxy, if set) is not per-pixel
-  scrollable; only ScrollBar opts out (`View.cpp:749–770`, `View.h:123`,
-  `ScrollBar.h:91`). Per HandleEvent, the scaled delta goes to the proxy or,
-  when unhandled, bubbles to the parent (`View.cpp:673–684`). The speed
-  reaches the GUI through a `WindowManager` service in place of `core`.
-
-## 2026-11-21 — BG2EE boot log triage (AR0701)
-
-- Boot no longer preloads every `class2kits` clab table. Reads are now
-  synchronous, so the warm-up had become an eager copy of what
-  `ApplyClab_internal` does lazily (`Actor.cpp:586–589`). It also logged EE
-  multiclass cells such as `FI01,PR01`, which GemRB never loads because
-  `ApplyClab2MC` applies each base class's clab (`Actor.cpp:760–784`).
-- An empty IDS resource is an empty table, because `IDSImporter::Open` accepts
-  an empty stream. GemRB's `unhardcoded/bg2ee/gemtrig.ids` is empty and
-  shadows the shared copy, so BG2EE applies no gemtrig overrides and
-  `NextTriggerObjectID` stays 0 (`GameScript.cpp:1590–1612`). The boot
-  fallback to the shared table now applies only when the resource is missing.
-- Messages left in place because GemRB prints them for the same data:
-  missing KB* scripts, the `CLABMA0x` and `CHMB1` tables, the `SPCONEFI` PRO,
-  and the `RNDMAG03` random item. `RANDITEM.2da` maps `RNDMAG` to
-  `RNDMAGIC.2da`, which defines only two rows (`Interface.cpp:3158–3219,3427`).
-
-## 2026-11-21 — Ledger refresh and next targets (round 976)
-
-- The ledger round is now 976. TlkOverride is assessed at 55% (.cpp) and 50%
-  (.h): the read side is ported and the mutation API is pending. No must-port
-  partial file is left unassessed.
-- The `core-mirror-gemrb` pending item is closed because `@grb/core` was
-  absorbed and deleted (`core-absorption-audit.md`).
-- Curated entries now point at the archived web-UI and e2e files, the retired
-  BinaryReader's replacement (DataStream and `streams.test.js`) and the engine
-  tests that replaced `apps/game/anim.test.js`. The hygiene checker keeps the
-  `_archive_/` prefix when it extracts paths.
-- New queue items: `save-writing` (P0), `verify-unchecked-live`,
-  `interface-hub-slices` and `gsutils-gamescript-h` (P1). The rationale is in
-  `boot-plan.md` § "Coverage quality" and "Next moves".
-
-## 2026-11-21 — Save writing foundations (round 977)
-
-- The filesystem contract gains an optional sync write seam (`makeDirectorySync`,
-  `writeFileSync`, `unlinkSync`, `removeDirectorySync`). VFS ports `MakeDirectory`,
-  `MakeDirectories`, `DelTree`, `UnlinkFile` and `RemoveDirectory` over it
-  (`VFS.cpp:439–498,637–655`). A host without the seam stays read-only, as the
-  original data folder is.
-- `PosixFile` `OpenNew`/`OpenRW` buffer the file like stdio and `fclose` flushes
-  the whole file through `writeFileSync`. `OpenNew` creates the empty file
-  immediately, as `fopen "wb"` does. One whole-file write per close is the
-  thinnest seam that works for both Node and a future OPFS host.
-- `BMPWriter` is ported (`BMPWriter.cpp:16–51`) for save previews and portraits.
-  Its output matches `BMPImporter` input byte for byte.
-- `SaveGameIterator` gains `CreateSaveGame` for a named slot, `CreateSavePath`,
-  `DeleteSaveGame` and `DoSaveGame` (`SaveGameIterator.cpp:385–446,547–714`). The
-  live-state writers DoSaveGame calls (SwapoutArea, SaveAllStores, WriteWorldMap,
-  CompressSave, WriteGame) are injected, and boot does not wire them yet. The ledger
-  had marked `SaveGameIterator.cpp` as a 100% seam; it is now a 60% port.
-
-## 2026-11-21 — Live GAM writing (round 978)
-
-- `exportGame` is the live-state half of `GAMImporter::PutGame`. It reads the
-  header fields, each actor's GAM record (selection, party order, position, the
-  view position from `Pos` minus half the 640×480 screen, modal state, `PCStats`
-  quick slots and statistics) and the locals, journal, familiars and saved/plane
-  locations (`GAMImporter.cpp:568–1249`). `serializeGam` keeps the byte layout,
-  so there is still one GAM writer. `putGame` writes BG2/ToB only and refuses
-  the other layouts. `Interface.writeGame` creates `<GameName>.gam`
-  (`Interface.cpp:3821–3845`).
-- The GAM name is written only when the actor's long strref is invalid, as
-  BG1/BG2 do (`GAMImporter.cpp:959–968`). GemRB keeps one `LongStrRef`; ours
-  splits the CRE value into `creLongStrRef`, so the writer reads both.
-- Import now sets `game.version` from the GAM signature, following `LoadGame`
-  with the default `SaveAsOriginal = 1` (`GAMImporter.cpp:70–80`). Without it a
-  loaded BG2 game would have saved in GemRB's extended layout.
-- A loaded game writes back byte for byte. An empty first quick-weapon slot is
-  refilled on load by `SetPersistent` (`Actor.cpp:5770–5774`), as in GemRB, so
-  such slots do not round-trip unchanged.
-- Embedded CREs still come from an injected actor manager. Next is
-  `CREImporter::PutActor`, the live actor → CRE writer.
-
-## 2026-11-21 — Live CRE writing and import fixes (round 979)
-
-- `exportCreature` is the live-state half of `CREImporter::PutActor` for BG1 and
-  BG2 (`CREImporter.cpp:1817–2312,2433–2588,2625–2786`), and `serializeCre`
-  keeps the layout. It covers:
-  - HP without the constitution bonus, and APR folded back to the stored byte;
-  - every spell page the book holds, with BG1's priest wisdom bonus;
-  - items in slottype `SAVEORDER`, so the cloak moves, with flags masked as
-    BG1/BG2 store them;
-  - saved effects as V2 records (`PutEffectV2`, `EFFImporter.cpp:197–284`), or
-    48-byte V1 records for BG1;
-  - locals as `FAKE_VARIABLE_OPCODE` effects (`:2541–2588`).
-- Empty sections are written with a zero offset. `exportGame` now embeds
-  actors through `putActor` unless the caller injects another writer.
-- Import gaps found by the round trip, each now matching `GetActorBG`:
-  - `creVersion` comes from TotSCEFF (`:861–868`), and the `ignoredFields`
-    (gender byte, save global/local ids, original script name) are kept;
-  - `IE_LEVEL2`, `IE_LEVEL3`, `IE_MORALEBREAK`, `IE_HATEDRACE` and
-    `IE_MORALERECOVERYTIME` are now read;
-  - the 21st proficiency byte goes to `IE_UNDEADLEVEL` (`ie_stats.h:360`). It
-    was written to `IE_TURNUNDEADLEVEL`, which GemRB derives from class levels;
-  - the hair colour (`IE_COLORS+6`, which shares a stat with `IE_COLORCOUNT`)
-    is no longer reset to 0. The 2026-11-17 entry claimed upstream preserves
-    the count, but `CREImporter.cpp:849–858` writes all seven colours. Every
-    BG2 creature's hair colour changes as a result. This hasn't been checked
-    in the browser.
-- Without a script runtime, the writer uses the CRE's loaded script names. GemRB
-  always holds them in its script slots.
-
-## 2026-11-21 — PutActor checked against the BG2 demo (round 980)
-
-- All 3154 demo CREs go through load + `putActor`. The output keeps identity,
-  stats, items, known/memorized spells and spell pages, and every persistent
-  effect. A second write is byte-identical, so the writer reaches a fixpoint
-  after one save. `cre-real-disc.test.js` pins this under `GRB_TEST_DATA=1`.
-- No writer bug turned up. No file comes back byte-identical, because GemRB
-  writes differently from the original creature files:
-  - sections in its own order, and zero offsets for empty sections;
-  - `NONE` as the dialog of a V1_0 creature without one;
-  - the effective AC as the natural AC;
-  - BG2 (V1_1) pages without the stored priest wisdom bonus;
-  - items in `SAVEORDER`, with only the low three flag bits (`:1997–2006`);
-  - the equipped slot chosen on load by `EquipBestWeapon` (`:1139–1144`);
-  - FirstApply blank;
-  - while-equipped (timing 2) effects not saved, since `Persistent` refuses
-    them (two in the demo).
-
-## 2026-11-21 — Live ARE writing and SwapoutArea (round 981)
-
-- `exportArea` is the live-state half of `AREImporter::PutArea` for BG2 V1.0
-  (`AREImporter.cpp:1686–2614`), and `serializeAre` keeps the layout. It covers:
-  - saved actors with their CREs embedded through `putActor`, and stubs written
-    as GemRB writes them (the CRE's script name, a starred reference for V1_1,
-    a blank dialog and blank non-specifics scripts);
-  - regions, doors and containers in one vertex pool, in `PutVertices` order
-    (containers, doors, regions);
-  - container items after `ConsolidateContainers`;
-  - spawns, entrances, locals, BG2 map notes (with the 11 + i id), animations
-    and the explored bitmap.
-- The port keeps weather, songs, the rest header and ambients only on the
-  loaded record (`services.area` / `areaEntities`), so the writer reads them
-  there. `GetSongs` and the `Ambient` objects are not ported, which means
-  script changes to ambients are not saved yet. Player-set traps and tiled
-  objects are not written yet.
-- `Interface.swapoutArea` writes the area into the in-memory `CachePath`, where
-  the resource search finds it first. AF_NOSAVE areas and failed writes are
-  removed from the cache (`Interface.cpp:3739–3770`).
-- Verified on all 8 BG2 demo areas: load, swap out, drop the live map, reload
-  from the cache, write again. Everything matches except two things GemRB
-  also changes: same-height animations reverse order on every load, because
-  `Map::AddAnimation` inserts before equal heights, and morale recovery runs
-  during load.
-- Bugs found and fixed:
-  - `GameScript.getName()` (`GameScript.h:364`) was missing. Any
-    `Actor.getScript` on a live script slot threw.
-  - `exportCreature` mapped CRE slot rows to inventory slots by identity. It
-    now uses the actor's own `querySlot` and slottype seams, as the import did.
-    The CRE unit test had passed only because both sides used identity.
-  - Reading `IE_MORALERECOVERYTIME` (round 979) turns on morale recovery
-    (`Actor.js:7360–7369`). It used to reset morale to 10.
-- Area switching still parks live maps in `Game.swappedOutMaps`. Moving it onto
-  `swapoutArea` also needs the saved-game source behind `CachePath`. GemRB
-  extracts the SAV into the cache, so swapped-out areas overwrite it.
-
-## 2026-11-21 — Stores, world map and SAV packing; saves work end to end (round 982)
-
-- `GameData.saveStore` now does what GemRB does: it writes `Cache/<name>.sto`
-  through `putStore` (`STOImporter.cpp:219–370`) and evicts the store, so the
-  next `GetStore` rereads that file. The boot memo of the parsed STO is dropped
-  (`forgetStore`). The STO reader keeps the 8 unknown header bytes and both
-  rumour refs. Upstream writes `unknown3`, not `unknown2`, as the 36-byte tail;
-  the port keeps that, so BG2 writes zeros there. All 107 demo stores keep
-  their meaning. The only differences come from load behaviour: empty stock
-  becomes 1, and `CopyCREItem` clears `PurchasedAmount`.
-- `putWorldMap` (`WMPImporter.cpp:184–360`) writes one file, or two when the
-  array is not single. The reader keeps the 124-byte `endGarbage`. The demo's
-  `worldmap.wmp` writes back byte for byte. `Interface.writeWorldMap` targets
-  the slot folder, or `CachePath` for the EEs, which keep the WMP in the SAV.
-- `createArchive`/`addToSaveGame` are synchronous ports of `SAVImporter.cpp:57–112`
-  over the platforms' `deflateSync`. `serializeSav` now uses them, so there is
-  one SAV writer.
-- `Interface.compressSave` (`Interface.cpp:3895–3950`) packs cached
-  `.are/.sto/.wmp`, then `.tot/.toh`. GemRB extracts the running save into the
-  cache and retains its AREs. The port reads the running SAV in place, so its
-  entries not overridden by a cache file stand in for those extracted files,
-  with the retained AREs first (`copyRetainedAREs`). The archive stays in
-  memory, so overwriting its own slot needs no `ares.blb`.
-- On loading a save, saved files leave the cache (`Interface.cpp:2530`), and
-  the SAV source now sits right behind `CachePath` instead of in front of it.
-  A swapped-out area or saved store therefore replaces the saved copy, as the
-  extracted cache does in GemRB.
-- Boot wires `DoSaveGame` with the real writers (`eng.saveGame`). On the demo a
-  game saves, lists in `GetSaveGames`, loads in a fresh engine and saves again
-  with the untouched area carried over from the running save.
-- The save slot's date shows `<HOUR> hours` on the demo. That matches GemRB:
-  BG2 has `AllStringsTagged = 0` and the demo TLK entries lack the token flag.
-  The missing `Interface::GetString` layer (Strref On, ALL_STRINGS_TAGGED)
-  matters for BG1/IWD/PST and is queued.
-
-## 2026-11-21 — Browser named saves and save eligibility (round 983)
-
-- The web host calls the native named-slot writer through a synchronous VFS
-  overlay. The OPFS manifest publishes the complete set of new files in one
-  commit, so a refused or failed save leaves the previous slot available.
-  The installation is read-only. The SHA-256 of its `chitin.key` keeps saves
-  available when switching from a mounted installation to its browser copy.
-- The browser captures the viewport canvas for the save preview, matching
-  `WindowManager::GetScreenshotPreview` (`WindowManager.cpp:734–762`).
-  `Video::SpriteScaleDown` now forwards the RGBA pixel format and scales the
-  origin as in `Video.cpp:217–265`. The Load menu reads the resulting BMP
-  using the existing slot resource accessors.
-- `CanSave` follows `SaveGameIterator.cpp:451–545`, including active
-  area-of-effect projectiles, EE `DisableRest`, and pending dialogue actions.
-  The port reads the action flags from the existing script runtime table.
-  The browser reports success after the OPFS commit.
-- Boot clears the in-memory CachePath unless KeepCache is enabled, matching
-  `Interface.cpp:305–312`. Running the classic and EE saved-campaign tests
-  in one process exposed a stale BIF from the first installation. The startup
-  cache reset restores the EE map dimensions and camera centering.
-
-## 2026-11-21 — Scripted and travel autosaves (round 984)
-
-- `SaveGameIterator` resolves the name and feedback for numbered saves from
-  `SAVEGAME.2DA` and replaces an existing slot by index
-  (`SaveGameIterator.cpp:573–625`). The name lookup used by strref-based
-  `SaveGame` uses the exact displayed name (`SaveGameIterator.cpp:308–318`,
-  `Actions.cpp:6194–6212`).
-- The script action and the whole-party travel path request a save before they
-  continue (`Actions.cpp:6194–6212`, `Map.cpp:258–277`). The browser captures
-  it synchronously and publishes the complete slot asynchronously under the
-  OPFS lock. It rejects a draft if its base manifest has since changed. A
-  headless host can opt in by supplying a callback backed by a writable root.
-- The demo's authored opening writes slot 0 once after Imoen joins. The
-  travel test reads the departure area from the saved GAM. Both classic BG2
-  and BG2:EE reload a scripted autosave through the browser filesystem.
-
-## 2026-11-21 — Authored Save window (round 985)
-
-- The browser opens the mounted GUISAVE slot list and binds its empty row,
-  name confirmation, overwrite and delete confirmation to the native
-  iterator. The root uses the authored scrollbar, date and portrait rules
-  (`GUISAVE.py:31–151,175–305`).
-- The CHU edit control had skipped the sequence word in its layout, putting
-  the length read two bytes early. Both BG2 editions specify 100 code units
-  at `0x64`. The importer applies the normal MOS and ignores the default
-  string (`CHUImporter.cpp:205–255`). The browser supplies the single-line
-  input and composition, and the engine dispatches Change and Done
-  (`TextEdit.cpp:52–66,90–124`).
-- The browser pauses the visible campaign while a slot window is open and
-  fits the CHU to the available viewport. It refreshes the OPFS manifest
-  on open and applies a confirmed overwrite or deletion against the viewed
-  revision. Tests drive both mounted GUISAVE packs through creation, rename
-  and deletion in the browser storage adapter.
-
-## 2026-11-21 — Quicksave shortcut and history (round 986)
-
-- Boot uses the mounted game's `keymap.ini` before the bundled resource,
-  following `KeyMap.cpp:11–27`, and dispatches the GUISAVE shortcut through
-  GameControl. The demo's Q binding can be remapped. The browser releases
-  the prior boot's keyboard handlers when switching installations.
-- `QuickSavePressed` uses the numbered writer with SoA slot 1 and ToB slot 4
-  (`GUISAVE.py:153–161`, `GameCheck.py:64–65`). The start screen's
-  `oldgame` variable takes precedence when available. Otherwise the host
-  derives the campaign from the active map reference and GAM state.
-- `PruneQuickSave` retains the first-zero-bit rule and moves surviving ages
-  from oldest to newest (`SaveGameIterator.cpp:181–209,342–382`). The port
-  fixes the upstream out-of-bounds countdown and checks eligibility
-  before aging. It can restore moved directories after a failed write and
-  keeps other numbered slots whose IDs overlap a quicksave age.
-- The browser enables history with `multipleQuickSaves=1`. It moves the
-  slot paths inside the atomic OPFS draft and preserves existing payload
-  IDs. Native slots inherited from the mounted installation are copied into
-  the overlay on first move.
-
-## 2026-11-21 — Save-local string writing (round 987)
-
-- The live talk table updates biography and allocated custom references and
-  snapshots them into SAV after the areas (`TlkOverride.cpp:111–248`,
-  `Interface.cpp:1344–1352,3895–3950`). The port creates the table on first edit.
-- GemRB edits its classic CachePath files and reuses segments through a free
-  list. The port rebuilds the changed table for each save because the running
-  archive is immutable. The classic snapshot retains row metadata and writes
-  a terminating segment for a full final chunk. New EE tables use native TOH V2
-  and loaded tables keep their format.
-- The browser storage test saves and reloads a custom biography on both game
-  editions and verifies a later revision leaves the original slot intact.
-  The Records biography editor still needs its authored control bindings.
-
-## 2026-11-21 — Authored Records biography editor (round 988)
-
-- Records opens Customize and Biography in `GUIREC` windows 17 and 23
-  (`GUIREC.py:59–61`, `GUIRECCommon.py:54–113,308–399`). New PCs get the
-  exportable flag during creation, as the upstream name setter does
-  (`bg2/CharGenEnd.py:95–97`, `GUIScript.cpp:5497–5509`).
-- The engine replaces the CHU edit control with an editable TextArea. The
-  browser projects its text, selection and focus through a native textarea
-  (`TextArea.cpp:360–389`, `TextContainer.cpp:843–925`). Portrait, voice,
-  color and script controls await their own ports.
-- Clear starts the party-slot biography and Revert restores the default
-  reference. Done commits the draft and uses the actual reference returned by
-  CreateString if an imported reference requires allocation. Both mounted
-  CHU packs now drive the authoring step in the save round-trip test.
-
-## 2026-11-21 — Area eviction and retained save records (round 989)
-
-- `Game::DelMap` and `DoSaveGame` share `Interface::SwapoutArea`. The engine
-  frees evicted maps, invalidates parsed ARE data and re-imports the cached
-  bytes on return (`Game.cpp:747–823,847–902`, `Interface.cpp:3739–3770`).
-- `SAVImporter.cpp:42–49` registers the compressed ARE positions. The port's
-  `SaveGameAREExtractor` reads them from immutable memory and moves each
-  visited area to CachePath. Only the retained entries remain eligible for
-  compressed copy (`SaveGameAREExtractor.cpp:19–60,88–127`). The host can
-  preview saved ARE bytes before entry, and in-memory input obviates the
-  overwrite-time `ares.blb` copy (`Interface.cpp:3904–3937`).
-- Extraction checks the declared uncompressed length before publishing cache
-  bytes. Tests cover travel over the authored exits, BG2:EE re-entry, and
-  `AF_NOSAVE` removing the cached area without reviving the archived state.
-
-## 2026-11-21 — Timed inventory save/load (round 990)
-
-- The live Game object exists while boot stages the GAM actors. Suppress its
-  clock only for those item reads so `Game::ResolveItemExpiry` resolves relative
-  days after installing the saved clock and rosters (`Interface.cpp:3232–3237`,
-  `GAMImporter.cpp:198–200`, `Game.cpp:292–300`). Area imports retain the live clock.
-- Use the native unsigned word for expiry arithmetic and let hour transitions
-  call `BreakItemSlot`, preserving replacement items and magic-slot removal
-  (`Inventory.h:145–180`, `Inventory.cpp:1706–1732,2223–2236`).
-- Classic and EE save round trips now exercise relative and absolute expiry,
-  both GAM rosters, late-loaded ARE actors and containers, and removal on the
-  deadline hour.
-
-## 2026-11-21 — ARE projectile traps in saves (round 991)
-
-- Live areas now write and restore dormant projectile traps
-  (`AREImporter.cpp:1350–1403,2413–2483,2575–2586`). The writer walks
-  `Map::GetNextTrap` and reverses it as GemRB does, because equal-height
-  projectiles insert first. The record keeps the one-based missile ID,
-  `TRAPBOOM`-only frequency, `EA_EVILCUTOFF` and the zero-based party owner.
-- The decoder rejects a trap table outside the file and drops only a trap
-  whose EFFv2 payload is out of range or misaligned. Missing projectiles are
-  skipped, as upstream's null `GetProjectileByIndex` result is.
-- The round-990 commit landed the code without its gate: the synthetic ARE
-  round-trip expected no `traps` key and two importer files were unformatted.
-  This round fixes both and adds a headless write/restore test.
-
-## 2026-11-21 — Save refusals reach the message window (round 992)
-
-- The boot `DisplayMessage` had no `hasFeedback` service, so
-  `DisplayMsgCentered` returned early and every `CanSave` refusal
-  (`SaveGameIterator.cpp:453–545`: cutscene, dialog, combat, monsters nearby…)
-  was silent. The browser reported only "The game could not be saved". On
-  BG2 (no `ONSCREEN_TEXT`) the reason now goes to the message window through
-  `DisplayConstantString` (`DisplayMessage.cpp:391–400`).
-- Deviation kept at the seam: all feedback types pass, matching the actor and
-  script feedback seams, until `FeedbackLevel` is loaded from
-  "Effect Text Level" (`Actor.cpp:1574–1575`, `Interface.cpp:3034–3043`).
-- Browser check on BG2:EE: new-slot saves, an overwrite, saves after loading a
-  slot, and three quicksaves in a row succeed on AR0601. Saving in AR0602 during
-  the opening cutscene is refused, as in GemRB, and now says why.
-
-## 2026-11-21 — Save, load and combat-counter logging (round 993)
-
-- Port additions for debugging browser saves, each marked in code.
-  - `CanSave` logs each refusal code with a reason, `CombatCounter`
-    and the last party attack.
-  - `CreateSaveGame`/`DeleteSaveGame` log the target slot and each failure.
-  - `DoSaveGame` names the step that failed.
-  - `CreateSavePath` restores GemRB's own "Unable to create save game
-    directory" errors (`SaveGameIterator.cpp:557,567,677`).
-- `Game` logs combat start and end. `Actor::PerformAttack` records who set
-  `PartyAttack` (`Game.lastPartyAttack`, names only), so a refusal for combat
-  that seems finished shows what is still holding `CombatCounter` at 150
-  (`Game.cpp:1616–1623`, `Actor.cpp:7353–7420`).
-- `SaveFilesystem` takes an optional `log` hook. It reports what each captured
-  save changed (files, hidden paths, slots before and after), writes refused
-  outside a draft, publication and revision conflicts. The host routes it to
-  the `SaveStorage` log, plus save results, ignored requests, autosaves and
-  loads. "N ms (compressing SAV file)" is GemRB's own warning
-  (`Interface.cpp:3946`) and does not indicate a failure.
-
-## 2026-11-21 — Kills no longer break saving; no silent failures (round 994)
-
-- `Actor.h:471–476` declares `KillVar`, `IncKillVar`, `SetDeathVar` and
-  `IncKillCount`. BG2 CREs leave them empty (`CREImporter.cpp:1382–1383`). The
-  port never declared them. After any kill, `CheckOnDeath` stored a global keyed
-  `undefined`, and `serializeGam` then threw on `toUpperCase`. From the first
-  kill on, every save failed. The host caught the exception, set the status and
-  logged nothing. The fields now default to `""`/`0`. GemRB still sets the
-  empty-named `KillVar` global, and the port keeps that.
-- Owner hard rule (AGENTS.md rule 12): every failure must reach the dev
-  console. The round-993 save logging caught this bug on its first run.
-
-## 2026-11-21 — Host UI viewport targets: 1440×900 design, 1280×720 minimum, 1920×1080 maximum
-
-- Owner targets for the `apps/game` interim DOM harness: 1440×900 is the design size,
-  1280×720 the minimum playable viewport, and 1920×1080 the maximum. Larger screens keep
-  the HUD at fixed pixel sizes and give the world canvas the extra room as breathing space.
-  Nothing scales up.
-- Measured at 1280×720 in the dev preview: no page scroll, no element outside the
-  viewport, and the toolbar's worst case (726px) leaves `#status` 435px. A party of 6
-  portraits fits above the dock. The CHU Save/Load windows (`gui-window.js` `fit()`) scale
-  to 0.88. `fit()` caps the scale at 1, so the authored 1024×768 CHU never scales up.
-- CSS-only fixes. `#gameui .win` reserves `dock + 32px` instead of `dock + 48px`, since
-  initial window tops are ≤24px, so Inventory and Record scroll less at 720 tall. The
-  debug drawer now docks left of the party column (`--party-w: 84px`) instead of covering
-  the portraits.
-- Known overlap, left as is: the game log (`#combatlog`, z 9 in `#stage`) draws above the
-  DOM windows, because `#gameui` (z 5) is a single stacking context. This is window
-  stacking, not viewport fit. The real fix is the ported CHU UI.
-
-## 2026-11-21 — Authored inventory during play
-
-- The web HUD and **I**/**R** now open Inventory and Records. Their top windows
-  follow single-PC portrait selection and restore the previous pause state
-  on close (`GUIScripts/GUICommonWindows.py:120–243,315–326`). The host fits
-  the authored art between the HUD rails and adds a visible Close button.
-  The legacy **C** shortcut still exposes the interim character panel and its
-  level-up action.
-- The inventory uses one cursor item per engine. Pointer capture routes item
-  drags across controls and onto the host's party portraits. Its item details,
-  quantity, and ability dialogs are authored CHU windows. Bag contents
-  open through the interim store window and use the engine's STO rules.
-  Bag transfers keep timed, cursed and non-resellable items in the pack.
-  Partial withdrawal keeps the remaining charges in the STO
-  (`Interface.cpp:3135–3156`, `Window.cpp:361–419`,
-  `GUIScript.cpp:7206–7289,7496–7594,9206–9632`).
-- BG2:EE's built-in `itemtype.2da` contains `TAKESOUND`, `DROPSOUND`,
-  and `SLOT`. GemRB's `InitItemTypes` expects one column per equipment
-  mask bit (`Interface.cpp:2676–2701`). When the EE sound schema is
-  present, boot reads the vendored BG2 slot matrix for shared IDs.
-  EE-only IDs remain eligible for backpacks and a modded slot matrix
-  follows the normal resource precedence.
-- Dropped ground icons now blit with a real `Color` and restore the palette
-  entry after each draw (`Container.cpp:45–62`). Inventory weight reaches the
-  actor's encumbrance stat through the JS `setBase` method
-  (`Inventory.cpp:137–171`).
-
-## 2026-11-21 — Authored Gameplay and Autopause options
-
-- The HUD and **O** open `GUIOPT` window 2. Its Gameplay and Autopause
-  subwindows use the authored controls, help text, and modal order
-  (`GUIOPT.py:32–105,286–338,379–412`; `GUIOPTControls.py:31–164`).
-  The browser saves the supported dictionary settings when Gameplay closes.
-  Done, Cancel, and Escape keep live changes. Video, Audio, Feedback, Quit,
-  and gameplay controls without a live consumer stay disabled.
-- Mouse scrolling starts with the refresh-adjusted step from
-  `Interface.cpp:996–1013`. Moving the slider switches the live step to
-  twice the configured value (`Interface.cpp:3541–3549`). The public
-  scroll-speed accessor now shares the same getter as GameControl.
-- Damage notices the hit and checks the wounded threshold against the
-  pre-hit base HP (`Actor.cpp:4460,4571–4578`). Newly detected traps use
-  the same autopause service (`Highlightable.cpp:258–269`).
-
-## 2026-11-21 — Records font selection
-
-- CHU labels honor the TrueType preference in `fonts.2da` through browser font
-  rendering (`Interface.cpp:1246–1284`). The classic fallback uses the reversed
-  grayscale BAM indices as glyph coverage, preserving its authored shapes.
-
-## 2026-11-21 — Authored shopping and inventory containers
-
-`GUISTORE` windows 2 and 3 are the BG2/BG2:EE shopping panel and its
-adjoining footer. They share the actor's live backpack and the engine's
-cached STO. The same shopping script handles zero-gold bag transfers and
-paid merchant transactions. Window 10 reports a refused transaction, 12
-shows item details, and 16 edits stock quantity. The browser composites
-the footer under the shopping panel, restores Inventory after an
-inventory-opened bag closes, and keeps the existing interim panel
-available for services without authored bindings. Trade prices use the
-stock entry's actual charge or stack count. Failed merchant purchases
-restore any partial stack merges before returning a refusal.
-(`GUIScripts/GUISTORE.py:111–264,282–472,1033–1140,1182–1385,1521–1582,1643–1734,1996–2008`,
-`core/GUI/Control.cpp:271–282`, `core/GUI/Label.cpp:25–32`,
-`core/Inventory.cpp:676–709`, `core/Interface.cpp:3510–3539`.)
+## Round 1125 — spellbook descriptions, owning-Window callbacks, modal presses (2026-11-25)
+
+- Live GUIMG/GUIPR verification found three contract breaks in the authored
+  spellbook path. SPL V1 `SpellDesc` / `SpellDescIdentified` strrefs at bytes
+  80 / 84 were neither decoded nor mapped (`plugins/SPLImporter/SPLImporter.cpp:119–120`;
+  NearInfinity `src/org/infinity/resource/spl/SplResource.java:379–380`), so the
+  information modal had a valid spell but no description. `SPLImporter.js` now
+  carries both fields onto `Spell`; synthetic decode/import, real-disc and
+  stock-EE tests resolve the strrefs and assert the visible modal text.
+- Mage and priest memorize completion callbacks used `btn.superView`, but the
+  Python `btn.Window` attribute is assigned from `View::GetWindow()`
+  (`GUIScripts/GUIMG.py:318`, `GUIScripts/GUIPR.py:227`,
+  `plugins/GUIScript/GUIScript.cpp:13502–13515`, `core/GUI/View.cpp:467–473`).
+  Both callbacks now use `btn.getWindow()`; their tests deliberately nest the
+  button under a non-Window immediate parent so the old shortcut fails.
+- The host's capture-phase `pointerdown` modal guard cancelled every press on
+  the engine canvas, suppressing compatibility mouse events before
+  `WindowManager` could route them. Deleted the stand-in: upstream
+  `NextEventWindow` already makes the modal the sole target, including presses
+  outside its frame (`core/GUI/WindowManager.cpp:362–397,456–473`). Added a
+  headless press/release pin proving a modal Button receives its Click and
+  closes while the world receives nothing; extended lessons-learned class 9
+  and the window-input spec with the generic prevention rule.
+- Live Chromium / stock BG2:EE AR0602: mage and priest books open and pause,
+  repage, memorize, show fully laid-out Magic Missile / Bless descriptions,
+  close with Back, cancel and confirm unmemorization, then restore the HUD and
+  unpause. No browser page errors. Specs updated in
+  `specs/spellbook-learning.md` and `specs/bitmap-resources.md`.
+- Gate hygiene: the three split manifests are generated by
+  `scripts/manifest-io.mjs` with its canonical tabbed JSON layout. `biome.json`
+  now disables only the formatter for those generated files (lint stays on),
+  preventing `check:fix` from rewriting roughly 1,500 unrelated array-layout
+  lines after every `port:report`.
+- Report usability: `scripts/port-status.mjs` now leads with at-a-glance
+  metrics, places verification beside completeness, renders pending work as
+  scannable item summaries with collapsible detail/cites, limits the remaining
+  LOC table to the top 20 files, and resolves source links. `verify-status.mjs`
+  fills a placeholder in that layout and collapses the per-file marker table.
+  The authored-GUI queue item carries a concise `summary`; its full history
+  remains in the manifest, spec and decision log.
+
+## Round 1126 — authored Gameplay Options controls (2026-11-25)
+
+- Stock BG2:EE authors Tooltips, Gore, Infravision and Weather in `GUIOPT:8`,
+  but the JS page left those controls disabled; its BG2/EE Assign Keys button
+  also had no action. `GUIScripts/GUIOPT.py:292–338` and
+  `GUIScripts/GUIOPTControls.py:31–107` are the authority for the control ids,
+  buddy labels, strrefs, dictionary variables, factors and help callbacks.
+- `GUIScripts/GUIOPT.js` now binds all four authored sliders and five
+  checkboxes through the shared helpers. Slider values use the upstream
+  `SetVarAssoc` multiplier and update on movement; checkbox presses XOR their
+  dictionary bit and refresh SELECTED/UNPRESSED. Buddy labels inherit the
+  control tooltip and show the authored help text. Nightmare Mode still locks
+  Difficulty, and Done still saves the configuration.
+- Added the missing defaults (`Tooltips=50`, `Gore=0`, `Infravision=1`,
+  `Weather=1`, plus the other newly interactive gameplay values) to
+  `gameplayOptionDefaults`, which is also the host persistence contract.
+  Existing engine consumers already read these dictionary values dynamically.
+- Button 51 now carries strref 816 and an enabled Click action. Its upstream
+  target only prints a TODO (`GUIOPT.py:528–531`), so the port logs that warning
+  and returns rather than fabricating a hotkey editor.
+- `gui-options.test.js` pins the synthetic authored layout and both real-data
+  paths. Live stock BG2:EE AR0601 verification dragged Tooltips from step 5 to
+  6 (`Tooltips=60`), toggled Gore/Infravision/Weather with matching visible
+  states, checked buddy tooltips/help, clicked Assign Keys, and saw no page
+  errors. The behavior is documented in `specs/gui-controls-draw.md`.
+
+## Round 1127 — authored Character Sounds controls (2026-11-25)
+
+- Audio Options control 13 was visible but disabled even though
+  `GUIScripts/GUIOPT.py:218` assigns it `OpenCharacterSoundsWindow`. The JS port
+  now opens authored `GUIOPT:12` with help control 16, Done 24 and Cancel 25.
+- Ported the three authored checkboxes (Subtitles, Attack Sounds, Footsteps)
+  and both frequency radio groups (Command 8/9/10, Selection 58/59/60), including
+  their buddy labels, strrefs, values 3/2/1, help actions and selected-state
+  refresh (`GUIOPT.py:242–282`; `GUIOPTControls.py:51–99,143–164`). The radio
+  buddy calls have no focused text, so their BG2 Click clears help exactly as
+  `SetText(None)` does upstream (`GUIScript.cpp:1342–1347`).
+- Added the five upstream defaults to `gameplayOptionDefaults`, preserving the
+  host persistence contract. `setGameplayOption` now refreshes Actor config on
+  every non-startup write, matching `GemRB_SetVar`
+  (`GUIScript.cpp:3971–3974`); Attack Sounds and Footsteps therefore reach
+  `CFGCache` immediately (`Actor.cpp:1577–1585`).
+- Audio Done/Cancel now save after closing, while Character Sounds Done/Cancel
+  only close the child (`GUIOPT.py:204–206,250–251`). Synthetic, classic BG2 and
+  stock BG2:EE tests pin the full chain. Live AR0601 mouse verification opened
+  the child, toggled all checkboxes and both radio groups, checked help/state,
+  and closed both windows with no page errors. The law is recorded in
+  `specs/gui-controls-draw.md`.
+
+## Round 1128 — fog, SetMap self-reference and slot-static law (2026-11-26)
+
+- Dug fog law: `FogRenderer.cpp:39` sets `videoCanRenderGeometry` from
+  `VideoDriver->CanDrawRawGeometry()`; the header default is false
+  (`FogRenderer.h:64`). The engine no longer defaults geometry on when no driver
+  is injected — a headless host must inject a `videoDriver` to get polygon fog.
+  `DrawFogCellByDirection` (`FogRenderer.cpp:280–289`) returns `true` after
+  `DrawFogCellVertices`, independent of the vertex call's result.
+- Dug `Scriptable::SetMap` (`Scriptable.cpp:108–115`): a real map points to
+  itself, so passing anything else aborts via `error()`. The Map ctor assigns
+  `area = this` directly (`Map.cpp:197`), bypassing the guard. Engine matches:
+  `AreaMap` ctor self-assigns; `setMap` throws through `Logging.error()`. Stub
+  areas in tests now carry the self-reference (GemRB would abort otherwise).
+- Dug inventory slot statics (`Inventory.cpp:27–37, 70–79`): `Init()` resets
+  magic/fist/melee/ranged/quick/left/armor but NOT `SLOT_HEAD`/`SLOT_INV`, and
+  the setters are first-set-wins. The layout assertions moved to
+  `inventory-slot-layout.test.js` so they run in a fresh process, exactly like a
+  single GemRB boot. `Inventory::SetInventorySlot` fires only when the row type
+  carries `SLOT_ITEM` AND `SLOT_INVENTORY`; `strtounsigned("-1")` wraps to
+  `0xFFFFFFFF` (strtoul), so the PACK row (`TYPE -1`) sets it (`Interface.cpp:2764`).
+- GemRB `Door::GetCursor` in Pick mode returns `IE_CURSOR_LOCK` for a locked
+  door (`core/Scriptable/Door.cpp`), not the container cursor `LOCK2`; test re-pinned.
+- `FX_DURATION_ABSOLUTE` (0x1000) is a timing-mode sentinel handled by equality
+  checks (`EffectQueue.cpp:400, 1174–1184`), never through `fx_prepared`; a raw
+  `DelayType(ABSOLUTE | ...)` is `Invalid` (`EffectQueue.cpp:280`). Test re-pinned.
+- Boot wires the IWD opcode plugin into the shared opcode table
+  (`registry.registerOpcodes(buildIwdOpcodes(fxctx))`) the way GemRB loads
+  IWDOpcodes alongside FXOpcodes; opcode numbers still bind only via
+  `effects.ids` in `Globals::Init` (`EffectQueue.cpp:65–123`).
+- `createGameDataServices` now passes `scheduler` + `compression` so BAM PVRZ
+  decoding has its resource source (`GameData.cpp:321–328`), fixing the browser
+  boot warning "Decoding PVRZ blocks needs a resource source".
+- GemRB `TileProps` searchmap is a packed buffer (`TileProps.cpp`): the engine's
+  `get searchMap()` unpacks a copy per read, so live terrain rewrites in tests go
+  through the setter. Fixed pathfinder-scheduler, pathfinder-worker and
+  secondary-movement pins that mutated a temporary copy in place.
+- Fog cell edge fills (`DrawVisibleCell`/`DrawExploredCell`,
+  `FogRenderer.cpp:118–184`) emit per-cell fills next to unexplored/unvisible
+  neighbours; `boot-fog.test.js` re-pinned to the full fill sequence.
+- Unit suite green: 3434 tests / 3204 pass / 0 fail / 230 skipped; biome error-level
+  diagnostics 0.
+
+## Round 1129 — Map.h inline accessors and Actor.h dead declarations (2026-11-26)
+
+- Dug `Map.h` inline law: `GetAllActors` returns the live actor vector with no
+  filtering (`Map.h:363`); `GetAmbients` the live ambient list (`:392`);
+  `GetAnimationCount` is `animations.size()` (`:417`); the iterator pair
+  `GetFirstAnimation`/`GetNextAnimation(aniIterator&)` walks the height-sorted
+  list and returns `NULL` past the end (`:425–436`); `SetWallGroups` moves the
+  polygon groups into the map (`:438–441`); `ResetStencilViewport` assigns an
+  empty `Region` (`:443–446`). All six are now ported in `core/Map.js` and
+  pinned by `packages/engine/test/map-inline-accessors.test.js` (JS mirrors the
+  C++ iterator with an index cursor object). `Map.h` percent 65 → 68.
+- Dug `Actor.h`: `SetupColors` (`:562`), `Response` (`:749`) and
+  `GetSpellSlotInfo` (`:781`) are **dead declarations** — `Actor.cpp` defines
+  none of them; palette setup lives on `CharAnimations::SetupColors`
+  (`CharAnimations.cpp:290, 465–467`). The engine deliberately has no
+  `Actor.setupColors`/`response`/`getSpellSlotInfo` methods; recorded in the
+  `Actor.h` ledger note so the census never re-flags them.
+- Decision-log archive: rounds 1101–1124 relocated verbatim to
+  `docs/engine/archive/decisions-rounds-1101-1124.md` (past the ~700-line cap,
+  owner directive round 864); links added in the log header and archive README.
+- Unit suite green: 3438 tests / 3208 pass / 0 fail; biome error-level
+  diagnostics 0.
+
+## Round 1130 — MoveNearerTo MNT result law and the EscapeArea gate (2026-11-26)
+
+- Dug `MoveNearerTo` (point overload, `GSUtils.cpp:1648–1682`): the return value
+  is an `MNT` result — the passed flags when the actor cannot move and
+  `MNT::NoRelease` was requested (target unreachable), `MNT::None` otherwise; a
+  non-actor sender logs ERROR `MoveNearerTo only works with actors`
+  (`:1652–1656`), releases its action, and returns `MNT::None`. The engine
+  returned nothing, so `EscapeAreaCore` had approximated the gate with
+  `inMove()` instead of the returned value.
+- Dug `EscapeAreaCore` (`GSUtils.cpp:1007–1042`): within 100 ticks a far escape
+  point walks nearer first; the escape is **blocked** (action kept,
+  `CurrentActionInterruptible = false` — Nalia Coronet #253) only when
+  `MoveNearerTo` returned 0 **and** the sender is not near a travel edge; when
+  the point is unreachable the flags result lets the escape proceed. It logs
+  MESSAGE `Executing {} in EscapeAreaCore` (:1032) and WARNING
+  `But wait a bit... ({})` (:1037) before `SetWait`. Engine now mirrors all of
+  it, including the `At least it said so...` WARNING on the blocked non-moving
+  path (:1016–1018); pinned by four new cases in `escape-area.test.js`.
+- Unit suite green: 3442 tests / 3212 pass / 0 fail; biome error-level
+  diagnostics 0. GSUtils.cpp ledger note updated.
+
+## Round 1131 — PlaySequenceCore blocking-duration tail (2026-11-26)
+
+- Dug `PlaySequenceCore` (`GSUtils.cpp:294–349`): after resolving the target
+  (or an area animation by object name, resetting `sequence`/`frame`, clearing
+  and re-initializing it, `:298–311`) and the iwd2 `AWAKE ↔ EMERGE` swap
+  (`:332–335`), it sets the stance, then: `ONE_BYTE_ANIMID` (pst) returns early
+  (`:338`) — the family is "blocking" in the action table but upstream does not
+  block there; otherwise the actor waits one full cycle of the new stance
+  animation: `GetAnims()->GetAnimation(value, face)->at(0)`,
+  `frameCount * Time.defaultTicksPerSec / fps` (integer division), `SetWait`
+  (`:342–349`). The engine had stopped at `setStance`; the tail is now ported
+  (with a marked rule-12 warning instead of upstream's unguarded `at(0)`) and
+  pinned by `packages/engine/test/play-sequence.test.js` (4 cases).
+- Unit suite green: 3446 tests / 3216 pass / 0 fail; biome error-level
+  diagnostics 0. GSUtils.cpp ledger note + test list updated.
+
+## Round 1132 — CreateCreatureCore failure law (2026-11-26)
+
+- Dug `CreateCreatureCore` (`GSUtils.cpp:849–931`) failure paths: the missing
+  creature logs **ERROR** `Failed to create creature! (missing creature file {}?)`
+  naming the script's **string0Parameter** (`:863–865`), not the resref — the
+  engine had a WARNING naming the resref. Upstream derefs
+  `Sender->GetCurrentArea()` unconditionally when adding the actor (`:903`);
+  the engine's guard now logs ERROR `CreateCreature: sender has no area; …` as a
+  marked rule-12 port addition instead of spawning silently into nothing.
+- Branch recheck of `MoveToObjectCore` (:1425–1483) and `TransformItemCore`
+  (:351–367) against the engine found them faithful (area guard, offset/use-point
+  dest, untilsee `LastSeen` + `ClearPath(true)`, personal-distance release with
+  `IF_NOINT`, walkTo, retry decrement; slot scan + `SetSlotItemRes` charges) —
+  no changes.
+- Two synthetic law tests added to `creature-core.test.js` (no game data needed).
+- Unit suite green: 3448 tests / 3218 pass / 0 fail; biome error-level
+  diagnostics 0. GSUtils.cpp ledger note updated.
+
+## Round 1133 — SpellCore/SpellPointCore logs, FreeSpell arms, broken-step ERROR (2026-11-26)
+
+- Dug `SpellCore` (`GSUtils.cpp:2236–2404`): a mid-cast action whose `SpellResRef`
+  diverges logs WARNING `SpellCore: Action (id) lost spell somewhere!` (:2263);
+  the end of the cast logs ERROR `SpellCore: Action (id) lost target somewhere!`
+  when neither `LastSpellTarget` nor a valid `LastTargetPos` survived (:2398).
+  `FreeSpell` is called on every early-out arm of the actor block: target
+  unreachable (:2313), too-far approach (:2320), LOS failure (:2326), still
+  moving (:2335) and after `SetModal(None)` (:2345). The engine had dropped all
+  of these (marked deviations), violating rule 12; they are now ported with the
+  upstream text. Only the red colour argument (host concern) and the
+  missing-spell-resource tolerance remain as deviations.
+- Dug `SpellPointCore` (:2407–2517): same lost-spell WARNING (:2413) and
+  lost-target ERROR (:2512), and the LOS branch frees the spell in **both**
+  arms — before `MoveNearerTo` when `SF_NO_LOS` is absent, and also when it is
+  present (:2446–2453). The engine's combined-condition dropped the free; now
+  mirrored exactly.
+- Dug `InspectEdges` default case (:781): ERROR `Someone broke FindOffScreenPoint,
+file a bug!` — ported as an optional-runtime log; `FindOffScreenPoint` itself
+  rechecked branch-by-branch (640×480 centered viewport, inclusive RAND, edge
+  walk, PASSABLE + `IsWalkableTo`, phase fallback to center / zero point) and
+  found the engine faithful.
+- New pins: `spell-core-branches.test.js` (3 cases) and a broken-step case in
+  `offscreen-point.test.js`.
+- Unit suite green: 3452 tests / 3222 pass / 0 fail; biome error-level
+  diagnostics 0. GSUtils.cpp ledger note + test list updated.
+
+## Round 1134 — Game::dump ported; Game.cpp census complete (2026-11-26)
+
+- Ported `Game::dump` (`Game.cpp:2385–2408`): buffer starts
+  `Currently loaded areas:\n`, one line per loaded map's script name, then
+  `Current area: {}   Worldmap area: {}\n\n` (lowercase "Worldmap" label — the
+  value is the `WorldMapArea` field), the global-script line only when
+  `Scripts[0]` exists, `Game time: {ticks} ({days} days, {hours} hours)` with
+  integer division `GameTime / Time.hour_size` (:2394), `CombatCounter`,
+  `Party size:` plus per-PC `Name: {short} Order {InParty} x|-`, and
+  `\nNPC count:` with `Name: {short}\tSelected: x |-`. Pinned by
+  `packages/engine/test/game-dump.test.js`.
+- Full method census over `Game.cpp` (78 upstream methods) vs `Game.js`: every
+  method now has a counterpart except the host seams (rule 5); `dump` was the
+  last missing one.
+- Unit suite green: 3454 tests / 3224 pass / 0 fail; biome error-level
+  diagnostics 0. Game.cpp ledger note + test list updated.
+
+## Round 1135 — AbilityTables loader: upstream ERROR lines + Exists-probed wisxpbon (2026-11-26)
+
+- Dug `AbilityTables` (`Interface.cpp:75–138`) and `ReadAbilityTable` (:140–163):
+  every failed table read logs `ERROR "unable to read '<name>' ability table!"`
+  (owner `Interface`); `strmodex` only errors when `MaximumAbility <= 25`
+  (:94–97 — 3rd ed has no strmodex but caps at 40); `lorebon`/`dexmod` are read
+  (and thus only error) outside `RULES_3ED` (:109–118); `chrmodst` is a single
+  ROW read with `(columns=tableSize, rows=1)` (:127–130); `wisxpbon` is
+  **Exists-probed** before the read (:132–136). The engine loader had swallowed
+  all failures into zero fallbacks silently — a rule-12 violation; now each
+  failure logs the upstream line while keeping the zero fallback (JS safety:
+  upstream keeps its zero-filled vector and continues).
+- The offset hack (`:145–152`) fills slot 0 of every column from row 0 when the
+  first row name is not "0", then re-fills from row 0 at slot `fix` onward
+  (upstream restarts the i-loop at 0 — duplicated row 0, pinned).
+- 2DA law reconfirmed (`2DAImporter.cpp:13–45`): line 2 is the default-value
+  line (typically blank), the header follows, blank/comment rows skipped.
+- Re-pinned harness: `gamedata.test.js` bonusGD now stubs `exists` (upstream
+  probes it); stale expectation adjusted to upstream law, not engine convenience.
+- New pins: `packages/engine/test/ability-tables.test.js` (5 cases).
+- Unit suite green: 3459 tests / 3229 pass / 0 fail; biome error-level 0.
+  Interface.cpp ledger note + test list updated.
+
+## Round 1136 — InitializeVarsWithINI + cheat-key accessors; boot dictionary seeded (2026-11-26)
+
+- Ported `Interface::InitializeVarsWithINI` (`Interface.cpp:2308–2377`):
+  the variable dictionary is seeded from GemRB's `defaults.ini`, with existing
+  entries keeping priority ("GemRB.cfg has priority", :2338). A user INI whose
+  file cannot be opened logs WARNING `Unable to read defaults from '{}'. Using
+GemRB default values.` (:2321) and is NOT used as overrides; a missing
+  `defaults.ini` resource logs WARNING `Unable to load GemRB default values.`
+  (:2346) and falls back to the (possibly unopened) user-INI holder, which
+  iterates empty — upstream's `MakePluginHolder` semantics reproduced by parsing
+  each holder exactly once.
+- Special cases, in upstream order: `Sound=0` → `config.AudioDriverName = "null"`
+  (:2352); `Cheats=1` → `EnableCheatKeys(1)`; `GUIEnhancements` sentinel
+  `vars.Get(key, 0xffff) == 0xffff` → populate from the deprecated config value
+  (:2361); `Darkvision=0` → `vars.Set("Infravision", 0)` — this OVERWRITES the
+  seeded value (:2365–2367, pinned); resolution fallback when `Width/Height` are
+  0: `Config.ConfigHeight`, else `Program Options.Resolution` with
+  `Height = trunc(0.75 * Width)` (C++ int assignment, :2369–2374), then
+  MESSAGE `Using resolution {}x{}` (:2375).
+- `EnableCheatKeys`/`CheatEnabled` inline accessors (`Interface.h:705–713`)
+  ported as engine functions over `config.CheatFlag`.
+- Boot wiring: `boot.js` now calls `initializeVarsWithINI` with the vendored
+  `unhardcoded/shared defaults.ini` right after creating the GUI dictionary;
+  host-set entries (Keyboard Scroll Speed) keep priority, matching cfg law.
+  Port addition: a host config lacking Width/Height inherits the
+  InterfaceConfig.h:78–79 defaults (640x480) so the fallback never yields NaN.
+- New pins: `packages/engine/test/interface-vars.test.js` (6 cases).
+- Unit suite green: 3465 tests / 3235 pass / 0 fail; biome error-level 0.
+  Interface.cpp ledger percent 39 → 42, test list updated.
+
+## Round 1137 — Interface symbol-table registry (LoadSymbol family) (2026-11-26)
+
+- Ported the IDS symbol-table registry (`Interface.cpp:2037–2103`, vector
+  `symbols` from `Interface.h:336`): `LoadSymbol` dedupes by name (:2039–2042),
+  loads via `GetResourceStream(ref, IE_IDS_CLASS_ID, true)` (:2043–2046), then
+  **reuses the first freed slot before appending** (:2056–2062);
+  `GetSymbolIndex` skips freed slots (:2075–2078); `GetSymbol` returns null for
+  out-of-range or freed indexes (:2085–2092); `DelSymbol` frees the holder and
+  a second delete on the same index returns false (:2096–2102).
+- Rule 12: upstream returns `-1` silently when the IDS resource is missing or
+  fails to parse; the port logs ERROR naming the ref (marked port additions).
+- Deviation noted: the engine's IDS decode returns a parsed `IdsTable` directly
+  (`plugins/IDSImporter`), standing in for the `SymbolMgr` plugin holder;
+  `SymbolMgr.js` mirrors the abstract header. Stream payload decoded
+  windows-1252, matching boot's IDS reader.
+- New pins: `packages/engine/test/interface-symbols.test.js` (4 cases, indexes
+  dynamic — the registry is module state shared across tests in a file).
+- Unit suite green: 3469 tests / 3239 pass / 0 fail; biome error-level 0.
+  Interface.cpp ledger percent 42 → 44, test list updated.
+
+## Round 1138 — EventFlag canonical store + ResetActionBar (2026-11-26)
+
+- Ported the `Interface::EventFlag` inline accessors (`Interface.h:714–720`):
+  `setEventFlag` ORs, `resetEventFlag` clears only that bit. The store is now a
+  canonical module-level field in `core/Interface.js`; `boot.js`'s loop closure
+  delegates through `getEventFlag/setEventFlag/setEventFlagValue` instead of
+  owning a duplicate copy (rule: one canonical home per GemRB member — the old
+  closure seam noted in earlier rounds is retired).
+- `ResetActionBar` (`Interface.h:721–726`) ported: `vars.Set("ActionLevel", 0)`
+  - `SetEventFlag(EF_ACTION)`. Boot's local reset keeps its port-added
+    `FormationPreset` cleanup (host UI state, not upstream law) but calls the
+    canonical action.
+- New pins: `packages/engine/test/interface-eventflags.test.js` (2 cases).
+- Unit suite green: 3471 tests / 3241 pass / 0 fail; biome error-level 0.
+  Interface.cpp ledger percent 44 → 46, test list updated.
+
+## Round 1139 — GetString/GetMBString/UpdateString canonical law (2026-11-26)
+
+- Dug `Interface::GetString` (`Interface.cpp:1353–1372`): the dictionary key
+  **"Strref On"** becomes the resolved flag set unless the caller passes
+  `STRING_FLAGS::STRREFOFF` (:1356–1361, default NONE via UnderType);
+  `ALL_STRINGS_TAGGED` ORs `RESOLVE_TAGS` into the options (:1363–1367); a
+  strref with the `ALTREF` bit (and not INVALID) routes to `strings2` — the
+  alternate TLK (:1369–1372). `flags | options` is passed downstream, so an
+  opting-out caller still forwards its own options (:1371).
+- `GetMBString` (:1381–1385) = `MBStringFromString(GetString(...))`;
+  `UpdateString` (:1344–1351) compares the current resolved text and only calls
+  `strings->UpdateString` when it differs — same text returns the original strref.
+- Engine canonical functions in `core/Interface.js`; `boot.js`'s `getString` and
+  `createString` now delegate instead of reimplementing the law inline.
+  Deviation noted: the alternate TLK (`strings2`, dialogf.tlk) is an optional
+  host seam — BG2:EE ships a single `dialog.tlk`.
+- New pins: `packages/engine/test/interface-strings.test.js` (5 cases).
+- Unit suite green: 3476 tests / 3246 pass / 0 fail; biome error-level 0
+  (upstream's param mutation reproduced via a local to satisfy rule-1 hygiene).
+  Interface.cpp ledger percent 46 → 48, test list updated.
+
+## Round 1140 — Canonical pause cluster (SetPause/TogglePause/GSUpdate) (2026-11-26)
+
+- Dug and ported the pause law into `core/Interface.js`:
+  - `InCutSceneMode` (`Interface.cpp:2452–2462`): no GameControl → false; the
+    `ScreenFlags::Cutscene` bit → true; `checkDialog && gc->InDialog()` → true.
+  - `SetPause` (`:4051–4074`): soft pause refused in cutscenes unless
+    `PF_FORCED`; a real state change flips `DF_FREEZE_SCRIPTS` (OR/NAND), shows
+    the Paused/Unpaused constant in red, and on pause sets `SetDisplayText(ref,
+0)` — time 0 means the text is removed instantly on unpause (for pst).
+    `PF_QUIET` suppresses the feedback (`PauseFlags` = Interface.h:185–186).
+  - `TogglePause` (`:4042–4049`): derived from the frozen bit; returns Off when
+    there is no GameControl. Bug caught by the pin: `Boolean(x & bit) === 0` is
+    always false — upstream compares the masked value to 0 numerically.
+  - `update_scripts` (`GameLoop :1150–1155`) + `IsFreezed` (`:1887`) — canonical
+    store; boot's loop sets it from the freeze flag each frame.
+  - `GSUpdate` (`:2466–2473`): run `timer.Update()` only when unpaused, else
+    `timer.Freeze()`.
+  - `HasCurrentArea` (`:3604–3608`).
+- boot.js: `setPauseImpl` delegates to canonical `setPause` (host projection of
+  the red constant stays at the seam); loop uses `setUpdateScripts` + `gsUpdate`.
+- New pins: `packages/engine/test/interface-pause.test.js` (8 cases).
+- Unit suite green: 3484 tests / 3254 pass / 0 fail; biome error-level 0.
+  Interface.cpp ledger percent 48 → 50, test list updated.
+
+## Round 1141 — GetScrollCursorSprite canonical home (2026-11-26)
+
+- Dug the scroll-cursor law (`Interface.cpp:3616–3623`): `ReduceToHalf` folds 16
+  orientations to 8 (`orient & ~1`), the BAM **cycle** is
+  `clamp(6 - orient/2, 0, 7)` — so north (0/1) gets cycle 6, south (14/15) cycle
+  0 — and the third argument is the **sprite number**, the animation frame:
+  `GameControl.cpp:439–441` sets `window->SetCursor(GetScrollCursorSprite(orient,
+numScrollCursor))` while scrolling and advances `numScrollCursor % 15`, clearing
+  the cursor when the viewport stops (`:443`).
+- `ScrollCursorBam` (Interface.h:309) is now a canonical store in
+  `core/Interface.js`, defaulting to `"ScrollCursorBAM"` (`ASSIGN_RESREF` :1517);
+  boot injects the gemrb.ini `[resources]` override through
+  `setScrollCursorBam`.
+- boot's inline frame math (`cache.peekBamFactory(...).getFrame`) was replaced by
+  the canonical `getScrollCursorSprite(orient, spriteNum, gameData)` — one law,
+  one home (rule 13). Rule 12: a missing sprite logs a WARNING naming ref/cycle/
+  frame (marked port addition).
+- New pins: `packages/engine/test/interface-scroll-cursor.test.js` (4 cases).
+- Unit suite green: 3488 tests / 3258 pass / 0 fail; biome error-level 0.
+  Interface.cpp ledger percent 50 → 52, test list updated.
+
+## Round 1142 — DrawArrowMarker + HUDLock, compass correction (2026-11-26)
+
+- Ported `GameControl::DrawArrowMarker` (`GameControl.cpp:301–315`) as engine
+  law: take the **HUD lock** (`WindowManager::DrawHUD`), skip when the point is
+  inside the viewport, `dir = GetOrient(viewport.Center(), p)`,
+  `GetScrollCursorSprite(dir, 0)`, blit `COLOR_MOD | BLENDED` at
+  `viewport.Intercept(p) - viewport.origin`. The host's `drawArrowMarker`
+  stand-in was deleted (rule 13); boot injects `video`, `windowManager` and
+  `gameData` into the GameControl services bag instead.
+- `WindowManager::DrawHUD` + `HUDLock` (`WindowManager.cpp:619–621`,
+  `WindowManager.h:50–63`) ported as a JS disposable: push `HUDBuf`, pop on
+  dispose (`using`); a missing HUD buffer logs ERROR (rule 12). Deviation noted:
+  RAII → explicit-resource-management, video passed per call.
+- Canonical WindowManager instance store in `core/Interface.js`
+  (`setWindowManager/getWindowManager`) — the home of `core->GetWindowManager()`.
+- **Compass correction** (re-dug `Orientation.h:18–47`): the compass is **S=0
+  clockwise**, E=12, N=8 — so `6 - orient/2` gives south→cycle 6, north→2,
+  east→0. Round 1141's entry mislabeled north as cycle 6; the law itself was
+  unchanged, only the comments/pins are corrected here.
+- New pins: `packages/engine/test/gamecontrol-arrow.test.js` (3 cases: blit
+  geometry + flags, inside-skip with lock still taken/popped, rule-12 ERROR).
+- Unit suite green: 3491 tests / 3261 pass / 0 fail; biome error-level 0.
+  GameControl.cpp 92 → 94; WindowManager.cpp (done) note updated.
+
+## Round 1143 — DrawTargetReticle geometry + reticle law (2026-11-26)
+
+- Ported `GameControl::DrawTargetReticle` (`GameControl.cpp:317–380`): ellipse
+  radii `size*4-5+radialOffset` / `size*3-5+radialOffset`; `PlotEllipse` returns
+  points in **quadrant order** (I, II, III, IV per step); the diagonal bisector
+  `left(b1, b2, q1)` splits side vs top/bottom segments; the shimmer offset is
+  `GlobalColorCycle.Step() >> 1` applied as ±offsetH on side points, ±offsetV on
+  top/bottom; 8 straight lines connect the segment tips to the center. Upstream's
+  `assert(i < points.size()-4)` (:351) becomes a logged refusal (rule 12).
+- Movable overload (`:382–388`) → `drawTargetReticleForActor`: `CircleSize2Radius`,
+  `selectedColor`, and when `Over`, `GlobalColorCycle.Blend(overColor, green)`
+  (step 4 → midpoint; step 0 → pure selected). JS cannot overload; the variant is
+  named explicitly (`Actor.cpp:8731` call site switched to it).
+- `DrawTargetReticles` (`:390–413`): formation rotation → `DrawFormation` instead;
+  otherwise waypoint reticles (`step.waypoint`) and always the destination step,
+  all minus `viewport.origin`. `DrawFormation` (`:155–170`) now calls the canonical
+  actor reticle — the host `drawTargetReticleForActor`/`drawTargetReticles`
+  stand-ins are deleted (rule 13; nothing wired them).
+- Pins re-verified: `gamecontrol-draw.test.js` DrawFormation pin re-pointed to the
+  canonical method; new `gamecontrol-reticle.test.js` (4 cases: quadrant points +
+  exactly 8 center lines, over-blend midpoint, waypoint+destination reticles,
+  opt-out skip). Note: GameControl's ctor ignores the viewport argument (set by
+  the host's ResizeViewport), so tests set `gc.viewport` explicitly.
+- Unit suite green: 3495 tests / 3265 pass / 0 fail; biome error-level 0.
+  GameControl.cpp 94 → 96, test list updated.
+
+## Round 1144 — DrawSelf + DrawTrackingArrows, canonical fog renderer (2026-11-26)
+
+- Ported `GameControl::DrawSelf` (`GameControl.cpp:560–606`) as engine law: info
+  outlines → `Map::DrawMap(viewport, fogRenderer, debugFlags)` (must run here so
+  fog-of-war updates, :576) → `DrawTrackingArrows` → hover arrow for
+  `lastActorID` only while scripts run (`DF_FREEZE_SCRIPTS` gate, :581–585) →
+  selection rect drawn in viewport space (:587–593) → on-screen `DisplayText`
+  print (center/middle, `FLOAT_TXT_INFO` fg, black bg) with the countdown
+  (:595–605): `DisplayTextTime==0` clears via `SetDisplayText(u"",0)`, else it
+  decrements — and only when unpaused ("replicating original engine behaviour").
+- ALT mod adds `DEBUG_SHOW_CONTAINERS|DOORS` to the debug flags (:571–574,
+  `Map.h:230–233`); the full DEBUG_SHOW_* constant set now mirrors Map.h.
+- Ported `DrawTrackingArrows` (:424–440): radius scan
+  `GA_NO_DEAD|GA_NO_LOS|GA_NO_UNSCHEDULED` around the tracked actor, party
+  members and `IE_NOTRACKING` (195) monsters skipped, black edge arrows; a stale
+  `trackerID` (actor gone) is cleared (:439). Missing-area guard logged (rule 12
+  port addition — upstream dereferences `area` blindly).
+- Canonical fog-renderer store in `core/Interface.js`
+  (`setFogRenderer/getFogRenderer`) — the home of `core->GetFogRenderer()`;
+  `apps/game` registers its `FogRenderer` there, boot exposes it as a GameControl
+  service. WindowManager instance now also registered by the host
+  (`gui-window.js` → `setWindowManager`).
+- Host `drawSelf`/`drawTrackingArrows` stand-ins deleted (rule 13; nothing wired
+  them). Note: the ctor starts `DialogueFlags = DF_FREEZE_SCRIPTS`
+  (GameControl.cpp:2766), so unpaused draws must clear it explicitly.
+- New pins: `packages/engine/test/gamecontrol-drawself.test.js` (7 cases).
+- Unit suite green: 3502 tests / 3272 pass / 0 fail; biome error-level 0; web
+  bundle builds. GameControl.cpp 96 → 98; Interface.cpp note extended.
+
+## Round 1145 — FeedbackLevel + core->config stores, cursor-feedback law (2026-11-26)
+
+- Canonical `Interface::FeedbackLevel` (`Interface.h:697`) with
+  `setFeedbackLevel/hasFeedback` (`Interface.cpp:3034–3043`) in `core/Interface.js`.
+  `Actor::UpdateActorConfig` now writes the store from the `"Effect Text Level"`
+  dictionary (`Actor.cpp:1574–1575`) — the inert `services.setFeedbackLevel` seam
+  was deleted (rule 13). Boot wires `actorServices/displaymsg/script.runtime`
+  `hasFeedback` to the canonical function and seeds the store when the dictionary
+  exists (unhardcoded `defaults.ini` ships 126; upstream default is 0).
+- Canonical `core->config` store (`Interface.h:331`) — `setConfig/getConfig` in
+  `Interface.js`; boot registers the host-provided settings at boot.
+- `GameControl::SetCutSceneMode` (`GameControl.cpp:2695–2708`) and the
+  `setcursorstate` action link (`Actions.cpp:827–839`, CS_HIDEGUI) now call
+  `WindowManager::SetCursorFeedback(MOUSE_NONE)` / restore from
+  `config.MouseFeedback` through the canonical WindowManager instance — the
+  host `setCursorFeedback`/`mouseFeedback` seams are gone.
+- Engine index exports added: `hasFeedback`, `setFeedbackLevel`, `setConfig`,
+  `getConfig` (alongside the fog/WM stores from r1144).
+- Note: `ScreenFlags` members are **enum indices**, so masks are
+  `1 << ScreenFlags.Cutscene` (GameControl.js:80, Cutscene=2 → mask 4).
+- New pins: `packages/engine/test/interface-feedback.test.js` (4 cases: bitfield
+  gate, dictionary-driven store write, config store, cutscene feedback up/down).
+- Unit suite green: 3506 tests / 3276 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 52 → 54; GameControl.cpp note extended.
+
+## Round 1146 — LoadEncoding + canonical TLKEncoding struct (2026-11-26)
+
+- Ported `Interface::LoadEncoding` (`Interface.cpp:3045–3093`; :1627–1647 in the
+  modern tree) into `core/Interface.js` with the canonical `Interface::TLKEncoding`
+  struct (`Interface.h:361`, `StringConversion.h:13–18`, default ISO-8859-1):
+  EE game types (`GameType` ending in "ee") short-circuit to `UTF-8` +
+  `multibyte`; classic games read `config.Encoding` as an INI — tag
+  `"encoding"`, keys `TLKEncoding` (charset) and `NoSpaces` (`zerospace`); the
+  wide list GBK/BIG5/EUCKR/SJIS sets `widechar`, `UTF-8` sets `multibyte`.
+  Upstream's "lists are incomplete" TODO kept verbatim. Missing stream → ERROR
+  log + false (rule 12).
+- `DataFileMgr::GetKeyAsString/GetKeyAsBool` argument order is **(Tag, Key,
+  Default)** (`DataFileMgr.h:162,165`) — the encoding INI files use tag
+  `[encoding]`, keys `TLKEncoding`/`NoSpaces` (unhardcoded shared ships
+  `TLKEncoding = GBK` etc.). First attempt had the tag/key swapped; fixed and
+  pinned.
+- Boot calls `loadEncoding` right after `GameData` exists (Interface init order,
+  the ini/stream read) and injects the canonical struct into `GameScript`
+  (`runtime.tlkEncoding`) — replacing the injected `windows-1252` default
+  deviation (StringConversion.cpp:70–80 reads `core->TLKEncoding`).
+- Exports: `getTLKEncoding`, `loadEncoding` (engine index).
+- New pins: `packages/engine/test/interface-encoding.test.js` (4 cases: EE
+  short-circuit, GBK widechar + NoSpaces, UTF-8 multibyte, logged refusal).
+- Unit suite green: 3510 tests / 3280 pass / 0 fail; biome error-level 0.
+  Interface.cpp 54 → 57.
+
+## Round 1147 — UpdateMasterScript + GlobalScript/WorldMapName stores (2026-11-26)
+
+- Ported `Interface::UpdateMasterScript` (`Interface.cpp:2653–2674`) into
+  `core/Interface.js` with canonical stores for `Interface::GlobalScript`
+  (`Interface.h:370`, default `BALDUR`) and `Interface::WorldMapName[2]`
+  (`:371`, `{ "WORLDMAP", "" }`).
+- **Dug law:** `game->SetScript(GlobalScript, 0)` — scratch index 0 is
+  **SCR_OVERRIDE**, not SCR_DEFAULT (`Scriptable.h:33–40`, `Game.cpp:72`). Boot
+  previously passed the raw `0`; it now goes through
+  `updateMasterScript({ game, loadWorldMap })` with `SCR.OVERRIDE` explicit.
+- `GemRB.SetMasterScript` (`GUIScript.cpp:1506–1516`) law captured as
+  `setMasterScript(script, wmp1, wmp2, { game, loadWorldMap })`: writes both
+  stores, then updates.
+- Deviation (thin seam, rule 13): upstream opens a `WorldMapMgr` plugin over the
+  two WMP streams; plugin instantiation belongs to the host scheduler, so the
+  reload arrives as an injected `loadWorldMap(names)` returning the
+  `WorldMapArray`, stored canonically (`getWorldMap()`). Failure paths logged
+  (rule 12).
+- Boot: `setGlobalScript(config.globalScript ?? "BALDUR")` +
+  `updateMasterScript`; `WriteWorldMap` now reads `getWorldMapNames()`
+  instead of a boot-local pair. Engine index exports added for all five names.
+- New pins: `packages/engine/test/interface-masterscript.test.js` (4 cases).
+- Unit suite green: 3514 tests / 3284 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 57 → 60.
+
+## Round 1148 — SavedExtension/ProtectedExtension canonical home (2026-11-26)
+
+- Moved `Interface::SavedExtension` (`Interface.cpp:3052–3067`) and
+  `Interface::ProtectedExtension` (:3069–3081) from `GameData.js` to the canonical
+  `core/Interface.js` home (rule 1: one canonical home per GemRB module). Tables
+  verbatim: save `[".are",".sto",".wmp",".blb"]`, save-last `[".tot",".toh"]`,
+  protected `[".exe",".dll",".so"]`; priority measured from the **first** '.'
+  case-insensitively — `x.are.bak` → 0 (upstream quirk kept).
+  `stupidityDetector` now defaults its guard to the canonical function.
+- GameData's mirror methods deleted; boot (`CompressSave` seam + cache purge) and
+  `VFS.delTree` docs/tests re-pointed to `Interface.js`; engine index exports
+  `savedExtension/protectedExtension`.
+- **Cycle lesson:** adding a `GameData.js → Interface.js` import broke ~52 test
+  files (`Cannot access 'Scriptable' before initialization` — ESM TDZ at
+  `Highlightable.js:27`): Interface.js pulls Scriptable class graphs, so a module
+  edge from a class-heavy core file to Interface.js is unsafe even when it only
+  uses functions. Canonical-home moves must go through **callers**, not new
+  imports from class-init-sensitive files.
+- Re-pinned `gamedata-cores.test.js` + `save-pipeline.test.js`; new pins in
+  `packages/engine/test/interface-extension.test.js` (3 cases).
+- Unit suite green: 3517 tests / 3287 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 60 → 62.
+
+## Round 1149 — GetWorldMap pair, IsAvailable, SlotTypes store (2026-11-26)
+
+- Ported `Interface::GetWorldMap()` (`Interface.cpp:1292–1299`) and
+  `Interface::GetWorldMap(area)` (:1301–1306) onto the canonical `worldmap`
+  store (`setWorldMap`/`getWorldMap`): both variants run
+  `FindAndSetCurrentMap` **and mutate** the current-map index (WorldMap.cpp:548–557)
+  before returning `GetWorldMap(index)`. Missing store → ERROR log + null
+  (upstream would deref; rule 12 guard marked as port addition).
+- `Interface::IsAvailable` (:1287–1290) = `PluginMgr::Get()->IsAvailable(filetype)`
+  (PluginMgr.cpp:15–18).
+- Canonical `Interface::slotTypes` store: `SlotTable`'s ctor assigns it exactly
+  where upstream fills it (`InitSlotTypes` :2737–2740), and
+  `getInventorySize()` = `SlotTypes - 1` (`Interface.h:513` — inventory excluded).
+- Boot seams re-pointed: game-control `getWorldMap`, `script.runtime.worldmap`
+  getter, travel + new-campaign loads now go through `setWorldMap` /
+  `getWorldMapForArea` / `getCurrentWorldMap` instead of boot-local lookups.
+  Engine index exports added (7 names).
+- New pins: `packages/engine/test/interface-worldmap.test.js` (4 cases, incl.
+  the current-map mutation).
+- Unit suite green: 3521 tests / 3291 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 62 → 64.
+
+## Round 1150 — SetupLoadGame + HandleFlags law (2026-11-26)
+
+- Ported `Interface::SetupLoadGame` (`Interface.cpp:2500–2504`) with the
+  canonical `gameToLoad` store (`Interface.h:268–271`: `save` holder +
+  `versionOverride` default `GAMVersion::GemRB`) — queueing sets `QF_LOADGAME`.
+- Ported `Interface::HandleFlags` (:817–894) verbatim on the canonical
+  `quitFlag`/`eventFlagValue` stores:
+  - `EventFlag = EF_CONTROL` context clear (:819);
+  - `CloseAllWindows` **before** `QuitGame(exit)` (:824–828 — window close
+    handlers need game/gamectrl valid);
+  - any quit/exit/load/enter detaches the game control + fresh `GlobalTimer`
+    (:832–838), clearing `QF_QUITGAME`;
+  - `QF_EXITGAME → QF_KILL` and **returns** (:840–843) — no load even if queued;
+  - `QF_LOADGAME` drain calls `LoadGame(gameToLoad.save, versionOverride)` and
+    resets the holder (:845–849);
+  - `QF_ENTERGAME` without a game: ERROR "No game to enter..." + fall back to
+    `QF_QUITGAME` (:886–887);
+  - `QF_CHANGESCRIPT` → `LoadScript(nextScript)` + `RunFunction(…, "OnLoad")`
+    (:889–893).
+- Deviations (thin seams, rule 13): window/game teardown, EnterGame's party
+  half, and the GUIScript callbacks arrive as injected callbacks — plugin and
+  window ownership lives above this store.
+- Boot wires the queue: `api.queueLoadGame(saveGameHolder)` → `pumpFlags()` per
+  frame; the QF_LOADGAME half unpacks the holder's GAM/SAV/WMP streams into the
+  existing `loadSavedGame` path (streams read whole; rule 12 logs an empty
+  queue/missing streams). Engine index exports `setupLoadGame/handleFlags/
+consumeLoadGame`.
+- New pins: `packages/engine/test/interface-handleflags.test.js` (5 cases).
+- Unit suite green: 3526 tests / 3296 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 64 → 67.
+
+## Round 1151 — Interface::GameLoop canonical (2026-11-26)
+
+- Ported `Interface::GameLoop` (`Interface.cpp:1892–1911`) into `core/Interface.js`:
+  `update_scripts` comes from `!(gc->GetDialogueFlags() & DF_FREEZE_SCRIPTS)`
+  (:1895–1898), `GSUpdate` (:2466–2473) runs or freezes the host-owned
+  `GlobalTimer`, then — only with a live game — `gc->ChangeMap(GetFirstSelectedPC(true),
+false)` when something is selected (:1903–1905), and `game->UpdateScripts()`
+  only when the clock advanced (:1906–1910; area scripts ride the game object).
+- **Faithfulness fix:** upstream ignores `ChangeMap`'s result; boot's loop used to
+  bail out (`return false`) when the retarget failed. Removed — the clock keeps
+  advancing and scripts still run (pinned).
+- Boot `updateGameLoop` delegates the core half to `gameLoop({game, gameControl,
+timer})`; timer sweep + `handleEvents` stay before it (MainLoop order
+  :1030–1039). `setUpdateScripts/isFreezed/gsUpdate` boot imports dropped (now only
+  used via the canonical path).
+- New pins: `packages/engine/test/interface-gameloop.test.js` (4 cases).
+- Unit suite green: 3530 tests / 3300 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 67 → 69.
+
+## Round 1152 — HandleGUIBehaviour canonical (2026-11-26)
+
+- Ported `Interface::HandleGUIBehaviour` (`Interface.cpp:1916–1971`) into
+  `core/Interface.js`: the dialog-choose ladder (`DialogChoose`: -3 noaction,
+  -2 → `EndDialog` (upstream TODO: never called from here), -1 →
+  `GUIWORLD.DialogStarted` before `DialogChoose(-1)`, then `NextDialogState`
+  only while no continue/end window is queued (:1939–1941)), the last-node
+  new-dialog rule (:1943–1948 — the **re-read defaults to 0**, so a fresh -1
+  set mid-call survives), and the continue/end window queue (run + NAND-clear
+  `DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW`, :1949–1954). Container half
+  verbatim: `CurrentContainer && UseContainer` opens (OR `DF_IN_CONTAINER`),
+  losing either closes (NAND) (:1953–1970).
+- **Stand-in retired (rule 13):** boot's local `updateDialogBehaviour` body and
+  the separate `updateContainerBehaviour` are deleted — the canonical call covers
+  both halves; boot passes `vars`/`dialogHandler`/`runGUI` seams and keeps only
+  its host-side dialog-event projection. Unused `DF_*` boot imports dropped.
+- JS note: upstream local `var` is a reserved word in JS — renamed `chose`
+  (behavior unchanged).
+- New pins: `packages/engine/test/interface-gui-behaviour.test.js` (6 cases).
+- Unit suite green: 3536 tests / 3306 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 69 → 72.
+
+## Round 1153 — CreateTooltip + Tooltip stores canonical (2026-11-26)
+
+- Ported `Interface::CreateTooltip` (`Interface.cpp:1973–1980`) into
+  `core/Interface.js` with its canonical members: `TooltipFontResRef`
+  (`Interface.h:317`; `ASSIGN_RESREF` default `"TooltipFont"`, `Interface.cpp:1519`,
+  overridable from the game ini `resources.TooltipFont`) and `TooltipBG`
+  (`Interface.h:319`). Colors come from `displaymsg->GetColor(TOOLTIP/TOOLTIPBG)`;
+  empty text (`u""`).
+- **Dug law:** `std::move(TooltipBG)` — `CreateTooltip` **consumes** the
+  background store; the first tooltip owns the art, later calls get `null`
+  (pinned). Store setters/getters added.
+- Boot delegates: its inline tooltip construction is gone; boot still builds the
+  TooltipBack art (`Interface.cpp:1535–1542` curl frames + rule 12 warnings) and
+  hands it to `setTooltipBackground`.
+- Fallback colors (`ColorWhite`/`ColorBlack`) stand in only when displaymsg is
+  absent — marked port addition (rule 12).
+- New pins: `packages/engine/test/interface-tooltip.test.js` (3 cases).
+- Unit suite green: 3539 tests / 3309 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 72 → 74.
+
+## Round 1154 — QuitGame + SaveGameIterator store (2026-11-26)
+
+- Ported `Interface::QuitGame` (`Interface.cpp:2476–2496`) into
+  `core/Interface.js`: `SetCutSceneMode(false)`; music `HardEnd` **before** the
+  game is deleted (:2481–2484 — order matters, pinned); ambient deactivate +
+  `musicLoop->Stop()` only when an AudioDriver exists (:2486–2490); game and
+  worldmap resets (:2491–2492); `BackToMain` → `SetNextScript("Start")`
+  (:2494–2496); `GSUpdate(true)` restarts the clock (:2497). Audio/game-reset
+  are thin injected seams (rule 13); a missing game-reset seam is logged
+  (rule 12).
+- `Interface::sgIterator` store + `GetSaveGameIterator` (:1983–1987); boot
+  registers its `SaveGameIterator` and the `pumpFlags` quit-half delegates to
+  canonical `quitGame`.
+- Lessons refresh (rule 17, audit of r1149–1153): two recurring families —
+  reserved-word collisions in ported locals (`var` → `chose`, r1152) and port
+  bodies referencing names another module owns (missing `ColorWhite`/`ColorBlack`
+  import, r1153; `gamedata` shorthand typo, r1146). Generic prevention added.
+- New pins: `packages/engine/test/interface-quitgame.test.js` (5 cases).
+- Unit suite green: 3544 tests / 3314 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 74 → 76.
+
+## Round 1155 — Interface::Main frame law canonical (2026-11-26)
+
+- Ported one frame of `Interface::Main` (`Interface.cpp:1029–1083`) into
+  `core/Interface.js` as `mainLoopFrame(opts)`: timer sweep (:1029–1039) →
+  `HandleFlags` **drain loop** while `QuitFlag` is pending, never past `QF_KILL`
+  (:1041–1043) → `HandleEvents` + `HandleGUIBehaviour` only when a game control
+  exists, events only when `EventFlag` is set (:1045–1050) → tick gate
+  `oneTick = 1000 / Time.ticksPerSec` (:1054–1055) gating `GameLoop` +
+  `GlobalColorCycle.AdvanceTime` (:1056–1058), `lastGameUpdate = time` only when
+  the tick fires (:1060) → `DrawWindows` (:1065) → DrawFPS counters and the
+  `"N.NNN fps"` string math (:1066–1074). The **host owns the `do/while`
+  `SwapBuffers` shell** (video is the platform boundary); engine-side seam for
+  `HandleEvents` stays boot-injected (its EF slices live above).
+- **Deviation removed:** boot's `updateGameLoop` ran `GameLoop` every frame
+  (ungated); it now delegates to `mainLoopFrame`, so the game advances at
+  `Time.ticksPerSec` exactly like upstream — the port's every-frame loop was a
+  one-clock deviation, now gone. Boot keeps only its per-tick trace (port
+  addition, specs/logging.md).
+- Pump seams extracted (`pumpLoadGame`/`pumpQuitGame`/`pumpCloseWindows`,
+  `dialogGuiBehaviourSeams`) shared by `pumpFlags` and the frame.
+- New pins: `packages/engine/test/interface-mainframe.test.js` (4 cases: tick
+  gate, drain-never-past-KILL, events need gamectrl, FPS counters).
+- Unit suite green: 3548 tests / 3318 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 76 → 79.
+
+## Round 1156 — vars/token dictionaries canonical + AskAndExit verified (2026-11-26)
+
+- `Interface::vars` and `Interface::tokens` are now canonical stores in
+  `core/Interface.js` (`getDictionary` `Interface.cpp:2012–2015`,
+  `getTokenDictionary` `:2016–2019`). Boot's local Maps are gone (rule 13 —
+  stand-ins deleted once the upstream home lands); `resetDictionaries()` is the
+  thin harness seam for creating a fresh engine in the same JS realm (upstream
+  constructs one Interface per process). The `Keyboard Scroll Speed = 64` seed
+  lives in the store, matching the old boot default.
+- **Duplicate port caught:** an older mechanically-translated `askAndExit`
+  existed citing `Interface.cpp:1988–2007` — the real `AskAndExit` is
+  `:1090–1104`. The verified canonical port replaces it: movies stop first
+  (they eat events), first press → `SetPause(On)` + `AskAndExit=1` +
+  `GUIOPT.OpenQuitMsgWindow` + the Info line (:1103), second press →
+  `QF_EXITGAME` (:1105–1107). Boot exposes `askAndExit()` on its API.
+- **Incident note:** the dictionary insertion accidentally clobbered
+  `isAvailable` (edit-anchor overlap); caught by the suite's module-graph
+  failure and restored — anchors must be re-read after every edit (lesson file).
+- New pins: `packages/engine/test/interface-askexit.test.js` (5 cases).
+- Unit suite green: 3553 tests / 3323 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 79 → 81.
+
+## Round 1157 — HandleEvents dispatch canonical, boot stand-in retired (2026-11-26)
+
+- Ported `Interface::HandleEvents` (`Interface.cpp:716–806`) into
+  `core/Interface.js` over the canonical `EventFlag` store: SELECTION and
+  UPDATEANIM run unconditionally (:718–726); PORTRAIT/ACTION are gated on
+  `GetWindow(0,"PORTWIN")`/`GetWindow(0,"ACTWIN")` (:728–744); CONTROL toggles
+  `HIDE_CUT` from `CS_HIDEGUI` **before** clearing the flag (:746–751), updates
+  `MessageWindow`, and **returns** (:755); SHOWMAP/SEQUENCER/IDENTIFY (upstream
+  FIXME body)/OPENSTORE/EXPANSION/CREATEMAZE each return after their script;
+  RESETTARGET requires a game control and raises `EF_TARGETMODE` for the **next
+  frame** (:788–793); TARGETMODE updates (:795–799); TEXTSCREEN sets cursor
+  feedback then `TextScreen.StartTextScreen` (:802–805).
+- **Rule 13:** boot's local `HandleEvents` deleted; the loop delegates. The
+  interim host's SelectionChanged/UpdateActionsWindow projections ride the
+  `runGUI`/`getWindow` seams (the seam reports the host projection as window
+  presence) until the CHU windows and GUI scripts land. `consumeControlFlag`
+  stays exported (its law is inside the canonical slice now); boot's `loopFlags`
+  adapter and unused `EF_*`/`getEventFlag` imports removed.
+- New pins: `packages/engine/test/interface-handleevents.test.js` (6 cases —
+  slice order, window gates, CONTROL-before-clear + early return, RESETTARGET
+  deferral, TEXTSCREEN feedback; the process-wide flag store is cleared per
+  harness since upstream owns one Interface per process).
+- Unit suite green: 3559 tests / 3329 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 81 → 84.
+
+## Round 1158 — Container + store members canonical, boot stand-ins retired (2026-11-26)
+
+- `Interface::CurrentContainer`/`UseContainer` are canonical members in
+  `core/Interface.js`: `GetCurrentContainer` (`Interface.cpp:3477–3480`),
+  `CloseCurrentContainer` (`:3482–3492` — `UseContainer=false` first, cleanup of
+  empty ground piles via the area's TMap, `-1` when nothing was open),
+  `SetCurrentContainer` (`:3494–3502` — abort clears the pointer when the first
+  selected PC isn't the actor; `UseContainer` is untouched by the abort).
+  `HandleGUIBehaviour` now reads the canonical pair.
+- `Interface::CurrentStore` trio canonical: `GetCurrentStore` (`:3504–3507`),
+  `CloseCurrentStore` (`:3510–3515` — saves the store through `gamedata`, then
+  `BARTER_PC=0`), `SetCurrentStore` (`:3517–3539` — same resRef returns the live
+  store; a different resRef **saves** the old one; a missing store clears
+  `BARTER_PC`; opening arms `BARTER_PC` with the single selected PC and is NOT
+  updated on PC change (upstream comment `:3533`); `owner` sets `SetOwnerID`).
+- **Rule 13:** boot's `containerAccess` and `currentStore` locals deleted; boot
+  delegates with cleanup/save seams. Boot keeps a documented host-side
+  per-actor eligibility read (upstream `GetCurrentContainer` takes no actor) and
+  its open/close projections.
+- New pins: `packages/engine/test/interface-container-store.test.js` (4 cases).
+- Unit suite green: 3563 tests / 3333 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 84 → 87.
+
+## Round 1159 — CutSceneRunner + SetCutSceneMode canonical (2026-11-26)
+
+- `Interface::CutSceneRunner` (`Interface.h:348`) is a canonical store
+  (`getCutSceneRunner` `:451`, `SetCutSceneRunner` `Interface.cpp:2429–2432`).
+- `SetCutSceneMode` (`:2435–2448`) ported: GameControl gets the mode when one
+  exists (:2437–2440); `ToggleViewsVisible(!active, "HIDE_CUT")` is called
+  **without** the game member (:2441 — unlike the EF_CONTROL slice, which
+  mirrors `CS_HIDEGUI`); entering runs `GUICommonWindows.CloseTopWindow`
+  (:2443–2445); **exiting clears the runner** (:2446–2447).
+- All boot `core->SetCutSceneMode` seams now delegate to the canonical full law
+  (fx_cutscene2 services, GUIScript svc, CHU svc, and `QuitGame`'s `:2478`
+  call), and `setCutSceneRunner/getCutSceneRunner` moved off GameControl (the
+  runner is an Interface member). Boot's runner local deleted (rule 13).
+- New pins: `packages/engine/test/interface-cutscene-mode.test.js` (4 cases).
+- Unit suite green: 3567 tests / 3337 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 87 → 89.
+
+## Round 1160 — slotTypes query family canonical (2026-11-26)
+
+- Ported the whole `Interface::slotTypes` query family (`Interface.cpp:2803–2868`)
+  into `core/Interface.js` over the canonical store: `FindSlot` (:2803–2811 —
+  first row whose slot matches, **0** when none), `QuerySlot`, `QuerySlotType`,
+  `QuerySlotID`, `QuerySlotTip`, `QuerySlotEffects`, `QuerySlotFlags` (each
+  guarded by the `SlotTypes` bound, returning 0), and `QuerySlotResRef`
+  (:2855–2862 — blank resref out of range).
+- **Dug correction:** the bound is `idx >= SlotTypes` where `SlotTypes` is the
+  slottype.2da **row count**; `Interface.h:513`'s `SlotTypes - 1` is the
+  inventory-size helper, not the query bound. The port's initial off-by-one
+  guard (rows−1) dropped the last row; fixed and pinned.
+- Boot's inventory/game-service `querySlot*` seams now delegate to the canonical
+  functions (rule 13: the slot table is an Interface member, not game-local
+  access).
+- New pins: `packages/engine/test/interface-queryslot.test.js` (3 cases).
+- Unit suite green: 3570 tests / 3340 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 89 → 92.
+
+## Round 1161 — itemTypeTable canonical store + AC/crit queries (2026-11-26)
+
+- `Interface::itemTypeTable` (`Interface.h`) is a canonical store
+  (`setItemTypeTable`/`getItemTypeTable`); the itemtype queries now live as
+  Interface-level exports mirroring `Interface.cpp:2869–2922`: armor/shield
+  failure and skill penalty (0 when the type isn't equipped-slot or out of
+  range), `GetCriticalMultiplier` default **2**, `GetCriticalRange` default
+  **20**, plus `CanUseItemType` (:2924–3010) and `CheckItemType` (:3011–3014).
+- Boot registers the table from `InitItemTypes` and its `actorServices`/api
+  seams delegate to the canonical exports (rule 13: `core->` member access, not
+  game-local object access). Actor spell-failure and Inventory
+  `CacheWeaponInfo` read the same law.
+- New pins: `packages/engine/test/interface-itemtype.test.js` (2 cases, incl.
+  the before-`InitItemTypes` fallbacks).
+- Unit suite green: 3572 tests / 3342 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 92 → 94.
+
+## Round 1162 — UpdateWorldMap, GetToken, Roll canonical (2026-11-26)
+
+- `Interface::UpdateWorldMap` (`Interface.cpp:2624–2652`) ported into
+  `core/Interface.js`: open a fresh wmp stream through the plugin; a failed
+  open logs `ERROR "Could not update world map {}"` and leaves the old map
+  (:2629–2632); the new array **carries over the status of previously existing
+  areas by resref** (`SetAreaStatus(..., BitOp::SET)`, :2639–2648); then the
+  canonical `worldMapInstance` store is swapped and `WorldMapName[0]` re-armed
+  (:2650–2651). Boot's local port deleted (rule 13) — boot now supplies only
+  the WMPImporter seam (stream bytes, parse+build inside `open`, rule-12 log
+  where upstream's `Open` is silent).
+- `GetToken` (:2021–2029) canonical over the tokens store (fallback passthrough).
+- `Roll` (:2250–2265) canonical export delegating to the `RNG.js` law holder
+  (dice/size guards, `dice > 100 → add + dice*size/2` shortcut); all boot
+  seams (`fxctx`, script dice services, pickpocket) now go through it.
+- New pins: `packages/engine/test/interface-worldmap-update.test.js` (3 cases).
+- Unit suite green: 3575 tests / 3345 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 94 → 96.
+
+## Round 1163 — GameFeatures canonical store (2026-11-26)
+
+- `Interface::GameFeatures` (`Interface.h:698`) is a canonical GFFlags store in
+  `core/Interface.js`: `SetFeature` (`Interface.cpp:1387–1390`), `ClearFeature`
+  (:1392–1395), `HasFeature` (:1397–1400), plus `setGameFeatures` for the bulk
+  install parsed from `[resources]` by `LoadGemRBINI` (:1584–1591).
+- Boot installs the parsed set and `hf` now reads the canonical store
+  (a host-injected `hasFeature` remains allowed for tests only — rule 13: the
+  engine owns the flag store; modules consult `core->HasFeature`).
+- New pins: `packages/engine/test/interface-features.test.js` (2 cases).
+- Unit suite green: 3577 tests / 3347 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 96 → 98.
+
+## Round 1164 — SanitizeItem canonical entry (2026-11-26)
+
+- `core->SanitizeItem` (`Interface.cpp:3298–3340`) now has its canonical export
+  in `core/Interface.js`, delegating to the `Inventory.js` law holder (the same
+  cites, including the static `SanitizeCharges` :3260–3286: `UseAsLibrary`
+  early-out, magic/empty-header charge clearing, depleted rechargeable items
+  kept, the bg2 0-charge-gem `max(1, Charges)` hack). The law stays single-homed;
+  Interface owns the `core->` entry point like `Roll`/`QuerySlot*`.
+- New pins: `packages/engine/test/interface-sanitize.test.js` (4 cases —
+  stacked/equipped reset, MAGICBIT undroppable→magical, stackable arming, slot
+  flag mirror + auto-identify).
+- Unit suite green: 3581 tests / 3351 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp 98 → 99.
+
+## Round 1165 — ApplySpell/ApplySpellPoint canonical entries (2026-11-26)
+
+- `core->ApplySpell` (`Interface.cpp:3648–3659`) and `core->ApplySpellPoint`
+  (:3661–3674) now have canonical exports in `core/Interface.js` over a
+  spell-core store (`setSpellCore`). The spell law holders stay where they are
+  (projectile/spell paths); an Interface→GameScript import edge is forbidden by
+  lessons-learned r1148, so the delegates are lazy. A missing core returns
+  `false` with an ERROR log (rule 12 — upstream only logs nothing when the
+  _spell_ is missing).
+- Boot registers the core (Actor-side `applySpell` via projectile services,
+  point path via `fxctx`) and `script.runtime.applySpell/applySpellPoint` now
+  reach the `core->` home.
+- New pins: `packages/engine/test/interface-applyspell.test.js` (2 cases).
+- Unit suite green: 3583 tests / 3353 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99 (`ApplyEffect`/`ApplyEffectQueue`, the
+  `Load*` family and table readers remain unported).
+
+## Round 1166 — ApplyEffect/ApplyEffectQueue law ported (2026-11-26)
+
+- Ported the real effect-application law into `core/Interface.js`:
+  `ApplyEffect` (`Interface.cpp:3679–3688` — null effect returns 0; a single
+  effect travels through a **fresh** `EffectQueue`), `ApplyEffectQueue`
+  (:3690–3694, the `Point(-1,-1)` sentinel overload) and the full overload
+  (:3703–3717): immunity check first (:3710); a `-1` reflect redirects onto the
+  caster **only when the caster is an actor** (:3712–3717) and the result
+  **survives as -1** when the effects are applied; `SetOwner(caster)` (:3718);
+  `AddAllEffects` returning `FX_NOT_APPLIED` drops the result to 0
+  (:3720–3722). Upstream's FIXME (:3698 — AddAllEffects applies outside
+  `Actor::RefreshEffects`, so pcf functions may not run on first application)
+  is carried in the doc comment.
+- **Rule 13:** boot's local `applyEffectQueueCore` duplicate deleted; boot
+  delegates to the canonical `applyEffectQueueAt`, and `script.runtime.applyEffect`
+  reaches the `core->` entry with a `createQueue` seam (`new EffectQueue(fxServices)`).
+- New pins: `packages/engine/test/interface-applyeffect.test.js` (5 cases).
+- Unit suite green: 3588 tests / 3358 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99 (Load*/table-reader family pending).
+
+## Round 1167 — GetEffect canonical (:3721–3736) (2026-11-26)
+
+- `Interface::GetEffect` ported into `core/Interface.js`: the effect resource is
+  read through `gamedata` and **never freed here** (it is cached, :3723);
+  `level` arms `Power` with upstream's rules — `-1` keeps it, `0` becomes `1`
+  (:3728–3731) — and `Pos` is stamped (:3734). A missing resource returns
+  `null` with an ERROR log (rule 12; upstream is silent there).
+- Boot wires `script.runtime.getEffect` to the canonical entry through the
+  gamedata seam.
+- New pins: `packages/engine/test/interface-geteffect.test.js` (3 cases).
+- Unit suite green: 3591 tests / 3361 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99 (save-swap and Load* family pending).
+
+## Round 1168 — SwapoutArea law corrected (:3739–3776) (2026-11-26)
+
+- Re-read `Interface::SwapoutArea` against the port and fixed three deviations:
+  **cache removal only on refusal/failure/empty size**, not after a successful
+  write (:3762–3772 — upstream leaves the freshly cached area readable; the old
+  port deleted the cache entry on success too); a missing ARE importer returns
+  **-1** (:3754–3757); the `GetStoredFileSize > 0` gate drives the stream write
+  (:3758–3761, streams autofree on return). `AF_NOSAVE` keeps DEBUG log + cache
+  removal (:3747–3752).
+- Engine mechanics match: `CacheFileStream.close()` commits into the cache
+  directory (`FileCache.js:46–54`), so the success path refreshes rather than
+  forgets the entry.
+- New pins: `packages/engine/test/interface-swapout.test.js` (2 cases).
+- Unit suite green: 3593 tests / 3363 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1169 — LoadPlugins law, ThrowException, audio member stores (2026-11-26)
+
+- `Interface::LoadPlugins` (`Interface.cpp:1153–1190`) ported: `SkipPlugin` /
+  `DelayPlugin` arm the `plugin_flags_t` store (`PluginLoader.h:13–24`,
+  SKIP/DELAY); MESSAGE logs "Starting Plugin Manager…" / "Plugin Loading
+  Complete…"; **zero plugins throws** (:1182); `RunInitializers(config)` runs
+  after the walk (:1184); a missing required plugin (2DA/INI/TLK/BAM) throws
+  (:1186–1190). The directory walk is a seam — `PluginLoader.js` is ledger
+  "replaced": ES-module imports stand in for dlopen (rule 11 preserves the
+  upstream call order, the loader body is platform).
+- `ThrowException` canonical: logs ERROR and throws the message to boot
+  (upstream aborts the process; a library cannot exit — recorded deviation).
+- Interface audio members are canonical stores with getters
+  (:1312–1331): `AudioDriver` (`GetAudioDrv`), `AudioSettings`, `AmbientMgr`,
+  `AudioPlayback`. Boot registers the injected audio proxy; `QuitGame`'s
+  `:2486–2490` seam now reads `GetAudioDrv()`.
+- New pins: `packages/engine/test/interface-loadplugins-audio.test.js` (4 cases).
+- Unit suite green: 3597 tests / 3367 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1170 — InitVideo / InitAudio law (2026-11-26)
+
+- `Interface::InitVideo` (`Interface.cpp:1083–1092`) ported: MESSAGE log, driver
+  selected by `config.VideoDriverName` (PluginMgr.getDriver seam), throw on
+  missing driver (:1087–1089) and on `Init() == GEM_ERROR` (:1090–1092).
+- `Interface::InitAudio` (:1095–1149) ported behind platform seams: sound driver
+  (`Failed to load/initialize sound driver` throws), MusicMgr holder (throw),
+  music list dispatch — `songlist` col 1 when `HAS_SONGLIST`, else the
+  `override/music` table col 0 for bg1/pst (:1114–1122), `resdata`/`sounds` INI
+  load on `RESDATA_INI`/`SOUNDS_INI` (:1124–1133), SFX channel table (:1136–1140),
+  `audioSettings.SetScreenSize({Width,Height})` (:1142), then
+  AmbientMgr / AudioPlayback(defaultSounds) / SpatialMonitor / MusicLoop members
+  (:1144–1148). Accessors: GetMusicMgr, GetIniResdata, GetMusicLoop,
+  GetAudioSpatialMonitor.
+- **Dug store conflict:** `VideoDriver` already had a canonical home as the
+  `Video.js` ES live binding (`Video.h:206`, assigned at Interface.cpp:1086);
+  my Interface-local store duplicated the export and broke every boot test.
+  Single home kept (rule 4): Interface's `GetVideoDriver` reads the live binding;
+  `initVideo` installs through `Video.js`'s `setVideoDriver`.
+- **Boot deviation (recorded):** the headless harness has no video plugin yet, so
+  boot logs WARNING "No Video Driver Available" instead of upstream's
+  `ThrowException` — the throw law stays pinned by the unit test.
+- New pins: `packages/engine/test/interface-initvideo-audio.test.js` (5 cases).
+- Unit suite green: 3602 tests / 3372 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1171 — LoadSprites ground-circle block ported generically (2026-11-26)
+
+- The PST ground-circle block (`Interface.cpp:1226–1243`) now runs in
+  `loadSprites`: `MAX_CIRCLE_SIZE` = 3 (`Interface.h:194`); an empty
+  `GroundCircleBam[size]` is inert (:1228); a factory missing or with
+  `GetCycleCount() != 6` throws "Failed Loading Ground circle bitmaps..."
+  (:1230–1234); the six frame-0 sprites land in `GroundCircles[size][i]`,
+  scaled by `VideoDriver::SpriteScaleDown` when `GroundCircleScale[size]`
+  (:1236–1240).
+- **Dug finding:** upstream never writes `GroundCircleBam` (declared only at
+  `Interface.h:310`); the block is dead code for every game today. The port keeps
+  the law generic (rule 15) with `setGroundCircle(size, bamRef, scale)` as the
+  host/PST-ini arm point, and `getGroundCircle(size, index)` exposes the table.
+- New pins: `packages/engine/test/interface-groundcircle.test.js` (3 cases; the
+  cursor stub must reach IE_CURSOR_WAY = 46 to survive the cursor law).
+- Unit suite green: 3605 tests / 3375 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1172 — GetFirstSelectedPC canonical home + server stores (2026-11-26)
+
+- `Interface::GetFirstSelectedPC` (`Interface.cpp:3573–3594`) moved from Game.js
+  to its upstream home in `core/Interface.js`: lowest `InParty` slot among the
+  selected PCs (:3583–3588), `forced` → `FindPC(1)` (:3589–3591), empty party →
+  null (:3576–3578). Game.js now delegates with itself as the roster — the law
+  holder is Interface, and no class-graph edge INTO Interface.js is created
+  (lesson r1148).
+- `GetFirstSelectedActor` (:3596–3603, `game->selected[0]`) ported as the
+  canonical actor getter.
+- Canonical holders added: `ProjectileServer` store + `GetProjectileServer`
+  (:1304–1307) — boot registers the live server; `GuiScriptEngine` store with
+  getter/setter (Interface.h member).
+- Re-ran the full Interface.cpp unported census (case-insensitive method names):
+  remaining real gaps are Autopause, GetAnimationFPS, GetDeathVarFormat,
+  GetRumour, GetListFrom2DA, InitItemTypes, LoadGame, LoadGemRBINI, Main,
+  ReadDamageTypeTable/ReadGameTimeTable/ReadItemTable/ReadRandomItems,
+  RegisterOpcodes, ResolveRandomItem, ResolveStatBonus, ApplyTooltipDelay,
+  CanMoveItem, DragItem, DisableGameControl, DisableMusicPlaylist, DelSymbol.
+- New pins: `packages/engine/test/interface-selected.test.js` (4 cases).
+- Unit suite green: 3609 tests / 3379 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1173 — GetAnimationFPS + GetRumour canonical homes (2026-11-26)
+
+- `Interface::GetAnimationFPS` (`Interface.cpp:4244–4257`) now lives in
+  `core/Interface.js`: `animfps.2da` row-name lookup (case-insensitive ResRef
+  compare), first match's column 0, missing table/row →
+  `ANI_DEFAULT_FRAMERATE` (Animation.h:19). GameData delegates through a
+  boot-injected `getAnimationFPSImpl` — GameData must not import Interface.js
+  (lesson r1148 TDZ); a missing delegate returns the default with an ERROR log
+  (rule 12). Animation.js imports are cycle-free (Region/RNG/Sprite2D only).
+- `Interface::GetRumour` (:3551–3570) canonicalized: DLG importer (:3552),
+  `GetDialog` failure → ERROR "Cannot load dialog" + -1 (:3556–3560), selected
+  PC (:3561), forced `RandomNumValue` rerandomize (:3562 — the script runtime
+  owns the value, GameScript.cpp:1874), random eligible state's StrRef
+  (:3564–3568). Boot's local duplicate deleted (rule 13); the GUIScript percent
+  roll gate (:7815–7823) stays in its own home.
+- Brace mishap caught during the GameData delegate edit (stray `}` broke the
+  class, 421 test failures) and an accidental Region-import replacement were
+  fixed in-round.
+- New pins: `packages/engine/test/interface-rumour-fps.test.js` (4 cases).
+- Unit suite green: 3613 tests / 3383 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1174 — GetListFrom2DA canonical home + lists cache (2026-11-26)
+
+- `Interface::GetListFrom2DAInternal` (`Interface.cpp:4128–4141`) and
+  `Interface::GetListFrom2DA` (:4143–4150) now live in `core/Interface.js`, with
+  the `lists` cache as the Interface store (`Interface.h:295`): column 0 as
+  unsigned dword rows, a missing table yields an empty list that is cached like
+  any other (:4145–4148 — the cached call returns the same array instance).
+- GameData's local `lists` map and its body were deleted (rule 13); GameData
+  delegates through a boot-injected `getListFrom2DAImpl` (GameData must not
+  import Interface.js — lesson r1148 TDZ); a missing delegate answers `[]` with
+  an ERROR log (rule 12). `resetLists()` clears the cache on a game reload.
+- New pins: `packages/engine/test/interface-lists.test.js` (3 cases); the
+  existing `gamedata-cores` list test now exercises the delegate path.
+- Unit suite green: 3616 tests / 3386 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1175 — DeathVarFormat canonical store (dedupe) (2026-11-26)
+
+- `Interface::DeathVarFormat` (`Interface.cpp:168–169`) now lives in
+  `core/Interface.js`: default `"SPRITE_IS_DEAD{}"`, IWD2's `"_DEAD{}"` armed at
+  LoadGame when `IWD2_DEATHVARFORMAT` is set (:584–586), exposed by
+  `GetDeathVarFormat` (:919–922). Boot arms it right after `setGameFeatures`.
+- **Dedupe (rule 13):** Actor.js's feature-switch getter (:6386) and its
+  KillBody format copy (:2931 ← `Actor.cpp:5495`), plus StatTriggerLinks' NumDead
+  copy (:500 ← `Triggers.cpp:632–660`) now read the Interface store instead of
+  re-deriving the format per call. The upstream format is chosen once at LoadGame,
+  not per-trigger — the copies were a behavioral fork.
+- Verified faithful this round (no changes needed): `DelSymbol` (:2095–2105),
+  `DisableGameControl` (:3625–3629 — cutscene/null guard),
+  `ApplyTooltipDelay` (:4259–4276 — PST [0,119]×21 vs [0,100]×25, INT_MAX = never),
+  `DisableMusicPlaylist` (:987–992 star entry), `CanMoveItem` (:3632–3645).
+- New pins: `packages/engine/test/interface-deathvar.test.js` (2 cases); the
+  `stat-trigger-links` NumDead test now arms the canonical store.
+- Unit suite green: 3618 tests / 3388 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1176 — PlayMovie law + engine-side overhead text (DOM stand-in deleted) (2026-11-26)
+
+- **Interface::PlayMovie (`Interface.cpp:2107–2248`)** ported for real, replacing
+  the TODO stub: star refusal (:2109), `mvesnd` movie/sound override (:2114–2127),
+  music `hardEnd` + ambient `deactivate` + speech stop BEFORE opening the player
+  (:2129–2140), subtitle dictionary switches (:2145–2149), the movie's `.mov`
+  table + `MovieFontResRef` font into `IESubtitles` (:2151–2206 — digit-only frame
+  rows, palette rows skipped :2164, `upper_bound` forward-only lookup :2180–2187,
+  BGEE cream default :2159), borderless `NoSounds` modal window (:2222–2229),
+  cutscene restore when already live (:2231–2234), `SaveConfig` of the played flag
+  (:2244–2246). Deviations, both commented: the engine 2DA store uppercases headers
+  so `GetColumnName(0) == "Frame"` (:2196) is compared case-folded
+  (2DAImporter.js:97); `saveConfig` uses the canonical `{config, dictionary}` store.
+- **Canonical stores added to `core/Interface.js`** for the globals the new law
+  reads: `gamectrl` (`setGameControl`/`getGameControl` — `core->GetGameControl()`),
+  global `displaymsg` (`setDisplayMessage`/`getDisplayMessage`, `Interface.cpp:554`),
+  and the GetString string sources (`setGetStringSeams`) so engine-side callers
+  without a seams argument (IESubtitles::SubtitleAtFrame :2187) resolve strings;
+  boot wires all three. A missing string source logs ERROR and returns "" (rule 12).
+- **Overhead text is engine-drawn (rule 13).** `OverHeadMsg::draw` now implements
+  the whole `OverHeadText.cpp:131–197`: onscreen-scroll delay (:135–138),
+  `displaymsg->GetColor(FLOAT_TXT_ACTOR/INFO/OTHER)` by owner type (:142–151),
+  expiry (:158–161), fade alpha `255−(delay−elapsed)/10` (:162–167), anchor
+  `Region(owner − Point(100, heightOffset) − viewport.origin, 200×400)` (:170–172),
+  PST scroll `−2`/tick with `maxScrollOffset` lift (:173–176), the EE/IWD2
+  translucent `0x9f` contrast background rect sized by `StringSize` +
+  `ExpandAllSides(3)` + recenter (:179–193), then `TextFont->Print(CENTER|TOP)`
+  (:194). `OverHeadText.draw()` (:104–127) drops expired slots keeping reserved
+  slot 0; `Map::DrawOverheadText` (:1183–1201) walks info-points → containers →
+  doors → actors in reverse, called from `Map::DrawMap` (:1173) like upstream.
+  The host's DOM label stand-in (`apps/game/world-labels.js`, `#world-labels`
+  layer, `.world-label*` CSS) is DELETED; the host syncs `GameControl.viewport`
+  to the rastered world rect each frame (camera/zoom stays the platform seam), so
+  head labels land where upstream puts them. Draw seams arrive as injected
+  services (video, getTextFont, displaymsg, getGameControl) — NOT an Interface
+  import in `OverHeadText.js`: the Scriptable→OverHeadText→Interface cycle hit the
+  known TDZ class (lesson r1148, `Cannot access 'Scriptable' before initialization`).
+- Pins: `overhead-text.test.js` rewritten for the paint law (anchor math, viewport
+  shift, bg rect, fade, scroll, owner colors, expiry); `map-background.test.js`
+  pins the owner walk incl. reversed actors; `interface-playmovie.test.js` (6)
+  pins refusal order, subtitle switches, cutscene restore, `IESubtitles` frames.
+- Unit suite green: 3629 tests / 3399 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1177 — Autopause canonical; PlayMovie cutscene-bit fix; save-slot deletes outside a draft (2026-11-26)
+
+- **Interface::Autopause (`Interface.cpp:4076–4101`) moved from boot into
+  `core/Interface.js`** (its upstream home): the "Auto Pause State" dictionary bit
+  gate (:4078–4082), quiet pause via canonical `SetPause` with `PF_QUIET`
+  (:4084), the red `ApUnusable + flag` constant through the canonical `displaymsg`
+  store (:4088), and the tail: with "Auto Pause Center", `MoveViewportTo(target,
+true)` and `SelectActor(..., SELECT_REPLACE)` only for actors whose EA is below
+  `EA_GOODCUTOFF` (:4090–4098). Boot keeps a thin wrapper supplying the core-member
+  seams (dictionary, displaymsg, gamectrl, game). Pins:
+  `packages/engine/test/interface-autopause.test.js` (4 cases).
+- **PlayMovie precedence bug fixed** (`Interface.js`): `… & (1 << 2 !== 0)` masked
+  bit 0, not `ScreenFlags::Cutscene` (`1 << 2`, `GameControl.js:80`) — a live
+  cutscene would have been reset on movie exit (:2231–2234).
+- **Save-slot deletes outside a draft (platform-web `save-filesystem.js`):** the
+  browser adapter refused `unlink`/`removeDirectory` whenever no save draft was
+  open, so `SaveGameIterator::DeleteSaveGame` (`SaveGameIterator.cpp:706–714`) and
+  the overwrite backup cleanup (`delTree` + `removeDirectory`) flooded
+  "no save in progress" errors and leaked pruned backup dirs. Upstream VFS allows
+  those deletes (`VFS.cpp:480–496, 637–655`); the adapter now performs them for
+  paths under the save tree, mutates the overlay immediately, and the directory
+  removal queues the manifest publish (re-applying the delete if a queued save
+  published in the meantime). Writes outside a draft stay refused — that guard is
+  the platform boundary, not engine law. Pin in
+  `packages/platform-web/test/save-filesystem.test.js`.
+- Unit suite green: 3634 tests / 3404 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1178 — WaitForDisc full law (Interface.cpp:4216–4230) (2026-11-26)
+
+- The stub in `core/Interface.js` became the real port: run
+  `GUICommonWindows.OpenWaitForDiscWindow(disc)` (:4218), then loop
+  `windowManager.drawWindows()` (:4220), `PathJoin(config.CD[disc−1], path)` +
+  `FileExists` (:4222–4223), and on a hit re-run the function with no argument
+  to close the window (:4224–4225) while `swapBuffers() === GEM_OK` (:4229).
+  Platform seams: `runGuiFunction`, `windowManager`, `config.CD`, `fileExists`,
+  `swapBuffers`. A missing script engine logs ERROR and returns (rule 12 —
+  upstream would crash on the null script engine).
+- Pins: `packages/engine/test/interface-waitfordisc.test.js` (3 cases — hit
+  closes immediately, poll repeats while swapping, stop on refused swap).
+- Unit suite green: 3637 tests / 3407 pass / 0 fail; biome error-level 0; web
+  bundle builds. Interface.cpp stays 99.
+
+## Round 1179 — DisplayStringCore/VC canonical; SFXChannel enum; voice-length seam (2026-11-26)
+
+- **`DisplayStringCore` (`GSUtils.cpp:468–557`) and `DisplayStringCoreVC`
+  (:434–466) are now canonical in `core/GameScript/GSUtils.js`**; boot delegates.
+  The law: invalid strref with no sound → nothing (:469); "Subtitles" adds
+  `DS_CONSOLE` unless the head text is off-screen (:472–479); `ONSCREEN_TEXT`
+  (PST) or an unsubtitled actor clears `DS_CONSOLE` (:481–487); the string
+  block's own sound wins (:489–499); console limb → `displaymsg.displayString`
+  (NONAME) or `displayStringNameRef` with `MSGPARTY` for party speakers
+  (:497–510); head/area limbs → `overHead.setText(text, true, append)` and
+  `overHead.fixPos(Pos)` (:512–517); audio limb picks `SFXChannel` — party
+  slot, monster at `EA >= EA_EVILCUTOFF`, else dialog (:522–531), spatial
+  config unless PC/cutscene/dialog (:535–538), `PlaySpeech` vs `Play` (:540–546),
+  ticks = `defaultTicksPerSec * length / 1000`, `SetAnimatedTalking` (CIRCLE)
+  and `SetWait` (:547–555). VC: Limbo guard (:436–439), CONST (:444), verbal
+  constant wins, soundset WAV (PC folder prefixed, :453–464) otherwise;
+  `DS_RESOLVED` is 1024 (`ScriptFlags.js`), the old boot delegate used 32
+  (`DS_SILENT`) — fixed by the canonical port.
+- **`SFXChannel` enum ported** into `core/Audio/AudioSettings.js`
+  (`AudioSettings.h:14–35`). Found two wrong channel constants: Projectile's
+  Missile was 20 → 19, ScriptedAnimation's Hits was 11 → 18.
+- **Boot audio seam** computes the voice length synchronously from the WAV/ACM
+  header (`soundDurationMs`) and returns a handle, so `DS_WAIT`/`DS_CIRCLE`
+  land on the same tick like upstream; `resolveSpeech` stays as the async
+  service other call sites use. Missing `AudioSettings` presets → plain sink
+  (DEBUG log rule 12) until that class is ported.
+- Pins: `packages/engine/test/gsutils-display-string.test.js` (9 cases).
+- Unit suite green: 3646 tests / 3416 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1180 — WindowManager HotKey / CloseAllWindows canonical (2026-11-26)
+
+- `WindowManager::HotKey` (`GUI/WindowManager.cpp:313–329`) and the hotkey
+  registration (:49–51) are now engine-side: Ctrl-F toggles fullscreen via the
+  video driver and mirrors the dictionary "Full Screen" (:317–321); the grab
+  pseudo-key (`GEM_KEY.GRAB`) toggles input grab (:322–324); held-key repeats
+  never fire (:314). Registration happens in `setEventMgr` — port deviation,
+  upstream registers in the ctor because it owns the EventMgr; here the host
+  constructs it and attaches it. The host wires the two toggles to the engine
+  `VideoDriver` (`apps/game/gui-window.js`).
+- `CloseAllWindows` (:304–310): force `DestroyOnClose` on every window and
+  close it; the upstream `assert(windows.empty())` became a logged refusal
+  (rule 12). Boot's `guiHooks.windowManager.closeAllWindows()` (:824/:854 law)
+  now hits the real method instead of a missing host shim.
+- Pins: `packages/engine/test/gui-windowmanager-hotkey.test.js` (4 cases).
+- Unit suite green: 3650 tests / 3420 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1181 — STAT_CON_/STAT_INT_ vocabularies (Interface.h:204–217) (2026-11-26)
+
+- `STAT_CON` (HP_NORMAL/WARRIOR/MIN/REGEN/FATIGUE/TNO_REGEN — FATIGUE and
+  TNO_REGEN share value 4 upstream, kept) and `STAT_INT` (LEARN/MAXLEVEL/
+  MAXNUMBER, pst's wisdom tables) ported into `core/Interface.js` and exported.
+  Actor.js's constitution-bonus seams already pass the NORMAL/WARRIOR modes;
+  the enums name the modes instead of bare magic numbers at future call sites.
+- Pins: `packages/engine/test/interface-vocab.test.js` (3 cases).
+- Unit suite green: 3653 tests / 3423 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1182 — Map::DeleteActor canonical (Map.cpp:1773–1795) (2026-11-26)
+
+- The private `#deleteActor` duplicate became the public canonical
+  `AreaMap.deleteActor(idx)`: `actor->Stop()` (:1777), `Game::LeaveParty`
+  demoting a PC (:1778–1780, seam-injectable), `ClearSearchMapFor` (:1782),
+  `SetMap(nullptr)` + `AreaName.Reset()` (:1784–1785), **objectStencils erase**
+  (:1786 — the private copy missed it), and the list splice (:1793). Upstream's
+  conditional `delete actor` (:1788–1790, store-held actors survive for the
+  save) is a JS no-op: GC owns lifetime, so no dead-reference hazard exists;
+  the store case is documented rather than emulated. Callers (queue cleanup
+  :2453 law, summons removal :2050 law) now use the public method.
+- Pins: `packages/engine/test/map-delete-actor.test.js` (2 cases).
+- Unit suite green: 3655 tests / 3425 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1183 — Control::MaxValueRange / GetValueRange (2026-11-26)
+
+- `Control.MaxValueRange` static (`Control.h:160`, `Control.cpp:24`) and the
+  ctor's `SetValueRange(MaxValueRange)` (:29) are explicit now;
+  `getValueRange()` (:163) added; `setValueRange`'s default max uses the same
+  constant instead of a bare `0xffffffff`. `ScrollBar.copy` (:18–25) keeps
+  relying on the range copy (:24).
+- Pins: `packages/engine/test/gui-control-range.test.js` (3 cases).
+- Unit suite green: 3658 tests / 3428 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1184 — TextArea deferred history trim via Interface::SetTimer (2026-11-26)
+
+- Replaced the port's synchronous 100-line trim with upstream's deferred law:
+  `AppendText` (:446–462) clears the pending `historyTimer` (:448), measures
+  `ContentHeight` **before** appending (:452–453 — the timer therefore arms on
+  the append that finds history already past `100 * LineHeight`), and arms a
+  one-shot `Interface::SetTimer` at 500 ms (:455–459); `TrimHistory` ends with
+  `ClearHistoryTimer` (:443); `clearHistoryTimer` (:419–424) invalidates. The
+  old "no timer seam" deviation comment is gone — `Interface::SetTimer`
+  (`Interface.cpp:4232–4236`, `core/Interface.js`) is the canonical seam, swept
+  by the main-loop `updateTimers`. Net effect matches upstream: after the trim,
+  height is limit + the newest row.
+- `gui-hud.test.js` now sweeps timers before asserting the near-100-line bound;
+  new pins in `gui-textarea-history.test.js` (2 cases). Lesson noted: the
+  engine `Font::StringSize` contract mutates `metrics.numChars` — stub fonts in
+  tests must honour it.
+- Unit suite green: 3660 tests / 3430 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1185 — AudioSettings class + PlaybackConfig structs (2026-11-26)
+
+- `core/Audio/AudioSettings.{h,cpp}` ported whole: the `sndchann` name map
+  (:11–37), `GetChannelByName` returning `SFXChannel::count` for unknowns
+  (:46), `UpdateChannel` clamp (:63–64, unknown rows logged DEBUG — rule 12),
+  `GetChannelHeight` (only Actions is off the ground, :69–72),
+  `GetVolumeByChannel` (:78–81), dictionary volumes default 100 (:87),
+  EFX flag (:102), and all ten `ConfigPreset*` (:105–234). Integer divisions
+  keep upstream truncation (:157, :175, :194); `ConfigPresetDirectional` maps
+  orient_t onto the math-plane angle exactly (:140–144). `PlaybackConfig.h:19–47`
+  structs (`AudioPoint`, `AudioPlaybackConfig`) ported with defaults.
+- DI deviation (rule 14): the dictionary comes through the ctor seam instead of
+  `core->GetDictionary()`. Boot now wires `setAudioSettings` (Interface.js
+  canonical store) with the dictionary, runs the `ReadSoundChannelsTable` law
+  (`Interface.cpp:957–980`) once GameData exists — boot's audio setup happens
+  before GameData, so the read lands later than upstream's initAudio tick
+  (deviation recorded here) — and `SetScreenSize` from the config resolution
+  (:1142). `displayStringSvc.audio.settings` is no longer null, so
+  `DisplayStringCore`'s env/spatial voice presets (`GSUtils.cpp:533–537`) are
+  real now.
+- Pins: `packages/engine/test/audio-settings.test.js` (5 cases).
+- Unit suite green: 3665 tests / 3435 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1186 — AudioPlayback + PlaybackHandle (Playback.cpp) wired as the audio path (2026-11-26)
+
+- `core/Audio/Playback.{h,cpp}` ported: `PlaybackHandle` (:12–55 — length,
+  `IsPlaying`, `SetPosition` re-applies the channel height :38, `Stop` resets the
+  holder), and `AudioPlayback` — the preset dispatch (:61–92, `AudioPreset` →
+  `ConfigPresetDialog/EnvVoice/ScreenAction/SpatialVoice/ByChannel/Directional`),
+  the core `Play(resource, config)` (:94–122, housekeeping first, buffer cache,
+  driver source, `activeSources`, spatial-monitor registration :116–119),
+  `PlayDefaultSound` (:124–152 over the `defsound` list), `PlaySpeech`
+  (:154–178 — one persistent source, interrupt = stop, returns the buffer
+  length), `StopSpeech` (:180–186), `GetBuffer` (:188–209, LRU capacity 40 from
+  `Playback.h:54`; `BufferInUse` from `BufferCache.h:23–27` protects in-use
+  entries), `Housekeeping` (:211–220).
+- Boot wiring (rule 13 — the raw-byte playback stand-ins are now fallbacks only):
+  the host audio proxy gains the AudioBackend contract (`loadSound`,
+  `createPlaybackSource`) — volume mixing mirrors `SDLAudio.cpp:108`
+  (chunk = channelVolume) × `:156` (channel = masterVolume) as one WebAudio
+  gain; spatial mixing is a plugin detail, not ported. `defsound.2da` is read
+  into `gameData.defaultSounds` (`Interface.cpp:543`; upstream throws — boot
+  logs WARNING instead, headless tolerance). `AudioPlayback` is registered via
+  `setAudioPlayback` (`Interface.cpp:1145`); `displayStringSvc.playback` and
+  `playDefaultSoundIdx` delegate to it once it exists.
+- Bug fixed while wiring: `displayStringSvc.inCutScene` evaluated
+  `flags & (1 << 2 !== 0)` (precedence) — now `(flags & (1 << 2)) !== 0`,
+  matching `ScreenFlags::Cutscene`.
+- DI deviation (rule 14): `core->GetGame()` has no engine global; the spatial
+  monitor receives `services.currentAreaName()`.
+- Pins: `packages/engine/test/audio-playback.test.js` (5 cases) + the earlier
+  `audio-settings.test.js` (5).
+- Unit suite green: 3670 tests / 3440 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1187 — SpatialMonitor ported and wired (occlusion for spatial sound) (2026-11-26)
+
+- `core/Audio/SpatialMonitor.{h,cpp}` ported: ctor reads
+  `GetAudioDrv()->HasOcclusionFeature()` (:16), `AddHandleToMonitor` (:18–41 —
+  skips inactive/non-spatial sources, evaluates immediately :40),
+  `UpdateSoundEffects` (:43–54), `UpdateSoundForHandle` (:56–65 — source
+  identity, single evaluation), `EvaluateOcclusion` (:67–92 — area mismatch,
+  viewport `PointInside`, `Map::IsVisible` fog), `Housekeeping` (:94–103).
+  Deviation: `std::weak_ptr` has no JS equivalent — a source counts as expired
+  when it reports finished (documented in the file header).
+- Callers wired to the canonical monitor (`Interface.cpp:1146` store, new
+  `setAudioSpatialMonitor`): `Map.updateFogSoundEffects` (Map.cpp:3080/:3113)
+  and `GameControl.moveViewportTo` (GameControl.cpp:1791) get
+  `services.updateSoundEffects`.
+- Platform boundary: WebAudio has no OpenAL occlusion pause; the host audio
+  adapter gained `setVolume(handle, v)` (platform-web audio.js) and
+  `setOccluded` mutes/reveals the source gain instead (deviation recorded here).
+  Backend reports `hasOcclusionFeature` = true (AudioBackend.h:83 default false).
+- Pins: `packages/engine/test/audio-spatial-monitor.test.js` (4 cases).
+- Unit suite green: 3674 tests / 3444 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1188 — Ambient + AmbientMgr ported; ARE main-ambients live (2026-11-26)
+
+- `core/Audio/Ambient.{h,cpp}` ported: flag vocabulary (:13–18), fields,
+  `GetTotalGain`/`GetTotalInterval` variance capped at half the base
+  (cpp:17/:27), `GetTotalPitch` base 100 uncapped (:35–38), `GetSound`,
+  `SetActive/SetInactive`.
+- `core/Audio/AmbientMgr.{h,cpp}` ported: `AmbientSource.Tick` law (:197–287 —
+  enabled + `appearance × timeslice` gate, interval init/wait, random vs
+  sequential selection (:228–232), out-of-range stop (:241–247),
+  Main-vs-Point preset (:259), gain capture (:260), pitch (:276–278),
+  continuous `nextdelay = length` (:283)), `GetBuffer` (:289–310) over the
+  shared `AudioBufferCache` (capacity 60, AmbientMgr.h:87), `Enqueue`
+  (:312–323), `IsHeard` (:327 — squared-free `Distance <= radius`), `HardStop`
+  (:330–336), `SetVolume = ambient × gain / 100` (:341), manager
+  reset/remove/set (:32–101), activate/deactivate (:103–139), `IsActive`
+  (:141–150), `Tick` delay-min law (:171–193, minute fallback :173,
+  `SCHEDULE_MASK` half-hour offset).
+- `BufferCache.h` got its canonical home: `BufferCacheEntry` +
+  `AudioBufferCache` moved from Playback.js into `Audio/BufferCache.js`
+  (rule: one home per module).
+- ARE law: `SetupMainAmbients` (AREImporter.cpp:458–481 — Ambient2 wins,
+  ENABLED|LOOPING|MAIN|NOSAVE, appearance all 24 hour bits, radius 50
+  REFERENCE_DISTANCE) and the day/night schedule (`GetSongs` :483–520, day
+  bits 6–18, night XOR, same-ref merge) now build the map's ambient list at
+  import time.
+- Boot wiring: `AmbientMgr` registered in the canonical store
+  (`Interface.cpp:1144`); map services carry it (`Map.cpp:230/:2749`
+  RemoveAmbients); `GameControl.moveViewportUnlockedTo` drives
+  `SetListenerPosition` (GameControl.cpp:1723, seam already ported); the
+  threaded `Play` loop runs as `tick(getMilliseconds())` per frame
+  (deviation — JS hosts have no engine threads). Backend gained
+  `get/setListenerPosition`, `hasOcclusionFeature`, per-source
+  `setVolume`/`setPlaybackRate` (platform-web audio.js; pitch mirrors OpenAL
+  percent).
+- Pins: `packages/engine/test/audio-ambient.test.js` (6 cases).
+- Unit suite green: 3680 tests / 3450 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1189 — AudioBackend contract ported (2026-11-26)
+
+- `core/Audio/AudioBackend.{h,cpp}` ported as the engine-side platform seam:
+  `STREAM_QUEUE_MIN_SIZE` (:15), `AudioBufferFormat` with upstream integer
+  byte math `GetNumBytesForMs` (:22–25) and field-wise `operator==` (:27–30),
+  `SoundBufferHandle.Disposable` (:36), the full `SoundSourceHandle` method
+  set (:40–57), `SoundStreamSourceHandle` incl. the SDLAudio `Reclaim`
+  default no-op (:64), `AudioBackend` with `StreamMode` (:78–79), the
+  upstream `HasOcclusionFeature` default `false` (:83), and the per-backend
+  goodie `SetReverbProperties` default no-op (:93). JS has no pure-virtual:
+  abstract members throw `…is abstract`, which keeps the contract honest at
+  the seam (deviation recorded here).
+- Boot adapter already honours the contract (`loadSound`,
+  `createPlaybackSource`, `hasOcclusionFeature`, `get/setListenerPosition`,
+  per-source `setVolume`/`setPitch` → WebAudio gain/playbackRate; the
+  listener follows `GameControl.moveViewportUnlockedTo` →
+  `SetListenerPosition`, GameControl.cpp:1723). platform-web audio.js gained
+  `setPlaybackRate` (OpenAL pitch percent mirror).
+- Pins: `packages/engine/test/audio-backend.test.js` (3 cases).
+- Unit suite green: 3683 tests / 3453 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1190 — MusicLoop + MUSImporter ported; music is live engine-side (2026-11-26)
+
+- `core/Audio/MusicLoop.{h,cpp}` ported: stream handle from
+  `CreateStreamable(ConfigPresetMusic())` (:17–20), `StreamMode::POLLING`
+  pacing (:22, :87 — 30 ms vs 1 ms), `Load` fixed 16-bit stereo format +
+  even half-size chunk buffer (:40–49, "OGGReader does not like odd sizes"),
+  drain-before-load (:36–38), ramp-up eight eighth-second buffers (:98–101),
+  exhausted stream → `MusicMgr::PlayNext()` (:103–107), `FillBuffers`
+  exhaust law (:113–137), `UpdateVolume/Pause/Resume/Stop` (:56–77).
+  Thread → frame `tick(now)` (deviation: JS hosts have no engine threads);
+  async-decode `ready` park added (platform boundary, documented).
+- `plugins/MUSImporter/MUSImporter.{h,cpp}` ported: playlist parse exactly per
+  the cpp token walk (:50–139 — `fillVar` advances by token length, MUSString
+  caps at 9 chars, the `@`-alias branch leaves the pointer at `@`), Start loop
+  target vs sequential wrap (:141–158), End/HardEnd (:159–180), SwitchPlayList
+  PST-infinite-song guard (:182–202), PlayNext law (:204–235), PlayMusic name
+  mangling — `mx9000`/`mx0000` subfolders, `SPC` passthrough, BG2
+  `PLName/PLName+name` (:242–262), `IsCurrentPlayList` ignoring `.mus`
+  (:265–269).
+- Boot wiring: MusicLoop + MUSImporter in the canonical stores
+  (`Interface.cpp:1109` holder, `:1147–1148` loop), `Map.enterAreaMusic` reads
+  `services.musicMgr` (:2639–2676), StartMusic action drives
+  `switchPlayList` (Actions.cpp:1884–1912), frame loop ticks the MusicLoop.
+  Platform seams: playlist file via the host filesystem, sound decode via
+  `audio.decodeMusic` (WebAudio), streaming sink via
+  `audio.createMusicStream` (chunked AudioBuffers scheduled back-to-back —
+  SDLAudio's queue law mirrored at the platform boundary).
+- Pins: `packages/engine/test/audio-music.test.js` (11 cases).
+- Unit suite green: 3694 tests / 3464 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1191 — PlayAreaSong wired to the music manager; Font clip crash fixed (2026-11-26)
+
+- Boot now runs `Interface::ReadMusicTable` (Interface.cpp:1110–1119:
+  `songlist` col 1 with HAS_SONGLIST, else the override `music` table col 0)
+  into the engine `musiclist`, and map services carry
+  `getMusicPlaylist`/`disableMusicPlaylist` (Interface.cpp:981–992 — out-of-range
+  → `*`, disable writes `*`).
+- `timeOfDay` seam ports `GameScript::TimeOfDay(0)` (Triggers.cpp:3965–3978):
+  DAY = hours 7–21; dusk/dawn/night treated as night. (Not `Game::IsDay`,
+  whose 6–20 law belongs to the day/night raster — a different upstream
+  function.)
+- Browser boot found `Font::RenderText` reading `video.screenClip` (undefined
+  property) instead of `VideoDriver->GetScreenClip()` (Font.cpp:254) — fixed to
+  the engine Video method; overhead text no longer throws per frame.
+- `Map::PlayAreaSong` law pinned (Map.cpp:2222–2281): Invalid/-2 → day/night
+  selection, star → end + silent-area memo, failed switch → disable entry,
+  Battle → combatCounter 150, restart=false keeps the current playlist.
+- Pins: `packages/engine/test/map-music.test.js` (5 cases).
+- Unit suite green: 3699 tests / 3469 pass / 0 fail; biome error-level 0; web
+  bundle builds.
+
+## Round 1192 — host video stand-in deleted; the engine Video is the driver (2026-11-26)
+
+- `apps/game` now builds **one** engine `Video` (`@grb/platform-web/canvas-video`,
+  the SDLVideo.cpp:368–482 mirror) over the game canvas and passes it to
+  `bootEngine`; the interim `createVideoService` adapter is retired from the host
+  (rule 13: port → visible path → delete). Its `BlitSpriteRegion`
+  (`Video.h:153`) was absent, so `Font::DrawGlyph` (Font.cpp:148–160) crashed the
+  frame as soon as overhead text blitted a glyph.
+- The module `platform-web/src/video.js` stays only as the legacy seam pinned by
+  its own unit tests; nothing in the live host imports it.
+- Gates: 3699 unit tests / 3469 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1193 — GUIScript callbacks wired; video event seams closed (2026-11-26)
+
+- `GUI_SCRIPT_MODULES` gained **GUICommonWindows**; `runGUIScript` now supplies
+  the GUI service object when a caller passes no args (the Python API's implicit
+  `core->` context arrives as boot's `dialogGuiSvc`, with the fields
+  `GUICommonWindows.UpdateAnimation` uses: `GameGetSelectedPCSingle`,
+  `GetEquippedQuickSlot` (GUIScript.cpp:11004–1116 → `inventory.GetEquippedSlot`),
+  `GetSlotItem`, `GetItem`, `LoadTable`, `GetPlayerStat/SetPlayerStat`,
+  `HasResource`, `GetGameVar`). The EF_UPDATEANIM callback
+  (Interface.cpp:723–726) no longer logs "not available".
+- The canvas driver implements the remaining platform-boundary video seams:
+  `PollEvents` (SDLVideo.cpp:502–528 — browser events arrive through the host's
+  DOM listeners, nothing to pump) and `Wait` (Video.cpp:194–203 — frame pacing
+  is the host's `requestAnimationFrame` cap; an engine-side sleep would block
+  the UI thread). Both recorded as deviations per rule 13.
+- Gates: 3699 unit tests / 3469 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1194 — Window scale buffers ported (2026-11-26)
+
+- `Window::UseScaleBuffer/DropScaleBuffer` (Window.cpp:718–736 / :712–716) are
+  engine logic now: `RecreateBuffer` forces a rebuild (:144), `WillDraw` pushes
+  the scaled buffer on top of the back buffer (:175–178), `DidDraw` pops it and
+  blits it fully onto the back buffer (:206–209), and a disabled window darkens
+  the _scaled_ rect (:162–163). The percent law keeps upstream's guards: same
+  percent is a no-op unless forced; 100 % drops the buffer.
+- `Region::Scale` (Region.cpp:242–250) re-centres the origin with int division —
+  verified against the oracle, not "origin preserved".
+- Pins: `packages/engine/test/window-scale-buffer.test.js` (4 cases).
+- Gates: 3703 unit tests / 3473 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1195 — Window debug outlines ported (2026-11-26)
+
+- `Window::DidDraw` now carries the `DebugMode::WINDOWS` overlay
+  (Window.cpp:192–205): screen clip cleared, `WindowManager::DrawHUD` HUDLock
+  taken (JS disposable), focus view outlined white, hover blue expanded −5,
+  tracking red expanded −10. Scale-buffer composition follows (:206–209),
+  matching upstream order.
+- Pins: 5 cases in `packages/engine/test/window-scale-buffer.test.js`.
+- Gates: 3704 unit tests / 3474 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1196 — GUI callback dispatch and overhead text regression (2026-11-26)
+
+- `Interface::HandleEvents` requests `GUICommonWindows.UpdateAnimation`
+  (Interface.cpp:723–726). The JS export is lower camel case, so named GUI
+  dispatch now resolves that spelling; the callback's resource extension is
+  translated to an SClass_ID before ResourceManager lookup. Unknown types log
+  and return false. Bound MessageWindow callbacks retain their default arguments.
+- A headless canvas-driver test draws an actual overhead message through the
+  real Font and Video contracts, pinning the clip and glyph-blit integration
+  behind the reported rendering exceptions. The screenshot's font appearance
+  still needs comparison with the game font and upstream rendering.
+- Imported doors now receive `SetEventFlag` through their map services, so
+  `Door::SetDoorOpen` requests the target-mode refresh (Door.cpp:138). A real
+  AR0603 door pins the event. WED wall groups remain a separate gap.
+- The boot wrapper for `DisplayStringCoreVC` now calls its GSUtils implementation
+  (GSUtils.cpp:434–466) instead of recursively calling itself. The EE soundset
+  integration test proceeds past recursion but still fails to emit audio.
+- The file report's status/percentage validation applies to must-port files;
+  host seams and replacements have their own statuses and are excluded.
+
+## Round 1197 — container inventory item lookups (2026-11-26)
+
+- `Map::AddContainer` supplies the live GameData item lookup and release to
+  container inventories, including newly created ground piles. Previously the
+  inventory default always returned null, marking valid ARE items weightless and
+  logging `Invalid item` despite their ITMs being available.
+- `Inventory::CalculateWeight` silently loads and releases each item reference
+  after reading weight (Inventory.cpp:137–155). Actor inventories now receive
+  the release seam too. Synthetic imported-container/pile and real EE area tests
+  pin weight and reference-count balance. In the EE area diagnostic, the 19
+  invalid-item errors disappeared; headless-video and door warnings remain.
+- Follow-up to r1196: the EE `DisplayStringCoreVC` integration fixture now
+  supplies a speaker position, the unsigned invalid strref `0xffffffff`, and
+  enabled subtitles. Both the soundset fallback and subtitle path pass through
+  the corrected dispatch; the previous no-audio result used `-1` in the fixture.
+
+## Round 1198 — shared WED door walls (2026-11-26)
+
+- WED's wall polygon table now includes the door polygon ranges, and spatial
+  buckets and `DoorTrigger` reference the same polygon objects
+  (WEDImporter.cpp:192–217,255–275,352–407; AREImporter.cpp:911–934).
+  A door state change disables the inactive group and invalidates the stencil
+  (Door.cpp:27–40). Synthetic fixtures and real EE doors pin both states.
+- The current loader obtains WED terrain after ARE entities, so it attaches the
+  groups to the existing `DoorTrigger` and applies the loaded state once after
+  construction. This ordering bridge avoids repeating `SetDoorOpen` and its
+  gameplay triggers. Day/night terrain changes keep the original wall groups,
+  while initial PST door tile base state honours `REVERSE_DOOR`
+  (AREImporter.cpp:410–430,911–916).
+- WED hover baselines are promoted to runtime `WF_BASELINE`, and PST polygons
+  acquire `WF_COVERANIMS`; authored polygon bounds are retained
+  (WEDImporter.cpp:286–301,305–347). The EE area diagnostics
+  no longer contain the 30 legacy door-trigger warnings; two other core warnings
+  remain in the strict diagnostic test.
+
+## Round 1199 — new-campaign saves and cache filename identity (2026-11-26)
+
+- Boot installs the default-constructed `SaveGameAREExtractor` that Interface
+  owns before any save is loaded (Interface.h:368, Interface.cpp:2533). An
+  empty extractor's retained-area copy succeeds (SaveGameAREExtractor.cpp:16–20),
+  allowing a fresh campaign to write its first SAV. The existing BG2:EE and
+  classic timed-inventory round trips now reach and pass their restoration checks.
+- Cache output, open and compressed-entry existence checks now identify paths
+  case-insensitively (FileCache.cpp:20–36, FileStream.cpp:91–105). Extracting
+  `ar0602.are` and later swapping out `AR0602.are` replaces one cache file;
+  previously both names entered the next SAV and its parser rejected it.
+  Synthetic cache and BG2:EE browser save/reload/resave tests cover this path.
+- The browser save preview fixture now compares the restored BMP with the
+  actual scaled sprite. `Video::SpriteScaleDown` uses quantized gamma lookup
+  tables even for uniform colours (Video.cpp:17–23,243–265); a headless test
+  pins the resulting 123/46/66 pixel from a 123/45/67 source.
+- The running-save overwrite identity/blob seam remains to be audited: the
+  save iterator is not yet given the live extractor and byte-based load calls
+  do not carry a slot identity. The immutable input archive currently allows
+  copying retained entries into a different slot.
+
+## Round 1200 — one live BAM factory and action-bar frames (2026-11-26)
+
+- Boot's resource-cache facade now delegates BAM factory reads to GameData's
+  canonical `Factory` (`GameData.cpp:310–328`, `Factory.cpp:14–28`). Previously
+  the facade and GameData independently decoded and cached the same BAM, so
+  action-bar state images were distinct from the engine's corresponding frames.
+  The standalone resource-cache fixture path keeps its own loader until a
+  GameData resolver is installed; the live engine uses the canonical registry.
+- `BAMImporter` forwards the animation-FPS delegate as well as the injected
+  clock to `AnimationFactory` (`AnimationFactory.cpp:15–23`); a synthetic test
+  pins object identity, one read, configured FPS and clock. Both stock EE and
+  classic action-bar tests pass.
+- The gameplay-options test now pins its initial Mouse Scroll Speed input at
+  10 after checking the actual configured startup value. The shared default is
+  15; at a 30 FPS cap `Interface::Main` produces a 30-pixel step, not the
+  test's previous hard-coded 20 (Interface.cpp:996–1013,3541–3544). The
+  slider still changes the explicitly pinned value to 15 and the step to 30.
+- The EE boot/area diagnostic test now verifies the headless video warning,
+  optional missing projectile, and pre-world-map `UpdateMasterScript` warning
+  at boot, then requires no additional warnings from the sampled area loads.
+  Previously it combined both phases while expecting only the projectile.
+
+## Round 1201 — container GUI dispatch and cutscene pause (2026-11-26)
+
+- The loop invokes the bound Container and MessageWindow GUI modules without
+  injecting dialogue services, matching `Interface.cpp:1959–1967`. Container
+  opening and closing now run through the bound window services; headless tests
+  exercise the real classic and EE container paths.
+- `Interface::InCutSceneMode` tests the cutscene bit using its flag index
+  (`Interface.cpp:2452–2462`, `GameControlDefs.h:27–33`). The previous check
+  used the index as a mask and could allow a soft pause during a cutscene.
+  The pause fixture now uses the same bit representation as GameControl.
+- Classic-data tests now model a current-area accessor and assert the actual
+  configured heal-on-rest value, while separately testing a missing dictionary
+  key; those fixtures had diverged from the engine contracts.
+
+## Round 1196 — Responder stack ported onto View/Control (2026-11-26)
+
+- `Responder::responderStack` (ViewInterfaces.h:57–64, :91) is modelled on the
+  engine `View` base: every view reports `isExecutingResponseHandler()`, and
+  `Control::PerformAction` keeps the handler on the stack for its whole
+  duration (exception-safe pop), so reentrant `Focus` callbacks stay suppressed
+  exactly as upstream.
+- `Window::InActionHandler` (Window.cpp:618–627) checks every control's stack,
+  then the window's own responder stack.
+- Pins: `packages/engine/test/window-responder-stack.test.js` (3 cases).
+- Gates: 3719 unit tests / 3486 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1197 — scheduler result ownership ported (2026-11-26)
+
+- `PathFinderScheduler` gained the upstream trio: `IsPathCalculated`
+  (PathFinderScheduler.cpp:137–141), `TakeCalculatedPath` (:151–160 — moves the
+  path, the entry stays), `TakeCompletedRequest` (:162–170), `RemoveFoundPath`
+  (:172–179). The old `takeCompletedPath` (delete-on-read) is deleted — its
+  delete-on-take diverged from the law (a timeout-published empty result must
+  remain "calculated" until consumed).
+- `Movable::DoStep` now polls exactly upstream (:341–355): calculated → take
+  path + request → `OnPathCalculated`; vanished → hand-resolve the movement
+  state. `OnPathCalculated` drops the scheduler entry (:707).
+- Pins updated in `pathfinder-scheduler.test.js` / `pathfinder-worker.test.js`.
+- Gates: 3719 unit tests / 3486 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1198 — Interface::StartGameControl ported (2026-11-26)
+
+- `startGameControl(factory, width, height)` (Interface.cpp:701–710) is engine
+  logic: the screen region (:705), the `GC` alias (:707), the canonical
+  `gamectrl` store; the upstream `assert(gamectrl == nullptr)` (:703) becomes a
+  logged refusal that keeps the live instance (rule 12). The `GameControl`
+  constructor needs injected services, so it arrives as a factory — the thin DI
+  seam for `new GameControl(screen)`.
+- Boot's inline `new GameControl` + `viewAddAlias` + `setGameControl` trio is
+  deleted (rule 13); boot calls `startGameControl` with its services closure.
+- Pins: `packages/engine/test/interface-start-game-control.test.js` (2 cases).
+- Gates: 3721 unit tests / 3488 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1199 — Button::SetPushOffset ported (2026-11-26)
+
+- `Button::SetPushOffset` (Button.cpp:685–688) — the pressed-state offset the
+  GUI scripts tune (`GUIClasses.py:332`; `pst/FloatMenuWindow.py:190` zeroes
+  it). The engine keeps `pushOffset` as a `Point`; DrawLabel-style nudges read
+  it (:315–316 equiv).
+- Pin: `packages/engine/test/button-push-offset.test.js`.
+- Gates: 3722 unit tests / 3489 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1200 — PlaybackHandle::GetSourceHandle ported (2026-11-26)
+
+- `PlaybackHandle::GetSourceHandle` (Playback.cpp:21–24) is the accessor the
+  SpatialMonitor keys on (`SpatialMonitor.cpp:21`, identity compare at `:60`);
+  the engine's direct `.source` reads are replaced with it, and the spatial
+  tests now build real `PlaybackHandle`s instead of ad-hoc stubs.
+- Gates: 3722 unit tests / 3489 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1201 — Button::TooltipText ported (2026-11-26)
+
+- `Button::TooltipText` (Button.cpp:396–438): disabled/`IE_GUI_BUTTON_NO_TOOLTIP`
+  buttons contribute nothing; the dictionary key _Hotkeys On Tooltips_ prefixes
+  the hotkey name (`Esc`, `Enter`, `PgUp`, `PgDn`, `F1..F16`, else `towupper`)
+  — the FIXME kept: names stay unlocalized like upstream. `tooltip || QueryText()`
+  (:433), `name + ": " + text` (:434–435), View base fallback (:437).
+- `Control::QueryText` base (Control.h:157) added; subclasses override later.
+- Pins: `packages/engine/test/button-tooltip-text.test.js` (4 cases).
+- Gates: 3726 unit tests / 3493 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1202 — music file-size bug fixed; audio classes exported (2026-11-26)
+
+- Boot's `getSound` playlist reader read `filesystem.size` (the whole VFS mount
+  length) instead of the opened music file's own size — any playlist track would
+  over-read or fail. Now `openSync(p)` then `readSync(0, f.size)` (boot.js:2233–
+  2234), matching the engine's per-file read contract.
+- `packages/engine/src/index.js` exports `MusicLoop` and `MUSImporter` alongside
+  `AmbientMgr`, so host code can construct the audio stack through the package
+  API rather than deep paths.
+- Gates: 3726 unit tests / 3493 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1203 — projectile audio path canonicalized (2026-11-26)
+
+- Boot's `audioSvc` (AudioSettings presets + AudioPlayback::Play) is now shared
+  by DisplayString AND `projectileServices` — Projectile::MissileSound /
+  ExplosionSound take the upstream canonical path
+  (`Projectile.cpp:327–332`, `:1492`, `:1787`) instead of the one-shot fallback.
+- `StopSound` was a home-grown variant (nulled the handle, cleared SOUND2);
+  upstream stops only (`:528–533`) — the pointer and `PSF_SOUND2` stay so
+  `UpdateSound` respawns the arrival sound (`:540–548`). Fixed + pinned:
+  `packages/engine/test/projectile-missile-sound.test.js` (4 cases), which also
+  pins the uint32 law of `SOUND2` (`0x80000000` masks via `>>> 0` in JS).
+- Gates: 3730 unit tests / 3497 pass / 0 fail; biome error-level 0; web bundle
+  builds.
+
+## Round 1204 — letterbox upscale keeps GemRB's pixel-for-pixel blit (2026-11-26)
+
+- Browser screenshots showed the overhead text and tooltip glyphs smeared: the
+  host letterboxed the fixed 1024×768 frame through the browser's **default
+  bilinear CSS upscale**. GemRB never scales its GUI — `SwapBuffersImp` blits
+  each pushed buffer pixel-for-pixel (`SDL20Video.cpp:293–313`), and BAM fonts
+  are authored pixel art. The unavoidable platform boundary (CSS scale) is now
+  nearest (`canvas.style.imageRendering = pixelated`) in `apps/game/main.js`,
+  so engine glyphs, overhead text and CHU chrome stay crisp exactly as upstream.
+- No engine change: the box/offset/fade law of `OverHeadMsg::Draw`
+  (`OverHeadText.cpp:131–197`) is pinned by `overhead-text.test.js` (16 cases)
+  and matches upstream, including the EE contrast layer (`:179–192`, BG2EE's
+  `HasEEEffects=1` in the vendored gemrb.ini).
+- Gates: biome error-level 0; unit suite green; `npm run build:web` OK.
+
+## Round 1205 — save TLK empty-string law (2026-11-26)
+
+- `ResolveAuxString` returned `null` for missing/damaged entries; upstream
+  returns an **empty string** with `Length=0` (`TlkOverride.cpp:269–284`).
+  Ported. `TLKImporter::GetString` now distinguishes the two routing rules:
+  reserved classic refs take the aux answer verbatim (so a missing BIO/OVERRIDE
+  ref is blank, `TLKImporter.cpp:363–372`), while an EE combined override of a
+  normal ref only applies when the aux entry is PRESENT (`LocateString`,
+  `TlkOverride.cpp:240–252`) — an entry storing `""` blanks the string, a
+  missing entry leaves the base talk table.
+- Pinned in `tlk-override.test.js` (classic segments, EE UTF-8 combined,
+  damaged offsets now yielding `""`); TLK/string/display suites 92/88→92/92.
+
+## Round 1206 — SpriteScaleDown pinned (2026-11-26)
+
+- `Video::SpriteScaleDown` / `SpriteGetPixelSum` (`Video.cpp:217–241, 243–268`)
+  verified against the oracle and pinned headlessly
+  (`packages/engine/test/video-sprite-scale-down.test.js`, 3 cases): the
+  `ratio×ratio` block is summed in gamma-10 and averaged back to gamma-22,
+  pixels packed little-endian (`R` in the low byte, fmt `:234`), and the new
+  sprite's frame origin is divided by the ratio (`:237–238`).
+- Upstream's `assert(ratio > 0)` (`:246`) becomes a logged ERROR refusal in JS
+  (rule 12); invalid input never reaches the division.
+- Gates: biome error-level 0; suite green; web bundle builds.
+
+## Round 1207 — BucketPriorityQueue rewritten as the upstream chunk pool (2026-11-26)
+
+- The engine's open-set was a Map-of-chunks approximation. Replaced with the
+  faithful `BucketPriorityQueue.h` port: `Reserve(cellCount)` sizes the slot
+  pool by the invariants (`:46–77`), `Push(point, cell, cost)` moves an
+  already-queued cell (`:83–106`), `Pop()` jumps buckets through the
+  `OccupancyBitmap` and scans only the lowest bucket for the exact minimum
+  (`:110–137`), `Clear()` bumps the search generation and memsets only the
+  dirty bucket range (`:148–177`), and `TakeChunk/FreeChunk` implement the
+  bump-pointer + free-list pool (`:215–234`).
+- dug law: **`Pop` must copy the Entry before `Detach`** (`:132–138`) — Detach
+  moves the bucket's last entry into the hole, which is that very slot; reading
+  after Detach duplicates an entry (found headlessly: duplicate pops and wrong
+  routes). The port copies `point`/`cell` first, marks the cell not-queued
+  before Detach (`:134–135`).
+- `PathFinder::FindPath` now uses the upstream queue contract (`push(point,
+cell, cost)`, `pop()` returns the `SearchmapPoint`), pinned in
+  `find-path.test.js` (dedupe + exact-cost order `[7,2,4,0,3,5,1]` — ties
+  follow the chunk scan, hole-fill moves).
+- Gates: biome error-level 0; suite 3733/3500/0; web bundle builds.
+
+## Round 1208 — TextContainer content model ported; SpanSelector OptSpans (2026-11-26)
+
+- `TextContainer.cpp/.h` replaced the lines/segments stand-in (rule 13) with the
+  faithful content model: `Content`, `TextSpan` (+`TextLayoutRegion`),
+  `ImageSpan`, `ContentContainer` (`contents`, `layout`, `layoutPoint`,
+  `Margin`) and `TextContainer`. Ported laws with cites: the wrap loop
+  (`:75–147`, incl. the `goto newline` jump), `String::npos` = whole remainder
+  (`:161–164`), `LayoutInFrameAtPoint` `-1` flex frames incl. the `frame.h=-1`
+  → `rgn.w - p.y` upstream quirk (`:56–73`), `LayoutContentsFrom` exclusion
+  juggling + RESIZE grow without recursion (`:512–586`),
+  `DeleteContentsInRect` (`:588–610`), `LayoutAtPoint` binary search
+  (`:433–467`), cursor laws (`:689–907`), `InsertText/DeleteText` via
+  `FindContentForChar` (`:909–967`).
+- dug law: **`InsertContentAfter` relayouts from the _new_ content**
+  (`:343–354`) — the engine had advanced past it, so appended spans never got
+  a layout region (colored markup rendered invisible; TextArea options blank).
+- dug law: **`UpdateTextFrame` sets the container to `h=0`** (`TextArea.cpp:294`)
+  — the container auto-grows with wrapped content; without it `ContentHeight`
+  stayed the pane height and AutoScroll/ScrollBar overflow never happened.
+- Owner bug: "node process gets memory leak in infinite loop!!!" — the wrap
+  loop spun when a segment fit 0 chars (dropped upstream assert `:167`) and
+  `slice(numPrinted, -1)` treated `indexOf` `-1` as a count. Fixed: `npos`
+  handling + logged refusal that stops the wrap (rule 12); `emptyPrints` cap
+  (`:199–202`) bounds the upstream release path.
+- `TextArea::SpanSelector` ported upstream: it is a `ContentContainer`, each
+  option is an `OptSpan` (`TextArea.h:58–72`) with a right-aligned numbered
+  `TextSpan` sized to `numFrame` plus a flex (`w=-1`) option `TextSpan`
+  (`TextArea.cpp:26–57`); `SizeChanged` re-stacks rows from the margin origin
+  (`:78–95`); touch-spacing preserved. The old concatenated-text option
+  containers are gone.
+- Marked port addition (rule 12): `DeleteContentsInRect` with contents but no
+  layout (font metrics unavailable) erases all contents directly — upstream
+  asserts a real font in `LayoutContentsFrom`; leaving stale text behind was
+  the observed bug (GUISAVE slot overwrite appended instead of wiping).
+- Consumers moved to the upstream API: `TextEdit::setText` (`:91–102`),
+  `TextArea.trimHistory` (`:440`), `Font.stringSizeWidth(string, width, out)`
+  (`Font.cpp:539–567`), `TextArea.queryText` via `selectedSpan->Text()`; tests
+  re-pinned to layout regions (`gui-controls`, `gui-draw`, `gui-textedit`,
+  `gui-text-paragraph`, `gui-spanselector`, `gui-markup`, `gui-console`,
+  `gui-movie`, `gui-records`, `gui-songs`, `gui-script-window`).
+- Gates: biome error-level 0; suite 3733/3500/0; web bundle builds.
+
+## Round 1209 — TextArea::UpdateScrollview dialog-scroll law ported (2026-11-26)
+
+- `TextArea.cpp:311–348` ported as `updateScrollview()`: with `AutoScroll` and a
+  dialog node the options are seated below the text (`textFrame.y = h`,
+  `h = options.frame.h`), the node is scrolled to `nodeBounds.y - LineHeight`,
+  and on `GFFlags::DIALOGUE_SCROLLS` (`dialogueScrolls` game-feature seam —
+  PST sets it; BG2:EE false) the remembered `dialogScrollTarget` animates with
+  500ms instead of the blank-height absorb (`:331–336`). Plain path: just
+  `scrollview.Update()`, then re-seat (:344–348). Call sites moved upstream:
+  `AppendText:501`, `ClearText:749`, `ClearSelectOptions:648`,
+  `SetSelectOptions:714`.
+- dug law: **`dialogBeginNode` is a `Content*`, not a boolean**
+  (`TextArea.h:181`, `:686` — the LAST text content before options are
+  appended). The engine's boolean made `BoundingBoxForContent` impossible; the
+  scroll law tracks that content's layout bounds.
+- dug law: **`UpdateTextFrame` returns the container frame by value**
+  (`:306–309`) — `UpdateScrollview` mutates the returned Region to seat the
+  options, so the JS port must return a copy, not the live frame object.
+- Tests pinned the law at the call site (`gui-textarea-scroll.test.js`:
+  options below text, node scroll target, anim 500 vs blank-absorb branch,
+  clear path) since `ScrollView::ScrollTo` clamps internally.
+- Gates: biome error-level 0; suite 3736/3503/0; web bundle builds.
+
+## Round 1210 — View::OnMouseDrag default law (2026-11-26)
+
+- A case-insensitive census of `View.cpp/.h` showed every upstream method has
+  an engine home except the inline virtual `View::OnMouseDrag` (`View.h:141`),
+  which returns `TracksMouseDown()`. The engine dispatched drag via optional
+  chaining (`this.onMouseDrag?.(me) ?? false`), so views without an override
+  stopped tracking mid-drag — a stand-in behavior, replaced by the base law
+  (rule 13). Dispatch sites `View.cpp:830` (touch gesture) and `:841`
+  (buttonStates) now call the base method.
+- Gates: biome error-level 0; suite 3736/3503/0; web bundle builds.
+
+## Round 1211 — ARE door impediment cells retain their coordinate type (2026-11-26)
+
+- `AREImporter::GetDoor` reads the impediment lists directly into
+  `SearchmapPoint` (`AREImporter.cpp:935–947`). Ordinary points let door
+  painting work through their numeric fields but left the collision
+  rectangle without an origin. The importer now preserves the tile type
+  and `Door::BlockedOpen` calls `ToNavmapOrigin` directly (`Door.cpp:201–229`).
+- The GPL demo fixture tests collision against an actor inside an imported
+  tile and checks its jump mark. The authored classic opening now progresses
+  through the scripted door sequence, including subsequent dialogue.
+
+## Round 1212 — save the current Interface world map (2026-11-26)
+
+- Boot removes its second reference to the loaded WMP. `WriteWorldMap`
+  uses the canonical store that `UpdateWorldMap` replaces
+  (`Interface.cpp:2624–2652,3847–3884`). A new boot clears the store before
+  campaign load so it cannot inherit a prior boot's WMP.
+- The classic save regression swaps the world map, changes an area status,
+  saves a slot, and reads the changed status from the slot's WMP.
+
+## Round 1213 — fresh Interface owns its GameControl (2026-11-26)
+
+- A new Interface starts with null `gamectrl` and an empty world map
+  (`Interface.h:292,305`). Rebooting in the same JS realm resets those
+  stores alongside the dictionaries before starting that Interface.
+  `StartGameControl` still guards against duplicate construction within a
+  single boot (`Interface.cpp:701–710`).
+- The classic save/reload test verifies that a second boot gets a fresh
+  control and that its configured quicksave key saves the loaded game.
+  Previously the reused control captured the first boot's key dispatch.
+
+## Round 1214 — authored background fonts reach the glyph renderer (2026-11-26)
+
+- Boot passes the `BACKGRND` column to BAMFontManager
+  (`Interface.cpp:1267–1273`, `BAMFontManager.cpp:34–100`). The cache keys
+  its font variants by resource and background mode. The shared BAM factory
+  still supplies both.
+- Glyph sprites preserve the font's source palette, with index zero
+  transparent on both passes. The foreground uses the RGB inverse for
+  background fonts (`Font.cpp:124–160`). The previous preview-specific
+  grayscale-to-coverage conversion conflicted with this compositing.
+- EE's authored FLOATTXT uses dark ink and light outline in its raw glyphs.
+  The black background pass and inverted white foreground pass restore
+  the intended strokes. Tests pin both the palette law and the real EE
+  boot-to-font path.
+- Boot installs the configured `WorldMapName` before its first
+  `UpdateMasterScript` call (`Interface.h:371`, `Interface.cpp:2653–2674`).
+  The startup diagnostic had previously read the preceding boot's name.
+
+## Round 1215 — isolate GUI previews and restore font and debug contracts (2026-11-26)
+
+- GUI log levels leave TEXT, VIEWS and WINDOWS debug painting under explicit
+  control (`Interface.cpp:288`, `TextContainer.cpp:241–256,321–332`,
+  `Window.cpp:192–205`). The game drawer and standalone CHU preview expose
+  the same geometry bits. Toggling them clears the old window pixels before
+  redraw so translucent controls cannot retain colored bounds.
+- `GetStringBlock` carries the base TLK sound and resolves text flags
+  (`TLKImporter.cpp:432–447`). Scripted overhead speech checks the sender's
+  area visibility, resolves tags, and sends unnamed text through the
+  message area's simple markup path (`GSUtils.cpp:472–519`).
+- The preferred font type is attempted first (`ResourceManager.cpp:194–213`).
+  TrueType faces now produce engine glyphs under `TTFFont`; the web raster
+  seam uses platform metrics and coverage in place of FreeType.
+  `NORMAL.TTF` fixes the untinted Records stat names. The discarded host font
+  registration path was never supplying glyphs to the engine.
+- `OpenActionsWindowControls` initializes control 62 when authored
+  (`ActionsWindow.py:122–127`, `Clock.py:10–51`). EE GUIW10 window 3 has
+  control 63 in a wider left cell drawn by GUWBTP10 and has no control 62.
+  The empty quick spell placeholders remain available for explicit
+  assignment, and quick items show the items in the quick item slots
+  (`ActionsWindow.py:1335–1403`).
+- The new resource-only CHU preview renders arbitrary controls with fixture
+  data without area scripts or campaign objects. The DLG inspector can follow
+  state transitions without executing BCS.
+
+## Round 1216a — TextArea initials and markup retain their authored geometry (2026-11-26)
+
+- Plain drop caps now claim the actual glyph rectangle and the upstream
+  three-pixel gutter for tall initials. The font's cached glyph dimensions
+  stay intact (`TextArea.cpp:469–495`). Following text wraps around that
+  rectangle until the glyph ends.
+- The markup parser tracks both font/color pairs from TextArea and swaps
+  them for `[cap]`. Color spans retain the authored background, and append
+  calls preserve the active markup context (`GemMarkup.h:65–69`,
+  `GemMarkup.cpp:100–113,145–226`, `TextArea.cpp:391–416,464–467`).
+- Tests exercise the exclusion geometry, the full-height glyph draw,
+  and nested color and cap spans.
+- CHU TextAreas now install all three authored colors with opaque alpha
+  (`CHUImporter.cpp:271–281`). Previously the importer ignored both the
+  initials and background colors, and the normal color bypassed SetColor.
+  The biography editor also uses SetColor for its authored Whitish
+  (`GUIRECCommon.py:368`).
+
+## Round 1216 — touch-input law lands; the 29 unchecked StatTriggerLinks verified (2026-11-26)
+
+- `EventMgr` mirrors GemRB's class statics (`EventMgr.cpp:47–49`: DCDelay/DPDelay/
+  TouchInputEnabled); instance reads delegate, so TextArea (`TextArea.cpp:52,92`)
+  and `DispatchEvent`'s touch filter (`EventMgr.cpp:176–178`) consult one shared
+  value, like C++ static member access. Law recorded in
+  `docs/engine/specs/interaction.md` § 7.
+- `Interface::Setup`'s latch is ported as `setupInputStatics` (`Interface.cpp:322–325`),
+  called by boot right after the video driver is installed: `TouchInput < 0` probes the
+  driver (`Video.h:144`), explicit config wins; double-click/repeat delays and GC debug
+  flags land on the `Control`/`GameControl` statics. Headless-without-driver reads false
+  (marked port addition — upstream Setup throws in InitVideo first).
+- `Projectile::GetEllipseSize` multiplier now follows the static (1.4 touch / 1.1,
+  `Projectile.cpp:2186`); the "host input seam → permanent 1.1" stand-in is deleted
+  (rule 13). Exported for the headless pin.
+- `IsTouchGUI` trigger reads `EventMgr::TouchInputEnabled` (`Triggers.cpp:4312–4315`)
+  instead of the hard-wired false; `Reset` requires a Highlightable trap
+  (`Scriptable::As<Highlightable>`, `Triggers.cpp:4901`).
+- All 29 unchecked `StatTriggerLinks` handlers reviewed line-by-line against
+  `Triggers.cpp` and pinned headlessly: AnimState, AreaFlag, Frame, OnScreen,
+  CalendarDay/GT/LT (+ the `CalanderDay` typo trio, `GameScript.cpp:84–88`), Summoned,
+  Reset, InMyGroup, Vacant, IsRotation, IsFacingObject, IsExtendedNight, IsWeather,
+  IsCreatureHiddenInShadows, IsPathCriticalObject (`MC_PLOT_CRITICAL=0x2000`,
+  `ie_stats.py:51`), InCutSceneMode, CheckAreaDiffLevel, NightmareModeOn (+ the
+  `IsHeartOfFuryModeOn` alias, `GameScript.cpp:252`), Delay, RandomStatCheck
+  (delta.ids DM_LOWER/RAISE/SET + the unknown-mode ERROR log), Unusable
+  (`HCStrings::count` sentinel, `FreeItem(resref,true)`), SystemVariable_Trigger
+  (SYSV__), UsedExit (area ResRef case-insensitive, exit `ieVariable`
+  case-sensitive — `Actor.h:493–494`), INI (function-local static stream cache,
+  `Triggers.cpp:4769`), IsForcedRandomEncounterActive, StuffGlobalRandom, the
+  `reserved`/`reserved1–3` nullptr registrations as false no-ops, OnIsland
+  (`GetPolygon2DA`, `GSUtils.cpp:2157–2188`), IsSpellTargetValid (MSO__ limbs,
+  `GameScript.h:44–49`) and PCInStore. Pinned deviations: `Frame` null object → 0
+  (upstream's "to avoid a crash" branch), `AreaFlag`/`IsExtendedNight` null map → 1.
+- New pins: `stat-trigger-links-verify.test.js` (32 tests), `touch-static-parity.test.js`
+  (5 tests); `gui-eventmgr`/`gui-touch-controller` re-pinned to write the static where
+  Setup writes it.
+- Gates: unit 3547 passed/235 skipped; GRB_TEST_EE 3607; GRB_TEST_DATA 3721;
+  biome + prettier + engine-purity 0 errors; web bundle builds.
+
+## Round 1217 — Actor verification batch; two real bugs fixed (2026-11-26)
+
+- All 8 unchecked `Actor.js` markers reviewed against the oracle and pinned by
+  `actor-verify.test.js` (9 tests): VVCSort/AddVVCell, RollSaves, ResetStats,
+  IsRunning, IsWarrior, GetDefaultName, dump.
+- **Bug: AddVVCell insert position.** The JS binary search computed the LOWER
+  bound; `std::multiset::insert` lands at the UPPER bound — equal-YOffset VVCs
+  must append after the existing equal run (call order preserved). Fixed
+  (Actor.cpp:9287); `getVVCCells` multimap range matches call order too.
+- **Bug: Actor ctor never pre-rolled saves.** `Scriptable.cpp:52` arms new
+  `ST_ACTOR`s with `IF_VISIBLE | IF_USEDSAVE`, so `Actor::Actor()`'s
+  `RollSaves` (Actor.cpp:287) rolls five real dice at construction. The port's
+  ctor already mirrored this (`Scriptable.js:319`); `specs/saving-throws.md`
+  said the ctor primed zeros — corrected.
+- **RollSaves dice sides now read miscrules.2da** (`SAVING_THROW_DICE_SIDES`,
+  Actor.cpp:3235 function-local static mirrored as a module static). Marked
+  port addition: missing/zero row falls back to 20 instead of upstream's
+  `RAND(1,0)` assert-abort, so synthetic headless actors stay constructible.
+- **ResetStats was missing `anims->CheckColorMod()`** (Actor.cpp:2671–2673) —
+  expired color mods survived effect refreshes. Added before `ClearBonus` in
+  upstream order.
+- `dump` deviation noted in code: debug-text format keeps every field but drops
+  fmt width padding (no behavioral consumer beyond GameControl ActorDump.Stats).
+- Clab trio reviewed + pinned too: `ApplyClab_internal` (diff-clamped remove
+  pass), `ApplyClabEntry` (AP_/GA_/FA_/FS_/RA_ prefix dispatch; RA_ numeric
+  remove mirrors upstream's atoi), `WeaponSlotMatchesHand` (exported for the
+  pin), `ApplyCriticalEffect` (eligibility gates + crit spell cast).
+- **Ledger blind spot fixed:** line-wrapped marker text ("Unverified,
+  mechanically\n * translated.") escaped the tier regex in
+  `scripts/verify-status.mjs` — counting is now wrap-tolerant and the wrapped
+  comments were unwrapped (Actor, IWDOpcodes, ITMImporter). Engine-wide marker
+  total rises 611 → 636; unchecked now counts ~20 previously-hidden ones.
+- Gates: unit 3559/235/0; EE 3619; DATA 3733; biome+prettier+engine-purity 0
+  errors; web build ok.
+
+## Round 1218 — ActionLinks BitGlobal family verified; trigger-side family ported (2026-11-26)
+
+- Reviewed the four unchecked ActionLinks entries against the oracle: `GlobalBAnd`
+  (Actions.cpp:3511–3517), `BitGlobal` (:3765–3770), `GlobalBitGlobal` (:3772–3778),
+  `ForceMarkedSpell` (:5678–5685). All faithful; markers flipped, pinned by
+  `action-links-bit-verify.test.js` (9 tests). Law detail (BitOp enum values,
+  SetBits unknown-op semantics, action-vs-trigger write-back difference) written
+  into `docs/engine/specs/bcs-interpreter.md` §29.
+- **Gap found:** upstream registers the same names as _triggers_ too
+  (GameScript.cpp:80,151,161–163,256,424) and those were missing in
+  `ScriptLinks.js`'s `triggerLinks`. Ported all seven faithful to the trigger
+  law (Triggers.cpp:530–604, 2343–2370): triggers never SetVariable — they
+  bit-mod a local copy and test the result against zero; invalid variable scope
+  (`checkVariable → null`) fails the trigger; `setmarkedspell` trigger delegates
+  to `GSUtils.setMarkedSpell` and always returns 1; `forcemarkedspell` trigger
+  stamps unconditionally, `ismarkedspell` compares equality.
+- `setBits(flag, value, mode)` (globals.h:227–249 port in `core/globals.js`)
+  returns the new value or null (unknown mode → flag unchanged); actions
+  SetVariable unconditionally even on unknown op — pinned.
+- Gates: unit 3568/235/0; EE 3628/0; DATA 3742/0; biome+prettier+engine-purity 0
+  errors; web build ok.
+
+## Round 1219 — Projectile batch verified; arrival-sound bug fixed (2026-11-26)
+
+- Reviewed all 12 unchecked Projectile.js markers against the oracle; 11 were
+  faithful (LineTarget, SetTarget, GetStartOffset, GetCastingOffset,
+  SpawnFragments, InitExplodingPhase1, GetNextExplosionState, Update,
+  copyEffectQueue shape, GameTime seam, MissileSound channel law) and flipped;
+  pinned by `projectile-verify.test.js` (10 tests) + corrected
+  `projectile-missile-sound.test.js`.
+- **Real bug — PSF.SOUND2 at firing.** JS `missileSound` marked SOUND2 on the
+  firing play too (upstream :327–332 never does; SOUND2 belongs to the arrival
+  respawn :547). Effect: at arrival UpdateSound skipped StopSound, so the
+  firing sound kept playing and the arrival sound only fired after firing
+  ended. Fixed: firing leaves SOUND2 unset; `UpdateSound` sets it after
+  respawning (:547). The old unit pin had encoded the wrong law — corrected
+  with the right cites (:537–538 stop, :540–548 respawn, :547 mark).
+- **Copy semantics sharpened:** `copyEffectQueue` now clones each Effect
+  (`Effect.clone()`), mirroring upstream's by-value `EffectQueue eff = effects`
+  (:1087) — aliasing would let `SetEffectsCopy` (:1011–1015) mutate the
+  original queue's SourceRefs. Added LineTarget's null-effects guard (:1041).
+- SetTarget's missing-target log marked as a rule-12 port addition (upstream
+  expires silently, :854–857).
+- Laws written into `docs/engine/specs/projectiles.md` (sound law +
+  explosion/state census).
+- Gates: unit 3578/235/0; EE 3638/0; DATA 3752/0; biome+prettier+engine-purity 0
+  errors; web build ok.
+
+## Round 1220 — Inventory batch verified; KillSlot FreeItem leaks fixed (2026-11-26)
+
+- Reviewed the 4 Inventory.js markers (queue note said 2; wrap-tolerant census
+  found 4): SanitizeCharges, SanitizeItem, InvalidSlot all faithful — flipped.
+  KillSlot faithful except two **missing `gamedata->FreeItem` calls**
+  (Inventory.cpp:455 for the replacement arrow's Item, :473 tail) and two
+  soft-mode `GetItem(resref)` calls where upstream uses hard `GetItem(resref,
+true)` (:393, :439) — added; both are resource-refcount fidelity.
+- Null-itm/null-header abort paths marked as rule-12 port additions (upstream
+  `error()` is noreturn; JS logs + recaches/skips re-equip instead).
+- Dug law notes (spec): SanitizeItem resets STACKED/EQUIPPED **before** the
+  item lookup (:3305 vs :3317); the `<<8` slot mirror wraps `NO_DISPEL` out of
+  ieDword — identical truncation in C++ (JS int32 bitwise ops match);
+  `IE_INV_ITEM_STOLEN2 = 0x40000` vs `STOLEN = 4` (Inventory.h:74,98 — PST
+  "steel" semantics); EF_ACTION = 8 (Interface.h:157).
+- `inventory-verify.test.js` (7 tests): sanitize bit law incl. wrap window,
+  charges sweep per header incl. CHG_NONE/CHG_DAY continue law, killSlot
+  limbs (HEAP, empty, effectless, HEAD/ITEM/default, MISSILE quiver re-equip,
+  MAGIC SLOT_MAGIC all-styles, fist fallback, no-header anim), slot-table
+  statics (init/setFistSlot/setMagicSlot).
+- Gates: unit 3585/235/0; EE 3645/0; DATA 3759/0; biome+prettier+engine-purity
+  0 errors; web build ok.
+
+## Round 1221 — CharAnimations palette batch verified (2026-11-26)
+
+- All 3 unchecked CharAnimations markers reviewed faithful against the oracle
+  and flipped: SetupRGBModification (:2855–2908 — band map incl. the overlap
+  overwrite order and the two unchanged copy blocks), SetupPaperdollColours
+  (:2930–2984 — Clamp(8*type,0,31) unsigned byte-shift, FIXME 0x04 gradient
+  offset, memcpy chains, shadow reset), LockPalette (:439–452 — PST gate at
+  IE_ANI_PST_ANIMATION_1=56, forced SetColors+GetAnimation(S) init, lock only
+  with a materialized MAIN palette).
+- `charanimations-palette-verify.test.js` (4 tests) pins band→tmod mapping
+  across the full 256-entry palette, the 8-per-PaletteType group offset, the
+  paperdoll copy chains + byte-shift clamp, and lockPalette's four limbs.
+- Test-side ColorMods must be the full Actor storage size (8×PaletteType.MAX);
+  a short array crashes applyMod on later groups — the oracle's group offset
+  (:2859) indexes into ColorModStorage, not per-type slices.
+- Laws appended to specs/avatar-animation.md. Only the IWD-only IWDOpcodes
+  markers remain in the queue.
+- Gates: unit 3589/235/0; EE 3649/0; DATA 3763/0; biome+prettier+engine-purity
+  0 errors; web build ok.
+
+## Round 1222 — Walking core verified (Movable + Scriptable); runAway call shape migrated (2026-11-26)
+
+- Queue census corrected: verify-unchecked-live holds ~190 markers across many
+  files (the earlier "IWDOpcodes last" note was wrong); ordering is now
+  boot-critical first. This round: Scriptable.js (2) + Movable.js (7) markers,
+  all reviewed faithful → flipped.
+- **Map.runAway migrated to the upstream call shape** (Map.cpp:2693:
+  `(RunAway, s, p, minDistance, this, extraFlags)`) — the legacy fifth-slot
+  flags shim in scheduleFindPath deleted (rule 13: stand-ins die when the
+  real shape lands).
+- Verified laws (specs/movement-pathfinding.md): SetStance death gate
+  (:51–57, TWITCH→TWITCH passes), invalid→AWAKE (:59–63), conjure casting-sound
+  release (:65–70), AttackMovements ladder (:74–83), armor-sound tail (:88–92);
+  SetOrientation slow-defer + per-call re-announce (:97–104); GetMostLikely-
+  Position halfway node +Point(8,6) (:38) via Path::GetNextStep currentStep+x
+  (PathFinder.h:109–117); cancel-before-file (:646–649); ScheduleFindPath flags
+  (PF_SIGHT|extra, ACTORS_ARE_BLOCKING WalkTo-only), GA_CAN_BUMP repath,
+  GA_ONLY_BUMPABLE self token; BumpBack passable/self-blocked un-bump, EA
+  GOODCUTOFF=30 gate, MAX_BUMP_BACK_TRIES=16 + (circleSize*32)² abandon →
+  ClearPath(true); SetScript dead-not-reset (:126–127), NONE inert unless
+  library (:133–136), ai only at AI_SCRIPT_LEVEL=4 (GameScript.h:340).
+- `movable-verify.test.js` (8 tests). Test law caught: SetOrientation re-announces
+  while slow (upstream compares NewOrientation vs Orientation, not vs the
+  previous request).
+- Gates: unit 3597/235/0; EE 3657/0; DATA 3771/0; biome+prettier+engine-purity
+  0 errors; web build ok.
+
+## Round 1223 — Door batch verified; HCStrings strref bug fixed in Door+Container (2026-11-26)
+
+- 10 Door markers reviewed against Door.cpp; all faithful → flipped. Laws in
+  specs/doors.md (NOTDOOR keeps terrain bits, IMPASSABLE=0 paint quirk;
+  SetDoorOpen auto-unlock Ticks/RULES_3ED gate; SetDoorLocked PST close;
+  GetCursor secret-door concealment; TryDetectSecret strict > and EE trigger
+  split; dump format).
+- **Bug fixed (rule-12 class):** Door/Container passed _string names_
+  ("DoorBashDone") where upstream passes HCStrings **indices** (strrefs.h:89–91;
+  DisplayMessage.cpp:112–118 maps index→TLK via strings.2da). Real
+  displayMsgAtLocation silently resolved nothing → bash/pick feedback never
+  showed. Door.js/Container.js now pass HCStrings.DoorBashFail/Done/
+  DoorNotPickable/ContNotpickable/ContBashFail/Done numerics; boot's legacy
+  name-seam still accepts both (HCStrings[name] ?? name at boot.js:1625).
+- Import-order law: Door/Highlightable as test entry hits the
+  Highlightable→GSUtils→EffectQueue→Actor→StatTriggerLinks→Container→Highlightable
+  cycle TDZ; tests must load Container (or TileMap, as boot does) FIRST.
+  Pinned with a comment in door-verify.test.js.
+- `door-verify.test.js` (10 tests).
+- Gates: unit 3607/235/0; EE 3667/0; DATA 3781/0; biome+prettier+engine-purity
+  0 errors; web build ok.
+
+## Round 1224 — Map finished at 90%: accessors verified, Dump ported (2026-11-26)
+
+- Directive (owner): finish the most-complete files (≥90% readiness) first.
+  Method census (`scripts/port-methods.mjs`): the ≥90% files have no real
+  missing methods except Map.cpp — constructor entries there are census
+  false-positives (`class Map` exists). Interface.cpp's 137 "missing" resolve to
+  distributed homes + host seams; only InitItemTypes (slot-type table, later)
+  and Main (host entry) are genuinely absent.
+- 6 Map markers reviewed: GetProjectileCount (:891–895), GetEntranceCount,
+  GetSpawn, GetSpawnCount, RandomWalk (:2696–2699 + PathFinder.cpp:169–210 law)
+  faithful; **GetEntrance bug fixed**: strict `===` vs case-insensitive
+  ieVariable compare (Map.cpp:2568; variableEquals) — ARE entrance lookups by
+  mixed-case refs silently missed.
+- **Map::dump ported** (Map.cpp:2640–2669): scripts line, area flags, rest
+  availability via RestChecks::Area, projectile count, opt-in live-actor list
+  filtered by GA_NO_DEAD|GA_NO_UNSCHEDULED. Import of RestChecks from Game.js
+  mirrors the established cycle-safe precedent (Interface.js:33).
+- `map-verify.test.js` (5 tests): iterator reset, index overload, case-
+  insensitive scans, random-walk pass/fail limbs (zero speed, corner give-up),
+  dump format.
+- Gates: unit 3612/235/0; EE 3672/0; DATA 3786/0; biome+prettier+engine-purity
+  0 errors; web build ok.
+
+## Round 1225 — Container + Highlightable thieving sweep verified (2026-11-26)
+
+- Reviewed the remaining 11 exact unchecked markers in `Container.js` (5) and
+  `Highlightable.js` (6), plus their draw methods; all are now unit-pinned.
+  `batch63-highlightable.test.js` / `batch65-container.test.js` exercise the
+  canonical `DisplayMessage` resolver, trigger/state ordering, party and bag
+  key lookup, 3ED arithmetic, geometry, palettes and dump output.
+- **HCStrings defect fixed:** five Highlightable calls passed symbolic names
+  (`TrapFound`, `LockpickDone/Failed`, `DisarmDone/Fail`) to
+  `DisplayMsgAtLocation`, whose first argument is a positional `strings.2da`
+  index (`includes/strrefs.h`; `DisplayMessage.cpp:112–118`). They now pass
+  numeric constants; the legacy fallback resolves those through `getHCString`,
+  while genuine TLK refs still use `getString`.
+- **3ED law corrected:** bash's C++ `unsigned int roll` (`Highlightable.cpp:138,
+143,149`) is preserved with `>>> 0`, including negative-total wraparound;
+  disarm's `ROLL6` feedback now runs inside each outcome branch after the
+  outcome trigger (and after clearing `Trapped` on success), matching
+  `Highlightable.cpp:292–315`.
+- **Container defaults/dump corrected:** `toOpen` defaults to `(0,0)`
+  (`Container.h:52`, `Region.h:31`), not `(-1,-1)`; `dump` formats `Pos` as
+  `(x, y)` (`Container.cpp:153`, `Region.h:259–262`) instead of
+  `[object Object]`.
+- Laws recorded in `specs/containers.md` §8 and `specs/thieving.md` (3ED
+  branches + verification corrections). Partial structural percentages stay
+  unchanged: verification proves bodies, it does not invent missing LOC.
+- Gates: unit 3627/235/0; EE 3687/175/0; DATA 3801/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1226 — InfoPoint dump and Door trigger state verified (2026-11-26)
+
+- Reviewed the four remaining Scriptable markers: `InfoPoint::TryBashLock`,
+  `TryPickLock`, `dump`, and `DoorTrigger::SetState`. The lock overrides are
+  intentional no-ops (`InfoPoint.h:32–33`); `SetState` already matched
+  `Door.cpp:27–40`, including the mandatory stencil-viewport reset.
+- **InfoPoint dump defect fixed:** C++ `Point` values rendered as
+  `[object Object]`; `Pos`, `TalkPos`, `UsePoint` and `TrapLaunch` now use the
+  upstream `(x, y)` formatter (`InfoPoint.cpp:231–234`, `Region.h:259–262`).
+- `info-point.test.js` pins actor-free lock calls, exact Point output, all four
+  headings, trap/travel/trigger payloads, use-point state and script/key/dialog
+  output. Existing `door-verify.test.js` pins both `SetState` wall transitions,
+  polygon selection and stencil refresh.
+- Law recorded in `specs/are-entities.md` §3.2; `specs/doors.md` already
+  documented the verified trigger law. Structural percentages are unchanged.
+- Gates: unit 3629/235/0; EE 3689/175/0; DATA 3803/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1227 — TileMap registry sweep and Door dump correction (2026-11-26)
+
+- Verified the six remaining exact TileMap markers: `AddDoor`, `AddInfoPoint`,
+  and the door/container/InfoPoint/tile count accessors. Their bodies matched
+  `TileMap.cpp:54–65,242–269` and `TileMap.h:41,58,67,73`.
+- Added raw-overload pins for every door constructor field, InfoPoint type
+  mapping/default, polygon+BBox adoption and registry insertion; count tests
+  observe the live vectors. The decoded-ARE importer seam remains separate.
+- **Door dump defect fixed:** `Pos` still rendered as `[object Object]` despite
+  the earlier Container/InfoPoint fixes. It now uses `(x, y)`
+  (`Door.cpp:368`, `Region.h:259–262`), and the test also pins trapped removal
+  difficulty.
+- Registry law recorded in `specs/area-placement.md`; Door dump law refreshed
+  in `specs/doors.md`. Structural percentages remain unchanged.
+- Gates: unit 3632/235/0; EE 3692/175/0; DATA 3806/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1228 — incremental TraversabilityCache port and verification (2026-11-26)
+
+- Replaced the acknowledged full-grid rebuild with GemRB's incremental
+  `CachedActorsState` algorithm (`TraversabilityCache.cpp:68–332`). The cache
+  now tracks actor identity, copied position, size category and packed
+  alive/bumpable flags; scans new/removed/changed actors; clears and stamps
+  only affected footprints; erases removed entries in reverse order; and
+  appends new entries.
+- Preserved upstream edge law rather than simplifying it: the frame latch is
+  set even on a no-change update, no-change returns before allocation,
+  dead actors cache without tokens, combined alive/bumpable transitions stamp
+  once, token arithmetic wraps as `uint8_t`, the dumpster cell survives
+  incremental updates, and `ActorFootprint::covers` keeps unsigned-wrap range
+  comparisons. The scheduler's fresh data+version snapshot remains its
+  separate worker seam.
+- `batch68-traversability.test.js` pins exact ellipse/far-edge/clamped bounds,
+  every state transition, mixed add/remove/move ordering, overlapping actors,
+  reverse erasure, roster reordering, token overflow/underflow, dumpster
+  preservation, no-allocation behavior and the Map data/update delegates.
+  `find-path.test.js` continues to exercise the live cache through area path
+  requests.
+- `Map::UpdateTraversabilityCache` and `GetTraversabilityCacheData` are now
+  verified; stale full-rebuild commentary was removed. The incremental law is
+  recorded in `specs/movement-pathfinding.md`. Both TraversabilityCache ledger
+  files are verified at 100%; dynamic JS arrays replace C++ vector reserve,
+  and scheduler snapshot entries represent `TraversabilityDataSnapshot`.
+- Generated status: 243 verified, 18 done, 84 ported, 71 partial, 76
+  not-started; 661 mechanical markers, 205 unchecked, 183 reviewed, 273
+  verified (69.0% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3640/235/0; EE 3700/175/0; DATA 3814/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1229 — save-slot dates and filesystem metadata fidelity (2026-11-26)
+
+- Dug the listed-save date path: `SaveGame` reads the modification time of
+  `PathJoinExt(Path, Prefix, "bmp")`, the preview BMP, and formats it with
+  `"{:%a %Od %b %T %EY}"`; missing metadata is `n/a`
+  (`SaveGameIterator.cpp:113–129`). `BuildSaveGame` had omitted the date
+  provider, so every listed slot silently used the fallback. The port now
+  supplies the preview timestamp and reproduces fmt's classic-locale English
+  names, zero padding and four-digit minimum year.
+- Added the optional `GameFilesystem.modificationTimeSync` contract and wired
+  Node stat times, picked-folder `File.lastModified`, HTTP long-listing
+  `mtimeMs`, offline import manifests and the browser save overlay. Overlay
+  writes stamp a fresh mtime, publication persists it, and slot renames retain
+  it; imported files retain source mtimes instead of OPFS copy times.
+  `VFS.fileModificationTime` converts `Date`/epoch/`null` to local `tm` fields
+  and logs missing providers or invalid metadata (`VFS.cpp:231–283`). Its DST
+  test now compares against the smaller January/July offset, which also handles
+  southern-hemisphere zones.
+- Corrected slot-folder parsing to the actual `sscanf` law rather than the
+  nine-digit writer format: `"%d - %[^\n\\/]"` permits whitespace/signs, stops
+  its name at newline/backslash/slash and ignores the suffix
+  (`SaveGameIterator.h:16`). The displayed name keeps the 255-byte C buffer's
+  254-byte UTF-8 limit, and case-insensitive comparisons use C-locale ASCII
+  folding rather than Unicode case folding.
+- `gui-load.test.js`, `save-writing.test.js` and `batch49-vfs.test.js` pin the
+  preview-vs-portrait date, exact format, missing metadata, rescan/object
+  rebuild, classic first/second world maps, EE acceptance, hidden/malformed
+  slots, scanset/UTF-8 name limits, case-sensitive lookup, case-insensitive
+  quicksave aging and local `tm` conversion. Node/web/HTTP/cache/save-overlay
+  tests pin metadata delegation, offline persistence, rewrite refresh and
+  rename preservation. The five remaining SaveGameIterator lifecycle markers
+  and `FileModificationTime` are verified; SaveGameIterator is verified at
+  100%, while VFS remains partial at 55% for its unrelated unported seams.
+- Generated status: 244 verified, 18 done, 83 ported, 71 partial, 76
+  not-started; 662 mechanical markers, 199 unchecked, 183 reviewed, 280
+  verified (69.9% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3647/235/0; EE 3707/175/0; DATA 3821/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+### Round 1229 addendum — final fidelity checks
+
+- `RescanSaveGames` now tests `DirectoryIterator` validity, not merely
+  directory existence, matching `if (!dir)` upstream for empty and hidden-only
+  save folders (`SaveGameIterator.cpp:262–299`). Slot parsing uses the six
+  ASCII whitespace characters recognized by C-locale `sscanf`, not JavaScript's
+  wider Unicode whitespace set (`SaveGameIterator.h:16`).
+- Offline imports preserve the distinction between a missing legacy `mtime`
+  property and an explicit `null`: old manifests fall back to the stored file's
+  `lastModified`, while known-missing source metadata stays `n/a`.
+- Final gates after these corrections: unit 3649/235/0; EE 3709/175/0;
+  DATA 3823/61/0; biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1230 — TileProps channels and footprint overloads verified (2026-11-26)
+
+- Removed the JS-only `PaintSearchMap` argument-order guess. The port now
+  exposes GemRB's exact `(point, value)` and `(point, uint16_t blocksize, value)`
+  overloads, and every PathFinder, worker and Movable caller uses block size
+  before actor mark (`TileProps.cpp:124–175`). This also removes the old
+  ambiguity for block size zero.
+- Pinned the packed 32-bit channel layout, tightly pitched sprite locking,
+  query/write defaults, uint16 block-size clamping, walkable-only actor marks,
+  terrain/door preservation and owning-buffer copies. Corrected the tests to
+  GemRB's second-order Bresenham law: radius one fills the 3×3 square, not a
+  plus (`Geometry.cpp:132–194`). `CopyFrom` intentionally drops the source
+  palette; `MakeEmpty` zero-fills valid storage and leaves invalid sizes empty
+  (`TileProps.cpp:177–185`).
+- All ten previously unchecked TileProps markers are verified. The packed
+  terrain and footprint law is recorded in `specs/movement-pathfinding.md`.
+  Both ledger records retain their structural 70% status pending a real
+  function-level census; verification alone does not inflate coverage.
+- Generated status remains 244 verified, 18 done, 83 ported, 71 partial, 76
+  not-started; 662 mechanical markers, 189 unchecked, 183 reviewed, 290
+  verified (71.5% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3654/235/0; EE 3714/175/0; DATA 3828/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## Round 1231 — search-map restore overloads and worker snapshots verified (2026-11-26)
+
+- Closed the snapshot-restore parity gap. The live `ClearSearchMapFor`
+  overload filters actors by the nine-foot `WithinRange` and
+  `GA_NO_DEAD|GA_NO_LOS|GA_NO_UNSCHEDULED`, clears the mover, then restores
+  nearby blocking actors in area order. The `ActorSearchMapData` overload
+  uses the 144-pixel squared-distance limit, captured `blocksSearchMap` and
+  numeric instigator identity (`PathFinder.cpp:647–700`).
+- Scheduler snapshots retain every actor, including nonblocking actors, and
+  carry identity, pixel/search-map positions, circle size, PC state and
+  `BlocksSearchMap()` (`PathFinderScheduler.cpp:658–670`). Worker repainting
+  now delegates to the canonical snapshot overload rather than consulting
+  live actors or duplicating the radius and mark logic.
+- `search-map-runtime.test.js` pins both overloads, exact validation flags,
+  terrain preservation, area order, distance, blocking and identity.
+  `pathfinder-worker.test.js` pins nonblocking snapshot retention and the
+  visible destination-adjustment difference when a captured actor blocks.
+  `ActorSearchMapData`, `BlockSearchMapFor` and both restore overloads are
+  verified; the spec and ledger now name the canonical worker path.
+- Structural coverage is unchanged: PathFinder.cpp remains partial at 85%
+  and PathFinder.h at 80% for unrelated residue; Scheduler stays verified
+  at 100%. Generated status remains 244 verified, 18 done, 83 ported, 71
+  partial, 76 not-started; 663 mechanical markers, 187 unchecked, 183
+  reviewed, 293 verified (71.8% proven); LOC-weighted coverage 93.5%.
+- Gates: unit 3659/235/0; EE 3719/175/0; DATA 3833/61/0;
+  biome+prettier+engine-purity 0 errors; web build ok.
+
+## GemMarkup numeric glyphs (2026-11-26)
+
+- `GemMarkup.cpp:222–233` uses base-zero `wcstoul` and stores the value in
+  the UTF-16 text token (`core/Strings/String.h:29`). The port shares the
+  engine's C integer prefix parser and retains 64-bit precision through
+  unsigned wrapping or saturation before narrowing to the glyph code unit.
+- `gui-markup.test.js` pins decimal, hex, octal, signed, and overflowing
+  inputs, plus the fractional attack and effect-icon runs produced by the
+  Record formatter (`GUIREC.py:435–443`, `GUIRECCommon.py:643–647`).
+
+## Complete Record description path (2026-11-26)
+
+- The main `GUIREC:2` window now sets the authored initials color and sends
+  `GetStatOverview` output to control 45 on open and selected-PC change
+  (`GUIREC.py:68–86,210–212,256–282`). The shared formatter also serves
+  Level Up's preview. This replaces the interim lore, saves and resistances
+  subset and uses the original section ordering and markup.
+- `GUICommon.py:673–680` resets `MAGESCHOOL` and looks up the kit row for
+  a single-class mage. Record refresh and top-window selection use the
+  same helper before text expansion. A missing table is logged.
+- `GUIRECCommon.py:611–655,676–682` supplies base-stat save deltas,
+  proficiency plus signs and the exact trailing state-icon paragraph.
+  `GUIREC.py:398–411,506–512` passes effect strrefs through to localization
+  and reads the AI script from the class slot (`GUIScript.cpp:6203–6215`).
+  Headless tests pin the combined text and mage-school reset. The stock
+  BG2:EE Record test also checks the authored controls and overview.
+
+## Record class title and XP tokens (2026-11-26)
+
+- `GUIREC.py:302–325` queries the multiclass title by the class's text row,
+  switching to the kit title only for the kit's own numeric class.
+  `GUICommon.py:471–480` excludes IWD2 from the old multiclass model.
+- `GUIREC.py:328–380` reorders saved levels with `IsDualSwap`, sets the
+  new title and XP threshold from the new class, and restores the original
+  class's minimum XP and active/inactive label. `GUIScript.cpp:660–671`
+  determines whether the authored XP field expands as a number or a string.
+- `gui-records.test.js` pins both class orders, the old and new kit
+  branches, split XP, level drain, preview levels and the tie before
+  reactivation.
+
+## Record thief skill eligibility (2026-11-26)
+
+- `GUIRECCommon.py:23,481–500` reads `thiefscl` with skills as rows and
+  classes and kits as columns. Record refresh resolves the table once
+  through GameData and passes it to the skill checks (`GUIREC.py:475–502`).
+- `scripts/vendor-unhardcoded.mjs` now includes the pinned GPL
+  `unhardcoded/bg2/thiefscl.2da` and `thiefskl.2da`. They supply the
+  existing classic fallback beneath game resources. BG2:EE continues to
+  use its own keyed versions (`Interface.cpp:395–401,418–422`).
+- The stock BG2:EE Record test switches from a fighter to a thief and
+  observes the localized lockpicking row. The classic Level Up test now
+  runs its skill allocation and save assertions with the fallback tables.
+
+## Level Up skill filtering and point budgets (2026-11-26)
+
+- `LUSkillsSelection.py:223–274` applies the class fallback to both skill
+  eligibility and the starting/per-level point budget. Numeric zero disables
+  a mapped row, using the Python binding's automatic table conversion
+  (`GUIScript.cpp:660–671`).
+- The picker binds the actual initial skill index and adds the scroll offset
+  on press. Redraw also honours the enable value in `skills.2da`
+  (`LUSkillsSelection.py:177–193,331–358,369–414`). The unit test covers a
+  sparse list, an unlisted kit, a displayed but disabled row, and a saved
+  allocation with its display modifier removed.
+
+## Skill picker control bindings (2026-11-26)
+
+- `LUSkillsSelection.py:74–150` selects the authored controls by mode and
+  game. EE dual class uses controls 9/10 for the first pair. Character
+  creation uses its own hint, labels, and classic or EE row count. Setup
+  and row hiding share one resolved set of button pairs.
+- Dual class and character creation attach their scrollbar as a window
+  event proxy and reset its index. Classic PST resolves its reversed
+  pair and creates the dummy hint using the scripting view factory
+  (`LUSkillsSelection.py:84–97,108–150`, `GUIClasses.py:183–185`).
+- Stock BG2:EE `GUIREC:7` exercises the remapped pair. Synthetic windows
+  pin classic and EE character creation labels, hint actions, and hiding,
+  along with PST's dummy hint and reversed pair.
+
+## Dual Class modal order and spell cleanup (2026-11-26)
+
+- Restored the default and escape button bindings. Proficiency Done closes
+  its own window without raising the main window over the active child
+  (`DualClass.py:64–95,321–333,474–485,534–543,578–625`).
+- Ported the shared `Spellbook.py:778–856` removal helper with reverse
+  iteration, optional page slot clearing and the former/new priest masks.
+  Wizard rollback affects level one. Confirmation clears the former priest
+  book before learning any new priest spells
+  (`DualClass.py:168–185,274–287`).
+- The stock BG2:EE wizard test now follows the thief path through the live
+  skills modal and verifies keyboard Back/Cancel. The mage commit test checks
+  priest book cleanup. The mage spell-picker window remains a separate port.
+
+## Dual Class mage spell selection (2026-11-26)
+
+- Ported the BG2 and BG2:EE non-character-generation branch of
+  `LUSpellSelection.py:47–305,421–565,637–689`. It opens `GUIREC:8`,
+  routes the authored grid and scrollbar, and learns spells page by page
+  after the selection budget is filled. Classic adds the top-level
+  scrollbar and extra grid button defined by the script.
+- `Spellbook.py:515–552,906–922` supplies the learning-table mapping and
+  the arcane walk. The port reads the alignment column through base-zero
+  integer conversion, including authored hexadecimal alignment bytes.
+- `DualClass.py:511–519` opens the picker before granting wizard slots.
+  The stock BG2:EE test completes all pages required by its installed
+  `SPLWIZKN` table and checks the resulting spellbook. The character
+  generation and IWD2 branches and Level Up sorcerer invocation remain
+  pending.
+
+## Sorcerer Level Up spell selection (2026-11-26)
+
+- `LevelUp.py:269–277` opens the shared `GUIREC:8` picker over the main
+  window for a class with a spontaneous book and positive wizard slot
+  growth. The picker receives the new level and the full level difference,
+  so `SPLSRCKN` can suppress the modal for slots-only advances or request
+  multiple spell pages for a multi-level advance.
+- Wizard slot news and saving now read the kit's numeric class field
+  (`LevelUp.py:629–645`). The stock BG2:EE test covers the sorcerer's
+  slots-only gain and two-page gain, preserves prior spells, and verifies
+  that a prepared specialist receives the extra slot without a picker.
+
+## Divine multiclass Level Up and numeric 2DA lookup (2026-11-26)
+
+- `LevelUp.py:646–701` gives the cleric table precedence for slot growth,
+  then scans every divine class to learn its spells. The test covers both
+  class orders, conflicting slot tables, and spells declared for only one
+  of the two lists.
+- `2DAImporter.cpp:158–168` uses the shared base-zero signed integer
+  parser when finding numeric table values. The importer test checks
+  hexadecimal and octal fields, prefix consumption and row offsets.
+  The mage and priest learning paths now share the same alignment lookup
+  (`Spellbook.py:515–518,590–621`).
+
+## Round 1232 — LineActorBlockingData verification (2026-11-26)
+
+- Verified the canonical line-actor context against `PathFinder.cpp:273–287,
+324–340,397–409,493–501`: it owns cache, footprint, threshold, self token
+  and map width, and ignores only the mover's own footprint — not a bumpable
+  co-occupant. `FindPath` applies it to child traversability and both line
+  reconstruction queries; actor-blocking searches pass no cache view to line
+  accumulation. Sight-only public line APIs remain actor-unaware.
+- Pinned constructor defaults, the threshold/self-token predicate and a
+  solid-actor detour in `batch74-line-queries.test.js`. The real AR0601 route
+  check requires the optional game-data gate. Structural PathFinder coverage
+  remains 85%/80%; this is behavioral verification, not a coverage increase.
+
+## Round 1233 — AR0607 canonical portrait frame (2026-11-26)
+
+- `TextArea::UpdateTextFrame` now reads `Sprite2D.Frame.w`, matching
+  `TextArea.cpp:292–302` and `Sprite2D.h:85`. The AR0607 crash came from
+  consuming a valid canonical sprite through an invalid lowercase `frame`
+  alias; no fallback sprite or zero-size portrait was introduced.
+- `DialogHandler::DialogChoose` now calls `SetSpeakerPicture` for every actor
+  target even when `CopyPortrait(1)` returns null (`DialogHandler.cpp:422–429`),
+  clearing a previous portrait as upstream does.
+- Replaced malformed portrait mocks with real `Sprite2D` instances. Added a
+  synthetic BMP importer → `Actor::CopyPortrait` → `Sprite2D.Frame` → TextArea
+  layout regression, plus ongoing-dialog null-portrait clearing. BMPImporter
+  and `CopyPortrait` themselves were already correct.
+
+## Round 1234 — GameScript record and cache verification (2026-11-26)
+
+- Verified all ten unchecked `GameScript.js` ports against
+  `GameScript.h:121–208` and `GameScript.cpp:1804–1849,2318–2402`: Object,
+  Trigger and Action defaults; string-union aliases; `MakeAction`;
+  `Object::isNull`; Object/Trigger/Action dumps; `CacheScript`,
+  `createScript` and the GameScript lifecycle.
+- Added exact constructor, alias, null-selector, dump-format and cache
+  refcount/disposal tests. Cache keys remain case-folded and independent of
+  BCS/BS type; missing resources stay uncached and retryable. No behavioral
+  divergence was found, and structural GameScript coverage remains 91%/40%.
+
+## Round 1235 — AR0609 actor lighting coordinate conversion (2026-11-26)
+
+- Fixed `Map::GetLighting`, `Map::GetHeight` and `Map::WhichEdge` to construct
+  `SearchmapPoint(p)` from world-pixel points, matching `Map.cpp:2282–2292,
+2722–2744` and `Region.h:92–117`. The numeric constructor takes tile
+  coordinates; passing `p.x, p.y` skipped the 16×12 conversion, queried outside
+  the terrain map and selected default lightmap index 0. Its black palette entry
+  became an opaque `COLOR_MOD` tint, producing AR0609's pure-black actors while
+  terrain and selection rings remained visible.
+- Pinned the conversion with real `TileProps`: world point `(39,41)` resolves to
+  cell `(2,3)`, returns the cell's white light tint and elevation, and preserves
+  light-level/global-tint behavior. `WhichEdge` tests now use world pixels.
+- `loadAreaSearchmap` now logs missing and palette-less lightmaps instead of
+  silently leaving actor lighting black. The upstream black `QueryLighting`
+  fallback is unchanged; GemRB rejects a missing lightmap in
+  `AREImporter.cpp:202–205`.
+
+## Round 1236 — PathFinder movement primitive verification (2026-11-26)
+
+- Verified `ScaleDeltas`, `NormalizeDeltas`, both child blocked-status helpers,
+  and `AdjustPositionX/Y` against `PathFinder.cpp:612–637,869–936` and
+  `PathFinder.h:194–218,245–256`. Fixed two divergences: zero deltas now retain
+  C++ signed zero, and big-child sizes 0–2 use the composed `RadiusFixupTable`
+  one-query fast path instead of a radius scan.
+- Added focused tests for float32 anisotropy/clamping, normalization ceilings,
+  fixup composition, radius dispatch, scan order, bounds, circle-size forwarding
+  and exhausted-goal immutability. Promoted only these six markers to verified;
+  structural PathFinder coverage remains 85%/80%.
+
+## Round 1237 — keyless game-source boot diagnostic (2026-11-26)
+
+- Fixed `bootEngine` dereferencing a null `chitin.key` index while reporting the
+  opened resource sources. `createGameSources` intentionally supports loose
+  data/override-only installs (`game-sources.js:155–169`), so the boot report now
+  distinguishes that mode instead of crashing before required-resource checks.
+- Added a headless regression that boots a minimal keyless `MemoryFilesystem`,
+  verifies the null key and constructed `Game`, and pins the explicit keyless
+  source message. A real browser request against an empty `/game` mount reached
+  the same null dereference before the fix.
+
+## Round 1238 — BG2-live item-action correctness (2026-11-26)
+
+- Completed `MoveItemCore` against `GSUtils.cpp:646–730`: direct removal now
+  uses canonical `Inventory::RemoveItem` reverse-slot semantics, and a miss
+  falls back to `GetItemContainer` (`:411–433`) / `StoreGetItemCore` (`:234–261`)
+  for carried bags. The fallback alone normalizes nonpositive counts to one and
+  persists finite-stock depletion. Missing game data and failed bag extraction
+  now emit contextual port-addition warnings instead of silent `MIC.NoItem`.
+- Fixed `GetItemDistance` (`GSUtils.cpp:2050–2067`) to release every successful
+  `GetItem` reference before returning, including the normalized
+  `0x7fffffff` sentinel path. `CreateItemCore` (`:1485–1509`) now mirrors the
+  upstream `ieWord` casts for all explicit charge parameters.
+- The BG2:EE script census found 295 `MoveItemCore` records across 120 scripts,
+  1,122 `GetItemDistance` consumers through `UseItemSlot` across 148 scripts,
+  and bag-correlated authored requests such as `AR0334`/`HAMM07` and
+  `OHBITEM`/`POTN52`. Headless tests pin reverse duplicate selection, bag stock
+  decrement/removal/save, fallback count normalization, cache lifecycle and
+  charge wrapping. Structural GSUtils coverage remains 53%/46%.
+
+## Round 1239 — canonical store-item acquisition (2026-11-26)
+
+- Routed `StoreSession` normal purchases and steals through
+  `Inventory::AddStoreItem`, matching `ChangeStoreItem`
+  (`GUIScript.cpp:7493–7539`). The caller now sets `PurchasedAmount`, passes
+  `StoreActionType.BuySell`/`Steal`, treats any remainder as failure, and only
+  then clears selection or removes depleted stock. Gold remains unchanged on
+  failure (`GUISTORE.py:1066–1086`).
+- Deleted the session's custom snapshot rollback. GemRB keeps copies inserted
+  before a later insertion fails and retains their finite-stock decrements;
+  the failed caller charges no gold. This upstream quirk is now pinned rather
+  than hidden by a home-grown repair. Bag-to-bag `SellBetweenStores` remains a
+  separate path.
+- Promoted `Inventory::AddStoreItem` to verified and expanded its headless
+  coverage for fresh copies, expiry reset, selection clearing, finite/infinite
+  stock, partial insertion, caller action dispatch, and PST's unmarked theft
+  behavior (`Inventory.cpp:677–710`). Structural Inventory coverage remains
+  68%/57%.
+
+## Round 1240 — quiet capability probe + readback-safe canvases (2026-11-26)
+
+- Added `ParseText.hasAction`, a non-logging lookup over the same override-first
+  action IDS tables used by `GenerateAction` (`ParseText.cpp:464–532`).
+  `GameControl::CanRun` now uses it for the upstream cached `hasRun` probe
+  (`GameControl.cpp:287–293`) instead of compiling `RunToPoint([0.0])`. BG2's
+  intentional absence therefore no longer emits `Invalid scripting action`;
+  actual action compilation still logs invalid or malformed requests. Run/walk
+  selection, encumbrance and the `MoveToPoint` fallback are unchanged.
+- Canvas video buffers, driver-created sprite textures and the host viewport now
+  request `willReadFrequently` when their contexts are created. Shaded sprites,
+  stencil masks and screenshots read those pixels back, so this is the browser
+  platform's required context hint, not an engine behavior change. The tradeoff
+  is potentially CPU-backed canvases; externally supplied canvases retain the
+  attributes fixed at their original creation.
+- Pinned the capability lookup, cached probe and readback context attributes in
+  `parse-text`, `gamecontrol-movement`, `truthfulness-sweep` and `canvas-video`
+  tests. Structural coverage is unchanged.
+- Verification: unit 3700/3700, BG2:EE 3761/3761, demo 3875/3875; lint/format,
+  engine purity, web build and `git diff --check` pass. A live mounted-demo boot
+  confirmed the viewport context attribute; canvas input produced neither the
+  readback warning nor the `runtopoint` error (other existing demo-data warnings
+  remain).
+
+## Round 1241 — canonical item-type equipment rules verified (2026-11-27)
+
+- Reviewed `ItemTypeTable` against `Interface::InitItemTypes`' item-type half
+  (`Interface.cpp:2676–2727`): the 32-column slot-bit matrix, forced inventory
+  bit, weapon critical defaults, 16-bit `itemdata.2da` type narrowing and
+  out-of-range row handling all match upstream.
+- Verified the six armor/shield/critical queries (`Interface.cpp:2869–2922`),
+  `CheckItemType` (`:3019–3022`) and `CanUseItemType` (`:2926–3017`). Tests now
+  exercise the real table rather than only its forwarding exports: two-handed
+  slot masking, invalid types, custom/constant actor restrictions, equipped
+  bypass, UMD marking and every feedback/header branch.
+- Boot already installs this canonical table for actor and inventory services,
+  so no runtime wiring or behavior changed. Structural coverage remains 93.5%;
+  the generated verification census is 677 mechanical ports, 324 verified
+  (74.7% proven), with 171 still unchecked.
+- Verification: focused item-type 7/7; unit 3705/3705, BG2:EE 3766/3766, demo
+  3880/3880; lint/format, engine purity and web build pass.
+
+## Round 1242 — transactional authored Save window (2026-11-27)
+
+- Fixed the reported `Auto-Save` overwrite failure. `openHudCanvas` wired
+  `GUISAVE` directly to `eng.saveGame`/`eng.deleteSaveGame`, bypassing the browser
+  save overlay's draft. Overwriting a slot therefore deleted the old directory
+  outside a transaction and the following `MakeDirectory("save")` was correctly
+  refused with `no save in progress` (`VFS.cpp:439–461`).
+- The host's Save window services now run both operations through the existing
+  `saveOperation` → `SaveFilesystem.commitNow` path (`GUISAVE.py:31–305`). The
+  whole delete/recreate/write sequence sees one draft; publication remains
+  ordered and atomic, and the intentional no-draft write guard is unchanged.
+  Missing browser save storage logs and refuses rather than using a direct,
+  untransactional fallback.
+- Added host-boundary tests proving engine save/delete calls happen only inside
+  the transaction. The real-data web-save round trip now writes Auto-Save twice
+  and reloads the second value on BG2:EE and the classic demo. The final r1241
+  item-type fixture correction is also included: focused item-type 8/8.
+- Verification: unit 3708/3708, BG2:EE 3769/3769, demo 3883/3883; lint/format,
+  engine purity, web build and `git diff --check` pass. Structural and
+  verification coverage are unchanged.
+
+### Round 1242 addendum — real BG2:EE browser round trip
+
+- Drove the authored canvas Save window against the live BG2:EE mount: created
+  `TX Probe 20261127`, changed party gold, overwrote the same slot, and loaded it
+  through the authored Load window. The reloaded campaign reflected the second
+  write; the console showed both ordered publications and no `no save in progress`
+  refusal. The probe slot was then deleted through the same transactional service.
+- The in-app browser exposed no pointer surface, so control actions were invoked
+  through page evaluation against the real engine window/control objects; this was
+  not a visual pointer-click or screenshot validation.
+
+### Round 1243 — canonical monster-summoning 2DA lookup
+
+- Fixed a production-only receiver/result-shape defect in `MonsterSummoning` and
+  `IWDEEMonsterSummoning`: both handlers called a nonexistent
+  `GameData::getResRefFrom2DA` and consumed an object, while GemRB calls
+  `core->GetResRefFrom2DA` with three output `ResRef`s
+  (`core/Interface.cpp:4108–4126`; `plugins/FXOpcodes/FXOpcodes.cpp:4130–4185,
+8431–8451`). The old object-shaped test mock concealed the missing lookup.
+- The canonical JS seam now returns `[monster, hit, areahit]`; boot injects the
+  `Interface.js` helper into `fxctx` before descriptor registration. BG2 retains
+  the empty-hit `Resource2` fallback and table selection; IWDEE retains its
+  `smtables` row lookup and `EAM_SOURCEALLY` argument. A missing boot delegate
+  logs instead of silently producing an empty lookup.
+- Deterministic helper and handler tests pin the random row, first three columns,
+  short/missing tables, full summon argument tuples, and fallbacks. A real-demo
+  boot test loads `MONSUM01`, observes the selected resref at
+  `GameData::GetCreature`, and verifies the controlled actor is added to the map.
+- Retired stale pending entries `core-scattered-gaps` and `ee-support-gaps` after
+  a current-source census: every helper they called missing is implemented,
+  including `CanUseItemType`, `GetShieldFailure`, `GetRumour`, `GetToken`,
+  `MakeAction`, `CleanupIEScript`, `PermanentStatChangeFeedback`, and `pcf_xp`.
+  EE-only script registrations/collision overrides are present; ARE semantic
+  round-trip was already proven, and source-byte order/stride identity is not the
+  runtime contract.
+- Verification: unit 3710/3710, BG2:EE 3771/3771, demo 3886/3886; lint/format,
+  engine purity, web build and `git diff --check` pass. `GetResRefFrom2DA` is now
+  marked `verified, unit-tested`; no commit was created.
+
+### Round 1244 — canonical inventory item-data contracts
+
+- Closed the production inventory-service gap: `FindStealableItem` calls
+  `core->Roll(1, slotcnt, -1)` before its parity-derived direction/wraparound
+  scan (`Inventory.cpp:2095–2122`). Boot now injects canonical `Interface::Roll`;
+  deterministic tests pin odd/even starts and the full slot walk.
+- Restored ITM fields the mapper was dropping: `ReplacementItem`,
+  `AnimationType`, `WeaProf`, `LoreToID` and `ItemExcl`
+  (`ITMImporter.cpp:130–235`). `AnimationType` is an `AnimRef`, so the engine
+  default is an empty string, not a number (`CharAnimations.h:148`). Zero
+  `WeaProf` now performs the lazy `proftype.2da` fallback (`:63–73,158–163`) and
+  narrows the integer result to `ieByte`; the cache is keyed by loader identity.
+- Production boot now constructs `ItemMgr` over the canonical `Table` wrapper
+  (`ItemMgr.cpp:14–19`) and passes the resref into `importItem`. This preserves
+  `GameData::GetItem`'s ordering — `newItem->Name = resname` before
+  `sm->GetItem(newItem)` (`GameData.cpp:166–168`) — so the `itemexcl.2da` lookup
+  sees the name (`ITMImporter.cpp:217–222`). Missing tables/rows log with item
+  context rather than silently returning incomplete data.
+- Corrected fixed-width string decoding to `DataStream.h` law: stop at the first
+  NUL (`FixedSizeString::length`), then right-trim newline/tab/carriage-return
+  and spaces (`DataStream.h:36,142–146`). Synthetic tests cover embedded NULs,
+  trailing whitespace and case preservation; real-disc tests derive expected
+  values from the actual ITM bytes and tables through the production loader.
+- The restored `LoreToID` exposed two stale action-bar assumptions: stock
+  `AMUL01` remains unidentified, so its identify-required equipment ability is
+  correctly hidden. Both real-data tests now assert that gate, identify the
+  item, then verify Use; engine behavior was not weakened to satisfy the old
+  fixture.
+- Verification: focused inventory/ITM/boot and real-disc suites pass; unit
+  3714/3714, BG2:EE 3775/3775, demo 3892/3892; lint/format, engine purity and web
+  build pass. Four canonical methods now carry `verified, unit-tested` markers.
+  No commit was created.
+
+### Round 1245 — canonical character ability rolling
+
+- Added `getAbilityLimits` and `rollAbilities` to the existing character-generation
+  numeric module, mirroring `GUIScripts/GUICG4.py:34–69,96–147` rather than
+  inventing a host-side roller. Bounds combine the race minima/maxima with the
+  class or kit requirements; racial modifiers affect minimum, maximum and the
+  dice total, while the optional class modifier affects maximum and the dice
+  total. Minimums clamp to 1 and maximums to 25 as upstream does.
+- Preserved `GUICommon.GetKitRowName`'s class-row fallback for unkitted
+  characters (`GUIScripts/GUICommon.py:327–338`) when reading `ABCLASRQ` and
+  `ABCLSMOD`. This matters during ordinary class selection: passing an empty kit
+  row would silently lose the class requirements and modifiers. As in
+  `GUICG4.py:170–172`, both class tables deliberately share the single `KitIndex`
+  resolved from `ABCLASRQ`; this shared-row behavior is pinned even when a
+  synthetic modifier table has a different row order.
+- Ported the complete ordering: roll exceptional Strength once on d100, roll
+  each ability with rejection-rolled 3d6 plus its modifier, then reroll the whole
+  set while its total is below 75 and the legal maxima can reach 75. All-18 mode
+  assigns 18/100 without consuming dice. A legal maximum no greater than the
+  minimum terminates after one deterministic pass, matching the GUI's empty
+  rejection loop.
+- Required tables log and throw when unavailable; `ABCLSMOD` stays optional.
+  Deterministic tests pin bounds, class fallback, illegal-roll rejection, dice
+  call order, whole-set reroll, low-maximum termination, exceptional Strength,
+  all-18 behavior and missing-table failures. The demo-disc test exercises the
+  actual tables and asserts every score is within its canonical bounds.
+- This is the numeric law only: character-creation screens, point redistribution
+  and replacing the explicitly provisional host protagonist remain unfinished.
+  Verification: focused synthetic and real-disc suites pass; unit 3720/3720,
+  BG2:EE 3781/3781, demo 3899/3899; lint/format, engine purity, web build,
+  manifest validation and `git diff --check` pass. No commit was created.
+
+### Round 1246 — canonical ability redistribution and stat assignment
+
+- Completed the remaining numeric `GUICG4` laws with `adjustAbilityPoints` and
+  `applyAbilityRoll`. `PlusPress`/`MinusPress` (`GUIScripts/GUICG4.py:239–280`)
+  start from `RollPress`'s zero available-point budget: a decrease releases one
+  point only above the class/race minimum, while an increase consumes one only
+  below the maximum. The six-score total is conserved; expected refusals log the
+  ability and reason, and invalid indexes or step sizes log and throw.
+- `NextPress` (`GUIScripts/GUICG4.py:315–340`) now reads each `ABILITY.2DA` row's
+  stat id from column 3 and assigns the matching ability plus `IE_STREXTRA`.
+  Assignment uses `Actor.setStat`, matching the engine's canonical
+  `SetPlayerStat` seam (`boot.js:3607`, `Actor.cpp:2524–2543`) rather than writing
+  base stats directly. A missing `ABILITY.2DA` logs and throws.
+- Synthetic tests pin the exact plus/minus guard order, point and score
+  conservation, minimum/maximum refusals, invalid inputs, stat-id table mapping,
+  exceptional Strength and missing-table failures. The real-disc test applies a
+  canonical roll to an engine actor and verifies all six effective stats and
+  exceptional Strength.
+- Character-creation screens, store/recall controls and replacing the explicitly
+  provisional host protagonist remain unfinished; this round ports their numeric
+  prerequisites without introducing a host-side substitute. Verification: focused
+  synthetic and real-disc suites pass; unit 3723/3723, BG2:EE 3784/3784, demo
+  3902/3902; lint/format, engine purity, web build, manifest validation and
+  `git diff --check` pass. No commit was created.
+
+### Round 1247 — canonical ability-roll store and recall
+
+- Added `storeAbilityRoll` and `recallAbilityRoll` for `GUICG4.py:288–307`.
+  Store snapshots the six ability values, the `Ability -1` available-point
+  budget and `StrExtra`; recall restores all three and recomputes the displayed
+  total as the six scores plus unspent points, matching `UpdatePointsLabel`.
+- The snapshot copies the ability map so later plus/minus edits cannot mutate
+  stored values. Recall replaces the live values rather than retaining aliases
+  to the snapshot, and leaves the race/class-derived limits untouched.
+- Synthetic tests pin snapshot isolation, exceptional-Strength restoration,
+  point-budget restoration and total recomputation even when the live total is
+  stale. Character-creation screens and the store/recall controls remain
+  unfinished; this round ports only their numeric state law. Verification:
+  focused synthetic and real-disc suites pass; unit 3724/3724, BG2:EE
+  3785/3785, demo 3903/3903; lint/format, engine purity, web build, manifest
+  validation and `git diff --check` pass. No commit was created.
+
+### Round 1248 — canonical starting XP and class-level derivation
+
+- Ported `GUICG2.SetClass`'s numeric handoff as `getStartingXP` and
+  `setupStartingXP`. ToB reads `STARTXP2`; BGT's BG1 mode assigns zero;
+  Classic Adventures assigns 100; normal SoA reads `STARTXP`. Barbarians use
+  the fighter XP row, while level derivation still follows the selected class.
+- Added `getLevelFromExp` for `LUCommon.GetNextLevelFromExp`: scan `XPLEVEL`
+  from column 1, return the first threshold strictly above XP, and return the
+  table width when XP reaches or exceeds the cap. Equality therefore advances
+  to the next level. Multiclass XP is divided without truncation and the
+  resulting levels are assigned to `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3` in
+  class-row order.
+- `finishChargen` now initializes XP and levels before HP, THAC0, saves, lore,
+  class abilities and gold. The explicit-level `createPartyMember` harness
+  passes `deriveLevels: false` and can receive campaign flags, preserving its
+  requested debug level without bypassing campaign XP selection.
+- Synthetic tests pin campaign precedence, barbarian substitution, threshold
+  equality/cap behavior, three-class XP division and stat assignment,
+  explicit-level preservation, and missing-table/class failures. Real-disc
+  tests cover SoA, ToB and fighter/mage starts, and compare canonical
+  derived-level HP against an explicitly created actor at the same level.
+- Corrected four stale GUI fixtures that used invalid class ID 0 for fighters
+  to BG2's fighter ID 2; the canonical class-row validation was not weakened.
+  Missing save/THAC0/lore/HP/gold tables now log contextual errors instead of
+  silently leaving baseline stats. Character-creation screens and replacement
+  of the provisional protagonist remain unfinished. No commit was created.
+- Verification: unit 3729/3729, BG2:EE 3790/3790, demo 3909/3909; lint/format,
+  engine purity, web build, split-manifest JSON validation and `git diff --check`
+  pass. Generated coverage remains 244 verified files, 75.3% of mechanical ports
+  verified; the engine is not yet complete.
+
+### Round 1249 — canonical BG2 chargen skills screen
+
+- Ported the owning BG2 skills screen (`GUIScripts/bg2/GUICG6.py:18–76`) as
+  `GUIScripts/GUICG6.js`. It loads `GUICG:6`, resolves `GUICG:0` through the
+  canonical scripting registry, delegates allocation to `setupSkillsWindow`,
+  and mirrors the remaining pool into `SkillPointsLeft`.
+- Added `PositionCharGenWin` (`GUIScripts/bg2/CharGenCommon.py:19–24`) with the
+  upstream bottom-alignment and x/y-offset formula. Only this helper is ported
+  from `CharGenCommon`; the rest of that module remains partial.
+- Preserved the screen contract: Done remains disabled until all points are
+  spent, saves before advancing to `GUICG9`, Back discards unsaved picks before
+  returning to `CharGen6`, and classes with no assignable points skip directly
+  to `GUICG9`. Classic/EE control ids and Return/Escape hotkeys follow upstream
+  (`GUIClasses.py:346–350`).
+- The selected actor is an explicit argument instead of the Python `Slot`
+  global; variable writes and script navigation are injected services. Missing
+  actors, services, windows or controls log contextual refusals rather than
+  failing silently.
+- Synthetic tests pin positioning, both control layouts, point gating, save and
+  discard ordering, skip navigation and refusal logs. Authored classic and EE
+  `GUICG` packs exercise allocate → Done/save → reopen → unsaved pick →
+  Back/discard. Broader class/kit selection, proficiency, memorization and host
+  integration remain unfinished. No commit was created.
+- Verification: unit 3735/3735, BG2:EE 3797/3797, demo 3916/3916; lint/format,
+  engine purity, web build, split-manifest JSON validation and `git diff --check`
+  pass. Generated coverage remains 244 verified files and 75.3% of mechanical
+  ports proven; the engine is not yet complete.
+
+### Round 1250 — canonical BG2 chargen proficiency screen
+
+- Ported the owning BG2 proficiency screen (`GUIScripts/bg2/GUICG9.py:15–47`)
+  as `GUIScripts/GUICG9.js`. It loads `GUICG:9`, reads all three class-level stats,
+  delegates allocation to `setupProfsWindow`, and keeps Done disabled while
+  `ProfsPointsLeft` is nonzero.
+- Completed the chargen duties in the canonical allocator
+  (`GUIScripts/LUProfsSelection.py:65–163,280–312,429–451`): resolve `GUICG:0`
+  through the scripting registry, apply `PositionCharGenWin`, set the initial
+  description (`9588`), publish the capped point pool, and republish it after
+  every spend, refund or nullify. The service remains optional for existing
+  level-up callers that consume selection state directly.
+- Preserved the screen contract: Done closes before writing proficiency stats
+  and advances to `CharGen7`; Back closes without saving and returns to
+  `CharGen6`. Return/Escape hotkeys follow upstream. The selected actor and
+  variable/navigation services remain explicit injection seams, and all new
+  refusal paths log contextual diagnostics.
+- Synthetic tests pin classic/EE geometry, initial text, disabled Done,
+  allocation, refunds, point-variable updates, save/discard ordering,
+  navigation, the public export and refusal logs. Authored classic and EE
+  `GUICG` packs exercise allocate → Done/save → reopen → unsaved pick →
+  Back/discard. The allocator's BG1/IWD1 layouts and its existing chargen
+  proficiency effect-dispel seam remain unfinished; no commit was created.
+- Verification: unit 3739/3739, BG2:EE 3802/3802, demo 3921/3921; lint/format
+  (no errors), engine purity, report regeneration, web build, split-manifest
+  JSON validation and `git diff --check` pass. Generated coverage remains 244
+  verified files and 75.3% of mechanical ports proven; the engine is not yet
+  complete.
+
+## Level Up preparation and confirmation (2026-11-27)
+
+- The authored Level Up window prepares HP, saving throws, THAC0 and lore
+  when it opens. Done saves its skill and proficiency selections before
+  writing class levels and applying spell slots. This also keeps the
+  Record preview's level difference from being counted twice
+  (`LevelUp.py:148–182,442–484`).
+- The existing atomic engine entry point uses the same preparation and
+  immediate commit. The authored window defers the level callbacks and uses
+  its own spell-table save path. BG2:EE and classic tests check the early
+  HP gain, the preview level, and Return committing the level. The BG2:EE
+  sorcerer test checks that its new slot waits for the main Done action.
+
+- The same verification run exposed a race-window regression from the
+  current branch. `GUICG8.py:37–46` places Back two IDs after the last race
+  button, at control 10 in the installed classic and EE packs. The port now
+  uses that control and both real-data navigation tests exercise it.
+
+## Level Up completion refresh (2026-11-27)
+
+- `LevelUp.py:495–498` closes the picker, refreshes the portraits,
+  then updates the Record description through the `WIN_TOP` alias.
+  The stock BG2:EE and classic tests verify that ordering and confirm
+  the new class header in the Record pane.
+
+## Restore the former dual class on Level Up (2026-11-27)
+
+- The authored Done path detects the crossing from at or below the former
+  class level to above it. After saving spell slots it forces the class
+  callback, restores the higher proficiency through the Proficiency effect,
+  and compares the former THAC0 and saves
+  (`LevelUp.py:488–493,515–563`, `GUIScript.cpp:223–232,11790–11825`).
+- Former arcane and divine casters regain their slots. Former priests
+  relearn the spells their original class can cast (`LevelUp.py:565–601`).
+  The BG2:EE test exercises a tie and a crossing for former mages and
+  clerics. The legacy atomic engine call retains its existing behavior.
+
+## High-level abilities in Level Up (2026-11-27)
+
+- Throne of Bhaal data enables the class and multiclass `lunumab` budget.
+  Positive picks enable the High-Level Abilities button and gate Done
+  (`LevelUp.py:201–241,294–317,501–513`).
+- `bg2/LUHLASelection.py:29–425` opens `GUIREC:8`, reads the class/kit
+  table via `luabbr`, and applies the eligibility, prerequisite and
+  exclusion rules. On Done the picker applies or learns the spells and
+  records each pick through the HLA effect. The Proficiency and HLA calls
+  share `GUIScript.cpp:11790–11825` effect construction.
+- The stock BG2:EE test crosses fighter level 20, learns a prerequisite
+  pair, and verifies that the effect and learned spell survive the parent
+  Level Up commit. A synthetic table case checks multiclass thresholds.
+
+## Level Up news and picker budgets (2026-11-27)
+
+- `LevelUp.py:86–91,244–264,319–454` reads base stat gains and the actual
+  initial budgets from the skill and proficiency pickers. The summary
+  shows the reactivation heading on a dual-class crossing.
+- Spell-slot lines precede backstab, Lay on Hands, HP, lore and skill
+  points. The latter ability gains use the authored table columns and
+  the existing `SPCL211` spell check. The exact-output test pins the
+  order and the stock tests verify the skill budget and reactivation
+  heading through the authored windows.
+
+## BG2 character creation spell selection (2026-11-27)
+
+- `GUICG7.py:16–60` resolves the class spell table, kit and starting level,
+  skips non-arcane classes to `GUICG6`, and opens the shared picker.
+  An unset kit uses the generalist value. The EE sorcerer-kit override
+  reads `MXSPLDD` (`Spellbook.py:923–930`).
+- `LUSpellSelection.py:47–223,246–321,567–635` provides chargen positioning,
+  six-column scrolling, recommendations, page saves and navigation.
+  In the stock EE CHU, the authored Cancel and scrollbar are 42 and 40.
+  The port binds those controls where the upstream script's classic
+  Cancel lookup and generated scrollbar would miss them.
+- Classic and EE tests exercise recommendations, Escape after a partial
+  save, reopening, and advancing after the last page. This is the
+  authored script entry point. The provisional hero flow remains separate.
+
+## BG2 character creation racial enemy (2026-11-27)
+
+- `GUICG15.py:21–108` selects the table from the class's `HATERACE`
+  field and binds its race IDs to the eleven buttons in `GUICG:15`.
+  The scrollbar and radios use the shared engine dictionary and native
+  control bindings (`GUIClasses.py:320–322`, `Control.cpp:148–199`,
+  `Button.cpp:564–595`). The scrollbar's binding sets the initial
+  offset to its maximum, and rebinding a radio writes its ID.
+- Both installed CHU packs exercise scrolling, the description and
+  radio state, the Done gate, Return to confirm, and Escape to clear
+  the stat and return to `CharGen6`. Classes without a table skip the
+  window. The preceding `CharGen6` overview still needs wiring. It
+  clears prior skills, proficiency choices, and wizard and priest
+  spell picks and slots, then rebuilds slots at the appropriate casting
+  class levels and learns eligible divine spells
+  (`GUIScripts/bg2/CharGen6.py:18–105`).
+
+## BG2 character creation skills overview preparation (2026-11-27)
+
+- `CharGen6.py:16–97` resets thief skills and temporary choices, clears
+  wizard and priest spells and slots, assigns slots using the first
+  eligible class component's level, and learns the divine spells.
+  The actor's racial enemy stat and innate book survive preparation.
+  The port takes the actor and `DisplayOverview` callback from the
+  caller. The shared authored overview and campaign dispatch still
+  need wiring.
+- The skill and proficiency reset functions stay with their respective
+  allocators (`LUSkillsSelection.py:426–433`, `LUProfsSelection.py:44,73,453–459`).
+  Spellbook owns the shared slot table interpreter and EE sorcerer-kit
+  test (`Spellbook.py:624–662,923–930`). The real-data tests verify
+  distinct multiclass levels, reset on revisiting the step, and
+  Dragon Disciple slot bonuses. The synthetic test covers missing level
+  rows, druid table fallback, and the IWD2 slot branches.
+
+## Restore gameplay after saving (2026-11-27)
+
+- `GUISAVE.py:172–197` closes the confirmation, save list, and focused
+  top window in that order before writing. The port calls the shared
+  `CloseTopWindow`, whose close handler restores the Options entry pause
+  state and game input (`GUICommonWindows.py:130–167`). Cancel keeps the
+  Options window and its pause.
+- The browser also opens the same save list directly. It tracks the
+  live `GUISAVE:0` window for input blocking and restores the prior
+  input state on close or failed open. The old cached page name held the
+  simulation clock after the save list was gone. The host now suspends the
+  clock for the storage write and leaves the save list's pause to its
+  caller. The stock BG2:EE headless test exercises direct save, cancel
+  back to Options, and confirmation when gameplay was running or
+  explicitly paused before Options opened.
+
+## BG2 character creation overview hub (2026-11-27, r1251)
+
+- `CharGenCommon.py:27–231` is ported whole: `DisplayOverview` loads
+  `GUICG:0`, sets the step, locks the portrait button and draws the
+  `LargePortrait` token only when it or `NOPORTMD` exists as a BMP
+  (`:37–44`, `Button_SetPicture` fallback `GUIScript.cpp:3371–3401`), and
+  enables exactly one step button (`SetButtonStateFromStep :233–271`; the
+  BG2 demo locks Accept). The overview text appends one part per finished
+  step, including exceptional strength, thief skills from
+  `skills`/`thiefskl`/`thiefscl`, known arcane and divine spells, the racial
+  enemy and the BG2 proficiencies after the first eight BG1 rows.
+- Press handlers follow upstream exactly. BackPress closes the overview
+  before `CharGen<step-1>`. Start over keeps the window open and clears the
+  portrait tokens. Cancel at step 1 closes the window and frees the slot
+  through `CreatePlayer("", slot|0x8000)`. NextPress maps steps 1/2/6/7/8/9 to
+  `GUICG1/GUICG8/GUICG15/GUICG13/GUICG5/CharGenEnd` and steps 3–5 to
+  `GUICG<step-1>`.
+- `GetKnownSpellsDescription` (`Spellbook.py:93–103`) reverses the deduplicated
+  known list and then stable-sorts it by level. Both Python and JS sorts are
+  stable, so the order within a level is reversed page order.
+- `GemRB.CreatePlayer` (`GUIScript.cpp:5305–5345`) and `SetCreatureStat`
+  (`:223–256`) now live in the GUIScript plugin. The CharGen step scripts write
+  stats through `SetPlayerStat`'s default `pcf = 1` path (`SetBase` +
+  `CreateDerivedStats`), not raw base writes.
+- Fix: `CREImporter::GetActor(is_in_party)` sets `InParty` before scripts bind
+  (`CREImporter.cpp:813–816`). The JS importer ignored GameData's party slot,
+  so `LoadCreature(ref, slot)` joined at `size + 1`. It now carries the slot.
+- The slot actor lookup (`GetVar("Slot")` + `GetPlayerStat`) is a small port
+  seam in `CharGenCommon.js` (`slotActor`), not a separate file. The host's
+  `SetNextScript` dispatcher that runs these `OnLoad`s, and the remaining
+  `GUICG1/2/3/4/5/10/13/19/22/23/24` and `CharGenEnd` windows, are still
+  pending.
+
+## BG2 character creation gender, class, alignment and name (2026-11-27, r1252)
+
+- `GUICG1.py`, `GUICG3.py` and `GUICG5.py` are ported with their Back
+  and Done flows. Gender and alignment radios bind to the shared GUI
+  dictionary through `SetVarAssoc`. As upstream, binding a radio with the
+  `SET` op writes its value immediately (`Control.cpp:189–192`). GUICG1 loads
+  with `Gender = 2`, and GUICG2 opens on the last allowed class with Done
+  enabled and that class's description shown. The port keeps both quirks.
+  GUICG3 rewrites the selected index as the IDS value before Done stores it.
+  GUICG5 is modal (`MODAL_SHADOW_GRAY`) and stores `CHARNAME`.
+- `GUICG2.SetClass` (`:121–172`) uses `LUCommon.GetNextLevelFromExp`
+  (`LUCommon.py:250–260`), now ported in its home module. It applies Python 3
+  true division to the multiclass XP share. On EE, it shifts the stock class
+  buttons up by 10 pixels or creates the missing shaman slot through
+  `GView.CreateButton` (`GUIClasses.py:154–158,175–177`). It uses the
+  `CreateView` button case (`GUIScript.cpp:2085–2086`).
+- `core/CharGen.js` and `core/LevelUp.js` still have their own XP-to-level
+  helpers for the provisional protagonist. Per rule 13, remove those
+  stand-ins once the host runs the authored flow.
+- Data fix: GemRB mounts the whole `unhardcoded/<GameType>` directory, then
+  `unhardcoded/shared`, at the lowest priority (`Interface.cpp:393–402`).
+  The classic `bg2` vendor allowlist omitted tables that the original data
+  lacks: `clsrcreq`, `racethac`, `stylbonu`, `HPBARB`, `k_m_*` and others.
+  GUICG2 could not filter classes by race. `scripts/vendor-unhardcoded.mjs`
+  now vendors each game-type directory whole. The unit suites, EE suites and
+  demo suites are unchanged.
+- GUICG8 and GUICG15 now write race and racial-enemy stats through
+  `SetPlayerStat` (`SetBase` + `CreateDerivedStats`) instead of raw base
+  writes.
+
+## Chargen script dispatch, multiclass and kit windows (2026-11-27, r1253)
+
+- `Interface::HandleFlags` handles `QF_CHANGESCRIPT` by loading the next
+  script and running its `OnLoad` (`Interface.cpp:889–893`). Boot's
+  `pumpFlags` now passes a GUI ScriptEngine for that branch. `LoadScript`
+  resolves a ported module by name and logs a refusal for an unported one,
+  such as `GUICG24` or `GUIPortraitCommon` in chargen. `RunFunction` calls the
+  module function with `guiScriptSvc()`, the GemRB module facade.
+  `GetVar` returns `null` for an unset variable because scripts test `None`
+  (`CharGenCommon.py:90–94`). The older GUIWORLD view still uses numeric
+  values. Every chargen script now exposes `onLoad(svc)`; GUICG6/7/8/9/15
+  wrap their existing entries.
+- The host loop does not call `pumpFlags` yet, and no Start2 screen offers
+  New Game (`Start2.py:124–131`: PlayMode, `Slot = 1`, `LoadGame(None)`,
+  `SetNextScript("CharGen")`). Wiring the live browser path is the next step.
+- `Table_GetValue` (`GUIScript.cpp:630–672`) is ported as `tableGetValue`.
+  Scripts such as GUICG22 depend on Python's result typing: by default a
+  numeric cell becomes a number and other cells stay strings (`"*"`). `GTV_INT`
+  returns 0 for invalid values, and `GTV_REF` returns the TLK string. An
+  unknown row or column name reads the table default.
+- `CreateView` builds a scrollbar from six frames of a named BAM
+  (`GUIScript.cpp:2021–2044`). `CreateScrollbarARGs` and `CreateScrollBar` use
+  the per-game frame order and fallback BAM (`GUIClasses.py:15–39,179–181`).
+- GUICG10 creates the extra multiclass button and scrollbar beyond 10 and
+  11 rows. GUICG22 keeps its module-level `Init`/`KitSelected` redraw state.
+  `RaceAllowsKit` looks up the displayed kit name as a `clsrcreq` row and
+  falls back to the class row, as upstream does. Mages preselect the
+  generalist. NextPress stores `KITIDS` on EE and `UNUSABLE` on classic, or
+  the gnome's `magesch` value.
+
+## Chargen abilities and the live script dispatch (2026-11-27, r1254)
+
+- `GUICG4.py` is shared by BG1, BG2 and IWD1. The port runs the BG2
+  branches and logs refusals for the BG1/IWD1 continuations, whose chargen
+  modules are not ported (`:226–232,328–340`). CalcLimits reads the
+  `ABRACERQ` min/max pair, the `ABCLASRQ` minimum by kit row, and the
+  `ABRACEAD`/`ABCLSMOD` modifiers. It then clamps the result to `[1, 25]`.
+  RollPress rerolls the six scores while their total stays below 75 and the
+  maxima can reach 75. It also rolls the 1–100 exceptional strength for
+  `STREXTRA` classes. Ctrl+8 is the hidden all-18s button. Its global hotkey
+  is created through `CreateButton(2000, 0,0,0,0)`.
+- `IsBG2()` is classic-only (`GameCheck.py`). EE keeps its ability labels
+  and unlabeled buttons, while classic deletes labels `0x10000009+i` and
+  relabels buttons 30–35 (`GUICG4.py:202–209`).
+- `GWindow.DeleteControl` → `RemoveView(view, True)`
+  (`GUIClasses.py:197–200`, `GUIScript.cpp:1926–1949`) now lives once in
+  `GUIClasses.js`. GUIJRNL and GUIMG no longer keep private copies.
+- The browser host already ran `mainLoopFrame`'s `while (QuitFlag &&
+QuitFlag != QF_KILL) HandleFlags()` loop (`Interface.cpp:1040–1043`), but its
+  flag seams had no GUI ScriptEngine. Every `SetNextScript` therefore
+  disappeared silently in the live game. Now the loop runs ported scripts and
+  logs a refusal for any unported one.
+
+## Chargen finish: CharGenEnd and the LUCommon stat laws (2026-11-27, r1255)
+
+- `CharGenEnd.py:18–150` is ported. It sets reputation (`BGCommon.SetReputation`,
+  ×10 from `repstart`, and the party value for slot 1). Then it sets APR 2,
+  zero HP, saves, THAC0, lore and HP, class/kit abilities, and SoA `abstart`
+  Bhaal powers when `oldgame` is 1. It also sets `strtgold` gold, with
+  MONK→FIGHTER and SORCERER→MAGE fallbacks, BGEE's `stweapon` and EA 2.
+  CustomizeChar sets the name, `MC_EXPORTABLE` and portraits, and stores the
+  biography in `StrRefs[74]`. RunGame raises `QF_ENTERGAME` through
+  `GemRB.EnterGame` (`GUIScript.cpp:355–359`) and queues the
+  EquipWeapon/ChargeSpells timed event.
+- The LUCommon laws now live in `GUIScripts/LUCommon.js`, their upstream home:
+  `_SetupLevels`, `SetupSavingThrows`, `SetupThaco`, `SetupLore` and
+  `SetupHP`. `SetupSavingThrows` reads the base save at
+  `IE_SAVEVSDEATH + i`, where `i` is the preceding class loop's leaked index
+  (`LUCommon.py:232`). The port keeps that quirk. HP rolls follow the
+  `hpconbon` minimum roll at difficulty 3 or higher without "Maximum HP",
+  with Python `int(x + 0.5)` truncation.
+- `core/CharGen.js` still duplicates these laws for the provisional
+  protagonist. Remove it once the host enters the game through this path.
+  Not yet ported: `GemRB.SaveCharacter` (the `gembak` export), `GiveEquipment`,
+  and a host `EnterGame` seam. `HandleFlags` now logs when `QF_ENTERGAME`
+  has no seam instead of skipping it silently.
+
+## Live chargen host phase and GUI law fixes (2026-11-27, r1256)
+
+- The host runs authored character generation before any area loads when
+  `?chargen=1` is set (`apps/game/chargen-screen.js`). Boot's
+  `updatePregameLoop` is `Interface::Main` with no GameControl
+  (`Interface.cpp:1029–1083,1892–1912`). `newSingle` ports `Start2.NewSingle`,
+  and `QF_ENTERGAME` runs `runEnterGame` (`:858–884`), which hands the
+  protagonist to the host's map entry. The flow is checked live on BG2:EE from
+  gender through voice selection. Text entry in the name field still does not
+  receive text, so `CharGenEnd`'s game entry is checked headlessly only.
+- `GUIPortraitCommon` is ported for both modes. The GUIREC custom window
+  previously used the chargen control IDs (`:59–68`). `GUICG13`, `GUICG19`,
+  `ColorStatsFromPortrait` and `ColorStatsFromEETables` are ported. The voice
+  set helpers now live in `GUICommon`.
+- GUI fixes:
+  - `View.AddSubviewInFrontOfView` without a sibling now inserts at
+    `subViews.begin()` (`View.cpp:398–404`). The JS version appended at the
+    front, so authored scrollbar proxies swallowed clicks.
+  - TextArea attaches its scroll view through the base method (`TextArea.cpp:227`).
+  - `LoadWindow` defaults to `PosCentered` (`GUIScript.cpp:523`).
+  - The canvas adapter's `BlitVideoBuffer` adds the buffer origin
+    (`SDL20Video.cpp:446–447`). Modal windows had been drawn at (0,0).
+  - `CreateView` buttons receive the button font (`Button.cpp:24`).
+  - `PaperDoll.SaveStats` and boot `SetPlayerStat` write base stats with PCFs
+    (`GUIScript.cpp:223–256`). The previous code changed only Modified stats.

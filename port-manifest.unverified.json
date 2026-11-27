@@ -68,6 +68,38 @@
 			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js including the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency) and the weapon family OutOfAmmo/HaveUsableWeaponEquipped/HasWeaponEquipped (+typo/EE aliases)/IsWeaponRanged/InWeaponRange/ChargeCount/Sequence (r570)) + variable/dialog triggers. r847 +7 AnimState/AreaFlag/Frame/OnScreen/CalendarDay(+GT/LT) triggers in StatTriggerLinks.js (getStance, map.AreaFlags, getAnimation.frame range, viewport.pointInside, calendar.getCalendarDay(gameTime/day_size)). r848 +4 Summoned/Reset (matchTrigger summoned/reset globalID), InMyGroup (IE_SPECIFIC equality), Vacant (ST_AREA getActorCount/getActor, IF.USEEXIT + isInExtendedParty); added ST_AREA to the ScriptableType destructure. r849 +3 IsRotation (getOrientation==int0), ModalState (objectParameter retarget, Modal.State==int0), MovementRate (getBase IE_MOVEMENTRATE, immobile->0, ==int0). r850 +5 IsFacingObject (getOrient), IsExtendedNight (AREA_TYPE.EXTENDED_NIGHT), IsWeather (weatherBits&int0==int1), IsCreatureHiddenInShadows (Modal.Stealth), IsPathCriticalObject (IE_MC_FLAGS&0x2000); added AREA_TYPE/getOrient/Modal imports. r851 +9 verified triggers: IsFacingSavedRotation, OriginalClass, HasDLC, StoryModeOn, IsInGuardianMantle, AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber (stat-trigger-links.test.js, through IDS dispatch). r852 +8 event predicates and 2 aliases: TargetUnreachable, TrapTriggered, TurnedBy, SpellCast/Priest/Innate/OnMe, SecretDoorDetected, TriggerClick and FailedToOpen (event-triggers.test.js). r853 +15 verified area/name/flag/modal/movement bindings and verified ModalState and MovementRate through IDS dispatch (area-xp-triggers.test.js, stat-trigger-links.test.js). r854 +8 predicates and 5 inventory aliases verified in stat-trigger-links.test.js. r855 +13 verified class-level, unselectable/combat-counter, enemy-visibility and CanTurn predicates (stat-trigger-links.test.js). r856 verified CurrentAmmo against the initialized slot table and inventory (stat-trigger-links.test.js). r857 +18 creature-count, spellbook and help bindings, verified in stat-trigger-links.test.js and event-triggers.test.js. r858 +13 dialogue and LOS bindings through DialogLinks.js and StatTriggerLinks.js (dialog-links.test.js). r859 finish-all-transcription: the trigger dispatch table is now fully covered (every triggernames entry; nexttriggerobject stays inline/NULL). Landed the pending misc batch (InCutSceneMode, CheckAreaDiffLevel, NightmareModeOn/IsHeartOfFuryModeOn, Delay, RandomStatCheck + Bones/Interface::Roll, Unusable, SystemVariable, UsedExit, IsTouchGUI, Assign/Eval TODO stubs, E/GT/LT, CutSceneBroken, WeaponEffectiveVs/WeaponCanDamage TODO stubs, INI, IsForcedRandomEncounterActive, StuffGlobalRandom, calanderday typo trio, reserved no-ops) plus OnIsland (GetPolygon2DA ISLANDxx.2da cache), IsSpellTargetValid (MSO flags) and PCInStore. Owner directive: mechanical-copy-only mode — new handlers are marked unverified, mechanically translated; verification/tests deferred. CENSUS r863: engine-complete. The name-absent residue is false positives — ordinal/GT-LT selectors are generated string keys and ID_*/*_Trigger handlers register under unprefixed keys; the full dispatch was verified complete in r859.",
 			"portPercent": 100
 		},
+		"core/GUI/TextEdit.cpp": {
+			"loc": 141,
+			"functions": 11,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"target": "packages/engine/src/core/GUI/TextEdit.js",
+			"round": 1041,
+			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned in gui-console.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`).",
+			"tests": [
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-save.test.js",
+				"packages/engine/test/gui-records.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/GUI/TextSystem/GemMarkup.cpp": {
+			"loc": 252,
+			"functions": 3,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"notes": "r996: ParseColor (13–86) and the GemMarkupParser state machine (115–249) ported — [color]/[cap]/[p]/[int=]/[+] tags into colored TextContainer spans; markupToPlainText strips tags for overhead speech and the debug log. [p] inline-block vertical growth simplified to the seam's whole-line wrap. r1208 fixed paragraph frames. r1216a: [cap] swaps the active font and color, [color] preserves the authored background, and append keeps the markup context (GemMarkup.h:65–69; GemMarkup.cpp:100–113,145–226). Numeric tags now preserve base-zero integer prefixes and emit one UTF-16 glyph code unit (:222–233), verified with Record APR and status-icon runs.",
+			"tests": [
+				"packages/engine/test/gui-markup.test.js"
+			],
+			"round": 1216,
+			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
+			"portPercent": 100
+		},
 		"core/ResourceManager.cpp": {
 			"loc": 230,
 			"functions": 7,
@@ -246,7 +278,7 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/engine/src/plugins/BAMImporter/BAMFontManager.js",
-			"notes": "r963: use cached AnimationFactory cycle frames for baseline, line height, glyphs and aliases; handle state-icon anchors without mutating the factory sprites. The reversed NORMAL/TOOLTIP grayscale ramp is interpreted as glyph coverage for classic bitmap fallback.",
+			"notes": "r963: use cached AnimationFactory cycle frames for baseline, line height, glyphs and aliases; handle state-icon anchors without mutating the factory sprites. The reversed NORMAL/TOOLTIP grayscale ramp was interpreted as glyph coverage until r1214. · r1015: now reached from boot through Interface::LoadFonts (core/Interface.js) — all 14 demo FONTS.2DA rows resolve through this plugin on real data; FLAGS&1 stays a preferredType hint only (ResourceManager.h:48). r1214: boot supplies the authored BACKGRND flag; background glyphs preserve source and inverted atlas palettes with index zero keyed (Interface.cpp:1267–1273, Font.cpp:124–160). Synthetic and real EE tests verify palette and ink/outline pass.",
 			"tests": [
 				"packages/engine/test/bam-font.test.js",
 				"packages/engine/test/font-core.test.js",
@@ -317,7 +349,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/chu.js",
+			"target": "packages/engine/src/plugins/CHUImporter/CHUImporter.js",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.h": {

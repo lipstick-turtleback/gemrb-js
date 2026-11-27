@@ -1,0 +1,528 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: GUIScripts/LUSkillsSelection.py
+// Purpose: Thief skill allocation sub-window (shared with LevelUp / chargen / dualclass).
+// Readiness: partial
+// Priority: wave 7
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { getGuiDictionary, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { BitOp, validSignedNumber } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
+import { IE } from "../includes/ie_stats.js";
+import { getCommonTables } from "./CommonTables.js";
+import { addScrollbarProxy } from "./CommonWindow.js";
+import { isAnyEE, isBG2, isIWD2, isPST } from "./GameCheck.js";
+import { createView, ViewType } from "./GUIClasses.js";
+import {
+	getClassRowName,
+	getKitIndex,
+	getKitRowName,
+	isDualClassedDetailed,
+	isMultiClassed,
+	isNamelessOne,
+} from "./GUICommon.js";
+
+/** LUSkillsSelection.py:15–17 — selection type flags. */
+export const LUSKILLS_TYPE_LEVELUP = 1;
+export const LUSKILLS_TYPE_CHARGEN = 2;
+export const LUSKILLS_TYPE_DUALCLASS = 4;
+/** LUSKILLS_MAX (:18) — a skill caps at 250. */
+export const LUSKILLS_MAX = 250;
+
+/** SkillsNullify (LUSkillsSelection.py:426–433), before the chargen overview. */
+export function nullifySkills(gameData, pc = null) {
+	const table = gameData.loadTable("skills");
+	if (!table) {
+		Log(LogLevel.ERROR, "LUSkillsSelection", "SkillsNullify: skills table is unavailable");
+		return;
+	}
+	const vars = getGuiDictionary();
+	for (let i = 0; i < table.getRowCount(); i++) {
+		vars.set(`Skill ${i}`, 0);
+		vars.set(`SkillBase ${i}`, 0);
+		if (pc) pc.setBase(table.queryFieldUnsigned(i, "ID"), 0);
+	}
+}
+
+/** Untyped Table.GetValue returns numbers for numeric entries (GUIScript.cpp:660–671). */
+function skillRule(table, row, column) {
+	const text = table.queryField(row, column);
+	const { ok, val } = validSignedNumber(text);
+	return ok ? val : text;
+}
+
+/**
+ * SetupSkillsWindow (LUSkillsSelection.py:48–198). Mirrors the offset branches;
+ * the window is NOT shown here — the caller reads the returned pointsLeft
+ * (upstream GemRB.GetVar("SkillPointsLeft"), :33, :46).
+ *
+ * Port deviation: upstream uses Window.AliasControls("PLUSBTN"/"MINUSBTN") so
+ * other scripts can resolve the pairs by name; our scripting refs are numeric,
+ * so this module keeps the button references locally (the aliases exist only
+ * for cross-module access inside the same window, rule 12 log below).
+ *
+ * @returns {object | null} handle with redraw/save for the owning window script
+ */
+export function setupSkillsWindow(
+	pc,
+	skilltype,
+	window,
+	callback,
+	level1,
+	level2,
+	services,
+	opts = {},
+) {
+	const { classid = 0, scroll = true } = opts;
+	if (
+		!window ||
+		!callback ||
+		!services?.getString ||
+		!services?.gameData ||
+		level1.length !== level2.length
+	) {
+		Log(
+			LogLevel.WARNING,
+			"LUSkillsSelection",
+			"setup refused: window/callback/services missing or unequal level arrays",
+		);
+		return null;
+	}
+
+	// Offset branches and aliases (LUSkillsSelection.py:74–147).
+	const ee = isAnyEE(services);
+	const pst = isPST(services);
+	let offsets;
+	if (skilltype === LUSKILLS_TYPE_LEVELUP && (isBG2(services) || ee)) {
+		offsets = {
+			press: 120,
+			button1: 17,
+			sum: 37,
+			name: 32,
+			points: 43,
+			num: 4,
+			labelIncrement: 1,
+			increaseIsLeft: true,
+			textarea: window.getControl(110),
+			scrollbar: window.getControl(109),
+		};
+	} else if (skilltype === LUSKILLS_TYPE_LEVELUP && pst) {
+		// PST (:84–97): interleaved label/amount and reversed +/- order.
+		const textarea = createView(45, ViewType.TEXTAREA, new Region(1, 1, 1, 1), services, {
+			font: services.getFont?.("FONTDLG"),
+		});
+		window.addSubview(textarea);
+		registerScriptableControl(textarea, 45);
+		offsets = {
+			press: -1,
+			button1: 16,
+			sum: 6,
+			name: 7,
+			points: 8,
+			num: 4,
+			labelIncrement: 2,
+			increaseIsLeft: false,
+			textarea,
+			scrollbar: null,
+		};
+	} else if (skilltype === LUSKILLS_TYPE_LEVELUP) {
+		// Classic levelup (:123–133): press column absent, text area 42.
+		offsets = {
+			press: -1,
+			button1: 17,
+			sum: 37,
+			name: 32,
+			points: 43,
+			num: 4,
+			labelIncrement: 1,
+			increaseIsLeft: true,
+			textarea: window.getControl(42),
+			scrollbar: scroll ? window.getControl(109) : null,
+		};
+	} else if (skilltype === LUSKILLS_TYPE_DUALCLASS) {
+		// Dualclass (:108–119,135–140): EE remaps the first button pair.
+		offsets = {
+			press: 5,
+			button1: 14,
+			sum: 8,
+			name: 0,
+			points: 9,
+			num: 4,
+			labelIncrement: 1,
+			increaseIsLeft: true,
+			textarea: window.getControl(22),
+			scrollbar: scroll ? window.getControl(26) : null,
+			pairs: ee
+				? [
+						[9, 10],
+						[16, 17],
+						[18, 19],
+						[20, 21],
+					]
+				: null,
+		};
+	} else if (skilltype === LUSKILLS_TYPE_CHARGEN) {
+		// Chargen (:120–131,141–147): EE adds two rows and moves the labels.
+		offsets = {
+			press: 21,
+			button1: 11,
+			sum: ee ? 7 : 5,
+			name: ee ? 8 : 6,
+			points: 1,
+			num: ee ? 6 : 4,
+			labelIncrement: 1,
+			increaseIsLeft: true,
+			textarea: window.getControl(19),
+			scrollbar: scroll ? window.getControl(26) : null,
+			pairs: ee
+				? [
+						[11, 12],
+						[13, 14],
+						[15, 16],
+						[17, 18],
+						[27, 28],
+						[29, 30],
+					]
+				: null,
+		};
+	} else {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "unsupported skilltype {}", skilltype);
+		return null;
+	}
+	if (skilltype !== LUSKILLS_TYPE_LEVELUP) {
+		offsets.textarea?.setText(services.getString(17248));
+		if (scroll) window.setEventProxy(offsets.scrollbar);
+	}
+	if (offsets.scrollbar) {
+		offsets.scrollbar.setAction(ControlAction.ValueChange, null);
+		offsets.scrollbar.setValueRange(0, 0);
+		offsets.scrollbar.setValue(0);
+	}
+
+	const skillsTable = services.gameData.loadTable?.("skills", true) ?? null;
+	const skillMapTable = services.gameData.loadTable?.("thiefscl", true) ?? null;
+	if (!skillsTable) {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "skills.2da missing; skill window not built");
+		return null;
+	}
+
+	const skillValues = new Array(skillsTable.getRowCount()).fill(0);
+	const skillBase = new Array(skillsTable.getRowCount()).fill(0);
+	const skillDisplayMod = new Array(skillsTable.getRowCount()).fill(0);
+	let topIndex = 0;
+	let pointsLeft = 0;
+	let assignable = 0;
+	const indices = [];
+
+	// SkillsNullify (:425–433) — upstream zeroes the vars; a pc argument would also
+	// zero the stats (chargen reset), which SetupSkillsWindow does not pass (:67).
+	for (let i = 0; i < skillValues.length; i++) {
+		skillValues[i] = 0;
+		skillBase[i] = 0;
+	}
+
+	// Nameless One (IWD2, :152–155) collapses to the third class slot.
+	const l1 = isNamelessOne(pc, pst) ? [level1[2] ?? 0] : level1;
+	const l2 = isNamelessOne(pc, pst) ? [level2[2] ?? 1] : level2;
+
+	const tables = getCommonTables();
+	// GetAvailableSkillPoints (:200–232): class row name, kit column.
+	const dual = isDualClassedDetailed(pc, true, tables);
+	const multi = isMultiClassed(pc, 1, tables, isIWD2(services));
+	let className;
+	if (classid) {
+		className = getClassRowName(classid, "class", tables);
+	} else if (dual[0]) {
+		className = dual[2];
+	} else {
+		className = getClassRowName(pc.getStat(IE.IE_CLASS), "class", tables);
+	}
+	const numClasses = multi[0] > 1 ? multi[0] : 1;
+	if (numClasses > l2.length) {
+		Log(LogLevel.WARNING, "LUSkillsSelection", "level arrays shorter than {} classes", numClasses);
+		return null;
+	}
+	// Kit name (:224–229): kits apply only to single-class, non-dual characters.
+	const kit = getKitIndex(pc, tables);
+	const kitName =
+		kit && skilltype !== LUSKILLS_TYPE_DUALCLASS && ![1, 2].includes(dual[0]) && multi[0] <= 1
+			? getKitRowName(pc, true, kit, tables) || className
+			: className;
+	// Unlisted kit columns fall back to the class column (:233–239).
+	const cols = [];
+	if (skillMapTable) {
+		for (let i = 0; i < skillMapTable.getColNamesCount(); i++) {
+			cols.push(skillMapTable.getColumnName(i));
+		}
+	}
+	const mapKitName = kit && !cols.includes(kitName) ? className : kitName;
+
+	// Thief (or monk) detection (:241–248): the first class row with a THIEFSKILL entry.
+	let thiefIndex = -1;
+	for (let i = 0; i < numClasses; i++) {
+		const rowName = numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className;
+		const skillRef = tables?.ClassSkills?.queryField(rowName, "THIEFSKILL");
+		if (skillRef && skillRef !== "*") {
+			thiefIndex = i;
+			break;
+		}
+	}
+
+	if (thiefIndex >= 0 && skillMapTable) {
+		assignable = 1;
+		for (let i = 0; i < skillsTable.getRowCount(); i++) {
+			if (skillRule(skillMapTable, skillsTable.getRowName(i), mapKitName) !== 0) indices.push(i);
+		}
+		const levelDiff = l2.map((v, i) => v - (l1[i] ?? 0));
+		// thiefskl points (LoadTable("thiefskl", False, True), :261–270).
+		const pts = services.gameData.loadTable?.("thiefskl", true) ?? null;
+		if (!pts) {
+			Log(LogLevel.WARNING, "LUSkillsSelection", "thiefskl.2da missing; no skill points");
+		} else {
+			if (l1[thiefIndex] === 0) {
+				pointsLeft = pts.queryFieldSigned(mapKitName, "START_POINTS");
+				levelDiff[thiefIndex] -= 1;
+			}
+			pointsLeft += levelDiff[thiefIndex] * pts.queryFieldSigned(mapKitName, "LEVEL_POINTS");
+		}
+		let totalAssignable = 0;
+		if (pointsLeft < 0) pointsLeft = 0;
+		else {
+			// Read the current skills; the display shows value incl. mods (:277–289).
+			for (let i = 0; i < skillsTable.getRowCount(); i++) {
+				const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
+				const value = pc.getStat(skillID);
+				const base = pc.getBase(skillID);
+				skillValues[i] = value;
+				skillBase[i] = base;
+				skillDisplayMod[i] = value - base;
+				totalAssignable += LUSKILLS_MAX - value;
+			}
+		}
+		// Cap against what can actually be assigned (:291–294).
+		if (pointsLeft > totalAssignable) pointsLeft = totalAssignable;
+	} else {
+		// Ranger / bard special skills (:300–316): values come from the class table
+		// at the new level, not from actor stats.
+		for (let i = 0; i < numClasses; i++) {
+			const rowName = numClasses > 1 ? getClassRowName(multi[i + 1], "class", tables) : className;
+			for (const tblName of ["RANGERSKILL", "BARDSKILL"]) {
+				const ref = tables?.ClassSkills?.queryField?.(rowName, tblName);
+				if (ref !== "*" && ref) {
+					const special = services.gameData.loadTable?.(ref, true);
+					if (!special) {
+						Log(LogLevel.WARNING, "LUSkillsSelection", "special skills table {} missing", ref);
+						break;
+					}
+					for (let c = 0; c < special.getColNamesCount?.(); c++) {
+						const skillName = special.getColumnName(c);
+						const value = special.queryFieldSigned(String(l2[i]), skillName);
+						const rowIdx = skillsTable.getRowIndex(skillName);
+						if (rowIdx >= 0) {
+							skillValues[rowIdx] = value;
+							indices.push(rowIdx);
+						}
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	const sumLabel = window.getControl(0x10000000 + offsets.sum);
+	// Nothing to assign → blank sum label and no window content (:163–168).
+	if (!indices.length || (pointsLeft === 0 && skilltype !== LUSKILLS_TYPE_LEVELUP)) {
+		sumLabel?.setText("");
+		return {
+			assignable: 0,
+			get pointsLeft() {
+				return pointsLeft;
+			},
+			indices,
+			redraw: () => {},
+			save: () => {},
+		};
+	}
+
+	// Scrollbar (:170–179): OnChange → SkillsRedraw, range over the hidden rows,
+	// proxy over the press column when the window has one.
+	if (indices.length > offsets.num) {
+		const sb = offsets.scrollbar;
+		if (sb?.setValueRange) {
+			sb.setAction(ControlAction.ValueChange, () => {
+				topIndex = Math.max(0, Math.min(skillsTable.getRowCount() - offsets.num, sb.value));
+				redraw();
+			});
+			sb.setValueRange(0, skillsTable.getRowCount() - offsets.num);
+			const press = window.getControl(offsets.press);
+			if (press) {
+				addScrollbarProxy(window, sb, press);
+			} else {
+				// Upstream proxies GetControl(-1); our port guards it and names it.
+				Log(
+					LogLevel.WARNING,
+					"LUSkillsSelection",
+					"no press column (control {}) to proxy scrollbar",
+					offsets.press,
+				);
+			}
+		}
+	} else {
+		topIndex = 0;
+	}
+
+	// Visible buttons (:181–196): press column shows the hint, +/- pairs repeat at
+	// 20ms (SetActionInterval).
+	const buttons = Array.from({ length: offsets.num }, (_, i) => {
+		const [plusId, minusId] = offsets.pairs?.[i] ?? [
+			offsets.button1 + i * 2,
+			offsets.button1 + i * 2 + 1,
+		];
+		return [
+			window.getControl(offsets.increaseIsLeft ? plusId : minusId),
+			window.getControl(offsets.increaseIsLeft ? minusId : plusId),
+		];
+	});
+	for (let i = 0; i < Math.min(indices.length, offsets.num); i++) {
+		const skillIndex = indices[i]; // SetVarAssoc (:177–192), then add SkillsTopIndex on press.
+		if (offsets.press !== -1) {
+			const press = window.getControl(offsets.press + i);
+			press?.setAction(ControlAction.Click, () => {
+				justPress(skillIndex + topIndex);
+			});
+		}
+		const [plus, minus] = buttons[i];
+		plus?.setActionInterval(20);
+		minus?.setActionInterval(20);
+		plus?.setAction(ControlAction.Click, () => increase(skillIndex + topIndex));
+		minus?.setAction(ControlAction.Click, () => decrease(skillIndex + topIndex));
+	}
+
+	// Upstream's double-speed counting (:352–357): repeated presses in the same
+	// direction bump the click counter; the speed-up limb is not wired yet.
+	let oldDirection = 0;
+	let clickCount = 0;
+
+	/** SkillsRedraw (:318–350). */
+	function redraw(direction = 0) {
+		sumLabel?.setText(String(pointsLeft));
+		for (let i = 0; i < offsets.num; i++) {
+			if (indices.length <= i) {
+				hideSkill(i);
+				continue;
+			}
+			const pos = indices[topIndex + i];
+			const rowName = skillsTable.getRowName(pos);
+			window
+				.getControl(0x10000000 + offsets.name + i * offsets.labelIncrement)
+				?.setText(services.getString(skillsTable.queryFieldUnsigned(rowName, "CAP_REF")));
+			const ok = skillRule(skillsTable, rowName, mapKitName) && assignable;
+			const [plus, minus] = buttons[i];
+			if (!ok) {
+				plus?.setState(ButtonState.DISABLED);
+				minus?.setState(ButtonState.DISABLED);
+				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			} else {
+				plus?.setState(ButtonState.UNPRESSED);
+				minus?.setState(ButtonState.UNPRESSED);
+				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+			}
+			window
+				.getControl(0x10000000 + offsets.points + i * offsets.labelIncrement)
+				?.setText(String(skillValues[pos] ?? 0));
+		}
+		services.repaint?.();
+		if (oldDirection === direction) {
+			clickCount++;
+			return;
+		}
+		oldDirection = direction;
+		clickCount = 0;
+	}
+
+	/** SkillsHide (:435–447). */
+	function hideSkill(i) {
+		window.getControl(0x10000000 + offsets.name + i)?.setText("");
+		const [plus, minus] = buttons[i];
+		plus?.setState(ButtonState.DISABLED);
+		plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		minus?.setState(ButtonState.DISABLED);
+		minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		window.getControl(0x10000000 + offsets.points + i)?.setText("");
+	}
+
+	/** SkillJustPress (:360–364): hint text for the pressed skill column. */
+	function justPress(pos) {
+		const desc = skillsTable.queryFieldSigned(skillsTable.getRowName(pos), "DESC_REF");
+		offsets.textarea?.setText(desc === -1 ? "" : services.getString(desc));
+	}
+
+	/** SkillIncreasePress (:392–408). */
+	function increase(pos) {
+		const rowName = skillsTable.getRowName(pos);
+		const desc = skillsTable.queryFieldSigned(rowName, "DESC_REF");
+		if (desc !== -1) offsets.textarea?.setText(services.getString(desc));
+		if (pointsLeft === 0) return;
+		if ((skillValues[pos] ?? 0) >= LUSKILLS_MAX) return;
+		skillValues[pos]++;
+		pointsLeft--;
+		redraw(1);
+		callback();
+	}
+
+	/** SkillDecreasePress (:370–390): refund down to the actor's own stat. */
+	function decrease(pos) {
+		const rowName = skillsTable.getRowName(pos);
+		const desc = skillsTable.queryFieldSigned(rowName, "DESC_REF");
+		offsets.textarea?.setText(desc === -1 ? "" : services.getString(desc));
+		const act = skillValues[pos] ?? 0;
+		if (act <= 0 || act <= skillBase[pos]) return;
+		skillValues[pos]--;
+		pointsLeft++;
+		redraw(2);
+		callback();
+	}
+
+	/** SkillsSave (:420–423): write the allocated value minus the display mods. */
+	function save() {
+		for (let i = 0; i < skillsTable.getRowCount(); i++) {
+			const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
+			const value = (skillValues[i] ?? 0) - (skillDisplayMod[i] ?? 0);
+			if (value > 0) pc.setBase(skillID, value);
+		}
+	}
+
+	redraw();
+	const pointsInitial = pointsLeft;
+	return {
+		assignable,
+		get pointsLeft() {
+			return pointsLeft;
+		},
+		indices,
+		redraw,
+		save,
+		/** SkillsNullify (LUSkillsSelection.py:426–433): zero every pick (and the
+		 * actor's skill stats when a PC is passed); the budget returns to setup. */
+		nullify(actor = null) {
+			for (let i = 0; i < skillsTable.getRowCount(); i++) {
+				skillValues[i] = 0;
+				skillBase[i] = 0;
+				if (actor) {
+					const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
+					actor.setBase(skillID, 0);
+				}
+			}
+			pointsLeft = pointsInitial;
+			redraw(2);
+		},
+	};
+}

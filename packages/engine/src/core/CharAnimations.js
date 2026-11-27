@@ -152,7 +152,7 @@ export function setupGlobalRGBModification(src, mod) {
  * SetupRGBModification (CharAnimations.cpp:2855–2908) — apply the per-part
  * ColorMods (8 RGBModifiers per PaletteType) across the palette's gradient ranges,
  * copying the transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged.
- * Unverified, mechanically translated.
+ * — verified, unit-tested.
  */
 export function setupRGBModification(src, mods, type) {
 	const pal = new Palette();
@@ -192,7 +192,7 @@ export function setupRGBModification(src, mods, type) {
  * leather/armor/hair) selected by a type-dependent byte shift, then the 8-color
  * minor/major/metal/leather/skin blocks copied into their palette slots, and the
  * shadow color. getPalette16 is the injected gradient lookup (core->GetPalette16).
- * Unverified, mechanically translated.
+ * — verified, unit-tested.
  */
 export function setupPaperdollColours(colors, type, getPalette16) {
 	const s = Math.min(Math.max(8 * type, 0), 31); // Clamp(8*type, 0, 8*sizeof(ieDword)-1)
@@ -434,7 +434,7 @@ export class CharAnimations {
 		this.stanceID = 0;
 		this.previousStanceID = 0;
 		this.nextStanceID = 0;
-		this.lockPalette = false; // CharAnimations.h
+		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
 		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, () => ({
 			phase: 0,
@@ -609,7 +609,7 @@ export class CharAnimations {
 			}
 		}
 		// set by sanctuary and stoneskin (override global colors).
-		this.lockPalette = false;
+		this.paletteLocked = false;
 	}
 
 	/** GetAnimation (CharAnimations.cpp:813–905) — stance substitution + cycle
@@ -945,7 +945,7 @@ export class CharAnimations {
 				);
 				pal.copyColors(colors.colorData());
 			}
-			if (this.lockPalette) return;
+			if (this.paletteLocked) return;
 		}
 
 		// handle color mods
@@ -1298,7 +1298,7 @@ export class CharAnimations {
 		}
 		if (orient > 9) {
 			d += "e";
-			ed.Suffix = (ed.Suffix ?? "") + "e";
+			ed.Suffix = `${ed.Suffix ?? ""}e`;
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -1367,7 +1367,7 @@ export class CharAnimations {
 		}
 		if (orient > 9) {
 			d += "e";
-			ed.Suffix = (ed.Suffix ?? "") + "e";
+			ed.Suffix = `${ed.Suffix ?? ""}e`;
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -1465,7 +1465,7 @@ export class CharAnimations {
 		}
 		if (o >= 5) {
 			d += "e";
-			ed.Suffix = (ed.Suffix ?? "") + "e";
+			ed.Suffix = `${ed.Suffix ?? ""}e`;
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -1810,7 +1810,7 @@ export class CharAnimations {
 				c = 8 + h;
 				break;
 		}
-		let d = dest + "g1";
+		let d = `${dest}g1`;
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
@@ -2458,18 +2458,18 @@ export class CharAnimations {
 		}
 	}
 
-	/** LockPalette (CharAnimations.cpp:439–452) — mechanical port, unverified. Named `LockPalette` (as in C++) because
-	 * the `lockPalette` bool field shares its lowercase spelling: the field shadowed the method, so
-	 * `anims.lockPalette?.(…)` threw "not a function" for every animated actor (fx_stoneskin etc.). */
-	LockPalette(gradients) {
-		if (this.lockPalette) return;
+	/** LockPalette (CharAnimations.cpp:439–452) — PST anims never lock; forces
+	 * color+animation init; locks only once a MAIN palette exists. —
+	 * verified, unit-tested. */
+	lockPalette(gradients) {
+		if (this.paletteLocked) return;
 		// cannot lock colors for PST animations
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
 		// force initialisation of animation
 		this.setColors(gradients);
 		this.getAnimation(this.stanceID, Orient.S);
 		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
-		if (this.PartPalettes[PaletteType.MAIN]) this.lockPalette = true;
+		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
 	}
 
 	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — mechanical port, unverified (Arundel/FFG/fire giants). */
@@ -2480,7 +2480,7 @@ export class CharAnimations {
 			this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
 			this.PaletteResRef ??= new Array(PaletteType.MAX).fill("");
 			const main = this.PartPalettes[PaletteType.MAIN];
-			if (!main || !main.equals?.(palette)) {
+			if (!main?.equals?.(palette)) {
 				this.PaletteResRef[PaletteType.MAIN] = "";
 				if (palette) this.PartPalettes[PaletteType.MAIN] = palette;
 				this.setupColors(PaletteType.MAIN);

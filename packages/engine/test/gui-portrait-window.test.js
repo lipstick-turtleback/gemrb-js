@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { Region } from "../src/core/Region.js";
+import { findPortraitRow, openPortraitWindow } from "../src/GUIScripts/GUIPortraitCommon.js";
+import { IE } from "../src/includes/ie_stats.js";
+
+test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUIPortraitCommon.py:46–286)", () => {
+	const manager = new WindowManager();
+	const win = manager.createWindow(18, new Region(0, 0, 320, 240));
+	for (const id of [0, 1, 2, 3, 4, 5]) {
+		const b = new Button(new Region(10, id * 30, 60, 24));
+		b.controlId = id;
+		win.addSubview(b);
+	}
+	const applied = [];
+	const pc = {
+		InParty: 1,
+		// resrefs are lowercase; the large suffix "M" lands as "m" (:26–28, :144–148)
+		LargePortrait: "p1qm",
+		SmallPortrait: "p1qs",
+		copyPortrait: () => null,
+		getStat: (stat) => (stat === IE.IE_SEX ? 0 : 0),
+		setPortrait: (ref, which) => applied.push(["portrait", which, ref]),
+		updateAnimationID: () => 0,
+		setOver: (v) => applied.push(["over", v]),
+		initButtons: (cls, forced) => applied.push(["buttons", cls, forced]),
+	};
+	const table = {
+		getRowCount: () => 3,
+		getRowName: (i) => ["p0", "p1q", "p2"][i],
+		queryFieldSigned: (row) => (row === 1 ? 1 : 0),
+	};
+	const pictures = [];
+	const svc = {
+		getPC: () => pc,
+		getString: (ref) => `[${ref}]`,
+		loadWindow: () => win,
+		gameType: "bg2ee",
+		gs: {
+			gameData: {
+				loadTable: () => table,
+				getAnySprite: (ref) => {
+					pictures.push(ref);
+					return { Frame: { w: 10 } };
+				},
+			},
+			getGame: () => ({ findPC: () => pc }),
+			hasFeature: () => false,
+		},
+	};
+	openPortraitWindow(svc);
+
+	// Python rstrip("[ms]") strips the whole trailing run: p1qm → p1q → row 1;
+	// the preview draws row name + "L" (:144–154, :420–425)
+	assert.equal(pictures[0], "p1qL");
+	assert.equal(findPortraitRow(table, "p1mm", svc), 0, "p1mm strips to p1, no row");
+	assert.equal(win.getControl(0).state, ButtonState.LOCKED);
+
+	// cycling skips rows of the other gender (:213–233)
+	win.getControl(2).performAction(ControlAction.Click);
+	assert.equal(pictures[1], "p2L");
+	win.getControl(1).performAction(ControlAction.Click);
+	assert.equal(pictures[2], "p0L");
+
+	// Done: PortraitApplySelection → FillPlayerInfo with M/S suffixes (:273–286)
+	win.getControl(3).performAction(ControlAction.Click);
+	assert.deepEqual(applied, [
+		["portrait", 1, "p0M"],
+		["portrait", 2, "p0S"],
+		["over", false],
+		["buttons", 0, true],
+	]);
+	assert.equal(manager.windows.length, 0, "the appearance window closes on Done");
+});

@@ -20,7 +20,7 @@ import { BinaryFormatError } from "./../../core/errors.js";
  * Layout per IESDP `file_formats/ie_formats/fnt_v1.txt`:
  *   header (16) → char codes (G×4) → size metrics (S×16) → glyph metrics
  *   (S×G×16) → kerning (K×8) → glyph coordinates (S×G×14).
- * Parsed for preservation even though the web host renders text with CSS fonts.
+ * Parsed for preservation even though a host may render text with its own fonts.
  */
 
 export const FNT_HEADER_SIZE = 16;

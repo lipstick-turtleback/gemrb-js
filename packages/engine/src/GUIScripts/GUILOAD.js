@@ -4,6 +4,8 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 
 const ROWS = 4;
 const PORTRAITS = 6;
@@ -77,4 +79,24 @@ function openLoadMsgWindow(window, save, getString, onLoad) {
 	window.getControl(3).setText(getString(19531));
 	window.setFocused(load);
 	window.displayModal(ModalShadow.Gray);
+}
+
+/** OnLoad (GUILOAD.py:22–67) — the load screen. No pause and no top-window law:
+ * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
+ * "GUILOAD")), like GUISAVE.py. */
+export function openLoadWindow(svc) {
+	svc.setToken?.("SaveDir", "save"); // GUICommon.py:723–729
+	const window = svc.loadWindow(0, "GUILOAD");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIScript", "OpenLoadWindow: the GUILOAD pack is unavailable");
+		return null;
+	}
+	bindLoadWindow(window, {
+		saves: svc.getSaveGames?.() ?? [],
+		getString: svc.getString,
+		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
+		loadConfirmation: () => svc.loadWindow(4, "GUIOPT"),
+		onLoad: svc.loadGame,
+	});
+	return window;
 }

@@ -59,6 +59,8 @@ export function importSpell(parsed, gameData = null) {
 	spl.Name = parsed.name ?? "";
 	spl.SpellName = parsed.spellName;
 	spl.SpellNameIdentified = parsed.spellNameIdentified;
+	spl.SpellDesc = parsed.spellDesc;
+	spl.SpellDescIdentified = parsed.spellDescIdentified;
 	spl.CompletionSound = parsed.completionSound;
 	spl.Flags = parsed.flags;
 	spl.SpellType = parsed.spellType;
@@ -163,6 +165,8 @@ function readAscii(ms, len) {
  * @property {string} name caller-provided resource name (GemRB SourceRef)
  * @property {number} spellName strref @8
  * @property {number} spellNameIdentified strref @12
+ * @property {number} spellDesc strref @80 (SPLImporter.cpp:119)
+ * @property {number} spellDescIdentified strref @84 (SPLImporter.cpp:120)
  * @property {string} completionSound ResRef @16 (Scriptable::CastSpellEnd
  *   plays it, Scriptable.cpp:1021ff)
  * @property {number} flags @24 (SF_SIMPLIFIED_DURATION = 0x10000 etc.)
@@ -233,6 +237,8 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		name,
 		spellName: u32(8),
 		spellNameIdentified: u32(12),
+		spellDesc: u32(80),
+		spellDescIdentified: u32(84),
 		completionSound: ref(16),
 		flags: u32(24),
 		spellType: u16(28),

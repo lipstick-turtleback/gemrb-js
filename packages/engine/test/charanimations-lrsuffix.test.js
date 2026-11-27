@@ -264,8 +264,10 @@ test("GetShadowPalette returns the stored shadow palette", () => {
 });
 
 test("LockPalette: locks when MAIN palette present; PST never locks", () => {
+	// JS naming: method lockPalette() + bool field paletteLocked (C++ lets the
+	// CharAnimations.h bool lockPalette coexist with the LockPalette method).
 	const mk = (type) => ({
-		lockPalette: false,
+		paletteLocked: false,
 		getAnimType: () => type,
 		stanceID: 0,
 		setColors() {},
@@ -273,11 +275,11 @@ test("LockPalette: locks when MAIN palette present; PST never locks", () => {
 		PartPalettes: [{}, null, null, null, null, null, null, null],
 	});
 	const c = mk(AnimCode.ONE_FILE);
-	CharAnimations.prototype.LockPalette.call(c, []);
-	assert.equal(c.lockPalette, true);
+	CharAnimations.prototype.lockPalette.call(c, []);
+	assert.equal(c.paletteLocked, true);
 	const pst = mk(90); // >= PST ANIMATION_1
-	CharAnimations.prototype.LockPalette.call(pst, []);
-	assert.equal(pst.lockPalette, false);
+	CharAnimations.prototype.lockPalette.call(pst, []);
+	assert.equal(pst.paletteLocked, false);
 });
 test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () => {
 	const PAL = { id: 7 };
@@ -295,12 +297,12 @@ test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () =>
 	assert.equal(ctx.PaletteResRef[0], "");
 });
 
-test("LockPalette (method) is not shadowed by the lockPalette bool field; Actor.setLockedPalette is callable", () => {
+test("LockPalette (method) is not shadowed by the paletteLocked bool field; Actor.setLockedPalette is callable", () => {
 	const ca = new CharAnimations({});
-	assert.equal(typeof ca.LockPalette, "function");
-	assert.equal(ca.lockPalette, false);
+	assert.equal(typeof ca.lockPalette, "function");
+	assert.equal(ca.paletteLocked, false);
 	const actor = {
-		getAnims: () => ({ LockPalette: (g) => g.length }),
+		getAnims: () => ({ lockPalette: (g) => g.length }),
 		setLockedPalette: Actor.prototype.setLockedPalette,
 	};
 	assert.doesNotThrow(() => actor.setLockedPalette([]));

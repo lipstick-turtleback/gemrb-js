@@ -38,7 +38,19 @@ A missing or invalid resource leaves the slot inert and is retried on a
 later load. Clearing a slot with an empty name or `NONE` releases its
 reference. Library mode allows `NONE` as a resource name
 (`GameScript.cpp:1804–1849`, `Scriptable.cpp:120–138`).
-The simulator still uses the record API in `packages/core/src/formats/bcs.js`.
+
+`Object` owns ten IDS fields, five filters, a rectangle and the unioned
+name/variable/resref string (`GameScript.h:121–139`). `Trigger` and `Action`
+start with zero numeric fields, a zero point, null object holders and empty
+string unions; their `stringN`, `variableN` and `resrefN` names are aliases of
+one value, not independent fields (`GameScript.h:141–208`). `MakeAction` is
+the private constructor's factory (`GameScript.cpp:2377–2381`). Record dumps
+preserve upstream field order and null-object formatting; the C++ canary and
+action shared-pointer refcount have no JS lifetime analogue and are omitted
+(`GameScript.cpp:2318–2402`). `ScriptRuntime.createScript` combines upstream's
+constructor cache acquisition and destructor release: hits increment the
+case-folded, type-independent cache key, and each successful slot releases
+once on disposal (`GameScript.cpp:1804–1849`).
 
 ### Compiled selector layout
 
@@ -216,7 +228,12 @@ unreachable with their runtime.
 compiled BCS reader. Action lookup checks `gemact` before the main action
 table. Trigger lookup uses the main trigger table and preserves a leading
 negation. Lookup within each table scans backwards by the name through its
-opening parenthesis (`ParseText.cpp:464–532`).
+opening parenthesis (`ParseText.cpp:464–532`). The port's non-logging
+`hasAction` capability lookup uses that same override-first name resolution.
+`GameControl::CanRun` uses it for the cached `hasRun` probe
+(`GameControl.cpp:287–293`), so an optional action absent from the game's table
+is not reported as a scripting error; real compilation still logs invalid or
+malformed actions.
 
 - Integer parameters use the prototype's optional IDS suffix and accept a
   numeric token first. Point coordinates always parse as decimal.
@@ -1088,36 +1105,46 @@ before actor import so the synchronous action can set `IMOENJ` and later load
 it. Party roster diagnostics observe actual joins and departures once per
 change and emit nothing during idle ticks.
 
-## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, landed)
+## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, 1238)
 
 - `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the
-  shared primitive under the Take* actions and every future steal/store
-  path. Ported as `inventory.js` `moveItemCore(world, source, target,
-resref, {flags, setflag, count})` with the upstream argument order —
-  the **first** scriptable is the inventory drained, the second the one
-  filled. `MIC` is the return enum (`Invalid −2 / Full −1 / NoItem 0 /
-GotItem 1`, `GSUtils.h:55–60`). Source and target must be `ST_ACTOR`
-  (items in `inv.items`, actor counted `lostItem`/`gotItem` when
-  `InParty`) or `ST_CONTAINER` (items in `items`); anything else returns
-  `Invalid` (`:648–679`). `setflag` is ORed into the moved entry's
-  flags (`:695`). The removal law is `RemoveItem`'s resref overload
-  (`Inventory.cpp:557–581`): reverse slot walk from the top, `flags ≠ 0`
-  entries are skipped on an **exact** flag match against
+  shared primitive under the Take* actions and steal/store paths. Its
+  canonical home is `packages/engine/src/core/GameScript/ActionLinks.js`
+  `moveItemCore`; carried-bag extraction uses `GSUtils.js`
+  `getItemContainer`/`storeGetItemCore`. The **first** scriptable is the
+  inventory drained, the second the one filled. `MIC` is the return enum
+  (`Invalid −2 / Full −1 / NoItem 0 / GotItem 1`, `GSUtils.h:55–60`).
+  Source and target must be `ST_ACTOR` or `ST_CONTAINER`; anything else
+  returns `Invalid` (`:648–679`). `setflag` is ORed into the moved entry's
+  flags (`:695`). Direct removal follows `Inventory::RemoveItem`'s resref
+  overload (`Inventory.cpp:557–584`): reverse slot walk from the top,
+  `flags ≠ 0` entries are skipped on an **exact** flag match against
   `flags ^ IE_INV_ITEM_UNDROPPABLE` (BG2 `NoDropCanMove = 0`,
   `bg2/gemrb.ini:135`, so `UNDROPPABLE` items are refused even with no
   `flags` argument), empty resref matches any item, and a `count` under
   a `STACKED` entry splits it (`:530–553`: source thins, the returned
   copy carries `count`).
-- Two upstream quirks are verbatim law: when the destination is **not**
+- Two upstream quirks remain law: when the destination is **not**
   actor-or-container the item is already removed and destroyed, yet the
-  function logs and returns `GotItem` — "actually it was lost, not
-  gained" (`:699–703`); and `MIC::Full` can never be returned in the
-  port because the inventory has no slot capacity, making the
-  `InventoryFull` verbal + `map->AddItemToLocation` drop-at-feet limb
-  (`:705–724`) unreachable, precedent HC 110 in `inventory.js`. The
-  `GetItemContainer` bag-as-store fallback for a miss (`GSUtils.cpp:411–432`,
-  including its `count ≤ 0 → 1` quirk) is unported with the store
-  model, so a miss returns `NoItem`.
+  function returns `GotItem` — "actually it was lost, not gained"
+  (`:699–703`); and `MIC::Full` is reachable when `AddSlotItem` fails,
+  dropping the item at the target's feet and playing the party
+  `InventoryFull` feedback (`:705–724`).
+- On a direct-inventory miss, `GetItemContainer` (`GSUtils.cpp:411–433`)
+  scans inventory slots backward for a `SLOT_BAG` item, frees each item
+  cache probe, and opens the store named by the bag's resref.
+  `StoreGetItemCore` (`:234–261`) copies the stock entry, applies the
+  requested stack count, decrements or removes finite stock, and persists
+  the changed store. Only this fallback normalizes `count ≤ 0` to `1`
+  (`GSUtils.cpp:654–660`). A missing game-data service or exhausted bag
+  lookup returns `NoItem`; the port adds contextual warnings for those
+  otherwise-silent failures (rule 12).
+- `GetItemDistance` (`GSUtils.cpp:2050–2067`) releases its `GetItem`
+  cache reference before either return path. Unsigned distances above
+  `0xff000000` normalize to `0x7fffffff`; ordinary distances use
+  `Feet2Pixels`. `CreateItemCore` (`:1485–1509`) casts all three explicit
+  charge parameters and expiry to `ieWord` (unsigned 16-bit); `a = -1`
+  still selects the item's default charges.
 - The `InParty`-border messages fire **once per move**: `LostItem` when
   the source was a party member and no party member gained, `GotItem`
   when a party member gained and the source was not one
@@ -1642,3 +1669,48 @@ index and leave the effects entry intact (Interface.cpp:2737–2760).
   checks perception and then calls `Range`
   (Triggers.cpp:3225–3234/2393–2404, StringConversion.cpp:70–80,
   ParseText.cpp:464–466, ParseBCS.cpp:125–126, GameScript.cpp:240).
+
+## 29. BitOp and the global bit-ops family (round 1218, landed)
+
+`BitOp` (globals.h:219–225) is `SET=0, AND=1, OR=2, XOR=3, NAND=4` (SET and
+NAND are GemRB extensions; the enum is kept synchronized with GUIDefines.py).
+`SetBits(flag, value, mode)` (globals.h:227–249) mutates `flag` and returns
+false on an unknown mode — **the flag stays unchanged**; `HandleBitMod`
+(GSUtils.cpp:139–142) is a void wrapper that ignores that result.
+
+Action side (registered in GameScript.cpp's ActionLinks array):
+
+- `globalband` → GlobalBAnd (Actions.cpp:3511–3517): `SetVariable(str0,
+CheckVariable(str0) & int0)`.
+- `bitglobal` → BitGlobal (Actions.cpp:3765–3770): local `value =
+CheckVariable(str0)`, `HandleBitMod(value, int0, BitOp(int1))`, then
+  `SetVariable(str0, value)` **unconditionally** — even an unknown BitOp
+  rewrites the variable with its unchanged value.
+- `globalbitglobal` → GlobalBitGlobal (Actions.cpp:3772–3778): same shape with
+  str1's value as the operand and int1 as the BitOp.
+- `forcemarkedspell` → ForceMarkedSpell (Actions.cpp:5678–5685): actor-only,
+  unconditional `objects.LastMarkedSpell = int0` stamp — unlike SetMarkedSpell
+  (:5687–5703) it has no HaveSpell or already-set guard; `int0=0` clears.
+
+Trigger side (Triggers array, GameScript.cpp:80/151/161/162/163/256/424) is a
+different law: it **never SetVariable-writes**; it bit-mods a local copy and
+tests the result against zero:
+
+- `bitglobal` trigger (Triggers.cpp:530–540): `HandleBitMod(value, int0,
+BitOp(int1))` on the local value, true iff `value != 0`; an invalid scope
+  (`CheckVariable` failure flag) returns false.
+- `globalbandglobal` trigger (Triggers.cpp:567–577): true iff `(v1 & v2) != 0`.
+- `globalbandglobalexact` (Triggers.cpp:579–589): true iff `(v1 & v2) == v2` —
+  v2's bits are a subset of v1's (v2=0 matches trivially).
+- `globalbitglobal` trigger (Triggers.cpp:591–604): true iff
+  `BitOp(v1, v2)` result is nonzero; unknown op tests the original v1.
+- `setmarkedspell` trigger (Triggers.cpp:2343–2349): delegates to the action's
+  SetMarkedSpell and **always returns true** (the upstream comment: "This
+  trigger seems to always return true for actors…").
+- `forcemarkedspell` trigger (Triggers.cpp:2351–2360): the unconditional stamp,
+  true for actors, false otherwise.
+- `ismarkedspell` (Triggers.cpp:2362–2370): `LastMarkedSpell == int0`, actor-only.
+
+JS homes: actions in `ActionLinks.js`, triggers in `ScriptLinks.js`'s
+`triggerLinks`; `setBits`/`BitOp` in `core/globals.js`; `setMarkedSpell` in
+`GSUtils.js`. Pinned by `packages/engine/test/action-links-bit-verify.test.js`.

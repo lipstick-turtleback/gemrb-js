@@ -46,7 +46,7 @@ export function setTranslucentShadows(value) {
 }
 
 // SFXChannel::Hits (AudioSettings.h:33) — the channel VVC sounds play on.
-const SFX_CHANNEL_HITS = 11;
+const SFX_CHANNEL_HITS = 18; // AudioSettings.h:14–35 SFXChannel::Hits
 
 // Phase constants (ScriptedAnimation.h:82–85).
 export const P_NOTINITED = -1;

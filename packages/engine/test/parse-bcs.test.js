@@ -21,6 +21,13 @@ import {
 	ScriptableType,
 } from "../src/index.js";
 
+// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+const stubMap = (o = {}) => {
+	o.getCurrentArea = () => o;
+	return o;
+};
+
 const stream = (...lines) =>
 	new MemoryStream("test.bcs", new TextEncoder().encode(lines.join("\r\n")));
 const selector = (name = "", first = 0, filters = [0, 0, 0, 0, 0]) =>
@@ -244,14 +251,16 @@ test("compiled action and trigger selectors feed the existing Matching overloads
 	const sender = new Scriptable(ScriptableType.ST_AREA);
 	const target = new Scriptable(ScriptableType.ST_DOOR);
 	const other = new Scriptable(ScriptableType.ST_CONTAINER);
-	sender.setMap({
-		getActor: () => null,
-		getTileMap: () => ({
-			getDoor: (name) => (name === "TARGET" ? target : null),
-			getContainer: (name) => (name === "OTHER" ? other : null),
-			getInfoPoint: () => null,
+	sender.setMap(
+		stubMap({
+			getActor: () => null,
+			getTileMap: () => ({
+				getDoor: (name) => (name === "TARGET" ? target : null),
+				getContainer: (name) => (name === "OTHER" ? other : null),
+				getInfoPoint: () => null,
+			}),
 		}),
-	});
+	);
 	const matching = new Matching();
 	assert.equal(matching.getScriptableFromObject(sender, condition.triggers[0]), target);
 	assert.equal(

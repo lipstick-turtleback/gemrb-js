@@ -11,6 +11,13 @@ import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { SliderImage } from "../src/core/GUI/Slider.js";
 import { GFFlags } from "../src/core/globals.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { Point, Region } from "../src/core/Region.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
@@ -22,6 +29,31 @@ import {
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
+
+// Engine code reports CHU refusals through the faithful Log() pipeline
+// (Logging.js), so the tests capture it there instead of an injected host logger.
+let captureSink = null;
+addLogWriter({
+	writeLogMessage(msg) {
+		if (msg.level > LogLevel.ERROR) return;
+		captureSink?.push([msg.owner, msg.message]);
+	},
+	flush() {},
+});
+
+/** Run `fn` with the faithful log pipeline captured into `sink` (as [owner, message]). */
+function withLogCapture(fn, sink) {
+	const saved = getMainLogLevel();
+	toggleLogging(true);
+	setMainLogLevel(LogLevel.INTERNAL);
+	captureSink = sink;
+	try {
+		return fn();
+	} finally {
+		captureSink = null;
+		setMainLogLevel(saved);
+	}
+}
 
 test("CHU background flag attaches a decoded MOS through the resource cache", () => {
 	const mos = readFileSync(new URL("./fixtures/gemrb-demo/override/ar0100.mos", import.meta.url));
@@ -113,11 +145,19 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 		refs.push(ref);
 		return ref === "BUTTON" ? factory : null;
 	};
-	const chu = { windows, controls };
-	const [four, three, invalid, textOnly, missing] = createWindowFromChu(chu, 0, {
-		hasFeature,
-		getAnimationFactory,
-	}).contentView.subViews;
+	const chu = { name: "synthetic", windows, controls };
+	// A button whose BAM the loader cannot serve is skipped, not created blind:
+	// GetButton ERROR-logs and returns null, and the caller's `if (ctrl)` gate
+	// drops the control (CHUImporter.cpp:88–93, :463).
+	const errors = [];
+	const window = withLogCapture(
+		() => createWindowFromChu(chu, 0, { hasFeature, getAnimationFactory }),
+		errors,
+	);
+	// CHUImporter.cpp:465 AddSubviewInFrontOfView(ctrl) with no sibling inserts
+	// at subViews.begin() (View.cpp:398–404): the file's first control ends last.
+	const [textOnly, invalid, three, four] = window.contentView.subViews;
+	assert.equal(window.contentView.subViews.length, 4, "the unloadable button is not a subview");
 	assert.deepEqual(four.buttonImages, [frames[3], frames[1], frames[0], frames[2]]);
 	assert.deepEqual(three.buttonImages, [frames[3], frames[1], frames[0], frames[1]]);
 	assert.equal(four.getStateImage(ButtonState.SELECTED), frames[0]);
@@ -125,19 +165,20 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.ok(four.flags & ButtonFlags.CAPS);
 	assert.equal(invalid.getStateImage(), null);
 	assert.equal(textOnly.getStateImage(), null);
-	assert.equal(missing.getStateImage(), null);
+	assert.deepEqual(errors, [["CHUImporter", "Cannot Load Button Images, skipping control"]]);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
 
-	const [explicit] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
+	const explicit = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews.at(-1);
 	assert.equal(explicit.getStateImage(ButtonState.SELECTED), frames[3]);
 	windows[0].width = 0;
-	const [hidden] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
+	const hidden = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews.at(-1);
 	assert.equal(hidden.getStateImage(), null);
 	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
 });
 
 test("CHU labels expose their font and authored colors", () => {
 	const chu = {
+		name: "synthetic-label",
 		windows: [
 			{ windowId: 0, x: 0, y: 0, width: 100, height: 50, firstControlIndex: 0, controlCount: 1 },
 		],
@@ -243,6 +284,8 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 	bytes.write("NORMAL", textOffset + 14);
 	bytes.write("CAPS", textOffset + 22);
 	bytes.writeUInt32LE(0x00332211, textOffset + 30);
+	bytes.writeUInt32LE(0x11665544, textOffset + 34);
+	bytes.writeUInt32LE(0x22998877, textOffset + 38);
 	bytes.writeUInt32LE(0xabcd0005, textOffset + 42);
 	bytes.writeUInt32LE(5, barOffset);
 	bytes.writeUInt16LE(4, barOffset + 4);
@@ -277,8 +320,13 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 			return factory;
 		},
 	};
-	for (const controls of [chu.controls, chu.controls.toReversed()]) {
-		const window = createWindowFromChu({ ...chu, controls }, 0, services);
+	for (const [name, controls] of [
+		["SCROLLFWD", chu.controls],
+		["SCROLLREV", chu.controls.toReversed()],
+	]) {
+		// Distinct packs: the scripting registry keys control aliases per window
+		// (GUIScriptInterface.cpp:10–19), so two builds must not share an alias.
+		const window = createWindowFromChu({ ...chu, name, controls }, 0, services);
 		const text = window.contentView.subViews.find((ctrl) => ctrl.controlId === 4);
 		const bar = text.scrollbar;
 		assert.deepEqual(window.contentView.subViews, [text]);
@@ -291,7 +339,9 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		assert.equal(bar.isVisible(), false);
 		assert.equal(text.font, fonts.NORMAL);
 		assert.equal(text.capsFont, fonts.CAPS);
-		assert.deepEqual({ ...text.textColor }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+		assert.deepEqual({ ...text.colors.normal }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+		assert.deepEqual({ ...text.colors.initials }, { r: 0x44, g: 0x55, b: 0x66, a: 255 });
+		assert.deepEqual({ ...text.colors.background }, { r: 0x77, g: 0x88, b: 0x99, a: 255 });
 		assert.equal(text.scrollbar, bar);
 		assert.equal(bar.textarea, text);
 		assert.equal(bar.stepIncrement, 12);
@@ -301,7 +351,8 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		);
 	}
 	const [text, bar] = chu.controls;
-	const [area, unlinked] = createWindowFromChu(
+	// later CHU controls land behind earlier ones (View.cpp:398–404)
+	const [unlinked, area] = createWindowFromChu(
 		{
 			...chu,
 			controls: [text, { ...bar, textareaId: 0xffffffff }],
@@ -312,15 +363,18 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 	assert.equal(area.scrollbar, null, "the forward-only link is unavailable when read");
 	assert.equal(unlinked.textarea, null);
 	const errors = [];
-	const missing = createWindowFromChu(chu, 0, {
-		getAnimationFactory: () => null,
-		logger: { error: (...args) => errors.push(args) },
-	});
+	const missing = withLogCapture(
+		() => createWindowFromChu(chu, 0, { getAnimationFactory: () => null }),
+		errors,
+	);
 	assert.deepEqual(
 		missing.contentView.subViews.map((ctrl) => ctrl.controlId),
 		[4],
+		"the scrollbar without its BAM is not a subview",
 	);
-	assert.deepEqual(errors, [["CHUImporter", "Unable to create scrollbar, no BAM: {}", "SCROLL"]]);
+	// GetScrollbar refuses without a BAM and ERROR-logs the ResRef
+	// (CHUImporter.cpp:348).
+	assert.deepEqual(errors, [["CHUImporter", "Unable to create scrollbar, no BAM: SCROLL"]]);
 });
 
 test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, async () => {

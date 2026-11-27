@@ -50,6 +50,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 	Spellbook,
+	setDeathVarFormatFromFeature,
 	Table,
 	TileMap,
 	TRIGGER,
@@ -1278,59 +1279,8 @@ test("CanEquipRanged delegates the ranged slot and curse checks to the sender's 
 	assert.equal(evaluate(new Door()), 0);
 });
 
-test("the slot table keeps PST alias rows and initializes the game inventory layout", () => {
-	const game = new Game({
-		gameData: new GameData({
-			loadTable: (name) =>
-				name === "slottype"
-					? `2DA V1.0
-*
-   TYPE ID RESREF TIP EFFECT FLAGS
-4   256 10 WEP 100 4 1
-3   512 11 QUIVER 101 5 1
-0   0   -1 FIST 0 2 0
-1   4   12 SHIELD 102 6 0
-2   1   13 HEAD 103 7 0
-3   512 15 ALTQUIVER 105 100 3
-99  4   99 INVALID 999 6 1
-7   0   -1 MAGIC 0 3 0
-8   2048 17 QUICK 107 0 0
-9   -1  18 PACK 108 0 0
-10  2   19 ARMOR 109 1 0`
-					: null,
-		}),
-	});
-	const slots = game.slotTable;
-	assert.equal(slots.findSlot(3), 1);
-	assert.equal(slots.findSlot(0), 2);
-	assert.equal(slots.findSlot(99), 0);
-	assert.equal(slots.querySlot(1), 3);
-	assert.equal(slots.querySlot(5), 3);
-	assert.equal(slots.querySlot(6), 0);
-	assert.equal(slots.querySlotType(3), SLOT.QUIVER);
-	assert.equal(slots.querySlotID(3), 11);
-	assert.equal(slots.querySlotTip(3), 101);
-	assert.equal(slots.querySlotFlags(3), 1);
-	assert.equal(slots.querySlotResRef(3), "QUIVER");
-	assert.equal(slots.querySlotEffects(3), SLOT_EFFECT.MISSILE);
-	assert.equal(slots.querySlotID(5), 15);
-	assert.equal(slots.querySlotTip(5), 105);
-	assert.equal(slots.querySlotFlags(5), 3);
-	assert.equal(slots.querySlotResRef(5), "ALTQUIVE");
-	assert.equal(slots.querySlotEffects(5), SLOT_EFFECT.ALIAS);
-	assert.equal(slots.querySlotID(0), 0xffffffff);
-	assert.equal(slots.querySlotEffects(99), 0);
-	assert.equal(slots.querySlotResRef(-1), "");
-	assert.equal(Inventory.getWeaponSlot(), 4);
-	assert.equal(Inventory.getRangedSlot(), 3);
-	assert.equal(Inventory.getFistSlot(), 0);
-	assert.equal(Inventory.getHeadSlot(), 2);
-	assert.equal(Inventory.getShieldSlotStatic(), 1);
-	assert.equal(Inventory.getMagicSlot(), 7);
-	assert.equal(Inventory.getQuickSlot(), 8);
-	assert.equal(Inventory.getInventorySlot(), 9);
-	assert.equal(Inventory.getArmorSlot(), 10);
-});
+// The GemRB slot statics are process-wide; their layout assertions live in
+// inventory-slot-layout.test.js (fresh process).
 
 test("CurrentAmmo checks the game slot table for the requested actor and reverse-maps the missile slot", () => {
 	const game = new Game({
@@ -1429,14 +1379,23 @@ test("BreakingPoint/NumDead/SummoningLimit (Triggers.cpp:34,624,859)", () => {
 		handlers.numdead(sender, trig({ string0Parameter: "ogre", int0Parameter: 3 }), rb),
 		1,
 	);
-	// NumDead: IWD2 death var format
+	// NumDead: IWD2 death var format — the format is the canonical Interface store
+	// (Interface.cpp:168–169,584–586), armed by LoadGame, not per-runtime.
+	setDeathVarFormatFromFeature((f) => f === GFFlags.IWD2_DEATHVARFORMAT);
 	const ri = rt({ vars: { "GLOBAL:_DEADogre": 2 }, features: [GFFlags.IWD2_DEATHVARFORMAT] });
 	assert.equal(
 		handlers.numdead(sender, trig({ string0Parameter: "ogre", int0Parameter: 2 }), ri),
 		1,
 	);
+	setDeathVarFormatFromFeature(() => false);
 	// SummoningLimit: map.countSummons
-	const map = { countSummons: (flags, sex) => (sex === IE.SEX_SUMMON ? 4 : 0) };
+	// SetMap's guard: a real map points to itself (Scriptable.cpp:110, Map.cpp:197).
+	const map = {
+		countSummons: (flags, sex) => (sex === IE.SEX_SUMMON ? 4 : 0),
+		getCurrentArea() {
+			return this;
+		},
+	};
 	sender.setMap(map);
 	assert.equal(handlers.summoninglimit(sender, trig({ int0Parameter: 4 })), 1);
 	assert.equal(handlers.summoninglimitgt(sender, trig({ int0Parameter: 3 })), 1);
@@ -1848,7 +1807,13 @@ test("NearSavedLocation/InLine (Triggers.cpp:1661,1583)", () => {
 	scr1.setPos(new Point(10, 0));
 	const scr2 = mkActor({});
 	scr2.setPos(new Point(20, 0));
-	const map = { getActor: () => scr2, getTileMap: () => null };
+	const map = {
+		getActor: () => scr2,
+		getTileMap: () => null,
+		getCurrentArea() {
+			return this;
+		},
+	};
 	sender.setMap(map);
 	const ri = { matching: { getScriptableFromObject: () => scr1 } };
 	assert.equal(handlers.inline(sender, trig({}), ri), 1, "collinear → angle 0");
@@ -1911,8 +1876,17 @@ test("LevelParty/CheckPartyLevel/CheckPartyAverageLevel (Triggers.cpp:3012,3835,
 });
 
 test("EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (Triggers.cpp:2881,2909,4017,4324)", () => {
-	const map = {};
-	const other = {};
+	// SetMap's guard requires self-referencing maps (Scriptable.cpp:110, Map.cpp:197).
+	const map = {
+		getCurrentArea() {
+			return this;
+		},
+	};
+	const other = {
+		getCurrentArea() {
+			return this;
+		},
+	};
 	const pc1 = mkActor({});
 	pc1.setMap(map);
 	const pc2 = mkActor({});

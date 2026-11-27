@@ -1,46 +1,253 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB GUIScripts/PaperDoll.py, the BG2 inventory slice.
+// PaperDoll.py port: the paperdoll preview window and the colour picker.
 
-import { SLOT } from "../core/Inventory.js";
+import { AnimationFlags } from "../core/Animation.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import {
+	getScriptingView,
+	registerScriptableWindow,
+	viewAddAlias,
+} from "../core/GUI/GUIScriptInterface.js";
+import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { getSlotItem, setPlt } from "../plugins/GUIScript/GUIScript.js";
-import { getEquippedQuickSlot } from "./InventoryCommon.js";
+import { setAnimation, setBAM, setCreatureStat, setPlt } from "../plugins/GUIScript/GUIScript.js";
+import { getClassRowName } from "./GUICommon.js";
 
-/** GetActorPaperDoll0 and SetupEquipment (PaperDoll.py:99–126,338–375). */
+// ColorTable (PaperDoll.py:10) — the BG2/EE colour bands.
+const colorTableOf = (svc) => svc.gs.gameData?.loadTable?.("clowncol", true) ?? null;
+
+const COLOR_STATS = [
+	IE.IE_METAL_COLOR,
+	IE.IE_MINOR_COLOR,
+	IE.IE_MAJOR_COLOR,
+	IE.IE_SKIN_COLOR,
+	IE.IE_LEATHER_COLOR,
+	IE.IE_ARMOR_COLOR,
+	IE.IE_HAIR_COLOR,
+];
+
+/** ColorStatsFromPC (:65–74): the seven colour stats of an actor. */
+export function colorStatsFromPC(pc) {
+	const stats = {};
+	for (const stat of COLOR_STATS) stats[stat] = pc.getStat(stat);
+	return stats;
+}
+
+/** SaveStats (:219–221) / ResetStats (:223–229). */
+export function saveStats(stats, pc, hasFeature = null) {
+	// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185): base stat with PCFs.
+	for (const [stat, color] of Object.entries(stats))
+		setCreatureStat(pc, Number(stat), color, true, hasFeature);
+}
+
+/** GetActorPaperDoll0 (:117–141): the paperdoll BAM resref from race/class/gender
+ * and the armour level. The IWD2 branch (:85–115) is pending with that game. */
+export function getActorPaperDoll(svc, pc) {
+	if (svc.isIWD2) {
+		Log(LogLevel.WARNING, "PaperDoll", "GetActorPaperDoll: the IWD2 branch (:85–115) is pending");
+		return "";
+	}
+	let animId = pc.getStat(IE.IE_ANIMATION_ID);
+	if (animId === 0x2000) {
+		// still in chargen (:120–130)
+		animId = 0x6000;
+		const raceTable = svc.gs.gameData.loadTable("avprefr", true);
+		animId += raceTable?.queryFieldSigned?.(pc.getStat(IE.IE_RACE), 0) ?? 0;
+		const classTable = svc.gs.gameData.loadTable("avprefc", true);
+		const classRow = getClassRowName(pc, -1, svc.gs.tables);
+		const cIdx = classTable?.getColumnIndex?.("CLASS") ?? 0;
+		animId += classTable?.queryFieldSigned?.(classTable?.getRowIndex?.(classRow) ?? -1, cIdx) ?? 0;
+		const genderTable = svc.gs.gameData.loadTable("avprefg", true);
+		animId += genderTable?.queryFieldSigned?.(pc.getStat(IE.IE_SEX), 0) ?? 0;
+	}
+	const level = pc.getStat(IE.IE_ARMOR_TYPE) || 0;
+	const pdolls = svc.gs.gameData.loadTable("pdolls", true);
+	if (!pdolls) {
+		Log(LogLevel.WARNING, "PaperDoll", "GetActorPaperDoll0: pdolls table missing");
+		return "";
+	}
+	const row = pdolls.getRowIndex(hexString(animId));
+	const col = pdolls.getColumnIndex(`LEVEL${level + 1}`);
+	let doll = row >= 0 && col >= 0 ? pdolls.queryField(row, col) : "*";
+	if (doll === "*") {
+		// guess a name (:134–139)
+		const prefix = pc.services?.getAvatarStruct?.(animId)?.getArmourLevel?.(level) ?? "";
+		doll = `${prefix}INV`;
+		if (!svc.hasResource?.(doll, 0x1 /* RES_BAM */)) {
+			Log(
+				LogLevel.WARNING,
+				"PaperDoll",
+				"GetActorPaperDoll: missing paper doll for {} / LEVEL{}",
+				hexString(animId),
+				level + 1,
+			);
+		}
+	}
+	return doll;
+}
+
+const hexString = (n) => `0x${n.toString(16)}`;
+
+/** OpenPaperDollWindow (:143–217): GUIREC window 21 — the doll preview recoloured
+ * live, four colour buttons opening the picker, Done saving the stats. */
+export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStatsFromPC(pc)) {
+	// only GUIREC remains valid upstream (:147–156)
+	const guiRec = pack !== "GUICG";
+	const winID = guiRec ? 21 : 13;
+	const controlIDs = guiRec
+		? { DOLL: 0, HAIR: 3, SKIN: 4, MAJOR: 5, MINOR: 6, DONE: 12, CANCEL: 13 }
+		: { DOLL: 1, HAIR: 2, SKIN: 3, MAJOR: 4, MINOR: 5, DONE: 0, CANCEL: 13 };
+	const window = svc.loadWindow(winID, guiRec ? "GUIREC" : "GUICG");
+	if (!window) {
+		Log(LogLevel.ERROR, "PaperDoll", "OpenPaperDollWindow: window {} failed", winID);
+		return null;
+	}
+	for (const [alias, cid] of Object.entries(controlIDs)) {
+		const control = window.getControl(cid);
+		if (control) viewAddAlias(control, alias, window.windowId);
+		else Log(LogLevel.WARNING, "PaperDoll", "no control with id={}", cid);
+	}
+	const aliasOf = (alias) =>
+		getScriptingView(alias, window.windowId) ?? window.getControl(controlIDs[alias]);
+
+	const dollButton = aliasOf("DOLL");
+	dollButton?.setFlags(ButtonFlags.PICTURE | ButtonFlags.CENTER_PICTURES, BitOp.OR); // IWD2 centre (:158–161)
+	dollButton?.setState(ButtonState.LOCKED);
+
+	const updatePaperDoll = () => {
+		const pdoll = getActorPaperDoll(svc, pc);
+		const palette = COLOR_STATS.map((stat) => stats[stat] ?? -1).concat(0);
+		setPlt(svc.gs, dollButton, pdoll, palette, 0);
+		for (const stat of [IE.IE_MINOR_COLOR, IE.IE_MAJOR_COLOR, IE.IE_SKIN_COLOR, IE.IE_HAIR_COLOR]) {
+			const button = aliasOf(
+				stat === IE.IE_MINOR_COLOR
+					? "MINOR"
+					: stat === IE.IE_MAJOR_COLOR
+						? "MAJOR"
+						: stat === IE.IE_SKIN_COLOR
+							? "SKIN"
+							: "HAIR",
+			);
+			setBAM(svc.gs, button, "COLGRAD", 0, 0, stats[stat]);
+		}
+	};
+
+	const selectColor = (stat) => {
+		const picker = selectColorForPC(svc, stat, pc, guiRec ? "GUIREC" : "GUICG");
+		// Picker.SetAction(SaveStat, ACTION_WINDOW_CLOSED) (:188–196)
+		picker?.setEventHandler?.(WindowAction.Closed, () => {
+			stats[stat] = svc.gs.getVar("PickedColor") ?? 0;
+			updatePaperDoll();
+		});
+	};
+	for (const [alias, stat] of [
+		["HAIR", IE.IE_HAIR_COLOR],
+		["SKIN", IE.IE_SKIN_COLOR],
+		["MAJOR", IE.IE_MAJOR_COLOR],
+		["MINOR", IE.IE_MINOR_COLOR],
+	]) {
+		aliasOf(alias)?.setAction(ControlAction.Click, () => selectColor(stat));
+	}
+
+	const cancel = aliasOf("CANCEL");
+	cancel?.setText(svc.getString(13727));
+	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape
+	cancel?.setAction(ControlAction.Click, () => window.close());
+
+	const done = aliasOf("DONE");
+	done?.setText(svc.getString(11973));
+	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault
+	done?.setAction(ControlAction.Click, () => {
+		saveStats(stats, pc);
+		window.close();
+	});
+
+	updatePaperDoll();
+	if (!svc.isBG2) window.displayModal(ModalShadow.Gray); // :214–215 (BG2 shows none)
+	return window;
+}
+
+/** SelectColorForPC (:231–246) + OpenColorPicker (:257–327): GUIREC window 22 —
+ * the clowncol band row for this stat, radio buttons bound to PickedColor, the
+ * current colour re-selected, closing picks it. */
+export function selectColorForPC(svc, stat, pc, pack = "GUIREC") {
+	const stats = colorStatsFromPC(pc);
+	let row = 0; // hair
+	if (stat === IE.IE_SKIN_COLOR) row = 1;
+	else if (stat === IE.IE_MAJOR_COLOR) row = 2;
+	else if (stat === IE.IE_MINOR_COLOR) row = 3;
+	const picker = openColorPicker(svc, row, pc, stats[stat], pack);
+	if (!svc.isBG2) picker?.displayModal(ModalShadow.Gray);
+	return picker;
+}
+
+function openColorPicker(svc, row, pc, pickedColor, pack) {
+	const guiRec = pack === "GUIREC";
+	const winID = guiRec ? 22 : pack === "GUIINV" ? 3 : 14;
+	const offset = guiRec ? 1 : 0;
+	const buttonIds = guiRec
+		? Array.from({ length: 34 }, (_u, i) => i + 1)
+		: Array.from({ length: 34 }, (_u, i) => i);
+	const window = svc.loadWindow(winID, guiRec ? "GUIREC" : pack);
+	if (!window) {
+		Log(LogLevel.ERROR, "PaperDoll", "OpenColorPicker: window {} failed", winID);
+		return null;
+	}
+	// reset to a single band so table values match (:267–270)
+	const picked = pickedColor & 0xff;
+	svc.gs.setVar("PickedColor", picked);
+
+	const table = colorTableOf(svc);
+	let selectedButton = null; // radiobutton hack (:294)
+	for (const i of buttonIds) {
+		const color = table?.queryField(row, i - offset);
+		if (color === "*") break;
+		const button = window.getControl(i);
+		if (!button) continue;
+		button.setState(ButtonState.LOCKED);
+		button.setFlags(ButtonFlags.PICTURE | ButtonFlags.RADIOBUTTON, BitOp.OR);
+		setBAM(svc.gs, button, "COLGRAD", 2, 0, Number(color));
+		button.setState(ButtonState.ENABLED);
+		button.bindDictVariable("PickedColor", Number(color));
+		if (picked === Number(color)) selectedButton = button;
+		button.setAction(ControlAction.Click, () => window.close());
+	}
+
+	// restore the value after the SetVarAssoc sweep (:311)
+	svc.gs.setVar("PickedColor", picked);
+	if (selectedButton) selectedButton.setState(ButtonState.SELECTED);
+
+	if (svc.isIWD2) {
+		const cancelButton = window.getControl(35);
+		cancelButton?.setText(svc.getString(13727));
+		cancelButton?.setAction(ControlAction.Click, () => window.close());
+		cancelButton?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
+	}
+	registerScriptableWindow(window, guiRec ? "GUIREC" : pack, winID);
+	return window;
+}
+
+/** SelectPickerColor (:330–335): the inventory-side colour change. */
+export function selectPickerColor(svc, stat, pc) {
+	const picker = selectColorForPC(svc, stat, pc, "GUIINV");
+	picker?.setEventHandler?.(WindowAction.Closed, () => {
+		pc.setStat(stat, svc.gs.getVar("PickedColor") ?? 0);
+	});
+	return picker;
+}
+
+/** GUIINV.py:167–176 — the inventory paperdoll: centred picture, recoloured
+ * animation when the doll BAM exists. */
 export function updatePaperDoll(svc, pc, button) {
-	const { gs } = svc;
-	const anim = pc.getStat(IE.IE_ANIMATION_ID);
-	const armor = pc.getStat(IE.IE_ARMOR_TYPE);
-	const table = gs.gameData.loadTable("pdolls", true);
-	const row = `0x${anim.toString(16).padStart(4, "0")}`;
-	const column = table?.getColumnIndex(`LEVEL${armor + 1}`);
-	let ref = table?.queryField(table.getRowIndex(row), column);
-	if (!ref || ref === "*") {
-		// GetAvatarsValue (GUIScript.cpp:9769–9782) reads the current animation prefix.
-		const animations = pc.getAnims();
-		const prefix = animations?.getAvatarStruct(animations.AvatarsRowNum)?.Prefixes[armor];
-		ref = prefix ? `${prefix}INV` : "";
-	}
-	const colors = Array.from({ length: 7 }, (_, i) => pc.getStat(IE.IE_METAL_COLOR + i));
-	colors.push(0);
-	const humanoid = anim >= 0x5000 && anim < 0x7000 && anim !== 0x6404;
-	if (!humanoid && anim !== 0x8000 && anim !== 0x9000) colors[0] = -1;
-	button.clearPictureList();
-	setPlt(gs, button, ref, colors, 0);
-	const size = table?.queryField(table.getRowIndex(row), table.getColumnIndex("SIZE"));
-	if (!humanoid || !size || size === "*") return;
-	const equipment = [
-		[getEquippedQuickSlot(svc, pc), size, 1],
-		[3, size, 2],
-		[1, size === "H" ? "S" : size, 3],
-	];
-	for (const [slot, model, part] of equipment) {
-		if (slot < 0) continue;
-		const entry = getSlotItem(gs, pc, slot);
-		const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
-		const animation = typeof item?.AnimationType === "string" ? item.AnimationType.trim() : "";
-		if (!animation) continue;
-		const offHand = part === 2 && gs.itemTypes.canUseItemType(SLOT.WEAPON, item);
-		setPlt(gs, button, `WP${model}${animation}${offHand ? "OIN" : "INV"}`, colors, part);
-	}
+	if (!button) return;
+	button.setFlags(ButtonFlags.CENTER_PICTURES, BitOp.OR);
+	const pdoll = getActorPaperDoll(svc, pc);
+	if (!svc.hasResource?.(pdoll, 0x1 /* RES_BAM */)) return;
+	const pal = COLOR_STATS.map((stat) => pc.getStat(stat));
+	setAnimation(svc.gs, button, pdoll, 0, AnimationFlags.Active, pal);
 }

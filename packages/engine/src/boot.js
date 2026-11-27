@@ -9,6 +9,12 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
+import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
+import { AudioSettings } from "./core/Audio/AudioSettings.js";
+import { MusicLoop } from "./core/Audio/MusicLoop.js";
+import { AudioPlayback } from "./core/Audio/Playback.js";
+import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
@@ -33,35 +39,150 @@ import {
 	withinPersonalRange,
 } from "./core/Core.js";
 import { DebugMode, inDebugMode } from "./core/Debug.js";
-import {
-	DF_FREEZE_SCRIPTS,
-	DF_IN_DIALOG,
-	DF_OPENCONTINUEWINDOW,
-	DF_OPENENDWINDOW,
-} from "./core/DialogFlags.js";
+import { DF_FREEZE_SCRIPTS } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { Game, RestChecks, SELECT_REPLACE } from "./core/Game.js";
+import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
+import {
+	displayStringCore,
+	displayStringCoreVC as gsDisplayStringCoreVC,
+} from "./core/GameScript/GSUtils.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
+import { getScriptingView, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
+import { TooltipBackground } from "./core/GUI/Tooltip.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
 	AUTOPAUSE,
+	askAndExit,
 	canMoveItem,
 	compressSave,
+	createTooltip,
+	disableMusicPlaylist,
+	gameLoop,
+	getAmbientManager,
+	getAudioSpatialMonitor,
+	getButtonFont,
+	getCurrentWorldMap,
+	getCursorSprite,
+	getDictionary,
+	getDraggedItem,
+	getFogRenderer,
+	getFont,
+	getMusicLoop,
+	getMusicMgr,
+	getMusicPlaylist,
+	getQuitFlag,
+	getResourceDirectory,
+	getScrollCursorSprite,
+	getTextFont,
+	getTLKEncoding,
+	getTokenDictionary,
+	getWorldMap,
+	getWorldMapForArea,
+	getWorldMapNames,
+	handleEvents,
+	handleFlags,
+	handleGUIBehaviour,
+	hasFeedback,
 	ItemTypeTable,
+	initializeVarsWithINI,
+	applyEffect as interfaceApplyEffect,
+	applyEffectQueueAt as interfaceApplyEffectQueueAt,
+	applySpell as interfaceApplySpell,
+	applySpellPoint as interfaceApplySpellPoint,
+	autopause as interfaceAutopause,
+	canUseItemType as interfaceCanUseItemType,
+	checkItemType as interfaceCheckItemType,
+	closeCurrentContainer as interfaceCloseCurrentContainer,
+	closeCurrentStore as interfaceCloseCurrentStore,
+	getAnimationFPS as interfaceGetAnimationFPS,
+	getAudioDrv as interfaceGetAudioDrv,
+	getCurrentContainer as interfaceGetCurrentContainer,
+	getCurrentStore as interfaceGetCurrentStore,
+	getCutSceneRunner as interfaceGetCutSceneRunner,
+	getEffect as interfaceGetEffect,
+	getItemTypeTable as interfaceGetItemTypeTable,
+	getListFrom2DA as interfaceGetListFrom2DA,
+	getResRefFrom2DA as interfaceGetResRefFrom2DA,
+	getRumour as interfaceGetRumour,
+	getString as interfaceGetString,
+	getToken as interfaceGetToken,
+	getUseContainer as interfaceGetUseContainer,
+	hasFeature as interfaceHasFeature,
+	querySlot as interfaceQuerySlot,
+	querySlotEffects as interfaceQuerySlotEffects,
+	querySlotFlags as interfaceQuerySlotFlags,
+	querySlotType as interfaceQuerySlotType,
+	resetActionBar as interfaceResetActionBar,
+	roll as interfaceRoll,
+	setCurrentContainer as interfaceSetCurrentContainer,
+	setCurrentStore as interfaceSetCurrentStore,
+	setCutSceneMode as interfaceSetCutSceneMode,
+	setCutSceneRunner as interfaceSetCutSceneRunner,
+	setNextScript as interfaceSetNextScript,
+	setPause as interfaceSetPause,
+	updateString as interfaceUpdateString,
+	updateWorldMap as interfaceUpdateWorldMap,
+	loadEncoding,
+	loadFonts,
 	loadGemRBFeatures,
+	loadSprites,
+	mainLoopFrame,
 	mouseScrollSpeed,
+	PauseFlags,
+	QuitFlags,
+	quitGame,
 	readItemServices,
+	readMusicTable,
+	readSoundChannelsTable,
+	resetDictionaries,
+	savedExtension,
+	setAmbientManager,
+	setAudioDriver,
+	setAudioPlayback,
+	setAudioSettings,
+	setAudioSpatialMonitor,
+	setConfig,
+	setDeathVarFormatFromFeature,
+	setDisplayMessage,
+	setEventFlag,
+	setFeedbackLevel,
+	setFontConfigResRefs,
+	setGameControl,
+	setGameFeatures,
+	setGetStringSeams,
+	setGlobalScript,
+	setItemTypeTable,
+	setMusicLoop,
+	setMusicMgr,
+	setProjectileServer,
+	setQuitFlag,
+	setSaveGameIterator,
+	setScrollCursorBam,
+	setSpellCore,
+	setTimerClock,
+	setTooltipBackground,
+	setTooltipFontResRef,
+	setupInputStatics,
+	setupLoadGame,
+	setWorldMap,
+	setWorldMapNames,
+	startGameControl,
 	summonCreature,
 	swapoutArea,
+	timerCount,
+	toggleViewsEnabled,
+	updateMasterScript,
+	updateTimers,
+	writeCharacter,
 	writeGame,
 	writeWorldMap,
 } from "./core/Interface.js";
@@ -75,9 +196,11 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { resRefEquals } from "./core/ie_types.js";
+import { ieStrRef, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
-import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
+import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
+import { LogLevel } from "./core/Logging/Logger.js";
+import { log as Log } from "./core/Logging/Logging.js";
 import {
 	LOG_LEVEL,
 	logTo,
@@ -90,9 +213,11 @@ import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
 import { Point, Region } from "./core/Region.js";
+import { ItemMgr } from "./core/ResourceMgr.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
 import { extToType } from "./core/Resources/resource-types.js";
 import {
+	Color,
 	ColorCyan,
 	ColorGreen,
 	ColorMagenta,
@@ -100,10 +225,12 @@ import {
 	ColorWhite,
 	ColorYellow,
 } from "./core/RGBAColor.js";
-import { RAND, roll } from "./core/RNG.js";
+import { RAND } from "./core/RNG.js";
+import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
+	CFGCache,
 	loadActionButtonTables,
 	loadOverlayTables,
 	loadWMLevelMods,
@@ -112,7 +239,7 @@ import {
 	Verbal,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
-import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { CT, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
@@ -121,18 +248,109 @@ import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
+import { STRING_FLAGS } from "./core/StringMgr.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
-import { VideoDriver } from "./core/Video/Video.js";
+import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
+import { GAMVersion } from "./core/versions.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+import * as CharGenGui from "./GUIScripts/CharGen.js";
+import * as CharGen2Gui from "./GUIScripts/CharGen2.js";
+import * as CharGen3Gui from "./GUIScripts/CharGen3.js";
+import * as CharGen4Gui from "./GUIScripts/CharGen4.js";
+import * as CharGen5Gui from "./GUIScripts/CharGen5.js";
+import * as CharGen6Gui from "./GUIScripts/CharGen6.js";
+import * as CharGen7Gui from "./GUIScripts/CharGen7.js";
+import * as CharGen8Gui from "./GUIScripts/CharGen8.js";
+import * as CharGen9Gui from "./GUIScripts/CharGen9.js";
+import * as CharGenEndGui from "./GUIScripts/CharGenEnd.js";
+import { loadCommonTables } from "./GUIScripts/CommonTables.js";
+import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
+import * as ContainerGui from "./GUIScripts/Container.js";
+import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
+import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
+import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
+import * as GUICG4Gui from "./GUIScripts/GUICG4.js";
+import * as GUICG5Gui from "./GUIScripts/GUICG5.js";
+import * as GUICG6Gui from "./GUIScripts/GUICG6.js";
+import * as GUICG7Gui from "./GUIScripts/GUICG7.js";
+import * as GUICG8Gui from "./GUIScripts/GUICG8.js";
+import * as GUICG9Gui from "./GUIScripts/GUICG9.js";
+import * as GUICG10Gui from "./GUIScripts/GUICG10.js";
+import * as GUICG13Gui from "./GUIScripts/GUICG13.js";
+import * as GUICG15Gui from "./GUIScripts/GUICG15.js";
+import * as GUICG19Gui from "./GUIScripts/GUICG19.js";
+import * as GUICG22Gui from "./GUIScripts/GUICG22.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
+import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
+import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
+import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
+import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
+import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+
+const { GS } = MessageWindowGui;
+// GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
+// loop-driven ones land here; the rest reach the host via guiHooks/binding seams.
+const GUI_SCRIPT_MODULES = Object.freeze({
+	Container: ContainerGui,
+	MessageWindow: MessageWindowGui,
+	GUIWORLD: GUIWORLDGui,
+	// Interface.cpp:720/:725 EF_SELECTION/EF_UPDATEANIM callbacks (GUIScript.cpp
+	// RunFunction); functions take the GUI svc (boot's dialogGuiSvc extras).
+	GUICommonWindows: GUICommonWindowsGui,
+	// Character generation scripts, loaded by name from SetNextScript
+	// (Interface.cpp:889–893); each OnLoad takes the GemRB facade services.
+	CharGen: CharGenGui,
+	CharGen2: CharGen2Gui,
+	CharGen3: CharGen3Gui,
+	CharGen4: CharGen4Gui,
+	CharGen5: CharGen5Gui,
+	CharGen6: CharGen6Gui,
+	CharGen7: CharGen7Gui,
+	CharGen8: CharGen8Gui,
+	CharGen9: CharGen9Gui,
+	CharGenEnd: CharGenEndGui,
+	GUICG1: GUICG1Gui,
+	GUICG10: GUICG10Gui,
+	GUICG2: GUICG2Gui,
+	GUICG22: GUICG22Gui,
+	GUICG3: GUICG3Gui,
+	GUICG4: GUICG4Gui,
+	GUICG5: GUICG5Gui,
+	GUICG6: GUICG6Gui,
+	GUICG7: GUICG7Gui,
+	GUICG8: GUICG8Gui,
+	GUICG9: GUICG9Gui,
+	GUIPortraitCommon: GUIPortraitCommonGui,
+	GUICG15: GUICG15Gui,
+	GUICG19: GUICG19Gui,
+	GUICG13: GUICG13Gui,
+});
+
+/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
+export function resolveGUIScriptFunction(moduleName, fnName) {
+	const mod = GUI_SCRIPT_MODULES[moduleName];
+	return mod?.[fnName] ?? mod?.[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
+}
+
+/** GUIScript resource extensions map to ResourceManager's SClass_ID values. */
+export function guiHasResource(gameData, ref, type, silent = false) {
+	const resourceType = typeof type === "string" ? extToType(type.toLowerCase()) : type;
+	if (resourceType == null) {
+		Log(LogLevel.WARNING, "GUIScript", "HasResource: unknown type {} for {}", type, ref);
+		return false;
+	}
+	return gameData.exists(ref, resourceType, !!silent);
+}
+
+import { UAW } from "./includes/ie_action.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
@@ -143,7 +361,7 @@ import { loadBamFontFromFactory } from "./plugins/BAMImporter/BAMFontManager.js"
 import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
-import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
+import { importCreature, parseCre, putActor } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
@@ -153,15 +371,22 @@ import {
 	parseGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
 import {
+	getJournalEntry,
+	getJournalSize,
 	getQuickWeapon,
+	createPlayer as guiCreatePlayer,
+	fillPlayerInfo as guiFillPlayerInfo,
+	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	pressQuickWeapon,
+	setJournalEntry,
 } from "./plugins/GUIScript/GUIScript.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { parseIni } from "./plugins/INIImporter/INIImporter.js";
 import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
+import { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
@@ -173,6 +398,7 @@ import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTis } from "./plugins/TISImporter/TISImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
+import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
 import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
@@ -226,7 +452,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 		if (t) {
 			const entry = t.getEntrySync(strref);
 			if (entry) soundRef = entry.soundRef ?? "";
-			entryFlags.set(strref, entry?.flags ?? 0);
+			if (entry) entryFlags.set(strref, entry.flags);
 			text = t.getStringSync(strref) ?? "";
 		}
 		if (!text && strref > 0 && strref < 0xffffffff) {
@@ -239,10 +465,11 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	return {
 		prefetchString: async (strref) => getString(strref),
 		getString,
-		/** the raw entry TLKImporter::GetString reads (:381–399): text + type bits */
+		/** Raw TLK entry header and text (TLKImporter.cpp:381–399,432–447). */
 		getEntry: (strref) => {
 			const text = getString(strref);
-			return { text, flags: entryFlags.get(strref) ?? 0 };
+			if (!entryFlags.has(strref)) return null;
+			return { text, flags: entryFlags.get(strref), soundRef: soundRefs.get(strref) };
 		},
 		getSoundRef: (strref) => {
 			if (!soundRefs.has(strref)) getString(strref);
@@ -457,6 +684,7 @@ export function createResourceCache(
 	const dlgs = new Map(); // REF -> { bytes, name } | null
 	const vvcs = new Map(); // REF -> Uint8Array | null
 	const bamFactories = new Map(); // REF -> AnimationFactory | null
+	let bamFactoryResolver = null;
 	const type2da = extToType("2da");
 	const typeIds = extToType("ids");
 	const typePro = extToType("pro");
@@ -619,6 +847,9 @@ export function createResourceCache(
 	function loadBamFactory(ref) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
+		// Once GameData exists, its Factory is the canonical BAM registry
+		// (GameData.cpp:310–328). The fallback serves standalone cache consumers.
+		if (bamFactoryResolver) return bamFactoryResolver(key);
 		return memo(bamFactories, key, "BAM", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("bam"));
 			if (!bytes) return null;
@@ -642,15 +873,15 @@ export function createResourceCache(
 		});
 	}
 
-	function loadBamFont(ref) {
+	function loadBamFont(ref, background = false) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
 		// BAMFontManager.cpp:34–100: resolve the font through its animation factory.
 		return memo(
 			parsed,
-			`font:${key}`,
+			`font:${key}:${background}`,
 			"font",
-			() => loadBamFontFromFactory(loadBamFactory(key), key),
+			() => loadBamFontFromFactory(loadBamFactory(key), key, background),
 			true,
 		);
 	}
@@ -751,6 +982,7 @@ export function createResourceCache(
 
 	return {
 		scheduler,
+		compression,
 		prefetchTable: async (ref) => loadTable(ref),
 		peekTable: loadTable,
 		prefetchAvatarTables: async () => loadAvatarRows(),
@@ -813,6 +1045,9 @@ export function createResourceCache(
 		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
+		setBamFactoryResolver: (resolver) => {
+			bamFactoryResolver = resolver;
+		},
 		peekScrollbarTemplate: () =>
 			memo(
 				parsed,
@@ -869,12 +1104,18 @@ export function createGameDataServices(cache, opts = {}) {
 	const wrapped = new Map();
 	const warnedTables = new Set();
 	const logger = opts.logger ?? mainLogger;
-	return {
+	const services = {
 		// Engine subsystems expect the engine Table wrapper (getRowCount/queryFieldUnsigned/
 		// findTableValue…), not the raw core Table2da — e.g. Game's SlotTable slot config.
 		// GameData's Log(level, owner, message) calls (ResolveRandomItem, SPLImporter, …)
 		log: (level, owner, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, message),
+		// GameData.cpp:321–328: BAM decode needs the resource scheduler (PVRZ pages)
+		// and the zlib codec (RLE/C1 deflate), exactly as upstream's ResourceManager.
+		scheduler: cache.scheduler,
+		compression: cache.compression,
+		getMilliseconds: opts.getMilliseconds,
+		logger,
 		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
 		exists: (ref, type) =>
 			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
@@ -914,7 +1155,6 @@ export function createGameDataServices(cache, opts = {}) {
 			wrapped.set(key, w);
 			return w;
 		},
-		loadItem: (ref, silent) => importItem(cache.peekItem(ref, silent)), // GetItem(resname, silent)
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		// SaveStore wrote the STO into CachePath; the next GetStore reads that file
 		forgetStore: (ref) => cache.forgetParsed?.(ref, "sto"),
@@ -934,9 +1174,11 @@ export function createGameDataServices(cache, opts = {}) {
 			const record = cache.peekEffect(ref);
 			return record ? importEffect(record, { hasFeature: opts.hasFeature }) : null;
 		},
-		loadCreature: (ref) => {
+		loadCreature: (ref, partySlot = 0) => {
 			const parsed = cache.peekCreature(ref);
-			return parsed ? importCreature(parsed, opts.actorServices ?? {}) : null;
+			return parsed
+				? importCreature(parsed, opts.actorServices ?? {}, { inParty: partySlot })
+				: null;
 		},
 		getScriptedAnimation: (effect, doublehint) =>
 			opts.actorServices?.getScriptedAnimation?.(effect, doublehint) ?? null,
@@ -946,6 +1188,14 @@ export function createGameDataServices(cache, opts = {}) {
 		getMaximumAbility: opts.getMaximumAbility ?? (() => 25),
 		useAsLibrary: opts.useAsLibrary ?? false,
 	};
+	const itemMgr = new ItemMgr({ loadTable: services.loadTable }); // ItemMgr.cpp:14–19
+	services.loadItem = (ref, silent) =>
+		importItem(cache.peekItem(ref, silent), {
+			name: ref,
+			itemMgr,
+			loadTable: services.loadTable,
+		}); // GameData.cpp:166–168, GetItem(resname, silent)
+	return services;
 }
 
 export function createCharAnimationsFactory(avatarRows, services = {}) {
@@ -992,7 +1242,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  */
 /**
  * LoadGemRBINI's feature half for a GameType (Interface.cpp:1497–1591): parse the vendored
- * `unhardcoded/<gameType>/gemrb.ini` and return a hasFeature(flag) predicate.
+ * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
  */
 function loadGemRBINI(gameType, logger = mainLogger) {
 	const text = (gameType === "bg2ee" ? UNHARDCODED_BG2EE : UNHARDCODED_BG2)["gemrb.ini"];
@@ -1005,8 +1255,44 @@ function loadGemRBINI(gameType, logger = mainLogger) {
 		"Loading game type-specific GemRB setup '{}'",
 		`unhardcoded/${gameType}/gemrb.ini`,
 	);
-	const features = loadGemRBFeatures(parseIni(text));
-	return (flag) => features.has(flag);
+	return parseIni(text);
+}
+
+/** Resource-only font bootstrap shared by the Interface and isolated GUI previews. */
+export async function loadGameFonts({
+	loadTable,
+	loadBam,
+	getTtfBytes,
+	video,
+	zeroSpace = false,
+	logger = mainLogger,
+}) {
+	// ResourceManager.cpp:194–213 tries the preferred type first, then the other
+	// registered font type. Hosts without a face raster driver use BAM fallback.
+	async function resolveTtf(fontName, pxSize) {
+		if (!video?.loadFontFace) return null;
+		const bytes = getTtfBytes(fontName);
+		if (!bytes) return null;
+		try {
+			return await loadTtfFont(
+				bytes,
+				pxSize,
+				(data, size) => video.loadFontFace(data, size),
+				zeroSpace,
+			);
+		} catch (err) {
+			logger.warning("FONT", "Could not load font {}: {}", fontName, err.message);
+			return null;
+		}
+	}
+	await loadFonts({
+		loadTable,
+		resolveFont: async (fontName, { background, preferredType, pxSize }) => {
+			const bam = () => loadBam(fontName, background);
+			if (preferredType === SClassID.IE_BAM_CLASS_ID) return bam() ?? resolveTtf(fontName, pxSize);
+			return (await resolveTtf(fontName, pxSize)) ?? bam();
+		},
+	});
 }
 
 export async function bootEngine({
@@ -1021,10 +1307,25 @@ export async function bootEngine({
 	hasFeature,
 	logger = mainLogger,
 	getMilliseconds = () => Date.now(),
+	userProfilePath = "",
+	writeCharacterFile = null,
 }) {
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
 	routeGemRBLog(logger);
+	// Canonical core->config store (Interface.h:331; Interface.js getConfig).
+	setConfig(config);
+	// Canonical Interface::vars/tokens stores (Interface.h; GetDictionary :2012–2015,
+	// GetTokenDictionary :2016–2019). Upstream owns one Interface per process; the
+	// reset is the harness seam for a fresh engine in the same realm.
+	resetDictionaries();
+	// Each new Interface starts with empty gamectrl and worldmap members
+	// (Interface.h:292,305).
+	setGameControl(null);
+	setWorldMap(null);
+	// Install Interface::WorldMapName before the first UpdateMasterScript lookup.
+	const worldMapRef = config.worldMap ?? "worldmap";
+	setWorldMapNames(worldMapRef); // Interface.h:371
 	// Interface.cpp:305–312 clears CachePath at startup unless KeepCache is set.
 	// The in-memory cache survives a host-side reboot in the same JS realm.
 	if (!config.KeepCache) cacheDirectory.clear();
@@ -1033,11 +1334,18 @@ export async function bootEngine({
 		logger,
 	});
 	const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252";
-	logger.message(
-		"Boot",
-		"game sources opened: {} resources keyed (chitin.key)",
-		key.resourceCount ?? 0,
-	);
+	if (key) {
+		logger.message(
+			"Boot",
+			"game sources opened: {} resources keyed (chitin.key)",
+			key.resourceCount,
+		);
+	} else {
+		logger.message(
+			"Boot",
+			"game sources opened without chitin.key — using loose data/override sources",
+		);
+	}
 	const cache = createResourceCache(scheduler, { logger, compression, getMilliseconds });
 	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
@@ -1047,7 +1355,142 @@ export async function bootEngine({
 	// vendored unhardcoded/<GameType> set, because our search path mounts bg2ee's set first for
 	// every game (game-sources.js), which would hand the classic demo EE's HasEEEffects=1.
 	// A host may still inject `hasFeature` (tests).
-	const hf = hasFeature ?? loadGemRBINI(gameType, logger);
+	const gameIni = loadGemRBINI(gameType, logger);
+	const features = loadGemRBFeatures(gameIni);
+	// Interface::GameFeatures canonical store (Interface.h:698)
+	setGameFeatures(features);
+	// LoadGame arms Interface::DeathVarFormat (:584–586) — IWD2's "_DEAD{}" when the
+	// game has the feature; default SPRITE_IS_DEAD{} (:169).
+	setDeathVarFormatFromFeature(interfaceHasFeature);
+	// A host may still inject `hasFeature` (tests); otherwise the canonical store.
+	const hf = hasFeature ?? ((flag) => interfaceHasFeature(flag));
+	// Interface::AudioDriver canonical store (Interface.h; GetAudioDrv :1316–1319)
+	setAudioDriver(audio ?? null);
+	// Interface::AudioSettings canonical store (GetAudioSettings :1324–1327) — the
+	// mixer channels and playback presets (core/Audio/AudioSettings.js). The
+	// dictionary arrives through the DI seam (AudioSettings.cpp:87,102).
+	const audioSettings = new AudioSettings({ dictionary: getDictionary() });
+	setAudioSettings(audioSettings);
+	// AudioBackend contract seam (core/Audio/AudioBackend.h): the host proxy gains
+	// loadSound/createPlaybackSource so AudioPlayback (Playback.cpp:94–209) has a
+	// driver. Volume mixing mirrors SDLAudio.cpp:108 (chunk = channelVolume) and
+	// :156 (channel = masterVolume) as one WebAudio gain.
+	let listenerPosition = { x: 0, y: 0, z: 0 }; // AudioBackend.h listener (GameControl.cpp:1723)
+	// Int16 PCM → Float32 for WebAudio chunks (MusicLoop.cpp:121 feed law).
+	const pcmToFloat = (pcm) => {
+		const out = new Float32Array(pcm.length);
+		for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+		return out;
+	};
+	const audioBackend = audio
+		? {
+				...audio,
+				loadSound: (sound) => ({
+					bytes: sound.bytes,
+					length: sound.getLengthMs(),
+					name: sound.name ?? "",
+					disposable: () => false, // BufferInUse (BufferCache.h:23–27): protected
+				}),
+				// AudioBackend.h:91 — the listener follows the viewport center
+				// (GameControl.cpp:1723).
+				getListenerPosition: () => listenerPosition,
+				setListenerPosition: (p) => {
+					listenerPosition = { x: p?.x ?? 0, y: p?.y ?? 0, z: 0 };
+				},
+				// AudioBackend.h:83 — occlusion is supported via per-source muting.
+				hasOcclusionFeature: () => true,
+				createPlaybackSource: (config = {}, persistent = false) => {
+					let handle = 0;
+					let finishedAt = 0;
+					let cfg = { ...config };
+					let position = { x: 0, y: 0, z: 0 };
+					let occluded = false;
+					const baseVolume = () =>
+						((cfg.masterVolume ?? 100) / 100) * ((cfg.channelVolume ?? 100) / 100);
+					return {
+						persistent, // Playback.h: persistent speech source (:159)
+						enqueue(buffer) {
+							handle =
+								audio.playSound?.(buffer.bytes, {
+									volume: occluded ? 0 : baseVolume(),
+									loop: Boolean(cfg.loop),
+									name: buffer.name ?? "",
+								}) ?? 0;
+							finishedAt = Date.now() + (buffer.length ?? 0);
+						},
+						reconfigure(next) {
+							cfg = { ...cfg, ...next };
+							audio.setVolume?.(handle, occluded ? 0 : baseVolume());
+						},
+						// AudioBackend.h contract: spatial law (SpatialMonitor.cpp)
+						isSpatial: () => Boolean(cfg.spatial),
+						getPosition: () => position,
+						setPosition(p) {
+							position = { x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? 0 };
+						},
+						// AudioBackend.h SetVolume: percent (SDLAudio.cpp:193–196)
+						setVolume(volume) {
+							audio.setVolume?.(handle, occluded ? 0 : (volume ?? 0) / 100);
+						},
+						setPitch(pitch) {
+							// WebAudio playbackRate mirrors OpenAL pitch percent (:276-278)
+							if (pitch) audio.setPlaybackRate?.(handle, pitch / 100);
+						},
+						setOccluded(state) {
+							occluded = Boolean(state);
+							// WebAudio substitute for OpenAL's occlusion pause: mute
+							// (deviation recorded r1187 — the gain is restored on reveal).
+							audio.setVolume?.(handle, occluded ? 0 : baseVolume());
+						},
+						stop() {
+							if (handle) audio.stopSound?.(handle);
+							handle = 0;
+							finishedAt = 0;
+						},
+						stopLooping() {
+							this.stop();
+						},
+						hasFinishedPlaying() {
+							return Date.now() >= finishedAt;
+						},
+					};
+				},
+				// AudioBackend.h:86–88 CreateStreamable — MusicLoop's sink
+				// (platform-web createMusicStream; queue law mirrored there).
+				createStreamable: (config = {}, _minQueueSize = STREAM_QUEUE_MIN_SIZE) => {
+					const stream = audio.createMusicStream?.((config.channelVolume ?? 100) / 100);
+					if (!stream) {
+						logTo(logger, LOG_LEVEL.WARNING, "Core", "AudioBackend: music stream unavailable"); // rule 12
+						return null;
+					}
+					return {
+						feed: (format, pcm, _bytes) =>
+							stream.feed(format?.sampleRate ?? 44100, pcmToFloat(pcm)),
+						hasProcessed: () => stream.hasProcessed(),
+						pause: () => stream.pause(),
+						reclaim: () => stream.reclaim(),
+						resume: () => stream.resume(),
+						stop: () => stream.stop(),
+						setVolume: (v) => stream.setVolume((v ?? 0) / 100),
+					};
+				},
+				// AudioBackend.h:95 StreamMode — WebAudio schedules ahead: POLLING
+				getStreamMode: () => AudioBackend.StreamMode.POLLING,
+			}
+		: null;
+	setAudioDriver(audioBackend);
+	// Interface::InitVideo (Interface.cpp:1083–1092): the host's video proxy is the
+	// driver plugin (PluginLoader 'replaced' — ES-module seam). Upstream throws on a
+	// missing driver; the headless harness has no video plugin yet, so boot logs a
+	// WARNING instead (recorded deviation — rule 12 keeps it loud).
+	if (video) {
+		setVideoDriver(video);
+	} else {
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Video Driver Available (headless harness).");
+	}
+	// Interface.cpp:322–325 (Setup, after InitVideo): touch-input probe into the
+	// EventMgr static, double-click/repeat delays, and GC debug flags.
+	setupInputStatics(config);
 	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
 	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
@@ -1071,8 +1514,15 @@ export async function bootEngine({
 	// resolution for RESOLVE_TAGS or entries flagged with tokens. The importer needs the game
 	// tables, so until it exists (early boot) strings come back raw.
 	let tlkImporter = null;
+	// Interface::GetString (Interface.cpp:1353–1372) — canonical law: "Strref On"
+	// from the dictionary, ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, ALTREF routing
+	// to the alternate TLK (seam optional; BG2:EE ships one dialog.tlk).
 	const getString = (strref, flags = 0) =>
-		tlkImporter ? tlkImporter.getString(strref, flags) : rawString(strref);
+		interfaceGetString(strref, flags, {
+			getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
+			dictionary,
+			hasFeature: hf,
+		});
 	// HCStrings → TLK strref mapping (DisplayMessage::StrRefs, strings.2da; DisplayMessage.cpp:112–118).
 	// HCStrings enum values are indices into this table, NOT direct TLK strrefs. strRefs is loaded
 	// once gameData exists; until then hcString falls back to the raw index.
@@ -1100,7 +1550,61 @@ export async function bootEngine({
 	let scriptTextQueue = Promise.resolve();
 	// Actions.cpp:1656–1671/1750–1788 pass (target, strref, flags), not
 	// (text, actor). Resolve TLK asynchronously in dispatch order and carry
-	// DS_HEAD to the host so scripted speech can be anchored to its speaker.
+	// DS_HEAD/DS_AREA into the source's overhead queue (GSUtils.cpp:515–520).
+	// Canonical DisplayStringCore (GSUtils.cpp:468–557): console limb through
+	// displaymsg, head/area limb through Scriptable.overHead. The TLK text is
+	// async here (platform boundary), so the limbs run after the prefetch; the
+	// sound length is computed synchronously from the WAV/ACM header — the
+	// upstream plugin reports it the same way, so DS_WAIT/DS_CIRCLE land now.
+	// AudioPlayback (core/Audio/Playback.js) is created once GameData exists; the
+	// seams below read it lazily (Playback.cpp:94–178).
+	let audioPlaybackRef = null;
+	// Shared audio seam: AudioSettings presets + AudioPlayback canonical play
+	// (Playback.cpp:94–178); used by DisplayString AND Projectile::MissileSound
+	// (Projectile.cpp:327–332) — projectile sounds take the same canonical path.
+	const audioSvc = {
+		settings: audioSettings, // AudioSettings presets (AudioSettings.cpp:105–234)
+		playback: {
+			// AudioPlayback is the canonical path once it exists (Playback.cpp:94–178);
+			// before GameData does, the raw byte sink keeps early boot audible.
+			play: (path, config) => {
+				if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
+				const key = upper(path);
+				const bytes = scheduler.getBytesSync(key, extToType("wav"));
+				if (!bytes) {
+					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+					return null;
+				}
+				const ms = soundDurationMs(bytes);
+				audio?.playSound?.(bytes, { name: key });
+				return { getLengthMs: () => ms };
+			},
+			playSpeech: (path, config, interrupt) => {
+				if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
+				const key = upper(path);
+				const bytes = scheduler.getBytesSync(key, extToType("wav"));
+				if (!bytes) {
+					logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+					return 0;
+				}
+				const ms = soundDurationMs(bytes);
+				audio?.playSound?.(bytes, { name: key });
+				return ms;
+			},
+		},
+	};
+	const displayStringSvc = () => ({
+		dictionary,
+		hasFeature: hf,
+		getStringBlock: (strref) => tlkImporter?.getStringBlock(strref, STRING_FLAGS.RESOLVE_TAGS),
+		displaymsg,
+		audio: audioSvc,
+		time: timeStruct,
+		// ScreenFlags::Cutscene is bit 2 (ScreenFlags.h); & must bind after the shift.
+		inCutScene: () => ((coreGameControl?.getScreenFlags?.() ?? 0) & (1 << 2)) !== 0,
+		inDialog: () => coreGameControl?.inDialog?.() ?? false,
+	});
+
 	const displayScriptString = (target, strref, flags = 0) => {
 		if (typeof target === "number" && strref === undefined) {
 			emitString(`Experience: ${target}`, null);
@@ -1108,12 +1612,8 @@ export async function bootEngine({
 		}
 		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
 		scriptTextQueue = scriptTextQueue.then(async () => {
-			const text = await prefetchString(strref);
-			emitString(text || `#${strref}`, target, {
-				overhead: Boolean(flags & DSF.HEAD),
-				area: Boolean(flags & DSF.AREA),
-				noName: Boolean(flags & DSF.NONAME),
-			});
+			await prefetchString(strref).catch(() => {});
+			displayStringCore(target, strref, flags, null, displayStringSvc());
 		});
 	};
 
@@ -1122,10 +1622,28 @@ export async function bootEngine({
 	// each handler closure, so ctx.game must already be the live Game.
 	const registry = new OpcodeRegistry();
 	const gameRef = { game: null }; // filled below; service closures read it lazily
-	let worldMapArray = null; // WMP array loaded with the campaign (Interface::LoadGame)
+	/** Interface::GetWorldMap (Interface.cpp:1292–1306) — canonical Interface.js
+	 * store: FindAndSetCurrentMap (mutates!) then GetWorldMap(index). */
+	function worldMapFor(area) {
+		return getWorldMapForArea(area ?? game.currentArea);
+	}
+
+	/** GemRB.CreateMovement (GUIScript.cpp:2773–2789): TEAM_MOVEMENT games send
+	 * the whole party (CT_WHOLE), the rest only the members coming closer
+	 * (CT_GO_CLOSER); the current map drives MoveToNewArea (Map.cpp:258–354). */
+	function createMovement(area, entrance, direction = 0) {
+		const map = game.getCurrentArea();
+		if (!map) {
+			logger.warning("GUI", "CreateMovement: no current area for {}", area);
+			return false;
+		}
+		const everyone = hf(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
+		map.moveToNewArea(area, entrance, direction >>> 0, everyone, null, game);
+		return true;
+	}
 	const fxctx = {
 		hasFeature: hf,
-		roll, // core->Roll(dice,sides,add) — NOT uniform RAND
+		roll: interfaceRoll, // core->Roll(dice,sides,add) — NOT uniform RAND
 		resolveEffect: (ref) => registry.resolveEffect(ref),
 		game: null, // assigned once the Game is constructed
 		gameData: null,
@@ -1197,7 +1715,7 @@ export async function bootEngine({
 			map.sparkle(duration, color, type, pos, 0, zpos),
 		// Interface::SetEventFlag and the dictionary the GUI scripts read
 		setEventFlag: (flag) => {
-			eventFlag |= flag;
+			setEventFlag(flag);
 		},
 		setDictionary: (entries) => {
 			for (const [k, v] of Object.entries(entries)) dictionary.set(k, v);
@@ -1205,7 +1723,11 @@ export async function bootEngine({
 		// ProjectileServer::GetProjectileByIndex (fx_alter_animation's spell hit)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		// core->SetCutSceneMode and a GameScript(resRef, game)->EvaluateAllBlocks() (fx_cutscene2)
-		setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
+		setCutSceneMode: (mode) =>
+			interfaceSetCutSceneMode(mode, {
+				gameControl: coreGameControl,
+				runGUI: (m, f) => runGUIScript(m, f),
+			}), // Interface.cpp:2435–2448
 		runScript: (ref) => script?.runtime.startCutScene(ref, gameRef.game, 0),
 		// fx_teleport_to_target's GetAllObjects(map, target, [ENEMY], GA_NO_DEAD) (FXOpcodes.cpp:7527–7530)
 		getEnemies: (map, target) => {
@@ -1221,8 +1743,8 @@ export async function bootEngine({
 		},
 		// Actor::CopySelf (Actor.cpp:10664–10720): Mislead / Project Image / Simulacrum
 		copySelf: (target, mislead) => target.copySelf(mislead),
-		querySlot: (idx) => gameRef.game?.slotTable?.slots[idx]?.slot ?? idx,
-		querySlotEffects: (idx) => gameRef.game?.slotTable?.slots[idx]?.effects ?? 0,
+		querySlot: (idx) => interfaceQuerySlot(idx),
+		querySlotEffects: (idx) => interfaceQuerySlotEffects(idx),
 		// fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911): "a simplified Actor::Panic"
 		panicFlee: (_owner, target, fx) => {
 			const game = gameRef.game;
@@ -1255,7 +1777,7 @@ export async function bootEngine({
 		opcodeFlags: (op) => registry.getOpcodeFlags(op),
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
 		defaultTicksPerSec: timeStruct.defaultTicksPerSec,
-		roll, // dice semantics (checkLevel DICED, RandomValue, MR rolls)
+		roll: interfaceRoll, // dice semantics (checkLevel DICED, RandomValue, MR rolls)
 		hasFeature: hf,
 		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
 		getActors: (party) => {
@@ -1270,21 +1792,11 @@ export async function bootEngine({
 		gameData: null, // filled below
 	};
 
-	// Interface.cpp:3691–3719 ApplyEffectQueue — immunity check, bounce redirect,
-	// then AddAllEffects at the effect's own coordinates (-1,-1 sentinel).
-	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) => {
-		let res = queue.checkImmunity(actor);
-		if (res) {
-			let target = actor;
-			if (res === -1 && caster) {
-				if (caster.Type !== 0 /* ST_ACTOR */) return 0; // bounced at a nonliving caster
-				target = caster;
-			}
-			queue.setOwner(caster);
-			if (queue.addAllEffects(target, p) === FX_RESULT.NOT_APPLIED) res = 0;
-		}
-		return res;
-	};
+	// Interface.cpp:3691–3719 ApplyEffectQueue canonical in Interface.js — immunity
+	// check, bounce redirect onto an actor caster, owner set, AddAllEffects at the
+	// effect's own coordinates (-1,-1 sentinel).
+	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) =>
+		interfaceApplyEffectQueueAt(queue, actor, caster, p, {});
 
 	// Sound seam — AudioPlayback::Play → GetBuffer (Playback.cpp:94–122,186–205): the
 	// SoundMgr resource is read synchronously before the driver is involved, so a
@@ -1304,28 +1816,16 @@ export async function bootEngine({
 
 	// PlayDefaultSound(index) (Audio.cpp): defsound.2da column 0 at row `index`; '*' = none.
 	const playDefaultSoundIdx = (index) => {
+		if (audioPlaybackRef) return audioPlaybackRef.playDefaultSound(index) ?? null; // Playback.cpp:124–127
 		const ref = cache.peekTable("DEFSOUND")?.queryField(index, 0);
 		if (ref && ref !== "*") playSoundRes(ref);
 	};
 
-	// DisplayStringCoreVC (GSUtils.cpp:434–466): a verbal constant is the actor's strref when it has one,
-	// else the soundset WAV. Text goes through the string seam; the WAV through the audio seam. (TLK
-	// entries' attached sound is not exposed by the string cache — a documented gap.)
-	const displayStringCoreVC = (sender, vc, flags = 0) => {
-		if (!sender || sender.Type !== 0 /* ST_ACTOR */ || !sender.getCurrentArea?.()) return;
-		const strref = sender.getVerbalConstant?.(vc) ?? -1;
-		if (
-			strref === -1 ||
-			strref === 0xffffffff ||
-			sender.getStat?.(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE
-		) {
-			const soundRef = { ref: "" };
-			sender.getVerbalConstantSound?.(soundRef, vc, flags & 32 /* DS_RESOLVED (actor namespace) */);
-			if (soundRef.ref) playSoundRes(soundRef.ref);
-			return;
-		}
-		displayScriptString(sender, strref, flags & 2 ? DSF.HEAD : 0);
-	};
+	// DisplayStringCoreVC (GSUtils.cpp:434–466) — canonical GSUtils.js law; the
+	// verbal constant is the actor's strref when it has one, else the soundset
+	// WAV through the audio seam.
+	const displayStringCoreVC = (sender, vc, flags = 0) =>
+		gsDisplayStringCoreVC(sender, vc, flags, displayStringSvc());
 
 	// Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
 	// sets the speaker's wait to the audio length so voiced lines pause for the voice,
@@ -1399,6 +1899,9 @@ export async function bootEngine({
 		getMilliseconds,
 		getGame: () => gameRef.game,
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		// MissileSound/ExplosionSound canonical path (Projectile.cpp:327–332,
+		// 1492, 1787): AudioSettings preset + AudioPlayback::Play.
+		audio: audioSvc,
 		// SecondaryTarget spawns child projectiles by index (Projectile.cpp:1246)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		applySpell: (ref, target, owner, level) => {
@@ -1437,7 +1940,7 @@ export async function bootEngine({
 		getScriptedAnimation: (ref, dh) => gameData.getScriptedAnimation(ref, dh),
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
-		randomFlip: () => roll(1, 2, 0) === 1,
+		randomFlip: () => interfaceRoll(1, 2, 0) === 1,
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
@@ -1508,6 +2011,8 @@ export async function bootEngine({
 		makeProjectile: () => new Projectile({ services: projectileServices }),
 		copyProjectile,
 	});
+	// Interface::ProjectileServer canonical store (GetProjectileServer :1304–1307)
+	setProjectileServer(projectileServer);
 	// Pre-fetch every PRO the projectile lists name (best-effort; missing ones
 	// fall back to CreateDefaultProjectile exactly like upstream).
 	const proRefs = new Set();
@@ -1570,7 +2075,7 @@ export async function bootEngine({
 	// Interface flags the scripts and the renderer share (Interface.h:696 DitherSprites = true)
 	const coreFlags = { DitherSprites: true };
 	// Interface's token dictionary (core->GetTokenDictionary), shared by engine and scripts
-	const tokenDictionary = new Map();
+	const tokenDictionary = getTokenDictionary();
 	const actorServices = {
 		onDebugEvent: emitDebugEvent,
 		log: (level, message) =>
@@ -1599,15 +2104,19 @@ export async function bootEngine({
 		getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
+		freeItem: (item, ref, free) => actorServices.gameData?.freeItem(item, ref, free),
+		// Inventory::FindStealableItem (Inventory.cpp:2098) randomizes its start slot.
+		roll: interfaceRoll,
 		// Actor.CheckUsability translates class/race/kit stats to usability bits.
 		resolveTableValue: (t, s, m, v) => actorServices.gameData?.resolveTableValue(t, s, m, v) ?? 0,
-		// Interface.cpp:2813–2850 QuerySlot* — the slottype.2da row → slot/effects
-		// mapping (Game's SlotTable); SetupFist/ReadInventory/EquipItem consult it.
-		querySlot: (idx) => gameRef.game?.slotTable?.slots[idx]?.slot ?? 0,
-		querySlotEffects: (idx) => gameRef.game?.slotTable?.slots[idx]?.effects ?? 0,
-		// Interface.cpp:2813 QuerySlotType / QuerySlotFlags — AddSlotItem filters by slot type
-		querySlotType: (idx) => gameRef.game?.slotTable?.slots[idx]?.type ?? 0,
-		querySlotFlags: (idx) => gameRef.game?.slotTable?.slots[idx]?.flags ?? 0,
+		// Interface.cpp:2813–2850 QuerySlot* canonical in Interface.js — the slottype.2da
+		// row → slot/effects mapping (Interface::slotTypes store); SetupFist/ReadInventory/
+		// EquipItem consult it.
+		querySlot: (idx) => interfaceQuerySlot(idx),
+		querySlotEffects: (idx) => interfaceQuerySlotEffects(idx),
+		// Interface.cpp:2820/2848 QuerySlotType / QuerySlotFlags — AddSlotItem filters by slot type
+		querySlotType: (idx) => interfaceQuerySlotType(idx),
+		querySlotFlags: (idx) => interfaceQuerySlotFlags(idx),
 		// Interface.cpp:1530 — gemrb.ini resources/FistStat, BG2 default IE_CLASS.
 		fistStat: IE.IE_CLASS,
 		// one EffectQueue per actor, wired to the shared opcode registry
@@ -1752,13 +2261,162 @@ export async function bootEngine({
 			return applyEffectQueueCore(q, actor, caster);
 		},
 	};
+	// Actor.cpp:284–285 sizes projectile immunity from the core's ProjectileServer.
+	actorServices.projectileServer = projectileServer;
 	// GetSmokeAnim (Projectile.cpp:199–206) reads the same CharAnimations statics
 	projectileServices.getAvatarsCount = actorServices.getAvatarsCount;
 	projectileServices.getAvatarStruct = actorServices.getAvatarStruct;
 	const gameData = new GameData(
-		createGameDataServices(cache, { hasFeature: hf, actorServices, logger }),
+		createGameDataServices(cache, { hasFeature: hf, actorServices, logger, getMilliseconds }),
 	);
 	actorServices.gameData = gameData;
+	// GameData.getAnimationFPS delegates to the canonical Interface law (:4244–4257);
+	// GameData cannot import Interface.js (lesson r1148 TDZ), so boot injects it.
+	gameData.getAnimationFPSImpl = (anim) => interfaceGetAnimationFPS(gameData, anim);
+	cache.setBamFactoryResolver((ref) =>
+		gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+	);
+	gameData.getListFrom2DAImpl = (ref) => interfaceGetListFrom2DA(gameData, ref); // Interface.cpp:4143–4150 canonical (lists cache on Interface)
+	// Interface::LoadEncoding (Interface.cpp:3045–3093) — the canonical TLKEncoding
+	// struct; EEs short-circuit to UTF-8, classic games read config.Encoding (INI).
+	loadEncoding({
+		config: { GameType: gameType, Encoding: config.Encoding ?? "default" },
+		gamedata: gameData,
+	});
+	// Interface::InitAudio's channel-table step (Interface.cpp:1136–1140): boot's
+	// audio setup happens before GameData exists, so the sndchann read runs here
+	// (deviation recorded r1185 — same law, later tick).
+	if (!readSoundChannelsTable({ loadTable: (ref) => gameData.loadTable(ref, true), audioSettings }))
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to read channel table."); // :1138–1140
+	audioSettings.setScreenSize({ width: config.Width ?? 0, height: config.Height ?? 0 }); // :1142
+	// Interface setup ReadResRefTable("defsound") (Interface.cpp:543–545): upstream
+	// throws; boot logs the failure loudly instead (headless harness tolerance —
+	// recorded deviation r1186).
+	if (!gameData.readResRefTable("defsound", gameData.defaultSounds))
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Cannot find defsound.2da."); // :544
+	// AudioPlayback (Interface.cpp:1145; Playback.cpp:57–59) over the defsound
+	// list (Interface.cpp:543 ReadResRefTable). SoundMgr decoding is a platform
+	// boundary, so the resource seam hands the driver raw bytes + header length.
+	const loadSoundResource = (ref) => {
+		const bytes = scheduler.getBytesSync(upper(ref), extToType("wav"));
+		if (!bytes) return null;
+		return { getLengthMs: () => soundDurationMs(bytes), bytes, name: ref };
+	};
+	audioPlaybackRef = new AudioPlayback(gameData.defaultSounds, {
+		loadSoundResource,
+		// Playback.cpp:118 core->GetGame()->CurrentArea — DI seam (rule 14).
+		// Game.currentArea is the area name string (Game.js:152,356).
+		currentAreaName: () => gameRef.game?.currentArea ?? "",
+	});
+	setAudioPlayback(audioPlaybackRef);
+	// SpatialMonitor (Interface.cpp:1146): occlusion tracking for spatial sounds;
+	// callers are Map.cpp:3080/:3113 and GameControl.cpp:1791 (seams below).
+	setAudioSpatialMonitor(new SpatialMonitor({ game: () => gameRef.game }));
+	// AmbientMgr (Interface.cpp:1144 store): the ARE main-ambient list plays on
+	// the schedule; the threaded Play loop runs as tick() per boot frame (deviation r1188).
+	const ambientMgr = new AmbientMgr({
+		game: () => gameRef.game,
+		loadSoundResource,
+		currentAreaName: () => gameRef.game?.currentArea ?? "",
+	});
+	setAmbientManager(ambientMgr);
+	// MusicLoop + MUSImporter (Interface.cpp:1109 holder, :1147–1148 loop store).
+	// Upstream's MusicLoop thread runs as tick() per boot frame (deviation r1190);
+	// playlist files and sound decode are platform seams (rule 14).
+	if (audioBackend) {
+		// Interface.cpp:1110–1119 — "Loading music list..." (songlist.2da col 1 for
+		// HAS_SONGLIST games, else the override music table col 0).
+		const musicOk = readMusicTable(
+			hf(GFFlags.HAS_SONGLIST) ? "songlist" : "music",
+			hf(GFFlags.HAS_SONGLIST) ? 1 : 0,
+			{ loadTable: (ref) => gameData.loadTable(ref, true) },
+		);
+		if (!musicOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Didn't find music list."); // :1117
+		const musicLoop = new MusicLoop();
+		setMusicLoop(musicLoop);
+		setMusicMgr(
+			new MUSImporter({
+				gamePath: config.GamePath ?? "",
+				services: {
+					musicLoop,
+					audioDriverName: config.AudioDriverName ?? "webaudio",
+					openPlaylist: (name) => {
+						const path = `music/${name}`;
+						try {
+							const file = filesystem.openSync(path);
+							const bytes = file.readSync(0, file.size);
+							const lines = new TextDecoder("latin1").decode(bytes).split("\n");
+							let i = 0;
+							return {
+								readLine: () => (i < lines.length ? lines[i++].replace(/\r$/, "") : null),
+							};
+						} catch (err) {
+							logTo(
+								logger,
+								LOG_LEVEL.ERROR,
+								"MUSImporter",
+								`open playlist ${path}: ${err?.message ?? err}`,
+							); // rule 12
+							return null;
+						}
+					},
+					getSound: (fName) => {
+						// music/<plName>/<file> — BG2EE ships .ogg, classic .wav/.acm
+						for (const ext of ["ogg", "mp3", "wav"]) {
+							const p = `music/${fName}.${ext}`;
+							if (!filesystem.existsSync?.(p)) continue;
+							const f = filesystem.openSync(p);
+							const bytes = f.readSync(0, f.size); // the FILE's size, not the VFS's
+							const sound = {
+								ready: false, // platform deviation: async decode (MusicLoop.tick parks)
+								offset: 0,
+								sampleRate: 44100,
+								data: null,
+								getSampleRate: () => sound.sampleRate,
+								getLengthMs: () =>
+									sound.data ? Math.trunc(((sound.data.length / 2) * 1000) / sound.sampleRate) : 0,
+								readSamples: (dst, count) => {
+									if (!sound.data) return 0;
+									const frames = Math.min(
+										count,
+										Math.trunc((sound.data.length - sound.offset) / 2),
+									);
+									if (frames <= 0) return 0;
+									for (let i = 0; i < frames * 2; i++) {
+										dst[i] = Math.max(
+											-32768,
+											Math.min(32767, Math.trunc(sound.data[sound.offset + i] * 32768)),
+										);
+									}
+									sound.offset += frames * 2;
+									return frames;
+								},
+							};
+							audio
+								.decodeMusic?.(bytes)
+								.then((decoded) => {
+									sound.data = decoded.data;
+									sound.sampleRate = decoded.sampleRate;
+									sound.ready = true;
+								})
+								.catch(
+									(err) =>
+										logTo(
+											logger,
+											LOG_LEVEL.ERROR,
+											"MUSImporter",
+											`decode music ${p}: ${err?.message ?? err}`,
+										), // rule 12
+								);
+							return sound;
+						}
+						logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
+						return null;
+					},
+				},
+			}),
+		);
+	}
 	// core->ResolveRandomItem for Inventory's CreateItemCore calls (AddSlotItemRes, gold drops)
 	actorServices.resolveRandomItem = (itm) => gameData.resolveRandomItem(itm);
 	fxServices.gameData = gameData;
@@ -1766,6 +2424,17 @@ export async function bootEngine({
 	// RtRows stayed empty and ResolveRandomItem passed every placeholder through unresolved
 	if (!gameData.readRandomItems())
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to initialize random treasure.");
+	// Interface::LoadFonts (Interface.cpp:1245–1285), called from MainInit at :549 —
+	// after palettes and the defsound table, before PreloadColors (:551). fonts.2da
+	// maps CHU font ResRefs (RESREF) to FontManager resources (FONT_NAME).
+	await loadGameFonts({
+		loadTable: (name) => gameData.loadTable(name),
+		loadBam: cache.peekBamFont,
+		getTtfBytes: (name) => scheduler.getBytesSync(name, extToType("ttf")),
+		video,
+		zeroSpace: getTLKEncoding().zerospace,
+		logger,
+	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.
 	gameData.preloadColors();
@@ -1776,23 +2445,42 @@ export async function bootEngine({
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
 		getString: (strref, flags) => getString(strref, flags),
 		displayMessage: (text, color, target) => emitString(text, target ?? null, { color }),
-		displayMarkup: (text) => emitString(text, null),
+		// DisplayMarkupString (DisplayMessage.cpp:133–138) appends into the MsgSys
+		// TextArea (Interface::GetMessageTextArea, Interface.cpp:3029–3031); only when
+		// no message area exists yet (boot narration) does the host seam project it.
+		displayMarkup: (text) => {
+			const ta = getScriptingView("MsgSys", 0);
+			if (ta?.appendText) ta.appendText(text);
+			else emitString(text, null);
+		},
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 		// Interface::HasFeedback (Interface.cpp:3040–3043) gates DisplayMsgCentered and
 		// DisplayConstantStringName; without it every refusal (CanSave's "can't save"
-		// reasons, SaveGameIterator.cpp:453–545) vanished. Deviation: all feedback
-		// types pass, as the actor and script seams above do, until FeedbackLevel is
-		// loaded from "Effect Text Level" (Actor.cpp:1574–1575).
+		// reasons, SaveGameIterator.cpp:453–545) vanished. Early all-pass until the
+		// canonical FeedbackLevel store is wired below (Actor.cpp:1574–1575).
 		hasFeedback: () => true,
 	});
 	// the engine's displaymsg (DisplayMessage.cpp) for Actor-side feedback, replacing the
 	// three-method facade (getStringReference/DisplayConstantStringValue/… were missing)
 	actorServices.displaymsg = displaymsg;
+	// Interface.cpp:554 — the global displaymsg; canonical store for OverHeadMsg::Draw (:142–151)
+	setDisplayMessage(displaymsg);
+	// OverHeadMsg::Draw (OverHeadText.cpp:140–194) seams: the video driver,
+	// core->GetTextFont (Interface.cpp:1674–1677) and core->GetGameControl (:170).
+	actorServices.video = () => video;
+	actorServices.getTextFont = () => getTextFont();
+	actorServices.getGameControl = () => coreGameControl;
 	// GameData::ModifyColor names the color via displaymsg->GetColorName (GameData.cpp:1019–1022)
 	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
 	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
 	// abilities, feat/modal spells, opcode 146 …); it was never installed here.
 	actorServices.applySpell = projectileServices.applySpell;
+	// Interface spell-application entry (Interface.cpp:3648–3674) canonical store
+	setSpellCore({
+		applySpell: (ref, actor, caster, level) => actorServices.applySpell(ref, actor, caster, level),
+		applySpellPoint: (ref, map, pos, caster, level) =>
+			fxctx.applySpellPoint(ref, map, pos, caster, level),
+	});
 	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
 	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
 	// Prefetch the resolved HCStrings strrefs so the sync getString seam resolves the
@@ -1809,6 +2497,18 @@ export async function bootEngine({
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
+	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
+	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
+	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps
+	// the forced minimum of 6 (Actor.cpp:112). CFGCache is the one global Actor reads
+	// at construction (Actor.cpp:286).
+	const splIds = cache.peekIds("splstate");
+	if (splIds) {
+		const numstates = splIds.highestValue;
+		if (numstates > 0) CFGCache.spellStatesSize = Math.max(6, (numstates >> 5) + 1);
+	} else {
+		CFGCache.spellStatesSize = 6;
+	}
 	actorServices.classcount = classTables.classcount;
 	actorServices.numWeaponSlots = classTables.numWeaponSlots;
 	// ReadModalStates (Actor.cpp:1634–1652) and lvlmodwm.2da (:2134–2148)
@@ -1934,16 +2634,36 @@ export async function bootEngine({
 	const EF_OPENSTORE = 256;
 	const EF_TARGETMODE = 4096;
 	const EF_RESETTARGET = 2048;
-	let eventFlag = 0;
+	/** RunFunction (ScriptEngine.cpp) — the named-GUIScript dispatch that
+	 * Interface::HandleEvents uses (Interface.cpp:754). Modules our loop drives. */
+	function runGUIScript(moduleName, fnName, ...args) {
+		const fn = resolveGUIScriptFunction(moduleName, fnName);
+		if (!fn) {
+			// Engine-side refusal (rule 12): Log works headless, hosts project it.
+			Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
+			return null;
+		}
+		// Container and MessageWindow bind their services separately; upstream's
+		// RunFunction supplies no Python arguments (Interface.cpp:1959–1967).
+		const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
+		return fn(...(args.length || boundModule ? args : [dialogGuiSvc()]));
+	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
-		resetActionBar: null,
-		displayHeadHPNames: null,
-		setCursor: null,
+		selectionChanged: null,
+		updateActionBar: null,
 		resolveKey: null,
 		pulsateBorder: null,
+		// Python imports a keymap row's module and calls the function
+		// (GUIScript.cpp:2986–2996). Engine-owned rows run in boot; the windows the
+		// host owns (GUIINV/GUIREC/GUIMA/GUIOPT, MenuWindow rest/AI …) come back
+		// through this hook, which returns true when it handled the function.
+		runKeymapFunction: null,
+		// Interface.cpp:867–882 — StartGameControl, ChangeMap(protagonist) and the
+		// game window attach: the host's map entry, given the first selected PC.
+		enterGame: null,
 	};
-	// The browser measures refresh after boot. Until GUIOPT supplies a live
+	// The host measures refresh after boot. Until GUIOPT supplies a live
 	// speed, derive Interface::Main's step from the current measurement.
 	const getMouseScrollSpeed = () =>
 		liveMouseScrollSpeed ??
@@ -1953,65 +2673,166 @@ export async function bootEngine({
 			VideoDriver?.getDisplayRefreshRate?.() ?? 0,
 		);
 	let dialogHandler = null; // assigned after the script runtime exists
-	const coreGameControl = new GameControl(new Region(), {
-		get game() {
-			return gameRef.game;
-		},
-		getFormation,
-		getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
-		displaymsg,
-		hasFeature: hf,
-		get dialogHandler() {
-			return dialogHandler;
-		},
-		puppetRef: { name: "PuppetMarker", opcode: -1 },
-		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
-		generateActionDirect: (text, target) =>
-			script?.textCompiler.generateActionDirect(text, target) ?? null,
-		setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
-		closeCurrentContainer: () => {
-			containerAccess = null;
-			containerEvents.onClose?.();
-		},
-		displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
-		displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
-		getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
-		getDictionary: (name, def) => dictionary.get(name) ?? def,
-		getMouseScrollSpeed,
-		setEventFlag: (flag) => {
-			eventFlag |= flag;
-		},
-		setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
-		togglePause: () => {
-			// Interface::TogglePause (Interface.cpp:4042–4049)
-			const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
-			setPauseImpl(pause);
-		},
-		resetActionBar: () => guiHooks.resetActionBar?.(),
-		displayHeadHPNames: (show) => guiHooks.displayHeadHPNames?.(show),
-		setCursor: (c) => guiHooks.setCursor?.(c),
-		resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
-		pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
-		ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
-		getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
+	// Interface::ResetActionBar (Interface.h:723–727): resetting the level and asking
+	// for the action-bar redraw are two halves of one call. Upstream clears only
+	// ActionLevel; deleting FormationPreset here keeps a reset action row from
+	// re-rendering the preset's extra button (documented port addition). GameControl
+	// gets it through the services bag, the host's WindowManager through the boot
+	// result, so that a right-press on window chrome can reach it
+	// (Window.cpp:580–592).
+	const resetActionBar = () => {
+		interfaceResetActionBar(dictionary); // Interface.h:721–726
+		// Port addition: the host's formation preset is cleared with the action bar.
+		dictionary.delete("FormationPreset");
+	};
+	// Interface.cpp:1515 ASSIGN_RESREF(MainCursorsImage, "MainCursorsImage") — the
+	// cursor table ResRef; Interface::LoadSprites reads it.
+	const cursorRef = gameIni.getKeyAsString("resources", "MainCursorsImage");
+	const scrollRef = gameIni.getKeyAsString("resources", "ScrollCursorBAM");
+	if (scrollRef) setScrollCursorBam(scrollRef); // gemrb.ini [resources] override
+	// Interface.cpp:1518/:1522 ASSIGN_RESREF(ButtonFontResRef, "ButtonFont") /
+	// ASSIGN_RESREF(TextFontResRef, "TextFont") — the engine's default font ResRefs.
+	setFontConfigResRefs({
+		buttonFont: gameIni.getKeyAsString("resources", "ButtonFont"),
+		textFont: gameIni.getKeyAsString("resources", "TextFont"),
 	});
+	// Interface::LoadSprites (Interface.cpp:1192–1224) fills the engine's cursor table
+	// and hands WindowManager the standard up/down pair (:1222–1223). Upstream treats a
+	// short table as fatal (:1219–1222); this host logs it and boots without cursor art,
+	// where DrawCursor reports the missing sprite (rule 12).
+	try {
+		loadSprites({
+			cursorResref: cursorRef,
+			bamFactory: (ref) => cache.peekBamFactory(ref),
+			imageSprite: (ref) => gameData.getAnySprite(ref, 0, 0, true),
+		});
+	} catch (error) {
+		logger.warning("GUI", "Cursor art unavailable ({}): {}", cursorRef, error.message);
+	}
+	let scrollCursor = null;
+	// Interface::StartGameControl (Interface.cpp:701–710) — the engine owns the
+	// creation, the "GC" alias (:707) and the canonical store.
+	const coreGameControl = startGameControl(
+		(screen) =>
+			new GameControl(screen, {
+				get game() {
+					return gameRef.game;
+				},
+				getFormation,
+				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
+				displaymsg,
+				hasFeature: hf,
+				// DrawArrowMarker (GameControl.cpp:301–315): the video driver, the WindowManager
+				// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (:3616–3623).
+				get video() {
+					return video;
+				},
+				get windowManager() {
+					return guiHooks.windowManager ?? null;
+				},
+				get gameData() {
+					return gameData;
+				},
+				// DrawSelf (GameControl.cpp:576): the fog renderer (core->GetFogRenderer).
+				get fogRenderer() {
+					return guiHooks.fogRenderer ?? getFogRenderer();
+				},
+				get dialogHandler() {
+					return dialogHandler;
+				},
+				puppetRef: { name: "PuppetMarker", opcode: -1 },
+				// GameControl.cpp:1791 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
+				updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),
+				// GameControl.cpp:1723 — core->GetAudioDrv()->SetListenerPosition(p + half)
+				setListenerPosition: (p) => audioBackend?.setListenerPosition?.(p),
+				generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
+				generateActionDirect: (text, target) =>
+					script?.textCompiler.generateActionDirect(text, target) ?? null,
+				hasAction: (text) => script?.textCompiler.hasAction(text) ?? false,
+				setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
+				closeCurrentContainer: () => closeCurrentContainer(),
+				displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
+				displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
+				getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
+				getDictionary: (name, def) => dictionary.get(name) ?? def,
+				getMouseScrollSpeed,
+				setEventFlag: (flag) => {
+					setEventFlag(flag);
+				},
+				setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
+				togglePause: () => {
+					// Interface::TogglePause (Interface.cpp:4042–4049)
+					const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+					setPauseImpl(pause);
+				},
+				// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
+				resetActionBar,
+				displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
+				getCursorSprite,
+				setScrollCursor: (orient, spriteNum) => {
+					// Interface::GetScrollCursorSprite (Interface.cpp:3616–3623) — canonical in
+					// core/Interface.js; null clears the window cursor (GameControl.cpp:443).
+					scrollCursor =
+						orient === null ? null : getScrollCursorSprite(orient, spriteNum, gameData);
+				},
+				resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
+				pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
+				ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
+				getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
+			}),
+		config.Width ?? 0,
+		config.Height ?? 0,
+	);
+	// Interface::gamectrl canonical store (core->GetGameControl) — set by
+	// startGameControl (:701–710).
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
-	const dictionary = new Map([["Keyboard Scroll Speed", 64]]);
+	// Interface::vars canonical store (Interface.h; GetDictionary :2012–2015)
+	const dictionary = getDictionary();
+	// InitializeVarsWithINI (Interface.cpp:2308–2377) seeds GemRB's defaults.ini;
+	// entries the host already set keep priority, exactly like GemRB.cfg (:2338).
+	initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] });
+	// Canonical GetString seams for engine-side callers without a seams argument
+	// (IESubtitles::SubtitleAtFrame, Interface.cpp:2187)
+	setGetStringSeams({
+		getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
+		dictionary,
+		hasFeature: hf,
+	});
 	let liveMouseScrollSpeed;
 	coreGameControl.DialogueFlags = 0; // the boot game starts unpaused
 	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
 	const hasScreenFlag = (flag) => Boolean(coreGameControl.getScreenFlags() & (1 << flag));
-	let cutSceneRunner = null; // Interface::CutSceneRunner (Interface.h:348)
-	let containerAccess = null;
+	// Interface::CurrentContainer/UseContainer canonical in core/Interface.js.
+	// The extra per-actor eligibility read below is a host-side addition (upstream
+	// GetCurrentContainer takes no actor, Interface.cpp:3477–3480).
+	let containerActor = null;
 	const containerEvents = { onOpen: null, onClose: null };
+	/** Interface::SetCurrentContainer (Interface.cpp:3494–3502): abort when the
+	 * first selected PC is not the actor that opened the container. */
 	const setCurrentContainer = (actor, container, open = false) => {
-		containerAccess = { actor, container, open };
-		if (open) containerEvents.onOpen?.(actor, container);
+		interfaceSetCurrentContainer(actor, container, open, () =>
+			gameRef.game?.getFirstSelectedPC(false),
+		);
+		containerActor = interfaceGetCurrentContainer() ? actor : null;
+		if (open && containerActor) containerEvents.onOpen?.(actor, container);
+	};
+	/** Interface::CloseCurrentContainer (Interface.cpp:3482–3492): drop the
+	 * UseContainer flag, remove an emptied ground pile, then clear the pointer.
+	 * The GUI window itself closes through the HandleGUIBehaviour container block. */
+	const closeCurrentContainer = () => {
+		const result = interfaceCloseCurrentContainer({
+			cleanupContainer: (c) => c.getCurrentArea()?.tileMap?.cleanupContainer(c),
+		});
+		if (result === 0) {
+			containerActor = null;
+			containerEvents.onClose?.();
+		}
+		return result;
 	};
 	const getCurrentContainer = (actor) => {
-		if (containerAccess?.actor !== actor) return null;
-		const { container } = containerAccess;
+		const container = interfaceGetCurrentContainer();
+		if (containerActor !== actor) return null;
 		const area = gameRef.game?.getCurrentArea();
 		return area &&
 			actor.getCurrentArea() === area &&
@@ -2035,13 +2856,11 @@ export async function bootEngine({
 		// flag OR in-dialog; what every `core->InCutSceneMode()` caller sees.
 		inCutSceneMode: (checkDialog = true) =>
 			hasScreenFlag(ScreenFlags.Cutscene) || (checkDialog && coreGameControl.inDialog()),
-		// Interface::GetCutSceneRunner / SetCutSceneRunner (Interface.h:451–453)
-		getCutSceneRunner: () => cutSceneRunner,
-		setCutSceneRunner: (actor) => {
-			cutSceneRunner = actor ?? null;
-		},
-		// Interface::SetCutSceneMode (Interface.cpp:2435–2449): the runner is only
-		// cleared on exit (the GUI-visibility/CloseTopWindow half is host-owned).
+		// Interface::GetCutSceneRunner / SetCutSceneRunner canonical in Interface.js (Interface.h:451–453)
+		getCutSceneRunner: () => interfaceGetCutSceneRunner(),
+		setCutSceneRunner: (actor) => interfaceSetCutSceneRunner(actor),
+		// Interface::SetCutSceneMode (Interface.cpp:2435–2448) canonical in Interface.js:
+		// GameControl mode, HIDE_CUT views, CloseTopWindow on entry, runner cleared on exit.
 		setCutSceneMode: (mode) => {
 			if (inDebugMode(DebugMode.CUTSCENE))
 				logTo(
@@ -2050,11 +2869,13 @@ export async function bootEngine({
 					"Cutscene",
 					mode ? "cutscene mode on" : "cutscene mode off",
 					{
-						runner: cutSceneRunner?.getScriptName?.() ?? null,
+						runner: interfaceGetCutSceneRunner()?.getScriptName?.() ?? null,
 					},
 				);
-			coreGameControl.setCutSceneMode(Boolean(mode)); // GameControl.cpp:2695–2707
-			if (!mode) cutSceneRunner = null;
+			interfaceSetCutSceneMode(Boolean(mode), {
+				gameControl: coreGameControl,
+				runGUI: (m, f) => runGUIScript(m, f),
+			});
 		},
 		viewport: () => gcViewport,
 		// GlobalTimer.doStep drives these to pan/shake the camera. Update the engine
@@ -2211,7 +3032,9 @@ export async function bootEngine({
 			}
 			const oldOpen = door.isOpen();
 			door.setTiles([...d.tiles]);
-			door.closedIndex = d.closed ? 1 : 0;
+			// GetDoor (AREImporter.cpp:913–916) reverses the base state for PST.
+			// ChangeMap (AREImporter.cpp:423–429) only replaces tile indices.
+			if (!keepDoorState) door.closedIndex = Number(d.closed !== Boolean(hf(GFFlags.REVERSE_DOOR)));
 			// reset the open state to the one in the old wed (AREImporter.cpp:424–428)
 			if (keepDoorState) door.setDoorOpen(oldOpen, false, 0);
 		}
@@ -2234,6 +3057,11 @@ export async function bootEngine({
 	const game = new Game({
 		gameData,
 		displaymsg,
+		// Interface::EventFlag (Interface.h:186) — Game::SetControlStatus raises
+		// EF_CONTROL (Game.cpp:1405–1412) and HandleEvents consumes it from the loop.
+		setEventFlag: (flag) => {
+			setEventFlag(flag);
+		},
 		// core->GetDictionary() — Heal Party on Rest, Bored Timeout, infravision, PlayMode
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
 		// core->GetTokenDictionary(): the script runtime's map (SetToken, <TOKEN> strings)
@@ -2252,11 +3080,8 @@ export async function bootEngine({
 		getFirstSelectedPC: (forced) => game.getFirstSelectedPC(forced),
 		// Interface::GetWorldMap (Interface.cpp:1292–1302) — FindAndSetCurrentMap then
 		// GetWorldMap(index); the WMP array is loaded with the campaign (LoadGame).
-		getWorldMap: (area) => {
-			if (!worldMapArray) return null;
-			const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
-			return worldMapArray.getWorldMap(idx);
-		},
+		getWorldMap: worldMapFor,
+		createMovement,
 		swapOutArea: writeCachedArea,
 		loadMapResource: (name) => {
 			const record = cache.peekArea(name);
@@ -2271,6 +3096,25 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Door::SetDoorOpen refreshes the target cursor (Door.cpp:138).
+					setEventFlag,
+					// Map.cpp:230/:2749 — core->GetAmbientManager().RemoveAmbients
+					ambientMgr: getAmbientManager(),
+					// Map.cpp:2639 — core->GetMusicMgr() playlist law (:2644-2676)
+					musicMgr: getMusicMgr(),
+					// Interface.cpp:981-992 — musiclist lookups for PlayAreaSong
+					getMusicPlaylist: (idx) => getMusicPlaylist(idx),
+					disableMusicPlaylist: (idx) => disableMusicPlaylist(idx),
+					// Map.cpp:2239 — GameScript::TimeOfDay(0) (Triggers.cpp:3965–3978):
+					// DAY is hours 7–21; dusk/dawn/night count as night.
+					timeOfDay: () => {
+						const g = gameRef.game;
+						if (!g) return 0;
+						const hour = g.time?.getHour?.(g.gameTime) ?? 0;
+						return hour >= 7 && hour < 21 ? 1 : 0;
+					},
+					// Map.cpp:3080/:3113 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
+					updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),
 					// core->DitherSprites (Interface.h:696), set by Enable/DisableSpriteDither
 					get ditherSprites() {
 						return coreFlags.DitherSprites;
@@ -2281,6 +3125,10 @@ export async function bootEngine({
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:45)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
+					// OverHeadMsg::Draw seams for containers/doors/info-points (:140–194)
+					video: () => video,
+					getTextFont: () => getTextFont(),
+					getGameControl: () => coreGameControl,
 					// Map::HandleAutopauseForVisible's core->Autopause(AUTOPAUSE::ENEMY)
 					autopause: (flag, target) => autopauseImpl(flag, target),
 					// Highlightable::SetTrapDetected (Highlightable.cpp:262–266).
@@ -2312,14 +3160,23 @@ export async function bootEngine({
 	});
 	gameRef.game = game;
 	actorServices.game = game;
+	// Interface.h:368 owns a default-constructed extractor even for a new game;
+	// LoadGame replaces it with the extractor for the selected SAV (:2533).
+	game.services.saveGameAREExtractor = new SaveGameAREExtractor();
 	// bind the opcode handlers now that the Game/GameData exist (ctx is spread)
 	fxctx.game = game;
 	fxctx.gameData = gameData;
+	// core->GetResRefFrom2DA (Interface.cpp:4108–4126) returns three output ResRefs.
+	fxctx.getResRefFrom2DA = (ref) =>
+		interfaceGetResRefFrom2DA(ref, { loadTable: (name) => gameData.loadTable(name) });
 	// core->InCutSceneMode() (six FXOpcodes checks, e.g. MovementRateModifier :4097) and
 	// gamedata->GetSpellAbilityDie (:1532, 2347) — the handler defaults were constants
 	fxctx.inCutSceneMode = () => gameControl.inCutSceneMode();
 	fxctx.getSpellAbilityDie = (target, which) => gameData.getSpellAbilityDie(target, which);
 	registry.registerOpcodes(buildFxOpcodes(fxctx));
+	// GemRB loads IWDOpcodes as a second effect-plugin whose descriptors join the
+	// same table (IWDOpcodes.cpp); the IWD names bind only in IWD games' effects.ids.
+	registry.registerOpcodes(buildIwdOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
 	if (effectsIds) registry.init(effectsIds.valueToSymbol, { hasFeature: hf });
 
@@ -2351,6 +3208,8 @@ export async function bootEngine({
 			},
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			game,
+			// core->TLKEncoding (Interface.h:361) — canonical struct from LoadEncoding
+			tlkEncoding: getTLKEncoding(),
 			hasFeature: hf,
 			// runtime.log(level, msg, owner?) — GameScript is the upstream owner
 			// (GameScript.cpp `Log(WARNING, "GameScript", …)`); DialogHandler passes its own.
@@ -2361,10 +3220,14 @@ export async function bootEngine({
 				getMilliseconds,
 				timeStruct,
 				onDebugEvent: emitDebugEvent,
-				setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
+				setCutSceneMode: (mode) =>
+					interfaceSetCutSceneMode(mode, {
+						gameControl: coreGameControl,
+						runGUI: (m, f) => runGUIScript(m, f),
+					}), // Interface.cpp:2435–2448
 				inCutSceneMode: () => gameControl.inCutSceneMode(),
-				setCutSceneRunner: (actor) => gameControl.setCutSceneRunner(actor),
-				getCutSceneRunner: () => gameControl.getCutSceneRunner(),
+				setCutSceneRunner: (actor) => interfaceSetCutSceneRunner(actor), // Interface.cpp:2429–2432
+				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
 				// PlaySound/PlaySoundPoint/PlaySoundNotRanged/PlaySoundThroughVoice
 				// (Actions.cpp:1933–1955): log, then AudioPlayback::Play/PlaySpeech. Deviation:
@@ -2374,6 +3237,9 @@ export async function bootEngine({
 					logger.message("Actions", "PlaySound({})", ref);
 					playSoundRes(ref);
 				},
+				// StartMusic (Actions.cpp:1884–1912 → ActionLinks.js:6781): the MUS
+				// playlist manager (core->GetMusicMgr(), Interface.cpp:1109).
+				switchPlayList: (name, hard) => getMusicMgr()?.switchPlayList?.(name, hard) ?? -1,
 				resolveSpeech,
 				getCurrentContainer,
 				setCurrentContainer,
@@ -2429,15 +3295,11 @@ export async function bootEngine({
 		rt.setTokenAsString = (name, value) => rt.tokenDictionary.set(name, String(value)); // Interface::SetTokenAsString
 		// Interface::SetCurrentStore/GetCurrentStore/CloseCurrentStore (Interface.cpp) and the
 		// EF_OPENSTORE event flag: the engine tracks which store a script opened; the host
-		// presents it (barter window) via eng.onStoreOpen. CurrentStore is the real cached
-		// Store from gamedata->GetStore (Interface.cpp:3510–3539); it was a {Name, owner}
-		// stand-in, so ChangeStoreMarkup's new markups were written to a throwaway object.
-		let currentStore = null;
-		script.runtime.getCurrentStore = () => currentStore;
+		// presents it (barter window) via eng.onStoreOpen. Interface::CurrentStore is now
+		// the canonical store in core/Interface.js (:3504–3539 law).
+		script.runtime.getCurrentStore = () => interfaceGetCurrentStore();
 		script.runtime.closeCurrentStore = () => {
-			const store = currentStore && gameData.getStore(currentStore.Name);
-			gameData.saveStore(store); // CloseCurrentStore saves it (:3512)
-			currentStore = null;
+			interfaceCloseCurrentStore({ saveStore: (s) => gameData.saveStore(s) }); // :3510–3515 saves it
 			storeEvents.onClose?.();
 		};
 		// core->CanMoveItem (Interface.cpp:3632): PickUpItem read an unset hook and never picked up
@@ -2445,18 +3307,15 @@ export async function bootEngine({
 			canMoveItem(item, { hasFeature: hf, goldResRef: gameData.GoldResRef });
 		script.runtime.setCurrentStore = (ref, owner) => {
 			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `StartStore ${ref}`, { store: ref, owner });
-			if (currentStore) {
-				if (resRefEquals(currentStore.Name, ref)) return currentStore;
-				script.runtime.closeCurrentStore(); // not simply delete the old store, but save it
-			}
-			currentStore = gameData.getStore(ref);
-			if (!currentStore) return null;
-			if (owner) currentStore.setOwnerID(owner);
-			return currentStore;
+			return interfaceSetCurrentStore(ref, owner, {
+				gamedata: gameData,
+				game: { getSelectedPCSingle: () => gameRef.game?.getSelectedPCSingle()?.InParty ?? 0 },
+			});
 		};
 		script.runtime.setEventFlag = (flag) => {
-			if (flag === EF_OPENSTORE && currentStore) storeEvents.onOpen?.(currentStore.Name);
-			else eventFlag |= flag;
+			if (flag === EF_OPENSTORE && interfaceGetCurrentStore()) {
+				storeEvents.onOpen?.(interfaceGetCurrentStore().Name);
+			} else setEventFlag(flag);
 		};
 		// actors raise EF_PORTRAIT/EF_ACTION from their PCFs (core->SetEventFlag)
 		actorServices.setEventFlag = (flag) => script.runtime.setEventFlag(flag);
@@ -2479,42 +3338,53 @@ export async function bootEngine({
 				quiet: Boolean(flags & 1),
 				forced: Boolean(flags & 2),
 			});
-		script.runtime.roll = roll; // core->Roll
+		script.runtime.roll = interfaceRoll; // core->Roll (Interface.cpp:2250–2265, canonical)
 		script.runtime.dictionary = dictionary; // core->GetDictionary() (Zoom Lock, QuitGame…)
-		script.runtime.applySpell = actorServices.applySpell; // Interface.cpp:3648–3660
-		script.runtime.applyEffect = actorServices.applyEffect; // Interface.cpp:3679
-		script.runtime.applySpellPoint = fxctx.applySpellPoint; // Interface.cpp:3662–3674
+		script.runtime.applySpell = interfaceApplySpell; // core->ApplySpell (Interface.cpp:3648–3660, canonical)
+		script.runtime.applyEffect = (fx, actor, caster) =>
+			interfaceApplyEffect(fx, actor, caster, { createQueue: () => new EffectQueue(fxServices) }); // Interface.cpp:3679–3688 canonical
+		script.runtime.getEffect = (ref, level, p) =>
+			interfaceGetEffect(String(ref), level, p ?? new Point(), { gamedata: gameData }); // Interface.cpp:3721–3736 canonical
+		script.runtime.applySpellPoint = interfaceApplySpellPoint; // Interface.cpp:3662–3674, canonical
 		// Interface::UpdateWorldMap (Interface.cpp:2624–2650): SetWorldmap swaps in a new WMP and
 		// carries over the status of every area the old map knew. It was an unset hook
 		script.runtime.displaymsg = displaymsg; // the engine's displaymsg-> for script actions
+		// Interface::HasFeedback (Interface.cpp:3040–3043) reads the canonical
+		// FeedbackLevel store (Interface.h:697); Actor::UpdateActorConfig
+		// (Actor.cpp:1574–1575) sets it from "Effect Text Level". Seed it now that the
+		// dictionary exists — unhardcoded defaults ship 126; the early all-pass
+		// defaults above cover boot-time calls before this point.
+		setFeedbackLevel(dictionary.get("Effect Text Level") ?? 0);
+		actorServices.hasFeedback = hasFeedback;
+		displaymsg.services.hasFeedback = hasFeedback;
+		script.runtime.hasFeedback = hasFeedback;
+		// Interface::UpdateWorldMap (Interface.cpp:2624–2652) canonical in Interface.js:
+		// SetWorldmap swaps in a new WMP and carries over the status of every area
+		// the old map knew. The WMPImporter host seam supplies stream+plugin here.
 		script.runtime.updateWorldMap = (wmResRef) => {
-			const bytes = scheduler.getBytesSync(String(wmResRef).toUpperCase(), extToType("wmp"));
-			let next = null;
-			try {
-				next = bytes
-					? buildWorldMapArray(parseWmp({ name: `${wmResRef}.wmp`, bytes }), {
-							getString,
-							hasFeature: hf,
-							loadTable: (ref) => gameData.loadTable(ref, true),
-						})
-					: null;
-			} catch {
-				next = null;
-			}
-			if (!next) {
-				logTo(logger, LOG_LEVEL.ERROR, "Core", `Could not update world map ${wmResRef}`);
-				return;
-			}
-			const wm = worldMapArray?.getWorldMap(0);
-			const nwm = next.getWorldMap(0);
-			const ec = wm?.getEntryCount() ?? 0;
-			// update status of the previously existing areas
-			for (let i = 0; i < ec; i++) {
-				const ae = wm.getEntry(i);
-				const nae = nwm?.getArea(ae.AreaResRef);
-				if (nae) nae.setAreaStatus(ae.getAreaStatus(false, { hasFeature: hf }), BitOp.SET);
-			}
-			worldMapArray = next;
+			let parsed = null;
+			const ref = String(wmResRef);
+			interfaceUpdateWorldMap(ref, {
+				getResourceStream: (r) => scheduler.getBytesSync(String(r).toUpperCase(), extToType("wmp")),
+				makeWorldMapMgr: () => ({
+					open: (bytes) => {
+						if (!bytes) return false;
+						try {
+							parsed = buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes }), {
+								getString,
+								hasFeature: hf,
+								loadTable: (r) => gameData.loadTable(r, true),
+							});
+						} catch {
+							parsed = null;
+							logTo(logger, LOG_LEVEL.ERROR, "Core", `WMP parse failed for ${ref}`); // rule 12 (upstream silent inside Open)
+						}
+						return parsed !== null;
+					},
+					getWorldMapArray: () => parsed,
+				}),
+				areaStatusServices: { hasFeature: hf },
+			});
 		};
 		// core->DitherSprites: the script actions write the same flag the maps read
 		Object.defineProperty(script.runtime, "ditherSprites", {
@@ -2527,10 +3397,7 @@ export async function bootEngine({
 		// core->GetWorldMap() (Interface.cpp:1292–1296): the map holding the current area
 		Object.defineProperty(script.runtime, "worldmap", {
 			configurable: true,
-			get: () => {
-				if (!worldMapArray || !game.currentArea) return null;
-				return worldMapArray.getWorldMap(worldMapArray.findAndSetCurrentMap(game.currentArea));
-			},
+			get: () => getCurrentWorldMap(game),
 		});
 		// Interface::calendar (Interface.cpp:2511, Calendar.cpp:14–30), over months.2da
 		const months = gameData.loadTable("months", true);
@@ -2544,11 +3411,11 @@ export async function bootEngine({
 					: null,
 		});
 		game.services.scriptRuntime = script.runtime;
-		// Game.cpp:69–72 installs Interface::GlobalScript (default BALDUR,
-		// Interface.h:370). Runtime construction needs the Game first, so this
-		// injected boot defers the constructor's SetScript until the runtime exists.
-		const globalScript = config.globalScript ?? "BALDUR";
-		game.setScript(globalScript, 0);
+		// Game.cpp:69–72 installs Interface::GlobalScript (canonical store in
+		// Interface.js; default BALDUR, Interface.h:370). Runtime construction needs
+		// the Game first, so this injected boot defers it until the runtime exists.
+		setGlobalScript(config.globalScript ?? "BALDUR");
+		updateMasterScript({ game, loadWorldMap: getWorldMap });
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.
 		script.runtime.startCutScene = (ref, sender, testConditions) => {
@@ -2561,13 +3428,16 @@ export async function bootEngine({
 
 	// --- dialog (DialogHandler + the Interface.cpp:1915–1955 GUI-behaviour pump) ---
 	// Presentation crosses the emit seam as events; the host projects them to its
-	// DOM dialog panel (the interim GUI — the real CHU dialog window is a later
+	// host dialog panel (the interim GUI — the real CHU dialog window is a later
 	// milestone). The GUI-script callbacks upstream (DialogStarted/NextDialogState/
 	// Open*MessageWindow) become {type:"continue"|"end"} events here.
 	const dialogEvents = { onEvent: null };
 	const storeEvents = { onOpen: null, onClose: null };
 	// core->GetDictionary(): one dictionary for the GUI, dialog and script actions
 	const dialogDictionary = dictionary;
+	// Controls bind to the same store through the port seam (Control.cpp:179's
+	// core->GetDictionary); the host also exposes it as eng.dictionary.
+	setGuiDictionary(dictionary);
 	if (script) {
 		dialogHandler = new DialogHandler({
 			game,
@@ -2584,10 +3454,27 @@ export async function bootEngine({
 				dialogEvents.onEvent?.(ev);
 			},
 			setCircleSize: (actor) => actor?.setCircleSize?.(),
-			toggleViewsEnabled: () => {}, // host view seam (no-op interim)
-			setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
+			// Interface::ToggleViewsEnabled (Interface.cpp:1849–1853) — DialogHandler
+			// disables/enables the NOT_DLG group around a dialogue
+			// (DialogHandler.cpp:112,166); the views live on the host's WindowManager,
+			// reached through the engine's own alias law (GUIScriptInterface.cpp:45–57).
+			toggleViewsEnabled: (enabled, group) => toggleViewsEnabled(enabled, group),
+			setCutSceneMode: (mode) =>
+				interfaceSetCutSceneMode(mode, {
+					gameControl: coreGameControl,
+					runGUI: (m, f) => runGUIScript(m, f),
+				}), // Interface.cpp:2435–2448
 			setEventFlag: () => {},
 			hasMessageArea: () => true,
+			// Interface::GetMessageTextArea (Interface.cpp:3029–3031): the MsgSys alias
+			// registered by MessageWindow.OnLoad (MessageWindow.py:34).
+			getMessageTextArea: () => getScriptingView("MsgSys", 0),
+			displayStringNameRef: (strRef, color, speaker, flags) =>
+				displaymsg.displayStringNameRef(strRef, color, speaker, flags),
+			getString: (strRef, flags) => getString(strRef, flags),
+			// DialogHandler.cpp:167 runs GUIWORLD.DialogEnded; the pump below runs
+			// the rest (Interface.cpp:1924–1955).
+			runGUIScript: (moduleName, fnName, ...args) => runGUIScript(moduleName, fnName, ...args),
 		});
 		script.runtime.dialogHandler = dialogHandler;
 	}
@@ -2660,8 +3547,11 @@ export async function bootEngine({
 		);
 	}
 	const itemTypes = new ItemTypeTable(itemTypeRules, gameData.loadTable("itemdata", true));
-	// core->GetArmorFailure … GetCriticalRange (Interface.cpp:2866–2922): Actor's spell failure
-	// and skill penalties, Inventory's CacheWeaponInfo crit range/multiplier
+	// Interface::itemTypeTable canonical store (Interface.h)
+	setItemTypeTable(itemTypes);
+	// core->GetArmorFailure … GetCriticalRange (Interface.cpp:2866–2922) canonical in
+	// Interface.js: Actor's spell failure and skill penalties, Inventory's
+	// CacheWeaponInfo crit range/multiplier
 	for (const fn of [
 		"getArmorFailure",
 		"getShieldFailure",
@@ -2672,9 +3562,9 @@ export async function bootEngine({
 	])
 		actorServices[fn] = (itemtype) => itemTypes[fn](itemtype);
 	actorServices.canUseItemType = (slottype, item, actor, feedback, equipped, say) =>
-		itemTypes.canUseItemType(slottype, item, actor, feedback, equipped, say);
+		interfaceCanUseItemType(slottype, item, actor, feedback, equipped, say);
 	// Interface::CheckItemType (Interface.cpp:3011–3014) for Inventory's bag and weapon tests
-	actorServices.checkItemType = (item, slotType) => itemTypes.checkItemType(item, slotType);
+	actorServices.checkItemType = (item, slotType) => interfaceCheckItemType(item, slotType);
 	/**
 	 * Inventory slot layout derived from slottype.2da (Interface::InitSlotTypes), so hosts never
 	 * hardcode CRE slot numbers: single slots by type, groups in table order.
@@ -2754,30 +3644,166 @@ export async function bootEngine({
 		return { ok: false, hc: why === HCStrings.count ? undefined : why };
 	}
 
+	/** The GUIScript service object GUIWORLD runs against: the host's window
+	 * stack (WindowManager + pack) arrives through guiHooks; scripting aliases
+	 * resolve first, exactly like the Python GetView. */
+	function dialogGuiSvc() {
+		return {
+			...(guiHooks.windowServices ?? {}),
+			windowManager: guiHooks.windowManager ?? null,
+			windowPack: guiHooks.windowPack ?? (() => ""),
+			getView: (name, id = 0) =>
+				getScriptingView(name, id) ?? guiHooks.windowServices?.getView?.(name, id) ?? null,
+			game,
+			gameType,
+			getString: (strRef) => getString(strRef, 0),
+			dictionary: dialogDictionary,
+			updateActionBar: () => guiHooks.updateActionBar?.(),
+			// GemRB Python API fields used by GUICommonWindows.UpdateAnimation
+			// (GUICommonWindows.py:31–65; GUIScript.cpp GetEquippedQuickSlot
+			// :11004–1120, GetSlotItem, GetItem, LoadTable, SetPlayerStat).
+			gameGetSelectedPCSingle: () => game?.getSelectedPCSingle?.() ?? null,
+			getEquippedQuickSlot: (pc) => pc?.inventory?.getEquippedSlot?.() ?? 0,
+			getSlotItem: (pc, slot) => pc?.inventory?.getSlotItem?.(slot) ?? null,
+			getItem: (ref) => gameData.getItem(String(ref).toUpperCase(), true),
+			gameData,
+			getVar: (name) => Number(dictionary.get(name) ?? 0),
+			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
+			// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185) → SetCreatureStat (:223–256).
+			setPlayerStat: (pc, stat, value, pcf = true) => guiSetCreatureStat(pc, stat, value, pcf, hf),
+		};
+	}
+
+	/**
+	 * The GemRB module facade the window scripts loaded by name call
+	 * (GUIScript.cpp bindings): GetVar keeps None (`null`) for unset variables,
+	 * unlike the numeric GUIWORLD view above, because scripts test it
+	 * (`GetVar("PlayMode") is not None`, CharGenCommon.py:90–94).
+	 */
+	/** GemRB.CreateString (GUIScript.cpp:5525–5534) → Interface::UpdateString (Interface.cpp:1344–1352). */
+	function guiCreateString(ref, text) {
+		return interfaceUpdateString(ref, text, {
+			getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
+			dictionary,
+			hasFeature: hf,
+			strings: tlkImporter,
+		});
+	}
+
+	function guiScriptSvc() {
+		return {
+			...dialogGuiSvc(),
+			getVar: (name) => dictionary.get(name) ?? null,
+			setVar: (name, value) => {
+				if (value === null || value === undefined) dictionary.delete(name);
+				else dictionary.set(name, value);
+			},
+			getToken: (name) => tokenDictionary.get(name) ?? null,
+			setToken: (name, value) => tokenDictionary.set(name, String(value)),
+			setNextScript: (name) => interfaceSetNextScript(name),
+			loadTable: (name) => gameData.loadTable(name, true),
+			getSpell: (ref) => gameData.getSpell(ref, true),
+			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
+			gs: guiHooks.windowServices?.gs ?? guiScript, // GUIScript-module seams
+			hasFeature: hf,
+			// SpriteFromPy for a resref (PythonConversions.cpp:94–107): an ImageMgr sprite.
+			getPicture: (ref) => cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
+			// GET_ACTOR_GLOBAL: party ids below 1000 resolve through Game::FindPC.
+			getPlayer: (slot) => game.findPC(slot),
+			createPlayer: (ref, slot, importChar = 0, version = 0) =>
+				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
+			// GemRB.ApplySpell (GUIScript.cpp:11301–11323): the target casts on itself by default.
+			applySpell: (pc, ref, caster = pc) => actorServices.applySpell(ref, pc, caster, 0),
+			// GemRB.DisplayString (GUIScript.cpp:12052–12067) without an actor.
+			displayString: (strref, color) =>
+				displaymsg.displayStringRef(strref, color, STRING_FLAGS.SOUND),
+			fillPlayerInfo: (pc, large, small, clear = 0) =>
+				guiFillPlayerInfo({ hasFeature: hf }, pc, large, small, clear),
+			createString: (ref, text) => guiCreateString(ref, text),
+			// GemRB.GameSetExpansion (GUIScript.cpp:3100–3112): only ever raises it.
+			gameSetExpansion: (value) => {
+				if (value >>> 0 <= game.expansion) return false;
+				game.setExpansion(value);
+				return true;
+			},
+			// GemRB.EnterGame (GUIScript.cpp:355–359): HandleFlags enters the game.
+			enterGame: () => setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME),
+			// GemRB.ExecuteString (GUIScript.cpp) → GameScript::ExecuteString.
+			executeString: (text, pc) => {
+				if (!script?.runtime?.executeString) {
+					Log(LogLevel.ERROR, "GUIScript", "ExecuteString: no script runtime for {}", text);
+					return;
+				}
+				script.runtime.executeString(pc, text);
+			},
+			// GemRB.ChargeSpells (GUIScript.cpp:11645–11656).
+			chargeSpells: (pc) => pc.spellbook.chargeAllSpells(),
+			// GemRB.SetTimedEvent (GUIScript.cpp:1569–1585) → Game::SetTimedEvent.
+			setTimedEvent: (fn, rounds) => game.setTimedEvent(fn, rounds),
+		};
+	}
+
+	/**
+	 * The GUI ScriptEngine Interface::HandleFlags drives (Interface.cpp:889–893):
+	 * LoadScript resolves a ported module by name, RunFunction calls its function
+	 * with the facade services. An unported script is a logged refusal (rule 12).
+	 */
+	const guiScriptEngine = {
+		loadScript(name) {
+			if (GUI_SCRIPT_MODULES[name]) return true;
+			Log(LogLevel.ERROR, "GUIScript", "LoadScript: script {} is not ported", name);
+			return false;
+		},
+		runFunction(moduleName, fnName, params = []) {
+			const fn = resolveGUIScriptFunction(moduleName, fnName);
+			if (!fn) {
+				Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
+				return null;
+			}
+			return fn(...(params.length ? params : [guiScriptSvc()]));
+		},
+	};
+
+	/**
+	 * The QF_ENTERGAME body of Interface::HandleFlags (Interface.cpp:858–884) after
+	 * CloseAllWindows: the Console script, the fade reset and ConsolidateParty run
+	 * here; StartGameControl, the area load that precedes ChangeMap(protagonist)
+	 * and the game window attach belong to the host (guiHooks.enterGame), which
+	 * prepares the uncached area asynchronously in the browser.
+	 */
+	function runEnterGame() {
+		Log(LogLevel.MESSAGE, "Core", "Setting up the Console..."); // :859
+		guiScriptEngine.runFunction("Console", "OnLoad"); // :860
+		const wm = guiHooks.windowManager;
+		if (wm) wm.fadeColor = new Color(0, 0, 0, 0); // :862 FadeColor = Color()
+		game.consolidateParty(); // :865
+		guiScriptEngine.runFunction("Game", "EnterGame"); // :868–869
+		if (!guiHooks.enterGame) {
+			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
+			return;
+		}
+		guiHooks.enterGame(game.getFirstSelectedPC(true)); // :871–882
+	}
+
+	/**
+	 * Start2.NewSingle (Start2.py:124–131). GemRB.LoadGame(None) is the async
+	 * campaign-template load the host awaits first (loadCampaignTemplate); this
+	 * keeps the variables and schedules CharGen for the flag pump.
+	 */
+	function newSingle() {
+		dictionary.set("PlayMode", dictionary.get("oldgame") === 0 ? 2 : 0);
+		dictionary.set("Slot", 1);
+		interfaceSetNextScript("CharGen");
+	}
+
 	/** HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955), once per tick. */
 	function updateDialogBehaviour() {
 		if (!dialogHandler) return;
-		const flg = gameControl.getDialogueFlags();
-		if (!(flg & DF_IN_DIALOG)) return;
-		// -3 noaction, -2 close, -1 open, >=0 choose option
-		const v = dialogDictionary.get("DialogChoose") ?? -3;
-		if (v === -2) {
-			dialogHandler.endDialog();
-		} else if (v !== -3) {
-			dialogHandler.dialogChoose(v);
-			// the last node of a dialog can have a new-dialog action; don't interfere
-			const newvar = dialogDictionary.get("DialogChoose") ?? 0;
-			if (v === -1 || newvar !== -1) dialogDictionary.set("DialogChoose", -3);
-		}
-		if (flg & DF_OPENCONTINUEWINDOW) {
-			dialogEvents.onEvent?.({ type: "continue" });
-			gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW, BitOp.NAND);
-		} else if (flg & DF_OPENENDWINDOW) {
-			dialogEvents.onEvent?.({ type: "end" });
-			gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW, BitOp.NAND);
-		}
+		// Interface::HandleGUIBehaviour (Interface.cpp:1916–1971) canonical in
+		// Interface.js; the dialog-events projection stays a host observation.
+		handleGUIBehaviour(gameControl, dialogGuiBehaviourSeams());
+		dialogEvents.onEvent?.({ type: "state", flags: gameControl.getDialogueFlags() });
 	}
-
 	// GameControl.cpp:2695–2706 — suppress player orders during a cutscene.
 	const canIssuePlayerCommand = () => !gameControl.inCutscene() && !gameControl.inDialog();
 
@@ -2850,47 +3876,49 @@ export async function bootEngine({
 	if (script) script.runtime.timer = timer;
 
 	/**
-	 * Interface::Autopause (Interface.cpp:4076–4101): pause quietly when the "Auto Pause State"
-	 * bit for `flag` (AUTOPAUSE) is set, say why in red, and optionally center/select the target.
+	 * Interface::Autopause (Interface.cpp:4076–4101) — canonical law in
+	 * core/Interface.js; boot supplies the core-member seams (dictionary,
+	 * displaymsg, gamectrl, game) exactly as upstream reads them.
 	 */
 	function autopauseImpl(flag, target) {
-		const autopauseFlags = dictionary.get("Auto Pause State") ?? 0; // AUTOPAUSE::UNUSABLE
-		if (!(autopauseFlags & (1 << flag))) return false;
-		if (!setPauseImpl(true, { quiet: true })) return false;
-		displaymsg.displayConstantStringName(HCStrings.ApUnusable + flag, GUIColors.RED, target);
-		const centerOnAutoPause = dictionary.get("Auto Pause Center") ?? 0;
-		if (centerOnAutoPause && target) {
-			gameControl.moveViewportTo(target.Pos, true);
-			if (target.Type === ScriptableType.ST_ACTOR && target.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF) {
-				gameRef.game?.selectActor(target, true, SELECT_REPLACE);
-			}
-		}
-		return true;
+		return interfaceAutopause(flag, target, {
+			dictionary,
+			displaymsg,
+			getGameControl: () => coreGameControl,
+			game: gameRef.game,
+		});
 	}
 	actorServices.autopause = autopauseImpl;
 	if (script) script.runtime.autopause = autopauseImpl;
 
-	/** Interface::SetPause (Interface.cpp:2480–2504) — shared by the host API and the script runtime. */
+	/** Interface::SetPause (Interface.cpp:4051–4074) — canonical core/Interface.js law;
+	 * this wrapper maps the host options to PF_* flags and projects the red constant
+	 * through the async TLK/host seams. Shared by the host API and the script runtime. */
 	function setPauseImpl(on, { quiet = false, forced = false } = {}) {
-		if (!forced && gameControl.inCutSceneMode()) return false;
-		const paused = Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
-		if (paused === Boolean(on)) return false;
-		gameControl.setDialogueFlags(DF_FREEZE_SCRIPTS, on ? BitOp.OR : BitOp.NAND);
-		logTo(logger, LOG_LEVEL.MESSAGE, "Pause", on ? "game paused" : "game unpaused", {
-			paused: Boolean(on),
-			quiet,
-			forced,
+		const flags = (quiet ? PauseFlags.QUIET : 0) | (forced ? PauseFlags.FORCED : 0);
+		const changed = interfaceSetPause(Boolean(on), flags, {
+			getGameControl: () => gameControl,
+			displayConstantString: (idx) => {
+				prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
+					.catch(() => "")
+					.then(() => emitString(hcString(idx), null, { color: "red" }));
+			},
 		});
-		if (!quiet) {
-			const idx = on ? HCStrings.Paused : HCStrings.Unpaused;
-			prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
-				.catch(() => "")
-				.then(() => emitString(hcString(idx), null, { color: "red" }));
+		if (changed) {
+			logTo(logger, LOG_LEVEL.MESSAGE, "Pause", on ? "game paused" : "game unpaused", {
+				paused: Boolean(on),
+				quiet,
+				forced,
+			});
 		}
-		return true;
+		return changed;
 	}
 
 	// The GUIScript module's `core` and `displaymsg` services.
+	// Py_NoneAsInt (GUIScript.cpp:3924): the magic int32 standing in for Python None
+	// inside the GUI variable dictionary.
+	const PY_NONE_AS_INT = -12345;
+
 	const guiScript = {
 		gameControl: coreGameControl,
 		hasFeature: hf,
@@ -2901,58 +3929,244 @@ export async function bootEngine({
 		// the inventory entry points (DragItem … SetItemIcon, GUIScript.cpp)
 		gameData,
 		getGame: () => gameRef.game,
+		// Interface::GetString seam — GUIScript resolves tooltip StrRefs through it
+		// (GUIScript.cpp:1399–1405 SetViewTooltipFromRef).
+		getString: (ref) => getString(ref),
+		setCurrentContainer,
+		/** Interface::GetCurrentContainer/CloseCurrentContainer (Interface.cpp:3477–3492)
+		 * for the ported Container.py bindings (PartyID 0 = the current container). */
+		getCurrentContainer: () => interfaceGetCurrentContainer(),
+		closeCurrentContainer,
+		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
+		// EffectQueue::ResolveEffect (EffectQueue.cpp:141–150) — the GUI scripts resolve
+		// named EffectRefs (fx_learn_spell_ref, GUIScript.cpp:102, 9181) through the
+		// opcode registry, exactly as the C++ plugin's Globals singleton does.
+		resolveEffect: (ref) => registry.resolveEffect(ref),
+		/** Interface::GetResourceDirectory (Interface.cpp:2267–2305) — the GUI
+		 * TextArea_ListResources seam (GUIScript.cpp:4619–4694). */
+		getResourceDirectory: (type, profile = false) =>
+			getResourceDirectory({ config, gameData, hasFeature: hf }, type, profile),
+		// Interface::WriteCharacter (Interface.cpp:3780–3811); the host may redirect
+		// the user-profile dir and the file write (platform filesystem boundary).
+		writeCharacter: (name, actor) =>
+			writeCharacter(
+				{
+					config,
+					hasFeature: hf,
+					putActor: (a) => putActor(a, { hasFeature: hf }),
+					getString,
+					userProfilePath,
+					writeFile: writeCharacterFile,
+				},
+				name,
+				actor,
+			),
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
+		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
+		 * variable dictionary controls bind to. Python None round-trips through
+		 * the `Py_NoneAsInt` magic (GUIScript.cpp:3924): SetVar(None) stores
+		 * -12345 and GetVar answers None (null) for it or a missing key. */
+		getVar: (name) => {
+			const value = dictionary.get(String(name));
+			return value === undefined || value === PY_NONE_AS_INT ? null : value;
+		},
+		setVar: (name, value) => {
+			dictionary.set(
+				String(name),
+				value === null || value === undefined ? PY_NONE_AS_INT : Number(value) | 0,
+			);
+			refreshActorConfig();
+		},
+		/** GemRB.GetGameVar (GUIScript.cpp:4156–4192) — GLOBAL game variables. */
+		getGameVar: (name) => (gameRef.game?.getGlobal(String(name).toUpperCase(), 0) ?? 0) >>> 0,
+		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		/** The journal bindings (GUIScript.cpp:4985–5121). New user text is
+		 * allocated through core->GetNextStrRef + UpdateString, i.e. the TLK
+		 * override table. */
+		getJournalSize: (chapter, section = -1) => getJournalSize(gameRef.game, chapter, section),
+		getJournalEntry: (chapter, index, section = -1) =>
+			getJournalEntry(gameRef.game, chapter, index, section),
+		setJournalEntry: (refOrText, section = -1, chapter = -1, feedback = ieStrRef.INVALID) =>
+			setJournalEntry(gameRef.game, refOrText, section, chapter, feedback, (text) =>
+				tlkImporter.updateString(ieStrRef.INVALID, text),
+			),
 		getPlt: cache.peekPlt,
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 		getPalette256: palettes256At,
 		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
 		setEventFlag: (flag) => {
-			eventFlag |= flag;
+			setEventFlag(flag);
 		},
+		/** GemRB.RestParty (GUIScript.cpp:11597–11635) — the dict the Rest button's
+		 * law consumes (MenuWindow.py:315–333): check first, return { Error, ErrorMsg,
+		 * Cutscene }. ErrorMsg is a StrRef; the caller displays it. */
+		restParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
+		/** GemRB.DisplayString (GUIScript.cpp:12033–12064): strref + color → the
+		 * message window (MenuWindow.py:331 passes ColorRed). */
+		displayString: (ref, color) => displaymsg.displayStringRef(ref, color),
+		/** Interface::GetKeyMap (Interface.h:490) — the installation keymap the
+		 * GUIScripts' SetHotKey(name) resolves (GUIScript.cpp:2972). Declared below;
+		 * the getter runs only after boot. */
+		get keyMap() {
+			return keyMap;
+		},
+		/** The GUIScript-side RunFunction: SetHotKey(name) repointed a button's
+		 * OnPress at its keymap function (GUIScript.cpp:2986–2996), so clicking the
+		 * button runs the same row the key does. */
+		runKeymapFunction: (moduleName, functionName, button) =>
+			runKeymapFunction(moduleName, functionName, button),
 	};
 
-	/** Interface::HandleEvents (Interface.cpp:716–805) — the target-mode slice. EF_ACTION
-	 * (the action bar refresh) is the host GUI's. */
-	function handleEvents() {
-		if (eventFlag & EF_ACTION) {
-			eventFlag &= ~EF_ACTION;
-			guiHooks.resetActionBar?.();
-		}
-		if (eventFlag & EF_RESETTARGET) {
-			eventFlag &= ~EF_RESETTARGET;
-			eventFlag |= EF_TARGETMODE;
-			coreGameControl.resetTargetMode();
-			return;
-		}
-		if (eventFlag & EF_TARGETMODE) {
-			eventFlag &= ~EF_TARGETMODE;
-			coreGameControl.updateTargetMode();
-		}
+	// GUICommon.py:18 — importing the GUI script layer runs CommonTables.Load()
+	// once; booting the GUI facade is the engine's equivalent moment (r1069).
+	loadCommonTables({
+		loadTable: (name, silent) => gameData.loadTable(name, silent),
+		hasResource: (name, type, silent = true) => guiHasResource(gameData, name, type, silent),
+		gameType,
+	});
+
+	/** GemRB_RestParty (GUIScript.cpp:11597–11635): CanPartyRest decides, the
+	 * reason becomes ErrorMsg; a runnable rest uses only Area|NoRepeats and
+	 * returns whether presentation started a dream cutscene. */
+	function restPartyScript(flags, dream, hp) {
+		const err = {};
+		const cannotRest = !gameRef.game.canPartyRest(flags, err);
+		if (cannotRest) return { Error: true, ErrorMsg: restErrorRef(err.reason), Cutscene: false };
+		const remaining = flags & (RestChecks.Area | RestChecks.NoRepeats);
+		return { Error: false, ErrorMsg: -1, Cutscene: gameRef.game.restParty(remaining, dream, hp) };
 	}
 
-	/** Interface.cpp:1892–1911,2466–2474 — timer permission precedes game scripts. */
+	/** GUIScript.cpp:11622–11627: an unresolved reason falls back to MayNotRest
+	 * (NO_REST on builds without the AREA_OVERRIDE feature; this port resolves
+	 * the strings.2da entry first). */
+	function restErrorRef(reason) {
+		if (typeof reason === "number" || typeof reason === "bigint") return Number(reason);
+		const idx = typeof reason === "string" ? HCStrings[reason] : undefined;
+		if (idx !== undefined && strRefs.loadedTable) {
+			const ref = strRefs.get(idx, null);
+			if (ref !== -1) return ref;
+		}
+		const fallback = strRefs.loadedTable ? strRefs.get(HCStrings.MayNotRest, null) : -1;
+		if (fallback === -1) {
+			logger.event(
+				LOG_LEVEL.WARNING,
+				"GUIScript",
+				{ reason },
+				"RestParty error has no resolveable strref (strings.2da unavailable)",
+			);
+		}
+		return fallback;
+	}
+
+	/** Interface::HandleEvents (Interface.cpp:716–806) canonical in Interface.js.
+	 * The interim host projects SelectionChanged/UpdateActionsWindow through
+	 * guiHooks until the CHU windows and GUI scripts land (rule 13 seam: the
+	 * window-gated canonical calls still run — the seam reports the host's
+	 * projection as the window's presence). */
+	function handleEventsLoop() {
+		handleEvents({
+			game,
+			gameControl: coreGameControl,
+			runGUI: (module, fn) => {
+				if (
+					module === "GUICommonWindows" &&
+					fn === "SelectionChanged" &&
+					guiHooks.selectionChanged
+				) {
+					guiHooks.selectionChanged();
+					return;
+				}
+				if (
+					module === "ActionsWindow" &&
+					fn === "UpdateActionsWindow" &&
+					guiHooks.updateActionBar
+				) {
+					guiHooks.updateActionBar();
+					return;
+				}
+				runGUIScript(module, fn);
+			},
+			getWindow: (idx, name) => {
+				const win = guiHooks.windowManager?.getWindow?.(idx, name) ?? null;
+				if (win) return win;
+				if (name === "ACTWIN" && guiHooks.updateActionBar) return { interim: true };
+				return null;
+			},
+		});
+	}
+
+	// GemRB runs timers and the game on one clock (GetMilliseconds); install it so
+	// Timer.h:26–29 fire dates and MainLoop sweep agree (port DI seam).
+	setTimerClock(getMilliseconds);
+
+	/** Interface.cpp:1029–1083 — one canonical Main frame: timers, flag drain,
+	 * events + GUI behaviour, tick-gated GameLoop, color-cycle sync. */
+	const frameState = { lastGameUpdate: 0 };
+	/**
+	 * Interface::Main before StartGameControl (Interface.cpp:1029–1083,1892–1912):
+	 * the same frame — timer sweep, HandleFlags drain, GameLoop — with no
+	 * GameControl, so HandleEvents/HandleGUIBehaviour are skipped and GSUpdate
+	 * runs without script updates. Character generation runs on this loop.
+	 */
+	function updatePregameLoop() {
+		const advanced = mainLoopFrame({
+			getMilliseconds,
+			gameControl: null,
+			flagsSeams: {
+				game,
+				loadGame: pumpLoadGame,
+				quitGame: pumpQuitGame,
+				closeAllWindows: pumpCloseWindows,
+				enterGame: runEnterGame,
+				guiscript: guiScriptEngine,
+			},
+			gameLoopSeams: { game, gameControl: null, timer },
+			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
+			lastGameUpdate: frameState.lastGameUpdate,
+		});
+		if (advanced) frameState.lastGameUpdate = getMilliseconds();
+		return advanced;
+	}
+
 	function updateGameLoop() {
-		handleEvents();
-		let advance = false;
-		if (gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS) timer.freeze();
-		else advance = timer.update();
-		if (game.selected.length && !gameControl.changeMap(game.getFirstSelectedPC(true), false))
-			return false;
-		if (advance) game.updateScripts();
-		updateDialogBehaviour();
+		const advanced = mainLoopFrame({
+			getMilliseconds,
+			gameControl,
+			handleEvents: handleEventsLoop,
+			flagsSeams: {
+				game,
+				loadGame: pumpLoadGame,
+				quitGame: pumpQuitGame,
+				closeAllWindows: pumpCloseWindows,
+				enterGame: runEnterGame,
+				guiscript: guiScriptEngine, // Interface.cpp:889–893
+			},
+			guiSeams: dialogGuiBehaviourSeams(),
+			gameLoopSeams: { game, gameControl, timer },
+			time: { ticksPerSec: timeStruct.ticksPerSec ?? timeStruct.defaultTicksPerSec },
+			// Interface.cpp:1060 lastGameUpdate = time when the tick fired
+			lastGameUpdate: frameState.lastGameUpdate,
+		});
+		if (advanced) frameState.lastGameUpdate = getMilliseconds();
+		// AmbientMgr::Play (:159–169) runs as a thread upstream; JS hosts tick it
+		// from the frame loop instead (deviation r1188 — same Tick law).
+		getAmbientManager()?.tick(getMilliseconds());
+		// MusicLoop::Loop (MusicLoop.cpp:83–111) — threaded upstream; same
+		// frame-driven deviation (r1190), pacing kept inside tick().
+		getMusicLoop()?.tick(getMilliseconds());
 		// Port addition (specs/logging.md): the per-tick trace for the loop category.
 		// Guarded so a muted loop category costs one comparison per tick.
 		if (logger.isEnabled?.(LOG_LEVEL.DEBUG, "loop"))
 			logger.event(
 				LOG_LEVEL.DEBUG,
 				"Loop",
-				{ gameTime: game.gameTime, advanced: advance },
+				{ gameTime: game.gameTime, advanced },
 				"tick {}{}",
 				game.gameTime,
-				advance ? "" : " (frozen)",
+				advanced ? "" : " (frozen)",
 			);
-		return advance;
+		return advanced;
 	}
 
 	/**
@@ -2972,6 +4186,7 @@ export async function bootEngine({
 		hp = null,
 		abilities = {},
 		name = "",
+		campaign = {},
 	} = {}) {
 		// the charbase template carries THAC0 20 / saves 20 / the voodoo ranges
 		const actor =
@@ -3001,7 +4216,8 @@ export async function bootEngine({
 		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
-		finishChargen(actor, gameData, classTables);
+		// This harness supplies its level explicitly; canonical chargen derives it from starting XP.
+		finishChargen(actor, gameData, classTables, { ...campaign, deriveLevels: false });
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
 		const startSpells =
@@ -3060,7 +4276,7 @@ export async function bootEngine({
 
 	function canAccessContainer(actor, container) {
 		return Boolean(
-			containerAccess?.open &&
+			interfaceGetUseContainer() &&
 				getCurrentContainer(actor) === container &&
 				canIssuePlayerCommand() &&
 				personalDistanceScriptables(actor, container) <= script.runtime.maxOperatingDistance,
@@ -3128,7 +4344,6 @@ export async function bootEngine({
 		await Promise.allSettled([...replacements].map((ref) => cache.prefetchCreature(ref)));
 	}
 
-	const worldMapRef = config.worldMap ?? "worldmap";
 	const gamOptions = { encoding: gameEncoding, enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS) };
 	const saveGames = new SaveGameIterator({
 		prefix: "baldur",
@@ -3139,6 +4354,8 @@ export async function bootEngine({
 		getString,
 		getStringReference: (ref) => strRefs.get(ref),
 	});
+	// Interface::sgIterator canonical store (Interface.cpp:1983–1987 GetSaveGameIterator)
+	setSaveGameIterator(saveGames);
 	// the archive of the running save; CompressSave copies its entries the cache doesn't replace
 	let runningSave = null;
 	const gameNameResRef = config.gameName ?? "BALDUR";
@@ -3160,8 +4377,8 @@ export async function bootEngine({
 		saveAllStores: () => gameData.saveAllStores(),
 		writeWorldMap: (folder) =>
 			writeWorldMap(folder, {
-				worldmap: worldMapArray,
-				worldMapName: [worldMapRef, ""],
+				worldmap: getWorldMap(), // Interface.cpp:3847–3884 reads the same store UpdateWorldMap replaces.
+				worldMapName: getWorldMapNames(),
 				log: logAs,
 			}),
 		compressSave: (folder, overrideRunning) =>
@@ -3171,7 +4388,7 @@ export async function bootEngine({
 				runningSave,
 				saveGameAREExtractor: game.services.saveGameAREExtractor,
 				serializeAux: () => tlkImporter.overrideTlk?.serializeAux() ?? [],
-				savedExtension: (name) => gameData.savedExtension(name),
+				savedExtension, // canonical Interface.js (Interface.cpp:3052–3067)
 				getMilliseconds,
 				log: logAs,
 			}),
@@ -3244,17 +4461,8 @@ export async function bootEngine({
 				stream.close();
 			}
 		},
-		runFunction() {
-			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
-			// Worldm25 and the start screen's oldgame var. This host has no
-			// start screen, so use the active campaign and ToB-only GAM expansion.
-			const tobCampaign =
-				upper(worldMapRef) === "WORLDM25" ||
-				upper(game.currentCampaign) === "TOB" ||
-				game.expansion >= 5;
-			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
-			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
-			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+		runFunction(moduleName, functionName, button = null) {
+			runKeymapFunction(moduleName, functionName, button);
 		},
 	});
 	keyMap.initializeKeyMap("keymap.ini", "keymap");
@@ -3265,9 +4473,53 @@ export async function bootEngine({
 		binding.group === 0
 			? binding.key
 			: null;
-	// Only GUISAVE's authored shortcut has a consumer here. Other mapped keys
-	// still flow to the existing hotkey script and browser UI paths.
-	guiHooks.resolveKey = (key, group) => key === quickSaveKey && keyMap.resolveKey(key, group);
+	/** The keymap row's module function (KeyMap::ResolveName → Interface's script
+	 * dispatch). GUISAVE, CommonWindow and MessageWindow rows are engine-owned;
+	 * the other rows belong to host windows until the GUIScripts that own them
+	 * are ported. Unhandled rows are logged and reported unhandled (rule 12) —
+	 * the key itself is still consumed, exactly like a resolved keymap key
+	 * upstream. */
+	function runKeymapFunction(moduleName, functionName, button = null) {
+		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
+			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
+			// Worldm25 and the start screen's oldgame var. This host has no
+			// start screen, so use the active campaign and ToB-only GAM expansion.
+			const tobCampaign =
+				upper(worldMapRef) === "WORLDM25" ||
+				upper(game.currentCampaign) === "TOB" ||
+				game.expansion >= 5;
+			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
+			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
+			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+			return true;
+		}
+		// CommonWindow.py:8–41 — Hide_Interface / Right_Interface rows.
+		if (moduleName === "CommonWindow" && functionName === "ToggleGUIHidden") {
+			toggleGUIHidden(game);
+			return true;
+		}
+		if (moduleName === "CommonWindow" && functionName === "PortraitPanePress") {
+			portraitPanePress(game);
+			return true;
+		}
+		// MessageWindow.py:81–82 — Left_Interface minimizes the options pane.
+		if (moduleName === "MessageWindow" && functionName === "ToggleMenuWindow") {
+			MessageWindowGui.toggleMenuWindow();
+			return true;
+		}
+		if (guiHooks.runKeymapFunction?.(moduleName, functionName, button) === true) return true;
+		logger.event(
+			LOG_LEVEL.WARNING,
+			"KeyMap",
+			{ moduleName, functionName },
+			"keymap function {} has no port consumer",
+			`${moduleName}.${functionName}`,
+		);
+		return false;
+	}
+	// KeyMap::ResolveKey (GameControl.cpp:704–725, :803–806): every group-0 row is
+	// the keymap's, not only the quick-save shortcut.
+	guiHooks.resolveKey = (key, group) => keyMap.resolveKey(key, group);
 
 	const readCampaignWorldMap = (bytes) =>
 		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
@@ -3327,10 +4579,7 @@ export async function bootEngine({
 			throw new Error("Saved party has invalid slot numbers");
 		// LoadGame (Interface.cpp:2530): the saved files of the previous game leave the cache
 		for (const key of [...cacheDirectory.keys()])
-			if (
-				key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`) &&
-				gameData.savedExtension(key)
-			)
+			if (key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`) && savedExtension(key))
 				cacheDirectory.delete(key);
 		const archive = parseSav({ name: "saved game.sav", bytes: savBytes });
 		const extractor = archive.createAREExtractor();
@@ -3372,9 +4621,90 @@ export async function bootEngine({
 		return gam;
 	}
 
+	/** Read a stream's remaining bytes (upstream LoadGame hands whole streams to plugins). */
+	function streamBytes(stream) {
+		stream.findLength?.();
+		const len = stream.size - stream.Pos;
+		return len > 0 ? stream.read(len) : null;
+	}
+
+	/**
+	 * Interface::HandleFlags (Interface.cpp:817–894) wired to boot's load path:
+	 * SetupLoadGame queues a SaveGame holder (Interface.cpp:2500–2504), the loop
+	 * pump consumes QF_LOADGAME and unpacks its streams into loadSavedGame.
+	 * Quit/window teardown halves are host seams (thin, rule 13).
+	 */
+	/** HandleGUIBehaviour seams (:1916–1971): vars, dialog handler, GUIScript call. */
+	function dialogGuiBehaviourSeams() {
+		return {
+			vars: {
+				get: (key, def) => dialogDictionary.get(key) ?? def,
+				set: (key, value) => dialogDictionary.set(key, value),
+			},
+			dialogHandler: dialogHandler ?? null,
+			runGUI: (module, fn) => runGUIScript(module, fn),
+			currentContainer: interfaceGetCurrentContainer(),
+			useContainer: interfaceGetUseContainer(),
+		};
+	}
+
+	/** The QF_LOADGAME half (:845–851): unpack the queued holder into loadSavedGame. */
+	function pumpLoadGame(save) {
+		if (!save) {
+			logger.error("Core", "HandleFlags: QF_LOADGAME set with no queued save");
+			return null;
+		}
+		const gam = save.getGame?.() ?? null;
+		const sav = save.getSave?.() ?? null;
+		if (!gam || !sav) {
+			logger.error("SaveGame", "Queued save '{}' has no GAM/SAV stream", save.getName?.() ?? "?");
+			return null;
+		}
+		const wmpStream = save.getWmap?.(0) ?? null;
+		return loadSavedGame({
+			gam: streamBytes(gam),
+			sav: streamBytes(sav),
+			wmp: wmpStream ? streamBytes(wmpStream) : null,
+		});
+	}
+
+	/** Interface::QuitGame (Interface.cpp:2476–2496) canonical via seams. */
+	function pumpQuitGame(exit) {
+		return quitGame(exit, {
+			setCutSceneMode: (off) =>
+				interfaceSetCutSceneMode(off, {
+					gameControl: coreGameControl,
+					runGUI: (m, f) => runGUIScript(m, f),
+				}), // :2478 full law
+			audioDriver: interfaceGetAudioDrv(), // :2486–2490 (canonical AudioDriver store; no-op proxy today)
+			worldmapReset: () => setWorldMap(null), // :2492
+			timer, // :2497 GSUpdate(true)
+		});
+	}
+
+	function pumpCloseWindows() {
+		guiHooks.windowManager?.closeAllWindows?.(); // :824, :854
+	}
+
+	function pumpFlags() {
+		return handleFlags({
+			game,
+			loadGame: pumpLoadGame,
+			quitGame: pumpQuitGame,
+			closeAllWindows: pumpCloseWindows,
+			enterGame: runEnterGame,
+			guiscript: guiScriptEngine, // :889–893 CHANGESCRIPT → LoadScript + OnLoad
+		});
+	}
+
+	/** Interface::SetupLoadGame (Interface.cpp:2500–2504) — queue the save for pumpFlags. */
+	function queueLoadGame(save, versionOverride = GAMVersion.GemRB) {
+		setupLoadGame(save, versionOverride);
+	}
+
 	function publishWorldMap(newWorldMap) {
-		worldMapArray = newWorldMap;
-		const wm0 = worldMapArray.getWorldMap(0);
+		setWorldMap(newWorldMap);
+		const wm0 = newWorldMap.getWorldMap(0);
 		logger.message(
 			"Boot",
 			"worldmap loaded: {} areas, {} links",
@@ -3398,41 +4728,140 @@ export async function bootEngine({
 		});
 	}
 
+	// Interface::CreateTooltip (Interface.cpp:1973–1980) needs the TooltipBack art
+	// prepared at init (Interface.cpp:1535–1542): one BAM, frames 0/1/2 = center,
+	// left curl, right curl; TooltipMargin/TooltipSpeed come from the game ini.
+	const tooltipFontRef = gameIni.getKeyAsString("resources", "TooltipFont");
+	// Interface::TooltipFontResRef canonical store (Interface.h:317, :1519)
+	setTooltipFontResRef(tooltipFontRef);
+	let tooltipBackground = null;
+	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
+	if (tooltipBackRef) {
+		const anim = cache.peekBamFactory(tooltipBackRef);
+		if (anim) {
+			const center = anim.getFrame(0, 0);
+			if (center) {
+				try {
+					tooltipBackground = new TooltipBackground(
+						center,
+						anim.getFrame(0, 1),
+						anim.getFrame(0, 2),
+					);
+					tooltipBackground.setAnimationSpeed(gameIni.getKeyAsInt("resources", "TooltipSpeed", 0));
+					tooltipBackground.setMargin(gameIni.getKeyAsInt("resources", "TooltipMargin", 10));
+				} catch (err) {
+					// rule 12: a half-configured curl pair must be visible, not silent
+					logger.warning(
+						"GUI",
+						"TooltipBack {} has incomplete curl frames: {}",
+						tooltipBackRef,
+						err.message,
+					);
+					tooltipBackground = new TooltipBackground(center);
+				}
+			} else {
+				logger.warning("GUI", "TooltipBack {} frame 0 missing", tooltipBackRef);
+			}
+		} else {
+			logger.warning("GUI", "TooltipBack art {} unavailable", tooltipBackRef);
+		}
+	}
+	// Interface::TooltipBG canonical store (Interface.h:319)
+	setTooltipBackground(tooltipBackground);
+
 	return {
 		scheduler,
+		/** Debug seam: the item currently on the cursor (GUIScript DraggedItem). */
+		draggedItem: () => getDraggedItem(gameData),
+		/** Debug seam: live timer count (Interface::SetTimer deque). */
+		timerCount: () => timerCount(),
 		key,
 		cache,
 		gameData,
+		/** Interface::CreateTooltip (Interface.cpp:1973–1980) canonical in Interface.js:
+		 * TOOLTIP/TOOLTIPBG colors, TooltipFont, and it consumes the TooltipBack art. */
+		createTooltip: () => createTooltip(displaymsg),
+		// Interface::GetFont/GetTextFont/GetButtonFont (Interface.cpp:1665–1682) over the
+		// fonts.2da map (LoadFonts, Interface.cpp:1245–1285). CHU/GUIScript font refs
+		// resolve through this map, not through the BAM font cache directly.
+		getFont,
+		getTextFont,
+		getButtonFont,
 		game,
 		createPartyMember,
 		loadCampaignTemplate,
 		loadSavedGame,
+		// Interface::SetupLoadGame (:2500–2504) + HandleFlags pump (:817–894): the
+		// host queues a SaveGame holder, then drains flags each frame.
+		queueLoadGame,
+		pumpFlags,
+		guiScriptEngine,
+		guiScriptSvc,
+		newSingle,
+		updatePregameLoop,
+		/** Interface::AskAndExit (:1090–1104): first press pauses + opens the quit
+		 * message, second press exits (movies are skipped, so no movie-stop seam). */
+		askAndExit: () =>
+			askAndExit({
+				game,
+				setPause: (on) => setPauseImpl(on),
+				runGUI: (m, f) => runGUIScript(m, f),
+			}),
 		getSaveGames: () => saveGames.getSaveGames(),
 		deleteSaveGame: (save) => saveGames.deleteSaveGame(save),
+		// GUIWMAP travel law needs these GemRB bindings on the boot API (r1072).
+		getWorldMap: worldMapFor,
+		createMovement,
+		/** GemRB.GetRumour (GUIScript.cpp:7815–7831): the percent roll, then
+		 * Interface::GetRumour (Interface.cpp:3551–3569) — rerandomize and pick a
+		 * random eligible dialog state's StrRef (-1 when none). */
+		getRumour: (percent, resRef) => {
+			const rand =
+				script?.runtime?.rand ?? ((min, max) => Math.floor(Math.random() * (max - min + 1)) + min);
+			if (rand(0, 99) >= percent) return -1; // GUIScript.cpp:7815–7823 percent gate
+			// Interface::GetRumour canonical (:3551–3570)
+			return interfaceGetRumour(resRef, {
+				getResourceStream: () => cache.peekDlg(resRef),
+				makeDialogMgr: (rec) =>
+					rec ? { getDialog: () => importDialog(rec, script.runtime) } : null,
+				getSelectedPCSingle: (alive) => game.getSelectedPCSingle(alive),
+				rerandomize: () => {
+					if (script?.runtime) script.runtime.randomNumValue = script.runtime.rand(); // GameScript.cpp:1874
+				},
+				runtime: script?.runtime,
+			});
+		},
+		/** GemRB.RestParty (GUIScript.cpp:11597–11635) in the sync binding shape
+		 * the inn RentConfirm path consumes ({Error, ErrorMsg, Cutscene}). */
+		syncRestParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
 		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
 		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
 			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),
 		saveGameSlot,
 		quickSaveKey,
+		/** core->GetKeyMap (Interface.h:490) — the GUIScripts resolve SetHotKey
+		 * row names and the host checks authored key bindings through it. */
+		keyMap,
 		set onSaveRequested(callback) {
 			onSaveRequested = callback;
 		},
 		getMouseScrollSpeed,
-		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3975,4294–4297). */
+		/** Interface::ResetActionBar (Interface.h:723–727) — Window::DispatchEvent
+		 * calls it for a right-press on window chrome or a disabled control
+		 * (Window.cpp:580–592), so the host's WindowManager services expose it. */
+		resetActionBar,
+		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3974,4294–4297). */
 		setGameplayOption(name, value, { startup = false } = {}) {
 			dictionary.set(name, value);
+			if (name === "Difficulty Level") game.difficulty = value;
+			if (!startup) refreshActorConfig();
 			if (name === "Mouse Scroll Speed" && !startup) {
 				liveMouseScrollSpeed = value * 2; // Interface::SetMouseScrollSpeed (Interface.cpp:3541–3544)
 			}
-			if (name === "Difficulty Level") {
-				game.difficulty = value;
-				refreshActorConfig();
-			}
 		},
 		openSaveAux,
-		/** GUIScript.cpp:5525–5534 and Interface.cpp:1344–1352. */
-		createString: (ref, text) =>
-			getString(ref) === text ? ref : tlkImporter.updateString(ref, text),
+		/** GUIScript.cpp:5525–5534 and Interface::UpdateString (Interface.cpp:1344–1352). */
+		createString: (ref, text) => guiCreateString(ref, text),
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,
@@ -3511,7 +4940,7 @@ export async function bootEngine({
 							return rep.queryFieldSigned(0, col);
 						},
 						isJewelry: (it) => jewel.includes(it.ItemType),
-						roll,
+						roll: interfaceRoll,
 						pickpocket: (pc) => pc.getStat(IE.IE_PICKPOCKET),
 						// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
 						// trigger and (bg2) an attack on the thief
@@ -3531,7 +4960,7 @@ export async function bootEngine({
 				}),
 			);
 		},
-		/** LeaveStore (GUIScript.cpp), also used by the browser for inventory-opened bags. */
+		/** LeaveStore (GUIScript.cpp), also used by the host for inventory-opened bags. */
 		leaveStore: (ref) => {
 			if (resRefEquals(script?.runtime.getCurrentStore()?.Name, ref)) {
 				script.runtime.closeCurrentStore();
@@ -3602,11 +5031,18 @@ export async function bootEngine({
 			const before = game.gameTime;
 			game.restParty(checks, 0, hp);
 			const hours = Math.round((game.gameTime - before) / timeStruct.hour_size);
+			// Game.restParty already displays the rested message (#displayRested,
+			// Game.cpp:1996–2009); don't emit a second host line. The demo TLK entry
+			// lacks the token flag, so <DURATION> stays raw exactly as GemRB shows it.
 			const text = `Rested for ${hours} hour${hours === 1 ? "" : "s"}.`;
-			emitString(text, null);
 			return { ok: true, text };
 		},
 		/** LevelUp.py:471–478 — class abilities follow from the level-stat callbacks. */
+		prepareLevelUp: (pc) =>
+			prepareLevelUpActor(pc, gameData, classTables, {
+				difficulty: game.difficulty,
+				maximumHP: true,
+			}),
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				difficulty: game.difficulty,
@@ -3624,6 +5060,7 @@ export async function bootEngine({
 			return r;
 		},
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
+		/** SaveCharacter (GUIScript.cpp:12930–12946): serialize a PC to CRE bytes for export. */
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {
 			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
@@ -3638,13 +5075,11 @@ export async function bootEngine({
 		},
 		getHCStringAsync,
 		canUseItemType: (slottype, item, actor, feedback, equipped, say) =>
-			itemTypes.canUseItemType(slottype, item, actor, feedback, equipped, say),
+			interfaceCanUseItemType(slottype, item, actor, feedback, equipped, say),
 		clickInfoPoint,
 		clickContainer,
 		canAccessContainer,
-		closeContainer: () => {
-			containerAccess = null;
-		},
+		closeContainer: () => closeCurrentContainer(),
 		set onContainerOpen(fn) {
 			containerEvents.onOpen = fn;
 		},
@@ -3653,6 +5088,26 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
+		/**
+		 * Interim host seam (rule 13, decisions.md 2026-11-24 r1058): the game surface's
+		 * cursor is no longer the host's to resolve — WindowManager::DrawCursor draws it
+		 * (WindowManager.cpp:499–527), and GameControl::SetTargetMode now installs the
+		 * action cursor on the portrait window the way upstream does
+		 * (GameControl.cpp:2650–2658). This entry survives only for the host's own chrome
+		 * panes and retires with them.
+		 */
+		getGameCursor(surface, mouseDown = false) {
+			if (gameControl.inCutscene()) return { sprite: null, hidden: true, grey: false };
+			const override = getDraggedItem(gameData)?.cursor ?? scrollCursor;
+			const world = surface === "world";
+			const hovered = world
+				? coreGameControl.cursor(mouseDown)
+				: surface === "portrait"
+					? coreGameControl.getTargetActionCursor(coreGameControl.getTargetMode())
+					: null;
+			const sprite = override ?? hovered ?? getCursorSprite(Number(mouseDown));
+			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
+		},
 		getQuickWeapon,
 		/** ActionsWindow.py:549–567 selects a quick weapon or arms an attack. */
 		pressQuickWeapon: (actor, slot) =>
@@ -3667,16 +5122,34 @@ export async function bootEngine({
 		guiScript,
 		/** GameCheck.IsAnyEE (GameCheck.py) for the GUIScripts' EE branches. */
 		isEE: gameType === "bg2ee",
+		/** GemRB.GameType (GameCheck.IsGemRBDemo etc.); "bg2"/"bg2ee" here — the
+		 * GUIScripts/demo pack's "demo" type is GemRB's own demo game, not BG2-demo data. */
+		gameType,
 		/** GemRB.EvaluateString (GUIScript.cpp): GameScript::EvaluateString on the current area. */
 		evaluateString: (text) => {
 			const area = gameRef.game?.getCurrentArea?.();
 			return Boolean(area && script?.runtime.evaluateString(area, text));
 		},
 		dictionary,
+		getTokenDictionary: () => tokenDictionary,
 		registry,
 		projectileServer,
 		scriptRuntime: script?.runtime ?? null,
 		textCompiler: script?.textCompiler ?? null,
+		// ExportParty (Actions.cpp:6182–6192) → Interface::WriteCharacter
+		writeCharacter: (name, actor) =>
+			writeCharacter(
+				{
+					config,
+					hasFeature: hf,
+					putActor: (a) => putActor(a, { hasFeature: hf }),
+					getString,
+					userProfilePath,
+					writeFile: writeCharacterFile,
+				},
+				name,
+				actor,
+			),
 		timer,
 		gameControl,
 		dialogHandler,

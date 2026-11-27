@@ -190,7 +190,9 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 
 	let sawProjectile = false;
 	let sawDamage = false;
-	for (let t = 0; t < 900 && foe.getStat(IE.IE_HITPOINTS) >= hp0; t++) {
+	// Boot and animation setup also consume the seeded RNG. Allow enough
+	// rounds for a hit even when setup leaves a run of misses (Actor.cpp:7635–7643).
+	for (let t = 0; t < 2400 && foe.getStat(IE.IE_HITPOINTS) >= hp0; t++) {
 		tick();
 		eng.game.updateScripts(); // action queue → AttackCore → PerformAttack + movement
 		eng.timer.update(); // fog → effects → projectiles → advanceTime (GlobalTimer)

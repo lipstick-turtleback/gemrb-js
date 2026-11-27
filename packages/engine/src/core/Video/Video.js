@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 92% (partial) / 85% (partial)
+// Readiness: 96% (partial) / 85% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -14,7 +14,7 @@
 //
 // Stage: the buffer management + clipping are ported. The drawing primitives
 // (DrawRectImp/DrawLineImp/...), SwapBuffers and display creation are abstract
-// — the host video plugin (platform-web canvas) implements them.
+// — the host video plugin implements them.
 //
 // Sprite blits (milestone 1 of moving world drawing into the engine, 2026-11-19):
 // BlitGameSprite / BlitSprite(src, dst) / BlitSpriteClipped are pure virtuals in
@@ -29,16 +29,24 @@
 // branch and the colour-key palette hack (SDLVideo.cpp:456–476) are skipped: engine
 // sprites are decoded RGBA, never RLE or paletted.
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { Plugin } from "../Plugin.js";
 import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { TypeID } from "../TypeID.js";
 import { PixelFormat } from "./Pixels.js";
 
-// Identity gamma tables (the driver builds the real 2.2↔1.0 curves).
-const IDENTITY_GAMMA = Array.from({ length: 256 }, (_, i) => i);
+const missingHostMethods = new Set();
+const gammaCurves = () => ({
+	gamma10toGamma22: Array.from({ length: 256 }, (_, i) =>
+		Math.floor(0.5 + (i / 255) ** (1 / 2.2) * 255),
+	),
+	gamma22toGamma10: Array.from({ length: 256 }, (_, i) => Math.floor(0.5 + (i / 255) ** 2.2 * 255)),
+});
 
-/** ApplyFlagsForColor (Video.cpp:267–291) — handle the color blit flags.
- * Returns { color, flags } with the handled flags cleared. */
+/** ApplyFlagsForColor (Video.cpp:270–296) — unverified, mechanically translated. */
 export function applyFlagsForColor(inCol, flags) {
 	const outC = new Color(inCol.r, inCol.g, inCol.b, inCol.a);
 	let f = flags;
@@ -124,20 +132,55 @@ export const BufferFormat = Object.freeze({
 });
 
 /** Video (Video.h:57–125) — the buffer-management slice. */
-export class Video {
+export class Video extends Plugin {
+	static ID = new TypeID("Video");
+
+	/** Video (Video.cpp:17–24) — unverified, mechanically translated. */
 	constructor(services = {}) {
+		super();
 		this.services = services;
+		this.lastTime = 0; // Video.h:71
 		this.screenClip = new Region(); // Video.h:74
 		this.screenSize = { w: 0, h: 0 }; // Video.h:75
 		this.bpp = 0; // Video.h:76
 		this.fullscreen = false; // Video.h:77
 		this.EvntManager = null; // Video.h:73
-		this.Gamma10toGamma22 = IDENTITY_GAMMA; // Video.h:79
-		this.Gamma22toGamma10 = IDENTITY_GAMMA; // Video.h:80
+		const curves = gammaCurves();
+		this.Gamma10toGamma22 = curves.gamma10toGamma22; // Video.h:79
+		this.Gamma22toGamma10 = curves.gamma22toGamma10; // Video.h:80
 		this.buffers = []; // Video.h:82
 		this.drawingBuffers = []; // Video.h:86
 		this.drawingBuffer = null; // Video.h:88
 		this.stencilBuffer = null; // Video.h:89
+	}
+
+	// TODO(unverified): Video.h:94–165,198 — pure virtual driver methods stay behind
+	// the existing service bag. Report a missing implementation once instead of silently
+	// dropping output; VideoBuffer disposal likewise needs an explicit host lifetime seam.
+	#host(name, ...args) {
+		const implementation = this.services[name];
+		if (typeof implementation === "function") return implementation(...args);
+		if (!missingHostMethods.has(name)) {
+			missingHostMethods.add(name);
+			Log(LogLevel.WARNING, "Video", `Missing video driver seam: ${name}`);
+		}
+		return undefined;
+	}
+
+	#destroyVideoBuffer(buffer) {
+		if (typeof this.services.destroyVideoBuffer === "function") {
+			this.services.destroyVideoBuffer(buffer);
+		} else if (typeof buffer?.dispose === "function") {
+			buffer.dispose();
+		} else if (!missingHostMethods.has("destroyVideoBuffer")) {
+			missingHostMethods.add("destroyVideoBuffer");
+			Log(LogLevel.WARNING, "Video", "DestroyBuffer: missing destroyVideoBuffer/dispose seam");
+		}
+	}
+
+	/** Video::~Video (Video.cpp:26–29) — unverified, mechanically translated. */
+	dispose() {
+		this.destroyBuffers();
 	}
 
 	/** ClippedDrawingRect (Video.cpp:54–69). */
@@ -155,9 +198,9 @@ export class Video {
 		return r;
 	}
 
-	/** CreateBuffer (Video.cpp:71–82). */
-	createBuffer(r, fmt) {
-		const buf = this.services.newVideoBuffer?.(r, fmt);
+	/** CreateBuffer (Video.cpp:71–82) — unverified, mechanically translated. */
+	createBuffer(r, fmt = BufferFormat.DISPLAY) {
+		const buf = this.#host("newVideoBuffer", r, fmt);
 		if (buf) {
 			this.buffers.push(buf);
 			return buf;
@@ -165,12 +208,13 @@ export class Video {
 		return null;
 	}
 
-	/** DestroyBuffer (Video.cpp:84–97). */
+	/** DestroyBuffer (Video.cpp:84–97) — unverified, mechanically translated. */
 	destroyBuffer(buffer) {
 		let i = this.drawingBuffers.indexOf(buffer);
 		if (i !== -1) this.drawingBuffers.splice(i, 1);
 		i = this.buffers.indexOf(buffer);
 		if (i !== -1) this.buffers.splice(i, 1);
+		this.#destroyVideoBuffer(buffer);
 	}
 
 	/** PushDrawingBuffer (Video.cpp:99–104). */
@@ -191,8 +235,9 @@ export class Video {
 		this.stencilBuffer = stencil;
 	}
 
-	/** DestroyBuffers (Video.cpp:31–37). */
+	/** DestroyBuffers (Video.cpp:31–37) — unverified, mechanically translated. */
 	destroyBuffers() {
+		for (const buffer of this.buffers) this.#destroyVideoBuffer(buffer);
 		this.buffers.length = 0;
 	}
 
@@ -208,12 +253,17 @@ export class Video {
 		return ret;
 	}
 
-	/** SetScreenClip (Video.cpp:148–158). */
-	setScreenClip(clip, toScreen = false) {
+	/** SetScreenClip (Video.cpp:148–158, Video.h:193–196) — unverified, mechanically translated. */
+	setScreenClip(clip, toScreen = true) {
 		this.screenClip = new Region(0, 0, this.screenSize.w, this.screenSize.h);
 		if (clip) {
 			this.screenClip = toScreen ? this.screenClip.intersect(clip) : clip;
 		}
+	}
+
+	/** GetScreenClip (Video.h:196) — unverified, mechanically translated. */
+	getScreenClip() {
+		return this.screenClip;
 	}
 
 	/** ToggleFullscreenMode (Video.cpp:160–163). */
@@ -221,10 +271,17 @@ export class Video {
 		return this.setFullscreenMode(!this.fullscreen);
 	}
 
-	/** SetFullscreenMode (Video.h:125) — host seam, tracks the flag. */
+	/** SetFullscreenMode (Video.h:123–125) — unverified, mechanically translated. */
 	setFullscreenMode(set) {
 		this.fullscreen = set;
-		return this.services.setFullscreenMode?.(set) ?? true;
+		if (typeof this.services.setFullscreenMode !== "function") {
+			if (!missingHostMethods.has("setFullscreenMode")) {
+				missingHostMethods.add("setFullscreenMode");
+				Log(LogLevel.WARNING, "Video", "SetFullscreenMode: missing video driver seam");
+			}
+			return true; // retained compatibility with hosts that only track this flag
+		}
+		return this.services.setFullscreenMode(set);
 	}
 
 	/** GetFullscreenMode (Video.cpp:173–176). */
@@ -232,12 +289,62 @@ export class Video {
 		return this.fullscreen;
 	}
 
-	/** SetEventMgr (Video.cpp:166–170). */
+	/** SetEventMgr (Video.cpp:165–170) — unverified, mechanically translated. */
 	setEventMgr(evnt) {
 		this.EvntManager = evnt;
 	}
 
-	/** SpriteGetPixelSum (Video.cpp:243–265) — gamma-correct averaged downscale. */
+	/** Init (Video.h:118) — unverified, mechanically translated. */
+	init() {
+		return this.#host("init") ?? 0;
+	}
+
+	/** SetWindowTitle (Video.h:121) — unverified, mechanically translated. */
+	setWindowTitle(title) {
+		this.#host("setWindowTitle", title);
+	}
+
+	/** ToggleGrabInput (Video.h:133–134) — unverified, mechanically translated. */
+	toggleGrabInput() {
+		return this.#host("toggleGrabInput") ?? false;
+	}
+
+	/** CaptureMouse (Video.h:135) — unverified, mechanically translated. */
+	captureMouse(enabled) {
+		this.#host("captureMouse", enabled);
+	}
+
+	/** StartTextInput (Video.h:140) — unverified, mechanically translated. */
+	startTextInput() {
+		this.#host("startTextInput");
+	}
+
+	/** StopTextInput (Video.h:141) — unverified, mechanically translated. */
+	stopTextInput() {
+		this.#host("stopTextInput");
+	}
+
+	/** InTextInput (Video.h:142) — unverified, mechanically translated. */
+	inTextInput() {
+		return this.#host("inTextInput") ?? false;
+	}
+
+	/** TouchInputEnabled (Video.h:144) — unverified, mechanically translated. */
+	touchInputEnabled() {
+		return this.#host("touchInputEnabled") ?? false;
+	}
+
+	/** ConfigurePointer (Video.h:146) — unverified, mechanically translated. */
+	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
+		this.#host("configurePointer", pointerSpeed, pointerAccel, deadZoneL, deadZoneR);
+	}
+
+	/** SetGamma (Video.h:198) — unverified, mechanically translated. */
+	setGamma(brightness, contrast) {
+		this.#host("setGamma", brightness, contrast);
+	}
+
+	/** SpriteGetPixelSum (Video.cpp:243–265) — unverified, mechanically translated. */
 	spriteGetPixelSum(sprite, xbase, ybase, ratio) {
 		const count = ratio * ratio;
 		let r = 0;
@@ -261,9 +368,9 @@ export class Video {
 		);
 	}
 
-	/** CreateSprite (Video.h:150) — driver-implemented (SDLVideo.cpp:340–366). */
+	/** CreateSprite (Video.h:148) — unverified, mechanically translated. */
 	createSprite(rgn, pixels, fmt) {
-		return this.services.createSprite?.(rgn, pixels, fmt) ?? null;
+		return this.#host("createSprite", rgn, pixels, fmt) ?? null;
 	}
 
 	/** CanDrawRawGeometry (Video.h:146) — false unless the driver says otherwise. */
@@ -319,28 +426,39 @@ export class Video {
 		f |= spr.renderFlags & BlitFlags.BLEND_MASK;
 		if (!spr.hasTransparency()) f &= ~BlitFlags.BLENDED;
 		// SDL2: "lets just not worry about clipping" — the original rects go through.
-		this.services.blitSpriteNativeClipped?.(spr, src, dst, f, tint);
+		this.#host("blitSpriteNativeClipped", spr, src, dst, f, tint);
 	}
 
-	/** BlitVideoBuffer (Video.h:162) — driver-implemented. */
+	/** BlitVideoBuffer (Video.h:162–163) — unverified, mechanically translated. */
 	blitVideoBuffer(buf, p, flags, tint = new Color()) {
-		this.services.blitVideoBuffer?.(buf, p, flags, tint);
+		this.#host("blitVideoBuffer", buf, p, flags, tint);
 	}
 
-	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — mechanical port, unverified. */
-	blitGameSpriteWithPalette(spr, pal, p, flags, tint) {
+	/** BlitVideoBufferFully (Video.h:164–165) — unverified, mechanically translated. */
+	blitVideoBufferFully(buf, flags, tint = new Color()) {
+		this.#host("blitVideoBufferFully", buf, flags, tint);
+	}
+
+	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — unverified, mechanically translated. */
+	blitGameSpriteWithPalette(spr, pal, p, flags, tint = new Color()) {
 		if (pal) {
 			const oldpal = spr.getPalette?.();
-			spr.setPalette?.(pal);
-			this.blitGameSprite?.(spr, p, flags, tint);
-			spr.setPalette?.(oldpal);
+			try {
+				spr.setPalette?.(pal);
+				this.blitGameSprite(spr, p, flags, tint);
+			} catch (error) {
+				Log(LogLevel.ERROR, "Video", `BlitGameSpriteWithPalette failed: ${error.message}`);
+				throw error;
+			} finally {
+				spr.setPalette?.(oldpal);
+			}
 		} else {
-			this.blitGameSprite?.(spr, p, flags, tint);
+			this.blitGameSprite(spr, p, flags, tint);
 		}
 	}
 
 	/** BlitSprite (Video.cpp:178–202) — clip, then the virtual BlitSprite(src, dst). */
-	blitSprite(spr, p, clip, flags) {
+	blitSprite(spr, p, clip = null, flags = BlitFlags.NONE) {
 		const dst = new Region(
 			p.x - spr.Frame.origin.x,
 			p.y - spr.Frame.origin.y,
@@ -361,56 +479,68 @@ export class Video {
 		this.blitSpriteRegion(spr, src, fClip, flags | BlitFlags.BLENDED);
 	}
 
-	/** DrawCircle (Video.cpp:316–320) — mechanical port, unverified (host DrawCircleImp). */
-	drawCircle(origin, r, color, flags) {
+	/** DrawCircle (Video.cpp:316–320, Video.h:177) — unverified, mechanically translated. */
+	drawCircle(origin, r, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawCircleImp?.(origin, r, c.color, c.flags);
+		this.#host("drawCircleImp", origin, r, c.color, c.flags);
 	}
 
-	/** DrawEllipse (Video.cpp:322–326) — mechanical port, unverified (host DrawEllipseImp). */
-	drawEllipse(rect, color, flags) {
+	/** DrawEllipse (Video.cpp:322–326, Video.h:179) — unverified, mechanically translated. */
+	drawEllipse(rect, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawEllipseImp?.(rect, c.color, c.flags);
+		this.#host("drawEllipseImp", rect, c.color, c.flags);
 	}
 
-	/** DrawLine (Video.cpp:334–338) — mechanical port, unverified (host DrawLineImp). */
-	drawLine(p1, p2, color, flags) {
+	/** DrawLine (Video.cpp:334–338, Video.h:183) — unverified, mechanically translated. */
+	drawLine(p1, p2, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawLineImp?.(p1, p2, c.color, c.flags);
+		this.#host("drawLineImp", p1, p2, c.color, c.flags);
 	}
 
-	/** DrawLines (Video.cpp:340–344) — mechanical port, unverified (host DrawLinesImp). */
-	drawLines(points, color, flags) {
+	/** DrawLines (Video.cpp:340–344, Video.h:184) — unverified, mechanically translated. */
+	drawLines(points, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawLinesImp?.(points, c.color, c.flags);
+		this.#host("drawLinesImp", points, c.color, c.flags);
 	}
 
-	/** DrawPoint (Video.cpp:304–308) — mechanical port, unverified (host DrawPointImp). */
-	drawPoint(p, color, flags) {
+	/** DrawPoint (Video.cpp:304–308, Video.h:173) — unverified, mechanically translated. */
+	drawPoint(p, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawPointImp?.(p, c.color, c.flags);
+		this.#host("drawPointImp", p, c.color, c.flags);
 	}
 
-	/** DrawPoints (Video.cpp:310–314) — mechanical port, unverified (host DrawPointsImp). */
-	drawPoints(points, color, flags) {
+	/** DrawPoints (Video.cpp:310–314, Video.h:174) — unverified, mechanically translated. */
+	drawPoints(points, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawPointsImp?.(points, c.color, c.flags);
+		this.#host("drawPointsImp", points, c.color, c.flags);
 	}
 
-	/** DrawPolygon (Video.cpp:328–332) — mechanical port, unverified (host DrawPolygonImp). */
-	drawPolygon(poly, origin, color, fill, flags) {
+	/** DrawPolygon (Video.cpp:328–332, Video.h:181) — unverified, mechanically translated. */
+	drawPolygon(poly, origin, color, fill = false, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawPolygonImp?.(poly, origin, c.color, fill, c.flags);
+		this.#host("drawPolygonImp", poly, origin, c.color, fill, c.flags);
 	}
 
-	/** DrawRect (Video.cpp:298–302) — mechanical port, unverified (host DrawRectImp). */
-	drawRect(rgn, color, fill, flags) {
+	/** DrawRect (Video.cpp:298–302, Video.h:171) — unverified, mechanically translated. */
+	drawRect(rgn, color, fill = true, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
-		this.services.drawRectImp?.(rgn, c.color, fill, c.flags);
+		this.#host("drawRectImp", rgn, c.color, fill, c.flags);
 	}
 
-	/** SpriteScaleDown (Video.cpp:217–240) — mechanical port, unverified (host CreateSprite). */
+	/** DrawRawGeometry (Video.h:185–189) — unverified, mechanically translated. */
+	drawRawGeometry(vertices, colors, blitFlags) {
+		if (typeof this.services.drawRawGeometry === "function") {
+			this.services.drawRawGeometry(vertices, colors, blitFlags);
+		}
+	}
+
+	/** SpriteScaleDown (Video.cpp:217–240) — pinned (video-sprite-scale-down.test.js).
+	 * Upstream asserts a positive ratio (:246); JS logs the refusal instead. */
 	spriteScaleDown(sprite, ratio) {
+		if (!Number.isInteger(ratio) || ratio <= 0) {
+			Log(LogLevel.ERROR, "Video", `SpriteScaleDown: invalid ratio ${ratio}`);
+			return null;
+		}
 		const scaledFrame = new Region(sprite.Frame);
 		scaledFrame.w = Math.floor(scaledFrame.w / ratio);
 		scaledFrame.h = Math.floor(scaledFrame.h / ratio);
@@ -424,8 +554,7 @@ export class Video {
 		}
 		// fmt(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000) — R in the low byte
 		const fmt = PixelFormat.rgba32Bit();
-		const small =
-			this.services.createSprite?.(scaledFrame, new Uint8Array(pixels.buffer), fmt) ?? null;
+		const small = this.createSprite(scaledFrame, new Uint8Array(pixels.buffer), fmt);
 		if (small) {
 			small.Frame.x = Math.trunc(sprite.Frame.x / ratio);
 			small.Frame.y = Math.trunc(sprite.Frame.y / ratio);
@@ -433,31 +562,47 @@ export class Video {
 		return small;
 	}
 
-	/** GetDisplayRefreshRate (Video.h:137), 0 when the host cannot tell. */
-	getDisplayRefreshRate() {
-		return this.services.getDisplayRefreshRate?.() ?? 0;
+	/** GetScreenshot (Video.h:169) — driver-implemented upstream (SDL20Video.cpp:732–754);
+	 * this port injects it as `services.getScreenshot(region, buffer)`. */
+	getScreenshot(rgn, buffer = null) {
+		const shot = this.services.getScreenshot?.(rgn, buffer) ?? null;
+		if (!shot) {
+			// Upstream reads the renderer framebuffer; rule 12 names the missing seam.
+			Log(LogLevel.ERROR, "Video", "GetScreenshot: the video driver seam is unavailable");
+		}
+		return shot;
 	}
 
-	/** SwapBuffers (Video.cpp:121–146) — mechanical port, unverified (host SwapBuffersImp). */
-	swapBuffers(fpscap) {
-		this.services.swapBuffersImp?.(this.drawingBuffers);
+	/** GetDisplayRefreshRate (Video.h:137) — unverified, mechanically translated. */
+	getDisplayRefreshRate() {
+		return this.#host("getDisplayRefreshRate") ?? 0;
+	}
+
+	/** GetVirtualRefreshCap (Video.h:138) — unverified, mechanically translated. */
+	getVirtualRefreshCap() {
+		return this.#host("getVirtualRefreshCap") ?? 0;
+	}
+
+	/** SwapBuffers (Video.cpp:121–146, Video.h:128) — unverified, mechanically translated. */
+	swapBuffers(fpscap = 30) {
+		this.#host("swapBuffersImp", this.drawingBuffers);
 		this.drawingBuffers.length = 0;
 		this.drawingBuffer = null;
 		this.setScreenClip(null);
 		let cap = fpscap;
-		const deviceCap = this.services.getVirtualRefreshCap?.() ?? 0;
+		const deviceCap = this.getVirtualRefreshCap();
 		if (deviceCap > 0) cap = cap > 0 ? Math.min(deviceCap, cap) : deviceCap;
 		if (cap > 0) {
 			const lim = Math.floor(1000 / cap);
-			let time = this.services.getMilliseconds?.() ?? 0;
-			if (time - (this._lastTime ?? 0) < lim) {
-				this.services.wait?.(lim - (time - (this._lastTime ?? 0)));
-				time = this.services.getMilliseconds?.() ?? 0;
+			let time = this.#host("getMilliseconds") ?? 0;
+			if (time - this.lastTime < lim) {
+				this.#host("wait", lim - (time - this.lastTime));
+				time = this.#host("getMilliseconds") ?? 0;
 			}
-			this._lastTime = time;
+			this.lastTime = time;
 		} else {
-			this._lastTime = this.services.getMilliseconds?.() ?? 0;
+			this.lastTime = this.#host("getMilliseconds") ?? 0;
 		}
-		return this.services.pollEvents?.() ?? 0;
+		return this.#host("pollEvents") ?? 0;
 	}
 }

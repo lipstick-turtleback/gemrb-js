@@ -9,6 +9,26 @@ learn-chance roll is skipped at Normal difficulty (the sim's operating point; in
 on the demo); the full book-type/level/slot `Spellbook` model + GetBookMask remain
 unported (see Deviations).
 
+## Character creation spell slots
+
+`SetupSpellLevels` reads the character level and spell level as named
+2DA row and column keys, preserving the table default for absent rows.
+Missing `MXSPLDRU` falls back to `MXSPLPRS` outside IWD2. Specialist wizard
+books and EE sorcerer kits add one slot to each positive entry. IWD2
+specialist wizard books use the kit mask and domain books reduce each
+positive entry to one slot. The helper writes base counts and returns
+their sum (`GUIScripts/Spellbook.py:624–662,923–930`).
+
+## SPL description strings
+
+SPL V1 stores `SpellDesc` at byte offset 80 and `SpellDescIdentified` at 84;
+both are TLK strrefs, not inline text (`plugins/SPLImporter/SPLImporter.cpp:119–120`,
+cross-checked by NearInfinity `src/org/infinity/resource/spl/SplResource.java:379–380`).
+The importer maps both onto the engine `Spell`. The authored mage and priest
+information windows display `SpellDesc` (`GUIScripts/GUIMG.py:308`,
+`GUIScripts/GUIPR.py:217`), so dropping either decode leaves a valid but blank
+modal even when the spell name and icon load correctly.
+
 ## Opcode
 
 **Spell:Learn = 0x93 = 147** (`fx_learn_spell`, FXOpcodes.cpp:4787):
@@ -87,6 +107,82 @@ changing `IE_CLASS`. The final level write grants the new abilities once
 through the same callback. The port uses this grant in place of the separate
 GUI grant in `DualClass.py:174–177`. Thief-to-fighter and Cavalier tests exercise
 the real demo tables. The IWD2-specific level branches use synthetic tests.
+
+Dual Class confirmation clears the former priest book across levels 1–7
+before granting any new priest spells. Back from a pending mage choice clears
+the level-one wizard page. The shared removal helper works backward through
+each selected page, removing known entries by identity and resetting each
+page's slot count when requested. The optional priest mask protects spells
+outside the former caster's list or excluded by the supplied mask
+(`DualClass.py:168–185,274–287`, `Spellbook.py:778–856`,
+`Spellbook.cpp:374–387`).
+
+The BG2/EE Dual Class mage path opens `GUIREC:8` before assigning wizard
+slots. The memorization table gates availability, while the corresponding
+learning table gives the pick budget from the old and new character levels.
+The picker lists unlearned arcane spells, including locked opposition
+spells. Alignment and kit usability govern exclusion, specialist spell
+marks and the last required specialist pick. The scrollbar advances in
+five-spell rows. Done learns the selected spells in resource order,
+advances to the next budgeted page, and closes after the final page
+(`DualClass.py:511–519`, `LUSpellSelection.py:47–305,421–565,637–689`,
+`Spellbook.py:515–552,906–922`).
+
+Level Up presents its main modal first, then opens that picker for a
+class with the spontaneous-book bit when total wizard slots increase.
+`SPLSRCKN` determines the actual known-spell gain across the old and new
+character levels, so a slots-only increase can leave the main window in
+front. Prepared specialist mages gain one slot at each castable level
+without opening the picker. Opening Level Up prepares HP, saves, THAC0,
+and lore. Done saves the picks, writes the class levels and their CLAB
+callbacks, then saves spell slots. After the modal closes, the portraits
+refresh before the Record description in `WIN_TOP`
+(`LevelUp.py:269–277,458–498,603–645`, `Spellbook.py:691–704,906–922`).
+
+The Level Up news uses base stats, with the reactivation heading when
+the active level crosses the former class. It reports the actual
+proficiency and skill budgets from their pickers. Spell-slot gains
+precede backstab and Lay on Hands, then HP, lore and skill points.
+Backstab reads the thief table and requires a base multiplier greater
+than one. Lay on Hands reads the old and new table entries only when
+the actor knows `SPCL211` (`LevelUp.py:86–91,244–264,319–454`).
+
+The former dual class reactivates when the new level moves from at or below
+the former level to above it. The authored Level Up pass runs after saving spell
+slots. It forces the class callback, compares the original and current
+proficiencies, THAC0 and saves, and restores the former class's casting
+slots. A former priest class also relearns eligible spells for the levels
+its spell table grants (`LevelUp.py:488–493,515–601`).
+BG2 and BG2:EE restore the higher proficiency through the permanent
+after-bonuses Proficiency effect. THAC0 changes go through the actor's
+ToHit object (`GUIScript.cpp:223–232,11790–11825`, `FXOpcodes.cpp:6707–6717`).
+
+## High-level ability picks
+
+With Throne of Bhaal data present, Level Up counts new levels starting at
+each class's `lunumab` threshold. Every component of a multiclass must meet
+its threshold. The sum is divided by the class rate. Done is gated by
+the pending high-level ability picks as well as skills and proficiencies.
+The picker uses the authored `GUIREC:8` grid
+(`LevelUp.py:201–241,294–317,501–513`, `LUHLASelection.py:29–88`).
+
+`luabbr` resolves the class or kit's ability table. Level ranges, alignment,
+prior HLA effects, prerequisites and exclusions control eligibility.
+Within the picker, choices immediately affect prerequisites and
+exclusions, and a selected prerequisite cannot be refunded while another
+pick uses it. Done applies `AP_` spells or learns and memorizes `GA_`
+spells, then records each pick with a permanent HLA effect
+(`LUHLASelection.py:92–130,190–239,278–425`,
+`Spellbook.py:858–878`, `GUIScript.cpp:11790–11825`).
+
+The cleric table controls divine slot growth when both cleric and druid
+casting are present. The learning pass still visits every divine class
+for each castable spell level. This preserves both lists for a
+cleric/ranger even when the ranger table grants no new slots. Both divine
+and arcane learning use the alignment exclusion bits read from the
+`aligns` table. Numeric table search accepts the authored hexadecimal
+alignment codes (`LevelUp.py:646–701`, `Spellbook.py:515–518,590–621`,
+`2DAImporter.cpp:158–168`).
 
 The kit lookup first tests any overlapping `UNUSABLE` bits in the class
 passed by the level callback (`Actor.cpp:625–649,972–988,2119–2129`). On the

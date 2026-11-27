@@ -18,6 +18,13 @@ import {
 	ScriptRuntime,
 } from "../src/index.js";
 
+// A stub area must point to itself like GemRB's real Map (Map.cpp:197);
+// SetMap guards on GetCurrentArea (Scriptable.cpp:110).
+const stubMap = (o = {}) => {
+	o.getCurrentArea = () => o;
+	return o;
+};
+
 const { ST_AREA, ST_PROXIMITY, ST_DOOR } = ScriptableType;
 const area = (services) => new Scriptable(ST_AREA, services);
 const flags =
@@ -69,7 +76,9 @@ test("SetScript selects the resource type and caches the case-folded resref acro
 	const runtime = new ScriptRuntime({
 		readScriptStream: (name, type) => {
 			reads.push([name, type]);
-			return compiled();
+			// A missing script stream fails upstream (GetScript aborts); the engine
+			// logs through Logging.error, which throws (Rule 12 / GemRB assert-abort).
+			return name.toLowerCase() === "bad" ? null : compiled();
 		},
 	});
 	const owner = area({ scriptRuntime: runtime });
@@ -87,11 +96,51 @@ test("SetScript selects the resource type and caches the case-folded resref acro
 	assert.equal(runtime.bcsCache.refCount("shared"), -1);
 	owner.setScript("Shared", 2, true);
 	assert.deepEqual(reads[1], ["Shared", SClassID.IE_BCS_CLASS_ID]);
-	assert.throws(() => owner.setScript("bad", 8), RangeError);
+	// idx >= MAX_SCRIPTS aborts upstream (Scriptable.cpp:122–124 error()).
+	assert.throws(() => owner.setScript("bad", 8), /Invalid script index/);
 
 	const library = area({ scriptRuntime: runtime, useAsLibrary: true });
 	library.setScript("NONE", 0);
 	assert.equal(library.Scripts[0].name, "NONE");
+});
+
+test("createScript shares case-folded cache entries and releases each slot exactly once", () => {
+	const reads = [];
+	const runtime = new ScriptRuntime({
+		readScriptStream: (name, type) => {
+			reads.push([name, type]);
+			return name === "missing" ? null : compiled();
+		},
+	});
+	const owner = area({ scriptRuntime: runtime });
+	const first = runtime.createScript("MiXeD", owner);
+	assert.equal(first.name, "MiXeD");
+	assert.equal(first.owner, owner);
+	assert.equal(first.scriptlevel, 0);
+	assert.equal(first.lastResponseBlock, -1);
+	assert.equal(first.running, false);
+	assert.equal(first.dead, false);
+	assert.equal(runtime.bcsCache.refCount("mixed"), 1);
+
+	const second = runtime.createScript("mixed", owner, 3, true);
+	assert.equal(second.script, first.script, "cache keys exclude the BCS/BS resource type");
+	assert.equal(second.scriptlevel, 3);
+	assert.equal(runtime.bcsCache.refCount("mixed"), 2);
+	assert.deepEqual(reads, [["MiXeD", SClassID.IE_BCS_CLASS_ID]]);
+
+	first.dispose();
+	assert.equal(first.script, null);
+	assert.equal(runtime.bcsCache.refCount("mixed"), 1);
+	first.dispose();
+	assert.equal(runtime.bcsCache.refCount("mixed"), 1, "disposal is idempotent");
+	second.dispose();
+	assert.equal(runtime.bcsCache.refCount("mixed"), -1);
+
+	const missing = runtime.createScript("missing", owner);
+	assert.equal(missing.script, null);
+	assert.equal(missing.releaseCachedScript, null);
+	missing.dispose();
+	assert.equal(runtime.bcsCache.refCount("missing"), -1);
 });
 
 test("missing and invalid scripts are retried without poisoning the cache", () => {
@@ -222,14 +271,18 @@ test("neutral actors use four fog corners and offscreen-inhibition stat override
 	let viewport = new Region(0, 0, 20, 20);
 	const actor = makeActor({ gameControl: { viewport: () => viewport } });
 	actor.setBase(IE.IE_EA, 100);
-	actor.BBox = new Region(4, 5, 6, 7);
+	// Actor::DrawingRegion returns the box UpdateDrawingRegion last computed
+	// (Actor.cpp:8662–8667), not the raw BBox.
+	actor._drawingRegion = new Region(4, 5, 6, 7);
 	actor.setPos(new Point(6, 7));
-	actor.setMap({
-		isExplored: (point) => {
-			points.push([point.x, point.y]);
-			return explored && point.x === 4 && point.y === 12;
-		},
-	});
+	actor.setMap(
+		stubMap({
+			isExplored: (point) => {
+				points.push([point.x, point.y]);
+				return explored && point.x === 4 && point.y === 12;
+			},
+		}),
+	);
 	let runs = 0;
 	actor.Scripts[0] = slot(() => {
 		runs++;
@@ -264,7 +317,7 @@ test("busy actors use explored viewport, trigger countdown, forced updates and i
 		hasFeature: flags(GFFlags.START_ACTIVE),
 		gameControl: { viewport: () => new Region(-1, -1, 10, 10) },
 	});
-	actor.setMap({ isExplored: () => explored });
+	actor.setMap(stubMap({ isExplored: () => explored }));
 	actor.InternalFlags &= ~IF.FORCEUPDATE;
 	actor.clearTriggers();
 	actor.CurrentAction = { flags: 0 };

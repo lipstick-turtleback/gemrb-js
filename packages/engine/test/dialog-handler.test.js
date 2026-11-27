@@ -78,6 +78,9 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		getActorByScriptName: (name) =>
 			actors.find((actor) => actor.getScriptName().toLowerCase() === name.toLowerCase()),
 		getItemByDialog: () => null,
+		// A real Map inherits Scriptable::GetCurrentArea and points to itself
+		// (Map.cpp:197), which SetMap's guard checks (Scriptable.cpp:110).
+		getCurrentArea: () => area,
 	};
 	for (const actor of actors) actor.setMap(area);
 	target.setPos(new Point(10, 20));
@@ -336,7 +339,12 @@ test("registered BreakInstants keeps later dialogue instants queued until proces
 		inDialog: () => true,
 	});
 	const actor = new Actor({ scriptRuntime: runtime });
-	actor.setMap({});
+	// SetMap's guard requires the map to point to itself (Scriptable.cpp:110).
+	actor.setMap({
+		getCurrentArea() {
+			return this;
+		},
+	});
 	actor.addAction(runtime.generateAction("SetInterrupt(FALSE)"));
 	assert.ok(actor.InternalFlags & IF.NOINT);
 	actor.addAction(runtime.generateAction("BreakInstants()"));

@@ -2,13 +2,21 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/Label.cpp core/GUI/Label.h
 // Purpose: Label implementation for game controls and interface behavior.
-// Readiness: seam
+// Readiness: 100% (verified) / seam
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { BitOp, GFFlags } from "../globals.js";
 import { Control, ControlType } from "./Control.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_NO_CALC,
+	IE_FONT_SINGLE_LINE,
+	PrintColors,
+} from "./TextSystem/Font.js";
+import { ViewFlags } from "./View.js";
 
 /** LabelFlags (Label.h). */
 export const LabelFlags = Object.freeze({
@@ -21,26 +29,73 @@ export class Label extends Control {
 		super(frame);
 		this.ControlType = ControlType.LABEL;
 		this.font = font;
-		this.text = text;
-		this.alignment = IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE;
+		this.text = "";
 		this.textColor = null;
 		this.bgColor = null;
+		// Label.cpp:18–23 — center/middle, then the label ignores events entirely,
+		// then the initial string goes through SetText (lowercase pass included).
+		this.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
+		this.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+		this.setText(text);
 	}
 
+	/** Label::SetText (Label.cpp:35–42). SetColors (Label.cpp:44–48) — UseColor is
+	 * an authored (CHU) flag, not set here. */
 	setText(t) {
 		this.text = t;
+		this.#lowerForFeature();
 		this.markDirty();
 	}
 
-	/** SetColors (Label.cpp). */
 	setColors(col, bg) {
 		this.textColor = col;
 		this.bgColor = bg;
+		this.markDirty();
 	}
 
-	/** SetAlignment (Label.cpp). */
+	/**
+	 * SetAlignment (Label.cpp:50–63): a label no taller than one font line is
+	 * auto-flagged single-line; between one and two lines it skips the metric
+	 * calc (its frame is the authored one). Center alignment then applies the
+	 * LOWER_LABEL_TEXT game feature (BG2 sets it to 0, so the pass is inert there).
+	 */
 	setAlignment(a) {
-		this.alignment = a;
+		let alignment = a;
+		if (!this.font || this.frame.h <= this.font.LineHeight) {
+			alignment |= IE_FONT_SINGLE_LINE;
+		} else if (this.frame.h < this.font.LineHeight * 2) {
+			alignment |= IE_FONT_NO_CALC;
+		}
+		this.alignment = alignment;
+		this.#lowerForFeature();
 		this.markDirty();
+	}
+
+	/** SetFont (Label.h) — an inline assignment upstream; no metric recompute. */
+	setFont(newFont) {
+		this.font = newFont;
+	}
+
+	/** QueryText (Label.cpp:65–68). */
+	queryText() {
+		return this.text;
+	}
+
+	#lowerForFeature() {
+		if (this.alignment !== IE_FONT_ALIGN_CENTER) return;
+		if (!this.window?.manager?.services?.hasFeature?.(GFFlags.LOWER_LABEL_TEXT)) return;
+		this.text = this.text.toLowerCase();
+	}
+
+	/** Label::DrawSelf (Label.cpp:25–33) — print through the font's glyph blit. */
+	drawSelf(video, rgn, clip) {
+		if (this.font && this.text.length) {
+			if (this.flags & LabelFlags.UseColor) {
+				const colors = new PrintColors(this.textColor, this.bgColor);
+				this.font.print(rgn, this.text, this.alignment, colors, video);
+			} else {
+				this.font.print(rgn, this.text, this.alignment, null, video);
+			}
+		}
 	}
 }

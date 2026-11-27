@@ -12,8 +12,8 @@
 //
 // Uint8Array-backed DataStream. The engine's concrete transport: hosts fetch
 // bytes through the platform fs adapter and wrap them here (FileStream /
-// MappedFileMemoryStream are the platform seam — no synchronous file I/O in
-// the browser). Read applies the +2 encryption offset and XOR decryption;
+// MappedFileMemoryStream are the platform seam — synchronous file I/O stays
+// outside the engine). Read applies the +2 encryption offset and XOR decryption;
 // no partial reads; Seek END is size − newpos (subtraction, upstream law).
 
 import {

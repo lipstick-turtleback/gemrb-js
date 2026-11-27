@@ -87,10 +87,10 @@ export function dualClass(actor, gameData, tables, newClassName) {
 			comboRow = classes.getRowName(i);
 	const comboId = comboRow && tables.className2ID[comboRow];
 	if (!comboId) return { ok: false, reason: "no-combo" };
-	// remove the old class abilities and casting
+	// remove the old class abilities
 	actor.applyKit(true);
-	if (actor.spellbook)
-		for (let i = 0; i < 9; i++) actor.spellbook.setMemorizableSpellsCount(0, 1 /* wizard */, i);
+	// The old wizard casting is zeroed by the GUI flow (DualClass.py:530–534), which
+	// knows whether the new class brings its own spell slots (NewMageSpells).
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)
 	const was = classes.queryFieldSigned(oldName, "MC_WAS_ID");
 	actor.setBase(IE.IE_MC_FLAGS, actor.getBase(IE.IE_MC_FLAGS) | was);

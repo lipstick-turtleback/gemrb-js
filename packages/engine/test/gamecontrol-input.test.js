@@ -17,6 +17,8 @@ import {
 	TargetMode,
 } from "../src/core/GUI/GameControl.js";
 import { Point, Region } from "../src/core/Region.js";
+import { DOOR_LOCKED, Door } from "../src/core/Scriptable/Door.js";
+import { InfoPoint } from "../src/core/Scriptable/InfoPoint.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 import { IE } from "../src/includes/ie_stats.js";
 
@@ -86,6 +88,7 @@ function setup({ actors = [], door = null } = {}) {
 		getSize: () => ({ w: 1000, h: 1000 }),
 		tileMap: {
 			getDoor: (p) => (door && p.x >= 400 && p.x <= 420 ? door : null),
+			getDoors: () => (door ? [door] : []),
 			getInfoPoint: () => null,
 			getContainer: () => null,
 		},
@@ -152,17 +155,60 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	const door = {
 		Type: 4,
 		Cursor: IE_CURSOR.IE_CURSOR_DOOR,
+		Flags: DOOR_LOCKED,
 		Highlight: false,
 		visible: () => true,
-		getCursor() {
-			return this.Cursor;
-		},
+		visibleTrap: () => false,
+		getCursor: Door.prototype.getCursor,
 	};
 	const { gc } = setup({ door });
 	gc.viewport = new Region(350, 0, 200, 100);
 	move(gc, 60, 40); // game point 410,40
 	assert.equal(gc.overMe, door);
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_DOOR);
+	gc.services.getCursorSprite = (index) => index;
+	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
+	assert.equal(gc.cursor(true), IE_CURSOR.IE_CURSOR_DOOR + 1);
+	gc.setTargetMode(TargetMode.Pick);
+	gc.updateCursor();
+	// Door::GetCursor: Pick + DOOR_LOCKED returns IE_CURSOR_LOCK (the door cursor),
+	// not the container lock cursor LOCK2.
+	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_LOCK);
+	door.visibleTrap = () => true;
+	gc.updateCursor();
+	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_TRAP);
+	gc.outlineDoors();
+	assert.ok(door.Highlight);
+	gc.setPointerOverWorld(false);
+	assert.equal(gc.overMe, null);
+	assert.equal(door.Highlight, false);
+});
+
+test("a clickable trigger highlights on hover and a detected trap takes precedence", () => {
+	const { gc, area } = setup();
+	const point = {
+		Type: 2,
+		Cursor: IE_CURSOR.IE_CURSOR_INFO,
+		getCursor: InfoPoint.prototype.getCursor,
+		visibleTrap: () => false,
+	};
+	area.tileMap.getInfoPoint = () => point;
+	area.tileMap.getInfoPoints = () => [point];
+	move(gc, 55, 40);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_INFO);
+	gc.outlineInfoPoints();
+	assert.ok(point.Highlight);
+	gc.setTargetMode(TargetMode.Pick);
+	gc.updateCursor();
+	assert.ok(gc.isDisabledCursor());
+	point.visibleTrap = () => true;
+	gc.updateCursor();
+	gc.outlineInfoPoints();
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TRAP);
+	assert.ok(point.Highlight);
+	area.getCursor = () => IE_CURSOR.IE_CURSOR_INVALID;
+	gc.updateCursor();
+	assert.equal(gc.overMe, null, "an unexplored tile cannot hold on to a previous target");
 });
 
 test("OnMouseUp on a hostile: the attack cursor enters attack mode and every selected PC attacks (PerformActionOn)", () => {
@@ -274,6 +320,28 @@ test("a middle drag pans the viewport; a middle click without moving resets the 
 	gc.zoomLevel = 20;
 	gc.onMouseUp({ x: 50, y: 50, button: GEM_MB.MIDDLE, repeats: 1 }, 0);
 	assert.equal(gc.getScalePercent(), 100);
+});
+
+test("OnGlobalMouseMove takes the position from the engine Event (pos) or the host MouseEvent (x/y)", () => {
+	const { gc } = setup();
+	gc.services.getMouseScrollSpeed = () => 10;
+	gc.edgeScrollOffset = 10; // core->config.EdgeScrollOffset
+	// EventMgr tap shape (EventMgr.js): the Event's position lives in `pos`.
+	gc.onGlobalMouseMove({ type: 0, pos: { x: 100, y: 50 }, buttonStates: 0 });
+	assert.deepEqual([gc.screenMousePos.x, gc.screenMousePos.y], [100, 50]);
+	assert.deepEqual([gc.gameMousePos().x, gc.gameMousePos().y], [100, 50]);
+	assert.deepEqual([gc.vpVector.x, gc.vpVector.y], [0, 0], "inside the edge band");
+	// Host-direct shape (no HUD): the MouseEvent itself carries x/y.
+	gc.onGlobalMouseMove({ x: 1000, y: 1000, buttonStates: 0 });
+	assert.deepEqual([gc.screenMousePos.x, gc.screenMousePos.y], [1000, 1000]);
+	assert.ok(gc.vpVector.x > 0 && gc.vpVector.y > 0, "outside the frame scrolls toward the cursor");
+	gc.onGlobalMouseMove({ type: 0, pos: { x: 0, y: 0 }, buttonStates: 0 });
+	assert.deepEqual(
+		[gc.screenMousePos.x, gc.screenMousePos.y],
+		[0, 0],
+		"engine events are not pinned to the origin",
+	);
+	assert.ok(gc.vpVector.x < 0 && gc.vpVector.y < 0);
 });
 
 test("MoveViewportTo clamps to the map: 64 px of overscroll sideways, none above (GameControl.cpp:1727–1795)", () => {

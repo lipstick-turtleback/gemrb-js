@@ -7,6 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { Control, ControlType } from "./Control.js";
 import { GEM_KEY } from "./EventMgr.js";
@@ -21,10 +23,12 @@ export const ScrollBarImage = Object.freeze({
 	Thumb: 5,
 });
 
-// ScrollBar.h:23–25.
-const UP_PRESS = 0x0001;
-const DOWN_PRESS = 0x0010;
-const SLIDER_GRAB = 0x0100;
+// ScrollBar.h:22–26 (file-scope #defines upstream, visible to GUIScript/tests).
+export const UP_PRESS = 0x0001;
+export const DOWN_PRESS = 0x0010;
+export const SLIDER_GRAB = 0x0100;
+/** Unused yet — upstream only reads it to log the horizontal FIXME. */
+export const SLIDER_HORIZONTAL = 0x1000;
 
 /** ScrollBar (ScrollBar.cpp) — vertical scroll control with an optional TextArea. */
 export class ScrollBar extends Control {
@@ -119,36 +123,73 @@ export class ScrollBar extends Control {
 		return super.isOpaque() || this.frames[ScrollBarImage.Trough]?.hasTransparency() === false;
 	}
 
-	/** DrawSelf (ScrollBar.cpp:114–157). */
-	drawImage(video, { frame = this.frame } = {}) {
+	/** DrawSelf (ScrollBar.cpp:114–157) — up/down chrome, tiled trough, slider. */
+	drawSelf(video, drawFrame, clip) {
 		const { UpUnpressed, UpPressed, DownUnpressed, DownPressed, Trough, Thumb } = ScrollBarImage;
-		const upHeight = this.getFrameHeight(UpUnpressed);
-		const downHeight = this.getFrameHeight(DownUnpressed);
-		const downY = frame.y + frame.h - downHeight;
-		const up = this.frames[this.state & UP_PRESS ? UpPressed : UpUnpressed];
-		if (up) video.blitSprite(up, frame.origin, frame);
+		const upMy = this.getFrameHeight(UpUnpressed);
+		const doMy = this.getFrameHeight(DownUnpressed);
+		// Upstream stores this in `unsigned int` (ScrollBar.cpp:118); JS keeps the signed
+		// value (it only feeds the trough rect, whose size the host clamps).
+		const domy = this.frame.h - doMy;
 
-		// ScrollBar.cpp:126–130 compares the down arrow's drawing Y with the arrow heights.
-		if (downY > upHeight + downHeight) {
-			const trough = this.frames[Trough];
-			const troughY = frame.y + upHeight;
-			if (trough?.Frame.h > 0 && downY > troughY) {
-				const clip = new Region(frame.x, troughY, frame.w, downY - troughY);
-				const x = frame.x + Math.trunc((frame.w - trough.Frame.w - 1) / 2) + trough.Frame.x;
-				for (let y = troughY; y < downY; y += trough.Frame.h) {
-					video.blitSprite(trough, new Point(x, y + trough.Frame.y), clip);
+		// draw the up button (ScrollBar.cpp:121–125) — BlitSprite's default clip is null.
+		const up = this.frames[this.state & UP_PRESS ? UpPressed : UpUnpressed];
+		if (up) video.blitSprite(up, new Point(drawFrame.x, drawFrame.y), null, undefined);
+
+		const maxy = drawFrame.y + drawFrame.h - this.getFrameHeight(DownUnpressed);
+		const stepy = this.getFrameHeight(Trough);
+		// "some 'scrollbars' are sized to just show the up and down buttons — we must
+		// skip the trough (and slider) in those cases" (ScrollBar.cpp:129–131)
+		if (maxy > upMy + doMy) {
+			// draw the trough (ScrollBar.cpp:133–144)
+			if (stepy) {
+				const trough = this.frames[Trough];
+				const rgn = new Region(drawFrame.x, drawFrame.y + upMy, drawFrame.w, domy - upMy);
+				for (let dy = drawFrame.y + upMy; dy < maxy; dy += stepy) {
+					// "TROUGH surely exists if it has a nonzero height" (ScrollBar.cpp:137):
+					// stepy > 0 implies frames[Trough] is set (getFrameHeight reads its Frame.h).
+					// Upstream dereferences it unconditionally; null would be a crash, so it
+					// is logged instead of guarded (rule 12).
+					if (!trough) {
+						Log(
+							LogLevel.ERROR,
+							"ScrollBar",
+							"trough height {} without a trough sprite (control {})",
+							stepy,
+							this.controlId ?? "",
+						);
+						break;
+					}
+					// Upstream mixes frame.w (the control's own width) with drawFrame.x —
+					// verbatim, do not "unify".
+					const p = new Point(trough.Frame.x, trough.Frame.y);
+					p.x += Math.trunc((this.frame.w - trough.Frame.w - 1) / 2) + drawFrame.x;
+					p.y += dy;
+					video.blitSprite(trough, p, rgn, undefined);
 				}
 			}
-			const thumb = this.frames[Thumb];
-			if (thumb) {
-				const x = frame.x + Math.trunc((frame.w - thumb.Frame.w - 1) / 2) + thumb.Frame.x;
-				const y = troughY + this.axisPosFromValue() + thumb.Frame.y;
-				video.blitSprite(thumb, new Point(x, y), frame);
+			// draw the slider (ScrollBar.cpp:145–151) — also clip-free, like upstream
+			const slider = this.frames[Thumb];
+			if (slider) {
+				const slx = Math.trunc((this.frame.w - slider.Frame.w - 1) / 2);
+				// FIXME (upstream): "doesn't respect SLIDER_HORIZONTAL" — AxisPosFromValue
+				// always returns a y offset.
+				const sly = this.axisPosFromValue();
+				const p = new Point(drawFrame.x + slider.Frame.x, drawFrame.y + slider.Frame.y);
+				p.x += slx;
+				p.y += upMy + sly;
+				video.blitSprite(slider, p, null, undefined);
 			}
 		}
-
+		// draw the down button (ScrollBar.cpp:152–156)
 		const down = this.frames[this.state & DOWN_PRESS ? DownPressed : DownUnpressed];
-		if (down) video.blitSprite(down, new Point(frame.x, downY), frame);
+		if (down) video.blitSprite(down, new Point(drawFrame.x, maxy), null, undefined);
+	}
+
+	/** @deprecated Thin delegate onto the ported drawSelf (View::Draw is the real entry;
+	 * kept while the interim host mirror still paints scrollbars through drawImage). */
+	drawImage(video, { frame = this.frame } = {}) {
+		this.drawSelf(video, frame, null);
 	}
 
 	/** OnMouseDown (ScrollBar.cpp:160–199). Input is in control-local coordinates. */

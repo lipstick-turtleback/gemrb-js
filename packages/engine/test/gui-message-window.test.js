@@ -1,0 +1,99 @@
+// Pins for the bottom HUD window law: GUICommon.GetWindowPack (GUICommon.py:21–71)
+// and TextArea::SetColor (TextArea.cpp:391–397), the two MessageWindow.py OnLoad
+// color calls (MessageWindow.py:34–35, ColorRed/ColorWhite GUIDefines.py:70,72).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { COLOR_TYPE, TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { Region } from "../src/core/Region.js";
+import { Color } from "../src/core/RGBAColor.js";
+import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
+
+const hasChu =
+	(...names) =>
+	(name) =>
+		names.includes(name);
+
+/** EE chain (GUICommon.py:48–71): 20 → 19 → 13 → 10, size-gated; no fallbacks
+ * below GUIW10 because every EE distribution ships it. */
+test("GetWindowPack: EE screen-size ladder", () => {
+	const ee = (width, height, ...packs) =>
+		getWindowPack({ width, height, isAnyEE: true, hasChu: hasChu(...packs) });
+	// h≥1500 + GUIW20 present → GUIW20.
+	assert.equal(ee(3840, 2160, "GUIW19", "GUIW20"), "GUIW20");
+	// h<1500 keeps even a present GUIW20 unused.
+	assert.equal(ee(3840, 1440, "GUIW19", "GUIW20"), "GUIW19");
+	// h≥768 && w≥1920 + GUIW19 → GUIW19.
+	assert.equal(ee(1920, 1080, "GUIW13", "GUIW19"), "GUIW19");
+	// w≥1920 without GUIW19 → the w>1200 gate picks GUIW13.
+	assert.equal(ee(1920, 1080, "GUIW13"), "GUIW13");
+	// h≥768 && w>1200 → GUIW13; at w≤1200 the same GUIW13 is skipped.
+	assert.equal(ee(1366, 768, "GUIW13"), "GUIW13");
+	assert.equal(ee(1024, 768, "GUIW13"), "GUIW10");
+	// Below the 13/19 gates (or without the art) EE always lands on GUIW10.
+	assert.equal(ee(800, 600), "GUIW10");
+	assert.equal(ee(1024, 767, "GUIW13"), "GUIW10");
+});
+
+/** Non-EE chain (GUICommon.py:53–71): GUIW10 @768 → GUIW08 @600 → default. */
+test("GetWindowPack: classic chain + defaults", () => {
+	const classic = (width, height, o = {}) =>
+		getWindowPack({ width, height, hasChu: hasChu(...(o.packs ?? [])), ...o });
+	assert.equal(classic(1024, 768, { packs: ["GUIW10", "GUIW08"] }), "GUIW10");
+	assert.equal(classic(1024, 768, { packs: ["GUIW08"] }), "GUIW08");
+	assert.equal(classic(800, 600, { packs: ["GUIW08"] }), "GUIW08");
+	assert.equal(classic(800, 480), "GUIW"); // fallback to the smallest pack
+	// PST defaults to GUIWORLD (GUICommon.py:25–28).
+	assert.equal(classic(800, 480, { isPST: true }), "GUIWORLD");
+	assert.equal(classic(1024, 768, { isPST: true, packs: ["GUIW10"] }), "GUIW10");
+});
+
+/** WideScreenMod branch (GUICommon.py:42–46): the mod only ever ships BG2
+ * GUIW10 art; BG1/PST keep their default pack. */
+test("GetWindowPack: wide-screen mod", () => {
+	const mod = { hasWideScreenMod: true, hasChu: hasChu() };
+	assert.equal(getWindowPack({ width: 1024, height: 768, ...mod }), "GUIW10");
+	assert.equal(getWindowPack({ width: 1024, height: 768, isBG1: true, ...mod }), "GUIW");
+	assert.equal(getWindowPack({ width: 1024, height: 768, isPST: true, ...mod }), "GUIWORLD");
+});
+
+test("TextArea ctor colors: normal starts white (TextArea.h:197), options/hover/selected from GUIColors", () => {
+	const ta = new TextArea(new Region());
+	assert.deepEqual(ta.colors.normal, new Color(0xffffffff)); // { ColorWhite } first slot
+	assert.deepEqual(ta.colors.options, new Color(0xd7d7d7ff)); // TA_LB_OPTIONS
+	assert.deepEqual(ta.colors.hover, new Color(0xffb400ff)); // TA_LB_HOVER
+	assert.deepEqual(ta.colors.selected, new Color(0x376400ff)); // TA_LB_SELECTED
+	assert.equal(ta.colors.background, null); // no background sentinel
+});
+
+test("TextArea::SetColor recolors the text container and subsequent markup (TextArea.cpp:391–397)", () => {
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	const ta = new TextArea(new Region(0, 0, 60, 60), font);
+	// MessageWindow.py:35 SetColor(ColorRed, TA_COLOR_OPTIONS).
+	ta.setColor(new Color(0xff0000ff), COLOR_TYPE.OPTIONS);
+	assert.deepEqual(ta.colors.options, new Color(0xff0000ff));
+	// SetColor updates the parser attributes (:395) and container palette (:396).
+	const green = new Color(0x00ff00ff);
+	ta.setColor(green, COLOR_TYPE.NORMAL);
+	assert.deepEqual(ta.textContainer.colors.fg, green);
+	const blue = new Color(0x0000ffff);
+	ta.setColor(blue, COLOR_TYPE.INITIALS);
+	ta.appendText("[p]A[cap]A[/cap][/p]");
+	assert.deepEqual(
+		ta.textContainer.contents.map((span) => span.colors.fg),
+		[green, blue],
+	);
+	// Unrelated slots stay untouched.
+	assert.deepEqual(ta.colors.options, new Color(0xff0000ff));
+	assert.deepEqual(ta.colors.hover, new Color(0xffb400ff));
+});
+
+test("TextArea::SetColor refuses an out-of-range COLOR_TYPE without touching colors", () => {
+	const ta = new TextArea(new Region());
+	const before = { ...ta.colors };
+	ta.setColor(new Color(0x01020304), 42); // the C++ asserts here; we log + refuse
+	assert.deepEqual(ta.colors, before);
+});

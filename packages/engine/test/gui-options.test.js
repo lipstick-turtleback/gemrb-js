@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	BitOp,
 	ButtonState,
 	bindOptionsWindow,
 	bootEngine,
@@ -15,17 +16,25 @@ import {
 	gameplayOptionDefaults,
 	HCStrings,
 	IE,
+	openGameplayOptions,
 	Point,
 	parseChu,
 	Region,
 	WindowManager,
 } from "@grb/engine";
+import { Button } from "../src/core/GUI/Button.js";
+import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
+import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
 test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrows", () => {
 	const manager = new WindowManager();
+	// Events flow through the EventMgr exactly like the host loop: it maintains
+	// the MouseDown()/FingerDown() statics the WindowManager gates on
+	// (EventMgr.cpp:279–282, WindowManager.cpp:399–474).
+	const events = new EventMgr({ windowManager: manager });
 	const win = manager.createWindow(0, new Region(20, 10, 150, 70));
 	const slider = new Slider(new Region(10, 10, 60, 20), new Point(3, 3), 10, 5);
 	const knob = new Sprite2D(new Region(1, 1, 5, 5));
@@ -34,18 +43,185 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	win.addSubview(slider);
 	const changes = [];
 	slider.setAction(ControlAction.ValueChange, () => changes.push(slider.getPosition()));
-	manager.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(33, 23), GEM_MB.ACTION, true));
+	events.dispatchEvent({
+		...EventMgr.createMouseBtnEvent(new Point(33, 23), GEM_MB.ACTION, true),
+		buttonStates: GEM_MB.ACTION,
+	});
 	assert.equal(slider.state, SliderImage.GrabbedKnob);
-	manager.dispatchEvent({
+	events.dispatchEvent({
 		type: EventType.MouseMove,
 		pos: new Point(95, 58),
 		buttonStates: GEM_MB.ACTION,
 	});
-	manager.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(95, 58), GEM_MB.ACTION, false));
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(95, 58), GEM_MB.ACTION, false));
 	assert.equal(slider.state, SliderImage.Knob);
 	assert.deepEqual(changes, [4]);
-	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
 	assert.deepEqual(changes, [4, 3]);
+});
+
+test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hotkeys", () => {
+	const manager = new WindowManager();
+	const window = manager.createWindow(8, new Region(0, 0, 640, 480));
+	window.assignScriptingRef(0, "TEST");
+	for (const id of [1, 2, 3, 12, 14, 19, 42, 47, 50]) {
+		const slider = id <= 3 || id === 12;
+		const control = slider
+			? new Slider(new Region(10, id * 25, 60, 20), new Point(3, 3), 10, 10)
+			: new Button(new Region(10, id * 25, 20, 20));
+		control.controlId = id;
+		window.addSubview(control);
+	}
+	for (const id of [21, 22, 23, 24, 25, 27, 44, 46, 48, 40, 5, 6, 7, 20, 51]) {
+		const control =
+			id === 40
+				? new Label(new Region(10, 430, 200, 30))
+				: new Button(new Region(10, id * 25, 80, 20));
+		control.controlId = id;
+		window.addSubview(control);
+	}
+	const options = { ...gameplayOptionDefaults };
+	let saved = 0;
+	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
+	openGameplayOptions({
+		loadWindow: () => window,
+		getString: (ref) => `[${ref}]`,
+		gs: { gameData: { getFactoryResource: () => factory } },
+		getOption: (name) => options[name],
+		setOption: (name, value) => {
+			options[name] = value;
+		},
+		saveConfig: () => saved++,
+	});
+	const tooltips = window.getControl(1);
+	assert.equal(tooltips.getPosition(), 5);
+	assert.equal(tooltips.tooltip, "[17143]");
+	assert.equal(window.getControl(21).tooltip, "[17143]");
+	window.getControl(21).performAction(ControlAction.Click);
+	assert.equal(window.getControl(40).queryText(), "[18017]");
+	tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+	assert.equal(options.Tooltips, 60);
+	assert.equal(window.getControl(40).queryText(), "[18017]");
+	for (const [id, label, variable, name, help, initial] of [
+		[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
+		[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
+		[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
+	]) {
+		const checkbox = window.getControl(id);
+		assert.equal(checkbox.state, initial);
+		assert.equal(checkbox.tooltip, `[${name}]`);
+		assert.equal(window.getControl(label).tooltip, `[${name}]`);
+		window.getControl(label).performAction(ControlAction.Click);
+		assert.equal(window.getControl(40).queryText(), `[${help}]`);
+		checkbox.performAction(ControlAction.Click);
+		assert.equal(options[variable], initial === ButtonState.SELECTED ? 0 : 1);
+		assert.equal(
+			checkbox.state,
+			initial === ButtonState.SELECTED ? ButtonState.UNPRESSED : ButtonState.SELECTED,
+		);
+	}
+	assert.equal(window.getControl(51).text, "[816]");
+	assert.equal(window.getControl(51).state, ButtonState.UNPRESSED);
+	assert.equal(window.getControl(51).supportsAction(ControlAction.Click), true);
+	assert.equal(window.getControl(51).performAction(ControlAction.Click), true);
+	assert.equal(saved, 0);
+	window.getControl(7).performAction(ControlAction.Click);
+	assert.equal(saved, 1);
+});
+
+test("Audio Options opens Character Sounds with authored checkboxes, radios, help, and close actions", () => {
+	const manager = new WindowManager();
+	const audio = manager.createWindow(7, new Region(0, 0, 640, 480));
+	const sounds = manager.createWindow(12, new Region(0, 0, 640, 480));
+	for (const id of [1, 2, 3, 4, 22]) {
+		const slider = new Slider(new Region(10, id * 22, 60, 20), new Point(3, 3), 10, 10);
+		slider.controlId = id;
+		audio.addSubview(slider);
+	}
+	for (const id of [13, 16, 17, 18, 19, 20, 24, 25]) {
+		const button = new Button(new Region(10, id * 22, 80, 20));
+		button.controlId = id;
+		audio.addSubview(button);
+	}
+	const audioHelp = new Label(new Region(10, 430, 200, 30));
+	audioHelp.controlId = 14;
+	audio.addSubview(audioHelp);
+	for (const id of [5, 6, 7, 8, 9, 10, 18, 19, 20, 21, 24, 25, 57, 58, 59, 60]) {
+		const button = new Button(new Region(10, id * 7, 80, 20));
+		button.controlId = id;
+		sounds.addSubview(button);
+	}
+	const soundHelp = new Label(new Region(10, 430, 200, 30));
+	soundHelp.controlId = 16;
+	sounds.addSubview(soundHelp);
+	const options = { ...gameplayOptionDefaults };
+	let saved = 0;
+	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
+	const svc = {
+		loadWindow: (id) => (id === 7 ? audio : sounds),
+		getString: (ref) => `[${ref}]`,
+		gs: { gameData: { getFactoryResource: () => factory } },
+		getOption: (name) => options[name],
+		setOption: (name, value) => {
+			options[name] = value;
+		},
+		saveConfig: () => saved++,
+	};
+	openAudioOptions(svc);
+	assert.equal(manager.modalWindow(), audio);
+	const characterSounds = audio.getControl(13);
+	assert.equal(characterSounds.text, "[17778]");
+	assert.equal(characterSounds.state, ButtonState.UNPRESSED);
+	assert.equal(characterSounds.performAction(ControlAction.Click), true);
+	assert.equal(manager.modalWindow(), sounds);
+	assert.equal(soundHelp.queryText(), "[18041]");
+	for (const [id, label, variable, name, help, initial] of [
+		[5, 20, "Subtitles", 17138, 18015, ButtonState.UNPRESSED],
+		[6, 18, "Attack Sounds", 17139, 18013, ButtonState.SELECTED],
+		[7, 19, "Footsteps", 17140, 18014, ButtonState.SELECTED],
+	]) {
+		const checkbox = sounds.getControl(id);
+		assert.equal(checkbox.state, initial);
+		assert.equal(checkbox.tooltip, `[${name}]`);
+		assert.equal(sounds.getControl(label).tooltip, `[${name}]`);
+		sounds.getControl(label).performAction(ControlAction.Click);
+		assert.equal(soundHelp.queryText(), `[${help}]`);
+		checkbox.performAction(ControlAction.Click);
+		assert.equal(options[variable], initial === ButtonState.SELECTED ? 0 : 1);
+		assert.equal(
+			checkbox.state,
+			initial === ButtonState.SELECTED ? ButtonState.UNPRESSED : ButtonState.SELECTED,
+		);
+	}
+	for (const [ids, selected] of [
+		[[8, 9, 10], 9],
+		[[58, 59, 60], 59],
+	]) {
+		assert.equal(sounds.getControl(selected).state, ButtonState.SELECTED);
+		for (const id of ids) {
+			if (id !== selected) assert.equal(sounds.getControl(id).state, ButtonState.UNPRESSED);
+		}
+	}
+	sounds.getControl(8).performAction(ControlAction.Click);
+	assert.equal(options["Command Sounds Frequency"], 3);
+	assert.equal(sounds.getControl(8).state, ButtonState.SELECTED);
+	assert.equal(sounds.getControl(9).state, ButtonState.UNPRESSED);
+	assert.equal(sounds.getControl(10).state, ButtonState.UNPRESSED);
+	assert.equal(soundHelp.queryText(), "[18016]");
+	sounds.getControl(21).performAction(ControlAction.Click);
+	assert.equal(soundHelp.queryText(), "", "radio buddy's absent focused text clears help");
+	sounds.getControl(60).performAction(ControlAction.Click);
+	assert.equal(options["Selection Sounds Frequency"], 1);
+	assert.equal(sounds.getControl(60).state, ButtonState.SELECTED);
+	assert.equal(sounds.getControl(58).state, ButtonState.UNPRESSED);
+	assert.equal(sounds.getControl(59).state, ButtonState.UNPRESSED);
+	assert.equal(soundHelp.queryText(), "[11352]");
+	sounds.getControl(24).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), audio);
+	assert.equal(saved, 0, "Character Sounds Done only closes the child window");
+	audio.getControl(25).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(saved, 1, "Audio Cancel closes and saves the configuration");
 });
 
 for (const [edition, install, env] of [
@@ -62,7 +238,7 @@ for (const [edition, install, env] of [
 		);
 		const logger = {
 			warning() {},
-			debug() {},
+			debug: (l, m) => console.warn("DBG D", l, m),
 			message() {},
 			error() {},
 			once() {},
@@ -75,6 +251,10 @@ for (const [edition, install, env] of [
 			logger,
 		});
 		await eng.loadCampaignTemplate();
+		const configuredSpeed = eng.dictionary.get("Mouse Scroll Speed");
+		assert.equal(eng.getMouseScrollSpeed(), Math.max(Math.trunc(configuredSpeed), 1) * 2);
+		// Pin the input value; the install's defaults need not be 10.
+		eng.setGameplayOption("Mouse Scroll Speed", 10, { startup: true });
 		const pack = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
 		const manager = new WindowManager();
 		const loadWindow = (id) =>
@@ -114,6 +294,29 @@ for (const [edition, install, env] of [
 		root.getControl(9).performAction(ControlAction.Click);
 		const gameplay = manager.modalWindow();
 		assert.equal(gameplay.windowId, 8);
+		const tooltips = gameplay.getControl(1);
+		assert.equal(tooltips.getPosition(), 5);
+		assert.equal(tooltips.tooltip, eng.getString(17143));
+		gameplay.getControl(21).performAction(ControlAction.Click);
+		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18017));
+		tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+		assert.equal(ref("Tooltips"), 60);
+		for (const [id, label, variable, name, help, initial] of [
+			[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
+			[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
+			[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
+		]) {
+			const checkbox = gameplay.getControl(id);
+			assert.equal(checkbox.state, initial);
+			assert.equal(checkbox.tooltip, eng.getString(name));
+			assert.equal(gameplay.getControl(label).tooltip, eng.getString(name));
+			gameplay.getControl(label).performAction(ControlAction.Click);
+			assert.equal(gameplay.getControl(40).queryText(), eng.getString(help));
+			checkbox.performAction(ControlAction.Click);
+			assert.equal(ref(variable), initial === ButtonState.SELECTED ? 0 : 1);
+		}
+		assert.equal(gameplay.getControl(51).text, eng.getString(816));
+		assert.equal(gameplay.getControl(51).state, ButtonState.UNPRESSED);
 		gameplay.getControl(2).onKeyPress({ keycode: GEM_KEY.RIGHT });
 		assert.equal(ref("Mouse Scroll Speed"), 15);
 		assert.equal(eng.getMouseScrollSpeed(), 30);
@@ -160,3 +363,442 @@ for (const [edition, install, env] of [
 		assert.equal(said.at(-1), HCStrings.ApUnusable + AUTOPAUSE.TRAP);
 	});
 }
+
+test("Options Quit opens the Save/Quit/Cancel confirmation and dispatches", () => {
+	const manager = new WindowManager();
+	const options = manager.createWindow(2, new Region(0, 0, 300, 300));
+	let quit;
+	for (const cid of [5, 6, 7, 8, 9, 10, 11]) {
+		const b = new Button(new Region(10, cid * 22, 80, 20));
+		b.controlId = cid;
+		options.addSubview(b);
+		if (cid === 10) quit = b;
+	}
+	const loadWindow = (id) => {
+		assert.equal(id, 5);
+		const w = manager.createWindow(5, new Region(0, 0, 300, 200));
+		for (const cid of [0, 1, 2]) {
+			const b = new Button(new Region(10, cid * 25, 80, 20));
+			b.controlId = cid;
+			w.addSubview(b);
+		}
+		const label = new Label(new Region(10, 90, 200, 40));
+		label.controlId = 3;
+		w.addSubview(label);
+		return w;
+	};
+	let quitCalled = 0;
+	let saveCalled = 0;
+	bindOptionsWindow(options, {
+		loadWindow,
+		getString: (ref) => `[${ref}]`,
+		onQuit: () => quitCalled++,
+		onSave: () => saveCalled++,
+	});
+	assert.equal(quit.text, "[13731]");
+	quit.performAction(ControlAction.Click);
+	const msg = manager.modalWindow();
+	assert.equal(msg.windowId, 5, "Quit confirmation opens modally");
+	assert.equal(msg.getControl(3).text, "[16456]");
+	assert.equal(msg.getControl(1).text, "[15417]", "Quit Game button");
+	msg.getControl(1).performAction(ControlAction.Click);
+	assert.equal(quitCalled, 1, "Quit dispatches onQuit");
+	assert.equal(manager.modalWindow(), null, "confirmation closes");
+});
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} Feedback window toggles Effect Text Level bits`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { openFeedbackOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		const before = eng.dictionary.get("Effect Text Level") ?? 126;
+		openFeedbackOptions({
+			loadWindow,
+			gs: eng.guiScript,
+			getString: eng.getString,
+			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+			setOption: (name, value) => eng.setGameplayOption(name, value),
+		});
+		const fb = manager.modalWindow();
+		assert.equal(fb.windowId, 9, "Feedback window opens modally");
+		// control 10 is the to-hit bit (1); toggling flips that bit
+		const toHit = fb.getControl(10);
+		const wasSelected = toHit.state === ButtonState.SELECTED;
+		toHit.performAction(ControlAction.Click);
+		const after = eng.dictionary.get("Effect Text Level");
+		assert.equal(Boolean(after & 1), !wasSelected, "to-hit feedback bit toggled");
+		assert.equal(after & ~1, before & ~1, "other bits unchanged");
+	});
+}
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} Audio and Character Sounds controls persist and refresh actor config`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { openAudioOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { CFGCache } = await import("../src/core/Scriptable/Actor.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		let saved = 0;
+		for (const [name, value] of [
+			["Effect Text Level", 126],
+			["Subtitles", 0],
+			["Attack Sounds", 1],
+			["Footsteps", 1],
+			["Command Sounds Frequency", 2],
+			["Selection Sounds Frequency", 2],
+		]) {
+			eng.setGameplayOption(name, value);
+		}
+		openAudioOptions({
+			loadWindow,
+			gs: eng.guiScript,
+			getString: eng.getString,
+			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+			setOption: (name, value) => eng.setGameplayOption(name, value),
+			saveConfig: () => saved++,
+		});
+		const audio = manager.modalWindow();
+		assert.equal(audio.windowId, 7, "Audio window opens modally");
+		const music = audio.getControl(4);
+		assert.ok(music, "Volume Music slider present");
+		music.setPosition(3);
+		music.performAction(ControlAction.ValueChange);
+		assert.equal(eng.dictionary.get("Volume Music"), 30, "slider position x10 persists");
+		const characterSounds = audio.getControl(13);
+		assert.equal(characterSounds.text, eng.getString(17778));
+		assert.equal(characterSounds.state, ButtonState.UNPRESSED);
+		characterSounds.performAction(ControlAction.Click);
+		const sounds = manager.modalWindow();
+		assert.equal(sounds.windowId, 12, "Character Sounds opens above Audio Options");
+		assert.equal(sounds.getControl(16).queryText(), eng.getString(18041));
+		for (const [id, label, variable, name, help, initial] of [
+			[5, 20, "Subtitles", 17138, 18015, ButtonState.UNPRESSED],
+			[6, 18, "Attack Sounds", 17139, 18013, ButtonState.SELECTED],
+			[7, 19, "Footsteps", 17140, 18014, ButtonState.SELECTED],
+		]) {
+			const checkbox = sounds.getControl(id);
+			assert.equal(checkbox.state, initial);
+			assert.equal(checkbox.tooltip, eng.getString(name));
+			assert.equal(sounds.getControl(label).tooltip, eng.getString(name));
+			sounds.getControl(label).performAction(ControlAction.Click);
+			assert.equal(sounds.getControl(16).queryText(), eng.getString(help));
+			checkbox.performAction(ControlAction.Click);
+			assert.equal(eng.dictionary.get(variable), initial === ButtonState.SELECTED ? 0 : 1);
+		}
+		assert.equal(CFGCache.warCries, 0, "Attack Sounds refreshes Actor config immediately");
+		assert.equal(CFGCache.footstepSnds, 0, "Footsteps refreshes Actor config immediately");
+		assert.equal(sounds.getControl(9).state, ButtonState.SELECTED);
+		assert.equal(sounds.getControl(59).state, ButtonState.SELECTED);
+		sounds.getControl(8).performAction(ControlAction.Click);
+		assert.equal(eng.dictionary.get("Command Sounds Frequency"), 3);
+		assert.equal(CFGCache.commandSndFreq, 3);
+		assert.equal(sounds.getControl(8).state, ButtonState.SELECTED);
+		assert.equal(sounds.getControl(9).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(10).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(16).queryText(), eng.getString(18016));
+		sounds.getControl(21).performAction(ControlAction.Click);
+		assert.equal(sounds.getControl(16).queryText(), "");
+		sounds.getControl(60).performAction(ControlAction.Click);
+		assert.equal(eng.dictionary.get("Selection Sounds Frequency"), 1);
+		assert.equal(CFGCache.selectionSndFreq, 1);
+		assert.equal(sounds.getControl(60).state, ButtonState.SELECTED);
+		assert.equal(sounds.getControl(58).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(59).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(16).queryText(), eng.getString(11352));
+		sounds.getControl(24).performAction(ControlAction.Click);
+		assert.equal(manager.modalWindow(), audio);
+		assert.equal(saved, 0, "Character Sounds Done does not save the parent configuration");
+		audio.getControl(25).performAction(ControlAction.Click);
+		assert.equal(manager.modalWindow(), null);
+		assert.equal(saved, 1, "Audio Cancel saves the configuration");
+	});
+}
+
+for (const [edition, install, env, isEE] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA", false],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE", true],
+]) {
+	test(`BG2 ${edition} Video window Full Screen and BPP controls`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { openVideoOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		openVideoOptions({
+			loadWindow,
+			gs: eng.guiScript,
+			isEE,
+			getString: eng.getString,
+			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+			setOption: (name, value) => eng.setGameplayOption(name, value),
+		});
+		const video = manager.modalWindow();
+		assert.equal(video.windowId, 6, "Video window opens modally");
+		const fullscreen = video.getControl(9);
+		fullscreen.performAction(ControlAction.Click);
+		assert.equal(eng.dictionary.get("Full Screen"), 1, "Full Screen toggles on");
+		if (!isEE) {
+			video.getControl(6).performAction(ControlAction.Click); // 24 bpp
+			assert.equal(eng.dictionary.get("BitsPerPixel"), 24, "BPP radio sets value");
+			assert.equal(video.getControl(6).state, ButtonState.SELECTED);
+			assert.equal(video.getControl(5).state, ButtonState.UNPRESSED, "siblings deselected");
+		}
+	});
+}
+
+test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
+}, async () => {
+	const {
+		CHUImporter,
+		getScriptingView,
+		SV_HEIGHT,
+		SV_WIDTH,
+		selectionChanged,
+		toggleOptionsWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowPosition,
+	} = await import("../src/index.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning: (l, m) => console.warn("DBG W", l, m),
+		debug() {},
+		message() {},
+		error: (l, m) => console.warn("DBG E", l, m),
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	const optBytes = eng.scheduler.getBytesSync("GUIW10", extToType("chu"));
+	assert.ok(optBytes, "stock BG2:EE GUIW10 is mounted");
+	const hudChu = parseChu(optBytes, "GUIW10");
+	const createHudWindow = (id) =>
+		createWindowFromChu(
+			hudChu,
+			hudChu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				hasFeature: eng.gameData.services.hasFeature,
+			},
+		);
+	const menu = createHudWindow(0);
+	const actions = createHudWindow(3);
+	const messages = createHudWindow(12);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+	messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+	viewAddAlias(actions, "ACTWIN", 0, true);
+	viewAddAlias(messages, "MSGWIN", 0, true);
+	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
+
+	let saveConfigCalls = 0;
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+		return eng.isPaused() ? 1 : 0;
+	};
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => views[name] ?? null,
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIOPT", pos),
+		gamePause,
+		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+		setOption: (name, value) => eng.setGameplayOption(name, value),
+		saveConfig: () => saveConfigCalls++,
+		onQuit: () => {},
+		onLoad: () => {},
+		onSave: () => {},
+	};
+	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
+
+	const optionsButton = menu.getControl(7); // optionTables Options control
+	// Earlier tests in this file left GUIOPT windows open; ToggleWindow finds the
+	// pack alias and would close that stale window instead of loading ours
+	// (GUICommonWindows.py:279–291). Closing it clears its aliases (Window.cpp:38–39).
+	getScriptingView("GUIOPT", 2)?.close();
+
+	toggleOptionsWindow(svc, optionsButton);
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored options page");
+	assert.equal(eng.isPaused(), true, "GUIOPT.py:104 pauses");
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(actions.isVisible(), false);
+	assert.equal(messages.isVisible(), false);
+	assert.equal(optionsButton.state, ButtonState.SELECTED);
+	assert.equal(eng.guiScript.getVar("OPTBTN"), 7);
+
+	// InitOptionsWindow binds the pane buttons; Gameplay opens modally (GUIOPT.py:286)
+	page.getControl(9).performAction(ControlAction.Click);
+	const gameplay = manager.modalWindow();
+	assert.equal(gameplay.windowId, 8, "Gameplay pane opens modally");
+	assert.notEqual(gameplay.getControl(40), null, "help control 40 bound");
+	gameplay.getControl(7).performAction(ControlAction.Click); // Done
+	assert.equal(manager.modalWindow(), null, "Done closes the pane");
+	assert.ok(saveConfigCalls > 0, "pane close saves the configuration (GUIOPT.py:291)");
+
+	toggleOptionsWindow(svc, optionsButton);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+	assert.equal(actions.isVisible(), true);
+	assert.equal(messages.isVisible(), true);
+	assert.equal(optionsButton.state, ButtonState.UNPRESSED);
+});

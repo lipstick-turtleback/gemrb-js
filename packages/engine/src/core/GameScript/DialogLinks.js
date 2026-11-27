@@ -35,6 +35,7 @@ const BD = {
 	CHECKDIST: 32,
 	OWN: 64,
 	INTERRUPT: 128,
+	NUMERIC: 256, // GameScript.h:288 — unverified, mechanically translated; upstream's only use is commented out
 	ITEM: 512,
 	NOEMPTY: 1024,
 };
