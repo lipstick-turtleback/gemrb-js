@@ -3745,3 +3745,312 @@ QuitFlag != QF_KILL) HandleFlags()` loop (`Interface.cpp:1040–1043`), but its
 - All seven stale lifecycle/accessor markers are corrected to verified. The
   focused TlkOverride suite passes 11 tests with 3 real-data tests skipped in the
   default mode.
+
+## Map actor setup and ground-pile verification (2026-11-27, r1269)
+
+- `InitActors` walks the actor list back to front and skips library actors;
+  `JumpActors` honours `IE_DONOTJUMP` via the `DNJ` bits (bird actors included);
+  `SelectActors` selects quietly (`SELECT_QUIET`). Pinned in
+  `map-actor-setup.test.js`.
+- `ConsolidateContainers` (`Map.cpp:3141–3155`) and `MoveVisibleGroundPiles`
+  (`:3195–3240`) now also drop a removed pile's object stencil. Upstream keeps
+  stencils keyed by the container. Both match containers against
+  `IE_CONTAINER_PILE`.
+- `MergePiles` (`:3158–3193`) moves items with `Container::RemoveItem`/`AddItem`
+  rather than editing the inventory directly. It tops up partial stacks through
+  `Inventory::MergeItems` and compares against `ASI_SUCCESS`.
+- The regroup pass re-adds duplicate items at the end. `AddContainer`
+  (`:3262–3275`) matches upstream.
+- Test note: a stack only merges when `IE_INV_ITEM_STACKED` is set. Real items get
+  that flag from `SanitizeItem` (`Interface.cpp:3298–3356`), so synthetic
+  fixtures must set it too.
+
+## Map accessors and the Weather option seam (2026-11-27, r1270)
+
+- `HasWeather` (`Map.cpp:3292–3298`) reads `core->GetDictionary().Get("Weather", true)`.
+  The port asked its services for `getDictionary`, but the boot's map services
+  only carry `getDictionaryValue` (the seam `Always Dither` already uses). As a
+  result, the Weather setting in the options menu (GUIOPT) never turned weather
+  off. The port now goes through `getDictionaryValue("Weather", 1)`. The old test
+  pinned the unwired name and now uses the real seam.
+- `AdjustPositionNavmap` (`:2673–2678`) now builds a real `SearchmapPoint`, which
+  truncates like C++ division, and returns its `ToNavmapCenter`. It used to apply
+  `Math.floor` with literal tile sizes, which differs for negative coordinates.
+- Verified line-by-line and pinned in `map-accessors.test.js`:
+  - `AddAnimation`, `AddSpawn`, `AddVVCell`, `GetAnimation`;
+  - `FadeSparkle` (now uses the `P_FADE`/`P_EMPTY` constants), `FogTileUncovered`;
+  - `GetNextPile` (uses `IE_CONTAINER_PILE`), `GetNextProjectile`,
+    `GetNextScriptedAnimation`, `GetNextSpark`, `GetNextTrap`, `GetTrapCount`;
+  - `GetReverbProperties`, `GetWeather`, `HasVVCCell`, `SpawnsAlive`, `Shout`.
+
+## Dropped BitOp wiped actor internal flags (2026-11-27, r1271)
+
+- `Map::HandleAutopauseForVisible` (`Map.cpp:1704–1716`) and the PST world-map
+  branch of `GameControl` (`GameControl.cpp:2445`) call
+  `SetInternalFlag(flag, BitOp::OR)`. The port dropped the mode argument, and the
+  JS `setBits` returns `null` for an unknown mode. So the first enemy that became
+  visible had its whole `InternalFlags` word replaced with `null`, losing
+  `IF_ACTIVE`, `IF_VISIBLE` and the rest. Both calls now pass `BitOp.OR`.
+- Upstream `SetBits` (`globals.h:228–250`) leaves the flag untouched and returns
+  `false` on an unknown mode. `Scriptable.setInternalFlag` now does the same and
+  logs the refusal (rule 12). This is the "dropped seam arguments" lesson class.
+- `PurgeArea` (`Map.cpp:2025–2082`) now also erases each visited container's
+  object stencil and uses the `IE_CONTAINER_PILE` and `IE_INV_ITEM_CRITICAL`
+  constants.
+- `ResolveTerrainSound` (`:648–676`) keys its groups case-insensitively, the way
+  `ResRefMap` does. It queries the material at a real `SearchmapPoint`, and it
+  logs a missing terrain.2da, where upstream asserts.
+- `SetTrackString` was verified. All of the above are pinned in
+  `map-accessors.test.js`.
+
+## Map seams the boot never built (2026-11-27, r1272)
+
+An audit of the optional `this.services.X?.()` calls in `Map.js` against the
+boot's `mapServices` literal found these hooks that nothing supplies:
+
+- `services.log`: "Invalid map", "Invalid entrance", the missing-entrance
+  direction warning and "RemoveActor: actor not found?" were silent (rule 12).
+  They now go through `Log` with upstream's texts (`Map.cpp:281,287,313–316,2602`).
+- `gatherPartyFeedback`: now `displaymsg.DisplayMsgCentered(WholeParty, FT_ANY,
+WHITE)` (`:364`). `UseExit` also logs an unknown EveryOne value (`:380`).
+- `dialogNoAreaMove`: now `DisplayConstantString(DialogNoAreaMove, WHITE, actor)`
+  (`:623–625`).
+- `playEnterSound`: now the existing `playSound(EnterWav, TrapLaunch)` seam, which
+  Door uses too (`:637–640`).
+- `createParticles`: no sparkle ever spawned. `Sparkle` (`:3330–3380`) now
+  constructs `Particles` itself and takes the `SPARKLE_*` constants from
+  `Map.h:115–118`.
+  - `Particles::SetBitmap` (`Particles.cpp:77–80`) now builds
+    `CharAnimations(FragAnimID, 0)` through the boot's CharAnimations factory. It
+    used to accept a ready-made object, so a fragment ID would have crashed the
+    draw pass.
+  - The `fx_sparkle` seam passed `Parameter3` as `Zpos`. Upstream passes it as
+    `FragAnimID` and leaves `Zpos` at its default (`FXOpcodes.cpp:2286`).
+- `getItemByDialog`: ported (`:2132–2171`), the PST dmhead/mertwyn surrogate
+  talker.
+
+The fallback-style seams (`adjustPosition`, `doStep`, `walkToFromNewPath`,
+`isExplored`/`isVisible` and the like) only run when the map lacks its own
+tile props or bitmaps, so they stay as they are. Still open and not wired:
+`createMapReverb`, `getImageMgr` (SetBackground), `updateFog`, `getDebugFlags`
+and `loadIniSpawn` (PST).
+
+- Four existing tests pinned the unwired hooks: `area-transfer`
+  `services.log`, `info-point` `playEnterSound`/`gatherPartyFeedback`, and
+  `map-update` `playEnterSound`/`dialogNoAreaMove`. They now assert the real
+  `Log`, `playSound` and `displaymsg` paths (lesson 21). The enter sound plays
+  unconditionally, as upstream's `Play` does; an empty resref is a no-op.
+
+## Game's core-> seams, audited against the boot (2026-11-27, r1273)
+
+I applied the r1272 seam audit to `Game.js`. These are the optional
+`this.services.X?.()` calls that the boot never supplied, and what replaces each.
+
+- **Music.** `UpdateScripts` (`Game.cpp:1627–1629`) and `AdvanceTime` (`:1452–1454`)
+  called `services.changeSong` instead of the ported `Game::ChangeSong`, so
+  combat and day/night music never switched. Both now call `this.changeSong`.
+  `ShouldChangeSong` reads `core->GetMusicMgr()->IsPlaying()` (`:1581`) through a
+  boot `getMusicMgr` seam.
+  - The real law includes the function-static `BattleSong` counter
+    (`:2254–2273`): a second battle-song request during the same combat is
+    swallowed. The old hook test had pinned a second call; it now pins the
+    suppression.
+- **GUI functions.** The death window (`RunFunction("GUIWORLD", "DeathWindow")`,
+  `:1661`), party reform (`"PartyReform", "OpenReformPartyWindow"`, `:1668`) and
+  the clock (`"Clock", "UpdateClock"`, `:1444`) go through
+  `core->GetGUIScriptEngine()->RunFunction`. The boot now sets
+  `game.services.guiScriptEngine`, so `LoadMap`'s load-screen calls run too.
+  `GUIWORLD.DeathWindow` is not ported yet; `RunFunction` logs that refusal.
+- **Views, movies, progress.** `toggleViewsEnabled`, `playMovie` and
+  `loadProgress` (`:862–901`) are now on the game services. Movies stay a logged
+  no-op per the boot plan.
+- **INISpawn and comment timers.** `DelMap` calls `map->INISpawn->ExitSpawn()`
+  (`:761–763`) and `EveryoneDead` calls `INISpawn->RespawnNameless()`
+  (`:1553–1555`), both on the map's own `INISpawn`. `AdvanceTime` and
+  `ResetPartyCommentTimes` (`:1462,2456`) call `Actor::ResetCommentTime` directly;
+  banter timers never reset before.
+- **Removed home-grown hooks (rule 13):** `canFreeMap`, `purgeArea`,
+  `unselectAreaActors`, `positionFamiliar`. Upstream has only `Map::CanFree`,
+  `Map::PurgeArea`, the selection loop and `SetPosition(PCs[0]->Pos, true)`.
+- **Rest interrupts.** `Map::CheckRestInterruptsAndPassTime` (`Map.cpp:2971,2996`)
+  announced the encounter through an unbuilt `displayRestEncounter` hook. It now
+  calls `displaymsg.DisplayString(strref, GOLD, STRING_FLAGS::SOUND)`.
+- **Still open.** `StartRainOrSnow` (`:2311–2358`) hands its particle and audio
+  setup to an unbuilt `startWeather` hook, so weather particles never start. The
+  next step is to port `Game::weather` as a real `Particles`.
+
+## The area load screen (2026-11-27, r1274)
+
+- Once r1273 wired `game.services.guiScriptEngine`, `Game::LoadMap`
+  (`Game.cpp:869–872`) began running `LoadScreen.StartLoadScreen` and
+  `SetLoadScreen` on every new area, and both refused as unported. I ported
+  `bg2/LoadScreen.py` (`:25–87`) to `GUIScripts/LoadScreen.js` and registered it
+  in `GUI_SCRIPT_MODULES`.
+- `StartLoadScreen` loads window 0 of `guils` and aliases it as `LOADWIN`. Its
+  bar is aliased `LOAD_PROG` (the alias `Interface::LoadProgress` fills) and
+  bound to the `Progress` variable. The hint is `Roll(1, rows-1, 0)` of
+  `loadh25` (ToB) or `loadhint`.
+  - BGEE returns early with its simple screen.
+  - Classic BG2 sets the `STR_LOADMOS` picture or `GTRSK00` + `Roll(1,5,1)`.
+  - The BG2 demo shows `COADCNTR` frame 0 or 1 depending on progress.
+- `EndLoadScreen` runs on the bar's `EndReached`. It appends the gold hint to
+  `MsgSys`, sets an `OnClose` that calls `GamePause(0, 0)`, and closes the
+  window after `SetTimer(500, 0)`.
+- `Button_SetPicture` takes a resref; the port resolves the sprite through the
+  same `svc.getPicture` seam CharGen uses (`GUIScript.cpp:3371–3401`).
+- In a headless boot there is no window manager or video, so each load logs
+  the `LoadWindow` and `LoadProgress` refusals (rule 12). The EE diagnostics
+  test now pins exactly those two lines per area. In the browser, the in-game
+  manager's `loadWindow` draws the screen. The first boot-time area load comes
+  before that manager exists and logs the refusal.
+
+## Weather particles and the death window (2026-11-27, r1275)
+
+- **Weather was never drawn.** `Map::DrawMap` calls `Game::DrawWeather`
+  (`Map.cpp:1153`), but the port never created `Game::weather`, so the call
+  always returned early.
+  - `Game` now builds `Particles(200)` with its region set to the configured
+    screen size (`Game.cpp:72–73`).
+  - `StartRainOrSnow` (`:2311–2358`) is fully ported, replacing an unbuilt
+    `startWeather` hook:
+    - lightning plays `DS_LIGHTNING3` (far), or `DS_LIGHTNING1`/`2` on
+      odd/even `GameTime` once storming;
+    - snow is white `SP_PATH_FLIT` points;
+    - rain is `SP_TYPE_LINE`/`SP_PATH_RAIN` in grey that depends on the hour:
+      110 by day, 90/90/100 at hours 6 and 21, 70/70/90 at night;
+    - anything else fades.
+  - Sounds go through `core->GetAudioPlayback().PlayDefaultSound(…, MainAmbient)`.
+    With no playback attached, this logs at DEBUG (sounds are skipped per the
+    boot plan).
+  - `DrawWeather` (`:2278–2308`) is now verified.
+- **Death window.** `GUIWORLD.DeathWindow`, `DeathWindowEnd`, `LoadPress` and
+  `QuitPress` (`GUIWORLD.py:107–152`) are ported, which closes the r1273 refusal.
+  To support them, `guiScriptSvc` gains engine-side bindings:
+  - `GemRB.EndCutSceneMode` (`GUIScript.cpp:494–498`);
+  - `QuitGame`, which assigns `QF_QUITGAME` (`:377–381`);
+  - `GamePause`: toggle, or set, then report `DF_FREEZE_SCRIPTS` (`:10138–10160`);
+  - `game`, which `SetGameGUIHidden` needs. `CharGenEnd`'s hide also relied on
+    this and had been logging "no game".
+
+  The host's own `gamePause` in `apps/game/gui-window.js` is now shadowed by the
+  engine binding. It should be deleted once the in-game HUD stops calling it
+  directly (rule 13's order).
+
+- `Particles` reads `sprklclr` once at construction (`Particles.cpp:64`). One
+  test's catch-all table stub lacked `getRowCount`, and its stub now covers it.
+
+## Actor seams, audited against the boot (2026-11-27, r1276)
+
+- **Feedback types were wrong.** `actorServices` carried `ftCombat: 2`,
+  `ftToHit: 4` and `ftStates: 8`. But `FT_TOHIT` is 1 and 4 is `FT_ACTIONS`
+  (`Interface.h:243–252`), and `ftMisc`/`ftCasting` were never set. So
+  `hasFeedback(undefined)` was always false, and the modal enter/leave/fail and
+  casting messages never showed. `Actor.js` now uses the canonical `FT` constants
+  (DisplayMessage.js) and the boot no longer carries them.
+- **AoE modal spells never applied.** `ApplyModal` called an unbuilt
+  `applySpellPoint` hook. It now calls `core->ApplySpellPoint` (`Actor.cpp:8066`)
+  through the Interface spell-core store. This covers bard song and other
+  `aoe_spell = 1` modals.
+- **PersonalizePSTString** (`:6543–6555`) was ported in place of an unbuilt hook.
+  It applies the per-member strref offset for PST stealth strings.
+- **Fatigue luck** (`:3209`) now goes through the ported
+  `GameData.resolveStatBonus(this, "luck")`.
+- **DialogInterrupt** (`:4109`) checks
+  `GetVerbalConstant(Verbal::Dialog) != INVALID` (-1 in the port, as
+  CREImporter maps it) instead of an unbuilt `hasDialogVerbal`.
+- **Gore and ChunkActor.** `Die` reads Gore from `core->GetDictionary()`
+  (`:5664`). With Gore on and chunking damage, it used to call an unbuilt
+  `chunkActor` hook and skip `SetStance(IE_ANI_DIE)` entirely.
+  - `ChunkActor` (`:4240–4280`) is now ported: animation 0x220, stunned, seven
+    body-part copies (0x200…0x240) scattered by `OrientedOffset`. Each copy is
+    script-less, marked `IF_REALLYDIED` and given a delayed `RemoveCreature`.
+  - This corrects the r863 "dead" note: the gore path is live whenever the
+    option is set.
+- **Host gamePause retired.** The host's `gamePause` re-implementation
+  (`apps/game/gui-window.js`) now forwards to the engine `GemRB.GamePause`
+  binding (rule 13).
+- Still unwired and left for later: `getListenerPosition`/`withinAudibleRange`
+  for existence comments, `applyFeats`' GUI engine (IWD2), `setLevelBAB`,
+  `getIWD2BoonBonus` (IWD2), and the PST `listSoundFolder`/`stringFromTLK`.
+- With the real `FT_TOHIT` (1), to-hit roll text now follows the GUIOPT "To-Hit
+  Rolls" option. The unhardcoded default `Effect Text Level` is 126, which has
+  that bit off, the same as upstream. The classic-BG2 combat end-to-end test had
+  only passed because of the wrong `ftToHit: 4`. It now turns the option on
+  explicitly (`GUIOPT.py:360`).
+
+## Repo-wide unwired-seam audit and the GUI script engine store (2026-11-27, r1277)
+
+- A probe (`grb-tmp/seam-audit.mjs`, throwaway) lists every
+  `services.X?.()` call in `core/` and `plugins/` that no provider in the
+  engine or host defines. This round took it from 22 to 13 unwired seams.
+- **`core->GetGUIScriptEngine()` store.** The canonical store
+  (`Interface.js` `setGuiScriptEngine`) was never filled. The boot now sets it
+  next to `game.services.guiScriptEngine`. It is used by:
+  - GameControl's controller Y/X toggles (`GameControl.cpp:2495–2497`);
+  - the PST float menu (`:2176`);
+  - `Actor::ApplyFeats` (`Actor.cpp:6213–6223`).
+
+  All three were unbuilt hooks before. A missing engine is logged.
+
+- **GameControl:**
+  - `TooltipText` falls back to `View::TooltipText` (`:1193–1203`) and appends
+    the enemy injured string for the HP band, Uninjured/Injured1–4 (`:1229–1250`).
+  - `IsDisabledCursor` is plain `View::IsDisabledCursor`.
+  - `MoveViewportTo` takes `mwinh` from the `MsgSys` text area's window
+    (`:1733–1737`).
+  - Arrow keys in dialog scroll that text area by one line height (`:728–733`).
+- **Sounds:**
+  - The found-secret / trap-detected sound is
+    `PlayDefaultSound(DS_FOUNDSECRET, SFXChannel::Hits)`
+    (`Door.cpp:289`, `Highlightable.cpp:265`). It is a DEBUG-logged no-op
+    without playback.
+  - `InfoPoint::SetEnter` checks `gamedata->Exists(resref, IE_WAV_CLASS_ID)`
+    (`InfoPoint.cpp:47–52`). Before, `EnterWav` was never set, so the PST enter
+    sound could not play even once sound is wired.
+- **Left unwired:**
+  - IWD2/PST only: `setLevelBAB`, `getIWD2BoonBonus`, `listSoundFolder`,
+    `getResDataINI`;
+  - `createMapReverb`, the tooltip sounds;
+  - `InterfaceConfig` `readFile`/`loadDefaultCFG`;
+  - fallback-only seams: `walkToFromNewPath`, `createActor`;
+  - movie and video driver seams.
+
+## Actor EffectRefs, fatigue icon and the fog avatar gate (2026-11-27, r1278)
+
+The seam probe gained a property-read mode (`services.X` that nothing defines).
+It found 85 unread data seams, most of them `Actor.js` constants that rode on
+the services object. Fixed this round:
+
+- **Effect refs.** Nine static `EffectRef`s (`Actor.cpp:219–250, 6580, 7696–7697`)
+  were read from services that were never set:
+  - `CantUseItem`, `CantUseItemType`, `Usability:ItemUsability`;
+  - `DamageReduction`, `MissileDamageReduction`;
+  - `ToHitModifier`, `DamageBonusModifier`;
+  - `ModalStateCheck`, `Icon:Display`.
+
+  `OpcodeRegistry.resolveEffect(undefined)` returns -2, so every check silently
+  missed. That covered item-use restrictions (`Actor::Disabled`, `:10245–10262`),
+  physical damage reduction, the Crippling Strike malus, the modal movement check
+  and the fatigue-icon test. They are now module constants with the upstream
+  names, resolved lazily like the C++ statics.
+
+- **Fatigue icon.** `UpdateFatigue` (`:3209–3226`) called
+  `disablePortraitIcon(services.piFatigue)`, i.e. `undefined`, so the fatigue
+  icon could never be cleared after resting. It now uses `PI.FATIGUE`.
+- **Mirror image and blur boxes.** `UpdateDrawingRegion` (`:8628–8650`) read
+  `services.mirrorImageLocation` and `services.orientdX`/`orientdY`, which gave
+  `NaN` boxes. It now uses the module `MirrorImageLocation`/`OrientdX`/`OrientdY`
+  tables (`:8355–8357`). The blur offset truncates as C++ integer division does.
+- **Fog avatar gate.** `Map::UpdateFog` (`Map.cpp:3096–3104`) skips actors
+  without animations and widens line of sight by `GetAnims()->GetCircleSize()`.
+  This replaces a `getFogAvatarCircleSize` hook that was never built and an
+  `actor.circleSize` fallback. Fog/spawn test actors now carry a real
+  `CharAnimations` with a one-row avatar table.
+- **Container outlines.** The empty-container outline reads
+  `core->config.GUIEnhancements & 1` (`:744`) instead of an unbuilt hook.
+- **Left as is:**
+  - `honourCoverAnims` is the documented owner deviation (2026-11-18).
+  - Kit ids keep their upstream-valued fallbacks.
+  - The IWD2/HOW/PST-only constants (`damageInfoMap`, `itWand`/`itScroll`,
+    `mdSuccess`/`mdFail`, `pefTouch`, `featStats`, …) and `Store.getSelectedPC`
+    (PST store triggers) are still unwired.

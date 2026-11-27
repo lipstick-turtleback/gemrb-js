@@ -4970,6 +4970,132 @@
 	},
 	"entries": [
 		{
+			"id": "r1278-actor-effectrefs-fog-avatar",
+			"source": "core/Scriptable/Actor.cpp:219–250,3209–3226,6580,7696–7697,8355–8357,8628–8650,10245–10262 + core/Map.cpp:744,3096–3104",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 1278,
+			"notes": "Property-seam audit: nine Actor EffectRefs were read from never-set services (resolveEffect(undefined) → -2), so CantUseItem/CantUseItemType/ItemUsability restrictions, damage reduction, Crippling Strike, the modal movement check and the fatigue-icon check never matched; they are now module EffectRef constants. UpdateFatigue disabled PI undefined (the fatigue icon could never clear); mirror-image and blur bounding boxes read unset orientation tables (NaN) and blur used floor. Map's fog uses GetAnims()->GetCircleSize() and skips actors without animations; container outlines read core->config.GUIEnhancements.",
+			"tests": [
+				"packages/engine/test/actor-core-seams.test.js",
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/spawn.test.js"
+			]
+		},
+		{
+			"id": "r1277-gamecontrol-seams-guiscript-store",
+			"source": "core/GUI/GameControl.cpp:728–733,1193–1250,1492–1499,1733–1737,2176,2495–2497 + core/Interface.h (guiscript) + core/Scriptable/InfoPoint.cpp:47–52 + Door.cpp:289 + Highlightable.cpp:265 + Actor.cpp:6213–6223",
+			"target": "packages/engine/src/core/GUI/GameControl.js + packages/engine/src/core/Scriptable/{Highlightable,Door,InfoPoint,Actor}.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1277,
+			"notes": "Repo-wide unwired-seam audit (22 → 13). The canonical core->GetGUIScriptEngine store was never set; boot now sets it and GameControl (controller Y/X toggles, PST float menu) and Actor::ApplyFeats use it. GameControl tooltips fall back to View::TooltipText and show the enemy injured string; dialog arrow keys scroll the MsgSys text area; MoveViewportTo reads the message window height. Found-secret/trap sound is PlayDefaultSound(DS_FOUNDSECRET, Hits); InfoPoint::SetEnter checks gamedata->Exists(wav) so PST enter sounds load.",
+			"tests": [
+				"packages/engine/test/gamecontrol-core-seams.test.js",
+				"packages/engine/test/gamecontrol-viewport.test.js",
+				"packages/engine/test/actor-feats.test.js",
+				"packages/engine/test/door-verify.test.js",
+				"packages/engine/test/batch63-highlightable.test.js",
+				"packages/engine/test/info-point.test.js"
+			]
+		},
+		{
+			"id": "r1276-actor-core-seams",
+			"source": "core/Scriptable/Actor.cpp:3209,4100–4114,4240–4280,5664,6543–6555,8062–8078 + core/Interface.h:243–252 + plugins/GUIScript/GUIScript.cpp:10138–10160",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"round": 1276,
+			"notes": "Actor seam audit: the boot's ftToHit was 4 (FT_ACTIONS) and ftMisc/ftCasting were never set, so modal and casting feedback never showed: Actor now uses the canonical FT constants. AoE modal spells (bard song) never applied (unwired applySpellPoint → core ApplySpellPoint); PersonalizePSTString ported; fatigue luck now via GameData.ResolveStatBonus; DialogInterrupt checks the Dialog verbal constant; ChunkActor ported and the Gore option read from core->GetDictionary. The host's gamePause re-implementation forwards to the engine GemRB.GamePause binding.",
+			"tests": [
+				"packages/engine/test/actor-core-seams.test.js"
+			]
+		},
+		{
+			"id": "r1275-weather-deathwindow",
+			"source": "core/Game.cpp:72–73,2278–2358 + GUIScripts/GUIWORLD.py:107–152 + plugins/GUIScript/GUIScript.cpp:377–381,494–498,10138–10160",
+			"target": "packages/engine/src/core/Game.js + packages/engine/src/GUIScripts/GUIWORLD.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1275,
+			"notes": "Game.weather was never created, so Map's DrawWeather call always returned: Game now builds Particles(200) over the screen and StartRainOrSnow sets snow/rain particles, the hour-tinted rain colour, fade and the DS_* lightning/rain/snow sounds (replacing the unwired startWeather hook). Ported GUIWORLD DeathWindow/DeathWindowEnd/LoadPress/QuitPress; guiScriptSvc gains GemRB.EndCutSceneMode, QuitGame, GamePause and game.",
+			"tests": [
+				"packages/engine/test/game-weather.test.js",
+				"packages/engine/test/gui-deathwindow.test.js",
+				"packages/engine/test/batch274-game-simple-methods.test.js"
+			]
+		},
+		{
+			"id": "r1274-loadscreen",
+			"source": "GUIScripts/bg2/LoadScreen.py:25–87 + core/Game.cpp:869–901",
+			"target": "packages/engine/src/GUIScripts/LoadScreen.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1274,
+			"notes": "With Game's GUI script engine wired (r1273), LoadMap's StartLoadScreen/SetLoadScreen reached an unported module. Ported bg2 LoadScreen: LOADWIN/LOAD_PROG aliases, Progress var, loadhint/loadh25 hint roll, GTRSK00n/COADCNTR picture, BGEE simple screen, EndReached → MsgSys hint + 500 ms close that unpauses. Headless boots log the LoadWindow/LoadProgress refusals.",
+			"tests": [
+				"packages/engine/test/gui-loadscreen.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
+		},
+		{
+			"id": "r1273-game-core-seams",
+			"source": "core/Game.cpp:747–824,1440–1462,1548–1556,1576–1670,2251–2274,2456 + core/Map.cpp:2971,2996",
+			"target": "packages/engine/src/core/Game.js + packages/engine/src/core/Map.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1273,
+			"notes": "Game called hooks the boot never built: music never changed for combat or day/night (UpdateScripts/AdvanceTime bypassed the ported ChangeSong), the death and party-reform windows, the clock update and the load screen never ran (no GUI script engine), comment timers never reset, INISpawn exit/respawn never fired; rest-interrupt messages never showed. Now Game::ChangeSong, MusicMgr::IsPlaying, RunFunction, INISpawn, Actor::ResetCommentTime and displaymsg; home-grown canFreeMap/purgeArea/unselectAreaActors/positionFamiliar hooks removed.",
+			"tests": [
+				"packages/engine/test/game-update.test.js",
+				"packages/engine/test/rest-interrupt.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/batch274-game-simple-methods.test.js"
+			]
+		},
+		{
+			"id": "r1272-map-unwired-seams-sparkle",
+			"source": "core/Map.cpp:258–395,600–640,2132–2171,2602,3330–3380 + core/Particles.cpp:77–80 + plugins/FXOpcodes/FXOpcodes.cpp:2286",
+			"target": "packages/engine/src/core/Map.js + packages/engine/src/core/Particles.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1272,
+			"notes": "Map called seams the boot never built: services.log (invalid map/entrance, RemoveActor) went silent, gatherPartyFeedback/dialogNoAreaMove/playEnterSound dropped messages, createParticles meant no sparkle ever spawned, getItemByDialog was a stub. Now real Log/displaymsg/playSound paths, Particles construction and a faithful GetItemByDialog; fx_sparkle passed Parameter3 as Zpos instead of FragAnimID; Particles.SetBitmap builds CharAnimations(FragAnimID, 0).",
+			"tests": [
+				"packages/engine/test/map-travel-feedback.test.js",
+				"packages/engine/test/map-accessors.test.js"
+			]
+		},
+		{
+			"id": "r1271-internal-flag-purge-terrain",
+			"source": "core/Map.cpp:648–676,1704–1716,2025–2082,3399–3404 + includes/globals.h:228–250 + core/GUI/GameControl.cpp:2445",
+			"target": "packages/engine/src/core/Map.js + packages/engine/src/core/Scriptable/Scriptable.js + packages/engine/src/core/GUI/GameControl.js",
+			"status": "verified",
+			"round": 1271,
+			"notes": "Two SetInternalFlag calls dropped BitOp::OR, so setBits returned null and wiped the actor's InternalFlags (enemy autopause, PST world-map travel); SetInternalFlag now keeps the flags on a bad mode like SetBits. PurgeArea erases container stencils; ResolveTerrainSound uses a case-insensitive ResRefMap and SearchmapPoint.",
+			"tests": [
+				"packages/engine/test/map-accessors.test.js"
+			]
+		},
+		{
+			"id": "r1270-map-accessors-weather",
+			"source": "core/Map.cpp:244–251,720–726,777–918,1588–1645,2210–2220,2503–2557,2673–2678,3292–3328",
+			"target": "packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 1270,
+			"notes": "HasWeather now reads the Weather option through the map's real getDictionaryValue seam (it asked for a getDictionary the boot never supplied, so the option was ignored); AdjustPositionNavmap uses SearchmapPoint truncation; 19 accessors verified.",
+			"tests": [
+				"packages/engine/test/map-accessors.test.js",
+				"packages/engine/test/map-weather.test.js"
+			]
+		},
+		{
+			"id": "r1269-map-actors-piles",
+			"source": "core/Map.cpp:3141–3275 (ConsolidateContainers, MergePiles, MoveVisibleGroundPiles, AddContainer) + InitActors/JumpActors/SelectActors",
+			"target": "packages/engine/src/core/Map.js",
+			"status": "verified",
+			"round": 1269,
+			"notes": "Actor setup uses DNJ/SELECT_QUIET; pile management goes through Container.removeItem/addItem, drops object stencils of removed piles, and checks ASI.SUCCESS on merges.",
+			"tests": [
+				"packages/engine/test/map-actor-setup.test.js",
+				"packages/engine/test/map-piles.test.js"
+			]
+		},
+		{
 			"id": "r1261-weapon-effects-bonusmemo",
 			"source": "core/EffectQueue.cpp:1331–1392,2020–2040 + core/Scriptable/Actor.cpp:9903–9907 + core/Interface.cpp:3721–3736",
 			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/boot.js",

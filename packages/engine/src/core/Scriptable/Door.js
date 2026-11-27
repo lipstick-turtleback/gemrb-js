@@ -21,7 +21,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
-import { Highlightable } from "./Highlightable.js";
+import { Highlightable, playFoundSecret } from "./Highlightable.js";
 import { INFO_DOOR, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 // Door.h:18–31.
@@ -221,7 +221,7 @@ export class Door extends Highlightable {
 		if (this.visible()) return;
 		if (skill > (this.DiscoveryDiff | 0)) {
 			this.Flags |= DOOR_FOUND;
-			this.services.playFoundSecret?.();
+			playFoundSecret(); // Door.cpp:289
 			if (this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 				this.addTrigger(new TriggerEntry(TRIGGER.secreddoordetected, this.getGlobalID()));
 			} else {

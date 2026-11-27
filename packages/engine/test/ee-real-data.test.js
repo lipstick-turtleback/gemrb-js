@@ -480,7 +480,18 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		await eng.cache.prefetchArea(name);
 		eng.game.getMap(name, true).initActors?.();
 	}
-	assert.deepEqual(seen, [], "loading these areas emits no additional warnings or errors");
+	// Game::LoadMap opens the load screen and LoadProgress draws it (Game.cpp:869–901);
+	// the headless harness has no window manager or video, so each load logs exactly
+	// those two refusals and nothing else.
+	const headless = [
+		"ERROR [LoadScreen] StartLoadScreen: GemRB.LoadWindow is not available",
+		"ERROR [Interface] LoadProgress: window manager or video seam unavailable",
+	];
+	assert.deepEqual(
+		seen,
+		[...headless, ...headless, ...headless],
+		"loading these areas emits no additional warnings or errors",
+	);
 });
 
 test("EE area container items resolve their actual weight and release cache references", {

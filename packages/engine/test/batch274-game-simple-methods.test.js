@@ -68,17 +68,18 @@ test("IsTargeted PCs + controllable NPCs (Game.cpp:2606)", () => {
 test("ResetPartyCommentTimes + StartRainOrSnow (Game.cpp:2456,2311)", () => {
 	let resets = 0;
 	const g = new Game();
-	g.pcs = [mkPC({ services: { resetCommentTime: () => resets++ } })];
+	g.pcs = [mkPC({ resetCommentTime: () => resets++ })]; // Actor::ResetCommentTime
 	g.resetPartyCommentTimes();
 	assert.equal(resets, 1);
-	// StartRainOrSnow sets weather bits
-	const weather = [];
-	const g2 = new Game({ startWeather: (w) => weather.push(w) });
+	// StartRainOrSnow sets the weather bits and the rain particles (Game.cpp:2311–2358)
+	const g2 = new Game();
 	g2.startRainOrSnow(false, 1 /* WB_RAIN */);
 	assert.ok(g2.weatherBits & 1, "rain bit");
 	assert.ok(g2.weatherBits & 0x200, "WB_HASWEATHER");
-	assert.deepEqual(weather, [1]);
+	assert.equal(g2.weather.type, 1 /* SP_TYPE_LINE */);
+	assert.equal(g2.weather.path, 3 /* SP_PATH_RAIN */);
 	// conditional: already raining → no change
+	g2.weather.setPhase(1);
 	g2.startRainOrSnow(true, 1);
-	assert.equal(weather.length, 1, "conditional skip when already raining");
+	assert.equal(g2.weather.phase, 1, "conditional skip when already raining");
 });

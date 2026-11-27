@@ -164,7 +164,8 @@ test("ARE mounting preserves the script, authored geometry and feature-specific 
 });
 
 test("armed traps emit reset, entered and traptriggered in order, and harmless regions use their own trigger", () => {
-	const map = area({ hasWav: () => true, triggerSaved: () => true });
+	// SetEnter's gamedata->Exists(resref, IE_WAV_CLASS_ID) (InfoPoint.cpp:47–52)
+	const map = area({ gameData: { exists: () => true }, triggerSaved: () => true });
 	const tiles = map.getTileMap();
 	const actor = addActor(map, 110, 110, 1);
 	const trap = tiles.addInfoPoint(raw({ trapped: 1, flags: TRAP.RESET, enterWav: "step" }), map);
@@ -269,7 +270,8 @@ test("point lookup respects visibility, silent regions, linked doors and PST por
 
 test("map ticks execute the mounted trap, then clear its latch after the actor leaves its polygon", () => {
 	const trace = [];
-	const map = area({ playEnterSound: (info) => trace.push(info.getScriptName()) });
+	// the PST enter sound goes through the audio playSound seam (Map.cpp:637–640)
+	const map = area({ playSound: (_wav, pos) => trace.push(`${pos.x},${pos.y}`) });
 	const game = new Game();
 	game.addMap(map);
 	const actor = addActor(map, 110, 110, 1);
@@ -280,7 +282,7 @@ test("map ticks execute the mounted trap, then clear its latch after the actor l
 	assert.equal(actor.InTrap, 1);
 	assert.ok(actor.getInternalFlag() & IF.INTRAP);
 	assert.equal(trap.Trapped, 0);
-	assert.deepEqual(trace, ["region"]);
+	assert.deepEqual(trace, [`${trap.TrapLaunch.x},${trap.TrapLaunch.y}`], "played at TrapLaunch");
 	game.updateScripts();
 	assert.equal(trace.length, 1);
 	actor.Pos = new Point(140, 140);
@@ -292,7 +294,8 @@ test("map ticks execute the mounted trap, then clear its latch after the actor l
 test("party travel checks distance, familiars and selection, and rate-limits gather feedback", () => {
 	const trace = [];
 	const map = area({
-		gatherPartyFeedback: () => trace.push("gather"),
+		// DisplayMsgCentered(WholeParty) (Map.cpp:364)
+		displaymsg: { displayMsgCentered: () => trace.push("gather") },
 	});
 	map.moveToNewArea = (...args) => trace.push(args.slice(0, 5));
 	const game = new Game();

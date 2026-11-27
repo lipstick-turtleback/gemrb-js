@@ -118,6 +118,7 @@ import {
 	getToken as interfaceGetToken,
 	getUseContainer as interfaceGetUseContainer,
 	hasFeature as interfaceHasFeature,
+	loadProgress as interfaceLoadProgress,
 	querySlot as interfaceQuerySlot,
 	querySlotEffects as interfaceQuerySlotEffects,
 	querySlotFlags as interfaceQuerySlotFlags,
@@ -162,6 +163,7 @@ import {
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
+	setGuiScriptEngine,
 	setItemTypeTable,
 	setMasterScript,
 	setMusicLoop,
@@ -302,6 +304,7 @@ import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
+import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
@@ -319,6 +322,8 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	Game: GameGui,
 	MessageWindow: MessageWindowGui,
 	GUIWORLD: GUIWORLDGui,
+	// Game::LoadMap's StartLoadScreen/SetLoadScreen (Game.cpp:869–872)
+	LoadScreen: LoadScreenGui,
 	// Interface.cpp:720/:725 EF_SELECTION/EF_UPDATEANIM callbacks (GUIScript.cpp
 	// RunFunction); functions take the GUI svc (boot's dialogGuiSvc extras).
 	GUICommonWindows: GUICommonWindowsGui,
@@ -1746,9 +1751,10 @@ export async function bootEngine({
 		evaluateString: (sender, text) => script?.runtime.evaluateString(sender, text) ?? 0,
 		// GlobalTimer::SetScreenShake (GlobalTimer.cpp:150–156)
 		setScreenShake: (x, y, count) => timer.setScreenShake(new Point(x, y), count),
-		// Map::Sparkle (Map.cpp:3415–3459)
-		sparkle: (map, duration, color, type, pos, zpos) =>
-			map.sparkle(duration, color, type, pos, 0, zpos),
+		// fx_sparkle → Map::Sparkle (FXOpcodes.cpp:2286): Parameter3 is the FragAnimID,
+		// Zpos keeps its default
+		sparkle: (map, duration, color, type, pos, fragAnimID) =>
+			map.sparkle(duration, color, type, pos, fragAnimID),
 		// Interface::SetEventFlag and the dictionary the GUI scripts read
 		setEventFlag: (flag) => {
 			setEventFlag(flag);
@@ -2230,10 +2236,7 @@ export async function bootEngine({
 				queue.addAllEffects(target, target.Pos);
 			},
 		},
-		// --- feedback (DisplayMessage seams; FT_* feedback types) ---
-		ftCombat: 2, // FT_COMBAT (DisplayMessage.h)
-		ftToHit: 4, // FT_TOHIT
-		ftStates: 8, // FT_STATES
+		// --- feedback (DisplayMessage seams; the FT_* types are Interface.h:243–252, FT in DisplayMessage.js) ---
 		hasFeedback: () => true, // the harness wants all combat feedback
 		getString,
 		prefetchString,
@@ -3195,6 +3198,8 @@ export async function bootEngine({
 					// ActorSpottedByPlayer's bestiary lookup (Map.cpp) — CharAnimations statics
 					getAvatarsCount: () => charAnimationsFactory.getAvatarsCount(),
 					getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
+					// Particles::SetBitmap's new CharAnimations(FragAnimID, 0) (Particles.cpp:79)
+					createCharAnimations: charAnimationsFactory,
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:45)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
@@ -3826,6 +3831,8 @@ export async function bootEngine({
 			// SpriteFromPy for a resref (PythonConversions.cpp:94–107): an ImageMgr sprite.
 			getPicture: (ref) => cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
 			// GET_ACTOR_GLOBAL: party ids below 1000 resolve through Game::FindPC.
+			// core->GetGame() for the scripts' Game-side helpers (SetGameGUIHidden, …)
+			game,
 			getPlayer: (slot) => game.findPC(slot),
 			createPlayer: (ref, slot, importChar = 0, version = 0) =>
 				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
@@ -3881,6 +3888,29 @@ export async function bootEngine({
 			chargeSpells: (pc) => pc.spellbook.chargeAllSpells(),
 			// GemRB.SetTimedEvent (GUIScript.cpp:1569–1585) → Game::SetTimedEvent.
 			setTimedEvent: (fn, rounds) => game.setTimedEvent(fn, rounds),
+			// GemRB.EndCutSceneMode (GUIScript.cpp:494–498) → core->SetCutSceneMode(false).
+			endCutSceneMode: () =>
+				interfaceSetCutSceneMode(false, {
+					gameControl: coreGameControl,
+					runGUI: (m, f) => runGUIScript(m, f),
+				}),
+			// GemRB.QuitGame (GUIScript.cpp:377–381): QuitFlag = QF_QUITGAME (assigned).
+			quitGame: () => setQuitFlag(QuitFlags.QUITGAME),
+			// GemRB.GamePause (GUIScript.cpp:10138–10160): toggle, or set and report
+			// whether the scripts are frozen; `quiet` carries the PF_* flags.
+			gamePause: (pause, quiet = 0) => {
+				if (pause === 2 /* PauseState::Toggle */) {
+					setPauseImpl(!(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS));
+					return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
+				}
+				if (pause === 0 || pause === 1) {
+					setPauseImpl(pause === 1, {
+						quiet: Boolean(quiet & PauseFlags.QUIET),
+						forced: Boolean(quiet & PauseFlags.FORCED),
+					});
+				}
+				return coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS ? 1 : 0;
+			},
 		};
 	}
 
@@ -3904,6 +3934,25 @@ export async function bootEngine({
 			return fn(...(params.length ? params : [guiScriptSvc()]));
 		},
 	};
+	// Game's core-> seams: GetGUIScriptEngine (death/party-reform windows, the clock,
+	// the load screen), GetMusicMgr()->IsPlaying (ShouldChangeSong, Game.cpp:1581)
+	// and LoadProgress (Interface.cpp:3116–3133, called by Game::LoadMap).
+	game.services.guiScriptEngine = guiScriptEngine;
+	setGuiScriptEngine(guiScriptEngine); // Interface::guiscript (core->GetGUIScriptEngine)
+	game.services.getMusicMgr = () => getMusicMgr();
+	// core->ToggleViewsEnabled (EveryoneDead, Game.cpp:1662) and core->PlayMovie (the
+	// day/night transition, Game.cpp:1512); movies stay a logged no-op (boot plan).
+	game.services.toggleViewsEnabled = (enabled, group) => toggleViewsEnabled(enabled, group);
+	game.services.playMovie = (ref) =>
+		guiHooks.windowServices?.playMovie
+			? guiHooks.windowServices.playMovie(ref)
+			: Log(LogLevel.DEBUG, "Game", "Movie playback is unavailable for {}", ref);
+	game.services.loadProgress = (percent) =>
+		interfaceLoadProgress(percent, {
+			useAsLibrary: Boolean(config.UseAsLibrary),
+			winmgr: guiHooks.windowManager ?? null,
+			video,
+		});
 
 	/**
 	 * The QF_ENTERGAME body of Interface::HandleFlags (Interface.cpp:858–884) after

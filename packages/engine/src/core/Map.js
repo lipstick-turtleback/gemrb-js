@@ -26,20 +26,21 @@ import {
 	withinRange,
 } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
-import { GUIColors } from "./DisplayMessage.js";
+import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogMapData, FogPoint } from "./FogRenderer.js";
-import { RestChecks } from "./Game.js"; // Game.h:100; runtime-only use (cycle-safe, like Interface.js:33)
+import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
-import { AUTOPAUSE } from "./Interface.js";
-import { ieStrRef, isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
+import { AUTOPAUSE, getConfig } from "./Interface.js";
+import { ASI, IE_INV_ITEM } from "./Inventory.js";
+import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { error as fatalError, log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
-import { P_EMPTY } from "./Particles.js";
+import { P_EMPTY, P_FADE, P_GROW, Particles, SP_PATH, SP_SPAWN, SP_TYPE } from "./Particles.js";
 import {
 	adjustPosition,
 	blockSearchMapFor,
@@ -81,6 +82,7 @@ import {
 	ColorYellow,
 } from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
+import { DNJ } from "./Scriptable/Actor.js"; // runtime-only use (cycle-safe) // Game.h:100; runtime-only use (cycle-safe, like Interface.js:33)
 import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_OPEN, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
@@ -108,6 +110,10 @@ const sameName = variableEquals;
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
+// sparkle types (Map.h:115–118)
+export const SPARKLE_PUFF = 1;
+export const SPARKLE_EXPLOSION = 2; // not in the original engine
+export const SPARKLE_SHOWER = 3;
 const immediatePathFinder = new PathFinderScheduler();
 const WAITING_SPAWN = SPF.NOSPAWN | SPF.WAIT;
 const SPAWN_RANGE = 400; // Map.h:47
@@ -940,11 +946,18 @@ export class AreaMap extends Scriptable {
 						}
 					} else if (!actor.cannotPassEntrance(info.getGlobalID())) {
 						if (control?.getDialogueFlags?.() & DF_IN_DIALOG)
-							this.services.dialogNoAreaMove?.(actor);
+							// Map.cpp:623–625
+							this.services.displaymsg?.displayConstantString(
+								HCStrings.DialogNoAreaMove,
+								GUIColors.WHITE,
+								actor,
+							);
 						else if (info.entered(actor)) this.useExit(actor, info, game);
 					}
 				}
-				if (enteredTrap) this.services.playEnterSound?.(info);
+				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
+				// a no-op until positional playback lands (boot plan: sounds skipped)
+				if (enteredTrap) this.services.playSound?.(info.EnterWav, info.TrapLaunch);
 			}
 			info.update();
 		}
@@ -977,8 +990,9 @@ export class AreaMap extends Scriptable {
 			else if (face < Orient.W || face > Orient.E) x += 32;
 			return { pos: new Point(x, pos.y), face };
 		}
-		const { log } = this.services;
-		if (name) log?.("error", "Invalid entrance", name, this.getScriptRef());
+		// Map.cpp:287 — logged by MoveToNewArea for the destination map
+		if (name)
+			log(LogLevel.ERROR, "Map", "Invalid entrance '{}' for area {}", name, this.getScriptRef());
 		const width = (this.tileMap?.XCellCount ?? 0) * 64;
 		const height = (this.tileMap?.YCellCount ?? 0) * 64;
 		let pos;
@@ -988,7 +1002,14 @@ export class AreaMap extends Scriptable {
 		else if (direction & ADIRF.WEST) pos = new Point(0, height / 2);
 		else if (direction & ADIRF.CENTER) pos = new Point(width / 2, height / 2);
 		else {
-			log?.("warning", "Missing entrance and invalid direction", name, direction);
+			// crashes in original engine (Map.cpp:313–316)
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"WARNING!!! EntryPoint '{}' does not exist and direction {} is invalid",
+				name,
+				direction,
+			);
 			pos = new Point(width, height);
 		}
 		return { pos, face: -1 };
@@ -1009,7 +1030,7 @@ export class AreaMap extends Scriptable {
 			const key = newArea.toUpperCase();
 			if (!this._unavailableDestinations.has(key)) {
 				this._unavailableDestinations.add(key);
-				this.services.log?.("error", "Invalid map", newArea);
+				log(LogLevel.ERROR, "Map", "Invalid map: {}", newArea); // Map.cpp:281
 				this.services.onDebugEvent?.({ type: "travel-unavailable", area: newArea, actor });
 			}
 			return;
@@ -1043,13 +1064,17 @@ export class AreaMap extends Scriptable {
 		const travel = info.checkTravel(actor, game);
 		if (travel === CT.GO_CLOSER) {
 			if (this.lastGoCloser < game.Ticks) {
-				this.services.gatherPartyFeedback?.();
+				// Map.cpp:364
+				this.services.displaymsg?.displayMsgCentered(HCStrings.WholeParty, FT.ANY, GUIColors.WHITE);
 				this.lastGoCloser = game.Ticks + game.time.round_size;
 			}
 			if (game.everyoneStopped()) info.Flags &= ~TRAP.RESET;
 			return;
 		}
 		if (travel === CT.CANTMOVE || travel === CT.SELECTED) return;
+		if (travel !== CT.ACTIVE && travel !== CT.WHOLE && travel !== CT.MOVE_SELECTED) {
+			log(LogLevel.ERROR, "Map", "Unknown EveryOne value: {}", travel); // Map.cpp:380
+		}
 		if (info.Destination) {
 			this.moveToNewArea(info.Destination, info.EntranceName, 0, travel, actor, game);
 		} else if (info.Scripts[0]) {
@@ -1100,7 +1125,7 @@ export class AreaMap extends Scriptable {
 	removeActor(actor) {
 		const index = this.actors.lastIndexOf(actor);
 		if (index < 0) {
-			this.services.log?.("warning", "RemoveActor: actor not found", actor);
+			log(LogLevel.WARNING, "Map", "RemoveActor: actor not found?"); // Map.cpp:2602
 			return;
 		}
 		actor.clearPath(true);
@@ -1424,16 +1449,14 @@ export class AreaMap extends Scriptable {
 		let explored = false;
 		const potentialSpawns = new Set();
 		for (const actor of this.actors) {
-			if (!actor.getStat(IE.IE_EXPLORE)) continue;
-			const state = actor.getStat(IE.IE_STATE_ID);
-			if (state & IE.STATE_CANTSEE) continue;
-			// Until CharAnimations lands, use the actor's circle by default.
-			// The injected avatar lookup can return null for an actor without animations.
-			const avatarCircle = actor.services.getFogAvatarCircleSize;
-			const circle = avatarCircle ? avatarCircle(actor) : actor.circleSize;
-			if (circle == null) continue;
-			const visualRange = state & IE.STATE_BLIND ? 2 : Math.max(2, actor.getVisualRange());
-			if (this.exploreMapChunk(actor.SMPos, visualRange + circle, true, false)) explored = true;
+			if (!actor.Modified[IE.IE_EXPLORE]) continue;
+			const state = actor.Modified[IE.IE_STATE_ID];
+			const anims = actor.getAnims();
+			if (state & IE.STATE_CANTSEE || !anims) continue; // Map.cpp:3100
+			let vis2 = actor.getVisualRange();
+			if (state & IE.STATE_BLIND || vis2 < 2) vis2 = 2; // can see only themselves
+			if (this.exploreMapChunk(actor.SMPos, vis2 + anims.getCircleSize(), true, false))
+				explored = true;
 			const spawn = this.getSpawnRadius(actor.Pos, SPAWN_RANGE);
 			if (spawn) potentialSpawns.add(spawn);
 		}
@@ -1546,7 +1569,12 @@ export class AreaMap extends Scriptable {
 		}
 
 		const data = this.services.gameData ?? game.services.gameData;
-		const announce = this.services.displayRestEncounter ?? game.services.displayRestEncounter;
+		// displaymsg->DisplayString(RestHeader.Strref[idx], GOLD, STRING_FLAGS::SOUND) (Map.cpp:2971,2996)
+		const displaymsg = this.services.displaymsg ?? game.services.displaymsg;
+		const announce = (strref) =>
+			displaymsg
+				? displaymsg.displayStringRef(strref, GUIColors.GOLD, STRING_FLAGS.SOUND)
+				: log(LogLevel.ERROR, "Map", "Rest interrupt: no displaymsg for strref {}", strref);
 		const radius = new Size(20, 20); // Map.cpp:2975,2998.
 		const hasFeature = this.services.hasFeature ?? game.services.hasFeature;
 		if (hasFeature?.(GFFlags.IWD_REST_SPAWNS)) {
@@ -1554,7 +1582,7 @@ export class AreaMap extends Scriptable {
 			const index = rand(0, header.creatureNum - 1);
 			const ref = header.creatureRefs[index];
 			if (!data?.getCreature(ref)) return 0;
-			announce?.(header.strrefs[index]);
+			announce(header.strrefs[index]);
 			const attempts = Math.max(1, header.maximum + rand(-2, 2)) + Number(Boolean(game.hofMode));
 			for (let i = 0; i < attempts; i++) {
 				if (!this.spawnCreature(pos, ref, radius, header.randomWalkDistance)) break;
@@ -1574,7 +1602,7 @@ export class AreaMap extends Scriptable {
 				game.advanceTime(hourSize);
 				continue;
 			}
-			announce?.(header.strrefs[index]);
+			announce(header.strrefs[index]);
 			while (budget.difficulty > 0 && budget.count < header.maximum) {
 				if (!this.spawnCreature(pos, ref, radius, header.randomWalkDistance, budget)) break;
 			}
@@ -1630,8 +1658,54 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	getItemByDialog(name) {
-		return this.services.getItemByDialog?.(name) ?? null;
+	/** GetItemByDialog (Map.cpp:2132–2171) — PST: a party member carrying the item
+	 * whose dialog is `resref` gets an invisible surrogate talker spawned beside them
+	 * (only dmhead/mertwyn is known). Verified. */
+	getItemByDialog(resref) {
+		const game = this.services.game;
+		const gameData = this.services.gameData;
+		// choose the owner of the dialog via passed dialog ref
+		if (!resRefEquals(resref, "dmhead")) {
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"Encountered new candidate item for GetItemByDialog? {}",
+				resref,
+			);
+			return null;
+		}
+		const itemref = "mertwyn";
+		let i = game?.getPartySize(true) ?? 0;
+		while (i--) {
+			const pc = game.getPC(i, true);
+			const slot = pc.inventory.findItem(itemref, 0);
+			if (slot === -1) continue;
+			const citem = pc.inventory.getSlotItem(slot);
+			if (!citem) continue;
+			const item = gameData?.getItem(citem.ItemResRef);
+			if (!item) continue;
+			if (!resRefEquals(item.Dialog, resref)) {
+				gameData.freeItem(item, citem.ItemResRef, false);
+				continue;
+			}
+			gameData.freeItem(item, citem.ItemResRef, false);
+			// finally, spawn (dmhead.cre) from our override as a substitute talker
+			// the cre file is set up to be invisible, invincible and immune to several things
+			const surrogate = gameData.getCreature(resref);
+			if (!surrogate) {
+				// error is fatal
+				fatalError(
+					"Map",
+					"GetItemByDialog found the right item, but creature is missing: {}!",
+					resref,
+				);
+			}
+			const map = pc.getCurrentArea();
+			map.addActor(surrogate, true);
+			surrogate.setPosition(pc.Pos, false);
+			return surrogate;
+		}
+		return null;
 	}
 
 	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — marks the spotted creature known in the bestiary. */
@@ -1647,7 +1721,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** AddAnimation (Map.cpp:1588–1600) — mechanical port, unverified (insert in height order). */
+	/** AddAnimation (Map.cpp:1588–1600) — verified (insert in height order). */
 	addAnimation(src) {
 		this.animations ??= [];
 		// Map.cpp:1588–1598 stores a copy, and the copy constructor runs InitAnimation
@@ -1670,7 +1744,7 @@ export class AreaMap extends Scriptable {
 		this.animations.splice(i, 0, anim);
 	}
 
-	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
+	/** AddContainer (Map.cpp:3262–3275). Verified. */
 	addContainer(name, cType, outline) {
 		const gameData = this.services.gameData ?? this.services.game?.services?.gameData;
 		const c = new Container({
@@ -1722,7 +1796,7 @@ export class AreaMap extends Scriptable {
 		this.mapnotes[this.mapnotes.length - 1].Pos = new Point(point.x, point.y); // Point value copy
 	}
 
-	/** AddSpawn (Map.cpp:2548–2557) — mechanical port, unverified. */
+	/** AddSpawn (Map.cpp:2548–2557) — verified. */
 	addSpawn(name, p, creatures) {
 		// GemRB default-constructs then assigns; the JS Spawn ctor is record-based,
 		// so seed it with the same fields (Map.cpp:2447–2456).
@@ -1734,7 +1808,7 @@ export class AreaMap extends Scriptable {
 		return sp;
 	}
 
-	/** AddVVCell (Map.cpp:2525–2536) — mechanical port, unverified (insert in height order). */
+	/** AddVVCell (Map.cpp:2525–2536) — verified (insert in height order). */
 	addVVCell(vvc) {
 		this.vvcCells ??= [];
 		let i = 0;
@@ -1755,13 +1829,13 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** AdjustPositionNavmap (Map.cpp:2673–2678) — mechanical port, unverified. */
+	/** AdjustPositionNavmap (Map.cpp:2673–2678) — verified. */
 	adjustPositionNavmap(goal, radius = new Size()) {
-		const smptGoal = { x: Math.floor(goal.x / 16), y: Math.floor(goal.y / 12) }; // SearchmapPoint(goal)
+		const smptGoal = new SearchmapPoint(goal); // C++ int division truncates toward zero
 		this.adjustPosition(smptGoal, radius);
-		// goal = smptGoal.ToNavmapCenter()
-		goal.x = smptGoal.x * 16 + 8;
-		goal.y = smptGoal.y * 12 + 6;
+		const center = smptGoal.toNavmapCenter();
+		goal.x = center.x;
+		goal.y = center.y;
 		return goal;
 	}
 
@@ -1794,7 +1868,8 @@ export class AreaMap extends Scriptable {
 		return Boolean(polys.first?.length);
 	}
 
-	/** ConsolidateContainers (Map.cpp:3141–3155) — mechanical port, unverified. */
+	/** ConsolidateContainers (Map.cpp:3141–3155) — drop empty piles (and their
+	 * stencils), counting the items left in every container. Verified. */
 	consolidateContainers() {
 		let itemcount = 0;
 		// CleanupContainer potentially removes the container
@@ -1802,7 +1877,10 @@ export class AreaMap extends Scriptable {
 		let containerCount = containers.length;
 		while (containerCount--) {
 			const c = containers[containerCount];
-			if (this.tileMap?.cleanupContainer?.(c)) continue;
+			if (this.tileMap?.cleanupContainer?.(c)) {
+				this.objectStencils?.delete(c);
+				continue;
+			}
 			itemcount += c.inventory.getSlotCount();
 		}
 		return itemcount;
@@ -1861,7 +1939,7 @@ export class AreaMap extends Scriptable {
 	drawHighlightables(viewport) {
 		const color = (c) => this.services.displaymsg?.getColor?.(c) ?? null;
 		for (const c of this.tileMap?.getContainers?.() ?? []) {
-			if (c.containerType === 4 /* IE_CONTAINER_PILE */) continue;
+			if (c.containerType === IE_CONTAINER_PILE) continue;
 			// how's ar9103 chest has a Pos outside itself, so check the bounding box
 			const door = this.tileMap?.getDoor?.(c.BBox?.center?.());
 			if (door && !((door.Flags & (1 /* DOOR_OPEN */ | 512)) /* DOOR_TRANSPARENT */)) continue;
@@ -1870,7 +1948,8 @@ export class AreaMap extends Scriptable {
 			} else if (this.debugFlags & DEBUG_SHOW_CONTAINERS) {
 				if (c.inventory.getSlotCount()) {
 					c.outlineColor = color(GUIColors.ALTCONTAINER) ?? c.outlineColor;
-				} else if ((this.services.guiEnhancements ?? 0) & 1) {
+				} else if ((getConfig()?.GUIEnhancements ?? 23) & 1) {
+					// core->config.GUIEnhancements (Map.cpp:744)
 					c.outlineColor = color(GUIColors.EMPTYCONTAINER) ?? c.outlineColor;
 				}
 				c.drawOutline?.(viewport.origin);
@@ -2312,24 +2391,24 @@ export class AreaMap extends Scriptable {
 		this.services.drawWallPolygons?.(this, viewport);
 	}
 
-	/** FadeSparkle (Map.cpp:3315–3328) — mechanical port, unverified. */
+	/** FadeSparkle (Map.cpp:3315–3328) — verified. */
 	fadeSparkle(pos, forced) {
 		for (const particle of this.particles ?? []) {
 			if (particle.matchPos?.(pos)) {
-				particle.setPhase?.(forced ? 2 /* P_EMPTY */ : 1 /* P_FADE */);
+				particle.setPhase?.(forced ? P_EMPTY : P_FADE);
 				return;
 			}
 		}
 	}
 
-	/** FogTileUncovered (Map.cpp:720–726) — mechanical port, unverified. */
+	/** FogTileUncovered (Map.cpp:720–726) — verified. */
 	fogTileUncovered(p, mask) {
 		if (!mask) return true;
 		// out of bounds is always foggy
 		return mask.getAt(new FogPoint(p), false);
 	}
 
-	/** GetAnimation (Map.cpp:2538–2546) — mechanical port, unverified. */
+	/** GetAnimation (Map.cpp:2538–2546) — verified. */
 	getAnimation(name) {
 		for (const anim of this.animations ?? []) {
 			if (anim.Name === name) return anim;
@@ -2436,37 +2515,37 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetNextPile (Map.cpp:777–788) — mechanical port, unverified. Returns {pile, index} (size_t& out-param). */
+	/** GetNextPile (Map.cpp:777–788) — verified. Returns {pile, index} (size_t& out-param). */
 	getNextPile(index) {
 		const containers = this.tileMap?.getContainers?.() ?? [];
 		let i = index;
 		let c = containers[i++];
 		while (c) {
-			if (c.containerType === 4 /* IE_CONTAINER_PILE */) return { pile: c, index: i };
+			if (c.containerType === IE_CONTAINER_PILE) return { pile: c, index: i };
 			c = containers[i++];
 		}
 		return { pile: null, index: i };
 	}
 
-	/** GetNextProjectile (Map.cpp:854–861) — mechanical port, unverified (doesn't advance: may erase). */
+	/** GetNextProjectile (Map.cpp:854–861) — verified (doesn't advance: may erase). */
 	getNextProjectile(iter) {
 		if (iter >= this.projectiles.length) return null;
 		return this.projectiles[iter];
 	}
 
-	/** GetNextScriptedAnimation (Map.cpp:911–918) — mechanical port, unverified (doesn't advance: may erase). */
+	/** GetNextScriptedAnimation (Map.cpp:911–918) — verified (doesn't advance: may erase). */
 	getNextScriptedAnimation(iter) {
 		if (iter >= (this.vvcCells?.length ?? 0)) return null;
 		return this.vvcCells[iter];
 	}
 
-	/** GetNextSpark (Map.cpp:845–851) — mechanical port, unverified (index-based iterator). */
+	/** GetNextSpark (Map.cpp:845–851) — verified (index-based iterator). */
 	getNextSpark(iter) {
 		if (iter >= (this.particles?.length ?? 0)) return null;
 		return this.particles[iter];
 	}
 
-	/** GetNextTrap (Map.cpp:874–890) — mechanical port, unverified. Returns {trap, iter}. */
+	/** GetNextTrap (Map.cpp:874–890) — verified. Returns {trap, iter}. */
 	getNextTrap(iter, flags = 0) {
 		let i = iter;
 		let pro;
@@ -2482,13 +2561,13 @@ export class AreaMap extends Scriptable {
 		return { trap: pro ?? null, iter: i };
 	}
 
-	/** GetReverbProperties (Map.cpp:244–251) — mechanical port, unverified. */
+	/** GetReverbProperties (Map.cpp:244–251) — verified. */
 	getReverbProperties() {
 		if (this.reverb) return this.reverb.properties;
 		return { type: 0 /* EFX_REVERB_GENERIC */, enabled: true };
 	}
 
-	/** GetTrapCount (Map.cpp:897–907) — mechanical port, unverified. */
+	/** GetTrapCount (Map.cpp:897–907) — verified. */
 	getTrapCount(iter) {
 		let cnt = 0;
 		let i = 0; // iter = projectiles.begin()
@@ -2506,7 +2585,7 @@ export class AreaMap extends Scriptable {
 		return this.traversabilityCache.getData();
 	}
 
-	/** GetWeather (Map.cpp:3300–3313) — mechanical port, unverified. */
+	/** GetWeather (Map.cpp:3300–3313) — verified. */
 	getWeather() {
 		const roll = () => (this.services.roll ?? coreRoll)(1, 100, 0); // core->Roll (was a constant 50)
 		if ((this.Rain ?? 0) >= roll()) {
@@ -2518,7 +2597,7 @@ export class AreaMap extends Scriptable {
 		return 0; // WB_NORMAL
 	}
 
-	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — mechanical port, unverified. */
+	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — verified. */
 	handleAutopauseForVisible(actor, doPause) {
 		// this MC_ENABLED use looks more like MC_BEENINPARTY it replaced; leftover?
 		if (
@@ -2530,13 +2609,13 @@ export class AreaMap extends Scriptable {
 			if (doPause && !(actor.getInternalFlag?.() & IF.TRIGGER_AP)) {
 				this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
 			}
-			actor.setInternalFlag?.(IF.TRIGGER_AP);
+			actor.setInternalFlag?.(IF.TRIGGER_AP, BitOp.OR);
 			return true;
 		}
 		return false;
 	}
 
-	/** HasVVCCell (Map.cpp:2503–2523) — mechanical port, unverified (remaining VVC duration at point). */
+	/** HasVVCCell (Map.cpp:2503–2523) — verified (remaining VVC duration at point). */
 	hasVVCCell(resource, p) {
 		let ret = 0;
 		for (const vvc of this.vvcCells ?? []) {
@@ -2557,7 +2636,7 @@ export class AreaMap extends Scriptable {
 		return ret;
 	}
 
-	/** HasWeather (Map.cpp:3292–3298) — mechanical port, unverified. */
+	/** HasWeather (Map.cpp:3292–3298) — verified. */
 	hasWeather() {
 		if (
 			(this.AreaType & (AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR)) !==
@@ -2565,10 +2644,13 @@ export class AreaMap extends Scriptable {
 		) {
 			return false;
 		}
-		return this.services.getDictionary?.("Weather", true) ?? true;
+		// core->GetDictionary().Get("Weather", true); the map seam is getDictionaryValue
+		const weather = this.services.getDictionaryValue?.("Weather", 1) ?? 1;
+		return Boolean(weather);
 	}
 
-	/** InitActors (Map.cpp:1718–1728) — mechanical port, unverified (call once after area load). */
+	/** InitActors (Map.cpp:1718–1728) — SetMap and MarkVisited for every actor, back to
+	 * front so actors added by the SetMap effects are skipped. Verified. */
 	initActors() {
 		if (this.services.useAsLibrary) return;
 		// setting the map can run effects; ignore any actors that might get added
@@ -2580,11 +2662,12 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** JumpActors (Map.cpp:2001–2013) — mechanical port, unverified. */
+	/** JumpActors (Map.cpp:2001–2013) — DNJ_JUMP actors settle on a free navmap spot
+	 * (unless any DNJ_BIRD bit is set), then the flag clears. Verified. */
 	jumpActors(jump) {
 		for (const actor of this.actors) {
-			if (actor.Modified[IE.IE_DONOTJUMP] & 4 /* DNJ_JUMP */) {
-				if (jump && !((actor.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */)) {
+			if (actor.Modified[IE.IE_DONOTJUMP] & DNJ.JUMP) {
+				if (jump && !(actor.getStat(IE.IE_DONOTJUMP) & DNJ.BIRD)) {
 					this.clearSearchMapFor(actor);
 					this.adjustPositionNavmap(actor.Pos, { w: 0, h: 0 });
 					actor.impedeBumping?.();
@@ -2600,7 +2683,8 @@ export class AreaMap extends Scriptable {
 		this.services.loadIniSpawn?.(this);
 	}
 
-	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — mechanical port, unverified (merge explored piles). */
+	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — merge every explored pile into
+	 * the pile at `pos`, then regroup duplicate items at the end. Verified. */
 	moveVisibleGroundPiles(pos) {
 		// creating the container at the given position
 		const othercontainer = this.getPile(pos);
@@ -2609,15 +2693,13 @@ export class AreaMap extends Scriptable {
 		let containerCount = containers.length;
 		while (containerCount--) {
 			const c = containers[containerCount];
-			if (
-				c.containerType === 4 /* IE_CONTAINER_PILE */ &&
-				c !== othercontainer &&
-				this.isExplored(c.Pos)
-			) {
+			if (c.containerType === IE_CONTAINER_PILE && c !== othercontainer && this.isExplored(c.Pos)) {
 				// transfer the pile to the other container
 				this.#mergePiles(c, othercontainer);
 				// remove now empty pile immediately
-				if (this.tileMap?.cleanupContainer?.(c)) continue;
+				if (this.tileMap?.cleanupContainer?.(c)) {
+					this.objectStencils?.delete(c);
+				}
 			}
 		}
 		// reshuffle the items so they are sorted
@@ -2631,18 +2713,19 @@ export class AreaMap extends Scriptable {
 			while (count) {
 				const slot = othercontainer.inventory.findItem(item.ItemResRef, 0, --count);
 				if (slot === -1) continue;
-				// containers don't care about position; every new item goes to the last spot
-				const removed = othercontainer.inventory.removeItem(slot);
-				othercontainer.inventory.addSlotItem(removed, -1);
+				// containers don't really care about position, so every new item is placed at the last spot
+				const newItem = othercontainer.removeItem(slot, 0);
+				othercontainer.addItem(newItem);
 			}
 		}
 	}
 
-	/** MergePiles (Map.cpp:3158–3193) — mechanical port, unverified (merges pile 1 into pile 2). */
+	/** MergePiles (Map.cpp:3158–3193) — merges pile 1 into pile 2, topping up partial
+	 * stacks before adding new slots. Verified. */
 	#mergePiles(donorPile, pile) {
 		let i = donorPile.inventory.getSlotCount();
 		while (i--) {
-			const item = donorPile.inventory.removeItem(i, 0);
+			const item = donorPile.removeItem(i, 0);
 			const count = pile.inventory.countItems(item.ItemResRef, false);
 			if (count === 0) {
 				pile.addItem(item);
@@ -2659,7 +2742,7 @@ export class AreaMap extends Scriptable {
 					skipped--;
 					continue;
 				}
-				if (pile.inventory.mergeItems(slot, item) !== 2 /* ASI_SUCCESS */) {
+				if (pile.inventory.mergeItems(slot, item) !== ASI.SUCCESS) {
 					// merge failed (add whole) or went over the limit (add remainder)
 					pile.addItem(item);
 				}
@@ -2720,7 +2803,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** PurgeArea (Map.cpp:2025–2082) — mechanical port, unverified (cleanup before area write). */
+	/** PurgeArea (Map.cpp:2025–2082) — cleanup before the area is written out. Verified. */
 	purgeArea(items) {
 		this.InternalFlags |= IF.JUSTDIED; // area marked for swapping out
 		// 1. remove dead actors without 'keep corpse' flag
@@ -2741,15 +2824,16 @@ export class AreaMap extends Scriptable {
 			let containerCount = containers.length;
 			while (containerCount--) {
 				const c = containers[containerCount];
-				if (c.containerType === 4 /* IE_CONTAINER_PILE */) {
+				if (c.containerType === IE_CONTAINER_PILE) {
 					let j = c.inventory.getSlotCount();
 					while (j--) {
 						const itemslot = c.inventory.getSlotItem(j);
-						if (itemslot?.Flags & 0x100 /* IE_INV_ITEM_CRITICAL */) continue;
+						if (itemslot.Flags & IE_INV_ITEM.CRITICAL) continue;
 						c.inventory.removeItem(j);
 					}
 				}
 				this.tileMap?.cleanupContainer?.(c);
+				this.objectStencils?.delete(c);
 			}
 		}
 		// 3. reset living neutral actors to their HomeLocation (mirroring original behaviour)
@@ -2826,7 +2910,8 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** ResolveTerrainSound (Map.cpp:648–676) — mechanical port, unverified (terrain.2da sound groups). */
+	/** ResolveTerrainSound (Map.cpp:648–676) — terrain.2da sound groups keyed by a
+	 * case-insensitive ResRefMap, indexed by the searchmap material. Verified. */
 	resolveTerrainSound(resref, p) {
 		// lazy-load the terrain.2da sound groups (static in upstream)
 		if (!this._terrainSounds) {
@@ -2836,26 +2921,29 @@ export class AreaMap extends Scriptable {
 			if (tm) {
 				const rc = tm.getRowCount() - 2;
 				for (let r = 0; r < rc; r++) {
-					const group = tm.getRowName(r + 2);
+					const group = String(tm.getRowName(r + 2)).toUpperCase();
 					const refs = [];
 					for (let i = 0; i < 16; i++) refs.push(tm.queryField(r + 2, i));
 					this._terrainSounds.set(group, refs);
 				}
+			} else {
+				// upstream asserts the table exists
+				log(LogLevel.ERROR, "Map", "ResolveTerrainSound: terrain.2da is missing");
 			}
 		}
-		if (this._terrainSounds.has(resref)) {
-			const sp = { x: Math.floor(p.x / 16), y: Math.floor(p.y / 12) }; // SearchmapPoint
-			const type = this.tileProps?.queryMaterial?.(sp) ?? 0;
-			return this._terrainSounds.get(resref)[type] ?? "";
+		const key = String(resref ?? "").toUpperCase();
+		if (this._terrainSounds.has(key)) {
+			const type = this.tileProps.queryMaterial(new SearchmapPoint(p));
+			return this._terrainSounds.get(key)[type] ?? "";
 		}
 		return "";
 	}
 
-	/** SelectActors (Map.cpp:2015–2022) — mechanical port, unverified. */
+	/** SelectActors (Map.cpp:2015–2022) — quietly select every controllable actor. Verified. */
 	selectActors() {
 		for (const actor of this.actors) {
 			if (actor.Modified[IE.IE_EA] < IE.EA_CONTROLLABLE) {
-				this.services.game?.selectActor(actor, true, 0x02 /* SELECT_QUIET */);
+				this.services.game?.selectActor(actor, true, SELECT_QUIET);
 			}
 		}
 	}
@@ -2887,7 +2975,7 @@ export class AreaMap extends Scriptable {
 		this.tileProps = props;
 	}
 
-	/** SetTrackString (Map.cpp:3399–3404) — mechanical port, unverified. */
+	/** SetTrackString (Map.cpp:3399–3404) — verified. */
 	setTrackString(strref, flg, difficulty) {
 		this.tracking ??= {};
 		this.tracking.text = strref;
@@ -2902,9 +2990,9 @@ export class AreaMap extends Scriptable {
 		ambim?.setAmbients?.(this.ambients);
 	}
 
-	/** Shout (Map.cpp:1623–1645) — mechanical port, unverified. */
-	// Shout (Map.cpp:3290–3313) — propagate heard/help triggers to listeners in
-	// audible range (or all, if global), skipping the shouter. Pinned by map-shout.test.js.
+	/** Shout (Map.cpp:1623–1645) — propagate heard/help triggers to listeners in
+	 * audible range (or all, if global), skipping the shouter. Verified; pinned by
+	 * map-shout.test.js. */
 	shout(actor, shoutID, global) {
 		for (const listener of this.actors) {
 			// skip the shouter so gpshout's InMyGroup(LastHeardBy(Myself)) gets two distinct actors
@@ -2920,57 +3008,65 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** Sparkle (Map.cpp:3330–3380) — mechanical port, unverified (particle spawn). */
+	/** Sparkle (Map.cpp:3330–3380) — spawn a particle system ordered by height.
+	 * Verified. */
 	sparkle(duration, color, type, pos, fragAnimID = 0, zpos = 0) {
 		const Zpos = zpos || 30;
-		let path = 2; // SP_PATH_FLIT
-		let grow = 2; // SP_SPAWN_SOME
+		let path = SP_PATH.FLIT;
+		let grow = SP_SPAWN.SOME;
 		let size = 100;
-		const width = 40;
+		let width = 40;
 		let ttl = duration;
 		// the high word is ignored in the original engine (compatibility hack)
 		switch (type & 0xffff) {
-			case 3: // SPARKLE_SHOWER — simple falling sparks
-				path = 0; // SP_PATH_FALL
-				grow = 1; // SP_SPAWN_FULL
+			case SPARKLE_SHOWER: // simple falling sparks
+				path = SP_PATH.FALL;
+				grow = SP_SPAWN.FULL;
 				size = 100;
+				width = 40;
 				ttl = duration;
 				break;
-			case 1: // SPARKLE_PUFF — sparks go up and down
-				path = 1; // SP_PATH_FOUNT
-				grow = 2;
+			case SPARKLE_PUFF:
+				path = SP_PATH.FOUNT; // sparks go up and down
+				grow = SP_SPAWN.SOME;
 				size = 40;
-				ttl = (this.services.game?.gameTime ?? 0) + Zpos;
+				width = 40;
+				ttl = this.services.game.gameTime + Zpos;
 				break;
-			case 2: // SPARKLE_EXPLOSION — not in the original engine, but a nice effect
-				path = 4; // SP_PATH_EXPL
-				grow = 2;
+			case SPARKLE_EXPLOSION: // this isn't in the original engine, but it is a nice effect to have
+				path = SP_PATH.EXPL;
+				grow = SP_SPAWN.SOME;
 				size = 10;
-				ttl = (this.services.game?.gameTime ?? 0) + Zpos;
+				width = 40;
+				ttl = this.services.game.gameTime + Zpos;
 				break;
 			default:
 				break;
 		}
-		const sparkles = this.services.createParticles?.(size);
-		if (!sparkles) return;
-		sparkles.setOwner?.(this);
-		sparkles.setRegion?.(pos.x - width / 2, pos.y - Zpos, width, Zpos);
-		sparkles.setTimeToLive?.(ttl);
-		let style = 0; // SP_TYPE_POINT
+		// new Particles(size): the particle clock and video stay Particles' own defaults
+		const sparkles = new Particles(size, {
+			game: this.services.game,
+			loadTable: (name) => this.services.gameData?.loadTable(name),
+			createCharAnimations: this.services.createCharAnimations,
+		});
+		sparkles.setOwner(this);
+		sparkles.setRegion(pos.x - ((width / 2) | 0), pos.y - Zpos, width, Zpos);
+		sparkles.setTimeToLive(ttl);
+		let style = SP_TYPE.POINT;
 		if (fragAnimID) {
-			style = 3; // SP_TYPE_BITMAP
-			sparkles.setBitmap?.(fragAnimID);
+			style = SP_TYPE.BITMAP;
+			sparkles.setBitmap(fragAnimID);
 		}
-		sparkles.setType?.(style, path, grow);
-		sparkles.setColorIndex?.(color);
-		sparkles.setPhase?.(0); // P_GROW
+		sparkles.setType(style, path, grow);
+		sparkles.setColorIndex(color);
+		sparkles.setPhase(P_GROW);
 		this.particles ??= [];
 		let i = 0;
-		while (i < this.particles.length && (this.particles[i].getHeight?.() ?? 0) < pos.y) i++;
+		while (i < this.particles.length && this.particles[i].getHeight() < pos.y) i++;
 		this.particles.splice(i, 0, sparkles);
 	}
 
-	/** SpawnsAlive (Map.cpp:2210–2220) — mechanical port, unverified. */
+	/** SpawnsAlive (Map.cpp:2210–2220) — verified. */
 	spawnsAlive() {
 		for (const actor of this.actors) {
 			if (!actor.validTarget?.(GA.NO_DEAD | GA.NO_UNSCHEDULED)) continue;

@@ -203,8 +203,10 @@ test("region updates follow doors and containers, with portal, trap and travel g
 		},
 		{
 			drawPortal: (_, enable) => trace.push(["portal", enable]),
-			playEnterSound: () => trace.push("sound"),
-			dialogNoAreaMove: () => trace.push("dialog"),
+			// Map.cpp:637–640 core->GetAudioPlayback().Play(EnterWav) and :623–625
+			// DisplayConstantString(DialogNoAreaMove)
+			playSound: () => trace.push("sound"),
+			displaymsg: { displayConstantString: () => trace.push("dialog") },
 		},
 	);
 	map.updateSpawns = () => trace.push("spawns");

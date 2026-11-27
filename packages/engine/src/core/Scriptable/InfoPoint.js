@@ -9,6 +9,7 @@
 
 // InfoPoint.cpp / InfoPoint.h, mounted from the decoded ARE record.
 
+import { SClassID } from "../../includes/SClassID.js";
 import { personalDistance, ScriptableType } from "../Core.js";
 import { ENP } from "../Game.js";
 import { GFFlags } from "../globals.js";
@@ -118,7 +119,8 @@ export class InfoPoint extends Highlightable {
 
 	/** SetEnter / GetUsePoint (InfoPoint.cpp:44–55). */
 	setEnter(name) {
-		if (this.services.hasWav?.(name)) this.EnterWav = name;
+		// gamedata->Exists(resref, IE_WAV_CLASS_ID) (InfoPoint.cpp:47–52)
+		if (this.services.gameData?.exists(name, SClassID.IE_WAV_CLASS_ID, true)) this.EnterWav = name;
 	}
 
 	getUsePoint() {

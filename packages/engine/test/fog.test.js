@@ -2,8 +2,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AvatarStruct, CharAnimations } from "../src/core/CharAnimations.js";
 import { FogPoint } from "../src/core/FogRenderer.js";
 import { GameData } from "../src/core/GameData.js";
+import { ColorCyan, ColorGreen, ColorRed } from "../src/core/RGBAColor.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -35,8 +37,23 @@ function mapWithFog(services = {}) {
 	});
 }
 
-function explorer(map, x, y, services = {}) {
-	const actor = new Actor({ InParty: 1, ...services });
+/** A real CharAnimations whose avatar row has circle size 1. */
+function circleAnims() {
+	const anims = new CharAnimations({});
+	const row = new AvatarStruct();
+	row.CircleSize = 1;
+	anims.AvatarTable = [row];
+	anims.AvatarsRowNum = 0;
+	return anims;
+}
+
+function explorer(map, x, y, services = {}, anims = circleAnims()) {
+	// the boot's actor colour seams (boot.js actorServices) for SetCircleSize
+	const colors = { colorGreen: ColorGreen, colorRed: ColorRed, colorCyan: ColorCyan };
+	const actor = new Actor({ InParty: 1, ...colors, ...services });
+	// UpdateFog skips actors without animations and widens LOS by their circle (Map.cpp:3100–3104)
+	actor.anims = anims;
+	actor.getAnims = () => anims; // survive later animation resets in the scripted passes
 	actor.setPos(pixel(x, y));
 	actor.setBase(IE.IE_EXPLORE, 1);
 	actor.setBase(IE.IE_VISUALRANGE, 14);
@@ -127,7 +144,7 @@ test("fog refresh uses exploration, sight and avatar gates and preserves cutscen
 	actor.setBase(IE.IE_STATE_ID, IE.STATE_DEACTIVATED);
 	map.updateFog();
 	assert.equal(map.isVisible(actor.Pos), false);
-	const noAvatar = explorer(map, 40, 40, { getFogAvatarCircleSize: () => null });
+	const noAvatar = explorer(map, 40, 40, {}, null);
 	map.updateFog();
 	assert.equal(map.isVisible(noAvatar.Pos), false);
 	actor.setBase(IE.IE_STATE_ID, 0);

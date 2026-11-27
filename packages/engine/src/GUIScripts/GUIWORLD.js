@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: GUIScripts/GUIWORLD.py
-// Purpose: Dialog continue/end button window (GUIW 9).
+// Purpose: Dialog continue/end button window (GUIW 9) and the death window (GUIW 17).
 // Readiness: ported
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
@@ -10,13 +10,14 @@
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ViewFlags } from "../core/GUI/View.js";
+import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point } from "../core/Region.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
 import { closeContainerWindow } from "./Container.js";
-import { isGemRBDemo } from "./GameCheck.js";
+import { isGemRBDemo, isIWD1 } from "./GameCheck.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
 import { GS } from "./MessageWindow.js";
 
@@ -143,4 +144,73 @@ export function OpenEndMessageWindow(svc, window = continueWindow) {
 	button.setText(svc.getString?.(strref) ?? "");
 	button.setAction(ControlAction.Click, () => CloseContinueWindow(svc));
 	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
+}
+
+/** A missing GemRB binding is a logged refusal (rule 12). */
+function call(svc, name, ...args) {
+	const fn = svc?.[name];
+	if (typeof fn !== "function") {
+		Log(LogLevel.ERROR, "GUIWORLD", "GemRB.{} is not available", name);
+		return undefined;
+	}
+	return fn(...args);
+}
+
+/** DeathWindow (GUIWORLD.py:107–117) — Game::UpdateScripts' EveryoneDead
+ * RunFunction (Game.cpp:1661): leave any cutscene, hide the GUI, and open the
+ * death window 10 ticks later. */
+export function DeathWindow(svc) {
+	// break out of any cutscenes, so we get mouse input back
+	// can also happen in "cutscene lite" mode, eg. with wk spirit warrior dream #715
+	call(svc, "endCutSceneMode");
+	call(svc, "executeString", "SetCursorState(0)");
+	// no death movie, but music is changed
+	if (isIWD1(svc)) call(svc, "loadMusicPL", "Theme.mus", 1);
+	if (svc?.game) setGameGUIHidden(svc.game, true);
+	else Log(LogLevel.ERROR, "GUIWORLD", "DeathWindow: no game to hide the GUI of");
+	call(svc, "setTimedEvent", () => DeathWindowEnd(svc), 10);
+}
+
+/** DeathWindowEnd (GUIWORLD.py:119–142). */
+export function DeathWindowEnd(svc) {
+	// playing death movie before continuing
+	if (!isIWD1(svc)) call(svc, "playMovie", "deathand", 1);
+	call(svc, "gamePause", 1, 3);
+
+	const window = call(
+		svc,
+		"loadWindow",
+		17,
+		svc.getWindowPack?.() ?? "GUIW",
+		WindowPosition.Bottom | WindowPosition.Hmid,
+	);
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIWORLD", "DeathWindowEnd: window 17 did not load");
+		return null;
+	}
+	// reason for death
+	window.getControl(0x0fffffff)?.setText(svc.getString?.(16498) ?? "");
+	// load
+	let button = window.getControl(1);
+	button.setText(svc.getString?.(15590) ?? "");
+	button.setAction(ControlAction.Click, () => LoadPress(svc));
+	// quit
+	button = window.getControl(2);
+	button.setText(svc.getString?.(15417) ?? "");
+	button.setAction(ControlAction.Click, () => QuitPress(svc));
+
+	window.displayModal(ModalShadow.Gray);
+	return window;
+}
+
+/** QuitPress (GUIWORLD.py:144–147). */
+export function QuitPress(svc) {
+	call(svc, "quitGame");
+	svc.setNextScript("Start");
+}
+
+/** LoadPress (GUIWORLD.py:149–152). */
+export function LoadPress(svc) {
+	call(svc, "quitGame");
+	svc.setNextScript("GUILOAD");
 }

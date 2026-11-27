@@ -3,6 +3,7 @@
 // (Highlightable.cpp:81–246).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setAudioPlayback } from "../src/core/Interface.js";
 import {
 	BlitFlags,
 	Color,
@@ -180,9 +181,10 @@ test("Highlightable::DetectTrap resolves the HCString and reports after detectio
 	const actor = mkActor();
 	const { events } = instrumentFeedback(h, {
 		game: { getActorByGlobalID: () => actor },
-		playFoundSecret: () => events.push({ kind: "found" }),
 		autopauseTrap: () => events.push({ kind: "autopause" }),
 	});
+	// PlayDefaultSound(DS_FOUNDSECRET, SFXChannel::Hits) (Highlightable.cpp:265)
+	setAudioPlayback({ playDefaultSound: (ds) => ds === 10 && events.push({ kind: "found" }) });
 	h.Trapped = 1;
 	h.TrapDetectionDiff = 30;
 
@@ -196,6 +198,7 @@ test("Highlightable::DetectTrap resolves the HCString and reports after detectio
 		`msg:${HCStrings.TrapFound}:1`,
 		`text:str${1000 + HCStrings.TrapFound}`,
 	]);
+	setAudioPlayback(null);
 });
 
 test("Highlightable::TryPickLock uses numeric HCStrings in upstream call order", () => {

@@ -23,7 +23,7 @@ test("FlagsChanged: IgnoreEvents clears mouse/scroll state", () => {
 	assert.equal(gc.scrollKeysActive, 0);
 });
 
-test("TooltipText: no area -> view tooltip", () => {
-	const ctx = { currentArea: () => null, services: { viewTooltipText: () => "T" } };
+test("TooltipText: no area -> View::TooltipText (GameControl.cpp:1193)", () => {
+	const ctx = { currentArea: () => null, tooltip: "T", services: {} };
 	assert.equal(GameControl.prototype.tooltipText.call(ctx), "T");
 });
