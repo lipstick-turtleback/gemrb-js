@@ -15,7 +15,7 @@
 // Port seam (no global `core`): the class takes a `services` record:
 //   getGame()/game                 core->GetGame
 //   getGameControl()/gameControl   core->GetGameControl (Viewport)
-//   getCursorSprite(index)         core->Cursors[…] (IE_CURSOR_CAST/GRAB/PRESSED)
+//   cursorAt(index)                core->Cursors[…] (IE_CURSOR_CAST/GRAB/PRESSED)
 //   getDictionary()                core->GetDictionary (MapControlX/Y on click)
 //   getDebugFlags()                GameControl::DebugFlags (fog debug switch)
 //   hasFeature(flag)               core->HasFeature (PST_STATE_FLAGS)
@@ -275,7 +275,7 @@ export class MapControl extends Control {
 
 	/** UpdateCursor (MapControl.cpp:223–238). */
 	updateCursor() {
-		const cursors = this.services.getCursorSprite;
+		const cursors = this.services.cursorAt;
 		switch (this.getValue()) {
 			case MapNoteState.REVEAL: // farsee effect
 				this.setCursor(cursors?.(IE_CURSOR.IE_CURSOR_CAST) ?? null);

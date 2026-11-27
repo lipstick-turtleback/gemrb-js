@@ -9,7 +9,7 @@ import { compressSave, savedExtension, writeWorldMap } from "../src/core/Interfa
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { SaveGameAREExtractor } from "../src/core/SaveGameAREExtractor.js";
 import { STOItem, Store } from "../src/core/Store.js";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { CacheFileStream, CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { WMPAreaEntry, WorldMapArray } from "../src/core/WorldMap.js";
 import { parseSav, serializeSav } from "../src/plugins/SAVImporter/SAVImporter.js";
@@ -209,4 +209,67 @@ test("CompressSave copies retained AREs first and packs TOH last", async (t) => 
 	assert.equal(text("ar0601.are"), "kept area");
 	assert.equal(text("default.toh"), "talk");
 	assert.deepEqual(compressed, ["new area", "store", "kept store", "talk"]);
+});
+
+test("CompressSave overriding the running save copies ares.blb raw and rebases the extractor (Interface.cpp:3909–3936)", async (t) => {
+	const fs = new MemoryFilesystem();
+	setPlatformFilesystem(fs);
+	t.after(() => {
+		setPlatformFilesystem(null);
+		cacheDirectory.clear();
+	});
+	cacheDirectory.clear();
+	fs.makeDirectorySync("slot");
+	cacheDirectory.set("Cache/AR0602.are", encode("new area"));
+
+	const old = new Map([
+		["ar0602.are", "old area"],
+		["ar0601.are", "kept area"],
+	]);
+	const bytes = await serializeSav(
+		[...old].map(([name, text]) => ({ name, bytes: encode(text) })),
+		nodeCompression,
+	);
+	const runningSave = parseSav({ name: "running.sav", bytes });
+	const extractor = runningSave.createAREExtractor();
+	extractor.areLocations.delete("ar0602"); // visited: it lives in CachePath now
+	// The running save dumps the AREs it retains into CachePath as "ares.blb"
+	// (SaveGameAREExtractor.cpp:74–91) before the override compresses; the extractor
+	// owns that cache write, no seam injected.
+	assert.equal(extractor.createCacheBlob(), 1);
+	assert.ok(cacheDirectory.has(`${CachePath}/ares.blb`), "the blob lands in the cache");
+
+	const compressed = [];
+	const services = {
+		gameNameResRef: "BALDUR",
+		compression: {
+			inflateSync: nodeCompression.inflateSync,
+			deflateSync(data) {
+				compressed.push(new TextDecoder().decode(data));
+				return nodeCompression.deflateSync(data);
+			},
+		},
+		runningSave,
+		saveGameAREExtractor: extractor,
+		savedExtension,
+	};
+
+	assert.equal(compressSave("slot", true, services), 0);
+	const written = fs.files.get("slot/baldur.sav").bytes;
+	const sav = parseSav({ name: "BALDUR.sav", bytes: written });
+	assert.deepEqual(sav.names, ["ar0602.are", "ar0601.are"]);
+	assert.equal(
+		new TextDecoder().decode(sav.getBytesSync("ar0601.are", nodeCompression)),
+		"kept area",
+	);
+	assert.ok(!sav.names.includes("ares.blb"), "the blob is copied as entries, not as a file");
+	assert.deepEqual(compressed, ["new area"], "only the fresh cache entry is deflated (:3931–3933)");
+
+	// updateSaveGame rebases the registry onto the new archive (Interface.cpp:3930).
+	const reloaded = sav.createAREExtractor();
+	assert.equal(
+		extractor.areLocations.get("ar0601"),
+		reloaded.areLocations.get("ar0601"),
+		"the retained ARE points at its position in the rewritten save",
+	);
 });

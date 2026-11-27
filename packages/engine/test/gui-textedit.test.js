@@ -11,7 +11,33 @@ import { TextEdit, TextEditBG, TextEditFlags } from "../src/core/GUI/TextEdit.js
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { BitOp } from "../src/core/globals.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { Point, Region } from "../src/core/Region.js";
+
+/** Capture engine log lines while running `fn` (rule 12 checks). */
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? JSON.stringify(m)}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
 
 /** Metrics fake: 5px per character, one 10px line. */
 const fakeFont = {
@@ -147,8 +173,9 @@ test("Window routes TextInput to the focused view and clicks place the caret", (
 	assert.equal(edit.queryText(), "abXYcdef", "Return never inserts into a single-line edit");
 });
 
-test("TextContainer drawSelf blits the caret only when editable, focused and supplied", () => {
+test("TextContainer drawSelf blits the core caret only when editable and focused (TextContainer.cpp:677–687)", () => {
 	const edit = makeEdit("abcde");
+	const { manager } = makeStack(edit);
 	const tc = edit.textContainer;
 	const calls = [];
 	const video = {
@@ -159,16 +186,25 @@ test("TextContainer drawSelf blits the caret only when editable, focused and sup
 	};
 	const clip = new Region(0, 0, 100, 20);
 	tc.cursorPos = 2;
+	tc.didUnFocus();
 
-	tc.drawSelf(video, new Region(0, 0, 100, 20), clip);
-	assert.equal(calls.length, 0, "no caret without focus/sprite");
+	const unfocused = captureLogs(() => tc.drawSelf(video, new Region(0, 0, 100, 20), clip));
+	assert.equal(calls.length, 0, "no caret without focus");
+	assert.equal(unfocused.lines.length, 0, "an unfocused container logs nothing");
 
-	tc.didFocus();
-	tc.drawSelf(video, new Region(0, 0, 100, 20), clip);
-	assert.equal(calls.length, 0, "still no caret: the host supplied no cursor sprite");
+	const noArt = captureLogs(() => {
+		tc.didFocus();
+		tc.drawSelf(video, new Region(0, 0, 100, 20), clip);
+	});
+	assert.equal(calls.length, 0, "still no caret: no TextCursorBAM art is armed");
+	assert.ok(
+		noArt.lines.some((line) => line.includes("TextCursorBAM")),
+		"the missing caret sprite is logged (rule 12)",
+	);
 
+	// WindowManager's injected core seam supplies TextCursorBAM, never the control.
 	const sprite = { Frame: { x: 0, y: 2, w: 1, h: 10 } };
-	tc.cursorSprite = sprite;
+	manager.services.getCursorSprite = () => sprite;
 	tc.drawSelf(video, new Region(0, 0, 100, 20), clip);
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0].sprite, sprite);

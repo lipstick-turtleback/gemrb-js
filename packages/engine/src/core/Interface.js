@@ -31,7 +31,7 @@ import { FX_DURATION } from "./Effect.js";
 import { FX_RESULT } from "./EffectQueue.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { SELECT_REPLACE } from "./Game.js"; // Game.h constant; runtime-only use (cycle-safe)
-import { Control, INVALID_VALUE } from "./GUI/Control.js";
+import { Control, ControlType, INVALID_VALUE } from "./GUI/Control.js";
 import { EventMgr } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
 import { DF, GameControl, ScreenFlags } from "./GUI/GameControl.js";
 import { globalColorCycle } from "./GUI/GUIAnimation.js";
@@ -1308,7 +1308,7 @@ export function writeWorldMap(folder, services) {
 	return 0;
 }
 
-/** CompressSave (Interface.cpp:3895–3948) — unverified, mechanically translated. */
+/** CompressSave (Interface.cpp:3895–3948) — verified, unit-tested. */
 /**
  * CompressSave — pack the cached .ARE/.STO/.WMP files, then .TOT/.TOH, into
  * <GameNameResRef>.sav in folder.
@@ -1467,7 +1467,7 @@ export function writeGame(folder, game, services) {
 	return 0;
 }
 
-/** SaveConfig (Interface.cpp:2384–2425) — unverified, mechanically translated. */
+/** SaveConfig (Interface.cpp:2384–2425) — verified, unit-tested. */
 export function saveConfig({
 	config,
 	dictionary = getGuiDictionary(),
@@ -2087,12 +2087,12 @@ export function getScrollCursorSprite(orient, spriteNum, gamedata) {
 // SetMouseScrollSpeed before the first frame.
 let mouseScrollSpeedValue = 10;
 
-/** SetMouseScrollSpeed (Interface.cpp:3541–3544) — unverified, mechanically translated. */
+/** SetMouseScrollSpeed (Interface.cpp:3541–3544) — verified, unit-tested. */
 export function setMouseScrollSpeed(speed) {
 	mouseScrollSpeedValue = speed * 2;
 }
 
-/** GetMouseScrollSpeed (Interface.cpp:3546–3549) — unverified, mechanically translated. */
+/** GetMouseScrollSpeed (Interface.cpp:3546–3549) — verified, unit-tested. */
 export function getMouseScrollSpeed() {
 	return mouseScrollSpeedValue;
 }
@@ -2319,7 +2319,7 @@ export function loadGemRBFeatures(ini) {
 	return features;
 }
 
-/** GetMaximumAbility (Interface.cpp:3950–3953) — unverified, mechanically translated. */
+/** GetMaximumAbility (Interface.cpp:3950–3953) — verified, unit-tested. */
 export function getMaximumAbility() {
 	return maximumAbility;
 }
@@ -2450,7 +2450,7 @@ export function hasFeature(flag) {
 // Interface::musiclist (Interface.h:376), appended by ReadMusicTable in table order.
 const musiclist = [];
 
-/** ReadMusicTable (Interface.cpp:924–935) — unverified, mechanically translated. */
+/** ReadMusicTable (Interface.cpp:924–935) — verified, unit-tested. */
 export function readMusicTable(tableName, column, { loadTable } = {}) {
 	if (typeof loadTable !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ReadMusicTable {}: no table loader", tableName);
@@ -2467,19 +2467,19 @@ export function readMusicTable(tableName, column, { loadTable } = {}) {
 	return true;
 }
 
-/** GetMusicPlaylist (Interface.cpp:981–985) — unverified, mechanically translated. */
+/** GetMusicPlaylist (Interface.cpp:981–985) — verified, unit-tested. */
 export function getMusicPlaylist(songType) {
 	const index = songType >>> 0;
 	return index < musiclist.length ? musiclist[index] : "*";
 }
 
-/** DisableMusicPlaylist (Interface.cpp:987–992) — unverified, mechanically translated. */
+/** DisableMusicPlaylist (Interface.cpp:987–992) — verified, unit-tested. */
 export function disableMusicPlaylist(songType) {
 	const index = songType >>> 0;
 	if (index < musiclist.length) musiclist[index] = "*";
 }
 
-/** ReadSoundChannelsTable (Interface.cpp:957–978) — unverified, mechanically translated. */
+/** ReadSoundChannelsTable (Interface.cpp:957–978) — verified, unit-tested. */
 export function readSoundChannelsTable({ loadTable, audioSettings } = {}) {
 	if (typeof loadTable !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ReadSoundChannelsTable: no table loader");
@@ -2682,10 +2682,17 @@ export function loadSprites(services = {}) {
 	return cursors.length;
 }
 
-// The existing numeric overload is the separate Cursors[index] table accessor (Interface.h:374).
-/** GetCursorSprite (Interface.cpp:3611–3614) — unverified, mechanically translated. */
-export function getCursorSprite(index) {
-	if (index !== undefined) return cursors[index] ?? null;
+/** Interface::Cursors (Interface.h:374) — the loaded cursor table, read by index
+ * exactly where upstream reads the member: GameControl.cpp:1279,1292 and :2152,
+ * MapControl.cpp:228–234, WorldMapControl.cpp:31. Out of range is a plain miss. */
+export function cursorAt(index) {
+	return cursors[index] ?? null;
+}
+
+/** GetCursorSprite (Interface.cpp:3611–3614) — verified, unit-tested. The text caret
+ * for editable controls: frame 0, palette 0 of `TextCursorBam` (upstream takes no
+ * argument; the cursor table above is the separate `Cursors` member). */
+export function getCursorSprite() {
 	if (typeof textCursorSource !== "function") {
 		Log(LogLevel.ERROR, "Interface", "GetCursorSprite: text cursor sprite source unavailable");
 		return null;
@@ -3376,13 +3383,13 @@ export function createTooltip(displaymsg) {
 	return new Tooltip("", getFont(tooltipFontResRef), colors, bg);
 }
 
-/** SetNextScript (Interface.cpp:4238–4242) — unverified, mechanically translated. */
+/** SetNextScript (Interface.cpp:4238–4242) — verified, unit-tested. */
 export function setNextScript(script) {
 	nextScript = String(script);
 	quitFlag |= QuitFlags.CHANGESCRIPT;
 }
 
-/** ApplyTooltipDelay (Interface.cpp:4259–4276) — unverified, mechanically translated. */
+/** ApplyTooltipDelay (Interface.cpp:4259–4276) — verified, unit-tested. */
 export function applyTooltipDelay(hasFeature, dictionary = getGuiDictionary()) {
 	if (typeof hasFeature !== "function" || typeof dictionary?.get !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ApplyTooltipDelay: feature or dictionary seam unavailable");
@@ -3399,7 +3406,7 @@ export function applyTooltipDelay(hasFeature, dictionary = getGuiDictionary()) {
 	WindowManager.setTooltipDelay(delay);
 }
 
-/** PlayingMovie (Interface.cpp:4278–4282) — unverified, mechanically translated. */
+/** PlayingMovie (Interface.cpp:4278–4282) — verified, unit-tested. */
 export function playingMovie(moviePlayer) {
 	if (!moviePlayer) return false;
 	if (typeof moviePlayer.isPlaying !== "function") {
@@ -3586,7 +3593,7 @@ export function waitForDisc(discNumber, path, seams = {}) {
 	} while (seams.swapBuffers?.() === GEM_OK); // :4229
 }
 
-/** IsConsoleWindowOpen (Interface.cpp:4284–4289) — unverified, mechanically translated. */
+/** IsConsoleWindowOpen (Interface.cpp:4284–4289) — verified, unit-tested. */
 export function isConsoleWindowOpen() {
 	const consoleWindow = getWindow(0, "WIN_CON");
 	if (!consoleWindow) return false;
@@ -3621,7 +3628,7 @@ export function toggleViewsEnabled(enabled, group) {
 	setGroupViewFlags(getViews(group), ViewFlags.Disabled, enabled ? BitOp.NAND : BitOp.OR);
 }
 
-/** LoadInitialValues (Interface.cpp:1855–1885) — unverified, mechanically translated. */
+/** LoadInitialValues (Interface.cpp:1855–1885) — verified, unit-tested. */
 export function loadInitialValues(name, map, { config } = {}) {
 	if (!config?.GamePath) {
 		Log(LogLevel.ERROR, "Interface", "LoadInitialValues: GamePath is unavailable");
@@ -3660,17 +3667,41 @@ export function loadInitialValues(name, map, { config } = {}) {
 	}
 }
 
-/** GetMessageLabel (Interface.cpp:3024–3027) — unverified, mechanically translated. */
+/** `GetControl<T>(group, id)` (GUIScriptInterface.h:140–144) — resolve a scripting
+ * alias and cast it to the requested control class: an alias pointing at anything else
+ * is a miss, exactly like the upstream `dynamic_cast`. The class check is the ported
+ * `View::GetType()` tag (Control.js `ControlType`) because importing the concrete
+ * classes here would break the Interface.js ↔ GUI class cycle at module-evaluation
+ * time (see the note at `createControl`). Rule 12 logs the wrong alias.
+ * `controlType = null` mirrors `GetControl<Control>` (any control). */
+function getScriptingControl(group, id, controlType = null) {
+	const view = getScriptingView(group, id);
+	if (!(view instanceof Control)) {
+		Log(LogLevel.DEBUG, "Interface", "{} alias {} is not a control", group, id);
+		return null;
+	}
+	if (controlType !== null && view.ControlType !== controlType) {
+		Log(LogLevel.DEBUG, "Interface", "{} alias {} is not control type {}", group, id, controlType);
+		return null;
+	}
+	return view;
+}
+
+/** GetMessageLabel (Interface.cpp:3024–3027) — verified, unit-tested. */
 export function getMessageLabel() {
-	return getScriptingView("MsgSys", 1);
+	return getScriptingControl("MsgSys", 1, ControlType.LABEL);
 }
 
-/** GetMessageTextArea (Interface.cpp:3029–3032) — unverified, mechanically translated. */
+/** GetMessageTextArea (Interface.cpp:3029–3032, default `which = 0`, Interface.h:426) —
+ * verified, unit-tested. */
 export function getMessageTextArea(which = 0) {
-	return getScriptingView("MsgSys", which);
+	return getScriptingControl("MsgSys", which, ControlType.TEXTAREA);
 }
 
-/** LoadProgress (Interface.cpp:3116–3133) — unverified, mechanically translated. */
+/** LoadProgress (Interface.cpp:3116–3133) — verified, unit-tested. The cursor
+ * feedback is saved and restored around one DrawWindows, LOAD_PROG alias 0 is read as a
+ * `Control` (a non-Control alias is a miss), and 100 disables it so the EndLoadScreen
+ * callback fires only once per started load screen. */
 export function loadProgress(percent, { useAsLibrary = false, winmgr = null, video = null } = {}) {
 	if (useAsLibrary) {
 		Log(LogLevel.DEBUG, "Interface", "LoadProgress: skipped in library mode");
@@ -3693,7 +3724,7 @@ export function loadProgress(percent, { useAsLibrary = false, winmgr = null, vid
 	} finally {
 		winmgr.setCursorFeedback(previous);
 	}
-	const progress = getScriptingView("LOAD_PROG", 0);
+	const progress = getScriptingControl("LOAD_PROG", 0);
 	if (progress) {
 		progress.setValue(percent);
 		if (percent === 100) progress.setDisabled(true);
@@ -3703,7 +3734,7 @@ export function loadProgress(percent, { useAsLibrary = false, winmgr = null, vid
 	video.swapBuffers(0);
 }
 
-/** DisableGameControl (Interface.cpp:3625–3629) — unverified, mechanically translated. */
+/** DisableGameControl (Interface.cpp:3625–3629) — verified, unit-tested. */
 export function disableGameControl(disable, { gameControl = null, inCutSceneMode = false } = {}) {
 	if (!gameControl || inCutSceneMode) {
 		Log(LogLevel.DEBUG, "Interface", "DisableGameControl: no editable game control");
@@ -3737,26 +3768,34 @@ export function protectedExtension(filename) {
 	return protectedExtensions.includes(filename.slice(pos).toLowerCase());
 }
 
-/** StupidityDetector (Interface.cpp:3084–3114) — unverified, mechanically translated. */
+/** StupidityDetector (Interface.cpp:3084–3114) — verified, unit-tested. A cache
+ * candidate must hold no subdirectory and no executable/library file. Upstream's
+ * "cannot open" is `!dir`, i.e. `Entry == nullptr` (VFS.h:179); POSIX readdir always
+ * yields the self entries "." and "..", so that state only ever means `opendir` failed
+ * (VFS.cpp:764–774). The port asks the filesystem that directly and keeps the manual
+ * "."/".." exclusion (:3094–3100) for hosts whose listing does include them. */
 export function stupidityDetector(path, { protectedExtension: guard = protectedExtension } = {}) {
-	if (typeof protectedExtension !== "function") {
+	if (typeof guard !== "function") {
 		Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: extension guard unavailable", path);
 		return true;
 	}
 	const directory = new DirectoryIterator(path);
 	directory.setFlags(DirectoryIterator.All, true);
-	if (!directory.valid()) {
+	if (!dirExists(path)) {
 		Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: cannot open", path);
 		return true;
 	}
-	do {
+	while (directory.valid()) {
 		const name = directory.getName();
+		if (name === "." || name === "..") {
+			directory.next();
+			continue;
+		}
 		if (directory.isDirectory()) {
-			if (name === "." || name === "..") continue;
 			Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: contains directory {}", path, name);
 			return true;
 		}
-		if (protectedExtension(name)) {
+		if (guard(name)) {
 			Log(
 				LogLevel.ERROR,
 				"Interface",
@@ -3766,7 +3805,8 @@ export function stupidityDetector(path, { protectedExtension: guard = protectedE
 			);
 			return true;
 		}
-	} while (directory.next().valid());
+		directory.next();
+	}
 	return false;
 }
 

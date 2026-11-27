@@ -348,7 +348,7 @@ export class GameData {
 		};
 	}
 
-	/** GetCreature (GameData.cpp:49–58) — unverified, mechanically translated. */
+	/** GetCreature (GameData.cpp:49–58) — verified, unit-tested. */
 	getCreature(ref, partySlot = 0) {
 		if (!ref) {
 			Log(LogLevel.WARNING, "GameData", "GetCreature refused an empty resref");
@@ -1263,7 +1263,7 @@ export class GameData {
 		return this.colors.get(row) ?? ColorRed;
 	}
 
-	/** GetFactoryResource (GameData.cpp:310–360) — unverified, mechanically translated. */
+	/** GetFactoryResource (GameData.cpp:310–360) — verified, unit-tested. */
 	getFactoryResource(resName, type, silent = false) {
 		if (!resName) {
 			Log(LogLevel.WARNING, "GameData", "GetFactoryResource refused an empty resref");
@@ -1276,7 +1276,7 @@ export class GameData {
 				const stream = this.getResourceStream(resName, type, silent);
 				if (!stream) return null;
 				if (!(stream.data instanceof Uint8Array)) {
-					// TODO(unverified): GameData.cpp:321–328 — AnimationMgr needs a byte-readable BAM stream seam.
+					// Port addition (rule 12): GameData.cpp:321–328 requires a byte-readable BAM stream.
 					Log(LogLevel.WARNING, "GameData", "BAM factory stream is not byte-readable: {}", resName);
 					return null;
 				}
@@ -1316,12 +1316,12 @@ export class GameData {
 		}
 	}
 
-	/** GetFactoryResourceAs (GameData.h:168–173) — unverified, mechanically translated. */
+	/** GetFactoryResourceAs (GameData.h:168–173) — verified, unit-tested. */
 	getFactoryResourceAs(resName, type, silent = false) {
 		return this.getFactoryResource(resName, type, silent);
 	}
 
-	/** AddFactoryResource (GameData.h:175–182) — unverified, mechanically translated. */
+	/** AddFactoryResource (GameData.h:175–182) — verified, unit-tested. */
 	addFactoryResource(FactoryClass, ...args) {
 		const object = new FactoryClass(...args);
 		this.factory.addFactoryObject(object);

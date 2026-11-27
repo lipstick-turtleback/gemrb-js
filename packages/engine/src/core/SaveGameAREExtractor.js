@@ -14,13 +14,19 @@
 // extractARE decompresses one entry to the cache, updateSaveGame rebases the
 // registry after the archive shifts.
 //
-// Deviations: SaveGame.GetSave, CacheCompressedStream and the cache-file
-// creation are injected via services (the host owns the filesystem/cache).
+// Deviations: SaveGame.GetSave and CacheCompressedStream are injected via
+// services (the host owns the archive). The cache file of CreateCacheBlob is
+// the engine's own in-memory CachePath stream (FileCache.js), overridable
+// through services.createCacheStream for hosts with a real cache directory.
 // The ResRefMap (unordered_map) becomes a Map — iteration follows insertion
 // order rather than the unspecified hash order.
 
 import { GEM_ERROR, GEM_OK } from "./errors.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { GEM_STREAM_START } from "./Streams/DataStream.js";
+import { CachePath, createCacheStream } from "./Streams/FileCache.js";
+import { pathJoin } from "./System/VFS.js";
 
 // ".are\0" — the extension literal carries its null (char-array WriteString).
 const ARE_EXT = Uint8Array.from([0x2e, 0x61, 0x72, 0x65, 0x00]);
@@ -126,8 +132,21 @@ export class SaveGameAREExtractor {
 	/** createCacheBlob (SaveGameAREExtractor.cpp:74–86). */
 	createCacheBlob() {
 		if (this.areLocations.size === 0) return 0;
-		const cacheStream = this.services.createCacheStream?.("ares.blb");
-		if (!cacheStream) return GEM_ERROR;
-		return this.copyRetainedAREs(cacheStream, true);
+		const blobFile = "ares.blb"; // SaveGameAREExtractor.cpp:80
+		const cacheStream = this.services.createCacheStream?.(blobFile) ?? createCacheStream(blobFile);
+		if (!cacheStream) {
+			Log(
+				LogLevel.ERROR,
+				"SaveGameAREExtractor",
+				"Cannot write to cache: {}.",
+				pathJoin(CachePath, blobFile),
+			);
+			return GEM_ERROR;
+		}
+		const areEntries = this.copyRetainedAREs(cacheStream, true);
+		// The stack FileStream closes at scope end (:81–91); the in-memory cache only
+		// sees the file once close() commits it.
+		cacheStream.close?.();
+		return areEntries;
 	}
 }

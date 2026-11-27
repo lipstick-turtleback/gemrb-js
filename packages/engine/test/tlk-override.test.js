@@ -114,6 +114,62 @@ test("A UTF-8 character can span two classic TOT segments", () => {
 	assert.equal(new TlkOverride(toh, tot, { encoding: "utf-8" }).resolveAuxString(ref), text);
 });
 
+test("TlkOverride direct accessors preserve duplicate, lifecycle, and reference-allocation laws", () => {
+	const ref = ieStrRef.BIO_START;
+	const [toh, tot] = classicTable(
+		[
+			[ref, 0],
+			[ref, SEGMENT],
+			[ieStrRef.OVERRIDE_START + 4, SEGMENT * 2],
+		],
+		[
+			{ text: encoder.encode("First") },
+			{ text: encoder.encode("Duplicate") },
+			{ text: encoder.encode("Other") },
+		],
+	);
+	const table = new TlkOverride(toh, tot);
+	assert.equal(table.locateString(ref), 0);
+	assert.equal(table.locateString(1), END);
+	assert.equal(table.getLength(0), 5);
+	assert.equal(table.getString(0), "First");
+	table.closeResources();
+	assert.equal(table.locateString(ref), END);
+	assert.equal(table.getLength(0), 0);
+	assert.equal(table.getString(0), null);
+
+	const [emptyToh, emptyTot] = classicTable([], []);
+	const fresh = new TlkOverride(emptyToh, emptyTot);
+	assert.equal(fresh.getNewStrRef(ref), ref);
+	assert.equal(fresh.hasEntry(ref), true);
+	assert.equal(fresh.resolveAuxString(ref), "");
+	assert.equal(fresh.getNewStrRef(7), ieStrRef.OVERRIDE_START);
+	assert.equal(fresh.getNewStrRef(ieStrRef.INVALID), ieStrRef.OVERRIDE_START + 1);
+	assert.equal(fresh.hasEntry(ieStrRef.OVERRIDE_START + 1), true);
+});
+
+test("TlkOverride reports empty segments through GetString and ResolveAuxString separately", () => {
+	const ref = ieStrRef.BIO_END;
+	const [toh, tot] = classicTable([[ref, 0]], [{ text: new Uint8Array() }]);
+	const table = new TlkOverride(toh, tot);
+	assert.equal(table.getLength(0), 0);
+	assert.equal(table.getString(0), null);
+	assert.equal(table.resolveAuxString(ref), "");
+});
+
+test("Malformed TlkOverride reinitialization closes previously valid resources", () => {
+	const ref = ieStrRef.BIO_START;
+	const [toh, tot] = classicTable([[ref, 0]], [{ text: encoder.encode("Valid") }]);
+	const table = new TlkOverride(toh, tot);
+	assert.equal(table.resolveAuxString(ref), "Valid");
+	assert.throws(() => table.init(new Uint8Array(20), tot), BinaryFormatError);
+	assert.equal(table.locateString(ref), END);
+	assert.equal(table.getLength(0), 0);
+	assert.equal(table.getString(0), null);
+	assert.equal(table.init(null, null), false);
+	assert.equal(table.locateString(ref), END);
+});
+
 test("Classic writes allocate references, link segments, preserve row metadata and replace shorter text", () => {
 	const bio = ieStrRef.BIO_START;
 	const first = ieStrRef.OVERRIDE_START;

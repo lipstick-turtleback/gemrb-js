@@ -3563,3 +3563,185 @@ QuitFlag != QF_KILL) HandleFlags()` loop (`Interface.cpp:1040–1043`), but its
   the same mismatch). The random tool draws only races with an allowed class.
 - Dev mode: the Area switcher is filled and enabled as soon as the engine boots,
   including on the campaign menu and during character creation.
+
+## Interface.cpp verification batch; text-caret law split; cache blob write repaired (2026-11-27, r1262)
+
+- All 20 unchecked markers in `core/Interface.js` were reviewed against the oracle
+  and pinned headlessly; that file now reads **0 unchecked / 30 verified** in the
+  report's verification table (repo-wide unchecked 164 → 144). Pins live in
+  `test/interface-small-laws.test.js` (LoadInitialValues' 44-byte PST `var.var`
+  records, SaveConfig's `gem-` prefix + SavePath retry + defaults dump, LoadProgress
+  order with `MOUSE_NONE` and the 100 disable, DisableGameControl's OR/NAND and
+  cutscene refusal, ApplyTooltipDelay's BG2 ×25 / PST ×21 ladders with the two
+  "never" values, SetNextScript's atomic `QF_CHANGESCRIPT`, GetMaximumAbility from
+  `[resources] MaximumAbility` default 25, StupidityDetector's five cases,
+  `GetControl<T>` alias casts) plus `test/interface-music-sound.test.js`
+  (music/sndchann tables, mouse-scroll speed, `IsConsoleWindowOpen`).
+- **Two different upstream things had been merged into one.** `core->Cursors[index]`
+  (`Interface.h:374`, filled by `LoadSprites` `Interface.cpp:1192–1224`) is the cursor
+  table; `Interface::GetCursorSprite()` (`:3611–3614`) is the text caret — frame 0,
+  palette 0 of the `TextCursorBAM` resref (`:1516`) read only by
+  `TextContainer::DrawSelf/DrawContents` (`TextContainer.cpp:714,755`). The port now
+  has `cursorAt(index)` for the table and an argument-less `getCursorSprite()` for the
+  caret; the service key was renamed at every consumer (GameControl, MapControl,
+  WorldMapControl, `Control::DragCursor` `Control.cpp:263–268`, GUI script facades).
+- Stand-in deleted (rule 13): the CHU `SetCursor` sprite had been fed to `TextEdit` as
+  the caret. Upstream `SetCursor` is `View::SetCursor`, the per-view hover cursor
+  (`View.cpp:57–60`, `CHUImporter.cpp:243–253`), so `CHUImporter` now hands the sprite
+  to the view and calls `GetFrame(carotCycle, carotFrame)` (the arguments had been
+  swapped: `AnimationFactory::GetFrame(index_t index, index_t cycle = 0)`); the caret
+  comes only from the `TextCursorBAM` seam. `TextEdit`'s `setCursor` override is gone.
+  Deviation: upstream derefs the caret holder unconditionally; the port logs an ERROR
+  naming `TextCursorBAM` when the sprite is unarmed (rule 12).
+- **Dead path found while pinning saves:** `SaveGameAREExtractor::createCacheBlob()`
+  (`SaveGameAREExtractor.cpp:74–91`) had no cache stream — `services.createCacheStream`
+  was never injected anywhere, so saving over the slot you are currently running in
+  failed with a silent `GEM_ERROR` and `ares.blb` never reached the cache. Upstream
+  writes `PathJoin(config.CachePath, "ares.blb")` through a stack `FileStream` and logs
+  `Cannot write to cache:` on failure. The extractor now owns that write via
+  `FileCache.createCacheStream` (CachePath is this in-memory directory here),
+  `CacheFileStream` extends `DataStream` so `WriteDword/WriteString` exist, the stream
+  closes at scope end, and the refusal logs upstream's ERROR text. Pinned in
+  `test/save-pipeline.test.js`: the blob lands in `CachePath`, is copied raw (never
+  re-deflated), and `updateSaveGame` rebases the registry onto the rewritten archive.
+- `StupidityDetector` (`Interface.cpp:3084–3114`) had two bugs: the injected
+  `protectedExtension` guard was ignored (the module-level export was called instead),
+  and an existing-but-empty directory was reported as unopenable. Upstream
+  `DirectoryIterator::operator bool` is `Entry != nullptr` (`VFS.h:179`), false both for
+  a failed `opendir` and past the last entry; POSIX readdir yields `.` and `..`, so an
+  empty cache is a valid cache. The port now decides openability with `dirExists`,
+  skips `.`/`..` before the directory test, and honours the guard.
+- Recorded deviations: `ControlType` tag instead of `instanceof Label/TextArea` in the
+  `GetControl<T>` casts (`GUIScriptInterface.h:134–144` use `dynamic_cast`; the class
+  import would re-create the Interface ↔ GUI evaluation cycle), `dirExists` as the
+  `opendir`-failure proxy, ERROR log instead of the null caret-holder deref.
+
+### r1262 addendum — FileStream cache writes and caret service seam (2026-11-27)
+
+- `CacheFileStream` was still an append-only chunk list. That diverged from
+  `FileStream::Write` (`FileStream.cpp:130–146`) and `FileStream::Seek`
+  (`:154–181`): a backward seek followed by a write appended instead of overwriting,
+  an unknown seek origin was treated as current-position, seeks past EOF grew the
+  file, and `close()` truncated to `Pos` instead of `size`. It now keeps contiguous
+  bytes, overwrites at `Pos`, accepts only the three upstream origins, rejects
+  out-of-range seeks with the upstream ERROR log, returns 0 on success, and commits
+  `data.slice(0, size)`. `test/area-swapout.test.js` pins overwrite, close length,
+  past-EOF refusal and unknown-origin refusal.
+- `TextContainer` no longer imports `Interface.js` for the caret. That static edge
+  recreated the Interface ↔ GUI evaluation cycle the hub avoids; the canonical
+  argument-less `Interface::GetCursorSprite()` is now supplied through
+  `WindowManager.services.getCursorSprite`, alongside the existing `core->` DI
+  seams. `boot.js` registers it, and `test/gui-textedit.test.js` pins focused,
+  unfocused, missing-art and supplied-art drawing through that service.
+
+## BG2-live verification: multiclass CLAB dispatch and trigger residue (2026-11-27, r1263)
+
+- `Actor::ApplyClab2MC` (`Actor.cpp:734–760`) was reviewed and pinned in
+  `test/actor-verify.test.js`: the class-mask walk starts at class 1, skips absent
+  bits, uses each class's own level, routes the active kit class through the
+  supplied CLAB, and routes inactive-kit/other classes through `class2kits[i].clab`.
+  Dual-class reactivation forces `ApplyClab(clab, max, 2, 0)` so old kit effects are
+  not stripped twice; the test pins all three call tuples plus mask skipping.
+- Three stale `StatTriggerLinks.js` unchecked markers were corrected to verified:
+  the EE `WeaponEffectiveVs`/`WeaponCanDamage` TODO stubs (`Triggers.cpp:4740–4763`),
+  the process-cached `INI` Lua probe (`:4765–4778`), and `GetPolygon2DA`
+  (`GSUtils.cpp:2157–2188`) already had line-by-line pins in
+  `test/stat-trigger-links-verify.test.js`. Their upstream behavior is deliberately
+  failure/stub behavior, not missing implementation work.
+
+## GetSpellDistance cache release and GSUtils verification (2026-11-27, r1264)
+
+- `GetSpellDistance` (`GSUtils.cpp:2019–2046`) acquires its spell through
+  `GameData::GetSpell` and must release it with
+  `FreeSpell(spl, spellRes, false)` before either the special-distance or target
+  return (:2029). The port omitted that release, so repeated range checks grew
+  the spell cache reference count. `Spell.js` now makes the release on every
+  successful acquisition, including zero-target and special-value returns.
+- `RCCache` (`Cache.h:20–97`) starts a newly inserted value at reference count 1,
+  increments on `GetResource` hits, and `DecRef(name, false)` decrements without
+  evicting at zero. Accordingly, a first load followed by release leaves 0, and a
+  cached value likewise goes 0 → 1 → 0. This is upstream lifetime behavior, not a
+  cache leak; the real-`GameData` regression in `batch82-cast-end.test.js` pins
+  repeated balanced lookups, both return branches, and missing spells.
+- The GSUtils wrapper keeps the upstream `target = Point()` and
+  `gameData = sender.services.gameData` defaults. Its unchecked marker and the
+  `MIC`/`MNT` vocabulary markers are corrected to verified, with the enum values
+  pinned (`GSUtils.h:54–67`).
+
+## GameData resource-access verification (2026-11-27, r1265)
+
+- `GetCreature` (`GameData.cpp:49–58`) was checked against its resource-stream →
+  `ActorMgr` → `GetActor(PartySlot)` path. The injected `loadCreature` service is
+  the importer seam and preserves the party slot; `gamedata.test.js` pins empty,
+  successful, and missing-resource results plus the default slot 0.
+- `GetFactoryResource` (`GameData.cpp:310–349`) matches the oracle's empty-name
+  refusal, case-insensitive `(resRef, type)` cache hit, BAM/BMP load-and-cache
+  branches, and unsupported-type message. `GetFactoryResourceAs` and
+  `AddFactoryResource` (`GameData.h:168–182`) are the typed delegate and
+  construct-then-register templates; the tests pin cache reuse, constructor
+  argument forwarding, missing resources, malformed BAM refusal, and the
+  rule-12 byte-stream guard. `bam.test.js` already pins the real BAM factory,
+  FPS, and shared-cache path.
+- All four stale GameData markers are corrected to verified. No runtime parity
+  defect was found in this slice.
+
+## DataStream write/endian verification (2026-11-27, r1266)
+
+- `WriteFilling` (`DataStream.cpp:62–74`) matches the oracle's fixed 256-byte
+  zero-buffer loop, including the unconditional final `Write` when the remaining
+  length is zero and the sum of transport return values. `streams.test.js` pins
+  0, 255, 256, 257, and 513 bytes, exact write-call lengths, zero-filled output,
+  position advancement, and partial return-value summation.
+- `NeedEndianSwap` (`DataStream.cpp:13–16`) remains the direct host/data byte-order
+  comparison; the test derives both declared-order expectations from the ported
+  `isBigEndian` probe instead of assuming a little-endian host.
+- Both stale DataStream markers are corrected to verified. No runtime parity
+  defect was found in this slice.
+
+## VFS constants and host-path verification (2026-11-27, r1267)
+
+- The non-Windows `PathDelimiterW` is `/` (`VFS.h:48–55`) and `BundleDirectory`
+  retains the upstream ordinal values `BUNDLE=0`, `RESOURCES=1`, `PLUGINS=2`
+  (`VFS.h:38–45`). `BinaryPath` is the direct `AbsoluteGemRBPath` configuration
+  read (`VFS.cpp:590–593`).
+- `HomePath` (`VFS.cpp:498–521`) owns `HOME`/Windows environment fallback;
+  `UserProfilePath` (`:523–560`) owns Documents/XDG/App Store selection;
+  `GemDataPath` (`:562–588`) owns environment/build/bundle/home fallback; and
+  `BundlePath` (`:133–165`) owns Apple `CFBundle` lookup. These are genuinely
+  host-owned environment and platform paths, so the engine keeps the thin
+  `GameFilesystem` provider seam, preserves the provider receiver and arguments,
+  and logs/returns the upstream empty-string fallback when the seam is absent or
+  throws. `batch49-vfs.test.js` pins those contracts and the default bundle
+  directory.
+- Seven stale VFS markers are corrected to verified. `ResolveCase` and the native
+  `readonly_mmap`/`munmap` pair remain explicitly unchecked; this slice does not
+  claim those platform-sensitive paths are complete.
+
+## TlkOverride lifecycle verification (2026-11-27, r1268)
+
+- `Init` closes the previous TOH/TOT resources before opening the new pair
+  (`TlkOverride.cpp:19–48`), and `CloseResources` releases both (`:50–54`). The
+  snapshot implementation now performs the same reset before parsing, so a
+  malformed reinitialization cannot leave a previously valid table readable.
+- `GetLength` returns zero on a closed resource or seek failure (`:57–81`), and
+  `GetString` returns `nullptr` when the resource is closed or the measured length
+  is zero (`:84–109`). The port now preserves that distinction: direct empty reads
+  return `null`, while `ResolveAuxString` still returns the upstream empty string
+  with length zero for missing, empty, or damaged entries (`:269–284`).
+- `LocateString` returns the first matching TOH row (`:251–266`).
+  `GetNextStrRef` starts above the largest existing reference and never below
+  `OVERRIDE_START` (`:205–225`); `GetNewStrRef` preserves biography references and
+  allocates ordinary references (`:227–249`). The row/segment sizes remain 28 and
+  512 bytes with a 20-byte TOH header (`TlkOverride.h:19–33`). Direct tests cover
+  duplicate lookup, closed resources, empty reads, malformed reinitialization,
+  biography preservation, and reference sequencing.
+- The architectural deviation remains explicit: `ClaimFreeSegment`,
+  `ReleaseSegment`, `GetAuxHdr`, and `GetAuxTlk` are compact-snapshot/boot seams,
+  not mutable cache-file streams. `CloseResources` clears the in-memory entries;
+  `GetNextStrRef` scans the live map with an `INVALID` guard instead of walking
+  `AuxCount` backward; and `GetNewStrRef` creates compact entries whose real file
+  offsets are assigned only during serialization. Malformed TOH/TOT input keeps
+  the existing `BinaryFormatError` contract rather than upstream's `false`.
+- All seven stale lifecycle/accessor markers are corrected to verified. The
+  focused TlkOverride suite passes 11 tests with 3 real-data tests skipped in the
+  default mode.

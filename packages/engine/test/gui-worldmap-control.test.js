@@ -117,7 +117,7 @@ const setup = ({
 		getGame: () => game,
 		getWorldMap: () => worldmap,
 		getGameData: () => ({ getAreaAlias: alias }),
-		getCursorSprite: (i) => {
+		cursorAt: (i) => {
 			cursors.push(i);
 			return `cursor:${i}`;
 		},

@@ -4125,7 +4125,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ApplyClab2MC (Actor.cpp:734–760) — mechanical port, unverified (multiclass clab application). */
+	/** ApplyClab2MC (Actor.cpp:734–760) — verified, unit-tested (multiclass clab application). */
 	applyClab2MC(clab, diff, remove, kitclass) {
 		let msk = 1;
 		const dualClassed = this.isDualClassed();

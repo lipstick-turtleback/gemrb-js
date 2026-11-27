@@ -20,7 +20,7 @@
 // View exactly as upstream does. Formation/reticle drawing is engine law (r1143).
 //
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; cursor sprites arrive as
-// the getCursorSprite service (core->Cursors, Interface.h:374).
+// the cursorAt service (core->Cursors, Interface.h:374).
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
@@ -532,7 +532,7 @@ export class GameControl extends View {
 		let index = this.cursorIndex;
 		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
 			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown);
-		return index === null ? null : (this.services.getCursorSprite?.(index) ?? null);
+		return index === null ? null : (this.services.cursorAt?.(index) ?? null);
 	}
 
 	/**
@@ -908,7 +908,7 @@ export class GameControl extends View {
 			default:
 				break;
 		}
-		if (curIdx !== -1) return this.services.getCursorSprite?.(curIdx) ?? null;
+		if (curIdx !== -1) return this.services.cursorAt?.(curIdx) ?? null;
 		return null;
 	}
 

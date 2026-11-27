@@ -6,9 +6,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { SClassID } from "../src/includes/SClassID.js";
 
 import {
 	Effect,
+	FactoryObject,
 	GameData,
 	GFFlags,
 	Item,
@@ -77,6 +79,57 @@ test("GetSpell + GetEffect clone + GetStore/SaveStore (GameData.cpp:179–400)",
 		() => gd.saveStore(Object.assign(new Store(), { Name: "UNCACHED" })),
 		/wasn't cached/,
 	);
+});
+
+test("GetCreature preserves the importer PartySlot contract (GameData.cpp:49–58)", () => {
+	const calls = [];
+	const actor = { Name: "ACTOR" };
+	const gd = new GameData({
+		loadCreature: (ref, partySlot) => {
+			calls.push([ref, partySlot]);
+			return ref === "ACTOR" ? actor : null;
+		},
+	});
+	assert.equal(gd.getCreature(""), null);
+	assert.equal(gd.getCreature("ACTOR", 3), actor);
+	assert.equal(gd.getCreature("MISSING"), null);
+	assert.deepEqual(calls, [
+		["ACTOR", 3],
+		["MISSING", 0],
+	]);
+});
+
+test("Factory resources cache by type/name and AddFactoryResource forwards constructor args (GameData.cpp:310–349, GameData.h:168–182)", () => {
+	const imageFactory = new FactoryObject("PICTURE", SClassID.IE_BMP_CLASS_ID);
+	const imageCalls = [];
+	const gd = new GameData({
+		getImageMgr: (ref, silent) => {
+			imageCalls.push([ref, silent]);
+			return ref === "PICTURE" ? { getImageFactory: () => imageFactory } : null;
+		},
+		getResourceStream: (ref) => {
+			if (ref === "OPAQUE") return { data: "opaque stream" };
+			if (ref === "BROKEN") return { data: new Uint8Array(8) };
+			return null;
+		},
+	});
+	assert.equal(gd.getFactoryResource("", SClassID.IE_BMP_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("PICTURE", SClassID.IE_BMP_CLASS_ID, true), imageFactory);
+	assert.equal(gd.getFactoryResourceAs("picture", SClassID.IE_BMP_CLASS_ID), imageFactory);
+	assert.deepEqual(imageCalls, [["PICTURE", true]], "the typed lookup reuses the cached object");
+	class CustomFactory extends FactoryObject {
+		constructor(name, type, marker) {
+			super(name, type);
+			this.marker = marker;
+		}
+	}
+	const added = gd.addFactoryResource(CustomFactory, "EXTRA", SClassID.IE_BMP_CLASS_ID, 42);
+	assert.equal(added.marker, 42);
+	assert.equal(gd.getFactoryResource("extra", SClassID.IE_BMP_CLASS_ID), added);
+	assert.equal(gd.getFactoryResource("MISSING", SClassID.IE_BMP_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("OPAQUE", SClassID.IE_BAM_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("BROKEN", SClassID.IE_BAM_CLASS_ID), null);
+	assert.equal(gd.getFactoryResource("UNSUPPORTED", SClassID.IE_CRE_CLASS_ID), null);
 });
 
 test("GetMiscRule + GetReputationMod clamp (GameData.cpp:672–686,995–1001)", () => {

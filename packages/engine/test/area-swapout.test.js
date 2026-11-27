@@ -7,6 +7,7 @@ import { Game } from "../src/core/Game.js";
 import { swapoutArea } from "../src/core/Interface.js";
 import { AreaMap } from "../src/core/Map.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
+import { GEM_STREAM_START, StreamError } from "../src/core/Streams/DataStream.js";
 import {
 	CacheFileStream,
 	CachePath,
@@ -47,6 +48,24 @@ test("cache extraction and swapout replace the same case-insensitive file", (t) 
 	assert.equal(cacheCompressedStream(bad, "ar0602.are", 3, true), null);
 	const stillKept = openCacheFile("CACHE/AR0602.ARE");
 	assert.equal(new TextDecoder().decode(stillKept.read(stillKept.size)), "updated area");
+});
+
+test("CacheFileStream preserves FileStream overwrite, length and seek laws", (t) => {
+	cacheDirectory.clear();
+	t.after(() => cacheDirectory.clear());
+	const out = new CacheFileStream("Cache/rewrite.are");
+	out.write(new TextEncoder().encode("abcdef"));
+	assert.equal(out.seek(out.size + 1, GEM_STREAM_START), StreamError, "past EOF is rejected");
+	assert.equal(out.seek(0, 99), StreamError, "unknown seek origins are rejected");
+	assert.equal(out.seek(2, GEM_STREAM_START), 0);
+	out.write(new TextEncoder().encode("XY"));
+	const bytes = out.close();
+	assert.equal(
+		new TextDecoder().decode(bytes),
+		"abXYef",
+		"close keeps size, not the cursor position",
+	);
+	assert.equal(out.size, 6);
 });
 
 test("an unloaded area is re-imported from ARE bytes and AF_NOSAVE clears the cached state", (t) => {

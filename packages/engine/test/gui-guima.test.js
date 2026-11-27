@@ -136,7 +136,7 @@ function makeSvc({ game = makeGame(), worldmap = makeWorldMap(), ...flags } = {}
 		getGame: () => game,
 		getWorldMap: () => worldmap,
 		getGameData: () => ({ getAreaAlias: () => -1 }),
-		getCursorSprite: () => null,
+		cursorAt: () => null,
 		getDictionary: () => dict,
 		hasFeature: () => false,
 		displaymsg: {
@@ -344,7 +344,7 @@ function makeDestination({
 		getGame: () => game,
 		getWorldMap: () => worldmap,
 		getGameData: () => ({ getAreaAlias: () => -1 }),
-		getCursorSprite: () => null,
+		cursorAt: () => null,
 		getDictionary: () => new Map(),
 		displaymsg: { displayConstantString: (...args) => worldmap.calls.ambush.push(args) },
 		hasFeature: () => false,

@@ -83,7 +83,9 @@ async function loadFromCampaignMenu(eng, { tob = false, name }) {
 		load = getScriptingView("GUILOAD", 0);
 		assert.equal(eng.game.pcs.length, 0, "the menu needs no new campaign template");
 		click(load, 26);
-		assert.equal(manager.modalWindow(), null);
+		const confirmation = manager.modalWindow();
+		assert.ok(confirmation, "LoadGamePress asks for confirmation");
+		click(confirmation, 0);
 		assert.equal(load.isDisabled(), true);
 		assert.equal(entry, null, "EnterGame waits for save restoration");
 		for (let attempt = 0; attempt < 200 && !entry; attempt++) {
@@ -93,6 +95,7 @@ async function loadFromCampaignMenu(eng, { tob = false, name }) {
 		assert.equal(entry?.saved, true);
 		assert.equal(entry.pc, eng.game.getPC(0));
 		assert.equal(manager.isOpenWindow(load), false);
+		assert.equal(manager.modalWindow(), null);
 	} finally {
 		manager.closeAllWindows();
 		eng.guiHooks.windowManager = null;

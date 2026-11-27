@@ -65,6 +65,7 @@ import {
 	canMoveItem,
 	compressSave,
 	createTooltip,
+	cursorAt,
 	disableMusicPlaylist,
 	gameLoop,
 	getAmbientManager,
@@ -2772,6 +2773,10 @@ export async function bootEngine({
 			cursorResref: cursorRef,
 			bamFactory: (ref) => cache.peekBamFactory(ref),
 			imageSprite: (ref) => gameData.getAnySprite(ref, 0, 0, true),
+			// GetCursorSprite (Interface.cpp:3611–3614) reads gamedata's BAM seam for the
+			// text caret (TextCursorBAM, e.g. CAROT on BG2:EE); LoadSprites arms it.
+			getBAMSprite: (ref, cycle, palette, silent) =>
+				gameData.getBAMSprite(ref, cycle, palette, silent),
 		});
 	} catch (error) {
 		logger.warning("GUI", "Cursor art unavailable ({}): {}", cursorRef, error.message);
@@ -2835,6 +2840,7 @@ export async function bootEngine({
 				// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
 				resetActionBar,
 				displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
+				cursorAt,
 				getCursorSprite,
 				setScrollCursor: (orient, spriteNum) => {
 					// Interface::GetScrollCursorSprite (Interface.cpp:3616–3623) — canonical in
@@ -5238,7 +5244,7 @@ export async function bootEngine({
 				: surface === "portrait"
 					? coreGameControl.getTargetActionCursor(coreGameControl.getTargetMode())
 					: null;
-			const sprite = override ?? hovered ?? getCursorSprite(Number(mouseDown));
+			const sprite = override ?? hovered ?? cursorAt(Number(mouseDown));
 			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
 		},
 		getQuickWeapon,

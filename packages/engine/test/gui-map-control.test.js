@@ -88,7 +88,7 @@ const setup = ({
 	const services = {
 		getGame: () => game,
 		getGameControl: () => gameControl,
-		getCursorSprite: (i) => {
+		cursorAt: (i) => {
 			cursors.push(i);
 			return `cursor:${i}`;
 		},

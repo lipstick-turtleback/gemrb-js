@@ -32,7 +32,7 @@ export class TlkOverride {
 		this.init(toh, tot, { encoding, combined });
 	}
 
-	/** Init (TlkOverride.cpp:19–48) — unverified, mechanically translated. */
+	/** Init (TlkOverride.cpp:19–48) — verified, unit-tested. */
 	init(toh, tot, { encoding = "windows-1252", combined = false } = {}) {
 		this.version = combined ? 2 : 0;
 		this.language = 0;
@@ -42,6 +42,7 @@ export class TlkOverride {
 		this.freeOffset = INVALID_OFFSET;
 		this.dirty = false;
 		this.nextStrRef = null;
+		this.closeResources();
 		if (!toh) {
 			this.data = null;
 			Log(
@@ -83,7 +84,7 @@ export class TlkOverride {
 		return true;
 	}
 
-	/** CloseResources (TlkOverride.cpp:50–54) — unverified, mechanically translated. */
+	/** CloseResources (TlkOverride.cpp:50–54) — verified, unit-tested. */
 	closeResources() {
 		this.data = null;
 		this.entries.clear();
@@ -93,12 +94,12 @@ export class TlkOverride {
 		return this.version === 2;
 	}
 
-	/** LocateString (TlkOverride.cpp:251–266) — unverified, mechanically translated. */
+	/** LocateString (TlkOverride.cpp:251–266) — verified, unit-tested. */
 	locateString(ref) {
 		return this.entries.get(ref)?.offset ?? INVALID_OFFSET;
 	}
 
-	/** GetLength (TlkOverride.cpp:57–81) — unverified, mechanically translated. */
+	/** GetLength (TlkOverride.cpp:57–81) — verified, unit-tested. */
 	getLength(offset) {
 		if (!this.data) {
 			Log(
@@ -114,7 +115,7 @@ export class TlkOverride {
 		return bytes?.length ?? 0;
 	}
 
-	/** GetString (TlkOverride.cpp:84–109) — unverified, mechanically translated. */
+	/** GetString (TlkOverride.cpp:84–109) — verified, unit-tested. */
 	getString(offset) {
 		if (!this.data) {
 			Log(
@@ -127,7 +128,8 @@ export class TlkOverride {
 		}
 		const entry = this.#entryAtOffset(offset);
 		const bytes = entry && this.#readBytes(entry);
-		return bytes ? new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes) : null;
+		if (!bytes || bytes.length === 0) return null;
+		return new TextDecoder(this.combined ? "utf-8" : this.encoding).decode(bytes);
 	}
 
 	#entryAtOffset(offset) {
@@ -135,7 +137,7 @@ export class TlkOverride {
 		return null;
 	}
 
-	/** LocateString (TlkOverride.cpp:240–252) — does the aux table hold this
+	/** LocateString (TlkOverride.cpp:251–266) — does the aux table hold this
 	 * ref? An entry that exists but reads damaged is still "present": upstream
 	 * ResolveAuxString then returns an empty string, never null. */
 	hasEntry(ref) {
@@ -185,7 +187,7 @@ export class TlkOverride {
 		return result.build();
 	}
 
-	/** GetNextStrRef (TlkOverride.cpp:205–225) — unverified, mechanically translated. */
+	/** GetNextStrRef (TlkOverride.cpp:205–225) — verified, unit-tested. */
 	getNextStrRef() {
 		if (this.nextStrRef === null) {
 			let last = 0;
@@ -197,7 +199,7 @@ export class TlkOverride {
 		return this.nextStrRef++;
 	}
 
-	/** GetNewStrRef (TlkOverride.cpp:227–249) — unverified, mechanically translated. */
+	/** GetNewStrRef (TlkOverride.cpp:227–249) — verified, unit-tested. */
 	getNewStrRef(strref) {
 		const ref =
 			strref >= ieStrRef.BIO_START && strref <= ieStrRef.BIO_END ? strref : this.getNextStrRef();

@@ -262,6 +262,8 @@ test("original BG2 AR0601 fog uses the authored WED size and ARE bitmap", {
 		area,
 		areaEntities,
 		searchMap: parseSearchmap({ name: "AR0601SR.bmp", bytes: searchBytes }),
+		hasFeature: () => false,
+		gameData: new GameData({ hasFeature: () => false }),
 	});
 	assert.equal(map.exploredBitmap.getBytes(), 618);
 	// The original new-game area omits the explored section. The runtime still allocates it.

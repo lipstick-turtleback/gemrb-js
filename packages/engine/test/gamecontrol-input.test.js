@@ -166,7 +166,7 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	move(gc, 60, 40); // game point 410,40
 	assert.equal(gc.overMe, door);
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_DOOR);
-	gc.services.getCursorSprite = (index) => index;
+	gc.services.cursorAt = (index) => index;
 	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
 	assert.equal(gc.cursor(true), IE_CURSOR.IE_CURSOR_DOOR + 1);
 	gc.setTargetMode(TargetMode.Pick);

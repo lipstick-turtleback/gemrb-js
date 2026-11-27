@@ -163,10 +163,10 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	return true;
 }
 
-/** MIC (GSUtils.h:54–60) — unverified, mechanically translated. */
+/** MIC (GSUtils.h:54–60) — verified, unit-tested. */
 export const MIC = Object.freeze({ Invalid: -2, Full: -1, NoItem: 0, GotItem: 1 });
 
-/** MNT (GSUtils.h:62–67) — unverified, mechanically translated. */
+/** MNT (GSUtils.h:62–67) — verified, unit-tested. */
 export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
@@ -313,7 +313,7 @@ export function getHPPercent(sender) {
 // without importing GSUtils, which would close an import cycle via Movable).
 export { resolveSpellName, resolveSpellNameFromNumber, resolveSpellNumber } from "../Spell.js";
 
-/** GetSpellDistance (GSUtils.cpp:2019–2046) — unverified, mechanically translated. */
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — verified, unit-tested. */
 export function getSpellDistance(
 	spellRes,
 	sender,

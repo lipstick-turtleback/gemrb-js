@@ -303,6 +303,59 @@ test("applyClab: remove pass clamps levels by diff; prefix dispatch AP_/GA_/RA_"
 	assert.equal(applies.length, 3, "missing table → no-op (Actor.cpp:589)");
 });
 
+test("applyClab2MC: class-mask order, kit override and dual-class removal match upstream", () => {
+	const calls = [];
+	const levels = { 1: 3, 2: 5, 3: 7 };
+	const actor = mkActor(
+		{},
+		{
+			classcount: 4,
+			class2kits: [null, { clab: "CLABFI" }, { clab: "CLABMA" }, { clab: "CLABTH" }],
+		},
+	);
+	actor.multiclass = 0b1111;
+	actor.isDualClassed = () => false;
+	actor.isKitInactive = () => false;
+	actor.getLevelInClass = (index) => levels[index];
+	actor.applyClab = (...args) => calls.push(args);
+	actor.applyClab2MC("CLABKI", 2, false, 2);
+	assert.deepEqual(calls, [
+		["CLABFI", 3, false, 2],
+		["CLABKI", 5, false, 2],
+		["CLABTH", 7, false, 2],
+	]);
+
+	calls.length = 0;
+	actor.isDualClassed = () => true;
+	actor.applyClab2MC("CLABKI", 2, false, 2);
+	assert.deepEqual(calls, [
+		["CLABFI", 3, false, 2],
+		["CLABKI", 5, 2, 0],
+		["CLABTH", 7, false, 2],
+	]);
+
+	calls.length = 0;
+	actor.isKitInactive = () => true;
+	actor.applyClab2MC("CLABKI", 2, true, 2);
+	assert.deepEqual(calls, [
+		["CLABFI", 3, true, 2],
+		["CLABMA", 5, true, 2],
+		["CLABTH", 7, true, 2],
+	]);
+
+	calls.length = 0;
+	actor.multiclass = 0b1101;
+	actor.applyClab2MC("CLABKI", 2, false, 2);
+	assert.deepEqual(
+		calls,
+		[
+			["CLABFI", 3, false, 2],
+			["CLABTH", 7, false, 2],
+		],
+		"classes absent from the multiclass mask are skipped",
+	);
+});
+
 // --- ApplyCriticalEffect (Actor.cpp:7336–7352) ---
 
 test("applyCriticalEffect: casts the qualifying crit spell, respects eligibility gates", () => {
