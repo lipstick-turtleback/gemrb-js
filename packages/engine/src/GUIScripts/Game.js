@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/bg2/Game.py — BG2 campaign entry and expansion.
+
+import { ProtagonistMode, SELECT_REPLACE } from "../core/Game.js";
+import { BitOp } from "../core/globals.js";
+import { IE_INV_ITEM } from "../core/Inventory.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Color } from "../core/RGBAColor.js";
+import { SCR } from "../core/Scriptable/Scriptable.js";
+import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
+import { IE } from "../includes/ie_stats.js";
+import { getSlots, removeSpell } from "../plugins/GUIScript/GUIScript.js";
+import { giveEquipment } from "./CharGenEnd.js";
+import { getCommonTables } from "./CommonTables.js";
+import { hasTOB, isBG2OrEE, isBGT, maxPartySize } from "./GameCheck.js";
+import {
+	addClassAbilities,
+	getClassRowName,
+	getKitIndex,
+	isDualClassedDetailed,
+	isDualSwap,
+} from "./GUICommon.js";
+import { getNextLevelExp } from "./LUCommon.js";
+import { hasSpell, learnSpellCopies } from "./Spellbook.js";
+
+const DREAM_GLOBALS = [
+	"INTOB",
+	"HADELLESIMEDREAM1",
+	"HADELLESIMEDREAM2",
+	"HADIMOENDREAM1",
+	"HADSLAYERDREAM",
+	"HADJONDREAM1",
+	"HADJONDREAM2",
+];
+
+const INNATES = [
+	["SPIN101", "SPIN200"],
+	["SPIN102", "SPIN201"],
+	["SPIN104", "SPIN202"],
+	["SPIN105", "SPIN203"],
+];
+
+/** EnterGame (Game.py:20–24). The host mounts MessageWindow during game entry. */
+export function enterGame(svc) {
+	if (!isBG2OrEE(svc)) return;
+	svc.game.setPartySize(maxPartySize(svc));
+	svc.game.setProtagonistMode(ProtagonistMode.Yes);
+}
+
+/** FixInnates (Game.py:104–125). */
+function fixInnates(pc, svc, tables) {
+	const type = IE_SPELL_TYPE_INNATE;
+	if (hasSpell(pc, type, 1, "SPIN822") === -1) pc.learnSpell("SPIN822", LS_MEMO);
+	const align = tables?.Aligns?.findTableValue("VALUE", pc.getStat(IE.IE_ALIGNMENT)) ?? -1;
+	addClassAbilities(pc, "abstart", 6, 6, align, svc);
+	for (const [oldRef, newRef] of INNATES) {
+		if (removeSpell(svc.gs, pc, oldRef)) learnSpellCopies(pc, newRef, type, 3, 2, LS_MEMO);
+	}
+}
+
+/** FixProtagonist (Game.py:49–102). Familiar upgrades occur through the effect. */
+function fixProtagonist(pc, svc, tables) {
+	const imported = svc.getVar("ImportedChar");
+	if (!(svc.getVar("oldgame") || imported)) {
+		giveEquipment(pc, getKitIndex(pc, tables), svc);
+		fixInnates(pc, svc, tables);
+		return;
+	}
+	const cls = getClassRowName(pc, -1, tables);
+	const dual = isDualClassedDetailed(pc, true, tables);
+	let xp = pc.getStat(IE.IE_XP);
+	let minimum = tables?.ClassSkills?.queryFieldSigned(cls, "STARTXP2");
+	if (minimum === undefined) {
+		Log(LogLevel.ERROR, "Game", "FixProtagonist: class skills table is unavailable");
+		minimum = 0;
+	}
+	if (dual[0] > 0) {
+		const oldLevel = pc.getStat(isDualSwap(pc) ? IE.IE_LEVEL2 : IE.IE_LEVEL);
+		xp += getNextLevelExp(oldLevel, dual[1], tables);
+	}
+	const slots = getSlots(svc.gs, pc, -1, -1);
+	const grant = (ref, row) => {
+		if (row === undefined) {
+			// GemRB's script indexes the slot tuple directly. A full inventory
+			// uses CreateItem's ground fallback to avoid losing the reward.
+			Log(LogLevel.WARNING, "Game", "FixProtagonist: no free inventory slot for {}", ref);
+			svc.createItem(pc, ref);
+			return;
+		}
+		svc.createItem(pc, ref, row, 1, 0, 0);
+		pc.inventory.changeItemFlag(
+			svc.game.slotTable.querySlot(row),
+			IE_INV_ITEM.IDENTIFIED,
+			BitOp.OR,
+		);
+	};
+	grant("AMUL27", slots[0]);
+	if (xp <= minimum) {
+		svc.setPlayerStat(pc, IE.IE_XP, minimum);
+		svc.game.locals.set("XPGIVEN", minimum - xp);
+		grant(imported ? "BAG19A" : "BAG19", slots[1]);
+	}
+	fixInnates(pc, svc, tables);
+}
+
+/** GameExpansion (Game.py:127–183), dispatched by Interface's EF_EXPANSION. */
+export function gameExpansion(svc) {
+	if (!isBG2OrEE(svc)) return;
+	const { game, gameData } = svc;
+	const version = game.expansion;
+	if (version < 3) game.setReputation(100);
+	if (!hasTOB(svc)) return;
+	if (version < 5 && (svc.getVar("PlayMode") === 0 || isBGT(svc, "soa")) && svc.getVar("oldgame")) {
+		if (svc.gameSetExpansion(4)) svc.addNewArea("xnewarea");
+		return;
+	}
+	if (!svc.gameSetExpansion(5)) return;
+
+	svc.setMasterScript("BALDUR25", "WORLDM25");
+	for (const key of DREAM_GLOBALS) game.locals.set(key, 1);
+	const dialogs = gameData.loadTable("pdialog");
+	if (!dialogs) Log(LogLevel.ERROR, "Game", "GameExpansion: pdialog is unavailable");
+	const tables = getCommonTables();
+	for (let slot = game.pcs.length; slot > 0; slot--) {
+		const pc = game.findPC(slot);
+		if (!pc) {
+			Log(LogLevel.ERROR, "Game", "GameExpansion: missing party slot {}", slot);
+			continue;
+		}
+		const name = pc.getScriptName().toUpperCase();
+		if (name === "NONE") {
+			fixProtagonist(pc, svc, tables);
+			game.selectActor(pc, true, SELECT_REPLACE);
+			continue;
+		}
+		if (dialogs) {
+			pc.setScript(dialogs.queryField(name, "25OVERRIDE_SCRIPT_FILE"), SCR.OVERRIDE);
+			pc.setDialog(dialogs.queryField(name, "25JOIN_DIALOG_FILE"));
+		}
+		switch (name) {
+			case "YOSHIMO":
+			case "IMOEN":
+				svc.displayString(name === "YOSHIMO" ? 72046 : 72047, new Color(245, 245, 150, 255));
+				// ExecuteString runs multiple commands in reverse order.
+				svc.executeString('ApplySpellRES("destself",myself)', pc);
+				svc.executeString("GivePartyAllEquipment()", pc);
+				break;
+			case "EDWIN":
+				svc.applySpell(pc, "SPIN661");
+				break;
+			case "ANOMEN":
+				if (pc.getStat(IE.IE_ALIGNMENT) === 0x12) svc.applySpell(pc, "SPIN678");
+				break;
+		}
+	}
+}

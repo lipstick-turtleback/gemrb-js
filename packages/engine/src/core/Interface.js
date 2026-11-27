@@ -348,7 +348,11 @@ export const RESOURCE_DIRECTORY = Object.freeze({
  * branch: the host has no OS profile dir (UserProfilePath() == "" upstream returns
  * the same way), so a profile listing is simply empty — rule 12 names it.
  */
-export function getResourceDirectory({ config, gameData, hasFeature }, type, profile = false) {
+export function getResourceDirectory(
+	{ config, gameData, hasFeature, userProfilePath = "" },
+	type,
+	profile = false,
+) {
 	let resourcePath = "";
 	let filter = null;
 	switch (type) {
@@ -374,8 +378,8 @@ export function getResourceDirectory({ config, gameData, hasFeature }, type, pro
 		default:
 			Log(LogLevel.ERROR, "Interface", "Unknown resource directory type: {}!", type);
 	}
-	const basePath = profile ? pathJoin("", config.GameProfile) : config.GamePath;
-	if (profile) {
+	const basePath = profile ? pathJoin(userProfilePath, config.GameProfile) : config.GamePath;
+	if (profile && !userProfilePath) {
 		Log(LogLevel.DEBUG, "Interface", "GetResourceDirectory: no user profile dir on this host");
 	}
 	const dirIt = new DirectoryIterator(pathJoin(basePath, resourcePath));
@@ -3986,12 +3990,21 @@ export function writeCharacter(
 		pathJoin(userProfilePath, config.GameProfile, config.GameCharactersPath),
 	];
 	if (hasFeature?.(GFFlags.HAS_EE_EFFECTS)) chrPaths[0] = "";
+	let bytes;
+	try {
+		bytes = putActor(actor);
+	} catch (error) {
+		Log(LogLevel.WARNING, "Core", "Character cannot be serialized: {} ({})", name, error.message);
+		return -1;
+	}
+	if (!bytes) {
+		Log(LogLevel.WARNING, "Core", "Character serialization returned no data: {}", name);
+		return -1;
+	}
 	let saved = false;
 	let path = "";
 	for (const chrPath of chrPaths) {
 		if (!chrPath) continue;
-		const bytes = putActor(actor);
-		if (!bytes) continue;
 		const write = writeFile ?? writeFileSync;
 		if (!write(pathJoinExt(chrPath, name, typeExt(SClassID.IE_CHR_CLASS_ID)), bytes)) continue;
 		saved = true;

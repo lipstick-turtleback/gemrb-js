@@ -28,6 +28,51 @@ Biography. Step six opens `GUICG15` while retaining the overview underneath.
 Back closes the overview before scheduling the preceding step.
 `GUIScripts/bg2/CharGenCommon.py:27–120,236–276,307–345`.
 
+Biography opens `GUICG:23` from the final review. It replaces control 3
+with an editable NORMAL-font text area, prefilled from `BIO` or string 15882. Clear empties and refocuses the editor. Done updates `BIO`;
+Escape and Cancel discard edits. Both paths return to final review.
+Campaign finalization writes a custom biography to string 62016 and
+uses the stock biography for an empty token.
+`GUIScripts/bg2/GUICG23.py:11–68`, `GUIScripts/bg2/CharGenEnd.py:100–118`.
+
+The first-step Import button opens the `GUICG:24` source chooser. Import
+from File lists character exports in `GUICG:20`. After selection, it
+loads the export into the active party slot, records the actor's name and
+portraits, and continues at step seven with `ImportedChar` set. The
+character loader searches the profile before the installation and reads
+the name and quick-slot fields alongside the embedded BG2 CRE. The
+saved-game option opens GemRB's unpopulated list with Done disabled.
+`GUIScripts/bg2/GUICG24.py:10–51`, `GUIScripts/bg2/ImportFile.py:13–65`,
+`GUIScripts/bg2/ImportGame.py:12–55`, `core/GameData.cpp:60–105`,
+`plugins/CREImporter/CREImporter.cpp:438–455,619–654,702–709,925–931`.
+
+Accepting a character for a campaign writes the `gembak` export before
+entering the game. BG2 exports wrap the existing CRE bytes in a
+`CHR V2.0` header with the character name and quick slots. Export also
+writes the biography text as a separate file.
+`GUIScripts/bg2/CharGenEnd.py:120–150`, `plugins/GUIScript/GUIScript.cpp:4272–4281`,
+`core/Interface.cpp:3780–3818`, `plugins/CREImporter/CREImporter.cpp:503–579,2625–2643`.
+
+When `PlayMode` is unset, finalization opens the export-only `GUICG:21`
+modal. The filename field starts focused. Picking a previous export
+copies its filename, and either selection or editing enables Done.
+Done saves the current party slot, while Escape cancels. Both queue the
+start script stored in `NextScript`.
+`GUIScripts/bg2/CharGenEnd.py:112–147`, `GUIScripts/ExportFile.py:16–80`.
+
+The expansion event grants a fresh ToB protagonist the class or kit's
+`25stweap` equipment. The item rows choose equipment slots, then inventory
+space. Stack counts come from comma-separated cells. Items that conflict
+with earlier equipment go to inventory. Imported or transitioning
+characters receive an identified Amulet of Seldarine and, at or below the
+minimum XP, the corresponding bag and XP adjustment. ToB switches the
+master script and world map and updates party scripts and innate spells.
+The SoA compatibility upgrade adds the areas and links from
+`xnewarea` without switching campaigns.
+`GUIScripts/bg2/CharGenEnd.py:149–229`, `GUIScripts/bg2/Game.py:49–183`,
+`plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751`,
+`core/Interface.cpp:778–781,857`.
+
 **grb-js.** `CharGenCommon.js` ports the whole overview hub
 (`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
 Biography handlers), and `CharGen.js`/`CharGen2–9.js` port the step entries.

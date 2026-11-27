@@ -37,6 +37,19 @@ the original scripts, timing and state transitions still execute.
 
 ## Active browser comparison
 
+The engine dispatcher implements the authored BG2 start menus. When
+ToB is available, the chooser selects `BALDUR` and `WORLDMAP` for SoA or
+`BALDUR25` and `WORLDM25` for ToB. With no ToB resource, the classic path
+goes directly to the SoA main menu. Single Player rebinds the same
+controls to New Game, Load Game and either Tutorial or Import Game.
+New Game finishes the default GAM and selected WMP load before opening
+chargen in slot 1. The browser's existing chargen entry still invokes
+`NewSingle` with its already prepared campaign. Movies run through the
+existing deferred playback seam. The menu's load and options script
+handoffs still need wiring to the browser entry path.
+`GUIScripts/bg2/Start.py:11–76,115–165`,
+`GUIScripts/bg2/Start2.py:9–193`, `core/Interface.cpp:2539–2545`.
+
 - **Campaign template:** `loadCampaignTemplate` imports the default
   `BALDUR.GAM`, globals, journal and resolved NPCs before entering the area.
   It rejects a saved party. Required NPC CREs and the WMP are now resolved and

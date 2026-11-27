@@ -136,7 +136,7 @@ import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { listAreaRefs } from "./area-list.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { openHudCanvas } from "./gui-window.js";
+import { createCharacterExportServices, openHudCanvas } from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import {
 	createLogControl,
@@ -289,30 +289,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		input,
 		time,
 		getMilliseconds: gameClock,
-		// Interface::WriteCharacter (Interface.cpp:3780–3811): the EE build exports
-		// .chr files to the user-profile dir; the save overlay stands in for it.
-		writeCharacterFile: (path, bytes) => {
-			if (!saves) return false;
-			let dir = "";
-			for (const part of path.split("/").slice(0, -1)) {
-				if (!part) continue;
-				dir = dir ? `${dir}/${part}` : part;
-				saves.makeDirectorySync(dir);
-			}
-			if (!saves.writeFileSync(path, bytes)) return false;
-			void saves
-				.commitNow(() => GEM_OK)
-				.then((result) =>
-					mainLogger.event(
-						result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
-						"SaveGame",
-						{ path },
-						result === GEM_OK ? "Exported {}" : "Could not export {}",
-						path,
-					),
-				);
-			return true;
-		},
+		...createCharacterExportServices(saves),
 	});
 	const gameplayConfigKey = "grb.gameplayOptions";
 	const getGameplayOption = (name) =>

@@ -22,6 +22,7 @@ import {
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
+import { createItemCore } from "../../core/GameScript/GSUtils.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
@@ -40,6 +41,7 @@ import {
 } from "../../core/Interface.js";
 import {
 	ASI,
+	CREItem,
 	IE_INV_ITEM,
 	Inventory,
 	ItemExtHeader,
@@ -50,6 +52,7 @@ import {
 import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { Point } from "../../core/Region.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
@@ -59,6 +62,7 @@ import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
+import { WMPAreaEntry, WMPAreaLink, WMPDirection } from "../../core/WorldMap.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
@@ -437,6 +441,65 @@ const EF_SELECTION = 128; // Interface.h:161
 function scriptError(fn, message, data = "") {
 	Log(LogLevel.ERROR, "GUIScript", "{}: {}{}", fn, message, data ? ` (${data})` : "");
 	return null;
+}
+
+/** GemRB.AddNewArea (GUIScript.cpp:2642–2751). */
+export function addNewArea(gs, worldmap, ref) {
+	const areas = gs.gameData.loadTable(ref);
+	if (!areas || !worldmap)
+		return scriptError("AddNewArea", "Area table or world map unavailable", ref);
+	const linkColumns = [9, 12, 11, 10]; // serialized order in WMPAreaEntry
+	for (let i = 0; i < areas.getRowCount(); i++) {
+		const area = areas.queryField(i, 0);
+		const entry = new WMPAreaEntry();
+		entry.AreaName = area;
+		entry.AreaResRef = area;
+		entry.ScriptName = areas.queryField(i, 1);
+		entry.setAreaStatus(areas.queryFieldSigned(i, 2), BitOp.SET);
+		entry.IconSeq = areas.queryFieldSigned(i, 3);
+		entry.pos = new Point(areas.queryFieldSigned(i, 4), areas.queryFieldSigned(i, 5));
+		entry.LocCaptionName = areas.queryFieldAsStrRef(i, 6);
+		entry.LocTooltipName = areas.queryFieldAsStrRef(i, 7);
+		let index = worldmap.getLinkCount();
+		// The table names these columns N/E/S/W; the enum iterates N/W/S/E.
+		entry.AreaLinksCount = linkColumns.map((col) => areas.queryFieldUnsigned(i, col));
+		entry.AreaLinksIndex = entry.AreaLinksCount.map((count) => {
+			const start = index;
+			index += count;
+			return start;
+		});
+		const local = index - worldmap.getLinkCount();
+		const total = local + areas.queryFieldSigned(i, 13);
+		const links = gs.gameData.loadTable(areas.queryField(i, 8));
+		if (!links || links.getRowCount() !== total)
+			return scriptError("AddNewArea", "Invalid links table", area);
+		const areaIndex = worldmap.getEntryCount();
+		worldmap.addAreaEntry(entry);
+		for (let j = 0; j < total; j++) {
+			const dest = worldmap.getArea(links.queryField(j, 0));
+			const dir = links.queryFieldUnsigned(j, 10, 8);
+			if (!dest || dir >= WMPDirection.count)
+				return scriptError("AddNewArea", "Cannot establish area link", area);
+			const destIndex = worldmap.area_entries.indexOf(dest);
+			const link = new WMPAreaLink();
+			link.DirectionFlags = links.queryFieldSigned(j, 1);
+			link.DestEntryPoint = links.queryField(j, 2);
+			link.DistanceScale = links.queryFieldSigned(j, 3);
+			link.EncounterChance = links.queryFieldSigned(j, 4);
+			// The source uses the area row for all encounter resrefs.
+			link.EncounterAreaResRef = link.EncounterAreaResRef.map((_, k) => {
+				const encounter = links.queryField(i, 5 + k);
+				return encounter === "*" ? "" : encounter;
+			});
+			if (j < local && dir !== WMPDirection.NONE) {
+				link.AreaIndex = areaIndex;
+				worldmap.insertAreaLink(destIndex, dir, link);
+			} else {
+				link.AreaIndex = destIndex;
+				worldmap.addAreaLink(link);
+			}
+		}
+	}
 }
 
 /** ConsolidateLoot (GUIScript.cpp:7989–8011). */
@@ -906,6 +969,27 @@ export function getSlots(gs, actor, slotType, flag = 1) {
 		indices.push(i);
 	}
 	return indices;
+}
+
+/** GemRB.CreateItem (GUIScript.cpp:9713–9751). The input is a slot-table row. */
+export function createItem(gs, actor, ref, row = -1, count = 1, charge1 = 0, charge2 = 0) {
+	const inventory = actor.inventory;
+	const slot =
+		row === -1
+			? inventory.findCandidateSlot(SLOT.INVENTORY, 0)
+			: gs.getGame().slotTable.querySlot(row);
+	if (slot === -1) {
+		const map = actor.getCurrentArea();
+		if (!map) return scriptError("CreateItem", "No free inventory slot or area for item", ref);
+		const item = new CREItem();
+		if (createItemCore(item, ref, count, charge1, charge2, 0, inventory.svc())) {
+			map.addItemToLocation(actor.Pos, item);
+		}
+		return;
+	}
+	inventory.setSlotItemRes(ref, slot, count, charge1, charge2);
+	inventory.equipItem(slot);
+	actor.reinitQuickSlots();
 }
 
 /**

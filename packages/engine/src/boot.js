@@ -154,6 +154,7 @@ import {
 	setDeathVarFormatFromFeature,
 	setDisplayMessage,
 	setEventFlag,
+	setFeature,
 	setFeedbackLevel,
 	setFontConfigResRefs,
 	setGameControl,
@@ -161,6 +162,7 @@ import {
 	setGetStringSeams,
 	setGlobalScript,
 	setItemTypeTable,
+	setMasterScript,
 	setMusicLoop,
 	setMusicMgr,
 	setProjectileServer,
@@ -273,6 +275,8 @@ import * as CharGenEndGui from "./GUIScripts/CharGenEnd.js";
 import { loadCommonTables } from "./GUIScripts/CommonTables.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
+import * as ExportFileGui from "./GUIScripts/ExportFile.js";
+import * as GameGui from "./GUIScripts/Game.js";
 import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
 import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
 import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
@@ -287,12 +291,18 @@ import * as GUICG13Gui from "./GUIScripts/GUICG13.js";
 import * as GUICG15Gui from "./GUIScripts/GUICG15.js";
 import * as GUICG19Gui from "./GUIScripts/GUICG19.js";
 import * as GUICG22Gui from "./GUIScripts/GUICG22.js";
+import * as GUICG23Gui from "./GUIScripts/GUICG23.js";
+import * as GUICG24Gui from "./GUIScripts/GUICG24.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
 import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
+import * as ImportFileGui from "./GUIScripts/ImportFile.js";
+import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
+import * as StartGui from "./GUIScripts/Start.js";
+import * as Start2Gui from "./GUIScripts/Start2.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 
 const { GS } = MessageWindowGui;
@@ -300,6 +310,10 @@ const { GS } = MessageWindowGui;
 // loop-driven ones land here; the rest reach the host via guiHooks/binding seams.
 const GUI_SCRIPT_MODULES = Object.freeze({
 	Container: ContainerGui,
+	ExportFile: ExportFileGui,
+	Start: StartGui,
+	Start2: Start2Gui,
+	Game: GameGui,
 	MessageWindow: MessageWindowGui,
 	GUIWORLD: GUIWORLDGui,
 	// Interface.cpp:720/:725 EF_SELECTION/EF_UPDATEANIM callbacks (GUIScript.cpp
@@ -321,6 +335,10 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUICG10: GUICG10Gui,
 	GUICG2: GUICG2Gui,
 	GUICG22: GUICG22Gui,
+	GUICG23: GUICG23Gui,
+	GUICG24: GUICG24Gui,
+	ImportFile: ImportFileGui,
+	ImportGame: ImportGameGui,
 	GUICG3: GUICG3Gui,
 	GUICG4: GUICG4Gui,
 	GUICG5: GUICG5Gui,
@@ -361,7 +379,12 @@ import { loadBamFontFromFactory } from "./plugins/BAMImporter/BAMFontManager.js"
 import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
-import { importCreature, parseCre, putActor } from "./plugins/CREImporter/CREImporter.js";
+import {
+	importCharacter,
+	importCreature,
+	parseCre,
+	putCharacter,
+} from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
@@ -374,6 +397,8 @@ import {
 	getJournalEntry,
 	getJournalSize,
 	getQuickWeapon,
+	addNewArea as guiAddNewArea,
+	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
 	setCreatureStat as guiSetCreatureStat,
@@ -1309,6 +1334,7 @@ export async function bootEngine({
 	getMilliseconds = () => Date.now(),
 	userProfilePath = "",
 	writeCharacterFile = null,
+	runCharacterExport = (write) => write(),
 }) {
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
@@ -1333,6 +1359,12 @@ export async function bootEngine({
 		compression,
 		logger,
 	});
+	// bg2/Autodetect.py:18–29 checks these two loose fonts in the classic demo.
+	const bg2Demo =
+		gameType === "bg2" &&
+		["benevent.ttf", "feine22.ttf"].every(
+			(name) => filesystem.existsSync?.(name) || filesystem.existsSync?.(`data/${name}`),
+		);
 	const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252";
 	if (key) {
 		logger.message(
@@ -2269,6 +2301,34 @@ export async function bootEngine({
 	const gameData = new GameData(
 		createGameDataServices(cache, { hasFeature: hf, actorServices, logger, getMilliseconds }),
 	);
+	const characterConfig = {
+		...config,
+		GamePath: config.GamePath ?? "",
+		GameCharactersPath: config.GameCharactersPath ?? "characters",
+		GameProfile: config.GameProfile ?? "gemrb",
+	};
+	gameData.services.config = characterConfig;
+	gameData.services.userProfilePath = userProfilePath;
+	gameData.services.loadCharacter = (path, slot) => {
+		const stream = FileStream.openFile(path);
+		if (!stream) {
+			Log(LogLevel.ERROR, "CREImporter", "Could not open character {}", path);
+			return null;
+		}
+		try {
+			return importCharacter(
+				{ name: path, bytes: stream.read(stream.size) },
+				actorServices,
+				slot,
+				gameEncoding,
+			);
+		} catch (error) {
+			Log(LogLevel.ERROR, "CREImporter", "Could not read character {}: {}", path, error.message);
+			return null;
+		} finally {
+			stream.close();
+		}
+	};
 	actorServices.gameData = gameData;
 	// GameData.getAnimationFPS delegates to the canonical Interface law (:4244–4257);
 	// GameData cannot import Interface.js (lesson r1148 TDZ), so boot injects it.
@@ -2646,6 +2706,7 @@ export async function bootEngine({
 		// Container and MessageWindow bind their services separately; upstream's
 		// RunFunction supplies no Python arguments (Interface.cpp:1959–1967).
 		const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
+		if (moduleName === "Game") return fn(guiScriptSvc());
 		return fn(...(args.length || boundModule ? args : [dialogGuiSvc()]));
 	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
@@ -3690,6 +3751,26 @@ export async function bootEngine({
 		});
 	}
 
+	/** SaveCharacter (GUIScript.cpp:4272–4281) and ExportParty (Actions.cpp:6182–6192). */
+	const writeCharacterExport = (name, actor) =>
+		runCharacterExport(
+			() =>
+				writeCharacter(
+					{
+						config: characterConfig,
+						hasFeature: hf,
+						putActor: (a) => putCharacter(a, { hasFeature: hf }, gameEncoding),
+						getString,
+						userProfilePath,
+						writeFile: writeCharacterFile,
+					},
+					name,
+					actor,
+				),
+			name,
+		);
+	if (script) script.runtime.writeCharacter = writeCharacterExport;
+
 	function guiScriptSvc() {
 		return {
 			...dialogGuiSvc(),
@@ -3704,6 +3785,28 @@ export async function bootEngine({
 			loadTable: (name) => gameData.loadTable(name, true),
 			getSpell: (ref) => gameData.getSpell(ref, true),
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
+			getMosaic: (name) => cache.peekMosSprite(name),
+			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
+			bg2Demo,
+			loadMusicPL:
+				guiHooks.windowServices?.loadMusicPL ??
+				((ref, hard = 0) => {
+					const music = getMusicMgr();
+					if (music) return music.switchPlayList(ref, Boolean(hard));
+					Log(LogLevel.DEBUG, "GUIScript", "Playlist playback is unavailable for {}", ref);
+					return -1;
+				}),
+			playMovie:
+				guiHooks.windowServices?.playMovie ??
+				((ref) => Log(LogLevel.DEBUG, "GUIScript", "Movie playback is unavailable for {}", ref)),
+			setFeature,
+			quit: () => setQuitFlag(getQuitFlag() | QuitFlags.EXITGAME),
+			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
+			// have loaded the default GAM; the campaign chooser selects the WMP.
+			prepareCampaign: () =>
+				!getWorldMap() || (!game.npcs.length && !game.pcs.length)
+					? loadCampaignTemplate(gameNameResRef, getWorldMapNames()[0])
+					: undefined,
 			gs: guiHooks.windowServices?.gs ?? guiScript, // GUIScript-module seams
 			hasFeature: hf,
 			// SpriteFromPy for a resref (PythonConversions.cpp:94–107): an ImageMgr sprite.
@@ -3712,6 +3815,29 @@ export async function bootEngine({
 			getPlayer: (slot) => game.findPC(slot),
 			createPlayer: (ref, slot, importChar = 0, version = 0) =>
 				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
+			createItem: (pc, ref, row, count, charge1, charge2) =>
+				guiCreateItem(guiScript, pc, ref, row, count, charge1, charge2),
+			addNewArea: (ref) => guiAddNewArea(guiScript, getCurrentWorldMap(game), ref),
+			setMasterScript: (ref, map) =>
+				setMasterScript(ref, map, "", {
+					game,
+					loadWorldMap: ([worldmap]) => {
+						const bytes = scheduler.getBytesSync(worldmap, extToType("wmp"));
+						if (!bytes) return null;
+						try {
+							return readCampaignWorldMap(bytes, worldmap);
+						} catch (error) {
+							Log(
+								LogLevel.ERROR,
+								"GUIScript",
+								"SetMasterScript: could not load {}: {}",
+								worldmap,
+								error.message,
+							);
+							return null;
+						}
+					},
+				}),
 			// GemRB.ApplySpell (GUIScript.cpp:11301–11323): the target casts on itself by default.
 			applySpell: (pc, ref, caster = pc) => actorServices.applySpell(ref, pc, caster, 0),
 			// GemRB.DisplayString (GUIScript.cpp:12052–12067) without an actor.
@@ -3720,6 +3846,7 @@ export async function bootEngine({
 			fillPlayerInfo: (pc, large, small, clear = 0) =>
 				guiFillPlayerInfo({ hasFeature: hf }, pc, large, small, clear),
 			createString: (ref, text) => guiCreateString(ref, text),
+			saveCharacter: (pc, name) => writeCharacterExport(name, pc),
 			// GemRB.GameSetExpansion (GUIScript.cpp:3100–3112): only ever raises it.
 			gameSetExpansion: (value) => {
 				if (value >>> 0 <= game.expansion) return false;
@@ -3769,7 +3896,7 @@ export async function bootEngine({
 	 * CloseAllWindows: the Console script, the fade reset and ConsolidateParty run
 	 * here; StartGameControl, the area load that precedes ChangeMap(protagonist)
 	 * and the game window attach belong to the host (guiHooks.enterGame), which
-	 * prepares the uncached area asynchronously in the browser.
+	 * prepares the uncached area asynchronously through the filesystem seam.
 	 */
 	function runEnterGame() {
 		Log(LogLevel.MESSAGE, "Core", "Setting up the Console..."); // :859
@@ -3791,9 +3918,7 @@ export async function bootEngine({
 	 * keeps the variables and schedules CharGen for the flag pump.
 	 */
 	function newSingle() {
-		dictionary.set("PlayMode", dictionary.get("oldgame") === 0 ? 2 : 0);
-		dictionary.set("Slot", 1);
-		interfaceSetNextScript("CharGen");
+		return Start2Gui.newSingle({ ...guiScriptSvc(), prepareCampaign: null });
 	}
 
 	/** HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955), once per tick. */
@@ -3946,22 +4071,14 @@ export async function bootEngine({
 		/** Interface::GetResourceDirectory (Interface.cpp:2267–2305) — the GUI
 		 * TextArea_ListResources seam (GUIScript.cpp:4619–4694). */
 		getResourceDirectory: (type, profile = false) =>
-			getResourceDirectory({ config, gameData, hasFeature: hf }, type, profile),
+			getResourceDirectory(
+				{ config: characterConfig, gameData, hasFeature: hf, userProfilePath },
+				type,
+				profile,
+			),
 		// Interface::WriteCharacter (Interface.cpp:3780–3811); the host may redirect
 		// the user-profile dir and the file write (platform filesystem boundary).
-		writeCharacter: (name, actor) =>
-			writeCharacter(
-				{
-					config,
-					hasFeature: hf,
-					putActor: (a) => putActor(a, { hasFeature: hf }),
-					getString,
-					userProfilePath,
-					writeFile: writeCharacterFile,
-				},
-				name,
-				actor,
-			),
+		writeCharacter: writeCharacterExport,
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
 		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
 		 * variable dictionary controls bind to. Python None round-trips through
@@ -4521,15 +4638,15 @@ export async function bootEngine({
 	// the keymap's, not only the quick-save shortcut.
 	guiHooks.resolveKey = (key, group) => keyMap.resolveKey(key, group);
 
-	const readCampaignWorldMap = (bytes) =>
-		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
+	const readCampaignWorldMap = (bytes, ref = worldMapRef) =>
+		buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes }), {
 			getString,
 			hasFeature: hf,
 			loadTable: (ref) => gameData.loadTable(ref, true),
 		});
 
 	/** Load the unmodified campaign template before entering its first area. */
-	async function loadCampaignTemplate(ref = "BALDUR") {
+	async function loadCampaignTemplate(ref = "BALDUR", mapRef = worldMapRef) {
 		if (game.maps.length || game.pcs.length || game.npcs.length)
 			throw new Error("Campaign template requires a fresh game");
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
@@ -4541,9 +4658,9 @@ export async function bootEngine({
 		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
 		// before publishing the replacement world. The fresh-game bridge already
 		// owns its empty Game, so defer applying GAM state until both are ready.
-		const wmpBytes = await scheduler.getBytes(worldMapRef, extToType("wmp"));
-		if (!wmpBytes) throw new Error(`Campaign world map ${worldMapRef}.wmp not found`);
-		const newWorldMap = readCampaignWorldMap(wmpBytes);
+		const wmpBytes = await scheduler.getBytes(mapRef, extToType("wmp"));
+		if (!wmpBytes) throw new Error(`Campaign world map ${mapRef}.wmp not found`);
+		const newWorldMap = readCampaignWorldMap(wmpBytes, mapRef);
 		importCampaignTemplate(game, gam, actors);
 		++auxLoad;
 		tlkImporter.closeAux();
@@ -5060,7 +5177,6 @@ export async function bootEngine({
 			return r;
 		},
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
-		/** SaveCharacter (GUIScript.cpp:12930–12946): serialize a PC to CRE bytes for export. */
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {
 			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
@@ -5137,19 +5253,7 @@ export async function bootEngine({
 		scriptRuntime: script?.runtime ?? null,
 		textCompiler: script?.textCompiler ?? null,
 		// ExportParty (Actions.cpp:6182–6192) → Interface::WriteCharacter
-		writeCharacter: (name, actor) =>
-			writeCharacter(
-				{
-					config,
-					hasFeature: hf,
-					putActor: (a) => putActor(a, { hasFeature: hf }),
-					getString,
-					userProfilePath,
-					writeFile: writeCharacterFile,
-				},
-				name,
-				actor,
-			),
+		writeCharacter: writeCharacterExport,
 		timer,
 		gameControl,
 		dialogHandler,
