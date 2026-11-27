@@ -379,6 +379,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		switch (name) {
 			case "GAMEWIN":
 				return manager.gameWin;
+			case "GC":
+				return eng.control ?? services.gameControl ?? null;
 			case "OPTWIN":
 				return menuWin;
 			case "PORTWIN":

@@ -146,6 +146,9 @@ Press **Q** during play to quicksave with the default keymap. A mounted
 `keymap.ini` can remap the shortcut. To retain older quicksaves, add
 `multipleQuickSaves=1` to the browser URL. Older entries appear in **Load game**.
 
+BG2 opens the campaign menu. Choose **Single Player → Load Game** to restore
+a save. Use `chargen=0` to boot the provisional party for diagnostics.
+
 To start a native BG2 save directly, append `?save=save/<slot-directory>` to
 the browser URL before opening the game folder. With the dev server's game
 mount, use `?game=/game&save=save/<slot-directory>`. The slot path is relative

@@ -23,9 +23,11 @@ import {
 	gameplayOptionDefaults,
 	getWindowManager,
 	getWindowPack,
+	getWorldMapNames,
 	globalColorCycle,
 	HCStrings,
 	IE,
+	isBG2OrEE,
 	LOG_LEVEL,
 	MAX_ORIENT,
 	MapDebugFlags,
@@ -195,7 +197,7 @@ const warnMissing = (msg) => {
 	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
 
-async function readSaveSlot(filesystem, directory) {
+async function readSaveSlot(filesystem, directory, worldMap) {
 	if (
 		directory
 			.split("/")
@@ -213,7 +215,7 @@ async function readSaveSlot(filesystem, directory) {
 	};
 	// Interface.cpp:2541–2544 reads the classic loose WMP by WorldMapName.
 	// Keep accepting baldur.wmp for folders made with the earlier browser loader.
-	const map = ["worldmap.wmp", "baldur.wmp"].find((name) =>
+	const map = [`${worldMap.toLowerCase()}.wmp`, "baldur.wmp"].find((name) =>
 		filesystem.existsSync(`${directory}/${name}`),
 	);
 	const [gam, sav, wmp] = await Promise.all([
@@ -238,6 +240,8 @@ async function boot(gameFilesystem, label, source = {}) {
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
 	const params = new URLSearchParams(location.search);
+	const saveSlot = params.get("save");
+	const worldMap = saveSlot && params.get("saveWorldMap") === "WORLDM25" ? "WORLDM25" : "WORLDMAP";
 	const loadButton = document.getElementById("load-game");
 	const saveButton = document.getElementById("save-game");
 	loadButton.disabled = true;
@@ -283,7 +287,11 @@ async function boot(gameFilesystem, label, source = {}) {
 	const eng = await bootEngine({
 		filesystem,
 		compression: webCompression,
-		config: { MultipleQuickSaves: params.get("multipleQuickSaves") === "1" },
+		config: {
+			worldMap,
+			globalScript: worldMap === "WORLDM25" ? "BALDUR25" : "BALDUR",
+			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
+		},
 		video,
 		audio,
 		input,
@@ -527,58 +535,60 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 	};
 
-	const saveSlot = params.get("save");
 	const debugMode = !saveSlot && params.get("debug") === "1";
-	// New campaigns run the authored character generation (bg2/CharGen*.py ports).
-	const useCharGen = !saveSlot && !debugMode && params.get("chargen") === "1";
-	const campaignLabel = saveSlot
-		? "Saved campaign"
-		: debugMode
-			? "Debug party"
-			: useCharGen
-				? "New campaign"
-				: "New campaign · provisional fighter";
+	const useCharGen = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("chargen") !== "0";
+	let loadedCampaign = Boolean(saveSlot);
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
 	const startArea = startTable?.getRow(startRow)?.[0];
 	let areaName;
 	let savedLeader = null;
+	let hero = null;
 	if (saveSlot) {
 		setStatus("loading saved campaign…");
-		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot));
+		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot, worldMap));
+		if (worldMap === "WORLDM25") eng.guiScriptSvc().setVar("oldgame", 0);
 		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
 		eng.game.consolidateParty();
 		savedLeader = eng.game.getFirstSelectedPC(true);
+	} else if (useCharGen) {
+		setStatus("campaign menu…");
+		// The same fixed video frame and letterbox the game uses below (r1102).
+		const cgStage = document.getElementById("stage");
+		canvas.width = 1024;
+		canvas.height = 768;
+		canvas.style.imageRendering = "pixelated";
+		const cgScale = Math.min(cgStage.clientWidth / 1024, cgStage.clientHeight / 768);
+		canvas.style.width = `${Math.max(1, Math.floor(1024 * cgScale))}px`;
+		canvas.style.height = `${Math.max(1, Math.floor(768 * cgScale))}px`;
+		video.resize(canvas.width, canvas.height);
+		emptyEl.style.display = "none";
+		const entry = await runCharGenScreen(eng, canvas, video);
+		if (!entry) {
+			emptyEl.style.display = "";
+			setStatus("Campaign closed");
+			return;
+		}
+		loadedCampaign = entry.saved;
+		if (loadedCampaign) savedLeader = entry.pc;
+		else hero = entry.pc;
+	}
+	if (loadedCampaign) {
 		areaName = (savedLeader?.AreaName || eng.game.currentArea).toUpperCase();
 	} else {
-		if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
-		areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
-		// Debug area jumps still need the global NPC roster from BALDUR.GAM.
-		setStatus("loading campaign and persistent characters…");
-		await eng.loadCampaignTemplate();
-		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 		if (useCharGen) {
-			// Start.py:15–31 picks SoA (oldgame 1) or ToB (0); without a Start screen
-			// a new campaign is SoA. Then Start2.NewSingle → CharGen … CharGenEnd →
-			// EnterGame (Interface.cpp:852–884), whose map entry continues below.
-			if (eng.guiScriptSvc().getVar("oldgame") === null) eng.guiScriptSvc().setVar("oldgame", 1);
-			setStatus("character generation…");
-			// The same fixed video frame and letterbox the game uses below (r1102).
-			const cgStage = document.getElementById("stage");
-			canvas.width = 1024;
-			canvas.height = 768;
-			canvas.style.imageRendering = "pixelated";
-			const cgScale = Math.min(cgStage.clientWidth / 1024, cgStage.clientHeight / 768);
-			canvas.style.width = `${Math.max(1, Math.floor(1024 * cgScale))}px`;
-			canvas.style.height = `${Math.max(1, Math.floor(768 * cgScale))}px`;
-			video.resize(canvas.width, canvas.height);
-			emptyEl.style.display = "none";
-			const hero = await runCharGenScreen(eng, canvas, video);
 			if (!hero) throw new Error("Character generation did not enter the game");
 			// CreatePlayer joined with JP_INITPOS (GameData.cpp:100–104, Game.cpp:393–431).
 			areaName = hero.AreaName.toUpperCase();
+		} else {
+			if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
+			areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
+			// Debug area jumps still need the global NPC roster from BALDUR.GAM.
+			setStatus("loading campaign and persistent characters…");
+			await eng.loadCampaignTemplate();
 		}
+		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
 		const startingParty = useCharGen
 			? []
@@ -618,6 +628,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
 		if (!debugMode && !useCharGen) areaName = startingParty[0].AreaName.toUpperCase();
 	}
+	const campaignLabel = loadedCampaign
+		? "Saved campaign"
+		: debugMode
+			? "Debug party"
+			: useCharGen
+				? "New campaign"
+				: "New campaign · provisional fighter";
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
@@ -670,7 +687,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
 	let map;
-	if (saveSlot) {
+	if (loadedCampaign) {
 		if (eng.gameControl.changeMap(savedLeader, true)) map = eng.game.getCurrentArea();
 		// Interface.cpp:876 applies saved EE zoom after centering ChangeMap.
 		gc.setScalePercent(eng.game.zoomLevel);
@@ -710,7 +727,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		location.assign(url.toString());
 	};
 	const campaignButton = document.getElementById("campaign");
-	campaignButton.hidden = !debugMode && !saveSlot;
+	campaignButton.hidden = !debugMode && !loadedCampaign;
 	campaignButton.onclick = () => {
 		const url = new URL(location.href);
 		url.searchParams.delete("debug");
@@ -808,7 +825,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
 		});
 	}
-	if (!saveSlot) {
+	if (!loadedCampaign) {
 		const cameraActor = party.find((actor) => actor.getCurrentArea() === map);
 		if (cameraActor) centerOn(cameraActor.Pos);
 	}
@@ -984,7 +1001,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		eng.game.selectActor(null, false);
 		for (const a of actors) if (eng.game.pcs.includes(a)) eng.game.selectActor(a, true);
 	};
-	if (!saveSlot) setSelection(party); // saved selection is already restored by GAM
+	if (!loadedCampaign) setSelection(party); // saved selection is already restored by GAM
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while open.
@@ -1326,6 +1343,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
 		for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
 		url.searchParams.set("save", slot.getPath());
+		if (getWorldMapNames()[0]?.toUpperCase() === "WORLDM25")
+			url.searchParams.set("saveWorldMap", "WORLDM25");
+		else url.searchParams.delete("saveWorldMap");
 		location.assign(url.toString());
 	}
 	loadButton.onclick = () => hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");

@@ -295,6 +295,7 @@ import * as GUICG23Gui from "./GUIScripts/GUICG23.js";
 import * as GUICG24Gui from "./GUIScripts/GUICG24.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
+import * as GUILOADGui from "./GUIScripts/GUILOAD.js";
 import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
@@ -311,6 +312,7 @@ const { GS } = MessageWindowGui;
 const GUI_SCRIPT_MODULES = Object.freeze({
 	Container: ContainerGui,
 	ExportFile: ExportFileGui,
+	GUILOAD: GUILOADGui,
 	Start: StartGui,
 	Start2: Start2Gui,
 	Game: GameGui,
@@ -1345,6 +1347,7 @@ export async function bootEngine({
 	// GetTokenDictionary :2016–2019). Upstream owns one Interface per process; the
 	// reset is the harness seam for a fresh engine in the same realm.
 	resetDictionaries();
+	setQuitFlag(QuitFlags.NORMAL); // A newly booted Interface starts with no quit flags.
 	// Each new Interface starts with empty gamectrl and worldmap members
 	// (Interface.h:292,305).
 	setGameControl(null);
@@ -3801,6 +3804,8 @@ export async function bootEngine({
 				((ref) => Log(LogLevel.DEBUG, "GUIScript", "Movie playback is unavailable for {}", ref)),
 			setFeature,
 			quit: () => setQuitFlag(getQuitFlag() | QuitFlags.EXITGAME),
+			getSaveGames: () => saveGames.getSaveGames(),
+			loadGame: pumpLoadGame,
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
 			prepareCampaign: () =>
@@ -3909,7 +3914,7 @@ export async function bootEngine({
 			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
 			return;
 		}
-		guiHooks.enterGame(game.getFirstSelectedPC(true)); // :871–882
+		guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–882
 	}
 
 	/**
@@ -4243,7 +4248,7 @@ export async function bootEngine({
 			lastGameUpdate: frameState.lastGameUpdate,
 		});
 		if (advanced) frameState.lastGameUpdate = getMilliseconds();
-		return advanced;
+		return getQuitFlag() !== QuitFlags.KILL;
 	}
 
 	function updateGameLoop() {
@@ -4464,7 +4469,9 @@ export async function bootEngine({
 	const gamOptions = { encoding: gameEncoding, enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS) };
 	const saveGames = new SaveGameIterator({
 		prefix: "baldur",
-		worldMapName: [worldMapRef],
+		get worldMapName() {
+			return getWorldMapNames();
+		},
 		enhancedEdition: gamOptions.enhancedEdition,
 		time: timeStruct,
 		tokens: tokenDictionary,
@@ -4702,12 +4709,13 @@ export async function bootEngine({
 		const extractor = archive.createAREExtractor();
 		const source = createSavedResourceSource(archive, compression, extractor);
 		// Interface.cpp:2547–2564: EE stores the WMP in SAV. Classic uses the loose slot WMP.
+		const [mapRef] = getWorldMapNames();
 		const mapBytes = gamOptions.enhancedEdition
-			? (archive.getBytesSync(`${worldMapRef}.wmp`, compression) ??
-				scheduler.getBytesSync(worldMapRef, extToType("wmp")))
+			? (archive.getBytesSync(`${mapRef}.wmp`, compression) ??
+				scheduler.getBytesSync(mapRef, extToType("wmp")))
 			: wmpBytes;
-		if (!mapBytes) throw new Error(`Saved world map ${worldMapRef}.wmp not found`);
-		const newWorldMap = readCampaignWorldMap(mapBytes);
+		if (!mapBytes) throw new Error(`Saved world map ${mapRef}.wmp not found`);
+		const newWorldMap = readCampaignWorldMap(mapBytes, mapRef);
 		const currentArea =
 			gam.party.find((record) => record.partyOrder === gam.npcAreaViewed)?.area ||
 			upper(gameData.loadTable("STARTARE", true)?.queryField(0, 0));
@@ -4773,16 +4781,22 @@ export async function bootEngine({
 		}
 		const gam = save.getGame?.() ?? null;
 		const sav = save.getSave?.() ?? null;
-		if (!gam || !sav) {
-			logger.error("SaveGame", "Queued save '{}' has no GAM/SAV stream", save.getName?.() ?? "?");
-			return null;
-		}
 		const wmpStream = save.getWmap?.(0) ?? null;
-		return loadSavedGame({
-			gam: streamBytes(gam),
-			sav: streamBytes(sav),
-			wmp: wmpStream ? streamBytes(wmpStream) : null,
-		});
+		try {
+			if (!gam || !sav) {
+				logger.error("SaveGame", "Queued save '{}' has no GAM/SAV stream", save.getName?.() ?? "?");
+				return null;
+			}
+			return loadSavedGame({
+				gam: streamBytes(gam),
+				sav: streamBytes(sav),
+				wmp: wmpStream ? streamBytes(wmpStream) : null,
+			});
+		} finally {
+			gam?.close?.();
+			sav?.close?.();
+			wmpStream?.close?.();
+		}
 	}
 
 	/** Interface::QuitGame (Interface.cpp:2476–2496) canonical via seams. */

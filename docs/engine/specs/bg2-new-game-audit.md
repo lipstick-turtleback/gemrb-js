@@ -42,11 +42,10 @@ ToB is available, the chooser selects `BALDUR` and `WORLDMAP` for SoA or
 `BALDUR25` and `WORLDM25` for ToB. With no ToB resource, the classic path
 goes directly to the SoA main menu. Single Player rebinds the same
 controls to New Game, Load Game and either Tutorial or Import Game.
-New Game finishes the default GAM and selected WMP load before opening
-chargen in slot 1. The browser's existing chargen entry still invokes
-`NewSingle` with its already prepared campaign. Movies run through the
-existing deferred playback seam. The menu's load and options script
-handoffs still need wiring to the browser entry path.
+The normal BG2 browser entry runs these screens before preparing a
+campaign. New Game finishes the default GAM and selected WMP load before
+opening chargen in slot 1. Movies run through the deferred playback
+seam. The Options script and loading-screen presentation are pending.
 `GUIScripts/bg2/Start.py:11–76,115–165`,
 `GUIScripts/bg2/Start2.py:9–193`, `core/Interface.cpp:2539–2545`.
 
@@ -61,14 +60,11 @@ handoffs still need wiring to the browser entry path.
   (`GAMImporter.cpp:191–195,475–484`, `Game.cpp:955–970`); silently skipping a
   missing character was a port deviation. Item expiry is resolved after the
   clock and roster are restored (`GAMImporter.cpp:198–200`).
-- **Protagonist:** the normal host uses a labelled provisional fighter built
-  from `CHARBASE`; it does not offer GemRB's character-generation or import
-  flow. It supplies fixed class, level, abilities and a convenience equipment
-  set, including items with no demonstrated SoA chargen source. The host
-  calls `Game.initActorPos` for this actor, so the final placement uses the
-  NORMAL start-table rows; its earlier `STARTARE` X/Y camera calculation is
-  overwritten by centering on the actor. Tutorial and expansion modes are
-  not selectable and cannot be considered verified.
+- **Protagonist:** New Game and Tutorial run the chargen scripts, including
+  the character import chooser. The `chargen=0` browser diagnostic path
+  still creates the provisional fighter from `CHARBASE` with fixed stats
+  and equipment. It calls `Game.initActorPos` with the NORMAL start-table
+  rows before centering the camera on the actor.
 - **Entry and opening:** the host now creates, joins and positions the protagonist
   before entering the initial map, consolidates the roster and lets map entry
   attach the actor. A real-demo headless test pins this order and reaches
@@ -90,10 +86,17 @@ handoffs still need wiring to the browser entry path.
 - **Master areas:** boot supplied GameData but omitted the constructor's
   `loadTable` service. Boot now supplies it; a real-demo assertion verifies
   that all `mastarea.2da` row names are registered as master areas.
-- **Save and state:** the normal browser boot has no saved-game selection or
-  restoration path and cannot yet establish save/reload continuity. The
-  template importer also notes that GAM quick-slot restoration is pending.
-  The remaining initial-value path needs a format correction before wiring:
+- **Save and state:** Single Player opens `GUILOAD:0`. Cancel returns to
+  Single Player. Clicking an occupied row before play loads that slot
+  directly. The in-game path keeps `GUIOPT:4` because `GC` exists
+  (`GUILOAD.py:22–41,107–151`). Classic discovery requires the loose WMP
+  named by the selected campaign. EE reads that WMP from the SAV, falling
+  back to the installed resource (`SaveGameIterator.cpp:234–259`,
+  `Interface.cpp:2547–2570`). The pregame adapter waits for GAM, SAV and WMP
+  restoration before processing entry. Native headless saves cover the
+  classic SoA loose WMP and BG2:EE ToB archived WMP. The direct saved-slot
+  browser entry remains available.
+  The initial-value path needs a format correction before wiring:
   `Interface::LoadInitialValues` reads PST's root `var.var` in **44-byte**
   records (40 text bytes followed by a dword), skips the first record, and
   filters the requested scope (`Interface.cpp:1855–1884`). The current

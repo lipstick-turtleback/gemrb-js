@@ -5429,9 +5429,10 @@
 			"source": "GUIScripts/GUILOAD.py:22–150 + core/SaveGameIterator.cpp:42–110,213–339 + core/GUI/Button.cpp:109–181,598–614 + core/GUI/View.cpp:749–770 (BG2 load menu)",
 			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/core/SaveGameIterator.js + packages/engine/src/core/GUI/Button.js + apps/game/gui-window.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "r973: read-only native slot discovery with game date, preview and portraits; authored GUILOAD rows, scrollbar wheel proxy and GUIOPT confirmation open the chosen slot. Deleting slots, the wheel speed scaling and save writing remain pending.",
+			"notes": "Authored GUILOAD rows, save metadata, scrollbar proxy and cancellation. Start2 dispatches to direct pregame loading with the selected campaign WMP; in-game loads show GUIOPT confirmation. Pregame entry waits for restoration; the authored loading screen and slot deletion from this list remain pending.",
 			"tests": [
-				"packages/engine/test/gui-load.test.js"
+				"packages/engine/test/gui-load.test.js",
+				"packages/engine/test/save-pipeline-real.test.js"
 			]
 		},
 		{
