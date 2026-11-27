@@ -86,6 +86,7 @@ import {
 	getTextFont,
 	getTLKEncoding,
 	getTokenDictionary,
+	getWindowManager,
 	getWorldMap,
 	getWorldMapForArea,
 	getWorldMapNames,
@@ -136,6 +137,7 @@ import {
 	loadEncoding,
 	loadFonts,
 	loadGemRBFeatures,
+	loadInitialValues,
 	loadSprites,
 	mainLoopFrame,
 	mouseScrollSpeed,
@@ -1830,6 +1832,9 @@ export async function bootEngine({
 		getParty: () => gameRef.game?.pcs ?? [],
 		attackedBy: (target, attacker) => target.attackedBy?.(attacker),
 		displayString: (strref, target) => emitString(getString(strref), target),
+		// EffectQueue.cpp:986,1049–1058 — displaymsg's named constant messages.
+		displayConstantStringName: (actor, index) =>
+			displaymsg.displayConstantStringName(index, GUIColors.WHITE, actor),
 		getSpell: (ref) => gameData.getSpell(ref, true),
 		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)
 		getEffect: (ref, level, p) =>
@@ -3133,6 +3138,10 @@ export async function bootEngine({
 	const game = new Game({
 		gameData,
 		displaymsg,
+		// GAMImporter.cpp:202–205 uses Interface::LoadInitialValues; the injected
+		// filesystem is rooted at GamePath (game-sources.js), so its root is "".
+		loadInitialValues: (scope, vars) =>
+			loadInitialValues(scope, vars, { config: { GamePath: "" } }),
 		// Interface::EventFlag (Interface.h:186) — Game::SetControlStatus raises
 		// EF_CONTROL (Game.cpp:1405–1412) and HandleEvents consumes it from the loop.
 		setEventFlag: (flag) => {
@@ -3351,6 +3360,8 @@ export async function bootEngine({
 		// runtime.gameControl backs the Lock/UnlockScroll, MoveViewPoint centering,
 		// Formation, ZoomLock, PauseGame… actions (they no-op without it).
 		script.runtime.gameControl = gameControl;
+		// Actions.cpp:5716 — resolve core->GetWindowManager at invocation time.
+		script.runtime.getWindowManager = getWindowManager;
 		// Script-runtime message seams the actions call with `?.` — previously unwired, so these
 		// actions silently showed nothing. Plain-text projection of GemRB's DisplayMessage
 		// (DisplayMessage.cpp:186–349; markup/colour are the host's concern, rule 5).

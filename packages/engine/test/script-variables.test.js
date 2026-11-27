@@ -53,7 +53,10 @@ const setup = (game = gameState(), hasFeature = () => false) => {
 6 SetGlobalTimerOnce()
 7 SetGlobalTimerRandom()
 8 RealSetGlobalTimer()
-9 StartTimer()`),
+9 StartTimer()
+10 SetGlobalRandom()
+11 SetGlobalRandomPlus()
+12 SetGlobalTint()`),
 		object: parseIds("IDS"),
 		instant: parseIds("IDS"),
 	};
@@ -225,6 +228,61 @@ test("random timer normalizes reversed endpoints and local timers wrap and consu
 	game.gameTime = 7;
 	assert.equal(check("TimerExpired", "", -1), 1);
 	assert.equal(check("TimerExpired", "", -1), 0);
+});
+
+test("SetGlobalRandom and its EE alias share the update's random value or roll dice", () => {
+	const game = gameState();
+	const { runtime, sender } = setup(game);
+	assert.equal(runtime.actions[10], runtime.actions[11]);
+	runtime.randomNumValue = 17;
+	runtime.rand = () => assert.fail("SetGlobalRandom must not draw another random value");
+	const run = (actionID, name, lo, hi, add = 0) =>
+		runtime.executeAction(sender, {
+			actionID,
+			objects: [],
+			string0Parameter: name,
+			resref1Parameter: "GLOBAL",
+			int0Parameter: lo,
+			int1Parameter: hi,
+			int2Parameter: add,
+		});
+	run(10, "first", 2, 5);
+	run(11, "second", 2, 5);
+	assert.equal(game.locals.find("first").value, 3);
+	assert.equal(game.locals.find("second").value, 3);
+	run(10, "reversed", 5, 2);
+	assert.equal(game.locals.find("reversed").value, 0);
+	const calls = [];
+	runtime.roll = (...args) => {
+		calls.push(args);
+		return 23;
+	};
+	run(11, "dice", 2, 6, 3);
+	assert.deepEqual(calls, [[2, 6, 3]]);
+	assert.equal(game.locals.find("dice").value, 23);
+});
+
+test("SetGlobalTint writes byte-wrapped Color to the active window manager", () => {
+	const { runtime, sender } = setup();
+	const first = { fadeColor: null };
+	const second = { fadeColor: null };
+	let active = first;
+	runtime.getWindowManager = () => active;
+	const action = {
+		actionID: 12,
+		objects: [],
+		int0Parameter: 300,
+		int1Parameter: -1,
+		int2Parameter: 7,
+	};
+	runtime.executeAction(sender, action);
+	assert.deepEqual(
+		[first.fadeColor.r, first.fadeColor.g, first.fadeColor.b, first.fadeColor.a],
+		[44, 255, 7, 255],
+	);
+	active = second;
+	runtime.executeAction(sender, action);
+	assert.equal(second.fadeColor.r, 44);
 });
 
 test("the structural runtime applies the BG2 demo's authored AR0602 startup variable write", {

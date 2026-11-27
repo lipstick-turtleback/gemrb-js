@@ -10,6 +10,26 @@ queries return false unless their respective debug flag is set
 (`TileMap.cpp:357–360`, `Map.cpp:188–195,711–725,2711–2719`,
 `FogRenderer.h:44–54`, `Map.h:243–245`, `Bitmap.h:62–90`).
 
+For drawing, `FogRenderer` chooses geometry only when BAM rendering was not
+forced and the video driver reports raw-geometry support. Edge cells and
+diagonal smoothing construct triangle fans with twelve colors, use alpha 128
+for half-transparent fog, and submit them to that same driver's
+`DrawRawGeometry` with `BLENDED`. Viewport-edge fuzz uses the geometry path
+when available and fog BAMs otherwise (`FogRenderer.cpp:37–44,191–289,334–341`,
+`Video.h:146,185–189`).
+
+`Map::DrawMap` passes the tile map's pixel extent to the fog renderer:
+`XCellCount * 64` by `YCellCount * 64`. This is separate from the rounded
+search-map dimensions; the extent determines where viewport overscan becomes
+black border (`Map.cpp:1162–1170,3007–3010`, `TileMap.cpp:357–359`,
+`FogRenderer.cpp:343–387`).
+
+For each viewport edge beyond that extent, the renderer fills the overscan
+black, then draws an eight-pixel clipped fog edge at the boundary. South reuses
+the north BAM mirrored vertically; east reuses the west BAM mirrored horizontally.
+The edge cells advance in 32-pixel steps from the fog origin
+(`FogRenderer.cpp:17–35,334–387`, `Video.cpp:178–202`).
+
 The origin of each ray is the actor's search-map cell. The ray table
 expands the eight symmetries of a radius-30 circle into 176 endpoints.
 The ith offset uses (endpoint × i + 15) / 30 with signed truncation.

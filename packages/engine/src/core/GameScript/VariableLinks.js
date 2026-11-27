@@ -8,6 +8,10 @@
 // End GemRB port metadata
 
 import { BitOp, GFFlags, setBits } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { Color } from "../RGBAColor.js";
+import { roll } from "../RNG.js";
 import { AF_MERGESTRINGS, TF_MERGESTRINGS } from "./ScriptFlags.js";
 
 const equal = (a, b) => a === b;
@@ -105,7 +109,7 @@ export const variableActionLinks = [
 		(sender, action, runtime) => writeTimer(sender, action, runtime, action.int0Parameter),
 		AF_MERGESTRINGS,
 	],
-	// SetGlobalRandom (Actions.cpp:113–125) — unverified, mechanically translated:
+	// SetGlobalRandom (Actions.cpp:113–125) — verified, unit-tested:
 	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a
 	//  setglobalrandom entry in an earlier array would shadow setglobal)
 	[
@@ -114,10 +118,13 @@ export const variableActionLinks = [
 			const max = action.int1Parameter - action.int0Parameter + 1;
 			let value = 0;
 			if (action.int2Parameter) {
-				value =
-					runtime.roll?.(action.int0Parameter, action.int1Parameter, action.int2Parameter) ?? 0;
+				value = (runtime.roll ?? roll)(
+					action.int0Parameter,
+					action.int1Parameter,
+					action.int2Parameter,
+				);
 			} else if (max > 0) {
-				value = runtime.rand(0, max - 1) + action.int0Parameter;
+				value = (runtime.randomNumValue % max) + action.int0Parameter;
 			}
 			runtime.variables.setVariable(
 				sender,
@@ -128,20 +135,23 @@ export const variableActionLinks = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// SetGlobalTint (Actions.cpp:5714–5718) — unverified, mechanically translated:
+	// SetGlobalTint (Actions.cpp:5714–5718) — verified, unit-tested:
 	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a
 	//  setglobaltint entry in an earlier array would shadow setglobal)
 	[
 		"setglobaltint",
 		(sender, action, runtime) => {
-			if (runtime.windowManager) {
-				runtime.windowManager.fadeColor = {
-					r: action.int0Parameter,
-					g: action.int1Parameter,
-					b: action.int2Parameter,
-					a: 0xff,
-				};
+			const manager = runtime.getWindowManager?.();
+			if (!manager) {
+				Log(LogLevel.WARNING, "GameScript", "SetGlobalTint: window manager unavailable");
+				return;
 			}
+			manager.fadeColor = new Color(
+				action.int0Parameter,
+				action.int1Parameter,
+				action.int2Parameter,
+				0xff,
+			);
 		},
 		0,
 	],

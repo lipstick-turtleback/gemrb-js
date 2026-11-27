@@ -3,7 +3,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView, ScriptRuntime, TYPE_BY_EXT } from "@grb/engine";
+import {
+	composeAreaView,
+	Effect,
+	FX_DURATION,
+	FX_RESULT,
+	Scriptable,
+	ScriptableType,
+	ScriptRuntime,
+	TYPE_BY_EXT,
+} from "@grb/engine";
 import {
 	bootEngine,
 	createGameDataServices,
@@ -12,8 +21,16 @@ import {
 	guiHasResource,
 	resolveGUIScriptFunction,
 } from "../src/boot.js";
+import { GUIColors } from "../src/core/DisplayMessage.js";
 import { Game } from "../src/core/Game.js";
-import { EventFlags, getEventFlag, setEventFlagValue } from "../src/core/Interface.js";
+import {
+	EventFlags,
+	getDisplayMessage,
+	getEventFlag,
+	getWindowManager,
+	setEventFlagValue,
+	setWindowManager,
+} from "../src/core/Interface.js";
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Region } from "../src/core/Region.js";
@@ -21,10 +38,16 @@ import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { HCStrings } from "../src/includes/strrefs.js";
 import { serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { Cre, importCreature, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
-import { importCampaignTemplate } from "../src/plugins/GAMImporter/GAMImporter.js";
+import {
+	importCampaignTemplate,
+	importSavedGame,
+	parseGam,
+	serializeGam,
+} from "../src/plugins/GAMImporter/GAMImporter.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
@@ -61,6 +84,48 @@ test("bootEngine supports loose data without chitin.key", async () => {
 	);
 });
 
+test("GAM import reads root var.var only when the global table is empty", async () => {
+	const record = (scope, name, value) => {
+		const bytes = new Uint8Array(44);
+		bytes.set(new TextEncoder().encode(`${scope.padEnd(6)}  ${name.padEnd(32)}`));
+		new DataView(bytes.buffer).setUint32(40, value, true);
+		return bytes;
+	};
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile(
+			"var.var",
+			new Uint8Array([
+				...record("HEADER", "ignored", 99),
+				...record("GLOBAL", "opening", 17),
+				...record("KAPUTZ", "ignored", 42),
+			]),
+		);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const empty = parseGam({ name: "empty.gam", bytes: serializeGam({}) });
+	const order = [];
+	const load = eng.game.services.loadInitialValues;
+	eng.game.services.loadInitialValues = (scope, map) => {
+		order.push(scope);
+		load(scope, map);
+	};
+	eng.game.resolveItemExpiry = () => order.push("expiry");
+	importCampaignTemplate(eng.game, empty, []);
+	assert.deepEqual(order, ["expiry", "GLOBAL"]);
+	assert.equal(eng.game.locals.get("OPENING"), 17);
+	assert.equal(eng.game.locals.find("IGNORED"), undefined);
+
+	const saved = parseGam({
+		name: "saved.gam",
+		bytes: serializeGam({ globals: new Map([["OPENING", 5]]) }),
+	});
+	const game = new Game({
+		loadInitialValues: () => assert.fail("stored globals must not load defaults"),
+	});
+	importSavedGame(game, saved, [], [], "AR1000");
+	assert.equal(game.locals.get("OPENING"), 5);
+});
+
 test("the boot wires Game's core-> seams: GUI script engine, music, views, progress", async () => {
 	const filesystem = new MemoryFilesystem().addFile(
 		"override/fonts.2da",
@@ -76,6 +141,68 @@ test("the boot wires Game's core-> seams: GUI script engine, music, views, progr
 	assert.equal(typeof svc.toggleViewsEnabled, "function"); // Game.cpp:1662
 	assert.equal(typeof svc.playMovie, "function"); // Game.cpp:1512
 	assert.equal(typeof svc.loadProgress, "function"); // Game.cpp:862
+});
+
+test("booted SetGlobalTint resolves the current engine window manager", async () => {
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/script.2da", "2DA V1.0\n0\nDATA\nOBJECT_IDS_COUNT 0\nMAX_OBJECT_NESTING 0")
+		.addFile("override/action.ids", "IDS\n12 SetGlobalTint()")
+		.addFile("override/trigger.ids", "IDS\n1 True()")
+		.addFile("override/object.ids", "IDS\n1 Myself")
+		.addFile("override/instant.ids", "IDS\n");
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	assert.ok(eng.scriptRuntime);
+	const previous = getWindowManager();
+	const manager = { fadeColor: null };
+	try {
+		setWindowManager(manager);
+		eng.scriptRuntime.executeAction(new Scriptable(ScriptableType.ST_AREA), {
+			actionID: 12,
+			objects: [],
+			int0Parameter: 9,
+			int1Parameter: 8,
+			int2Parameter: 7,
+		});
+		assert.deepEqual(
+			[manager.fadeColor.r, manager.fadeColor.g, manager.fadeColor.b, manager.fadeColor.a],
+			[9, 8, 7, 255],
+		);
+	} finally {
+		setWindowManager(previous);
+	}
+});
+
+test("booted effect queues resolve their caster level through the live game roster", async () => {
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/caster.cre", serializeCre(new Cre()));
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const caster = eng.gameData.getCreature("caster");
+	assert.ok(caster?.fxqueue);
+	eng.game.pcs.push(caster);
+	caster.getAnyActiveCasterLevel = () => 11;
+	const effect = Object.assign(new Effect(), { Target: 1, CasterLevel: 0 });
+	const queue = caster.fxqueue;
+	queue.applyEffect = () => FX_RESULT.APPLIED;
+	queue.addEffectToTarget(effect, caster, caster, caster.Pos);
+	assert.equal(effect.CasterID, caster.getGlobalID());
+	assert.equal(effect.CasterLevel, 11);
+	const messages = [];
+	const displaymsg = getDisplayMessage();
+	const original = displaymsg.displayConstantStringName;
+	displaymsg.displayConstantStringName = (...args) => messages.push(args);
+	try {
+		caster.Modified[IE.IE_RESISTMAGIC] = 50;
+		const resisted = Object.assign(new Effect(), {
+			RandomValue: 10,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+		});
+		assert.equal(queue.checkMagicResistance(caster, resisted, null), FX_RESULT.NOT_APPLIED);
+		assert.deepEqual(messages, [[HCStrings.MagicResisted, GUIColors.WHITE, caster]]);
+	} finally {
+		displaymsg.displayConstantStringName = original;
+	}
 });
 
 test("GUI dispatch resolves upstream callback names to the ported exports", () => {

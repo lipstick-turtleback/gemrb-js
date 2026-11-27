@@ -109,11 +109,13 @@ import {
 	resolveItemName,
 	resolveSpellName,
 	resolveSpellNameFromNumber,
+	scriptTravelPending,
 	setMarkedSpell,
 } from "./GSUtils.js";
 import {
 	AC,
 	ACF_PRECOMPILED,
+	ACTION_DEFERRED,
 	AF_ALIVE,
 	AF_BLOCKING,
 	AF_DIRECT,
@@ -131,6 +133,39 @@ const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL, ST_TRAVEL, ST_PROXIMITY, ST_
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 const FLEE = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
+
+// Actions.cpp:646–651,663–696,1538–1558 call synchronous area loads in
+// sequence. Prepare every destination before mutating the party or locations.
+function partyLocationsPending(game, count, getEntry) {
+	for (let i = 0; i < game.getPartySize(false); i++) {
+		const actor = game.getPC(i, false);
+		if (!actor) continue;
+		const entry = getEntry(Math.min(i, count - 1));
+		if (entry && scriptTravelPending(game, actor, entry.area)) return true;
+	}
+	return false;
+}
+
+function familiarsTravelPending(game, area) {
+	for (let i = 0; i < game.getNPCCount(); i++) {
+		const actor = game.getNPC(i);
+		if (
+			actor.getBase(IE.IE_EA) === IE.EA_FAMILIAR &&
+			actor.getCurrentArea() &&
+			scriptTravelPending(game, actor, area)
+		)
+			return true;
+	}
+	return false;
+}
+
+function partyAndFamiliarsPending(game, area) {
+	for (let i = 0; i < game.getPartySize(false); i++) {
+		const actor = game.getPC(i, false);
+		if (actor && scriptTravelPending(game, actor, area)) return true;
+	}
+	return familiarsTravelPending(game, area);
+}
 
 /** RunAwayFromCore (GSUtils.cpp:2617–2679). LeaveArea currently only controls morale. */
 function flee(sender, action, runtime, flags) {
@@ -4005,6 +4040,7 @@ export const actionLinksBatch = [
 		"teleportparty",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
+			if (game && partyAndFamiliarsPending(game, action.resref0Parameter)) return ACTION_DEFERRED;
 			game?.movePCs(action.resref0Parameter, action.pointParameter, action.int0Parameter);
 			game?.moveFamiliars(action.resref0Parameter, action.pointParameter, action.int0Parameter);
 		},
@@ -7600,6 +7636,12 @@ export const actionLinksBatch = [
 		"restorepartylocations",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
+			if (
+				partyLocationsPending(game, game.getSavedLocationCount(), (i) =>
+					game.getSavedLocationEntry(i),
+				)
+			)
+				return ACTION_DEFERRED;
 			for (let i = 0; i < game.getPartySize(false); i++) {
 				const act = game.getPC(i, false);
 				if (act) {
@@ -7817,6 +7859,21 @@ export const actionLinksBatch = [
 		"moveglobalsto",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
+			// Actions.cpp:698–711 loads the destination synchronously for the first
+			// matching PC. Wait before mutating any roster while resources prepare.
+			const destination = action.resref1Parameter;
+			if (destination && game.services.prepareScriptTravel) {
+				for (let n = game.getPartySize(false); n--; ) {
+					const pc = game.getPC(n, false);
+					if (
+						resRefEquals(pc.AreaName, action.resref0Parameter) &&
+						!resRefEquals(pc.getCurrentArea()?.getScriptRef() ?? "", destination) &&
+						!game.getMap(destination, false) &&
+						game.services.prepareScriptTravel(destination, pc) === "pending"
+					)
+						return ACTION_DEFERRED;
+				}
+			}
 			let i = game.getPartySize(false);
 			while (i--) {
 				const tar = game.getPC(i, false);
@@ -7833,7 +7890,7 @@ export const actionLinksBatch = [
 				if (map) map.removeActor(tar);
 				tar.AreaName = action.resref1Parameter;
 				// if the destination area is currently loaded, move the actor there now
-				if (game.findMap(tar.AreaName)) {
+				if (game.findMap(tar.AreaName) >= 0) {
 					moveBetweenAreasCore(game, tar, action.resref1Parameter, action.pointParameter, -1, true);
 				}
 			}
@@ -7968,6 +8025,11 @@ export const actionLinksBatch = [
 		"exitpocketplane",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
+			const count = game.getPlaneLocationCount();
+			if (partyLocationsPending(game, count, (i) => game.getPlaneLocationEntry(i)))
+				return ACTION_DEFERRED;
+			const first = game.getPC(0, false) && count ? game.getPlaneLocationEntry(0) : null;
+			if (first && familiarsTravelPending(game, first.area)) return ACTION_DEFERRED;
 			let pos = { x: 0, y: 0 };
 			let area = "";
 			const cnt = game.getPartySize(false);
@@ -8512,27 +8574,6 @@ export const actionLinksBatch = [
 			}
 		},
 		0,
-	],
-	// SetGlobalRandom (Actions.cpp:113–125) — setglobalrandomplus rolls; verified (2026-11-20 sweep):
-	[
-		"setglobalrandomplus",
-		(sender, action, runtime) => {
-			const max = action.int1Parameter - action.int0Parameter + 1;
-			let value = 0;
-			if (action.int2Parameter) {
-				value =
-					runtime.roll?.(action.int0Parameter, action.int1Parameter, action.int2Parameter) ?? 0;
-			} else if (max > 0) {
-				value = ((runtime.randomNumValue ?? runtime.rand(0, max - 1)) % max) + action.int0Parameter;
-			}
-			runtime.variables.setVariable(
-				sender,
-				action.string0Parameter,
-				value,
-				action.resref1Parameter,
-			);
-		},
-		AF_MERGESTRINGS,
 	],
 	// FloatRebus (Actions.cpp:7365–7384) — PST hardcoded DABUS rebus; verified (2026-11-20 sweep):
 	[

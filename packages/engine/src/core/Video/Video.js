@@ -29,6 +29,7 @@
 // branch and the colour-key palette hack (SDLVideo.cpp:456–476) are skipped: engine
 // sprites are decoded RGBA, never RLE or paletted.
 
+import { GEM_ERROR } from "../errors.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Plugin } from "../Plugin.js";
@@ -46,7 +47,7 @@ const gammaCurves = () => ({
 	gamma22toGamma10: Array.from({ length: 256 }, (_, i) => Math.floor(0.5 + (i / 255) ** 2.2 * 255)),
 });
 
-/** ApplyFlagsForColor (Video.cpp:270–296) — unverified, mechanically translated. */
+/** ApplyFlagsForColor (Video.cpp:270–296) — verified, unit-tested. */
 export function applyFlagsForColor(inCol, flags) {
 	const outC = new Color(inCol.r, inCol.g, inCol.b, inCol.a);
 	let f = flags;
@@ -159,7 +160,7 @@ export class Video extends Plugin {
 	// dropping output; VideoBuffer disposal likewise needs an explicit host lifetime seam.
 	#host(name, ...args) {
 		const implementation = this.services[name];
-		if (typeof implementation === "function") return implementation(...args);
+		if (typeof implementation === "function") return implementation.call(this.services, ...args);
 		if (!missingHostMethods.has(name)) {
 			missingHostMethods.add(name);
 			Log(LogLevel.WARNING, "Video", `Missing video driver seam: ${name}`);
@@ -244,8 +245,13 @@ export class Video extends Plugin {
 	/** CreateDisplay (Video.cpp:39–52) — CreateDriverDisplay is the host seam. */
 	createDisplay(s, bits, fs, title, vsync) {
 		this.bpp = bits;
-		this.screenSize = s;
-		const ret = this.services.createDriverDisplay?.(title, vsync) ?? 0;
+		this.screenSize = { w: s.w, h: s.h }; // Video.cpp:42 — Size is copied by value.
+		const result = this.#host("createDriverDisplay", title, vsync);
+		const ret = Number.isInteger(result) ? result : GEM_ERROR;
+		if (ret !== 0) {
+			// Port addition: upstream's virtual driver is required; report failed creation.
+			Log(LogLevel.ERROR, "Video", "CreateDisplay failed: driver returned {}", result);
+		}
 		if (ret === 0) {
 			this.setScreenClip(null);
 			if (fs) this.toggleFullscreenMode();
@@ -253,11 +259,11 @@ export class Video extends Plugin {
 		return ret;
 	}
 
-	/** SetScreenClip (Video.cpp:148–158, Video.h:193–196) — unverified, mechanically translated. */
+	/** SetScreenClip (Video.cpp:148–158, Video.h:193–196) — verified, unit-tested. */
 	setScreenClip(clip, toScreen = true) {
 		this.screenClip = new Region(0, 0, this.screenSize.w, this.screenSize.h);
 		if (clip) {
-			this.screenClip = toScreen ? this.screenClip.intersect(clip) : clip;
+			this.screenClip = toScreen ? this.screenClip.intersect(clip) : new Region(clip);
 		}
 	}
 
@@ -271,17 +277,16 @@ export class Video extends Plugin {
 		return this.setFullscreenMode(!this.fullscreen);
 	}
 
-	/** SetFullscreenMode (Video.h:123–125) — unverified, mechanically translated. */
+	/** SetFullscreenMode (Video.h:123–125, SDL20Video.cpp:1078–1100) — verified, unit-tested. */
 	setFullscreenMode(set) {
-		this.fullscreen = set;
-		if (typeof this.services.setFullscreenMode !== "function") {
-			if (!missingHostMethods.has("setFullscreenMode")) {
-				missingHostMethods.add("setFullscreenMode");
-				Log(LogLevel.WARNING, "Video", "SetFullscreenMode: missing video driver seam");
-			}
-			return true; // retained compatibility with hosts that only track this flag
+		const enabled = Boolean(set);
+		if (this.#host("setFullscreenMode", enabled) !== true) {
+			// Port addition: a refused or unavailable platform transition is visible.
+			Log(LogLevel.WARNING, "Video", "SetFullscreenMode failed for {}", enabled);
+			return false;
 		}
-		return this.services.setFullscreenMode(set);
+		this.fullscreen = enabled;
+		return true;
 	}
 
 	/** GetFullscreenMode (Video.cpp:173–176). */
@@ -294,9 +299,14 @@ export class Video extends Plugin {
 		this.EvntManager = evnt;
 	}
 
-	/** Init (Video.h:118) — unverified, mechanically translated. */
+	/** Init (Video.h:118) — verified, unit-tested. */
 	init() {
-		return this.#host("init") ?? 0;
+		const result = this.#host("init");
+		if (!Number.isInteger(result) || result === GEM_ERROR) {
+			Log(LogLevel.ERROR, "Video", "Init failed: driver returned {}", result);
+			return GEM_ERROR;
+		}
+		return result;
 	}
 
 	/** SetWindowTitle (Video.h:121) — unverified, mechanically translated. */
@@ -521,7 +531,7 @@ export class Video extends Plugin {
 		this.#host("drawPolygonImp", poly, origin, c.color, fill, c.flags);
 	}
 
-	/** DrawRect (Video.cpp:298–302, Video.h:171) — unverified, mechanically translated. */
+	/** DrawRect (Video.cpp:298–302, Video.h:171) — verified, unit-tested. */
 	drawRect(rgn, color, fill = true, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawRectImp", rgn, c.color, fill, c.flags);
@@ -529,9 +539,8 @@ export class Video extends Plugin {
 
 	/** DrawRawGeometry (Video.h:185–189) — unverified, mechanically translated. */
 	drawRawGeometry(vertices, colors, blitFlags) {
-		if (typeof this.services.drawRawGeometry === "function") {
-			this.services.drawRawGeometry(vertices, colors, blitFlags);
-		}
+		// Video.h:185–189 defaults to a no-op; report a missing host seam (port addition).
+		this.#host("drawRawGeometry", vertices, colors, blitFlags);
 	}
 
 	/** SpriteScaleDown (Video.cpp:217–240) — pinned (video-sprite-scale-down.test.js).

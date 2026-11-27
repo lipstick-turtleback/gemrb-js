@@ -253,8 +253,8 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
   (`globals.h:88`); `reportFailure = HasFeedback(FT_MISC)` (computed once).
 - `IE_EA > 200` aborts **before any roll**: `PickpocketEvil`
   (gated `reportFailure`).
-- `RandomNumValue = Roll(1, 0, 0)` (one 32-bit roll) per attempt;
-  `if ((RandomNumValue & 3) || victim.gold <= 0) slot =
+- `RandomNumValue` is the shared draw from the most recent script update
+  (`GameScript.cpp:1874`); `if ((RandomNumValue & 3) || victim.gold <= 0) slot =
 FindStealableItem(victim)`. `FindStealableItem`
   (`Inventory.cpp:2094–2118`, `#define ITM_STEALING 0x442`): start
   `Roll(1, slotcnt, -1)`, direction `start&1 ? 1 : -1`, skip empty /

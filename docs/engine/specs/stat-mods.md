@@ -527,6 +527,11 @@ disc carries the flag: SAHZOMB, flags dword `0xffffffff` — spawned via
 sets, never an ARE instance, so no booted demo area exercises the swap
 end-to-end; tests pin the data and drive the mechanics synthetically.
 
+`Interface::Roll(dice, size, add)` returns `add` without a draw when dice or
+size is below one. Above 100 dice it returns `add + trunc(dice * size / 2)`
+without draws; otherwise it sums `dice` inclusive `RAND(1, size)` rolls
+(`Interface.cpp:2250–2265`). This is distinct from `LuckyRoll` below.
+
 **LuckyRoll, decoded** (`Actor.cpp:10866–10919`, decl `Actor.h:1035` — bare calls
 get the declaration default `LR_CRITICAL`;
 flags `Actor.h:44–47` LR_CRITICAL 1 / LR_DAMAGELUCK 2 / LR_NEGATIVE 4):

@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
 	DamageFlags,
@@ -146,7 +146,10 @@ test("GetSpecialistSaveBonus (Actor.cpp:612–622)", () => {
 
 test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 	const a = mkActor({}, { [IE.IE_RESISTMAGIC]: 50 });
-	const q = new EffectQueue();
+	const messages = [];
+	const q = new EffectQueue({
+		displayConstantStringName: (actor, index) => messages.push([actor, index]),
+	});
 	// RandomValue 30 < 50 → resisted
 	assert.equal(
 		q.checkMagicResistance(
@@ -156,6 +159,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 		),
 		FX_RESULT.NOT_APPLIED,
 	);
+	assert.deepEqual(messages, [[a, HCStrings.MagicResisted]]);
 	// RandomValue 60 >= 50 → not resisted
 	assert.equal(
 		q.checkMagicResistance(
@@ -165,6 +169,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 		),
 		-1,
 	);
+	assert.equal(messages.length, 1);
 	// equipped effects never resisted
 	assert.equal(
 		q.checkMagicResistance(

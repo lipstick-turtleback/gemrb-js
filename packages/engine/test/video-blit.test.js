@@ -7,7 +7,7 @@ import { Point, Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
-import { Video, VideoBuffer } from "../src/core/Video/Video.js";
+import { applyFlagsForColor, Video, VideoBuffer } from "../src/core/Video/Video.js";
 
 const RGBA = new PixelFormat(4, 0xff, 0xff00, 0xff0000, 0xff000000);
 
@@ -131,6 +131,49 @@ test("DrawPolygon turns HALFTRANS into alpha 128 and clears the colour flags (Vi
 	);
 	assert.equal(calls[0].color.a, 128);
 	assert.equal(calls[0].flags, BlitFlags.BLENDED);
+});
+
+test("primitive color flags preserve input, replace alpha, and pass modulation to the driver", () => {
+	const input = new Color(10, 20, 30, 41);
+	const combined =
+		BlitFlags.HALFTRANS |
+		BlitFlags.GREY |
+		BlitFlags.SEPIA |
+		BlitFlags.COLOR_MOD |
+		BlitFlags.BLENDED |
+		BlitFlags.MIRRORX;
+	const { color, flags } = applyFlagsForColor(input, combined);
+	assert.deepEqual([input.r, input.g, input.b, input.a], [10, 20, 30, 41]);
+	assert.deepEqual([color.r, color.g, color.b, color.a], [10, 20, 30, 128]);
+	assert.equal(flags, BlitFlags.MOD | BlitFlags.BLENDED | BlitFlags.MIRRORX);
+	const plain = applyFlagsForColor(input, BlitFlags.NONE);
+	assert.equal(plain.color.a, 41);
+	assert.equal(plain.flags, 0);
+
+	const calls = [];
+	const video = new Video({
+		drawRectImp: (rect, col, fill, mode) => calls.push({ rect, col, fill, mode }),
+	});
+	const region = new Region(3, 4, 5, 6);
+	video.drawRect(region, input, true, combined);
+	assert.equal(calls[0].rect, region);
+	assert.equal(calls[0].fill, true);
+	assert.equal(calls[0].col.a, 128);
+	assert.equal(calls[0].mode, flags);
+});
+
+test("video driver methods retain their service-object receiver", () => {
+	const services = {
+		calls: [],
+		drawRectImp(region, color, fill, flags) {
+			this.calls.push({ region, color, fill, flags });
+		},
+	};
+	const video = new Video(services);
+	const region = new Region(1, 2, 3, 4);
+	video.drawRect(region, new Color(1, 2, 3, 255), true);
+	assert.equal(services.calls.length, 1);
+	assert.equal(services.calls[0].region, region);
 });
 
 test("VideoBuffer keeps its rect; clear() covers the whole buffer (Video.h:27–47)", () => {

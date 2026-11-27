@@ -376,6 +376,21 @@ regions. The law, now ported end to end:
    loader needs it. Departure visuals play on the source map once the action
    runs, and loading art and entry operands are written at the same point.
 
+   `MoveGlobalsTo` moves matching party members first, in reverse roster order,
+   then relocates matching NPCs (`Actions.cpp:698–731`). The first party move
+   loads the destination synchronously upstream. The asynchronous seam waits
+   before either roster changes when that load is pending; an NPC-only batch
+   does not request a load, matching upstream's `FindMap` check.
+
+   `RestorePartyLocation` and `ExitPocketPlane` visit PCs in roster order,
+   reusing the last saved location for later joiners; only the former clears
+   its saved locations. `ExitPocketPlane` then moves familiars to player one's
+   location (`Actions.cpp:663–696,1538–1558`). `TeleportParty` moves PCs and
+   then loaded familiars to its destination (`Actions.cpp:646–651`,
+   `Game.cpp:2590–2604`). The resource seam prepares each required destination
+   before running the batch, including a familiar-only teleport, so a pending
+   load cannot split the party or erase locations ahead of the retry.
+
 Pinned headlessly on the demo disc (`boot-scripts.test.js` "first-region
 travel"): AR0602 → AR0601 lands at the authored `Exit0602` entrance, the cache
 miss is reported once, `ChangeMap` enters the destination and centers, same-area

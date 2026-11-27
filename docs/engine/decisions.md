@@ -4054,3 +4054,144 @@ the services object. Fixed this round:
   - The IWD2/HOW/PST-only constants (`damageInfoMap`, `itWand`/`itScroll`,
     `mdSuccess`/`mdFail`, `pefTouch`, `featStats`, …) and `Store.getSelectedPC`
     (PST store triggers) are still unwired.
+
+## MoveGlobalsTo destination preparation (2026-11-28)
+
+`MoveGlobalsTo` moves matching party members before NPCs and synchronously loads
+the destination for the party (`core/GameScript/Actions.cpp:698–731`,
+`core/GameScript/GSUtils.cpp:1382–1395`). The resource-preparation seam now
+defers the whole action before either roster changes when a matching party
+member needs an uncached destination. NPC-only batches retain the upstream
+loaded-map check. A headless action-queue test pins retry, roster integrity,
+and execution of the next action after preparation. The NPC branch also tests
+`findMap`'s index against zero: the JS lookup returns -1 for a missing map,
+while upstream's `FindMap` returns a pointer. Tests cover a missing destination
+and a loaded destination at index zero.
+
+## Saved-location and party travel preparation (2026-11-28)
+
+`RestorePartyLocation`, `ExitPocketPlane` and `TeleportParty` use synchronous
+`MoveBetweenAreasCore` calls in GemRB (`core/GameScript/Actions.cpp:646–651,
+663–696,1538–1558`, `core/Game.cpp:2590–2604`). The shared asynchronous resource
+seam prepares every destination needed by these actions before any actor moves
+or saved locations are cleared. The original roster order, last-location
+fallback and familiar handling remain in the action bodies. Headless tests cover
+multiple destinations, a later party joiner, retained versus cleared location
+lists, and a familiar-only teleport.
+
+## VAR record layout correction (2026-11-28)
+
+`Interface::LoadInitialValues` reads a 40-byte text block followed by a dword
+(`core/Interface.cpp:1869–1883`). The disconnected `VarFile.js` decoder used a
+40-byte stride and read the dword over the end of the variable name. It now
+decodes 44-byte records; its raw result retains the first record, while the
+existing initial-value loader skips that record as upstream does. Synthetic
+coverage uses a full 32-byte name, a nontrivial unsigned value and consecutive
+records. Wiring default values into GAM import remains separate work.
+
+## GAM initial global variables (2026-11-28)
+
+GAM import invokes `Interface::LoadInitialValues("GLOBAL")` after item expiry
+when the global table is empty, and otherwise restores the stored variables
+(`plugins/GAMImporter/GAMImporter.cpp:198–216`). Boot injects the existing
+loader through the `core->` service seam; the filesystem is rooted at the game
+directory (`core/Resources/game-sources.js`), so the root path is an empty
+string. A headless boot test reads a synthetic root `var.var`, checks expiry
+ordering and scope filtering, and confirms stored globals do not load defaults.
+PST KAPUTZ parsing and its initial-value branch remain unported.
+
+## Script random values and global tint (2026-11-28)
+
+`SetGlobalRandom` uses the script update's shared `RandomNumValue` in its
+non-dice branch; it does not make a new random draw (`core/GameScript/Actions.cpp:113–125`,
+`core/GameScript/GameScript.cpp:1874`). `SetGlobalRandomPlus` binds the same
+handler (`GameScript.cpp:962`); its duplicate body was removed. The dice branch
+uses the canonical roll when no runtime override is supplied. Tests pin both
+IDS names, invalid ranges, the shared value and the dice arguments.
+
+`SetGlobalTint` writes a `Color` with byte-sized channels and opaque alpha to
+the current window manager (`Actions.cpp:5714–5718`, `includes/RGBAColor.h:14–25`).
+Boot now supplies the dynamic `core->GetWindowManager` seam; the old runtime
+property was never wired, so the action silently did nothing. A booted IDS
+dispatch test pins the manager connection, and a headless test pins byte wrapping.
+
+## Effect caster-level fallback verification (2026-11-28)
+
+Reviewed `EffectQueue::AddEffect` against `core/EffectQueue.cpp:458–486` and
+the `GetCasterObject` macro (`core/EffectQueue.h:83`). The existing port copies
+the sender or owner ID before resolving a missing caster level through the game;
+an explicit level bypasses the lookup and an absent caster leaves zero. Tests
+exercise those cases and a booted creature queue's lookup through the live
+game roster. The code body was already faithful; its verification marker is
+now backed by these headless tests.
+
+The same audit found that `CheckMagicResistance` never displayed its success
+message: it called a nonexistent service with a string key, while boot supplied
+no named-constant display delegate. It now sends `HCStrings.MagicResisted` to
+`DisplayMessage::DisplayConstantStringName` in white and emits GemRB's resisted
+effect log (`core/EffectQueue.cpp:981–989`). A booted queue test checks the
+actual display-message arguments; the resistance test checks that non-resisted
+effects do not emit the message.
+
+## Fog geometry driver and dice-roll verification (2026-11-28)
+
+`FogRenderer` selects geometry from `VideoDriver::CanDrawRawGeometry` and
+submits both edge fans and smoothing to that driver's `DrawRawGeometry`
+(`core/FogRenderer.cpp:37–44,191–278,334–341`). The port incorrectly looked
+for a separate service, so a geometry-capable driver rendered nothing. It now
+uses the video driver; a missing driver method or host implementation logs the
+failure. A headless `Video` test checks vertices, alpha, blend flags, smoothing
+and viewport borders through the actual driver contract.
+
+Reviewed `Interface::Roll` (`core/Interface.cpp:2250–2265`) and pinned the
+nonpositive guards, 100/101-dice boundary, generator consumption and inclusive
+die draws. The existing implementation is faithful. Corrected the thieving spec:
+pickpocket uses the shared script-update `RandomNumValue`, not `Roll(1,0,0)`
+(`core/GameScript/GameScript.cpp:1874`, `core/GameScript/Actions.cpp:4694–4697`).
+
+## Fog viewport extent (2026-11-28)
+
+`Map::DrawMap` passes `GetSize()` to `FogMapData` (`core/Map.cpp:1162–1170`);
+that delegates to the WED tile map's 64-pixel cell extent
+(`Map.cpp:3007–3010`, `core/TileMap.cpp:357–359`). The port instead multiplied
+search-map dimensions by 16×12. Search-map height is rounded in 12-pixel rows,
+so a 64-pixel map could be treated as 72 pixels high and its southern fog
+border started too late. The engine now passes the tile-map extent and logs
+missing required render dimensions. A headless `DrawMap` test drives the real
+fog renderer with a 64-pixel map and a 72-pixel search grid, asserting the
+border begins at the map edge.
+
+## Video primitive and fog border contracts (2026-11-28)
+
+Verified `ApplyFlagsForColor` and `DrawRect` against `core/Video/Video.cpp:270–302`:
+half transparency replaces alpha with 128, `COLOR_MOD` adds `MOD`, and handled
+color flags are removed without changing the input color. A headless test pins
+the full flag tuple at the driver. `FogRenderer::DrawVPBorders`
+(`core/FogRenderer.cpp:334–387`) now has a full-path test for all four
+overscan fills and clipped, mirrored BAM edges through `Video::BlitSprite`
+(`core/Video/Video.cpp:178–202`). Both implementations matched the oracle.
+
+The video driver service dispatcher now preserves the service object's receiver
+for every driver method. This is a JS platform-seam requirement corresponding to
+GemRB's virtual driver calls (`core/Video/Video.h:148–189`); previously
+stateful method-style adapters lost `this`. Tests cover both rectangle and raw
+geometry dispatch.
+
+## Video display and clip contracts (2026-11-28)
+
+`Video::CreateDisplay` assigns its `Size` by value and resets the clip only if
+the driver succeeds (`core/Video/Video.cpp:39–52`). `SetScreenClip` copies an
+unclamped `Region` when `toScreen` is false (`Video.cpp:148–158`). The port
+aliased both inputs, allowing later caller mutations to change engine state.
+It now copies them. Missing or invalid injected video initialization and display
+creation methods log and fail rather than returning a fabricated success; this
+preserves the required virtual-driver contract and `Interface::InitVideo`'s
+failure path (`core/Video/Video.h:118–121`, `core/Interface.cpp:1083–1092`).
+Headless tests cover input mutation, clipped and unclipped regions, missing and
+failing driver calls, and the Interface initialization path.
+
+The fullscreen flag also changes only after the driver accepts the transition,
+as in `plugins/SDLVideo/SDL20Video.cpp:1078–1100`. The former fallback marked a
+missing or failed driver as successful. That refusal now logs and leaves the
+previous state intact; the current web driver has no fullscreen transition seam
+and therefore reports failure until that platform implementation is supplied.

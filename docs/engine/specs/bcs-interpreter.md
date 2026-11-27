@@ -121,6 +121,14 @@ Otherwise the update sets `done` and returns false. A continued block leaves
 the queue and the recorded block index alone. The continue value can carry
 into the next script slot (`GameScript.cpp:1859–1927`).
 
+`SetGlobalRandom` and its `SetGlobalRandomPlus` alias share one handler. With
+nonzero int2 it rolls int0 dice of int1 sides plus int2; otherwise it uses
+`RandomNumValue % (int1 - int0 + 1) + int0`, or zero for an invalid range.
+It writes through `SetVariable` with the resref context
+(`Actions.cpp:113–125`, `GameScript.cpp:962`). `SetGlobalTint` sets the window
+manager's fade color to the three byte-sized operands and opaque alpha
+(`Actions.cpp:5714–5718`, `RGBAColor.h:14–25`).
+
 `Trigger::Evaluate` returns an integer. Negation converts it to a boolean.
 The first encounter with an unimplemented trigger warns, returns zero and
 installs the false handler. A subsequent negated call can therefore return

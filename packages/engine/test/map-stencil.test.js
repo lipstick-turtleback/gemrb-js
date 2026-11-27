@@ -5,9 +5,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "../src/core/Core.js";
+import { FogRenderer } from "../src/core/FogRenderer.js";
 import { AreaMap, AnimationObjectType as OT, selectObject } from "../src/core/Map.js";
 import { Point, Region } from "../src/core/Region.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
+import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 function recordingVideo() {
@@ -201,7 +203,10 @@ test("DrawMap layer order: terrain, background animations, outlines, the painter
 	const order = [];
 	video.blitSprite = () => order.push("background");
 	const map = mapWith([], video);
-	map.tileMap = { drawOverlays: () => order.push("terrain") };
+	map.tileMap = {
+		drawOverlays: () => order.push("terrain"),
+		getMapSize: () => ({ w: 1280, h: 1280 }),
+	};
 	map.services.game = {
 		GameTime: 10,
 		isTimestopActive: () => false,
@@ -240,4 +245,26 @@ test("DrawMap layer order: terrain, background animations, outlines, the painter
 	const fog = { drawFog: () => order.push("fog") };
 	map.drawMap(new Region(0, 0, 640, 480), fog, 0);
 	assert.deepEqual(order, ["terrain", "bg-anim", "outlines", "actor", "tree", "weather", "fog"]);
+});
+
+test("DrawMap uses the tile-map extent for the fog viewport border", () => {
+	const video = recordingVideo();
+	const rects = [];
+	video.drawRect = (rect) => rects.push(new Region(rect));
+	video.blitSprite = () => {};
+	const map = mapWith([], video);
+	map.tileMap = new TileMap({ XCellCount: 2, YCellCount: 1 });
+	// Search cells round 64 pixels up to six 12-pixel rows (72 pixels).
+	map.tileProps = { size: { w: 8, h: 6 } };
+	map.services.game = { gameTime: 0, isTimestopActive: () => false };
+	map.exploredBitmap = { getAt: () => true };
+	map.visibleBitmap = { getAt: () => true };
+	const fog = new FogRenderer(true, {
+		videoDriver: video,
+		getFactoryResource: () => ({ getFrame: () => ({}) }),
+	});
+	map.drawMap(new Region(0, 60, 64, 12), fog, 0);
+	assert.equal(fog.mapSize.w, 128);
+	assert.equal(fog.mapSize.h, 64);
+	assert.ok(rects.some((r) => r.x === 0 && r.y === 4 && r.w === 64 && r.h === 8));
 });

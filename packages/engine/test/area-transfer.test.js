@@ -275,6 +275,172 @@ test("MoveGlobal resumes a direct fallback without changing the target's facing"
 	assert.equal(target.getOrientation(), Orient.E);
 });
 
+test("MoveGlobalsTo waits for a destination before moving any party or NPC", () => {
+	let state = "pending";
+	const requests = [];
+	const game = new Game({
+		prepareScriptTravel: (area, actor) => {
+			requests.push([area, actor]);
+			return state;
+		},
+	});
+	const source = new AreaMap("AR1000", new TileMap());
+	const destination = new AreaMap("AR2000", new TileMap());
+	game.addMap(source);
+	const pc1 = actorAt(source, 1);
+	const pc2 = actorAt(source, 2);
+	const npc = actorAt(source);
+	game.pcs.push(pc1, pc2);
+	game.npcs.push(npc);
+	const [, moveGlobals] = actionLinksBatch.find(([name]) => name === "moveglobalsto");
+	const calls = [];
+	const runtime = new ScriptRuntime({
+		matching: { game },
+		actions: { 1: moveGlobals, 2: () => calls.push("after") },
+		actionFlags: { 1: 0, 2: 0 },
+	});
+	const action = {
+		actionID: 1,
+		flags: 0,
+		objects: [null, null, null],
+		resref0Parameter: "AR1000",
+		resref1Parameter: "AR2000",
+		pointParameter: new Point(44, 22),
+	};
+	pc1.actionQueue.push(action, { actionID: 2, flags: 0, objects: [null, null, null] });
+	pc1.processActions(runtime);
+	assert.equal(pc1.CurrentAction, action);
+	assert.deepEqual(requests, [["AR2000", pc2]]);
+	assert.deepEqual(
+		[pc1, pc2, npc].map((actor) => actor.getCurrentArea()),
+		[source, source, source],
+	);
+	assert.deepEqual(calls, []);
+	game.addMap(destination);
+	state = "ready";
+	pc1.processActions(runtime);
+	assert.deepEqual(
+		[pc1, pc2, npc].map((actor) => actor.getCurrentArea()),
+		[destination, destination, destination],
+	);
+	assert.deepEqual(calls, ["after"]);
+});
+
+test("MoveGlobalsTo leaves an NPC-only destination unloaded", () => {
+	const game = new Game({
+		prepareScriptTravel: () => assert.fail("unexpected area preparation"),
+		loadMapResource: () => assert.fail("unexpected area load"),
+	});
+	const source = new AreaMap("AR1000", new TileMap());
+	game.addMap(source);
+	const npc = actorAt(source);
+	game.npcs.push(npc);
+	const [, moveGlobals] = actionLinksBatch.find(([name]) => name === "moveglobalsto");
+	moveGlobals(
+		null,
+		{
+			resref0Parameter: "AR1000",
+			resref1Parameter: "AR2000",
+			pointParameter: new Point(44, 22),
+		},
+		{ matching: { game } },
+	);
+	assert.equal(npc.getCurrentArea(), null);
+	assert.equal(npc.AreaName, "AR2000");
+});
+
+test("MoveGlobalsTo places an NPC in a destination at map index zero", () => {
+	const game = new Game();
+	const destination = new AreaMap("AR2000", new TileMap());
+	const source = new AreaMap("AR1000", new TileMap());
+	game.addMap(destination);
+	game.addMap(source);
+	const npc = actorAt(source);
+	game.npcs.push(npc);
+	const [, moveGlobals] = actionLinksBatch.find(([name]) => name === "moveglobalsto");
+	moveGlobals(
+		null,
+		{
+			resref0Parameter: "AR1000",
+			resref1Parameter: "AR2000",
+			pointParameter: new Point(44, 22),
+		},
+		{ matching: { game } },
+	);
+	assert.equal(npc.getCurrentArea(), destination);
+});
+
+for (const [name, locations] of [
+	["restorepartylocations", "savedpositions"],
+	["exitpocketplane", "planepositions"],
+]) {
+	test(`${name} waits for each saved destination before moving the party`, () => {
+		const requests = [];
+		const game = new Game({
+			prepareScriptTravel: (area) => {
+				requests.push(area);
+				return "pending";
+			},
+		});
+		const source = new AreaMap("AR1000", new TileMap());
+		const first = new AreaMap("AR2000", new TileMap());
+		const second = new AreaMap("AR3000", new TileMap());
+		game.addMap(source);
+		const pc1 = actorAt(source, 1);
+		const pc2 = actorAt(source, 2);
+		const pc3 = actorAt(source, 3);
+		game.pcs.push(pc1, pc2, pc3);
+		game[locations] = [
+			{ area: "AR2000", x: 32, y: 24 },
+			{ area: "AR3000", x: 64, y: 48 },
+		];
+		const familiar = actorAt(source);
+		familiar.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+		game.npcs.push(familiar);
+		const [, handler] = actionLinksBatch.find(([actionName]) => actionName === name);
+		const runtime = { matching: { game } };
+		assert.equal(handler(pc1, {}, runtime), ACTION_DEFERRED);
+		game.addMap(first);
+		assert.equal(handler(pc1, {}, runtime), ACTION_DEFERRED);
+		assert.deepEqual(requests, ["AR2000", "AR3000"]);
+		assert.deepEqual(
+			[pc1, pc2, pc3, familiar].map((actor) => actor.getCurrentArea()),
+			[source, source, source, source],
+		);
+		assert.equal(game[locations].length, 2);
+		game.addMap(second);
+		handler(pc1, {}, runtime);
+		assert.deepEqual(
+			[pc1, pc2, pc3].map((actor) => actor.getCurrentArea()),
+			[first, second, second],
+		);
+		assert.equal(familiar.getCurrentArea(), name === "exitpocketplane" ? first : source);
+		assert.equal(game[locations].length, name === "exitpocketplane" ? 2 : 0);
+	});
+}
+
+test("TeleportParty waits for a familiar even when there are no party members", () => {
+	const game = new Game({ prepareScriptTravel: () => "pending" });
+	const source = new AreaMap("AR1000", new TileMap());
+	const destination = new AreaMap("AR2000", new TileMap());
+	game.addMap(source);
+	const familiar = actorAt(source);
+	familiar.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	game.npcs.push(familiar);
+	const [, teleport] = actionLinksBatch.find(([name]) => name === "teleportparty");
+	const action = {
+		resref0Parameter: "AR2000",
+		pointParameter: new Point(44, 22),
+		int0Parameter: -1,
+	};
+	const runtime = { matching: { game } };
+	assert.equal(teleport(familiar, action, runtime), ACTION_DEFERRED);
+	assert.equal(familiar.getCurrentArea(), source);
+	game.addMap(destination);
+	teleport(familiar, action, runtime);
+	assert.equal(familiar.getCurrentArea(), destination);
+});
+
 test("entrances preserve the facing offset and fall back in compass-flag order", () => {
 	const messages = [];
 	const map = new AreaMap("ar2000", new TileMap({ XCellCount: 10, YCellCount: 8 }), {});

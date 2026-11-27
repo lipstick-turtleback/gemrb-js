@@ -72,12 +72,43 @@ test("SetStencilBuffer (Video.cpp:116–119)", () => {
 // ── display / screen clip / fullscreen ──────────────────────────────────────
 
 test("CreateDisplay sets bpp/screenSize + fullscreen (Video.cpp:39–52)", () => {
-	const v = new Video({ createDriverDisplay: () => 0 });
+	const v = new Video({ createDriverDisplay: () => 0, setFullscreenMode: () => true });
 	const ret = v.createDisplay({ w: 640, h: 480 }, 32, true, "title", false);
 	assert.equal(ret, 0);
 	assert.equal(v.bpp, 32);
 	assert.equal(v.screenSize.w, 640);
 	assert.equal(v.getFullscreenMode(), true);
+});
+
+test("CreateDisplay copies the size and reports a missing or failing driver", () => {
+	const calls = [];
+	const size = { w: 640, h: 480 };
+	const v = new Video({
+		createDriverDisplay: (title, vsync) => {
+			calls.push([title, vsync]);
+			return 0;
+		},
+	});
+	assert.equal(v.createDisplay(size, 32, false, "Game", true), 0);
+	size.w = 1;
+	assert.equal(v.screenSize.w, 640);
+	assert.deepEqual(calls, [["Game", true]]);
+	const missing = new Video();
+	assert.equal(missing.createDisplay({ w: 100, h: 100 }, 32, false, "", false), -1);
+	assert.equal(missing.screenClip.w, 0, "a failed creation does not establish the screen clip");
+	assert.equal(
+		new Video({ createDriverDisplay: () => -1 }).createDisplay(
+			{ w: 1, h: 1 },
+			32,
+			false,
+			"",
+			false,
+		),
+		-1,
+	);
+	assert.equal(new Video().init(), -1);
+	assert.equal(new Video({ init: () => 0 }).init(), 0);
+	assert.equal(new Video({ init: () => undefined }).init(), -1);
 });
 
 test("SetScreenClip default + intersect (Video.cpp:148–158)", () => {
@@ -91,8 +122,31 @@ test("SetScreenClip default + intersect (Video.cpp:148–158)", () => {
 	assert.equal(v.screenClip.size.w, 200, "toScreen=false replaces");
 });
 
-test("ToggleFullscreenMode / SetEventMgr / DestroyBuffers (Video.cpp:31–170)", () => {
+test("SetScreenClip copies its input and reset restores the screen extent", () => {
 	const v = new Video();
+	v.screenSize = { w: 100, h: 80 };
+	const clip = new Region(-10, 5, 140, 90);
+	v.setScreenClip(clip, false);
+	clip.x = 55;
+	clip.w = 1;
+	assert.deepEqual(
+		[v.screenClip.x, v.screenClip.y, v.screenClip.w, v.screenClip.h],
+		[-10, 5, 140, 90],
+	);
+	v.setScreenClip(new Region(-10, 5, 140, 90), true);
+	assert.deepEqual(
+		[v.screenClip.x, v.screenClip.y, v.screenClip.w, v.screenClip.h],
+		[0, 5, 100, 75],
+	);
+	v.setScreenClip(null);
+	assert.deepEqual(
+		[v.screenClip.x, v.screenClip.y, v.screenClip.w, v.screenClip.h],
+		[0, 0, 100, 80],
+	);
+});
+
+test("ToggleFullscreenMode / SetEventMgr / DestroyBuffers (Video.cpp:31–170)", () => {
+	const v = new Video({ setFullscreenMode: () => true });
 	assert.equal(v.getFullscreenMode(), false);
 	v.toggleFullscreenMode();
 	assert.equal(v.getFullscreenMode(), true);
@@ -102,6 +156,27 @@ test("ToggleFullscreenMode / SetEventMgr / DestroyBuffers (Video.cpp:31–170)",
 	v.buffers.push(mkBuf(1, 1));
 	v.destroyBuffers();
 	assert.equal(v.buffers.length, 0);
+});
+
+test("fullscreen state changes only after the video driver accepts the transition", () => {
+	const calls = [];
+	let accept = false;
+	const v = new Video({
+		setFullscreenMode: (enabled) => {
+			calls.push(enabled);
+			return accept;
+		},
+	});
+	assert.equal(v.toggleFullscreenMode(), false);
+	assert.equal(v.getFullscreenMode(), false);
+	accept = true;
+	assert.equal(v.toggleFullscreenMode(), true);
+	assert.equal(v.getFullscreenMode(), true);
+	accept = false;
+	assert.equal(v.toggleFullscreenMode(), false);
+	assert.equal(v.getFullscreenMode(), true);
+	assert.deepEqual(calls, [true, true, false]);
+	assert.equal(new Video().toggleFullscreenMode(), false);
 });
 
 // ── color flags / pixel sum ─────────────────────────────────────────────────
