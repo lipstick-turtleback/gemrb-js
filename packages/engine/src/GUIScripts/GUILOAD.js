@@ -2,6 +2,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -19,6 +20,7 @@ export function bindLoadWindow(window, { saves, getString, loadConfirmation, onL
 	const scrollbar = window.getControl(25);
 	cancel.setText(getString(CANCEL));
 	cancel.setAction(ControlAction.Click, () => window.close());
+	cancel.setHotKey(GEM_KEY.ESCAPE);
 	const rows = Array.from({ length: ROWS }, (_, row) => {
 		const load = window.getControl(26 + row);
 		const remove = window.getControl(30 + row);
@@ -30,7 +32,15 @@ export function bindLoadWindow(window, { saves, getString, loadConfirmation, onL
 		load.setValue(row);
 		load.setAction(ControlAction.Click, (button) => {
 			const save = saves[scrollbar.value + button.value];
-			if (save) openLoadMsgWindow(loadConfirmation(), save, getString, onLoad);
+			if (!save) {
+				Log(LogLevel.WARNING, "GUILOAD", "No save in row {}", button.value);
+				return;
+			}
+			if (loadConfirmation) {
+				const confirmation = loadConfirmation();
+				if (confirmation) openLoadMsgWindow(confirmation, save, getString, onLoad);
+				else Log(LogLevel.ERROR, "GUILOAD", "GUIOPT load confirmation is unavailable");
+			} else onLoad(save);
 		});
 		// The current host mounts the game data read-only.
 		remove.setText(getString(DELETE));
@@ -95,8 +105,36 @@ export function openLoadWindow(svc) {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
-		loadConfirmation: () => svc.loadWindow(4, "GUIOPT"),
+		loadConfirmation: svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
+	});
+	return window;
+}
+
+/** OnLoad from Start2.py:115–138. GUILOAD.py:135–151 enters after loading. */
+export function onLoad(svc) {
+	const window = openLoadWindow({
+		...svc,
+		async loadGame(save) {
+			window.setDisabled(true);
+			try {
+				// The filesystem adapter can settle asynchronously. Only queue entry
+				// after Interface::LoadGame has published the restored campaign.
+				if (await svc.loadGame(save)) {
+					svc.enterGame();
+					return;
+				}
+			} catch (error) {
+				Log(
+					LogLevel.ERROR,
+					"GUILOAD",
+					"Could not load save '{}': {}",
+					save.getName(),
+					error.message,
+				);
+			}
+			window.setDisabled(false);
+		},
 	});
 	return window;
 }

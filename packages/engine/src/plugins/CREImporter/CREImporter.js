@@ -26,6 +26,7 @@ import { CREKnownSpell, CREMemorizedSpell, IE_SPELL_TYPE_PRIEST } from "../../co
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { tlkStringFromString } from "../../core/Strings/StringConversion.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
@@ -108,10 +109,30 @@ function setupColor(stat, gameData) {
 	return grads[RAND(0, grads.length - 1)];
 }
 
+const BG_CHR_HEADER_SIZE = 0x64;
+
+/** Import/SeekCreHeader and ReadChrHeader (CREImporter.cpp:438–455,619–654,702–709).
+ * The embedded CRE determines the quick-slot layout. The reader supports the
+ * same CRE V1.0 format as parseCre, used by BG2 and BG2:EE. */
+export function importCharacter({ name, bytes }, services, inParty, encoding = "windows-1252") {
+	const header = new MemoryStream(name, bytes);
+	if (!header.readRTrimString(8).startsWith("CHR ")) {
+		return importCreature(parseCre({ name, bytes }), services, { inParty });
+	}
+	const actorName = new TextDecoder(encoding).decode(header.read(32)).split("\0", 1)[0];
+	const offset = header.readDword();
+	header.readDword(); // CRE size
+	if (offset < BG_CHR_HEADER_SIZE || offset > bytes.length - 8) {
+		throw new BinaryFormatError("Invalid embedded CRE offset", { file: name, offset });
+	}
+	const creature = parseCre({ name, bytes: bytes.subarray(offset) });
+	return importCreature(creature, services, { inParty, character: { actorName, header } });
+}
+
 export function importCreature(
 	parsed,
 	services = {},
-	{ deferItemExpiry = false, inParty = 0 } = {},
+	{ deferItemExpiry = false, inParty = 0, character = null } = {},
 ) {
 	if (!parsed) return null;
 	const actor = new Actor(services);
@@ -346,6 +367,17 @@ export function importCreature(
 	}
 
 	readSpellbook(actor, parsed, services.log);
+	if (character) {
+		const { actorName, header } = character;
+		actor.createStats();
+		if (actorName) actor.setName(actorName, 0);
+		const stats = actor.PCStats;
+		for (let i = 0; i < 4; i++) stats.QuickWeaponSlots[i] = header.readWord();
+		for (let i = 0; i < 4; i++) stats.QuickWeaponHeaders[i] = header.readWord();
+		for (let i = 0; i < 3; i++) stats.QuickSpells[i] = header.readResRef();
+		for (let i = 0; i < 3; i++) stats.QuickItemSlots[i] = header.readWord();
+		for (let i = 0; i < 3; i++) stats.QuickItemHeaders[i] = header.readWord();
+	}
 
 	// InitStatsOnLoad (CREImporter.cpp:929 -> Actor.cpp:6177): SetAnimationID derives the
 	// movement rate + walkScale, sets the spawn stance, builds derived stats and mirrors
@@ -649,6 +681,28 @@ export function exportCreature(actor, services = {}) {
 /** PutActor (CREImporter.cpp:2625–2786) — the live actor as CRE bytes. */
 export function putActor(actor, services = {}) {
 	return serializeCre(exportCreature(actor, services));
+}
+
+/** WriteChrHeader and PutActor(chr=true) (CREImporter.cpp:503–579,2625–2643), BG1/BG2. */
+export function putCharacter(actor, services = {}, encoding = "windows-1252") {
+	const cre = putActor(actor, services);
+	const signature = actor.creVersion === CREVersion.V1_1 ? "CHR V2.0" : "CHR V1.0";
+	const stats = actor.PCStats;
+	if (!stats) throw new BinaryFormatError("Cannot write character without PC statistics");
+	const name = tlkStringFromString(actor.getShortName(), { encoding }).subarray(0, 32);
+	const header = new ByteWriter();
+	writeFixed(header, signature, 8);
+	header.bytes(name).pad(32 - name.length);
+	header.u32(BG_CHR_HEADER_SIZE).u32(cre.length);
+	for (let i = 0; i < 4; i++) header.u16(stats.QuickWeaponSlots[i]);
+	for (let i = 0; i < 4; i++) header.u16(stats.QuickWeaponHeaders[i]);
+	for (let i = 0; i < 3; i++) header.resRef(stats.QuickSpells[i] ?? "");
+	for (let i = 0; i < 3; i++) header.u16(stats.QuickItemSlots[i]);
+	for (let i = 0; i < 3; i++) header.u16(stats.QuickItemHeaders[i]);
+	const bytes = new Uint8Array(BG_CHR_HEADER_SIZE + cre.length);
+	bytes.set(header.build());
+	bytes.set(cre, BG_CHR_HEADER_SIZE);
+	return bytes;
 }
 
 // --- Phase 2 (core-mirror-gemrb): CRE byte decode folded into this engine plugin ---

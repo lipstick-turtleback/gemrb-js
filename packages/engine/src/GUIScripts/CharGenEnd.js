@@ -12,22 +12,26 @@
 // fillPlayerInfo(pc, large, small), createString(strref, text), createItem,
 // setEquippedQuickSlot, gameSetExpansion(n), saveCharacter(pc, name),
 // enterGame(), executeString(text, pc), chargeSpells(pc), setTimedEvent(fn, ticks).
-// GiveEquipment (CharGenEnd.py:152–229) is not called from this OnLoad; it is
-// left for its ToB caller.
 
 import { BitOp } from "../core/globals.js";
 import { roll } from "../core/Interface.js";
+import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { IE } from "../includes/ie_stats.js";
-import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
+import { GTV, getSlots, getSlotType, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { setReputation } from "./BGCommon.js";
 import { getCharGenWindow, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
 import { hasTOB, isBGEE, isBGT, isTOB } from "./GameCheck.js";
-import { addClassAbilities, getClassRowName, resolveClassAbilities } from "./GUICommon.js";
+import {
+	addClassAbilities,
+	getClassRowName,
+	getKitRowName,
+	resolveClassAbilities,
+} from "./GUICommon.js";
 import { setupHP, setupLore, setupSavingThrows, setupThaco } from "./LUCommon.js";
 import { hasSorcererBook } from "./Spellbook.js";
 
@@ -181,5 +185,86 @@ export function runGame(myChar, svc) {
 		// when export is done, go to start
 		svc.setToken?.("NextScript", hasTOB(svc) ? "Start2" : "Start");
 		svc.setNextScript("ExportFile"); // export
+	}
+}
+
+const TOB_EQUIPMENT_SLOTS = [
+	SLOT.ARMOUR,
+	SLOT.SHIELD,
+	SLOT.HELM,
+	-1,
+	SLOT.RING,
+	SLOT.RING,
+	SLOT.CLOAK,
+	SLOT.BOOT,
+	SLOT.AMULET,
+	SLOT.GLOVE,
+	SLOT.BELT,
+	SLOT.QUIVER,
+	SLOT.QUIVER,
+	SLOT.QUIVER,
+	SLOT.ITEM,
+	SLOT.ITEM,
+	SLOT.ITEM,
+	SLOT.WEAPON,
+	SLOT.WEAPON,
+	SLOT.WEAPON,
+];
+
+/** GiveEquipment (CharGenEnd.py:149–229), called for a new ToB protagonist. */
+export function giveEquipment(pc, kitIndex, svc) {
+	const { gs, gameData } = svc;
+	const table = gameData.loadTable("25stweap");
+	if (!table) {
+		Log(LogLevel.ERROR, "CharGenEnd", "GiveEquipment: no 25stweap table");
+		return;
+	}
+	const name = getKitRowName(pc, true, kitIndex);
+	const column = name === "SORCERER" ? "MAGE" : name;
+	const inventorySlots = () => getSlots(gs, pc, -1, -1);
+	const inventory = pc.inventory;
+	const slotTable = gs.getGame().slotTable;
+	let exclusion = 0;
+	for (let row = 0; row < table.getRowCount(); row++) {
+		const cell = table.queryField(row, column);
+		if (cell === "*") continue;
+		const type = TOB_EQUIPMENT_SLOTS[row];
+		if (type === undefined) {
+			Log(LogLevel.ERROR, "CharGenEnd", "GiveEquipment: no slot type for row {}", row);
+			continue;
+		}
+		let choices = getSlots(gs, pc, type, -1);
+		if (type === SLOT.WEAPON) choices = choices.slice(1); // exclude the offhand
+		if (!choices.length) choices = inventorySlots();
+		const [resref, stack = "0"] = cell.split(",");
+		const ref = resref === "LEATH14" ? "LEAT14" : resref;
+		if (inventory.findItem(ref, IE_INV_ITEM.UNDROPPABLE) !== -1) continue;
+		const item = gameData.getItem(ref, true);
+		if (!item) {
+			Log(
+				LogLevel.ERROR,
+				"CharGenEnd",
+				"GiveEquipment: 25stweap references unavailable item {}",
+				ref,
+			);
+			continue;
+		}
+		// GemRB tries each matching slot through item usability. The final slot
+		// is kept as fallback when no candidate passes (CharGenEnd.py:205–224).
+		const conflicts = exclusion & item.ItemExcl;
+		let target = conflicts ? inventorySlots()[0] : choices.at(-1);
+		if (!conflicts) {
+			target =
+				choices.find((slot) =>
+					gs.itemTypes.canUseItemType(getSlotType(gs, slot, pc).Type, item, pc, false),
+				) ?? target;
+		}
+		if (target === undefined) {
+			Log(LogLevel.WARNING, "CharGenEnd", "GiveEquipment: no free slot for {}", ref);
+			continue;
+		}
+		svc.createItem(pc, ref, target, Number(stack), 0, 0);
+		inventory.changeItemFlag(slotTable.querySlot(target), IE_INV_ITEM.IDENTIFIED, BitOp.OR);
+		exclusion |= item.ItemExcl;
 	}
 }

@@ -5429,9 +5429,10 @@
 			"source": "GUIScripts/GUILOAD.py:22–150 + core/SaveGameIterator.cpp:42–110,213–339 + core/GUI/Button.cpp:109–181,598–614 + core/GUI/View.cpp:749–770 (BG2 load menu)",
 			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/core/SaveGameIterator.js + packages/engine/src/core/GUI/Button.js + apps/game/gui-window.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "r973: read-only native slot discovery with game date, preview and portraits; authored GUILOAD rows, scrollbar wheel proxy and GUIOPT confirmation open the chosen slot. Deleting slots, the wheel speed scaling and save writing remain pending.",
+			"notes": "Authored GUILOAD rows, save metadata, scrollbar proxy and cancellation. Start2 dispatches to direct pregame loading with the selected campaign WMP; in-game loads show GUIOPT confirmation. Pregame entry waits for restoration; the authored loading screen and slot deletion from this list remain pending.",
 			"tests": [
-				"packages/engine/test/gui-load.test.js"
+				"packages/engine/test/gui-load.test.js",
+				"packages/engine/test/save-pipeline-real.test.js"
 			]
 		},
 		{
@@ -5867,6 +5868,81 @@
 			"notes": "Clears inherited choices and known spells, assigns slots at the correct multiclass levels, learns eligible divine spells and calls the step-six overview. The host dispatcher and authored overview are still pending. Classic, EE and synthetic tests exercise resets, table lookups and specialist slot rules.",
 			"tests": [
 				"packages/engine/test/gui-chargen-skills-overview.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-biography",
+			"priority": "P0",
+			"title": "BG2 character-generation biography editor",
+			"source": "GUIScripts/bg2/GUICG23.py:11–68 + GUIScripts/bg2/CharGenEnd.py:100–118",
+			"target": "packages/engine/src/GUIScripts/GUICG23.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "The stock final-review Biography button opens the authored editor. The classic and EE dispatch tests cover text input, Clear, Done, Escape, and the final character biography string.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-file-import",
+			"priority": "P0",
+			"title": "BG2 character import chooser and CHR loader",
+			"source": "GUIScripts/bg2/GUICG24.py:10–51 + GUIScripts/bg2/ImportFile.py:13–65 + GUIScripts/bg2/ImportGame.py:12–55 + core/GameData.cpp:60–105 + plugins/CREImporter/CREImporter.cpp:438–455,619–654,702–709,925–931",
+			"target": "packages/engine/src/GUIScripts/GUICG24.js + packages/engine/src/GUIScripts/ImportFile.js + packages/engine/src/GUIScripts/ImportGame.js + packages/engine/src/core/GameData.js + packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Verified the file import route for BG2 CRE V1.0 exports, including profile precedence, installation fallback, imported actor creation, quick spells, portrait tokens and malformed offsets. ImportGame mirrors GemRB's unpopulated list.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "bg-character-export",
+			"priority": "P0",
+			"title": "BG character export header and chargen backup",
+			"source": "plugins/CREImporter/CREImporter.cpp:503–579,2625–2643 + core/Interface.cpp:3780–3818 + plugins/GUIScript/GUIScript.cpp:4272–4281",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/core/Interface.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "Writes BG1 and BG2 CHR headers around the existing CRE writer. Record, script, and chargen backup exports share the same entry point, and the web host captures both files in one storage draft.",
+			"tests": [
+				"packages/engine/test/cre-write.test.js",
+				"packages/engine/test/gui-chargen-dispatch.test.js",
+				"apps/game/save-window.test.js"
+			]
+		},
+		{
+			"id": "bg2-expansion-event",
+			"priority": "P0",
+			"title": "BG2 expansion event, ToB equipment and SoA map upgrade",
+			"source": "GUIScripts/bg2/Game.py:20–24,49–183 + GUIScripts/bg2/CharGenEnd.py:149–229 + plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751",
+			"target": "packages/engine/src/GUIScripts/Game.js + packages/engine/src/GUIScripts/CharGenEnd.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Registered the BG2 expansion event and its GUI bindings. Stock EE tests verify fresh ToB equipment and spell grants, imported-character XP and kit differences, master script and map changes, and the SoA area and link upgrade.",
+			"tests": [
+				"packages/engine/test/gui-game-expansion.test.js"
+			]
+		},
+		{
+			"id": "bg2-chargen-export-file",
+			"priority": "P0",
+			"title": "BG2 character-generation export-only modal",
+			"source": "GUIScripts/ExportFile.py:16–80 + GUIScripts/bg2/CharGenEnd.py:112–147",
+			"target": "packages/engine/src/GUIScripts/ExportFile.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "The stock classic and EE dispatch tests open GUICG:21 when PlayMode is unset, copy an existing export name, accept a new filename, and verify the native CHR output and the Done or Cancel return script. The return opens the BG2 main menu. BG1 callback integration remains pending.",
+			"tests": [
+				"packages/engine/test/gui-chargen-dispatch.test.js"
+			]
+		},
+		{
+			"id": "bg2-start-menu",
+			"priority": "P0",
+			"title": "BG2 authored campaign chooser and start menu",
+			"source": "GUIScripts/bg2/Start.py:11–76,115–165 + GUIScripts/bg2/Start2.py:9–193 + core/Interface.cpp:2539–2545",
+			"target": "packages/engine/src/GUIScripts/Start.js + packages/engine/src/GUIScripts/Start2.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "Stock tests verify SoA and ToB selection, the single-player menu, return from export and loading the campaign template before chargen. Browser entry from the chooser, deferred movies, and pregame load and options integration are still pending.",
+			"tests": [
+				"packages/engine/test/gui-start.test.js",
+				"packages/engine/test/gui-chargen-dispatch.test.js"
 			]
 		}
 	]

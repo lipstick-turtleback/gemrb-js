@@ -14,6 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventMgr, GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { CHUImporter, WindowManager } from "../src/index.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -28,6 +33,81 @@ function mountGame(t, gamePath = GAME) {
 		if (!["save", "keymap.ini"].includes(name.toLowerCase()))
 			symlinkSync(join(gamePath, name), join(root, name));
 	return root;
+}
+
+async function loadFromCampaignMenu(eng, { tob = false, name }) {
+	console.error("PREGAME TRACE const 1577");
+const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) });
+	const events = new EventMgr({ windowManager: manager });
+	manager.setEventMgr(events);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: eng.getString,
+			getFont: eng.getFont,
+			getButtonFont: eng.getButtonFont,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync(ref, type),
+		}),
+	);
+	eng.guiHooks.windowManager = manager;
+	eng.guiHooks.windowServices = {
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
+	};
+	let entry = null;
+	eng.guiHooks.enterGame = (pc, saved) => {
+		entry = { pc, saved };
+	};
+	const click = (win, control) =>
+		assert.equal(win.getControl(control).performAction(ControlAction.Click), true);
+	const svc = eng.guiScriptSvc();
+	try {
+		console.error("PREGAME TRACE svc.setNextScript("Start"); 2521");
+svc.setNextScript("Start");
+		eng.updatePregameLoop();
+		if (tob) {
+			click(getScriptingView("START", 11), 2);
+			eng.updatePregameLoop();
+		}
+		const main = getScriptingView("START2", 0);
+		click(main, 0);
+		console.error("PREGAME TRACE click(main, 2796");
+click(main, 1);
+		eng.updatePregameLoop();
+		assert.equal(svc.getVar("PlayMode"), tob ? 2 : 0);
+		console.error("PREGAME TRACE let 2943");
+let load = getScriptingView("GUILOAD", 0);
+		console.error("PREGAME TRACE assert.equal(load.getControl 3029");
+assert.equal(load.getControl(0x10000008).text, name);
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		assert.equal(manager.isOpenWindow(load), false);
+		assert.ok(main.hasFocus());
+		click(main, 1);
+		eng.updatePregameLoop();
+		load = getScriptingView("GUILOAD", 0);
+		assert.equal(eng.game.pcs.length, 0, "the menu needs no new campaign template");
+		console.error("PREGAME TRACE click(load, 3472");
+click(load, 26);
+		assert.equal(manager.modalWindow(), null);
+		assert.equal(load.isDisabled(), true);
+		assert.equal(entry, null, "EnterGame waits for save restoration");
+		for (let attempt = 0; attempt < 200 && !entry; attempt++) {
+			await nextTurn();
+			eng.updatePregameLoop();
+		}
+		console.error("PREGAME TRACE assert.equal(entry?.saved, 3810");
+assert.equal(entry?.saved, true);
+		console.error("PREGAME TRACE assert.equal(entry.pc, 3910");
+assert.equal(entry.pc, eng.game.getPC(0));
+		assert.equal(manager.isOpenWindow(load), false);
+	} finally {
+		console.error("PREGAME TRACE manager.closeAllWindows(); 4079");
+manager.closeAllWindows();
+		eng.guiHooks.windowManager = null;
+		eng.guiHooks.windowServices = null;
+		eng.guiHooks.enterGame = null;
+	}
 }
 
 test("demo stores and the world map survive load + write", { skip }, async () => {
@@ -153,11 +233,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	assert.notEqual(next.control, eng.control, "reboot constructs a control bound to the new game");
 	const [slot] = next.getSaveGames();
 	assert.equal(slot.getName(), "First");
-	await next.loadSavedGame({
-		gam: read("000000007-First", "BALDUR.gam"),
-		sav: read("000000007-First", "BALDUR.sav"),
-		wmp: read("000000007-First", "worldmap.wmp"),
-	});
+	await loadFromCampaignMenu(next, { name: "First" });
 	assert.ok(next.game.services.saveGameAREExtractor.saveGame, "loading installs the SAV extractor");
 	assert.equal(next.game.partyGold, 1234);
 	assert.equal(next.game.pcs.length, 1);
@@ -262,7 +338,8 @@ for (const [edition, data, flag, ee] of [
 				logger: quiet,
 			});
 		const engine = await boot();
-		await engine.loadCampaignTemplate();
+		if (ee) engine.guiScriptSvc().setMasterScript("BALDUR25", "WORLDM25");
+		await engine.loadCampaignTemplate("BALDUR", ee ? "WORLDM25" : "WORLDMAP");
 		const { game, time } = engine;
 		const startHour = 120;
 		game.gameTime = startHour * time.hour_size;
@@ -300,14 +377,13 @@ for (const [edition, data, flag, ee] of [
 		);
 		assert.equal(engine.saveGame("Timed items"), 0);
 
-		const read = (name) =>
-			new Uint8Array(readFileSync(join(root, "save", "000000007-Timed items", name)));
+		const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
+		if (ee) {
+			const bytes = readFileSync(join(root, "save", "000000007-Timed items", "baldur.sav"));
+			assert.ok(parseSav({ bytes }).has("worldm25.wmp"));
+		}
 		const reload = await boot();
-		await reload.loadSavedGame({
-			gam: read("baldur.gam"),
-			sav: read("baldur.sav"),
-			wmp: ee ? undefined : read("worldmap.wmp"),
-		});
+		await loadFromCampaignMenu(reload, { tob: ee, name: "Timed items" });
 		const restored = reload.game;
 		const partyMember = restored.getPC(0);
 		const rosterNpc = restored.findNPC("GAMEXP");

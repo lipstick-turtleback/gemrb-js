@@ -9,13 +9,23 @@ import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { GEM_MB } from "../src/core/GUI/EventMgr.js";
-import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
-import { getQuitFlag, QuitFlags, setNextScript, setQuitFlag } from "../src/core/Interface.js";
+import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { getGuiDictionary, getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import {
+	getNextScript,
+	getQuitFlag,
+	QuitFlags,
+	setNextScript,
+	setQuitFlag,
+} from "../src/core/Interface.js";
+import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { setPlatformFilesystem } from "../src/core/System/VFS.js";
+import { CREVersion } from "../src/core/versions.js";
 import { getCharGenWindow, resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { calcLimits } from "../src/GUIScripts/GUICG4.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { importCharacter, putCharacter } from "../src/plugins/CREImporter/CREImporter.js";
 import { GTV, tableGetValue } from "../src/plugins/GUIScript/GUIScript.js";
 
 const click = (button) => {
@@ -34,10 +44,30 @@ for (const [edition, install, env] of [
 		const path = decodeURIComponent(
 			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
 		);
+		const installFilesystem = new NodeFilesystem(path);
+		const characters = new MemoryFilesystem();
+		const filesystem = new Proxy(installFilesystem, {
+			get(target, key) {
+				const method = Reflect.get(target, key);
+				if (typeof method !== "function") return method;
+				return (entry, ...args) => {
+					const dir = typeof entry === "string" && entry.split("/")[0].toLowerCase();
+					if ((dir === "characters" || dir === "test-profile") && key in characters) {
+						return characters[key](entry, ...args);
+					}
+					return method.call(target, entry, ...args);
+				};
+			},
+		});
 		const eng = await bootEngine({
-			filesystem: new NodeFilesystem(path),
+			filesystem,
 			compression: nodeCompression,
 			config: { gamePath: path },
+			userProfilePath: "test-profile",
+			writeCharacterFile(name, bytes) {
+				characters.addFile(name, bytes);
+				return true;
+			},
 			logger: {
 				warning() {},
 				debug() {},
@@ -50,16 +80,23 @@ for (const [edition, install, env] of [
 		loadCommonTables(eng.gameData);
 		const chu = parseChu(eng.scheduler.getBytesSync("GUICG", extToType("chu")), "GUICG");
 		const manager = new WindowManager();
+		const events = new EventMgr({ windowManager: manager });
+		manager.setEventMgr(events);
 		const loaded = [];
 		const windows = [];
 		const latest = () => windows.at(-1);
 		const isEE = edition === "EE";
 		eng.guiHooks.windowServices = {
+			getFont: (name) => eng.getFont(name) ?? eng.cache.peekBamFont(name),
 			loadWindow(id, pack) {
 				loaded.push(`${pack}:${id}`);
+				const layout =
+					pack === "GUICG"
+						? chu
+						: parseChu(eng.scheduler.getBytesSync(pack, extToType("chu")), pack);
 				const win = createWindowFromChu(
-					chu,
-					chu.windows.findIndex((entry) => entry.windowId === id),
+					layout,
+					layout.windows.findIndex((entry) => entry.windowId === id),
 					{
 						windowManager: manager,
 						getString: eng.getString,
@@ -68,6 +105,7 @@ for (const [edition, install, env] of [
 						getAnimationFactory: eng.cache.peekBamFactory,
 					},
 				);
+				win.focus();
 				windows.push(win);
 				return win;
 			},
@@ -76,6 +114,7 @@ for (const [edition, install, env] of [
 			manager.closeAllWindows?.();
 			resetCharGenCommon();
 			resetCommonTables();
+			setPlatformFilesystem(null);
 		});
 
 		// Start2.NewSingle (Start2.py:124–131): PlayMode, Slot, then CharGen.
@@ -256,11 +295,50 @@ for (const [edition, install, env] of [
 		assert.equal(pc.getBase(IE.IE_STREXTRA), vars.get("StrExtra"));
 		assert.deepEqual(loaded.splice(0), ["GUICG:0"]); // CharGen6 redisplays the overview
 
+		const tokens = eng.getTokenDictionary();
+		tokens.set("CHARNAME", "Hero");
+		const openBiography = () => {
+			const review = getCharGenWindow();
+			click(review.getControl(16));
+			eng.pumpFlags();
+			assert.deepEqual(loaded.splice(0), ["GUICG:23"]);
+			const editor = latest();
+			assert.equal(editor.frame.y + editor.frame.h, review.frame.y + review.frame.h);
+			const area = editor.getControl(3);
+			assert.equal(getScriptingView("BIO", 0), area);
+			assert.equal(editor.getControl(5), null);
+			assert.equal(editor.focusedView(), area);
+			assert.equal(area.isEditable(), true);
+			return [editor, area];
+		};
+		setNextScript("CharGen9");
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
+		let [editor, area] = openBiography();
+		assert.equal(area.queryText(), isEE ? eng.getString(15882) : "");
+		click(editor.getControl(4));
+		assert.equal(area.queryText(), "");
+		assert.equal(editor.focusedView(), area);
+		events.dispatchEvent(EventMgr.createTextEvent("A tale from Candlekeep"));
+		assert.equal(area.queryText(), "A tale from Candlekeep");
+		click(editor.getControl(1));
+		eng.pumpFlags();
+		assert.equal(manager.isOpenWindow(editor), false);
+		assert.equal(getScriptingView("BIO", 0), null);
+		assert.equal(tokens.get("BIO"), "A tale from Candlekeep");
+		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
+		[editor, area] = openBiography();
+		assert.equal(area.queryText(), "A tale from Candlekeep");
+		click(editor.getControl(4));
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		eng.pumpFlags();
+		assert.equal(manager.isOpenWindow(editor), false);
+		assert.equal(tokens.get("BIO"), "A tale from Candlekeep");
+		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
+
 		// CharGenEnd (CharGenEnd.py:18–150): reputation, saves, THAC0, lore, HP,
 		// abilities, gold, EA, identity, then GemRB.EnterGame raises QF_ENTERGAME.
 		loaded.splice(0);
-		const tokens = eng.getTokenDictionary();
-		tokens.set("CHARNAME", "Hero");
 		pc.setBase(IE.IE_ALIGNMENT, 0x11);
 		pc.setBase(IE.IE_LEVEL, 1);
 		pc.setBase(IE.IE_LEVEL2, 0);
@@ -298,14 +376,137 @@ for (const [edition, install, env] of [
 		assert.ok(g >= (rolls + bonus) * mult && g <= (rolls * sides + bonus) * mult, `gold ${g}`);
 		assert.equal(pc.getBase(IE.IE_EA), 2);
 		assert.equal(pc.getName?.(0) ?? pc.LongName ?? pc.getLongName?.(), "Hero");
-		assert.equal(pc.StrRefs[74], 33347);
+		assert.equal(pc.StrRefs[74], 62016);
+		assert.equal(eng.getString(pc.StrRefs[74]), "A tale from Candlekeep");
+		const exportDir = isEE ? "test-profile/gemrb/characters" : "characters";
+		const backup = characters.openSync(`${exportDir}/gembak.chr`);
+		assert.equal(new TextDecoder().decode(backup.readSync(0, 8)), "CHR V2.0");
+		const biography = characters.openSync(`${exportDir}/gembak.bio`);
+		assert.equal(
+			new TextDecoder().decode(biography.readSync(0, biography.size)),
+			"A tale from Candlekeep",
+		);
+		characters.unlinkSync(`${exportDir}/gembak.chr`);
 		assert.ok(getQuitFlag() & QuitFlags.ENTERGAME, "EnterGame queued");
 		assert.equal(manager.isOpenWindow(getCharGenWindow()), false); // CharGenEnd.py:128
 		setQuitFlag(getQuitFlag() & ~QuitFlags.ENTERGAME);
 		loaded.splice(0);
-		assert.equal(eng.guiScriptEngine.loadScript("GUICG24"), false);
-		setNextScript("GUICG24");
-		assert.doesNotThrow(() => eng.pumpFlags());
-		assert.deepEqual(loaded, []);
+
+		// CharGenEnd's export-only branch opens GUICG:21 instead of entering gameplay.
+		vars.delete("PlayMode");
+		const existingExport = `${exportDir}/Existing.chr`;
+		characters.addFile(existingExport, backup.readSync(0, backup.size));
+		setNextScript("CharGenEnd");
+		eng.pumpFlags();
+		assert.equal(getNextScript(), "ExportFile");
+		assert.equal(getQuitFlag() & QuitFlags.ENTERGAME, 0);
+		assert.deepEqual(loaded.splice(0), []);
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:21"]);
+		let exportWindow = latest();
+		assert.equal(manager.modalWindow(), exportWindow);
+		const filename = exportWindow.getControl(7);
+		assert.equal(exportWindow.focusedView(), filename);
+		assert.equal(exportWindow.getControl(0).isDisabled(), true);
+		exportWindow.getControl(2).updateStateWithSelection(0);
+		assert.equal(filename.queryText(), "Existing");
+		assert.equal(exportWindow.getControl(0).isDisabled(), false);
+		filename.setText("");
+		events.dispatchEvent(EventMgr.createTextEvent("Hero"));
+		assert.equal(filename.queryText(), "Hero");
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+		assert.equal(manager.isOpenWindow(exportWindow), false);
+		assert.equal(getNextScript(), isEE ? "Start2" : "Start");
+		const exported = characters.openSync(`${exportDir}/Hero.chr`);
+		const exportedPC = importCharacter(
+			{ name: "Hero.chr", bytes: exported.readSync(0, exported.size) },
+			pc.services,
+			1,
+		);
+		assert.equal(exportedPC.getShortName(), "Hero");
+
+		setNextScript("ExportFile");
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:21"]);
+		exportWindow = latest();
+		assert.equal(exportWindow.getControl(0).isDisabled(), true);
+		events.dispatchEvent(EventMgr.createTextEvent("Abandon"));
+		assert.equal(exportWindow.getControl(0).isDisabled(), false);
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		assert.equal(manager.isOpenWindow(exportWindow), false);
+		assert.equal(getNextScript(), isEE ? "Start2" : "Start");
+		assert.equal(characters.existsSync(`${exportDir}/Abandon.chr`), false);
+		eng.pumpFlags();
+		if (!isEE) eng.pumpFlags(); // Start selects SoA before its classic campaign menu.
+		assert.deepEqual(loaded.splice(0), ["START:0"]);
+		assert.equal(manager.isOpenWindow(getScriptingView("START2", 0)), true);
+		getScriptingView("START2", 0).close();
+		characters.unlinkSync(existingExport);
+		characters.unlinkSync(`${exportDir}/Hero.chr`);
+		vars.set("PlayMode", 0);
+
+		pc.SmallPortrait = "TESTS";
+		pc.PCStats.QuickSpells[0] = "SPWI101";
+		const wrap = (name) => {
+			pc.setName(name, 0);
+			return putCharacter(pc);
+		};
+		characters.addFile("characters/Hero.chr", wrap("Game Hero"));
+		const profileBytes = wrap("Profile Hero");
+		characters.addFile("test-profile/gemrb/characters/Hero.chr", profileBytes);
+		const importedHeader = importCharacter(
+			{ name: "Hero.chr", bytes: profileBytes },
+			pc.services,
+			1,
+		);
+		assert.equal(importedHeader.PCStats.QuickSpells[0], "SPWI101");
+		const invalidBytes = profileBytes.slice();
+		new DataView(invalidBytes.buffer).setUint32(40, invalidBytes.length, true);
+		assert.throws(
+			() => importCharacter({ name: "Bad.chr", bytes: invalidBytes }, pc.services, 1),
+			/Invalid embedded CRE offset/,
+		);
+
+		setNextScript("CharGen");
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
+		const openImportChooser = () => {
+			click(getCharGenWindow().getControl(13));
+			eng.pumpFlags();
+			assert.deepEqual(loaded.splice(0), ["GUICG:24"]);
+			assert.equal(manager.modalWindow(), latest());
+			return latest();
+		};
+		click(openImportChooser().getControl(2));
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:20"]);
+		assert.equal(latest().getControl(0).isDisabled(), true);
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
+		click(openImportChooser().getControl(1));
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:20"]);
+		const list = latest().getControl(2);
+		assert.equal(latest().getControl(0).isDisabled(), true);
+		list.updateStateWithSelection(0);
+		assert.equal(list.queryText(), "Hero");
+		assert.equal(latest().getControl(0).isDisabled(), false);
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+		eng.pumpFlags();
+		assert.deepEqual(loaded.splice(0), ["GUICG:0"]);
+		const imported = eng.game.findPC(1);
+		assert.notEqual(imported, pc);
+		assert.equal(imported.creVersion, CREVersion.V1_1);
+		assert.equal(imported.getShortName(), "Profile Hero");
+		assert.equal(imported.PCStats.QuickSpells[0], "SPWI101");
+		assert.equal(tokens.get("CHARNAME"), "Profile Hero");
+		assert.equal(tokens.get("SmallPortrait").toUpperCase(), "TESTS");
+		assert.equal(tokens.get("LargePortrait").toUpperCase(), "TESTM");
+		assert.equal(vars.get("ImportedChar"), 1);
+		assert.equal(vars.get("Step"), 7);
+		characters.unlinkSync("test-profile/gemrb/characters/Hero.chr");
+		assert.ok(eng.gameData.loadCreature("Hero", 2, true) >= 0);
+		assert.equal(eng.game.findPC(2).getShortName(), "Game Hero");
 	});
 }

@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/bg2/Start2.py — campaign main menu.
+
+import { ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../core/GUI/TextSystem/Font.js";
+import { ModalShadow } from "../core/GUI/Window.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Point } from "../core/Region.js";
+import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
+import { createWindowLabel } from "./GUIClasses.js";
+
+const next = (svc, script) => () => svc.setNextScript(script);
+
+export function addVersionLabel(window, svc, y, width, x = 0) {
+	createWindowLabel(
+		window,
+		0x0fff0000,
+		x,
+		y,
+		width,
+		30,
+		svc.getFont?.("REALMS") ?? null,
+		svc.version ?? "",
+		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
+	);
+}
+
+function button(window, svc, id, ref, onPress, hotkey = 0) {
+	const btn = window.getControl(id);
+	if (!btn) {
+		Log(LogLevel.ERROR, "Start2", "START window {} is missing control {}", window.windowId, id);
+		return;
+	}
+	btn.setText(ref ? svc.getString(ref) : "");
+	btn.setAction(ControlAction.Click, onPress);
+	btn.setHotKey(hotkey);
+	return btn;
+}
+
+/** OnLoad (Start2.py:9–76). */
+export function onLoad(svc) {
+	const window = svc.loadWindow(0, "START");
+	if (!window) {
+		Log(LogLevel.ERROR, "Start2", "START window 0 is unavailable");
+		return null;
+	}
+	viewAddAlias(window, "START2", 0, true);
+	if (hasTOB(svc) && svc.getVar("oldgame") === 1 && !isBG2EE(svc)) {
+		window.setBackground(svc.getMosaic("STARTOLD"));
+	}
+	const logo = window.getControl(7);
+	if (logo) {
+		const frame = svc.getVar("oldgame") ? 0 : 1;
+		setSprites(svc.gs, window.getControl(6), "title", 0, frame, frame, 0, 0);
+		setSprites(svc.gs, logo, "biglogo", 0, frame, frame, 0, 0);
+		if (frame === 1) logo.setFrameOrigin(new Point(logo.frame.x, logo.frame.y + 70));
+	}
+	const screen = svc.getScreenSize?.() ?? window.frame;
+	if (isBG2EE(svc) || isBGEE(svc))
+		addVersionLabel(window, svc, screen.h - (isBGEE(svc) ? 55 : 100), screen.w);
+	else addVersionLabel(window, svc, 450, 640);
+
+	button(window, svc, 0, 15413, () => singlePlayerPress(window, svc))?.setDisabled(false);
+	button(window, svc, 1, isBG2Demo(svc) ? 0 : 15414, null)?.setDisabled(true);
+	button(window, svc, 2, isBG2Demo(svc) ? 0 : 15415, next(svc, "GUIMOVIE"))?.setDisabled(
+		isBG2Demo(svc),
+	);
+	button(window, svc, 3, 15417, () => exitPress(svc), GEM_KEY.ESCAPE)?.setDisabled(false);
+	button(window, svc, 4, 13905, next(svc, "StartOpt"))?.setDisabled(false);
+	const back = hasTOB(svc);
+	button(window, svc, 5, back ? 15416 : 0, () => window.close())?.setDisabled(!back);
+	window.focus();
+	svc.setToken("SaveDir", "save");
+	return window;
+}
+
+/** SinglePlayerPress (Start2.py:78–110): promote the same controls to the submenu. */
+function singlePlayerPress(window, svc) {
+	button(window, svc, 0, 13728, () => newSingle(svc, window));
+	button(window, svc, 1, 13729, () => loadSingle(svc))?.setDisabled(false);
+	if (!isBG2Demo(svc)) {
+		const soa = svc.getVar("oldgame") === 1;
+		button(window, svc, 2, soa ? 33093 : 71175, () => {
+			if (soa) tutorial(svc);
+			else {
+				svc.setVar("PlayMode", 0);
+				svc.setNextScript("GUILOAD");
+			}
+		});
+	}
+	button(
+		window,
+		svc,
+		3,
+		15416,
+		() => {
+			window.close();
+			svc.setNextScript("Start2");
+		},
+		GEM_KEY.ESCAPE,
+	);
+	button(window, svc, 4, 0, null)?.setDisabled(true);
+	button(window, svc, 5, 0, null)?.setDisabled(true);
+}
+
+function loadSingle(svc) {
+	svc.setVar("PlayMode", svc.getVar("oldgame") === 0 ? 2 : 0);
+	svc.setNextScript("GUILOAD");
+}
+
+async function beginCampaign(svc, mode, window) {
+	window?.setDisabled(true);
+	try {
+		if (svc.prepareCampaign) await svc.prepareCampaign();
+		svc.setVar("PlayMode", mode);
+		svc.setVar("Slot", 1);
+		svc.setNextScript("CharGen");
+		return true;
+	} catch (error) {
+		Log(LogLevel.ERROR, "Start2", "Could not load campaign template: {}", error.message);
+		return false;
+	} finally {
+		window?.setDisabled(false);
+	}
+}
+
+/** NewSingle (Start2.py:124–131). */
+export function newSingle(svc, window = null) {
+	return beginCampaign(svc, svc.getVar("oldgame") === 0 ? 2 : 0, window);
+}
+
+/** Tutorial and PlayPress (Start2.py:140–162). */
+function tutorial(svc) {
+	const window = svc.loadWindow(5, "START");
+	if (!window) {
+		Log(LogLevel.ERROR, "Start2", "Tutorial window is unavailable");
+		return;
+	}
+	window.getControl(1)?.setText(svc.getString(44200));
+	button(
+		window,
+		svc,
+		10,
+		33093,
+		async () => {
+			if (await beginCampaign(svc, 1, window)) window.close();
+		},
+		GEM_KEY.RETURN,
+	);
+	button(window, svc, 11, 13727, () => window.close(), GEM_KEY.ESCAPE);
+	window.displayModal(ModalShadow.None);
+}
+
+/** ExitPress (Start2.py:164–179). */
+function exitPress(svc) {
+	const window = svc.loadWindow(3, "START");
+	if (!window) {
+		Log(LogLevel.ERROR, "Start2", "Quit window is unavailable");
+		return;
+	}
+	window.setFrameOrigin(new Point(window.frame.x - 3, window.frame.y + 12));
+	window.getControl(0)?.setText(svc.getString(19532));
+	button(window, svc, 2, 13727, () => window.close(), GEM_KEY.ESCAPE);
+	button(window, svc, 1, 15417, svc.quit, GEM_KEY.RETURN);
+}

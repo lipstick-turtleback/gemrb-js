@@ -30,6 +30,7 @@ import {
 	extToType,
 	GEM_KEY,
 	GEM_MB,
+	GEM_OK,
 	gameplayOptionDefaults,
 	getDraggedItem,
 	getScriptingView,
@@ -105,6 +106,42 @@ export function createSaveWindowServices(eng, saves, runSave) {
 				"Save deleted from browser storage",
 				"The game could not delete the save",
 			);
+		},
+	};
+}
+
+/** Interface.cpp:3780–3818 writes the character and biography in one operation. */
+export function createCharacterExportServices(saves) {
+	return {
+		runCharacterExport(write, name) {
+			if (!saves) {
+				mainLogger.warning("SaveGame", "Character export unavailable for '{}'", name);
+				return -1;
+			}
+			let result = -1;
+			// commitNow synchronously captures every write before publishing the draft.
+			void saves
+				.commitNow(() => {
+					result = write();
+					return result;
+				})
+				.then((code) => {
+					if (code === GEM_OK) mainLogger.message("SaveGame", "Exported '{}'", name);
+					else mainLogger.warning("SaveGame", "Could not export '{}': {}", name, code);
+				})
+				.catch((error) =>
+					mainLogger.error("SaveGame", "Could not export '{}': {}", name, error.message),
+				);
+			return result;
+		},
+		writeCharacterFile(path, bytes) {
+			let dir = "";
+			for (const part of path.split("/").slice(0, -1)) {
+				if (!part) continue;
+				dir = dir ? `${dir}/${part}` : part;
+				if (!saves.makeDirectorySync(dir)) return false;
+			}
+			return saves.writeFileSync(path, bytes);
 		},
 	};
 }
@@ -342,6 +379,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		switch (name) {
 			case "GAMEWIN":
 				return manager.gameWin;
+			case "GC":
+				return eng.control ?? services.gameControl ?? null;
 			case "OPTWIN":
 				return menuWin;
 			case "PORTWIN":

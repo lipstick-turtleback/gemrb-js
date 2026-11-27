@@ -3328,3 +3328,116 @@ QuitFlag != QF_KILL) HandleFlags()` loop (`Interface.cpp:1040–1043`), but its
   - `CreateView` buttons receive the button font (`Button.cpp:24`).
   - `PaperDoll.SaveStats` and boot `SetPlayerStat` write base stats with PCFs
     (`GUIScript.cpp:223–256`). The previous code changed only Modified stats.
+
+## BG2 character creation biography (2026-11-27)
+
+- Registered `GUICG23` with the chargen script dispatcher. The authored
+  window reuses the engine's editable TextArea and subview replacement
+  helper. Clear refocuses the editor, Done persists `BIO`, and Escape
+  returns to step nine with the previous token (`GUICG23.py:11–68`).
+- Installed classic and EE data exercise the final-review button through
+  dispatch, text input, reopen, Cancel, and finalization to the character's
+  biography string (`CharGenEnd.py:100–118`). The demo's missing default
+  biography strref renders empty through the text area's markup parser.
+
+## BG2 character import (2026-11-27)
+
+- The dispatcher routes the `GUICG:24` source chooser to `ImportFile` or
+  `ImportGame`. Both use the authored `GUICG:20` controls. File import
+  lists exports with the shared resource directory reader, replaces the
+  selected party slot and advances to `CharGen7`. The saved-game list
+  is empty in GemRB and leaves Done disabled (`GUICG24.py:10–51`,
+  `ImportFile.py:13–65`, `ImportGame.py:12–55`).
+- `GameData::LoadCreature` resolves the profile before the installation
+  (`GameData.cpp:60–105`). Boot supplies the mounted filesystem and
+  character decoder. The importer uses the CHR offset, player name and
+  quick slots with the existing CRE V1.0 decoder
+  (`CREImporter.cpp:438–455,619–654,702–709,925–931`).
+  Other embedded CRE formats and the matching CHR writer remain pending.
+- Headless stock classic and EE tests run the complete dispatch, with
+  in-memory exports exercising a profile override, installation fallback,
+  quick spell restoration, portrait tokens and corrupt offsets.
+
+## BG character export (2026-11-27)
+
+- `CREImporter.cpp:503–579,2625–2643` writes a 100-byte BG header around
+  the existing CRE writer. BG1 uses `CHR V1.0` and BG2 uses `CHR V2.0`.
+  Names follow the game's TLK encoding. The header records the embedded
+  CRE offset and size, four quick-weapon slots and headers, three spells
+  and three quick-item slots and headers.
+- Record export, scripted export, and the chargen `gembak` backup share
+  `Interface::WriteCharacter` (`Interface.cpp:3780–3818`,
+  `GUIScript.cpp:4272–4281`). The browser captures the character and
+  biography together in one storage draft. The core retains upstream
+  installation-first export on classic games and profile-only export
+  for EE. Classic and EE headless tests verify the finalization backup
+  and re-import of writer-generated exports.
+
+## BG2 expansion event and starting equipment (2026-11-27)
+
+- `Game.py:20–24,49–183` drives the BG2 campaign entry settings and
+  responds to `EF_EXPANSION`. The host mounts the existing message window
+  during game entry. ToB changes the master script, world map and party
+  scripts, sets the globals, and applies the protagonist equipment and
+  innate spell rules. SoA keeps its master script and adds the authored
+  `xnewarea` data once.
+- `AddNewArea` uses the serialized north, west, south, east direction order
+  and retains the original outer-row lookup for encounter resrefs
+  (`GUIScript.cpp:2642–2751`). `CreateItem` maps a GUI slot row to the
+  inventory slot, equips it, and refreshes quick slots (:9713–9751).
+- `GiveEquipment` reads the kit column in `25stweap`, maps the rows to
+  slots, keeps the authored stack counts, corrects `LEATH14`, skips
+  existing items and identifies the grants (`CharGenEnd.py:149–229`).
+  The imported-character branch logs a full inventory and uses
+  `CreateItem`'s ground fallback when the slot tuple is exhausted.
+- Headless EE tests exercise the expansion flag, fresh and imported
+  protagonist branches, and the 22 links added by the SoA map upgrade.
+
+## Character generation export-only window (2026-11-27)
+
+- `ExportFile.py:16–80` uses the authored `GUICG:21` modal, lists
+  character exports, and focuses the filename field. Done initially
+  stays disabled, then enables on an edit or list selection. Confirm
+  uses the same `SaveCharacter` path as the campaign backup. Confirm
+  and Cancel both queue the `NextScript` token for BG2. The start
+  menus and BG1's distinct callback flow remain pending.
+- The classic and EE dispatch test checks the export-only branch of
+  `CharGenEnd.py:112–147`, the filename copy and edit paths, and the CHR
+  produced on Return. Escape skips the write and queues the return script.
+
+## BG2 campaign chooser and main menu (2026-11-27)
+
+- `Start.py:11–76,115–165` binds the stock BG2 campaign chooser and
+  updates the master script, world map, theme and intro-seen flags.
+  Classic installs without ToB skip the chooser. The loose demo font
+  check follows `bg2/Autodetect.py:18–29` and
+  `AutodetectCommon.py:8–37`.
+- `Start2.py:9–193` binds the authored main and single-player screens,
+  tutorial and quit confirmation. Its New Game transition reuses the
+  default GAM loader with the selected WMP before scheduling chargen
+  (`Interface.cpp:2539–2545`). ExportFile now returns to a rendered
+  start menu through the dispatcher. The browser chargen shortcut uses
+  the same New Game script with its preloaded template. Start options
+  and the pregame saved-game handoff still need wiring.
+- The stock classic and EE tests cover campaign choice and script
+  order, menu Back, quit cancellation, and the New Game button down to
+  actor creation. The export test drives the return through `START:0`.
+
+## BG2 pregame saved-game entry (2026-11-27)
+
+- The BG2 browser entry starts at `Start` with a fresh engine. The
+  `chargen=0` argument retains the provisional-party diagnostic path.
+  `Start2.py:115–138` schedules `GUILOAD` for Load Game and expansion
+  Import Game. `GUILOAD.py:31–34,107–151` uses Escape to cancel and checks
+  `GC` before opening the in-game abandon confirmation.
+- Pregame entry waits for the asynchronous filesystem adapter to
+  restore the save before queuing EnterGame. Upstream consumes LoadGame
+  synchronously before EnterGame in the same flag pass
+  (`Interface.cpp:845–884`). A failed load keeps the list open for a
+  retry. The in-game browser reload handoff retains the selected ToB WMP.
+- Slot discovery and loading use the currently selected world-map name
+  (`SaveGameIterator.cpp:234–259`, `Interface.cpp:2547–2570`), including
+  `WORLDM25` inside EE SAVs. The restored party enters through the saved
+  area path and retains saved selection and zoom. Headless tests use
+  the stock menus to load classic and EE saves generated by the writer.
+  `LoadScreen.StartLoadScreen` and pregame Options remain pending.

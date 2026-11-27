@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSaveWindowServices } from "./gui-window.js";
+import { createCharacterExportServices, createSaveWindowServices } from "./gui-window.js";
 
 test("save-window writes and deletes run only inside the storage transaction", async () => {
 	const slot = { getName: () => "Auto-Save" };
@@ -58,4 +58,39 @@ test("save-window services refuse writes when browser save storage is unavailabl
 	assert.equal(await services.saveGame(null, "New", null), false);
 	assert.equal(await services.deleteSaveGame({ getName: () => "Old" }), false);
 	assert.equal(called, false);
+});
+
+test("character files share one save draft and return the engine result synchronously", async () => {
+	const files = [];
+	let exports = 0;
+	let draft = false;
+	const saves = {
+		async commitNow(write) {
+			exports++;
+			draft = true;
+			try {
+				return write();
+			} finally {
+				draft = false;
+			}
+		},
+		makeDirectorySync() {
+			assert.ok(draft);
+			return true;
+		},
+		writeFileSync(path) {
+			assert.ok(draft);
+			files.push(path);
+			return true;
+		},
+	};
+	const { runCharacterExport, writeCharacterFile } = createCharacterExportServices(saves);
+	const result = runCharacterExport(() => {
+		assert.ok(writeCharacterFile("gemrb/characters/Hero.chr", new Uint8Array([1])));
+		assert.ok(writeCharacterFile("gemrb/characters/Hero.bio", new Uint8Array([2])));
+		return 0;
+	}, "Hero");
+	assert.equal(result, 0);
+	assert.equal(exports, 1);
+	assert.deepEqual(files, ["gemrb/characters/Hero.chr", "gemrb/characters/Hero.bio"]);
 });

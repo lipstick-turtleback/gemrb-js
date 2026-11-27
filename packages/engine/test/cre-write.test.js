@@ -10,9 +10,11 @@ import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import {
 	Cre,
 	exportCreature,
+	importCharacter,
 	importCreature,
 	parseCre,
 	putActor,
+	putCharacter,
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
 import { decodeCreEffect, encodeCreEffectV2 } from "../src/plugins/EFFImporter/EFFImporter.js";
@@ -219,4 +221,34 @@ test("PutInventory lists items in slottype SAVEORDER whatever the loaded order",
 		["LEAT04", "CLCK02", "SW1H04"],
 	);
 	assert.deepEqual([cre.itemSlots[1], cre.itemSlots[17], cre.itemSlots[9]], [0, 1, 2]);
+});
+
+test("PutActor character mode keeps the BG headers, names and quick slots", () => {
+	const actor = importCreature(parseCre({ name: "IMOEN2", bytes: creature() }), services);
+	actor.createStats();
+	actor.PCStats.QuickWeaponSlots[1] = 12;
+	actor.PCStats.QuickWeaponHeaders[1] = 3;
+	actor.PCStats.QuickSpells[1] = "SPWI105";
+	actor.PCStats.QuickItemSlots[1] = 20;
+	actor.PCStats.QuickItemHeaders[1] = 2;
+	for (const [version, signature, name, encoding] of [
+		[CREVersion.V1_0, "CHR V1.0", "Élodie", "windows-1252"],
+		[CREVersion.V1_1, "CHR V2.0", "章子", "utf-8"],
+	]) {
+		actor.creVersion = version;
+		actor.setName(name, 0);
+		const bytes = putCharacter(actor, services, encoding);
+		const header = new DataView(bytes.buffer);
+		assert.equal(new TextDecoder().decode(bytes.subarray(0, 8)), signature);
+		assert.equal(header.getUint32(40, true), 0x64);
+		assert.equal(header.getUint32(44, true), bytes.length - 0x64);
+		assert.equal(header.getUint16(50, true), 12);
+		assert.equal(header.getUint16(58, true), 3);
+		assert.equal(header.getUint16(90, true), 20);
+		assert.equal(header.getUint16(96, true), 2);
+		sameBytes(bytes.subarray(0x64), putActor(actor, services));
+		const restored = importCharacter({ name: "Hero.chr", bytes }, services, 1, encoding);
+		assert.equal(restored.getShortName(), name);
+		assert.equal(restored.PCStats.QuickSpells[1], "SPWI105");
+	}
 });

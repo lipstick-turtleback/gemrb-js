@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pre-game GUI phase for a new campaign: the engine's character generation
-// scripts (bg2/CharGen*.py ports) run on an engine WindowManager drawn to the
+// Pre-game GUI phase: the engine's campaign menus and character generation
+// scripts run on an engine WindowManager drawn to the
 // canvas, fed by the same EventMgr path as the in-game HUD. Upstream, Interface::Main
 // keeps running HandleFlags/DrawWindows before any game window exists
 // (Interface.cpp:1029–1100); this host loop is that slice. It ends when
@@ -24,16 +24,16 @@ import { keyEventFromDom } from "@grb/platform-web/input";
 const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
 
 /**
- * Run character generation until the scripts enter the game.
+ * Run the campaign menus until the scripts enter or quit the game.
  * @param {object} eng boot result
  * @param {HTMLCanvasElement} canvas the fixed 1024×768 frame
  * @param {object} video the engine Video over the canvas
- * @returns {Promise<object|null>} the first selected PC handed to EnterGame
+ * @returns {Promise<{pc: object|null, saved: boolean}|null>} EnterGame result, or null on quit
  */
 export async function runCharGenScreen(eng, canvas, video) {
 	if (!(await eng.scheduler.getBytes("GUICG", extToType("chu")))) {
 		mainLogger.event(LOG_LEVEL.ERROR, "CharGen", {}, "GUICG.chu is not in this installation");
-		return null;
+		throw new Error("GUICG.chu is not in this installation");
 	}
 	const hasFeature = eng.gameData.services.hasFeature;
 	const manager = new WindowManager({
@@ -132,16 +132,18 @@ export async function runCharGenScreen(eng, canvas, video) {
 		resolveEntry = resolve;
 	});
 	const priorEnterGame = eng.guiHooks.enterGame;
-	eng.guiHooks.enterGame = (pc) => resolveEntry(pc ?? null);
-	eng.newSingle(); // Start2.py:124–131
+	eng.guiHooks.enterGame = (pc, saved) => resolveEntry({ pc, saved });
+	eng.guiScriptSvc().setNextScript("Start"); // bg2/Start.py:115–165
 
 	let running = true;
 	const frame = () => {
 		if (!running) return;
 		requestAnimationFrame(frame);
 		// Interface::Main's frame before the game window exists (timers, flags, GameLoop).
-		eng.updatePregameLoop();
-		if (!running) return;
+		if (!eng.updatePregameLoop()) {
+			resolveEntry(null);
+			return;
+		}
 		manager.drawWindows(video);
 		video.swapBuffers();
 	};

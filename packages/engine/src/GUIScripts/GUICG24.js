@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/bg2/GUICG24.py — choose the import source.
+
+import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
+import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+
+/** OnLoad and choice callbacks (GUICG24.py:10–51). */
+export function onLoad(svc) {
+	const window = svc.loadWindow(24, "GUICG");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUICG24", "GUICG window 24 is unavailable");
+		return null;
+	}
+	const instructions = window.getControl(0);
+	const file = window.getControl(1);
+	const game = window.getControl(2);
+	const cancel = window.getControl(3);
+	if (!instructions || !file || !game || !cancel) {
+		Log(LogLevel.ERROR, "GUICG24", "GUICG window 24 is missing its import controls");
+		window.close();
+		return null;
+	}
+	window.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
+	instructions.setText(svc.getString(53605));
+	for (const [button, ref, script] of [
+		[file, 53604, "ImportFile"],
+		[game, 53602, "ImportGame"],
+		[cancel, 13727, "CharGen"],
+	]) {
+		button.setText(svc.getString(ref));
+		button.setAction(ControlAction.Click, () => {
+			window.close();
+			svc.setNextScript(script);
+		});
+	}
+	cancel.setHotKey(GEM_KEY.ESCAPE);
+	window.displayModal(ModalShadow.Gray);
+	return window;
+}

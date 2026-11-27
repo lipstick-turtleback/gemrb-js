@@ -42,7 +42,7 @@ import { ScriptedAnimation } from "./ScriptedAnimation.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { SrcMgr } from "./SrcMgr.js";
 import { CacheFileStream, CachePath } from "./Streams/FileCache.js";
-import { pathJoinExt } from "./System/VFS.js";
+import { fileExists, pathJoin, pathJoinExt } from "./System/VFS.js";
 import { Table } from "./Table.js";
 import { VEFObject } from "./VEFObject.js";
 import { CREVersion } from "./versions.js";
@@ -1514,19 +1514,34 @@ export class GameData {
 		return this.services.getResourceStream?.(resRef, type, silent) ?? null;
 	}
 
-	/** LoadCreature (GameData.cpp:60–105) — unverified, mechanically translated. */
+	/** LoadCreature (GameData.cpp:60–105). */
 	loadCreature(creature, partySlot, character = false, versionOverride = CREVersion.GemRB) {
+		let actor;
 		if (character) {
-			// TODO(unverified): GameData.cpp:65–79 — .chr profile/game paths need config, UserProfilePath and a character ActorMgr stream seam.
-			Log(
-				LogLevel.ERROR,
-				"GameData",
-				"LoadCreature character path is unavailable for {}",
-				creature,
+			const { config, userProfilePath, loadCharacter } = this.services;
+			if (!config || !loadCharacter) {
+				Log(
+					LogLevel.ERROR,
+					"GameData",
+					"LoadCreature character path is unavailable for {}",
+					creature,
+				);
+				return -1;
+			}
+			const file = `${creature}.chr`;
+			const profile = pathJoin(
+				userProfilePath ?? "",
+				config.GameProfile,
+				config.GameCharactersPath,
+				file,
 			);
-			return -1;
+			const path = fileExists(profile)
+				? profile
+				: pathJoin(config.GamePath, config.GameCharactersPath, file);
+			actor = loadCharacter(path, partySlot);
+		} else {
+			actor = this.getCreature(creature, partySlot);
 		}
-		const actor = this.getCreature(creature, partySlot);
 		if (!actor) return -1;
 		if (versionOverride !== CREVersion.GemRB) actor.creVersion = versionOverride;
 		const game = this.services.getGame?.() ?? null;
