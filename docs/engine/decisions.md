@@ -4985,3 +4985,35 @@ and therefore reports failure until that platform implementation is supplied.
   arguments; it now answers only `("fogowar", 0x3E8, true)` (lessons 27).
   The fallbacks for a missing renderer, blit seam or factory are labelled
   as rule-12 port additions.
+
+## Projectile payload copies and targeting verified (2026-11-28, r1322)
+
+- Reviewed against `Projectile.cpp` and pinned in
+  `projectile-cluster.test.js`: `GetTarget` (`:340–380`), `ProcessEffects`
+  (`:495–516`), `SetEffectsCopy` (`:1011–1015`), `CreateIteration`
+  (`:176–195`), `GetSmokeAnim` (`:197–213`), `GetPaletteCopy` (`:162–173`)
+  and `SpawnFragment` (`:1463–1475`).
+- Fixes:
+  - `ProcessEffects` put the projectile's own `Effect` objects into the
+    self queue and the child queue. Upstream copies each one
+    (`std::make_unique<Effect>(*fx)`). Applying the self part could
+    therefore mutate the payload that later children copy. Entries are now
+    `fx.clone()`.
+  - The boot `applyEffectQueue` projectile seam passed `target.Pos`.
+    Upstream `ProcessEffects` calls the 3-argument
+    `Interface::ApplyEffectQueue`, whose `(-1,-1)` sentinel keeps each
+    effect's own coordinates (`Interface.cpp:3691–3695`). `SecondaryTarget`
+    passes a null target, which threw on `target.Pos`. A missing seam now
+    logs instead of dropping the self effects.
+  - `GetTarget` used `!this.effects`, which is never true for a queue
+    object. Upstream's `EffectQueue::operator bool` means non-empty
+    (`EffectQueue.h:239–242`). The two upstream DEBUG logs are restored.
+  - `GetSmokeAnim` had quietly corrected upstream's `travelData.flags &=
+TravelData::PTF_SMOKE` (`:212`) to clear the bit. Per the 1:1 rule it
+    now mirrors upstream: a missing smoke avatar keeps only `PTF_SMOKE`,
+    although the comment says "turn off". The oddity is recorded here, not
+    fixed.
+  - `CreateIteration` logs a missing type-1 projectile, which upstream
+    would dereference.
+- Still unchecked in `Projectile.js`: the draw/animation limbs, `SecondaryTarget`,
+  `SpawnChild`, `SetupWall` and `BendPosition`.

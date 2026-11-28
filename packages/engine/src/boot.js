@@ -1978,8 +1978,10 @@ export async function bootEngine({
 			// ApplyEffectQueue(&block, actor, caster, actor->Pos): immunity/bounce gauntlet
 			applyEffectQueueCore(block, target, owner, target.Pos);
 		},
-		applyEffectQueue: (queue, target, owner) =>
-			applyEffectQueueCore(queue, target, owner, target.Pos),
+		// Projectile.cpp:514 calls the 3-argument Interface::ApplyEffectQueue: the effects
+		// keep their own coordinates (-1,-1 sentinel, Interface.cpp:3691–3695), and the
+		// target may be null (SecondaryTarget's self part).
+		applyEffectQueue: (queue, target, owner) => applyEffectQueueCore(queue, target, owner),
 		setScreenShake: (vec, count) => timer.setScreenShake(vec, count),
 		displayStringName: (strref, actor) => emitString(getString(strref), actor),
 		// raster/audio limbs are no-op seams for now (movies/sounds skipped, owner)

@@ -1585,10 +1585,22 @@ export class Projectile {
 		return anims;
 	}
 
-	/** CreateIteration (Projectile.cpp:176–195) — mechanical port, unverified (magic missile / call lightning). */
+	/** CreateIteration (Projectile.cpp:176–195) — magic missile / call lightning: the type-1
+	 * projectile inherits a payload copy and caster, curving iterations bend once more and
+	 * take this speed, and the new projectile updates at once. Upstream dereferences a
+	 * missing index; the port logs it (rule 12). — verified, unit-tested. */
 	createIteration() {
 		const pro = this.services.getProjectileByIndex?.(this.type - 1);
-		if (!pro || !(pro.ExtFlags & PEF.ITERATION)) return;
+		if (!pro) {
+			log(
+				LogLevel.ERROR,
+				"Projectile",
+				"CreateIteration: no projectile at index {}",
+				this.type - 1,
+			);
+			return;
+		}
+		if (!(pro.ExtFlags & PEF.ITERATION)) return;
 		pro.setEffectsCopy(this.effects, this.Pos);
 		pro.setCaster?.(this.Caster, this.Level);
 		if (this.ExtFlags & PEF.CURVE) {
@@ -1884,7 +1896,9 @@ export class Projectile {
 		return r;
 	}
 
-	/** GetPaletteCopy (Projectile.cpp:162–173) — mechanical port, unverified. */
+	/** GetPaletteCopy (Projectile.cpp:162–173) — keep an existing palette, else copy the first
+	 * frame-0 palette found (the Holder& out-param becomes the return value).
+	 * — verified, unit-tested. */
 	getPaletteCopy(anims, pal) {
 		if (pal) return pal;
 		for (const anim of anims) {
@@ -1897,7 +1911,10 @@ export class Projectile {
 		return null;
 	}
 
-	/** GetSmokeAnim (Projectile.cpp:197–213) — mechanical port, unverified. */
+	/** GetSmokeAnim (Projectile.cpp:197–213) — the avatar row whose AnimID matches the masked
+	 * SmokeAnimID supplies smokebam. A miss runs upstream's `flags &= PTF_SMOKE` verbatim
+	 * (:212): it keeps only the smoke bit although the comment says "turn off" (decisions r1322).
+	 * — verified, unit-tested. */
 	getSmokeAnim() {
 		const avatarsRowNum = this.services.getAvatarsCount?.() ?? 0;
 		this.SmokeAnimID &= 0xfff0; // hack: ignore the subtypes
@@ -1908,18 +1925,22 @@ export class Projectile {
 				return;
 			}
 		}
-		// turn off smoke animation if its animation was not found
-		this.travelData.flags &= ~PTF.SMOKE;
+		// turn off smoke animation if its animation was not found — upstream masks with
+		// PTF_SMOKE itself (:212), kept 1:1
+		this.travelData.flags &= PTF.SMOKE;
 	}
 
-	/** GetTarget (Projectile.cpp:340–380) — mechanical port, unverified. */
+	/** GetTarget (Projectile.cpp:340–380) — an empty payload hits the target as is; self-casts of
+	 * harmless payloads own themselves; CheckImmunity 0 resists, -1 bounces to the caster.
+	 * `if (!effects)` is EffectQueue::operator bool (EffectQueue.h:239–242: non-empty).
+	 * — verified, unit-tested. */
 	getTarget() {
 		let target;
 		if (this.Target) {
 			target = this.area?.getActorByGlobalID?.(this.Target);
 			if (!target) return null;
 			const original = this.area?.getActorByGlobalID?.(this.Caster);
-			if (!this.effects) return target;
+			if (!this.effects?.effects?.length) return target;
 			if (original === target && !this.effects.hasHostileEffects?.()) {
 				this.effects.setOwner?.(target);
 				return target;
@@ -1932,32 +1953,42 @@ export class Projectile {
 					this.Target = original.getGlobalID();
 					target = original;
 				} else {
-					return null; // caster not found, bail out
+					log(LogLevel.DEBUG, "Projectile", "GetTarget: caster not found, bailing out!");
+					return null;
 				}
 			}
 			this.effects.setOwner?.(original);
 			return target;
 		}
-		// Target not set or dummy, using caster
+		log(LogLevel.DEBUG, "Projectile", "GetTarget: Target not set or dummy, using caster!");
 		target = this.area?.getActorByGlobalID?.(this.Caster);
 		if (target) this.effects.setOwner?.(target);
 		return target;
 	}
 
-	/** ProcessEffects (Projectile.cpp:495–516) — mechanical port, unverified. */
+	/** ProcessEffects (Projectile.cpp:495–516) — preset/original-target effects go to the child's
+	 * queue, the rest apply to the caster once; every entry is a fresh copy
+	 * (std::make_unique<Effect>(*fx)), so applying never mutates this projectile's payload.
+	 * — verified, unit-tested. */
 	processEffects(projQueue, owner, target, apply) {
 		const selfQueue = new EffectQueue(this.services); // core singleton equivalent
 		projQueue.setOwner(owner);
 		selfQueue.setOwner(owner);
 		for (const fx of this.effects.effects ?? []) {
 			if (fx.Target !== FX_TARGET.PRESET && fx.Target !== FX_TARGET.ORIGINAL) {
-				if (apply) selfQueue.addEffect(fx);
+				if (apply) selfQueue.addEffect(fx.clone());
 			} else {
-				projQueue.addEffect(fx);
+				projQueue.addEffect(fx.clone());
 			}
 		}
 		if (apply && selfQueue.getEffectsCount()) {
-			this.services.applyEffectQueue?.(selfQueue, target, owner);
+			if (this.services.applyEffectQueue) this.services.applyEffectQueue(selfQueue, target, owner);
+			else
+				log(
+					LogLevel.ERROR,
+					"Projectile",
+					"ProcessEffects: no ApplyEffectQueue seam; self effects dropped",
+				);
 		}
 	}
 
@@ -2043,7 +2074,8 @@ export class Projectile {
 		if (fail) this.applyDefault();
 	}
 
-	/** SetEffectsCopy (Projectile.cpp:1011–1015) — mechanical port, unverified. */
+	/** SetEffectsCopy (Projectile.cpp:1011–1015) — deep copy, then re-source every effect.
+	 * — verified, unit-tested. */
 	setEffectsCopy(eq, source) {
 		this.effects = copyEffectQueue(eq);
 		this.effects.modifyAllEffectSources(source);
@@ -2171,7 +2203,9 @@ export class Projectile {
 		this.children.push(pro);
 	}
 
-	/** SpawnFragment (Projectile.cpp:1463–1475) — mechanical port, unverified. */
+	/** SpawnFragment (Projectile.cpp:1463–1475) — PEF_RANDOM jitters the (mutated) destination
+	 * by ±half a tile; C++ `-x / 2` truncates like `-floor(x / 2)` for these non-negative
+	 * sizes. — verified, unit-tested. */
 	spawnFragment(dest) {
 		const pro = this.services.getProjectileByIndex?.(this.Extension.FragProjIdx);
 		if (pro) {
