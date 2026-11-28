@@ -24,19 +24,29 @@ import {
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 import { Game } from "../src/core/Game.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { Label } from "../src/core/GUI/Label.js";
+import { Progressbar } from "../src/core/GUI/Progressbar.js";
+import { View } from "../src/core/GUI/View.js";
+import { WindowAction } from "../src/core/GUI/Window.js";
 import {
 	EventFlags,
 	getDisplayMessage,
 	getEventFlag,
 	getWindowManager,
 	setEventFlagValue,
+	setTimerClock,
 	setWindowManager,
+	updateTimers,
 } from "../src/core/Interface.js";
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Region } from "../src/core/Region.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
+import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
@@ -197,6 +207,84 @@ test("the boot wires Game's core-> seams: GUI script engine, music, views, progr
 	assert.equal(typeof svc.toggleViewsEnabled, "function"); // Game.cpp:1662
 	assert.equal(typeof svc.playMovie, "function"); // Game.cpp:1512
 	assert.equal(typeof svc.loadProgress, "function"); // Game.cpp:862
+});
+
+test("Game.loadMap uses the injected HUD window services for the authored load screen", async () => {
+	const filesystem = new MemoryFilesystem()
+		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
+		.addFile("override/loadhint.2da", "2DA V1.0\n1\nSTRREF\n0\n1234\n");
+	const win = new View(new Region(0, 0, 640, 480));
+	const controls = {
+		0: new Progressbar(new Region(0, 0, 100, 10)),
+		2: new Label(new Region(0, 0, 300, 40)),
+		3: new Button(new Region(0, 0, 200, 200)),
+	};
+	const handlers = new Map();
+	let now = 0;
+	let closed = false;
+	const loads = [];
+	const draws = [];
+	const swaps = [];
+	const eng = await bootEngine({
+		filesystem,
+		logger: quiet,
+		video: { swapBuffers: () => swaps.push(true) },
+	});
+	Object.assign(win, {
+		getControl: (id) => controls[id] ?? null,
+		displayModal(shadow) {
+			this.modal = shadow;
+		},
+		setEventHandler: (action, fn) => handlers.set(action, fn),
+		close() {
+			closed = true;
+			handlers.get(WindowAction.Closed)?.(this);
+		},
+	});
+	const previousServices = eng.guiHooks.windowServices;
+	const previousManager = eng.guiHooks.windowManager;
+	const previousLoadMap = eng.game.services.loadMapResource;
+	const map = { getScriptRef: () => "AR0603" };
+	eng.game.services.loadMapResource = () => map;
+	eng.guiHooks.windowManager = {
+		setCursorFeedback() {
+			return 0;
+		},
+		drawWindows(video) {
+			draws.push(video);
+		},
+	};
+	eng.guiHooks.windowServices = {
+		gs: eng.guiScript,
+		loadWindow: (id, pack) => {
+			loads.push([id, pack]);
+			return win;
+		},
+	};
+	setTimerClock(() => now);
+	try {
+		assert.equal(eng.game.loadMap("AR0603", true), 0);
+		assert.deepEqual(loads, [[0, "guils"]]);
+		assert.equal(getScriptingView("LOADWIN", 0), win);
+		assert.equal(getScriptingView("LOAD_PROG", 0), controls[0]);
+		assert.equal(controls[0].value, 100);
+		assert.equal(controls[0].isDisabled(), true);
+		assert.equal(draws.length, 1);
+		assert.equal(swaps.length, 1);
+		assert.equal(closed, false);
+		now = 500;
+		updateTimers(now);
+		assert.equal(closed, true);
+	} finally {
+		setTimerClock(null);
+		for (const group of ["LOADWIN", "LOAD_PROG"]) {
+			const ref = ScriptEngine.getScriptingRef(group, 0);
+			ref?.getObject().removeScriptingRef(ref);
+		}
+		eng.guiHooks.windowServices = previousServices;
+		eng.guiHooks.windowManager = previousManager;
+		eng.game.services.loadMapResource = previousLoadMap;
+	}
 });
 
 test("booted SetGlobalTint resolves the current engine window manager", async () => {

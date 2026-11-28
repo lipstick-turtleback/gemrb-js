@@ -405,6 +405,7 @@ import {
 	importCampaignTemplate,
 	importSavedGame,
 	parseGam,
+	resolveSavedGameArea,
 } from "./plugins/GAMImporter/GAMImporter.js";
 import {
 	getJournalEntry,
@@ -4789,9 +4790,10 @@ export async function bootEngine({
 			: wmpBytes;
 		if (!mapBytes) throw new Error(`Saved world map ${mapRef}.wmp not found`);
 		const newWorldMap = readCampaignWorldMap(mapBytes, mapRef);
-		const currentArea =
-			gam.party.find((record) => record.partyOrder === gam.npcAreaViewed)?.area ||
-			upper(gameData.loadTable("STARTARE", true)?.queryField(0, 0));
+		const currentArea = resolveSavedGameArea(gam, {
+			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
+			getDictionary: (name, fallback) => dictionary.get(name) ?? fallback,
+		});
 		const areaType = extToType("are");
 		const areaBytes =
 			source.getResource(currentArea, areaType)?.data ??

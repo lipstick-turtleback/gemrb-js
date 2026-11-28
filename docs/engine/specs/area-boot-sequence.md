@@ -275,7 +275,11 @@ embedded CREs. `ReadPoint` supplies signed coordinates
 (`DataStream.cpp:76–82`). The starter levels use the authored roster
 CREs. GemRB's `NPCLEVEL.2da` replacement only upgrades eligible NPCs
 when the average party level exceeds their level (`Game.cpp:906–953`).
-That replacement and the rest of GAM save loading are pending.
+That replacement is covered, and native classic/EE save loading restores the
+GAM rosters, globals, journal, familiars, saved locations and active area.
+`NPCAreaViewed` uses the matching party record first, then the importer's
+`STARTARE` fallback (`GAMImporter.cpp:158–182`). PST-only KAPUTZ restoration
+remains a separate non-BG2 item.
 
 ### Scripted creatures
 
@@ -395,5 +399,15 @@ Pinned headlessly on the demo disc (`boot-scripts.test.js` "first-region
 travel"): AR0602 → AR0601 lands at the authored `Exit0602` entrance, the cache
 miss is reported once, `ChangeMap` enters the destination and centers, same-area
 `ChangeMap` is a no-op, and the return trip lands at AR0602's `Exit0601`.
-`first-selected-pc.test.js` pins the slot/fallback law. The browser probe
-(`scripts/probe-boot-travel.mjs`) verifies the live view swap both ways.
+`first-selected-pc.test.js` pins the slot/fallback law. The scratch browser
+probes `grb-tmp/probe-boot-travel.mjs` and
+`grb-tmp/probe-boot-batch-travel.mjs` revalidated the live EE view swap both
+ways, area-local NPC deferral/resume, and `MoveGlobalsTo`, `ExitPocketPlane`
+and `RestorePartyLocations`, including forced uncached return trips. The 28
+focused travel/escape tests pass. `TeleportParty` remains headless-only because
+BG2:EE does not expose the action symbol. The forced AR0603 probe completed
+preparation, map load, party transfer and selection, but headless Chromium then
+stopped delivering animation frames while every host suspension gate was clear
+and the engine was unpaused. A manually delivered frame completed the host
+swap, identifying an rAF-delivery artifact rather than a travel failure. Forced
+AR0604 preparation remains a separate unresolved diagnostic.

@@ -45,7 +45,11 @@ controls to New Game, Load Game and either Tutorial or Import Game.
 The normal BG2 browser entry runs these screens before preparing a
 campaign. New Game finishes the default GAM and selected WMP load before
 opening chargen in slot 1. Movies run through the deferred playback
-seam. The Options script and loading-screen presentation are pending.
+seam. The Options script remains pending. After HUD mount, uncached area loads
+now open the authored `guils` window through the same `WindowManager` facade as
+the HUD scripts; a real EE probe verified progress 100 and delayed close. The
+first New Game area is still prepared before HUD mount, so its initial
+loading-screen handoff remains pending.
 `GUIScripts/bg2/Start.py:11–76,115–165`,
 `GUIScripts/bg2/Start2.py:9–193`, `core/Interface.cpp:2539–2545`.
 

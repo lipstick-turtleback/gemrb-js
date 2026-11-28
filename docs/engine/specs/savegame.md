@@ -177,8 +177,11 @@ preserved in the codec and becomes 100% when applied to the live game
 `PutHeader` writes game time in whole seconds by dividing by the default
 engine ticks per second. `LoadGame` multiplies it back into ticks.
 `RealTime` is written directly. `WorldMapArea` identifies the world map
-icon. The party record whose `PartyOrder` matches `NPCAreaViewed` supplies
-the active area on load (`GAMImporter.cpp:84–85/176–182/774–775`).
+icon. If no non-PST party record matches `NPCAreaViewed`, the importer
+falls back to `STARTARE`: row 0 normally, or `PlayMode * 3` when the table
+has exactly nine rows (`GAMImporter.cpp:158–170`). A matching party record
+then overrides that fallback and supplies both current and another area
+(`GAMImporter.cpp:176–182`).
 `ControlStatus` starts at 0x60 and `Expansion` starts at 0x64
 (`GAMImporter.cpp:128–135`). The demo's `BALDUR.GAM` has values
 0 and 3 respectively.
@@ -202,8 +205,8 @@ name ieVariable(32), talkCount d, character statistics and voice set
 The CRE blob stores stats, inventory, effects, scripts and animation.
 The GAM record adds party order, selection, area and position, quick
 slots and other party metadata. `JoinParty(actor, JP_SELECT)` restores
-selection. `CurrentArea` comes from the PC whose party order matches
-`NPCAreaViewed`.
+selection. `CurrentArea` comes from the matching `NPCAreaViewed` party
+record, or from the `STARTARE` fallback when no record matches.
 
 Other blocks (offset+count, all verified):
 

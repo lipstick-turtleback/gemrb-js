@@ -1,10 +1,11 @@
 # Area placement law — where the party appears on area entry
 
-Ported as `packages/sim/src/entrance.js` (`resolveEntrancePlacement`),
-exercised by `apps/web/main.js` for explicit previews and region travel.
-Oracle: `Map::MoveToNewArea` (`core/Map.cpp:258–338`), its only in-engine
-caller being door/travel-region transitions (`Map.cpp:388`), which pass
-`direction = 0` and the destination entrance name from the source region.
+Ported as `packages/engine/src/core/GameScript/GSUtils.js` and
+`packages/engine/src/core/GameScript/TravelLinks.js`, exercised by `apps/game`
+for authored region and scripted travel. Oracle: `Map::MoveToNewArea`
+(`core/Map.cpp:258–338`), whose InfoPoint caller passes `direction = 0` and the
+destination entrance name from the source region (`Map.cpp:357–388`). Scripted
+transfers share `MoveBetweenAreasCore` (`core/GameScript/GSUtils.cpp:1382–1417`).
 
 ## The law, in order
 
@@ -148,9 +149,9 @@ branch. Its movement effect uses facing 0, and its direct move preserves
 the existing facing (`Actions.cpp:732–743`). `MoveBetweenAreasEffect`
 calls the point overload of `CreateVisualEffectCore` before moving the
 actor, so the VEF or VVC belongs to the source map
-(`Actions.cpp:2671–2684`, `GSUtils.cpp:960–979`). The browser only prepares
-an uncached destination for a direct transfer, and holds the action
-before it writes loading art or adds the departure visual.
+(`Actions.cpp:2671–2684`, `GSUtils.cpp:960–979`). The browser prepares every
+uncached destination required by a direct or batch transfer, and holds the
+current action before it writes loading art or adds the departure visual.
 
 `MoveBetweenAreasCore` loads the destination without changing the current
 map, removes and reattaches the existing actor, then calls `SetPosition`
@@ -219,9 +220,11 @@ landing point, sets READY, and preserves the actor's identity
 The web host batches same-destination orders at the tick boundary and
 loads the destination before moving the party. It follows the
 protagonist when their area changes. A companion-only move keeps the
-current view and stores the destination in the session cache.
-Loading parchment rendering, named-entry variants, familiar transfer
-and world-map visit flags remain pending.
+current view and stores the destination in the session cache. Named-entry
+variants, familiar transfers and world-map visit flags are ported and pinned;
+loading-parchment rendering remains a separate presentation concern. Live
+BG2:EE probes revalidated the AR0602 ↔ AR0601 route, including deferred
+area-local NPC resume and batch transfers through forced uncached destinations.
 
 Upstream `Game::GetMap(area, change)` separates loading from setting the
 current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area

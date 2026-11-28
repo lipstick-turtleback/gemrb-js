@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION } from "../src/core/Effect.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
@@ -127,6 +128,28 @@ function makeHarness({
 		getStat: (id) => stats.get(id) ?? 0,
 		getBase: (id) => stats.get(id) ?? 0,
 		setBase: (id, value) => stats.set(id, value),
+		createDerivedStats() {},
+	};
+	const effects = [];
+	const effectEvents = [];
+	pc.fxqueue = {
+		createEffect(_ref, param1, param2, timing) {
+			effectEvents.push(["create", param1, param2, timing]);
+			return { Opcode: 0xe9, Parameter1: param1, Parameter2: param2, TimingMode: timing };
+		},
+		removeAllEffectsWithParam(ref, param2) {
+			effectEvents.push(["dispel", ref, param2]);
+			for (const effect of effects) {
+				if (effect.Opcode === 0xe9 && effect.Parameter2 === param2)
+					effect.TimingMode = FX_DURATION.JUST_EXPIRED;
+			}
+		},
+	};
+	pc.services = {
+		applyEffect(effect) {
+			effectEvents.push(["apply", effect.Parameter1, effect.Parameter2]);
+			effects.push(effect);
+		},
 	};
 	const vars = new Map();
 	const scripts = [];
@@ -149,6 +172,8 @@ function makeHarness({
 		main,
 		window,
 		pc,
+		effects,
+		effectEvents,
 		vars,
 		scripts,
 		loads,
@@ -197,9 +222,63 @@ for (const gameType of ["bg2", "bg2ee"]) {
 		assert.equal(done.performAction(ControlAction.Click), true);
 		assert.equal(h.manager.isOpenWindow(h.window), false);
 		assert.equal(h.pc.getBase(101), 2);
+		assert.deepEqual(
+			h.effectEvents.filter(([event]) => event === "apply"),
+			[["apply", 2, 101]],
+		);
+		assert.equal(
+			h.effects.filter((effect) => effect.TimingMode !== FX_DURATION.JUST_EXPIRED).length,
+			1,
+		);
 		assert.deepEqual(h.scripts, ["CharGen7"]);
 	});
 }
+
+test("BG2 chargen proficiency saves replace old effects and zero removes them", (t) => {
+	const h = makeHarness();
+	t.after(() => {
+		h.close();
+		resetCommonTables();
+	});
+	const { selection } = openProfsWindow(h.pc, h.services);
+	selection.rows[0].current = 2;
+	selection.rows[1].current = 1;
+	selection.save(h.pc);
+	assert.deepEqual(
+		h.effects
+			.filter((effect) => effect.TimingMode !== FX_DURATION.JUST_EXPIRED)
+			.map((effect) => [effect.Parameter1, effect.Parameter2]),
+		[
+			[2, 101],
+			[1, 102],
+		],
+	);
+
+	selection.rows[0].current = 1;
+	selection.rows[1].current = 0;
+	selection.save(h.pc);
+	assert.deepEqual(
+		h.effects
+			.filter((effect) => effect.TimingMode !== FX_DURATION.JUST_EXPIRED)
+			.map((effect) => [effect.Parameter1, effect.Parameter2]),
+		[[1, 101]],
+	);
+	assert.equal(
+		h.effects.filter((effect) => effect.TimingMode === FX_DURATION.JUST_EXPIRED).length,
+		2,
+	);
+
+	selection.rows[0].current = 0;
+	selection.save(h.pc);
+	assert.equal(
+		h.effects.filter((effect) => effect.TimingMode !== FX_DURATION.JUST_EXPIRED).length,
+		0,
+	);
+	assert.equal(
+		h.effectEvents.filter(([event]) => event === "dispel").length,
+		selection.rows.length * 3,
+	);
+});
 
 test("BG2 chargen proficiencies Back discards unsaved picks and returns to CharGen6", (t) => {
 	const h = makeHarness();
@@ -339,7 +418,10 @@ for (const [edition, install, env] of [
 		const saved = new Map(first.selection.rows.map((row) => [row.profID, row.current]));
 		assert.equal(done.performAction(ControlAction.Click), true);
 		assert.equal(manager.isOpenWindow(window), false);
-		for (const [profID, value] of saved) assert.equal(pc.getBase(profID), value);
+		for (const [profID, value] of saved) {
+			assert.equal(pc.getBase(profID), value);
+			assert.equal(pc.fxqueue.countEffects("Proficiency", value, profID), value ? 1 : 0);
+		}
 		assert.deepEqual(scripts, ["CharGen7"]);
 
 		const second = publicOpen(pc, services);

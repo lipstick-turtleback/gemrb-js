@@ -62,14 +62,19 @@ can reactivate the old class. ToB adds high-level abilities.
 
 **grb-js.** `AddExperienceParty` divides authored rewards among
 living members. `AddXPObject` awards to a resolved actor. The
-sim can apply the loaded Wisdom bonus and class cap and can
+engine applies the loaded Wisdom bonus and class cap and can
 resolve the class through `CLASS.IDS` when `CLASTEXT` is
 missing. XP survives campaign save and reload, and the web
 HUD can display gains. The opening Waste Golem quest exercises
-an authored reward. Interactive level-up, automatic advancement,
-inactive dual-class handling, and full kill XP are pending.
-The numeric helpers used by the default hero do not advance
-an existing character. [XP implementation](../../../packages/sim/src/game.js#L207) ·
+an authored reward. `prepareLevelUp` and `openLevelUpWindow` run the authored
+GUIREC flow: proficiency and skill picks gate Done, class levels commit through
+the prepared result, new spell slots and priest spells are saved, and the old
+class can be reactivated. BG2/EE proficiency saves use the same
+dispel/`SetPlayerStat`/reapply lifecycle as character generation, leaving one
+live Proficiency effect per nonzero non-dual allocation; dual-class saves keep
+the back-bit/no-effect branch. Authored classic/EE tests cover the window,
+spell progression, reactivation and high-level abilities.
+[Level-up tests](../../../packages/engine/test/gui-levelup.test.js) ·
 [Quest action tests](../../../packages/sim/test/quest-actions.test.js) ·
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 

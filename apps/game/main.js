@@ -138,7 +138,11 @@ import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { listAreaRefs } from "./area-list.js";
 import { runCharGenScreen } from "./chargen-screen.js";
-import { createCharacterExportServices, openHudCanvas } from "./gui-window.js";
+import {
+	createCharacterExportServices,
+	openHudCanvas,
+	prepareHudWindowManager,
+} from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import {
 	createLogControl,
@@ -712,6 +716,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	// position, i.e. no edge scroll. (A positive offset shifts the mask instead and
 	// makes every position scroll up-left.) Remove when the frame covers the viewport.
 	gc.edgeScrollOffset = -1e7;
+
+	// Interface::EnterGame owns the window stack before Game::LoadMap starts the
+	// authored loading screen (Interface.cpp:853–884). Bind the HUD's one manager
+	// now, then reuse it when the authored HUD panes mount below.
+	const preparedHud = prepareHudWindowManager(eng, {
+		gameControl: gc,
+		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+	});
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
 	let area = await composeAreaView({
@@ -1289,37 +1301,42 @@ async function boot(gameFilesystem, label, source = {}) {
 			// silent (ResourceManager.cpp:120–163).
 			hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
 		});
-		hudCanvas = await openHudCanvas(eng, pack, {
-			hud,
-			saves,
-			saveOperation,
-			// GameControl (GameControl.cpp:116–118) registers its MouseMove/KeyDown
-			// event taps on the HUD's EventMgr; the host feeds the rest of its
-			// handlers only when the window manager reports an event unconsumed.
-			gameControl: gc,
-			// WindowManager::ScreenSize() (WindowManager.h:141) anchors
-			// Window::SetPosition (Window.cpp:262–280).
-			getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
-			// MessageWindow.py:22–47 — the authored bottom pane (12) and action bar
-			// (3) are part of the same window stack; NOT_DLG gates the bar.
-			bottom: {
-				canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
-				onPaneChange: () => hudCanvas?.refresh(),
-				playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
+		hudCanvas = await openHudCanvas(
+			eng,
+			pack,
+			{
+				hud,
+				saves,
+				saveOperation,
+				// GameControl (GameControl.cpp:116–118) registers its MouseMove/KeyDown
+				// event taps on the HUD's EventMgr; the host feeds the rest of its
+				// handlers only when the window manager reports an event unconsumed.
+				gameControl: gc,
+				// WindowManager::ScreenSize() (WindowManager.h:141) anchors
+				// Window::SetPosition (Window.cpp:262–280).
+				getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+				// MessageWindow.py:22–47 — the authored bottom pane (12) and action bar
+				// (3) are part of the same window stack; NOT_DLG gates the bar.
+				bottom: {
+					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
+					onPaneChange: () => hudCanvas?.refresh(),
+					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
+				},
+				// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
+				// and the config save on pane close; browser storage/reload boundaries.
+				onLoad: () => hudCanvas?.openLoadWindow() ?? loadButton.onclick?.(),
+				onLoadGame: (slot) => void loadFromSlot(slot),
+				onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveScreen(),
+				onQuit: () => window.location.assign(window.location.pathname),
+				saveConfig: saveGameplayConfig,
+				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
+				// Interface::WriteCharacter (boot writeCharacterFile seam).
+				onLevelUp: (pc) => void eng.levelUp(pc).then(() => hudCanvas?.refresh()),
+				// InventoryCommon.openBag — a container opens the authored store pane.
+				onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 			},
-			// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
-			// and the config save on pane close; browser storage/reload boundaries.
-			onLoad: () => hudCanvas?.openLoadWindow() ?? loadButton.onclick?.(),
-			onLoadGame: (slot) => void loadFromSlot(slot),
-			onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveScreen(),
-			onQuit: () => window.location.assign(window.location.pathname),
-			saveConfig: saveGameplayConfig,
-			// GUIREC.py:46: the level-up refresh; the .chr export now runs through
-			// Interface::WriteCharacter (boot writeCharacterFile seam).
-			onLevelUp: (pc) => void eng.levelUp(pc).then(() => hudCanvas?.refresh()),
-			// InventoryCommon.openBag — a container opens the authored store pane.
-			onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
-		});
+			preparedHud,
+		);
 		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);
 			return;

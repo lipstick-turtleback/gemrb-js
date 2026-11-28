@@ -163,60 +163,12 @@ function clipToContent(view, frame) {
 	return visible;
 }
 
-/** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
-/**
- * openHudCanvas (r1019) — the engine-drawn HUD: OptionsWin (window 0) and
- * PortraitWin (window 1) live on ONE WindowManager + EventMgr and are drawn
- * straight onto the game canvas by WindowManager::DrawWindows (r1017) with the
- * ported Button/ScrollBar/Label DrawSelf chains (r1018). Placement is the
- * upstream LoadWindow anchor law: Window::SetPosition (Window.cpp:262–280) —
- * WINDOW_LEFT|WINDOW_VCENTER for OptionsWin (MessageWindow.py:52/54) and
- * WINDOW_RIGHT|WINDOW_VCENTER for PortraitWin (PortraitWindow.py:255); GemRB
- * never scales GUI, so the panes keep their authored CHU size.
- *
- * WindowManager composes the ported window buffers onto the game canvas
- * (r1022). Portraits are engine-drawn: Button::DrawSelf blits the picture and
- * SetupDamageInfo overlays it (PortraitWindow.py:25–81, Button.cpp:159–175).
- */
-export async function openHudCanvas(eng, chuName, services = {}) {
-	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
-	if (!chuBytes) {
-		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
-		return null;
-	}
-	const chu = parseChu(chuBytes, chuName);
-	const winIndexFor = (id) => chu.windows.findIndex((window) => window.windowId === id);
-	const menuIndex = winIndexFor(0);
-	const partyIndex = winIndexFor(1);
-	if (menuIndex < 0 || partyIndex < 0) {
-		mainLogger.event(
-			LOG_LEVEL.WARNING,
-			"GUI",
-			{ chuName },
-			"authored HUD windows 0/1 missing from CHU",
-		);
-		return null;
-	}
-
-	// BAM fonts and TLK strings warm up through the same seams as the DOM path
-	// (Interface::GetFont, Interface.cpp:1665–1672; ResourceManager lazy loads).
-	const hudWindows = [chu.windows[menuIndex], chu.windows[partyIndex]];
-	const labelControls = hudWindows
-		.flatMap((win) =>
-			chu.controls.slice(win.firstControlIndex, win.firstControlIndex + win.controlCount),
-		)
-		.filter((c) => c && c.type === ControlType.LABEL);
-	await Promise.all(
-		[...new Set(labelControls.map((c) => c.textStrRef))].map((ref) =>
-			eng.prefetchString?.(ref).catch(() => {}),
-		),
-	);
-
+/** Interface::EnterGame creates GameControl before Game::LoadMap opens the load
+ * screen (Interface.cpp:853–884). Prepare the one HUD WindowManager/CHUImporter
+ * early enough for LoadScreen, then let openHudCanvas bind its authored panes on
+ * that same stack instead of constructing a second manager. */
+export function prepareHudWindowManager(eng, services = {}) {
 	const hasFeature = eng.gameData.services.hasFeature;
-	// ONE window stack for the canvas panes: OptionsWin and PortraitWin sit in
-	// the same stack exactly like upstream, where both live in the WindowManager
-	// the game window shares. getScreenSize feeds WindowManager::ScreenSize
-	// (WindowManager.h:141) → Window::SetPosition anchors (Window.cpp:266).
 	const manager = new WindowManager({
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
 		getDraggedItem: () => getDraggedItem(eng.gameData),
@@ -296,12 +248,73 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// binding goes through upstream (no prefetch, rule 11).
 		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
 	};
-	const createWindow = (index) => createWindowFromChu(chu, index, windowCreateServices);
 	// WindowManager::SetGUIFactory (WindowManager.h) hands the window stack its CHU
 	// reader, so GUIScript LoadWindow (GUIScript.cpp:503–533 → WindowManager.cpp:87–100)
-	// opens authored pack windows — GUICommon window 8 (Container.py) first — on this
-	// same manager and the game's draw loop paints them (rule 11: one window stack).
+	// opens authored pack windows on this same manager and the game's draw loop paints
+	// them (rule 11: one window stack).
 	manager.setGUIFactory(new CHUImporter(windowCreateServices));
+	// Game::LoadMap runs LoadScreen through Interface::RunFunction (Game.cpp:869–872).
+	// Publish its LoadWindow boundary before the first map load; openHudCanvas replaces
+	// this minimal bag with the full HUD facade without replacing the manager.
+	eng.guiHooks.windowManager = manager;
+	eng.guiHooks.windowServices = {
+		gs: eng.guiScript,
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
+	};
+	return { manager, events, getFont, windowCreateServices };
+}
+
+/**
+ * openHudCanvas (r1019) — the engine-drawn HUD: OptionsWin (window 0) and
+ * PortraitWin (window 1) live on ONE WindowManager + EventMgr and are drawn
+ * straight onto the game canvas by WindowManager::DrawWindows (r1017) with the
+ * ported Button/ScrollBar/Label DrawSelf chains (r1018). Placement is the
+ * upstream LoadWindow anchor law: Window::SetPosition (Window.cpp:262–280) —
+ * WINDOW_LEFT|WINDOW_VCENTER for OptionsWin (MessageWindow.py:52/54) and
+ * WINDOW_RIGHT|WINDOW_VCENTER for PortraitWin (PortraitWindow.py:255); GemRB
+ * never scales GUI, so the panes keep their authored CHU size.
+ *
+ * WindowManager composes the ported window buffers onto the game canvas
+ * (r1022). Portraits are engine-drawn: Button::DrawSelf blits the picture and
+ * SetupDamageInfo overlays it (PortraitWindow.py:25–81, Button.cpp:159–175).
+ */
+export async function openHudCanvas(eng, chuName, services = {}, prepared = null) {
+	const { manager, events, getFont, windowCreateServices } =
+		prepared ?? prepareHudWindowManager(eng, services);
+	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
+	if (!chuBytes) {
+		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
+		return null;
+	}
+	const chu = parseChu(chuBytes, chuName);
+	const winIndexFor = (id) => chu.windows.findIndex((window) => window.windowId === id);
+	const menuIndex = winIndexFor(0);
+	const partyIndex = winIndexFor(1);
+	if (menuIndex < 0 || partyIndex < 0) {
+		mainLogger.event(
+			LOG_LEVEL.WARNING,
+			"GUI",
+			{ chuName },
+			"authored HUD windows 0/1 missing from CHU",
+		);
+		return null;
+	}
+
+	// BAM fonts and TLK strings warm up through the same seams as the DOM path
+	// (Interface::GetFont, Interface.cpp:1665–1672; ResourceManager lazy loads).
+	const hudWindows = [chu.windows[menuIndex], chu.windows[partyIndex]];
+	const labelControls = hudWindows
+		.flatMap((win) =>
+			chu.controls.slice(win.firstControlIndex, win.firstControlIndex + win.controlCount),
+		)
+		.filter((c) => c && c.type === ControlType.LABEL);
+	await Promise.all(
+		[...new Set(labelControls.map((c) => c.textStrRef))].map((ref) =>
+			eng.prefetchString?.(ref).catch(() => {}),
+		),
+	);
+
+	const createWindow = (index) => createWindowFromChu(chu, index, windowCreateServices);
 	const menuWin = createWindow(menuIndex);
 	const partyWin = createWindow(partyIndex);
 	// WindowManager::LoadWindow (WindowManager.cpp:87–100): after the CHU load
@@ -705,6 +718,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// (boot dialogGuiSvc): LoadWindow(9, pack) lands in the same stack (r1102).
 	eng.guiHooks.windowManager = manager;
 	eng.guiHooks.windowPack = () => chuName;
+	// Game::LoadMap runs LoadScreen through Interface::RunFunction (Game.cpp:869–872);
+	// give it the same LoadWindow facade the HUD scripts already use.
+	eng.guiHooks.windowServices = windowServices;
 	// Interface::RunFunction (the keymap/SetHotKey seam): ported GUIScripts run
 	// against hudServices; windows the host still mirrors go through its action
 	// dispatch (hud.invoke). Unmapped rows fall through and boot logs them.

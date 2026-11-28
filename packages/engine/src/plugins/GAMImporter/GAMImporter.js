@@ -132,6 +132,23 @@ export function importCampaignTemplate(game, gam, actors) {
 	importGame(game, gam, [], actors);
 }
 
+/** Resolve the area before ARE loading (GAMImporter.cpp:158–182). */
+export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
+	const version = SIGNATURE_VERSION.get(gam.version) ?? gam.version;
+	if (version !== GAMVersion.PST) {
+		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
+		if (viewed) return String(viewed.area ?? "").toUpperCase();
+	}
+	const table = loadTable("STARTARE", true);
+	if (!table) {
+		Log(LogLevel.ERROR, "GAMImporter", "Cannot resolve saved area: STARTARE table is missing");
+		throw new Error("Cannot resolve saved area: STARTARE table is missing");
+	}
+	// Only BG2's nine-row table indexes normal/tutorial/extension in triples.
+	const playMode = table.getRowCount() === 9 ? Number(getDictionary("PlayMode", 0) ?? 0) : 0;
+	return String(table.queryField(playMode * 3, 0) ?? "").toUpperCase();
+}
+
 export function importSavedGame(game, gam, party, npcs, currentArea) {
 	importGame(game, gam, party, npcs);
 	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE.

@@ -14,8 +14,10 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
-import { positionCharGenWin } from "./CharGenCommon.js";
+import { applyNamedEffect } from "../plugins/GUIScript/GUIScript.js";
+import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
+import { isAnyEE, isBG2 } from "./GameCheck.js";
 import { getClassRowName, isDualSwap, isMultiClassed } from "./GUICommon.js";
 
 /** LUPROFS_TYPE_* (LUProfsSelection.py:20–22). */
@@ -312,17 +314,21 @@ export function setupProfsWindow(
 		get pointsLeft() {
 			return pointsLeft;
 		},
-		/** ProfsSave (:429–451): dual-class moves the old stars into the high
-		 * bits (the "back" class keeps them); level-up keeps 0x38 and ORs the
-		 * new stars; chargen writes outright (its DispelEffect seam is pending). */
+		/** ProfsSave (:429–451): BG2/EE dispel/reapply, dual-class back bits, SetPlayerStat. */
 		save(actor) {
+			const proficiencyEffect = isBG2(svc) || isAnyEE(svc);
 			for (const r of rows) {
-				if (proftype === LUPROFS_TYPE_DUALCLASS) {
-					actor.setBase(r.profID, ((actor.getStat(r.profID) & 0x07) << 3) | r.current);
-				} else if (proftype === LUPROFS_TYPE_CHARGEN) {
-					actor.setBase(r.profID, r.current);
+				let saveProf = r.current;
+				if (proftype === LUPROFS_TYPE_CHARGEN && proficiencyEffect) {
+					actor.fxqueue.removeAllEffectsWithParam("Proficiency", r.profID);
+				} else if (proftype !== LUPROFS_TYPE_DUALCLASS) {
+					saveProf = (actor.getStat(r.profID) & 0x38) | saveProf;
 				} else {
-					actor.setBase(r.profID, (actor.getStat(r.profID) & 0x38) | r.current);
+					saveProf = ((actor.getStat(r.profID) & 0x07) << 3) | saveProf;
+				}
+				setPlayerStat(svc, actor, r.profID, saveProf);
+				if (proficiencyEffect && proftype !== LUPROFS_TYPE_DUALCLASS && saveProf) {
+					applyNamedEffect(actor, "Proficiency", saveProf, r.profID);
 				}
 			}
 		},

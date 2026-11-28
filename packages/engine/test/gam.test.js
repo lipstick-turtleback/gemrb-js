@@ -12,8 +12,55 @@ import {
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,
+	resolveSavedGameArea,
 	serializeGam,
 } from "../src/plugins/GAMImporter/GAMImporter.js";
+
+test("saved area fallback uses PlayMode triples only for nine-row STARTARE tables", () => {
+	const table = (areas) =>
+		new Table(`2DA V1.0\n0\nVALUE\n${areas.map((area, row) => `${row} ${area}`).join("\n")}\n`);
+	const nine = table(["ar0000", "10", "20", "ar0003", "30", "40", "ar0006", "50", "60"]);
+	for (const [playMode, expected] of [
+		[0, "AR0000"],
+		[1, "AR0003"],
+		[2, "AR0006"],
+	]) {
+		assert.equal(
+			resolveSavedGameArea(
+				{ version: "GAMEV2.0", npcAreaViewed: 0xff, party: [] },
+				{ loadTable: () => nine, getDictionary: () => playMode },
+			),
+			expected,
+		);
+	}
+	const six = table(["ar0000", "10", "20", "ar0003", "30", "40"]);
+	assert.equal(
+		resolveSavedGameArea(
+			{ version: "GAMEV2.0", npcAreaViewed: 0xff, party: [] },
+			{ loadTable: () => six, getDictionary: () => 2 },
+		),
+		"AR0000",
+	);
+	assert.equal(
+		resolveSavedGameArea(
+			{
+				version: "GAMEV2.0",
+				npcAreaViewed: 1,
+				party: [{ partyOrder: 1, area: "ar0010" }],
+			},
+			{ loadTable: () => assert.fail("party area must override STARTARE"), getDictionary: () => 2 },
+		),
+		"AR0010",
+	);
+	assert.throws(
+		() =>
+			resolveSavedGameArea(
+				{ version: "GAMEV2.0", npcAreaViewed: 0xff, party: [] },
+				{ loadTable: () => null, getDictionary: () => 0 },
+			),
+		/STARTARE table is missing/,
+	);
+});
 
 test("BG2 GAM roster reads external and embedded creatures and checks bounds", () => {
 	const table = 0xb4;
