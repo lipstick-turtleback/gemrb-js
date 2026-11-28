@@ -179,18 +179,14 @@ export function bindMessageWindow(win, svc) {
 			);
 			return;
 		}
-		const atEnd = area.scrollview.scrollOffset().y <= area.frame.h - area.contentHeight();
-		const frame = win.frame;
-		const diff = frame.h - winSizes[size];
-		win.setFrame(new Region(frame.x, frame.y + diff, frame.w, winSizes[size])); // :168–172
 		// :161–164 — the expand button sits on the contract button's frame, raised above it
 		// unless the window is small; the authored positions are kept as they are.
 		const f = contract.frame;
 		const y = size === GS.SMALLDIALOG ? f.y : f.y - (f.h + 6);
 		expand.setFrame(new Region(f.x, y, f.w, f.h));
-		win.update();
-		win.scrollTo(new Point()); // The message history scrolls inside the fixed chrome.
-		if (atEnd) area.scrollTo(new Point(0, area.frame.h - area.contentHeight()));
+		const frame = win.frame;
+		const diff = frame.h - winSizes[size];
+		win.setFrame(new Region(frame.x, frame.y + diff, frame.w, winSizes[size])); // :168–172
 		win.setBackground(sprite);
 		game.setControlStatus(size + gsFlags, BitOp.SET);
 	}

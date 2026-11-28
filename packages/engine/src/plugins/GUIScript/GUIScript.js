@@ -227,6 +227,24 @@ export function applyNamedEffect(actor, name, param1, param2, resource = "") {
 	return true;
 }
 
+/** GemRB.CountEffects (GUIScript.cpp:11857–11871; EffectQueue.cpp:326–335). */
+export function countEffects(gs, globalID, name, param1, param2, resource = "", source = "") {
+	const game = gs.getGame();
+	if (!game) return scriptError("CountEffects", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("CountEffects", "Actor not found", String(globalID));
+	if (!actor.fxqueue)
+		return scriptError("CountEffects", "Actor has no effect queue", String(globalID));
+	// An empty EffectRef name leaves opcode -1, the unsigned wildcard (:328–334).
+	const opcode = name ? actor.fxqueue.resolveEffect({ name, opcode: -1 }) : 0xffffffff;
+	if (opcode < 0) {
+		// Port addition: upstream returns zero; log the failed lookup (rule 12).
+		Log(LogLevel.WARNING, "GUIScript", "CountEffects: unknown effect {}", name);
+		return 0;
+	}
+	return actor.fxqueue.countEffects(opcode, param1 >>> 0, param2 >>> 0, resource, source);
+}
+
 // Item/spell ext header target types (Item.h:80–87).
 export const TARGET = Object.freeze({
 	INVALID: 0,

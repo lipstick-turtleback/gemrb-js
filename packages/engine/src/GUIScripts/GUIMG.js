@@ -8,7 +8,7 @@
 // (:143–233), MageSelectionChanged (:235–253), the level buttons (:255–281), the
 // spell-info window (:283–312) and the memorize/unmemorize/remove paths
 // (:314–418). Pending, not stubbed (rule 13): the BG2:EE contingencies button
-// (:61–78, needs GemRB.CountEffects) and the contingency / sequencer /
+// (:61–78) and the contingency / sequencer /
 // spell-list-exclusion half (:420–839).
 //
 // Deviations, all recorded here and in docs/engine/decisions.md (r1062):

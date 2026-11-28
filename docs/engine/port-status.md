@@ -236,16 +236,6 @@ Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216) + 3 stale markers (
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
-### P2 · Correct PST VAR records before wiring initial variables
-
-**Focus:** Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM…
-
-**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
-
-Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.
-
-**Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–205`
-
 ### P2 · IWD/PST-specific effect opcodes (r863 misclassified as BG2)
 
 **Focus:** Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible…
@@ -273,6 +263,14 @@ IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r
 **Oracle cites:** `IWDOpcodes.cpp`, `FXOpcodes.cpp`
 
 </details>
+
+### P2 · Restore PST KAPUTZ save and initial variables
+
+**Focus:** The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves.
+
+**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
+
+**Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–231`, `AREImporter.cpp:1581–1593`
 
 ### P3 · Area script pass dependencies
 

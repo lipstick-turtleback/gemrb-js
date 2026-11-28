@@ -1504,7 +1504,7 @@
 				"WindowManager.cpp:362–397,456–473"
 			],
 			"source": "docs/engine/specs/bitmap-resources.md",
-			"notes": "undefined Bound Container/MessageWindow dispatch no longer receives dialogue services; loop-driven opening and closing are pinned on classic and EE (r1201). r1215: preferred TTF fonts render through the engine; GUI overlays opt in, and control 62 follows the authored clock law. Isolated CHU preview verifies assets with fixture text."
+			"notes": "undefined Bound Container/MessageWindow dispatch no longer receives dialogue services; loop-driven opening and closing are pinned on classic and EE (r1201). r1215: preferred TTF fonts render through the engine; GUI overlays opt in, and control 62 follows the authored clock law. Isolated CHU preview verifies assets with fixture text. r1305: SetMWSize follows upstream resize order without added update or scroll calls, pinned on real controls."
 		},
 		{
 			"id": "gsutils-gamescript-h",
@@ -1549,11 +1549,12 @@
 		{
 			"id": "pst-var-initial-values",
 			"priority": "P2",
-			"title": "Correct PST VAR records before wiring initial variables",
-			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
+			"title": "Restore PST KAPUTZ save and initial variables",
+			"detail": "The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves.",
 			"cites": [
 				"Interface.cpp:1855–1884",
-				"GAMImporter.cpp:202–205"
+				"GAMImporter.cpp:202–231",
+				"AREImporter.cpp:1581–1593"
 			],
 			"source": "docs/engine/specs/bg2-new-game-audit.md"
 		},

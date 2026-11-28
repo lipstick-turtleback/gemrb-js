@@ -4629,3 +4629,51 @@ and therefore reports failure until that platform implementation is supplied.
   now pins upstream's law: authored width and button x unchanged. That commit went in
   with the failure because the gate command's `grep` masked the exit status. The gate now
   fails on any `✖`.
+
+## Message-window resize scroll law (2026-11-28, r1305)
+
+- `SetMWSize` now follows `MessageWindow.py:161–174` in order: position the
+  expand button, resize the window, set its background and screen flags. Removed
+  the added window update and window/text-area scroll calls. TextArea autoscroll
+  belongs to text append (`TextArea.cpp:501–511`), not this resize script.
+- A headless test uses real controls to pin resize order and ensure the script
+  does not force either scroll position.
+
+## Area initial variables (2026-11-28, r1306)
+
+- `AREImporter.cpp:1581–1593` loads initial variables for the area resref when
+  its ARE variable count is zero, then imports stored variables. The area
+  importer now calls the same injected `LoadInitialValues` service used by GAM;
+  missing service is logged. Saved local records suppress the fallback.
+- A headless boot test uses a synthetic root `var.var` to verify scope filtering,
+  the fresh-area default and saved-area precedence through the real loader.
+
+## GAM chapter initialization and variable width (2026-11-28, r1307)
+
+- `GAMImporter.cpp:234–239` creates an absent `CHAPTER` with `-1` after
+  loading globals, except with `NO_NEW_VARIABLES`; saved and initial values
+  win. The importer now performs that step.
+- `ieVarsMap` stores `ieDword` values (`ie_types.h:147–180`): creation,
+  assignment and increment now wrap to unsigned 32 bits. The first
+  `IncrementChapter` therefore changes `0xffffffff` to zero. Headless tests
+  cover saved and default chapters, the feature gate and wraparound.
+
+## GAM load order and familiar defaults (2026-11-28, r1308)
+
+- `GAMImporter.cpp:198–301` restores actor item expiry, globals and chapter,
+  then journal, familiars and saved locations. The importer now preserves
+  that order. If the familiar section is absent, it loads the nine entries
+  from column zero of `familiar.2da` (`:262–279`); an existing section wins.
+- A synthetic GAM and real 2DA parser pin the section-presence branch, all
+  nine lookups, load order and the silent table-lookup flag.
+
+## GUI effect-count binding (2026-11-28, r1309)
+
+- `GemRB.CountEffects` (`GUIScript.cpp:11857–11871`) now resolves party and
+  global actor ids and delegates named or wildcard counts to the effect queue.
+  Signed `-1` arguments become `ieDword` wildcards, and resource/source filters
+  retain their case-insensitive ResRef semantics (`EffectQueue.cpp:326–335,
+2211–2228`). Missing actors and unregistered names are logged as port additions.
+- Boot exposes the binding to GUI scripts; a headless test exercises the real
+  effect queue through that service. The GUIMG contingency/sequencer windows
+  and their button remain unported; CountEffects is their prerequisite.

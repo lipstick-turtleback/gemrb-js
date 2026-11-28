@@ -1617,7 +1617,7 @@ export class Game extends Scriptable {
 
 	/**
 	 * IncrementChapter (Game.cpp:1378–1388) — bump the CHAPTER global (created at
-	 * 0 by the GAM importer) and clear each PC's per-chapter kill statistics.
+	 * -1 by the GAM importer when absent) and clear each PC's per-chapter kill statistics.
 	 */
 	incrementChapter() {
 		this.locals.incrementOrCreate("CHAPTER", 1, this.svc().hasFeature(GFFlags.NO_NEW_VARIABLES));

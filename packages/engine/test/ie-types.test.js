@@ -68,6 +68,12 @@ test("ieVarsMap UpdateOrCreate/IncrementOrCreate noCreate gates", () => {
 	assert.equal(m.find("C"), undefined);
 	m.incrementOrCreate("A", -8);
 	assert.equal(m.get("A"), 0);
+	m.set("A", -1);
+	assert.equal(m.get("A"), 0xffffffff);
+	m.incrementOrCreate("A", 1);
+	assert.equal(m.get("A"), 0, "ieDword increments wrap at 32 bits");
+	m.updateOrCreate("B", -2);
+	assert.equal(m.get("B"), 0xfffffffe);
 });
 
 test("MakeVariable strips whitespace within a 32-SOURCE-char budget (ie_types.h:194–207)", () => {

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
 import { Game } from "../src/core/Game.js";
+import { GFFlags } from "../src/core/globals.js";
+import { Table } from "../src/core/Table.js";
 import { Cre, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import {
 	importCampaignTemplate,
@@ -191,6 +193,70 @@ test("EE GAM header fields round-trip and zero zoom maps to the live default", (
 	assert.equal(game.currentCampaign, "BG2");
 	assert.equal(game.FamiliarOwner, 2);
 	assert.equal(game.randomEncounterEntry, "saved_entrance");
+});
+
+test("GAM import initializes an absent CHAPTER unless NO_NEW_VARIABLES is set", () => {
+	const parse = (globals) => parseGam({ name: "test.gam", bytes: serializeGam({ globals }) });
+	const game = new Game();
+	importCampaignTemplate(game, parse(new Map()), []);
+	assert.equal(game.locals.find("CHAPTER").value, 0xffffffff);
+	game.incrementChapter();
+	assert.equal(game.locals.find("CHAPTER").value, 0);
+	const defaults = new Game({ loadInitialValues: (_scope, vars) => vars.set("chapter", 3) });
+	importCampaignTemplate(defaults, parse(new Map()), []);
+	assert.equal(defaults.locals.find("CHAPTER").value, 3);
+
+	const saved = new Game();
+	importCampaignTemplate(saved, parse(new Map([["CHAPTER", 7]])), []);
+	assert.equal(saved.locals.find("CHAPTER").value, 7);
+
+	const pst = new Game({ hasFeature: (flag) => flag === GFFlags.NO_NEW_VARIABLES });
+	importCampaignTemplate(pst, parse(new Map()), []);
+	assert.equal(pst.locals.find("CHAPTER"), undefined);
+});
+
+test("GAM load appends journal after globals and falls back to familiar.2da only without a section", () => {
+	const rows = Array.from({ length: 9 }, (_, i) => `${i} FAM${i}`).join("\n");
+	const table = new Table(`2DA V1.0\n*\nRESREF\n${rows}\n`);
+	const record = {
+		journal: [{ strRef: 123, gameTime: 5, chapter: 1, unknown09: 0, section: 0, group: 0 }],
+		familiar: { resRefs: Array.from({ length: 9 }, (_, i) => `SAV${i}`) },
+	};
+	const bytes = serializeGam(record);
+	const missingSection = bytes.slice();
+	new DataView(missingSection.buffer).setUint32(0x68, 0, true);
+	const order = [];
+	const game = new Game({
+		loadInitialValues: (_scope, vars) => {
+			order.push("globals");
+			vars.set("CHAPTER", 3);
+		},
+	});
+	game.services.gameData = {
+		loadTable: (name, silent) => {
+			order.push("familiar");
+			assert.deepEqual([name, silent], ["familiar", true]);
+			return table;
+		},
+	};
+	game.resolveItemExpiry = () => order.push("expiry");
+	const append = game.journal.appendLoadedEntry.bind(game.journal);
+	game.journal.appendLoadedEntry = (entry) => {
+		assert.equal(game.locals.find("CHAPTER").value, 3);
+		order.push("journal");
+		append(entry);
+	};
+	importCampaignTemplate(game, parseGam({ name: "no-familiar.gam", bytes: missingSection }), []);
+	assert.deepEqual(order, ["expiry", "globals", "journal", "familiar"]);
+	assert.deepEqual(
+		game.familiars,
+		Array.from({ length: 9 }, (_, i) => `FAM${i}`),
+	);
+
+	const stored = new Game();
+	stored.services.gameData = { loadTable: () => assert.fail("stored section wins") };
+	importCampaignTemplate(stored, parseGam({ name: "stored.gam", bytes }), []);
+	assert.deepEqual(stored.familiars, record.familiar.resRefs);
 });
 
 test("the real BG2 campaign GAM preserves its nonparty roster and flags through export", {

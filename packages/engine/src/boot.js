@@ -411,6 +411,7 @@ import {
 	getJournalSize,
 	getQuickWeapon,
 	addNewArea as guiAddNewArea,
+	countEffects as guiCountEffects,
 	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
@@ -3848,6 +3849,8 @@ export async function bootEngine({
 			// core->GetGame() for the scripts' Game-side helpers (SetGameGUIHidden, …)
 			game,
 			getPlayer: (slot) => game.findPC(slot),
+			countEffects: (id, name, param1, param2, resource = "", source = "") =>
+				guiCountEffects(guiScript, id, name, param1, param2, resource, source),
 			createPlayer: (ref, slot, importChar = 0, version = 0) =>
 				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
 			createItem: (pc, ref, row, count, charge1, charge2) =>

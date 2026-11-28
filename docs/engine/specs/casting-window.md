@@ -6,6 +6,16 @@ Oracle: `core/GameScript/GSUtils.cpp` (SpellCore), `core/Scriptable/Scriptable.c
 `.then()` contract is kept. The design options below are retained for the record; option
 B was implemented (delivery-return via a completion promise).
 
+## GUI effect counts
+
+`GemRB.CountEffects` resolves a party id or global actor id, then counts the
+actor's queued effects by effect name, parameters, resource and source
+(`GUIScript.cpp:11857–11871`). An empty name matches any opcode; `-1`
+parameters and empty resrefs are wildcards. The count includes the queue's
+non-live effects (`EffectQueue.cpp:326–335,2211–2228`). The binding and boot
+service are ported; the spellbook contingency and sequencer windows that use
+them remain open.
+
 ## Current state
 
 `castSpellNow(game, caster, resRef, target)` (spells.js:2455) is the host-facing

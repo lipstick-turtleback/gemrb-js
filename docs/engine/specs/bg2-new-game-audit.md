@@ -104,7 +104,9 @@ seam. The Options script and loading-screen presentation are pending.
   is empty, after restoring item expiry (`GAMImporter.cpp:198–216`). The game
   filesystem is already rooted at the installation directory, so the loader
   uses its root for `var.var`. Missing files leave the map unchanged; BG2
-  startup does not depend on PST-only data. KAPUTZ import remains pending.
+  startup does not depend on PST-only data. An ARE with no local records uses
+  the same loader with its area resref (`AREImporter.cpp:1581–1593`); saved
+  area locals suppress that fallback. KAPUTZ import remains pending.
 - **Loop:** the host drives area scripts and GlobalTimer separately and has a
   temporary fallback AI. Deferred area preparation now stops subsequent host
   ticks and logical clock progression, although the current map update can

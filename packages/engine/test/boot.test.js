@@ -22,6 +22,7 @@ import {
 	resolveGUIScriptFunction,
 } from "../src/boot.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
+import { EffectQueue } from "../src/core/EffectQueue.js";
 import { Game } from "../src/core/Game.js";
 import {
 	EventFlags,
@@ -84,7 +85,7 @@ test("bootEngine supports loose data without chitin.key", async () => {
 	);
 });
 
-test("GAM import reads root var.var only when the global table is empty", async () => {
+test("GAM and ARE import read scoped root var.var only for empty variable tables", async () => {
 	const record = (scope, name, value) => {
 		const bytes = new Uint8Array(44);
 		bytes.set(new TextEncoder().encode(`${scope.padEnd(6)}  ${name.padEnd(32)}`));
@@ -99,6 +100,8 @@ test("GAM import reads root var.var only when the global table is empty", async 
 				...record("HEADER", "ignored", 99),
 				...record("GLOBAL", "opening", 17),
 				...record("KAPUTZ", "ignored", 42),
+				...record("AR0100", "doorstate", 23),
+				...record("AR0200", "otherarea", 27),
 			]),
 		);
 	const eng = await bootEngine({ filesystem, logger: quiet });
@@ -115,6 +118,25 @@ test("GAM import reads root var.var only when the global table is empty", async 
 	assert.equal(eng.game.locals.get("OPENING"), 17);
 	assert.equal(eng.game.locals.find("IGNORED"), undefined);
 
+	const area = importArea(
+		{ name: "AR0100", header: {}, entities: { variables: [] } },
+		{
+			game: eng.game,
+		},
+	);
+	assert.equal(area.locals.get("DOORSTATE"), 23);
+	assert.equal(area.locals.find("OTHERAREA"), undefined);
+	const restored = importArea(
+		{
+			name: "AR0100",
+			header: {},
+			entities: { variables: [{ name: "DOORSTATE", value: 8 }] },
+		},
+		{ game: eng.game },
+	);
+	assert.equal(restored.locals.get("DOORSTATE"), 8);
+	assert.deepEqual(order, ["expiry", "GLOBAL", "AR0100"]);
+
 	const saved = parseGam({
 		name: "saved.gam",
 		bytes: serializeGam({ globals: new Map([["OPENING", 5]]) }),
@@ -124,6 +146,40 @@ test("GAM import reads root var.var only when the global table is empty", async 
 	});
 	importSavedGame(game, saved, [], [], "AR1000");
 	assert.equal(game.locals.get("OPENING"), 5);
+});
+
+test("GUI CountEffects resolves actor ids, named effects and wildcards", async () => {
+	const filesystem = new MemoryFilesystem().addFile(
+		"override/fonts.2da",
+		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
+	);
+	const eng = await bootEngine({ filesystem, logger: quiet });
+	const actor = new Actor();
+	actor.InParty = 1;
+	actor.fxqueue = new EffectQueue({ resolveEffect: (ref) => (ref.name === "Ward" ? 12 : -1) });
+	for (const [opcode, p2, resource, source] of [
+		[12, 2, "SPL1", "ITEM1"],
+		[12, 3, "SPL2", "ITEM1"],
+		[17, 2, "SPL1", "ITEM2"],
+	]) {
+		actor.fxqueue.addEffect(
+			Object.assign(new Effect(), {
+				Opcode: opcode,
+				Parameter1: 1,
+				Parameter2: p2,
+				Resource: resource,
+				SourceRef: source,
+			}),
+		);
+	}
+	eng.game.pcs.push(actor);
+	eng.game.getActorByGlobalID = (id) => (id === 1001 ? actor : null);
+	const count = eng.guiScriptSvc().countEffects;
+	assert.equal(count(1, "Ward", -1, -1), 2);
+	assert.equal(count(1001, "", -1, 2, "spl1", "ITEM2"), 1);
+	assert.equal(count(1, "Ward", 1, 3, "spl2", "item1"), 1);
+	assert.equal(count(1, "missing", -1, -1), 0);
+	assert.equal(count(2, "Ward", -1, -1), null);
 });
 
 test("the boot wires Game's core-> seams: GUI script engine, music, views, progress", async () => {

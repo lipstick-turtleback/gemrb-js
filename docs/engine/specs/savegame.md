@@ -213,10 +213,15 @@ Other blocks (offset+count, all verified):
   after item expiry has been resolved. With `HAS_KAPUTZ`, an empty kill-variable
   count likewise loads `KAPUTZ` defaults; otherwise stored records populate
   each map (`GAMImporter.cpp:198–230`).
+- After variables load, a missing `CHAPTER` is created with the `ieDword`
+  value `0xffffffff`, unless `NO_NEW_VARIABLES` is enabled. Existing saved or
+  initial values are retained (`GAMImporter.cpp:234–239`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
 section b, group b`.
 - **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
-  section (`GAMImporter.cpp:637–646`). The optional bestiary is a separate
+  section (`GAMImporter.cpp:637–646`). When the section offset is zero,
+  `familiar.2da` supplies column zero for each of the nine slots, if the table
+  exists (`GAMImporter.cpp:262–279`). The optional bestiary is a separate
   feature in GemRB's writer.
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
@@ -492,6 +497,8 @@ uses `JoinParty(actor, JP_SELECT)` for selected actors and the matching
 `NPCAreaViewed` party order for its starting area
 (`GAMImporter.cpp:158–182`). Item expiry runs after clock and roster
 restoration (`GAMImporter.cpp:198–200`).
+The importer loads journal entries after globals and the chapter default,
+then familiar references and saved/planar locations (`GAMImporter.cpp:202–301`).
 
 The SAV resource source uses the memory-backed cache path. The running archive
 serves saved STO and WMP resources and allows the host to preview a retained
@@ -513,5 +520,7 @@ The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
 PST `var.var` consists of 44-byte records: a 40-byte text block and a
 little-endian dword (`Interface.cpp:1855–1884`). The standalone decoder retains
 all records; `LoadInitialValues` skips the first and filters by scope. GAM
-import now calls it for an empty global table after resolving item expiry.
+import calls it for an empty global table after resolving item expiry; area
+import calls it for an empty local table using the area's resref
+(`AREImporter.cpp:1581–1593`).
 KAPUTZ table import and its own default-value call remain pending.

@@ -945,6 +945,10 @@ update existing keys but leave missing keys absent. Variable names are
 case-insensitive and limited to 32 bytes. The point helpers store x in
 the low half and y in the high half of the unsigned word
 (`GSUtils.cpp:1753–1860`, `Game.cpp:665–683`).
+Variable map values are `ieDword`: assignment and increment wrap to 32 bits
+(`ie_types.h:147–180`). Thus the GAM importer's missing `CHAPTER` value of
+`-1` is `0xffffffff` and the first chapter increment wraps it to zero
+(`GAMImporter.cpp:234–239`, `Game.cpp:1378–1388`).
 
 `GlobalLTGlobal` and `GlobalGTGlobal` compare signed values in two packed
 scopes. `Globals*` and `Locals*` compare unsigned values in a fixed scope.

@@ -117,12 +117,12 @@ export class ieVarsMap {
 	/** operator[] assignment — upstream creates via the same path. */
 	set(key, value) {
 		this.createIfNew(key, 0);
-		this.data.get(ieVarsMap.fold(key)).value = value;
+		this.data.get(ieVarsMap.fold(key)).value = value >>> 0;
 	}
 
 	/** Create (ie_types.h:152–156) — unconditional order push (quirk kept). */
 	create(key, value = 0) {
-		this.data.set(ieVarsMap.fold(key), { key, value });
+		this.data.set(ieVarsMap.fold(key), { key, value: value >>> 0 });
 		this.order.push(key);
 	}
 
@@ -134,14 +134,14 @@ export class ieVarsMap {
 	/** UpdateOrCreate (ie_types.h:164–172). */
 	updateOrCreate(key, value, noCreate = false) {
 		const entry = this.data.get(ieVarsMap.fold(key));
-		if (entry) entry.value = value;
+		if (entry) entry.value = value >>> 0;
 		else if (!noCreate) this.create(key, value);
 	}
 
 	/** IncrementOrCreate (ie_types.h:173–181). */
 	incrementOrCreate(key, value, noCreate = false) {
 		const entry = this.data.get(ieVarsMap.fold(key));
-		if (entry) entry.value += value;
+		if (entry) entry.value = (entry.value + value) >>> 0;
 		else if (!noCreate) this.create(key, value);
 	}
 
