@@ -164,6 +164,8 @@ const WF_DISABLED = 0x80; // Polygon.h:64
 // PlayAreaSong's function-static silentAreas (Map.cpp:2231): shared by every map for the
 // process lifetime, so a reloaded area still remembers it gave up.
 const silentAreas = new Set();
+// MapReverb.h:9 — MapReverb::id_t is uint8_t; 0xFF marks "no reverb id" (was -1 until r1325).
+const EFX_PROFILE_REVERB_INVALID = 0xff;
 // DrawPortal's statics (Map.cpp:403–405): the hardcoded PST portal effect and its refresh window.
 const PORTAL_RESREF = "EF03TPR3";
 const PORTAL_TIME = 15;
@@ -308,7 +310,7 @@ export class AreaMap extends Scriptable {
 		this.stencilViewport = services.stencilViewport ?? new Region();
 		this.objectStencils = services.objectStencils ?? new Map();
 		this.reverb = services.reverb ?? null;
-		this.reverbID = services.reverbID ?? -1;
+		this.reverbID = services.reverbID ?? EFX_PROFILE_REVERB_INVALID; // Map.h:351
 		this.dayAmbients = services.dayAmbients ?? {
 			Ambient1: services.area?.songs?.dayAmbients?.ambient1 ?? "",
 			Ambient2: services.area?.songs?.dayAmbients?.ambient2 ?? "",
@@ -2334,7 +2336,11 @@ export class AreaMap extends Scriptable {
 		const bbox = toRegion(anim.drawingRegion());
 		if (!bbox.intersectsRegion(viewPort)) return BlitFlags.NONE;
 		const p = new Point(anim.Pos.x + anim.XOffset, anim.Pos.y - anim.ZOffset + anim.YOffset);
-		if (anim.SequenceFlags & 2 /* IE_VVC_HEIGHT */) p.y -= height;
+		if (
+			anim.SequenceFlags &
+			4 /* IE_VVC_HEIGHT (ScriptedAnimation.h:60; was 2 = LIGHTSPOT until r1325) */
+		)
+			p.y -= height;
 		const walls = this.wallsIntersectingRegion(bbox, false, p);
 		this.setDrawingStencilForObject(anim, bbox, walls, viewPort.origin);
 		if (walls.first.length === 0) return BlitFlags.NONE;
@@ -2991,11 +2997,11 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetAmbients (Map.cpp:2747–2761) — drop the old ambients from the manager, adopt the new set and build the reverb from the id, or from the WED ref when invalid. — verified, unit-tested. */
-	setAmbients(ambs, id = -1) {
+	setAmbients(ambs, id = EFX_PROFILE_REVERB_INVALID) {
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
 		this.reverbID = id;
-		if (id !== -1 /* EFX_PROFILE_REVERB_INVALID */) {
+		if (id !== EFX_PROFILE_REVERB_INVALID) {
 			this.reverb = this.services.createMapReverb?.(this.AreaType, id);
 		} else {
 			this.reverb = this.services.createMapReverb?.(this.AreaType, this.WEDResRef);

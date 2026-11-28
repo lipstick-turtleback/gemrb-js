@@ -468,7 +468,8 @@ export function bindActionsWindow(win, svc) {
 		for (let i = 0; i < 5; i++) {
 			const btn = buttons[7 + i];
 			const idx = game.formations[i];
-			btn.setFlags(ButtonFlags.RADIOBUTTON, BitOp.SET); // IE_GUI_BUTTON_NORMAL is 0
+			// ActionsWindow.py:101 RADIOBUTTON | IE_GUI_BUTTON_NORMAL (= SOUND 0x4, GUIDefines.py:27)
+			btn.setFlags(ButtonFlags.RADIOBUTTON | ButtonFlags.SOUND, BitOp.SET);
 			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
 			setBAM(gs, btn, `FORM${idx.toString(16)}`, 0, 0); // ActionsWindow.py:105 uses %x.
 			btn.value = i;
@@ -488,7 +489,7 @@ export function bindActionsWindow(win, svc) {
 	/** SetupFormation / SelectFormationPreset (ActionsWindow.py:50–69). */
 	function setupFormation(preset) {
 		for (const [i, btn] of buttons.entries()) {
-			btn.setFlags(0, BitOp.SET);
+			btn.setFlags(ButtonFlags.SOUND, BitOp.SET); // :63 IE_GUI_BUTTON_NORMAL
 			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
 			setBAM(gs, btn, `FORM${i.toString(16)}`, 0, 0);
 			btn.setState(ButtonState.UNPRESSED);
@@ -711,7 +712,7 @@ export function bindActionsWindow(win, svc) {
 				continue;
 			}
 			const hdr = abilIdx[i];
-			btn.setFlags(ButtonFlags.RADIOBUTTON, BitOp.SET);
+			btn.setFlags(ButtonFlags.RADIOBUTTON | ButtonFlags.SOUND, BitOp.SET); // :249 | NORMAL
 			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 5);
 			setItemIcon(gs, btn, slotItem.ItemResRef, hdr + 6);
 			btn.setText("");

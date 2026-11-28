@@ -5067,3 +5067,54 @@ TravelData::PTF_SMOKE` (`:212`) to clear the bit. Per the 1:1 rule it
   `InvalidSpellTarget` overloads. Pins are in `actor-verify.test.js`.
 - `state-cluster.test.js` had pinned the swapped bits (`flags & 3 === 3`) and
   labelled them `SX_DIVIDE | SX_COMBAT`. It is re-pinned to `1 | 4`.
+
+## Annotated-literal audit: verbal flags, VVC height, death counters, class IDs (2026-11-28, r1325)
+
+- The r1324 `SX_*` swap was a mislabelled literal (`1 | 2 // SX_DIVIDE |
+SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
+  in `npm run check` and skips when the GemRB checkout is absent. It compares
+  every `NUMBER /* NAME */` and `NUMBER // NAME` pair in the engine with
+  GemRB's `#define`s and enum values. Its first run found 50 mismatches. The
+  13 false positives (expression operands, or same-named stance constants)
+  are allowlisted; the rest were real:
+  - **Verbal constants** (`Actor::VerbalConstant`, `Actor.cpp:3577–3611`).
+    Our port toggled `1|2|4`, which `DisplayStringCore` reads as
+    WAIT|HEAD|CONSOLE, instead of `DS_CONSOLE|DS_SPEECH|DS_CIRCLE`
+    (`4|64|512`, `GameScript.h:30–41`). Soundset lines added `16|32`
+    (NONAME|SILENT) instead of `DS_CONST|DS_RESOLVED`, so they were flagged
+    silent. Callers passed `4` for `DS_CIRCLE` and `8` for `DS_QUEUE`.
+    Toggling WAIT also let `DisplayStringCore` put the speaker on a script
+    wait. Selection, command, battle-cry, reaction and morale lines now
+    use the `DSF` constants. So do `DisplayStringOrVerbalConstant`
+    (`DS_CONSOLE|DS_CIRCLE`) and `SpellDisrupted` (`DS_CONSOLE`,
+    `GSUtils.cpp:2203`). `pcf_hitpoint` gained the missing hurt cry
+    (`Actor.cpp:1161–1166`): `Verbal::Hurt` with `DS_QUEUE` when HP crosses
+    below a third of max.
+  - **`IE_VVC_HEIGHT`** is `0x4` (`ScriptedAnimation.h:60`). Map and Actor
+    VVC wall stencils tested `2`, which is `IE_VVC_LIGHTSPOT`
+    (`Map.cpp:1425`, `Actor.cpp:8656`).
+  - **PST death counters** (`CheckOnDeath`, `Actor.cpp:5844–5895`):
+    `APP_ADDKILL 0x40`, `APP_DEATHTYPE 0x20`, `APP_FACTION 0x80`,
+    `APP_TEAM 0x100` and `APP_GOOD 0x400` (`Actor.h:199–212`) were 8, 4, 1, 2
+    and 32. Disintegration destroyed `0x40`, which is `IE_INV_ITEM_EQUIPPED`,
+    instead of `IE_INV_ITEM_DESTRUCTIBLE 0x20` (`Inventory.h:80`).
+  - **Class IDs**: `CharAnimations` (3), `Projectile` and `Game` passed
+    `0x400`/`0x404` as `IE_BAM_CLASS_ID`/`IE_ARE_CLASS_ID` (`0x3E8`/`0x3F2`).
+    Most BAM seams ignore the type, but `Game.randomEncounter`'s existence
+    check (`bntychnc` bounty areas) always failed. All use `SClassID` now.
+  - **`IE_GUI_BUTTON_NORMAL`** is `0x4`, the button SOUND flag
+    (`GUIDefines.py:27`). The spellbook slots (`GUIMG.py:185`, GUIPR), the
+    formation and quick-weapon action buttons (`ActionsWindow.py:63, 101,
+249`) and the clock (`Clock.py:14–19`, `OP_SET` after the animation and
+    state) had set `0` or dropped it.
+  - **IWD2**: `WEAPON_FINESSE` is `256`, not `64` (USESTRENGTH_DMG). The BAB
+    monk branch used `10`/`4`, which are ISSORCERER/ISBARD, instead of
+    `ISMONK 7`/`ISTHIEF 2` (`Actor.h:180–193`).
+  - **Reverb**: `EFX_PROFILE_REVERB_INVALID` is `0xFF` (`MapReverb.h:9`), not
+    `-1`. The ARE reverb field and the `SetAmbients` call from AREImporter
+    (`AREImporter.cpp:1520–1601`) are still not wired; that belongs with the
+    skipped audio seam.
+- Old pins re-pinned: the spellbook slot flags (`0` → `0x4`) and the r1324
+  `ReactToDeath` queue flag (`8` → `256`). New pins: verbal flag toggling,
+  the hurt cry, the APP counters and disintegration, and the VVC height
+  stencil.

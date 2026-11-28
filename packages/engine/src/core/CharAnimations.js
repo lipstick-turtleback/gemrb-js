@@ -14,6 +14,7 @@
 // applyMod (CharAnimations.cpp:2774–2853) and SetupGlobalRGBModification
 // (CharAnimations.cpp:2910–2925).
 
+import { SClassID } from "../includes/SClassID.js";
 import { AnimationFlags } from "./Animation.js";
 import { isStar } from "./ie_types.js";
 import {
@@ -742,7 +743,7 @@ export class CharAnimations {
 				cycle = r.cycle;
 			}
 
-			const af = this.services.getFactoryResource?.(newResRef, 0x400 /* IE_BAM_CLASS_ID */, true);
+			const af = this.services.getFactoryResource?.(newResRef, SClassID.IE_BAM_CLASS_ID, true);
 			if (!af) {
 				if (part < actorPartCount) {
 					this.services.log?.(
@@ -1704,7 +1705,7 @@ export class CharAnimations {
 				c = SixteenToFive[orient];
 				for (let i = flip; i < 2 + flip; i++) {
 					const d = `${this.ResRefBase[0]}${prefixes[i % 2]}${this.ResRefBase.slice(1)}`;
-					if (this.services.exists?.(d, 0x400 /* IE_BAM_CLASS_ID */, true)) {
+					if (this.services.exists?.(d, SClassID.IE_BAM_CLASS_ID, true)) {
 						return { dest: d, cycle: c };
 					}
 				}
@@ -2392,7 +2393,7 @@ export class CharAnimations {
 		const r = this.addMHRSuffix(shadowName, newStanceID, 0, orientation, dummy);
 		shadowName = r.dest;
 		const cycle = r.cycle;
-		const af = this.services.getFactoryResource?.(shadowName, 0x400 /* IE_BAM_CLASS_ID */);
+		const af = this.services.getFactoryResource?.(shadowName, SClassID.IE_BAM_CLASS_ID);
 		if (!af) return null;
 		const animation = af.getCycle?.(cycle);
 		if (!animation) return null;

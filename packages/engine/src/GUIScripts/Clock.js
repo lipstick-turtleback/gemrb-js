@@ -19,12 +19,13 @@ export const GEM_PAUSE_ONCE = 2;
 export function createClockButton(button, svc) {
 	if (!button) return null;
 
-	// Clock.py:14 IE_GUI_BUTTON_PICTURE | IE_GUI_BUTTON_NORMAL ("NORMAL" is 0).
-	button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 	// Clock.py:17 Button.SetAnimation("CGEAR", 0, A_ANI_GAMEANIM) — A_ANI_GAMEANIM
 	// (GUIDefines.py:170) is the repurposed Animation::Flags::Unused.
 	setAnimation(svc.gs, button, "CGEAR", 0, AnimationFlags.Unused);
 	button.setState(ButtonState.UNPRESSED); // SetState(IE_GUI_BUTTON_ENABLED)
+	// Clock.py:14,19 — flags = PICTURE | IE_GUI_BUTTON_NORMAL (= SOUND 0x4, GUIDefines.py:27),
+	// applied with OP_SET after the animation and state.
+	button.setFlags(ButtonFlags.PICTURE | ButtonFlags.SOUND, BitOp.SET);
 	button.setAction(ControlAction.Click, () => svc.gamePause?.(GEM_PAUSE_ONCE, 0));
 	if (svc.isIWD2) {
 		// Clock.py:21–22 — no button depression; the timer is an inset stone planet.

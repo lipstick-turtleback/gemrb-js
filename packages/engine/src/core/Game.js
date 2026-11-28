@@ -1845,7 +1845,7 @@ export class Game extends Scriptable {
 		// there are non-encounter areas matching the pattern, but they are
 		// not reachable via the worldmap
 		baseArea.value = `${String(baseArea.value).slice(0, 4)}10`;
-		return this.services.gameData?.exists?.(baseArea.value, 0x404 /* IE_ARE_CLASS_ID */) ?? false;
+		return this.services.gameData?.exists?.(baseArea.value, SClassID.IE_ARE_CLASS_ID) ?? false;
 	}
 
 	/**

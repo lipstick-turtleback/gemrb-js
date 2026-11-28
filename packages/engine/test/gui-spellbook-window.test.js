@@ -373,7 +373,7 @@ test("UpdateMageWindow fills the slots by depletion and clears the rest (:167–
 
 	// the empty slots: usable below the memorizable count, picture-less beyond (:183–191)
 	const empty = win.getControl(5);
-	assert.equal(empty.flags, 0); // IE_GUI_BUTTON_NORMAL
+	assert.equal(empty.flags, 0x4, "IE_GUI_BUTTON_NORMAL = 0x4 (GUIDefines.py:27), OP_SET");
 	assert.equal(empty.actions.get(ControlAction.Click), null);
 	assert.equal(empty.tooltip, "");
 	assert.deepEqual(empty.borders.at(-1), { enabled: false, index: 0 });
@@ -550,7 +550,7 @@ test("UpdatePriestWindow splits spent and ready slots, then clears unusable empt
 	assert.deepEqual(spent.borders.at(-1), { enabled: false, index: 0 });
 	assert.deepEqual(ready.borders.at(-1), { enabled: true, index: 0 });
 
-	assert.equal(win.getControl(5).flags, 0, "an empty slot below the limit is usable");
+	assert.equal(win.getControl(5).flags, 0x4, "an empty slot below the limit: NORMAL (0x4)");
 	assert.equal(win.getControl(5).actions.get(ControlAction.Click), null);
 	assert.equal(win.getControl(11).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 	assert.equal(win.getControl(0x10000032).text, "S10345");

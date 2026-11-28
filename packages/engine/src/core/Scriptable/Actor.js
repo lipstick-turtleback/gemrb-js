@@ -36,7 +36,7 @@ import { FX_DURATION, FX_RESIST, FX_TARGET } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
-import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
+import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 import {
@@ -50,7 +50,7 @@ import {
 	MAX_CIRCLE_SIZE,
 	setFeedbackLevel,
 } from "../Interface.js";
-import { Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
+import { IE_INV_ITEM, Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -4477,7 +4477,8 @@ export class Actor extends Movable {
 		if (this.InternalFlags & IF.JUSTDIED && !(this.InternalFlags & IF.DUMPED)) {
 			// disintegration destroys normal items if difficulty level is high enough
 			if (disintegrated && (this.svc().gameDifficulty ?? 0) > 1 /* Difficulty::Core */) {
-				this.inventory.destroyItem?.("", 0x40 /* IE_INV_ITEM_DESTRUCTIBLE */, ~0);
+				// Inventory.h:80 — DESTRUCTIBLE is 0x20; 0x40 (until r1325) was EQUIPPED
+				this.inventory.destroyItem?.("", IE_INV_ITEM.DESTRUCTIBLE, ~0);
 			}
 			// drop everything remaining, but ignore TNO, as he needs to keep his gear
 			if (
@@ -4518,16 +4519,16 @@ export class Actor extends Movable {
 		this.setBaseBit(IE.IE_STATE_ID, IE.STATE_DEAD, true);
 		// death variables are updated at the moment of death in the original
 		if (this.services.hasFeature?.(GFFlags.HAS_KAPUTZ)) {
-			const format = this.AppearanceFlags & 8 /* APP_ADDKILL */ ? "KILL_{}" : "{}";
-			if (this.AppearanceFlags & 4 /* APP_DEATHTYPE */)
+			const format = this.AppearanceFlags & 0x40 /* APP_ADDKILL (Actor.h:202) */ ? "KILL_{}" : "{}";
+			if (this.AppearanceFlags & 0x20 /* APP_DEATHTYPE (:201) */)
 				this.incrementDeathVariable(game.kaputz, format, this.KillVar);
-			if (this.AppearanceFlags & 1 /* APP_FACTION */)
+			if (this.AppearanceFlags & 0x80 /* APP_FACTION (:203) */)
 				this.incrementDeathVariable(
 					game.kaputz,
 					format,
 					getVarName(this, "faction", this.BaseStats[IE.IE_FACTION]),
 				);
-			if (this.AppearanceFlags & 2 /* APP_TEAM */)
+			if (this.AppearanceFlags & 0x100 /* APP_TEAM (:204) */)
 				this.incrementDeathVariable(
 					game.kaputz,
 					format,
@@ -4557,7 +4558,9 @@ export class Actor extends Movable {
 		}
 		// death counters for PST: APP_GOOD, APP_LAW, APP_LADY, APP_MURDER
 		const CounterNames = ["GOOD", "LAW", "LADY", "MURDER"];
-		let j = 32; // APP_GOOD
+		// APP_GOOD 0x400, doubling through LAW/LADY/MURDER (Actor.h:206–209); the APP_* values
+		// in this block were wrong until r1325 (ADDKILL 8, DEATHTYPE 4, FACTION 1, TEAM 2, GOOD 32)
+		let j = 0x400;
 		for (let i = 0; i < (this.DeathCounters?.length ?? 0); i++) {
 			if (this.AppearanceFlags & j)
 				this.incrementOrCreateVariable(game.locals, CounterNames[i], this.DeathCounters[i]);
@@ -4791,7 +4794,7 @@ export class Actor extends Movable {
 		if (this.services.getFirstSelectedPC?.(false) === this) {
 			// bg2 uses up the traditional space for rare select sound slots for more command sounds
 			const numCommands = this.services.gameData?.getVBData?.("COMMAND_COUNT") ?? 0;
-			this.verbalConstant(Verbal.Command, numCommands, 4 /* DS_CIRCLE */);
+			this.verbalConstant(Verbal.Command, numCommands, DSF.CIRCLE);
 		}
 	}
 
@@ -5123,7 +5126,7 @@ export class Actor extends Movable {
 	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
 		const strref = this.services.getStringReference?.(str);
 		if (strref != null && strref !== -1) {
-			this.services.displayStringCore?.(this, strref, 1 | 4 /* DS_CONSOLE | DS_CIRCLE */);
+			this.services.displayStringCore?.(this, strref, DSF.CONSOLE | DSF.CIRCLE);
 		} else {
 			this.verbalConstant(vcStat, vcCount);
 		}
@@ -5894,7 +5897,8 @@ export class Actor extends Movable {
 			if (ambidextrous) prof += modifierTable?.queryFieldSigned?.("AMBIDEXTERITY", hand) ?? 0;
 			if (twoWeaponFighting) prof += modifierTable?.queryFieldSigned?.("2WFIGHTING", hand) ?? 0;
 			// this bonus is limited to shortswords and daggers (WEAPON_FINESSE)
-			if (this.weaponInfo[1].wflags & 64 /* WEAPON_FINESSE */) {
+			if (this.weaponInfo[1].wflags & WEAPON_FINESSE) {
+				// Actor.cpp:6932 (was 64 = USESTRENGTH_DMG until r1325)
 				prof += modifierTable?.queryFieldSigned?.("SIMPLEWEAPONS", hand) ?? 0;
 			}
 			return { prof, style: st, damageBonus: dmg, speedBonus: spd, criticalBonus: crit };
@@ -6618,7 +6622,7 @@ export class Actor extends Movable {
 			// BG1 style random slots
 			choices = 3;
 		}
-		this.verbalConstant(start, choices, queue ? 8 /* DS_QUEUE */ : 0);
+		this.verbalConstant(start, choices, queue ? DSF.QUEUE : 0);
 	}
 
 	/** InvalidSpellTarget (Actor.cpp:11256–11278) — both overloads merged: no spell → dead or sanctuary; with a spell → already affected, uncastable, or out of range. — verified, unit-tested. */
@@ -7439,12 +7443,12 @@ export class Actor extends Movable {
 		const rareSelectChance = this.services.gameData?.getMiscRule?.("RARE_SELECT_CHANCE") ?? 5;
 		if (this.InParty && RAND(1, 100) <= rareSelectChance) {
 			const numRareSelects = this.services.gameData?.getVBData?.("RARE_SELECT_SOUNDS") ?? 0;
-			found = this.verbalConstant(Verbal.SelectRare, numRareSelects, 4 /* DS_CIRCLE */);
+			found = this.verbalConstant(Verbal.SelectRare, numRareSelects, DSF.CIRCLE);
 		} else {
 			// in some games there are fewer soundset slots/files than the VBs
 			const key = this.PCStats?.SoundSet ? "MC_SELECT_SOUNDS" : "SELECT_SOUNDS";
 			const numSelects = this.services.gameData?.getVBData?.(key) ?? 0;
-			found = this.verbalConstant(Verbal.Select, numSelects, 4 /* DS_CIRCLE */);
+			found = this.verbalConstant(Verbal.Select, numSelects, DSF.CIRCLE);
 		}
 		// if nothing was found, fall back to 2da/ini sounds
 		if (!found) {
@@ -7522,7 +7526,7 @@ export class Actor extends Movable {
 	/** PlayWarCry (Actor.cpp:3794–3804) — reviewed against upstream. */
 	playWarCry(range) {
 		if (!this.svc().warCries) return;
-		const found = this.verbalConstant(Verbal.BattleCry, range, 4 /* DS_CIRCLE */);
+		const found = this.verbalConstant(Verbal.BattleCry, range, DSF.CIRCLE);
 		// for monsters also try their 2da/ini file sounds
 		if (!found && !this.InParty) {
 			const sound = { ref: "" };
@@ -7582,17 +7586,17 @@ export class Actor extends Movable {
 			this.verbalConstant(
 				Verbal.React,
 				this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
-				8 /* DS_QUEUE */,
+				DSF.QUEUE,
 			);
 			return 0;
 		}
 		// lookup value based on died's scriptingname and ours
 		const value = tm.queryField(this.getScriptName(), deadname);
 		if (value[0] === "0") {
-			this.verbalConstant(Verbal.React, 1, 8 /* DS_QUEUE */);
+			this.verbalConstant(Verbal.React, 1, DSF.QUEUE);
 			return 0;
 		} else if (value[0] === "1") {
-			this.verbalConstant(Verbal.ReactSpecific, 1, 8 /* DS_QUEUE */);
+			this.verbalConstant(Verbal.ReactSpecific, 1, DSF.QUEUE);
 			return 0;
 		}
 		// there can be several entries to choose from, eg.: NOR103,NOR104,NOR105 — Explode
@@ -8073,7 +8077,7 @@ export class Actor extends Movable {
 			const level = this.getClassLevel(i);
 			if (!level) continue;
 			// silly monks, always wanting to be special
-			if (i === 10 /* ISMONK */) {
+			if (i === 7 /* ISMONK (Actor.h:188; was 10 = ISSORCERER until r1325) */) {
 				monkLevel = level;
 				if (monkLevel + levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) break;
 				continue;
@@ -8089,10 +8093,10 @@ export class Actor extends Movable {
 		if (monkLevel) {
 			// act as a rogue unless barefisted and without armor
 			if (!this.inventory.fistsEquipped() || this.getTotalArmorFailure()) {
-				pBAB += this.services.setLevelBAB?.(monkLevel, 4 /* ISTHIEF */) ?? 0;
+				pBAB += this.services.setLevelBAB?.(monkLevel, 2 /* ISTHIEF (Actor.h:183) */) ?? 0;
 			} else {
 				pBABDecrement = 3;
-				pBAB = this.services.setLevelBAB?.(monkLevel, 10 /* ISMONK */) ?? 0;
+				pBAB = this.services.setLevelBAB?.(monkLevel, 7 /* ISMONK */) ?? 0;
 			}
 			levelSum += monkLevel;
 		}
@@ -9088,7 +9092,8 @@ export class Actor extends Movable {
 		for (const vvc of this.vfxQueue ?? []) {
 			const r = vvc.drawingRegion?.();
 			if (r) {
-				if (vvc.SequenceFlags & 2 /* IE_VVC_HEIGHT */) r.y -= this.BBox.h;
+				if (vvc.SequenceFlags & IE_VVC.HEIGHT /* :8656 (was 2 = LIGHTSPOT until r1325) */)
+					r.y -= this.BBox.h;
 				expandBox(box, r);
 			}
 		}
@@ -9449,7 +9454,9 @@ export class Actor extends Movable {
 			// can't talk when dead
 			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
 		}
-		const f = flags ^ (1 | 2 | 4); // DS_CONSOLE | DS_SPEECH | DS_CIRCLE
+		// Actor.cpp:3586 — toggle DS_CONSOLE | DS_SPEECH | DS_CIRCLE (GameScript.h:30–41 values;
+		// until r1325 this used 1|2|4, i.e. WAIT|HEAD|CONSOLE)
+		const f = flags ^ (DSF.CONSOLE | DSF.SPEECH | DSF.CIRCLE);
 		// if we are main character (has SoundSet) we have to check a corresponding wav file exists
 		let found = false;
 		if (this.PCStats?.SoundSet) {
@@ -9467,7 +9474,7 @@ export class Actor extends Movable {
 					this.services.displayStringCoreVC?.(
 						this,
 						firstVB + RAND(0, n),
-						f | 16 | 32 /* DS_CONST | DS_RESOLVED */,
+						f | DSF.CONST | DSF.RESOLVED, // :3598 (was 16|32 = NONAME|SILENT)
 					);
 					found = true;
 					break;
@@ -9576,8 +9583,9 @@ function pcf_class(actor, _oldValue, newValue) {
 	actor.changeSorcererType(newValue);
 }
 
-/** pcf_hitpoint (Actor.cpp:1145–1175) — clamp HP to max/min, Die at <= 0. */
-export function pcf_hitpoint(actor, _oldValue, hp) {
+/** pcf_hitpoint (Actor.cpp:1145–1175) — clamp HP to max/min, Die at <= 0, else the hurt cry
+ * on crossing below a third of max HP. */
+export function pcf_hitpoint(actor, oldValue, hp) {
 	if (actor.Timers.checkHP === 2) return;
 	if (actor.getInternalFlag() & IF.REALLYDIED) return;
 	let h = hp | 0;
@@ -9588,6 +9596,13 @@ export function pcf_hitpoint(actor, _oldValue, hp) {
 	if (minhp && h < minhp) h = minhp;
 	if (h <= 0) {
 		actor.die(null);
+	} else if (3 * (oldValue | 0) > maxhp && 3 * h < maxhp) {
+		// :1161–1166 — the hurt cry when HP crosses below a third (testing put it at 25–39%)
+		actor.verbalConstant(
+			Verbal.Hurt,
+			actor.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+			DSF.QUEUE,
+		);
 	}
 	actor.setBaseHP(h);
 	actor.Modified[IE.IE_HITPOINTS] = h;
@@ -9803,19 +9818,19 @@ function UpdateHappiness(actor) {
 	if (!actor.Ticks) return; // skip feedback on startup
 	switch (newHappiness) {
 		case -80:
-			actor.verbalConstant(Verbal.Unhappy, 1, 8 /* DS_QUEUE */);
+			actor.verbalConstant(Verbal.Unhappy, 1, DSF.QUEUE);
 			break;
 		case -160:
-			actor.verbalConstant(Verbal.UnhappySerious, 1, 8 /* DS_QUEUE */);
+			actor.verbalConstant(Verbal.UnhappySerious, 1, DSF.QUEUE);
 			break;
 		case -300: {
-			actor.verbalConstant(Verbal.BreakingPoint, 1, 8 /* DS_QUEUE */);
+			actor.verbalConstant(Verbal.BreakingPoint, 1, DSF.QUEUE);
 			const fx = actor.fxqueue?.hasEffect("IgnoreReputationBreakingPoint");
 			if (!fx && actor !== game?.getPC(0, false)) game?.leaveParty(actor);
 			break;
 		}
 		case 80:
-			actor.verbalConstant(Verbal.Happy, 1, 8 /* DS_QUEUE */);
+			actor.verbalConstant(Verbal.Happy, 1, DSF.QUEUE);
 			break;
 		default:
 			break; // case 0

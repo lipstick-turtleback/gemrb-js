@@ -421,3 +421,19 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   operation. An `int&` or `Point&` out-parameter truncates on assignment.
   Pin one case where the semantics change the output, such as a negative
   odd division or a float-angle edge.
+
+## Lesson 29 — a comment naming a constant does not make the number right (r1324–r1325)
+
+- **Error class:** a ported literal carries the upstream name in a comment
+  but the wrong value. This happens by misremembering, by copying a
+  neighbouring flag, or by inventing a local numbering (the verbal `DS_*`
+  bits). Readers and reviewers trust the label, so the bug survives. One audit
+  found about 37 real cases: verbal display flags, VVC height, death
+  counters, class IDs and button flags.
+- **Prevention:** import the canonical constant (`DSF`, `SClassID`,
+  `IE_INV_ITEM`, `IE_VVC`, `ButtonFlags`) instead of writing
+  `NUMBER /* NAME */`. Where an import cycle forces a literal, cite the
+  defining header line next to it. `npm run check` runs
+  `scripts/check-annotated-literals.mjs` against the local GemRB checkout;
+  add a reviewed exception to its allowlist only when the number is not the
+  named constant itself.

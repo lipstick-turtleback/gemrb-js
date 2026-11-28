@@ -24,6 +24,7 @@
 // → Map.updateProjectiles (GlobalTimer.cpp:170–171), pinned by spell-cast-delivery.test.js.
 
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { FX_TARGET } from "./Effect.js";
@@ -1562,7 +1563,7 @@ export class Projectile {
 
 	/** CreateAnimations (Projectile.cpp:45–70) — mechanical port, unverified (host BAM factory). */
 	createAnimations(bam, seq) {
-		const af = this.services.getFactoryResource?.(bam, 0x400 /* IE_BAM_CLASS_ID */);
+		const af = this.services.getFactoryResource?.(bam, SClassID.IE_BAM_CLASS_ID);
 		if (!af) return new Array(MAX_ORIENT).fill(null);
 		const maxCycle = af.getCycleCount?.() ?? 0;
 		if (!maxCycle) return new Array(MAX_ORIENT).fill(null);

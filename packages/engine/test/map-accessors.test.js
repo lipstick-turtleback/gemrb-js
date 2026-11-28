@@ -358,8 +358,9 @@ test("SetAmbients/SetupAmbients/SetBackground/SetTileMapProps (Map.cpp:239–242
 	map.setAmbients(["a1"], 3);
 	assert.deepEqual(calls.splice(0), [["remove", ["old"]]]);
 	assert.deepEqual([map.ambients, map.reverbID, map.reverb], [["a1"], 3, { type: 4, idOrRef: 3 }]);
-	// EFX_PROFILE_REVERB_INVALID (-1) builds the reverb from the WED ref (:2758–2760)
+	// EFX_PROFILE_REVERB_INVALID (0xFF, MapReverb.h:9) builds the reverb from the WED ref (:2758–2760)
 	map.setAmbients(["a2"]);
+	assert.equal(map.reverbID, 0xff);
 	assert.deepEqual(map.reverb, { type: 4, idOrRef: "AR0602" });
 	calls.length = 0;
 	map.setupAmbients();
@@ -426,4 +427,27 @@ test("DrawPortal keeps one EF03TPR3 VVC alive at an enabled portal (Map.cpp:401�
 	map.drawPortal(ip, 1);
 	assert.equal(map.vvcCells.length, 2);
 	assert.equal(made[1][1].ZOffset, 15);
+});
+
+test("VVC wall stencil lifts only IE_VVC_HEIGHT (0x4) animations, not LIGHTSPOT (0x2) (Map.cpp:1420–1430)", async () => {
+	const { Region } = await import("../src/core/Region.js");
+	const points = [];
+	const map = bareMap({});
+	map.wallsIntersectingRegion = (_r, _d, p) => {
+		points.push(p.y);
+		return { first: [], second: [] };
+	};
+	map.setDrawingStencilForObject = () => {};
+	const anim = (flags) => ({
+		Pos: new Point(100, 200),
+		XOffset: 0,
+		YOffset: 0,
+		ZOffset: 0,
+		SequenceFlags: flags,
+		drawingRegion: () => new Region(90, 150, 20, 60),
+	});
+	const vp = new Region(0, 0, 640, 480);
+	map.setDrawingStencilForScriptedAnimation(anim(0x4), vp, 30);
+	map.setDrawingStencilForScriptedAnimation(anim(0x2), vp, 30);
+	assert.deepEqual(points, [170, 200]);
 });

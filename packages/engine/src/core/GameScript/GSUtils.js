@@ -1627,7 +1627,7 @@ export function interruptSpellcasting(sender, runtime) {
 	if (sender.InterruptCasting) {
 		if (caster.InParty) runtime.displayConstantString?.(HCStrings.SpellDisrupted);
 		else runtime.displayConstantStringName?.(HCStrings.SpellFailed, sender);
-		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, 1 /* DS_CONSOLE */);
+		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, DSF.CONSOLE); // GSUtils.cpp:2203
 		return true;
 	}
 	// abort casting on invisible or dead targets (some spells target the dead)

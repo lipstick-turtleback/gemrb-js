@@ -704,8 +704,8 @@ test("ReactToDeath: death.2da 0/1 verbals, Explode sound lists, IWD fallback (Ac
 	assert.deepEqual(
 		verbals.map(([, count, flags]) => [count, flags]),
 		[
-			[1, 8],
-			[1, 8],
+			[1, 256],
+			[1, 256],
 		],
 	);
 	// "NOR104,,NOR105": Explode keeps the empty middle field → 3 entries (String.h:121–157)
@@ -717,7 +717,7 @@ test("ReactToDeath: death.2da 0/1 verbals, Explode sound lists, IWD fallback (Ac
 	verbals.length = 0;
 	assert.equal(mk("X", () => null).reactToDeath("Y"), 0);
 	assert.equal(verbals[0][1], 3);
-	assert.equal(verbals[0][2], 8);
+	assert.equal(verbals[0][2], 256, "DS_QUEUE (GameScript.h:38)");
 });
 
 test("Untargetable releases the spell reference on both paths (Actor.cpp:11242–11253)", () => {
@@ -762,4 +762,99 @@ test("InvalidSpellTarget: dead/sanctuary, already affected, cannot cast, out of 
 	affected = false;
 	castable = false;
 	assert.equal(b.invalidSpellTarget(1101, caster, 0), true, "caster cannot cast it");
+});
+
+test("VerbalConstant toggles CONSOLE|SPEECH|CIRCLE and resolves soundset lines (Actor.cpp:3577–3611)", async () => {
+	const { DSF } = await import("../src/core/GameScript/ScriptFlags.js");
+	const shown = [];
+	const a = mkActor(
+		{},
+		{
+			displayStringCore: (_s, ref, flags) => shown.push(["str", ref, flags]),
+			displayStringCoreVC: (_s, vc, flags) => shown.push(["vc", vc, flags]),
+			gameData: { exists: () => true },
+		},
+	);
+	a.getVerbalConstant = () => 1234;
+	assert.equal(a.verbalConstant(5, 1, DSF.QUEUE), true);
+	// DS_QUEUE kept; CONSOLE|SPEECH|CIRCLE toggled on — never WAIT/HEAD (the old 1|2|4)
+	assert.deepEqual(shown.pop(), ["str", 1234, DSF.QUEUE | DSF.CONSOLE | DSF.SPEECH | DSF.CIRCLE]);
+	// a passed DS_CIRCLE is toggled back off
+	a.verbalConstant(5, 1, DSF.CIRCLE);
+	assert.equal(shown.pop()[2], DSF.CONSOLE | DSF.SPEECH);
+	// soundset characters add DS_CONST | DS_RESOLVED — not NONAME|SILENT (the old 16|32)
+	a.PCStats = { SoundSet: "MYVOICE" };
+	a.getVerbalConstantSound = (ref) => {
+		ref.ref = "SND";
+	};
+	a.getSoundFolder = () => "MYVOICE/SND";
+	a.verbalConstant(5, 1, 0);
+	const [kind, , flags] = shown.pop();
+	assert.equal(kind, "vc");
+	assert.equal(flags, DSF.CONSOLE | DSF.SPEECH | DSF.CIRCLE | DSF.CONST | DSF.RESOLVED);
+	assert.equal(flags & (DSF.WAIT | DSF.NONAME | DSF.SILENT), 0);
+});
+
+test("pcf_hitpoint: the hurt cry when HP crosses below a third of max (Actor.cpp:1145–1175)", async () => {
+	const { pcf_hitpoint } = await import("../src/core/Scriptable/Actor.js");
+	const { DSF } = await import("../src/core/GameScript/ScriptFlags.js");
+	const a = mkActor({ [IE.IE_MAXHITPOINTS]: 30 }, { gameData: { getVBData: () => 2 } });
+	const cries = [];
+	a.verbalConstant = (vc, count, flags) => cries.push([vc, count, flags]);
+	a.Timers.checkHP = 0; // 2 suppresses the handler (:1147)
+	pcf_hitpoint(a, 20, 12); // 60 > 30 and 36 > 30: still above a third
+	assert.equal(cries.length, 0);
+	pcf_hitpoint(a, 12, 9); // 36 > 30 and 27 < 30: crossed
+	assert.equal(cries.length, 1);
+	assert.deepEqual(cries[0].slice(1), [2, DSF.QUEUE]);
+	pcf_hitpoint(a, 9, 5); // already below: no repeat
+	assert.equal(cries.length, 1);
+	assert.equal(a.BaseStats[IE.IE_HITPOINTS], 5);
+});
+
+test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream bits (Actor.cpp:5788–5922, Actor.h:199–212)", async () => {
+	const { IE_INV_ITEM } = await import("../src/core/Inventory.js");
+	const vars = [];
+	const kaputz = { tag: "kaputz" };
+	const locals = { tag: "locals" };
+	const game = { kaputz, locals, gameTime: 0, protagonistMode: 1, getPC: () => null };
+	const a = mkActor({}, { game, hasFeature: (f) => f === GFFlags.HAS_KAPUTZ });
+	a.incrementDeathVariable = (v, fmt, name) => vars.push([v.tag, fmt, name]);
+	a.updateOrCreateVariable = () => {};
+	a.incrementOrCreateVariable = (v, key, n) => vars.push([v.tag, key, n]);
+	a.getScriptName = () => "DEAD1";
+	a.persistent = () => true;
+	a.KillVar = "SKELETON";
+	a.DeathCounters = [5, 0, 7, 0];
+	a.InternalFlags |= IF.REALLYDIED;
+	a.AppearanceFlags = 0x40 | 0x20 | 0x10 | 0x400 | 0x1000; // ADDKILL|DEATHTYPE|DEATHVAR|GOOD|LADY
+	a.checkOnDeath();
+	assert.deepEqual(
+		vars.filter(([v]) => v === "kaputz"),
+		[
+			["kaputz", "KILL_{}", "SKELETON"],
+			["kaputz", "{}_DEAD", "DEAD1"],
+		],
+		"APP_ADDKILL 0x40 + APP_DEATHTYPE 0x20; FACTION/TEAM (0x80/0x100) unset",
+	);
+	assert.deepEqual(
+		vars.filter(([, key]) => key === "GOOD" || key === "LADY"),
+		[
+			["locals", "GOOD", 5],
+			["locals", "LADY", 7],
+		],
+		"APP_GOOD 0x400 doubling through LAW/LADY/MURDER",
+	);
+
+	// disintegration at high difficulty destroys DESTRUCTIBLE (0x20) items, not EQUIPPED (0x40)
+	const destroyed = [];
+	const b = mkActor({}, { game, gameDifficulty: 3 });
+	b.svc = () => ({ gameDifficulty: 3 });
+	b.inventory.destroyItem = (ref, flags) => destroyed.push(flags);
+	b.dropItem = () => {};
+	b.LastDamageType = 0x10000; // DAMAGE_DISINTEGRATE (internal gemrb marker)
+	b.InternalFlags |= IF.JUSTDIED;
+	b.checkOnDeath();
+	assert.deepEqual(destroyed, [IE_INV_ITEM.DESTRUCTIBLE]);
+	assert.equal(IE_INV_ITEM.DESTRUCTIBLE, 0x20);
 });

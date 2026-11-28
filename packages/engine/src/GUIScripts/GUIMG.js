@@ -229,7 +229,9 @@ export function updateMageWindow(win = mageWindow, svc) {
 				setViewTooltip(gs, slot, spell?.SpellName);
 			} else {
 				slot.setFlags(
-					i < maxMemCnt ? 0 /* IE_GUI_BUTTON_NORMAL */ : ButtonFlags.NO_IMAGE,
+					i < maxMemCnt
+						? ButtonFlags.SOUND /* IE_GUI_BUTTON_NORMAL = 0x4 (GUIDefines.py:27) */
+						: ButtonFlags.NO_IMAGE,
 					BitOp.SET,
 				);
 				slot.setAction(ControlAction.Click, null);
