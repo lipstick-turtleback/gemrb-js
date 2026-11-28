@@ -4567,3 +4567,8 @@ and therefore reports failure until that platform implementation is supplied.
   identify windows' `SetupBorders` calls (`:510`, `:568`, `:576`) remain open. Pinned in
   `gui-inventory.test.js` on classic and EE data. The real-data helper now carries the
   host's `gameType`.
+- r1300 follow-up: steal and identify now call `SetupBorders` as well
+  (`GUISTORE.py:510`, `:561–577`). The identify window previously toggled a border 0
+  that was never created, so its unidentified overlay could not show. The steal redraw
+  applies `SetupItems(…, steal=True)`: unusable and unidentified overlays, no
+  not-sellable border.

@@ -362,6 +362,8 @@ for (const [root, dataFlag] of [
 		assert.equal(footer.getControl(service).state, ButtonState.SELECTED);
 		const item = window.getControl(4);
 		const steal = window.getControl(1);
+		// InitStoreStealWindow's SetupBorders (GUISTORE.py:561–577) armed all three overlays
+		assert.ok(item.borders.slice(0, 3).every((border) => border?.filled));
 		assert.equal(steal.state, ButtonState.DISABLED);
 
 		eng.game.selectPCSingle(fighter.InParty);

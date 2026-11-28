@@ -182,6 +182,13 @@ export function bindStoreStealWindow(win, footer, svc) {
 	let hasRoom;
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "steal");
+	// InitStoreStealWindow (GUISTORE.py:561–577): SetupBorders on SWLBTN/SWRBTN
+	for (let i = 0; i < rows; i++) {
+		for (const base of [4, 11 + offset]) {
+			const btn = win.getControl(base + i);
+			if (btn) setupBorders(btn, svc);
+		}
+	}
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 
@@ -211,7 +218,16 @@ export function bindStoreStealWindow(win, footer, svc) {
 				const button = win.getControl((side ? 11 + offset : 4) + i);
 				const label = win.getControl((side ? 0x10000019 : 0x1000000f) + i);
 				const entry = (side ? slots : store.items)[bars[side].value + i];
+				// SetupItems(…, steal=True) (GUISTORE.py:1644–1707): overlays off, then
+				// unusable (border 1) and unidentified (border 0); no not-sellable border
+				button.enableBorder(0, false);
+				button.enableBorder(1, false);
+				button.enableBorder(2, false);
 				const item = setItemIcon(svc.gs, button, entry?.ItemResRef);
+				if (item) {
+					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
+					if (!(entry.Flags & IE_INV_ITEM.IDENTIFIED)) button.enableBorder(0, true);
+				}
 				const name = item
 					? getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)))
 					: "";
@@ -645,6 +661,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	const rowButtons = Array.from({ length: rows }, (_, i) => {
 		const button = win.getControl(8 + i);
 		button.setValue(i);
+		setupBorders(button, svc); // InitStoreIdentifyWindow (GUISTORE.py:510)
 		button.enableBorder(0, false);
 		button.font = svc.getFont("NUMBER");
 		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
