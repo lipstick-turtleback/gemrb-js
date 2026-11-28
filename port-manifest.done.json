@@ -571,8 +571,8 @@
 				"packages/engine/test/boot-combat.test.js",
 				"packages/engine/test/boot-items.test.js"
 			],
-			"round": 866,
-			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected CENSUS r863 genuine gap: ResolveStringRef. r866 mechanical-copy (unverified): ported ResolveStringRef (DisplayMessage.cpp:37) — GetString with RESOLVE_TAGS. Boot preserves the scripted overhead flag and tags attack-roll text so the web host can present speech and combat feedback independently. · r940: boot DisplayMessage gets getString/displayMessage/displayMarkup/getPalette16 sinks (was silent).",
+			"round": 1283,
+			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected. r863 identified the ResolveStringRef gap; r866 mechanically ported GetString with RESOLVE_TAGS; r1283 verified its exact receiver/arguments/return and pinned it in batch35-displaymessage.test.js (DisplayMessage.cpp:37–40). Boot preserves the scripted overhead flag and tags attack-roll text so the web host can present speech and combat feedback independently. · r940: boot DisplayMessage gets getString/displayMessage/displayMarkup/getPalette16 sinks (was silent).",
 			"portPercent": 100
 		},
 		"core/DisplayMessage.h": {
@@ -4969,6 +4969,92 @@
 		}
 	},
 	"entries": [
+		{
+			"id": "r1285-fx-unknown-verification",
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:8667–8671 + core/EffectQueue.cpp:1231–1252",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"round": 1285,
+			"notes": "Verified the explicit Unknown descriptor's NO_ACTOR flag, exact ERROR log payload, FX_NOT_APPLIED result and EffectQueue expiry. The test distinguishes this bound handler from an unbound opcode's ABORT path. The final FXOpcodes tracked marker is cleared.",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
+			"id": "r1284-actor-adjust-enchantment",
+			"source": "core/Scriptable/Actor.cpp:9552–9615,9620–9621 + includes/ie_types.h:30",
+			"target": "packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 1284,
+			"notes": "Verified creature-type override and all twelve EnchantmentBonus selectors, including IDS/item/hand gates, original-enchantment threshold and override-then-bonus order. Fixed the final ieDword addition to wrap unsigned 32-bit, and pinned ModifyWeaponDamage's exact WeaponImmunity argument. The last Actor tracked marker is cleared.",
+			"tests": [
+				"packages/engine/test/actor-verify.test.js"
+			]
+		},
+		{
+			"id": "r1283-display-script-table-verification",
+			"source": "core/DisplayMessage.cpp:37–40 + core/GameScript/GameScript.cpp:835–837,1666–1734 + core/GameScript/Actions.cpp:98–101",
+			"target": "packages/engine/src/core/DisplayMessage.js + packages/engine/src/core/GameScript/ScriptTables.js + packages/engine/src/core/GameScript/ScriptLinks.js + packages/engine/src/core/GameScript/DialogLinks.js",
+			"status": "verified",
+			"round": 1283,
+			"notes": "Verified ResolveStringRef's GetString/RESOLVE_TAGS contract, object and dialog IDS layout counts with object-table fallback and one-based order conversion, and NIDSpecial10/11/12 identity with the canonical NoAction handler. Three tracked unchecked markers are cleared; DialogLinks retains the unused BD.NUMERIC marker.",
+			"tests": [
+				"packages/engine/test/batch35-displaymessage.test.js",
+				"packages/engine/test/script-tables.test.js",
+				"packages/engine/test/dialog-links.test.js"
+			]
+		},
+		{
+			"id": "r1282-effectqueue-save-removal",
+			"source": "core/EffectQueue.cpp:1000–1076,1421–1470",
+			"target": "packages/engine/src/core/EffectQueue.js",
+			"status": "verified",
+			"round": 1282,
+			"notes": "Verified source-spell removal and IWD2 save evasion. Source removal tombstones only live matches, reverses first-header INSTANT_PERMANENT/SPECIAL_UNDO copies without mutating the spell, applies them with (owner, effect, 1, 0), and releases the spell. Evasion zeroes damage for thief level > 1 or monks and selects Evaded1/Evaded2 plus RESOURCE substitution by source type. Tests also pin the level-1 thief half-damage boundary.",
+			"tests": [
+				"packages/engine/test/effectqueue.test.js",
+				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/effectqueue-resist.test.js"
+			]
+		},
+		{
+			"id": "r1281-gamescript-flags",
+			"source": "core/GameScript/GameScript.h:69–84,252,292–313",
+			"target": "packages/engine/src/core/GameScript/ScriptFlags.js",
+			"status": "verified",
+			"round": 1281,
+			"notes": "Verified and pinned ACF_FOLLOW_DONE, TF_APPLIED, TF_ADDED, TF_NONE and AF_RESTRICTED. The action-execution, stored-trigger and link-metadata namespaces remain distinct; repeated numeric values are intentional. Upstream has no current consumers of these five macros, so this is a vocabulary pin with no invented runtime behavior.",
+			"tests": [
+				"packages/engine/test/game-script.test.js"
+			]
+		},
+		{
+			"id": "r1280-video-base-laws",
+			"source": "core/Video/Video.cpp:17–346 + core/Video/Video.h:57–204 + includes/globals.h:160–165",
+			"target": "packages/engine/src/core/Video/Video.js",
+			"status": "verified",
+			"round": 1280,
+			"notes": "All 32 remaining Video markers verified: gamma-table initialization, exact buffer lifetime/stack behavior, live clipping, host service forwarding/receivers/defaults, drawing and raw-geometry wrappers, gamma-correct pixel summation and integer-millisecond FPS pacing. Invalid direct pixel-sum ratios now log and refuse; fractional host time is truncated like GetMilliseconds. Native driver raster/display/input/timing remain the documented host seam.",
+			"tests": [
+				"packages/engine/test/batch52-video.test.js",
+				"packages/engine/test/video-blit.test.js",
+				"packages/engine/test/video-raster.test.js",
+				"packages/engine/test/video-sprite-scale-down.test.js",
+				"packages/engine/test/mouse-scroll-speed.test.js",
+				"packages/engine/test/window-scale-buffer.test.js"
+			]
+		},
+		{
+			"id": "r1279-vfs-resolve-case",
+			"source": "core/System/VFS.cpp:298–375 + core/Strings/CString.h:27–34 + core/Strings/UTF8Comparison.cpp:18–104",
+			"target": "packages/engine/src/core/System/VFS.js",
+			"status": "verified",
+			"round": 1279,
+			"notes": "ResolveCase now follows GemRB's exact-first recursive walk instead of a home-grown all-component resolver: exact paths win, the first component must already match, corrected intermediates recurse, missing components stop, single components search the game root, and ASCII/UTF-8 matching uses the canonical comparators. The portable filesystem's empty root path and optional absolute-host resolver are the only host seams.",
+			"tests": [
+				"packages/engine/test/batch49-vfs.test.js"
+			]
+		},
 		{
 			"id": "r1278-actor-effectrefs-fog-avatar",
 			"source": "core/Scriptable/Actor.cpp:219–250,3209–3226,6580,7696–7697,8355–8357,8628–8650,10245–10262 + core/Map.cpp:744,3096–3104",

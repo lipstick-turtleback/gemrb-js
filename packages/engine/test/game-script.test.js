@@ -13,6 +13,7 @@ import {
 } from "../src/core/GameScript/GameScript.js";
 import {
 	AC,
+	ACF_FOLLOW_DONE,
 	ACF_MISSING_OBJECT,
 	ACF_OVERRIDE,
 	ACF_PRECOMPILED,
@@ -23,6 +24,7 @@ import {
 	AF_DLG_INSTANT,
 	AF_IMMEDIATE,
 	AF_IWD2_OVERRIDE,
+	AF_RESTRICTED,
 	AF_SCR_INSTANT,
 	AF_SCRIPTLEVEL,
 	AF_SLEEP,
@@ -31,7 +33,10 @@ import {
 	MSO,
 	RunAway,
 	SC,
+	TF_ADDED,
+	TF_APPLIED,
 	TF_NEGATE,
+	TF_NONE,
 } from "../src/core/GameScript/ScriptFlags.js";
 import {
 	Actor,
@@ -80,6 +85,14 @@ const feature =
 	(...flags) =>
 	(value) =>
 		flags.includes(value);
+
+test("GameScript flag namespaces preserve upstream constants (GameScript.h:69–84,252,292–313)", () => {
+	assert.equal(ACF_FOLLOW_DONE, 0x10000000);
+	assert.equal(TF_APPLIED, 2);
+	assert.equal(TF_ADDED, 4);
+	assert.equal(TF_NONE, 0);
+	assert.equal(AF_RESTRICTED, 16);
+});
 
 test("Object, Trigger and Action constructors preserve upstream defaults and string unions", () => {
 	const object = makeObject();

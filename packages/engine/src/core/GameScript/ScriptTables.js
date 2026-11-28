@@ -227,7 +227,7 @@ function readObjectLayouts(table, links, log) {
 	const dialogIDSOrder = dialogIDSTableNames.map((_, i) =>
 		orderRow === TABLE_NPOS ? i : table.queryFieldSigned(orderRow, i + 1) - 1,
 	);
-	/** Layout counts (GameScript.cpp:1695–1719) — unverified, mechanically translated. */
+	/** Layout counts (GameScript.cpp:1695–1732) — verified, unit-tested. */
 	const dialogObjectIDSCount = dialogIDSTableNames.length;
 	const objectFieldsCount = objectIDSCount - extraParametersCount;
 	const idTargets = objectIDSTableNames.map((name) => {

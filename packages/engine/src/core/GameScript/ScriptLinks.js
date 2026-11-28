@@ -32,7 +32,7 @@ function wait(sender, ticks) {
 	if (sender.CurrentActionState < 0) throw new RangeError("Negative script wait");
 }
 
-const noAction = () => {}; // Actions.cpp:98–101
+export const noAction = () => {}; // Actions.cpp:98–101
 const falseTrigger = () => 0; // Triggers.cpp:1516
 
 export const actionLinks = [

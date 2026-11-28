@@ -65,8 +65,11 @@ else BattleSong uses the actor's BardSong, otherwise `ModalStates[state].spell`.
   `actor.lingeringSong` seam (the full IE_FEATS feat system is a follow-up).
 - **Per-tick modal processing**: ported rounds 282–283 (updateModalState +
   applyModal, wired into the map tick); the lingering-spell application is included.
-- **RemoveAllEffects tail**: the upstream re-undo of the source spell's
-  non-persistent effects (the multi-header clab case) is unported (no clab).
+- **RemoveAllEffects tail**: implemented and verified (r1282). After live
+  source effects are tombstoned, `RemoveAllEffects(const ResRef&)` reads the
+  source spell's first extended header and reverses each
+  `INSTANT_PERMANENT`/`SPECIAL_UNDO` feature with an unsigned inverted
+  `Parameter1` (`EffectQueue.cpp:1421–1470`).
 - **IsSelected / display**: host seams (`selected` option, `onModalChange`).
 
 ## Modal processing law (dug round 280 — UpdateModalState + ApplyModal ported round 282)

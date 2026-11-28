@@ -9,8 +9,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { vvcSort, weaponSlotMatchesHand } from "../src/core/Scriptable/Actor.js";
-import { Actor, GFFlags, IE, IF, Point } from "../src/index.js";
+import { adjustEnchantment, vvcSort, weaponSlotMatchesHand } from "../src/core/Scriptable/Actor.js";
+import { Actor, GFFlags, IE, IE_ITEM, IF, Point } from "../src/index.js";
 
 function mkActor(stats = {}, services = {}) {
 	const a = new Actor(services);
@@ -240,6 +240,187 @@ test("weaponSlotMatchesHand: 0 current weapon, 1 main, 2 off-hand, 3 all", () =>
 	assert.equal(weaponSlotMatchesHand(3, wi, { SourceRef: "zz" }, true), true, "all weapons");
 	assert.equal(weaponSlotMatchesHand(3, wi, { SourceRef: "zz" }, false), true);
 	assert.equal(weaponSlotMatchesHand(4, wi, { SourceRef: "sw01" }, false), false, "unknown slot");
+});
+
+// --- AdjustEnchantment (Actor.cpp:9552–9615) ---
+
+function enchantmentWeapon(flags = 0, enchantment = 0) {
+	return {
+		enchantment,
+		itemflags: 0,
+		wflags: 0,
+		critmulti: 1,
+		item: { Name: "SW01", ItemType: 1, Flags: flags },
+	};
+}
+
+function enchantmentTarget(race = 7) {
+	return { getStat: (stat) => (stat === IE.IE_RACE ? race : 0) };
+}
+
+function enchantmentQueue(effects = []) {
+	return { hasEffect: (ref) => effects.find((fx) => fx.name === ref.name) ?? null };
+}
+
+test("adjustEnchantment: creature-type override respects IDS, item type and hand filters", () => {
+	const wi = enchantmentWeapon(0, 2);
+	const target = enchantmentTarget();
+	const fx = {
+		name: "EnchantmentVsCreatureType",
+		Parameter1: 7,
+		Parameter2: 4, // RACE
+		Parameter3: 1, // main hand
+		Parameter4: 0,
+		IsVariable: 5,
+		SourceRef: "SW01",
+	};
+	const wielder = (effect = fx, left = false) => ({
+		usedLeftHand: left,
+		fxqueue: enchantmentQueue(effect ? [effect] : []),
+	});
+	assert.equal(adjustEnchantment(wielder(), target, wi), 5);
+	assert.equal(adjustEnchantment(wielder(), enchantmentTarget(8), wi), 2, "race mismatch");
+	assert.equal(
+		adjustEnchantment(wielder({ ...fx, Parameter1: 0 }), enchantmentTarget(8), wi),
+		5,
+		"IDS wildcard",
+	);
+	assert.equal(
+		adjustEnchantment(wielder({ ...fx, Parameter4: 2 }), target, wi),
+		2,
+		"item type mismatch",
+	);
+	assert.equal(
+		adjustEnchantment(wielder(fx, true), target, wi),
+		2,
+		"off-hand does not match main-hand slot",
+	);
+	assert.equal(
+		adjustEnchantment(wielder({ ...fx, Parameter3: 0, SourceRef: "SW02" }), target, wi),
+		2,
+		"current-weapon name mismatch",
+	);
+	assert.equal(adjustEnchantment(wielder(null), target, wi), 2, "no override keeps the base value");
+});
+
+test("adjustEnchantment: bonus selector covers all twelve upstream weapon categories", () => {
+	const { MAGICAL, SILVER, TWO_HANDED, CURSED, COLD_IRON } = IE_ITEM;
+	const cases = [
+		[0, 0, 0, true],
+		[0, 0, 5, false],
+		[1, MAGICAL, 0, true],
+		[1, 0, 0, false],
+		[2, 0, 0, true],
+		[2, MAGICAL, 0, false],
+		[3, SILVER, 0, true],
+		[3, 0, 0, false],
+		[4, 0, 0, true],
+		[4, SILVER, 0, false],
+		[5, 0, 0, true],
+		[5, MAGICAL | SILVER, 0, false],
+		[6, TWO_HANDED, 0, true],
+		[6, 0, 0, false],
+		[7, 0, 0, true],
+		[7, TWO_HANDED, 0, false],
+		[8, CURSED, 0, true],
+		[8, 0, 0, false],
+		[9, 0, 0, true],
+		[9, CURSED, 0, false],
+		[10, COLD_IRON, 0, true],
+		[10, 0, 0, false],
+		[11, 0, 0, true],
+		[11, COLD_IRON, 0, false],
+		[12, MAGICAL | SILVER | TWO_HANDED | CURSED | COLD_IRON, 0, false],
+	];
+	for (const [mode, flags, enchantment, matches] of cases) {
+		const fx = {
+			name: "EnchantmentBonus",
+			Parameter1: 4,
+			Parameter2: mode,
+			Parameter4: 0,
+			IsVariable: 3, // all weapons
+			SourceRef: "SW01",
+		};
+		const wielder = { usedLeftHand: false, fxqueue: enchantmentQueue([fx]) };
+		assert.equal(
+			adjustEnchantment(wielder, enchantmentTarget(), enchantmentWeapon(flags, enchantment)),
+			matches ? enchantment + 4 : enchantment,
+			`selector ${mode}, flags ${flags}, enchantment ${enchantment}`,
+		);
+	}
+});
+
+test("adjustEnchantment: bonus gates and override-then-bonus order match upstream", () => {
+	const wi = enchantmentWeapon(IE_ITEM.MAGICAL, 2);
+	const target = enchantmentTarget();
+	const bonus = {
+		name: "EnchantmentBonus",
+		Parameter1: 4,
+		Parameter2: 0, // compares the ORIGINAL wi.enchantment, not the override
+		Parameter4: 0,
+		IsVariable: 1, // main hand
+		SourceRef: "SW01",
+	};
+	const override = {
+		name: "EnchantmentVsCreatureType",
+		Parameter1: 7,
+		Parameter2: 4,
+		Parameter3: 1,
+		Parameter4: 0,
+		IsVariable: 9,
+		SourceRef: "SW01",
+	};
+	const wielder = (effects, left = false) => ({
+		usedLeftHand: left,
+		fxqueue: enchantmentQueue(effects),
+	});
+	assert.equal(adjustEnchantment(wielder([bonus]), target, wi), 6);
+	assert.equal(
+		adjustEnchantment(wielder([{ ...bonus, Parameter4: 2 }]), target, wi),
+		2,
+		"item type mismatch",
+	);
+	assert.equal(adjustEnchantment(wielder([bonus], true), target, wi), 2, "hand mismatch");
+	assert.equal(
+		adjustEnchantment(wielder([override, bonus]), target, wi),
+		13,
+		"override first, then bonus",
+	);
+	assert.equal(
+		adjustEnchantment(wielder([bonus, override]), target, wi),
+		13,
+		"lookup order is by effect name",
+	);
+});
+
+test("modifyWeaponDamage receives the wrapped ieDword adjusted enchantment", () => {
+	const wielder = mkActor();
+	const target = mkActor();
+	const calls = [];
+	wielder.fxqueue = enchantmentQueue([
+		{
+			name: "EnchantmentBonus",
+			Parameter1: 1,
+			Parameter2: 1,
+			Parameter4: 0,
+			IsVariable: 3,
+			SourceRef: "SW01",
+		},
+	]);
+	target.fxqueue = {
+		weaponImmunity(...args) {
+			calls.push(args);
+			return false;
+		},
+	};
+	const result = wielder.modifyWeaponDamage(
+		enchantmentWeapon(IE_ITEM.MAGICAL, 0xffffffff),
+		target,
+		5,
+		false,
+	);
+	assert.deepEqual(result, { damage: 5, critical: false });
+	assert.deepEqual(calls, [[0, 0]], "0xffffffff + 1 wraps to zero before WeaponImmunity");
 });
 
 // --- ApplyClab_internal / ApplyClabEntry (Actor.cpp:586–604, 531–584) ---

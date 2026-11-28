@@ -19,6 +19,7 @@ import { IF } from "../Scriptable/Scriptable.js";
 import { stringFromTLK } from "../Strings/StringConversion.js";
 import { canSee } from "./GSUtils.js";
 import { AF_ALIVE, AF_BLOCKING, AF_DIALOG, AF_DIRECT } from "./ScriptFlags.js";
+import { noAction } from "./ScriptLinks.js";
 
 const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_PROXIMITY, ST_TRIGGER, ST_TRAVEL } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
@@ -289,11 +290,11 @@ export const dialogActionLinks = [
 		begin(BD.INTERRUPT | BD.TARGET | BD.TALKCOUNT | BD.CHECKDIST),
 		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
 	], // Actions.cpp:2236
-	// NIDSpecial10/11/12 → NoAction (GameScript.cpp table); after nidspecial1 so the
-	// shorter name is not prefix-shadowed by findLink's startsWith match. Unverified, mechanically translated:
-	["nidspecial10", () => {}, 0],
-	["nidspecial11", () => {}, 0],
-	["nidspecial12", () => {}, 0],
+	// NIDSpecial10/11/12 share NoAction (GameScript.cpp:835–837; Actions.cpp:98–101).
+	// Keep them after nidspecial1 so findLink's prefix fallback cannot shadow it.
+	["nidspecial10", noAction, 0],
+	["nidspecial11", noAction, 0],
+	["nidspecial12", noAction, 0],
 	["playerdialog", player, blocking],
 	["playerdialogue", player, blocking],
 	[

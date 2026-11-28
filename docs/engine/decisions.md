@@ -4195,3 +4195,139 @@ as in `plugins/SDLVideo/SDL20Video.cpp:1078–1100`. The former fallback marked 
 missing or failed driver as successful. That refusal now logs and leaves the
 previous state intact; the current web driver has no fullscreen transition seam
 and therefore reports failure until that platform implementation is supplied.
+
+## VFS ResolveCase parity (2026-11-28, r1279)
+
+- `ResolveCase` now follows `VFS.cpp:298–375` literally: an exact existing path
+  wins; a multi-component path validates its first component before recursing;
+  each later component uses an exact check and then `FindMatchInDir`; recursion
+  continues only after a found component; and a missing component leaves the
+  remaining suffix untouched. The first-component requirement is an upstream
+  quirk, not a generalized all-component case fixer.
+- `FindMatchInDir` keeps the ASCII `stricmp` and multibyte `UTF8_stricmp`
+  branches (`CString.h:27–34`, `UTF8Comparison.cpp:18–104`). Exact existence is
+  reconstructed from directory listings so a case-insensitive host `existsSync`
+  cannot prematurely accept a differently cased path.
+- Two host-boundary deviations remain explicit: GemRB's `"."` root listing is
+  the portable filesystem's empty path, and a real absolute OS path uses the
+  optional `resolveAbsolutePathSync` provider before the game-root walk. Missing
+  hosts, provider failures and unresolved paths log instead of failing silently.
+- `batch49-vfs.test.js` pins exact and single-component lookup, UTF-8 matching,
+  recursive correction, missing/intermediate/first-component behavior, the
+  case-sensitive bypass, mount-root absolute paths, and the absolute provider's
+  receiver and result. The native `readonly_mmap`/`munmap` pair remains the only
+  unchecked VFS slice.
+
+## Video base-class verification (2026-11-28, r1280)
+
+- Reviewed every remaining `Video` marker against `Video.cpp:17–346`,
+  `Video.h:57–204` and `globals.h:160–165`. The constructor builds both 256-entry
+  gamma tables and initializes every frame field; destruction tears buffers down
+  exactly once; buffer creation keeps the driver's default format; and buffer
+  destruction removes only the first matching drawing-stack occurrence.
+- The display, input, refresh, drawing and raw-geometry wrappers now pin argument
+  order, default tint/fill flags, geometry identity, service-provider receiver
+  and return propagation. Native rasterization, display/input implementations
+  and wait timing remain the documented video-driver host seam; absent optional
+  services return their established defaults and log rather than silently
+  throwing.
+- Corrected two parity defects found by the review. `SpriteGetPixelSum` rejects
+  a non-positive or fractional ratio with a contextual ERROR and `null` instead
+  of silently producing black from an invalid upstream assertion
+  (`Video.cpp:243–265`). `SwapBuffers` truncates host milliseconds before FPS-cap
+  arithmetic, matching `GetMilliseconds`'s integer `tick_t`
+  (`globals.h:160–165`), and still skips already-late waits, waits only the
+  remaining interval, updates `lastTime` on every path, clears the clip and
+  forwards the event-poll result (`Video.cpp:121–146`).
+- `batch52-video.test.js`, together with the existing blit/raster/scale/window
+  pins, covers all 32 previously unchecked Video members (53 focused cases).
+  All Video markers are now verified; structural `partial` status remains only
+  because native driver implementations are host-side, not because engine-side
+  base-class behavior is missing.
+
+## GameScript flag vocabularies verified (2026-11-28, r1281)
+
+- Verified the five remaining `ScriptFlags` constants against
+  `GameScript.h:69–84,252,292–313`: `ACF_FOLLOW_DONE = 0x10000000`,
+  `TF_APPLIED = 2`, `TF_ADDED = 4`, `TF_NONE = 0`, and
+  `AF_RESTRICTED = 16`. `game-script.test.js` pins all five values.
+- Kept the upstream namespaces distinct: `ACF_*` are action-execution flags,
+  the first `TF_*` block is stored trigger state, and the later `TF_*`/`AF_*`
+  block is link metadata. Repeated numeric values across those namespaces are
+  intentional and are not aliases.
+- Upstream currently has no consumers of these five macros. In particular,
+  `AF_RESTRICTED` documents a possible future player-script restriction, not a
+  behavior to invent here; `ACF_FOLLOW_DONE` is a legacy Follow marker with no
+  current use. This increment verifies the vocabulary only and changes no
+  runtime dispatch. All ScriptFlags markers are now verified.
+
+## EffectQueue save/removal verification (2026-11-28, r1282)
+
+- Verified `RemoveAllEffects(const ResRef&)` (`EffectQueue.cpp:1421–1470`):
+  only live effects with the matching source are tombstoned; a non-actor owner
+  stops before spell lookup; the first extended header supplies the permanent
+  undo features; only `INSTANT_PERMANENT` effects with `SPECIAL_UNDO` are
+  copied and reversed via unsigned `0xffffffff - Parameter1`; the copy is
+  applied with `(owner, effect, 1, 0)` without mutating the source spell, then
+  the spell is released. `effectqueue.test.js` pins each branch and the exact
+  reversed value.
+- Verified `CheckSaves`' IWD2 evasion limb (`EffectQueue.cpp:1044–1059`): thief
+  level > 1 or any monk level zeroes damage and returns `FX_NOT_APPLIED`.
+  Empty/non-spell sources display `Evaded2`; spell sources resolve the spell,
+  substitute its name into `RESOURCE`, and display `Evaded1`. A missing spell
+  logs instead of failing silently. `actor-saves.test.js` pins both feedback
+  paths, token substitution, and the level-1 thief's ordinary half-damage path.
+- Updated the saving-throw, stat-mod and modal-state specs, whose older text
+  still described the already-ported source undo as backlog. All EffectQueue
+  markers are now verified; 47 focused tests pass.
+
+## Display and script-table verification sweep (2026-11-28, r1283)
+
+- Verified `DisplayMessage::ResolveStringRef` (`DisplayMessage.cpp:37–40`):
+  the port forwards the exact StrRef to `GetString` with `STRING_FLAGS_RESOLVE_TAGS`
+  and returns the resolved value. `batch35-displaymessage.test.js` pins the service
+  receiver, arguments, and return value.
+- Verified the `IDSSymbol`/`IDSDialogObject` layout laws (`GameScript.cpp:1666–1734`):
+  object counts come from `OBJECT_IDS_COUNT`; object-field count subtracts
+  `EXTRA_PARAMETERS_COUNT`; dialog counts and field names fall back to the object
+  table when their dialog rows are absent; explicit `DIALOG_IDS_ORDER` entries are
+  one-based in the data and zero-based in memory. `script-tables.test.js` pins both
+  an explicit dialog layout and the complete object fallback.
+- Fixed a real dispatch-identity divergence in `DialogLinks.js`: `NIDSpecial10`,
+  `NIDSpecial11`, and `NIDSpecial12` now share the exported canonical `noAction`
+  handler, matching GemRB's three identical `GameScript::NoAction` bindings
+  (`GameScript.cpp:835–837`; `Actions.cpp:98–101`). `dialog-links.test.js` pins shared
+  function identity, zero action flags, and successful no-op execution.
+- Cleared three tracked unchecked markers. `DialogLinks` retains its unused
+  `BD.NUMERIC` constant marker because upstream's only consumer is commented out;
+  it is not falsely reported as fully cleared. 37 focused tests ran (36 passed,
+  one real-data test skipped).
+
+## Actor weapon-enchantment verification (2026-11-28, r1284)
+
+- Verified `AdjustEnchantment` (`Actor.cpp:9552–9615`) and its
+  `ModifyWeaponDamage` call (`Actor.cpp:9620–9621`). The first matching
+  `EnchantmentVsCreatureType` effect overrides the base value after IDS, optional
+  item-type and hand-slot gates; the first `EnchantmentBonus` then adds its bonus
+  after its item-type and hand-slot gates. All twelve bonus selectors match
+  upstream, including case 0's comparison against the original weapon enchantment.
+- Fixed an unsigned-arithmetic divergence: the C++ result is `ieDword`
+  (`includes/ie_types.h:30`), so the port now wraps the final addition with
+  `>>> 0`. The damage-path test pins `0xffffffff + 1` reaching `WeaponImmunity` as
+  zero rather than `4294967296`.
+- `actor-verify.test.js` pins every selector and negation, IDS wildcard/mismatch,
+  item and hand filters, override-then-bonus order, no-effect fallback,
+  wraparound, and the exact immunity arguments. The weapon-immunity spec no
+  longer describes the already-wired function as unported. All Actor tracked
+  markers are now verified; 17 focused tests pass.
+
+## Unknown FX opcode verification (2026-11-28, r1285)
+
+- Verified `fx_unknown` against `FXOpcodes.cpp:8667–8671`. The explicit
+  `Unknown` descriptor carries `EFFECT_NO_ACTOR`, logs one `ERROR` record with
+  opcode, `Parameter1`, `Parameter2`, and resource, then returns
+  `FX_NOT_APPLIED`; `EffectQueue` consequently expires the effect. This is
+  distinct from an unbound opcode, which has no descriptor and returns `ABORT`.
+- `fxopcodes.test.js` now dispatches a bound `Unknown` effect without an actor
+  and pins the exact formatted message, log owner/level, result, and expiry.
+  The handler needed no runtime change; its final tracked marker is verified.

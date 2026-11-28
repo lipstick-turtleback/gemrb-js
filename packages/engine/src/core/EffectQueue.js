@@ -817,7 +817,7 @@ export class EffectQueue {
 	 * effects from a source, then undo the source spell's INSTANT_PERMANENT
 	 * SPECIAL_UNDO effects by applying the reverse (Parameter1 = ~Parameter1), so
 	 * permanent stat mods from a removed clab are reverted (e.g. the Oozemaster
-	 * druid kit's charisma degradation). Unverified, mechanically translated.
+	 * druid kit's charisma degradation) — verified, unit-tested.
 	 */
 	removeAllEffectsBySource(removed) {
 		for (const fx of this.effects) {
@@ -1326,7 +1326,7 @@ export class EffectQueue {
 				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
 			) {
 				fx.Parameter1 = 0; // evasion: no damage
-				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — unverified, mechanically translated. */
+				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested. */
 				if (!fx.SourceRef || fx.SourceType !== 2) {
 					s.displayConstantStringName(actor, HCStrings.Evaded2);
 				} else {

@@ -61,9 +61,9 @@ Consequences (the whole design falls out of this):
    with `EFFECT_SPECIAL_UNDO`, applies an inverted copy
    (`Parameter1 = 0xffffffff - Parameter1`, overflow intentional,
    `:1456`). All `*Modifier` opcodes carry `EFFECT_SPECIAL_UNDO`
-   (`FXOpcodes.cpp:405–570`). We implement the op-based removal used by
-   Haste/Slow instead (deviation below); resref-based spell-undo stays
-   backlog with item removal.
+   (`FXOpcodes.cpp:405–570`). The engine implements this resref-based undo in
+   `EffectQueue.removeAllEffectsBySource` (verified r1282); Haste/Slow still
+   use the op-based removal described below.
 
 `EffectQueue::RemoveAllEffects(ieDword opcode)` (`EffectQueue.cpp:1321–1328`)
 marks matching live effects `FX_DURATION_JUST_EXPIRED` — this is the removal
