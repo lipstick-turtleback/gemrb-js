@@ -161,6 +161,12 @@ const WF_BASELINE = 1; // Polygon.h:53
 const WF_DITHER = 2; // Polygon.h:54
 const WF_COVERANIMS = 8; // Polygon.h:58
 const WF_DISABLED = 0x80; // Polygon.h:64
+// PlayAreaSong's function-static silentAreas (Map.cpp:2231): shared by every map for the
+// process lifetime, so a reloaded area still remembers it gave up.
+const silentAreas = new Set();
+// DrawPortal's statics (Map.cpp:403–405): the hardcoded PST portal effect and its refresh window.
+const PORTAL_RESREF = "EF03TPR3";
+const PORTAL_TIME = 15;
 const emptyRestHeader = () => ({
 	strrefs: new Array(10).fill(0),
 	creatureRefs: new Array(10).fill(""),
@@ -932,7 +938,7 @@ export class AreaMap extends Scriptable {
 		const infoPoints = this.tileMap?.getInfoPoints() ?? [];
 		for (let index = 0; infoPoints[index]; index++) {
 			const info = infoPoints[index];
-			if (info.isPortal?.()) this.services.drawPortal?.(info, info.Trapped & PORTAL_TRAVEL);
+			if (info.isPortal?.()) this.drawPortal(info, info.Trapped & PORTAL_TRAVEL); // Map.cpp:591–593
 			if (info.Flags & TRAP.DEACTIVATED && info.Type !== ScriptableType.ST_TRAVEL) continue;
 			if (info.Type !== ScriptableType.ST_TRIGGER) {
 				let enteredTrap = false;
@@ -2396,9 +2402,26 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** DrawPortal (Map.cpp) — mechanical port, unverified (host raster). */
+	/** DrawPortal (Map.cpp:401–422) — an enabled PST travel portal keeps its EF03TPR3 effect
+	 * alive: unless a cell there still has more than 15 ticks left, add a blended play-once
+	 * VVC exactly at the portal, ZOffset = the remaining time (time order, not height). The
+	 * disabled branch does nothing upstream. Replaces a host drawPortal hook (rule 13).
+	 * — verified, unit-tested. */
 	drawPortal(ip, enable) {
-		this.services.drawPortal?.(this, ip, enable);
+		const gotPortal = this.hasVVCCell(PORTAL_RESREF, ip.Pos);
+		if (!enable) return;
+		if (gotPortal > PORTAL_TIME) return;
+		const gameData = this.services.gameData ?? this.services.game?.services?.gameData;
+		const sca = gameData?.getScriptedAnimation?.(PORTAL_RESREF, false) ?? null;
+		if (!sca) {
+			log(LogLevel.ERROR, "Map", "DrawPortal: {} unavailable", PORTAL_RESREF);
+			return;
+		}
+		sca.setBlend();
+		sca.playOnce();
+		sca.setPos(ip.Pos);
+		sca.ZOffset = gotPortal;
+		this.addVVCell(sca);
 	}
 
 	/** DrawWallPolygons (Map.cpp) — mechanical port, unverified (host wall raster). */
@@ -2461,7 +2484,10 @@ export class AreaMap extends Scriptable {
 			: null;
 	}
 
-	/** GetNextActor (Map.cpp:790–809) — mechanical port, unverified. Returns {actor, q, index} (int&/size_t& out-params). */
+	/** GetNextActor (Map.cpp:790–809) — Display queue newest-first, then RunScripts, then null.
+	 * Returns {actor, q, index} for the int&/size_t& out-params; upstream's exhausted index wraps
+	 * (size_t post-decrement) where ours stays 0, unobservable because q = -1 always yields null.
+	 * — verified, unit-tested. */
 	getNextActor(q, index) {
 		const queue = [this.runQueue, this.displayQueue];
 		let qq = q;
@@ -2769,12 +2795,13 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** PlayAreaSong (Map.cpp:2222–2281) — mechanical port, unverified (music playlist continuation). */
+	/** PlayAreaSong (Map.cpp:2222–2281) — -2 picks the day/night song, -1 continues the last master
+	 * area's, unresolvable areas go silent process-wide, Battle arms CombatCounter. The music
+	 * manager is a skipped audio seam (boot plan). — verified, unit-tested. */
 	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
-		this._silentAreas ??= new Set();
 		const scriptName = this.getScriptName();
-		if (this._silentAreas.has(scriptName)) {
+		if (silentAreas.has(scriptName)) {
 			// already gave up on this one; avoid reloading master area every script update
 			musicMgr?.end?.();
 			return;
@@ -2799,7 +2826,7 @@ export class AreaMap extends Scriptable {
 			const lastMasterArea = game?.getMap?.(game.lastMasterArea, false);
 			pl = lastMasterArea ? lastMasterArea.SongList[songTypeIdx] : bc1Idx;
 			poi = this.services.getMusicPlaylist?.(pl) ?? "";
-			if (isStar(poi)) this._silentAreas.add(scriptName);
+			if (isStar(poi)) silentAreas.add(scriptName);
 		}
 		if (isStar(poi)) {
 			// ease off the music if possible; playlists without exit segment are forcefully ended
@@ -2963,7 +2990,7 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** SetAmbients (Map.cpp:2747–2761) — mechanical port, unverified (ambient/reverb seam). */
+	/** SetAmbients (Map.cpp:2747–2761) — drop the old ambients from the manager, adopt the new set and build the reverb from the id, or from the WED ref when invalid. — verified, unit-tested. */
 	setAmbients(ambs, id = -1) {
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
@@ -2975,9 +3002,11 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** SetBackground (Map.cpp:3484–3490) — mechanical port, unverified (host image seam). */
+	/** SetBackground (Map.cpp:3484–3490) — the ImageMgr sprite and its duration. Upstream
+	 * dereferences a missing image; the port logs it (rule 12). — verified, unit-tested. */
 	setBackground(bgResRef, duration) {
 		const bmp = this.services.getImageMgr?.(bgResRef);
+		if (!bmp) log(LogLevel.ERROR, "Map", "SetBackground: image {} unavailable", bgResRef);
 		this.Background = bmp?.getSprite2D?.() ?? null;
 		this.BgDuration = duration;
 	}
@@ -2985,7 +3014,7 @@ export class AreaMap extends Scriptable {
 	// SetPriority is ported as the private #setPriority above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** SetTileMapProps (Map.cpp) — mechanical port, unverified. */
+	/** SetTileMapProps (Map.cpp:239–242). — verified, unit-tested. */
 	setTileMapProps(props) {
 		this.tileProps = props;
 	}
@@ -2998,7 +3027,8 @@ export class AreaMap extends Scriptable {
 		this.tracking.difficulty = difficulty;
 	}
 
-	/** SetupAmbients (Map.cpp:2763–2768) — mechanical port, unverified (ambient seam). */
+	/** SetupAmbients (Map.cpp:2763–2768) — Reset, then hand over this map's ambients.
+	 * — verified, unit-tested. */
 	setupAmbients() {
 		const ambim = this.services.ambientMgr;
 		ambim?.reset?.();
@@ -3108,7 +3138,9 @@ export class AreaMap extends Scriptable {
 		return this.traversabilityCache.update();
 	}
 
-	/** WallsIntersectingRegion (Map.cpp:1238–1288) — mechanical port, unverified (wall groups). */
+	/** WallsIntersectingRegion (Map.cpp:1238–1288) — 640×480 wall-group buckets; negative origins clip
+	 * (a fully off-map region then fails IntersectsRegion, as upstream's unsigned span does); with loc,
+	 * walls the point is behind go first. — verified, unit-tested. */
 	wallsIntersectingRegion(r, includeDisabled, loc) {
 		if (!this.wallGroups && this.wed) this.setWallGeometry(this.wed);
 		// WallGroups: collections of wall polygons intersecting a 640x480 region
@@ -3137,9 +3169,9 @@ export class AreaMap extends Scriptable {
 			for (let x = xmin; x < xmax; x++) {
 				const group = this.wallGroups?.[y * pitch + x] ?? [];
 				for (const wp of group) {
-					if (wp.wallFlag & 0x80 /* WF_DISABLED */ && !includeDisabled) continue;
-					if (!rr.intersectsRegion?.(wp.BBox)) continue;
-					if (!loc || wp.pointBehind?.(loc)) infront.push(wp);
+					if (wp.wallFlag & WF_DISABLED && !includeDisabled) continue;
+					if (!rr.intersectsRegion(wp.BBox)) continue;
+					if (!loc || wp.pointBehind(loc)) infront.push(wp);
 					else behind.push(wp);
 				}
 			}

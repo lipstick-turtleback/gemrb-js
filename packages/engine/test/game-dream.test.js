@@ -7,10 +7,10 @@ import test from "node:test";
 
 import { Game } from "../src/core/Game.js";
 
-test("AllocateMazeData: 1720-byte buffer", () => {
+test("AllocateMazeData: MAZE_DATA_SIZE (1848) buffer, not the 1720-byte GAM record (Game.h:160–165)", () => {
 	const ctx = {};
 	const buf = Game.prototype.allocateMazeData.call(ctx);
-	assert.equal(buf.length, 1720);
+	assert.equal(buf.length, 1848);
 	assert.equal(ctx.mazedata, buf);
 });
 

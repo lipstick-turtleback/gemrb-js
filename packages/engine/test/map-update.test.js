@@ -202,7 +202,6 @@ test("region updates follow doors and containers, with portal, trap and travel g
 			getInfoPoints: () => [trigger, trap, inactive, travel],
 		},
 		{
-			drawPortal: (_, enable) => trace.push(["portal", enable]),
 			// Map.cpp:637–640 core->GetAudioPlayback().Play(EnterWav) and :623–625
 			// DisplayConstantString(DialogNoAreaMove)
 			playSound: () => trace.push("sound"),
@@ -211,6 +210,8 @@ test("region updates follow doors and containers, with portal, trap and travel g
 	);
 	map.updateSpawns = () => trace.push("spawns");
 	map.moveToNewArea = () => trace.push("exit");
+	// Map.cpp:591–593 — the phase calls Map::DrawPortal(ip, Trapped & PORTAL_TRAVEL)
+	map.drawPortal = (ip, enable) => trace.push(["portal", enable, ip === travel]);
 	const pc = addActor(map, "pc", 0, { InParty: 1 });
 	pc.activate();
 	pc.useExit(travel.getGlobalID());
@@ -222,7 +223,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 		"enter trap",
 		"sound",
 		"trap",
-		["portal", PORTAL_TRAVEL],
+		["portal", PORTAL_TRAVEL, true],
 		"dialog",
 		"travel",
 		"spawns",
@@ -233,7 +234,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 	trace.length = 0;
 	map.updateScripts(game);
 	assert.deepEqual(trace.slice(-5), [
-		["portal", PORTAL_TRAVEL],
+		["portal", PORTAL_TRAVEL, true],
 		"enter travel",
 		"exit",
 		"travel",

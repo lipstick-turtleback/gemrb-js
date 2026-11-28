@@ -213,3 +213,217 @@ test("Sparkle builds a Particles system ordered by height (Map.cpp:3330–3380)"
 	assert.deepEqual(made, [[0x1234, 0]], "SetBitmap builds CharAnimations(FragAnimID, 0)");
 	assert.equal(puff.owner, map);
 });
+
+test("GetNextActor walks Display then RunScripts, newest first, then null (Map.cpp:790–809)", () => {
+	const map = bareMap({ runQueue: ["r0", "r1"], displayQueue: ["d0"] });
+	// DrawMap starts at q = Display with index = its size (Map.cpp:1027–1029)
+	let cur = { q: 1, index: 1 };
+	const seen = [];
+	for (;;) {
+		cur = map.getNextActor(cur.q, cur.index);
+		if (!cur.actor) break;
+		seen.push(cur.actor);
+	}
+	assert.deepEqual(seen, ["d0", "r1", "r0"]);
+	assert.equal(cur.q, -1, "RunScripts exhaustion steps q below zero");
+	assert.equal(map.getNextActor(cur.q, cur.index).actor, null, "q = -1 stays exhausted");
+	// an empty Display queue falls straight through to RunScripts
+	const empty = bareMap({ runQueue: ["r0"], displayQueue: [] });
+	assert.equal(empty.getNextActor(1, 0).actor, "r0");
+});
+
+test("WallsIntersectingRegion buckets by 640x480 groups and splits by PointBehind (Map.cpp:1238–1288)", async () => {
+	const { Region } = await import("../src/core/Region.js");
+	const wall = (name, x, y, { disabled = false, behind = false } = {}) => ({
+		name,
+		wallFlag: disabled ? 0x80 : 0,
+		BBox: new Region(x, y, 20, 20),
+		pointBehind: () => behind,
+	});
+	const a = wall("a", 100, 100, { behind: true });
+	const b = wall("b", 120, 100);
+	const off = wall("off", 400, 400); // same group, outside the query region
+	const dis = wall("dis", 110, 110, { disabled: true });
+	const far = wall("far", 700, 100); // group (1,0)
+	// 2x1 groups: XCellCount*64 = 1280 → pitch 2; YCellCount*64 = 448 → 1 row
+	const map = bareMap({
+		tileMap: { XCellCount: 20, YCellCount: 7 },
+		wallGroups: [[a, b, off, dis], [far]],
+	});
+	const names = (set) => [set.first.map((w) => w.name), set.second.map((w) => w.name)];
+	const r = new Region(90, 90, 100, 100);
+	assert.deepEqual(names(map.wallsIntersectingRegion(r, false, null)), [["a", "b"], []]);
+	assert.deepEqual(names(map.wallsIntersectingRegion(r, true, null)), [["a", "b", "dis"], []]);
+	assert.deepEqual(names(map.wallsIntersectingRegion(r, false, { x: 1, y: 1 })), [["a"], ["b"]]);
+	// a negative origin clips to 0 and still reaches the first group
+	assert.deepEqual(names(map.wallsIntersectingRegion(new Region(-50, -50, 200, 200), false)), [
+		["a", "b"],
+		[],
+	]);
+	// a fully off-map negative region finds nothing
+	assert.deepEqual(names(map.wallsIntersectingRegion(new Region(-900, 0, 100, 100), false)), [
+		[],
+		[],
+	]);
+	// the query region spans into group (1,0)
+	assert.deepEqual(names(map.wallsIntersectingRegion(new Region(600, 90, 200, 50), false))[0], [
+		"far",
+	]);
+	// the caller's region is not mutated by the clip
+	const neg = new Region(-10, 0, 50, 50);
+	map.wallsIntersectingRegion(neg, false);
+	assert.equal(neg.x, -10);
+});
+
+test("PlayAreaSong: day/night -2, -1 continuation, process-wide silence, battle counter (Map.cpp:2222–2281)", async () => {
+	const { GFFlags } = await import("../src/core/globals.js");
+	const calls = [];
+	const playlists = { 0: "*", 5: "DAYSONG", 6: "NIGHTSNG", 7: "BATTLE", 8: "*", 9: "BAD" };
+	const musicMgr = {
+		current: "",
+		end: () => calls.push("end"),
+		isCurrentPlayList(p) {
+			return p === this.current;
+		},
+		switchPlayList(p, hard) {
+			calls.push(["switch", p, hard]);
+			if (p === "BAD") return -1;
+			this.current = p;
+			return 0;
+		},
+	};
+	let day = 1;
+	const game = { combatCounter: 0, lastMasterArea: "MASTER", getMap: () => master };
+	const master = { SongList: [5, 6, 0, 7] };
+	const services = (extra = {}) => ({
+		musicMgr,
+		getMusicPlaylist: (i) => playlists[i] ?? "*",
+		disableMusicPlaylist: (i) => calls.push(["disable", i]),
+		hasFeature: (f) => f === GFFlags.HAS_CONTINUATION,
+		timeOfDay: () => day,
+		game,
+		...extra,
+	});
+	const area = (name, SongList, masterArea = false) =>
+		bareMap({ SongList, masterArea, getScriptName: () => name }, services());
+
+	// -2 → TimeOfDay(DAY) picks Day (0) or Night (1) (:2237–2243)
+	const sub = area("SUBAREA1", [0xfffffffe, 6, 0, 7]);
+	sub.playAreaSong(0);
+	assert.deepEqual(calls.pop(), ["switch", "DAYSONG", false]);
+	day = 0;
+	sub.playAreaSong(0xffff);
+	assert.deepEqual(calls.pop(), ["switch", "NIGHTSNG", false]);
+	// restart=false keeps the current playlist (:2269)
+	sub.playAreaSong(1, false);
+	assert.equal(calls.length, 0);
+
+	// -1-style star playlist in a non-master subarea continues the master's song (:2253–2261)
+	day = 1;
+	const cont = area("SUBAREA2", [8, 8, 8, 8]);
+	cont.playAreaSong(3, true, true);
+	assert.deepEqual(calls.pop(), ["switch", "BATTLE", true]);
+	assert.equal(game.combatCounter, 150, "Battle arms CombatCounter (:2277–2279)");
+
+	// an unresolvable continuation goes silent, remembered across map instances (:2229–2234)
+	master.SongList = [8, 8, 8, 8];
+	area("SILENT01", [8, 8, 8, 8]).playAreaSong(0);
+	assert.equal(calls.pop(), "end");
+	area("SILENT01", [5, 5, 5, 5]).playAreaSong(0);
+	assert.equal(calls.pop(), "end", "a fresh map of the same area stays silent");
+
+	// a playlist that fails to load is disabled (:2270–2275)
+	area("FAULTY01", [9, 9, 9, 9], true).playAreaSong(0);
+	assert.deepEqual(calls.splice(0), [
+		["switch", "BAD", false],
+		["disable", 9],
+	]);
+});
+
+test("SetAmbients/SetupAmbients/SetBackground/SetTileMapProps (Map.cpp:239–242,2747–2768,3484–3490)", () => {
+	const calls = [];
+	const ambientMgr = {
+		removeAmbients: (a) => calls.push(["remove", a]),
+		reset: () => calls.push(["reset"]),
+		setAmbients: (a) => calls.push(["set", a]),
+	};
+	const map = bareMap(
+		{ ambients: ["old"], AreaType: 4, WEDResRef: "AR0602" },
+		{
+			ambientMgr,
+			createMapReverb: (type, idOrRef) => ({ type, idOrRef }),
+			getImageMgr: (ref) => (ref === "BGMOS" ? { getSprite2D: () => "sprite" } : null),
+		},
+	);
+	map.setAmbients(["a1"], 3);
+	assert.deepEqual(calls.splice(0), [["remove", ["old"]]]);
+	assert.deepEqual([map.ambients, map.reverbID, map.reverb], [["a1"], 3, { type: 4, idOrRef: 3 }]);
+	// EFX_PROFILE_REVERB_INVALID (-1) builds the reverb from the WED ref (:2758–2760)
+	map.setAmbients(["a2"]);
+	assert.deepEqual(map.reverb, { type: 4, idOrRef: "AR0602" });
+	calls.length = 0;
+	map.setupAmbients();
+	assert.deepEqual(calls, [["reset"], ["set", ["a2"]]]);
+
+	map.setBackground("BGMOS", 40);
+	assert.deepEqual([map.Background, map.BgDuration], ["sprite", 40]);
+	map.setBackground("NOPE", 5);
+	assert.deepEqual([map.Background, map.BgDuration], [null, 5]);
+
+	const props = { tag: "props" };
+	map.setTileMapProps(props);
+	assert.equal(map.tileProps, props);
+});
+
+test("DrawPortal keeps one EF03TPR3 VVC alive at an enabled portal (Map.cpp:401–422)", () => {
+	const made = [];
+	const mkSca = (ref) => {
+		const sca = {
+			ResName: ref,
+			Pos: new Point(0, 0),
+			ZOffset: -1,
+			frame: 0,
+			flags: [],
+			getSequenceDuration: () => 30,
+			getCurrentFrame() {
+				return this.frame;
+			},
+			setBlend() {
+				this.flags.push("blend");
+			},
+			playOnce() {
+				this.flags.push("once");
+			},
+			setPos(p) {
+				this.Pos = p;
+			},
+		};
+		made.push([ref, sca]);
+		return sca;
+	};
+	const map = bareMap(
+		{ vvcCells: [] },
+		{ gameData: { getScriptedAnimation: (ref, dh) => (dh === false ? mkSca(ref) : null) } },
+	);
+	const ip = { Pos: new Point(100, 50) };
+
+	map.drawPortal(ip, 0);
+	assert.equal(map.vvcCells.length, 0, "a disabled portal adds nothing (:408–421)");
+
+	map.drawPortal(ip, 1);
+	assert.equal(map.vvcCells.length, 1);
+	const [ref, first] = made[0];
+	assert.equal(ref, "EF03TPR3");
+	assert.deepEqual(first.flags, ["blend", "once"]);
+	assert.equal(first.Pos, ip.Pos, "exact position, so HasVVCCell finds it (:414–415)");
+	assert.equal(first.ZOffset, 0, "ZOffset = remaining time of existing cells (:417)");
+
+	// 30 ticks left > portalTime 15: no new cell (:409)
+	map.drawPortal(ip, 1);
+	assert.equal(map.vvcCells.length, 1);
+	// at 15 remaining (frame 15) a fresh cell is queued with ZOffset 15
+	first.frame = 15;
+	map.drawPortal(ip, 1);
+	assert.equal(map.vvcCells.length, 2);
+	assert.equal(made[1][1].ZOffset, 15);
+});

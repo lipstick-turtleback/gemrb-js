@@ -4911,3 +4911,51 @@ and therefore reports failure until that platform implementation is supplied.
   round-73/74 backlog, because the click path, GetCursor, ST_PROXIMITY
   RemoveTraps, the InfoPoint proximity trap entry, UpdateDoors/SetNewOverlay
   and TryDisarm XP have all landed. Only audio remains a deliberate seam.
+
+## Map/Game/Inventory verification batch; DrawPortal moves into the engine (2026-11-28, r1320)
+
+- Reviewed line by line against upstream and pinned headlessly:
+  `Map::GetNextActor` (`Map.cpp:790–809`), `WallsIntersectingRegion`
+  (`:1238–1288`), `PlayAreaSong` (`:2222–2281`), `SetAmbients`/`SetupAmbients`
+  (`:2747–2768`), `SetBackground` (`:3484–3490`), `SetTileMapProps`
+  (`:239–242`), `Inventory::UpdateShieldAnimation` (`Inventory.cpp:1911–1934`)
+  and `dump` (`:1734–1752`), and `Game::AllocateMazeData`
+  (`Game.cpp:2422–2429`). Pins: `map-accessors.test.js`,
+  `inventory-shield.test.js` and `batch60-game.test.js`.
+- `GetNextActor`: upstream's `size_t` post-decrement wraps the exhausted
+  index, while ours stays 0. This is unobservable, because `q = -1` always
+  yields null. `WallsIntersectingRegion` now uses the `WF_DISABLED` constant
+  and direct `intersectsRegion`/`pointBehind` calls. Before, a missing method
+  silently sorted a wall as behind. A fully off-map negative region is empty
+  either way, because upstream's unsigned span still fails
+  `IntersectsRegion`.
+- Fixes:
+  - `PlayAreaSong`'s `silentAreas` is a function-static
+    (`Map.cpp:2231`). It is now process-wide, not per map instance, so a
+    reloaded area remembers it gave up.
+  - `Inventory::dump` formats `Usages` as fmt's range `[a, b, c]`
+    (`fmt/ranges.h`, `:24`).
+  - Shield and weapon animation read `CheckItemType` through `svc()`, like
+    their siblings.
+  - `SetBackground` logs a missing image, which upstream would dereference.
+  - `AllocateMazeData` allocates `MAZE_DATA_SIZE` = 64 × 28 + 56 = 1848
+    (`Game.h:138–165`), not 1720. Upstream's GAM importer and the maze
+    bindings index the buffer by the padded `MAZE_ENTRY_SIZE`. 1720
+    (`MAZE_DATA_SIZE_HARDCODED`) is only the packed GAM record. Our
+    GAMImporter does not yet read or write the PST maze block
+    (`GAMImporter.cpp:251–258, 1149–1155`); that belongs with the PST save
+    item.
+  - `DrawPortal` (`Map.cpp:401–422`) was a `services.drawPortal` host hook
+    that no host supplied, and the InfoPoint phase called the hook directly
+    with a different argument shape. It is now the engine law:
+    `HasVVCCell(EF03TPR3)`, a 15-tick refresh window, and a blended
+    play-once VVC at the portal with `ZOffset` set to the remaining time.
+    The phase calls it as `Map.cpp:591–593` does. It is PST-only
+    (`IsPortal` needs `REVERSE_DOOR`).
+- Still unchecked in `Map.js`: the debug rasters `DrawDebugOverlay` and
+  `DrawWallPolygons` (debug-flag presentation) and the IWD/PST
+  `LoadIniSpawn`.
+- Two old pins encoded the replaced behavior and were re-pinned:
+  `game-dream.test.js` (the 1720-byte maze buffer) and `map-update.test.js`.
+  The latter now spies on the `Map.drawPortal` method that the InfoPoint
+  phase calls, instead of the removed host hook.
