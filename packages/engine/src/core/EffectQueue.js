@@ -24,7 +24,7 @@ import { DAMAGE } from "../includes/damages.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
-import { Effect, FX_DURATION, FX_RESIST, FX_TARGET } from "./Effect.js";
+import { Effect, FX_DURATION, FX_RESIST, FX_TARGET, MAX_TIMING_MODE } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
@@ -32,7 +32,7 @@ import { DiffMode, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
-import { DamageFlags } from "./Scriptable/Actor.js";
+import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
 
 /** Opcodes already reported as unported (once each, see applyEffect). */
@@ -153,7 +153,27 @@ export const EFFECT_FLAGS = Object.freeze({
 // --- timing classification (EffectQueue.cpp:267–305) ---
 export const TimingType = Object.freeze({ Invalid: -1, Permanent: 0, Delayed: 1, Duration: 2 });
 
-export const MAX_TIMING_MODE = FX_DURATION.JUST_EXPIRED + 1; // 12
+// MAX_TIMING_MODE (Effect.h:45) lives in Effect.js.
+
+// --- stat-modification macros (EffectQueue.h:84–112), the one home every opcode plugin
+// imports. STAT_GET reads the live Modified value; *_MUL use integer percent. ---
+export const STAT_GET = (target, stat) => target.getStat(stat);
+export const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
+export const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
+export const STAT_BIT_OR = (target, stat, mod) =>
+	target.setStat(stat, target.getStat(stat) | mod, 0);
+export const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
+export const STAT_SET_PCF = (target, stat, mod) => target.setStat(stat, mod, 1);
+export const STAT_BIT_OR_PCF = (target, stat, mod) => target.newStat(stat, mod, MOD_TYPE.BITOR);
+export const STAT_MUL = (target, stat, mod) =>
+	target.setStat(stat, Math.trunc((target.getStat(stat) * mod) / 100), 0);
+export const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
+export const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
+export const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
+export const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
+export const BASE_MUL = (target, stat, mod) =>
+	target.setBase(stat, Math.trunc((target.getBase(stat) * mod) / 100));
+export const BASE_MOD = (target, stat, fx) => target.newBase(stat, fx.Parameter1, fx.Parameter2);
 const fx_prepared = [
 	TimingType.Duration,
 	TimingType.Permanent,

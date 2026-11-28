@@ -30,16 +30,28 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../../core/Core.js";
-import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
+import { FX_DURATION, FX_TARGET, MAX_TIMING_MODE } from "../../core/Effect.js";
 import {
+	BASE_ADD,
+	BASE_MOD,
+	BASE_MUL,
+	BASE_SET,
+	BASE_SUB,
 	BNC,
 	EFFECT_FLAGS,
 	EffectQueue,
 	FX_RESULT,
 	IMM,
-	MAX_TIMING_MODE,
 	matchIds,
 	RL,
+	STAT_ADD,
+	STAT_BIT_OR,
+	STAT_BIT_OR_PCF,
+	STAT_MOD,
+	STAT_MUL,
+	STAT_SET,
+	STAT_SET_PCF,
+	STAT_SUB,
 } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import {
@@ -91,23 +103,6 @@ import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
-
-// STAT_MOD / BASE_MOD / STAT_BIT_OR (EffectQueue.h:87–118)
-const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
-const BASE_MOD = (target, stat, fx) => target.newBase(stat, fx.Parameter1, fx.Parameter2);
-const STAT_BIT_OR = (target, stat, mod) => target.setStat(stat, target.getStat(stat) | mod, 0);
-// STAT_ADD/SUB/SET, BASE_ADD/SUB (EffectQueue.h:88–117) — direct SetStat/SetBase,
-// pcf=0 (these accumulate onto the live Modified value within a refresh pass).
-const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
-const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
-const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
-const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
-const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
-const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
-const BASE_MUL = (target, stat, mod) =>
-	target.setBase(stat, Math.trunc((target.getBase(stat) * mod) / 100));
-const STAT_MUL = (target, stat, mod) =>
-	target.setStat(stat, Math.trunc((target.getStat(stat) * mod) / 100), 0);
 
 /**
  * HandleBonus (FXOpcodes.cpp:876–890) — the save-throw / bonus-stat helper.
@@ -1268,9 +1263,6 @@ function fxProtectionSecondaryTypeDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// STAT_BIT_OR_PCF (EffectQueue.h:93) — NewStat(stat, mod, MOD_BITOR).
-const STAT_BIT_OR_PCF = (target, stat, mod) => target.newStat(stat, mod, MOD_TYPE.BITOR);
-
 // fx_bounce_opcode (op 0xc6, FXOpcodes.cpp:5808).
 function fxBounceOpcode(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.OPCODE);
@@ -2305,9 +2297,6 @@ function fxSetStat(owner, target, fx, ctx) {
 	target.newStat(stat, fx.Parameter1, type);
 	return FX_RESULT.APPLIED;
 }
-
-// STAT_SET_PCF (EffectQueue.h) — SetStat with the PCF run immediately.
-const STAT_SET_PCF = (target, stat, value) => target.setStat(stat, value, 1);
 
 // fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:4991) — the sanctuary overlay;
 // the locked-palette presentation rides a seam.

@@ -361,3 +361,20 @@ function`) instead of refusing, and `DeleteContentsInRect` found no regions
   (`stringSize(text, metrics)` mutating `numChars`, `stringSizeWidth(string,
 width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   wrap/print laws are exercised rather than bypassed.
+
+## Lesson 25 — an upstream header constant or helper has one JS home; a local copy is a fork (r1286–r1289)
+
+- **Error class:** a module needs a GemRB define (`SC_*`, `CC_*`, `EF_*`,
+  `GAME_TOB`, `ITEM_AT_*`, the `EffectQueue.h` `STAT_*` macros) or a GSUtils
+  helper (`MoveNearerTo`, `GetTalkPositionFromScriptable`) and redeclares it
+  locally instead of importing the canonical port. The copies drift: the
+  dialog copy of MoveNearerTo routed through a test-only seam, the canonical
+  one had dropped upstream's logs, and RunAwayFromCore's flag handling
+  differed. Port-status also under-counts the file that owns the copy.
+- **Prevention:** before declaring a constant or helper, grep the engine for
+  its name (`grep -rnE "(const|function) <Name>\b" packages/engine/src`) and
+  for the upstream header that defines it. Import from the file mirroring
+  that header. Exception: when the import would close a module cycle with a
+  top-level `class … extends`, keep the local value and say why in a comment
+  (Scriptable.js `EF_*`). Periodic census:
+  `grep -rhoE "^(export )?const [A-Z][A-Z0-9_]{2,} = " packages/engine/src | sort | uniq -c | awk '$1>1'`.

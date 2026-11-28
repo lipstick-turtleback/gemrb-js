@@ -20,7 +20,18 @@
 import { personalDistance, withinPersonalRange } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
-import { FX_RESULT } from "../../core/EffectQueue.js";
+import {
+	BASE_ADD,
+	BASE_SET,
+	BASE_SUB,
+	FX_RESULT,
+	STAT_ADD,
+	STAT_BIT_OR,
+	STAT_GET,
+	STAT_MOD,
+	STAT_SET,
+	STAT_SUB,
+} from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { idAlignment } from "../../core/GameScript/StatTriggerLinks.js";
 import { GFFlags } from "../../core/globals.js";
@@ -38,25 +49,13 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "../../core/Scriptable/Scriptable.js";
-import { IE_IWD2_SPELL_INNATE } from "../../core/Spellbook.js";
+import { IE_IWD2_SPELL_INNATE, LS_MEMO } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { HCStrings } from "../../includes/strrefs.js";
-
-// STAT_ADD/GET/SET/SUB, BASE_ADD/SUB (EffectQueue.h:88–117) — same as FXOpcodes.
-const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
-const STAT_GET = (target, stat) => target.getStat(stat);
-const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
-const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
-const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
-const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
-const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
-const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
-const STAT_BIT_OR = (target, stat, mod) => target.setStat(stat, target.getStat(stat) | mod, 0);
-const LS_MEMO = 8; // Spellbook.h:36 — memorize instantly (add innate)
 
 /** HandleBonus (FXOpcodes.cpp:876–890) — the save-throw/bonus-stat helper. */
 function handleBonus(target, stat, mod, timingMode, ctx) {

@@ -18,7 +18,7 @@ import {
 	GFFlags,
 	IE,
 	IF,
-	ITEM_AT_MELEE,
+	ITEM_AT,
 	OpcodeRegistry,
 	setBonusInternal,
 	ToHitStats,
@@ -299,7 +299,7 @@ test("getDefense: a single melee weapon's style bonus is applied via seams", () 
 	const a = mkActor({
 		damageInfo: () => dmgInfoMap([]),
 		isDualWielding: () => false,
-		getWeapon: () => ({ AttackType: ITEM_AT_MELEE }),
+		getWeapon: () => ({ AttackType: ITEM_AT.MELEE }),
 		usedWeaponPresent: () => false, // empty → single-weapon style, all AC
 		getStars: () => 2,
 		getWeaponStyleBonus: (ws, _stars, wsb) =>

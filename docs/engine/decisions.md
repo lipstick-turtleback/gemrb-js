@@ -4404,3 +4404,25 @@ and therefore reports failure until that platform implementation is supplied.
   inventory and spellbooks.
 - After this sweep, the only remaining unchecked markers are the 54 in
   `IWDOpcodes.js` (IWD-only, after BG2:EE per the sequencing rule).
+
+## Duplicate header-constant sweep (2026-11-28, r1289)
+
+- The `EffectQueue.h` stat macros (`:84–112`: STAT_GET/ADD/SUB/BIT_OR/SET/SET_PCF/
+  BIT_OR_PCF/MUL/MOD, BASE_SET/ADD/SUB/MUL/MOD) are now exported once from
+  `EffectQueue.js`. FXOpcodes, IWDOpcodes and PSTOpcodes import them instead of
+  each defining its own identical copy.
+- `MAX_TIMING_MODE` (`Effect.h:45`) lives only in `Effect.js`. `ITEM_AT_*` and
+  `ITEM_LOC_WEAPON` (`Item.h:69–77`) use `Item.js`'s `ITEM_AT`/`ITEM_LOC` instead of
+  flat copies in Actor.js and ITMImporter.js. `GEM_OK`/`GEM_ERROR`
+  (`includes/errors.h:10–11`) come from `errors.js`. `IE_SPELL_TYPE_SONG` and
+  `LS_MEMO` (`Spellbook.h:36,53`) come from `Spellbook.js`.
+- `EF_PORTRAIT`/`EF_ACTION` (`Interface.h:156–157`) now use `Interface.js`
+  `EventFlags` in Game, DialogHandler, Actor and GameControl. `Scriptable.js` keeps
+  local values because importing `Interface.js` there closes
+  Interface → Actor → Selectable → Scriptable before
+  `class Selectable extends Scriptable` evaluates. The same cycle keeps its
+  `SELECT_QUIET` and `CS_PARTY_AI` copies of Game.h values.
+- Left alone on purpose: per-format names (`SIGNATURE`, `HEADER_SIZE`) are distinct
+  per plugin. GUIScripts constants mirror the Python `GUIDefines`, which duplicate
+  core values upstream too.
+- The generic rule is recorded as lessons-learned Lesson 25.

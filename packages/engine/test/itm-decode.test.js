@@ -8,11 +8,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
-import { Item } from "../src/core/Item.js";
+import { ITEM_AT, ITEM_LOC, Item } from "../src/core/Item.js";
 import {
 	findWeaponExtHeader,
-	ITEM_AT_MELEE,
-	ITEM_LOC_WEAPON,
 	ITM_V1,
 	ITM_V2,
 	importItem,
@@ -126,8 +124,8 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 		bytes: itmBytes({
 			extHeaders: [
 				{
-					attackType: ITEM_AT_MELEE,
-					location: ITEM_LOC_WEAPON,
+					attackType: ITEM_AT.MELEE,
+					location: ITEM_LOC.WEAPON,
 					useIcon: "IAXE17",
 					target: 1,
 					range: 1,
@@ -284,10 +282,10 @@ test("parseItm strides extended headers by 56 in every version", () => {
 		bytes: itmBytes({
 			version: ITM_V2,
 			extHeaders: [
-				{ attackType: ITEM_AT_MELEE, location: ITEM_LOC_WEAPON, diceSides: 4, diceThrown: 2 },
+				{ attackType: ITEM_AT.MELEE, location: ITEM_LOC.WEAPON, diceSides: 4, diceThrown: 2 },
 				{
-					attackType: ITEM_AT_MELEE,
-					location: ITEM_LOC_WEAPON,
+					attackType: ITEM_AT.MELEE,
+					location: ITEM_LOC.WEAPON,
 					diceSides: 8,
 					diceThrown: 1,
 					damageBonus: -1,
@@ -312,21 +310,21 @@ test("findWeaponExtHeader picks the first weapon+melee header (Item.cpp:119–13
 				{ attackType: 3, location: 6, diceSides: 6, diceThrown: 1 },
 				{
 					attackType: 4,
-					location: ITEM_LOC_WEAPON,
+					location: ITEM_LOC.WEAPON,
 					diceSides: 6,
 					diceThrown: 1,
 					damageBonus: 1,
 				},
 				{
-					attackType: ITEM_AT_MELEE,
-					location: ITEM_LOC_WEAPON,
+					attackType: ITEM_AT.MELEE,
+					location: ITEM_LOC.WEAPON,
 					thac0Bonus: 1,
 					diceSides: 8,
 					diceThrown: 1,
 					damageBonus: 1,
 					damageType: 4,
 				},
-				{ attackType: ITEM_AT_MELEE, location: ITEM_LOC_WEAPON, diceSides: 2 },
+				{ attackType: ITEM_AT.MELEE, location: ITEM_LOC.WEAPON, diceSides: 2 },
 			],
 		}),
 	});

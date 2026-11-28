@@ -28,6 +28,7 @@ import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
+import { IE_SPELL_TYPE_SONG } from "./Spellbook.js"; // Spellbook.h:53
 
 // --- Spell usability flags (Spell.h:27–40) — exported as SPL_FLAGS to avoid
 // colliding with Effect.js's SF save-flag registry (upstream uses SF_ for both).
@@ -54,9 +55,6 @@ export const IE_SPL = Object.freeze({
 	SONG: 5,
 });
 export const NUM_SPELL_TYPES = 6; // not the book types (3 or 11)
-
-/** IE_SPELL_TYPE_SONG (Spellbook.h:53) — the song-branch comparison value (3). */
-export const IE_SPELL_TYPE_SONG = 3;
 
 /** BG2 EFFECT_TAMING opcodes (FXOpcodes.cpp EffectDesc flags): Cure:Death 32,
  * FindFamiliar 192, CastFromList 214, CastSpellOnCondition 232,

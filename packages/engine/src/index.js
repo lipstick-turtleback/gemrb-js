@@ -720,7 +720,6 @@ export {
 	DamageFlags,
 	DNJ,
 	DR_IMMUNE,
-	ITEM_AT_MELEE,
 	LR,
 	MAX_FEATV,
 	MAX_LEVEL,
@@ -833,7 +832,6 @@ export { DEFAULT_TERRAIN_FLAGS, PATH_MAP_FLAGS, parseSearchmap } from "./core/Se
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
 	getSpellDistance,
-	IE_SPELL_TYPE_SONG,
 	IE_SPL,
 	NUM_SPELL_TYPES,
 	PEF_LINE,
@@ -850,6 +848,7 @@ export {
 	HS_DEPLETE,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_SONG,
 	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
 	LS_LEARN,

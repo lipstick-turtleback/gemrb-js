@@ -41,6 +41,7 @@ import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 import {
 	AUTOPAUSE,
+	EventFlags,
 	applySpellPoint as interfaceApplySpellPoint,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
 	getDictionary as interfaceGetDictionary,
@@ -453,12 +454,6 @@ export const UI_CRITICAL = 4; // a critical hit happened
 export const UI_FAKE = 8; // deplete the item but don't actually apply its effects
 export const UI_NOAURA = 16; // ignore spellcasting aura checks
 export const UI_NOCHARGE = 32; // don't deplete the item
-
-/** ITEM_AT_* (Item.h:74–77) — the extended-header attack types. */
-export const ITEM_AT_MELEE = 1;
-export const ITEM_AT_PROJECTILE = 2;
-export const ITEM_AT_MAGIC = 3;
-export const ITEM_AT_BOW = 4;
 
 // wild surge target-change types (Actor.h:225–227)
 export const WSTC = Object.freeze({
@@ -1029,9 +1024,9 @@ export class Actor extends Movable {
 		if (fx.Parameter3 && fx.Parameter3 !== wi?.item?.ItemType) return false;
 		// does the attack type match?
 		const at = wi?.extHeader?.AttackType;
-		if (fx.IsVariable === 1 && at !== ITEM_AT_MELEE) return false;
-		if (fx.IsVariable === 2 && at !== ITEM_AT_BOW && at !== ITEM_AT_PROJECTILE) return false;
-		if (fx.IsVariable === 3 && at !== ITEM_AT_MAGIC) return false;
+		if (fx.IsVariable === 1 && at !== ITEM_AT.MELEE) return false;
+		if (fx.IsVariable === 2 && at !== ITEM_AT.BOW && at !== ITEM_AT.PROJECTILE) return false;
+		if (fx.IsVariable === 3 && at !== ITEM_AT.MAGIC) return false;
 		return true;
 	}
 
@@ -3533,7 +3528,7 @@ export class Actor extends Movable {
 			}
 			if (damage > 0) {
 				s.autopause?.(AUTOPAUSE.HIT, this);
-				s.setEventFlag?.(4); // EF_PORTRAIT (Interface.h:156)
+				s.setEventFlag?.(4); // EventFlags.PORTRAIT (Interface.h:156)
 			}
 		}
 		return damage;
@@ -3744,7 +3739,7 @@ export class Actor extends Movable {
 		// single-weapon / sword-and-shield style AC bonuses
 		if (!s.isDualWielding?.(this)) {
 			const header = s.getWeapon?.(this, false);
-			if (header && header.AttackType === ITEM_AT_MELEE) {
+			if (header && header.AttackType === ITEM_AT.MELEE) {
 				if (!s.usedWeaponPresent?.(this)) {
 					const stars = s.getStars?.(this, IE.IE_PROFICIENCYSINGLEWEAPON) ?? 0;
 					defense += s.getWeaponStyleBonus?.(WS.SingleWeapon, stars, WSB.ACBase) ?? 0;
@@ -4418,7 +4413,7 @@ export class Actor extends Movable {
 			itemObj = this.services.gameData?.getItem(creItem.ItemResRef, true);
 		}
 		if (!itemObj) return; // quick item slot contains invalid item resref
-		if (this.isSelected?.()) this.services.setEventFlag?.(8 /* EF_ACTION */);
+		if (this.isSelected?.()) this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 		if (!silent) {
 			let stance = this.services.gameData?.getItemAnimation?.(creItem.ItemResRef) ?? 0;
 			if (!stance) stance = this.AttackStance;
@@ -8359,7 +8354,7 @@ export class Actor extends Movable {
 			}
 			// update the action bar
 			if (this.Modal.State !== newstate || newstate !== Modal.None) {
-				this.services.setEventFlag?.(8 /* EF_ACTION */);
+				this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 			}
 			// when called with the same state twice, toggle to MS_NONE
 			if (!force && this.Modal.State === newstate) {
@@ -8415,7 +8410,7 @@ export class Actor extends Movable {
 	/** SetPortrait (Actor.cpp:9168–9188) — mechanical port, unverified. */
 	setPortrait(portraitRef, which = 0) {
 		if (!portraitRef) return;
-		if (this.InParty) this.services.setEventFlag?.(4 /* EF_PORTRAIT */);
+		if (this.InParty) this.services.setEventFlag?.(4 /* EventFlags.PORTRAIT */);
 		if (which !== 1) this.SmallPortrait = portraitRef;
 		if (which !== 2) this.LargePortrait = portraitRef;
 		if (!which) {
@@ -8521,7 +8516,7 @@ export class Actor extends Movable {
 		if (!this.PCStats) return;
 		this.PCStats.initQuickSlot(which, slot, headerIndex);
 		// something changed about the quick items
-		this.services.setEventFlag?.(8 /* EF_ACTION */);
+		this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 	}
 
 	/** ShouldDrawCircle (Actor.cpp:8481–8544) — mechanical port, unverified (marker feedback levels). */
@@ -9758,8 +9753,6 @@ const ICE_GRADIENT = 71;
 const STONE_GRADIENT = 93;
 const fullwhite = Object.freeze(new Array(7).fill(ICE_GRADIENT));
 const fullstone = Object.freeze(new Array(7).fill(STONE_GRADIENT));
-const EF_PORTRAIT = 4; // Interface.h:156
-const EF_ACTION = 8; // Interface.h:157
 
 /**
  * UpdateHappiness (Actor.cpp:870–903) — party mood from happy.2da at the party
@@ -9840,7 +9833,7 @@ export function pcf_animid(actor, _oldValue, newValue) {
 
 /** pcf_state (Actor.cpp:1103–1117) — stone/ice palettes, else infravision + unlock. */
 export function pcf_state(actor, _oldValue, State) {
-	if (actor.InParty) actor.svc().setEventFlag?.(EF_PORTRAIT);
+	if (actor.InParty) actor.svc().setEventFlag?.(EventFlags.PORTRAIT);
 	if (State & IE.STATE_PETRIFIED) {
 		actor.setLockedPalette(fullstone);
 		return;
@@ -9880,7 +9873,7 @@ export function pcf_xp(actor) {
 			actor.overHead.setText(s.getString?.(ref) ?? "");
 		} else {
 			s.displaymsg?.displayConstantStringName(HCStrings.LevelUp, GUIColors.WHITE, actor);
-			s.setEventFlag?.(EF_PORTRAIT);
+			s.setEventFlag?.(EventFlags.PORTRAIT);
 		}
 		actor.GotLUFeedback = true;
 	}
@@ -9911,7 +9904,7 @@ export function pcf_avatarremoval(actor, _oldValue, newValue) {
 
 /** pcf_dbutton (Actor.cpp:1462–1468) — refresh the action bar for disabled buttons. */
 export function pcf_dbutton(actor) {
-	if (actor.isSelected()) actor.svc().setEventFlag?.(EF_ACTION);
+	if (actor.isSelected()) actor.svc().setEventFlag?.(EventFlags.ACTION);
 }
 
 /** pcf_intoxication (Actor.cpp:1470–1486) — capped by intoxcon.2da, permanent. */

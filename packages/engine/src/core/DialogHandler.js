@@ -34,6 +34,7 @@ import { GAME_TOB } from "./Game.js";
 import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
 import { ControlAction } from "./GUI/Control.js";
 import { BitOp, GFFlags } from "./globals.js";
+import { EventFlags } from "./Interface.js";
 import { ieStrRef } from "./ie_types.js";
 import { JournalSection } from "./Journal.js";
 import { Point } from "./Region.js";
@@ -42,7 +43,6 @@ import { STRING_FLAGS } from "./StringMgr.js";
 
 const DIALOG_MOVE_SPEED = 75; // DialogHandler.cpp:25
 const CS_DIALOG = 8; // Game.h:72
-const EF_PORTRAIT = 4; // Interface.h:156
 const { ST_ACTOR } = ScriptableType;
 const sameRef = (a, b) => a.toLowerCase() === b.toLowerCase();
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
@@ -182,7 +182,7 @@ export class DialogHandler {
 		this.game.setControlStatus(CS_DIALOG, BitOp.NAND);
 		this.gameControl.setDialogueFlags(0, BitOp.SET);
 		this.gameControl.moveViewportTo(this.prevViewPortLoc, false, DIALOG_MOVE_SPEED);
-		this.setEventFlag(EF_PORTRAIT);
+		this.setEventFlag(EventFlags.PORTRAIT);
 	}
 
 	/** DialogChooseInitial (DialogHandler.cpp:230–257). */

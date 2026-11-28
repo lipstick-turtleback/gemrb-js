@@ -29,6 +29,7 @@ import { GUIColors } from "../DisplayMessage.js";
 import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import {
+	EventFlags,
 	getConfig,
 	getFogRenderer,
 	getGuiScriptEngine,
@@ -95,7 +96,6 @@ export const TargetMode = Object.freeze({
 });
 
 const EF_RESETTARGET = 2048; // Interface.h:165
-const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
 const DEBUG_SHOW_CONTAINERS = 0x02; // Map.h:230
 const DEBUG_SHOW_DOORS = 0x04; // Map.h:231
@@ -1219,7 +1219,7 @@ export class GameControl extends View {
 			case "X":
 				return runGUIFunction("GUIMA", "ToggleMapWindow") != null; // :2497
 			case "BACK":
-				this.services.setEventFlag?.(EF_ACTION | EF_RESETTARGET);
+				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET);
 				return true;
 			default:
 				return false;
