@@ -4494,3 +4494,15 @@ and therefore reports failure until that platform implementation is supplied.
   ini has no GroundCircleBAM keys, so its circles still come from the video driver's
   circle drawing. PST's circle BAMs now reach actors. Pinned in
   `ground-circle-source.test.js`.
+
+## DrawCircle uses the ported GlobalColorCycle (2026-11-28, r1295)
+
+- `Selectable.drawCircle` blended a hovered circle at a fixed midpoint, with a comment
+  saying the color cycle was not ported. `GlobalColorCycle` is ported
+  (`GUIAnimation.js`), advanced each frame (`Interface.cpp:1058–1061`), and already
+  used by GameControl and Button. DrawCircle now calls
+  `globalColorCycle.blend(overColor, selectedColor)` (`Selectable.cpp:45`), so hover
+  circles shimmer as upstream.
+- The PC dimming check compared RGB triples. Upstream compares `Color` with alpha
+  against `ColorGreen/Blue/Red` (`:48`), and so does the port now. Pinned in
+  `selectable-circle-color.test.js`.
