@@ -20,7 +20,8 @@
 		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js",
 		"./canvas-video": "./src/canvas-video.js",
 		"./pixi-video": "./src/pixi-video.js",
-		"./sdl-video": "./src/sdl-video.js"
+		"./sdl-video": "./src/sdl-video.js",
+		"./sdl-input": "./src/sdl-input.js"
 	},
 	"peerDependencies": {
 		"@grb/engine": "*"

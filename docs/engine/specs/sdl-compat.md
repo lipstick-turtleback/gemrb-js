@@ -1,6 +1,6 @@
 # SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2
 
-Status: drawing path ported and pinned (2026-11-28). Input events pending.
+Status: drawing and input paths ported and pinned (2026-11-28). Gamepad, touch and the GL branch pending.
 
 ## Idea
 
@@ -56,8 +56,24 @@ engine Video (core/Video/Video.js)
   the driver adopts them through `SDLTextureSprite2D.forSprite` (same pixels, palette,
   colour key and render flags). Font glyph sprites became real `Sprite2D`s with the RGBA
   format they hold (`Font.cpp:128–133` passes a format to `CreateSprite`).
-- `SDL_Delay` is a no-op and `SDL_PollEvent` drains a host queue; `ProcessEvent` is not
-  ported yet, so input still reaches `EventMgr` through the host (decisions r1193).
+- `SDL_Delay` is a no-op; `SDL_PollEvent` drains the queue the platform fills
+  (`@grb/platform-web/sdl-input`).
+
+## Input
+
+With `?video=sdl` the host's own input listeners stand down. `sdl-input.js` turns host
+keyboard, mouse, wheel and enter/leave into `SDL_Event`s (logical coordinates, button
+auto-capture, unshifted `keysym.sym` plus physical `scancode`, `SDL_TEXTINPUT` after a
+printable key while text input is on, key-ups on focus loss). `SDLVideoDriver::PollEvents`
+runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:829–1018`
+→ `SDLVideo.cpp:149–258`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
+`WindowManager` routes to CHU windows and `gameWin`'s `GameControl`. Upstream reads
+`SDL_GetModState()` when an event is processed, not when it was queued. `core->` state the
+driver needs (game control, movie player, AskAndExit, pause, music, config) arrives
+through the driver's `core` seam. Live AR0601: click-to-move, HUD buttons and keymap
+hotkeys (`j` journal) work through SDL alone. Not ported: `ProcessControllerEvent`,
+`ProcessAxisMotion`, touch/gesture branches (no pads or touch devices reported).
+
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.
 - `resize` (fluid stage) = `SDL_SetWindowSize` + `SDL_RenderSetLogicalSize` + a new

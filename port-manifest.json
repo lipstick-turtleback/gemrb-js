@@ -1079,12 +1079,13 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch.",
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch. 2026-11-28 input: ProcessEvent ported (wheel speed/shift swap, text input, window enter/leave, ctrl-v/middle-click paste, redraw requests); ?video=sdl feeds EventMgr only through SDL_PollEvent. Still pending: ProcessControllerEvent, touch/gesture branches, GL branch.",
 			"tests": [
 				"packages/engine/test/sdl20-video.test.js",
+				"packages/engine/test/sdl20-input.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
-			"portPercent": 75
+			"portPercent": 90
 		},
 		"plugins/SDLVideo/SDLPixelIterator.h": {
 			"loc": 125,
@@ -1105,12 +1106,13 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Init, CreateDriverDisplay, PollEvents loop, CreateSprite (RLE decode), BlitSpriteClipped (SDL2 branch incl. colour-key hack), DrawEllipseImp/DrawCircleImp, CurrentRenderClip ported. Pending: ProcessEvent key/mouse translation, TranslateKeycode, BlocksEvents, ProcessAxisMotion.",
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Init, CreateDriverDisplay, PollEvents loop, CreateSprite (RLE decode), BlitSpriteClipped (SDL2 branch incl. colour-key hack), DrawEllipseImp/DrawCircleImp, CurrentRenderClip ported. Pending: ProcessEvent key/mouse translation, TranslateKeycode, BlocksEvents, ProcessAxisMotion. 2026-11-28 input: ProcessEvent, TranslateKeycode, BlocksEvents ported; pending: ProcessAxisMotion (gamepad).",
 			"tests": [
 				"packages/engine/test/sdl20-video.test.js",
+				"packages/engine/test/sdl20-input.test.js",
 				"packages/sdl/test/sdl-render.test.js"
 			],
-			"portPercent": 60
+			"portPercent": 90
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
 			"loc": 339,

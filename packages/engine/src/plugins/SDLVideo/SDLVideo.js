@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDLVideo.cpp plugins/SDLVideo/SDLVideo.h
 // Purpose: SDLVideo implementation for resource or engine plugin behavior.
-// Readiness: 60% (partial) / 100% (ported)
+// Readiness: 90% (partial) / 100% (ported)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -11,14 +11,26 @@
 // against the injected SDL API (./SDL.js). SDLVideoDriver is a Video subclass, as
 // upstream: the driver methods are its own; Video's service seams resolve to them.
 //
-// Deviations:
-// - Input: PollEvents drains SDL_PollEvent like upstream, but ProcessEvent's key/mouse
-//   translation (SDLVideo.cpp:57–330) is not ported yet — the host still feeds EventMgr
-//   directly (decisions.md r1193); a queued SDL event is logged once per type.
-// - Gamepad (GamepadControl, ProcessAxisMotion) is not ported: SDL_NumJoysticks is 0.
+// `core->` state the driver cannot reach as a module goes through the `core` seam object
+// the host installs (driver.core): getGameControl(), getMoviePlayer(), askAndExit(),
+// pauseMusic(), resumeMusic(), setPause(on), config {GamepadSupport, GUIEnhancements}.
+// The Interface functions themselves (InCutSceneMode, PlayingMovie, DisableGameControl,
+// GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
+//
+// Deviation: gamepad (GamepadControl, ProcessAxisMotion, the SDL 1.2 joystick block)
+// is not ported — the platform reports SDL_NumJoysticks() == 0.
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
 import { plotCircle, plotEllipse } from "../../core/Geometry.js";
+import { EventMgr, GEM_KEY, gemFunctionX } from "../../core/GUI/EventMgr.js";
+import {
+	disableGameControl,
+	getDictionary,
+	inCutSceneMode,
+	isConsoleWindowOpen,
+	isFreezed,
+	playingMovie,
+} from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
@@ -46,6 +58,71 @@ export function GetModState(modstate) {
 	return value;
 }
 
+/** TranslateKeycode (SDLVideo.cpp:57–129). */
+export function TranslateKeycode(sym) {
+	switch (sym) {
+		case SDL.SDLK_ESCAPE:
+			return GEM_KEY.ESCAPE;
+		case SDL.SDLK_END:
+		case SDL.SDLK_KP_1:
+			return GEM_KEY.END;
+		case SDL.SDLK_HOME:
+		case SDL.SDLK_KP_7:
+			return GEM_KEY.HOME;
+		case SDL.SDLK_UP:
+		case SDL.SDLK_KP_8:
+			return GEM_KEY.UP;
+		case SDL.SDLK_DOWN:
+		case SDL.SDLK_KP_2:
+			return GEM_KEY.DOWN;
+		case SDL.SDLK_LEFT:
+		case SDL.SDLK_KP_4:
+			return GEM_KEY.LEFT;
+		case SDL.SDLK_RIGHT:
+		case SDL.SDLK_KP_6:
+			return GEM_KEY.RIGHT;
+		case SDL.SDLK_DELETE:
+			// TARGET_OS_IPHONE < 1
+			return GEM_KEY.DELETE;
+		case SDL.SDLK_BACKSPACE:
+			return GEM_KEY.BACKSPACE;
+		case SDL.SDLK_RETURN:
+		case SDL.SDLK_KP_ENTER:
+			return GEM_KEY.RETURN;
+		case SDL.SDLK_LALT:
+		case SDL.SDLK_RALT:
+			return GEM_KEY.ALT;
+		case SDL.SDLK_TAB:
+			return GEM_KEY.TAB;
+		case SDL.SDLK_PAGEUP:
+		case SDL.SDLK_KP_9:
+			return GEM_KEY.PGUP;
+		case SDL.SDLK_PAGEDOWN:
+		case SDL.SDLK_KP_3:
+			return GEM_KEY.PGDOWN;
+		case SDL.SDLK_SCROLLLOCK:
+			return GEM_KEY.GRAB;
+		case SDL.SDLK_F1:
+		case SDL.SDLK_F2:
+		case SDL.SDLK_F3:
+		case SDL.SDLK_F4:
+		case SDL.SDLK_F5:
+		case SDL.SDLK_F6:
+		case SDL.SDLK_F7:
+		case SDL.SDLK_F8:
+		case SDL.SDLK_F9:
+		case SDL.SDLK_F10:
+		case SDL.SDLK_F11:
+		case SDL.SDLK_F12:
+			//assuming they come sequentially,
+			//also, there is no need to ever produce more than 12
+			return gemFunctionX(1) + sym - SDL.SDLK_F1;
+		default:
+			break;
+	}
+	return sym;
+}
+
 /**
  * Video's service seams are this driver's own methods — but never Video's own
  * public wrappers of the same name (those would call back into the seam).
@@ -71,7 +148,54 @@ export class SDLVideoDriver extends Video {
 		this.services = driverSeams(this);
 		this.scratchBuffer = null; // SDLVideo.h:72
 		this.refreshRate = 30; // SDLVideo.h:73
-		this.unhandledEvents = new Set();
+		this.core = null; // the core-> seam (header); installed by the host
+		this.missingCore = new Set();
+	}
+
+	/** One `core->` call through the seam; a missing member is reported once (rule 12). */
+	coreCall(name, ...args) {
+		const f = this.core?.[name];
+		if (typeof f === "function") return f.apply(this.core, args);
+		if (!this.missingCore.has(name)) {
+			this.missingCore.add(name);
+			Log(LogLevel.WARNING, "SDLVideo", `core seam missing: ${name}`);
+		}
+		return undefined;
+	}
+
+	/** core->config (InterfaceConfig) through the seam. */
+	coreConfig() {
+		return this.core?.config ?? {};
+	}
+
+	/** core->InCutSceneMode (Interface.cpp:1817–1824). */
+	InCutSceneMode(checkDialog = true) {
+		return inCutSceneMode(() => this.coreCall("getGameControl"), checkDialog);
+	}
+
+	/** core->DisableGameControl (Interface.cpp:3786–3792). */
+	DisableGameControl(disable) {
+		disableGameControl(disable, {
+			gameControl: this.coreCall("getGameControl"),
+			inCutSceneMode: this.InCutSceneMode(),
+		});
+	}
+
+	/**
+	 * BlocksEvents (SDLVideo.cpp:131–147) — in cutscenes: disable everything but cursor
+	 * moves, cheats and console interaction, and make sure textscreens still work.
+	 */
+	blocksEvents(event, modState) {
+		if (event.type === SDL.SDL_MOUSEMOTION || event.type === SDL.SDL_QUIT || modState !== 0)
+			return false;
+		if ((getDictionary().get("AskAndExit") ?? 2) === 1) return false; // asking to quit
+		if (!this.InCutSceneMode(false)) return false;
+		if (isConsoleWindowOpen() || playingMovie(this.coreCall("getMoviePlayer"))) return false;
+		// paused during a cutscene, as needed for CI exit textscreen to work
+		if (isFreezed()) {
+			return false;
+		}
+		return true;
 	}
 
 	/** ~SDLVideoDriver (SDLVideo.cpp:14–21). */
@@ -111,16 +235,101 @@ export class SDLVideoDriver extends Video {
 		return ret;
 	}
 
-	/** ProcessEvent (SDLVideo.cpp:140–257) — pending (see header). */
+	/** ProcessEvent (SDLVideo.cpp:149–258), SDL 2 branch. */
 	processEvent(event) {
-		if (!this.unhandledEvents.has(event.type)) {
-			this.unhandledEvents.add(event.type);
-			Log(
-				LogLevel.WARNING,
-				"SDLVideo",
-				`ProcessEvent: SDL event type ${event.type} is not ported yet`,
-			);
+		if (!this.EvntManager) return GEM_ERROR;
+
+		// FIXME: technically event.key.keysym.mod should be the mod,
+		// but for the mod keys themselves this is 0 and therefore not what GemRB expects
+		const modstate = GetModState(SDL.SDL_GetModState());
+		let sym = event.key?.keysym?.sym ?? 0;
+		let key;
+		let e;
+		let btn;
+
+		// eat up events in special circumstances
+		if (this.blocksEvents(event, modstate)) {
+			return GEM_OK;
 		}
+
+		switch (event.type) {
+			case SDL.SDL_QUIT:
+				/* Quit event originated from outside GemRB so ask the user if we should exit */
+				this.coreCall("askAndExit");
+				return GEM_OK;
+			case SDL.SDL_KEYUP:
+				key = TranslateKeycode(sym);
+				if (key !== 0) {
+					e = EventMgr.createKeyEvent(key, false, modstate);
+					this.EvntManager.dispatchEvent(e);
+				}
+				break;
+			case SDL.SDL_KEYDOWN:
+				// reenable special numpad keys unless numlock is off
+				if (SDL.SDL_GetModState() & SDL.KMOD_NUM) {
+					switch (sym) {
+						case SDL.SDLK_KP_1:
+							sym = SDL.SDLK_1;
+							break;
+						case SDL.SDLK_KP_2:
+							sym = SDL.SDLK_2;
+							break;
+						case SDL.SDLK_KP_3:
+							sym = SDL.SDLK_3;
+							break;
+						case SDL.SDLK_KP_4:
+							sym = SDL.SDLK_4;
+							break;
+						// 5 is not special
+						case SDL.SDLK_KP_6:
+							sym = SDL.SDLK_6;
+							break;
+						case SDL.SDLK_KP_7:
+							sym = SDL.SDLK_7;
+							break;
+						case SDL.SDLK_KP_8:
+							sym = SDL.SDLK_8;
+							break;
+						case SDL.SDLK_KP_9:
+							sym = SDL.SDLK_9;
+							break;
+						default:
+							break;
+					}
+				}
+				key = TranslateKeycode(sym);
+
+				e = EventMgr.createKeyEvent(key, true, modstate);
+				if (e.character) {
+					if (this.inTextInput() && modstate === 0) {
+						return GEM_OK;
+					}
+					e.character = SDL.SDL_GetKeyFromScancode(event.key.keysym.scancode);
+				}
+
+				this.EvntManager.dispatchEvent(e);
+				break;
+			case SDL.SDL_MOUSEMOTION:
+				e = EventMgr.createMouseMotionEvent(new Point(event.motion.x, event.motion.y), modstate);
+				this.EvntManager.dispatchEvent(e);
+				break;
+			case SDL.SDL_MOUSEBUTTONDOWN:
+			case SDL.SDL_MOUSEBUTTONUP:
+				btn = SDL.SDL_BUTTON(event.button.button);
+				if (btn) {
+					// it has been observed that multibutton mice can
+					// result in 0 for some of their extra buttons
+					// on at least some platforms
+					const down = event.type === SDL.SDL_MOUSEBUTTONDOWN;
+					const p = new Point(event.button.x, event.button.y);
+					e = EventMgr.createMouseBtnEvent(p, btn, down, modstate);
+					this.EvntManager.dispatchEvent(e);
+				}
+				break;
+			default:
+				break;
+		}
+
 		return GEM_OK;
 	}
 

@@ -121,6 +121,7 @@ function mountDebugDrawer() {
 import { createAudioService } from "@grb/platform-web/audio";
 import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
+import { createSDLInput } from "@grb/platform-web/sdl-input";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
@@ -944,6 +945,24 @@ async function boot(gameFilesystem, label, source = {}) {
 	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
 	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
 	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
+	// ?video=sdl: input runs the upstream way — host input becomes SDL events
+	// (platform-web sdl-input.js), SDLVideoDriver::PollEvents/ProcessEvent (run in
+	// SwapBuffers) dispatches them to EventMgr. The host listeners below stand down.
+	const sdlInput = gameVideo.SDL
+		? createSDLInput(gameVideo.SDL, canvas, { signal: keyboard.signal })
+		: null;
+	if (sdlInput) {
+		// the driver's `core->` seam (SDLVideo.js header)
+		gameVideo.core = {
+			config: eng.config ?? {},
+			getGameControl: () => gc,
+			getMoviePlayer: () => null, // movies are skipped (boot-plan)
+			askAndExit: () => eng.askAndExit(),
+			setPause: (on) => eng.setPause(on),
+			pauseMusic: () => {}, // music loop: skipped audio seam (boot-plan)
+			resumeMusic: () => {},
+		};
+	}
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers
 	// composites only the pushed buffers onto it (SDL20Video.cpp:293–313).
@@ -1394,6 +1413,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
+		// Video::SetEventMgr (Video.cpp:165–170, Interface.cpp:1086–1092): the driver's
+		// ProcessEvent dispatches to the HUD's EventMgr from now on.
+		if (sdlInput) gameVideo.setEventMgr(hudCanvas.events);
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {
@@ -1705,7 +1727,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		"pointerenter",
 		(event) => {
 			gc.setPointerOverWorld(true);
-			if (!hudCanvas) gc.onGlobalMouseMove(mouseEvent(event));
+			if (!hudCanvas && !sdlInput) gc.onGlobalMouseMove(mouseEvent(event));
 		},
 		{ signal: keyboard.signal },
 	);
@@ -1716,6 +1738,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// A pointer leaving the canvas produces a motion event at an
 			// off-screen position upstream (WindowManager.cpp:444–449 clears
 			// hoverWin) — the HUD tooltip must not linger over DOM windows.
+			if (sdlInput) return; // SDL reports the leave as SDL_WINDOWEVENT_LEAVE
 			dispatchEngine({
 				type: EventType.MouseMove,
 				pos: new Point(-1, -1),
@@ -1727,6 +1750,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		{ signal: keyboard.signal },
 	);
 	canvas.addEventListener("mousedown", (ev) => {
+		if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
 		const me = mouseEvent(ev);
 		// The CHU windows hit first: a consumed press means no world action
 		// (upstream EventMgr law — GameControl only sees unconsumed events).
@@ -1748,6 +1772,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 	});
 	window.addEventListener("mousemove", (ev) => {
+		if (sdlInput) return;
 		const me = mouseEvent(ev);
 		// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
 		// inside dispatchEngine; without a HUD the host feeds it directly.
@@ -1776,6 +1801,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		else gc.onMouseOver(me);
 	});
 	window.addEventListener("mouseup", (ev) => {
+		if (sdlInput) return;
 		const button = BUTTON[ev.button] ?? 0;
 		const me = mouseEvent(ev);
 		// A press owned by a CHU window releases there; the world clears any own
@@ -1803,6 +1829,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	canvas.addEventListener(
 		"wheel",
 		(ev) => {
+			if (sdlInput) return;
 			ev.preventDefault();
 			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
 			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
@@ -1818,7 +1845,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	);
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 	const onGameKeyDown = (ev) => {
-		if (ev.defaultPrevented) return;
+		if (sdlInput || ev.defaultPrevented) return;
 		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
 		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
 		const functionKey = plain && /^F([1-9]|1[0-2])$/.exec(ev.key);
@@ -1882,6 +1909,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!hudCanvas && gc.onKeyPress(key, key.mod)) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
+		if (sdlInput) return;
 		// Releases go to the engine regardless of an open top window (GameControl's
 		// KeyDown tap observes every event — GameControl.cpp:116–118), so held
 		// scroll keys clear while a page is open.

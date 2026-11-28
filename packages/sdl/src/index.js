@@ -14,12 +14,14 @@
 import { createSoftwareBackend } from "./render/software.js";
 import * as blend from "./SDL_blendmode.js";
 import * as error from "./SDL_error.js";
+import * as sdlEvents from "./SDL_events.js";
 import * as pixels from "./SDL_pixels.js";
 import * as render from "./SDL_render.js";
 import * as surface from "./SDL_surface.js";
 
 export * from "./SDL_blendmode.js";
 export * from "./SDL_error.js";
+export * from "./SDL_events.js";
 export * from "./SDL_pixels.js";
 export * from "./SDL_render.js";
 export * from "./SDL_surface.js";
@@ -93,6 +95,7 @@ export function createSDL(opts = {}) {
 	const hints = new Map();
 	const events = [];
 	let modState = 0;
+	const keymap = new Map(); // scancode -> keycode learned from the host layout
 	let textInput = false;
 	let initialized = 0;
 
@@ -115,6 +118,7 @@ export function createSDL(opts = {}) {
 	const api = {
 		...blend,
 		...error,
+		...sdlEvents,
 		...pixels,
 		...surface,
 		...render,
@@ -239,6 +243,13 @@ export function createSDL(opts = {}) {
 			return 1;
 		},
 		SDL_GetModState: () => modState,
+		/** SDL_GetKeyFromScancode — the host-reported layout, else the US default keymap. */
+		SDL_GetKeyFromScancode: (scancode) =>
+			keymap.get(scancode) ?? sdlEvents.defaultKeyFromScancode(scancode),
+		/** Host seam: record the current layout's key for a scancode (SDL_SetKeymap). */
+		setKeymapEntry(scancode, keycode) {
+			keymap.set(scancode, keycode);
+		},
 		/** Host seam: the current keyboard modifier state (KMOD_* bits). */
 		setModState(state) {
 			modState = state;

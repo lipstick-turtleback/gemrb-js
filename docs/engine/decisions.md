@@ -5189,3 +5189,18 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
 - Pending: `ProcessEvent` input translation, gamepad, and the GL branch (`BlitRGBA.glsl`).
 - Spec: [`specs/sdl-compat.md`](specs/sdl-compat.md). Tests: `sdl20-video.test.js` (11),
   `packages/sdl/test/sdl-render.test.js` (9 + the fill-rule case).
+
+## SDL input: ProcessEvent ported, ?video=sdl input goes through SDL (2026-11-28, r1328)
+
+- `SDLVideoDriver::ProcessEvent`/`TranslateKeycode`/`BlocksEvents` and
+  `SDL20VideoDriver::ProcessEvent` are ported (`plugins/SDLVideo`). `@grb/sdl` gained the
+  SDL event types, keycodes, scancodes, `KMOD_*`, `SDL_BUTTON` and `SDL_GetKeyFromScancode`.
+- `@grb/platform-web/sdl-input` translates host input into `SDL_Event`s (the job of SDL's
+  video backend). With `?video=sdl`, `apps/game` registers it, hands the HUD's `EventMgr`
+  to the driver (`Video::SetEventMgr`) and its own mouse/key/wheel listeners stand down —
+  supersedes the r1193 "host feeds EventMgr" deviation for that mode.
+- `core->` access goes through a driver `core` seam (getGameControl, getMoviePlayer,
+  askAndExit, setPause, music, config); Interface.js functions are called directly.
+- Live AR0601: click-to-move (GameControl via gameWin), HUD buttons, `j` journal toggle.
+- Pending: ProcessControllerEvent/ProcessAxisMotion (gamepad), touch, GL branch.
+- Tests: `sdl20-input.test.js` (8).

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDL20Video.cpp plugins/SDLVideo/SDL20Video.h
 // Purpose: SDL20Video implementation for resource or engine plugin behavior.
-// Readiness: 75% (partial) / 100% (ported)
+// Readiness: 90% (partial) / 100% (ported)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,12 +17,15 @@
 // Deviations:
 // - Window icon (BAKE_ICON), KMSDRM soft-fullscreen probing and the gamepad init block
 //   (SDL20Video.cpp:85–105, 140–158) are omitted: no system window manager, no pads.
-// - Input: ProcessEvent / ProcessControllerEvent / GetTouchFingers are not ported yet
-//   (see SDLVideo.js header).
+// - Input: ProcessEvent is ported; ProcessControllerEvent and the touch/gesture
+//   branches (GetTouchFingers) are not — the platform reports no controllers and no
+//   touch devices, and those events are logged once if they ever arrive.
 // - blitVideoBufferScaled is a host-requested seam (decisions.md r1102): the same
 //   BlitSpriteNativeClipped with a scaled destination rect.
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
+import { EventMgr } from "../../core/GUI/EventMgr.js";
+import { getMouseScrollSpeed } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
@@ -214,6 +217,9 @@ export class SDLTextureVideoBuffer extends VideoBuffer {
 
 /** SDL20VideoDriver (SDL20Video.h:202–296). */
 export class SDL20VideoDriver extends SDLVideoDriver {
+	/** `static bool unitIsPixels` of ProcessEvent's wheel heuristic (SDL20Video.cpp:907). */
+	static unitIsPixels = false;
+
 	/** SDL20VideoDriver (SDL20Video.cpp:39–66). */
 	constructor(sdl) {
 		super(sdl);
@@ -713,6 +719,155 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		SDL.SDL_SetRenderTarget(this.renderer, target);
 
 		return screenshot;
+	}
+
+	/** ProcessEvent (SDL20Video.cpp:829–1018). */
+	processEvent(event) {
+		// `int modstate = GetModState(SDL_GetModState())` (:831) feeds only the touch
+		// branches, which are not ported (header).
+		let e;
+
+		// `core->config.GamepadSupport && ProcessControllerEvent(event)` (:834–836):
+		// ProcessControllerEvent is not ported (header).
+
+		switch (event.type) {
+			case SDL.SDL_CONTROLLERDEVICEREMOVED:
+			case SDL.SDL_CONTROLLERDEVICEADDED:
+			case SDL.SDL_CONTROLLERAXISMOTION:
+			case SDL.SDL_CONTROLLERBUTTONDOWN:
+			case SDL.SDL_CONTROLLERBUTTONUP:
+			case SDL.SDL_FINGERDOWN:
+			case SDL.SDL_FINGERUP:
+			case SDL.SDL_FINGERMOTION:
+			case SDL.SDL_MULTIGESTURE:
+				// Port addition (rule 12): these branches are not ported (header)
+				if (!this.missingCore.has(`event ${event.type}`)) {
+					this.missingCore.add(`event ${event.type}`);
+					Log(
+						LogLevel.WARNING,
+						"SDL20Video",
+						`ProcessEvent: event type ${event.type} is not ported`,
+					);
+				}
+				break;
+			case SDL.SDL_DOLLARGESTURE:
+				// TODO: this could be useful for predefining gestures
+				break;
+			case SDL.SDL_MOUSEWHEEL:
+				{
+					if (SDL.SDL_TOUCH_MOUSEID === event.wheel.which) {
+						break;
+					}
+
+					// HACK: some mouse devices report the delta in pixels, but others (like regular mouse wheels) are going to be in "clicks"
+					// there is no good way to find which is the case so heuristically we will just switch if we see a delta larger than one
+					if (event.wheel.y > 1 || event.wheel.x > 1) {
+						SDL20VideoDriver.unitIsPixels = true;
+					}
+
+					const speed = SDL20VideoDriver.unitIsPixels ? 1 : getMouseScrollSpeed();
+					if (SDL.SDL_GetModState() & SDL.KMOD_SHIFT) {
+						e = EventMgr.createMouseWheelEvent(
+							new Point(event.wheel.y * speed, event.wheel.x * speed),
+						);
+					} else {
+						e = EventMgr.createMouseWheelEvent(
+							new Point(event.wheel.x * speed, event.wheel.y * speed),
+						);
+					}
+
+					this.EvntManager.dispatchEvent(e);
+				}
+				break;
+			/* not user input events */
+			case SDL.SDL_TEXTINPUT:
+				e = EventMgr.createTextEvent(event.text.text);
+				this.EvntManager.dispatchEvent(e);
+				break;
+			// TODO: these events will be sent by the D3D renderer and we will need to handle them
+			case SDL.SDL_RENDER_DEVICE_RESET:
+			// TODO: must destroy all SDLTextureSprite2D textures
+			// fallthrough
+			case SDL.SDL_APP_DIDENTERFOREGROUND:
+			case SDL.SDL_RENDER_TARGETS_RESET:
+				e = EventMgr.createRedrawRequestEvent();
+				this.EvntManager.dispatchEvent(e);
+				break;
+			case SDL.SDL_WINDOWEVENT: //SDL 1.2
+				switch (event.window.event) {
+					case SDL.SDL_WINDOWEVENT_LEAVE:
+						if (this.coreConfig().GUIEnhancements & 8) this.DisableGameControl(true);
+						break;
+					case SDL.SDL_WINDOWEVENT_ENTER:
+						if (this.coreConfig().GUIEnhancements & 8) this.DisableGameControl(false);
+						break;
+					case SDL.SDL_WINDOWEVENT_MINIMIZED: //SDL 1.3
+						// We pause the game and audio when the window is minimized.
+						if (this.touchInputEnabled()) {
+							this.coreCall("pauseMusic"); //this is for ANDROID mostly
+							this.coreCall("setPause", true);
+						}
+						break;
+					case SDL.SDL_WINDOWEVENT_RESTORED: //SDL 1.3
+						this.coreCall("resumeMusic"); //this is for ANDROID mostly
+						break;
+					// SDL_WINDOWEVENT_RESIZED and SDL_WINDOWEVENT_SIZE_CHANGED are handled automatically
+					default:
+						break;
+				}
+				break;
+
+			// conditionally handle mouse events
+			// discard them if they are produced by touch events
+			// do NOT discard mouse wheel events
+			case SDL.SDL_MOUSEMOTION:
+			case SDL.SDL_MOUSEBUTTONDOWN:
+			case SDL.SDL_MOUSEBUTTONUP:
+				if ((event.button ?? event.motion)?.which === SDL.SDL_TOUCH_MOUSEID) {
+					// ignoring mouse events from touch devices
+					// because we handle touch input at the view level
+					break;
+				}
+				/**
+				 * As being SDL2-only, try to query the clipboard state to
+				 * paste when middle clicking the mouse.
+				 */
+				if (
+					event.button?.button === SDL.SDL_BUTTON_MIDDLE &&
+					event.type === SDL.SDL_MOUSEBUTTONDOWN &&
+					SDL.SDL_HasClipboardText()
+				) {
+					const pasteValue = SDL.SDL_GetClipboardText();
+
+					if (pasteValue) {
+						e = EventMgr.createTextEvent(pasteValue);
+						this.EvntManager.dispatchEvent(e);
+						SDL.SDL_free(pasteValue);
+					}
+				}
+				// we do not want these events to cascade down to SDL_KEYDOWN, so we return here instead of at default .
+				return super.processEvent(event);
+			case SDL.SDL_KEYDOWN:
+				if (SDL.SDL_GetModState() & SDL.KMOD_CTRL) {
+					switch (event.key.keysym.sym) {
+						case SDL.SDLK_v:
+							if (SDL.SDL_HasClipboardText()) {
+								const text = SDL.SDL_GetClipboardText();
+								e = EventMgr.createTextEvent(text);
+								SDL.SDL_free(text);
+								this.EvntManager.dispatchEvent(e);
+								return GEM_OK;
+							}
+							break;
+						default:
+							break;
+					}
+				}
+				return super.processEvent(event);
+			default:
+				return super.processEvent(event);
+		}
+		return GEM_OK;
 	}
 
 	/** StopTextInput (SDL20Video.cpp:1020–1024) — no D-pad soft keyboard. */
