@@ -710,9 +710,7 @@ for (const [edition, install, env, packs] of [
 		const portraits = loadWindow(1);
 		const actions = loadWindow(3);
 		const authoredWidth = msg.frame.w;
-		const contractFrame = msg.getControl(3).frame;
-		const authoredExpandRight = Math.max(authoredWidth - contractFrame.x, contractFrame.w);
-		const maxWidth = Math.round(actions.frame.w * 1.1);
+		const contractX = msg.getControl(3).frame.x;
 		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
 		const binding = bindMessageWindow(msg, {
 			game: eng.game,
@@ -724,7 +722,6 @@ for (const [edition, install, env, packs] of [
 			optionsWin: options,
 			portraitWin: portraits,
 			actionsWin: actions,
-			maxWidth,
 		});
 		const area = msg.getControl(1);
 		assert.ok(area.flags & TextAreaFlags.AutoScroll);
@@ -733,10 +730,12 @@ for (const [edition, install, env, packs] of [
 		binding.append("Imoen: Ready for anything.");
 		assert.ok(area.text.includes("Imoen: Ready for anything.\n"));
 
-		// A new game starts at the compact size. The controls stay within its frame.
+		// A new game starts at the compact size. SetMWSize (MessageWindow.py:154–174) changes
+		// only y/h: the authored width and the authored button x stay as they are.
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
-		assert.equal(msg.frame.w, Math.min(authoredWidth, maxWidth));
-		assert.equal(msg.frame.w - msg.getControl(0).frame.x, authoredExpandRight);
+		assert.equal(msg.frame.w, authoredWidth);
+		assert.equal(msg.getControl(0).frame.x, contractX);
+		assert.equal(msg.getControl(3).frame.x, contractX);
 		assert.deepEqual(
 			msg.scrollOffset(),
 			new Point(),

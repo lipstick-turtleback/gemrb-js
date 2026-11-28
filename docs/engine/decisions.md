@@ -4615,3 +4615,17 @@ and therefore reports failure until that platform implementation is supplied.
   out as upstream, with no errors.
 - Kept for now: the scroll-position restore after a resize (`atEnd`). Whether upstream's
   TextArea autoscroll already covers it needs its own check.
+
+## SnapPortraitWindow crash fix; HUD test re-pinned (2026-11-28, r1304)
+
+- r1296's `snapPortraitWindow` called `win.getFrame()`, which engine views don't have:
+  the frame is the `.frame` property (`View.Frame()`). Closing a top window
+  (`TopWindowClosed` → `SnapPortraitWindow(False)`) threw in the browser. Its unit test
+  passed only because the fake windows had `getFrame`. Fixed, and
+  `snap-portrait.test.js` now runs on a real `Window`, `Button` and `View`
+  (lessons-learned 21).
+- r1303's MessageWindow change left the EE `gui-hud.test.js` case failing: it had pinned
+  the removed `maxWidth` cap (847 instead of the authored 1206) and the button clamp. It
+  now pins upstream's law: authored width and button x unchanged. That commit went in
+  with the failure because the gate command's `grep` masked the exit status. The gate now
+  fails on any `✖`.

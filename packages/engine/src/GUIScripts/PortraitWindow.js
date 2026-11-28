@@ -478,18 +478,18 @@ export function snapPortraitWindow(snap, svc) {
 	if (!win) return;
 	const screenW = svc.getSystemVariable?.(1 /* SV_WIDTH */) ?? 0;
 	const screenH = svc.getSystemVariable?.(2 /* SV_HEIGHT */) ?? 0;
-	const port = win.getFrame();
+	const port = win.frame; // Window.GetFrame — the View frame
 	if (snap) {
 		// make adjacent, vertically center if needed (:414–436)
 		const topWin = view("WIN_TOP");
 		if (!topWin) return;
-		const top = topWin.getFrame();
+		const top = topWin.frame;
 		const newX = top.x + top.w;
 		let newY = port.y;
 		const newH = port.h;
 		originalH = port.h;
 		// is there empty space on the portrait window? ignore the potential bottom buttons
-		const pb = win.getControl(0)?.getFrame?.() ?? { h: 0 };
+		const pb = win.getControl(0)?.frame ?? { h: 0 };
 		const space = port.h - 10 - (pb.h + 5) * Math.max(6, svc.getPartySize?.() ?? 0);
 		if (space > port.y - top.y) newY -= port.y - top.y;
 		win.setFrame(new Region(newX, newY, port.w, newH));
