@@ -858,3 +858,62 @@ test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream
 	assert.deepEqual(destroyed, [IE_INV_ITEM.DESTRUCTIBLE]);
 	assert.equal(IE_INV_ITEM.DESTRUCTIBLE, 0x20);
 });
+
+test("Turn: no turn level, or a non-evil cleric against a paladin, does nothing (Actor.cpp:5387–5419)", () => {
+	const calls = [];
+	const paladin = mkActor(
+		{ [IE.IE_GENERAL]: 1 },
+		{
+			gameData: { getMiscRule: () => 0, exists: () => true },
+			applySpell: () => calls.push("spell"),
+		},
+	);
+	paladin.panic = () => calls.push("panic");
+	paladin.die = () => calls.push("die");
+	paladin.addTrigger = () => calls.push("trigger");
+	paladin.getPaladinLevel = () => 2;
+	const cleric = { Type: 0, getGlobalID: () => 9, Pos: new Point(0, 0) };
+	paladin.turn(cleric, 0);
+	paladin.turn(cleric, 50);
+	assert.deepEqual(calls, [], "only evil clerics turn paladins (:5413–5414)");
+});
+
+test("CreateDerivedStatsBG: only KIT_SWASHBUCKLER (0x400C) loses the backstab multiplier (Actor.cpp:10498–10503)", () => {
+	const mult = (kit) => {
+		// a PC class (thief 4) below classcount, so the BG derivation runs (:10475)
+		const a = mkActor(
+			{ [IE.IE_KIT]: kit, [IE.IE_CLASS]: 4 },
+			{ gameData: { loadTable: () => null }, classcount: 21 },
+		);
+		a.getThiefLevel = () => 9;
+		a.getClassLevel = () => 0;
+		a.createDerivedStatsBG();
+		return a.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER];
+	};
+	assert.equal(mult(0x400c), 1, "swashbucklers can't backstab");
+	// the old fallback 0x4009 must keep the (9 + 7) / 4 = 4 thief multiplier
+	assert.equal(mult(0x4009), 4);
+	assert.equal(mult(0), 4);
+});
+
+test("RefreshPCStats sets PI_DRUNK at 50+ intoxication and clears it below (Actor.cpp:3031–3174)", async () => {
+	const { PI } = await import("../src/includes/opcode_params.js");
+	const a = mkActor(
+		{},
+		{ game: { gameTime: 0, svc: () => ({ hasFeature: () => false }), services: {} } },
+	);
+	a.PCStats = { QuickWeaponSlots: [], QuickSpells: [], QuickItemSlots: [] };
+	const icons = [];
+	a.addPortraitIcon = (i) => icons.push(["add", i]);
+	a.disablePortraitIcon = (i) => icons.push(["off", i]);
+	a.BaseStats[IE.IE_INTOXICATION] = 60;
+	a.refreshPCStats();
+	a.BaseStats[IE.IE_INTOXICATION] = 10;
+	a.refreshPCStats();
+	// the old code passed an unset service (undefined) here, so the icon never cleared
+	const drunk = icons.filter(([, i]) => i === PI.DRUNK || i === undefined);
+	assert.deepEqual(drunk.slice(0, 2), [
+		["add", PI.DRUNK],
+		["off", PI.DRUNK],
+	]);
+});

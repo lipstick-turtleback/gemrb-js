@@ -22,6 +22,7 @@ import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import {
 	bg2TimeStruct,
@@ -811,6 +812,14 @@ const WEAPON_LEFTHAND = 16;
 const WEAPON_USESTRENGTH = 32;
 const WEAPON_USESTRENGTH_HIT = 128;
 const WEAPON_FINESSE = 256;
+// Actor.cpp:55–56 item types and :607–610 kit ids. These were read from service
+// fields nobody set until r1326; the swashbuckler fallback was 0x4009, not 0x400C.
+const IT_SCROLL = 11;
+const IT_WAND = 35;
+const KIT_BASECLASS = 0x4000;
+const KIT_SWASHBUCKLER = KIT_BASECLASS + 12;
+const KIT_WILDMAGE = KIT_BASECLASS + 30;
+const KIT_BARBARIAN = KIT_BASECLASS + 31;
 
 /**
  * ApplyClabEntry (Actor.cpp:531–584) — apply/remove one clab cell: AP_ applies a
@@ -4438,7 +4447,7 @@ export class Actor extends Movable {
 			case CHG.DAY:
 				break;
 			case CHG.BREAK:
-				if (!silent) this.services.playDefaultSound?.(this.services.dsItemGone);
+				if (!silent) this.services.playDefaultSound?.(9 /* DS_ITEM_GONE (defsounds.h:26) */);
 				this.inventory.breakItemSlot?.(slot);
 				break;
 			case CHG.NOSOUND: // remove item
@@ -4703,7 +4712,7 @@ export class Actor extends Movable {
 					stat = this.getClassMask();
 					// UMD only on wands/scrolls, only by bards/thieves (skilcost.2da restriction)
 					if (
-						(item.ItemType === this.services.itWand || item.ItemType === this.services.itScroll) &&
+						(item.ItemType === IT_WAND || item.ItemType === IT_SCROLL) &&
 						this.getSkill(IE.IE_MAGICDEVICE) > 0
 					) {
 						continue;
@@ -4931,7 +4940,7 @@ export class Actor extends Movable {
 		let backstabdamagemultiplier = this.getThiefLevel();
 		if (backstabdamagemultiplier) {
 			// swashbucklers can't backstab, but backstab.2da only has THIEF in it
-			if (this.BaseStats[IE.IE_KIT] === (this.services.kitSwashbuckler ?? 0x4009)) {
+			if (this.BaseStats[IE.IE_KIT] === KIT_SWASHBUCKLER) {
 				backstabdamagemultiplier = 1;
 			} else {
 				// optional table (EE ships none): the (level+7)/4 fallback is the designed path → silent
@@ -5479,7 +5488,7 @@ export class Actor extends Movable {
 		if (
 			isClass === 3 /* ISBARBARIAN */ &&
 			levelStats[classID]?.[0 /* ISFIGHTER */] &&
-			this.BaseStats[IE.IE_KIT] === (this.services.kitBarbarian ?? 0x401f) // Actor.cpp:610
+			this.BaseStats[IE.IE_KIT] === KIT_BARBARIAN
 		) {
 			return this.BaseStats[IE.IE_LEVEL];
 		}
@@ -6307,8 +6316,7 @@ export class Actor extends Movable {
 
 	/** GetWildMod (Actor.cpp:5249–5274) — reviewed against upstream (wild magic caster-level mod). */
 	getWildMod(level) {
-		if (this.getStat(IE.IE_KIT) !== (this.services.kitWildmage ?? 0x401e) /* KIT_WILDMAGE */)
-			return 0;
+		if (this.getStat(IE.IE_KIT) !== KIT_WILDMAGE) return 0;
 		// avoid rerolling the mod, since we get called multiple times per cast
 		if (this.WMLevelMod) return 0;
 		const wmLevelMods = this.services.wmLevelMods ?? [];
@@ -7710,7 +7718,7 @@ export class Actor extends Movable {
 		}
 		// the cutoff is at half of max, coinciding with where the intoxmod penalties start
 		if (this.BaseStats[IE.IE_INTOXICATION] >= 50) this.addPortraitIcon(PI.DRUNK);
-		else this.disablePortraitIcon(this.services.piDrunk);
+		else this.disablePortraitIcon(PI.DRUNK); // was an unset service: the icon never cleared
 		// morale recovery every xth AI cycle ... except for pst pcs
 		const mrec = this.getStat(IE.IE_MORALERECOVERYTIME);
 		if (mrec) {
@@ -7887,8 +7895,7 @@ export class Actor extends Movable {
 	/** RequiresUMD (Actor.cpp:9405–9439) — reviewed against upstream (IWD2 use-magic-device check). */
 	requiresUMD(item) {
 		if (!this.third) return false;
-		if (item.ItemType !== this.services.itWand && item.ItemType !== this.services.itScroll)
-			return false;
+		if (item.ItemType !== IT_WAND && item.ItemType !== IT_SCROLL) return false;
 		// repeat usability checks in case a thief/bard got access via multiclassing
 		if (!this.getThiefLevel() && !this.getBardLevel()) return false;
 		// go through each class and check again
@@ -8620,7 +8627,7 @@ export class Actor extends Movable {
 
 	/** TouchAttack (Actor.cpp:11853–11897) — mechanical port, unverified (touch attack roll vs defense). */
 	touchAttack(pro) {
-		if (!(pro.ExtFlags & this.services.pefTouch)) return false;
+		if (!(pro.ExtFlags & 0x1000000)) return false; // PEF_TOUCH (Projectile.h:91)
 		const caster = this.services.game?.getActorByGlobalID?.(pro.getCaster?.());
 		if (!caster) return false;
 		const attackRollDiceSides =
@@ -8815,7 +8822,10 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** Turn (Actor.cpp:5387–5453) — mechanical port, unverified (turn undead panic/destroy/control). */
+	/** Turn (Actor.cpp:5387–5453) — turn undead: paladins only panic under an evil cleric (the
+	 * panic spell when it exists); undead die, or are controlled by evil clerics, past the
+	 * death margin and panic past the panic margin. Spell existence uses IE_SPL_CLASS_ID
+	 * (an unset service field until r1326). — verified, unit-tested. */
 	turn(cleric, turnlevel) {
 		if (!turnlevel) return;
 		// determine if we see the cleric (distance)
@@ -8834,9 +8844,10 @@ export class Actor extends Movable {
 			if (!(evilcleric && level)) return;
 			this.addTrigger(new TriggerEntry(TRIGGER.turnedby, cleric.getGlobalID())); // Actor.cpp:5416
 			if (tl >= level + turnDeathLevelMod) {
-				if (this.services.gameData?.exists?.("panic", this.services.ieSplClassId)) {
+				if (this.services.gameData?.exists?.("panic", SClassID.IE_SPL_CLASS_ID)) {
 					this.services.applySpell?.("panic", this, cleric, level);
 				} else {
+					Log(LogLevel.DEBUG, "Actor", "Panic from turning!");
 					this.panic(cleric, PanicMode.RunAway);
 				}
 			}
@@ -8870,6 +8881,7 @@ export class Actor extends Movable {
 			}
 			this.die?.(cleric);
 		} else if (tl >= level + turnPanicLevelMod) {
+			Log(LogLevel.DEBUG, "Actor", "Panic from turning!");
 			this.panic(cleric, PanicMode.RunAway);
 		}
 	}
@@ -9468,8 +9480,8 @@ export class Actor extends Movable {
 				this.getVerbalConstantSound(soundRef, firstVB + n);
 				const soundFolder = this.getSoundFolder(1, soundRef.ref);
 				if (
-					this.services.gameData?.exists?.(soundFolder, this.services.ieWavClassId, true) ||
-					this.services.gameData?.exists?.(soundFolder, this.services.ieOggClassId, true)
+					this.services.gameData?.exists?.(soundFolder, SClassID.IE_WAV_CLASS_ID, true) ||
+					this.services.gameData?.exists?.(soundFolder, SClassID.IE_OGG_CLASS_ID, true)
 				) {
 					this.services.displayStringCoreVC?.(
 						this,

@@ -437,3 +437,16 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   `scripts/check-annotated-literals.mjs` against the local GemRB checkout;
   add a reviewed exception to its allowlist only when the number is not the
   named constant itself.
+
+## Lesson 30 — an optional service read is a silent default (r1326)
+
+- **Error class:** a ported body reads `this.services.someConstant`, but boot
+  never sets that field. With `?.`/`??` the code runs on `undefined`, so a
+  check never matches (soundset voices) or an icon never clears (drunk). A
+  wrong `??` fallback becomes the live value (swashbuckler `0x4009`).
+- **Prevention:** upstream `static constexpr`/`#define` values are module
+  constants in the port, not services. Services are only for real `core->`
+  seams, and boot must supply them. Run `node
+scripts/report-unsupplied-services.mjs` after adding a service read; a
+  name it lists is either wired in boot or replaced by the upstream
+  constant.

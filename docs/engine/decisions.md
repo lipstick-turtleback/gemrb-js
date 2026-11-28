@@ -5118,3 +5118,45 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
   `ReactToDeath` queue flag (`8` → `256`). New pins: verbal flag toggling,
   the hurt cry, the APP counters and disintegration, and the VVC height
   stencil.
+
+## Unsupplied service fields: soundset voices, swashbuckler backstab, drunk icon (2026-11-28, r1326)
+
+- `scripts/report-unsupplied-services.mjs` (report-only) lists every
+  `services.name` that engine modules read but no engine, host or platform
+  file ever defines. Such a read is `undefined`, and `?.`/`??` hide it. The
+  first run found 75 names. Fixed here, mostly by restoring the upstream
+  constant:
+  - `ieWavClassId`/`ieOggClassId` in `VerbalConstant` (`Actor.cpp:3597`):
+    the soundset sound-file probe could never match, so PCs with a voice
+    set never voiced verbal constants. It now uses `SClassID`.
+  - `ieSplClassId` in `Turn` (`:5418`): the `panic` spell existence check
+    always failed. It now uses `IE_SPL_CLASS_ID`. Turn also gained its
+    upstream "Panic from turning!" DEBUG logs.
+  - `kitSwashbuckler ?? 0x4009`: `KIT_SWASHBUCKLER` is `KIT_BASECLASS + 12 =
+0x400C` (`:607–610`). So BG2 swashbucklers kept the thief backstab
+    multiplier, and kit `0x4009` lost it (`CreateDerivedStatsBG`,
+    `:10498–10503`). `KIT_WILDMAGE`/`KIT_BARBARIAN` are now constants too.
+  - `piDrunk` (`RefreshPCStats`): `DisablePortraitIcon(undefined)` meant the
+    drunk icon never cleared after sobering. It now uses `PI.DRUNK`.
+  - `itScroll`/`itWand` (`IT_SCROLL 11`/`IT_WAND 35`, `:55–56`), `dsItemGone`
+    (`DS_ITEM_GONE 9`) and `pefTouch` (`PEF_TOUCH 0x1000000`).
+- The constant-table sweep found no mismatch among the 520 exported
+  `Object.freeze` table entries that have an upstream `TABLE_KEY` define. The
+  bugs sit in inline literals and unset service fields, not in the tables.
+- Remaining unsupplied names (67; triage each against upstream, most are
+  IWD2/PST data or skipped audio/movie seams):
+  IE_ANI_PST_START SELECT_NORMAL applyNPCBump armorTypes audioDrv
+  auxOptions booksiwd2 copyProjectile createActor createMapReverb csound
+  damageBlendFlags damageGradients damageInfoMap damageMainResources
+  damageOpcode damageSparks destroyVideoBuffer detectPathfinderThreadsCount
+  dlAcid dlCold dlElectricity dlFire dmgTypes extstateDoesntAwakenOnDamage
+  extstateNoWakeup favoredMap featMax featSpells featStats getIWD2BoonBonus
+  getMicroseconds getResDataINI getSelectedPC getXLevel guiBTDefaults
+  honourCoverAnims ieStrRefDamage ieStrRefHeal journalOptions listSoundFolder
+  loadDefaultCFG loadSoundResource mcwasflags mdFail mdSuccess
+  modalFeatPowerAttack musicLoop otherGUIButtons pathListSeparator
+  playTooltipSound raceID2Name readFile saveAsOriginal savePath setLevelBAB
+  skillstats sleep smallMap spatialMonitor stat2skill stopTooltipSound vcMap
+  verbalX voodooExistenceDelayDefault voodooVisualRange walkToFromNewPath
+- `derived-stats.test.js` injected `kitSwashbuckler: 0x4009` through the
+  removed service. It is re-pinned to `0x400C`.
