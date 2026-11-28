@@ -349,7 +349,7 @@ export class AreaMap extends Scriptable {
 		return this.tileMap;
 	}
 
-	/** GetSize (Map.cpp:245–248). */
+	/** GetSize (Map.cpp:3007–3010). */
 	getSize() {
 		return this.tileMap?.getMapSize?.() ?? null;
 	}
@@ -1993,7 +1993,17 @@ export class AreaMap extends Scriptable {
 		this.debugFlags = dFlags;
 		const game = this.services.game;
 		const vd = this.videoDriver();
-		if (!game || !vd) return;
+		if (!game || !vd) {
+			// Port addition: GemRB's globals are required here; report a missing seam.
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"Cannot draw {}: {} unavailable",
+				this.getScriptName(),
+				!game ? "game" : "video driver",
+			);
+			return;
+		}
 		const gametime = game.gameTime; // Game::GameTime (was undefined: no PascalCase field)
 		let timestop = game.isTimestopActive?.() ?? false;
 		const gc = this.services.gameControl;
@@ -2195,16 +2205,21 @@ export class AreaMap extends Scriptable {
 		if (this.exploredBitmap && this.visibleBitmap && fogRenderer) {
 			const exploredBits = dFlags & DEBUG_SHOW_FOG_UNEXPLORED ? null : this.exploredBitmap;
 			const visibleBits = dFlags & DEBUG_SHOW_FOG_INVISIBLE ? null : this.visibleBitmap;
-			fogRenderer.drawFog(
-				new FogMapData(
-					exploredBits,
-					visibleBits,
-					viewport,
-					{ w: (this.tileProps?.size.w ?? 0) * 16, h: (this.tileProps?.size.h ?? 0) * 12 },
-					this.fogMapSize(),
-					this.largeFog,
-				),
-			);
+			const mapSize = this.getSize(); // Map.cpp:1162–1170; TileMap.cpp:357–359
+			const fogSize = this.fogMapSize();
+			if (mapSize && fogSize) {
+				fogRenderer.drawFog(
+					new FogMapData(exploredBits, visibleBits, viewport, mapSize, fogSize, this.largeFog),
+				);
+			} else {
+				log(
+					LogLevel.WARNING,
+					"Map",
+					"Cannot draw fog for {}: {} unavailable",
+					this.getScriptName(),
+					mapSize ? "fog size" : "tile-map size",
+				);
+			}
 		}
 
 		// 7. "This must go AFTER the fog!" (Map.cpp:1172–1173)

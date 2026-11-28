@@ -121,6 +121,36 @@ test("setup masks trigger IDs, keeps first actions and triggers, and resolves ob
 	assert.ok(matching.idTargets[0]({ getStat: () => 21 }, 21));
 });
 
+test("object and dialog IDS layout counts follow the script table fields (GameScript.cpp:1666–1734)", () => {
+	const { layout: parsed } = initialize();
+	assert.equal(parsed.objectIDSCount, 2);
+	assert.equal(parsed.dialogObjectIDSCount, 2);
+	assert.equal(parsed.objectFieldsCount, 1);
+	assert.equal(parsed.maxObjectNesting, 2);
+	assert.equal(parsed.extraParametersCount, 1);
+	assert.equal(parsed.hasAdditionalRect, true);
+	assert.equal(parsed.hasTriggerPoint, true);
+	assert.deepEqual(parsed.dialogIDSOrder, [1, 0]);
+
+	const fallback = initialize(
+		{},
+		{
+			loadTable: () =>
+				new Table(`2DA V1.0
+0
+ DATA 1 2
+OBJECT_IDS_COUNT 2 race gender
+MAX_OBJECT_NESTING 2
+EXTRA_PARAMETERS_COUNT 1`),
+		},
+	);
+	assert.equal(fallback.layout.dialogObjectIDSCount, 2);
+	assert.deepEqual(fallback.layout.dialogIDSTableNames, ["race", "gender"]);
+	assert.deepEqual(fallback.layout.dialogIDSOrder, [0, 1]);
+	assert.equal(fallback.layout.hasAdditionalRect, false);
+	assert.equal(fallback.layout.hasTriggerPoint, false);
+});
+
 test("override tables replace handlers, append symbols only for empty slots and discover the first trigger override", () => {
 	const { runtime, symbols, parser, nextTriggerObjectID } = initialize({
 		gemact: "IDS\n9 SetInterrupt(I:Interrupt*)\n10 SmallWait(I:Ticks*)",

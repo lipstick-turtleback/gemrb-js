@@ -9,6 +9,8 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { JP_SELECT } from "../../core/Game.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
@@ -85,7 +87,6 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
 	game.savedpositions = locations(gam.savedLocations);
 	game.planepositions = locations(gam.planeLocations);
-	for (const [name, value] of gam.globals) game.locals.set(name, value);
 	for (const entry of gam.journal) game.journal.appendLoadedEntry(entry);
 	for (const [index, record] of gam.party.entries()) {
 		const actor = party[index];
@@ -102,6 +103,13 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 	// GAMImporter.cpp:198–200: convert relative inventory expiry only after
 	// the new game's clock and persistent actor roster have been restored.
 	game.resolveItemExpiry();
+	// GAMImporter.cpp:202–216: defaults are used only when the GAM has no globals.
+	if (gam.globals.size === 0) {
+		if (game.services.loadInitialValues) game.services.loadInitialValues("GLOBAL", game.locals);
+		else
+			Log(LogLevel.DEBUG, "GAMImporter", "Cannot load initial GLOBAL values: service unavailable");
+	}
+	for (const [name, value] of gam.globals) game.locals.set(name, value);
 }
 
 /** The fresh-template entry point expects no saved party. */

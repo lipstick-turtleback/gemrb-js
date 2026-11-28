@@ -175,6 +175,44 @@ test("addEffectToTarget SELF/ORIGINAL/PRESET single-target (EffectQueue.cpp:458�
 	assert.equal(f3.Target, 2, "container SELF → PRESET");
 });
 
+test("effect target dispatch resolves a missing caster level from the assigned caster ID", () => {
+	const self = mkTarget({ id: 7 });
+	const owner = mkTarget({ id: 8 });
+	const target = mkTarget({ id: 9 });
+	self.getAnyActiveCasterLevel = () => 12;
+	owner.getAnyActiveCasterLevel = () => 5;
+	const found = new Map([
+		[7, self],
+		[8, owner],
+	]);
+	const lookups = [];
+	const queue = new EffectQueue({
+		getCasterObject: (effect) => {
+			lookups.push(effect.CasterID);
+			return found.get(effect.CasterID) ?? null;
+		},
+	});
+	queue.setOwner(owner);
+	queue.applyEffect = () => FX_RESULT.APPLIED;
+	const make = (level = 0, id = 0) => fx({ Target: 2, CasterLevel: level, CasterID: id });
+	const direct = make();
+	queue.addEffectToTarget(direct, self, target, { x: 1, y: 2 });
+	assert.equal(direct.CasterID, 7);
+	assert.equal(direct.CasterLevel, 12);
+	const noSelf = make();
+	queue.addEffectToTarget(noSelf, null, target, { x: 1, y: 2 });
+	assert.equal(noSelf.CasterID, 8);
+	assert.equal(noSelf.CasterLevel, 5);
+	const explicit = make(3);
+	queue.addEffectToTarget(explicit, self, target, { x: 1, y: 2 });
+	assert.equal(explicit.CasterLevel, 3);
+	queue.setOwner(null);
+	const unknown = make(0, 99);
+	queue.addEffectToTarget(unknown, null, target, { x: 1, y: 2 });
+	assert.equal(unknown.CasterLevel, 0);
+	assert.deepEqual(lookups, [7, 8, 99]);
+});
+
 test("addEffectToTarget PARTY/ALL fan-out (EffectQueue.cpp:606–650)", () => {
 	const a1 = mkTarget({ id: 1, InParty: true });
 	const a2 = mkTarget({ id: 2, InParty: true });

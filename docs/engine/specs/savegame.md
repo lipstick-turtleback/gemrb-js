@@ -209,7 +209,10 @@ Other blocks (offset+count, all verified):
 
 - **Globals / KAPUTZ**: 84 B records — `name(32)`, skip 8 (type,
   resreftype), `value d`, 40 reserved. `locals[name]=value`. Empty
-  count → load defaults from `var.var` (`LoadInitialValues("GLOBAL")`).
+  global count → load defaults from `var.var` (`LoadInitialValues("GLOBAL")`)
+  after item expiry has been resolved. With `HAS_KAPUTZ`, an empty kill-variable
+  count likewise loads `KAPUTZ` defaults; otherwise stored records populate
+  each map (`GAMImporter.cpp:198–230`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
 section b, group b`.
 - **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
@@ -507,5 +510,8 @@ viewport through ChangeMap, then applies the saved zoom
 The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
 `ignoredFields` (`GAMImporter.cpp:497,873`).
 
-PST `var.var` still needs correction: `Interface.cpp:1855–1884` reads 44-byte
-records and skips the first, whereas the current disconnected parser uses 40.
+PST `var.var` consists of 44-byte records: a 40-byte text block and a
+little-endian dword (`Interface.cpp:1855–1884`). The standalone decoder retains
+all records; `LoadInitialValues` skips the first and filters by scope. GAM
+import now calls it for an empty global table after resolving item expiry.
+KAPUTZ table import and its own default-value call remain pending.

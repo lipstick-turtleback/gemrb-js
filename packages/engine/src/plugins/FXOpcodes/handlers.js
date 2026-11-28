@@ -4810,7 +4810,7 @@ function fxCrash() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_unknown (FXOpcodes.cpp:8667–8671) — unverified, mechanically translated. */
+/** fx_unknown (FXOpcodes.cpp:8667–8671) — verified, unit-tested. */
 function fxUnknown(_owner, _target, fx) {
 	log(
 		LogLevel.ERROR,

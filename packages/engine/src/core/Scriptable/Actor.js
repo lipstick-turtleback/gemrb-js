@@ -916,9 +916,10 @@ export function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
  * AdjustEnchantment (Actor.cpp:9552–9615) — the weapon's effective enchantment
  * against a target: EnchantmentVsCreatureType overrides it for matching creatures,
  * then EnchantmentBonus adds to it for matching weapon flags (magical/silver/
- * two-handed/cursed/cold-iron and their negations). Unverified, mechanically translated.
+ * two-handed/cursed/cold-iron and their negations). Exported for the headless pin.
+ * — verified, unit-tested.
  */
-function adjustEnchantment(wielder, target, wi) {
+export function adjustEnchantment(wielder, target, wi) {
 	let enchantment = wi.enchantment;
 	let fx = wielder.fxqueue.hasEffect({ name: "EnchantmentVsCreatureType", opcode: -1 });
 	if (
@@ -980,7 +981,7 @@ function adjustEnchantment(wielder, target, wi) {
 		}
 		if (match) enchantment += fx.Parameter1;
 	}
-	return enchantment;
+	return enchantment >>> 0; // ieDword addition wraps (includes/ie_types.h:30)
 }
 
 /** WeaponInfo (Actor.h:258–274) — one hand's cached weapon data. */

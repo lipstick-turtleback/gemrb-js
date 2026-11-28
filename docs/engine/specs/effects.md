@@ -8,6 +8,18 @@ FXOpcodes plugin: one table row per opcode with flags + a function pointer
 The original engine has a switch in the executable; the structure is the
 same — a dispatch table keyed by opcode.
 
+When applying an effect to targets, `EffectQueue::AddEffect` first copies the
+explicit sender's global ID and position into the effect, or the queue owner's
+when no sender was supplied. If the effect's caster level is zero, it resolves
+the resulting ID through `Game::GetActorByGlobalID` and uses that actor's
+`GetAnyActiveCasterLevel`; an unresolved ID leaves zero. A nonzero caster level
+is kept without a lookup (`EffectQueue.cpp:458–486`, `EffectQueue.h:83`).
+
+On a successful magic-resistance check, the queue displays the named
+`HCStrings::MagicResisted` message in white and logs the resisted effect
+(`EffectQueue.cpp:981–989`). Boot supplies the engine's `DisplayMessage`
+service to effect queues so the message reaches the normal feedback path.
+
 ## 1. fx V2 record (the universal effect struct)
 
 Fixed 88-byte record, identical in ITM spell features, SPL effects, CRE

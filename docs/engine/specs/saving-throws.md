@@ -62,20 +62,25 @@ order; the first passing roll wins (`:1026–1038`). Our
 
 For an effect with a save type (bitmask ≠ 0):
 
-1. `bonus = fx->SavingThrowBonus` (signed; our decode is i32). Upstream
-   also adds unported specialist/school terms here — we treat them as 0.
+1. `bonus = fx->SavingThrowBonus` plus matching `SpellResistance`,
+   `ACVsCreatureType`, caster `SpellFocus`, specialist-save and IWD druid
+   terms (`:1000–1027`). The IWD2 branch subtracts `SavingThrowBonus` again
+   when calling `GetSavingThrow` (`:1032–1037`).
 2. Loop bits 0–4: `if (savingThrowType & (1 << i))` → `GetSavingThrow(i,
 bonus)`; **break on the first success** — one pass is enough.
 3. If saved:
    - `saveForHalf = fx->IsSaveForHalfDamage || (damageFx && fx->IsVariable &
-DamageFlags::SaveForHalf)` (`:1040`; `Actor.h:375` `SaveForHalf = 0x100`);
-   - save-for-half → `Parameter1 /= 2` — C **unsigned** division of the
-     ieDword, i.e. `(x >>> 0) >>> 1` in JS (`:1050`);
-   - not save-for-half → the effect is **dropped entirely** (`:1052–1056`
-     skip path, including the "spell failed" feedback we don't port).
-4. If failed: only `DamageFlags::FAIL_FOR_HALF = 0x200` (`Actor.h:376`)
-   on a damage effect also halves `Parameter1` (`:1068–1070`) — "save or
-   half damage on failure".
+DamageFlags::SaveForHalf)` (`:1044`; `Actor.h:375` `SaveForHalf = 0x100`);
+   - IWD2 with thief level > 1 or any monk level is **evasion**: set
+     `Parameter1 = 0`, display `Evaded2` when the source ref is empty or the
+     source type is not spell, otherwise resolve the source spell, replace the
+     `RESOURCE` token with its name and display `Evaded1`; return
+     `FX_NOT_APPLIED` (`:1045–1059`);
+   - other save-for-half → unsigned `Parameter1 /= 2` (`:1060–1062`);
+   - not save-for-half → the effect is dropped entirely (`:1063–1065`).
+4. If failed: `DamageFlags::FAIL_FOR_HALF = 0x200` (`Actor.h:376`) on a
+   damage effect halves `Parameter1`; IWD2 `ImprovedEvasion` also halves an
+   explicit save-for-half effect (`:1066–1073`).
 
 Both SaveForHalf variants are EE-only data (BG2 shipped spells: all 1,980
 save-bit effects on the demo disc are `half 0 isVar 0`); our original-BG2

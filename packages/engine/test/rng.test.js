@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { roll } from "../src/core/RNG.js";
 import {
 	getInstance,
 	MT19937_64,
@@ -141,4 +141,23 @@ test("singleton free functions: RAND/RandomFlip/RandomPoint draw order (RNG.h:72
 	seedInstance(31337);
 	assert.equal(f, RAND(0, 1));
 	assert.ok(f === 0 || f === 1);
+});
+
+test("Interface Roll guards and large dice counts do not advance the generator", () => {
+	seedInstance(1234);
+	const reference = new RNG(1234);
+	assert.equal(roll(0, 6, 7), 7);
+	assert.equal(roll(3, 0, 7), 7);
+	assert.equal(roll(-1, 6, -4), -4);
+	assert.equal(roll(101, 3, 7), 158);
+	assert.equal(RAND(), reference.rand());
+});
+
+test("Interface Roll sums one inclusive die per throw through the 100-dice boundary", () => {
+	seedInstance(99);
+	const reference = new RNG(99);
+	let expected = -3;
+	for (let i = 0; i < 100; i++) expected += reference.rand(1, 6);
+	assert.equal(roll(100, 6, -3), expected);
+	assert.equal(RAND(), reference.rand(), "exactly the expected draws were consumed");
 });

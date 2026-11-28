@@ -9,20 +9,12 @@
 
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
+import { stricmp } from "../Strings/CString.js";
+import { utf8Stricmp } from "../Strings/UTF8Comparison.js";
 
-// Faithful 1:1 port of the path-manipulation slice of GemRB core/System/VFS.h
-// + VFS.cpp (round 425, wave 8 — partial). PathDelimiter/PathListSeparator,
-// PathAppend, PathJoin, PathJoinExt, FixPath, ExtractFileFromPath,
-// ResolveFilePath.
-//
-// Stage: the pure path helpers are ported. The filesystem operations
-// (FileExists/DirExists/FileModificationTime/MakeDirectory/DelTree/HomePath/
-// DirectoryIterator/ResolveCase) are the platform seam — the @grb/platform-*
-// adapters own them.
-//
-// Deviations: path_t is std::string → JS string (helpers return a new string
-// instead of mutating). POSIX delimiters (the non-WIN32 branch). Environment,
-// bundle and native mapping operations stay behind optional host seams.
+// Faithful 1:1 port of the path-manipulation slice of GemRB core/System/VFS.h + VFS.cpp.
+// Path helpers and ResolveCase's walk are ported; filesystem calls stay behind the injected host seam.
+// Deviations: path_t is a JS string; POSIX delimiters; environment, bundle and native mapping remain host-owned.
 
 // VFS.h:34–40 (non-WIN32).
 export const PathDelimiter = "/";
@@ -55,54 +47,78 @@ export function pathJoinExt(dir, base, ext) {
 	return resolveCase(path);
 }
 
-/** ResolveCase (VFS.cpp:318–375) — unverified, mechanically translated. */
+function exactPathExists(filePath) {
+	if (filePath === "") return false;
+	let current = filePath.startsWith(PathDelimiter) ? PathDelimiter : "";
+	let matched = current !== "";
+	for (const part of filePath.split(PathDelimiter)) {
+		if (part === "") continue;
+		if (!platformFilesystem.listSync(current).includes(part)) return false;
+		current = pathAppend(current, part);
+		matched = true;
+	}
+	return matched;
+}
+
+function exactDirectoryExists(filePath) {
+	return exactPathExists(filePath) && platformFilesystem.isDirectorySync(filePath);
+}
+
+function findMatchInDir(dir, item) {
+	const multibyte = [...item].some((char) => char.charCodeAt(0) >= 128);
+	// Host seam: the game-root filesystem names GemRB's "." listing with an empty path.
+	for (const name of platformFilesystem.listSync(dir === "." ? "" : dir)) {
+		if (multibyte ? utf8Stricmp(name, item) : stricmp(name, item) === 0) return name;
+	}
+	return null;
+}
+
+function resolveCaseFrom(path, itemPos) {
+	let filePath = path;
+	const prefix = filePath.slice(0, itemPos);
+	if (!exactDirectoryExists(prefix)) {
+		Log(LogLevel.DEBUG, "VFS", "ResolveCase stopped at nonexistent exact directory: {}", prefix);
+		return filePath;
+	}
+	const next = filePath.indexOf(PathDelimiter, itemPos);
+	const end = next === -1 ? filePath.length : next;
+	const candidate = filePath.slice(0, end);
+	let found = exactPathExists(candidate);
+	if (!found) {
+		const match = findMatchInDir(filePath.slice(0, itemPos - 1), filePath.slice(itemPos, end));
+		if (match !== null) filePath = filePath.slice(0, itemPos) + match + filePath.slice(end);
+		found = match !== null;
+	}
+	if (!found) Log(LogLevel.DEBUG, "VFS", "ResolveCase found no match for: {}", candidate);
+	if (next !== -1 && found) return resolveCaseFrom(filePath, next + 1);
+	return filePath;
+}
+
+/** ResolveCase (VFS.cpp:298–375) — verified, unit-tested. */
 export function resolveCase(filePath) {
 	if (!vfsConfig.CaseSensitive || filePath === "") return filePath;
 	if (!platformFilesystem) {
 		Log(LogLevel.WARNING, "VFS", "ResolveCase has no host filesystem: {}", filePath);
 		return filePath;
 	}
-	if (filePath.startsWith(PathDelimiter)) {
-		if (typeof platformFilesystem.resolveAbsolutePathSync === "function") {
-			try {
-				return platformFilesystem.resolveAbsolutePathSync(filePath) ?? filePath;
-			} catch (error) {
-				Log(LogLevel.WARNING, "VFS", "ResolveCase failed for {}: {}", filePath, error.message);
-				return filePath;
-			}
-		}
-		// TODO(unverified): VFS.cpp:349–375 — absolute OS paths need a host resolver beyond the game-root filesystem.
-		Log(LogLevel.WARNING, "VFS", "ResolveCase cannot inspect absolute host path: {}", filePath);
-		return filePath;
-	}
 	try {
-		if (typeof platformFilesystem.resolveSync === "function") {
-			return platformFilesystem.resolveSync(filePath) ?? filePath;
+		// Host seam: real absolute OS paths are outside the game-root filesystem contract.
+		if (
+			filePath.startsWith(PathDelimiter) &&
+			typeof platformFilesystem.resolveAbsolutePathSync === "function"
+		) {
+			const resolved = platformFilesystem.resolveAbsolutePathSync(filePath);
+			if (resolved !== null && resolved !== undefined) return resolved;
 		}
-		const parts = filePath.split(PathDelimiter);
-		let prefix = "";
-		let resolved = "";
-		for (let i = 0; i < parts.length; i++) {
-			const part = parts[i];
-			if (!part) continue;
-			const parentExists = prefix === "" || dirExists(prefix);
-			let actual = part;
-			let found = false;
-			if (parentExists) {
-				const names = platformFilesystem.listSync(prefix);
-				actual = names.find((name) => name.toLowerCase() === part.toLowerCase()) ?? part;
-				found = actual !== part || names.some((name) => name === part);
-			}
-			resolved = pathAppend(resolved, actual);
-			prefix = resolved;
-			if (!found) {
-				for (let j = i + 1; j < parts.length; j++) {
-					if (parts[j]) resolved = pathAppend(resolved, parts[j]);
-				}
-				break;
-			}
+		if (exactPathExists(filePath)) return filePath;
+		const nextItem = filePath.indexOf(PathDelimiter, 1);
+		if (nextItem !== -1) return resolveCaseFrom(filePath, nextItem);
+		if (!exactDirectoryExists(filePath)) {
+			const match = findMatchInDir(".", filePath);
+			if (match !== null) return match;
 		}
-		return resolved;
+		Log(LogLevel.DEBUG, "VFS", "ResolveCase left path unchanged: {}", filePath);
+		return filePath;
 	} catch (error) {
 		Log(LogLevel.WARNING, "VFS", "ResolveCase failed for {}: {}", filePath, error.message);
 		return filePath;

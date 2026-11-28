@@ -303,7 +303,13 @@ export class EffectQueue {
 			getOpcodeDesc: () => null, // { flags, fn, strref } | null
 			attackedBy: () => {},
 			displayString: () => {},
-			displayConstantStringName: () => {},
+			displayConstantStringName: (_actor, index) =>
+				Log(
+					LogLevel.WARNING,
+					"EffectQueue",
+					"Cannot display message {}: service unavailable",
+					index,
+				),
 			hasOpcodeWithSource: () => false,
 			hasEffectWithParamPair: () => null,
 			pstflags: false,
@@ -811,7 +817,7 @@ export class EffectQueue {
 	 * effects from a source, then undo the source spell's INSTANT_PERMANENT
 	 * SPECIAL_UNDO effects by applying the reverse (Parameter1 = ~Parameter1), so
 	 * permanent stat mods from a removed clab are reverted (e.g. the Oozemaster
-	 * druid kit's charisma degradation). Unverified, mechanically translated.
+	 * druid kit's charisma degradation) — verified, unit-tested.
 	 */
 	removeAllEffectsBySource(removed) {
 		for (const fx of this.effects) {
@@ -1255,7 +1261,14 @@ export class EffectQueue {
 			resisted = (fx.RandomValue | 0) < (val | 0);
 		}
 		if (resisted) {
-			if (s.displayConstantString) s.displayConstantString("MagicResisted", actor);
+			s.displayConstantStringName(actor, HCStrings.MagicResisted);
+			Log(
+				LogLevel.MESSAGE,
+				"EffectQueue",
+				"{} resisted effect: {}",
+				actor.getName?.() ?? "unknown",
+				s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode,
+			);
 			return FX_RESULT.NOT_APPLIED;
 		}
 		return -1;
@@ -1313,7 +1326,7 @@ export class EffectQueue {
 				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
 			) {
 				fx.Parameter1 = 0; // evasion: no damage
-				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — unverified, mechanically translated. */
+				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested. */
 				if (!fx.SourceRef || fx.SourceType !== 2) {
 					s.displayConstantStringName(actor, HCStrings.Evaded2);
 				} else {
@@ -1450,7 +1463,7 @@ export class EffectQueue {
 			fx.CasterID = this.Owner.getGlobalID();
 			fx.setSourcePosition(this.Owner.Pos);
 		}
-		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — unverified, mechanically translated. */
+		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — verified, unit-tested. */
 		if (!fx.CasterLevel) {
 			const caster = s.getCasterObject?.(fx);
 			if (caster?.getAnyActiveCasterLevel) fx.CasterLevel = caster.getAnyActiveCasterLevel();

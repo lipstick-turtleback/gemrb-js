@@ -61,9 +61,9 @@ Consequences (the whole design falls out of this):
    with `EFFECT_SPECIAL_UNDO`, applies an inverted copy
    (`Parameter1 = 0xffffffff - Parameter1`, overflow intentional,
    `:1456`). All `*Modifier` opcodes carry `EFFECT_SPECIAL_UNDO`
-   (`FXOpcodes.cpp:405–570`). We implement the op-based removal used by
-   Haste/Slow instead (deviation below); resref-based spell-undo stays
-   backlog with item removal.
+   (`FXOpcodes.cpp:405–570`). The engine implements this resref-based undo in
+   `EffectQueue.removeAllEffectsBySource` (verified r1282); Haste/Slow still
+   use the op-based removal described below.
 
 `EffectQueue::RemoveAllEffects(ieDword opcode)` (`EffectQueue.cpp:1321–1328`)
 marks matching live effects `FX_DURATION_JUST_EXPIRED` — this is the removal
@@ -526,6 +526,11 @@ MISC5T, FIRKRA02 (placed AR1203) carries SW2H10. Exactly one CRE on the
 disc carries the flag: SAHZOMB, flags dword `0xffffffff` — spawned via
 sets, never an ARE instance, so no booted demo area exercises the swap
 end-to-end; tests pin the data and drive the mechanics synthetically.
+
+`Interface::Roll(dice, size, add)` returns `add` without a draw when dice or
+size is below one. Above 100 dice it returns `add + trunc(dice * size / 2)`
+without draws; otherwise it sums `dice` inclusive `RAND(1, size)` rolls
+(`Interface.cpp:2250–2265`). This is distinct from `LuckyRoll` below.
 
 **LuckyRoll, decoded** (`Actor.cpp:10866–10919`, decl `Actor.h:1035` — bare calls
 get the declaration default `LR_CRITICAL`;

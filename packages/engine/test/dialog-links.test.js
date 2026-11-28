@@ -79,7 +79,11 @@ function scene(features = [], map = null) {
 15 PlayerDialogue(O:Target*)
 16 DialogueInterrupt(I:Enabled*)
 17 SetNumTimesTalkedTo(I:Count*)
-18 NIDSpecial1()`),
+18 NIDSpecial1()
+19 NoAction()
+20 NIDSpecial10()
+21 NIDSpecial11()
+22 NIDSpecial12()`),
 		trigger: parseIds(`IDS
 0x400a NumTimesTalkedTo(I:Count*,O:Target*)
 0x400b NumberOfTimesTalkedTo(I:Count*,O:Target*)
@@ -144,6 +148,21 @@ function scene(features = [], map = null) {
 	};
 	return { pc, npc, area, game, control, handler, runtime, textCompiler, moves, events, refs, run };
 }
+
+test("NIDSpecial10/11/12 share the canonical NoAction handler (GameScript.cpp:835–837)", () => {
+	const { npc, runtime, run, refs } = scene();
+	const noAction = runtime.actions[19];
+	assert.equal(typeof noAction, "function");
+	assert.equal(runtime.actions[20], noAction);
+	assert.equal(runtime.actions[21], noAction);
+	assert.equal(runtime.actions[22], noAction);
+	for (const id of [19, 20, 21, 22]) assert.equal(runtime.actionFlags[id], 0);
+	for (const name of ["NoAction", "NIDSpecial10", "NIDSpecial11", "NIDSpecial12"]) {
+		run(npc, `${name}()`);
+		assert.equal(npc.getCurrentAction(), null);
+	}
+	assert.deepEqual(refs, []);
+});
 
 test("registered Dialogue swaps the protagonist, faces the participants and increments talk count on initial choice", () => {
 	const { pc, npc, handler, runtime, run, events } = scene();

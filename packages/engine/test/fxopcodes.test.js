@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	Actor,
+	addLogWriter,
 	BNC,
 	buildFxOpcodes,
 	CREItem,
@@ -25,6 +26,7 @@ import {
 	IMM,
 	Inventory,
 	ieVarsMap,
+	LogLevel,
 	MOD_TYPE,
 	matchIds,
 	OpcodeParams,
@@ -32,6 +34,7 @@ import {
 	PI,
 	Point,
 	RL,
+	toggleLogging,
 } from "../src/index.js";
 
 // A stub area must point to itself like GemRB's real Map (Map.cpp:197);
@@ -496,6 +499,39 @@ test("END-TO-END: unknown opcode → ABORT, effect tombstoned", () => {
 	const res = q.applyEffect(a, f, 0, 0);
 	assert.equal(res, FX_RESULT.ABORT);
 	assert.equal(f.TimingMode, FX_DURATION.JUST_EXPIRED);
+});
+
+test("fx_unknown logs its full payload and expires without an actor (FXOpcodes.cpp:8667–8671)", () => {
+	const messages = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage: (msg) => messages.push(msg),
+		flush() {},
+	});
+	try {
+		const reg = new OpcodeRegistry();
+		reg.registerOpcodes(buildFxOpcodes());
+		reg.init({ 300: "Unknown" });
+		const q = spellQueue(reg);
+		const f = fx({
+			Opcode: 300,
+			Parameter1: -7,
+			Parameter2: 0x1234,
+			Resource: "SPWI112",
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		});
+		assert.equal(reg.getOpcodeFlags(300) & EFFECT_FLAGS.NO_ACTOR, EFFECT_FLAGS.NO_ACTOR);
+		assert.equal(q.applyEffect(null, f, 0, 0), FX_RESULT.NOT_APPLIED);
+		assert.equal(f.TimingMode, FX_DURATION.JUST_EXPIRED);
+		assert.equal(messages.length, 1);
+		assert.equal(messages[0].level, LogLevel.ERROR);
+		assert.equal(messages[0].owner, "FXOpcodes");
+		assert.equal(messages[0].message, "fx_unknown(300): P1: -7 P2: 4660 ResRef: SPWI112");
+	} finally {
+		toggleLogging(false, true);
+	}
 });
 
 test("HandleMainStatBonus is inert on BG2 (non-3ed) (FXOpcodes.cpp)", () => {

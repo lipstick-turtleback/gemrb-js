@@ -1,27 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/Interface.cpp (VAR.V1 variable store)
-// Purpose: VAR.V1 variable-file decode.
+// Upstream: core/Interface.cpp (var.var initial values)
+// Purpose: var.var variable-file decode.
 // Readiness: 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
-// BinaryReader/errors imported from core transitionally; DataStream transport follows.
-
 import { BinaryFormatError } from "./errors.js";
 
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 /**
- * VAR (script variable definitions) parser — a flat sequence of 40-byte records
- * (scope[8] + name[32] + value dword). PST's var.var declares globals/locals/
- * KAPUTZ; the first record is a dead entry. Layout per IESDP
- * `file_formats/ie_formats/var.txt`. Parsed for preservation/save parity.
+ * VAR (script variable definitions) parser — a flat sequence of 44-byte records
+ * (scope[8] + name[32] + value dword). Interface.cpp:1869–1883 reads a
+ * 40-byte text block followed by a dword. This structural decoder retains the
+ * first record; LoadInitialValues skips it when applying values.
  */
 
-export const VAR_RECORD_SIZE = 40;
+export const VAR_RECORD_SIZE = 44;
 
 function readFixed(dv, offset, n) {
 	let s = "";
@@ -52,7 +48,7 @@ export function parseVar(input, name = "<memory>") {
 		variables.push({
 			scope: readFixed(dv, o, 8),
 			name: readFixed(dv, o + 8, 32),
-			value: dv.getUint32(o + 36, true),
+			value: dv.getUint32(o + 40, true),
 		});
 	}
 	return { name, variables };

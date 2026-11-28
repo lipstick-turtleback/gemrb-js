@@ -16,7 +16,7 @@ import {
 	setAudioSettings,
 	setGameFeatures,
 } from "../src/core/Interface.js";
-import { setVideoDriver } from "../src/core/Video/Video.js";
+import { setVideoDriver, Video } from "../src/core/Video/Video.js";
 
 test("InitVideo throws without a driver (:1087–1089)", () => {
 	setVideoDriver(null);
@@ -31,6 +31,20 @@ test("InitVideo keeps a driver that initializes (:1090–1092)", () => {
 	initVideo({ config: { VideoDriverName: "opengl" }, getDriver: () => driver });
 	assert.equal(getVideoDriver(), driver);
 	setVideoDriver(null);
+});
+
+test("InitVideo rejects missing or failed driver initialization", () => {
+	for (const driver of [
+		{},
+		{ init: () => undefined },
+		new Video(),
+		new Video({ init: () => -1 }),
+	]) {
+		assert.throws(
+			() => initVideo({ config: { VideoDriverName: "test" }, getDriver: () => driver }),
+			/Cannot Initialize Video Driver/,
+		);
+	}
 });
 
 test("InitAudio throws on a missing sound driver (:1101–1106)", () => {

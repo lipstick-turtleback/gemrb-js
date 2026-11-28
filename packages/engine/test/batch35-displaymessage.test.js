@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import {
 	Color,
 	DisplayMessage,
@@ -44,6 +44,21 @@ test("getAllColors / getColorName / getColor (DisplayMessage.cpp:228–251)", ()
 	assert.equal(dm.getColorName(GUIColors.WHITE), "WHITE");
 	assert.equal(dm.getColorName(999), "");
 	assert.equal(dm.getColor(GUIColors.WHITE).r, 255);
+});
+
+test("resolveStringRef forwards RESOLVE_TAGS and returns the resolved string (DisplayMessage.cpp:37–40)", () => {
+	const calls = [];
+	const services = {
+		getString(...args) {
+			calls.push([this, ...args]);
+			return "<resolved>";
+		},
+	};
+	const dm = new DisplayMessage(services);
+	assert.equal(dm.resolveStringRef(1234), "<resolved>");
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0][0], services);
+	assert.deepEqual(calls[0].slice(1), [1234, STRING_FLAGS.RESOLVE_TAGS]);
 });
 
 test("getSpeakerColor actor major color + dark clamp (DisplayMessage.cpp:143–184)", () => {

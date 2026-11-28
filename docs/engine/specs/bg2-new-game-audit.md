@@ -96,13 +96,15 @@ seam. The Options script and loading-screen presentation are pending.
   restoration before processing entry. Native headless saves cover the
   classic SoA loose WMP and BG2:EE ToB archived WMP. The direct saved-slot
   browser entry remains available.
-  The initial-value path needs a format correction before wiring:
   `Interface::LoadInitialValues` reads PST's root `var.var` in **44-byte**
   records (40 text bytes followed by a dword), skips the first record, and
-  filters the requested scope (`Interface.cpp:1855–1884`). The current
-  `VarFile.js` parser incorrectly uses 40-byte records and overlaps the value
-  with the variable name. This path is not connected to campaign startup;
-  BG2 startup must not be presented as dependent on PST-only data.
+  filters the requested scope (`Interface.cpp:1855–1884`). The standalone
+  decoder uses the same record layout and retains the first record for raw
+  inspection. GAM import calls the initial-value loader when the global table
+  is empty, after restoring item expiry (`GAMImporter.cpp:198–216`). The game
+  filesystem is already rooted at the installation directory, so the loader
+  uses its root for `var.var`. Missing files leave the map unchanged; BG2
+  startup does not depend on PST-only data. KAPUTZ import remains pending.
 - **Loop:** the host drives area scripts and GlobalTimer separately and has a
   temporary fallback AI. Deferred area preparation now stops subsequent host
   ticks and logical clock progression, although the current map update can

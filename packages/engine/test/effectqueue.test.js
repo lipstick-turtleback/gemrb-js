@@ -188,6 +188,66 @@ test("removal marks JUST_EXPIRED + Cleanup sweeps (EffectQueue.cpp:1321,446)", (
 	assert.equal(q.effects[0].Opcode, 17);
 });
 
+test("RemoveAllEffectsBySource reverses permanent special-undo spell features (EffectQueue.cpp:1421–1470)", () => {
+	const applied = [];
+	const freed = [];
+	const permanent = fx({
+		Opcode: 12,
+		Parameter1: 5,
+		Parameter2: 7,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+	});
+	const wrongTiming = fx({
+		Opcode: 12,
+		Parameter1: 9,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+	});
+	const noUndoFlag = fx({
+		Opcode: 17,
+		Parameter1: 11,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+	});
+	const header = { features: [permanent, wrongTiming, noUndoFlag] };
+	const spell = {
+		ext_headers: [header],
+		getExtHeader(index) {
+			assert.equal(index, 0);
+			return header;
+		},
+	};
+	const q = new EffectQueue({
+		getSpell: (ref, cached) => {
+			assert.equal(ref, "SPWI999");
+			assert.equal(cached, true);
+			return spell;
+		},
+		opcodeFlags: (opcode) => (opcode === 12 ? EFFECT_FLAGS.SPECIAL_UNDO : 0),
+		freeSpell: (...args) => freed.push(args),
+	});
+	const owner = { getStat: () => 10 };
+	q.Owner = owner;
+	q.applyEffect = (...args) => applied.push(args);
+	const live = fx({ SourceRef: "SPWI999", TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const dead = fx({ SourceRef: "SPWI999", TimingMode: FX_DURATION.JUST_EXPIRED });
+	const other = fx({ SourceRef: "SPWI998", TimingMode: FX_DURATION.INSTANT_LIMITED });
+	q.effects.push(live, dead, other);
+
+	q.removeAllEffectsBySource("SPWI999");
+
+	assert.equal(live.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(dead.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(other.TimingMode, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(permanent.Parameter1, 5, "the spell's own feature is not mutated");
+	assert.equal(applied.length, 1);
+	assert.equal(applied[0][0], owner);
+	assert.notEqual(applied[0][1], permanent);
+	assert.equal(applied[0][1].Opcode, 12);
+	assert.equal(applied[0][1].Parameter1, 0xfffffffa);
+	assert.equal(applied[0][1].Parameter2, 7);
+	assert.deepEqual(applied[0].slice(2), [1, 0]);
+	assert.deepEqual(freed, [[spell, "SPWI999", false]]);
+});
+
 test("RemoveExpiredEffects duration vs permanent + overflow (EffectQueue.cpp:1623)", () => {
 	const q = new EffectQueue({ getGameTime: () => 100 });
 	q.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 150 }));

@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
 	DamageFlags,
@@ -146,7 +146,10 @@ test("GetSpecialistSaveBonus (Actor.cpp:612–622)", () => {
 
 test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 	const a = mkActor({}, { [IE.IE_RESISTMAGIC]: 50 });
-	const q = new EffectQueue();
+	const messages = [];
+	const q = new EffectQueue({
+		displayConstantStringName: (actor, index) => messages.push([actor, index]),
+	});
 	// RandomValue 30 < 50 → resisted
 	assert.equal(
 		q.checkMagicResistance(
@@ -156,6 +159,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 		),
 		FX_RESULT.NOT_APPLIED,
 	);
+	assert.deepEqual(messages, [[a, HCStrings.MagicResisted]]);
 	// RandomValue 60 >= 50 → not resisted
 	assert.equal(
 		q.checkMagicResistance(
@@ -165,6 +169,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 		),
 		-1,
 	);
+	assert.equal(messages.length, 1);
 	// equipped effects never resisted
 	assert.equal(
 		q.checkMagicResistance(
@@ -209,6 +214,82 @@ test("CheckSaves: save → NOT_APPLIED, save-for-half → half damage (EffectQue
 	f = fx({ Opcode: 12, SavingThrowType: 1, IsVariable: DamageFlags.FailForHalf, Parameter1: 10 });
 	q.checkSaves(loser, f);
 	assert.equal(f.Parameter1, 5, "FailForHalf halves on failed save");
+});
+
+test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (EffectQueue.cpp:1044–1059)", () => {
+	const messages = [];
+	const dictionaries = [];
+	const spellCalls = [];
+	const saver = mkActor({ rand: (lo) => lo, getThiefLevel: () => 2 }, { [IE.IE_SAVEVSSPELL]: 0 });
+	saver.lastSave.savingThrow = [20, 20, 20, 20, 20];
+	const q = new EffectQueue({
+		iwd2fx: true,
+		resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1),
+		displayConstantStringName: (actor, index) => messages.push([actor, index]),
+		getSpell: (ref, cached) => {
+			spellCalls.push([ref, cached]);
+			return { SpellName: 1234 };
+		},
+		getString: (strref) => {
+			assert.equal(strref, 1234);
+			return "Named Spell";
+		},
+		setDictionaryValue: (key, value) => dictionaries.push([key, value]),
+	});
+	const sourced = fx({
+		Opcode: 12,
+		SavingThrowType: 1,
+		IsSaveForHalfDamage: 1,
+		Parameter1: 10,
+		SourceRef: "SPWI999",
+		SourceType: 2,
+	});
+	assert.equal(q.checkSaves(saver, sourced), FX_RESULT.NOT_APPLIED);
+	assert.equal(sourced.Parameter1, 0);
+	assert.deepEqual(messages, [[saver, HCStrings.Evaded1]]);
+	assert.deepEqual(dictionaries, [["RESOURCE", "Named Spell"]]);
+	assert.deepEqual(spellCalls, [["SPWI999", true]]);
+
+	const noSource = fx({
+		Opcode: 12,
+		SavingThrowType: 1,
+		IsSaveForHalfDamage: 1,
+		Parameter1: 10,
+		SourceRef: "",
+		SourceType: 2,
+	});
+	assert.equal(q.checkSaves(saver, noSource), FX_RESULT.NOT_APPLIED);
+	assert.equal(noSource.Parameter1, 0);
+	const wrongSourceType = fx({
+		Opcode: 12,
+		SavingThrowType: 1,
+		IsSaveForHalfDamage: 1,
+		Parameter1: 10,
+		SourceRef: "SPWI999",
+		SourceType: 1,
+	});
+	assert.equal(q.checkSaves(saver, wrongSourceType), FX_RESULT.NOT_APPLIED);
+	assert.equal(wrongSourceType.Parameter1, 0);
+	assert.deepEqual(messages, [
+		[saver, HCStrings.Evaded1],
+		[saver, HCStrings.Evaded2],
+		[saver, HCStrings.Evaded2],
+	]);
+
+	const lowThief = mkActor(
+		{ rand: (lo) => lo, getThiefLevel: () => 1 },
+		{ [IE.IE_SAVEVSSPELL]: 0 },
+	);
+	lowThief.lastSave.savingThrow = [20, 20, 20, 20, 20];
+	const halved = fx({
+		Opcode: 12,
+		SavingThrowType: 1,
+		IsSaveForHalfDamage: 1,
+		Parameter1: 10,
+	});
+	assert.equal(q.checkSaves(lowThief, halved), -1);
+	assert.equal(halved.Parameter1, 5);
+	assert.equal(messages.length, 3);
 });
 
 test("CheckSaves bonus stacking: SpellResistance + specialist (EffectQueue.cpp:1000–1015)", () => {

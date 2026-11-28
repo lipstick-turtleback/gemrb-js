@@ -27,6 +27,8 @@
  * @property {(path: string) => boolean} existsSync file or directory exists
  * @property {(path: string) => boolean} isDirectorySync
  * @property {(path: string) => string[]} listSync direct children (not recursive)
+ * @property {(path: string) => string|null} [resolveAbsolutePathSync] actual-case absolute OS path,
+ *   or null when the host cannot inspect it (VFS ResolveCase boundary)
  * @property {(path: string) => Date|number|null} [modificationTimeSync] local modification time as a
  *   Date or epoch milliseconds; null when missing or unavailable (VFS.cpp:231–283)
  * @property {(path: string) => boolean} [makeDirectorySync] mkdir; true when created or already

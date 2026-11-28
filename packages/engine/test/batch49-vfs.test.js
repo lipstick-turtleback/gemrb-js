@@ -15,6 +15,7 @@ import {
 	homePath,
 	PathDelimiter,
 	PathDelimiterW,
+	resolveCase,
 	setPlatformFilesystem,
 	setVFSConfig,
 	userProfilePath,
@@ -40,6 +41,75 @@ test("PathJoin / PathJoinExt (VFS.h:68–98)", () => {
 	assert.equal(pathJoin("a", "b", "c"), "a/b/c");
 	assert.equal(pathJoinExt("/game", "BALDUR", "gam"), "/game/BALDUR.gam");
 	assert.equal(pathJoinExt("/game", "BALDUR", ""), "/game/BALDUR");
+});
+
+test("ResolveCase follows GemRB's exact-first recursive walk (VFS.cpp:298–375)", (t) => {
+	t.after(() => {
+		setPlatformFilesystem(null);
+		setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" });
+	});
+	const tree = {
+		"": ["Data", "Override", "Chitin.key", "Ärea.itm"],
+		Data: ["Areas.bif", "Movies"],
+		"Data/Movies": ["Intro.mve"],
+		Override: ["Foo.itm"],
+	};
+	setPlatformFilesystem({
+		listSync(path) {
+			return tree[path.replace(/^\/+|\/+$/g, "")] ?? [];
+		},
+		isDirectorySync(path) {
+			return Object.hasOwn(tree, path.replace(/^\/+|\/+$/g, ""));
+		},
+	});
+	setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" });
+	assert.equal(resolveCase("Chitin.key"), "Chitin.key", "exact path wins");
+	assert.equal(resolveCase("chitin.key"), "Chitin.key", "single component search");
+	assert.equal(resolveCase("ärea.itm"), "Ärea.itm", "UTF-8 component search");
+	assert.equal(resolveCase("Data/areas.bif"), "Data/Areas.bif");
+	assert.equal(resolveCase("Data/movies/intro.mve"), "Data/Movies/Intro.mve");
+	assert.equal(resolveCase("Data/Movies/missing.mve"), "Data/Movies/missing.mve");
+	assert.equal(resolveCase("Data/Missing/Intro.mve"), "Data/Missing/Intro.mve");
+	assert.equal(
+		resolveCase("data/Areas.bif"),
+		"data/Areas.bif",
+		"first component must already match",
+	);
+	assert.equal(resolveCase("/Data/areas.bif"), "/Data/Areas.bif");
+});
+
+test("ResolveCase bypasses host access when case sensitivity is disabled", (t) => {
+	t.after(() => setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" }));
+	setPlatformFilesystem({
+		listSync() {
+			throw new Error("case-sensitive bypass must not inspect the host");
+		},
+	});
+	setVFSConfig({ CaseSensitive: false, AbsoluteGemRBPath: "" });
+	assert.equal(resolveCase("Missing/Wrong.mve"), "Missing/Wrong.mve");
+	assert.equal(resolveCase(""), "");
+});
+
+test("ResolveCase preserves the absolute-host provider contract", (t) => {
+	t.after(() => {
+		setPlatformFilesystem(null);
+		setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" });
+	});
+	const calls = [];
+	const host = {
+		resolveAbsolutePathSync(path) {
+			assert.equal(this, host);
+			calls.push(path);
+			return "/Actual/Game/Data/Areas.bif";
+		},
+		listSync() {
+			throw new Error("absolute host resolution must not use game-root listings");
+		},
+	};
+	setPlatformFilesystem(host);
+	setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" });
+	assert.equal(resolveCase("/game/data/areas.bif"), "/Actual/Game/Data/Areas.bif");
+	assert.deepEqual(calls, ["/game/data/areas.bif"]);
 });
 
 test("FixPath collapses + trims delimiters (VFS.cpp:377–411)", () => {

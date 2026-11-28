@@ -690,7 +690,17 @@ export function initVideo(seams = {}) {
 		seams.getDriver?.(String(config?.VideoDriverName ?? "")) ??
 		PluginMgr.Get().getDriver("video", String(config?.VideoDriverName ?? "")); // :1086
 	if (!driver) throwException("No Video Driver Available."); // :1087–1089
-	if (driver.init?.() === GEM_ERROR) throwException("Cannot Initialize Video Driver."); // :1090–1092
+	if (typeof driver.init !== "function") {
+		// Port addition: a malformed injected driver cannot satisfy the virtual Init contract.
+		Log(LogLevel.ERROR, "Core", "Cannot initialize video driver: Init method unavailable");
+		throwException("Cannot Initialize Video Driver.");
+	}
+	const result = driver.init();
+	if (!Number.isInteger(result)) {
+		Log(LogLevel.ERROR, "Core", "Cannot initialize video driver: invalid Init result {}", result);
+		throwException("Cannot Initialize Video Driver.");
+	}
+	if (result === GEM_ERROR) throwException("Cannot Initialize Video Driver."); // :1090–1092
 	setVideoDriver(driver); // the Video.js live binding (:1086)
 }
 
@@ -3630,7 +3640,7 @@ export function toggleViewsEnabled(enabled, group) {
 
 /** LoadInitialValues (Interface.cpp:1855–1885) — verified, unit-tested. */
 export function loadInitialValues(name, map, { config } = {}) {
-	if (!config?.GamePath) {
+	if (config?.GamePath == null) {
 		Log(LogLevel.ERROR, "Interface", "LoadInitialValues: GamePath is unavailable");
 		return;
 	}

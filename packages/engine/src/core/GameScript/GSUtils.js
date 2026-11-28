@@ -88,6 +88,17 @@ function prepareMovementEffect(game, actor, area, face) {
 	};
 }
 
+/** Async resource seam for synchronous GetMap in GSUtils.cpp:1382–1395. */
+export function scriptTravelPending(game, actor, area) {
+	return Boolean(
+		area &&
+			game.services.prepareScriptTravel &&
+			!resRefEquals(area, actor.getCurrentArea()?.getScriptRef() ?? "") &&
+			!game.getMap(area, false) &&
+			game.services.prepareScriptTravel(area, actor) === "pending",
+	);
+}
+
 /**
  * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
  * direct destination synchronously (GSUtils.cpp:1382–1395). A host resource cache
@@ -103,15 +114,7 @@ export function moveActorWithTravelEffect(
 	{ effectFace = face, beforeMove } = {},
 ) {
 	const apply = actor.persistent() ? null : prepareMovementEffect(game, actor, area, effectFace);
-	if (
-		!apply &&
-		area &&
-		game.services.prepareScriptTravel &&
-		!resRefEquals(area, actor.getCurrentArea()?.getScriptRef() ?? "") &&
-		!game.getMap(area, false) &&
-		game.services.prepareScriptTravel(area, actor) === "pending"
-	)
-		return ACTION_DEFERRED;
+	if (!apply && scriptTravelPending(game, actor, area)) return ACTION_DEFERRED;
 
 	beforeMove?.();
 	if (apply) {

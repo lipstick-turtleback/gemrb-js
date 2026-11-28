@@ -12,9 +12,8 @@
 // FogPoint (32px fog cells), the Direction bitmask enum, BAM_FLAGS, and
 // ConvertFogPointToScreen / IsUncovered.
 //
-// Stage: the data shapes + coordinate/mask logic are ported. The fog drawing
-// (DrawFog/DrawExploredCell/DrawVisibleCell/DrawFogCellVertices/smoothing) is
-// the host raster seam.
+// Fog selection, geometry and BAM edge drawing live here; raster output goes
+// through the injected video driver.
 //
 // Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
 // becomes a plain array indexed by the Direction value.
@@ -287,7 +286,7 @@ export class FogRenderer {
 		}
 	}
 
-	/** DrawVPBorders (FogRenderer.cpp:343–387) — unverified, mechanically translated. */
+	/** DrawVPBorders (FogRenderer.cpp:343–387) — verified, unit-tested. */
 	drawVPBorders() {
 		const { vp, mapSize, p0 } = this;
 		const needsBorder = vp.y < 0 || vp.y + vp.h > mapSize.h || vp.x < 0 || vp.x + vp.w > mapSize.w;
@@ -436,16 +435,13 @@ export class FogRenderer {
 	}
 
 	renderFogGeometry() {
-		// TODO(unverified): the raw-geometry service is a host seam in place of VideoDriver::DrawRawGeometry (FogRenderer.cpp:191–278).
-		if (typeof this.services.drawRawGeometry !== "function") {
-			log(
-				LogLevel.WARNING,
-				"FogRenderer",
-				"Cannot draw fog geometry: raw-geometry service missing",
-			);
+		// FogRenderer.cpp:231,277: geometry is sent through the same VideoDriver
+		// whose CanDrawRawGeometry result selects this path.
+		if (typeof this.videoDriver?.drawRawGeometry !== "function") {
+			log(LogLevel.WARNING, "FogRenderer", "Cannot draw fog geometry: video driver method missing");
 			return false;
 		}
-		this.services.drawRawGeometry(this.fogVertices, this.fogColors, BlitFlags.BLENDED);
+		this.videoDriver.drawRawGeometry(this.fogVertices, this.fogColors, BlitFlags.BLENDED);
 		return true;
 	}
 

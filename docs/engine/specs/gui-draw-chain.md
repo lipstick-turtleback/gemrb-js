@@ -5,6 +5,16 @@ r1017 and extended through r1063; pinned by
 `packages/engine/test/gui-draw.test.js`, `gui-control-window.test.js`,
 `gui-windowmanager.test.js`, `gui-windowframe.test.js` and `gui-textedit.test.js`.
 
+`Video::CreateDisplay` copies the requested size, calls the driver's display
+constructor, and resets the screen clip only on success. `SetScreenClip` resets
+to the full screen for null, intersects a supplied clip with the screen by
+default, or copies it directly when `toScreen` is false (`Video.cpp:39–52,
+148–158`). The copied size and clip do not follow later changes to the caller's
+objects. Video initialization fails if the driver cannot initialize
+(`Interface.cpp:1083–1092`).
+The video driver's fullscreen flag changes only after a successful platform
+transition (`SDL20Video.cpp:1078–1100`).
+
 ## View::Draw (View.cpp:237–273)
 
 The chain per draw, in order:

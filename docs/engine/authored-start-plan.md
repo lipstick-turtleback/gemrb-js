@@ -20,7 +20,9 @@ The [new-game setup audit](specs/bg2-new-game-audit.md) compares the active
 browser path with GemRB's BG2 entry sequence and identifies the remaining
 startup and save-loading gaps. Direct scripted travel defers while the browser
 prepares an uncached destination, including when an area-local actor falls back
-from an unavailable movement effect. See the
+from an unavailable movement effect. `MoveGlobalsTo` also waits before moving
+its party and NPC batch when a party destination needs preparation; party
+teleports and saved-location restores also wait for their destinations. See the
 [area travel analysis](specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
 
 The current `apps/game` default loads the campaign template with one labelled

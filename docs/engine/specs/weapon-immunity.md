@@ -5,6 +5,7 @@ Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 (ModifyWeaponDamage / AdjustEnchantment), `plugins/FXOpcodes/FXOpcodes.cpp`
 (fx_immune_to_weapon). Status: ported round 252 (pass-3 recheck), pinned by
 `protection-weapons.test.js` + the P09 full-shape pin in `equip-real-disc.test.js`.
+`AdjustEnchantment` was verified and pinned in round 1284.
 
 ## The weapon enchantment + item-flags model (op 120 prerequisite)
 
@@ -30,6 +31,29 @@ Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
   `enchantment: itm.enchantment` and `itemflags: itm.flags << 8`. Both the boot
   path (`area-boot.js`) and the web equip projection (`main.js syncEquippedWeapon`,
   whose `itemFor` cache now stores `enchantment`) pass the general header.
+
+## Effective enchantment — `Actor.cpp:9552–9615`
+
+`ModifyWeaponDamage` first calls `AdjustEnchantment` and passes its result to
+`WeaponImmunity` (`Actor.cpp:9620–9621`). The adjustment is ordered:
+
+1. Start with `wi.enchantment`.
+2. The first live `EnchantmentVsCreatureType` effect overrides it with
+   `IsVariable` when `match_ids(target, Parameter2, Parameter1)` matches, the
+   optional `Parameter4` item-type filter is empty or equal to `wi.item.ItemType`,
+   and `Parameter3` selects the current weapon/hand through `WeaponSlotMatchesHand`.
+3. The first live `EnchantmentBonus` effect adds `Parameter1` when its optional
+   item-type filter and `IsVariable` hand selector match. `Parameter2` selects one
+   of the twelve cases: original enchantment threshold, magical/non-magical,
+   silver/non-silver, neither magical nor silver, two-handed/not, cursed/not, or
+   cold-iron/not. Case 0 compares the **original** `wi.enchantment`, not an override
+   from step 2. Unknown selectors do not match.
+4. The return is an unsigned 32-bit `ieDword`, so addition wraps modulo `2^32`
+   (`includes/ie_types.h:30`).
+
+`actor-verify.test.js` pins every selector, both positive and negative flag cases,
+the IDS/item/hand gates, override-then-bonus ordering, the original-enchantment
+threshold, unsigned wraparound, and the exact value received by `WeaponImmunity`.
 
 ## op 120 Protection:Weapons — `FXOpcodes.cpp:3922`
 
@@ -65,10 +89,6 @@ The port applies `weaponImmunity(...) ? 0 : damage` before `damageActor`.
 
 ## Deviations
 
-- **AdjustEnchantment unported** — the sim uses the base weapon enchantment; the
-  enchantment-vs-creature-type (op 217) and EnchantmentBonus (op 190) adjustments
-  (`Actor.cpp:9552`) are not wired. Base enchantment is correct when neither is
-  present.
 - Launcher/ammo enchantment max (`Inventory.cpp:1494`) unported (melee only).
 - The "WeaponIneffective" verbal-constant feedback is presentation (rule 5),
   unported; the damage=0 law is ported.
