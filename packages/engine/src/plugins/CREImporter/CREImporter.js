@@ -8,11 +8,10 @@
 // End GemRB port metadata
 
 //
-// The byte-level decode lives in @grb/core parseCre; this module maps the parsed record
-// onto a faithful engine Actor, mirroring CREImporter.cpp GetActor's BaseStats writes.
-// Unverified, mechanically translated. TLK name resolution, inventory/spell memorization,
-// and the CRE effect block are wired in later boot steps; position comes from the ARE
-// entity (Game::LoadArea), not the CRE.
+// The byte-level decode is parseCre below; importCreature maps the parsed record onto a
+// faithful engine Actor, mirroring CREImporter.cpp GetActor: BaseStats, TLK name warm-up,
+// saved effects before inventory (:915–923), ReadInventory and the spellbooks (ledger:
+// verified). Position comes from the ARE entity (Game::LoadArea), not the CRE.
 
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";

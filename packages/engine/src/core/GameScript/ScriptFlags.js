@@ -139,7 +139,7 @@ export const BD = Object.freeze({
 	CHECKDIST: 32,
 	OWN: 64,
 	INTERRUPT: 128,
-	NUMERIC: 256, // GameScript.h:288 — unverified, mechanically translated; upstream's only use is commented out
+	NUMERIC: 256, // GameScript.h:288 — reviewed against upstream; its only use is commented out (Actions.cpp:2238)
 	ITEM: 512,
 	NOEMPTY: 1024,
 });

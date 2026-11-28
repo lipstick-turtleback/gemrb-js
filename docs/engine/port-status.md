@@ -65,24 +65,24 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 63      | 9.3%  |
-| reviewed (code-review proven faithful) | 182     | 26.8% |
-| verified (headless unit test pins it)  | 434     | 63.9% |
-| **total**                              | **679** | 100%  |
+| unchecked (transcribed, never checked) | 54      | 8.0%  |
+| reviewed (code-review proven faithful) | 183     | 27.1% |
+| verified (headless unit test pins it)  | 438     | 64.9% |
+| **total**                              | **675** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~94.5% LOC; the "Remaining
    (realistic)" line above is the ~5.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 679 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **616 (90.7%) are proven** (182 code-review,
-   434 test-pinned); **63 (9.3%) are unverified** and may carry bugs.
+2. **Verification:** the 675 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **621 (92.0%) are proven** (183 code-review,
+   438 test-pinned); **54 (8.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (44 files)</summary>
+<summary>Per-file marker counts (42 files)</summary>
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
@@ -99,17 +99,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Scriptable/Door.js             | 0         | 0        | 12       |
 | core/Map.js                         | 0         | 1        | 10       |
 | core/Projectile.js                  | 0         | 0        | 11       |
-| core/System/VFS.js                  | 2         | 0        | 9        |
 | core/GameData.js                    | 0         | 0        | 10       |
 | core/GameScript/GameScript.js       | 0         | 0        | 10       |
 | core/PathFinder.js                  | 0         | 0        | 10       |
 | core/TileProps.js                   | 0         | 0        | 10       |
-| core/GameScript/ScriptLinks.js      | 1         | 0        | 8        |
+| core/GameScript/ScriptLinks.js      | 0         | 0        | 9        |
+| core/System/VFS.js                  | 0         | 0        | 9        |
 | core/Scriptable/Container.js        | 0         | 0        | 8        |
 | core/Scriptable/Highlightable.js    | 0         | 0        | 7        |
 | core/Scriptable/Movable.js          | 0         | 0        | 7        |
 | plugins/TLKImporter/TlkOverride.js  | 0         | 0        | 7        |
-| core/GameScript/ScriptFlags.js      | 1         | 0        | 5        |
+| core/GameScript/ScriptFlags.js      | 0         | 1        | 5        |
 | core/SaveGameIterator.js            | 0         | 0        | 6        |
 | core/TileMap.js                     | 0         | 0        | 6        |
 | core/CharAnimations.js              | 0         | 1        | 3        |
@@ -118,7 +118,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/Game.js                        | 0         | 3        | 0        |
 | core/Scriptable/InfoPoint.js        | 0         | 0        | 3        |
 | plugins/ITMImporter/ITMImporter.js  | 0         | 0        | 3        |
-| core/GUI/GameControl.js             | 2         | 0        | 0        |
+| core/GUI/GameControl.js             | 0         | 0        | 2        |
 | core/GameScript/VariableLinks.js    | 0         | 0        | 2        |
 | core/Scriptable/Scriptable.js       | 0         | 0        | 2        |
 | core/Streams/DataStream.js          | 0         | 0        | 2        |
@@ -126,9 +126,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/FogRenderer.js                 | 0         | 0        | 1        |
 | core/GameScript/ScriptTables.js     | 0         | 0        | 1        |
 | core/RNG.js                         | 0         | 0        | 1        |
-| core/Spellbook.js                   | 1         | 0        | 0        |
-| plugins/AREImporter/AREImporter.js  | 1         | 0        | 0        |
-| plugins/CREImporter/CREImporter.js  | 1         | 0        | 0        |
+| core/Spellbook.js                   | 0         | 0        | 1        |
 | plugins/FXOpcodes/handlers.js       | 0         | 0        | 1        |
 
 </details>

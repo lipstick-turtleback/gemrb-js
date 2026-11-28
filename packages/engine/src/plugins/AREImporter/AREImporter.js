@@ -8,11 +8,10 @@
 // End GemRB port metadata
 
 //
-// The byte-level decode lives in @grb/core parseAre/parseAreEntities; this module mounts
-// the parsed record onto a faithful engine Map, mirroring AREImporter.cpp GetMap and
-// Game::LoadArea's actor placement. Unverified, mechanically translated. Actor CREs are
-// resolved through GameData (the CREImporter); position/orientation come from the ARE
-// actor stub, not the CRE.
+// The byte-level decode lives in AREFormat.js (parseAre/parseAreEntities); this module
+// mounts the parsed record onto a faithful engine Map, mirroring AREImporter.cpp GetMap and
+// Game::LoadArea's actor placement (ledger: verified). Actor CREs are resolved through
+// GameData (the CREImporter); position/orientation come from the ARE actor stub, not the CRE.
 
 import { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "../../core/AreaAnimation.js";
 import {

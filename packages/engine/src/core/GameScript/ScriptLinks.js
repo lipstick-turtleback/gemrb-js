@@ -477,8 +477,8 @@ selectorLinks.push(
 		},
 	],
 );
-// "marked" is a PST alias of LastMarkedObject (GameScript.cpp:1169).
-// Unverified, mechanically translated.
+// "marked" is a PST alias of LastMarkedObject (GameScript.cpp:1161,1169) — verified,
+// unit-tested (object-alias.test.js).
 selectorLinks.push(["marked", selectorLinks.find(([n]) => n === "lastmarkedobject")[1]]);
 export const objectLinks = [
 	...selectorLinks,

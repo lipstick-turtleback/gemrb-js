@@ -333,16 +333,18 @@ export function bundlePath(dir = BundleDirectory.BUNDLE) {
 	}
 }
 
-/** readonly_mmap (VFS.cpp:595–635) — unverified, mechanically translated. */
+/** readonly_mmap (VFS.cpp:595–635) — DEVIATION (platform boundary, decisions.md r1288):
+ * native FILE/mmap ownership cannot cross the platform-free engine seam, and nothing in
+ * the engine maps files (MappedFileMemoryStream reads whole bytes through the filesystem
+ * contract). Kept for name parity; refuses with a logged WARNING (rule 12). */
 export function readonlyMmap(fd) {
-	// TODO(unverified): VFS.cpp:595–635 — native FILE/mmap ownership cannot cross the platform-free engine seam.
 	Log(LogLevel.WARNING, "VFS", "readonly_mmap is unavailable for file descriptor {}", fd);
 	return null;
 }
 
-/** munmap (VFS.cpp:618–621) — unverified, mechanically translated. */
+/** munmap (VFS.cpp:618–621) — DEVIATION, same boundary as readonlyMmap: mapped-view
+ * ownership stays in the host. Refuses with a logged WARNING. */
 export function munmap(start) {
-	// TODO(unverified): VFS.cpp:618–621 — native mapped-view ownership must remain in the host.
 	Log(LogLevel.WARNING, "VFS", "munmap is unavailable for mapped address {}", start);
 }
 

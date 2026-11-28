@@ -4380,3 +4380,27 @@ and therefore reports failure until that platform implementation is supplied.
 - GSUtils.cpp and GSUtils.h are now `ported`: every function has its counterpart
   in `GSUtils.js`. The exception is ResolveSpellName/ResolveSpellNumber, which
   stay in `Spell.js` and are re-exported there to avoid a Movable import cycle.
+
+## BG2-side unchecked marker sweep (2026-11-28, r1288)
+
+- `GameControl::DebugPaint` (`GameControl.cpp:1501–1521`) passed the game-pixel
+  point straight to `TileProps`; upstream builds `SearchmapPoint tile { p }`
+  first (`:1505`). Fixed. `DumpActorInfo` (`:842–873`) now pads its animation
+  labels to width 10 (`{1:<{0}}`) and prints `{:#x}` values as `0x…` hex.
+  `Log` only expands bare `{}`, so fmt format specs must be rendered by the
+  caller. A search found no other spec placeholders in engine log calls. Both are
+  pinned in `gamecontrol-debug.test.js`.
+- `Spellbook::dump` (`Spellbook.cpp:1126–1154`) matched upstream. Pinned in
+  `spellbook-dump.test.js`. The pst `marked` object alias (`GameScript.cpp:1169`)
+  is pinned in `object-alias.test.js`. `BD_NUMERIC` (`GameScript.h:288`) was
+  reviewed; its only use is commented out (`Actions.cpp:2238`).
+- `VFS` `readonly_mmap`/`munmap` (`VFS.cpp:595–635`) are recorded platform-boundary
+  deviations, not unverified transcriptions. Native mmap ownership cannot cross the
+  engine seam, and `MappedFileMemoryStream` reads whole bytes through the
+  filesystem contract. Both keep their names and refuse with a logged WARNING.
+- The AREImporter and CREImporter file headers no longer say "unverified" or
+  "wired later", and no longer point at the deleted `@grb/core` package. Both
+  files are verified in the ledger, and `importCreature` already loads effects,
+  inventory and spellbooks.
+- After this sweep, the only remaining unchecked markers are the 54 in
+  `IWDOpcodes.js` (IWD-only, after BG2:EE per the sequencing rule).

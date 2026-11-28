@@ -42,7 +42,7 @@ import { ieStrRef, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
-import { Point, Region } from "../Region.js";
+import { Point, Region, SearchmapPoint } from "../Region.js";
 import { ColorBlack, ColorGreen } from "../RGBAColor.js";
 import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
@@ -1150,14 +1150,15 @@ export class GameControl extends View {
 		return this.services.onCheatKeyRelease?.(this, key, mod) ?? false;
 	}
 
-	/** DumpActorInfo (GameControl.cpp:842–873) — unverified, mechanically translated. */
+	/** DumpActorInfo (GameControl.cpp:842–873) — verified, unit-tested (gamecontrol-debug.test.js).
+	 * fmt::println goes through the MESSAGE log here (no stdout in the engine). */
 	dumpActorInfo(dump, area) {
 		if (!area) {
 			Log(LogLevel.ERROR, "GameControl", "DumpActorInfo: no current area");
 			return;
 		}
 		const mouse = this.gameMousePos();
-		let actor = area.getActorByGlobalID?.(this.lastActorID) ?? area.getActorAt?.(mouse, 0);
+		let actor = area.getActorByGlobalID?.(this.lastActorID) ?? area.getActorAt?.(mouse, GA.DEFAULT);
 		if (!actor) {
 			for (let i = area.getActorCount(true) - 1; i >= 0; i--) {
 				const candidate = area.getActor(i, true);
@@ -1183,13 +1184,17 @@ export class GameControl extends View {
 				);
 				return;
 			}
-			Log(LogLevel.MESSAGE, "GameControl", "Anim ID: {:#x}", anims.getAnimationID());
-			Log(LogLevel.MESSAGE, "GameControl", "BloodColor: {}", anims.getBloodColor());
-			Log(LogLevel.MESSAGE, "GameControl", "Flags: {:#x}", anims.getFlags());
+			// fmt "{1:<{0}}" with width 10 left-pads each label (GameControl.cpp:866–869)
+			// and "{:#x}" prints 0x-prefixed hex; Log only expands bare "{}".
+			const label = (text) => text.padEnd(10);
+			const hex = (value) => `0x${(value >>> 0).toString(16)}`;
+			Log(LogLevel.MESSAGE, "GameControl", "{}: {}", label("Anim ID"), hex(anims.getAnimationID()));
+			Log(LogLevel.MESSAGE, "GameControl", "{}: {}", label("BloodColor"), anims.getBloodColor());
+			Log(LogLevel.MESSAGE, "GameControl", "{}: {}", label("Flags"), hex(anims.getFlags()));
 		}
 	}
 
-	/** DebugPaint (GameControl.cpp:1501–1521) — unverified, mechanically translated. */
+	/** DebugPaint (GameControl.cpp:1501–1521) — verified, unit-tested (gamecontrol-debug.test.js). */
 	debugPaint(point, sample) {
 		if (!(GameControl.DebugFlags & DEBUG_SHOW_MAPS_ALL)) return;
 		const area = this.currentArea();
@@ -1201,8 +1206,9 @@ export class GameControl extends View {
 		if (GameControl.DebugFlags & DEBUG_SHOW_MATERIALMAP) property = TileProperty.MATERIAL;
 		else if (GameControl.DebugFlags & DEBUG_SHOW_HEIGHTMAP) property = TileProperty.ELEVATION;
 		else if (GameControl.DebugFlags & DEBUG_SHOW_LIGHTMAP) property = TileProperty.LIGHTING;
-		if (sample) GameControl.DebugPropVal = area.tileProps.queryTileProp(point, property);
-		else area.tileProps.setTileProp(point, property, GameControl.DebugPropVal);
+		const tile = new SearchmapPoint(point); // SearchmapPoint tile { p } (:1505)
+		if (sample) GameControl.DebugPropVal = area.tileProps.queryTileProp(tile, property);
+		else area.tileProps.setTileProp(tile, property, GameControl.DebugPropVal);
 	}
 
 	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
