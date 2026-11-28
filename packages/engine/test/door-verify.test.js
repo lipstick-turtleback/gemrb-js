@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
 import { setAudioPlayback } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
+import { Point, Region, SearchmapPoint } from "../src/core/Region.js";
 // Import Container FIRST: Door.js→Highlightable→GSUtils→EffectQueue→Actor→
 // StatTriggerLinks→Container closes a cycle whose class-body order needs
 // Highlightable initialized (boot.js resolves it via TileMap→Container first).
@@ -22,6 +22,7 @@ import {
 	DOOR_LOCKED,
 	DOOR_OPEN,
 	DOOR_SECRET,
+	DOOR_SLIDE,
 	DOOR_TRANSPARENT,
 	Door,
 	DoorTrigger,
@@ -30,6 +31,7 @@ import { Highlightable } from "../src/core/Scriptable/Highlightable.js";
 import { INFO_DOOR, TRIGGER } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
+import { GA, IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 function mkDoor(services = {}) {
@@ -408,4 +410,64 @@ test("dump: DEBUG state lines (:365–385)", () => {
 	assert.match(out, /Trap Permanent: No Detectable: No/);
 	assert.match(out, /Secret door: Yes \(Found: Yes\)/);
 	assert.match(out, /Script: NONE, Key \(KEY01\) removed: Yes, Dialog: DLG01/);
+});
+
+test("BlockedOpen: actor-stamped cells flag jumpers; slide/force never block (:201–229)", () => {
+	// AREImporter stores the impeded cells as SearchmapPoints (AREImporter.js:187–188)
+	const occupied = new SearchmapPoint(2, 3);
+	const empty = new SearchmapPoint(5, 5);
+	const queries = [];
+	const mkActor = (donotjump) => {
+		const base = { [IE.IE_DONOTJUMP]: donotjump };
+		return {
+			base,
+			getBase: (stat) => base[stat] ?? 0,
+			setBase: (stat, value) => {
+				base[stat] = value;
+			},
+		};
+	};
+	const jumper = mkActor(0);
+	const anchored = mkActor(1);
+	const area = {
+		tileProps: {
+			// only the ACTOR bits decide; terrain bits are ignored (:212)
+			querySearchMap: (p) =>
+				p === occupied ? PATH_MAP_FLAGS.PASSABLE | PATH_MAP_FLAGS.NPC : PATH_MAP_FLAGS.PASSABLE,
+		},
+		getActorsInRect: (rgn, flags) => {
+			queries.push([rgn.x, rgn.y, rgn.w, rgn.h, flags]);
+			return [jumper, anchored];
+		},
+	};
+	const door = mkDoor();
+	door.area = area;
+	door.ID = "d1";
+	door.open_ib = [empty];
+	door.closed_ib = [occupied, empty];
+
+	assert.equal(door.blockedOpen(1, 0), false, "open_ib has no stamped actor (:205)");
+	assert.deepEqual(queries, []);
+
+	assert.equal(door.blockedOpen(0, 0), true, "closing over an actor is blocked");
+	// rgn = one search tile at the navmap origin of the cell, GA_NO_DEAD|GA_NO_UNSCHEDULED (:209–214)
+	assert.deepEqual(queries, [[32, 36, 16, 12, GA.NO_DEAD | GA.NO_UNSCHEDULED]]);
+	assert.equal(jumper.base[IE.IE_DONOTJUMP], 4, "DNJ_JUMP set on a free actor (:219)");
+	assert.equal(anchored.base[IE.IE_DONOTJUMP], 1, "an actor with DONOTJUMP keeps it (:216–218)");
+
+	jumper.base[IE.IE_DONOTJUMP] = 0;
+	assert.equal(door.blockedOpen(0, 1), false, "ForceOpen never blocks (:224–226)");
+	assert.equal(jumper.base[IE.IE_DONOTJUMP], 4, "…but still flags the actors first");
+	door.Flags |= DOOR_SLIDE;
+	assert.equal(door.blockedOpen(0, 0), false, "sliding doors never block");
+});
+
+test("Open/ClosedTriggerArea: the DoorTrigger state polygons, independent of state (:190–198)", () => {
+	const door = mkDoor();
+	door.doorTrigger = new DoorTrigger({ tag: "open" }, [], { tag: "closed" }, []);
+	door.doorTrigger.isOpen = true;
+	assert.equal(door.openTriggerArea().tag, "open");
+	assert.equal(door.closedTriggerArea().tag, "closed");
+	door.doorTrigger.isOpen = false;
+	assert.equal(door.openTriggerArea().tag, "open");
 });

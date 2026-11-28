@@ -4885,3 +4885,29 @@ and therefore reports failure until that platform implementation is supplied.
   globals, log when CommonTables was not loaded, and map a `*` LOWER title
   to 0 through the raw field (`:107–109`). They have no BG2 callers yet;
   `gui-common-windows.test.js` pins them over an IWD2-shaped load.
+
+## Verification ledger counts both marker phrasings; Door markers closed (2026-11-28, r1319)
+
+- A census of every `Class::Method` in GemRB `core/**/*.cpp` against the
+  engine source found no missing BG2 method. The remaining names are
+  loop-registered script links, inlined helpers (`ArmorClass`/`ToHitStats`
+  `SetBonus`, `SpanSelector::KeyEvent`), or threading and STL internals.
+  Engine-wide literal table names and GUI art resrefs were also checked
+  against BG2:EE and the demo. Every miss outside r1318 matches upstream's
+  own optional, game-specific table (PST `crits`, IWD2 `dwmods`, …).
+- The census exposed a reporting bug: `scripts/verify-status.mjs` counted
+  only the "unverified, mechanically translated" marker. 242 bodies said
+  "mechanical port, unverified" (54 IWD-only `IWDOpcodes`, plus Actor 71,
+  GameControl 38, CharAnimations 33, Projectile 22, Map 11, FogRenderer 7,
+  Inventory 2, Game 1, Door 3). The ledger therefore claimed only the IWD
+  markers remained. The script now counts both phrasings, and the report
+  shows unchecked 239 after this round closes the three Door markers.
+- Door: `BlockedOpen` (`Door.cpp:201–229`), `OpenTriggerArea` (`:190–193`)
+  and `ClosedTriggerArea` (`:195–198`) were reviewed line by line and pinned
+  in `door-verify.test.js`. The pins cover the ACTOR-bit gate, the
+  one-search-tile navmap rect with `GA_NO_DEAD|GA_NO_UNSCHEDULED`, the
+  `DNJ_JUMP` flag that skips actors already marked, and flagging before the
+  `DOOR_SLIDE`/ForceOpen early false. `specs/doors.md` dropped its stale
+  round-73/74 backlog, because the click path, GetCursor, ST_PROXIMITY
+  RemoveTraps, the InfoPoint proximity trap entry, UpdateDoors/SetNewOverlay
+  and TryDisarm XP have all landed. Only audio remains a deliberate seam.
