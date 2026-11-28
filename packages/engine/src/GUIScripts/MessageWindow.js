@@ -130,8 +130,7 @@ export function bindMessageWindow(win, svc) {
 
 	const expand = win.getControl(0);
 	const contract = win.getControl(3);
-	expand.setTooltip("Expand message log");
-	contract.setTooltip("Collapse message log");
+	// UpdateControlStatus (MessageWindow.py:186–194) sets no tooltips on these buttons.
 	// OnLoad resize flags (MessageWindow.py:30,33): the textarea and scrollbar
 	// track the pane height so text stays visible at every dialog size.
 	area.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);

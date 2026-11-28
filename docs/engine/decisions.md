@@ -4599,3 +4599,6 @@ and therefore reports failure until that platform implementation is supplied.
   WARNING (rule 12) and show nothing.
 - `StealPressed` plays `DEF_STOLEN` whenever the skill check passes, even if the item
   then fails to fit (`:1593–1596`). The port does the same now.
+- r1302 follow-up: the MessageWindow expand/contract buttons carried invented English
+  tooltips. Upstream sets none (`MessageWindow.py:186–194`), so they are removed. A sweep
+  of GUIScripts found no other invented player-facing English strings.
