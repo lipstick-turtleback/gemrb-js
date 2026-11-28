@@ -4426,3 +4426,19 @@ and therefore reports failure until that platform implementation is supplied.
   per plugin. GUIScripts constants mirror the Python `GUIDefines`, which duplicate
   core values upstream too.
 - The generic rule is recorded as lessons-learned Lesson 25.
+
+## CreateEffect stand-in removed from Spell/Item (2026-11-28, r1290)
+
+- `Spell.js` and `Item.js` each had a private `defaultCreateEffect` stand-in for
+  `EffectQueue::CreateEffect` (`EffectQueue.cpp:307–322`). Both left `Target`,
+  `ProbabilityRangeMax` and `Pos` at their `Effect` defaults. Production reached it:
+  `Scriptable` calls `Spell.addCastingGlow` with its own services, which supply no
+  `createEffect`, so casting glows had `ProbabilityRangeMax = 0` and no
+  self-target.
+- The static opcode overload is now one exported `createEffect` and the stand-ins
+  are deleted (rule 13). Its upstream home is EffectQueue, but it lives in leaf
+  `Effect.js`: importing `EffectQueue.js` from Spell/Item closes
+  EffectQueue → Actor → Selectable → Scriptable before the class-extends chain
+  evaluates. `EffectQueue.js` re-exports it, and its instance `createEffect` keeps
+  the EffectRef overload (`:356–363`) and delegates. `spell.test.js` pins the glow's
+  `Target`, `ProbabilityRangeMax` and invalid `Pos`.

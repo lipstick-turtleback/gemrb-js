@@ -19,7 +19,7 @@
 // hooks. Default resolvers use the BG2 effects.ids values (Damage 0xc,
 // Color:PulseRGB 0x9) until EffectQueue::ResolveEffect lands.
 
-import { Effect, FX_DURATION, FX_TARGET } from "./Effect.js";
+import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { CHARGE_COUNTERS } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 
@@ -360,7 +360,7 @@ export class Item {
 	 */
 	buildGlowEffect(gradient, services = {}) {
 		const getPalette32 = services.getPalette32 ?? (() => null);
-		const createEffect = services.createEffect ?? defaultCreateEffect;
+		const createEffect = services.createEffect ?? fxCreateEffect;
 		const pal32 = getPalette32(gradient);
 		if (!pal32) return null;
 		const rgb = (pal32[16].r << 16) | (pal32[16].g << 8) | pal32[16].b;
@@ -397,14 +397,4 @@ export class Item {
 		}
 		return out;
 	}
-}
-
-// Default CreateEffect stand-in (EffectQueue::CreateEffect, wave 3).
-function defaultCreateEffect(opcode, p1, p2, timing) {
-	const fx = new Effect();
-	fx.Opcode = opcode;
-	fx.Parameter1 = p1;
-	fx.Parameter2 = p2;
-	fx.TimingMode = timing;
-	return fx;
 }

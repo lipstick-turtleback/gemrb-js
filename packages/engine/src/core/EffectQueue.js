@@ -24,7 +24,14 @@ import { DAMAGE } from "../includes/damages.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
-import { Effect, FX_DURATION, FX_RESIST, FX_TARGET, MAX_TIMING_MODE } from "./Effect.js";
+import {
+	createEffect,
+	Effect,
+	FX_DURATION,
+	FX_RESIST,
+	FX_TARGET,
+	MAX_TIMING_MODE,
+} from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
@@ -307,6 +314,9 @@ export function matchIds(target, table, value) {
 }
 
 /** EffectQueue (EffectQueue.h:225–387). */
+// static EffectQueue::CreateEffect(opcode, …) lives in Effect.js (import-cycle note there).
+export { createEffect };
+
 export class EffectQueue {
 	constructor(services = {}) {
 		this.effects = [];
@@ -378,23 +388,15 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** CreateEffect (EffectQueue.cpp:307–322 + the EffectRef& overload :356–363:
-	 * resolve the ref first, unresolvable → null). */
+	/** CreateEffect's EffectRef& overload (EffectQueue.cpp:356–363): resolve the ref
+	 * first (unresolvable → null), then the static opcode overload. */
 	createEffect(opcode, param1, param2, timing) {
 		let op = opcode;
 		if (op !== null && typeof op === "object") {
 			op = this.svc().resolveEffect(op);
+			if (op < 0) return null;
 		}
-		if (op === 0xffffffff || op < 0) return null;
-		const fx = new Effect();
-		fx.Target = 1; // FX_TARGET_SELF
-		fx.Opcode = op;
-		fx.ProbabilityRangeMax = 100;
-		fx.Parameter1 = param1;
-		fx.Parameter2 = param2;
-		fx.TimingMode = timing;
-		fx.Pos.invalidate();
-		return fx;
+		return createEffect(op, param1, param2, timing);
 	}
 
 	/** CreateEffectCopy (EffectQueue.cpp:369–379), including EffectRef overload. */

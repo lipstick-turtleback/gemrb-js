@@ -233,6 +233,10 @@ test("AddCastingGlow: CHA_ naming + glow effect (Spell.cpp:81–137)", () => {
 	assert.equal(glow.TimingMode, FX_DURATION.ABSOLUTE);
 	assert.equal(glow.Duration, 1005);
 	assert.equal(glow.InventorySlot, 0xffff);
+	// built by EffectQueue::CreateEffect (EffectQueue.cpp:307–322), not a bare Effect
+	assert.equal(glow.Target, FX_TARGET.SELF);
+	assert.equal(glow.ProbabilityRangeMax, 100);
+	assert.ok(glow.Pos.isInvalid(), "Pos.Invalidate()");
 	// priest → p; bg1 → CAS_ naming
 	s.SpellType = IE_SPL.PRIEST;
 	s.CastingSound = 0x100 | 3; // bg2 style background bit

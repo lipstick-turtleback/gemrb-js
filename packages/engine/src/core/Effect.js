@@ -293,3 +293,20 @@ export class Effect {
 		this.Duration = (this.Duration ? this.Duration * defaultTicksPerSec : 1) + gameTime;
 	}
 }
+
+/** static EffectQueue::CreateEffect(opcode, …) (EffectQueue.cpp:307–322). Its upstream home
+ * is EffectQueue; it lives in this leaf module because Spell.js/Item.js need it and
+ * importing EffectQueue.js from them closes EffectQueue → Actor → Selectable → Scriptable
+ * before the class-extends chain evaluates. EffectQueue.js re-exports it. */
+export function createEffect(opcode, param1, param2, timing) {
+	if (opcode === 0xffffffff || opcode < 0) return null;
+	const fx = new Effect();
+	fx.Target = FX_TARGET.SELF;
+	fx.Opcode = opcode;
+	fx.ProbabilityRangeMax = 100;
+	fx.Parameter1 = param1;
+	fx.Parameter2 = param2;
+	fx.TimingMode = timing;
+	fx.Pos.invalidate();
+	return fx;
+}

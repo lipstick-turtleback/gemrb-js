@@ -21,7 +21,7 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
-import { Effect, FX_DURATION, FX_TARGET } from "./Effect.js";
+import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { angleFromPoints } from "./Geometry.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
@@ -406,7 +406,7 @@ export class Spell {
 			hasFeature = () => true,
 			playDirectional = () => 0,
 			gameTime = 0,
-			createEffect = defaultCreateEffect,
+			createEffect = fxCreateEffect,
 		} = services;
 		const cgsound = this.CastingSound;
 		if (cgsound >= 0 && duration > 1) {
@@ -464,7 +464,7 @@ export class Spell {
 		const {
 			getProjectileByIndex = () => null,
 			hasFeature = () => false,
-			createEffect = defaultCreateEffect,
+			createEffect = fxCreateEffect,
 		} = services;
 		const seh = this.getExtHeader(header);
 		if (!seh) return null;
@@ -549,13 +549,4 @@ function defaultQueue() {
 			return this.effects.some((fx) => fx.Opcode === op);
 		},
 	};
-}
-
-function defaultCreateEffect(opcode, p1, p2, timing) {
-	const fx = new Effect();
-	fx.Opcode = opcode;
-	fx.Parameter1 = p1;
-	fx.Parameter2 = p2;
-	fx.TimingMode = timing;
-	return fx;
 }
