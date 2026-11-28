@@ -48,8 +48,10 @@ opening chargen in slot 1. Movies run through the deferred playback
 seam. The Options script remains pending. After HUD mount, uncached area loads
 now open the authored `guils` window through the same `WindowManager` facade as
 the HUD scripts; a real EE probe verified progress 100 and delayed close. The
-first New Game area is still prepared before HUD mount, so its initial
-loading-screen handoff remains pending.
+first area load now follows `Interface.cpp:868–874`: the HUD panes and the
+`MsgSys` log load first (bg2 `Game.py:20–24` → `MessageWindow.OnLoad`), then
+`Game::LoadMap` opens `guils` and `EndLoadScreen` appends its hint to the log
+(`LoadScreen.py:61–64`; r1316).
 `GUIScripts/bg2/Start.py:11–76,115–165`,
 `GUIScripts/bg2/Start2.py:9–193`, `core/Interface.cpp:2539–2545`.
 

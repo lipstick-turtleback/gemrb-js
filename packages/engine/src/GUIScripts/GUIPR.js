@@ -180,7 +180,12 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 			setViewTooltip(gs, slot, spell?.SpellName);
 			slot.enableBorder(0, ms?.Flags === 0);
 		} else {
-			slot.setFlags(i < maxMemCnt ? 0 /* IE_GUI_BUTTON_NORMAL */ : ButtonFlags.NO_IMAGE, BitOp.SET);
+			slot.setFlags(
+				i < maxMemCnt
+					? ButtonFlags.SOUND /* IE_GUI_BUTTON_NORMAL = 0x4 (GUIDefines.py:27) */
+					: ButtonFlags.NO_IMAGE,
+				BitOp.SET,
+			);
 			slot.setAction(ControlAction.Click, null);
 			slot.setAction(ControlAction.RightClick, null);
 			slot.setTooltip("");

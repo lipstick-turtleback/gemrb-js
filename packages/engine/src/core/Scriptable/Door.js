@@ -349,7 +349,7 @@ export class Door extends Highlightable {
 		this.services.updateDoor?.(this);
 	}
 
-	/** BlockedOpen (Door.cpp:201–229) — mechanical port, unverified. */
+	/** BlockedOpen (Door.cpp:201–229) — actor-stamped impeded cells flag DNJ_JUMP actors; DOOR_SLIDE/ForceOpen never block. Missing tile properties log (rule 12). — verified, unit-tested. */
 	blockedOpen(open, forceOpen) {
 		const points = open ? this.open_ib : this.closed_ib;
 		let blocked = false;
@@ -376,7 +376,7 @@ export class Door extends Highlightable {
 		return blocked;
 	}
 
-	/** ClosedTriggerArea (Door.cpp:195–198) — mechanical port, unverified. */
+	/** ClosedTriggerArea (Door.cpp:195–198) — DoorTrigger::StatePolygon(false). — verified, unit-tested. */
 	closedTriggerArea() {
 		return this.doorTrigger?.statePolygon?.(false) ?? null;
 	}
@@ -411,7 +411,7 @@ export class Door extends Highlightable {
 		}
 	}
 
-	/** OpenTriggerArea (Door.cpp:190–193) — mechanical port, unverified. */
+	/** OpenTriggerArea (Door.cpp:190–193) — DoorTrigger::StatePolygon(true). — verified, unit-tested. */
 	openTriggerArea() {
 		return this.doorTrigger?.statePolygon?.(true) ?? null;
 	}

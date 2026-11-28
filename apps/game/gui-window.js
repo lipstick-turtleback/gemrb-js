@@ -265,22 +265,14 @@ export function prepareHudWindowManager(eng, services = {}) {
 }
 
 /**
- * openHudCanvas (r1019) — the engine-drawn HUD: OptionsWin (window 0) and
- * PortraitWin (window 1) live on ONE WindowManager + EventMgr and are drawn
- * straight onto the game canvas by WindowManager::DrawWindows (r1017) with the
- * ported Button/ScrollBar/Label DrawSelf chains (r1018). Placement is the
- * upstream LoadWindow anchor law: Window::SetPosition (Window.cpp:262–280) —
- * WINDOW_LEFT|WINDOW_VCENTER for OptionsWin (MessageWindow.py:52/54) and
- * WINDOW_RIGHT|WINDOW_VCENTER for PortraitWin (PortraitWindow.py:255); GemRB
- * never scales GUI, so the panes keep their authored CHU size.
- *
- * WindowManager composes the ported window buffers onto the game canvas
- * (r1022). Portraits are engine-drawn: Button::DrawSelf blits the picture and
- * SetupDamageInfo overlays it (PortraitWindow.py:25–81, Button.cpp:159–175).
+ * The window half of MessageWindow.OnLoad (MessageWindow.py:22–63), which bg2
+ * Game.EnterGame runs (Game.py:20–24) before Interface::HandleFlags enters the
+ * protagonist's area (Interface.cpp:868–874). Loading the panes and binding the
+ * MsgSys log first lets Game::LoadMap's EndLoadScreen append the loading hint
+ * (LoadScreen.py:61–64). Returns null, logged, when the pack lacks the HUD.
  */
-export async function openHudCanvas(eng, chuName, services = {}, prepared = null) {
-	const { manager, events, getFont, windowCreateServices } =
-		prepared ?? prepareHudWindowManager(eng, services);
+export async function loadHudWindows(eng, chuName, prepared, bottomServices = null) {
+	const { windowCreateServices } = prepared;
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
 	if (!chuBytes) {
 		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
@@ -354,7 +346,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// registered by the ported engine scripts themselves — MessageWindow.js:121–266
 	// (MessageWindow.py:28–63) and PortraitWindow.js:312 (PortraitWindow.py:262).
 	// The host adds none (rule 13: engine owns the mechanism).
-	const bottomServices = services.bottom ?? null;
 	const messageBinding =
 		msgWin &&
 		bindMessageWindow(msgWin, {
@@ -369,6 +360,33 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			actionsWin: actWin,
 			onPaneChange: () => bottomServices?.onPaneChange?.(),
 		});
+	return { chu, menuWin, partyWin, msgWin, actWin, messageBinding };
+}
+
+/**
+ * openHudCanvas (r1019) — the engine-drawn HUD: OptionsWin (window 0) and
+ * PortraitWin (window 1) live on ONE WindowManager + EventMgr and are drawn
+ * straight onto the game canvas by WindowManager::DrawWindows (r1017) with the
+ * ported Button/ScrollBar/Label DrawSelf chains (r1018). Placement is the
+ * upstream LoadWindow anchor law: Window::SetPosition (Window.cpp:262–280) —
+ * WINDOW_LEFT|WINDOW_VCENTER for OptionsWin (MessageWindow.py:52/54) and
+ * WINDOW_RIGHT|WINDOW_VCENTER for PortraitWin (PortraitWindow.py:255); GemRB
+ * never scales GUI, so the panes keep their authored CHU size.
+ *
+ * WindowManager composes the ported window buffers onto the game canvas
+ * (r1022). Portraits are engine-drawn: Button::DrawSelf blits the picture and
+ * SetupDamageInfo overlays it (PortraitWindow.py:25–81, Button.cpp:159–175).
+ */
+export async function openHudCanvas(eng, chuName, services = {}, prepared = null) {
+	const ready = prepared ?? prepareHudWindowManager(eng, services);
+	const { manager, events, getFont } = ready;
+	// Game.EnterGame → MessageWindow.OnLoad (bg2 Game.py:20–24) normally loaded the
+	// panes before the first map load; load them here only when the host did not.
+	const windows = ready.windows ?? (await loadHudWindows(eng, chuName, ready, services.bottom));
+	if (!windows) return null;
+	const { chu, menuWin, partyWin, msgWin, actWin, messageBinding } = windows;
+	const winIndexFor = (id) => chu.windows.findIndex((window) => window.windowId === id);
+	const bottomServices = services.bottom ?? null;
 	// DialogHandler.cpp:112,166 disables NOT_DLG windows outside a dialogue; the
 	// host also blocks the bar while a top window owns the game.
 	const syncActionInput = () =>

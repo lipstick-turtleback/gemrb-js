@@ -140,6 +140,7 @@ import { listAreaRefs } from "./area-list.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import {
 	createCharacterExportServices,
+	loadHudWindows,
 	openHudCanvas,
 	prepareHudWindowManager,
 } from "./gui-window.js";
@@ -724,6 +725,30 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameControl: gc,
 		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
 	});
+	// MessageWindow.py:22–63 loads the window pack chosen by
+	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
+	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
+	// mode; the host now runs a fixed 1024×768 video frame (the mode GUIW10 is
+	// authored for), so the ladder reads exactly the video mode — the stage-CSS
+	// seam and the HasWideScreenMod stand-in are retired (decisions.md r1102).
+	const hudPack = getWindowPack({
+		width: canvas.width,
+		height: canvas.height,
+		isAnyEE: eng.isEE, // GameCheck.IsAnyEE (GameCheck.py), boot-derived
+		// GemRB.HasResource("GUIW##", RES_CHU, 1) → GameData::exists
+		// silent (ResourceManager.cpp:120–163).
+		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
+	});
+	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
+	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
+	// panes and the MsgSys log exist when Game::LoadMap's EndLoadScreen appends
+	// its hint (LoadScreen.py:61–64). openHudCanvas reuses these windows below.
+	preparedHud.windows = await loadHudWindows(eng, hudPack, preparedHud, {
+		onPaneChange: () => hudCanvas?.refresh(),
+	}).catch((error) => {
+		mainLogger.warning("GUI", "Could not load authored HUD windows: {}", error.message);
+		return null;
+	});
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
 	let area = await composeAreaView({
@@ -1286,21 +1311,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			}
 		}
 	};
-	// MessageWindow.py:22–63 loads the window pack chosen by
-	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
-	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
-	// mode; the host now runs a fixed 1024×768 video frame (the mode GUIW10 is
-	// authored for), so the ladder reads exactly the video mode — the stage-CSS
-	// seam and the HasWideScreenMod stand-in are retired (decisions.md r1102).
+	// The HUD mount reuses the pack and panes MessageWindow.OnLoad loaded before
+	// the first map load (see loadHudWindows above).
 	void (async () => {
-		const pack = getWindowPack({
-			width: canvas.width,
-			height: canvas.height,
-			isAnyEE: eng.isEE, // GameCheck.IsAnyEE (GameCheck.py), boot-derived
-			// GemRB.HasResource("GUIW##", RES_CHU, 1) → GameData::exists
-			// silent (ResourceManager.cpp:120–163).
-			hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
-		});
+		const pack = hudPack;
 		hudCanvas = await openHudCanvas(
 			eng,
 			pack,

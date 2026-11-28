@@ -79,3 +79,60 @@ test("CanEquipRanged: cursed weapon forces fist and fails", { skip }, async () =
 	assert.equal(r.ok, false, "cursed blocks ranged equip");
 	assert.equal(r.bestSlot, Inv.getFistSlot());
 });
+
+test("UpdateShieldAnimation: weapon offhand is 2W unless blank; set only on change (Inventory.cpp:1911–1934)", async () => {
+	const { Inventory } = await import("../src/core/Inventory.js");
+	const { SLOT } = await import("../src/core/Inventory.js");
+	const weapons = new Set(["sword"]);
+	const set = [];
+	const owner = {
+		ShieldRef: "",
+		anims: { WeaponType: 0 },
+		getAnims() {
+			return this.anims;
+		},
+		setUsedShield(ref, type) {
+			set.push([ref, type]);
+			this.ShieldRef = ref;
+			this.anims.WeaponType = type;
+		},
+	};
+	const inv = new Inventory({
+		checkItemType: (it, mask) => (mask === SLOT.WEAPON && weapons.has(it.kind) ? mask : 0),
+	});
+	inv.Owner = owner;
+
+	// an offhand weapon with art: IE_ANI_WEAPON_2W (:918–920)
+	assert.equal(inv.updateShieldAnimation({ AnimationType: "S1", kind: "sword" }), true);
+	assert.deepEqual(set.pop(), ["S1", 2]);
+	// unchanged ref and weapon type: no SetUsedShield (:929–933)
+	assert.equal(inv.updateShieldAnimation({ AnimationType: "S1", kind: "sword" }), false);
+	// a weapon whose AnimationType is blank falls back to 1H (:922–926)
+	assert.equal(inv.updateShieldAnimation({ AnimationType: "  ", kind: "sword" }), true);
+	assert.deepEqual(set.pop(), ["  ", 0]);
+	// a shield stays 1H; null clears the ref
+	assert.equal(inv.updateShieldAnimation({ AnimationType: "D2", kind: "shield" }), true);
+	assert.deepEqual(set.pop(), ["D2", 0]);
+	assert.equal(inv.updateShieldAnimation(null), true);
+	assert.deepEqual(set.pop(), ["", 0]);
+});
+
+test("Inventory dump formats Usages as an fmt range and Flags as #x (Inventory.cpp:1734–1752)", async () => {
+	const { CREItem, Inventory } = await import("../src/core/Inventory.js");
+	const inv = new Inventory({});
+	const item = new CREItem();
+	item.ItemResRef = "ARROW01";
+	item.Usages = [20, 0, 0];
+	item.MaxStackAmount = 40;
+	item.Flags = 0x21;
+	item.Weight = 2;
+	inv.Slots = [null, item];
+	inv.Equipped = 1000;
+	inv.EquippedHeader = 0;
+	inv.Weight = 40;
+	assert.equal(
+		inv.dump(false),
+		"INVENTORY:\n1: ARROW01 - [20, 0, 0] Flags: 0x21 Wt: 20 x 2Lb\n" +
+			"Equipped: 1000       EquippedHeader: 0\nTotal weight: 40\n",
+	);
+});

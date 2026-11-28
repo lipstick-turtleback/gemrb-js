@@ -390,3 +390,63 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   Stubs pass `gameType`, not function-shaped probes. Census:
   `git grep -nE "svc\??\.is[A-Z]\w*\?\.\(\)" -- packages/engine/src/GUIScripts`
   must return nothing.
+
+## Lesson 27 — resource-loader stubs must check the requested name (r1318)
+
+- **Error class:** a GUI script loaded `"scrdesc"` while upstream loads
+  `SCRPDESC` (`GUIRECCommon.py:63`). No install ships `SCRDESC`, so the live
+  Script page listed bare script names with no titles. The unit test passed
+  because its `loadTable` stub returned the fixture for any name.
+- **Prevention:** stubs for `loadTable`, `loadWindow`, `getBytes` and similar
+  loaders answer only the exact upstream resref (and pack). They also record
+  the requested names, and the test asserts that list. Copy the resref
+  string from the cited upstream line; never retype it from memory. When a
+  real-data suite exists, confirm the name with `gameData.exists(ref, type)`.
+- The same blind spot hid a wrong class-ID literal. `LoadFogSprites` passed
+  `0x400` as `IE_BAM_CLASS_ID` (really `0x3E8`), so `fogowar` never loaded.
+  Its stub returned frames for any arguments (r1321). Resource-type IDs come
+  from `includes/SClassID.js`, never a typed hex literal, and stubs check
+  the type argument too.
+
+## Lesson 28 — C arithmetic semantics are part of the law (r1322–r1323)
+
+- **Error class:** a faithful-looking expression diverges by one pixel or
+  one tick. `Math.floor` was used for C integer division of a negative value
+  (C truncates toward zero). Doubles were used where upstream declares
+  `float_t` (32-bit). A float was left in a value C assigns back to an
+  `int` field.
+- **Prevention:** port the types, not just the operators. C `int / int` maps
+  to `Math.trunc`, and `(int)x` to `Math.trunc(x) | 0`. A `float`/`float_t`
+  variable rounds through `Math.fround` at every store and float-float
+  operation. An `int&` or `Point&` out-parameter truncates on assignment.
+  Pin one case where the semantics change the output, such as a negative
+  odd division or a float-angle edge.
+
+## Lesson 29 — a comment naming a constant does not make the number right (r1324–r1325)
+
+- **Error class:** a ported literal carries the upstream name in a comment
+  but the wrong value. This happens by misremembering, by copying a
+  neighbouring flag, or by inventing a local numbering (the verbal `DS_*`
+  bits). Readers and reviewers trust the label, so the bug survives. One audit
+  found about 37 real cases: verbal display flags, VVC height, death
+  counters, class IDs and button flags.
+- **Prevention:** import the canonical constant (`DSF`, `SClassID`,
+  `IE_INV_ITEM`, `IE_VVC`, `ButtonFlags`) instead of writing
+  `NUMBER /* NAME */`. Where an import cycle forces a literal, cite the
+  defining header line next to it. `npm run check` runs
+  `scripts/check-annotated-literals.mjs` against the local GemRB checkout;
+  add a reviewed exception to its allowlist only when the number is not the
+  named constant itself.
+
+## Lesson 30 — an optional service read is a silent default (r1326)
+
+- **Error class:** a ported body reads `this.services.someConstant`, but boot
+  never sets that field. With `?.`/`??` the code runs on `undefined`, so a
+  check never matches (soundset voices) or an icon never clears (drunk). A
+  wrong `??` fallback becomes the live value (swashbuckler `0x4009`).
+- **Prevention:** upstream `static constexpr`/`#define` values are module
+  constants in the port, not services. Services are only for real `core->`
+  seams, and boot must supply them. Run `node
+scripts/report-unsupplied-services.mjs` after adding a service read; a
+  name it lists is either wired in boot or replaced by the upstream
+  constant.

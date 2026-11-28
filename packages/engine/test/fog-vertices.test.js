@@ -60,3 +60,129 @@ test("geometry fog reaches the capable Video driver with the authored vertices a
 	fog.drawVPBorder({ x: 16, y: 24 }, FogDirection.S, null, 0);
 	assert.equal(calls.length, 3, "viewport edge uses the same video driver");
 });
+
+// FogRenderer.cpp:191–278 — the vertex alpha laws, read back from fogColors.
+function geometryCtx() {
+	const draws = [];
+	const ctx = Object.create(FogRenderer.prototype);
+	ctx.videoCanRenderGeometry = true;
+	ctx.videoDriver = {
+		drawRawGeometry: (v, c, f) => draws.push({ v: [...v], a: c.map((x) => x.a), f }),
+	};
+	return { ctx, draws };
+}
+
+test("SetFogVerticesByOrigin lays out the full four-triangle fan (:402–428)", () => {
+	const ctx = {};
+	FogRenderer.prototype.setFogVerticesByOrigin.call(ctx, { x: 64, y: 32 });
+	const c = CELL_SIZE;
+	const cx = 64 + c / 2;
+	const cy = 32 + c / 2;
+	assert.deepEqual(ctx.fogVertices, [
+		cx,
+		cy,
+		64,
+		32,
+		64 + c,
+		32,
+		cx,
+		cy,
+		64 + c,
+		32,
+		64 + c,
+		32 + c,
+		cx,
+		cy,
+		64 + c,
+		32 + c,
+		64,
+		32 + c,
+		cx,
+		cy,
+		64,
+		32 + c,
+		64,
+		32,
+	]);
+});
+
+test("DrawFogCellVertices: side fill bits, halved centers, 0xDB6 full fill, HALFTRANS (:191–232)", () => {
+	const { ctx, draws } = geometryCtx();
+	const D = FogDirection;
+	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.N, BlitFlags.NONE);
+	// N fills vertices 1,2,4,11 plus the halving set {0,3,6,9} at full alpha;
+	// the rest are 0 except halving vertices (all set here)
+	assert.deepEqual(draws[0].a, [255, 255, 255, 255, 255, 0, 255, 0, 0, 255, 0, 255]);
+	assert.equal(draws[0].f, BlitFlags.BLENDED);
+	// all four sides → fillBits 0xFFF; with N|S only, centers stay dark
+	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.N | D.S | D.E | D.W, BlitFlags.HALFTRANS);
+	assert.deepEqual(draws[1].a, Array(12).fill(128), "HALFTRANS base alpha 128");
+	// W alone: vertices 1,8,10,11 + halving set; unset halving vertices would halve
+	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.W, BlitFlags.NONE);
+	assert.deepEqual(draws[2].a, [255, 255, 0, 255, 0, 0, 255, 0, 255, 255, 255, 255]);
+});
+
+test("DrawFogCellVertices halves an unfilled center vertex unless fillBits is 0xDB6 (:217–227)", () => {
+	const ctx = Object.create(FogRenderer.prototype);
+	ctx.videoCanRenderGeometry = true;
+	const seen = [];
+	ctx.renderFogGeometry = () => seen.push(ctx.fogColors.map((c) => c.a));
+	// direction 0: fillBits = halving bits only, so every center is filled, nothing halved
+	ctx.drawFogCellVertices({ x: 0, y: 0 }, 0, BlitFlags.NONE);
+	assert.deepEqual(seen[0], [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0]);
+});
+
+test("DrawFogSmoothing darkens only corners the adjacent pass did not cover (:234–278)", () => {
+	const { ctx, draws } = geometryCtx();
+	const D = FogDirection;
+	const lit = (a) => a.flatMap((x, i) => (x ? [i] : []));
+	// corners compose from sides (NW = N|W): one corner lights its two outer vertices
+	ctx.drawFogSmoothing({ x: 0, y: 0 }, D.NW, BlitFlags.NONE, D.O);
+	assert.deepEqual(lit(draws[0].a), [1, 11]);
+	// all four sides qualify every corner
+	ctx.drawFogSmoothing({ x: 0, y: 0 }, D.N | D.S | D.E | D.W, BlitFlags.NONE, D.O);
+	assert.deepEqual(lit(draws[1].a), [1, 2, 4, 5, 7, 8, 10, 11]);
+	// a corner sharing any side with the adjacent pass is skipped (`!(adjacentDir & NW)`):
+	// adjacent N drops NW and NE, keeps SE and SW; HALFTRANS halves
+	ctx.drawFogSmoothing({ x: 0, y: 0 }, D.N | D.S | D.E | D.W, BlitFlags.HALFTRANS, D.N);
+	assert.deepEqual(lit(draws[2].a), [5, 7, 8, 10]);
+	assert.equal(draws[2].a[5], 128);
+});
+
+test("DrawFogCellByDirectionBAMs: singles and opposite pairs blit, the rest fill (:291–332)", () => {
+	const D = FogDirection;
+	const ctx = Object.create(FogRenderer.prototype);
+	const blits = [];
+	ctx.drawFogCellBAM = (_p, dir) => blits.push(dir);
+	const run = (dir) => {
+		blits.length = 0;
+		return [ctx.drawFogCellByDirectionBAMs({ x: 0, y: 0 }, dir, 0), [...blits]];
+	};
+	assert.deepEqual(run(D.NE), [true, [D.NE]]);
+	assert.deepEqual(run(D.N | D.S), [true, [D.N, D.S]]);
+	assert.deepEqual(run(D.W | D.E), [true, [D.W, D.E]]);
+	assert.deepEqual(run(D.NW | D.SW), [true, [D.NW, D.SW]]);
+	assert.deepEqual(run(D.NE | D.SE), [true, [D.NE, D.SE]]);
+	assert.deepEqual(run(D.SW | D.SE), [true, [D.SW, D.SE]]);
+	// N|W|S is the NW|SW pair; only all four sides fall to the caller's fill
+	assert.deepEqual(run(D.N | D.W | D.S), [true, [D.NW, D.SW]]);
+	assert.deepEqual(run(D.N | D.S | D.E | D.W), [false, []], "a surrounded cell is filled");
+});
+
+test("DrawVPBorder: opaque geometry cell, else the clipped sprite blit (:334–341)", () => {
+	const D = FogDirection;
+	const ctx = Object.create(FogRenderer.prototype);
+	const calls = [];
+	ctx.videoCanRenderGeometry = true;
+	ctx.drawFogCellVertices = (p, dir, flags) => calls.push(["geom", dir, flags]);
+	ctx.drawVPBorder({ x: 1, y: 2 }, D.S, { tag: "r" }, BlitFlags.BLENDED);
+	assert.equal(calls[0][0], "geom");
+	assert.equal(calls[0][1], D.S);
+	assert.notEqual(calls[0][2], BlitFlags.BLENDED, "geometry uses OPAQUE_FOG, not the BAM flags");
+	ctx.videoCanRenderGeometry = false;
+	ctx.fogSprites = { [D.S]: "south" };
+	ctx.videoDriver = { blitSprite: (...a) => calls.push(["blit", ...a]) };
+	const r = { tag: "r" };
+	ctx.drawVPBorder({ x: 1, y: 2 }, D.S, r, BlitFlags.BLENDED);
+	assert.deepEqual(calls[1], ["blit", "south", { x: 1, y: 2 }, r, BlitFlags.BLENDED]);
+});

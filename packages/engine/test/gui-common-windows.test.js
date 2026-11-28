@@ -424,3 +424,48 @@ test("real GUIW pack: CHUImporter + WindowManager.loadWindow", {
 	assert.equal(getWindow(0, "GUIW"), win);
 	assert.equal(manager.isOpenWindow(win), true);
 });
+
+// GetActorRaceTitle / GetKitIndex / GetActorClassTitle (GUICommonWindows.py:68–110)
+// read CommonTables.Races (racetext) and, on IWD2, ClassText = Classes
+// (CommonTables.py:28, 50–53) — never their own guessed table names.
+test("IWD2 title helpers read the CommonTables globals", async () => {
+	const { Table } = await import("../src/core/Table.js");
+	const { IE } = await import("../src/includes/ie_stats.js");
+	const { loadCommonTables, resetCommonTables } = await import("../src/GUIScripts/CommonTables.js");
+	const { getActorClassTitle, getActorRaceTitle, getKitIndex } = await import(
+		"../src/GUIScripts/GUICommonWindows.js"
+	);
+	const tables = {
+		racetext: new Table("2DA V1.0\n0\n UPPERCASE\nHUMAN 1000\nELF 1001\n", "racetext"),
+		// IWD2 classes.2da carries CLASSID/CLASS/LOWER for classes and kits alike.
+		classes: new Table(
+			"2DA V1.0\n0\n CLASSID CLASS LOWER\nFIGHTER 2 0 2000\nMAGE 1 0 *\nKITA 64 7 3000\nKITB 128 2 4000\n",
+			"classes",
+		),
+	};
+	const requested = [];
+	resetCommonTables();
+	try {
+		loadCommonTables({
+			gameType: "iwd2",
+			loadTable: (name) => {
+				requested.push(name);
+				return tables[name] ?? null;
+			},
+			hasResource: () => false,
+		});
+		assert.ok(!requested.includes("races") && !requested.includes("clastext"));
+		const actor = (stats) => ({ getStat: (stat) => stats[stat] ?? 0 });
+
+		assert.equal(getActorRaceTitle(actor({}), { getRaceRowName: () => "ELF" }), 1001);
+		// KitOffset = first CLASS==7 row (2); KITB (base 2 = FIGHTER) matches kit bit 128.
+		assert.equal(getKitIndex(actor({ [IE.IE_KIT]: 128 }), 0), 3);
+		assert.equal(getKitIndex(actor({ [IE.IE_KIT]: 0 }), 0), 0);
+		assert.equal(getActorClassTitle(actor({ [IE.IE_KIT]: 128 }), 0), 4000);
+		assert.equal(getActorClassTitle(actor({}), 0), 2000);
+		assert.equal(getActorClassTitle(actor({}), 1), 0, "a * title maps to 0");
+		assert.equal(getActorClassTitle(actor({ [IE.IE_TITLE1]: 77 }), 0), 77);
+	} finally {
+		resetCommonTables();
+	}
+});

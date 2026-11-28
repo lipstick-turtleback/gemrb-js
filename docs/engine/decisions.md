@@ -4802,3 +4802,361 @@ and therefore reports failure until that platform implementation is supplied.
 - Gates: unit 3931 passed / 0 failed / 268 skipped; EE 4007 / 0 / 192; demo
   4123 / 0 / 76; lint and formatting pass with the existing warnings; web
   bundle builds.
+
+## First area load follows EnterGame's MessageWindow order (2026-11-28, r1316)
+
+- `Interface::HandleFlags` QF_ENTERGAME runs `Game.EnterGame` before
+  `GameControl::ChangeMap` loads the protagonist's area
+  (`core/Interface.cpp:868–874`). bg2 `Game.py:20–24` calls
+  `MessageWindow.OnLoad()`, so the HUD panes and the `MsgSys` log exist when
+  `Game::LoadMap` (`core/Game.cpp:856–902`) opens `guils`. `EndLoadScreen`
+  then appends the hint to `MsgSys` (`GUIScripts/bg2/LoadScreen.py:61–64`).
+- The host loaded the first New Game or saved-game area before mounting the
+  HUD panes. A live BG2:EE probe logged "EndLoadScreen: no MsgSys text area
+  for the hint", so the first hint was lost.
+- `apps/game/gui-window.js` splits the window half of `MessageWindow.OnLoad`
+  out of `openHudCanvas` into `loadHudWindows`: it parses the CHU, creates
+  panes 0/1/12/3 and binds MessageWindow. `main.js` picks the window pack
+  and loads those panes after `prepareHudWindowManager` and before the first
+  `getMap`/`ChangeMap`. `openHudCanvas` reuses them instead of loading the
+  pack again. No engine code changed.
+- Engine messages raised during that first load now reach `MsgSys` through
+  `DisplayMarkupString` (`core/DisplayMessage.cpp:133–138`). Before, they
+  went to the host's pre-HUD message buffer.
+- `apps/game/hud-entergame.test.js` (data-gated, `GRB_TEST_EE=1`) loads the
+  GUIW10 panes and verifies the `MsgSys` alias. It then runs an uncached
+  `Game.loadMap` and pins `guils` on the HUD manager, the exact
+  `[p][color=f1f28d]…[/color][/p]` append, one draw/swap, and the 500 ms close.
+  The live BG2:EE random-hero boot shows the hint in the message log and no
+  longer logs the missing-MsgSys warning. The black opening view is the
+  authored cutscene fade (`HIDEGUI`) plus the r1314 headless frame cadence;
+  it is unchanged by this round.
+
+## Forced AR0604 preparation arrives (2026-11-28, r1317)
+
+- The r1314 forced-cache-miss probe was rerun against AR0604. The probe
+  compiles `MoveGlobalsTo("AR0602","AR0604",[700.700])` on a debug AR0602
+  party and refuses the destination map until preparation reports `ready`.
+  The action deferred, preparation went `pending` → `ready`, and the map
+  loaded. All three party actors moved to AR0604, and selection
+  `[10024, 10025, 10026]` stayed intact. The host view switched within the
+  15 s wait.
+- The earlier AR0604 stall is not reproduced; it matches the AR0603
+  frame-delivery artifact (r1314). No travel code changed. The console showed
+  only the known `COADBAR` knob and `RNDMAG03` table diagnostics, plus one
+  unrelated 404. The probe stays in `grb-tmp/`.
+
+## Script-table census; SCRPDESC loads where upstream loads it (2026-11-28, r1318)
+
+- Census of `core/GameScript/GameScript.cpp` `actionnames[]` and
+  `triggernames[]` against `packages/engine/src/core/GameScript/*.js`,
+  counting the computed `${base}${suffix}` and mapped-label registrations.
+  All 629 actions and 426 triggers have links. `WeaponEffectiveVs` and
+  `WeaponCanDamage`, which BG2:EE exposes as TRIGGER.IDS 0x40EC/0x40F2, are
+  upstream stubs (`Triggers.cpp:4740–4764`) and are ported verbatim. The same
+  method census found counterparts for every method of `core/Interface.h` and
+  `core/Inventory.cpp`, so the low line-count percentages in `port-status.md`
+  do not show missing methods. The `Interface.h` gaps are PST/IWD2 INI
+  accessors (`GetBeastsINI`, `GetQuestsINI`, IWD2 `SPParty.py`'s
+  `GetPartyINI`); `QuerySlottip` exists as `querySlotTip`.
+- The live "Invalid scripting action: 'equipweapon()'" after chargen is
+  faithful. bg2 `CharGenEnd.py:136` calls `ExecuteString("EquipWeapon()")`,
+  but BG2:EE's ACTION.IDS and GemRB's `unhardcoded/*/gemact.ids` lack that
+  symbol, so `GenerateAction` (`ParseText.cpp:498–520`) logs the same error
+  upstream.
+- Bug fixed: `GUIRECCommon.openScriptWindow` loaded `"scrdesc"`, which no
+  install ships (BG2:EE and the demo ship `SCRPDESC`). The Script page
+  therefore listed bare names without SCRPDESC titles or descriptions. The
+  port now matches upstream: the module `ScriptsTable` (`GUIRECCommon.py:20`)
+  is loaded non-silently by `OpenCustomizeWindow` (`:63`) and read by
+  `OpenScriptWindow` (`:229–254`). Each missing-table path logs. Stale
+  comments and an unused "pending" logger for the r1096–r1099 sub-windows
+  were removed. `gui-script-window.test.js` now opens Customize first and
+  asserts the exact `SCRPDESC` request; its stub answers no other name
+  (lessons-learned 27).
+- Same sweep, across all 52 literal table names the GUI scripts load,
+  checked against BG2:EE and the demo. `BIOS`, `ANIMS` (PST
+  `UpdateAnimation`) and silent `stweapon` match upstream. The IWD2 helpers
+  `GetActorRaceTitle`, `GetKitIndex` and `GetActorClassTitle`
+  (`GUICommonWindows.py:68–110`) used their own guessed names: `races`,
+  where upstream uses `CommonTables.Races` (`racetext`,
+  `CommonTables.py:28`), and `clastext`, where upstream uses `ClassText`
+  (`= Classes` on IWD2, `:50–53`). They now read the loaded `CommonTables`
+  globals, log when CommonTables was not loaded, and map a `*` LOWER title
+  to 0 through the raw field (`:107–109`). They have no BG2 callers yet;
+  `gui-common-windows.test.js` pins them over an IWD2-shaped load.
+
+## Verification ledger counts both marker phrasings; Door markers closed (2026-11-28, r1319)
+
+- A census of every `Class::Method` in GemRB `core/**/*.cpp` against the
+  engine source found no missing BG2 method. The remaining names are
+  loop-registered script links, inlined helpers (`ArmorClass`/`ToHitStats`
+  `SetBonus`, `SpanSelector::KeyEvent`), or threading and STL internals.
+  Engine-wide literal table names and GUI art resrefs were also checked
+  against BG2:EE and the demo. Every miss outside r1318 matches upstream's
+  own optional, game-specific table (PST `crits`, IWD2 `dwmods`, …).
+- The census exposed a reporting bug: `scripts/verify-status.mjs` counted
+  only the "unverified, mechanically translated" marker. 242 bodies said
+  "mechanical port, unverified" (54 IWD-only `IWDOpcodes`, plus Actor 71,
+  GameControl 38, CharAnimations 33, Projectile 22, Map 11, FogRenderer 7,
+  Inventory 2, Game 1, Door 3). The ledger therefore claimed only the IWD
+  markers remained. The script now counts both phrasings, and the report
+  shows unchecked 239 after this round closes the three Door markers.
+- Door: `BlockedOpen` (`Door.cpp:201–229`), `OpenTriggerArea` (`:190–193`)
+  and `ClosedTriggerArea` (`:195–198`) were reviewed line by line and pinned
+  in `door-verify.test.js`. The pins cover the ACTOR-bit gate, the
+  one-search-tile navmap rect with `GA_NO_DEAD|GA_NO_UNSCHEDULED`, the
+  `DNJ_JUMP` flag that skips actors already marked, and flagging before the
+  `DOOR_SLIDE`/ForceOpen early false. `specs/doors.md` dropped its stale
+  round-73/74 backlog, because the click path, GetCursor, ST_PROXIMITY
+  RemoveTraps, the InfoPoint proximity trap entry, UpdateDoors/SetNewOverlay
+  and TryDisarm XP have all landed. Only audio remains a deliberate seam.
+
+## Map/Game/Inventory verification batch; DrawPortal moves into the engine (2026-11-28, r1320)
+
+- Reviewed line by line against upstream and pinned headlessly:
+  `Map::GetNextActor` (`Map.cpp:790–809`), `WallsIntersectingRegion`
+  (`:1238–1288`), `PlayAreaSong` (`:2222–2281`), `SetAmbients`/`SetupAmbients`
+  (`:2747–2768`), `SetBackground` (`:3484–3490`), `SetTileMapProps`
+  (`:239–242`), `Inventory::UpdateShieldAnimation` (`Inventory.cpp:1911–1934`)
+  and `dump` (`:1734–1752`), and `Game::AllocateMazeData`
+  (`Game.cpp:2422–2429`). Pins: `map-accessors.test.js`,
+  `inventory-shield.test.js` and `batch60-game.test.js`.
+- `GetNextActor`: upstream's `size_t` post-decrement wraps the exhausted
+  index, while ours stays 0. This is unobservable, because `q = -1` always
+  yields null. `WallsIntersectingRegion` now uses the `WF_DISABLED` constant
+  and direct `intersectsRegion`/`pointBehind` calls. Before, a missing method
+  silently sorted a wall as behind. A fully off-map negative region is empty
+  either way, because upstream's unsigned span still fails
+  `IntersectsRegion`.
+- Fixes:
+  - `PlayAreaSong`'s `silentAreas` is a function-static
+    (`Map.cpp:2231`). It is now process-wide, not per map instance, so a
+    reloaded area remembers it gave up.
+  - `Inventory::dump` formats `Usages` as fmt's range `[a, b, c]`
+    (`fmt/ranges.h`, `:24`).
+  - Shield and weapon animation read `CheckItemType` through `svc()`, like
+    their siblings.
+  - `SetBackground` logs a missing image, which upstream would dereference.
+  - `AllocateMazeData` allocates `MAZE_DATA_SIZE` = 64 × 28 + 56 = 1848
+    (`Game.h:138–165`), not 1720. Upstream's GAM importer and the maze
+    bindings index the buffer by the padded `MAZE_ENTRY_SIZE`. 1720
+    (`MAZE_DATA_SIZE_HARDCODED`) is only the packed GAM record. Our
+    GAMImporter does not yet read or write the PST maze block
+    (`GAMImporter.cpp:251–258, 1149–1155`); that belongs with the PST save
+    item.
+  - `DrawPortal` (`Map.cpp:401–422`) was a `services.drawPortal` host hook
+    that no host supplied, and the InfoPoint phase called the hook directly
+    with a different argument shape. It is now the engine law:
+    `HasVVCCell(EF03TPR3)`, a 15-tick refresh window, and a blended
+    play-once VVC at the portal with `ZOffset` set to the remaining time.
+    The phase calls it as `Map.cpp:591–593` does. It is PST-only
+    (`IsPortal` needs `REVERSE_DOOR`).
+- Still unchecked in `Map.js`: the debug rasters `DrawDebugOverlay` and
+  `DrawWallPolygons` (debug-flag presentation) and the IWD/PST
+  `LoadIniSpawn`.
+- Two old pins encoded the replaced behavior and were re-pinned:
+  `game-dream.test.js` (the 1720-byte maze buffer) and `map-update.test.js`.
+  The latter now spies on the `Map.drawPortal` method that the InfoPoint
+  phase calls, instead of the removed host hook.
+
+## FogRenderer verified; fogowar loads with the real BAM class ID (2026-11-28, r1321)
+
+- Reviewed against `FogRenderer.cpp` and pinned in `fog-vertices.test.js` and
+  `fog-bam.test.js`: `SetFogVerticesByOrigin` (`:402–428`, the full
+  24-value fan), `DrawFogCellVertices` (`:191–232`), `DrawFogSmoothing`
+  (`:234–278`), `DrawFogCellByDirection` and `DrawFogCellByDirectionBAMs`
+  (`:280–332`), `DrawVPBorder` (`:334–341`) and `LoadFogSprites`
+  (`:17–35`).
+  - `DrawFogCellVertices` pins cover the side fill bits, halved center
+    vertices, the `0xDB6` rule and HALFTRANS base alpha 128.
+  - `DrawFogSmoothing` pins show that a corner sharing any side with the
+    adjacent pass is skipped, which is the upstream `!(adjacentDir & NW)`
+    bit test.
+  - The BAM dispatch pins show that corners compose from sides, so `N|W|S`
+    is the `NW|SW` pair and only a fully surrounded cell falls to the fill.
+  - `DrawVPBorder` takes the opaque geometry path or the clipped sprite
+    blit.
+- Bug fixed: `LoadFogSprites` asked the BAM factory for `fogowar` with type
+  `0x400` instead of `IE_BAM_CLASS_ID = 0x3E8` (`includes/SClassID.h:23`).
+  `GameData.getFactoryResource` only builds BAM factories for `0x3E8`, so the
+  BAM fog path never had sprites and always fell back to fills. The geometry
+  path the web host uses was unaffected. The old test stub ignored its
+  arguments; it now answers only `("fogowar", 0x3E8, true)` (lessons 27).
+  The fallbacks for a missing renderer, blit seam or factory are labelled
+  as rule-12 port additions.
+
+## Projectile payload copies and targeting verified (2026-11-28, r1322)
+
+- Reviewed against `Projectile.cpp` and pinned in
+  `projectile-cluster.test.js`: `GetTarget` (`:340–380`), `ProcessEffects`
+  (`:495–516`), `SetEffectsCopy` (`:1011–1015`), `CreateIteration`
+  (`:176–195`), `GetSmokeAnim` (`:197–213`), `GetPaletteCopy` (`:162–173`)
+  and `SpawnFragment` (`:1463–1475`).
+- Fixes:
+  - `ProcessEffects` put the projectile's own `Effect` objects into the
+    self queue and the child queue. Upstream copies each one
+    (`std::make_unique<Effect>(*fx)`). Applying the self part could
+    therefore mutate the payload that later children copy. Entries are now
+    `fx.clone()`.
+  - The boot `applyEffectQueue` projectile seam passed `target.Pos`.
+    Upstream `ProcessEffects` calls the 3-argument
+    `Interface::ApplyEffectQueue`, whose `(-1,-1)` sentinel keeps each
+    effect's own coordinates (`Interface.cpp:3691–3695`). `SecondaryTarget`
+    passes a null target, which threw on `target.Pos`. A missing seam now
+    logs instead of dropping the self effects.
+  - `GetTarget` used `!this.effects`, which is never true for a queue
+    object. Upstream's `EffectQueue::operator bool` means non-empty
+    (`EffectQueue.h:239–242`). The two upstream DEBUG logs are restored.
+  - `GetSmokeAnim` had quietly corrected upstream's `travelData.flags &=
+TravelData::PTF_SMOKE` (`:212`) to clear the bit. Per the 1:1 rule it
+    now mirrors upstream: a missing smoke avatar keeps only `PTF_SMOKE`,
+    although the comment says "turn off". The oddity is recorded here, not
+    fixed.
+  - `CreateIteration` logs a missing type-1 projectile, which upstream
+    would dereference.
+- Still unchecked in `Projectile.js`: the draw/animation limbs, `SecondaryTarget`,
+  `SpawnChild`, `SetupWall` and `BendPosition`.
+
+## Projectile AOE geometry: C integer and float_t semantics (2026-11-28, r1323)
+
+- Reviewed and pinned in `projectile-cluster.test.js`: `SecondaryTarget`
+  (`Projectile.cpp:1189–1300`), `SetupWall` (`:1152–1187`), `BendPosition`
+  (`:1872–1900`) and `SpawnChild` (`:1560–1672`).
+- GemRB's `float_t` here is `std::float_t`, a 32-bit `float`. `SetupWall`,
+  `BendPosition` and `SpawnChild` computed in doubles, so a vertex or child
+  point could differ by a pixel at a truncation boundary. Each float
+  operation now rounds through `Math.fround` before the int cast.
+  - At orientation 0 the float angle leaves `cos ≈ +1.19e-8`, so wall
+    vertex B truncates −19.99999 to −19 (481). Doubles gave 480.
+  - `BendPosition` assigns back into an integer `Point&`. It now truncates
+    (and drops −0) instead of leaving fractional draw coordinates.
+- `SpawnChild`'s cone offset `(Orientation*45 - ConeWidth)/2` is C integer
+  division, which truncates toward zero. `Math.floor` gave −23 where C
+  gives −22.
+- `SpawnChild`'s `APF_BOTH` coin is the RNG global `RandomFlip()`
+  (`RNG.h:96–99`), now called directly. The boot `randomFlip` projectile seam
+  used `core->Roll(1,2,0)` and is gone. A missing default projectile and a
+  missing explosion child now log.
+- `SecondaryTarget` uses the named PAF/APF/PSF constants,
+  `projectileGameTime`, and direct helper calls.
+- Still unchecked in `Projectile.js`: the 11 draw/animation limbs
+  (`AddTrail`, `CreateAnimations`, `CreateCompositeAnimation`,
+  `CreateOrientedAnimations`, `Draw`, `DrawChildren`, `DrawExplosion`,
+  `DrawLine`, `DrawPopping`, `DrawTravel`, `DrawingRegion`).
+
+## Kill XP used the challenge-rating flag; Actor combat/death batch (2026-11-28, r1324)
+
+- Bug fixed: `Actor::ProcessKillXP` shared kill XP as `1 | 2` and labelled it
+  `SX_DIVIDE | SX_COMBAT`, with `4` labelled `SX_CR`. Upstream defines
+  `SX_DIVIDE 1`, `SX_CR 2` and `SX_COMBAT 4` (`Game.h:38–40`), and our
+  `Game.SX` agrees. So every kill in BG2 shared XP through `GetXPFromCR` and
+  skipped the difficulty adjustment combat XP gets. It now passes
+  `SX_DIVIDE | SX_COMBAT`, plus `SX_CR` only under CHALLENGERATING
+  (`Actor.cpp:5604–5609`). The other `shareXP` literal sites were checked and
+  are correct.
+- `WeaponDamageBonus` (`:7675–7690`): the 3rd-edition halves of a negative
+  strength bonus are C integer division, truncating toward zero (lesson 28).
+  `IncrementDeathVariable` (`:5924–5934`) caps the `ieVariable` at 32
+  characters and logs, as `FixedSizeString::Format` does
+  (`CString.h:156–165`). `ReactToDeath` (`:3623–3659`) splits sound lists
+  with the canonical `explode`, which keeps empty fields, so the roll range
+  matches. `Untargetable` (`:11242–11253`) now releases its spell cache
+  reference on both paths. Before, each AI evaluation leaked one.
+- Also verified: `ShouldStopAttack`, `CalculateSpeed` and the merged
+  `InvalidSpellTarget` overloads. Pins are in `actor-verify.test.js`.
+- `state-cluster.test.js` had pinned the swapped bits (`flags & 3 === 3`) and
+  labelled them `SX_DIVIDE | SX_COMBAT`. It is re-pinned to `1 | 4`.
+
+## Annotated-literal audit: verbal flags, VVC height, death counters, class IDs (2026-11-28, r1325)
+
+- The r1324 `SX_*` swap was a mislabelled literal (`1 | 2 // SX_DIVIDE |
+SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
+  in `npm run check` and skips when the GemRB checkout is absent. It compares
+  every `NUMBER /* NAME */` and `NUMBER // NAME` pair in the engine with
+  GemRB's `#define`s and enum values. Its first run found 50 mismatches. The
+  13 false positives (expression operands, or same-named stance constants)
+  are allowlisted; the rest were real:
+  - **Verbal constants** (`Actor::VerbalConstant`, `Actor.cpp:3577–3611`).
+    Our port toggled `1|2|4`, which `DisplayStringCore` reads as
+    WAIT|HEAD|CONSOLE, instead of `DS_CONSOLE|DS_SPEECH|DS_CIRCLE`
+    (`4|64|512`, `GameScript.h:30–41`). Soundset lines added `16|32`
+    (NONAME|SILENT) instead of `DS_CONST|DS_RESOLVED`, so they were flagged
+    silent. Callers passed `4` for `DS_CIRCLE` and `8` for `DS_QUEUE`.
+    Toggling WAIT also let `DisplayStringCore` put the speaker on a script
+    wait. Selection, command, battle-cry, reaction and morale lines now
+    use the `DSF` constants. So do `DisplayStringOrVerbalConstant`
+    (`DS_CONSOLE|DS_CIRCLE`) and `SpellDisrupted` (`DS_CONSOLE`,
+    `GSUtils.cpp:2203`). `pcf_hitpoint` gained the missing hurt cry
+    (`Actor.cpp:1161–1166`): `Verbal::Hurt` with `DS_QUEUE` when HP crosses
+    below a third of max.
+  - **`IE_VVC_HEIGHT`** is `0x4` (`ScriptedAnimation.h:60`). Map and Actor
+    VVC wall stencils tested `2`, which is `IE_VVC_LIGHTSPOT`
+    (`Map.cpp:1425`, `Actor.cpp:8656`).
+  - **PST death counters** (`CheckOnDeath`, `Actor.cpp:5844–5895`):
+    `APP_ADDKILL 0x40`, `APP_DEATHTYPE 0x20`, `APP_FACTION 0x80`,
+    `APP_TEAM 0x100` and `APP_GOOD 0x400` (`Actor.h:199–212`) were 8, 4, 1, 2
+    and 32. Disintegration destroyed `0x40`, which is `IE_INV_ITEM_EQUIPPED`,
+    instead of `IE_INV_ITEM_DESTRUCTIBLE 0x20` (`Inventory.h:80`).
+  - **Class IDs**: `CharAnimations` (3), `Projectile` and `Game` passed
+    `0x400`/`0x404` as `IE_BAM_CLASS_ID`/`IE_ARE_CLASS_ID` (`0x3E8`/`0x3F2`).
+    Most BAM seams ignore the type, but `Game.randomEncounter`'s existence
+    check (`bntychnc` bounty areas) always failed. All use `SClassID` now.
+  - **`IE_GUI_BUTTON_NORMAL`** is `0x4`, the button SOUND flag
+    (`GUIDefines.py:27`). The spellbook slots (`GUIMG.py:185`, GUIPR), the
+    formation and quick-weapon action buttons (`ActionsWindow.py:63, 101,
+249`) and the clock (`Clock.py:14–19`, `OP_SET` after the animation and
+    state) had set `0` or dropped it.
+  - **IWD2**: `WEAPON_FINESSE` is `256`, not `64` (USESTRENGTH_DMG). The BAB
+    monk branch used `10`/`4`, which are ISSORCERER/ISBARD, instead of
+    `ISMONK 7`/`ISTHIEF 2` (`Actor.h:180–193`).
+  - **Reverb**: `EFX_PROFILE_REVERB_INVALID` is `0xFF` (`MapReverb.h:9`), not
+    `-1`. The ARE reverb field and the `SetAmbients` call from AREImporter
+    (`AREImporter.cpp:1520–1601`) are still not wired; that belongs with the
+    skipped audio seam.
+- Old pins re-pinned: the spellbook slot flags (`0` → `0x4`) and the r1324
+  `ReactToDeath` queue flag (`8` → `256`). New pins: verbal flag toggling,
+  the hurt cry, the APP counters and disintegration, and the VVC height
+  stencil.
+
+## Unsupplied service fields: soundset voices, swashbuckler backstab, drunk icon (2026-11-28, r1326)
+
+- `scripts/report-unsupplied-services.mjs` (report-only) lists every
+  `services.name` that engine modules read but no engine, host or platform
+  file ever defines. Such a read is `undefined`, and `?.`/`??` hide it. The
+  first run found 75 names. Fixed here, mostly by restoring the upstream
+  constant:
+  - `ieWavClassId`/`ieOggClassId` in `VerbalConstant` (`Actor.cpp:3597`):
+    the soundset sound-file probe could never match, so PCs with a voice
+    set never voiced verbal constants. It now uses `SClassID`.
+  - `ieSplClassId` in `Turn` (`:5418`): the `panic` spell existence check
+    always failed. It now uses `IE_SPL_CLASS_ID`. Turn also gained its
+    upstream "Panic from turning!" DEBUG logs.
+  - `kitSwashbuckler ?? 0x4009`: `KIT_SWASHBUCKLER` is `KIT_BASECLASS + 12 =
+0x400C` (`:607–610`). So BG2 swashbucklers kept the thief backstab
+    multiplier, and kit `0x4009` lost it (`CreateDerivedStatsBG`,
+    `:10498–10503`). `KIT_WILDMAGE`/`KIT_BARBARIAN` are now constants too.
+  - `piDrunk` (`RefreshPCStats`): `DisablePortraitIcon(undefined)` meant the
+    drunk icon never cleared after sobering. It now uses `PI.DRUNK`.
+  - `itScroll`/`itWand` (`IT_SCROLL 11`/`IT_WAND 35`, `:55–56`), `dsItemGone`
+    (`DS_ITEM_GONE 9`) and `pefTouch` (`PEF_TOUCH 0x1000000`).
+- The constant-table sweep found no mismatch among the 520 exported
+  `Object.freeze` table entries that have an upstream `TABLE_KEY` define. The
+  bugs sit in inline literals and unset service fields, not in the tables.
+- Remaining unsupplied names (67; triage each against upstream, most are
+  IWD2/PST data or skipped audio/movie seams):
+  IE_ANI_PST_START SELECT_NORMAL applyNPCBump armorTypes audioDrv
+  auxOptions booksiwd2 copyProjectile createActor createMapReverb csound
+  damageBlendFlags damageGradients damageInfoMap damageMainResources
+  damageOpcode damageSparks destroyVideoBuffer detectPathfinderThreadsCount
+  dlAcid dlCold dlElectricity dlFire dmgTypes extstateDoesntAwakenOnDamage
+  extstateNoWakeup favoredMap featMax featSpells featStats getIWD2BoonBonus
+  getMicroseconds getResDataINI getSelectedPC getXLevel guiBTDefaults
+  honourCoverAnims ieStrRefDamage ieStrRefHeal journalOptions listSoundFolder
+  loadDefaultCFG loadSoundResource mcwasflags mdFail mdSuccess
+  modalFeatPowerAttack musicLoop otherGUIButtons pathListSeparator
+  playTooltipSound raceID2Name readFile saveAsOriginal savePath setLevelBAB
+  skillstats sleep smallMap spatialMonitor stat2skill stopTooltipSound vcMap
+  verbalX voodooExistenceDelayDefault voodooVisualRange walkToFromNewPath
+- `derived-stats.test.js` injected `kitSwashbuckler: 0x4009` through the
+  removed service. It is re-pinned to `0x400C`.

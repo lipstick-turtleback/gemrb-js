@@ -270,3 +270,21 @@ test("GetPlaneLocationCount/Entry growth + party limit (Game.cpp:2226–2245)", 
 	assert.equal(g.getPlaneLocationCount(), 3);
 	assert.equal(g.getPlaneLocationEntry(5), null, "beyond party size");
 });
+
+test("AllocateMazeData sizes by the in-memory maze structs, not the GAM record (Game.cpp:2422–2429)", async () => {
+	const { MAZE_DATA_SIZE, MAZE_DATA_SIZE_HARDCODED, MAZE_ENTRY_SIZE } = await import(
+		"../src/core/Game.js"
+	);
+	// Game.h:138–165: 64 × sizeof(maze_entry)=28 + sizeof(maze_header)=56
+	assert.equal(MAZE_ENTRY_SIZE, 28);
+	assert.equal(MAZE_DATA_SIZE, 1848);
+	assert.equal(MAZE_DATA_SIZE_HARDCODED, 1720, "the packed GAM record size");
+	const game = new Game();
+	const first = game.allocateMazeData();
+	assert.equal(first.length, MAZE_DATA_SIZE);
+	assert.equal(game.mazedata, first);
+	first[0] = 7;
+	const second = game.allocateMazeData();
+	assert.notEqual(second, first, "a fresh buffer replaces the old one (:2424–2427)");
+	assert.equal(second[0], 0);
+});

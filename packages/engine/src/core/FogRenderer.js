@@ -18,6 +18,7 @@
 // Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
 // becomes a plain array indexed by the Direction value.
 
+import { SClassID } from "../includes/SClassID.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log } from "./Logging/Logging.js";
 import { BasePoint, Point, Region, SearchmapPoint, Size } from "./Region.js";
@@ -227,7 +228,7 @@ export class FogRenderer {
 	/** FillFog (FogRenderer.cpp:389–393): one black rect over `numRowItems` cells. */
 	fillFog(p, numRowItems, flags) {
 		if (!this.videoDriver) {
-			// TODO(unverified): missing video seam logs and skips the upstream raster operation (FogRenderer.cpp:389–393).
+			// Port addition (rule 12): missing video seam logs and skips the upstream raster operation (FogRenderer.cpp:389–393).
 			log(LogLevel.WARNING, "FogRenderer", "Cannot fill fog: no video driver injected");
 			return false;
 		}
@@ -292,7 +293,7 @@ export class FogRenderer {
 		const needsBorder = vp.y < 0 || vp.y + vp.h > mapSize.h || vp.x < 0 || vp.x + vp.w > mapSize.w;
 		if (!needsBorder) return;
 		if (!this.videoDriver) {
-			// TODO(unverified): missing video seam logs and skips the upstream border raster (FogRenderer.cpp:343–387).
+			// Port addition (rule 12): missing video seam logs and skips the upstream border raster (FogRenderer.cpp:343–387).
 			log(
 				LogLevel.WARNING,
 				"FogRenderer",
@@ -351,7 +352,7 @@ export class FogRenderer {
 	drawFogCellBAM(p, direction, flags) {
 		const spr = this.fogSprites?.[direction];
 		const f = flags | BAM_FLAGS[direction];
-		// TODO(unverified): a missing BAM sprite or blit seam logs and skips the upstream raster (FogRenderer.cpp:186–189).
+		// Port addition (rule 12): a missing BAM sprite or blit seam logs and skips the upstream raster (FogRenderer.cpp:186–189).
 		if (!spr || !(this.videoDriver || this.services.blitGameSprite)) {
 			log(
 				LogLevel.WARNING,
@@ -368,7 +369,7 @@ export class FogRenderer {
 		return true;
 	}
 
-	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — mechanical port, unverified. */
+	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — geometry takes any direction set; else the BAM pairs. Port addition (rule 12): with neither renderer it logs and returns false so the caller fills. — verified, unit-tested. */
 	drawFogCellByDirection(p, direction, flags) {
 		if (this.videoCanRenderGeometry) {
 			// accepts any adjacent-direction setup in one call (FogRenderer.cpp:282–285)
@@ -377,7 +378,7 @@ export class FogRenderer {
 		}
 		// no fog BAM / blit service loaded -> let the caller fill the cell instead
 		if (!this.fogSprites?.length || !(this.videoDriver || this.services?.blitGameSprite)) {
-			// TODO(unverified): unavailable BAM/geometry host paths log and request the canonical fill fallback (FogRenderer.cpp:280–289).
+			// Port addition (rule 12): unavailable BAM/geometry host paths log and request the canonical fill fallback (FogRenderer.cpp:280–289).
 			log(
 				LogLevel.WARNING,
 				"FogRenderer",
@@ -391,7 +392,7 @@ export class FogRenderer {
 		return this.drawFogCellByDirectionBAMs(p, direction, flags);
 	}
 
-	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp:291–332) — mechanical port, unverified. */
+	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp:291–332) — single edges/corners and the six opposite pairs blit; anything else is filled by the caller. — verified, unit-tested. */
 	drawFogCellByDirectionBAMs(p, direction, flags) {
 		const D = FogDirection;
 		switch (direction & 0xf) {
@@ -445,7 +446,7 @@ export class FogRenderer {
 		return true;
 	}
 
-	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — mechanical port, unverified (host geometry). */
+	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — per-side fill bits, center vertices halved unless all outer vertices fill (0xDB6), HALFTRANS halves the base alpha. — verified, unit-tested. */
 	drawFogCellVertices(p, direction, flags) {
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
@@ -473,7 +474,7 @@ export class FogRenderer {
 		return this.renderFogGeometry();
 	}
 
-	/** DrawFogSmoothing (FogRenderer.cpp:234–278) — mechanical port, unverified (host geometry). */
+	/** DrawFogSmoothing (FogRenderer.cpp:234–278) — darken only the corner pairs not already covered by the adjacent pass. — verified, unit-tested. */
 	drawFogSmoothing(p, direction, flags, adjacentDir) {
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
@@ -494,14 +495,14 @@ export class FogRenderer {
 		return this.renderFogGeometry();
 	}
 
-	/** DrawVPBorder (FogRenderer.cpp:334–341) — mechanical port, unverified (host raster). */
+	/** DrawVPBorder (FogRenderer.cpp:334–341) — opaque geometry cell, or the clipped direction sprite. — verified, unit-tested. */
 	drawVPBorder(p, direction, r, flags) {
 		if (this.videoCanRenderGeometry) {
 			this.drawFogCellVertices(p, direction, OPAQUE_FOG);
 			return;
 		}
 		const spr = this.fogSprites?.[direction];
-		// TODO(unverified): a missing viewport-border BAM/blit seam logs and skips the upstream raster (FogRenderer.cpp:334–341).
+		// Port addition (rule 12): a missing viewport-border BAM/blit seam logs and skips the upstream raster (FogRenderer.cpp:334–341).
 		if (!spr || !(this.videoDriver || this.services.blitSprite)) {
 			log(
 				LogLevel.WARNING,
@@ -517,15 +518,16 @@ export class FogRenderer {
 		else this.services.blitSprite(spr, p, r, flags);
 	}
 
-	/** LoadFogSprites (FogRenderer.cpp:17–35) — mechanical port, unverified (host BAM factory). */
+	/** LoadFogSprites (FogRenderer.cpp:17–35) — fogowar frames 0/1/2 as N/W/NW, the rest mirrored. — verified, unit-tested. */
 	loadFogSprites() {
 		const getResource = this.services.getFactoryResource;
-		// TODO(unverified): an unavailable BAM factory logs and yields no sprites instead of dereferencing the upstream resource (FogRenderer.cpp:17–35).
+		// Port addition (rule 12): an unavailable BAM factory logs and yields no sprites instead of dereferencing the upstream resource (FogRenderer.cpp:17–35).
 		if (!getResource) {
 			log(LogLevel.WARNING, "FogRenderer", "Cannot load fog sprites: BAM factory service missing");
 			return [];
 		}
-		const anim = getResource.call(this.services, "fogowar", 0x400 /* IE_BAM_CLASS_ID */, true);
+		// GetFactoryResourceAs<AnimationFactory>("fogowar", IE_BAM_CLASS_ID, silent) (:19)
+		const anim = getResource.call(this.services, "fogowar", SClassID.IE_BAM_CLASS_ID, true);
 		if (!anim) {
 			log(LogLevel.WARNING, "FogRenderer", "Cannot load fog sprites: fogowar BAM missing");
 			return [];
@@ -542,7 +544,7 @@ export class FogRenderer {
 		return sprites;
 	}
 
-	/** SetFogVerticesByOrigin (FogRenderer.cpp:402–428) — mechanical port, unverified. */
+	/** SetFogVerticesByOrigin (FogRenderer.cpp:402–428) — four-triangle fan around the cell center. — verified, unit-tested. */
 	setFogVerticesByOrigin(p) {
 		this.fogVertices ??= new Array(24);
 		const v = this.fogVertices;

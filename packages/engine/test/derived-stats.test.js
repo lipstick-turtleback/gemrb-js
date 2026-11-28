@@ -36,8 +36,10 @@ test("CreateDerivedStatsBG: backstab fallback (level+7)/4 capped 5 (Actor.cpp:10
 });
 
 test("CreateDerivedStatsBG: swashbuckler backstab x1; non-PC class early-out (Actor.cpp:10498)", () => {
-	const a = mk({ getThiefLevel: () => 8, kitSwashbuckler: 0x4009 });
-	a.BaseStats[IE.IE_KIT] = 0x4009;
+	// KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400C (Actor.cpp:607–608); this pin used to
+	// inject 0x4009 through an unset service field (r1326)
+	const a = mk({ getThiefLevel: () => 8 });
+	a.BaseStats[IE.IE_KIT] = 0x400c;
 	a.createDerivedStatsBG();
 	assert.equal(a.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER], 1, "swashbuckler x1");
 	const b = mk();

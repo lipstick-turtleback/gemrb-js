@@ -108,6 +108,15 @@ function findRosterActor(actors, selector) {
 	return actors.find(matches) ?? null;
 }
 
+// PST maze layout (Game.h:138–165). sizeof(maze_entry) is 28: five ieDwords, an ieWord, two
+// alignment bytes, then the trailing ieDword. sizeof(maze_header) is 14 ieDwords = 56.
+export const MAZE_MAX_DIM = 8;
+export const MAZE_ENTRY_COUNT = MAZE_MAX_DIM * MAZE_MAX_DIM;
+export const MAZE_ENTRY_SIZE = 28;
+export const MAZE_HEADER_SIZE = 56;
+export const MAZE_DATA_SIZE = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE + MAZE_HEADER_SIZE;
+export const MAZE_DATA_SIZE_HARDCODED = 1720;
+
 export class Game extends Scriptable {
 	#restHealOnly = false;
 
@@ -1365,10 +1374,12 @@ export class Game extends Scriptable {
 		this.timestopper = owner;
 	}
 
-	/** AllocateMazeData (Game.cpp:2422–2429) — mechanical port, unverified. */
+	/** AllocateMazeData (Game.cpp:2422–2429) — a fresh MAZE_DATA_SIZE buffer; JS GC replaces
+	 * free/malloc. Upstream sizes it by the in-memory structs (Game.h:160–164), which the GAM
+	 * importer and the maze bindings index by MAZE_ENTRY_SIZE; 1720 is only the packed GAM
+	 * record (MAZE_DATA_SIZE_HARDCODED, GAMImporter.cpp:623,1155). — verified, unit-tested. */
 	allocateMazeData() {
-		// JS GC replaces free/malloc; hardcoded PST maze buffer size (Game.h:165)
-		this.mazedata = new Uint8Array(1720);
+		this.mazedata = new Uint8Array(MAZE_DATA_SIZE);
 		return this.mazedata;
 	}
 
@@ -1834,7 +1845,7 @@ export class Game extends Scriptable {
 		// there are non-encounter areas matching the pattern, but they are
 		// not reachable via the worldmap
 		baseArea.value = `${String(baseArea.value).slice(0, 4)}10`;
-		return this.services.gameData?.exists?.(baseArea.value, 0x404 /* IE_ARE_CLASS_ID */) ?? false;
+		return this.services.gameData?.exists?.(baseArea.value, SClassID.IE_ARE_CLASS_ID) ?? false;
 	}
 
 	/**

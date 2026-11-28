@@ -65,19 +65,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 54      | 8.0%  |
-| reviewed (code-review proven faithful) | 183     | 27.0% |
-| verified (headless unit test pins it)  | 440     | 65.0% |
-| **total**                              | **677** | 100%  |
+| unchecked (transcribed, never checked) | 201     | 23.2% |
+| reviewed (code-review proven faithful) | 183     | 21.2% |
+| verified (headless unit test pins it)  | 481     | 55.6% |
+| **total**                              | **865** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~94.5% LOC; the "Remaining
    (realistic)" line above is the ~5.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 677 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **623 (92.0%) are proven** (183 code-review,
-   440 test-pinned); **54 (8.0%) are unverified** and may carry bugs.
+2. **Verification:** the 865 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **664 (76.8%) are proven** (183 code-review,
+   481 test-pinned); **201 (23.2%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -86,25 +86,28 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
+| core/Scriptable/Actor.js            | 62        | 99       | 26       |
 | core/GameScript/StatTriggerLinks.js | 0         | 0        | 127      |
-| core/Scriptable/Actor.js            | 0         | 99       | 17       |
 | core/GameScript/ActionLinks.js      | 0         | 69       | 5        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 54        | 0        | 0        |
+| core/GUI/GameControl.js             | 38        | 0        | 2        |
+| core/CharAnimations.js              | 33        | 1        | 3        |
 | core/Video/Video.js                 | 0         | 0        | 37       |
+| core/Projectile.js                  | 11        | 0        | 22       |
 | core/Interface.js                   | 0         | 0        | 31       |
 | core/GameScript/GSUtils.js          | 0         | 3        | 21       |
+| core/Map.js                         | 3         | 1        | 18       |
 | core/TraversabilityCache.js         | 0         | 0        | 16       |
+| core/Scriptable/Door.js             | 0         | 0        | 15       |
+| core/Inventory.js                   | 0         | 6        | 8        |
 | core/GameScript/DialogLinks.js      | 0         | 0        | 12       |
-| core/Inventory.js                   | 0         | 6        | 6        |
-| core/Scriptable/Door.js             | 0         | 0        | 12       |
-| core/Map.js                         | 0         | 1        | 10       |
-| core/Projectile.js                  | 0         | 0        | 11       |
 | core/GameData.js                    | 0         | 0        | 10       |
 | core/GameScript/GameScript.js       | 0         | 0        | 10       |
 | core/PathFinder.js                  | 0         | 0        | 10       |
 | core/TileProps.js                   | 0         | 0        | 10       |
 | core/GameScript/ScriptLinks.js      | 0         | 0        | 9        |
 | core/System/VFS.js                  | 0         | 0        | 9        |
+| core/FogRenderer.js                 | 0         | 0        | 8        |
 | core/Scriptable/Container.js        | 0         | 0        | 8        |
 | core/Scriptable/Highlightable.js    | 0         | 0        | 7        |
 | core/Scriptable/Movable.js          | 0         | 0        | 7        |
@@ -112,19 +115,16 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ScriptFlags.js      | 0         | 1        | 5        |
 | core/SaveGameIterator.js            | 0         | 0        | 6        |
 | core/TileMap.js                     | 0         | 0        | 6        |
-| core/CharAnimations.js              | 0         | 1        | 3        |
 | core/CharGen.js                     | 0         | 0        | 4        |
+| core/Game.js                        | 0         | 3        | 1        |
 | core/EffectQueue.js                 | 0         | 0        | 3        |
-| core/Game.js                        | 0         | 3        | 0        |
 | core/Scriptable/InfoPoint.js        | 0         | 0        | 3        |
 | plugins/ITMImporter/ITMImporter.js  | 0         | 0        | 3        |
-| core/GUI/GameControl.js             | 0         | 0        | 2        |
 | core/GameScript/VariableLinks.js    | 0         | 0        | 2        |
 | core/Scriptable/Scriptable.js       | 0         | 0        | 2        |
 | core/Streams/DataStream.js          | 0         | 0        | 2        |
 | GUIScripts/InventoryCommon.js       | 0         | 0        | 1        |
 | core/DisplayMessage.js              | 0         | 0        | 1        |
-| core/FogRenderer.js                 | 0         | 0        | 1        |
 | core/GameScript/ScriptTables.js     | 0         | 0        | 1        |
 | core/RNG.js                         | 0         | 0        | 1        |
 | core/Spellbook.js                   | 0         | 0        | 1        |
@@ -154,13 +154,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
-**Focus:** Remaining: compose the initial New Game loading-screen handoff before HUD mount, diagnose forced AR0604 preparation, dialogue choice polish, rendering fidelity and combat revalidation
+**Focus:** Remaining: dialogue choice polish, rendering fidelity and combat revalidation
 
 **Source:** [docs/engine/authored-start-plan.md](./authored-start-plan.md)
 
 <details><summary>Full detail and 4 oracle cites</summary>
 
-Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). Remaining: compose the initial New Game loading-screen handoff before HUD mount, diagnose forced AR0604 preparation, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
+Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). The first New Game/saved area now loads after the HUD panes and MsgSys log (Interface.cpp:868–874), so EndLoadScreen appends its hint (r1316). A fresh forced-uncached MoveGlobalsTo probe to AR0604 arrived with the whole party and selection (r1317). Remaining: dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
 
 **Oracle cites:** `GAMImporter.cpp`, `Game.cpp`, `GameScript.cpp`, `AREImporter.cpp`
 
@@ -212,7 +212,7 @@ Named and numbered slots, scripted and travel autosaves, quicksave history, auth
 
 <details><summary>Full detail and 23 oracle cites</summary>
 
-Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216) + 3 stale markers (r1263), Actor 11 (r1217) + ApplyClab2MC (r1263), ActionLinks BitGlobal 4 (r1218), Projectile 12 (r1219), Inventory 4 (r1220), CharAnimations palette 3 (r1221), Scriptable+Movable walking core 9 + runAway shape migration (r1222), Interface 20 (r1262: caret/cursor split, cache blob write, StupidityDetector, message/control casts — 0 unchecked left), GameData resource access 4 (r1265 — 0 unchecked left), DataStream write/endian 2 (r1266 — 0 unchecked left), VFS constants/host paths 7 (r1267) + ResolveCase (r1279 — native mmap remains), TlkOverride lifecycle/accessors 7 (r1268 — file-stream allocation seams remain), Video base class 32 (r1280 — 0 unchecked left), ScriptFlags 5 (r1281 — 0 unchecked left), EffectQueue save/removal 2 (r1282 — 0 unchecked left), DisplayMessage ResolveStringRef 1 + ScriptTables layout 1 + DialogLinks NIDSpecial aliases 1 (r1283 — 3 cleared), Actor AdjustEnchantment 1 (r1284 — 0 unchecked left), FXOpcodes fx_unknown 1 (r1285 — 0 unchecked left). Remaining unchecked outside the IWD-only IWDOpcodes(54): VFS(2; native mmap pair), GameControl(2), VariableLinks(0; SetGlobalRandom/SetGlobalTint verified 2026-11-28), DialogLinks(1; unused BD.NUMERIC), ScriptLinks/CREImporter/Spellbook/AREImporter (1 each); FogRenderer viewport borders verified 2026-11-28; RNG Roll verified 2026-11-28. Review against upstream, add a headless test, flip the marker. Fog geometry uses the selected video driver (2026-11-28). Video driver dispatch preserves the service receiver (2026-11-28). Video display creation copies size and rejects unavailable driver initialization (2026-11-28). Fullscreen state now follows driver success; the web transition seam remains pending (2026-11-28). r1288: the BG2-side remainder is cleared — GameControl DebugPaint/DumpActorInfo fixed and pinned, Spellbook dump and the pst marked alias pinned, BD.NUMERIC reviewed, VFS mmap pair relabelled as a recorded platform deviation, stale AREImporter/CREImporter header markers removed. Only the 54 IWD-only IWDOpcodes markers remain (after BG2:EE per sequencing).
+Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216) + 3 stale markers (r1263), Actor 11 (r1217) + ApplyClab2MC (r1263), ActionLinks BitGlobal 4 (r1218), Projectile 12 (r1219), Inventory 4 (r1220), CharAnimations palette 3 (r1221), Scriptable+Movable walking core 9 + runAway shape migration (r1222), Interface 20 (r1262: caret/cursor split, cache blob write, StupidityDetector, message/control casts — 0 unchecked left), GameData resource access 4 (r1265 — 0 unchecked left), DataStream write/endian 2 (r1266 — 0 unchecked left), VFS constants/host paths 7 (r1267) + ResolveCase (r1279 — native mmap remains), TlkOverride lifecycle/accessors 7 (r1268 — file-stream allocation seams remain), Video base class 32 (r1280 — 0 unchecked left), ScriptFlags 5 (r1281 — 0 unchecked left), EffectQueue save/removal 2 (r1282 — 0 unchecked left), DisplayMessage ResolveStringRef 1 + ScriptTables layout 1 + DialogLinks NIDSpecial aliases 1 (r1283 — 3 cleared), Actor AdjustEnchantment 1 (r1284 — 0 unchecked left), FXOpcodes fx_unknown 1 (r1285 — 0 unchecked left). Remaining unchecked outside the IWD-only IWDOpcodes(54): VFS(2; native mmap pair), GameControl(2), VariableLinks(0; SetGlobalRandom/SetGlobalTint verified 2026-11-28), DialogLinks(1; unused BD.NUMERIC), ScriptLinks/CREImporter/Spellbook/AREImporter (1 each); FogRenderer viewport borders verified 2026-11-28; RNG Roll verified 2026-11-28. Review against upstream, add a headless test, flip the marker. Fog geometry uses the selected video driver (2026-11-28). Video driver dispatch preserves the service receiver (2026-11-28). Video display creation copies size and rejects unavailable driver initialization (2026-11-28). Fullscreen state now follows driver success; the web transition seam remains pending (2026-11-28). r1288: the BG2-side remainder is cleared — GameControl DebugPaint/DumpActorInfo fixed and pinned, Spellbook dump and the pst marked alias pinned, BD.NUMERIC reviewed, VFS mmap pair relabelled as a recorded platform deviation, stale AREImporter/CREImporter header markers removed. r1319 correction: verify-status counted only the 'unverified, mechanically translated' phrasing; counting 'mechanical port, unverified' as well reopens 185 BG2-relevant markers (Actor 71, GameControl 38, CharAnimations 33, Projectile 22, Map 11, FogRenderer 7, Inventory 2, Game 1) beside the 54 IWD-only IWDOpcodes ones. Door BlockedOpen/Open/ClosedTriggerArea verified r1319. r1320: Map GetNextActor/WallsIntersectingRegion/PlayAreaSong/SetAmbients/SetupAmbients/SetBackground/SetTileMapProps/DrawPortal, Inventory UpdateShieldAnimation/dump and Game AllocateMazeData verified (Map left: debug rasters + LoadIniSpawn). r1321: FogRenderer cleared (7) incl. the fogowar IE_BAM_CLASS_ID fix. r1322: Projectile GetTarget/ProcessEffects/SetEffectsCopy/CreateIteration/GetSmokeAnim/GetPaletteCopy/SpawnFragment verified (payload copy + 3-arg ApplyEffectQueue fixes). r1323: SecondaryTarget/SetupWall/BendPosition/SpawnChild verified (float_t + C int division); Projectile left: 11 draw/animation limbs. r1324: Actor ProcessKillXP (SX_COMBAT/SX_CR swap fixed), WeaponDamageBonus, IncrementDeathVariable, ReactToDeath, Untargetable, InvalidSpellTarget, ShouldStopAttack, CalculateSpeed verified. r1325: annotated-literal audit (scripts/check-annotated-literals.mjs in npm run check) fixed the VerbalConstant DS flags + hurt cry, IE_VVC_HEIGHT, PST APP_* death counters, disintegration DESTRUCTIBLE, BAM/ARE class IDs, IE_GUI_BUTTON_NORMAL, IWD2 finesse/monk BAB, reverb sentinel. r1326: unsupplied-service report (scripts/report-unsupplied-services.mjs) — soundset voice class IDs, Turn panic SPL check, KIT_SWASHBUCKLER 0x400C, PI_DRUNK clear, IT_SCROLL/IT_WAND, DS_ITEM_GONE, PEF_TOUCH fixed; 67 unsupplied names remain to triage (decisions r1326). Work this queue boot-critical first (Map, Game, Inventory, then Actor/GameControl).
 
 **Oracle cites:** `Triggers.cpp`, `Actor.cpp`, `Actions.cpp`, `Projectile.cpp`, `Inventory.cpp`, `Interface.cpp`, `GSUtils.cpp`, `Spell.cpp`, `Cache.h`, `GameData.cpp`, `GameData.h`, `DataStream.cpp`, `VFS.cpp`, `VFS.h`, `Video.cpp`, `Video.h`, `GameScript.h`, `GameScript.cpp`, `DisplayMessage.cpp`, `EffectQueue.cpp`, `FXOpcodes.cpp`, `TlkOverride.cpp`, `TlkOverride.h`
 
@@ -266,9 +266,11 @@ IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r
 
 ### P2 · Restore PST KAPUTZ save and initial variables
 
-**Focus:** The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves.
+**Focus:** The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves. The PST maze block (GAMImporter.cpp:251-258…
 
 **Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
+
+The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves. The PST maze block (GAMImporter.cpp:251-258 GetMazeEntry/GetMazeHeader, 1149-1155 PutMaze*, MAZE_DATA_SIZE_HARDCODED skip at :623) is also unported (r1320).
 
 **Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–231`, `AREImporter.cpp:1581–1593`
 

@@ -24,6 +24,7 @@
 // → Map.updateProjectiles (GlobalTimer.cpp:170–171), pinned by spell-cast-delivery.test.js.
 
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { FX_TARGET } from "./Effect.js";
@@ -50,7 +51,7 @@ import { RGBModifier } from "./Palette.js";
 import { GemPolygon } from "./Polygon.js";
 import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
-import { roll as coreRoll, RAND } from "./RNG.js";
+import { roll as coreRoll, RAND, RandomFlip } from "./RNG.js";
 import { P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
@@ -1527,12 +1528,16 @@ export class Projectile {
 		return sca.getSequenceDuration?.(this.services.defaultTicksPerSec ?? 15) ?? 0;
 	}
 
-	/** BendPosition (Projectile.cpp:1872–1900) — mechanical port, unverified (arcing paths). */
+	/** BendPosition (Projectile.cpp:1872–1900) — the arc offset of curving projectiles (magic
+	 * missile). float_t is std::float_t (32-bit float) and the Point& stays integer, so every
+	 * float operation rounds through Math.fround and the result truncates like the C++ implicit
+	 * float→int conversion. — verified, unit-tested. */
 	bendPosition(pos) {
-		const totalDistance = distance(this.Origin, this.Destination);
-		const travelledDistance = distance(this.Origin, this.Pos);
+		const f = Math.fround;
+		const totalDistance = f(distance(this.Origin, this.Destination));
+		const travelledDistance = f(distance(this.Origin, this.Pos));
 		// distance travelled along the line, 0.0 → 1.0
-		let travelled = travelledDistance / totalDistance;
+		let travelled = f(travelledDistance / totalDistance);
 		if (travelled > 1.0) {
 			log(
 				LogLevel.WARNING,
@@ -1541,21 +1546,24 @@ export class Projectile {
 			);
 			travelled = 1.0;
 		}
-		// input to sin(): 0 to pi gives us an arc
-		const arcAngle = travelled * Math.PI;
-		let lengthOfNormal =
-			travelledDistance * Math.sin(arcAngle) * 0.3 * (Math.floor(this.bend / 2) + 1);
+		// input to sin(): 0 to pi gives us an arc (float * double M_PI, stored as float)
+		const arcAngle = f(travelled * Math.PI);
+		// float * float, then * 0.3 and * int in double, stored as float
+		let lengthOfNormal = f(
+			f(travelledDistance * f(Math.sin(arcAngle))) * 0.3 * (Math.trunc(this.bend / 2) + 1),
+		);
 		if (this.bend % 2) lengthOfNormal = -lengthOfNormal;
 		// adjust the to-be-rendered point by that distance
-		const xVector = (this.Destination.x - this.Origin.x) / totalDistance;
-		const yVector = (this.Destination.y - this.Origin.y) / totalDistance;
-		pos.x += yVector * lengthOfNormal;
-		pos.y -= xVector * lengthOfNormal;
+		const xVector = f((this.Destination.x - this.Origin.x) / totalDistance);
+		const yVector = f((this.Destination.y - this.Origin.y) / totalDistance);
+		// float→int truncation; `| 0` drops the -0 a C int cannot hold
+		pos.x = Math.trunc(f(pos.x + f(yVector * lengthOfNormal))) | 0;
+		pos.y = Math.trunc(f(pos.y - f(xVector * lengthOfNormal))) | 0;
 	}
 
 	/** CreateAnimations (Projectile.cpp:45–70) — mechanical port, unverified (host BAM factory). */
 	createAnimations(bam, seq) {
-		const af = this.services.getFactoryResource?.(bam, 0x400 /* IE_BAM_CLASS_ID */);
+		const af = this.services.getFactoryResource?.(bam, SClassID.IE_BAM_CLASS_ID);
 		if (!af) return new Array(MAX_ORIENT).fill(null);
 		const maxCycle = af.getCycleCount?.() ?? 0;
 		if (!maxCycle) return new Array(MAX_ORIENT).fill(null);
@@ -1585,10 +1593,22 @@ export class Projectile {
 		return anims;
 	}
 
-	/** CreateIteration (Projectile.cpp:176–195) — mechanical port, unverified (magic missile / call lightning). */
+	/** CreateIteration (Projectile.cpp:176–195) — magic missile / call lightning: the type-1
+	 * projectile inherits a payload copy and caster, curving iterations bend once more and
+	 * take this speed, and the new projectile updates at once. Upstream dereferences a
+	 * missing index; the port logs it (rule 12). — verified, unit-tested. */
 	createIteration() {
 		const pro = this.services.getProjectileByIndex?.(this.type - 1);
-		if (!pro || !(pro.ExtFlags & PEF.ITERATION)) return;
+		if (!pro) {
+			log(
+				LogLevel.ERROR,
+				"Projectile",
+				"CreateIteration: no projectile at index {}",
+				this.type - 1,
+			);
+			return;
+		}
+		if (!(pro.ExtFlags & PEF.ITERATION)) return;
 		pro.setEffectsCopy(this.effects, this.Pos);
 		pro.setCaster?.(this.Caster, this.Level);
 		if (this.ExtFlags & PEF.CURVE) {
@@ -1884,7 +1904,9 @@ export class Projectile {
 		return r;
 	}
 
-	/** GetPaletteCopy (Projectile.cpp:162–173) — mechanical port, unverified. */
+	/** GetPaletteCopy (Projectile.cpp:162–173) — keep an existing palette, else copy the first
+	 * frame-0 palette found (the Holder& out-param becomes the return value).
+	 * — verified, unit-tested. */
 	getPaletteCopy(anims, pal) {
 		if (pal) return pal;
 		for (const anim of anims) {
@@ -1897,7 +1919,10 @@ export class Projectile {
 		return null;
 	}
 
-	/** GetSmokeAnim (Projectile.cpp:197–213) — mechanical port, unverified. */
+	/** GetSmokeAnim (Projectile.cpp:197–213) — the avatar row whose AnimID matches the masked
+	 * SmokeAnimID supplies smokebam. A miss runs upstream's `flags &= PTF_SMOKE` verbatim
+	 * (:212): it keeps only the smoke bit although the comment says "turn off" (decisions r1322).
+	 * — verified, unit-tested. */
 	getSmokeAnim() {
 		const avatarsRowNum = this.services.getAvatarsCount?.() ?? 0;
 		this.SmokeAnimID &= 0xfff0; // hack: ignore the subtypes
@@ -1908,18 +1933,22 @@ export class Projectile {
 				return;
 			}
 		}
-		// turn off smoke animation if its animation was not found
-		this.travelData.flags &= ~PTF.SMOKE;
+		// turn off smoke animation if its animation was not found — upstream masks with
+		// PTF_SMOKE itself (:212), kept 1:1
+		this.travelData.flags &= PTF.SMOKE;
 	}
 
-	/** GetTarget (Projectile.cpp:340–380) — mechanical port, unverified. */
+	/** GetTarget (Projectile.cpp:340–380) — an empty payload hits the target as is; self-casts of
+	 * harmless payloads own themselves; CheckImmunity 0 resists, -1 bounces to the caster.
+	 * `if (!effects)` is EffectQueue::operator bool (EffectQueue.h:239–242: non-empty).
+	 * — verified, unit-tested. */
 	getTarget() {
 		let target;
 		if (this.Target) {
 			target = this.area?.getActorByGlobalID?.(this.Target);
 			if (!target) return null;
 			const original = this.area?.getActorByGlobalID?.(this.Caster);
-			if (!this.effects) return target;
+			if (!this.effects?.effects?.length) return target;
 			if (original === target && !this.effects.hasHostileEffects?.()) {
 				this.effects.setOwner?.(target);
 				return target;
@@ -1932,52 +1961,65 @@ export class Projectile {
 					this.Target = original.getGlobalID();
 					target = original;
 				} else {
-					return null; // caster not found, bail out
+					log(LogLevel.DEBUG, "Projectile", "GetTarget: caster not found, bailing out!");
+					return null;
 				}
 			}
 			this.effects.setOwner?.(original);
 			return target;
 		}
-		// Target not set or dummy, using caster
+		log(LogLevel.DEBUG, "Projectile", "GetTarget: Target not set or dummy, using caster!");
 		target = this.area?.getActorByGlobalID?.(this.Caster);
 		if (target) this.effects.setOwner?.(target);
 		return target;
 	}
 
-	/** ProcessEffects (Projectile.cpp:495–516) — mechanical port, unverified. */
+	/** ProcessEffects (Projectile.cpp:495–516) — preset/original-target effects go to the child's
+	 * queue, the rest apply to the caster once; every entry is a fresh copy
+	 * (std::make_unique<Effect>(*fx)), so applying never mutates this projectile's payload.
+	 * — verified, unit-tested. */
 	processEffects(projQueue, owner, target, apply) {
 		const selfQueue = new EffectQueue(this.services); // core singleton equivalent
 		projQueue.setOwner(owner);
 		selfQueue.setOwner(owner);
 		for (const fx of this.effects.effects ?? []) {
 			if (fx.Target !== FX_TARGET.PRESET && fx.Target !== FX_TARGET.ORIGINAL) {
-				if (apply) selfQueue.addEffect(fx);
+				if (apply) selfQueue.addEffect(fx.clone());
 			} else {
-				projQueue.addEffect(fx);
+				projQueue.addEffect(fx.clone());
 			}
 		}
 		if (apply && selfQueue.getEffectsCount()) {
-			this.services.applyEffectQueue?.(selfQueue, target, owner);
+			if (this.services.applyEffectQueue) this.services.applyEffectQueue(selfQueue, target, owner);
+			else
+				log(
+					LogLevel.ERROR,
+					"Projectile",
+					"ProcessEffects: no ApplyEffectQueue seam; self effects dropped",
+				);
 		}
 	}
 
-	/** SecondaryTarget (Projectile.cpp:1189–1300) — mechanical port, unverified (AOE targeting). */
+	/** SecondaryTarget (Projectile.cpp:1189–1300) — the AOE pass: every actor in radius that
+	 * survives the center/IDS/cone/wall gates gets an ExplProjIdx child carrying a payload copy;
+	 * only the first child runs the self part; PAF_AFFECT_ONE spends the rolled (or HD) budget;
+	 * an utter failure under APF_SPELLFAIL applies the default spell. Upstream dereferences a
+	 * missing child projectile; the port logs it (rule 12). — verified, unit-tested. */
 	secondaryTarget() {
-		// fail becomes true if the projectile utterly failed to find a target
-		let fail =
-			Boolean(this.Extension.APFlags & 256 /* APF_SPELLFAIL */) && !(this.ExtFlags & PEF.DEFSPELL);
+		// fail becomes true if the projectile utterly failed to find a target;
+		// if the spell was already applied on explosion, ignore this
+		let fail = Boolean(this.Extension.APFlags & APF.SPELLFAIL) && !(this.ExtFlags & PEF.DEFSPELL);
 		// the AOE (area of effect) is cone shaped
 		const cone = new ConeShape();
-		if (this.Extension.AFlags & 2048 /* PAF_CONE */) {
-			cone.setupCone?.(this.Extension.ConeWidth, this.Orientation);
-		}
+		if (this.Extension.AFlags & PAF.CONE)
+			cone.setupCone(this.Extension.ConeWidth, this.Orientation);
 		if (this.Extension.DiceCount) {
 			// precalculate the max affected target count for PAF_AFFECT_ONE
 			this.extensionTargetCount = (this.services.roll ?? coreRoll)(
 				this.Extension.DiceCount,
 				this.Extension.DiceSize,
 				0,
-			); // core->Roll; no boot service existed, so the count was 0
+			);
 		} else {
 			this.extensionTargetCount = 1; // default case (original engine)
 		}
@@ -1992,29 +2034,38 @@ export class Projectile {
 		const actors =
 			this.area?.getAllActorsInRadius?.(this.Pos, this.calculateTargetFlag(), radius) ?? [];
 		let first = true;
-		const time = this.services.getGame?.()?.gameTime ?? 0;
+		const time = projectileGameTime(this.services);
 		for (const actor of actors) {
 			const targetID = actor.getGlobalID();
-			// ignore the caster at the center (bg2 find traps runs on the caster)
+			// ignore the caster at the center (bg2 divine find traps runs on the caster)
 			if (
-				this.SFlags & 16 /* PSF_IGNORE_CENTER */ &&
+				this.SFlags & PSF.IGNORE_CENTER &&
 				this.Caster === targetID &&
-				!((this.Extension.AFlags & 2) /* PAF_INANIMATE */)
+				!(this.Extension.AFlags & PAF.INANIMATE)
 			) {
 				continue;
 			}
 			// IDS targeting for area projectiles
 			if (this.failedIDS(actor)) continue;
-			if (this.Extension.AFlags & 2048 /* PAF_CONE */ && !this.inCone(actor, cone)) continue;
+			if (this.Extension.AFlags & PAF.CONE && !this.inCone(actor, cone)) continue;
 			if (this.ExtFlags & PEF.WALL) {
+				// keeps the wall alive while it checks; walls define duration, not a limiter
 				this.extensionExplosionCount++;
 				if (!this.Extension.wall?.pointIn?.(actor.Pos)) continue;
-				if (this.hasBeenHitRecently?.(targetID, time)) continue;
+				if (this.hasBeenHitRecently(targetID, time)) continue;
 				this.lineTargets.set(targetID, time); // now we know it's a hit
 			}
 			const pro = this.services.getProjectileByIndex?.(this.Extension.ExplProjIdx);
-			if (!pro) continue;
-			// copy speed so visuals match the payload for slow projectiles (cone of cold)
+			if (!pro) {
+				log(
+					LogLevel.ERROR,
+					"Projectile",
+					"SecondaryTarget: no explosion projectile at index {}",
+					this.Extension.ExplProjIdx,
+				);
+				continue;
+			}
+			// copy speed so visuals match the payload for slow projectiles (bg2 cone of cold)
 			pro.Speed = this.Speed;
 			// run special targeting modes on one child only. Upstream's default
 			// EffectQueue ctor binds the core singleton; the port must carry the
@@ -2023,27 +2074,31 @@ export class Projectile {
 			this.processEffects(projQueue, owner, null, first);
 			pro.setEffectsCopy(projQueue, this.Pos);
 			first = false;
+			// copy the additional effects reference only when there is a spell to copy
 			if (this.successSpell) pro.successSpell = this.successSpell;
-			pro.setCaster?.(this.Caster, this.Level);
-			pro.moveTo?.(this.area, this.Pos); // apply the success spell on the center point
-			pro.setTarget?.(this.Pos);
+			pro.setCaster(this.Caster, this.Level);
+			// needed to apply the success spell on the center point
+			pro.moveTo(this.area, this.Pos);
+			pro.setTarget(this.Pos);
 			this.area?.addProjectile?.(pro, this.Pos, targetID, false);
 			fail = false;
-			// we already got one target affected in the AOE
-			if (this.Extension.AFlags & 0x8000 /* PAF_AFFECT_ONE */) {
+			// one target was enough (the GemRB extension repeats it x d y times)
+			if (this.Extension.AFlags & PAF.AFFECT_ONE) {
 				if (this.extensionTargetCount <= 0) break;
-				if (this.Extension.APFlags & 1024 /* APF_COUNT_HD */) {
-					this.extensionTargetCount -= actor.getXPLevel?.(true) ?? 1;
+				// per-HD counting uses the actor's xp level, otherwise counts one
+				if (this.Extension.APFlags & APF.COUNT_HD) {
+					this.extensionTargetCount -= actor.getXPLevel(true);
 				} else {
 					this.extensionTargetCount--;
 				}
 			}
 		}
-		// in case of utter failure, apply a spell of the same name on the caster (SCHARGE/PRTL_OP/PRTL_CL)
+		// on utter failure apply a spell of the same name on the caster (HoW SCHARGE/PRTL_OP/PRTL_CL)
 		if (fail) this.applyDefault();
 	}
 
-	/** SetEffectsCopy (Projectile.cpp:1011–1015) — mechanical port, unverified. */
+	/** SetEffectsCopy (Projectile.cpp:1011–1015) — deep copy, then re-source every effect.
+	 * — verified, unit-tested. */
 	setEffectsCopy(eq, source) {
 		this.effects = copyEffectQueue(eq);
 		this.effects.modifyAllEffectSources(source);
@@ -2062,48 +2117,59 @@ export class Projectile {
 		return p;
 	}
 
-	/** SetupWall (Projectile.cpp:1152–1187) — mechanical port, unverified (wall polygon). */
+	/** SetupWall (Projectile.cpp:1152–1187) — the rotated, isometric hit rectangle of wall
+	 * projectiles. float_t is 32-bit float: each float operation rounds through Math.fround
+	 * before the static_cast<int> truncation. — verified, unit-tested. */
 	setupWall() {
+		const f = Math.fround;
 		const verts = [];
-		const h = this.Extension.ExplosionRadius / 2.0;
-		const w = this.Extension.TriggerRadius / 2.0;
-		// the -1 factor compensates for the inverted y axis
-		const baseAngle = (getMathyOrientation(this.Orientation) * -22.5 * Math.PI) / 180.0;
-		const cosinus = Math.cos(baseAngle);
-		const sinus = Math.sin(baseAngle);
+		const h = f(this.Extension.ExplosionRadius / 2.0);
+		const w = f(this.Extension.TriggerRadius / 2.0);
+		// the -1 factor compensates for the inverted y axis (double math, stored as float)
+		const baseAngle = f((getMathyOrientation(this.Orientation) * -22.5 * Math.PI) / 180.0);
+		const cosinus = f(Math.cos(baseAngle));
+		const sinus = f(Math.sin(baseAngle));
 		const isoFactor = 0.75;
 		// empirical factor for better match between bam and aoe
-		const yCorrection = this.projectileName === "wofire" ? -20.0 * Math.abs(cosinus) : 0;
+		const yCorrection = this.projectileName === "wofire" ? f(-20.0 * Math.abs(cosinus)) : 0;
+		const add = (a, b) => f(a + b);
+		const mul = (a, b) => f(a * b);
+		const vertex = (x, y) =>
+			verts.push(
+				new Point(
+					this.Pos.x + Math.trunc(x),
+					this.Pos.y + Math.trunc(add(mul(y, isoFactor), yCorrection)),
+				),
+			);
 		// A
-		let xOffset = Math.trunc(w * cosinus + h * sinus);
-		let yOffset = Math.trunc((w * sinus - h * cosinus) * isoFactor + yCorrection);
-		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		vertex(add(mul(w, cosinus), mul(h, sinus)), add(mul(w, sinus), -mul(h, cosinus)));
 		// B
-		xOffset = Math.trunc(w * cosinus - h * sinus);
-		yOffset = Math.trunc((w * sinus + h * cosinus) * isoFactor + yCorrection);
-		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		vertex(add(mul(w, cosinus), -mul(h, sinus)), add(mul(w, sinus), mul(h, cosinus)));
 		// C
-		xOffset = Math.trunc(-w * cosinus - h * sinus);
-		yOffset = Math.trunc((-w * sinus + h * cosinus) * isoFactor + yCorrection);
-		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		vertex(add(mul(-w, cosinus), -mul(h, sinus)), add(mul(-w, sinus), mul(h, cosinus)));
 		// D
-		xOffset = Math.trunc(-w * cosinus + h * sinus);
-		yOffset = Math.trunc((-w * sinus - h * cosinus) * isoFactor + yCorrection);
-		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		vertex(add(mul(-w, cosinus), mul(h, sinus)), add(mul(-w, sinus), -mul(h, cosinus)));
 		// construct the polygon for hit-testing
 		// Gem_Polygon newWall { std::move(verts) } (:1184): the `createPolygon` service this asked
 		// was never set, and the `{ verts }` fallback has no PointIn for the hit test (:990)
 		this.Extension.wall = new GemPolygon(verts);
 	}
 
-	/** SpawnChild (Projectile.cpp:1560–1655) — mechanical port, unverified. */
+	/** SpawnChild (Projectile.cpp:1560–1672) — one spread child aimed at a random point of the
+	 * explosion circle (or cone); SPCCOLDL fans four followers; FILL children get a speed and
+	 * delay spread and replay their first-explosion spots. C++ int division truncates the cone
+	 * offset toward zero; `degree` is 32-bit float_t; RandomFlip is the RNG global (RNG.h:96–99).
+	 * — verified, unit-tested. */
 	spawnChild(idx, firstExplosion, offset) {
 		const apFlags = this.Extension.APFlags;
 		let tmp = this.Extension.Spread;
-		if (apFlags & 64 /* APF_BOTH */ && this.services.randomFlip?.()) tmp = this.Extension.Secondary;
+		if (apFlags & APF.BOTH && RandomFlip()) tmp = this.Extension.Secondary;
 		// create a custom projectile with a single traveling effect
 		const pro = this.services.createDefaultProjectile?.(0xffffffff);
-		if (!pro) return;
+		if (!pro) {
+			log(LogLevel.ERROR, "Projectile", "SpawnChild: no default projectile for {}", tmp);
+			return;
+		}
 		// not setting Caster, so we target the ground (ZPos 0)
 		pro.BAMRes1 = tmp;
 		pro.setEffects?.(new EffectQueue());
@@ -2120,17 +2186,19 @@ export class Projectile {
 		// the child's target point: a perimeter or inside point of the explosion radius
 		let rad = this.Extension.ExplosionRadius;
 		let newdest = new Point(0, 0);
-		if (apFlags & 2 /* APF_FILL */) rad = RAND(1, rad);
+		if (apFlags & APF.FILL) rad = RAND(1, rad);
 		let max = 360;
 		let add = 0;
-		if (this.Extension.AFlags & 2048 /* PAF_CONE */) {
+		if (this.Extension.AFlags & PAF.CONE) {
 			max = this.Extension.ConeWidth;
-			add = Math.floor((this.Orientation * 45 - max) / 2);
+			add = Math.trunc((this.Orientation * 45 - max) / 2); // C int division
 		}
 		max = RAND(1, max ? max : 90) + add;
-		const degree = (max * Math.PI) / 180;
-		newdest.x = Math.trunc(-(rad * Math.sin(degree)));
-		newdest.y = Math.trunc(rad * Math.cos(degree));
+		const f = Math.fround;
+		const degree = f((max * Math.PI) / 180);
+		// int * float → float, then the (int) cast
+		newdest.x = Math.trunc(-f(rad * f(Math.sin(degree)))) | 0;
+		newdest.y = Math.trunc(f(rad * f(Math.cos(degree)))) | 0;
 		newdest.x += this.Destination.x;
 		newdest.y += this.Destination.y;
 		// these fields and flags are always inherited by all children
@@ -2138,11 +2206,11 @@ export class Projectile {
 		pro.ExtFlags = this.ExtFlags & (PEF.HALFTRANS | PEF.CYCLE | PEF.RGB);
 		pro.RGB = this.RGB;
 		pro.ColorSpeed = this.ColorSpeed;
-		if (apFlags & 2 /* APF_FILL */) {
+		if (apFlags & APF.FILL) {
 			// a bit of difference in case crowding is needed
 			pro.Speed -= RAND(0, 7);
 			let delay = this.Extension.Delay * this.extensionExplosionCount;
-			if (apFlags & 64 /* APF_BOTH */ && delay) delay = RAND(0, delay - 1);
+			if (apFlags & APF.BOTH && delay) delay = RAND(0, delay - 1);
 			delay += this.Extension.Delay;
 			pro.setDelay?.(delay);
 			if (firstExplosion) {
@@ -2151,27 +2219,29 @@ export class Projectile {
 				newdest = this.childLocations[idx] ?? newdest;
 			}
 		}
-		if (apFlags & 4 /* APF_SCATTER */) {
+		if (apFlags & APF.SCATTER) {
 			pro.moveTo?.(this.area, newdest);
 		} else {
-			pro.moveTo?.(this.area, { x: this.Pos.x + offset.x, y: this.Pos.y + offset.y });
+			pro.moveTo?.(this.area, new Point(this.Pos.x + offset.x, this.Pos.y + offset.y));
 		}
 		pro.setTarget?.(newdest);
 		// gradient color for the explosion animation
-		if (apFlags & (32 /* APF_PALETTE */ | 1) /* APF_TINT */) {
-			pro.setGradient?.(this.Extension.ExplColor, !((apFlags & 32) /* APF_PALETTE */));
+		if (apFlags & (APF.PALETTE | APF.TINT)) {
+			pro.setGradient?.(this.Extension.ExplColor, !(apFlags & APF.PALETTE));
 		}
 		pro.travelData.flags |= PTF.TRANS;
 		if (!(this.ExtFlags & PEF.CYCLE) || this.ExtFlags & PEF.RANDOM) pro.ExtFlags |= PEF.RANDOM;
 		pro.update?.();
-		if (pro.travelData.anim?.[0] && apFlags & 8192 /* APF_PLAYONCE */) {
+		if (pro.travelData.anim?.[0] && apFlags & APF.PLAYONCE) {
 			for (const anim of pro.travelData.anim) if (anim) anim.flags |= 1 /* AnimationFlags.Once */;
 		}
 		// register so UpdateChildren advances/expires it (no accumulation)
 		this.children.push(pro);
 	}
 
-	/** SpawnFragment (Projectile.cpp:1463–1475) — mechanical port, unverified. */
+	/** SpawnFragment (Projectile.cpp:1463–1475) — PEF_RANDOM jitters the (mutated) destination
+	 * by ±half a tile; C++ `-x / 2` truncates like `-floor(x / 2)` for these non-negative
+	 * sizes. — verified, unit-tested. */
 	spawnFragment(dest) {
 		const pro = this.services.getProjectileByIndex?.(this.Extension.FragProjIdx);
 		if (pro) {

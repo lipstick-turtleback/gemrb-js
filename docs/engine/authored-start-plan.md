@@ -29,10 +29,11 @@ including forced uncached return trips. `TeleportParty` remains headless-only
 because BG2:EE does not expose that action symbol. The forced AR0603 stall was
 a headless Chromium animation-frame delivery artifact: preparation, map load,
 party transfer and selection all completed, and a delivered frame finished the
-host swap. Forced AR0604 preparation remains a separate unresolved diagnostic.
+host swap. A fresh forced AR0604 probe arrived with the whole party (r1317).
 HUD-era uncached loads now receive the authored `guils` loading window through
-the HUD's `WindowManager`; the first New Game area is still prepared before HUD
-mount, so that initial loading-screen handoff remains to be composed. See the
+the HUD's `WindowManager`. The first New Game or saved-game area now loads
+after the HUD panes and `MsgSys` log, as `Interface.cpp:868–874` orders it, so
+its loading hint reaches the message log (r1316). See the
 [area travel analysis](specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
 
 The current `apps/game` default loads the campaign template with one labelled

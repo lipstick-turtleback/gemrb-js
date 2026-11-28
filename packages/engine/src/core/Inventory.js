@@ -1908,13 +1908,15 @@ export class Inventory {
 		return true;
 	}
 
-	/** UpdateShieldAnimation (Inventory.cpp:1911–1934) — mechanical port, unverified. */
+	/** UpdateShieldAnimation (Inventory.cpp:1911–1934) — a weapon-type offhand item is 2W unless
+	 * its AnimationType is blank; SetUsedShield only on a changed ref or weapon type.
+	 * — verified, unit-tested. */
 	updateShieldAnimation(it) {
 		let animationType = "";
 		let weaponType = 0; // IE_ANI_WEAPON_1H
 		if (it) {
 			animationType = it.AnimationType;
-			if (this.services.checkItemType?.(it, SLOT.WEAPON)) weaponType = 2; // IE_ANI_WEAPON_2W
+			if (this.svc().checkItemType(it, SLOT.WEAPON)) weaponType = 2; // IE_ANI_WEAPON_2W
 		}
 		if (animationType[0] === " " || animationType[0] === undefined || animationType[0] === "\0") {
 			if (weaponType === 2) weaponType = 0; // 2W → 1H
@@ -1947,7 +1949,7 @@ export class Inventory {
 			const si = shieldSlot > 0 ? this.getSlotItem(shieldSlot) : null;
 			if (si) {
 				const it = this.svc().getItem(si.ItemResRef);
-				if (it && this.services.checkItemType?.(it, SLOT.WEAPON)) weaponType = 2; // 2W
+				if (it && this.svc().checkItemType(it, SLOT.WEAPON)) weaponType = 2; // 2W
 			}
 			if (weaponType === 100) weaponType = 0; // 1H
 		}
@@ -1987,13 +1989,14 @@ export class Inventory {
 		return HCStrings.count;
 	}
 
-	/** dump (Inventory.cpp:1734–1752) — mechanical port, unverified. */
+	/** dump (Inventory.cpp:1734–1752) — fmt formats the Usages std::array as "[a, b, c]"
+	 * (fmt/ranges.h, :24) and {:#x} as 0x-prefixed hex. — verified, unit-tested. */
 	dump(print = true) {
 		let buffer = "INVENTORY:\n";
 		for (let i = 0; i < this.Slots.length; i++) {
 			const itm = this.Slots[i];
 			if (!itm) continue;
-			buffer += `${i}: ${itm.ItemResRef} - ${itm.Usages} Flags: 0x${itm.Flags.toString(16)} `;
+			buffer += `${i}: ${itm.ItemResRef} - [${[...itm.Usages].join(", ")}] Flags: 0x${(itm.Flags >>> 0).toString(16)} `;
 			buffer += `Wt: ${itm.Usages[0] && itm.MaxStackAmount ? itm.Usages[0] : 1} x ${itm.Weight}Lb\n`;
 		}
 		buffer += `Equipped: ${this.Equipped}       EquippedHeader: ${this.EquippedHeader}\n`;

@@ -30,8 +30,11 @@ for (const f of files) {
 	// Tolerant of word-wrapping across comment lines (r1217: wrapped markers
 	// like "Unverified, mechanically\n * translated." escaped the tiers).
 	const sep = "\\s+(?:[*/]+\\s+)?";
-	const u = (txt.match(new RegExp(`unverified,${sep}mechanically${sep}translated`, "gi")) || [])
-		.length;
+	// Both marker phrasings in use: "unverified, mechanically translated" and
+	// "mechanical port, unverified" (the latter went uncounted before r1319).
+	const u =
+		(txt.match(new RegExp(`unverified,${sep}mechanically${sep}translated`, "gi")) || []).length +
+		(txt.match(new RegExp(`mechanical${sep}port,${sep}unverified`, "gi")) || []).length;
 	const r = (txt.match(new RegExp(`reviewed${sep}against${sep}upstream`, "g")) || []).length;
 	const v = (txt.match(new RegExp(`verified,${sep}unit-tested`, "g")) || []).length;
 	if (u + r + v > 0) perFile.push({ f, u, r, v });

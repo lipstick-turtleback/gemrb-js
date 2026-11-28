@@ -80,8 +80,8 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   ways through `MakeVariable` (`AREImporter.cpp:988` + the InfoPoint import)
   = strip whitespace, preserve spelling, cap 32 B; comparisons ignore case.
   `INFO_DOOR` is the flag that makes the linked InfoPoint's cursor appear
-  only when the door is open (round 69 record row §3.10; cursor projection
-  pending with the click path).
+  only when the door is open (round 69 record row §3.10). The click path and
+  `Door::GetCursor` landed later (§10).
 
 ## 3. `Door::ToggleTiles` (`Door.cpp:103–124`)
 
@@ -94,9 +94,9 @@ modelled **through the flags, not a tile store**: the loop's per-cell
 `tileIndex = state` (state = `State ? !closedIndex : closedIndex`, i.e.
 `open XOR closedIndex`) is exactly what `Tile::GetAnimation()` uses to pick
 `anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
-variants needs nothing beyond the door's live state — see §14. The wall
-stencil remains deferred (presentation; `DoorTrigger::SetState`
-`Door.cpp:27–40`). We surface the sound as `{ kind: "sound", resRef, pos:
+variants needs nothing beyond the door's live state — see §14.
+`DoorTrigger::SetState` (`Door.cpp:27–40`) swaps the open/closed wall groups
+and resets the map stencil viewport (`door-verify.test.js`). We surface the sound as `{ kind: "sound", resRef, pos:
 toOpen[0] }` for the host (audio unported).
 
 ## 4. Door-blocking semantics (`PathFinder.cpp`)
@@ -160,10 +160,11 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `AREImporter.cpp:985–986`) when set — the INVALID sentinel is the unsigned
 `0xffffffff`, so the C++ `!= (ieStrRef)-1` test must reject `0xffffffff`
 (are.js stores the unsigned fixed point). Triggers (`TRIGGER_UNLOCKED 0x57`,
-`TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. UI door
-picking (the door click path) is pending — now the BCS **PickLock** action
-(§8) as well as the GUI-less paths consume this core, but nothing queues them
-from a mouse click yet.
+`TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
+**PickLock** action (§8) and the GUI Pick target mode both reach this core: a
+Pick-mode door click runs `GameControl::TryToPick`
+(`GameControl.js:1040–1041`), which queues `PickLock([-1])` or
+`RemoveTraps([-1])` (`:2134`).
 
 ## 8. BCS actions (`Actions.cpp:2572–2592` / `2594–2611` / `2520–2569` / `2612–2655`)
 
@@ -246,17 +247,22 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 
 ## 10. Deviations & backlog
 
-- BlockedOpen / `IE_DONOTJUMP_2` / `JumpActors` limb skipped (`Door.cpp:233–242`).
-- WED door tile overlay + wall stencils (`ToggleTiles :118–120`,
-  `Map::UpdateDoors`) deferred — world art is not repainted on open/close.
+- `BlockedOpen` (`Door.cpp:201–229`) and the `JumpActors` limb of
+  `SetDoorOpen` (`:233–242`) are ported and pinned (`door-verify.test.js`,
+  r1319). Actor-stamped impeded cells flag free actors with `DNJ_JUMP`. A
+  closing door over them refuses and settles them with `JumpActors(false)`.
+  `DOOR_SLIDE` or ForceOpen never blocks.
+- The WED door tile overlay and wall stencils (`ToggleTiles :118–120`,
+  `TileMap::UpdateDoors` → `Door::SetNewOverlay`) follow the door state
+  (§3, §14; wall groups r1198).
 - Sounds returned as events; audio host unported (incl. ToggleDoor's
   refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL`, `Actions.cpp:2642–2644`, and the
   pick-success `DS_PICKLOCK`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` ≡ `doorAt`, hover/click through
   `hoverTarget`/`defaultActionFor` and the host `orderDoor` → real opcodes.
-  `Door::GetCursor` (`:327–350`) per-door cursor icons remain unported — the
-  pick cursor covers it.
+  `Door::GetCursor` (`:327–350`) is ported (r1223): concealed secret doors
+  show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
 - `RemoveTraps` landed round 74 (§12) for doors + containers; the
   InfoPoint/ST_PROXIMITY trap subsystem (`InfoPoint.cpp:160–207`
   `TriggerSpot`/`IF_INTRAP`, InfoPoint Scriptable identity + globalId
@@ -320,7 +326,10 @@ verb never fires on the silent limb below in practice.
 - **ST_CONTAINER**: waypoint = `container->Pos`, `distance = Distance(*p, Sender)`
   — the plain `Point×Scriptable` overload, **no radius term** (`:2475–2476`,
   `Core.cpp:36–42`; same law as the PickLock container limb, §8); same gate (`:2477`).
-- **ST_PROXIMITY** (`:2479–2487`) → unported (deviation below); default type → release (`:2488–2490`).
+- **ST_PROXIMITY** (`:2479–2487`) → the trigger's `Pos` and
+  `Distance(tar, Sender)`, gated by `Trapped && TrapDetected &&
+CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
+  (`ActionLinks.js` RemoveTraps); default type → release (`:2488–2490`).
 - `SetOrientation` toward the waypoint (`:2492`) — visual, unmodelled.
 - In range (≤ 40 px): `TryDisarm` runs **only when the trap gate holds**
   (`:2493–2504`, switch by type); else a SILENT "no trap here" (`:2509–2511`) —
@@ -339,27 +348,15 @@ TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +
     traptriggered 0x87 in that order (`:76–77`, LastTrigger law)).
 
-Deviations (decisions.md 2026-11-10 round 74):
+The round-74 deviations (decisions.md 2026-11-10) are resolved:
 
-- **ST_PROXIMITY unported.** InfoPoint trap regions are raw ARE regions
-  (`map.infoPoints`, travel type 2) — no Scriptable identity, no globalId,
-  invisible to `resolveObject`. Upstream's waypoint there is self-flagged
-  wrong — "this point is incorrect! will cause actor to enter trap"
-  (`:2481–2483`) — its gate adds `CanDetectTrap()` (`:2485`), and it
-  unconditionally calls `actor->SetDisarmingTrap(trigger->GetGlobalID())`
-  (`:2486`): a plain member (`Actor.h:1092–1093`, never cleared) whose **only
-  consumer** is `InfoPoint.cpp:196` — "allow entering trap when trying to
-  disarm" suppresses the trap fire on the actor-enters-region path
-  (`TriggerSpot` law `InfoPoint.cpp:160–207`: TRAP_USEPOINT/PersonalDistance
-  gates, `IF_INTRAP` re-entry guard, `TRAP_NPC ^ IsInExtendedParty()` check,
-  then `TriggerTrap`). That whole proximity-trap subsystem is backlog (§10).
-- XP/sound events from `TryDisarm` are dropped by the engine dispatch
-  (`disarmMount` — PartyGiveXP + audio seams, `pickLockMount` law).
-- The host now sets `game.thieving = { tables, strings }` (main.js), so
-  engine-queued PickLock/RemoveTraps run with the real STRMOD/STRMODEX/
-  XPBONUS/STRINGS.2DA context; before round 74 only the direct host seam had
-  it and the engine door path ran on the round-69 degraded fallback since
-  round 71.
+- ST_PROXIMITY regions are InfoPoint Scriptables with global IDs. RemoveTraps
+  keeps upstream's self-flagged waypoint (`:2481–2483`) and sets
+  `DisarmingTrap`. `InfoPoint.entered` (`InfoPoint.cpp:151–211`) honours it:
+  the `IF_INTRAP` re-entry guard, the disarming-actor exception (`:196`), the
+  `TRAP_NPC ^ IsInExtendedParty()` gate, then `TriggerTrap` (`:131–149`).
+- `Highlightable.tryDisarm` grants `XP_DISARM` through `Game::ShareXP` and
+  plays `DS_DISARMED` itself. The host no longer injects thieving tables.
 
 ## 13. Trap detection on doors — `CanDetectTrap` + `TryDetectSecret` + Ctrl+D (round 75)
 
@@ -455,9 +452,10 @@ Pinned by `batch285-door-accessors.test.js`:
   the first point (`dist1 > dist2` is the only swap condition); distance is the
   truncated Euclidean `Distance` (`Core.js distance`).
 
-Still host seams / deferred: `OpenTriggerArea`/`ClosedTriggerArea` (need the
-`doorTrigger.statePolygon` trigger-area model), `ImpedeBlocks`/`BlockedOpen`
-(searchmap paint + actor jump flags), `SetNewOverlay` (tile-overlay rendering).
+`OpenTriggerArea`/`ClosedTriggerArea` return `DoorTrigger::StatePolygon(true/false)`.
+`ImpedeBlocks`/`BlockedOpen` paint the searchmap and flag jumping actors, and
+`SetNewOverlay` re-applies `ToggleTiles` on the new overlay. All are ported
+and pinned (r1223, r1319).
 
 ## Active engine door import and browser interaction
 
