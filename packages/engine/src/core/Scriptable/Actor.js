@@ -65,7 +65,7 @@ import {
 } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
-import { Color } from "../RGBAColor.js";
+import { Color, ColorBlack } from "../RGBAColor.js";
 import { roll as coreRoll, RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
@@ -104,7 +104,14 @@ import {
 	PCState,
 	PCStatsStruct,
 } from "./PCStatStruct.js";
-import { IF, MAX_SCRIPTS, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
+import {
+	IF,
+	MAX_SCRIPTS,
+	Scriptable,
+	TEF_PROCESSED_EFFECTS,
+	TRIGGER,
+	TriggerEntry,
+} from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
@@ -4068,7 +4075,7 @@ export class Actor extends Movable {
 		return buffer;
 	}
 
-	/** AddAnimation (Actor.cpp:2320–2337) — mechanical port, unverified (scripted animation overlay). */
+	/** AddAnimation (Actor.cpp:2320–2337) — verified r1332 (scripted animation overlay). */
 	addAnimation(resource, gradient, height, flags) {
 		const sca = this.services.gameData?.getScriptedAnimation?.(resource, false);
 		if (!sca) return;
@@ -4234,7 +4241,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ApplyExtraSettings (Actor.cpp:6225–6235) — mechanical port, unverified (modal feat spells). */
+	/** ApplyExtraSettings (Actor.cpp:6225–6235) — verified r1332; featSpells wired from mdfeats.2da in boot (Actor.cpp:1867–1873). */
 	applyExtraSettings() {
 		if (!this.PCStats) return;
 		const featSpells = this.services.featSpells ?? [];
@@ -4247,7 +4254,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ApplyFeats (Actor.cpp:6213–6223) — mechanical port, unverified (LUCommon scripted feats). */
+	/** ApplyFeats (Actor.cpp:6213–6223) — verified r1332 (LUCommon scripted feats). */
 	applyFeats() {
 		const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
 		if (!gui) {
@@ -4389,7 +4396,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** ChangeSorcererType (Actor.cpp:1063–1092) — mechanical port, unverified (sorcerer-style book type). */
+	/** ChangeSorcererType (Actor.cpp:1063–1092) — verified r1332 (sorcerer-style book type). */
 	changeSorcererType(classIdx) {
 		let sorcerer = 0;
 		const classcount = this.services.classcount ?? 0;
@@ -4867,7 +4874,7 @@ export class Actor extends Movable {
 		return newActor;
 	}
 
-	/** CreateDerivedStats (Actor.cpp:10586–10647) — mechanical port, unverified (level-derived stats + HoF). */
+	/** CreateDerivedStats (Actor.cpp:10586–10647) — verified r1332 (level-derived stats + HoF). */
 	createDerivedStats() {
 		this.resetMC();
 		if (this.third) this.createDerivedStatsIWD2();
@@ -4916,7 +4923,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — mechanical port, unverified (BG turn/backstab/monk/lay). */
+	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — verified r1332 (BG turn/backstab/monk/lay). */
 	createDerivedStatsBG() {
 		let turnundeadlevel = 0;
 		const classid = this.BaseStats[IE.IE_CLASS];
@@ -4968,7 +4975,7 @@ export class Actor extends Movable {
 		this.BaseStats[IE.IE_LAYONHANDSAMOUNT] = this.getPaladinLevel() * 2;
 	}
 
-	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — mechanical port, unverified (3rd edition rules). */
+	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — verified r1332 (3rd edition rules). */
 	createDerivedStatsIWD2() {
 		const classid = this.BaseStats[IE.IE_CLASS];
 		// this works only for PC classes
@@ -4997,12 +5004,12 @@ export class Actor extends Movable {
 		this.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER] = backstabdamagemultiplier;
 	}
 
-	/** CreateStats (Actor.cpp:6522–6527) — mechanical port, unverified (ensure PCStats). */
+	/** CreateStats (Actor.cpp:6522–6527) — verified r1332 (ensure PCStats). */
 	createStats() {
 		if (!this.PCStats) this.PCStats = new PCStatsStruct(); // Actor.cpp:6522–6527
 	}
 
-	/** DestroySelf (Actor.cpp:5778–5786) — mechanical port, unverified (cleanup flag + searchmap clear). */
+	/** DestroySelf (Actor.cpp:5778–5786) — verified r1332 (cleanup flag + searchmap clear). */
 	destroySelf() {
 		this.InternalFlags |= IF.CLEANUP;
 		this.Timers.removalTime = 0;
@@ -5021,7 +5028,7 @@ export class Actor extends Movable {
 		return -1; // ieStrRef::INVALID
 	}
 
-	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — mechanical port, unverified (damage/immunity messages). */
+	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified r1332; ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; damageInfoMap wired from dmginfo.2da. */
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;
@@ -5074,9 +5081,15 @@ export class Actor extends Movable {
 					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
 					this.services.displayConstantStringName?.(strref, this);
 				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
-					// eeeh, no token (Damage: x)
-					const text = `${this.services.getString?.(this.services.ieStrRefDamage) ?? "Damage"} ${damage}`;
-					this.overHead.setText(text, true, true);
+					// eeeh, no token (Damage: x) — party members get red overhead text (Actor.cpp:4635–4641)
+					const color = this.InParty ? GUIColors.RED : GUIColors.WHITE;
+					const text = `${this.services.getString?.(ieStrRef.DAMAGE) ?? "Damage"} ${damage}`;
+					this.overHead.setText(
+						text,
+						true,
+						true,
+						this.services.displaymsg?.getColor?.(color) ?? ColorBlack,
+					);
 				} else if (!this.services.hasStringReference?.(HCStrings.Damage2) || !damager) {
 					// bg1 and iwd, or any traps or self-infliction
 					const msg = this.services.getHCString?.(HCStrings.Damage1) ?? "";
@@ -5120,7 +5133,7 @@ export class Actor extends Movable {
 		this.playHitSound(resdata, damagetype, false);
 	}
 
-	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — mechanical port, unverified (overhead HP text). */
+	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — verified r1332 (overhead HP text). */
 	displayHeadHPRatio(showName = false) {
 		if (!this.hasVisibleHP()) return;
 		const hp = `${this.Modified[IE.IE_HITPOINTS]}/${this.Modified[IE.IE_MAXHITPOINTS]}`;
@@ -5131,7 +5144,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — mechanical port, unverified. */
+	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — verified r1332. */
 	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
 		const strref = this.services.getStringReference?.(str);
 		if (strref != null && strref !== -1) {
@@ -5260,7 +5273,7 @@ export class Actor extends Movable {
 		for (; it < vfx.length; it++) vfx[it].draw?.(vp, baseTint, this.BBox.h, vvcFlags);
 	}
 
-	/** DrawActorSprite (Actor.cpp:8325–8352) — mechanical port, unverified (blit anim parts with palette). */
+	/** DrawActorSprite (Actor.cpp:8325–8352) — verified r1332 (blit anim parts with palette). */
 	drawActorSprite(p, flags, animParts, tint) {
 		if (tint.a === 0) return;
 		let f = flags;
@@ -5286,7 +5299,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** DropItem (Actor.cpp:5937–5948) — mechanical port, unverified (resref + slot overloads merged). */
+	/** DropItem (Actor.cpp:5937–5948) — verified r1332 (resref + slot overloads merged). */
 	dropItem(resrefOrSlot, flags) {
 		if (this.inventory.dropItemAtLocation(resrefOrSlot, flags, this.area, this.Pos)) {
 			this.reinitQuickSlots();
@@ -5301,7 +5314,7 @@ export class Actor extends Movable {
 		return arr[0] ?? null;
 	}
 
-	/** Gemrb2IWD2Qslot (Actor.cpp:9099–9128) — mechanical port, unverified (quickslot translation). */
+	/** Gemrb2IWD2Qslot (Actor.cpp:9099–9128) — verified r1332 (quickslot translation). */
 	gemrb2IWD2Qslot(actslot, slotindex) {
 		const gemrb2iwd = [
 			11, 12, 3, 71, 72, 73, 0, 0, 14, 80, 83, 82, 81, 10, 7, 8, 0, 0, 0, 0, 2, 15, 4, 9, 13, 5,
@@ -5322,7 +5335,7 @@ export class Actor extends Movable {
 			} else if (a >= 40 /* ACT_BARD */) {
 				a = 50 + (a % 10); // spellbooks
 			} else if (a >= 32) {
-				// here be dragons
+				Log(LogLevel.ERROR, "Actor", "Bad slot index passed to SetActionButtonRow!"); // Actor.cpp:9121–9123
 			} else {
 				a = gemrb2iwd[a];
 			}
@@ -5330,7 +5343,7 @@ export class Actor extends Movable {
 		return a;
 	}
 
-	/** GetActionButtonRow (Actor.cpp:9088–9097) — mechanical port, unverified. */
+	/** GetActionButtonRow (Actor.cpp:9088–9097) — verified r1332. */
 	getActionButtonRow(ar) {
 		// at this point we need the stats for the action button row (only controlled creatures/pcs)
 		this.createStats();
@@ -5365,14 +5378,14 @@ export class Actor extends Movable {
 		return oldclass;
 	}
 
-	/** GetActorNameByID (Actor.cpp:5071–5078) — mechanical port, unverified. */
+	/** GetActorNameByID (Actor.cpp:5071–5078) — verified r1332. */
 	getActorNameByID(iD) {
 		const actor = this.getCurrentArea()?.getActorByGlobalID?.(iD);
 		if (!actor) return "<NULL>";
 		return actor.getScriptName();
 	}
 
-	/** GetArmorCode (Actor.cpp:11751–11763) — mechanical port, unverified. */
+	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332. */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
@@ -5385,7 +5398,7 @@ export class Actor extends Movable {
 		return code;
 	}
 
-	/** GetArmorSound (Actor.cpp:11765–11798) — mechanical port, unverified. */
+	/** GetArmorSound (Actor.cpp:11765–11798) — verified r1332. */
 	getArmorSound() {
 		// Character has mage animation or is a non-mage wearing mage robes
 		if ((this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200) return "";
@@ -5469,7 +5482,7 @@ export class Actor extends Movable {
 		return bookmask;
 	}
 
-	/** GetClassID (Actor.cpp:11711–11714) — mechanical port, unverified. */
+	/** GetClassID (Actor.cpp:11711–11714) — verified r1332. */
 	getClassID(isClass) {
 		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
@@ -5608,14 +5621,15 @@ export class Actor extends Movable {
 		return resisted + remaining;
 	}
 
-	/** GetFavoredPenalties (Actor.cpp:8212–8263) — mechanical port, unverified (IWD2 favored-class XP penalty). */
+	/** GetFavoredPenalties (Actor.cpp:8212–8263) — verified r1332; missing-race fallback is 0 (std::map::operator[], Actor.cpp:8221); favoredMap wired from racetext.2da in boot. */
 	getFavoredPenalties() {
 		if (!this.third) return 0;
 		let classLevels = this.listLevels();
 		let classCount = classLevels.length;
 		if (classCount === 1) return 0;
 		const race = this.getSubRace();
-		let favored = (this.services.favoredMap ?? {})[race] ?? -1;
+		// Actor.cpp:8221 — favoredMap[race] value-initializes to 0 when absent (std::map::operator[]); -1 is only the racetext "any" value
+		let favored = (this.services.favoredMap ?? {})[race] ?? 0;
 		// shortcuts for special case - "any" favored class
 		if (favored === -1 && classCount === 2) return 0;
 		let flevel = -1;
@@ -5731,7 +5745,7 @@ export class Actor extends Movable {
 		return val * multiplier;
 	}
 
-	/** GetItemSlotInfo (Actor.cpp:5955–5991) — mechanical port, unverified (quick item header copy). */
+	/** GetItemSlotInfo (Actor.cpp:5955–5991) — verified r1332; invalid quick-slot item logs (cpp:5971–5973). */
 	getItemSlotInfo(item, which, header) {
 		let idx;
 		let headerindex;
@@ -5748,7 +5762,10 @@ export class Actor extends Movable {
 		const slot = this.inventory.getSlotItem(idx);
 		if (!slot) return; // quick item slot is empty
 		const itm = this.services.gameData?.getItem(slot.ItemResRef, true);
-		if (!itm) return; // quick item slot contains invalid item resref
+		if (!itm) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", slot.ItemResRef); // Actor.cpp:5971–5973
+			return;
+		}
 		const ext_header = itm.getExtHeader?.(headerindex);
 		// item has no extended header, or header index is wrong
 		if (!ext_header) return;
@@ -5793,10 +5810,11 @@ export class Actor extends Movable {
 		return this.getClassLevel(levelslotsbg[cid]);
 	}
 
-	/** GetNextAnimation (Actor.cpp:6343–6351) — mechanical port, unverified (debug avatar cycle). */
+	/** GetNextAnimation (Actor.cpp:6343–6351) — verified r1332; size_t wraparound on AvatarsRowNum-1 reproduced (cpp:6345). */
 	getNextAnimation() {
 		const count = this.services.getAvatarsCount?.() ?? 0;
-		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) - 1;
+		// AvatarsRowNum is size_t: 0 - 1 wraps to SIZE_MAX, then clamps to count-1 (Actor.cpp:6345–6347)
+		let rowNum = ((this.getAnims?.()?.AvatarsRowNum ?? 0) - 1) >>> 0;
 		if (rowNum >= count) rowNum = count - 1;
 		const newAnimID = this.services.getAvatarStruct?.(rowNum)?.AnimID ?? 0;
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
@@ -5866,7 +5884,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetPrevAnimation (Actor.cpp:6353–6361) — mechanical port, unverified (debug avatar cycle). */
+	/** GetPrevAnimation (Actor.cpp:6353–6361) — verified r1332 (debug avatar cycle). */
 	getPrevAnimation() {
 		const count = this.services.getAvatarsCount?.() ?? 0;
 		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) + 1;
@@ -6417,7 +6435,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — mechanical port, unverified (quickslot translation). */
+	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — verified r1332 (quickslot translation). */
 	iWD2GemrbQslot(slotIndex) {
 		const iwd2gemrb = [
 			0, 0, 20, 2, 22, 25, 0, 14, 15, 23, 13, 0, 1, 24, 8, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -6442,7 +6460,7 @@ export class Actor extends Movable {
 			} else if (qslot >= 50) {
 				qslot = 40 + (qslot % 10); // ACT_BARD, spellbooks
 			} else if (qslot >= 32) {
-				// here be dragons
+				Log(LogLevel.ERROR, "Actor", "Bad slot index passed to IWD2GemrbQslot!"); // Actor.cpp:9159–9161
 			} else {
 				qslot = iwd2gemrb[qslot];
 			}
@@ -6526,7 +6544,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** InitButtons (Actor.cpp:9978–9999) — mechanical port, unverified (class action-button defaults). */
+	/** InitButtons (Actor.cpp:9978–9999) — verified r1332 (class action-button defaults). */
 	initButtons(cls, forced) {
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
@@ -6567,7 +6585,7 @@ export class Actor extends Movable {
 		if (this.attacksperround && this.InParty) this.svc().autopause?.(AUTOPAUSE.ENDROUND, this);
 	}
 
-	/** InitStatsOnLoad (Actor.cpp:6177–6211) — mechanical port, unverified (load-time stat/stance setup). */
+	/** InitStatsOnLoad (Actor.cpp:6177–6211) — verified r1332 (load-time stat/stance setup). */
 	initStatsOnLoad() {
 		const animID = this.BaseStats[IE.IE_ANIMATION_ID];
 		// this is required so the actor has animation already
@@ -6738,7 +6756,7 @@ export class Actor extends Movable {
 		return this.ReverseToHit ?? 0;
 	}
 
-	/** ListLevels (Actor.cpp:6506–6518) — mechanical port, unverified (IWD2 class levels). */
+	/** ListLevels (Actor.cpp:6506–6518) — verified r1332 (IWD2 class levels). */
 	listLevels() {
 		if (!this.third) return [];
 		const levels = [];
@@ -6877,7 +6895,7 @@ export class Actor extends Movable {
 		return { damage: dmg, critical: crit };
 	}
 
-	/** PerformAttack (Actor.cpp:7353–7550) — mechanical port, unverified (attack round/initiative/crit roll). */
+	/** PerformAttack (Actor.cpp:7353–7550) — verified r1332; `critical` now follows the ModifyWeaponDamage out-param (Actor.cpp:7646) instead of the stale roll. */
 	performAttack(gameTime) {
 		const attackRollDiceSides =
 			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;
@@ -7075,7 +7093,9 @@ export class Actor extends Movable {
 			}
 			if (damage <= 0) damage = 1; // bad luck, effects and/or profs on lowlevel chars
 		}
-		const critical = criticalroll >= attackRollDiceSides;
+		// `bool& critical` out-param of ModifyWeaponDamage (Actor.h:862): immunity/crit
+		// protection/helmet aversion clear it (Actor.cpp:9674–9691), so it must stay mutable
+		let critical = criticalroll >= attackRollDiceSides;
 		let success = critical;
 		const defense = target.getDefense(damagetype, wi.wflags, this);
 		const rollMod = this.ReverseToHit ? defense : toHit;
@@ -7168,6 +7188,7 @@ export class Actor extends Movable {
 		}
 		const md = this.modifyWeaponDamage(wi, target, damage, critical);
 		damage = md.damage;
+		critical = md.critical; // Actor.cpp:7646 — the by-ref out-param, not the roll
 		if (this.third && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
 			Log(LogLevel.COMBAT, "Actor", "Attacking invulnerable target, nulifying damage!"); // Actor.cpp:7648
 			damage = 0;
@@ -7212,7 +7233,7 @@ export class Actor extends Movable {
 		if (armorSound) this.services.playSound?.(armorSound, this.Pos);
 	}
 
-	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — mechanical port, unverified (PST PC melee crit). */
+	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — verified r1332 (PST PC melee crit). */
 	playCritDamageAnimation(type) {
 		const tm = this.services.gameData?.loadTable?.("crits");
 		if (!tm) return;
@@ -7224,7 +7245,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayDamageAnimation (Actor.cpp:2432–2502) — mechanical port, unverified (blood/spark overlays). */
+	/** PlayDamageAnimation (Actor.cpp:2432–2502) — verified r1332; case-0 fall-through to blood restored, default logs (Actor.cpp:2493–2494). */
 	playDamageAnimation(type, hit = true) {
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -7235,13 +7256,14 @@ export class Actor extends Movable {
 		let sparkType = 0;
 		let gradientType = (this.services.damageGradients ?? [])[type] ?? 0;
 		switch (type & 255) {
+			// biome-ignore lint/suspicious/noFallthroughSwitchClause: case 0 falls through to the blood case (Actor.cpp:2453–2454)
 			case 0:
 				// PST specific personal criticals
 				if (type & 0xff00) {
 					this.playCritDamageAnimation(type >> 8);
 					break;
 				}
-				break; // fall through to blood
+			// fall through to blood (Actor.cpp:2453–2454)
 			case 1:
 			case 2:
 			case 3: {
@@ -7276,6 +7298,7 @@ export class Actor extends Movable {
 			case 18: // disintegrate
 				break;
 			default:
+				Log(LogLevel.ERROR, "Actor", "Unknown damage animation type: {} ({})!", type & 255, type); // Actor.cpp:2493–2494
 				return;
 		}
 		if (hit)
@@ -7807,7 +7830,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ReinitQuickSlots (Actor.cpp:5993–6099) — mechanical port, unverified (refill/reset quickslots). */
+	/** ReinitQuickSlots (Actor.cpp:5993–6099) — verified r1332 (refill/reset quickslots). */
 	reinitQuickSlots() {
 		if (!this.PCStats) return;
 		const Inv = this.inventory.constructor;
@@ -7913,7 +7936,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ResetMC (Actor.cpp:10570–10581) — mechanical port, unverified (multiclass bits from class). */
+	/** ResetMC (Actor.cpp:10570–10581) — verified r1332 (multiclass bits from class). */
 	resetMC() {
 		if (this.creVersion === CREVersion.V2_2) {
 			this.multiclass = 0;
@@ -7928,7 +7951,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ResetState (Actor.cpp:10960–10966) — mechanical port, unverified. */
+	/** ResetState (Actor.cpp:10960–10966) — verified r1332. */
 	resetState() {
 		this.cureInvisibility();
 		this.cureSanctuary();
@@ -7936,7 +7959,7 @@ export class Actor extends Movable {
 		this.resetCommentTime();
 	}
 
-	/** RestoreSpellLevel (Actor.cpp:9290–9312) — mechanical port, unverified (recharge a spell level). */
+	/** RestoreSpellLevel (Actor.cpp:9290–9312) — verified r1332 (recharge a spell level). */
 	restoreSpellLevel(maxlevel, type) {
 		let typemask;
 		switch (type) {
@@ -7960,7 +7983,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** SeeAnyOne (Actor.cpp:11067–11095) — mechanical port, unverified (enemy visibility). */
+	/** SeeAnyOne (Actor.cpp:11067–11095) — verified r1332; seenby range defaults to VOODOO_VISUAL_RANGE=28 (Scriptable.cpp:34), was 0. */
 	seeAnyOne(enemy, seenby) {
 		if (!this.area) return false;
 		let flag = (seenby ? 0 : GA.NO_HIDDEN) | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
@@ -7974,7 +7997,9 @@ export class Actor extends Movable {
 				return false; // neutrals got no enemy
 			}
 		}
-		const range = seenby ? (this.services.voodooVisualRange ?? 0) / 2 : this.getVisualRange() / 2;
+		const range = seenby
+			? (this.services.voodooVisualRange ?? Scriptable.VOODOO_VISUAL_RANGE) / 2 // Scriptable.cpp:34
+			: this.getVisualRange() / 2;
 		const visActors = this.area.getAllActorsInRadius?.(this.Pos, flag, range, this) ?? [];
 		let seeEnemy = false;
 		// we need to look harder if we look for seenby anyone
@@ -7988,14 +8013,14 @@ export class Actor extends Movable {
 		return seeEnemy;
 	}
 
-	/** SetActionButtonRow (Actor.cpp:9081–9086) — mechanical port, unverified. */
+	/** SetActionButtonRow (Actor.cpp:9081–9086) — verified r1332. */
 	setActionButtonRow(ar) {
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			this.PCStats.QSlots[i] = ar[i];
 		}
 	}
 
-	/** SetAnimatedTalking (Actor.cpp:11736–11740) — mechanical port, unverified. */
+	/** SetAnimatedTalking (Actor.cpp:11736–11740) — verified r1332. */
 	setAnimatedTalking(length) {
 		this.Timers.remainingTalkSoundTime = Math.max(this.Timers.remainingTalkSoundTime ?? 0, length);
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
@@ -8212,7 +8237,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetColorMod (Actor.cpp:8120–8152) — mechanical port, unverified. */
+	/** SetColorMod (Actor.cpp:8120–8152) — verified r1332. */
 	setColorMod(location, type, speed, color, phase = -1) {
 		const ca = this.getAnims?.();
 		if (!ca) return;
@@ -8243,7 +8268,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetDefaultActions (Actor.cpp:308–314) — mechanical port, unverified (CFGCache default buttons). */
+	/** SetDefaultActions (Actor.cpp:308–314) — verified r1332 (CFGCache default buttons). */
 	setDefaultActions(qslot, slot1, slot2, slot3) {
 		CFGCache.qSlotTranslation = qslot;
 		DefaultButtons[0] = slot1;
@@ -8251,7 +8276,7 @@ export class Actor extends Movable {
 		DefaultButtons[2] = slot3;
 	}
 
-	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — mechanical port, unverified (marks quickslot equipped). */
+	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — verified r1332 (marks quickslot equipped). */
 	setEquippedQuickSlot(slot, header) {
 		const Inv = this.inventory.constructor;
 		if (!this.PCStats) {
@@ -8287,7 +8312,7 @@ export class Actor extends Movable {
 		return HCStrings.MagicWeapon;
 	}
 
-	/** SetFeat (Actor.cpp:10001–10011) — mechanical port, unverified. */
+	/** SetFeat (Actor.cpp:10001–10011) — verified r1332. */
 	setFeat(idx, mode) {
 		if (idx >= Feat.count) return;
 		const feat = idx;
@@ -8296,7 +8321,7 @@ export class Actor extends Movable {
 		this.BaseStats[pos] = setBits(this.BaseStats[pos], bit, mode);
 	}
 
-	/** SetFeatValue (Actor.cpp:10013–10031) — mechanical port, unverified. */
+	/** SetFeatValue (Actor.cpp:10013–10031) — verified r1332. */
 	setFeatValue(idx, value, init = true) {
 		if (idx >= Feat.count) return;
 		const featMax = this.services.featMax ?? [];
@@ -8312,12 +8337,12 @@ export class Actor extends Movable {
 		if (init) this.applyFeats?.();
 	}
 
-	/** SetFistStat (Actor.cpp:303–306) — mechanical port, unverified (CFGCache.fistStat). */
+	/** SetFistStat (Actor.cpp:303–306) — verified r1332 (CFGCache.fistStat). */
 	setFistStat(stat) {
 		CFGCache.fistStat = stat;
 	}
 
-	/** SetGradient (Actor.cpp:10330–10337) — mechanical port, unverified. */
+	/** SetGradient (Actor.cpp:10330–10337) — verified r1332. */
 	setGradient(gradient) {
 		let g = gradient;
 		g |= g << 16;
@@ -8327,7 +8352,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetLeader (Actor.cpp:8154–8159) — mechanical port, unverified. */
+	/** SetLeader (Actor.cpp:8154–8159) — verified r1332. */
 	setLeader(actor, offset = 0) {
 		this.objects.LastFollowed = actor.getGlobalID();
 		this.FollowOffset ??= new Point(0, 0);
@@ -8335,14 +8360,14 @@ export class Actor extends Movable {
 		this.FollowOffset.y = offset;
 	}
 
-	/** SetLockedPalette (Actor.cpp:2307–2311) — mechanical port, unverified. */
+	/** SetLockedPalette (Actor.cpp:2307–2311) — verified r1332. */
 	setLockedPalette(gradients) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
 		anims.LockPalette?.(gradients);
 	}
 
-	/** SetMCFlag (Actor.cpp:4093–4098) — mechanical port, unverified. */
+	/** SetMCFlag (Actor.cpp:4093–4098) — verified r1332. */
 	setMCFlag(arg, op) {
 		const flags = setBits(this.BaseStats[IE.IE_MC_FLAGS], arg, op);
 		this.setBase(IE.IE_MC_FLAGS, flags);
@@ -8420,7 +8445,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetName (Actor.cpp:316–345) — mechanical port, unverified (string + strref overloads). */
+	/** SetName (Actor.cpp:316–345) — verified r1332 (string + strref overloads). */
 	setName(str, type) {
 		// strref overload resolves the string first
 		let value = str;
@@ -8442,7 +8467,7 @@ export class Actor extends Movable {
 		if (type === 0) this.LongName = this.ShortName;
 	}
 
-	/** SetPortrait (Actor.cpp:9168–9188) — mechanical port, unverified. */
+	/** SetPortrait (Actor.cpp:9168–9188) — verified r1332. */
 	setPortrait(portraitRef, which = 0) {
 		if (!portraitRef) return;
 		if (this.InParty) this.services.setEventFlag?.(4 /* EventFlags.PORTRAIT */);
@@ -8455,7 +8480,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetRunFlags (Actor.cpp:8287–8291) — mechanical port, unverified. */
+	/** SetRunFlags (Actor.cpp:8287–8291) — verified r1332. */
 	setRunFlags(flags) {
 		this.InternalFlags &= ~IF.RUNFLAGS;
 		this.InternalFlags |= flags & IF.RUNFLAGS;
@@ -8527,7 +8552,7 @@ export class Actor extends Movable {
 		this.AttackStance = 0; // IE_ANI_ATTACK
 	}
 
-	/** SetupFist (Actor.cpp:10098–10113) — mechanical port, unverified (fist item by level). */
+	/** SetupFist (Actor.cpp:10098–10113) — verified r1332 (fist item by level). */
 	setupFist() {
 		const slot = this.services.querySlot?.(0) ?? 0;
 		const slotCount = this.inventory?.getSlotCount?.() ?? Infinity;
@@ -8546,7 +8571,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetupQuickSlot (Actor.cpp:6237–6243) — mechanical port, unverified. */
+	/** SetupQuickSlot (Actor.cpp:6237–6243) — verified r1332. */
 	setupQuickSlot(which, slot, headerIndex) {
 		if (!this.PCStats) return;
 		this.PCStats.initQuickSlot(which, slot, headerIndex);
@@ -8554,7 +8579,7 @@ export class Actor extends Movable {
 		this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 	}
 
-	/** ShouldDrawCircle (Actor.cpp:8481–8544) — mechanical port, unverified (marker feedback levels). */
+	/** ShouldDrawCircle (Actor.cpp:8481–8544) — verified r1332; cutscene mask fixed to 1<<ScreenFlags.Cutscene (=4, GameControlDefs.h:30). */
 	shouldDrawCircle() {
 		if (this.Modified[IE.IE_NOCIRCLE]) return false;
 		const State = this.Modified[IE.IE_STATE_ID];
@@ -8563,7 +8588,8 @@ export class Actor extends Movable {
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
 			return false;
 		const gc = this.services.gameControl;
-		if (gc?.getScreenFlags?.() & 1 /* ScreenFlags::Cutscene */) {
+		// import cycle forces the literal: ScreenFlags::Cutscene = 2 (GameControlDefs.h:30), mask 1<<2
+		if (gc?.getScreenFlags?.() & (1 << 2)) {
 			// ground circles are not drawn in cutscenes, except for the speaker
 			if (!gc.dialogHandler?.isTarget?.(this)) return false;
 		}
@@ -8600,7 +8626,7 @@ export class Actor extends Movable {
 		return drawcircle;
 	}
 
-	/** ShouldDrawReticle (Actor.cpp:8546–8552) — mechanical port, unverified. */
+	/** ShouldDrawReticle (Actor.cpp:8546–8552) — verified r1332. */
 	shouldDrawReticle() {
 		if (this.shouldDrawCircle()) {
 			return (
@@ -8625,7 +8651,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.NOTARGET, this);
 	}
 
-	/** TouchAttack (Actor.cpp:11853–11897) — mechanical port, unverified (touch attack roll vs defense). */
+	/** TouchAttack (Actor.cpp:11853–11897) — verified r1332 (touch attack roll vs defense). */
 	touchAttack(pro) {
 		if (!(pro.ExtFlags & 0x1000000)) return false; // PEF_TOUCH (Projectile.h:91)
 		const caster = this.services.game?.getActorByGlobalID?.(pro.getCaster?.());
@@ -8720,7 +8746,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** TryToHideIWD2 (Actor.cpp:11171–11243) — mechanical port, unverified (hide + move silently checks). */
+	/** TryToHideIWD2 (Actor.cpp:11171–11243) — verified r1332 (hide + move silently checks). */
 	tryToHideIWD2() {
 		let flags = GA.NO_DEAD | GA.NO_NEUTRAL | GA.NO_SELF | GA.NO_UNSCHEDULED;
 		const ea = this.getSafeStat(IE.IE_EA);
@@ -8787,7 +8813,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** TryUsingMagicDevice (Actor.cpp:9441–9481) — mechanical port, unverified (UMD skill check). */
+	/** TryUsingMagicDevice (Actor.cpp:9441–9481) — verified r1332 (UMD skill check). */
 	tryUsingMagicDevice(item, header) {
 		if (!this.requiresUMD(item)) return true;
 		// single class thief/bard (or useless mixin); must have positive skill to get this far
@@ -8886,7 +8912,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UnlockPalette (Actor.cpp:2313–2318) — mechanical port, unverified. */
+	/** UnlockPalette (Actor.cpp:2313–2318) — verified r1332. */
 	unlockPalette() {
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -8909,7 +8935,7 @@ export class Actor extends Movable {
 		return this.isInvisibleTo(source, 7);
 	}
 
-	/** Unusable (Actor.cpp:10265–10290) — mechanical port, unverified (usability + IWD2 itemabil). */
+	/** Unusable (Actor.cpp:10265–10329) — verified r1332 (usability + IWD2 itemabil + level/ability tail). */
 	unusable(item) {
 		// skip regular usability check if permission is granted by effect or HLA
 		const fx = this.fxqueue.hasEffectWithSource?.(FX_ITEM_USABILITY_REF, item.Name);
@@ -8925,6 +8951,19 @@ export class Actor extends Movable {
 			if (row === -1 /* TableMgr::npos */ || table.queryFieldSigned(row, 0) === 0)
 				return HCStrings.count;
 		}
+		// Actor.cpp:10290–10327 — level and ability requirements (tail was missing)
+		if (item.MinLevel > this.getXPLevel(true)) return HCStrings.CantUseItem; // :10290–10292
+		if (!CFGCache.checkAbilities) return HCStrings.count; // :10294–10297
+		if (item.MinStrength > this.getStat(IE.IE_STR)) return HCStrings.CantUseItem; // :10299–10301
+		if (item.MinStrength === 18 && this.getStat(IE.IE_STR) === 18) {
+			if (item.MinStrengthBonus > this.getStat(IE.IE_STREXTRA)) return HCStrings.CantUseItem; // :10303–10307
+		}
+		if (item.MinIntelligence > this.getStat(IE.IE_INT)) return HCStrings.CantUseItem; // :10309–10311
+		if (item.MinDexterity > this.getStat(IE.IE_DEX)) return HCStrings.CantUseItem; // :10312–10314
+		if (item.MinWisdom > this.getStat(IE.IE_WIS)) return HCStrings.CantUseItem; // :10315–10317
+		if (item.MinConstitution > this.getStat(IE.IE_CON)) return HCStrings.CantUseItem; // :10318–10320
+		if (item.MinCharisma > this.getStat(IE.IE_CHR)) return HCStrings.CantUseItem; // :10321–10323
+		// note, weapon proficiencies shouldn't be checked here (Actor.cpp:10325–10326)
 		return HCStrings.count;
 	}
 
@@ -9534,17 +9573,17 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** dumpMaxValues (Actor.cpp:4991–5000) — mechanical port, unverified (debug stat clamp dump). */
+	/** dumpMaxValues (Actor.cpp:4991–5000, #if 0'd upstream) — verified r1332; logs via Log, not console. */
 	dumpMaxValues() {
 		const sym = this.services.loadSymbol?.("stats");
 		if (sym != null && sym !== -1) {
 			for (let i = 0; i < MAX_STATS; i++) {
-				console.debug(`${i}(${sym.getValue?.(i)}) ${this.maximum_values?.[i]}`);
+				Log(LogLevel.DEBUG, "Actor", "{}({}) {}", i, sym.getValue?.(i), this.maximum_values?.[i]);
 			}
 		}
 	}
 
-	/** getSizeCategory (Actor.cpp:11899–11902) — mechanical port, unverified. */
+	/** getSizeCategory (Actor.cpp:11899–11902) — verified r1332. */
 	getSizeCategory() {
 		return this.circleSize;
 	}

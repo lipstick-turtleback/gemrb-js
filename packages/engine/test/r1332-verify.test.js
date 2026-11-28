@@ -233,3 +233,160 @@ test("present host seams are called without logging", () => {
 	assert.deepEqual(seen, ["overlay", "walls", "ini"]);
 	assert.equal(lines.filter((l) => l.includes("no host")).length, 0);
 });
+
+// --- Actor::PerformAttack critical out-param (Actor.cpp:7646) ---------------------------
+
+import { Actor, CFGCache, UI_CRITICAL, UI_NOAURA } from "../src/core/Scriptable/Actor.js";
+import { IE } from "../src/includes/ie_stats.js";
+import { HCStrings } from "../src/includes/strrefs.js";
+
+function attackCtx({ modifyResult }) {
+	const used = [];
+	const displayed = [];
+	const target = {
+		getStat: (s) => (s === IE.IE_ETHEREALNESS ? 0 : 0),
+		getDefense: () => 10,
+		immobile: () => false,
+		isInExtendedParty: () => false,
+		attackedBy() {},
+		getCurrentArea: () => "area",
+		getScriptName: () => "TGT",
+		getShortName: () => "Tgt",
+	};
+	const ctx = {
+		Modified: {},
+		BaseStats: {},
+		InParty: 1,
+		objects: { LastTarget: 7 },
+		area: { getActorByGlobalID: (id) => (id === 7 ? target : null) },
+		third: false,
+		attackcount: 1,
+		attacksperround: 1,
+		usedLeftHand: false,
+		weaponInfo: [
+			{
+				extHeader: { Speed: 0, DamageType: 0, DiceThrown: 1, DiceSides: 8, DamageBonus: 0 },
+				wflags: 0,
+				slot: 0,
+			},
+			{ extHeader: null },
+		],
+		Timers: { nextAttack: 0, roundStart: 0, lastAttack: 0 },
+		AttackStance: 6,
+		fxqueue: {
+			hasEffectWithParam: () => false,
+			hasEffect: () => false,
+			removeAllEffects: () => {},
+		},
+		PCStats: null,
+		getStat: (s) => 0,
+		getShortName: () => "atk",
+		getScriptName: () => "ATK",
+		isDualWielding: () => false,
+		getCombatDetails: () => ({ ok: true, toHit: 10, damageBonus: 0, speed: 0, criticalBonus: 0 }),
+		// initiative roll (1d6) → 1 so nextAttack stays 0; crit roll (1d20) → 20 = critical
+		luckyRoll: (min, size) => (size === 6 ? 1 : size),
+		setStance() {},
+		playSwingSound() {},
+		initRound() {},
+		getCurrentArea: () => "area",
+		getWeaponRange: () => 100,
+		hasSpellState: () => false,
+		hasFeat: () => false,
+		verbalConstant() {},
+		resetState() {},
+		svc: () => ({ getTime: () => ({ round_size: 6 }) }), // coreTime(actor)
+		useItem(slot, flags, tgt, uiFlags, damage) {
+			used.push({ uiFlags, damage });
+		},
+		modifyWeaponDamage: () => modifyResult,
+		services: {
+			game: {},
+			gameData: { getMiscRule: () => 20, getVBData: () => 0 },
+			attackRoundSize: 6,
+			withinPersonalRange: () => true,
+			fxPuppetmarkerRef: -1,
+			fxSmiteEvilRef: -1,
+			getTokenDictionary: () => new Map(),
+			hasFeedback: () => true,
+			displayConstantStringName: (s) => displayed.push(s),
+			displayMsgAtLocation: (s) => displayed.push(s),
+		},
+	};
+	return { ctx, used, displayed, target };
+}
+
+test("PerformAttack: a critical cleared by ModifyWeaponDamage degrades to a normal hit (Actor.cpp:7646)", () => {
+	// weapon immunity inside modifyWeaponDamage clears `critical` (Actor.cpp:9674–9677)
+	const { ctx, used, displayed } = attackCtx({ modifyResult: { damage: 0, critical: false } });
+	Actor.prototype.performAttack.call(ctx, 1); // gameTime 1: 0 === Timers.lastAttack 0 would early-return
+	assert.equal(used.length, 1);
+	assert.equal(used[0].uiFlags & UI_CRITICAL, 0, "no UI_CRITICAL when immunity cleared the crit");
+	assert.equal(used[0].uiFlags & UI_NOAURA, UI_NOAURA);
+	assert.ok(!displayed.includes(HCStrings.CriticalHit), "no CriticalHit feedback");
+});
+
+test("PerformAttack: an unmodified critical keeps UI_CRITICAL and the feedback", () => {
+	const { ctx, used, displayed } = attackCtx({ modifyResult: { damage: 12, critical: true } });
+	Actor.prototype.performAttack.call(ctx, 1); // gameTime 1: 0 === Timers.lastAttack 0 would early-return
+	assert.equal(used[0].uiFlags & UI_CRITICAL, UI_CRITICAL);
+	assert.ok(displayed.includes(HCStrings.CriticalHit));
+});
+
+// --- Actor::Unusable level/ability tail (Actor.cpp:10290–10327) -------------------------
+
+test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:10290–10327)", () => {
+	const mk = (stats, item) => {
+		const ctx = {
+			third: false,
+			fxqueue: { hasEffectWithSource: () => null },
+			getStat: (s) => stats[s] ?? 0,
+			getXPLevel: () => 5,
+			checkUsability: () => HCStrings.count,
+			services: { gameData: null },
+		};
+		return Actor.prototype.unusable.call(ctx, item);
+	};
+	const item = {
+		Name: "item",
+		MinLevel: 6,
+		MinStrength: 0,
+		MinStrengthBonus: 0,
+		MinIntelligence: 0,
+		MinDexterity: 0,
+		MinWisdom: 0,
+		MinConstitution: 0,
+		MinCharisma: 0,
+	};
+	CFGCache.checkAbilities = true;
+	assert.equal(mk({}, item), HCStrings.CantUseItem, "MinLevel 6 > level 5");
+	item.MinLevel = 5;
+	item.MinStrength = 18;
+	assert.equal(
+		mk({ [IE.IE_STR]: 18, [IE.IE_STREXTRA]: 50 }, item),
+		HCStrings.count,
+		"18/50 STR ok",
+	);
+	item.MinStrengthBonus = 100;
+	assert.equal(
+		mk({ [IE.IE_STR]: 18, [IE.IE_STREXTRA]: 50 }, item),
+		HCStrings.CantUseItem,
+		"18/100 needed",
+	);
+	item.MinStrengthBonus = 100;
+	assert.equal(
+		mk({ [IE.IE_STR]: 17, [IE.IE_STREXTRA]: 100 }, item),
+		HCStrings.CantUseItem,
+		"STR 17 < 18",
+	);
+	item.MinStrength = 0;
+	item.MinIntelligence = 19;
+	assert.equal(mk({ [IE.IE_INT]: 18 }, item), HCStrings.CantUseItem, "INT check");
+	CFGCache.checkAbilities = false;
+	assert.equal(
+		mk({}, item),
+		HCStrings.count,
+		"checkAbilities off skips the stat checks (cpp:10294)",
+	);
+	CFGCache.checkAbilities = true;
+});

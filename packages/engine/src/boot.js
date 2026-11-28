@@ -248,6 +248,7 @@ import {
 	Verbal,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
+import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
 import { CT, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
@@ -2576,6 +2577,16 @@ export async function bootEngine({
 	});
 	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
 	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
+	// ReadDamageTypeTable (Interface.cpp:937–955) into the Actor damage services —
+	// the svc() default `damageInfo: () => null` made HandleDamageTypeMods skip every
+	// dmginfo row and DisplayCombatFeedback print "unknown" (r1332 wiring fix).
+	const damageInfoMap = gameData.readDamageTypeTable();
+	for (const info of damageInfoMap.values()) {
+		// :943 — column 0 is an HCStrings ordinal; resolve it via strings.2da
+		info.strref = displaymsg.getStringReference(info.strref);
+	}
+	actorServices.damageInfo = () => damageInfoMap;
+	actorServices.damageInfoMap = Object.fromEntries(damageInfoMap);
 	// Prefetch the resolved HCStrings strrefs so the sync getString seam resolves the
 	// combat labels (raw HCStrings indices are not TLK strrefs; strings.2da maps them).
 	await Promise.all(
@@ -2591,6 +2602,36 @@ export async function bootEngine({
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
+	// InitActorTables' static tables the Actor services read (r1332 wiring fixes):
+	// mdfeats.2da column 0 per ModalFeat (Actor.cpp:1867–1873) drives ApplyExtraSettings
+	const mdfeats = gameData.loadTable("mdfeats", true);
+	actorServices.featSpells = mdfeats
+		? Array.from({ length: ModalFeat.count }, (_, i) => mdfeats.queryField(i, 0))
+		: [];
+	// mdfeats.2da is IWD2-only; BG2 ships without it and upstream loads it silently —
+	// only warn where the table is expected (rule-12 marked port addition)
+	if (!mdfeats && hf(GFFlags.RULES_3ED))
+		logTo(
+			logger,
+			LOG_LEVEL.WARNING,
+			"Boot",
+			"mdfeats.2da missing on an IWD2 game: modal feat spells inert",
+		);
+	// racetext ID/FAVORED_CLASS → favoredMap (Actor.cpp:2275–2285), skipped for PST (:2276)
+	if (!hf(GFFlags.PST_STATE_FLAGS)) {
+		const racetext = gameData.loadTable("racetext", true);
+		const favoredMap = {};
+		if (racetext) {
+			for (let i = 0; i < racetext.getRowCount(); i++) {
+				const raceName = racetext.getRowName(i);
+				favoredMap[racetext.queryFieldSigned(raceName, "ID")] = racetext.queryFieldSigned(
+					raceName,
+					"FAVORED_CLASS",
+				);
+			}
+		}
+		actorServices.favoredMap = favoredMap;
+	}
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
 	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps

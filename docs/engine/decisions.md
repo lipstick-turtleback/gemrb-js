@@ -5323,3 +5323,49 @@ Read-only audits of the "mechanical port, unverified" markers against the oracle
   `LoadIniSpawn` reviewed: PST/IWD-only (`SPAWN_INI`, Game.cpp:893–897 mirrored at
   Game.js), unreachable in BG2 — recorded, not ported. Pins: `r1332-verify.test.js`.
 - Lessons-learned refreshed (31).
+
+## Verify sweep: Actor + CharAnimations markers; dmginfo/mdfeats/racetext wiring (2026-11-28, r1333)
+
+Read-only audits of all 62 Actor.js and 33 CharAnimations.js "mechanical port,
+unverified" markers against the oracle, then fixes + pins (`r1332-verify.test.js`,
+`charanimations-lrsuffix.test.js`, `projectile-draw.test.js`).
+
+- **Actor (62/62 resolved):**
+  - `PerformAttack` ignored the `critical` out-param of `ModifyWeaponDamage`
+    (Actor.cpp:7646; immunity/PST-crit-protection/helmet-aversion clear it at
+    :9674–9691) — crits still fired on immune targets. Now `critical = md.critical`.
+  - `Unusable` was missing its whole tail: MinLevel + `checkAbilities` + the six
+    Min* ability checks with the 18/STREXTRA case (Actor.cpp:10290–10327) — items
+    with requirements were reported usable. Ported.
+  - `ShouldDrawCircle` tested `& 1` instead of `1 << ScreenFlags.Cutscene` (= 4,
+    GameControlDefs.h:30) — circles were hidden whenever CenterOnActor was set.
+  - `PlayDamageAnimation`: case 0 now falls through to the blood case
+    (cpp:2453–2454; a stray `break` skipped it) and `default:` logs
+    "Unknown damage animation type" (cpp:2493–2494).
+  - `GetFavoredPenalties`: missing-race fallback is 0 (`std::map::operator[]`,
+    cpp:8221), not -1; `favoredMap` is now loaded from racetext.2da in boot
+    (cpp:2275–2285, skipped for PST).
+  - `GetItemSlotInfo` logs invalid quick-slot items (cpp:5971–5973); `GetNextAnimation`
+    reproduces the size_t wraparound on `AvatarsRowNum - 1` (cpp:6345);
+    `SeeAnyOne` defaults to `VOODOO_VISUAL_RANGE` = 28 (Scriptable.cpp:34, was 0 →
+    the seenby check always failed); qslot translation tables log "here be dragons"
+    (cpp:9121–9123, :9159–9161); `DisplayCombatFeedback` passes RED overhead text for
+    party members and `ieStrRef.DAMAGE` (cpp:4635–4641); `dumpMaxValues` logs via
+    `Log` instead of console.
+- **Boot wiring (unwired seams the audit exposed):** `mdfeats.2da` → `featSpells`
+  (Actor.cpp:1867–1873; warning only on IWD2, where the table ships — BG2:EE lacks
+  it and upstream loads it silently), `racetext.2da` → `favoredMap`, and
+  `dmginfo.2da` → `damageInfo`/`damageInfoMap` (Interface.cpp:937–955, strref column
+  resolved via strings.2da). **Behavior change:** damage-type resistances now apply —
+  the demo-disc scorcher-vs-MEPFIR01 test (125% RESISTFIRE) is re-pinned to the
+  faithful outcome: full resist → DR_IMMUNE, HP unchanged, scroll consumed
+  (boot-items.test.js).
+- **CharAnimations (33/33 resolved):** `GetShadowAnimation` stored shadow anims at
+  `floor(orient/2)` instead of the `ReduceToHalf` pair (cpp:1235–1238,
+  `orient & ~1` clamped) and set flag `1` (Active) instead of `AnimationFlags.Once`
+  = 8 (cpp:1225, Animation.h:33); `MaybeUpdateMainPalette` stored the frame's live
+  palette instead of a copy (cpp:289) — now `palette.copy()`; 17 suffix/`getAnimResRef`/
+  `getEquipmentResRef` default arms silently `break` where upstream `error()`s — now
+  `throw` with the upstream message (file convention, :896).
+- After r1332+r1333 the verify-unchecked queue is clear for BG2 except IWDOpcodes (54,
+  IWD2-only) and 3 recorded GameControl touch stubs (no devices reported).

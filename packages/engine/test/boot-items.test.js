@@ -106,8 +106,10 @@ test("cast-spell scroll: ForceSpellRES casts the spell at the target (real disc)
 	// the demo gemact.ids lacks ForceSpellRES — the vendored shared fallback supplies it
 	assert.ok(eng.useItemCommand(fighter, "SCRL1B", foe));
 	pump(250);
-	assert.ok(foe.getStat(0) < hp0, "Scorcher damaged the target");
-	assert.ok(foe.LastDamage >= 3, "3d6 scorcher dice rolled");
+	// MEPFIR01 (fire mephit) has 125% RESISTFIRE (IE 14); with dmginfo.2da wired
+	// (r1333) HandleDamageTypeMods resists the full 3d6 fire damage → DR_IMMUNE
+	// (Actor.cpp:7858–7867) — the same outcome upstream has on the demo disc.
+	assert.equal(foe.getStat(0), hp0, "fire-immune mephit takes no scorcher damage");
 	assert.equal(fighter.inventory.Slots[20], null, "scroll consumed");
 });
 
