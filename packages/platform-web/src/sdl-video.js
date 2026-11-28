@@ -1,6 +1,7 @@
 // SDL video for the browser: GemRB's own SDL 2 driver (the engine's mechanical port of
-// plugins/SDLVideo/SDL20Video.cpp) running on @grb/sdl — by default on its PixiJS
-// renderer (render/pixi.js), or on the raw WebGL2 renderer (`backend: "webgl"`). This module
+// plugins/SDLVideo/SDL20Video.cpp) running on @grb/sdl — by default on its own raw
+// WebGL2 renderer (render/webgl.js, SDL's GLES2 renderer rules), or on the PixiJS
+// renderer (`backend: "pixi"`, kept only as an opt-in comparison). This module
 // is only wiring — every drawing decision is the engine's SDL20VideoDriver; the
 // platform half is the SDL API implementation (packages/sdl).
 //
@@ -22,10 +23,10 @@ import { loadFontFace } from "./canvas-video.js";
 /**
  * Create the engine's SDL20VideoDriver over `canvas`.
  * @param {HTMLCanvasElement} canvas
- * @param {{ backend?: "pixi"|"webgl"|"software" }} [opts]
+ * @param {{ backend?: "webgl"|"pixi"|"software" }} [opts]
  */
 export async function createSDLVideo(canvas, opts = {}) {
-	const kind = opts.backend ?? "pixi";
+	const kind = opts.backend ?? "webgl";
 	const log = (message) => console.error(`SDL: ${message}`);
 	let backend = kind;
 	if (kind === "pixi") {

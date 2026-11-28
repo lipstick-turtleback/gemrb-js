@@ -105,47 +105,151 @@ export async function createPixiBackend(PIXI, opts) {
 	};
 
 	let target = null; // handle | null (the screen)
-	let queue = new PIXI.Container();
+	const queue = new PIXI.Container();
 	const used = new Set(); // texture handles sampled by the queued meshes
 
+	// Draw pool. Pixi objects are never created per SDL draw: a Mesh's destroy() frees
+	// neither its Geometry (GL buffers + VAO) nor its Shader/UniformGroup, and the GL
+	// uniform cache keys every UniformGroup uid forever — per-draw allocation leaked
+	// GPU and heap memory every frame. Each pool slot owns growable vertex arrays,
+	// one Geometry, one Shader and one clip UniformGroup, reused flush after flush.
+	// Consecutive draws with the same texture, blend and clip append to one slot:
+	// triangles of one draw call rasterize and blend in submission order, so the
+	// merge is pixel-identical to separate draws (SDL's own GL batching does the same,
+	// SDL_render.c render-command queue).
+	let indices = new Uint32Array(0);
+	const indexBuffer = new PIXI.Buffer({
+		data: indices,
+		usage: PIXI.BufferUsage.INDEX | PIXI.BufferUsage.COPY_DST,
+	});
+	const ensureIndices = (n) => {
+		if (indices.length >= n) return;
+		let cap = Math.max(1024, indices.length);
+		while (cap < n) cap *= 2;
+		indices = new Uint32Array(cap);
+		for (let i = 0; i < cap; i++) indices[i] = i;
+		indexBuffer.data = indices;
+	};
+	const pool = [];
+	let poolUsed = 0;
+	let current = null; // the slot the last push went to (merge candidate)
+	const newSlot = () => {
+		const cap = 64;
+		const slot = {
+			cap,
+			count: 0,
+			pos: new Float32Array(cap * 2),
+			uv: new Float32Array(cap * 2),
+			col: new Uint8Array(cap * 4),
+			source: null,
+			blend: "",
+			clip: new Float32Array(4),
+		};
+		const usage = PIXI.BufferUsage.VERTEX | PIXI.BufferUsage.COPY_DST;
+		slot.posBuf = new PIXI.Buffer({ data: slot.pos, usage });
+		slot.uvBuf = new PIXI.Buffer({ data: slot.uv, usage });
+		slot.colBuf = new PIXI.Buffer({ data: slot.col, usage });
+		slot.geometry = new PIXI.Geometry({
+			attributes: {
+				aPosition: { buffer: slot.posBuf, format: "float32x2" },
+				aUV: { buffer: slot.uvBuf, format: "float32x2" },
+				aColor: { buffer: slot.colBuf, format: "unorm8x4" },
+			},
+			indexBuffer,
+			topology: "triangle-list",
+		});
+		slot.clipUniforms = new PIXI.UniformGroup({
+			uClip: { value: slot.clip, type: "vec4<f32>" },
+		});
+		slot.shader = new PIXI.Shader({
+			glProgram,
+			resources: { uTexture: white, uSampler: white.style, clipUniforms: slot.clipUniforms },
+		});
+		slot.mesh = new PIXI.Mesh({ geometry: slot.geometry, shader: slot.shader });
+		return slot;
+	};
+	const grow = (slot, need) => {
+		if (need <= slot.cap) return;
+		let cap = slot.cap;
+		while (cap < need) cap *= 2;
+		const pos = new Float32Array(cap * 2);
+		const uv = new Float32Array(cap * 2);
+		const col = new Uint8Array(cap * 4);
+		pos.set(slot.pos.subarray(0, slot.count * 2));
+		uv.set(slot.uv.subarray(0, slot.count * 2));
+		col.set(slot.col.subarray(0, slot.count * 4));
+		Object.assign(slot, { cap, pos, uv, col });
+	};
+
 	const flush = () => {
-		if (!queue.children.length) return;
+		if (!poolUsed) return;
+		for (let i = 0; i < poolUsed; i++) {
+			const s = pool[i];
+			s.posBuf.data = s.pos;
+			s.uvBuf.data = s.uv;
+			s.colBuf.data = s.col;
+			s.geometry.indexCount = s.count;
+			s.clipUniforms.update();
+			queue.addChild(s.mesh);
+		}
 		renderer.render({ container: queue, target: target?.rt, clear: false });
-		const old = queue;
-		queue = new PIXI.Container();
-		old.destroy({ children: true });
+		queue.removeChildren();
+		for (let i = 0; i < poolUsed; i++) {
+			// drop the texture reference so a pooled slot never pins a destroyed source
+			const sh = pool[i].shader;
+			sh.resources.uTexture = white;
+			sh.resources.uSampler = white.style;
+			pool[i].source = null;
+		}
+		poolUsed = 0;
+		current = null;
 		used.clear();
 	};
 	const flushIfUsed = (h) => {
 		if (used.has(h)) flush();
 	};
 
-	/** Queue one mesh of triangles (pos x,y; uv; rgba bytes per vertex) under `clip`. */
+	/** Queue triangles (pos x,y; uv; rgba bytes per vertex) under `clip`. */
 	const push = (pos, uv, col, count, h, bf, clip) => {
 		if (!count) return;
-		const geometry = new PIXI.Geometry({
-			attributes: {
-				aPosition: { buffer: pos, format: "float32x2" },
-				aUV: { buffer: uv ?? new Float32Array(count * 2), format: "float32x2" },
-				aColor: { buffer: col, format: "unorm8x4" },
-			},
-			topology: "triangle-list",
-		});
 		const source = h ? h.source : white;
+		const blend = blendName(bf);
 		const cb = clipBox(clip);
 		// GL window coordinates: render textures are top-down here, the screen bottom-up
 		const y0 = target ? cb.y0 : renderer.height - cb.y1;
 		const y1 = target ? cb.y1 : renderer.height - cb.y0;
-		const clipUniforms = new PIXI.UniformGroup({
-			uClip: { value: new Float32Array([cb.x0, y0, cb.x1, y1]), type: "vec4<f32>" },
-		});
-		const shader = new PIXI.Shader({
-			glProgram,
-			resources: { uTexture: source, uSampler: source.style, clipUniforms },
-		});
-		const mesh = new PIXI.Mesh({ geometry, shader });
-		mesh.blendMode = blendName(bf);
-		queue.addChild(mesh);
+		let slot = current;
+		if (
+			!slot ||
+			slot.source !== source ||
+			slot.blend !== blend ||
+			slot.clip[0] !== cb.x0 ||
+			slot.clip[1] !== y0 ||
+			slot.clip[2] !== cb.x1 ||
+			slot.clip[3] !== y1
+		) {
+			if (poolUsed === pool.length) pool.push(newSlot());
+			slot = pool[poolUsed++];
+			slot.count = 0;
+			slot.source = source;
+			slot.blend = blend;
+			slot.clip[0] = cb.x0;
+			slot.clip[1] = y0;
+			slot.clip[2] = cb.x1;
+			slot.clip[3] = y1;
+			slot.shader.resources.uTexture = source;
+			slot.shader.resources.uSampler = source.style;
+			slot.mesh.blendMode = blend;
+			current = slot;
+		}
+		const at = slot.count;
+		grow(slot, at + count);
+		ensureIndices(at + count);
+		slot.pos.set(pos.subarray(0, count * 2), at * 2);
+		if (uv) slot.uv.set(uv.subarray(0, count * 2), at * 2);
+		else slot.uv.fill(0, at * 2, (at + count) * 2);
+		slot.col.set(col.subarray(0, count * 4), at * 4);
+		slot.count = at + count;
 		if (h) used.add(h);
 	};
 
@@ -239,7 +343,7 @@ export async function createPixiBackend(PIXI, opts) {
 		clear(r, g, b, a) {
 			flush();
 			renderer.render({
-				container: queue,
+				container: queue, // empty after flush — only the clear runs
 				target: target?.rt,
 				clear: true,
 				clearColor: [r / 255, g / 255, b / 255, a / 255],
@@ -297,6 +401,13 @@ export async function createPixiBackend(PIXI, opts) {
 		},
 		destroy() {
 			flush();
+			for (const slot of pool) {
+				slot.mesh.destroy();
+				slot.geometry.destroy();
+				slot.shader.destroy();
+				for (const b of [slot.posBuf, slot.uvBuf, slot.colBuf]) b.destroy();
+			}
+			indexBuffer.destroy();
 			white.destroy();
 			renderer.destroy();
 		},

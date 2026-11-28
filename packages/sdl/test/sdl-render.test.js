@@ -242,3 +242,85 @@ test("raw geometry follows the GPU top-left fill rule on shared edges", () => {
 	for (let y = 0; y < 4; y++)
 		for (let x = 0; x < 4; x++) assert.deepEqual(read(x, y), [128, 128, 128, 255], `${x},${y}`);
 });
+
+test("axis-aligned lines are one fill rect each (RenderDrawLinesWithRectsF)", () => {
+	const { SDL, r, read } = setup(16, 16);
+	const calls = [];
+	const orig = r.backend.fillRects;
+	r.backend.fillRects = (rects, ...rest) => {
+		calls.push(rects.length / 4);
+		return orig.call(r.backend, rects, ...rest);
+	};
+	fill(SDL, r, [0, 0, 0, 255], SDL.SDL_BLENDMODE_NONE, null);
+	calls.length = 0;
+	SDL.SDL_SetRenderDrawColor(r, 255, 255, 255, 128);
+	SDL.SDL_SetRenderDrawBlendMode(r, SDL.SDL_BLENDMODE_BLEND);
+	// a scanline span (SDL20Video DrawPolygonImp fill): both ends drawn, one rect
+	SDL.SDL_RenderDrawLine(r, 9, 2, 2, 2);
+	assert.deepEqual(calls, [1]);
+	for (let x = 2; x <= 9; x++) assert.deepEqual(read(x, 2), [128, 128, 128, 255], `x=${x}`);
+	assert.deepEqual(read(1, 2), [0, 0, 0, 255]);
+	assert.deepEqual(read(10, 2), [0, 0, 0, 255]);
+	// a closed rect outline: 4 rects, every edge pixel blended exactly once
+	calls.length = 0;
+	SDL.SDL_RenderDrawRect(r, { x: 4, y: 6, w: 5, h: 4 });
+	assert.deepEqual(calls, [4]);
+	for (const [x, y] of [
+		[4, 6],
+		[8, 6],
+		[8, 9],
+		[4, 9],
+		[6, 6],
+		[8, 7],
+		[6, 9],
+		[4, 8],
+	])
+		assert.deepEqual(read(x, y), [128, 128, 128, 255], `(${x},${y})`);
+	assert.deepEqual(read(6, 7), [0, 0, 0, 255], "inside untouched");
+	// a single-point line draws its point
+	SDL.SDL_RenderDrawLine(r, 12, 12, 12, 12);
+	assert.deepEqual(read(12, 12), [128, 128, 128, 255]);
+});
+
+test("SDL_SendMouseWheel accumulates fractional deltas into whole steps", () => {
+	const SDL = createSDL({ log: () => {}, now: () => 0 });
+	const got = [];
+	const drain = () => {
+		const ev = {};
+		while (SDL.SDL_PollEvent(ev)) got.push({ ...ev.wheel });
+	};
+	// four trackpad-size deltas of 0.3: the 4th crosses 1.0 → one step, remainder kept
+	for (let i = 0; i < 4; i++) SDL.sendMouseWheel(0, 0.3);
+	drain();
+	assert.deepEqual(
+		got.map((w) => w.y),
+		[0, 0, 0, 1],
+	);
+	assert.equal(got[3].preciseY, 0.3);
+	// a direction flip drops the opposite-sign remainder (SDL_mouse.c)
+	got.length = 0;
+	SDL.sendMouseWheel(0, -0.5);
+	SDL.sendMouseWheel(0, -0.6);
+	drain();
+	assert.deepEqual(
+		got.map((w) => w.y),
+		[0, -1],
+	);
+	// zero deltas post nothing
+	got.length = 0;
+	SDL.sendMouseWheel(0, 0);
+	drain();
+	assert.equal(got.length, 0);
+});
+
+test("the event queue is bounded at SDL_MAX_QUEUED_EVENTS; the refusal is reported once", () => {
+	const errors = [];
+	const SDL = createSDL({ log: (m) => errors.push(m), now: () => 0 });
+	for (let i = 0; i < SDL.SDL_MAX_QUEUED_EVENTS; i++)
+		assert.equal(SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION }), 1);
+	assert.equal(SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION }), -1);
+	assert.equal(SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION }), -1);
+	assert.equal(errors.filter((m) => m.includes("Event queue is full")).length, 1);
+	assert.ok(SDL.SDL_PollEvent({}));
+	assert.equal(SDL.SDL_PushEvent({ type: SDL.SDL_MOUSEMOTION }), 1);
+});

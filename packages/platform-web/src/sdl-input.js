@@ -11,7 +11,10 @@
 //   release keep arriving outside the window, with coordinates outside the window;
 // - keysym.sym is the layout's unshifted key, keysym.scancode the physical key;
 // - SDL_TEXTINPUT follows a printable SDL_KEYDOWN while text input is active;
-// - focus loss releases held keys (SDL_ResetKeyboard sends their SDL_KEYUP).
+// - focus loss releases held keys (SDL_ResetKeyboard sends their SDL_KEYUP);
+// - wheel deltas are scaled like SDL's web backend and accumulated into whole steps by
+//   SDL_SendMouseWheel (a trackpad's many small deltas no longer each scroll a notch);
+// - only DOM buttons 0–2 exist (Emscripten_HandleMouseButton ignores the others).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** DOM `KeyboardEvent.code` → SDL_Scancode (USB HID usage). */
@@ -91,6 +94,29 @@ function symOf(ev, scancode, SDL) {
 		return SDL.SDL_GetKeyFromScancode(scancode);
 	}
 	return ev.key.length === 1 ? ev.key.toLowerCase().charCodeAt(0) : SDL.SDLK_UNKNOWN;
+}
+
+/**
+ * Host wheel deltas → SDL wheel steps, as SDL's web backend does
+ * (SDL_emscriptenevents.c Emscripten_HandleWheel, SDL2): 100 pixels or 3 lines make a
+ * step, a page makes 80; y is negated (SDL: y > 0 = away from the user). Whole-step
+ * accumulation is SDL_SendMouseWheel's job (createSDL().sendMouseWheel).
+ * @param {{deltaX: number, deltaY: number, deltaMode: number}} ev
+ */
+export function wheelSteps(ev) {
+	let dx = ev.deltaX;
+	let dy = ev.deltaY;
+	if (ev.deltaMode === 0) {
+		dx /= 100; // DOM_DELTA_PIXEL
+		dy /= 100;
+	} else if (ev.deltaMode === 1) {
+		dx /= 3; // DOM_DELTA_LINE
+		dy /= 3;
+	} else if (ev.deltaMode === 2) {
+		dx *= 80; // DOM_DELTA_PAGE
+		dy *= 80;
+	}
+	return { x: dx, y: -dy };
 }
 
 /**
@@ -175,11 +201,8 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 		"wheel",
 		(ev) => {
 			ev.preventDefault();
-			// one notch per host wheel event, in SDL's sign convention (y > 0 = away from the user)
-			SDL.SDL_PushEvent({
-				type: SDL.SDL_MOUSEWHEEL,
-				wheel: { which: 0, x: Math.sign(ev.deltaX), y: -Math.sign(ev.deltaY) },
-			});
+			const { x, y } = wheelSteps(ev);
+			SDL.sendMouseWheel(x, y, SDL.SDL_MOUSEWHEEL_NORMAL);
 		},
 		{ passive: false },
 	);

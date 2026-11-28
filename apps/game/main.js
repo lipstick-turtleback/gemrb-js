@@ -159,14 +159,14 @@ import { mountGameUI } from "./ui/gameui.jsx";
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-// The engine Video over this canvas. Backend selection (docs/engine/pixi-renderer-plan.md
-// §1/§15): the canvas 2D driver stays the default and reference; `?video=pixi` opts into
-// the PixiJS WebGL2 driver — created asynchronously at the start of boot(), before any
-// draw, because one canvas element cannot hold a 2d and a GL context at once.
-// `?video=sdl` runs the engine's own port of GemRB's SDL 2 driver
-// (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's PixiJS renderer (`&sdl=webgl`: raw WebGL2).
+// The engine Video over this canvas. The default is the engine's own port of GemRB's
+// SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
+// (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
+// older canvas 2D driver, `?video=pixi` the PixiJS driver (docs/engine/pixi-renderer-plan.md).
+// GL drivers are created asynchronously at the start of boot(), before any draw,
+// because one canvas element cannot hold a 2d and a GL context at once.
 const videoParam = new URLSearchParams(location.search).get("video");
-const videoBackend = videoParam === "pixi" || videoParam === "sdl" ? videoParam : "canvas";
+const videoBackend = videoParam === "canvas" || videoParam === "pixi" ? videoParam : "sdl";
 let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
 /** Opaque black for the replace-fill bases (host paint constants). */
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
@@ -258,14 +258,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard = keyboard;
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
-	// The Pixi driver must exist before anything grabs a 2d context on `canvas`;
-	// on failure the canvas driver takes over (plan §4 fallback, logged per rule 12).
+	// A GL driver (SDL or Pixi) must exist before anything grabs a 2d context on
+	// `canvas`; on failure the canvas driver takes over (plan §4 fallback, logged per rule 12).
 	if (!video) {
 		try {
 			if (videoBackend === "sdl") {
 				const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
-				// ?sdl=webgl selects the raw WebGL2 renderer; the default is the Pixi one
-				video = await createSDLVideo(canvas, { backend: params.get("sdl") ?? "pixi" });
+				// the default is @grb/sdl's own WebGL2 renderer; ?sdl=pixi opts into PixiJS
+				video = await createSDLVideo(canvas, { backend: params.get("sdl") ?? "webgl" });
 			} else {
 				const { createPixiVideo } = await import("@grb/platform-web/pixi-video");
 				video = await createPixiVideo(canvas);
@@ -894,10 +894,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		w: (map.tileMap?.XCellCount ?? 0) * 64,
 		h: (map.tileMap?.YCellCount ?? 0) * 64,
 	});
-	// Direct 2d context only exists under the canvas driver — under the pixi driver
-	// the canvas holds the GL context and this is null (perfGpu drain is skipped).
-	const ctx =
-		videoBackend === "pixi" ? null : canvas.getContext("2d", { willReadFrequently: true });
+	// Direct 2d context only exists under the canvas driver (also after a GL-driver
+	// fallback) — under a GL driver (SDL, Pixi) the canvas holds the GL context and
+	// getContext("2d") is null (perfGpu drain is skipped).
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -1718,7 +1718,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		buttonStates: me.buttonStates,
 		mod: me.mod,
 		repeats: me.repeats,
-		delta: { x: me.deltaX ?? 0, y: me.deltaY ?? 0 },
+		deltaX: me.deltaX ?? 0, // MouseEvent::Delta() reads these (EventMgr.h:103)
+		deltaY: me.deltaY ?? 0,
 		...extra,
 	});
 	const dispatchEngine = (e) => hudCanvas?.events.dispatchEvent(e) ?? false;
@@ -2015,9 +2016,55 @@ async function boot(gameFilesystem, label, source = {}) {
 	perfEl.style.cssText =
 		"position:absolute;top:4px;left:6px;z-index:50;padding:2px 6px;font:11px monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none";
 	stage.append(perfEl);
+	// Debug loop control (host-only, for profiling runaway renderers): `?stopAfter=<ms>`
+	// halts the frame loop that long after the first frame; `grbDebug.pause()` /
+	// `.resume()` / `.stop()` / `.step()` drive it from the dev console, and
+	// `.stats()` reports the video driver's live counters.
+	let stopAfter = Number(params.get("stopAfter")) || 0;
+	const loopCtl = { paused: false, stopped: false, steps: 0, start: 0 };
+	const dbgLog = (what, data = null) =>
+		mainLogger.event(LOG_LEVEL.MESSAGE, "Debug", { stats: data }, "frame loop {}", what);
+	globalThis.grbDebug = {
+		pause() {
+			loopCtl.paused = true;
+			dbgLog("paused");
+		},
+		resume() {
+			loopCtl.paused = false;
+			stopAfter = 0; // a manual resume lifts the ?stopAfter cap
+			if (loopCtl.stopped) {
+				loopCtl.stopped = false;
+				requestAnimationFrame(frame);
+			}
+			dbgLog("resumed");
+		},
+		stop() {
+			loopCtl.stopped = true;
+			dbgLog("stopped");
+		},
+		step(n = 1) {
+			loopCtl.paused = true;
+			loopCtl.steps += n;
+			if (loopCtl.stopped) {
+				loopCtl.stopped = false;
+				requestAnimationFrame(frame);
+			}
+		},
+		stats: () => gameVideo?.getStats?.() ?? null,
+	};
 	function frame(now = performance.now()) {
+		if (loopCtl.stopped) return;
+		if (!loopCtl.start) loopCtl.start = now;
+		if (stopAfter && now - loopCtl.start >= stopAfter) {
+			loopCtl.stopped = true;
+			dbgLog(`stopped by ?stopAfter=${stopAfter}`, gameVideo?.getStats?.() ?? null);
+			return;
+		}
 		requestAnimationFrame(frame);
-		if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
+		if (loopCtl.paused) {
+			if (!loopCtl.steps) return;
+			loopCtl.steps--;
+		} else if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
 		perf.last = now;
 		perf.frames++;
 		if (now - perf.since >= 1000) {

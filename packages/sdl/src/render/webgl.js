@@ -185,32 +185,112 @@ export function createWebGLBackend(opts) {
 		);
 		gl.blendEquationSeparate(glBlendEquation(gl, bf.colorOp), glBlendEquation(gl, bf.alphaOp));
 	};
-	const draw = (pos, uv, col, count, tex, bf, clip) => {
+	// Render command queue — SDL_render.c queues every draw (QueueCmdFillRects/Copy/
+	// Geometry) and the GLES2 renderer runs the whole queue on a flush
+	// (GLES2_RunCommandQueue): ONE vertex-buffer upload, then a draw per command with
+	// redundant state changes skipped. Consecutive commands with the same texture, blend
+	// and clip are merged into one drawArrays — their triangles rasterize and blend in
+	// submission order, so the pixels are identical. The queue flushes when SDL would:
+	// target switch, texture update/destroy, readback, clear, present, SDL_RenderFlush.
+	let qPos = new Float32Array(6 * 2 * 256);
+	let qUV = new Float32Array(6 * 2 * 256);
+	let qCol = new Uint8Array(6 * 4 * 256);
+	let qVerts = 0;
+	/** @type {{first:number, count:number, tex:WebGLTexture|null, bf:object, clip:object}[]} */
+	const cmds = [];
+	const reserve = (n) => {
+		const need = qVerts + n;
+		if (need * 2 <= qPos.length) return;
+		let cap = qPos.length / 2;
+		while (cap < need) cap *= 2;
+		const grow = (old, per, Type) => {
+			const a = new Type(cap * per);
+			a.set(old.subarray(0, qVerts * per));
+			return a;
+		};
+		qPos = grow(qPos, 2, Float32Array);
+		qUV = grow(qUV, 2, Float32Array);
+		qCol = grow(qCol, 4, Uint8Array);
+	};
+	const sameClip = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+	/** Open (or extend) the command for `n` vertices; returns the first vertex index. */
+	const begin = (n, tex, bf, clip) => {
+		reserve(n);
+		const last = cmds[cmds.length - 1];
+		if (last && last.tex === tex && last.bf === bf && sameClip(last.clip, clip)) {
+			last.count += n;
+		} else {
+			cmds.push({ first: qVerts, count: n, tex, bf, clip: { ...clip } });
+		}
+		const first = qVerts;
+		qVerts += n;
+		return first;
+	};
+	const setColor = (first, n, c) => {
+		for (let v = first; v < first + n; v++) {
+			const o = v * 4;
+			qCol[o] = c.r;
+			qCol[o + 1] = c.g;
+			qCol[o + 2] = c.b;
+			qCol[o + 3] = c.a;
+		}
+	};
+	const quadAt = (v, x0, y0, x1, y1, arr = qPos) => {
+		const o = v * 2;
+		arr[o] = x0;
+		arr[o + 1] = y0;
+		arr[o + 2] = x1;
+		arr[o + 3] = y0;
+		arr[o + 4] = x0;
+		arr[o + 5] = y1;
+		arr[o + 6] = x0;
+		arr[o + 7] = y1;
+		arr[o + 8] = x1;
+		arr[o + 9] = y0;
+		arr[o + 10] = x1;
+		arr[o + 11] = y1;
+	};
+	const runQueue = () => {
+		if (!cmds.length) return;
 		bindTarget();
 		gl.useProgram(prog);
 		const s = targetSize();
 		gl.uniform2f(loc.size, s.w, s.h);
 		gl.uniform1f(loc.flipY, target ? 1 : -1);
-		// untextured draws sample a 1×1 white texture (texel × colour = colour). Always
-		// binding unit 0 also keeps a render target's own texture off the sampler —
-		// WebGL refuses draws into a framebuffer whose texture a sampler can read.
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, tex ?? white);
 		gl.uniform1i(loc.tex, 0);
+		gl.activeTexture(gl.TEXTURE0);
 		gl.bindVertexArray(vao);
 		gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-		gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STREAM_DRAW);
+		gl.bufferData(gl.ARRAY_BUFFER, qPos.subarray(0, qVerts * 2), gl.STREAM_DRAW);
 		gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
-		gl.bufferData(gl.ARRAY_BUFFER, uv ?? new Float32Array(count * 2), gl.STREAM_DRAW);
+		gl.bufferData(gl.ARRAY_BUFFER, qUV.subarray(0, qVerts * 2), gl.STREAM_DRAW);
 		gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
-		gl.bufferData(gl.ARRAY_BUFFER, col, gl.STREAM_DRAW);
-		blend(bf);
-		scissor(clip);
-		gl.drawArrays(gl.TRIANGLES, 0, count);
+		gl.bufferData(gl.ARRAY_BUFFER, qCol.subarray(0, qVerts * 4), gl.STREAM_DRAW);
+		let boundTex;
+		let boundBf = null;
+		let boundClip = null;
+		for (const c of cmds) {
+			// untextured draws sample a 1×1 white texture (texel × colour = colour). Always
+			// binding unit 0 also keeps a render target's own texture off the sampler —
+			// WebGL refuses draws into a framebuffer whose texture a sampler can read.
+			const tex = c.tex ?? white;
+			if (tex !== boundTex) {
+				boundTex = tex;
+				gl.bindTexture(gl.TEXTURE_2D, tex);
+			}
+			if (c.bf !== boundBf) {
+				boundBf = c.bf;
+				blend(c.bf);
+			}
+			if (!boundClip || !sameClip(boundClip, c.clip)) {
+				boundClip = c.clip;
+				scissor(c.clip);
+			}
+			gl.drawArrays(gl.TRIANGLES, c.first, c.count);
+		}
 		gl.bindVertexArray(null);
-	};
-	const quad = (pos, i, x0, y0, x1, y1) => {
-		pos.set([x0, y0, x1, y0, x0, y1, x0, y1, x1, y0, x1, y1], i * 12);
+		cmds.length = 0;
+		qVerts = 0;
 	};
 	const newTexture = (w, h) => {
 		const tex = gl.createTexture();
@@ -260,22 +340,28 @@ export function createWebGLBackend(opts) {
 			return { tex, fbo, w, h };
 		},
 		destroyTexture(h) {
+			runQueue(); // SDL_DestroyTexture flushes commands that sample it (FlushRenderCommandsIfTextureNeeded)
 			if (target === h) target = null;
 			gl.deleteTexture(h.tex);
 			if (h.fbo) gl.deleteFramebuffer(h.fbo);
 		},
 		updateTexture(h, r, rgba) {
+			runQueue(); // SDL_UpdateTexture: FlushRenderCommandsIfTextureNeeded
 			gl.bindTexture(gl.TEXTURE_2D, h.tex);
 			gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
 		},
 		uploadImage(h, image) {
+			runQueue();
 			gl.bindTexture(gl.TEXTURE_2D, h.tex);
 			gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image);
 		},
 		setTarget(h) {
+			if ((h ?? null) === target) return;
+			runQueue(); // SDL_SetRenderTarget: FlushRenderCommands
 			target = h ?? null;
 		},
 		clear(r, g, b, a) {
+			runQueue();
 			bindTarget();
 			gl.disable(gl.SCISSOR_TEST);
 			gl.clearColor(r / 255, g / 255, b / 255, a / 255);
@@ -284,34 +370,36 @@ export function createWebGLBackend(opts) {
 		fillRects(rects, color, bf, clip) {
 			const n = rects.length / 4;
 			if (!n) return;
-			const pos = new Float32Array(n * 12);
-			const col = new Uint8Array(n * 24);
+			const first = begin(n * 6, null, bf, clip);
 			for (let i = 0; i < n; i++) {
 				const x = rects[i * 4];
 				const y = rects[i * 4 + 1];
-				quad(pos, i, x, y, x + rects[i * 4 + 2], y + rects[i * 4 + 3]);
+				quadAt(first + i * 6, x, y, x + rects[i * 4 + 2], y + rects[i * 4 + 3]);
 			}
-			for (let v = 0; v < n * 6; v++) col.set([color.r, color.g, color.b, color.a], v * 4);
-			draw(pos, null, col, n * 6, null, bf, clip);
+			qUV.fill(0, first * 2, (first + n * 6) * 2);
+			setColor(first, n * 6, color);
 		},
 		copy(h, size, src, dst, flip, mod, bf, clip) {
-			const pos = new Float32Array(12);
-			quad(pos, 0, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h);
+			const first = begin(6, h.tex, bf, clip);
+			quadAt(first, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h);
 			let u0 = src.x / size.w;
 			let u1 = (src.x + src.w) / size.w;
 			let v0 = src.y / size.h;
 			let v1 = (src.y + src.h) / size.h;
 			if (flip & 1) [u0, u1] = [u1, u0];
 			if (flip & 2) [v0, v1] = [v1, v0];
-			const uv = new Float32Array([u0, v0, u1, v0, u0, v1, u0, v1, u1, v0, u1, v1]);
-			const col = new Uint8Array(24);
-			for (let v = 0; v < 6; v++) col.set([mod.r, mod.g, mod.b, mod.a], v * 4);
-			draw(pos, uv, col, 6, h.tex, bf, clip);
+			quadAt(first, u0, v0, u1, v1, qUV);
+			setColor(first, 6, mod);
 		},
 		geometry(pos, col, count, bf, clip) {
-			draw(pos, null, col, count, null, bf, clip);
+			if (!count) return;
+			const first = begin(count, null, bf, clip);
+			qPos.set(pos.subarray(0, count * 2), first * 2);
+			qUV.fill(0, first * 2, (first + count) * 2);
+			qCol.set(col.subarray(0, count * 4), first * 4);
 		},
 		readPixels(r) {
+			runQueue();
 			bindTarget();
 			const out = new Uint8Array(r.w * r.h * 4);
 			if (target) {
@@ -328,13 +416,16 @@ export function createWebGLBackend(opts) {
 			return out;
 		},
 		flush() {
+			runQueue();
 			gl.flush();
 		},
 		present() {
+			runQueue();
 			// the browser composites the default framebuffer after this task
 			gl.flush();
 		},
 		destroy() {
+			runQueue();
 			gl.deleteTexture(white);
 			gl.deleteProgram(prog);
 			gl.deleteBuffer(posBuf);

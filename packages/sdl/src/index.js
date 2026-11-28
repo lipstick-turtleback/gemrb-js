@@ -94,6 +94,8 @@ export function createSDL(opts = {}) {
 	error.setErrorLogHook(opts.log ?? null);
 	const hints = new Map();
 	const events = [];
+	let queueFullReported = false;
+	const wheelAccum = { x: 0, y: 0 }; // SDL_Mouse accumulated_wheel_x/y
 	let modState = 0;
 	const keymap = new Map(); // scancode -> keycode learned from the host layout
 	let textInput = false;
@@ -230,10 +232,48 @@ export function createSDL(opts = {}) {
 		SDL_Delay: (_ms) => {},
 
 		// --- events and input state ---
-		/** SDL_PushEvent — hosts translate their input into SDL_Event objects. */
+		/**
+		 * SDL_PushEvent — hosts translate their input into SDL_Event objects. A full queue
+		 * refuses the event (SDL_events.c SDL_AddEvent: "Event queue is full", -1) — the
+		 * bound keeps an unpolled queue (loop paused, page hidden) from growing forever.
+		 * The refusal is reported once per full episode (rule 12) instead of per event.
+		 */
 		SDL_PushEvent(event) {
+			if (events.length >= sdlEvents.SDL_MAX_QUEUED_EVENTS) {
+				if (!queueFullReported) {
+					queueFullReported = true;
+					error.SDL_SetError(`Event queue is full (${events.length} events)`);
+				}
+				return -1;
+			}
+			queueFullReported = false;
 			events.push(event);
 			return 1;
+		},
+		/**
+		 * SDL_SendMouseWheel (SDL_mouse.c, SDL 2.0.18+) — the video backend's entry: the
+		 * float deltas accumulate per axis (reset when the direction flips), the whole
+		 * steps go out as wheel.x/y and the raw deltas as preciseX/Y. An event is posted
+		 * for any non-zero delta, whole steps or not.
+		 */
+		sendMouseWheel(x, y, direction = sdlEvents.SDL_MOUSEWHEEL_NORMAL) {
+			if (x === 0 && y === 0) return 0;
+			const step = (axis, d) => {
+				if (d > 0 && wheelAccum[axis] < 0) wheelAccum[axis] = 0;
+				else if (d < 0 && wheelAccum[axis] > 0) wheelAccum[axis] = 0;
+				wheelAccum[axis] += d;
+				const a = wheelAccum[axis];
+				// (int) of SDL_floor/SDL_ceil: never -0
+				const whole = (a > 0 ? Math.floor(a) : a < 0 ? Math.ceil(a) : 0) + 0;
+				wheelAccum[axis] -= whole;
+				return whole;
+			};
+			const ix = step("x", x);
+			const iy = step("y", y);
+			return api.SDL_PushEvent({
+				type: sdlEvents.SDL_MOUSEWHEEL,
+				wheel: { which: 0, x: ix, y: iy, preciseX: x, preciseY: y, direction },
+			});
 		},
 		/** SDL_PollEvent(event) — copies the next queued event into `event`. */
 		SDL_PollEvent(event) {

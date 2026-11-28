@@ -208,3 +208,35 @@ test("RLE sprites are decoded like SDLVideoDriver::CreateSprite (SDLVideo.cpp:34
 	);
 	assert.equal(made.format.RLE, false);
 });
+
+test("a dropped sprite's SDL texture is destroyed when it is collected (~SDLTextureSprite2D)", async () => {
+	const v8 = await import("node:v8");
+	const vm = await import("node:vm");
+	v8.setFlagsFromString("--expose-gc");
+	const gc = vm.runInNewContext("gc");
+	const { video } = driver();
+	const renderer = video.renderer;
+	const fmt = new PixelFormat(4, 0xff, 0xff00, 0xff0000, 0xff000000);
+	const blitDropped = () => {
+		// an engine sprite drawn once, then forgotten (no dispose(), like most callers)
+		const spr = new Sprite2D(new Region(0, 0, 2, 2), new Uint8Array(16).fill(255), fmt);
+		video.blitSprite(spr, new Point(1, 1));
+	};
+	const before = renderer.textures.size;
+	for (let i = 0; i < 8; i++) blitDropped();
+	video.swapBuffers(0);
+	assert.ok(renderer.textures.size >= before + 8, "each sprite got a texture");
+	for (let i = 0; i < 20 && renderer.textures.size > before; i++) {
+		gc();
+		await new Promise((r) => setTimeout(r, 10));
+	}
+	assert.equal(renderer.textures.size, before, "collected sprites released their textures");
+	// an explicit dispose() still destroys at once and unregisters
+	const kept = SDLTextureSprite2D.forSprite(
+		new Sprite2D(new Region(0, 0, 2, 2), new Uint8Array(16), fmt),
+	);
+	kept.getTexture(renderer);
+	assert.equal(renderer.textures.size, before + 1);
+	kept.dispose();
+	assert.equal(renderer.textures.size, before);
+});

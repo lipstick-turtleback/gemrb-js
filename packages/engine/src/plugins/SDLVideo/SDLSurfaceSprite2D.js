@@ -342,6 +342,17 @@ export class SDLSurfaceSprite2D extends Sprite2D {
 
 const adopted = new WeakMap(); // engine Sprite2D -> SDLTextureSprite2D
 
+// ~SDLTextureSprite2D (.cpp:296–299) runs when the last Holder<Sprite2D> goes away. JS has
+// no refcount: a texture sprite the engine simply drops (most never get an explicit
+// dispose(), and adopted ones die with their engine sprite's WeakMap entry) would leave
+// its SDL_Texture in the renderer's texture list forever. The registry is that
+// destructor: when the sprite is collected, its texture is destroyed. The held value is
+// the SDL_Texture alone, so it never keeps the sprite alive. dispose() unregisters.
+const textureReaper =
+	typeof FinalizationRegistry === "function"
+		? new FinalizationRegistry((texture) => SDL.SDL_DestroyTexture(texture))
+		: null;
+
 /** SDLTextureSprite2D (SDLSurfaceSprite2D.h:63–82, .cpp:283–326). */
 export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 	constructor(rgn, pixels, fmt) {
@@ -353,7 +364,9 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 
 	/** ~SDLTextureSprite2D (.cpp:296–299). */
 	dispose() {
+		textureReaper?.unregister(this);
 		SDL.SDL_DestroyTexture(this.texture);
+		this.texture = null;
 		super.dispose();
 	}
 
@@ -370,6 +383,7 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 		if (this.texture === null) {
 			this.texture = SDL.SDL_CreateTextureFromSurface(renderer, this.getSurface());
 			this.texFormat = SDL.SDL_QueryTexture(this.texture).format;
+			if (this.texture) textureReaper?.register(this, this.texture, this);
 		} else if (this.staleTexture) {
 			const surface = this.getSurface();
 			if (this.texFormat === surface.format.format) {

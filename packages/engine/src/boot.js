@@ -366,6 +366,14 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 });
 
 /** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
+/**
+ * The SoundMgr resource extensions music is looked up under, in plugin registration
+ * order: ACMReader registers acm + wav (ACMReader.cpp:130–131), OGGReader ogg
+ * (OGGReader.cpp:163). MUSImporter::PlayMusic asks the ResourceManager for a SoundMgr
+ * (MUSImporter.cpp:265), which tries these. BG2 and BG2:EE music is all .acm.
+ */
+export const MUSIC_SOUND_EXTS = Object.freeze(["acm", "wav", "ogg"]);
+
 export function resolveGUIScriptFunction(moduleName, fnName) {
 	const mod = GUI_SCRIPT_MODULES[moduleName];
 	return mod?.[fnName] ?? mod?.[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
@@ -2442,8 +2450,12 @@ export async function bootEngine({
 						}
 					},
 					getSound: (fName) => {
-						// music/<plName>/<file> — BG2EE ships .ogg, classic .wav/.acm
-						for (const ext of ["ogg", "mp3", "wav"]) {
+						// music/<plName>/<file> through the SoundMgr resource types
+						// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
+						// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
+						// OGGReader.cpp:163). BG2 and BG2:EE music is .acm — ogg/wav covers
+						// the other games and EE mislabels.
+						for (const ext of MUSIC_SOUND_EXTS) {
 							const p = `music/${fName}.${ext}`;
 							if (!filesystem.existsSync?.(p)) continue;
 							const f = filesystem.openSync(p);

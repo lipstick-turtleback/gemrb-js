@@ -88,11 +88,22 @@ const FULL = new Map([
 
 /**
  * Decompose a blend mode (built-in or composed) into its six fields, the form every
- * backend consumes. Returns null for an invalid mode.
+ * backend consumes (one shared frozen object per mode). Returns null for an invalid mode.
  * @returns {{srcColor:number,dstColor:number,colorOp:number,srcAlpha:number,dstAlpha:number,alphaOp:number}|null}
  */
 export function blendModeFactors(mode) {
-	const full = FULL.get(mode >>> 0) ?? mode >>> 0;
+	const key = mode >>> 0;
+	if (factorCache.has(key)) return factorCache.get(key);
+	const out = decompose(key);
+	factorCache.set(key, out);
+	return out;
+}
+
+// one frozen factor object per mode: backends batch draws by blend identity
+const factorCache = new Map();
+
+function decompose(mode) {
+	const full = FULL.get(mode) ?? mode;
 	const out = {
 		colorOp: full & 0xf,
 		srcColor: (full >>> 4) & 0xf,
@@ -110,7 +121,7 @@ export function blendModeFactors(mode) {
 		!out.dstAlpha
 	)
 		return null;
-	return out;
+	return Object.freeze(out);
 }
 
 /** True when the mode needs blending at all (NONE is a straight copy). */

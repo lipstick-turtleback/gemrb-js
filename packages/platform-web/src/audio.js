@@ -167,10 +167,9 @@ export function createAudioService(deps = {}) {
 			const gain = ctx.createGain();
 			gain.gain.value = volume;
 			gain.connect(master);
-			let started = false;
 			let nextStart = 0;
 			let fedFrames = 0;
-			let playedFrames = 0;
+			let processed = 0; // finished chunks not yet reused — OpenAL AL_BUFFERS_PROCESSED
 			let paused = false;
 			let pausedAt = 0;
 			/** @type {AudioBufferSourceNode[]} */
@@ -182,28 +181,42 @@ export function createAudioService(deps = {}) {
 					if (!ctx || paused) return false;
 					const frames = data.length / 2;
 					if (frames === 0) return true;
+					// MusicLoop feeds interleaved stereo (MusicLoop.cpp:40–45, 114–127 — what
+					// SDL's audio queue takes); Web Audio buffers are planar per channel.
 					const buf = ctx.createBuffer(2, frames, sampleRate);
-					buf.getChannelData(0).set(data.subarray(0, frames * 2));
-					buf.getChannelData(1).set(data.subarray(frames * 2));
+					const left = buf.getChannelData(0);
+					const right = buf.getChannelData(1);
+					for (let i = 0; i < frames; i++) {
+						left[i] = data[i * 2];
+						right[i] = data[i * 2 + 1];
+					}
 					const src = ctx.createBufferSource();
 					src.buffer = buf;
 					src.connect(gain);
-					const t = started ? nextStart : Math.max(ctx.currentTime, nextStart);
-					started = true;
+					// after an underrun the queue restarts now, never in the past (an AL
+					// source that ran dry plays the next queued buffer when it arrives)
+					const t = Math.max(ctx.currentTime, nextStart);
+					// OpenAL Feed unqueues one processed buffer to refill it (OpenALAudio.cpp)
+					if (processed > 0) processed--;
 					src.start(t);
 					nextStart = t + frames / sampleRate;
 					fedFrames += frames;
 					nodes.push(src);
 					src.onended = () => {
-						playedFrames += frames;
+						processed++;
 						const idx = nodes.indexOf(src);
 						if (idx >= 0) nodes.splice(idx, 1);
 					};
 					return true;
 				},
-				/** SDLAudio's queue-drained signal (SDLAudio.cpp HasProcessed). */
+				/**
+				 * OpenALSoundStreamHandle::HasProcessed (OpenALAudio.cpp:383–389, the default
+				 * driver): at least one queued chunk has finished. MusicLoop then refills one
+				 * (MusicLoop.cpp:104), so after the 8-chunk ramp-up (:98–100) the queue stays
+				 * ~1 s deep instead of draining to silence before each refill.
+				 */
 				hasProcessed() {
-					return fedFrames === 0 || playedFrames >= fedFrames - 1;
+					return fedFrames === 0 || processed > 0;
 				},
 				/** SDLAudio Reclaim: drop the queued future buffers (:64). */
 				reclaim() {
@@ -216,8 +229,7 @@ export function createAudioService(deps = {}) {
 					}
 					nodes.length = 0;
 					fedFrames = 0;
-					playedFrames = 0;
-					started = false;
+					processed = 0;
 					nextStart = 0;
 				},
 				pause() {
@@ -232,7 +244,6 @@ export function createAudioService(deps = {}) {
 						}
 					}
 					nodes.length = 0;
-					started = false;
 				},
 				resume() {
 					if (!paused) return;

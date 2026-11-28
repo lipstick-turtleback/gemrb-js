@@ -4,8 +4,9 @@
 //   rect; switching back to the default target restores the saved viewport/clip/scale.
 // - SDL_RenderClear ignores the clip rect and viewport (clears the whole target).
 // - SDL_RenderSetLogicalSize letterboxes the default target (float scale, centred).
-// - Lines use the SDL ≥ 2.0.20 default line method: Bresenham into points, the joint
-//   of consecutive segments drawn once (RenderDrawLinesWithRects… draw_last).
+// - Lines use the SDL ≥ 2.0.20 default line method (SDL_RENDERLINEMETHOD_POINTS →
+//   RenderDrawLinesWithRectsF): axis-aligned segments are single fill rects, diagonals
+//   Bresenham points; the joint of consecutive segments is drawn once (draw_last).
 // - SDL_RenderDrawRect is a closed 5-point polyline; SDL_RenderDrawPoint(s) are 1×1
 //   fills at the point.
 // - Texture colour/alpha mods multiply the texel (non-premultiplied), then the blend.
@@ -487,30 +488,71 @@ function bresenham(x0, y0, x1, y1, drawLast, out) {
 	}
 }
 
-/** SDL_RenderDrawLine */
-export function SDL_RenderDrawLine(renderer, x1, y1, x2, y2) {
-	const flat = [];
-	bresenham(Math.trunc(x1), Math.trunc(y1), Math.trunc(x2), Math.trunc(y2), true, flat);
-	return fillViewRects(renderer, flat);
-}
+/** SDL_RenderDrawLine — SDL_RenderDrawLineF: a two-point SDL_RenderDrawLinesF. */
+export const SDL_RenderDrawLine = (renderer, x1, y1, x2, y2) =>
+	SDL_RenderDrawLines(renderer, [x1, y1, x2, y2], 2);
 
-/** SDL_RenderDrawLines — consecutive segments share their joint pixel once. */
+/**
+ * SDL_RenderDrawLines — SDL2's default SDL_RENDERLINEMETHOD_POINTS path
+ * (SDL_GetRenderLineMethod → RenderDrawLinesWithRectsF, SDL_render.c, SDL2 branch):
+ * an axis-aligned segment becomes ONE fill rect, only a diagonal goes through
+ * Bresenham. Each segment leaves out its end point (the next segment's joint) except
+ * the last one, which keeps it unless the polyline closes on its first point after
+ * having drawn. Diagonal points are queued as they are made, the rects all at the
+ * end — SDL's command order.
+ */
 export function SDL_RenderDrawLines(renderer, points, count) {
 	if (!renderer) return SDL_SetError("Invalid renderer");
 	const packed = typeof points[0] === "number";
 	const n = count ?? (packed ? points.length / 2 : points.length);
-	const at = (i) => (packed ? [points[i * 2], points[i * 2 + 1]] : [points[i].x, points[i].y]);
-	if (n === 1) {
-		const [x, y] = at(0);
-		return SDL_RenderDrawPoint(renderer, x, y);
-	}
-	const flat = [];
+	if (n < 1) return 0;
+	const X = (i) => (packed ? points[i * 2] : points[i].x);
+	const Y = (i) => (packed ? points[i * 2 + 1] : points[i].y);
+	if (n === 1) return SDL_RenderDrawPoint(renderer, X(0), Y(0));
+	const rects = [];
+	let drewLine = false;
+	let drawLast = false;
 	for (let i = 0; i < n - 1; i++) {
-		const [ax, ay] = at(i);
-		const [bx, by] = at(i + 1);
-		bresenham(Math.trunc(ax), Math.trunc(ay), Math.trunc(bx), Math.trunc(by), i === n - 2, flat);
+		const sameX = X(i) === X(i + 1);
+		const sameY = Y(i) === Y(i + 1);
+		if (i === n - 2) {
+			if (!drewLine || X(i + 1) !== X(0) || Y(i + 1) !== Y(0)) drawLast = true;
+		} else if (sameX && sameY) {
+			continue;
+		}
+		const last = drawLast ? 1 : 0;
+		if (sameX) {
+			const minY = Math.min(Y(i), Y(i + 1));
+			const maxY = Math.max(Y(i), Y(i + 1));
+			let y = minY;
+			if (!drawLast && Y(i + 1) < Y(i)) y += 1;
+			rects.push(X(i), y, 1, maxY - minY + last);
+		} else if (sameY) {
+			const minX = Math.min(X(i), X(i + 1));
+			const maxX = Math.max(X(i), X(i + 1));
+			let x = minX;
+			if (!drawLast && X(i + 1) < X(i)) x += 1;
+			rects.push(x, Y(i), maxX - minX + last, 1);
+		} else {
+			const flat = [];
+			bresenham(
+				Math.round(X(i)),
+				Math.round(Y(i)),
+				Math.round(X(i + 1)),
+				Math.round(Y(i + 1)),
+				drawLast,
+				flat,
+			);
+			fillViewRects(renderer, flat);
+		}
+		drewLine = true;
 	}
-	return fillViewRects(renderer, flat);
+	// a zero-length rect (a degenerate non-last segment never reaches here) draws nothing
+	const kept = [];
+	for (let i = 0; i < rects.length; i += 4)
+		if (rects[i + 2] > 0 && rects[i + 3] > 0)
+			kept.push(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]);
+	return fillViewRects(renderer, kept);
 }
 
 /** SDL_RenderDrawRect — a closed polyline over the rect's edge pixels. */

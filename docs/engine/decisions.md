@@ -5204,3 +5204,65 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
 - Live AR0601: click-to-move (GameControl via gameWin), HUD buttons, `j` journal toggle.
 - Pending: ProcessControllerEvent/ProcessAxisMotion (gamepad), touch, GL branch.
 - Tests: `sdl20-input.test.js` (8).
+
+## SDL video: Pixi backend memory leak fixed, raw WebGL2 is the default (2026-11-28, r1329)
+
+- `?video=sdl` on the PixiJS backend grew the heap to 1.27 GB within 24 s on AR0601 (fps
+  29 → 1). Cause: `render/pixi.js` built a new Geometry + Shader + UniformGroup + Mesh per
+  SDL draw. Pixi's `Mesh.destroy` frees neither the geometry's GL buffers/VAO nor the
+  shader, and the GL uniform cache keys every UniformGroup uid forever.
+- Fix: a pool of mesh slots (growable vertex arrays, one shared identity index buffer,
+  `Geometry.indexCount` as the draw size) reused flush after flush. Consecutive draws with
+  the same texture/blend/clip append to one slot — exact, since triangles in one draw call
+  blend in submission order (what SDL_render.c's command batching relies on). After the fix:
+  ~290 MB flat, 60 fps, textures plateau (animation frames cached on first use).
+- Owner direction: `?video=sdl` simulates SDL, so its default renderer is now @grb/sdl's own
+  raw WebGL2 backend (`render/webgl.js`, SDL GLES2-renderer rules, no scene graph); Pixi is
+  opt-in via `&sdl=pixi` for comparison. Both render AR0601 identically.
+- Owner direction: the SDL driver on WebGL2 is now the `apps/game` default with no URL
+  options; `?video=canvas` and `?video=pixi` select the older drivers.
+- Hover-highlight fps drop (60 → 30 over an info-point): `SDL_RenderDrawLine` went through
+  Bresenham as 1×1 rects, so `DrawPolygonImp`'s per-scanline fill became one quad per pixel.
+  Ported SDL2's default `SDL_RENDERLINEMETHOD_POINTS` path (`SDL_RenderDrawLineF` →
+  `SDL_RenderDrawLinesF` → `RenderDrawLinesWithRectsF`, SDL_render.c SDL2 branch):
+  axis-aligned segments are one fill rect, diagonals Bresenham, `draw_last` joint rule kept.
+  The engine side is faithful (rasterData built once, one DrawLine per span).
+- Camera panning at 5–10 fps: `Map::RedrawScreenStencil` refills the wall stencil on every
+  viewport change (~6.5k scanline DrawLines/frame on AR0601, same as upstream). The WebGL2
+  backend did three `bufferData` + one draw per SDL call. It now keeps SDL's render-command
+  queue (GLES2_RunCommandQueue): one vertex upload per flush, redundant state skipped,
+  consecutive same texture/blend/clip commands merged; flushes where SDL flushes (target
+  switch, texture update/destroy, readback, clear, present). Panning frame incl. `gl.finish`:
+  18.1 → 1.5 ms median. `blendModeFactors` now returns one frozen object per mode so the
+  queue batches by identity.
+- Kept as upstream: a new `SDLTextureSprite2D` uploads twice (create, then the stale-flag
+  `SDL_UpdateTexture` on its next draw — `SDLSurfaceSprite2D.cpp:310–326` does the same).
+- AR0607 (reported 5 MB/s growth on the Pixi default): flat at ~755 MB, textures stable.
+- Host debug hooks (apps/game, profiling only): `?stopAfter=<ms>` halts the frame loop after
+  that long; `grbDebug.pause()/resume()/stop()/step(n)/stats()` from the dev console. Each
+  state change logs a `Debug` line (rule 12).
+
+## SDL input audit: wheel steps, bounded queue, Window wheel Delta() (2026-11-28, r1330)
+
+- Bug (engine): `Window.dispatchEvent` read `event.delta` for `MouseScroll`; upstream reads
+  `event.mouse.Delta()` = `Point(deltaX, deltaY)` (`Window.cpp:557–567`, `EventMgr.h:103`).
+  `EventMgr.createMouseWheelEvent` (what SDL `ProcessEvent` dispatches) sets only
+  `deltaX/deltaY`, so every SDL wheel event over a view threw in `onMouseWheelScroll`.
+  Fixed to read `deltaX/deltaY`; the host-built events (`apps/game` engineEvent, CHU
+  harness) and five tests now use the engine's shape. Test: `mouse-scroll-speed.test.js`.
+- Wheel (platform): one browser wheel event was one full notch, so trackpads (many tiny
+  deltas) panned ~30 px per event. Now SDL's web-backend scaling + `SDL_SendMouseWheel`
+  accumulation (spec `sdl-compat.md` § Input). Live AR0601 (Zoom Lock on → wheel pans):
+  a 100 px notch pans 30 px, ten 4 px trackpad deltas pan nothing and carry 0.4 step.
+- Event queue (platform): unbounded before — with the loop paused or stopped, motion
+  events piled up. Now `SDL_MAX_QUEUED_EVENTS`; live: 70k pushes stop at 65535, one error.
+- Checked faithful, unchanged: mod state read at processing time, buttons 3/4 dropped
+  (SDL's web backend does the same), key repeat passed through, `SDL_TEXTINPUT` after
+  `SDL_KEYDOWN`, numpad digits only with NumLock.
+- Live probe (synthetic host events into the SDL path): wheel pans, `j` toggles the
+  journal, click-to-move walks the PC (cursor WALK).
+- Remaining stand-in (rule 13): `GameControl.willDraw` gates `UpdateCursor()` on the host
+  `pointerOverWorld` flag; upstream always calls it (`GameControl.cpp:417`) and handles
+  leaving through `SDL_WINDOWEVENT_LEAVE` / WindowManager hover. Kept for now because the
+  canvas-driver path still uses it.
+- Not done: clipboard paste (see spec).

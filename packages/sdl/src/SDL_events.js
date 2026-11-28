@@ -2,7 +2,8 @@
 // SDLVideo::ProcessEvent switches on (SDL_events.h, SDL_keycode.h, SDL_scancode.h,
 // SDL_mouse.h values). Events are plain objects shaped like the C union members the
 // driver reads: event.type, event.key.keysym.{sym,scancode,mod}, event.motion.{x,y},
-// event.button.{button,x,y,which,clicks}, event.wheel.{x,y,which}, event.text.text,
+// event.button.{button,x,y,which,clicks},
+// event.wheel.{x,y,preciseX,preciseY,direction,which}, event.text.text,
 // event.window.event.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -35,6 +36,13 @@ export const SDL_WINDOWEVENT_MINIMIZED = 7;
 export const SDL_WINDOWEVENT_RESTORED = 9;
 export const SDL_WINDOWEVENT_ENTER = 10;
 export const SDL_WINDOWEVENT_LEAVE = 11;
+
+/** SDL_events.c: the queue never holds more than this many events. */
+export const SDL_MAX_QUEUED_EVENTS = 65535;
+
+// SDL_MouseWheelDirection
+export const SDL_MOUSEWHEEL_NORMAL = 0;
+export const SDL_MOUSEWHEEL_FLIPPED = 1;
 
 // SDL_mouse.h
 export const SDL_BUTTON_LEFT = 1;

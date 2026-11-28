@@ -112,9 +112,9 @@ already draws through it.
 `plugins/SDLVideo/SDL20Video.js` is a mechanical port of `SDL20Video.cpp` (non-GL branch)
 that calls an injected SDL2 API object, the way upstream links libSDL2. The platform
 supplies that object: `@grb/sdl` (`createSDL()`) implements the SDL2 subset the plugin
-uses, with a PixiJS renderer (browser default), a raw WebGL2 renderer and a software
+uses, with a raw WebGL2 renderer (browser default), an opt-in PixiJS renderer and a software
 renderer (Node, tests); the three are byte-identical on the parity probe. Hosts build it
-with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`, `?video=sdl` in `apps/game`).
+with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`, the `apps/game` default; `?video=canvas` / `?video=pixi` select the older drivers).
 With this path the platform boundary is the SDL API itself. See
 [`specs/sdl-compat.md`](specs/sdl-compat.md).
 

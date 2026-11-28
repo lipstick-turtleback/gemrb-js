@@ -349,7 +349,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	// ToScreen (view→super chain + the window's own origin), not ToWindow.
 	const pos = area.convertPointToScreen(new Point(24, 24));
 	assert.equal(
-		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, -1) }),
+		win.dispatchEvent({ type: EventType.MouseScroll, pos, deltaX: 0, deltaY: -1 }),
 		true,
 	);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);

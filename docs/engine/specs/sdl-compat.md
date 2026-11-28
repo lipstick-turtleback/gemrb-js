@@ -16,8 +16,8 @@ engine Video (core/Video/Video.js)
   └─ SDLVideoDriver  (SDLVideo.cpp)          ← mechanical port
       └─ SDL20VideoDriver (SDL20Video.cpp)    ← mechanical port, OPENGL_BACKEND=None
           └─ SDL API object  (@grb/sdl)       ← platform: SDL_render.c semantics
-              ├─ render/pixi.js      (PixiJS v8 WebGL2, browser default)
-              ├─ render/webgl.js     (raw WebGL2, browser, `&sdl=webgl`)
+              ├─ render/webgl.js     (raw WebGL2, browser default)
+              ├─ render/pixi.js      (PixiJS v8 WebGL2, opt-in `&sdl=pixi`)
               └─ render/software.js  (CPU, Node + tests — the reference)
 ```
 
@@ -61,7 +61,7 @@ engine Video (core/Video/Video.js)
 
 ## Input
 
-With `?video=sdl` the host's own input listeners stand down. `sdl-input.js` turns host
+Under the SDL driver (the `apps/game` default) the host's own input listeners stand down. `sdl-input.js` turns host
 keyboard, mouse, wheel and enter/leave into `SDL_Event`s (logical coordinates, button
 auto-capture, unshifted `keysym.sym` plus physical `scancode`, `SDL_TEXTINPUT` after a
 printable key while text input is on, key-ups on focus loss). `SDLVideoDriver::PollEvents`
@@ -73,6 +73,19 @@ driver needs (game control, movie player, AskAndExit, pause, music, config) arri
 through the driver's `core` seam. Live AR0601: click-to-move, HUD buttons and keymap
 hotkeys (`j` journal) work through SDL alone. Not ported: `ProcessControllerEvent`,
 `ProcessAxisMotion`, touch/gesture branches (no pads or touch devices reported).
+
+SDL behaviour the input path keeps (round r1330):
+
+- Wheel: the host is SDL's web backend (`Emscripten_HandleWheel`): 100 pixels, 3 lines or
+  1/80 page make one step, y negated. `sendMouseWheel` is `SDL_SendMouseWheel`
+  (SDL_mouse.c, 2.0.18+): per-axis float accumulation reset on a direction flip, whole
+  steps in `wheel.x/y`, raw deltas in `preciseX/Y`, an event for every non-zero delta.
+  GemRB reads the integer steps (`SDL20Video.cpp:903–925`, incl. its `unitIsPixels` hack).
+- Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
+- Event queue: bounded at `SDL_MAX_QUEUED_EVENTS` (65535); a full queue refuses the push
+  with "Event queue is full", logged once per full episode.
+- Not done: the clipboard (`SDL_HasClipboardText` is 0 — browsers hand over clipboard text
+  only in a `paste` event, after the Ctrl+V keydown), so Ctrl+V / middle-click paste are no-ops.
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.

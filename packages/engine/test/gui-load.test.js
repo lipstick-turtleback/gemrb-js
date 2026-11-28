@@ -271,7 +271,8 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 		root.dispatchEvent({
 			type: EventType.MouseScroll,
 			pos: new Point(70, 4),
-			delta: new Point(0, 1),
+			deltaX: 0,
+			deltaY: 1,
 		});
 	wheel();
 	assert.equal(scroll.value, 1);

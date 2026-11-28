@@ -191,7 +191,8 @@ for (const [name, type] of [
 					type,
 					pos,
 					button: event.button === 2 ? GEM_MB.MENU : GEM_MB.ACTION,
-					delta: new Point(0, Math.sign(event.deltaY ?? 0)),
+					deltaX: 0,
+					deltaY: Math.sign(event.deltaY ?? 0),
 				})
 			)
 				event.preventDefault();
