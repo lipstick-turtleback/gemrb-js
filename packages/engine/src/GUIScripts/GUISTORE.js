@@ -349,8 +349,17 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	actions[1].setText(getString(bag ? 51883 : 13704));
 
 	const getSelection = (side) => lists[side].filter(({ entry }) => selected[side].has(entry));
+	// BuySum: price × Purchased per selected stock row; SellSum: each selected item's quote
 	const total = (side) =>
-		getSelection(side).reduce((sum, row) => sum + row.price * selected[side].get(row.entry), 0);
+		getSelection(side).reduce(
+			(sum, row) => sum + (side ? row.quote : row.price * selected[side].get(row.entry)),
+			0,
+		);
+	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238)
+	const freeSlots = () => {
+		const pc = svc.getPC();
+		return svc.getBackpack().filter((index) => !pc.inventory.getSlotItem(index)).length;
+	};
 	const stockAvailable = (entry) =>
 		(bag || Boolean(session.store.Flags & F.Sell)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
 	const refusalMessage = {
@@ -408,8 +417,13 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		win.getControl(0x1000002e).setText(svc.getPC().getName());
 		win.getControl(0x1000002a).setText(String(session.game.partyGold));
 		for (const side of [0, 1]) {
-			actions[side].setState(selected[side].size ? ButtonState.UNPRESSED : ButtonState.DISABLED);
-			prices[side].setText(bag ? "" : String(total(side)));
+			// RedrawStoreShoppingWindow (GUISTORE.py:1231–1257): BuySum/SellSum drive the buttons;
+			// buying also needs a free backpack slot per selected entry. From the inventory
+			// (bags) every selected item counts 1 and the price labels stay empty.
+			const sum = bag ? selected[side].size : total(side);
+			const enabled = side ? sum > 0 : sum > 0 && selected[0].size <= freeSlots();
+			actions[side].setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+			prices[side].setText(bag ? "" : String(sum));
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 13 : 5) + i);
 				const label = win.getControl((side ? 0x1000001e : 0x10000012) + i);
@@ -487,6 +501,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					session.store.Type !== StoreType.Temple &&
 					Boolean(session.actionsFor(pc, entry) & F.Sell),
 				price: session.salePrice(entry),
+				quote: session.saleQuote(pc, entry),
 			}));
 		for (const side of [0, 1]) {
 			for (const entry of selected[side].keys()) {

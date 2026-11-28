@@ -333,6 +333,19 @@ for (const [root, dataFlag] of [
 			pc,
 		);
 		assert.equal(button.borders[1].enabled, !usable, ":1667–1668 unusable overlay");
+
+		// RedrawStoreShoppingWindow (GUISTORE.py:1244–1247): buying needs a free backpack slot
+		const buy = window.getControl(2);
+		const backpack = eng.slotLayout().backpack;
+		const filled = backpack.filter((slot) => !pc.inventory.getSlotItem(slot));
+		for (const slot of filled) pc.inventory.setSlotItem(new CREItem(entry), slot);
+		button.performAction(ControlAction.Click);
+		assert.equal(button.state, ButtonState.SELECTED);
+		assert.equal(buy.state, ButtonState.DISABLED, "a full backpack disables Buy");
+		for (const slot of filled) pc.inventory.setSlotItem(null, slot);
+		button.performAction(ControlAction.Click);
+		button.performAction(ControlAction.Click);
+		assert.equal(buy.state, ButtonState.UNPRESSED, "room again: Buy is enabled");
 	});
 
 	test(`GUISTORE Steal opens from the service bar and uses the selected thief (${root})`, {

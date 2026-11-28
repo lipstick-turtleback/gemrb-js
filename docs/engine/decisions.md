@@ -4572,3 +4572,19 @@ and therefore reports failure until that platform implementation is supplied.
   that was never created, so its unidentified overlay could not show. The steal redraw
   applies `SetupItems(…, steal=True)`: unusable and unidentified overlays, no
   not-sellable border.
+
+## Store SellSum/BuySum laws (2026-11-28, r1301)
+
+- `RedrawStoreShoppingWindow` (`GUISTORE.py:1182–1257`) prices a selected unidentified
+  item (SHOP_ID, `Store.cpp:97–99`) at **1** in `SellSum` (`:1226–1227`), and
+  `SellPressed` credits `SellSum` (`:1131`). The row label still shows the full
+  `GetRealPrice` (`SetupItems :1688`). The port paid the full price. New
+  `StoreSession.saleQuote` carries the upstream quote; `sellSelected` and the sell total
+  use it.
+- Buy now enables only when `BuySum` is positive **and** the selected entry count fits
+  the free backpack slots (`:1244–1247`). Sell enables on a positive `SellSum`. From the
+  inventory (bags), each item counts 1 and the price labels stay empty (the `Inventory`
+  branch).
+- Pinned in `store-session.test.js` (unidentified sale = 1 gold; the identified batch
+  fixture now sets `IDENTIFIED`) and in the real-data `gui-inventory.test.js` (a full
+  backpack disables Buy).
