@@ -198,12 +198,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 			win.close();
 			return;
 		}
-		if (result.ok) svc.playDefaultSound?.(DS.DS_STOLEN);
-		else
-			showStoreError(
-				svc,
-				result.reason === "space" ? getString(61794) : "The item could not be stolen.",
-			);
+		// StealPressed (GUISTORE.py:1593–1596): a passed skill check plays DEF_STOLEN even
+		// when ChangeStoreItem then fails (no room); upstream shows no error window.
+		svc.playDefaultSound?.(DS.DS_STOLEN);
+		if (!result.ok) {
+			Log(LogLevel.WARNING, "GUISTORE", "StealPressed: ChangeStoreItem failed ({})", result.reason);
+		}
 		refresh();
 	});
 
@@ -362,13 +362,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	};
 	const stockAvailable = (entry) =>
 		(bag || Boolean(session.store.Flags & F.Sell)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
-	const refusalMessage = {
-		space: getString(61794) || "There is no room in the backpack.",
-		"bag-full": "The container is full.",
-		unsellable: bag
-			? "That item cannot be put into this container."
-			: "The store will not buy that item.",
-	};
+	// BuyPressed's only player-facing refusal is ErrorWindow(itemstoocostly) (GUISTORE.py:1067–
+	// 1069); failed ChangeStoreItem calls just log upstream (GUIScript.cpp:7493–7603, e.g.
+	// "Store is full."), so the other refusals are logged here too (rule 12).
 	function showError(reason) {
 		Log(
 			LogLevel.WARNING,
@@ -377,12 +373,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			session.store.Name,
 			reason,
 		);
-		showStoreError(
-			svc,
-			reason === "gold"
-				? getString(11047)
-				: (refusalMessage[reason] ?? "The transaction could not be completed."),
-		);
+		if (reason === "gold") showStoreError(svc, getString(11047));
 	}
 
 	function transact(side) {

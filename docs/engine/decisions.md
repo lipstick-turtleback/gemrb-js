@@ -4588,3 +4588,14 @@ and therefore reports failure until that platform implementation is supplied.
 - Pinned in `store-session.test.js` (unidentified sale = 1 gold; the identified batch
   fixture now sets `IDENTIFIED`) and in the real-data `gui-inventory.test.js` (a full
   backpack disables Buy).
+
+## Store refusals follow upstream (2026-11-28, r1302)
+
+- The shopping and steal windows opened error windows with invented English text ("The
+  container is full.", "The store will not buy that item.", "The item could not be
+  stolen."). Upstream's only player-facing refusal there is
+  `ErrorWindow(itemstoocostly)` (`GUISTORE.py:1067–1069`, strref 11047). A failed
+  `ChangeStoreItem` only logs (`GUIScript.cpp:7493–7603`). Other refusals now log a
+  WARNING (rule 12) and show nothing.
+- `StealPressed` plays `DEF_STOLEN` whenever the skill check passes, even if the item
+  then fails to fit (`:1593–1596`). The port does the same now.
