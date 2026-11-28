@@ -4552,3 +4552,18 @@ and therefore reports failure until that platform implementation is supplied.
   (`GameCheck.py:13–63`), the law the host derives both shapes from
   (`gui-window.js:426–429`). The tests now pass `gameType: "bg2"` instead of
   function-style checks. Recorded as lessons-learned Lesson 26.
+
+## Store shopping slot overlays (2026-11-28, r1299)
+
+- `SetupBorders` (`GUISTORE.py:267–280`) is ported. It arms three filled overlays per
+  item button: ID in BG2/EE navy, PST dark red or the IWD blue; unusable; disabled.
+  `bindStoreShoppingWindow` applies it to `LBTN`/`RBTN` (controls 5+i / 13+i,
+  `:312–313`, `:344–360`). Redraw follows `SetupItems` (`:1643–1734`): every overlay
+  off, then border 1 when `CanUseItemType(SLOT_ANY, …, pc)` refuses, border 2 for
+  PC-side items the store won't take, and border 0 for unidentified items (SHOP_ID,
+  `Store.cpp:97–99`).
+- The shopping window's structure is still a restructured port (row lists, selection
+  maps), not a line-by-line transcription; only the border law was added. Steal and
+  identify windows' `SetupBorders` calls (`:510`, `:568`, `:576`) remain open. Pinned in
+  `gui-inventory.test.js` on classic and EE data. The real-data helper now carries the
+  host's `gameType`.

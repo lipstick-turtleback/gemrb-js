@@ -15,10 +15,11 @@ import {
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
-import { IE_INV_ITEM } from "../core/Inventory.js";
+import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
+import { Color } from "../core/RGBAColor.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
@@ -30,7 +31,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isIWD1, isPST } from "./GameCheck.js";
+import { isBG2OrEE, isIWD1, isPST } from "./GameCheck.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -282,6 +283,21 @@ export function bindStoreStealWindow(win, footer, svc) {
 }
 
 /** InitStoreShoppingWindow/UpdateStoreShoppingWindow (GUISTORE.py:282–472,1182–1297). */
+/** SetupBorders (GUISTORE.py:267–280): the three store-slot overlays, all filled and off —
+ * 0 unidentified (per-game color), 1 unusable, 2 not sellable. */
+function setupBorders(btn, svc) {
+	const unusable = new Color(255, 128, 128, 64);
+	const disabled = new Color(61, 47, 24, 100);
+	const id = isBG2OrEE(svc)
+		? new Color(0, 0, 128, 160)
+		: isPST(svc)
+			? new Color(128, 0, 0, 100)
+			: new Color(32, 32, 192, 128);
+	btn.setBorder(0, id, false, true);
+	btn.setBorder(1, unusable, false, true);
+	btn.setBorder(2, disabled, false, true);
+}
+
 export function bindStoreShoppingWindow(win, footer, svc) {
 	const { session, getString } = svc;
 	const bag = session.store.isBag();
@@ -297,6 +313,13 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
 	// the store bar exists; a loader without it binds later (deviation noted).
 	if (footer) bindStoreFooter(footer, svc, () => win.close());
+	// InitStoreShoppingWindow (GUISTORE.py:339–360): SetupBorders on every item button
+	for (let i = 0; i < rows; i++) {
+		for (const base of [5, 13]) {
+			const btn = win.getControl(base + i);
+			if (btn) setupBorders(btn, svc);
+		}
+	}
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 	win.getControl(50).setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -375,9 +398,22 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				const button = win.getControl((side ? 13 : 5) + i);
 				const label = win.getControl((side ? 0x1000001e : 0x10000012) + i);
 				const row = lists[side][bars[side].value + i];
+				// SetupItems (GUISTORE.py:1644–1646): every overlay starts off
+				button.enableBorder(0, false);
+				button.enableBorder(1, false);
+				button.enableBorder(2, false);
 				const item = setItemIcon(svc.gs, button, row?.entry.ItemResRef);
 				const entry = item && row.entry;
 				label.setVisible(Boolean(entry));
+				if (entry) {
+					const pc = svc.getPC();
+					// :1667–1668 — not usable by this PC
+					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
+					// :1701–1702 — the right (PC) side greys what the store will not take
+					if (side && !row.allowed && !selected[side].has(entry)) button.enableBorder(2, true);
+					// :1705–1707 — SHOP_ID: unidentified (Store::AcceptableItemType, Store.cpp:97–99)
+					if (!(entry.Flags & IE_INV_ITEM.IDENTIFIED)) button.enableBorder(0, true);
+				}
 				button.setText(entry && item.MaxStackAmount > 1 ? String(entry.Usages[0]) : "");
 				button.setState(
 					!entry
