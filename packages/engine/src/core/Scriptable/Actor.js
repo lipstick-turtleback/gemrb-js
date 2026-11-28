@@ -90,6 +90,7 @@ import {
 } from "../Spellbook.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { STRING_FLAGS } from "../StringMgr.js";
+import { explode } from "../Strings/String.js";
 import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -4341,7 +4342,8 @@ export class Actor extends Movable {
 		return apr * 2;
 	}
 
-	/** CalculateSpeed (Actor.cpp:5333–5340) — mechanical port, unverified (INI vs rate dispatch). */
+	/** CalculateSpeed (Actor.cpp:5333–5340) — RESDATA_INI games scale by the avatar, the rest
+	 * by the movement rate. — verified, unit-tested. */
 	calculateSpeed(feedback) {
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
 			return this.calculateSpeedFromINI(feedback);
@@ -6470,10 +6472,22 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** IncrementDeathVariable (Actor.cpp:5924–5934) — mechanical port, unverified (death globals). */
+	/** IncrementDeathVariable (Actor.cpp:5924–5934) — ieVariable is FixedSizeString<32>: an
+	 * over-long name logs and is truncated to 32 characters (CString.h:156–165), then still
+	 * increments. — verified, unit-tested. */
 	incrementDeathVariable(vars, format, name) {
 		if (name) {
-			const varname = format.replace("{}", name); // ieVariable::Format
+			let varname = format.replace("{}", name); // ieVariable::Format
+			if (varname.length > 32) {
+				Log(
+					LogLevel.ERROR,
+					"Actor",
+					"Scriptname {} (name: {}) is too long for generating death globals!",
+					name,
+					this.getName(),
+				);
+				varname = varname.slice(0, 32);
+			}
 			this.incrementOrCreateVariable(vars, varname, 1);
 		}
 	}
@@ -6607,7 +6621,7 @@ export class Actor extends Movable {
 		this.verbalConstant(start, choices, queue ? 8 /* DS_QUEUE */ : 0);
 	}
 
-	/** InvalidSpellTarget (Actor.cpp:11256–11278) — mechanical port, unverified (both overloads merged). */
+	/** InvalidSpellTarget (Actor.cpp:11256–11278) — both overloads merged: no spell → dead or sanctuary; with a spell → already affected, uncastable, or out of range. — verified, unit-tested. */
 	invalidSpellTarget(spellnum, caster, range) {
 		// no-arg overload: dead/sanctuary
 		if (spellnum === undefined) {
@@ -7517,7 +7531,10 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ProcessKillXP (Actor.cpp:5573–5611) — mechanical port, unverified (kill XP grant + share). */
+	/** ProcessKillXP (Actor.cpp:5573–5611) — party, controlled-summon and familiar kills share
+	 * the victim's XPVALUE as divided combat XP (CR-resolved only with CHALLENGERATING); PC
+	 * kills also count in the killer's stats; party members and IWD2 kegs grant nothing.
+	 * — verified, unit-tested. */
 	processKillXP(killerActor, grantXP) {
 		if (this.InParty || !grantXP || !killerActor) return false;
 		const race = this.getStat(IE.IE_RACE);
@@ -7546,13 +7563,18 @@ export class Actor extends Movable {
 		}
 		if (!grant) return false;
 		// finally give experience to party, taking CR into account if needed
-		let shareXP = 1 | 2; // SX_DIVIDE | SX_COMBAT
-		if (this.services.hasFeature?.(GFFlags.CHALLENGERATING)) shareXP |= 4; // SX_CR
+		// Game.h:38–40: SX_DIVIDE 1, SX_CR 2, SX_COMBAT 4 (literals: Game.js imports this module).
+		// These were swapped until r1324, so every BG2 kill shared XP through the CR table.
+		let shareXP = 1 | 4; // SX_DIVIDE | SX_COMBAT
+		if (this.services.hasFeature?.(GFFlags.CHALLENGERATING)) shareXP |= 2; // SX_CR
 		this.services.game?.shareXP?.(this.Modified[IE.IE_XPVALUE], shareXP);
 		return true;
 	}
 
-	/** ReactToDeath (Actor.cpp:3623–3659) — mechanical port, unverified (death.2da reaction). */
+	/** ReactToDeath (Actor.cpp:3623–3659) — death.2da: 0 → React, 1 → ReactSpecific, else a
+	 * random sound from the Explode list; without the table (IWDs) the SPECIAL_COUNT React.
+	 * Audio is a skipped seam (boot plan): the Dialog preset/Char channel are not modelled.
+	 * — verified, unit-tested. */
 	reactToDeath(deadname) {
 		const tm = this.services.gameData?.loadTable?.("death");
 		if (!tm) {
@@ -7573,8 +7595,9 @@ export class Actor extends Movable {
 			this.verbalConstant(Verbal.ReactSpecific, 1, 8 /* DS_QUEUE */);
 			return 0;
 		}
-		// there can be several entries to choose from, eg.: NOR103,NOR104,NOR105
-		const elements = value.split(",").filter(Boolean);
+		// there can be several entries to choose from, eg.: NOR103,NOR104,NOR105 — Explode
+		// trims leading/trailing blanks and keeps empty fields (String.h:121–157)
+		const elements = explode(value);
 		const count = elements.length;
 		if (count <= 0) return 0;
 		const choice = (this.services.roll ?? coreRoll)(1, count, -1);
@@ -8578,7 +8601,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** ShouldStopAttack (Actor.cpp:8476–8479) — mechanical port, unverified. */
+	/** ShouldStopAttack (Actor.cpp:8476–8479). — verified, unit-tested. */
 	shouldStopAttack() {
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
@@ -8855,11 +8878,17 @@ export class Actor extends Movable {
 		anims.setColors?.(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
 	}
 
-	/** Untargetable (Actor.cpp:11242–11253) — mechanical port, unverified. */
+	/** Untargetable (Actor.cpp:11242–11253) — SF_TARGETS_INVISIBLE spells ignore invisibility;
+	 * otherwise IsInvisibleTo(source, 7). The spell cache reference is released on both paths.
+	 * — verified, unit-tested. */
 	untargetable(spellRef, source) {
 		if (spellRef) {
-			const spl = this.services.gameData?.getSpell?.(spellRef, true);
-			if (spl && spl.Flags & 0x1000000 /* SF_TARGETS_INVISIBLE */) return false;
+			const gameData = this.services.gameData;
+			const spl = gameData?.getSpell?.(spellRef, true);
+			const targetsInvisible = Boolean(spl && spl.Flags & 0x1000000); // SF_TARGETS_INVISIBLE
+			// both upstream paths release the reference (:11247–11249)
+			gameData?.freeSpell?.(spl, spellRef, false);
+			if (targetsInvisible) return false;
 		}
 		return this.isInvisibleTo(source, 7);
 	}
@@ -9466,15 +9495,17 @@ export class Actor extends Movable {
 		return mcwasflags[levelslotsbg[classID]] === mcWas;
 	}
 
-	/** WeaponDamageBonus (Actor.cpp:7675–7690) — mechanical port, unverified (strength to damage). */
+	/** WeaponDamageBonus (Actor.cpp:7675–7690) — strength damage: 3rd-edition ability bonus
+	 * (×1.5 two-handed, ×0.5 offhand, C int division truncating toward zero for penalties),
+	 * else the STRMOD table. — verified, unit-tested. */
 	weaponDamageBonus(wi) {
 		if (wi.wflags & 32 /* WEAPON_USESTRENGTH */ || wi.wflags & 64 /* WEAPON_USESTRENGTH_DMG */) {
 			if (this.third) {
 				let bonus = this.getAbilityBonus(IE.IE_STR);
 				// 150% bonus for twohanders
-				if (wi.itemflags & 0x200 /* IE_INV_ITEM_TWOHANDED */) bonus += Math.floor(bonus / 2);
+				if (wi.itemflags & 0x200 /* IE_INV_ITEM_TWOHANDED */) bonus += Math.trunc(bonus / 2);
 				// only 50% for the offhand
-				if (wi.wflags & 16 /* WEAPON_LEFTHAND */) bonus = Math.floor(bonus / 2);
+				if (wi.wflags & 16 /* WEAPON_LEFTHAND */) bonus = Math.trunc(bonus / 2);
 				return bonus;
 			}
 			return (

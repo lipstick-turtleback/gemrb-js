@@ -75,7 +75,8 @@ test("ProcessKillXP: PC kill notifies + shares XP; gates (Actor.cpp:3580)", () =
 	assert.deepEqual(killed, [100], "kill stat notified");
 	assert.equal(shared.length, 1, "XP shared");
 	assert.equal(shared[0][0], 100);
-	assert.equal(shared[0][1] & 3, 3, "SX_DIVIDE | SX_COMBAT");
+	// Game.h:38–40: SX_DIVIDE 1, SX_CR 2, SX_COMBAT 4 (this pin asserted the swapped 1|2 until r1324)
+	assert.equal(shared[0][1], 1 | 4, "SX_DIVIDE | SX_COMBAT, no SX_CR without CHALLENGERATING");
 	// gates
 	assert.equal(victim.processKillXP(killer, false), false, "grantXP false");
 	victim.InParty = 1;

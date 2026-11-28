@@ -5044,3 +5044,26 @@ TravelData::PTF_SMOKE` (`:212`) to clear the bit. Per the 1:1 rule it
   (`AddTrail`, `CreateAnimations`, `CreateCompositeAnimation`,
   `CreateOrientedAnimations`, `Draw`, `DrawChildren`, `DrawExplosion`,
   `DrawLine`, `DrawPopping`, `DrawTravel`, `DrawingRegion`).
+
+## Kill XP used the challenge-rating flag; Actor combat/death batch (2026-11-28, r1324)
+
+- Bug fixed: `Actor::ProcessKillXP` shared kill XP as `1 | 2` and labelled it
+  `SX_DIVIDE | SX_COMBAT`, with `4` labelled `SX_CR`. Upstream defines
+  `SX_DIVIDE 1`, `SX_CR 2` and `SX_COMBAT 4` (`Game.h:38–40`), and our
+  `Game.SX` agrees. So every kill in BG2 shared XP through `GetXPFromCR` and
+  skipped the difficulty adjustment combat XP gets. It now passes
+  `SX_DIVIDE | SX_COMBAT`, plus `SX_CR` only under CHALLENGERATING
+  (`Actor.cpp:5604–5609`). The other `shareXP` literal sites were checked and
+  are correct.
+- `WeaponDamageBonus` (`:7675–7690`): the 3rd-edition halves of a negative
+  strength bonus are C integer division, truncating toward zero (lesson 28).
+  `IncrementDeathVariable` (`:5924–5934`) caps the `ieVariable` at 32
+  characters and logs, as `FixedSizeString::Format` does
+  (`CString.h:156–165`). `ReactToDeath` (`:3623–3659`) splits sound lists
+  with the canonical `explode`, which keeps empty fields, so the roll range
+  matches. `Untargetable` (`:11242–11253`) now releases its spell cache
+  reference on both paths. Before, each AI evaluation leaked one.
+- Also verified: `ShouldStopAttack`, `CalculateSpeed` and the merged
+  `InvalidSpellTarget` overloads. Pins are in `actor-verify.test.js`.
+- `state-cluster.test.js` had pinned the swapped bits (`flags & 3 === 3`) and
+  labelled them `SX_DIVIDE | SX_COMBAT`. It is re-pinned to `1 | 4`.
