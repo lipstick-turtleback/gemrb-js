@@ -25,6 +25,7 @@ function videoStub() {
 		},
 		pushDrawingBuffer: (b) => pushed.push(b),
 		popDrawingBuffer: () => pushed.pop(),
+		destroyBuffer() {}, // Video.cpp:84–97 — the stub owns no real buffers
 		blitVideoBufferFully: (b, flags) => blits.push([b, flags]),
 		drawRect: (rgn, color, fill, flags) => blits.push(["rect", rgn, flags]),
 	};

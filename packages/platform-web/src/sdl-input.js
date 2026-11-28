@@ -10,7 +10,8 @@
 // - a pressed button captures the mouse (SDL_HINT_MOUSE_AUTO_CAPTURE): motion and the
 //   release keep arriving outside the window, with coordinates outside the window;
 // - keysym.sym is the layout's unshifted key, keysym.scancode the physical key;
-// - SDL_TEXTINPUT follows a printable SDL_KEYDOWN while text input is active;
+// - SDL_TEXTINPUT follows a printable SDL_KEYDOWN while text input is active, and a
+//   host paste event becomes one SDL_TEXTINPUT (SDL_SendKeyboardText) while active;
 // - focus loss releases held keys (SDL_ResetKeyboard sends their SDL_KEYUP);
 // - wheel deltas are scaled like SDL's web backend and accumulated into whole steps by
 //   SDL_SendMouseWheel (a trackpad's many small deltas no longer each scroll a notch);
@@ -229,6 +230,22 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 	};
 	on(window, "keydown", (ev) => key(ev, true));
 	on(window, "keyup", (ev) => key(ev, false));
+	on(window, "paste", (ev) => {
+		// Desktop SDL delivers a paste to a text-input-active window as one
+		// SDL_TEXTINPUT (SDL_SendKeyboardText, clamped to SDL_TEXTINPUTEVENT_TEXT_SIZE-1
+		// bytes); the browser exposes the clipboard only inside this event, so the
+		// emulation lives here. SDL_GetClipboardText stays empty (read synchronously on
+		// the Ctrl+V keydown, before any paste event) — see specs/sdl-compat.md.
+		if (inForm(ev) || !SDL.SDL_IsTextInputActive()) return;
+		const text = ev.clipboardData?.getData("text/plain");
+		if (!text) return;
+		ev.preventDefault();
+		const bytes = new TextEncoder().encode(text).slice(0, 31); // SDL_TEXTINPUTEVENT_TEXT_SIZE - 1
+		SDL.SDL_PushEvent({
+			type: SDL.SDL_TEXTINPUT,
+			text: { text: new TextDecoder().decode(bytes) },
+		});
+	});
 	on(window, "blur", () => {
 		// SDL_ResetKeyboard: release every held key
 		for (const [scancode, sym] of held) {

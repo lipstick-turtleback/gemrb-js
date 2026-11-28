@@ -365,7 +365,6 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUICG13: GUICG13Gui,
 });
 
-/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
 /**
  * The SoundMgr resource extensions music is looked up under, in plugin registration
  * order: ACMReader registers acm + wav (ACMReader.cpp:130–131), OGGReader ogg
@@ -374,6 +373,7 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  */
 export const MUSIC_SOUND_EXTS = Object.freeze(["acm", "wav", "ogg"]);
 
+/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
 export function resolveGUIScriptFunction(moduleName, fnName) {
 	const mod = GUI_SCRIPT_MODULES[moduleName];
 	return mod?.[fnName] ?? mod?.[fnName.charAt(0).toLowerCase() + fnName.slice(1)];

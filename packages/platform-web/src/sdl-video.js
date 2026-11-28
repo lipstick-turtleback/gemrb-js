@@ -10,8 +10,9 @@
 //   SDL_RenderSetLogicalSize + a new screen-size scratch buffer — what a video-mode
 //   change does upstream (Video::CreateDisplay), without recreating the window.
 // - loadFontFace: TTF rastering is the canvas driver's platform face service.
-// - SDL_Delay is a no-op and SDL_PollEvent is empty: frames are paced by
-//   requestAnimationFrame and input still reaches EventMgr through input.js (r1193).
+// - SDL_Delay is a no-op: frames are paced by requestAnimationFrame. SDL_PollEvent
+//   drains the event queue the host fills (sdl-input.js → SDL_PushEvent); the driver's
+//   PollEvents/ProcessEvent runs inside SwapBuffers (r1328).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { BufferFormat, Point, Region, SDL20VideoDriver } from "@grb/engine";

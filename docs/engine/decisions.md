@@ -5266,3 +5266,27 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
   leaving through `SDL_WINDOWEVENT_LEAVE` / WindowManager hover. Kept for now because the
   canvas-driver path still uses it.
 - Not done: clipboard paste (see spec).
+
+## SDL I/O adapter + ported-code polish sweep (2026-11-28, r1331)
+
+- Bug (tests): `window-scale-buffer.test.js`'s video stub lacked `destroyBuffer`
+  (Video.cpp:84–97), so `Window.releaseBuffer` threw — 2 failing tests. The stub now
+  implements the Video contract (`destroyBuffer() {}`), like the other GUI stubs.
+- Bug (host): the non-SDL wheel path in `apps/game/main.js` still dispatched
+  `{ delta }`, but `Window.dispatchEvent` reads `MouseEvent::Delta()` =
+  `(deltaX, deltaY)` since r1330 — CHU scrollbars under `?video=canvas` got the
+  mouse-motion delta instead of the wheel step. Now dispatches `deltaX/deltaY`.
+- Rule 12 (engine): `SDLVideoDriver.processEvent` returned GEM_ERROR silently when no
+  EventMgr was installed (upstream is silent too) — now logs once (marked port
+  addition) via the `missingCore` set.
+- SDL input emulation (platform): a host `paste` event now becomes one `SDL_TEXTINPUT`
+  while text input is active — what desktop SDL does via `SDL_SendKeyboardText`
+  (clamped to SDL_TEXTINPUTEVENT_TEXT_SIZE-1 bytes) — in `platform-web/sdl-input.js`.
+  `SDL_GetClipboardText` stays empty (browsers expose the clipboard only inside the
+  paste event, after the Ctrl+V keydown GemRB reads it on); spec `sdl-compat.md`
+  updated. Tests: `platform-web/test/sdl-input.test.js`.
+- Stale comments fixed: `platform-web/sdl-video.js` header still said input bypasses
+  SDL through input.js (r1193) — superseded by r1328; `boot.js` had a JSDoc detached
+  from `resolveGUIScriptFunction` by the r1330 `MUSIC_SOUND_EXTS` insert.
+- Gates: unit 4018/4018, EE 4096/4096, demo 4210/4210, `npm run check` clean (biome
+  format fix in `platform-web/test/audio.test.js`), `npm run build:web` OK.

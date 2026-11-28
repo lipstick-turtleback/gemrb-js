@@ -84,8 +84,12 @@ SDL behaviour the input path keeps (round r1330):
 - Mouse buttons: only DOM buttons 0–2 (`Emscripten_HandleMouseButton` ignores the rest).
 - Event queue: bounded at `SDL_MAX_QUEUED_EVENTS` (65535); a full queue refuses the push
   with "Event queue is full", logged once per full episode.
-- Not done: the clipboard (`SDL_HasClipboardText` is 0 — browsers hand over clipboard text
-  only in a `paste` event, after the Ctrl+V keydown), so Ctrl+V / middle-click paste are no-ops.
+- The clipboard: `SDL_HasClipboardText`/`SDL_GetClipboardText` stay empty — browsers hand
+  over clipboard text only inside a `paste` event, which fires after the Ctrl+V keydown
+  GemRB reads the clipboard on, so the Ctrl+V / middle-click paste branches stay no-ops.
+  Pasting into a text-input-active view works instead the desktop way: the host `paste`
+  event becomes one `SDL_TEXTINPUT` (SDL_SendKeyboardText, clamped to 31 bytes) in
+  `sdl-input.js`.
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.

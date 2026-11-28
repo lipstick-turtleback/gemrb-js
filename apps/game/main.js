@@ -1837,8 +1837,17 @@ async function boot(gameFilesystem, label, source = {}) {
 			const delta = { x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() };
 			// CHU scrollbars and text areas consume the wheel first
 			// (Window.js:274 MouseWheel → onMouseWheelScroll chain); unconsumed
-			// events keep zooming the world.
-			if (dispatchEngine(engineEvent(EventType.MouseScroll, mouseEvent(ev), { delta }))) return;
+			// events keep zooming the world. The Event carries the wheel step as
+			// deltaX/deltaY (MouseEvent::Delta(), EventMgr.h:103).
+			if (
+				dispatchEngine(
+					engineEvent(EventType.MouseScroll, mouseEvent(ev), {
+						deltaX: delta.x,
+						deltaY: delta.y,
+					}),
+				)
+			)
+				return;
 			if (isWorldInputBlocked()) return;
 			gc.onMouseWheelScroll(delta);
 		},

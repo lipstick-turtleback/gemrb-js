@@ -237,7 +237,19 @@ export class SDLVideoDriver extends Video {
 
 	/** ProcessEvent (SDLVideo.cpp:149–258), SDL 2 branch. */
 	processEvent(event) {
-		if (!this.EvntManager) return GEM_ERROR;
+		if (!this.EvntManager) {
+			// Port addition (rule 12): upstream returns GEM_ERROR silently here.
+			if (!this.missingCore.has("EvntManager")) {
+				this.missingCore.add("EvntManager");
+				Log(
+					LogLevel.WARNING,
+					"SDLVideo",
+					"ProcessEvent: no EventMgr installed yet, dropping event type {}",
+					event.type,
+				);
+			}
+			return GEM_ERROR;
+		}
 
 		// FIXME: technically event.key.keysym.mod should be the mod,
 		// but for the mod keys themselves this is 0 and therefore not what GemRB expects

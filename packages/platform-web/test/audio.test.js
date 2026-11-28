@@ -116,8 +116,14 @@ test("music stream de-interleaves MusicLoop's stereo frames into planar channels
 	assert.equal(stream.feed(22050, new Float32Array([0.1, -0.1, 0.2, -0.2, 0.3, -0.3])), true);
 	assert.equal(buffers.length, 1);
 	assert.equal(buffers[0].frames, 3);
-	assert.deepEqual([...buffers[0].getChannelData(0)].map((v) => +v.toFixed(2)), [0.1, 0.2, 0.3]);
-	assert.deepEqual([...buffers[0].getChannelData(1)].map((v) => +v.toFixed(2)), [-0.1, -0.2, -0.3]);
+	assert.deepEqual(
+		[...buffers[0].getChannelData(0)].map((v) => +v.toFixed(2)),
+		[0.1, 0.2, 0.3],
+	);
+	assert.deepEqual(
+		[...buffers[0].getChannelData(1)].map((v) => +v.toFixed(2)),
+		[-0.1, -0.2, -0.3],
+	);
 });
 
 test("music stream HasProcessed follows OpenAL: true once any queued chunk finished", () => {
