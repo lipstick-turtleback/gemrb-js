@@ -11,7 +11,7 @@ import { getResourceDirectory, RESOURCE_DIRECTORY } from "../src/core/Interface.
 import { Region } from "../src/core/Region.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";
 import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
-import { openScriptWindow } from "../src/GUIScripts/GUIRECCommon.js";
+import { openCustomizeWindow, openScriptWindow } from "../src/GUIScripts/GUIRECCommon.js";
 
 test("the script page builds the SCRPDESC list, preselects, and applies on Done (GUIRECCommon.py:220–304)", () => {
 	const previous = getPlatformFilesystem();
@@ -49,12 +49,18 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 		const svc = {
 			getPC: () => pc,
 			getString: (ref) => (ref === 17167 ? "Custom script" : `str${ref}`),
-			loadWindow: () => win,
+			loadWindow: (id) => (id === 17 ? customize : win),
 			setToken: (name, value) => {
 				token = [name, value];
 			},
 			gs: {
-				gameData: { loadTable: () => table },
+				// GUIRECCommon.py:63 loads exactly SCRPDESC (non-silent).
+				gameData: {
+					loadTable: (name, silent) => {
+						tables.push([name, silent]);
+						return name === "SCRPDESC" ? table : null;
+					},
+				},
 				getVar: (name) => getGuiDictionary().get(String(name)),
 				getResourceDirectory: (type, profile) =>
 					getResourceDirectory(
@@ -68,6 +74,11 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 					),
 			},
 		};
+		const tables = [];
+		const customize = manager.createWindow(17, new Region(0, 0, 320, 240));
+		// OpenCustomizeWindow (:54–63) loads ScriptsTable before any sub-window.
+		openCustomizeWindow({ getStat: () => 0 }, svc);
+		assert.deepEqual(tables, [["SCRPDESC", undefined]]);
 		openScriptWindow(svc);
 
 		// options: manual "none" first, ar0602 with title+desc, custom row tokenised (:229–253)

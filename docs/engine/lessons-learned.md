@@ -390,3 +390,15 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   Stubs pass `gameType`, not function-shaped probes. Census:
   `git grep -nE "svc\??\.is[A-Z]\w*\?\.\(\)" -- packages/engine/src/GUIScripts`
   must return nothing.
+
+## Lesson 27 — resource-loader stubs must check the requested name (r1318)
+
+- **Error class:** a GUI script loaded `"scrdesc"` while upstream loads
+  `SCRPDESC` (`GUIRECCommon.py:63`). No install ships `SCRDESC`, so the live
+  Script page listed bare script names with no titles. The unit test passed
+  because its `loadTable` stub returned the fixture for any name.
+- **Prevention:** stubs for `loadTable`, `loadWindow`, `getBytes` and similar
+  loaders answer only the exact upstream resref (and pack). They also record
+  the requested names, and the test asserts that list. Copy the resref
+  string from the cited upstream line; never retype it from memory. When a
+  real-data suite exists, confirm the name with `gameData.exists(ref, type)`.

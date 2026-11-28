@@ -26,6 +26,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
 import { setActionLevel, updateActionsWindow } from "./ActionsWindow.js";
 import { updateClock } from "./Clock.js";
+import { getCommonTables } from "./CommonTables.js";
 import { isGameGUIHidden } from "./CommonWindow.js";
 import { updateMageSchool } from "./GUICommon.js";
 import { updateMenuWindowControls } from "./MenuWindow.js";
@@ -130,23 +131,35 @@ export function updateAnimation(svc) {
 	svc.setPlayerStat?.(pc, IE.IE_ANIMATION_ID, value);
 }
 
-/** GetActorRaceTitle (GUICommonWindows.py:68–72) — IWD2 race upper-case strref. */
+/** The CommonTables globals these IWD2 helpers read (GUICommonWindows.py:68–110).
+ * Upstream relies on CommonTables.Load() at GUI boot; a missing load is logged. */
+function commonTables(caller) {
+	const tables = getCommonTables();
+	if (!tables) Log(LogLevel.ERROR, "GUICommonWindows", "{}: CommonTables are not loaded", caller);
+	return tables;
+}
+
+/** GetActorRaceTitle (GUICommonWindows.py:68–72) — IWD2 race upper-case strref
+ * from CommonTables.Races (racetext, CommonTables.py:28). */
 export function getActorRaceTitle(actor, svc) {
 	const raceName = svc.getRaceRowName?.(actor) ?? "";
-	const races = svc.gameData?.loadTable?.("races") ?? null;
+	const races = commonTables("GetActorRaceTitle")?.Races ?? null;
 	return tableInt(races, races?.getRowIndex?.(raceName) ?? -1, "UPPERCASE");
 }
 
-/** GetKitIndex (GUICommonWindows.py:75–93) — IWD2 kit row for a primary class. */
-export function getKitIndex(actor, classIndex, svc) {
+/** GetKitIndex (GUICommonWindows.py:75–93) — IWD2 kit row for a primary class,
+ * over CommonTables.ClassText (= Classes on IWD2, CommonTables.py:50–53). */
+export function getKitIndex(actor, classIndex) {
 	const kit = actor.getStat(IE.IE_KIT) ?? 0;
-	const classText = svc.gameData?.loadTable?.("clastext") ?? null;
-	const classes = svc.gameData?.loadTable?.("classes") ?? null;
+	const tables = commonTables("GetKitIndex");
+	const classText = tables?.ClassText ?? null;
+	const classes = tables?.Classes ?? null;
 	if (!classText || !classes) {
-		Log(LogLevel.WARNING, "GUICommonWindows", "GetKitIndex: missing clastext/classes tables");
+		Log(LogLevel.WARNING, "GUICommonWindows", "GetKitIndex: missing ClassText/Classes tables");
 		return 0;
 	}
-	const classId = tableInt(classText, classIndex, "CLASSID");
+	const className = classText.getRowName(classIndex);
+	const classId = tableInt(classText, classText.getRowIndex(className), "CLASSID");
 	// skip the primary classes: in IWD2 classes and kits share the table
 	const kitOffset = classes.findTableValue("CLASS", 7);
 	let kitIndex = -1;
@@ -163,16 +176,19 @@ export function getKitIndex(actor, classIndex, svc) {
 }
 
 /** GetActorClassTitle (GUICommonWindows.py:95–110) — IWD2 class title. */
-export function getActorClassTitle(actor, classIndex, svc) {
+export function getActorClassTitle(actor, classIndex) {
 	const classTitle = actor.getStat(IE.IE_TITLE1) ?? 0;
 	if (classTitle) return classTitle;
-	const kitIndex = getKitIndex(actor, classIndex, svc);
-	const classes = svc.gameData?.loadTable?.("classes") ?? null;
-	const classText = svc.gameData?.loadTable?.("clastext") ?? null;
-	const row = kitIndex === 0 ? classIndex : kitIndex;
-	const className = classes?.getRowName?.(row) ?? "";
-	const title = tableInt(classText, classText?.getRowIndex?.(className) ?? -1, "LOWER");
-	return title === "*" ? 0 : title;
+	const kitIndex = getKitIndex(actor, classIndex);
+	const tables = commonTables("GetActorClassTitle");
+	const classes = tables?.Classes ?? null;
+	const classText = tables?.ClassText ?? null;
+	const className = classes?.getRowName?.(kitIndex === 0 ? classIndex : kitIndex) ?? "";
+	const row = classText?.getRowIndex?.(className) ?? -1;
+	const col = classText?.getColumnIndex?.("LOWER") ?? -1;
+	// GetValue's automatic type: "*" stays a string and maps to 0 (:107–109).
+	const raw = row >= 0 && col >= 0 ? classText.queryField(row, col) : "*";
+	return raw === "*" ? 0 : Number(raw) || 0;
 }
 
 /** SetSelectionChangeHandler (GUICommonWindows.py:112–128) — switching from a

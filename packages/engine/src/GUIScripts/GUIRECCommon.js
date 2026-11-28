@@ -34,6 +34,9 @@ import { openPortraitWindow } from "./GUIPortraitCommon.js";
 import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
+// ScriptsTable (GUIRECCommon.py:20) — OpenCustomizeWindow loads it (:63) for the
+// script sub-window's titles and descriptions (:229–254).
+let ScriptsTable = null;
 
 function bindButton(window, id, text, onPress) {
 	const button = window.getControl(id);
@@ -43,21 +46,21 @@ function bindButton(window, id, text, onPress) {
 }
 
 /** OpenCustomizeWindow (GUIRECCommon.py:54–113). Buttons enable only for an
- * exportable character; the portrait/sound/script sub-windows (:115–128) are
- * pending, so their presses log instead of doing nothing. */
+ * exportable character and open the portrait, sound, colour and script
+ * sub-windows (:115–128). */
 export function openCustomizeWindow(actor, services) {
 	const { loadWindow, getString, createString, isIWD2, isBG1, isPST } = services;
 	const exportable = Boolean(actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE);
-	// The SCRPDESC table rides the script sub-window (:63), pending with it.
+	// :63 — GemRB.LoadTable("SCRPDESC"), the non-silent table load.
+	ScriptsTable = services.gs?.gameData?.loadTable?.("SCRPDESC") ?? null;
+	if (!ScriptsTable)
+		Log(LogLevel.ERROR, "GUIRECCommon", "OpenCustomizeWindow: SCRPDESC table missing");
 	const window = loadWindow(17, "GUIREC");
 	if (!window) return;
 
-	const pending = (name) => () =>
-		Log(LogLevel.WARNING, "GUIRECCommon", "{} is pending (GUIRECCommon.py:115–128)", name);
-
 	const portrait = bindButton(window, 0, getString(11961), () => openPortraitWindow(services));
 	const sound = bindButton(window, 1, getString(10647), () => openSoundWindow(services));
-	// The colour button exists only outside IWD2 (:77–83); its PaperDoll window is pending.
+	// The colour button exists only outside IWD2 (:77–83) and opens the PaperDoll window.
 	if (!isIWD2) {
 		const color = bindButton(window, 2, getString(10646), () =>
 			openPaperDollWindow(services, actor, "GUIREC", colorStatsFromPC(actor)),
@@ -328,9 +331,15 @@ export function openScriptWindow(svc) {
 		Log(LogLevel.WARNING, "GUIRECCommon", "OpenScriptWindow: no selected PC");
 		return null;
 	}
-	const scriptsTable = svc.gs.gameData?.loadTable?.("scrdesc", true);
+	// :229 reads the ScriptsTable global OpenCustomizeWindow loaded (:63); without
+	// it upstream would raise on None, so log and list the bare script names.
+	const scriptsTable = ScriptsTable;
 	if (!scriptsTable) {
-		Log(LogLevel.WARNING, "GUIRECCommon", "OpenScriptWindow: SCRPDESC table missing");
+		Log(
+			LogLevel.ERROR,
+			"GUIRECCommon",
+			"OpenScriptWindow: SCRPDESC was not loaded by OpenCustomizeWindow",
+		);
 	}
 	const window = svc.loadWindow(11, "GUIREC");
 	if (!window) {

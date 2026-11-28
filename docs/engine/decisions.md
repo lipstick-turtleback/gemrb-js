@@ -4845,3 +4845,43 @@ and therefore reports failure until that platform implementation is supplied.
   frame-delivery artifact (r1314). No travel code changed. The console showed
   only the known `COADBAR` knob and `RNDMAG03` table diagnostics, plus one
   unrelated 404. The probe stays in `grb-tmp/`.
+
+## Script-table census; SCRPDESC loads where upstream loads it (2026-11-28, r1318)
+
+- Census of `core/GameScript/GameScript.cpp` `actionnames[]` and
+  `triggernames[]` against `packages/engine/src/core/GameScript/*.js`,
+  counting the computed `${base}${suffix}` and mapped-label registrations.
+  All 629 actions and 426 triggers have links. `WeaponEffectiveVs` and
+  `WeaponCanDamage`, which BG2:EE exposes as TRIGGER.IDS 0x40EC/0x40F2, are
+  upstream stubs (`Triggers.cpp:4740–4764`) and are ported verbatim. The same
+  method census found counterparts for every method of `core/Interface.h` and
+  `core/Inventory.cpp`, so the low line-count percentages in `port-status.md`
+  do not show missing methods. The `Interface.h` gaps are PST/IWD2 INI
+  accessors (`GetBeastsINI`, `GetQuestsINI`, IWD2 `SPParty.py`'s
+  `GetPartyINI`); `QuerySlottip` exists as `querySlotTip`.
+- The live "Invalid scripting action: 'equipweapon()'" after chargen is
+  faithful. bg2 `CharGenEnd.py:136` calls `ExecuteString("EquipWeapon()")`,
+  but BG2:EE's ACTION.IDS and GemRB's `unhardcoded/*/gemact.ids` lack that
+  symbol, so `GenerateAction` (`ParseText.cpp:498–520`) logs the same error
+  upstream.
+- Bug fixed: `GUIRECCommon.openScriptWindow` loaded `"scrdesc"`, which no
+  install ships (BG2:EE and the demo ship `SCRPDESC`). The Script page
+  therefore listed bare names without SCRPDESC titles or descriptions. The
+  port now matches upstream: the module `ScriptsTable` (`GUIRECCommon.py:20`)
+  is loaded non-silently by `OpenCustomizeWindow` (`:63`) and read by
+  `OpenScriptWindow` (`:229–254`). Each missing-table path logs. Stale
+  comments and an unused "pending" logger for the r1096–r1099 sub-windows
+  were removed. `gui-script-window.test.js` now opens Customize first and
+  asserts the exact `SCRPDESC` request; its stub answers no other name
+  (lessons-learned 27).
+- Same sweep, across all 52 literal table names the GUI scripts load,
+  checked against BG2:EE and the demo. `BIOS`, `ANIMS` (PST
+  `UpdateAnimation`) and silent `stweapon` match upstream. The IWD2 helpers
+  `GetActorRaceTitle`, `GetKitIndex` and `GetActorClassTitle`
+  (`GUICommonWindows.py:68–110`) used their own guessed names: `races`,
+  where upstream uses `CommonTables.Races` (`racetext`,
+  `CommonTables.py:28`), and `clastext`, where upstream uses `ClassText`
+  (`= Classes` on IWD2, `:50–53`). They now read the loaded `CommonTables`
+  globals, log when CommonTables was not loaded, and map a `*` LOWER title
+  to 0 through the raw field (`:107–109`). They have no BG2 callers yet;
+  `gui-common-windows.test.js` pins them over an IWD2-shaped load.
