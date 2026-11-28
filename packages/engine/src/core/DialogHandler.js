@@ -30,6 +30,7 @@ import {
 	DF_UNBREAKABLE,
 } from "./DialogFlags.js";
 import { GUIColors } from "./DisplayMessage.js";
+import { GAME_TOB } from "./Game.js";
 import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
 import { ControlAction } from "./GUI/Control.js";
 import { BitOp, GFFlags } from "./globals.js";
@@ -42,7 +43,6 @@ import { STRING_FLAGS } from "./StringMgr.js";
 const DIALOG_MOVE_SPEED = 75; // DialogHandler.cpp:25
 const CS_DIALOG = 8; // Game.h:72
 const EF_PORTRAIT = 4; // Interface.h:156
-const GAME_TOB = 5; // Game.h:198
 const { ST_ACTOR } = ScriptableType;
 const sameRef = (a, b) => a.toLowerCase() === b.toLowerCase();
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);

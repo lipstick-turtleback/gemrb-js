@@ -4357,3 +4357,26 @@ and therefore reports failure until that platform implementation is supplied.
   GetTalkPositionFromScriptable/MoveNearerTo. Reconcile them with the GSUtils.js
   versions before moving it, because the dialog copies route through the
   `dialogMovement` seam.
+
+## BeginDialog joins GSUtils.js; dialog movement stand-in removed (2026-11-28, r1287)
+
+- `BeginDialog` (`GSUtils.cpp:1109–1361`) moved from `DialogLinks.js` into
+  `GSUtils.js`. Its private `talkPosition`, `approachPoint` and `approachTarget`
+  helpers duplicated `GetTalkPositionFromScriptable` (`:1044–1073`) and both
+  `MoveNearerTo` overloads (`:1606–1682`); they were deleted and BeginDialog now
+  calls the canonical functions with upstream's `MNT::FinalDistance` (`:1176`) and
+  `MNT::NoRelease` (`:1193`).
+- Removed the `dialogMovement` runtime option from `GameScript.js`. It was a
+  home-grown walk/exit seam that only tests supplied; upstream calls
+  `Actor::WalkTo`/`UseExit` directly. `dialog-links.test.js` now observes the
+  actor's own methods and sets `runtime.gameControl` as `boot.js` does.
+- `MoveNearerTo` had dropped upstream's ERROR (non-actor, `:1612`, `:1654`) and
+  WARNING (no exit, `:1623`) logs; restored through the `runtime.log` seam used by
+  the other GSUtils cores (rule 12). The scriptable overload now resolves its point
+  with `GetPositionFromScriptable(target, p, false)` (`:1634`).
+- One-home cleanups: `BD` moved to `ScriptFlags.js` (`GameScript.h:277–290`);
+  `GAME_TOB` (`Game.h:198`) is exported once from `Game.js` instead of being
+  redeclared in `DialogHandler.js` and `DialogLinks.js`.
+- GSUtils.cpp and GSUtils.h are now `ported`: every function has its counterpart
+  in `GSUtils.js`. The exception is ResolveSpellName/ResolveSpellNumber, which
+  stay in `Spell.js` and are re-exported there to avoid a Movable import cycle.

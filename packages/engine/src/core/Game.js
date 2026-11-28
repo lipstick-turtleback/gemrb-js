@@ -68,6 +68,7 @@ const DS_LIGHTNING2 = 23;
 const DS_LIGHTNING3 = 24;
 const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
+export const GAME_TOB = 5; // Game.h:198 (expansion types)
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
 export const SX = Object.freeze({ DIVIDE: 1, CR: 2, COMBAT: 4 }); // ShareXP flags (Game.h:38–40)
 export const BESTIARY_SIZE = 260; // Game.h:35

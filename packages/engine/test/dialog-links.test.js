@@ -107,16 +107,6 @@ function scene(features = [], map = null) {
 		loadSymbol: (name) => tables[name],
 		loadTable: () => new Table("2DA V1.0\n0\nDATA\nOBJECT_IDS_COUNT 0\nMAX_OBJECT_NESTING 5"),
 		hasFeature: (flag) => features.includes(flag),
-		runtimeOptions: {
-			dialogMovement: {
-				walkTo: (actor, point, walkFlags, range) => {
-					moves.push([actor, point, walkFlags, range]);
-				},
-				useExit: (_actor, id) => {
-					moves.push(id);
-				},
-			},
-		},
 	});
 	const events = [];
 	const refs = [];
@@ -139,6 +129,12 @@ function scene(features = [], map = null) {
 		emit: (event) => events.push(event),
 	});
 	runtime.dialogHandler = handler;
+	runtime.gameControl = control; // core->GetGameControl(), as boot.js wires it
+	// MoveNearerTo (GSUtils.cpp:1606–1682) drives the actor's own WalkTo/UseExit.
+	for (const actor of [pc, npc]) {
+		actor.walkTo = (point, walkFlags, range) => moves.push([actor, point, walkFlags, range]);
+		actor.useExit = (id) => moves.push(id);
+	}
 	const run = (sender, text) => {
 		sender.releaseCurrentAction();
 		const action = runtime.generateAction(text);

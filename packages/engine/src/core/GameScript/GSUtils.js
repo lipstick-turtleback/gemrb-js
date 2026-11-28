@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 88% (partial) / 80% (partial)
+// Readiness: 100% (ported)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -26,9 +26,11 @@ import {
 	withinRange,
 } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
+import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
+import { GAME_TOB } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { AUTOPAUSE, checkItemType } from "../Interface.js";
@@ -39,7 +41,7 @@ import { log as Log, logData } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
-import { MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
+import { GD_FEEDBACK, MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
@@ -51,14 +53,15 @@ import {
 } from "../Spell.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { AC, ACTION_DEFERRED, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
+import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
-// TODO(unverified): DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) remain host-injected seams in boot.js; migrating their text/audio policy requires cross-file service wiring.
+// DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) are ported below; boot.js only
+// injects their services (TLK, fog, audio, overhead text) and calls these exports.
 
 /** SetMarkedSpell (Actions.cpp:5687–5703), also used by Triggers.cpp:2343–2349. */
 export function setMarkedSpell(sender, spellID) {
@@ -1479,6 +1482,7 @@ export function attackCore(sender, target, flags, runtime) {
 export function moveNearerTo(sender, target, distance, flags, runtime) {
 	const mover = asActor(sender);
 	if (!mover) {
+		runtime.log?.("error", "MoveNearerTo only works with actors"); // :1612
 		sender.releaseCurrentAction();
 		return;
 	}
@@ -1488,6 +1492,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	if (hisarea && hisarea !== myarea) {
 		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
 		if (!dest) {
+			runtime.log?.("warning", "MoveNearerTo failed to find an exit"); // :1623
 			sender.releaseCurrentAction();
 			return;
 		}
@@ -1495,10 +1500,11 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	} else {
 		mover.useExit(0);
 	}
-	const p = dest.Pos; // GetPositionFromScriptable(target, p, false)
+	// deliberately not GetLikelyPosition (:1631–1634)
+	const p = getPositionFromScriptable(dest, false);
 	// account for PersonalDistance (caller uses it, pathfinder doesn't)
 	let dist = distance;
-	if (!((flags & 2) /* MNT.FinalDistance */) && dist) {
+	if (!(flags & MNT.FinalDistance) && dist) {
 		dist += mover.circleSize2Radius() * 3;
 		if (dest.Type === ST_ACTOR) dist += dest.circleSize2Radius() * 3;
 	}
@@ -1513,7 +1519,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 export function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
-		runtime.log?.("error", "MoveNearerTo only works with actors");
+		runtime.log?.("error", "MoveNearerTo only works with actors"); // :1654
 		sender.releaseCurrentAction();
 		return 0; // MNT::None
 	}
@@ -1523,7 +1529,7 @@ export function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	}
 	if (!actor.inMove()) {
 		// didn't release: give the caller the flag value (target unreachable)
-		if (flags & 1 /* MNT.NoRelease */) return flags;
+		if (flags & MNT.NoRelease) return flags;
 		sender.releaseCurrentAction(); // can't walk any nearer, give up
 	}
 	return 0; // MNT::None
@@ -2162,4 +2168,162 @@ const BAD_STATS_3ED = new Map([
 export function overrideStatsIDS(stat, hasFeature) {
 	if (!hasFeature(GFFlags.RULES_3ED)) return stat;
 	return BAD_STATS_3ED.get(stat) ?? stat;
+}
+
+const APP_NOTURN = 0x4000; // Actor.h:210 — doesn't face gabber in dialogue
+
+/** BeginDialog's inline turn-to-face block (GSUtils.cpp:1321–1333), shared by both limbs. */
+function face(actor, other) {
+	if (
+		!actor ||
+		actor.svc().immobile(actor) ||
+		actor.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP ||
+		actor.AppearanceFlags & APP_NOTURN
+	)
+		return false;
+	actor.setOrientationFromPoints(actor.Pos, other.Pos, true);
+	if (actor.InParty) actor.setStance(IE_ANI.READY);
+	return true;
+}
+
+/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action. */
+export function beginDialog(sender, action, flags, runtime) {
+	const handler = runtime.dialogHandler;
+	const gameControl = handler?.gameControl;
+	const game = handler?.game ?? runtime.matching?.game;
+	let target = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+	let source = flags & BD.OWN ? target : sender;
+	if (!source) {
+		runtime.log("error", "Speaker for dialog couldn't be found");
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!(source.getInternalFlag() & IF.VISIBLE)) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!asActor(target)) {
+		runtime.log("error", "Target for dialog couldn't be found");
+		sender.releaseCurrentAction();
+		return;
+	}
+
+	const speaker = asActor(source);
+	if (speaker && speaker.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
+		runtime.log("error", "Speaker is dead, cannot start dialogue");
+		sender.releaseCurrentAction();
+		return;
+	}
+	const protagonist = speaker ? game?.getPC(0, false) : null;
+	const swap = !speaker || target === protagonist || (speaker !== protagonist && target.InParty);
+	const range = runtime.maxOperatingDistance;
+	if (flags & BD.CHECKDIST) {
+		if (speaker) {
+			const pstBonus = runtime.hasFeature(GFFlags.PST_STATE_FLAGS) ? 160 : 0;
+			const max = (range + speaker.getBase(IE.IE_DIALOGRANGE) + pstBonus) >>> 0;
+			if (
+				source.getCurrentArea() !== target.getCurrentArea() ||
+				personalDistanceScriptables(source, target) > max
+			) {
+				moveNearerTo(sender, target, range, MNT.FinalDistance, runtime);
+				return;
+			}
+		} else {
+			if (target.inMove()) return;
+			const point = getTalkPositionFromScriptable(source);
+			if (
+				personalDistance(point, target) > range &&
+				!moveNearerToPoint(target, point, range, MNT.NoRelease, runtime)
+			)
+				return;
+		}
+	}
+
+	if (!gameControl) {
+		runtime.log("warning", "Dialog cannot be initiated because there is no GameControl");
+		sender.releaseCurrentAction();
+		return;
+	}
+	const inDialog = () => Boolean(gameControl.getDialogueFlags() & DF_IN_DIALOG);
+	if (inDialog() && flags & BD.INTERRUPT) handler.endDialog(true);
+	if (inDialog()) {
+		runtime.log("warning", "Dialog cannot be initiated because there is already one");
+		sender.releaseCurrentAction();
+		return;
+	}
+	handler.setCutSceneMode(false);
+
+	const busy = (name, entity) => {
+		runtime.dialogTokens.set("TARGET", name);
+		handler.emit({ type: "feedback", constant: HCStrings.TargetBusy, entity });
+	};
+	const feedbackDialog = (actor) => actor.getDialog(GD_FEEDBACK, (name) => busy(name, actor));
+	const location = flags & BD.LOCMASK;
+	let ref = "";
+	switch (location) {
+		case BD.STRING0:
+			ref = action.string0Parameter.slice(0, RESREF_SIZE);
+			if (flags & BD.SETDIALOG) source.setDialog(ref);
+			break;
+		case BD.SOURCE:
+			ref = speaker && !swap ? feedbackDialog(speaker) : source.getDialog();
+			break;
+		case BD.TARGET:
+			ref = swap || speaker === target ? source.getDialog() : feedbackDialog(target);
+			break;
+		case BD.RESERVED:
+			ref = "PLAYER1";
+			break;
+		case BD.INTERACT: {
+			if (game.banterBlockFlag || game.banterBlockTime) {
+				runtime.log("message", "Banterblock disabled interaction");
+				sender.releaseCurrentAction();
+				return;
+			}
+			const table = handler.loadTable("interdia");
+			const column = game.expansion === GAME_TOB ? "25FILE" : "FILE";
+			ref = table?.queryField(source.getScriptName(), column).slice(0, RESREF_SIZE) ?? "";
+			break;
+		}
+		default:
+			break;
+	}
+	if (speaker !== target) {
+		const queued = target.getNextAction();
+		const current = target.getCurrentAction();
+		if (
+			(target.getInternalFlag() & IF.NOINT && !current && queued) ||
+			(!swap && !(flags & BD.INTERRUPT) && (current || queued))
+		) {
+			busy(target.getName(), target);
+			sender.releaseCurrentAction();
+			return;
+		}
+		if (swap) [source, target] = [target, source];
+	}
+	if (runtime.hasFeature(GFFlags.RULES_3ED)) {
+		for (let i = game.getPartySize(false) - 1; i >= 0; i--)
+			game.getPC(i, false).clearActions(2, runtime);
+	}
+	if (source !== target) {
+		face(asActor(source), target);
+		const listener = asActor(target);
+		if (face(listener, source) && !gameControl.inCutscene?.()) {
+			gameControl.setDialogueFlags(DF_IN_DIALOG, BitOp.OR);
+			try {
+				listener.dialogInterrupt((kind) =>
+					handler.emit({ type: "verbal", entity: listener, kind }),
+				);
+			} finally {
+				gameControl.setDialogueFlags(DF_IN_DIALOG, BitOp.NAND);
+			}
+		}
+	}
+	if (flags & BD.TALKCOUNT) gameControl.setDialogueFlags(DF_TALKCOUNT, BitOp.OR);
+	else if (location === BD.INTERACT) gameControl.setDialogueFlags(DF_INTERACT, BitOp.OR);
+	handler.dictionary.set("DialogChoose", -1);
+	if (!handler.initDialog(source, target, ref) && !(flags & BD.NOEMPTY)) {
+		handler.emit({ type: "feedback", constant: HCStrings.NothingToSay, entity: target });
+	}
+	sender.releaseCurrentAction();
 }

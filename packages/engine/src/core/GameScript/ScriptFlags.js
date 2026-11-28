@@ -125,3 +125,21 @@ export const CC = Object.freeze({
 	COPY: 64, // copy appearance
 	SCRIPTNAME: 128, // scriptname in 2nd string
 });
+
+/** BeginDialog flags (GameScript.h:277–290). BD_ITEM is passed by the override wrappers but BeginDialog never reads it. */
+export const BD = Object.freeze({
+	STRING0: 0,
+	TARGET: 1,
+	SOURCE: 2,
+	RESERVED: 3,
+	INTERACT: 4,
+	LOCMASK: 7,
+	TALKCOUNT: 8,
+	SETDIALOG: 16,
+	CHECKDIST: 32,
+	OWN: 64,
+	INTERRUPT: 128,
+	NUMERIC: 256, // GameScript.h:288 — unverified, mechanically translated; upstream's only use is commented out
+	ITEM: 512,
+	NOEMPTY: 1024,
+});

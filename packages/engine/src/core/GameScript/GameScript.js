@@ -218,16 +218,6 @@ export class ScriptRuntime {
 		// core->GetString(strref) — TLK resolution is a host seam.
 		getString = () => "",
 		tlkEncoding = { encoding: "windows-1252" }, // StringConversion.cpp:70–80
-		dialogMovement = {
-			walkTo: (actor, point, flags, range) => {
-				if (actor.getCurrentArea()?.tileProps) actor.walkTo(point, flags, range);
-				else actor.services.walkTo?.(actor, point, flags, range);
-			},
-			useExit: (actor, id) => {
-				if (actor.getCurrentArea()?.tileProps) actor.useExit(id);
-				else actor.services.useExit?.(actor, id);
-			},
-		},
 		// Presentation seams (rule 5): the DisplayString/PlaySound actions resolve
 		// the target + flags, then hand off to the host. DisplayStringCore's
 		// subtitle/console/sound policy lives in the host, not the engine.
@@ -275,7 +265,6 @@ export class ScriptRuntime {
 		this.tokenDictionary = tokenDictionary;
 		this.getString = getString;
 		this.tlkEncoding = tlkEncoding;
-		this.dialogMovement = dialogMovement;
 		this.displayString = displayString;
 		this.resolveSpeech = resolveSpeech;
 		this.getCurrentContainer = getCurrentContainer;
