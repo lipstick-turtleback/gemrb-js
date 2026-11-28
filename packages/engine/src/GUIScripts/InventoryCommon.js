@@ -40,6 +40,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
+import { isAnyEE, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
 
@@ -82,7 +83,7 @@ function tryAutoIdentification(svc, pc, item, nativeSlot, slotItem, enabled = tr
 			return true;
 		}
 	}
-	if (svc.isIWD2?.()) {
+	if (isIWD2(svc)) {
 		Log(LogLevel.DEBUG, "GUIScript", "TryAutoIdentification: IWD2 arcana/alchemy branch pending");
 	}
 	if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
@@ -111,7 +112,7 @@ function identifyUseScroll(svc, pc, entry, nativeSlot) {
 /** IdentifyItemWindow (InventoryCommon.py:996–1023): GUIINV window 9 — spell and item
  * buttons, disabled when the actor has neither, escape, and the prompt text. */
 function identifyItemWindow(svc, pc, entry, nativeSlot) {
-	const pst = svc.isPST?.() ?? false;
+	const pst = isPST(svc);
 	// InventoryCommon.py:997 — the party picker window lives in the GUIINV pack.
 	const window = svc.loadWindow(9, "GUIINV");
 	bindDialogButton(window, 0, svc.getString(pst ? 4259 : 17105), () => {
@@ -408,7 +409,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	const fn = itemFunction(gs, item);
 	let read = !ground && (fn.function & ITM_ACTIONS.READ) !== 0 && fn.spell !== null;
 	if (read) {
-		if (svc.isIWD2?.()) read = pc.getStat(IE.IE_LEVELMAGE) !== 0;
+		if (isIWD2(svc)) read = pc.getStat(IE.IE_LEVELMAGE) !== 0;
 		else read = scrollLearnerClass(pc);
 	}
 	if (read) read = Boolean(gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false));
@@ -455,15 +456,15 @@ export function openItemInfoWindow(svc, button, ground) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
 		// InventoryCommon.py:487–492 per-game strrefs.
-		const containerText = svc.isIWD2?.()
+		const containerText = isIWD2(svc)
 			? svc.getString(24891)
-			: svc.isBG2OrEE?.()
+			: isBG2OrEE(svc)
 				? svc.getString(44002)
 				: "Open container";
 		bindDialogButton(window, 9, containerText, () => svc.openBag(entry.ItemResRef, pc));
 	} else if (!ground && item.Dialog !== "" && item.Dialog !== "*") {
 		// InventoryCommon.py:497–505: 'use item' when drinkable, else 'talk to item'.
-		const drink = svc.isPST?.() && entry.Flags & IE_INV_ITEM.CONVERSABLE;
+		const drink = isPST(svc) && entry.Flags & IE_INV_ITEM.CONVERSABLE;
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
 		bindDialogButton(window, 9, svc.getString(drink ? 19392 : item.DialogName), () => {
@@ -472,7 +473,7 @@ export function openItemInfoWindow(svc, button, ground) {
 		});
 	} else if (!ground && item.ItemType === 38 && entry.Flags & IE_INV_ITEM.UNDROPPABLE) {
 		// ReleaseFamiliar (InventoryCommon.py:512–516, 865–870); PST earrings share type 38.
-		if (!svc.isPST?.()) {
+		if (!isPST(svc)) {
 			use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 			use.setState(ButtonState.UNPRESSED);
 			bindDialogButton(window, 9, svc.getString(4373), () => {
@@ -559,11 +560,11 @@ function readItemWindow(svc, pc, entry, slot, spellRef) {
  * HasTOB's branches apply; the PST/demo strrefs (:910–911, :924–928) land with those
  * games (ledger pending). Default 10831 = "You failed to learn this spell!". */
 function scrollFailureRef(svc, ret) {
-	const tob = svc.isBG2OrEE?.() ?? false;
+	const tob = isBG2OrEE(svc);
 	if (ret === LSR_KNOWN && tob) return 72873;
 	if (ret === LSR_STAT && tob) return 72874; // your spell school does not permit you to learn
 	if (ret === LSR_LEVEL && tob) return 48806; // inadequate intelligence (good approximation)
-	if (ret === LSR_FULL && svc.isBG2OrEE?.()) return 32097;
+	if (ret === LSR_FULL && isBG2OrEE(svc)) return 32097;
 	return 10831;
 }
 
@@ -674,7 +675,7 @@ const GE_MARK_SCROLLS = 16;
 /** SetButtonAnchor (GUICommon.py:813–817): bottom-right anchored text, PST inventory y=1. */
 function setButtonAnchor(svc, button, x = 4, y = 4) {
 	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
-	button.setAnchor(x, svc.isPST?.() ? 1 : y);
+	button.setAnchor(x, isPST(svc) ? 1 : y);
 }
 
 /**
@@ -751,7 +752,7 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		button.enableBorder(1, false);
 	}
 	// non-IWD2: plain icon; EE scrolls use the second icon cycle (:1147–1152)
-	setItemIcon(svc.gs, button, slot.ItemResRef, svc.isAnyEE?.() && scroll ? 1 : 0);
+	setItemIcon(svc.gs, button, slot.ItemResRef, isAnyEE(svc) && scroll ? 1 : 0);
 }
 
 /** UpdateSlot (InventoryCommon.py:753–863), non-PST. `slot` is 0-based. */

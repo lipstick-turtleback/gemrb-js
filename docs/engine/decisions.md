@@ -4537,3 +4537,18 @@ and therefore reports failure until that platform implementation is supplied.
   Button `setBorder`/`enableBorder`/`setAnchor`). Pinned in
   `inventory-slot-borders.test.js`. GUISTORE's own `SetupBorders` (`GUISTORE.py:267`)
   for store item buttons is still open.
+
+## GUIScript game checks go through GameCheck (2026-11-28, r1298)
+
+- `apps/game`'s `windowServices`, which the inventory, container and store windows
+  receive, carries the GameCheck probes as **booleans** (`isPST: false`). InventoryCommon
+  and GUISTORE called them as `svc.isPST?.()`. Optional chaining only skips
+  null/undefined, so `false?.()` throws "is not a function" in the live host. The
+  affected paths were right-clicking a scroll (`openItemInfoWindow`), auto-identify,
+  container info text, scroll-failure strings, the new slot anchor, and a BG2 temple's
+  cure list with raise-dead rows (`GUISTORE.py:764–775`). Unit stubs passed functions,
+  so they never saw it.
+- These scripts now call the GameCheck functions over `svc.gameType`
+  (`GameCheck.py:13–63`), the law the host derives both shapes from
+  (`gui-window.js:426–429`). The tests now pass `gameType: "bg2"` instead of
+  function-style checks. Recorded as lessons-learned Lesson 26.

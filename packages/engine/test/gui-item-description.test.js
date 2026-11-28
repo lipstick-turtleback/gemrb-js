@@ -255,9 +255,7 @@ test("The item description window dispatches special uses in the upstream order 
 			press.dialog = text;
 			return 1;
 		},
-		isBG2OrEE: () => true,
-		isIWD2: () => false,
-		isPST: () => false,
+		gameType: "bg2", // GameCheck reads GemRB.GameType
 		setGlobal: () => {},
 	};
 	const scrollItem = fakeItem(
@@ -358,9 +356,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 			press.dialog = text;
 			return 1;
 		},
-		isBG2OrEE: () => true,
-		isIWD2: () => false,
-		isPST: () => false,
+		gameType: "bg2", // GameCheck reads GemRB.GameType
 	};
 	const talkItem = fakeItem("talk01", [{ features: [] }], [], {
 		Dialog: "dlg01",
@@ -472,9 +468,7 @@ test("The identify chain marks items identified through spell or scroll (Invento
 		playDefaultSound: (index) => {
 			press.default = index;
 		},
-		isBG2OrEE: () => true,
-		isIWD2: () => false,
-		isPST: () => false,
+		gameType: "bg2", // GameCheck reads GemRB.GameType
 	};
 
 	openItemInfoWindow(svc, { value: 4 }, false);
@@ -575,9 +569,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 		refresh: () => {},
 		openBag: (ref) => opened.push(ref),
 		useItem: () => {},
-		isBG2OrEE: () => true,
-		isIWD2: () => false,
-		isPST: () => false,
+		gameType: "bg2", // GameCheck reads GemRB.GameType
 	};
 	function control() {
 		return {

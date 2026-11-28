@@ -378,3 +378,15 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   top-level `class … extends`, keep the local value and say why in a comment
   (Scriptable.js `EF_*`). Periodic census:
   `grep -rhoE "^(export )?const [A-Z][A-Z0-9_]{2,} = " packages/engine/src | sort | uniq -c | awk '$1>1'`.
+
+## Lesson 26 — GameCheck probes are not methods; `false?.()` throws (r1298)
+
+- **Error class:** a GUIScript reads a game check as `svc.isPST?.()`. Tests pass
+  `isPST: () => false`, but the host's shared `windowServices` carries
+  `isPST: false`. Optional chaining only short-circuits null/undefined, so the
+  boolean is called and throws in the browser only (see Lesson 20).
+- **Prevention:** in GUIScripts, ask GameCheck: `isPST(svc)`, `isIWD2(svc)`,
+  `isBG2OrEE(svc)` over `svc.gameType`, exactly as upstream asks GemRB.GameType.
+  Stubs pass `gameType`, not function-shaped probes. Census:
+  `git grep -nE "svc\??\.is[A-Z]\w*\?\.\(\)" -- packages/engine/src/GUIScripts`
+  must return nothing.

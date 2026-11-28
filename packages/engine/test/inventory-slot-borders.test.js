@@ -29,7 +29,10 @@ function svc(it, usable, vars = {}) {
 	return {
 		calls,
 		getFont: () => null,
-		isPST: () => false,
+		gameType: "bg2", // GameCheck reads GemRB.GameType
+		// apps/game windowServices carries the probes as booleans; calling them would throw
+		isPST: false,
+		isAnyEE: false,
 		gs: {
 			getVar: (name) => vars[name] ?? 0,
 			gameData: { getItem: () => it, getAnySprite: () => null },

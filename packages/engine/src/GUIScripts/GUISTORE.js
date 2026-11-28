@@ -30,6 +30,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
+import { isIWD1, isPST } from "./GameCheck.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -820,11 +821,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 				const dead = Boolean((pc?.getStat?.(IE.IE_STATE_ID) ?? 0) & IE.STATE_DEAD);
 				const target = spell?.extHeaders?.[0]?.Target ?? spell?.ext_headers?.[0]?.Target ?? 0;
 				// Raise-dead/resurrect toggling (GUISTORE.py:764–775); IWD1/PST skip it.
-				if (
-					!svc.isIWD1?.() &&
-					!svc.isPST?.() &&
-					((dead && target !== 3) || (!dead && target === 3))
-				) {
+				if (!isIWD1(svc) && !isPST(svc) && ((dead && target !== 3) || (!dead && target === 3))) {
 					row.button.setDisabled(true);
 					row.button.setBorder(0, { r: 200, g: 0, b: 0, a: 100 }, true, true);
 				} else {
