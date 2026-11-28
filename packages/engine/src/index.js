@@ -1354,6 +1354,13 @@ export {
 	parsePvrz,
 } from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
+export {
+	SDL20VideoDriver,
+	SDLPixelFormatFromBufferFormat,
+	SDLTextureVideoBuffer,
+} from "./plugins/SDLVideo/SDL20Video.js";
+export { SDLSurfaceSprite2D, SDLTextureSprite2D } from "./plugins/SDLVideo/SDLSurfaceSprite2D.js";
+export { SDLVideoDriver } from "./plugins/SDLVideo/SDLVideo.js";
 export { parseTis, Tis } from "./plugins/TISImporter/TISImporter.js";
 export {
 	parseTlk,

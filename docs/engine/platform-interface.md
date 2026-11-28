@@ -108,6 +108,16 @@ The browser implementation is `@grb/platform-web/canvas-video` (`createCanvasVid
 It mirrors SDL20VideoDriver and the GL shader law of `Shaders/BlitRGBA.glsl`. The fog of war
 already draws through it.
 
+**SDL compatibility layer (2026-11-28).** The native half can instead be GemRB's own driver:
+`plugins/SDLVideo/SDL20Video.js` is a mechanical port of `SDL20Video.cpp` (non-GL branch)
+that calls an injected SDL2 API object, the way upstream links libSDL2. The platform
+supplies that object: `@grb/sdl` (`createSDL()`) implements the SDL2 subset the plugin
+uses, with a PixiJS renderer (browser default), a raw WebGL2 renderer and a software
+renderer (Node, tests); the three are byte-identical on the parity probe. Hosts build it
+with `@grb/platform-web/sdl-video` (`createSDLVideo(canvas)`, `?video=sdl` in `apps/game`).
+With this path the platform boundary is the SDL API itself. See
+[`specs/sdl-compat.md`](specs/sdl-compat.md).
+
 `VideoService` below is the older, simpler raster seam (GemRB `Video` plugin). It stays
 until the remaining drawing milestones retire it:
 

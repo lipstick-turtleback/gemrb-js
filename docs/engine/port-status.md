@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **94.5%** (125,313 / 132,538 must-port LOC).
-- **Remaining structural work:** **7,225 LOC** across 53 partial files.
+- **Realistic structural coverage:** **94.2%** (127,331 / 135,111 must-port LOC).
+- **Remaining structural work:** **7,780 LOC** across 56 partial files.
 - **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -21,12 +21,12 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 330 (132,538 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 277 files · 62,849 LOC · **47.4%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 53 files · 69,689 LOC · 52.6%                         |
+| Must-port files (kind port + parser)                          | 337 (135,111 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 281 files · 63,676 LOC · **47.1%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 56 files · 71,435 LOC · 52.9%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 74 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 88 files — reasons in the ledger                      |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 81 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
 
@@ -40,8 +40,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 125,313 | **94.5%**      |
-| Remaining (realistic)                                        | 7,225   | 5.5%           |
+| **Realistic done** (full files + assessed partial slices)    | 127,331 | **94.2%**      |
+| Remaining (realistic)                                        | 7,780   | 5.8%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -72,8 +72,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 **Realistic working parity — two separate gaps:**
 
-1. **Structural:** engine-wide faithful-port coverage is ~94.5% LOC; the "Remaining
-   (realistic)" line above is the ~5.5% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~94.2% LOC; the "Remaining
+   (realistic)" line above is the ~5.8% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 865 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **664 (76.8%) are proven** (183 code-review,
@@ -145,7 +145,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 27   | 9       | 0           | 0             | 39.0%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 8    | 2       | 0           | 114           | 2.5%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 12   | 5       | 0           | 107           | 5.3%     |
 | 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 86   | 5       | 0           | 4             | 36.8%    |
 
 ## Pending work queue (prioritized)
@@ -310,7 +310,7 @@ The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Imp
 
 ## Prioritized remaining work (by remaining LOC)
 
-Top 20 of 53 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
+Top 20 of 56 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
 | #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
 | --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |
@@ -322,18 +322,18 @@ Top 20 of 53 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 6   | `core/Map.cpp`                      | 352           | 3,518     | 90%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
 | 7   | `core/System/VFS.cpp`               | 350           | 778       | 55%    | 0    | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem…                       |
 | 8   | `core/GameData.cpp`                 | 335           | 1,115     | 70%    | 1    | caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-lim… |
-| 9   | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_… |
-| 10  | `core/GameScript/GameScript.cpp`    | 216           | 2,405     | 91%    | 4    | Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym,…                                    |
-| 11  | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
-| 12  | `core/Inventory.h`                  | 160           | 373       | 57%    | 1    | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),…           |
-| 13  | `core/PathFinder.cpp`               | 155           | 1,035     | 85%    | 8    | Direct terrain queries, position adjustment (X/Y as scanEdges), Theta*/A* routes, flee probes, random walk…     |
-| 14  | `core/Projectile.cpp`               | 135           | 2,258     | 94%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
-| 15  | `core/EffectQueue.cpp`              | 126           | 2,521     | 95%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
-| 16  | `core/Scriptable/Actor.cpp`         | 119           | 11,905    | 99%    | 2    | ALL methods now have bodies (bulk mechanical translation complete, unverified).…                                |
-| 17  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
-| 18  | `core/FogRenderer.cpp`              | 108           | 430       | 75%    | 6    | FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell…         |
-| 19  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
-| 20  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
+| 9   | `plugins/SDLVideo/SDL20Video.cpp`   | 281           | 1,122     | 75%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
+| 10  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_… |
+| 11  | `core/GameScript/GameScript.cpp`    | 216           | 2,405     | 91%    | 4    | Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym,…                                    |
+| 12  | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
+| 13  | `plugins/SDLVideo/SDLVideo.cpp`     | 200           | 499       | 60%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
+| 14  | `core/Inventory.h`                  | 160           | 373       | 57%    | 1    | All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry),…           |
+| 15  | `core/PathFinder.cpp`               | 155           | 1,035     | 85%    | 8    | Direct terrain queries, position adjustment (X/Y as scanEdges), Theta*/A* routes, flee probes, random walk…     |
+| 16  | `core/Projectile.cpp`               | 135           | 2,258     | 94%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
+| 17  | `core/EffectQueue.cpp`              | 126           | 2,521     | 95%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved…     |
+| 18  | `core/Scriptable/Actor.cpp`         | 119           | 11,905    | 99%    | 2    | ALL methods now have bodies (bulk mechanical translation complete, unverified).…                                |
+| 19  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
+| 20  | `core/FogRenderer.cpp`              | 108           | 430       | 75%    | 6    | FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell…         |
 
 ## Curated behavioral ledger (entries)
 

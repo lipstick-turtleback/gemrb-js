@@ -9,6 +9,7 @@ import {
 	ASI,
 	avatarStance,
 	BitOp,
+	BlitFlags,
 	BufferFormat,
 	bootEngine,
 	Color,
@@ -33,7 +34,6 @@ import {
 	MapDebugFlags,
 	mainLogger,
 	markupToPlainText,
-	PixelFormat,
 	Point,
 	parseBam,
 	Region,
@@ -158,7 +158,17 @@ import { mountGameUI } from "./ui/gameui.jsx";
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-const video = createCanvasVideo(canvas); // the engine Video over this canvas
+// The engine Video over this canvas. Backend selection (docs/engine/pixi-renderer-plan.md
+// §1/§15): the canvas 2D driver stays the default and reference; `?video=pixi` opts into
+// the PixiJS WebGL2 driver — created asynchronously at the start of boot(), before any
+// draw, because one canvas element cannot hold a 2d and a GL context at once.
+// `?video=sdl` runs the engine's own port of GemRB's SDL 2 driver
+// (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's PixiJS renderer (`&sdl=webgl`: raw WebGL2).
+const videoParam = new URLSearchParams(location.search).get("video");
+const videoBackend = videoParam === "pixi" || videoParam === "sdl" ? videoParam : "canvas";
+let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
+/** Opaque black for the replace-fill bases (host paint constants). */
+const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const input = createInputService(canvas);
 const time = createTimeService();
 
@@ -247,6 +257,31 @@ async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard = keyboard;
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
+	// The Pixi driver must exist before anything grabs a 2d context on `canvas`;
+	// on failure the canvas driver takes over (plan §4 fallback, logged per rule 12).
+	if (!video) {
+		try {
+			if (videoBackend === "sdl") {
+				const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
+				// ?sdl=webgl selects the raw WebGL2 renderer; the default is the Pixi one
+				video = await createSDLVideo(canvas, { backend: params.get("sdl") ?? "pixi" });
+			} else {
+				const { createPixiVideo } = await import("@grb/platform-web/pixi-video");
+				video = await createPixiVideo(canvas);
+			}
+			console.info(`${videoBackend} video driver active`, video.getStats());
+		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"Boot",
+				{ stack: error?.stack },
+				"{} video driver failed: {} — falling back to the canvas driver",
+				videoBackend,
+				error?.message ?? String(error),
+			);
+			video = createCanvasVideo(canvas);
+		}
+	}
 	const worldMap = saveSlot && params.get("saveWorldMap") === "WORLDM25" ? "WORLDM25" : "WORLDMAP";
 	const loadButton = document.getElementById("load-game");
 	const saveButton = document.getElementById("save-game");
@@ -858,7 +893,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		w: (map.tileMap?.XCellCount ?? 0) * 64,
 		h: (map.tileMap?.YCellCount ?? 0) * 64,
 	});
-	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	// Direct 2d context only exists under the canvas driver — under the pixi driver
+	// the canvas holds the GL context and this is null (perfGpu drain is skipped).
+	const ctx =
+		videoBackend === "pixi" ? null : canvas.getContext("2d", { willReadFrequently: true });
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -1371,16 +1409,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
 	);
 	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
-	// game window alone at one fifth the original dimensions.
+	// game window alone at one fifth the original dimensions — through the driver
+	// seam (SDL20Video.cpp:732–754), not a raw canvas read.
 	const screenshotPreview = () => {
 		const { width, height } = canvas;
 		if (width < 5 || height < 5) throw new Error("The game viewport is too small");
-		const { data } = ctx.getImageData(0, 0, width, height);
-		const shot = gameVideo.createSprite(
-			new Region(0, 0, width, height),
-			new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-			PixelFormat.rgba32Bit(),
-		);
+		const shot = gameVideo.getScreenshot(new Region(0, 0, width, height));
+		if (!shot) throw new Error("GetScreenshot is unavailable on this video driver");
 		return gameVideo.spriteScaleDown(shot, 5);
 	};
 	const openSaveScreen = () => {
@@ -1486,9 +1521,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
-		worldBuf.ctx.fillStyle = "#000";
-		worldBuf.ctx.fillRect(0, 0, vw, vh);
 		gameVideo.pushDrawingBuffer(worldBuf);
+		// The world raster starts black (SDL_RenderFillRect on the game viewport).
+		gameVideo.drawRect(new Region(0, 0, vw, vh), BLACK, true);
 		gameVideo.setScreenClip(new Region(0, 0, vw, vh));
 		// GameControl::DrawSelf (GameControl.cpp:577–592): outline passes, then the map.
 		// "Highlight objects" is GemRB's Alt key: DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS.
@@ -1521,7 +1556,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		map.services.getDebugFlags = () => dflags;
 		map.drawMap(gc.viewport, fogRenderer, dflags);
 		gameVideo.setScreenClip(null);
-		gameVideo.popDrawingBuffer();
+		// worldBuf stays the bottom of the Video buffer stack: SwapBuffers composites
+		// it below the pushed GUI window buffers (Interface.cpp:1061–1066). PopDrawingBuffer
+		// cannot pop the last buffer (Video.cpp:106–114), so the old pop call here was
+		// a no-op that left worldBuf as the drawing target — the scene base below must
+		// therefore push its own buffer first.
 		const _t1 = performance.now();
 		// The zoomed world raster becomes the bottom of the Video buffer stack.
 		// SwapBuffers then composites it below the pushed GUI window buffers
@@ -1533,23 +1572,21 @@ async function boot(gameFilesystem, label, source = {}) {
 				BufferFormat.DISPLAY,
 			);
 		}
-		const sctx = sceneBuf.ctx;
-		sctx.setTransform(1, 0, 0, 1, 0, 0);
-		sctx.globalAlpha = 1;
-		sctx.globalCompositeOperation = "source-over";
-		sctx.fillStyle = "#000";
-		sctx.fillRect(0, 0, canvas.width, canvas.height);
-		sctx.imageSmoothingEnabled = false;
-		sctx.drawImage(
-			worldBuf.canvas,
-			0,
-			0,
-			vw,
-			vh,
-			(vx - view.x) * view.zoom,
-			(vy - view.y) * view.zoom,
-			vw * view.zoom,
-			vh * view.zoom,
+		// Driver-neutral scene composition (the platform seam, decisions.md r1102):
+		// sceneBuf is the drawing target for the black base and the world raster
+		// scaled by the camera zoom — upstream's SDL_RenderCopy with a dstrect
+		// (SDL20Video.cpp:443–452).
+		gameVideo.pushDrawingBuffer(sceneBuf);
+		gameVideo.drawRect(new Region(0, 0, canvas.width, canvas.height), BLACK, true);
+		gameVideo.blitVideoBufferScaled(
+			worldBuf,
+			new Region(0, 0, vw, vh),
+			new Region(
+				(vx - view.x) * view.zoom,
+				(vy - view.y) * view.zoom,
+				vw * view.zoom,
+				vh * view.zoom,
+			),
 		);
 		const _t3 = performance.now();
 		// Overhead text is drawn by the engine inside drawMap (Map.cpp:1173 →
@@ -1558,27 +1595,33 @@ async function boot(gameFilesystem, label, source = {}) {
 		ema("floor", _t1 - _t0);
 		ema("ent", _t3 - _t1);
 		if (isWorldInputBlocked()) {
-			sctx.fillStyle = "#0008";
-			sctx.fillRect(0, 0, canvas.width, canvas.height);
+			// "#0008" input-block darkening (UpdateRenderTarget: BLENDED → source-over).
+			gameVideo.drawRect(
+				new Region(0, 0, canvas.width, canvas.height),
+				{ r: 0, g: 0, b: 0, a: 136 },
+				true,
+				BlitFlags.BLENDED,
+			);
 		}
 		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
 		if (gc.isSelectionRect) {
 			const r = gc.selectionRect();
-			sctx.strokeStyle = "#40ff40";
-			sctx.lineWidth = 1;
-			sctx.strokeRect(
-				(r.x - view.x) * view.zoom,
-				(r.y - view.y) * view.zoom,
-				r.w * view.zoom,
-				r.h * view.zoom,
+			gameVideo.drawRect(
+				new Region(
+					(r.x - view.x) * view.zoom,
+					(r.y - view.y) * view.zoom,
+					r.w * view.zoom,
+					r.h * view.zoom,
+				),
+				{ r: 0x40, g: 0xff, b: 0x40, a: 255 },
+				false,
 			);
 		}
 		// Push the world layer, let the ported WindowManager push every GUI window
 		// (each into its persistent back buffer) plus the HUD buffer, then composite
-		// the whole stack in push order — world, windows, HUD — over a cleared screen
-		// (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px == authored
-		// CHU coords (Window::WillDraw sets each buffer's frame origin).
-		gameVideo.pushDrawingBuffer(sceneBuf);
+		// the whole stack in push order — world, scene, windows, HUD — over a cleared
+		// screen (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px ==
+		// authored CHU coords (Window::WillDraw sets each buffer's frame origin).
 		if (hudCanvas) {
 			syncGameWindowInput();
 			globalColorCycle.advanceTime(Date.now());
@@ -2011,7 +2054,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			swapToArea(eng.game.currentArea);
 		if (advanced) ema("upd", performance.now() - _f0); // ms per ENGINE TICK (ticks run at 15/s, not every frame)
 		drawWorld();
-		if (perfGpu) {
+		if (perfGpu && ctx) {
 			const g0 = performance.now();
 			ctx.getImageData(0, 0, 1, 1); // forces the GPU queue to drain
 			ema("gpu", performance.now() - g0);

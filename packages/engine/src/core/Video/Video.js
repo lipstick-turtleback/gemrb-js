@@ -448,6 +448,16 @@ export class Video extends Plugin {
 		this.#host("blitVideoBuffer", buf, p, flags, tint);
 	}
 
+	/**
+	 * BlitVideoBufferScaled — the scaled form of BlitVideoBuffer: upstream's
+	 * SDL_RenderCopy scales the source rect onto the destination rect
+	 * (SDL20Video.cpp:443–452 pass a dstrect). The web host's camera zoom uses it
+	 * to compose the world raster into the scene buffer (decisions.md r1102 seam).
+	 */
+	blitVideoBufferScaled(buf, src, dst, flags = BlitFlags.NONE, tint = new Color()) {
+		this.#host("blitVideoBufferScaled", buf, src, dst, flags, tint);
+	}
+
 	/** BlitVideoBufferFully (Video.h:164–165) — verified, unit-tested. */
 	blitVideoBufferFully(buf, flags, tint = new Color()) {
 		this.#host("blitVideoBufferFully", buf, flags, tint);

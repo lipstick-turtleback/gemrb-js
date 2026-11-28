@@ -1073,6 +1073,45 @@
 			"notes": "stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended/play_bam_not_blended/change_background/multiple_vvc + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen) later slices CENSUS r863: missing fx_overlay (Overlay), ColorBoundInfringed, DamageLastHitter, RegisterTormentOpcodes.",
 			"portPercent": 80
 		},
+		"plugins/SDLVideo/SDL20Video.cpp": {
+			"loc": 1122,
+			"functions": 37,
+			"kind": "port",
+			"wave": 7,
+			"status": "partial",
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Non-GL branch (OPENGL_BACKEND=None, upstream default) ported: display, buffers, UpdateRenderTarget, BlitSpriteNativeClipped (scratch+stencilAlphaBlender), RenderCopyShaded, SetTextureBlendMode, primitives, DrawRawGeometry, GetScreenshot, gamma/fullscreen/grab/text input. Pending: ProcessEvent/ProcessControllerEvent/GetTouchFingers (host input still feeds EventMgr, r1193), gamepad init, KMSDRM soft fullscreen, GL branch.",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"portPercent": 75
+		},
+		"plugins/SDLVideo/SDLPixelIterator.h": {
+			"loc": 125,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "partial",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. PixelFormatForSurface ported; the SDLPixelIterator wrapper is unneeded (engine PixelFormatIterator).",
+			"portPercent": 40
+		},
+		"plugins/SDLVideo/SDLVideo.cpp": {
+			"loc": 499,
+			"functions": 14,
+			"kind": "port",
+			"wave": 7,
+			"status": "partial",
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Init, CreateDriverDisplay, PollEvents loop, CreateSprite (RLE decode), BlitSpriteClipped (SDL2 branch incl. colour-key hack), DrawEllipseImp/DrawCircleImp, CurrentRenderClip ported. Pending: ProcessEvent key/mouse translation, TranslateKeycode, BlocksEvents, ProcessAxisMotion.",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"portPercent": 60
+		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
 			"loc": 339,
 			"functions": 13,

@@ -4715,34 +4715,6 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
-		"plugins/SDLVideo/SDL20Video.cpp": {
-			"loc": 1122,
-			"functions": 37,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "SDL 2 driver → platform-web canvas-video.js (r921): RenderCopyShaded + Shaders/BlitRGBA.glsl (COLOR_MOD/ALPHA_MOD/HALFTRANS/GREY/SEPIA/stencil channels + dither), SetTextureBlendMode, UpdateRenderTarget and the Draw*Imp primitives mirrored on canvas 2D.",
-			"tests": [
-				"packages/platform-web/test/canvas-video.test.js"
-			],
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDL20Video.h": {
-			"loc": 300,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDLPixelIterator.h": {
-			"loc": 125,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
 			"loc": 388,
 			"functions": 0,
@@ -4753,39 +4725,6 @@
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
 			"loc": 388,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
-			"loc": 329,
-			"functions": 20,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
-			"loc": 90,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDLVideo.cpp": {
-			"loc": 499,
-			"functions": 14,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md) · r921: BlitGameSprite/BlitSprite/BlitSpriteClipped's platform-free half lives in engine core/Video/Video.js; the canvas driver (platform-web canvas-video.js) is the native half.",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDLVideo.h": {
-			"loc": 108,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,

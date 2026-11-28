@@ -1,0 +1,244 @@
+// @grb/sdl renderer laws (SDL_render.c semantics) on the software backend: blend-mode
+// arithmetic incl. composed modes, render-target view switching, clear vs clip,
+// Bresenham lines with shared joints, flips/scaling, surface → texture conversion,
+// logical-size letterbox and pixel readback formats.
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createSDL } from "../src/index.js";
+
+function setup(w = 8, h = 8) {
+	const errors = [];
+	const SDL = createSDL({ log: (m) => errors.push(m), now: () => 0 });
+	SDL.SDL_InitSubSystem(SDL.SDL_INIT_VIDEO);
+	const win = SDL.SDL_CreateWindow("t", 0, 0, w, h, 0);
+	const r = SDL.SDL_CreateRenderer(win, -1, 0);
+	const read = (x, y, target = null) => {
+		SDL.SDL_SetRenderTarget(r, target);
+		const out = new Uint8Array(4);
+		SDL.SDL_RenderReadPixels(r, { x, y, w: 1, h: 1 }, SDL.SDL_PIXELFORMAT_ABGR8888, out, 4);
+		return [...out]; // R,G,B,A bytes
+	};
+	return { SDL, r, read, errors };
+}
+
+const fill = (SDL, r, c, mode, rect) => {
+	SDL.SDL_SetRenderDrawColor(r, ...c);
+	SDL.SDL_SetRenderDrawBlendMode(r, mode);
+	SDL.SDL_RenderFillRect(r, rect);
+};
+
+test("built-in blend modes follow SDL_BLENDMODE_*_FULL", () => {
+	const { SDL, r, read } = setup();
+	const cell = { x: 0, y: 0, w: 1, h: 1 };
+	const at = (mode, src) => {
+		fill(SDL, r, [100, 200, 50, 255], SDL.SDL_BLENDMODE_NONE, cell);
+		fill(SDL, r, src, mode, cell);
+		return read(0, 0);
+	};
+	// BLEND: rgb = s*sa + d*(1-sa); a = sa + da*(1-sa)
+	assert.deepEqual(at(SDL.SDL_BLENDMODE_BLEND, [200, 0, 100, 128]), [150, 100, 75, 255]);
+	// ADD: rgb = s*sa + d; a = da
+	assert.deepEqual(at(SDL.SDL_BLENDMODE_ADD, [100, 100, 100, 255]), [200, 255, 150, 255]);
+	// MOD: rgb = s*d; a = da
+	assert.deepEqual(at(SDL.SDL_BLENDMODE_MOD, [128, 255, 0, 10]), [50, 200, 0, 255]);
+	// MUL: rgb = s*d + d*(1-sa); a = da*sa + da*(1-sa)
+	assert.deepEqual(at(SDL.SDL_BLENDMODE_MUL, [255, 0, 0, 0]), [200, 200, 50, 255]);
+	// NONE replaces, alpha included
+	assert.deepEqual(at(SDL.SDL_BLENDMODE_NONE, [1, 2, 3, 4]), [1, 2, 3, 4]);
+});
+
+test("composed custom modes are exact (SDL_ComposeCustomBlendMode)", () => {
+	const { SDL, r, read } = setup();
+	const tex = SDL.SDL_CreateTexture(
+		r,
+		SDL.SDL_PIXELFORMAT_ARGB8888,
+		SDL.SDL_TEXTUREACCESS_TARGET,
+		1,
+		1,
+	);
+	// GemRB's stencilAlphaBlender: colour kept, dst alpha *= (1 - src alpha)
+	const stencil = SDL.SDL_ComposeCustomBlendMode(
+		SDL.SDL_BLENDFACTOR_ZERO,
+		SDL.SDL_BLENDFACTOR_ONE,
+		SDL.SDL_BLENDOPERATION_ADD,
+		SDL.SDL_BLENDFACTOR_ZERO,
+		SDL.SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+		SDL.SDL_BLENDOPERATION_ADD,
+	);
+	SDL.SDL_SetRenderTarget(r, tex);
+	fill(SDL, r, [10, 20, 30, 255], SDL.SDL_BLENDMODE_NONE, null);
+	fill(SDL, r, [255, 255, 255, 128], stencil, null);
+	assert.deepEqual(read(0, 0, tex), [10, 20, 30, 127]);
+	// dstBlender: rgb = s*d + d
+	const dst = SDL.SDL_ComposeCustomBlendMode(
+		SDL.SDL_BLENDFACTOR_DST_COLOR,
+		SDL.SDL_BLENDFACTOR_ONE,
+		SDL.SDL_BLENDOPERATION_ADD,
+		SDL.SDL_BLENDFACTOR_DST_COLOR,
+		SDL.SDL_BLENDFACTOR_ONE,
+		SDL.SDL_BLENDOPERATION_ADD,
+	);
+	fill(SDL, r, [100, 100, 100, 255], SDL.SDL_BLENDMODE_NONE, null);
+	fill(SDL, r, [255, 51, 0, 255], dst, null);
+	assert.deepEqual(read(0, 0, tex), [200, 120, 100, 255]);
+});
+
+test("SetRenderTarget drops the clip; RenderClear ignores it", () => {
+	const { SDL, r, read } = setup();
+	const tex = SDL.SDL_CreateTexture(
+		r,
+		SDL.SDL_PIXELFORMAT_ARGB8888,
+		SDL.SDL_TEXTUREACCESS_TARGET,
+		4,
+		4,
+	);
+	SDL.SDL_SetRenderTarget(r, tex);
+	SDL.SDL_RenderSetClipRect(r, { x: 0, y: 0, w: 1, h: 1 });
+	SDL.SDL_SetRenderDrawColor(r, 9, 9, 9, 255);
+	SDL.SDL_RenderClear(r);
+	assert.deepEqual(read(3, 3, tex), [9, 9, 9, 255], "clear covers the whole target");
+	SDL.SDL_SetRenderTarget(r, tex);
+	assert.equal(SDL.SDL_RenderIsClipEnabled(r), 1);
+	fill(SDL, r, [1, 1, 1, 255], SDL.SDL_BLENDMODE_NONE, null);
+	assert.deepEqual(read(3, 3, tex), [9, 9, 9, 255], "fill respects the clip");
+	SDL.SDL_SetRenderTarget(r, null);
+	SDL.SDL_SetRenderTarget(r, tex);
+	assert.equal(SDL.SDL_RenderIsClipEnabled(r), 0, "re-targeting resets the clip");
+});
+
+test("lines are Bresenham points; polyline joints are drawn once", () => {
+	const { SDL, r, read } = setup();
+	fill(SDL, r, [0, 0, 0, 255], SDL.SDL_BLENDMODE_NONE, null);
+	SDL.SDL_SetRenderDrawColor(r, 255, 255, 255, 128);
+	SDL.SDL_SetRenderDrawBlendMode(r, SDL.SDL_BLENDMODE_BLEND);
+	SDL.SDL_RenderDrawLines(
+		r,
+		[
+			{ x: 0, y: 0 },
+			{ x: 3, y: 0 },
+			{ x: 3, y: 3 },
+		],
+		3,
+	);
+	assert.deepEqual(read(3, 0), [128, 128, 128, 255], "the joint is blended once");
+	assert.deepEqual(read(3, 3), [128, 128, 128, 255], "the last point is drawn");
+	assert.deepEqual(read(4, 0), [0, 0, 0, 255]);
+	SDL.SDL_RenderDrawLine(r, 0, 5, 4, 7);
+	assert.deepEqual(read(2, 6), [128, 128, 128, 255]);
+});
+
+test("RenderCopyEx flips and scales with nearest sampling and texture mods", () => {
+	const { SDL, r, read } = setup();
+	const tex = SDL.SDL_CreateTexture(
+		r,
+		SDL.SDL_PIXELFORMAT_ABGR8888,
+		SDL.SDL_TEXTUREACCESS_STATIC,
+		2,
+		1,
+	);
+	SDL.SDL_UpdateTexture(tex, null, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]), 8);
+	SDL.SDL_SetTextureBlendMode(tex, SDL.SDL_BLENDMODE_NONE);
+	SDL.SDL_RenderCopyEx(r, tex, null, { x: 0, y: 0, w: 4, h: 2 }, 0, null, SDL.SDL_FLIP_HORIZONTAL);
+	assert.deepEqual(read(0, 0), [0, 255, 0, 255]);
+	assert.deepEqual(read(1, 1), [0, 255, 0, 255]);
+	assert.deepEqual(read(2, 0), [255, 0, 0, 255]);
+	SDL.SDL_SetTextureColorMod(tex, 128, 255, 255);
+	SDL.SDL_SetTextureAlphaMod(tex, 64);
+	SDL.SDL_RenderCopy(r, tex, { x: 0, y: 0, w: 1, h: 1 }, { x: 5, y: 5, w: 1, h: 1 });
+	assert.deepEqual(read(5, 5), [128, 0, 0, 64], "NONE stores colour × mod");
+});
+
+test("CreateTextureFromSurface: indexed palette, colour key → transparent", () => {
+	const { SDL, r, read } = setup();
+	const px = new Uint8Array([0, 1, 2, 1]);
+	const s = SDL.SDL_CreateRGBSurfaceFrom(px, 4, 1, 8, 4, 0, 0, 0, 0);
+	SDL.SDL_SetPaletteColors(
+		s.format.palette,
+		[
+			{ r: 1, g: 1, b: 1, a: 255 },
+			{ r: 200, g: 0, b: 0, a: 255 },
+			{ r: 0, g: 0, b: 200, a: 255 },
+		],
+		0,
+		3,
+	);
+	SDL.SDL_SetColorKey(s, 1, 0);
+	const tex = SDL.SDL_CreateTextureFromSurface(r, s);
+	assert.equal(SDL.SDL_QueryTexture(tex).format, SDL.SDL_PIXELFORMAT_ARGB8888);
+	fill(SDL, r, [0, 50, 0, 255], SDL.SDL_BLENDMODE_NONE, null);
+	SDL.SDL_RenderCopy(r, tex, null, { x: 0, y: 0, w: 4, h: 1 });
+	assert.deepEqual(read(0, 0), [0, 50, 0, 255], "keyed pixel stays background (BLEND)");
+	assert.deepEqual(read(1, 0), [200, 0, 0, 255]);
+	assert.deepEqual(read(2, 0), [0, 0, 200, 255]);
+});
+
+test("logical size letterboxes the default target; readback formats encode", () => {
+	const { SDL, r } = setup(8, 4);
+	SDL.SDL_RenderSetLogicalSize(r, 4, 4);
+	assert.deepEqual(SDL.SDL_RenderGetScale(r), { scaleX: 1, scaleY: 1 });
+	assert.deepEqual(r.view.viewport, { x: 2, y: 0, w: 4, h: 4 });
+	fill(SDL, r, [10, 20, 30, 255], SDL.SDL_BLENDMODE_NONE, { x: 0, y: 0, w: 1, h: 1 });
+	const out = new Uint8Array(3);
+	SDL.SDL_RenderReadPixels(r, { x: 2, y: 0, w: 1, h: 1 }, SDL.SDL_PIXELFORMAT_BGR24, out, 3);
+	assert.deepEqual([...out], [30, 20, 10]);
+});
+
+test("pixel-format enums and mask lookup (little-endian SDL)", () => {
+	const { SDL } = setup();
+	assert.equal(
+		SDL.SDL_MasksToPixelFormatEnum(32, 0xff, 0xff00, 0xff0000, 0xff000000),
+		SDL.SDL_PIXELFORMAT_ABGR8888,
+	);
+	assert.equal(
+		SDL.SDL_MasksToPixelFormatEnum(32, 0xff0000, 0xff00, 0xff, 0xff000000),
+		SDL.SDL_PIXELFORMAT_ARGB8888,
+	);
+	assert.equal(
+		SDL.SDL_MasksToPixelFormatEnum(24, 0xff0000, 0xff00, 0xff, 0),
+		SDL.SDL_PIXELFORMAT_BGR24,
+	);
+	assert.equal(SDL.SDL_MasksToPixelFormatEnum(8, 0, 0, 0, 0), SDL.SDL_PIXELFORMAT_INDEX8);
+	assert.equal(SDL.SDL_BYTESPERPIXEL(SDL.SDL_PIXELFORMAT_RGB888), 4);
+	assert.equal(SDL.SDL_ISPIXELFORMAT_ALPHA(SDL.SDL_PIXELFORMAT_RGB888), false);
+	assert.equal(SDL.SDL_ISPIXELFORMAT_ALPHA(SDL.SDL_PIXELFORMAT_ARGB8888), true);
+	assert.equal(SDL.SDL_PIXELFORMAT_YV12, 0x32315659);
+});
+
+test("refusals set SDL_GetError and reach the log hook", () => {
+	const { SDL, r, errors } = setup();
+	const tex = SDL.SDL_CreateTexture(
+		r,
+		SDL.SDL_PIXELFORMAT_ARGB8888,
+		SDL.SDL_TEXTUREACCESS_STATIC,
+		1,
+		1,
+	);
+	assert.equal(SDL.SDL_SetRenderTarget(r, tex), -1);
+	assert.match(SDL.SDL_GetError(), /TEXTUREACCESS_TARGET/);
+	assert.equal(errors.length, 1);
+});
+
+test("raw geometry follows the GPU top-left fill rule on shared edges", () => {
+	const { SDL, r, read } = setup();
+	fill(SDL, r, [0, 0, 0, 255], SDL.SDL_BLENDMODE_NONE, null);
+	SDL.SDL_SetRenderDrawBlendMode(r, SDL.SDL_BLENDMODE_BLEND);
+	const white = { r: 255, g: 255, b: 255, a: 128 };
+	// two triangles sharing the diagonal of a 4×4 square: every pixel blended exactly once
+	SDL.SDL_RenderGeometryRaw(
+		r,
+		null,
+		[0, 0, 4, 0, 0, 4, 4, 0, 4, 4, 0, 4],
+		8,
+		Array(6).fill(white),
+		4,
+		null,
+		0,
+		6,
+		null,
+		0,
+		0,
+	);
+	for (let y = 0; y < 4; y++)
+		for (let x = 0; x < 4; x++) assert.deepEqual(read(x, y), [128, 128, 128, 255], `${x},${y}`);
+});

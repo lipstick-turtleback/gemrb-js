@@ -5160,3 +5160,32 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
   verbalX voodooExistenceDelayDefault voodooVisualRange walkToFromNewPath
 - `derived-stats.test.js` injected `kitSwashbuckler: 0x4009` through the
   removed service. It is re-pinned to `0x400C`.
+
+## SDL compatibility layer: GemRB's SDL 2 driver ported mechanically (2026-11-28, r1327)
+
+- New package `@grb/sdl` implements the SDL2 API subset that `plugins/SDLVideo` calls
+  (pixels, surfaces, blend modes, the 2D renderer) with `SDL_render.c` state rules, on
+  two backends: WebGL2 (browser) and a CPU renderer (Node/tests). It is the platform
+  side of the video boundary, like libSDL2 for GemRB.
+- `plugins/SDLVideo/{SDLVideo,SDL20Video,SDLSurfaceSprite2D,SDLPixelIterator}.js` are now
+  mechanical ports (were `replaced` stubs). They call the injected API as `SDL.SDL_*` in
+  upstream order. Branch: `OPENGL_BACKEND=None` (upstream default, `CMakeLists.txt:53`).
+- `SDLVideoDriver extends Video`; Video's service seams resolve to the driver's own
+  methods through a proxy that never returns Video's own wrappers (no recursion).
+- Engine fix: `Font.js` glyph sprites were duck-typed objects without a `format`; they are
+  now `Sprite2D`s with `PixelFormat.rgba32Bit()` (`Font.cpp:128–133` gives glyph sheets
+  a format). Found when the SDL driver refused them.
+- Engine-made `Sprite2D`s are adopted by `SDLTextureSprite2D.forSprite` (deviation: upstream
+  sprites always come from `CreateSprite`).
+- Host: `@grb/platform-web/sdl-video` `createSDLVideo(canvas)`, `apps/game?video=sdl`.
+  Canvas stays the default. Live AR0601 renders area, actors, HUD and text through it.
+- Renderer backends: PixiJS v8 (`render/pixi.js`, the browser default — exact SDL blend
+  modes registered in Pixi's `blendModesMap`, shader scissor), raw WebGL2
+  (`render/webgl.js`, `&sdl=webgl`) and software (CPU reference). A browser probe found
+  them byte-identical after two fixes: WebGL2 untextured draws now sample a white texture
+  (a target bound to unit 0 made WebGL reject every draw into it), and the software
+  triangle rasterizer uses the GPU top-left fill rule.
+- The stale `pixi-video.test.js` colour test is re-pinned to its documented 0xRRGGBB law.
+- Pending: `ProcessEvent` input translation, gamepad, and the GL branch (`BlitRGBA.glsl`).
+- Spec: [`specs/sdl-compat.md`](specs/sdl-compat.md). Tests: `sdl20-video.test.js` (11),
+  `packages/sdl/test/sdl-render.test.js` (9 + the fill-rule case).

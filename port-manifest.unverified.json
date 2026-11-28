@@ -558,6 +558,58 @@
 			"target": "packages/core/src/formats/sav.js",
 			"portPercent": 100
 		},
+		"plugins/SDLVideo/SDL20Video.h": {
+			"loc": 300,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDLPixelFormatFromBufferFormat + SDLTextureVideoBuffer (Clear/CopyPixels/RenderOnDisplay).",
+			"portPercent": 100
+		},
+		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
+			"loc": 329,
+			"functions": 20,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDL 2 branch incl. SDLTextureSprite2D; engine-made Sprite2D objects are adopted via SDLTextureSprite2D.forSprite (deviation recorded in the file header).",
+			"portPercent": 100
+		},
+		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
+			"loc": 90,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Class declarations.",
+			"portPercent": 100
+		},
+		"plugins/SDLVideo/SDLVideo.h": {
+			"loc": 108,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "ported",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. GetModState + the SDLVideoDriver class shape.",
+			"portPercent": 100
+		},
 		"plugins/SPLImporter/SPLImporter.h": {
 			"loc": 35,
 			"functions": 0,
