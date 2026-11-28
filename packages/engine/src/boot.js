@@ -2105,9 +2105,12 @@ export async function bootEngine({
 			return rows[idx >= rows.length ? 0 : idx];
 		};
 	};
-	const palettes16At = paletteRows("MPALETTE", 16);
-	const palettes256At = paletteRows("MPAL256", 256); // Interface.cpp:537–539, bg2/gemrb.ini
-	const palettes32Rows = paletteRows("MPALETTE", 32);
+	// LoadPalette<16/32/256> (Interface.cpp:536–539) on the Palette16/32/256 resrefs that
+	// LoadGemRBINI assigned from the game type's gemrb.ini (:1524–1526) — not BG2's names.
+	const paletteRef = (key) => String(gameIni.getKeyAsString("resources", key, "") ?? "");
+	const palettes16At = paletteRows(paletteRef("Palette16"), 16);
+	const palettes256At = paletteRows(paletteRef("Palette256"), 256);
+	const palettes32Rows = paletteRows(paletteRef("Palette32"), 32);
 	/** GetPalette32 (Interface.h:401): the ColorPal<32> — 32 Colors. */
 	const palettes32At = (idx) => palettes32Rows(idx)?.colors.slice(0, 32) ?? null;
 	projectileServices.getPalette32 = palettes32At;

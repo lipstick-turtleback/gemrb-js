@@ -4463,3 +4463,11 @@ and therefore reports failure until that platform implementation is supplied.
 - The host's GameControl frame now starts at the ini floor (640×480 for BG2) instead of
   0×0. `apps/game` resizes it to the canvas, so its view is unchanged.
 - Pinned in `interface-gemrbini.test.js`.
+
+## Palette resrefs from gemrb.ini (2026-11-28, r1292)
+
+- `boot.js` loaded the gradient palettes from the literal BG2 names `MPALETTE`/`MPAL256`.
+  Upstream's `LoadPalette<16/32/256>` (`Interface.cpp:536–539`) reads the
+  `Palette16/32/256` resrefs that LoadGemRBINI assigns from the game type's ini
+  (`:1524–1526`). Boot now reads those keys (rule 15; PST/IWD2 use other names). A scan
+  of BG2's `[resources]` values found no other literal copies in boot.js.
