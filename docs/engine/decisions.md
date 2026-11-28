@@ -4802,3 +4802,46 @@ and therefore reports failure until that platform implementation is supplied.
 - Gates: unit 3931 passed / 0 failed / 268 skipped; EE 4007 / 0 / 192; demo
   4123 / 0 / 76; lint and formatting pass with the existing warnings; web
   bundle builds.
+
+## First area load follows EnterGame's MessageWindow order (2026-11-28, r1316)
+
+- `Interface::HandleFlags` QF_ENTERGAME runs `Game.EnterGame` before
+  `GameControl::ChangeMap` loads the protagonist's area
+  (`core/Interface.cpp:868–874`). bg2 `Game.py:20–24` calls
+  `MessageWindow.OnLoad()`, so the HUD panes and the `MsgSys` log exist when
+  `Game::LoadMap` (`core/Game.cpp:856–902`) opens `guils`. `EndLoadScreen`
+  then appends the hint to `MsgSys` (`GUIScripts/bg2/LoadScreen.py:61–64`).
+- The host loaded the first New Game or saved-game area before mounting the
+  HUD panes. A live BG2:EE probe logged "EndLoadScreen: no MsgSys text area
+  for the hint", so the first hint was lost.
+- `apps/game/gui-window.js` splits the window half of `MessageWindow.OnLoad`
+  out of `openHudCanvas` into `loadHudWindows`: it parses the CHU, creates
+  panes 0/1/12/3 and binds MessageWindow. `main.js` picks the window pack
+  and loads those panes after `prepareHudWindowManager` and before the first
+  `getMap`/`ChangeMap`. `openHudCanvas` reuses them instead of loading the
+  pack again. No engine code changed.
+- Engine messages raised during that first load now reach `MsgSys` through
+  `DisplayMarkupString` (`core/DisplayMessage.cpp:133–138`). Before, they
+  went to the host's pre-HUD message buffer.
+- `apps/game/hud-entergame.test.js` (data-gated, `GRB_TEST_EE=1`) loads the
+  GUIW10 panes and verifies the `MsgSys` alias. It then runs an uncached
+  `Game.loadMap` and pins `guils` on the HUD manager, the exact
+  `[p][color=f1f28d]…[/color][/p]` append, one draw/swap, and the 500 ms close.
+  The live BG2:EE random-hero boot shows the hint in the message log and no
+  longer logs the missing-MsgSys warning. The black opening view is the
+  authored cutscene fade (`HIDEGUI`) plus the r1314 headless frame cadence;
+  it is unchanged by this round.
+
+## Forced AR0604 preparation arrives (2026-11-28, r1317)
+
+- The r1314 forced-cache-miss probe was rerun against AR0604. The probe
+  compiles `MoveGlobalsTo("AR0602","AR0604",[700.700])` on a debug AR0602
+  party and refuses the destination map until preparation reports `ready`.
+  The action deferred, preparation went `pending` → `ready`, and the map
+  loaded. All three party actors moved to AR0604, and selection
+  `[10024, 10025, 10026]` stayed intact. The host view switched within the
+  15 s wait.
+- The earlier AR0604 stall is not reproduced; it matches the AR0603
+  frame-delivery artifact (r1314). No travel code changed. The console showed
+  only the known `COADBAR` knob and `RNDMAG03` table diagnostics, plus one
+  unrelated 404. The probe stays in `grb-tmp/`.
