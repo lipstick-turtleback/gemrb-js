@@ -4506,3 +4506,16 @@ and therefore reports failure until that platform implementation is supplied.
 - The PC dimming check compared RGB triples. Upstream compares `Color` with alpha
   against `ColorGreen/Blue/Red` (`:48`), and so does the port now. Pinned in
   `selectable-circle-color.test.js`.
+
+## SnapPortraitWindow ported; truthful GUI hook logs (2026-11-28, r1296)
+
+- `PortraitWindow.SnapPortraitWindow` (`PortraitWindow.py:400–443`) is ported. It moves
+  PORTWIN beside WIN_TOP (lifting it when there's room) or restores it to the right
+  border, and the module-global `OriginalH` keeps unsnap-before-snap a no-op.
+  `GUICommonWindows.snapPortraitWindow` calls it directly after its prerequisites
+  (`GUICommonWindows.py:275–286`) instead of an unwired `svc` hook. With the default
+  `GUIEnhancements = 63`, snapping stays off as upstream. Pinned in
+  `snap-portrait.test.js`.
+- `SelectionChanged` logged "UpdatePortraitWindow / CloseContainerWindow not ported"
+  whenever its hook was missing. Both are ported, and `apps/game` wires them
+  (`gui-window.js:598–599`). The messages now say no hook is bound.

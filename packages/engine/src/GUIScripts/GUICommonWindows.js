@@ -13,7 +13,7 @@
 //   gameSelectPC / gameSelectPCSingle / gameGetSelectedPCSingle /
 //   gameGetFirstSelectedPC / gameIsPCSelected / gameSwapPCs / actOnPC
 //   gameControl.{getTargetMode}, gameControlSetScreenFlags, gameControlToggleAlwaysRun
-//   updatePortraitWindow, closeContainerWindow, snapPortraitWindow,
+//   updatePortraitWindow, closeContainerWindow, getPartySize, getView
 //   openInventoryWindow, executeString, getSingleSelection
 
 import { ButtonState } from "../core/GUI/Button.js";
@@ -29,6 +29,7 @@ import { updateClock } from "./Clock.js";
 import { isGameGUIHidden } from "./CommonWindow.js";
 import { updateMageSchool } from "./GUICommon.js";
 import { updateMenuWindowControls } from "./MenuWindow.js";
+import { snapPortraitWindow as portraitSnapPortraitWindow } from "./PortraitWindow.js";
 
 // GUIDefines.py:155–161, 188–189, 193, 231, 316–317, 345–348.
 const WINDOW_TOP = 0x01;
@@ -370,15 +371,7 @@ export function snapPortraitWindow(snap, svc) {
 	if (svc.isPST || svc.isIWD2) return; // not using a vertical window
 	if (((svc.getVar?.("GUIEnhancements") ?? 0) & GE_SNAP_PORTWIN) === 0 && snap) return;
 	if ((svc.getSystemVariable?.(SV_WIDTH) ?? 0) <= 800) return; // pointless
-	if (svc.snapPortraitWindow) svc.snapPortraitWindow(snap);
-	else {
-		Log(
-			LogLevel.DEBUG,
-			"GUICommonWindows",
-			"SnapPortraitWindow({}): PortraitWindow.SnapPortraitWindow not ported",
-			snap,
-		);
-	}
+	portraitSnapPortraitWindow(snap, svc); // import PortraitWindow; PortraitWindow.SnapPortraitWindow (:285–286)
 }
 
 /** OpenInventoryWindowClick (GUICommonWindows.py:306–309). */
@@ -450,13 +443,18 @@ export function selectionChanged(svc) {
 	}
 
 	if (svc.updatePortraitWindow) svc.updatePortraitWindow();
-	else Log(LogLevel.DEBUG, "GUICommonWindows", "SelectionChanged: UpdatePortraitWindow not ported");
+	else
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"SelectionChanged: no PortraitWindow.UpdatePortraitWindow bound (no portrait window)",
+		);
 	if (svc.closeContainerWindow) svc.closeContainerWindow();
 	else
 		Log(
 			LogLevel.DEBUG,
 			"GUICommonWindows",
-			"SelectionChanged: Container.CloseContainerWindow not ported",
+			"SelectionChanged: no Container.CloseContainerWindow bound (no container facade)",
 		);
 
 	if (selectionChangeHandler) selectionChangeHandler();

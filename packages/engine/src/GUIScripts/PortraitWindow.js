@@ -3,7 +3,11 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { registerScriptableControl, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import {
+	getScriptingView,
+	registerScriptableControl,
+	viewAddAlias,
+} from "../core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_RIGHT,
@@ -13,6 +17,7 @@ import {
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
@@ -456,4 +461,44 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	// OpenPortraitWindow ends with UpdatePortraitWindow() (:302).
 	refresh();
 	return { refresh };
+}
+
+// PortraitWindow.py module global `OriginalH` (:403): unset until the first snap.
+let originalH;
+
+/**
+ * SnapPortraitWindow (PortraitWindow.py:400–443) — moves PORTWIN beside WIN_TOP, or restores
+ * it to the right border. Unsnapping before any snap is a no-op (the upstream NameError
+ * catch). GUICommonWindows.SnapPortraitWindow applies the prerequisites (:275–286).
+ * `svc`: { getSystemVariable(SV), getPartySize(), getView?(alias) }.
+ */
+export function snapPortraitWindow(snap, svc) {
+	const view = (alias) => getScriptingView(alias, 0) ?? svc?.getView?.(alias, 0) ?? null;
+	const win = view("PORTWIN");
+	if (!win) return;
+	const screenW = svc.getSystemVariable?.(1 /* SV_WIDTH */) ?? 0;
+	const screenH = svc.getSystemVariable?.(2 /* SV_HEIGHT */) ?? 0;
+	const port = win.getFrame();
+	if (snap) {
+		// make adjacent, vertically center if needed (:414–436)
+		const topWin = view("WIN_TOP");
+		if (!topWin) return;
+		const top = topWin.getFrame();
+		const newX = top.x + top.w;
+		let newY = port.y;
+		const newH = port.h;
+		originalH = port.h;
+		// is there empty space on the portrait window? ignore the potential bottom buttons
+		const pb = win.getControl(0)?.getFrame?.() ?? { h: 0 };
+		const space = port.h - 10 - (pb.h + 5) * Math.max(6, svc.getPartySize?.() ?? 0);
+		if (space > port.y - top.y) newY -= port.y - top.y;
+		win.setFrame(new Region(newX, newY, port.w, newH));
+	} else {
+		// restore to right border (:437–443)
+		if (originalH === undefined) return; // somehow we unsnapped without first snapping
+		win.setFrame(new Region(0, 0, port.w, originalH));
+		win.setFrame(
+			new Region(screenW - port.w, Math.trunc((screenH - originalH) / 2), port.w, originalH),
+		);
+	}
 }
