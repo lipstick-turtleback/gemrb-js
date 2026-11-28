@@ -4602,3 +4602,16 @@ and therefore reports failure until that platform implementation is supplied.
 - r1302 follow-up: the MessageWindow expand/contract buttons carried invented English
   tooltips. Upstream sets none (`MessageWindow.py:186–194`), so they are removed. A sweep
   of GUIScripts found no other invented player-facing English strings.
+
+## MessageWindow SetMWSize follows upstream (2026-11-28, r1303)
+
+- `SetMWSize` clamped the expand/contract buttons inside the window ("GUIW13 overhangs
+  by four pixels") and resized the window to a host-supplied `maxWidth`. Upstream
+  (`MessageWindow.py:154–174`) keeps the authored button frames, raises the expand
+  button above the contract button unless the size is small, and changes only the
+  window's `y`/`h`. Both home-grown changes are removed (rule 13). The `maxWidth` seam
+  was a no-op anyway, since `apps/game` passed the window's own width. It is gone from
+  the host. Checked in the browser on BG2:EE AR0601: expanding to the medium size lays
+  out as upstream, with no errors.
+- Kept for now: the scroll-position restore after a resize (`atEnd`). Whether upstream's
+  TextArea autoscroll already covers it needs its own check.

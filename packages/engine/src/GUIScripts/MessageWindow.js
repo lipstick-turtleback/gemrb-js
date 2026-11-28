@@ -110,7 +110,7 @@ function mwBG(size, winSizes, svc) {
 
 /** Bind the message pane (MessageWindow.py:22–79,177–245).
  * svc: { game, pack, getBackgroundSprite, hasResource?, isAnyEE?, isBG2OrEE?,
- *        optionsWin, portraitWin, actionsWin, maxWidth }.
+ *        optionsWin, portraitWin, actionsWin }.
  * hasResource is GemRB.HasResource(bg, RES_MOS) (ResourceManager::Exists);
  * isAnyEE/isBG2OrEE are GameCheck seam flags (MWinBG suffix/fallback). */
 export function bindMessageWindow(win, svc) {
@@ -137,9 +137,6 @@ export function bindMessageWindow(win, svc) {
 	// MessageWindow.py:34 — the shared log control alias (MsgSys:0).
 	viewAddAlias(area, "MsgSys", 0, true);
 	win.getControl(2)?.setAutoResizeFlags(AutoresizeFlags.ResizeVertical, BitOp.SET);
-	// Host layout caps the log width independently from the action bar. The
-	// authored right-hand controls stay anchored while the message text reflows.
-	const width = Math.min(win.frame.w, svc.maxWidth ?? win.frame.w);
 	const winSizes = { [GS.SMALLDIALOG]: 0, [GS.MEDIUMDIALOG]: 0, [GS.LARGEDIALOG]: 0 };
 	const minimized = new Map();
 	let mtaRestoreSize = null;
@@ -185,13 +182,12 @@ export function bindMessageWindow(win, svc) {
 		const atEnd = area.scrollview.scrollOffset().y <= area.frame.h - area.contentHeight();
 		const frame = win.frame;
 		const diff = frame.h - winSizes[size];
-		win.setFrame(new Region(frame.x, frame.y + diff, width, winSizes[size]));
+		win.setFrame(new Region(frame.x, frame.y + diff, frame.w, winSizes[size])); // :168–172
+		// :161–164 — the expand button sits on the contract button's frame, raised above it
+		// unless the window is small; the authored positions are kept as they are.
 		const f = contract.frame;
 		const y = size === GS.SMALLDIALOG ? f.y : f.y - (f.h + 6);
-		// GUIW13's authored expand/collapse controls overhang the right edge by four pixels.
-		const x = Math.min(f.x, width - f.w);
-		contract.setFrameOrigin(new Point(x, f.y));
-		expand.setFrame(new Region(x, y, f.w, f.h));
+		expand.setFrame(new Region(f.x, y, f.w, f.h));
 		win.update();
 		win.scrollTo(new Point()); // The message history scrolls inside the fixed chrome.
 		if (atEnd) area.scrollTo(new Point(0, area.frame.h - area.contentHeight()));
