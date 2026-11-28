@@ -25,6 +25,8 @@ import { EffectQueue } from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { AreaMap } from "../../core/Map.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
@@ -282,8 +284,18 @@ export function importArea(record, deps = {}) {
 		});
 	}
 
-	// Area locals (AREImporter.cpp:1566–1580): name → dword value. (The VariablesCount==0
-	// LoadInitialValues(area) fallback reads defvar-style data: Game layer, not ported yet.)
+	// AREImporter.cpp:1581–1593 — a fresh area's empty variable table uses
+	// Interface::LoadInitialValues with the area resref; saved locals take precedence.
+	if (!entities.variables?.length) {
+		if (game?.services?.loadInitialValues) game.services.loadInitialValues(name, map.locals);
+		else
+			Log(
+				LogLevel.DEBUG,
+				"AREImporter",
+				"Cannot load initial variables for {}: service unavailable",
+				name,
+			);
+	}
 	for (const v of entities.variables ?? []) map.locals.set(v.name, v.value);
 
 	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262–1275): the built-in notes are

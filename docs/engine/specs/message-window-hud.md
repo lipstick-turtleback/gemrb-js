@@ -15,6 +15,11 @@ resize law below, not the CHU/geometry code.
   SMALL; saved games restore the flag; a dialogue expands to LARGE and the
   pre-dialogue size is restored afterwards (`MTARestoreSize`,
   `MessageWindow.py:232,236`).
+- The script sets the expand button frame before the window frame, then sets
+  the background and screen flags; it does not explicitly update or scroll
+  either the window or text area during resizing (`MessageWindow.py:161–174`).
+  TextArea autoscroll is applied when text is appended (`TextArea.cpp:501–511`),
+  not as an extra script-level resize operation.
 - **`UpdateControlStatus(init)`** (`MessageWindow.py:177–245`) is the size law.
   Every call re-arms both buttons (Expand: `SetDisabled(False)`, ResizeTop,
   global `GEM_PGUP` hotkey `:187–189`; Contract:

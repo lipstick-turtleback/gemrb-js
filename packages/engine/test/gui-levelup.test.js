@@ -614,6 +614,12 @@ for (const [edition, install, env] of [
 		const before = pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 1);
 		lu.getControl(0).performAction(0);
 		assert.equal(manager.modalWindow(), null, "Done closes");
+		const profs = eng.gameData.loadTable("weapprof", true);
+		for (let row = 8; row < profs.getRowCount(); row++) {
+			const statID = profs.queryFieldSigned(row, 0);
+			const value = pc.getBase(statID);
+			assert.equal(pc.fxqueue.countEffects("Proficiency", value, statID), value ? 1 : 0);
+		}
 		const after = pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 1);
 		assert.ok(after > before, `priest spell level 2 learned (${before} -> ${after})`);
 		assert.ok(after > 0);

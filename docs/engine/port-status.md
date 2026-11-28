@@ -154,13 +154,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
-**Focus:** Remaining: live browser travel revalidation, other batch scripted travel across uncached maps, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity and combat revalidation
+**Focus:** Remaining: compose the initial New Game loading-screen handoff before HUD mount, diagnose forced AR0604 preparation, dialogue choice polish, rendering fidelity and combat revalidation
 
 **Source:** [docs/engine/authored-start-plan.md](./authored-start-plan.md)
 
 <details><summary>Full detail and 4 oracle cites</summary>
 
-Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). Remaining: live browser travel revalidation, other batch scripted travel across uncached maps, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
+Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). Remaining: compose the initial New Game loading-screen handoff before HUD mount, diagnose forced AR0604 preparation, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
 
 **Oracle cites:** `GAMImporter.cpp`, `Game.cpp`, `GameScript.cpp`, `AREImporter.cpp`
 
@@ -236,16 +236,6 @@ Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216) + 3 stale markers (
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
-### P2 · Correct PST VAR records before wiring initial variables
-
-**Focus:** Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM…
-
-**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
-
-Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.
-
-**Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–205`
-
 ### P2 · IWD/PST-specific effect opcodes (r863 misclassified as BG2)
 
 **Focus:** Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible…
@@ -273,6 +263,14 @@ IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r
 **Oracle cites:** `IWDOpcodes.cpp`, `FXOpcodes.cpp`
 
 </details>
+
+### P2 · Restore PST KAPUTZ save and initial variables
+
+**Focus:** The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves.
+
+**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
+
+**Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–231`, `AREImporter.cpp:1581–1593`
 
 ### P3 · Area script pass dependencies
 

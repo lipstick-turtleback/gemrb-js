@@ -9,6 +9,7 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { JP_SELECT } from "../../core/Game.js";
+import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
@@ -83,11 +84,6 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 		game.FamiliarOwner = header.familiarOwner;
 		game.randomEncounterEntry = header.randomEncounterEntry;
 	}
-	for (const [index, ref] of (gam.familiar?.resRefs ?? []).entries()) game.setFamiliar(ref, index);
-	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
-	game.savedpositions = locations(gam.savedLocations);
-	game.planepositions = locations(gam.planeLocations);
-	for (const entry of gam.journal) game.journal.appendLoadedEntry(entry);
 	for (const [index, record] of gam.party.entries()) {
 		const actor = party[index];
 		restoreGamActor(actor, record);
@@ -110,12 +106,47 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 			Log(LogLevel.DEBUG, "GAMImporter", "Cannot load initial GLOBAL values: service unavailable");
 	}
 	for (const [name, value] of gam.globals) game.locals.set(name, value);
+	// GAMImporter.cpp:234–239 — BG1/IWD2 rely on an unset chapter starting at -1;
+	// PST's NO_NEW_VARIABLES feature suppresses creation. ieVarsMap stores ieDword.
+	if (!game.svc().hasFeature(GFFlags.NO_NEW_VARIABLES)) game.locals.createIfNew("CHAPTER", -1);
+	// GAMImporter.cpp:242–246 — loaded journal entries append verbatim after globals.
+	for (const entry of gam.journal) game.journal.appendLoadedEntry(entry);
+	// :262–279 — saves without a familiar section use familiar.2da, when present.
+	if (gam.familiar) {
+		for (const [index, ref] of gam.familiar.resRefs.entries()) game.setFamiliar(ref, index);
+	} else {
+		const table = game.services.gameData?.loadTable?.("familiar", true);
+		if (table) {
+			for (let i = 0; i < FAMILIAR_COUNT; i++) game.setFamiliar(table.queryField(i, 0), i);
+		} else Log(LogLevel.DEBUG, "GAMImporter", "Cannot load familiar defaults: table unavailable");
+	}
+	// GAMImporter.cpp:290–301 — saved and planar locations follow the familiar data.
+	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
+	game.savedpositions = locations(gam.savedLocations);
+	game.planepositions = locations(gam.planeLocations);
 }
 
 /** The fresh-template entry point expects no saved party. */
 export function importCampaignTemplate(game, gam, actors) {
 	if (gam.party.length) throw new Error("Campaign template contains a saved party");
 	importGame(game, gam, [], actors);
+}
+
+/** Resolve the area before ARE loading (GAMImporter.cpp:158–182). */
+export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
+	const version = SIGNATURE_VERSION.get(gam.version) ?? gam.version;
+	if (version !== GAMVersion.PST) {
+		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
+		if (viewed) return String(viewed.area ?? "").toUpperCase();
+	}
+	const table = loadTable("STARTARE", true);
+	if (!table) {
+		Log(LogLevel.ERROR, "GAMImporter", "Cannot resolve saved area: STARTARE table is missing");
+		throw new Error("Cannot resolve saved area: STARTARE table is missing");
+	}
+	// Only BG2's nine-row table indexes normal/tutorial/extension in triples.
+	const playMode = table.getRowCount() === 9 ? Number(getDictionary("PlayMode", 0) ?? 0) : 0;
+	return String(table.queryField(playMode * 3, 0) ?? "").toUpperCase();
 }
 
 export function importSavedGame(game, gam, party, npcs, currentArea) {

@@ -77,16 +77,17 @@ The SoA compatibility upgrade adds the areas and links from
 (`displayOverview`, the step-button law and the Back/Next/Import/Cancel/
 Biography handlers), and `CharGen.js`/`CharGen2–9.js` port the step entries.
 `CharGen.onLoad` creates the `charbase` actor through the ported
-`GemRB.CreatePlayer`. Authored classic and EE tests drive `GUICG:0` through
-every step. The host has no `SetNextScript` dispatcher for these scripts yet.
-The gender, class, alignment, abilities, name, appearance and import windows,
-and `CharGenEnd`, are still unported.
+`GemRB.CreatePlayer`. Boot registers the authored BG2/EE GUI modules and
+`setNextScript` dispatch; the `?chargen=1` host runs `Start` through the
+actual CHU windows. Gender, class/multiclass/kit, alignment, abilities,
+name, appearance, import, biography and `CharGenEnd` are implemented.
+Authored classic and EE tests drive `GUICG:0` through every step, and a live
+BG2:EE probe reaches Accept, `CharGenEnd` and `QF_ENTERGAME` into AR0602.
 
-Until that lands, the web host generates a default human-shaped protagonist
-instead of exposing the creation screens. It picks fighter, thief, or mage,
-a human body, palette colors, and a name from a preset list. There is no
-player-selected race, kit, alignment, or character-import workflow here.
-Campaign save import is a separate feature. [Generator](../../../packages/sim/src/chargen.js)
+The remaining integration work is the composed New Game handoff and the
+post-chargen loading-screen seam, not missing character screens. The
+default non-chargen host path may still use its explicitly labelled
+provisional character; it must not be confused with the authored flow.
 
 ## Ability scores and exceptional Strength
 
@@ -207,9 +208,18 @@ The canonical `GUICG9` weapon-proficiency screen is also ported. It delegates to
 description, publishes the capped point pool through `ProfsPointsLeft`, and
 updates it after every spend or refund. Done remains disabled until the pool is
 zero, closes before writing the proficiency stats, and advances to `CharGen7`.
-Back closes without writing and returns to `CharGen6`. Synthetic and authored
-classic/EE tests cover allocation, refunds, positioning, save, reopen, discard
-and navigation.
+Back closes without writing and returns to `CharGen6`. On BG2/EE, saving first
+dispels existing Proficiency effects for each stat, writes through
+`SetPlayerStat` (including derived-stat refresh), then applies one
+instant-permanent-after-bonuses Proficiency effect for every nonzero value.
+Zero therefore removes the old effect without applying a replacement; dual-class
+saves retain their separate back-bit/no-effect branch. Synthetic and authored
+classic/EE tests cover allocation, refunds, positioning, save, reopen, discard,
+effect replacement and navigation; a live BG2:EE Chromium probe saved twice
+through `GUICG:9` and confirmed one live effect after replacement.
+`GUIScripts/LUProfsSelection.py:429–451`,
+`plugins/GUIScript/GUIScript.cpp:8547–8558,11790–11825`,
+`plugins/FXOpcodes/FXOpcodes.cpp:6706–6717`.
 
 The preceding `GUICG15` racial-enemy step opens only for classes with a
 `HATERACE` table. The authored window displays eleven rows and forwards

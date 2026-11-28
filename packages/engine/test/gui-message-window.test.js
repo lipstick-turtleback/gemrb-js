@@ -5,16 +5,63 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Button } from "../src/core/GUI/Button.js";
 import { COLOR_TYPE, TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { Window } from "../src/core/GUI/Window.js";
 import { Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
+import { bindMessageWindow, GS } from "../src/GUIScripts/MessageWindow.js";
 
 const hasChu =
 	(...names) =>
 	(name) =>
 		names.includes(name);
+
+test("SetMWSize resizes the authored views without forcing scroll positions", () => {
+	const win = new Window(new Region(0, 300, 400, 100));
+	const expand = new Button(new Region(350, 0, 20, 20));
+	const area = new TextArea(new Region(0, 0, 300, 80));
+	const contract = new Button(new Region(350, 40, 20, 20));
+	for (const [id, control] of [
+		[0, expand],
+		[1, area],
+		[3, contract],
+	]) {
+		control.controlId = id;
+		win.addSubview(control);
+	}
+	const game = {
+		controlStatus: 0,
+		setControlStatus(value) {
+			this.controlStatus = value;
+		},
+	};
+	const sprite = { Frame: { w: 400, h: 160 } };
+	const binding = bindMessageWindow(win, {
+		game,
+		pack: "GUIW",
+		getBackgroundSprite: () => sprite,
+		hasResource: () => true,
+	});
+	const calls = [];
+	for (const [view, method, label] of [
+		[expand, "setFrame", "button"],
+		[win, "setFrame", "window"],
+		[win, "scrollTo", "window scroll"],
+		[area, "scrollTo", "area scroll"],
+	]) {
+		const original = view[method];
+		view[method] = function (...args) {
+			calls.push(label);
+			return original.apply(this, args);
+		};
+	}
+	binding.setMWSize(GS.MEDIUMDIALOG, 0);
+	assert.deepEqual(calls, ["button", "window"]);
+	assert.equal(win.frame.y + win.frame.h, 400);
+});
 
 /** EE chain (GUICommon.py:48–71): 20 → 19 → 13 → 10, size-gated; no fallbacks
  * below GUIW10 because every EE distribution ships it. */

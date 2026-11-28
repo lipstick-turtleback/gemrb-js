@@ -4629,3 +4629,176 @@ and therefore reports failure until that platform implementation is supplied.
   now pins upstream's law: authored width and button x unchanged. That commit went in
   with the failure because the gate command's `grep` masked the exit status. The gate now
   fails on any `✖`.
+
+## Message-window resize scroll law (2026-11-28, r1305)
+
+- `SetMWSize` now follows `MessageWindow.py:161–174` in order: position the
+  expand button, resize the window, set its background and screen flags. Removed
+  the added window update and window/text-area scroll calls. TextArea autoscroll
+  belongs to text append (`TextArea.cpp:501–511`), not this resize script.
+- A headless test uses real controls to pin resize order and ensure the script
+  does not force either scroll position.
+
+## Area initial variables (2026-11-28, r1306)
+
+- `AREImporter.cpp:1581–1593` loads initial variables for the area resref when
+  its ARE variable count is zero, then imports stored variables. The area
+  importer now calls the same injected `LoadInitialValues` service used by GAM;
+  missing service is logged. Saved local records suppress the fallback.
+- A headless boot test uses a synthetic root `var.var` to verify scope filtering,
+  the fresh-area default and saved-area precedence through the real loader.
+
+## GAM chapter initialization and variable width (2026-11-28, r1307)
+
+- `GAMImporter.cpp:234–239` creates an absent `CHAPTER` with `-1` after
+  loading globals, except with `NO_NEW_VARIABLES`; saved and initial values
+  win. The importer now performs that step.
+- `ieVarsMap` stores `ieDword` values (`ie_types.h:147–180`): creation,
+  assignment and increment now wrap to unsigned 32 bits. The first
+  `IncrementChapter` therefore changes `0xffffffff` to zero. Headless tests
+  cover saved and default chapters, the feature gate and wraparound.
+
+## GAM load order and familiar defaults (2026-11-28, r1308)
+
+- `GAMImporter.cpp:198–301` restores actor item expiry, globals and chapter,
+  then journal, familiars and saved locations. The importer now preserves
+  that order. If the familiar section is absent, it loads the nine entries
+  from column zero of `familiar.2da` (`:262–279`); an existing section wins.
+- A synthetic GAM and real 2DA parser pin the section-presence branch, all
+  nine lookups, load order and the silent table-lookup flag.
+
+## GUI effect-count binding (2026-11-28, r1309)
+
+- `GemRB.CountEffects` (`GUIScript.cpp:11857–11871`) now resolves party and
+  global actor ids and delegates named or wildcard counts to the effect queue.
+  Signed `-1` arguments become `ieDword` wildcards, and resource/source filters
+  retain their case-insensitive ResRef semantics (`EffectQueue.cpp:326–335,
+2211–2228`). Missing actors and unregistered names are logged as port additions.
+- Boot exposes the binding to GUI scripts; a headless test exercises the real
+  effect queue through that service. The GUIMG contingency/sequencer windows
+  and their button remain unported; CountEffects is their prerequisite.
+
+## Live EE scripted-travel revalidation (2026-11-28, r1310)
+
+- Revalidated the existing asynchronous travel seam against the real BG2:EE
+  install on the proven AR0602 ↔ AR0601 route. Direct `Map::UseExit` travel
+  rendered and entered both destinations; `Actor::UseExit` alone only latches
+  the exit and does not initiate travel (`core/Map.cpp:357–395`,
+  `core/Actor.cpp:11545–11551`).
+- A forced cache miss retained an area-local NPC's current travel action and
+  its next script action, then resumed both after browser preparation. Live
+  `MoveGlobalsTo`, `ExitPocketPlane` and `RestorePartyLocations` probes passed,
+  including forced uncached return trips and clearing saved destinations after
+  the restored party arrived. `TeleportParty` remains headless-only because
+  BG2:EE's action table does not expose that symbol.
+- The existing `area-transfer.test.js` and `escape-area.test.js` suite passes
+  all 28 cases, pinning direct, batch, familiar, failed-preparation and
+  entry-resolution behavior. No engine change was needed: the audited handlers
+  already match the synchronous oracle plus the documented preparation seam.
+- Gates: unit 3928 passed / 0 failed / 268 skipped; EE 4004 / 0 / 192; demo
+  4120 / 0 / 76; lint and formatting pass with the existing 86 warnings; web
+  bundle builds.
+- Forced preparation probes to AR0603 and AR0604 stalled while the AR0601/AR0602
+  route passed. The observation is recorded without assigning a cause; it is a
+  separate destination-view/resource diagnostic, not evidence against the
+  verified travel actions. Scratch probes remain under `grb-tmp/`.
+
+## Proficiency commit lifecycle (2026-11-28, r1311)
+
+- `ProfsSave` (`GUIScripts/LUProfsSelection.py:429–451`) now follows the full
+  BG2/EE order: chargen dispels existing Proficiency effects for the stat,
+  non-dual saves preserve the old `0x38` class bits, dual-class saves move the
+  old low stars into the high bits, every branch commits through
+  `SetPlayerStat`, and every nonzero non-dual BG2/EE save applies a new
+  Proficiency effect. The previous direct `actor.setBase` write skipped both
+  the effect lifecycle and derived-stat refresh.
+- `DispelEffect` delegates to `RemoveAllEffectsWithParam(Parameter2)`
+  (`GUIScript.cpp:8547–8558`, `EffectQueue.cpp:1572–1598`), while `ApplyEffect`
+  creates an `INSTANT_PERMANENT_AFTER_BONUSES` effect with `Parameter3 = 1`
+  (`GUIScript.cpp:11790–11825`). The Proficiency opcode only raises a stat when
+  the current value is smaller (`FXOpcodes.cpp:6706–6717`), so replacing rather
+  than stacking the committed effect is required. Expired effects remain in the
+  queue with `JUST_EXPIRED` until cleanup; tests count live effects separately.
+- `gui-chargen-profs.test.js` pins creation, zero-save removal and repeated-save
+  replacement with the real timing constants, plus classic/EE effect counts.
+  `gui-levelup.test.js` now asserts the same one-live-effect invariant after
+  Done. Adjacent dual-class and proficiency suites pass unchanged.
+- A live BG2:EE Chromium probe opened the authored `GUICG:9` window, spent the
+  pool, saved, reopened and saved again: the old effect became `JUST_EXPIRED`
+  and exactly one live effect remained. The screenshot and scratch probe stay
+  under `grb-tmp/`.
+- Gates: unit 3929 passed / 0 failed / 268 skipped; EE 4005 / 0 / 192; demo
+  4121 / 0 / 76; lint and formatting pass with the existing 86 warnings; web
+  bundle builds.
+
+## Saved-area STARTARE fallback (2026-11-28, r1312)
+
+- `GAMImporter::LoadGame` first resolves an empty `CurrentArea` from
+  `STARTARE`, using row 0 except when the table has exactly nine rows; only
+  then does `PlayMode * 3` select the normal/tutorial/extension group
+  (`plugins/GAMImporter/GAMImporter.cpp:158–170`). A matching non-PST party
+  record subsequently overrides the fallback and sets both `CurrentArea` and
+  `AnotherArea` (`:176–182`). The boot loader previously always used row 0.
+- `resolveSavedGameArea` now owns that importer law. Boot calls it before ARE
+  loading, preserving the party override and logging/refusing a missing
+  required table instead of attempting to load an undefined area.
+- `gam.test.js` pins rows 0/3/6 for all three play modes, row 0 for a six-row
+  table despite `PlayMode=2`, matching-party precedence without a table read,
+  and the missing-table refusal. Existing real classic/EE save-load tests pass.
+- Gates: unit 3930 passed / 0 failed / 268 skipped; EE 4006 / 0 / 192; demo
+  4122 / 0 / 76; lint and formatting pass with the existing warnings; web
+  bundle builds.
+
+## AR0603 stall narrows to the frame loop (2026-11-28, r1313)
+
+- A fresh-page forced-cache-miss probe reached `pending` then `ready`, loaded
+  AR0603, and moved every party actor there. Selection and the first selected
+  PC remained present, so the earlier empty-selection hypothesis is false.
+- The session stopped at two game ticks while `game.currentArea` remained
+  AR0602. The console also reported the unavailable loading-screen window and
+  video seams. The next diagnostic is the loading-screen/frame-loop handoff,
+  not destination preparation or party transfer. Scratch evidence stays under
+  `grb-tmp/`; no travel behavior change was made in this round.
+
+## AR0603 stall is headless frame-delivery loss (2026-11-28, r1314)
+
+- The forced-cache-miss AR0603 probe completed destination preparation, loaded
+  the map and moved all three party actors there. Selection `[10024, 10025,
+10026]` and first selected PC `10024` remained intact. At the apparent stall,
+  `pendingLoads` was empty, `swapping` and `manualSavePending` were false, the
+  HUD had no top page, and the engine was not paused.
+- The page remained visible and focused, but only six animation-frame callbacks
+  had run: the last callback timestamp was about 1.75 seconds while
+  `performance.now()` was about 62 seconds. A manually requested animation
+  frame received a current timestamp; a manual `updateGameLoop` then completed
+  the engine/host switch to AR0603 and evicted the old map. Background-tab
+  throttling flags and `bringToFront()` did not change the result.
+- No travel guard or engine pause held the loop. The AR0603 symptom was a
+  headless Chromium frame-delivery artifact, not a destination-preparation or
+  party-transfer failure. Forced AR0604 preparation remains a separate
+  unresolved diagnostic. Scratch evidence remains under `grb-tmp/`.
+
+## HUD loading-screen window services (2026-11-28, r1315)
+
+- `Game::LoadMap` invokes `LoadScreen.StartLoadScreen` and `SetLoadScreen`
+  before loading an uncached map, then `Interface::LoadProgress(100)`
+  (`core/Game.cpp:847–902`, `core/Interface.cpp:3116–3133`). Boot correctly
+  refused the load when the host supplied no `loadWindow`; the normal HUD had
+  installed its `WindowManager` but not the matching `windowServices` facade.
+- `apps/game/gui-window.js` now publishes the same CHUImporter-backed
+  `windowServices` object used by its authored HUD scripts. This is the host
+  boundary for `WindowManager::LoadWindow`, not a replacement loading screen.
+  Chargen already supplied the facade, which exposed the inconsistent handoff.
+- A composed headless boot test injects that facade, loads a synthetic uncached
+  map and verifies `guils` window 0, the `LOADWIN`/`LOAD_PROG` aliases, progress
+  100, disabled completion, one draw/swap and delayed close. The existing
+  `gui-loadscreen` suite continues to pin hint selection and unpause-on-close.
+- A live BG2:EE Chromium probe loaded uncached AR0603 after HUD mount and saw
+  the modal loading window, progress 100 and its disappearance after the timer,
+  with neither missing-window nor missing-video refusal. The install still logs
+  a missing `COADBAR` knob animation; that asset diagnostic is unrelated to the
+  service handoff. The initial New Game area is prepared before HUD mount, so
+  composing that first loading screen remains pending rather than claimed here.
+- Gates: unit 3931 passed / 0 failed / 268 skipped; EE 4007 / 0 / 192; demo
+  4123 / 0 / 76; lint and formatting pass with the existing warnings; web
+  bundle builds.

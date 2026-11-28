@@ -45,7 +45,11 @@ controls to New Game, Load Game and either Tutorial or Import Game.
 The normal BG2 browser entry runs these screens before preparing a
 campaign. New Game finishes the default GAM and selected WMP load before
 opening chargen in slot 1. Movies run through the deferred playback
-seam. The Options script and loading-screen presentation are pending.
+seam. The Options script remains pending. After HUD mount, uncached area loads
+now open the authored `guils` window through the same `WindowManager` facade as
+the HUD scripts; a real EE probe verified progress 100 and delayed close. The
+first New Game area is still prepared before HUD mount, so its initial
+loading-screen handoff remains pending.
 `GUIScripts/bg2/Start.py:11–76,115–165`,
 `GUIScripts/bg2/Start2.py:9–193`, `core/Interface.cpp:2539–2545`.
 
@@ -104,7 +108,9 @@ seam. The Options script and loading-screen presentation are pending.
   is empty, after restoring item expiry (`GAMImporter.cpp:198–216`). The game
   filesystem is already rooted at the installation directory, so the loader
   uses its root for `var.var`. Missing files leave the map unchanged; BG2
-  startup does not depend on PST-only data. KAPUTZ import remains pending.
+  startup does not depend on PST-only data. An ARE with no local records uses
+  the same loader with its area resref (`AREImporter.cpp:1581–1593`); saved
+  area locals suppress that fallback. KAPUTZ import remains pending.
 - **Loop:** the host drives area scripts and GlobalTimer separately and has a
   temporary fallback AI. Deferred area preparation now stops subsequent host
   ticks and logical clock progression, although the current map update can

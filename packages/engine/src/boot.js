@@ -405,12 +405,14 @@ import {
 	importCampaignTemplate,
 	importSavedGame,
 	parseGam,
+	resolveSavedGameArea,
 } from "./plugins/GAMImporter/GAMImporter.js";
 import {
 	getJournalEntry,
 	getJournalSize,
 	getQuickWeapon,
 	addNewArea as guiAddNewArea,
+	countEffects as guiCountEffects,
 	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
@@ -3848,6 +3850,8 @@ export async function bootEngine({
 			// core->GetGame() for the scripts' Game-side helpers (SetGameGUIHidden, …)
 			game,
 			getPlayer: (slot) => game.findPC(slot),
+			countEffects: (id, name, param1, param2, resource = "", source = "") =>
+				guiCountEffects(guiScript, id, name, param1, param2, resource, source),
 			createPlayer: (ref, slot, importChar = 0, version = 0) =>
 				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
 			createItem: (pc, ref, row, count, charge1, charge2) =>
@@ -4786,9 +4790,10 @@ export async function bootEngine({
 			: wmpBytes;
 		if (!mapBytes) throw new Error(`Saved world map ${mapRef}.wmp not found`);
 		const newWorldMap = readCampaignWorldMap(mapBytes, mapRef);
-		const currentArea =
-			gam.party.find((record) => record.partyOrder === gam.npcAreaViewed)?.area ||
-			upper(gameData.loadTable("STARTARE", true)?.queryField(0, 0));
+		const currentArea = resolveSavedGameArea(gam, {
+			loadTable: (ref, silent) => gameData.loadTable(ref, silent),
+			getDictionary: (name, fallback) => dictionary.get(name) ?? fallback,
+		});
 		const areaType = extToType("are");
 		const areaBytes =
 			source.getResource(currentArea, areaType)?.data ??

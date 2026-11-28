@@ -1381,7 +1381,7 @@
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
-			"detail": "Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). Remaining: live browser travel revalidation, other batch scripted travel across uncached maps, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.",
+			"detail": "Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). Remaining: compose the initial New Game loading-screen handoff before HUD mount, diagnose forced AR0604 preparation, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.",
 			"cites": [
 				"GAMImporter.cpp",
 				"Game.cpp",
@@ -1504,7 +1504,7 @@
 				"WindowManager.cpp:362–397,456–473"
 			],
 			"source": "docs/engine/specs/bitmap-resources.md",
-			"notes": "undefined Bound Container/MessageWindow dispatch no longer receives dialogue services; loop-driven opening and closing are pinned on classic and EE (r1201). r1215: preferred TTF fonts render through the engine; GUI overlays opt in, and control 62 follows the authored clock law. Isolated CHU preview verifies assets with fixture text."
+			"notes": "undefined Bound Container/MessageWindow dispatch no longer receives dialogue services; loop-driven opening and closing are pinned on classic and EE (r1201). r1215: preferred TTF fonts render through the engine; GUI overlays opt in, and control 62 follows the authored clock law. Isolated CHU preview verifies assets with fixture text. r1305: SetMWSize follows upstream resize order without added update or scroll calls, pinned on real controls."
 		},
 		{
 			"id": "gsutils-gamescript-h",
@@ -1549,11 +1549,12 @@
 		{
 			"id": "pst-var-initial-values",
 			"priority": "P2",
-			"title": "Correct PST VAR records before wiring initial variables",
-			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
+			"title": "Restore PST KAPUTZ save and initial variables",
+			"detail": "The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves.",
 			"cites": [
 				"Interface.cpp:1855–1884",
-				"GAMImporter.cpp:202–205"
+				"GAMImporter.cpp:202–231",
+				"AREImporter.cpp:1581–1593"
 			],
 			"source": "docs/engine/specs/bg2-new-game-audit.md"
 		},

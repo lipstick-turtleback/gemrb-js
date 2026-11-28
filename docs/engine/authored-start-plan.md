@@ -22,7 +22,17 @@ startup and save-loading gaps. Direct scripted travel defers while the browser
 prepares an uncached destination, including when an area-local actor falls back
 from an unavailable movement effect. `MoveGlobalsTo` also waits before moving
 its party and NPC batch when a party destination needs preparation; party
-teleports and saved-location restores also wait for their destinations. See the
+teleports and saved-location restores also wait for their destinations. Live
+BG2:EE probes revalidated AR0602 ↔ AR0601 direct exits, deferred area-local NPC
+resume, and `MoveGlobalsTo`, `ExitPocketPlane` and `RestorePartyLocations`,
+including forced uncached return trips. `TeleportParty` remains headless-only
+because BG2:EE does not expose that action symbol. The forced AR0603 stall was
+a headless Chromium animation-frame delivery artifact: preparation, map load,
+party transfer and selection all completed, and a delivered frame finished the
+host swap. Forced AR0604 preparation remains a separate unresolved diagnostic.
+HUD-era uncached loads now receive the authored `guils` loading window through
+the HUD's `WindowManager`; the first New Game area is still prepared before HUD
+mount, so that initial loading-screen handoff remains to be composed. See the
 [area travel analysis](specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
 
 The current `apps/game` default loads the campaign template with one labelled
@@ -39,11 +49,11 @@ that the active host already satisfies them.
 ## Target player and debug flows
 
 1. **New game (default):** choose a game folder, select the supported game mode,
-   create or select a valid protagonist using the game rules, initialize the
-   original campaign template and start tables, then run the authored opening.
-   Until full character generation is available, an explicitly labelled
-   provisional character choice may supply Player1; it must still use the
-   original campaign state and must not silently create a party of three.
+   create or select a valid protagonist using the authored character-generation
+   windows and game rules, initialize the original campaign template and start
+   tables, then run the authored opening. The explicit non-chargen debug path
+   may supply a labelled provisional Player1; it must still use the original
+   campaign state and must not silently create a party of three.
 2. **Load game:** choose a real save and restore its GAM, embedded actors,
    variables, areas, inventories and location. Do not run new-game initialization
    or the introduction over a save.
