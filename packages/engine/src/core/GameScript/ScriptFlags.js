@@ -111,3 +111,17 @@ export const SC = Object.freeze({
 
 /** RunAwayFlags (GameScript.h:315–319). */
 export const RunAway = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
+
+/** CreateCreature flags (GameScript.h:265–274). */
+export const CC = Object.freeze({
+	OFFSET: 1,
+	OBJECT: 2,
+	OFFSCREEN: 3,
+	MASK: 3,
+	CHECK_IMPASSABLE: 4, // adjust position (searchmap)
+	PLAY_ANIM: 8, // play animation
+	STRING1: 16, // resref is in second string
+	CHECK_OVERLAP: 32, // other actors
+	COPY: 64, // copy appearance
+	SCRIPTNAME: 128, // scriptname in 2nd string
+});

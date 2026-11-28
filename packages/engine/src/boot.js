@@ -46,10 +46,11 @@ import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
-import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
+import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
 	displayStringCore,
 	displayStringCoreVC as gsDisplayStringCoreVC,
+	moveItemCore,
 } from "./core/GameScript/GSUtils.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";

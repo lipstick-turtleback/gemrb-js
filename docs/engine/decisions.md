@@ -4331,3 +4331,29 @@ and therefore reports failure until that platform implementation is supplied.
 - `fxopcodes.test.js` now dispatches a bound `Unknown` effect without an actor
   and pins the exact formatted message, log owner/level, result, and expiry.
   The handler needed no runtime change; its final tracked marker is verified.
+
+## GSUtils.cpp canonical home consolidation (2026-11-28, r1286)
+
+- Moved every GSUtils.cpp action core out of `ActionLinks.js` (the Actions.cpp
+  counterpart) into `GSUtils.js`, ordered as upstream: ClickCore through
+  MoveGlobalObjectCore, including both MoveNearerTo overloads, SpellCore,
+  SpellPointCore, AttackCore and EscapeAreaCore. `ScriptVariables.js` (Set/Check
+  variable family, `GSUtils.cpp:1753–1888`) merged into `GSUtils.js` and was
+  deleted; `GetPolygon2DA` and `OverrideStatsIDS` moved from `StatTriggerLinks.js`.
+  Reason: AGENTS.md's "one canonical home per GemRB module".
+- Deleted duplicates: ActionLinks' local `SC`, `CC` and `FLEE` vocabularies now use
+  `ScriptFlags.js` (`SC`, new `CC`, `RunAway`; `GameScript.h:61–67,265–274,315–319`),
+  and its runtime `getSpellDistance` wrapper now calls the single GSUtils export
+  with the runtime's gamedata.
+- `RunAwayFromCore` (`GSUtils.cpp:2617–2679`) differed from upstream in three
+  ways, now fixed: pst `int1Parameter` promotes `RunAwayFlags::NoInterrupt` for the
+  whole call (`:2632`); the distance is gated on speed alone with
+  `gamedata->GetStepTime()` (`:2662–2666`), resolved through `Map.getStepTime` when
+  the actor has an area and gamedata otherwise, with a logged warning when neither
+  exists (rule 12); morale uses `NewBase(…, MOD_ABSOLUTE)` (`:2676`). Pinned in
+  `runaway-core.test.js`.
+- Still scattered: `BeginDialog` stays in `DialogLinks.js` with its own
+  `talkPosition`/`approachPoint`/`approachTarget` copies of
+  GetTalkPositionFromScriptable/MoveNearerTo. Reconcile them with the GSUtils.js
+  versions before moving it, because the dialog copies route through the
+  `dialogMovement` seam.

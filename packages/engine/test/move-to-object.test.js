@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { moveToObjectCore } from "../src/core/GameScript/ActionLinks.js";
+import { moveToObjectCore } from "../src/core/GameScript/GSUtils.js";
 
 function mkActor(pos) {
 	return {

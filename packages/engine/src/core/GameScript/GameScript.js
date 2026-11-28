@@ -25,7 +25,7 @@ import { Point, Region } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { paramCopyNoOverride } from "./GSUtils.js";
+import { paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";
 import { ParseBCS } from "./ParseBCS.js";
 import {
 	ACF_OVERRIDE,
@@ -46,7 +46,6 @@ import {
 	TF_NEGATE,
 	TF_SAVED,
 } from "./ScriptFlags.js";
-import { ScriptVariables } from "./ScriptVariables.js";
 
 const { ST_ACTOR } = ScriptableType;
 const falseTrigger = () => 0;

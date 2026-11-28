@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **93.5%** (123,955 / 132,538 must-port LOC).
-- **Remaining structural work:** **8,583 LOC** across 55 partial files.
+- **Realistic structural coverage:** **94.3%** (124,958 / 132,538 must-port LOC).
+- **Remaining structural work:** **7,580 LOC** across 55 partial files.
 - **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -40,8 +40,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 123,955 | **93.5%**      |
-| Remaining (realistic)                                        | 8,583   | 6.5%           |
+| **Realistic done** (full files + assessed partial slices)    | 124,958 | **94.3%**      |
+| Remaining (realistic)                                        | 7,580   | 5.7%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -72,8 +72,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 **Realistic working parity — two separate gaps:**
 
-1. **Structural:** engine-wide faithful-port coverage is ~93.5% LOC; the "Remaining
-   (realistic)" line above is the ~6.5% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~94.3% LOC; the "Remaining
+   (realistic)" line above is the ~5.7% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 679 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **616 (90.7%) are proven** (182 code-review,
@@ -86,13 +86,13 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
-| core/GameScript/StatTriggerLinks.js | 0         | 0        | 128      |
+| core/GameScript/StatTriggerLinks.js | 0         | 0        | 127      |
 | core/Scriptable/Actor.js            | 0         | 99       | 17       |
-| core/GameScript/ActionLinks.js      | 0         | 72       | 7        |
+| core/GameScript/ActionLinks.js      | 0         | 69       | 5        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 54        | 0        | 0        |
 | core/Video/Video.js                 | 0         | 0        | 37       |
 | core/Interface.js                   | 0         | 0        | 30       |
-| core/GameScript/GSUtils.js          | 0         | 0        | 18       |
+| core/GameScript/GSUtils.js          | 0         | 3        | 21       |
 | core/TraversabilityCache.js         | 0         | 0        | 16       |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
 | core/Inventory.js                   | 0         | 6        | 6        |
@@ -169,13 +169,17 @@ Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit
 
 ### P1 · Close GSUtils.cpp and GameScript.h residue
 
-**Focus:** GSUtils.cpp (53%, ~1,280 LOC left) and GameScript.h (40%, ~870 LOC left) are the next-largest script-engine gaps after Interface.cpp. Census the unported functions/records against BG2 BCS usage, port the used ones with tests, and mark…
+**Focus:** GSUtils.cpp is now 88%: every action core lives in GSUtils.js (r1286). Remaining there: move BeginDialog from DialogLinks.js and reconcile its duplicate GetTalkPositionFromScriptable/MoveNearerTo variants with the GSUtils.js ones.…
 
 **Source:** [docs/engine/port-status.md (Prioritized remaining work)](./port-status.md#prioritized-remaining-work-by-remaining-loc)
 
-GSUtils.cpp (53%, ~1,280 LOC left) and GameScript.h (40%, ~870 LOC left) are the next-largest script-engine gaps after Interface.cpp. Census the unported functions/records against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly.
+<details><summary>Full detail and 2 oracle cites</summary>
+
+GSUtils.cpp is now 88%: every action core lives in GSUtils.js (r1286). Remaining there: move BeginDialog from DialogLinks.js and reconcile its duplicate GetTalkPositionFromScriptable/MoveNearerTo variants with the GSUtils.js ones. GameScript.h (40%, ~870 LOC left): census the unported records/declarations against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly.
 
 **Oracle cites:** `GSUtils.cpp`, `GameScript.h`
+
+</details>
 
 ### P1 · Port the BG2-relevant Interface.cpp slices (largest remaining file)
 
@@ -311,15 +315,15 @@ Top 20 of 55 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 | #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
 | --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |
-| 1   | `core/GameScript/GSUtils.cpp`       | 1,281         | 2,726     | 53%    | 4    | IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent,…      |
-| 2   | `core/GameScript/GameScript.h`      | 874           | 1,457     | 40%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
-| 3   | `core/Inventory.cpp`                | 716           | 2,237     | 68%    | 1    | core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases,…       |
-| 4   | `core/Game.cpp`                     | 498           | 2,622     | 81%    | 5    | party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream +…  |
-| 5   | `core/Interface.h`                  | 483           | 755       | 36%    | 5    | Central hub: behavioral declarations distributed across engine modules…                                         |
-| 6   | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog +…  |
-| 7   | `core/Map.cpp`                      | 352           | 3,518     | 90%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
-| 8   | `core/System/VFS.cpp`               | 350           | 778       | 55%    | 0    | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem…                       |
-| 9   | `core/GameData.cpp`                 | 335           | 1,115     | 70%    | 1    | caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-lim… |
+| 1   | `core/GameScript/GameScript.h`      | 874           | 1,457     | 40%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
+| 2   | `core/Inventory.cpp`                | 716           | 2,237     | 68%    | 1    | core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases,…       |
+| 3   | `core/Game.cpp`                     | 498           | 2,622     | 81%    | 5    | party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream +…  |
+| 4   | `core/Interface.h`                  | 483           | 755       | 36%    | 5    | Central hub: behavioral declarations distributed across engine modules…                                         |
+| 5   | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog +…  |
+| 6   | `core/Map.cpp`                      | 352           | 3,518     | 90%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
+| 7   | `core/System/VFS.cpp`               | 350           | 778       | 55%    | 0    | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem…                       |
+| 8   | `core/GameData.cpp`                 | 335           | 1,115     | 70%    | 1    | caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-lim… |
+| 9   | `core/GameScript/GSUtils.cpp`       | 327           | 2,726     | 88%    | 4    | IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent,…      |
 | 10  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_… |
 | 11  | `core/GameScript/GameScript.cpp`    | 216           | 2,405     | 91%    | 4    | Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym,…                                    |
 | 12  | `core/Map.h`                        | 207           | 647       | 68%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |

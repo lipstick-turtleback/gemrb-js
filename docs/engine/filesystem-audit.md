@@ -35,7 +35,6 @@ _None._
 - `core/GameScript/ScriptFlags.js`
 - `core/GameScript/ScriptLinks.js`
 - `core/GameScript/ScriptTables.js`
-- `core/GameScript/ScriptVariables.js`
 - `core/GameScript/StatTriggerLinks.js`
 - `core/GameScript/TravelLinks.js`
 - `core/GameScript/VariableLinks.js`

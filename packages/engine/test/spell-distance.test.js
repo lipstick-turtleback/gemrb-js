@@ -10,7 +10,8 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 
 test("GetSpellDistance: magic missile range / zero target / unknown spell", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { getSpellDistance } = await import("../src/core/GameScript/ActionLinks.js");
+	const { getSpellDistance } = await import("../src/core/GameScript/GSUtils.js");
+	const { Point } = await import("../src/core/Region.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
@@ -39,12 +40,15 @@ test("GetSpellDistance: magic missile range / zero target / unknown spell", { sk
 		abilities: { int: 17 },
 	});
 	mage.setPos({ x: 1000, y: 1000 }, true);
-	const runtime = { gameData: eng.gameData, matching: { game: eng.game }, log: () => {} };
-	const d = getSpellDistance("SPWI112", mage, { x: 1200, y: 1000 }, runtime);
+	const d = getSpellDistance("SPWI112", mage, new Point(1200, 1000), eng.gameData);
 	assert.ok(d > 0, `magic missile has positive range (${d})`);
-	assert.equal(getSpellDistance("SPWI112", mage, { x: 0, y: 0 }, runtime), 0, "zero target -> 0");
 	assert.equal(
-		getSpellDistance("NOSUCH", mage, { x: 1200, y: 1000 }, runtime),
+		getSpellDistance("SPWI112", mage, new Point(0, 0), eng.gameData),
+		0,
+		"zero target -> 0",
+	);
+	assert.equal(
+		getSpellDistance("NOSUCH", mage, new Point(1200, 1000), eng.gameData),
 		0,
 		"unknown spell -> 0",
 	);

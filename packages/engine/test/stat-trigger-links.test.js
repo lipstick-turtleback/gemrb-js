@@ -6,12 +6,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { overrideStatsIDS } from "../src/core/GameScript/GSUtils.js";
 import { idsLinks } from "../src/core/GameScript/ScriptLinks.js";
 import {
 	idAlignment,
 	idAllegiance,
 	idClass,
-	overrideStatsIDS,
 	statTriggerLinks,
 } from "../src/core/GameScript/StatTriggerLinks.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";

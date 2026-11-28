@@ -11,7 +11,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("MoveGlobalObjectCore: relocates actor to target area", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
-	const { moveGlobalObjectCore } = await import("../src/core/GameScript/ActionLinks.js");
+	const { moveGlobalObjectCore } = await import("../src/core/GameScript/GSUtils.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
