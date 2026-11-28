@@ -2645,7 +2645,7 @@ let textCursorSource = null;
 
 // Interface::GroundCircle members (Interface.h:194, :310–311, :375): PST ground
 // circle BAM refs, scale factors, and the 3×6 sprite table filled by LoadSprites.
-const MAX_CIRCLE_SIZE = 3; // Interface.h:194
+export const MAX_CIRCLE_SIZE = 3; // Interface.h:194
 const groundCircleBam = [null, null, null];
 const groundCircleScale = [0, 0, 0];
 const groundCircles = Array.from({ length: MAX_CIRCLE_SIZE }, () => new Array(6).fill(null));

@@ -4483,3 +4483,14 @@ and therefore reports failure until that platform implementation is supplied.
   (rule 13).
 - `save-filesystem.test.js` had pinned the guess. It now sets `oldgame = 0`, as
   `bg2/Start.py` does, before expecting the ToB quicksave slot.
+
+## Actor ground circles read the canonical table (2026-11-28, r1294)
+
+- `Actor.setCircleSize` read `services.groundCircles`. Boot set that to an empty array
+  "for now", so actors never received circle sprites even after LoadSprites loaded them.
+  Upstream reads `core->GroundCircles[csize][idx]` (`Actor.cpp:528`). The actor now
+  reads Interface.js `getGroundCircle` and clamps with the exported `MAX_CIRCLE_SIZE`
+  (`Interface.h:194`). The boot seam and the `maxCircleSize` service are deleted. BG2's
+  ini has no GroundCircleBAM keys, so its circles still come from the video driver's
+  circle drawing. PST's circle BAMs now reach actors. Pinned in
+  `ground-circle-source.test.js`.

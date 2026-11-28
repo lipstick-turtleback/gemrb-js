@@ -2208,8 +2208,6 @@ export async function bootEngine({
 		colorGreen: ColorGreen,
 		colorRed: ColorRed,
 		colorCyan: ColorCyan,
-		maxCircleSize: 3, // MAX_CIRCLE_SIZE (Interface.h:194)
-		groundCircles: [], // circle BAMs are the host raster seam (null slots for now)
 		ea: {
 			PC: IE.EA_PC,
 			FAMILIAR: IE.EA_FAMILIAR,

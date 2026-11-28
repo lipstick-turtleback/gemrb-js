@@ -42,10 +42,12 @@ import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 import {
 	AUTOPAUSE,
 	EventFlags,
+	getGroundCircle,
 	applySpellPoint as interfaceApplySpellPoint,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
 	getDictionary as interfaceGetDictionary,
 	getGuiScriptEngine as interfaceGetGuiScriptEngine,
+	MAX_CIRCLE_SIZE,
 	setFeedbackLevel,
 } from "../Interface.js";
 import { Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
@@ -8135,16 +8137,15 @@ export class Actor extends Movable {
 			}
 		}
 		// circle size 0 won't display, so we can ignore it when clamping
-		const csize =
-			Math.max(1, Math.min(anims.getCircleSize?.() ?? 1, this.services.maxCircleSize ?? 10)) - 1;
+		const csize = Math.max(1, Math.min(anims.getCircleSize?.() ?? 1, MAX_CIRCLE_SIZE)) - 1;
 		const selectedIdx = normalIdx === 0 ? 3 : normalIdx;
-		const circles = this.services.groundCircles ?? [];
+		// core->GroundCircles[csize][…] (Actor.cpp:528) — the table Interface::LoadSprites fills
 		this.setCircle?.(
 			anims.getCircleSize?.() ?? 1,
 			oscillationFactor,
 			color,
-			circles[csize]?.[normalIdx],
-			circles[csize]?.[selectedIdx],
+			getGroundCircle(csize, normalIdx),
+			getGroundCircle(csize, selectedIdx),
 		);
 	}
 
