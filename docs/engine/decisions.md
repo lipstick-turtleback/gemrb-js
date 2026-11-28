@@ -4471,3 +4471,15 @@ and therefore reports failure until that platform implementation is supplied.
   `Palette16/32/256` resrefs that LoadGemRBINI assigns from the game type's ini
   (`:1524–1526`). Boot now reads those keys (rule 15; PST/IWD2 use other names). A scan
   of BG2's `[resources]` values found no other literal copies in boot.js.
+
+## QuickSave ToB check uses GameCheck.IsTOB (2026-11-28, r1293)
+
+- `boot.js`'s quicksave keymap row guessed ToB from the worldmap, `currentCampaign` or
+  GAM expansion because "this host has no start screen". `GUISAVE.QuickSavePressed`
+  (`GUISAVE.py:153–161`) uses `GameCheck.IsTOB` (`GameCheck.py:64–65`): worldm25 exists
+  **and** `oldgame == 0`. An unset var is `None` upstream (`GUIScript.cpp:4059–4063`),
+  so a ToB slot needs the start screen's choice. That choice is ported (`Start.js` sets
+  `oldgame`). Boot now calls the ported `GameCheck.isTOB`, and the host guess is deleted
+  (rule 13).
+- `save-filesystem.test.js` had pinned the guess. It now sets `oldgame = 0`, as
+  `bg2/Start.py` does, before expecting the ToB quicksave slot.

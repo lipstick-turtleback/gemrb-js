@@ -284,6 +284,7 @@ import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js
 import * as ContainerGui from "./GUIScripts/Container.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import * as GameGui from "./GUIScripts/Game.js";
+import { isTOB as gameCheckIsTOB } from "./GUIScripts/GameCheck.js";
 import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
 import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
 import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
@@ -4678,15 +4679,13 @@ export async function bootEngine({
 	 * upstream. */
 	function runKeymapFunction(moduleName, functionName, button = null) {
 		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
-			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
-			// Worldm25 and the start screen's oldgame var. This host has no
-			// start screen, so use the active campaign and ToB-only GAM expansion.
-			const tobCampaign =
-				upper(worldMapRef) === "WORLDM25" ||
-				upper(game.currentCampaign) === "TOB" ||
-				game.expansion >= 5;
-			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
-			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
+			// GUISAVE.py:153–161 asks GameCheck.IsTOB (GameCheck.py:64–65): worldm25 exists
+			// and the start screen's oldgame var (bg2/Start.py:15–31) is 0. An unset var is
+			// None upstream (GUIScript.cpp:4059–4063), so without that choice it is not ToB.
+			const isTOB = gameCheckIsTOB({
+				hasResource: (ref) => scheduler.hasSync(ref, extToType("wmp")),
+				getVar: (name) => dictionary.get(name) ?? null,
+			});
 			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
 			return true;
 		}

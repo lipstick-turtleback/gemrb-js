@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getDictionary } from "../../engine/src/core/Interface.js";
 import { MemoryFilesystem } from "../../engine/src/core/Resources/memory-fs.js";
 import { SaveFilesystem } from "../src/save-filesystem.js";
 
@@ -471,7 +472,9 @@ for (const { label, flag, folder, enhancedEdition } of [
 		}
 		assert.deepEqual(requests, ["autosave", "autosave", "quicksave", "quicksave"]);
 		if (enhancedEdition) {
-			engine.game.currentCampaign = "TOB";
+			// bg2/Start.py:15–31 picks ToB by setting oldgame = 0; GameCheck.IsTOB reads it
+			// (GameCheck.py:64–65), so GUISAVE.QuickSavePressed uses ToB's quick slot.
+			getDictionary().set("oldgame", 0);
 			engine.control.onKeyPress({ keycode: engine.quickSaveKey, character: "q" }, 0);
 			assert.equal(await pendingSave, 0);
 		}
