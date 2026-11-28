@@ -67,17 +67,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | -------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked) | 54      | 8.0%  |
 | reviewed (code-review proven faithful) | 183     | 27.1% |
-| verified (headless unit test pins it)  | 438     | 64.9% |
-| **total**                              | **675** | 100%  |
+| verified (headless unit test pins it)  | 439     | 64.9% |
+| **total**                              | **676** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~94.5% LOC; the "Remaining
    (realistic)" line above is the ~5.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 675 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **621 (92.0%) are proven** (183 code-review,
-   438 test-pinned); **54 (8.0%) are unverified** and may carry bugs.
+2. **Verification:** the 676 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **622 (92.0%) are proven** (183 code-review,
+   439 test-pinned); **54 (8.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -91,7 +91,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ActionLinks.js      | 0         | 69       | 5        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 54        | 0        | 0        |
 | core/Video/Video.js                 | 0         | 0        | 37       |
-| core/Interface.js                   | 0         | 0        | 30       |
+| core/Interface.js                   | 0         | 0        | 31       |
 | core/GameScript/GSUtils.js          | 0         | 3        | 21       |
 | core/TraversabilityCache.js         | 0         | 0        | 16       |
 | core/GameScript/DialogLinks.js      | 0         | 0        | 12       |
@@ -175,17 +175,17 @@ GSUtils.cpp/.h are ported (r1287): every function lives in GSUtils.js. GameScrip
 
 **Oracle cites:** `GameScript.h`
 
-### P1 · Port the BG2-relevant Interface.cpp slices (largest remaining file)
+### P1 · Close Interface.h residue
 
-**Focus:** Method census (2026-11-28, r1290): every Interface.cpp method has a JS counterpart (GetRumour, Get/SetToken via the token store, CanUseItemType/CheckItemType/GetShieldFailure, QuerySlottip as querySlotTip, GSUpdate) except the host-owned…
+**Focus:** Interface.cpp is 99% (every method has a counterpart; LoadGemRBINI's scalar half landed in r1291). The remaining hub gap is Interface.h (36%): its declarations are spread across engine modules. Census the members and inline accessors…
 
 **Source:** [docs/engine/port-status.md (Prioritized remaining work)](./port-status.md#prioritized-remaining-work-by-remaining-loc)
 
 <details><summary>Full detail and 2 oracle cites</summary>
 
-Method census (2026-11-28, r1290): every Interface.cpp method has a JS counterpart (GetRumour, Get/SetToken via the token store, CanUseItemType/CheckItemType/GetShieldFailure, QuerySlottip as querySlotTip, GSUpdate) except the host-owned Main/GetGUIScriptEngine, which boot.js replaces. The remaining ~65% is unported detail inside large bodies (Init, LoadConfig, the main-loop pieces boot.js still owns). Next: diff those bodies branch by branch against Interface.cpp, port the BG2-relevant branches into Interface.js, and pin each with a unit test; re-assess portPercent from that diff.
+Interface.cpp is 99% (every method has a counterpart; LoadGemRBINI's scalar half landed in r1291). The remaining hub gap is Interface.h (36%): its declarations are spread across engine modules. Census the members and inline accessors against their JS homes, port the BG2-relevant ones into Interface.js with unit tests, and re-assess portPercent from that census.
 
-**Oracle cites:** `Interface.cpp`, `Interface.h`
+**Oracle cites:** `Interface.h`, `Interface.cpp`
 
 </details>
 

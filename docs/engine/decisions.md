@@ -4442,3 +4442,24 @@ and therefore reports failure until that platform implementation is supplied.
   evaluates. `EffectQueue.js` re-exports it, and its instance `createEffect` keeps
   the EffectRef overload (`:356–363`) and delegates. `spell.test.js` pins the glow's
   `Target`, `ProbabilityRangeMax` and invalid `Pos`.
+
+## LoadGemRBINI scalar keys (2026-11-28, r1291)
+
+- The port read only the GFFlags half of `Interface::LoadGemRBINI` plus
+  MaximumAbility/INIConfig/TextCursorBAM. New `loadGemRBINIScalars`
+  (`Interface.cpp:1529–1603`) applies the rest after the flags, in upstream order:
+  `FistStat` (→ `CFGCache.fistStat`, `Actor::SetFistStat`), `StepTime` (default 566),
+  `GroundCircleBAM1..3` with the `/N` scale-down suffix, `TextScreenSpeed` (default
+  100), the PST `VOODOO_VISUAL_RANGE = 34`, `MaxFXOpcode` in the dictionary, and the
+  `MinWidth`/`MinHeight` floor on `config`.
+- Real bug fixed: `GameData.TextScreenSpeed` was never set, so it stayed 0 and
+  `GUIScript`'s text-screen pacing (`ticksPerLine`, `GUIScript.cpp:433`) was 0. BG2's
+  gemrb.ini says 175.
+- `boot.js` no longer hard-codes BG2's `StepTime` 566. The `fistStat: IE_CLASS` actor
+  service is removed: nothing read it, and `SetupFist` reads `CFGCache.fistStat`. Both
+  values now come from the game type's ini (rule 15).
+- Corrected a false comment: `GroundCircleBam` does have an upstream writer
+  (`:1560–1574`), so the LoadSprites circle block is live for games that set those keys.
+- The host's GameControl frame now starts at the ini floor (640×480 for BG2) instead of
+  0×0. `apps/game` resizes it to the canvas, so its view is unchanged.
+- Pinned in `interface-gemrbini.test.js`.

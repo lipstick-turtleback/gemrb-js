@@ -138,6 +138,7 @@ import {
 	loadEncoding,
 	loadFonts,
 	loadGemRBFeatures,
+	loadGemRBINIScalars,
 	loadInitialValues,
 	loadSprites,
 	mainLoopFrame,
@@ -2168,8 +2169,6 @@ export async function bootEngine({
 		// Interface.cpp:2820/2848 QuerySlotType / QuerySlotFlags — AddSlotItem filters by slot type
 		querySlotType: (idx) => interfaceQuerySlotType(idx),
 		querySlotFlags: (idx) => interfaceQuerySlotFlags(idx),
-		// Interface.cpp:1530 — gemrb.ini resources/FistStat, BG2 default IE_CLASS.
-		fistStat: IE.IE_CLASS,
 		// one EffectQueue per actor, wired to the shared opcode registry
 		createFxqueue: () => new EffectQueue(fxServices),
 		// spellCast's effect-block factory (Scriptable.cpp:1301–1344)
@@ -2567,9 +2566,10 @@ export async function bootEngine({
 			.map((r) => prefetchString(r).catch(() => {})),
 	);
 	actorServices.itemServices.casterLevel = gameData.getMiscRule("ITEM_CASTERLEVEL") || 10;
-	// StepTime (Interface.cpp:1558, gemrb.ini "resources/StepTime", BG2 default 566) — the
-	// per-step time denominator DoStep uses to scale movement (Movable.cpp:499).
-	gameData.setStepTime(566);
+	// The scalar half of LoadGemRBINI (Interface.cpp:1529–1603): FistStat, StepTime (the
+	// DoStep denominator, Movable.cpp:499), GroundCircleBAM*, TextScreenSpeed, the PST voodoo
+	// range, MaxFXOpcode and the MinWidth/MinHeight floor — from the game type's gemrb.ini.
+	loadGemRBINIScalars(gameIni, { gameData, features, config });
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
