@@ -110,6 +110,20 @@ class FakeControl {
 		this.tooltip = tooltip;
 	}
 
+	// Button::SetBorder / EnableBorder / SetAnchor (Button.cpp) — UpdateInventorySlot overlays
+	setBorder(index, color, enabled = false, filled = false) {
+		this.borders ??= [];
+		this.borders[index] = { color, enabled, filled };
+	}
+
+	enableBorder(index, enabled) {
+		if (this.borders?.[index]) this.borders[index].enabled = enabled;
+	}
+
+	setAnchor(x, y) {
+		this.anchor = { x, y };
+	}
+
 	setPicture(picture) {
 		this.picture = picture;
 	}
@@ -322,6 +336,8 @@ function makeWorld({
 	let closeCalls = 0;
 	const gs = {
 		gameData,
+		// Interface::CanUseItemType (UpdateInventorySlot's overlay law): usable here
+		itemTypes: { canUseItemType: () => 1 },
 		getGame: () => game,
 		getCurrentContainer: () => pile,
 		closeCurrentContainer: () => {

@@ -332,6 +332,8 @@ function makeWorld({ pileRefs = [], packed = {}, encumbrance = 90, maxEncumbranc
 	const containerAccess = { container: pile, open: true };
 	const gs = {
 		gameData,
+		// Interface::CanUseItemType (UpdateInventorySlot's overlay law): usable here
+		itemTypes: { canUseItemType: () => 1 },
 		getGame: () => game,
 		// Interface.cpp:3477–3501 GetContainer / GUIScript's current container.
 		getCurrentContainer: () => (containerAccess.open ? containerAccess.container : null),

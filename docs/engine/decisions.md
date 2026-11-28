@@ -4519,3 +4519,21 @@ and therefore reports failure until that platform implementation is supplied.
 - `SelectionChanged` logged "UpdatePortraitWindow / CloseContainerWindow not ported"
   whenever its hook was missing. Both are ported, and `apps/game` wires them
   (`gui-window.js:598–599`). The messages now say no hook is bound.
+
+## Inventory slot overlay borders (2026-11-28, r1297)
+
+- `UpdateInventorySlot` (`InventoryCommon.py:1074–1152`) noted "Button borders are not
+  ported yet", so inventory, container and ground slots showed no overlays. Ported in
+  full: border 0 (blue) for unidentified items or items with no identified name, border
+  1 (green) for scrolls the PC can still learn (GemRB's `GE_MARK_SCROLLS`, on under the
+  default `GUIEnhancements`), and border 2 red when
+  `CanUseItemType(SLOT_ALL, item, pc, Equipped)` refuses or yellow for its UMD bit. Also
+  `SetButtonAnchor` (`GUICommon.py:813–817`) and EE scrolls' second icon cycle.
+- The signature now carries upstream's `pc` and `Equipped`. `UpdateSlot` passes
+  `SlotType & SLOT_INVENTORY == 0` (`:808`), and Container/GUIINV pass their PC. The
+  scroll function lookup is lazy, as upstream only reads `item["Function"]` inside the
+  enhancement branch.
+- The container test stubs gained the real contract surface (`itemTypes.canUseItemType`,
+  Button `setBorder`/`enableBorder`/`setAnchor`). Pinned in
+  `inventory-slot-borders.test.js`. GUISTORE's own `SetupBorders` (`GUISTORE.py:267`)
+  for store item buttons is still open.
