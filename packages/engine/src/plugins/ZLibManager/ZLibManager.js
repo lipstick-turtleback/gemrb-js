@@ -14,10 +14,8 @@
 // in one call — same bytes in and out, no streaming buffers.
 
 import { Compressor } from "../../core/Compressor.js";
+import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
 import { StreamError } from "../../core/Streams/DataStream.js";
-
-const GEM_OK = 0;
-const GEM_ERROR = -1;
 
 /** @type {{inflateSync: (b: Uint8Array) => Uint8Array, deflateSync?: (b: Uint8Array) => Uint8Array}|null} */
 let codec = null;

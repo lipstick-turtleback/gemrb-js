@@ -21,13 +21,14 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
-import { Effect, FX_DURATION, FX_TARGET } from "./Effect.js";
+import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { angleFromPoints } from "./Geometry.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
+import { IE_SPELL_TYPE_SONG } from "./Spellbook.js"; // Spellbook.h:53
 
 // --- Spell usability flags (Spell.h:27–40) — exported as SPL_FLAGS to avoid
 // colliding with Effect.js's SF save-flag registry (upstream uses SF_ for both).
@@ -54,9 +55,6 @@ export const IE_SPL = Object.freeze({
 	SONG: 5,
 });
 export const NUM_SPELL_TYPES = 6; // not the book types (3 or 11)
-
-/** IE_SPELL_TYPE_SONG (Spellbook.h:53) — the song-branch comparison value (3). */
-export const IE_SPELL_TYPE_SONG = 3;
 
 /** BG2 EFFECT_TAMING opcodes (FXOpcodes.cpp EffectDesc flags): Cure:Death 32,
  * FindFamiliar 192, CastFromList 214, CastSpellOnCondition 232,
@@ -408,7 +406,7 @@ export class Spell {
 			hasFeature = () => true,
 			playDirectional = () => 0,
 			gameTime = 0,
-			createEffect = defaultCreateEffect,
+			createEffect = fxCreateEffect,
 		} = services;
 		const cgsound = this.CastingSound;
 		if (cgsound >= 0 && duration > 1) {
@@ -466,7 +464,7 @@ export class Spell {
 		const {
 			getProjectileByIndex = () => null,
 			hasFeature = () => false,
-			createEffect = defaultCreateEffect,
+			createEffect = fxCreateEffect,
 		} = services;
 		const seh = this.getExtHeader(header);
 		if (!seh) return null;
@@ -551,13 +549,4 @@ function defaultQueue() {
 			return this.effects.some((fx) => fx.Opcode === op);
 		},
 	};
-}
-
-function defaultCreateEffect(opcode, p1, p2, timing) {
-	const fx = new Effect();
-	fx.Opcode = opcode;
-	fx.Parameter1 = p1;
-	fx.Parameter2 = p2;
-	fx.TimingMode = timing;
-	return fx;
 }

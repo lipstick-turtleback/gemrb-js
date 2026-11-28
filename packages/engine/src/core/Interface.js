@@ -67,8 +67,8 @@ import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
-import { Verbal } from "./Scriptable/Actor.js";
-import { SCR, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { CFGCache, Verbal } from "./Scriptable/Actor.js";
+import { SCR, Scriptable, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
@@ -2310,8 +2310,7 @@ let textCursorResRef = "";
  * The GFFlags half of LoadGemRBINI (Interface.cpp:1584–1591): every flag is set or cleared from
  * its `[resources]` key, defaulting to off. Also retains the scalar MaximumAbility, INIConfig and
  * TextCursorBAM values consumed by Interface's accessors. Returns the enabled GFFlags values.
- * Not ported here (other ini keys): fonts/cursors/tooltip resrefs, FistStat, StepTime,
- * GroundCircleBAM*, TextScreenSpeed, MaxFXOpcode.
+ * The remaining scalar keys are applied by loadGemRBINIScalars below.
  * @param {{ getKeyAsBool(tag: string, key: string, def: boolean): boolean,
  *   getKeyAsInt?: (tag: string, key: string, def: number) => number,
  *   getKeyAsString?: (tag: string, key: string, def?: string) => string }} ini
@@ -2327,6 +2326,45 @@ export function loadGemRBFeatures(ini) {
 	if (configuredIni) iniConfig = String(configuredIni);
 	textCursorResRef = String(ini.getKeyAsString?.("resources", "TextCursorBAM", "") ?? "");
 	return features;
+}
+
+/**
+ * The scalar half of LoadGemRBINI (Interface.cpp:1529–1600) — verified, unit-tested
+ * (interface-gemrbini.test.js). Runs after the feature flags are installed (:1584–1591), as
+ * upstream does. Applies: FistStat → Actor::SetFistStat (:1530), StepTime → SetStepTime
+ * (:1558, default 566), GroundCircleBAM1..3 with the optional "/N" scale-down (:1560–1574),
+ * TextScreenSpeed → SetTextSpeed (:1581, default 100), the PST voodoo visual range (:1593–1596),
+ * MaxFXOpcode into the dictionary (:1598–1599) and the MinWidth/MinHeight floor on the
+ * configured resolution (:1602–1603). The resref keys (fonts, cursors, tooltip) are read by
+ * their own consumers in boot.js.
+ * @param {{ getKeyAsInt(tag: string, key: string, def: number): number,
+ *   getKeyAsString(tag: string, key: string, def?: string): string|undefined }} ini
+ * @param {{ gameData: { setStepTime(n: number): void, setTextSpeed(n: number): void },
+ *   features: Set<number>, config?: { Width?: number, Height?: number } }} svc
+ */
+export function loadGemRBINIScalars(ini, { gameData, features, config = null }) {
+	CFGCache.fistStat = ini.getKeyAsInt("resources", "FistStat", IE.IE_CLASS); // Actor::SetFistStat
+	gameData.setStepTime(ini.getKeyAsInt("resources", "StepTime", 566));
+	for (let size = 0; size < MAX_CIRCLE_SIZE; size++) {
+		const sv = ini.getKeyAsString("resources", `GroundCircleBAM${size + 1}`);
+		if (!sv) continue;
+		const text = String(sv);
+		const pos = text.indexOf("/");
+		if (pos !== -1) {
+			groundCircleScale[size] = Number.parseInt(text.slice(pos + 1), 10) || 0; // atoi
+			groundCircleBam[size] = text.slice(0, pos);
+		} else {
+			groundCircleBam[size] = text;
+		}
+	}
+	gameData.setTextSpeed(ini.getKeyAsInt("resources", "TextScreenSpeed", 100));
+	// see note in voodooconst.h
+	if (features.has(GFFlags.PST_STATE_FLAGS)) Scriptable.VOODOO_VISUAL_RANGE = 34;
+	varsStore.set("MaxFXOpcode", ini.getKeyAsInt("resources", "MaxFXOpcode", 999999));
+	if (config) {
+		config.Width = Math.max(config.Width ?? 0, ini.getKeyAsInt("resources", "MinWidth", 800));
+		config.Height = Math.max(config.Height ?? 0, ini.getKeyAsInt("resources", "MinHeight", 600));
+	}
 }
 
 /** GetMaximumAbility (Interface.cpp:3950–3953) — verified, unit-tested. */
@@ -2607,12 +2645,13 @@ let textCursorSource = null;
 
 // Interface::GroundCircle members (Interface.h:194, :310–311, :375): PST ground
 // circle BAM refs, scale factors, and the 3×6 sprite table filled by LoadSprites.
-const MAX_CIRCLE_SIZE = 3; // Interface.h:194
+export const MAX_CIRCLE_SIZE = 3; // Interface.h:194
 const groundCircleBam = [null, null, null];
 const groundCircleScale = [0, 0, 0];
 const groundCircles = Array.from({ length: MAX_CIRCLE_SIZE }, () => new Array(6).fill(null));
 
-/** Arm one ground-circle size (host/PST ini feed; upstream has no writer). */
+/** Arm one ground-circle size directly (tests); LoadGemRBINI's GroundCircleBAM keys are the
+ * normal writer (Interface.cpp:1560–1574, loadGemRBINIScalars). */
 export function setGroundCircle(size, bamRef, scale = 0) {
 	groundCircleBam[size] = bamRef ? String(bamRef) : null;
 	groundCircleScale[size] = scale;
@@ -2636,9 +2675,9 @@ export function getGroundCircle(size, index) {
  * overrides the cursor (WindowManager.cpp:514–517).
  * services: { cursorResref, bamFactory(resref) -> AnimationFactory|null,
  *             imageSprite(resref) -> Sprite2D|null }.
- * The PST ground-circle block (:1226–1243) is ported generically; upstream has no
- * writer for GroundCircleBam, so it stays inert unless the host arms it
- * (setGroundCircle). Scaling uses the VideoDriver::SpriteScaleDown seam.
+ * The PST ground-circle block (:1226–1243) loads the GroundCircleBAM refs LoadGemRBINI
+ * read (:1560–1574); games without those keys leave it inert. Scaling uses the
+ * VideoDriver::SpriteScaleDown seam.
  */
 export function loadSprites(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Cursors...");
@@ -2670,9 +2709,8 @@ export function loadSprites(services = {}) {
 	WindowManager.CursorMouseUp = cursors[0];
 	WindowManager.CursorMouseDown = cursors[1];
 
-	// Load ground circle bitmaps (:1226–1243). GroundCircleBam (Interface.h:310)
-	// has no upstream writer — the block stays inert unless the host supplies the
-	// PST-style refs; the law is ported generically (rule 15).
+	// Load ground circle bitmaps (:1226–1243) from the GroundCircleBAM refs LoadGemRBINI
+	// read (:1560–1574); inert for games whose ini has none (rule 15).
 	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Ground circle bitmaps...");
 	for (let size = 0; size < MAX_CIRCLE_SIZE; size++) {
 		if (!groundCircleBam[size]) continue; // ResRef::IsEmpty (:1228)

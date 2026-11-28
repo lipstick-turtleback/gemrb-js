@@ -196,11 +196,13 @@ export {
 	hasItemCore,
 	isInObjectRect,
 	ORIGIN_SEES_ENEMY,
+	overrideStatsIDS,
 	removeStoreItem,
 	resolveItemName,
 	resolveSpellName,
 	resolveSpellNameFromNumber,
 	resolveSpellNumber,
+	ScriptVariables,
 	seeCore,
 	storeHasItemCore,
 } from "./core/GameScript/GSUtils.js";
@@ -216,8 +218,7 @@ export { ParseBCS } from "./core/GameScript/ParseBCS.js";
 export { ParseText } from "./core/GameScript/ParseText.js";
 export { AC, DM, DSF, EscapeArea, MSO, RunAway, SC } from "./core/GameScript/ScriptFlags.js";
 export { initializeIEScript } from "./core/GameScript/ScriptTables.js";
-export { ScriptVariables } from "./core/GameScript/ScriptVariables.js";
-export { idAllegiance, overrideStatsIDS } from "./core/GameScript/StatTriggerLinks.js";
+export { idAllegiance } from "./core/GameScript/StatTriggerLinks.js";
 export { Targets } from "./core/GameScript/Targets.js";
 export {
 	angleFromPoints,
@@ -719,7 +720,6 @@ export {
 	DamageFlags,
 	DNJ,
 	DR_IMMUNE,
-	ITEM_AT_MELEE,
 	LR,
 	MAX_FEATV,
 	MAX_LEVEL,
@@ -832,7 +832,6 @@ export { DEFAULT_TERRAIN_FLAGS, PATH_MAP_FLAGS, parseSearchmap } from "./core/Se
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
 	getSpellDistance,
-	IE_SPELL_TYPE_SONG,
 	IE_SPL,
 	NUM_SPELL_TYPES,
 	PEF_LINE,
@@ -849,6 +848,7 @@ export {
 	HS_DEPLETE,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_SONG,
 	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
 	LS_LEARN,

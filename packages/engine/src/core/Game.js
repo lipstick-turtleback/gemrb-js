@@ -21,6 +21,7 @@ import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import {
+	EventFlags,
 	getAudioPlayback,
 	getConfig,
 	getFirstSelectedPC as interfaceGetFirstSelectedPC,
@@ -52,8 +53,6 @@ import { shaderTint } from "./Video/Pixels.js";
 import { GAMVersion } from "./versions.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
-const EF_PORTRAIT = 4; // Interface.h:156
-const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
 export const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
@@ -68,6 +67,7 @@ const DS_LIGHTNING2 = 23;
 const DS_LIGHTNING3 = 24;
 const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
+export const GAME_TOB = 5; // Game.h:198 (expansion types)
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
 export const SX = Object.freeze({ DIVIDE: 1, CR: 2, COMBAT: 4 }); // ShareXP flags (Game.h:38–40)
 export const BESTIARY_SIZE = 260; // Game.h:35
@@ -864,7 +864,7 @@ export class Game extends Scriptable {
 		const cutscene = this.playRestDream(dream, map);
 		this.partyRested();
 		map?.partyRested();
-		this.services.setEventFlag?.(EF_ACTION);
+		this.services.setEventFlag?.(EventFlags.ACTION);
 		this.#displayRested(hours);
 		return cutscene;
 	}
@@ -1038,7 +1038,7 @@ export class Game extends Scriptable {
 
 	/** JoinParty (Game.cpp:433–508) — add an actor to the party. */
 	joinParty(actor, join = JP_JOIN) {
-		this.services.setEventFlag?.(EF_PORTRAIT);
+		this.services.setEventFlag?.(EventFlags.PORTRAIT);
 		actor.createStats(); // create stats if they didn't exist yet
 		actor.initButtons(actor.getActiveClass(), false); // init actor's action bar
 		actor.setBase(IE.IE_EXPLORE, 1);
@@ -1098,7 +1098,7 @@ export class Game extends Scriptable {
 
 	/** LeaveParty (Game.cpp:335–388) — move a party member to the NPC roster. */
 	leaveParty(actor, returnCriticalItems = true) {
-		this.services.setEventFlag?.(EF_PORTRAIT);
+		this.services.setEventFlag?.(EventFlags.PORTRAIT);
 		actor.createStats(); // create or update stats for leaving
 		actor.setBase(IE.IE_EXPLORE, 0);
 		this.selectActor(actor, false, SELECT_NORMAL);

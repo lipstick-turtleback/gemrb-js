@@ -12,8 +12,9 @@
 // selection law are ported.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { globalColorCycle } from "../GUI/GUIAnimation.js";
 import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
-import { Color, ColorBlack } from "../RGBAColor.js";
+import { Color, ColorBlack, ColorBlue, ColorGreen, ColorRed } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable } from "./Scriptable.js";
@@ -92,17 +93,11 @@ export class Selectable extends Scriptable {
 		if (this.Selected && !this.Over) {
 			sprite = this.circleBitmap[1];
 		} else if (this.Over) {
-			const a = this.overColor;
-			const b = this.selectedColor;
-			col = new Color((a.r + b.r) >> 1, (a.g + b.g) >> 1, (a.b + b.b) >> 1, b.a);
+			col = globalColorCycle.blend(this.overColor, this.selectedColor); // :45
 		} else if (this.isPC?.()) {
-			// only dim base EA colours
-			const base = [
-				[0, 0xff, 0],
-				[0, 0, 0xff],
-				[0xff, 0, 0],
-			];
-			if (base.some(([r, g, b]) => col.r === r && col.g === g && col.b === b)) col = this.overColor;
+			// only dim base EA colors (:48 — Color::operator== includes alpha)
+			if (col.equals(ColorGreen) || col.equals(ColorBlue) || col.equals(ColorRed))
+				col = this.overColor;
 		}
 		const vd = this.services?.videoDriver ?? VideoDriver;
 		const at = new Point(this.Pos.x - p.x, this.Pos.y - p.y);

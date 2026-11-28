@@ -8,7 +8,7 @@ import { EventMgr, EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { updateTimers } from "../src/core/Interface.js";
-import { ASI, CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
+import { ASI, CREItem, IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
@@ -291,6 +291,7 @@ function bindShopping(eng, session, windowId = 2, services = {}) {
 	const shop = bind(window, footer, {
 		session,
 		gs: eng.guiScript,
+		gameType: eng.gameType, // GameCheck reads GemRB.GameType, as the host svc carries it
 		isEE: eng.isEE,
 		getPC: () => eng.game.getSelectedPCSingle(),
 		getBackpack: () => eng.slotLayout().backpack,
@@ -306,6 +307,47 @@ for (const [root, dataFlag] of [
 	["bg2-demo/game", "GRB_TEST_DATA"],
 	["Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
 ]) {
+	test(`GUISTORE shopping slots carry the SetupBorders/SetupItems overlays (${root})`, {
+		skip: process.env[dataFlag] !== "1" && `set ${dataFlag}=1 to load the game data`,
+	}, async () => {
+		const eng = await bootInventory(root);
+		const pc = eng.createPartyMember({ classId: 2, name: "FIGHTER", level: 5 });
+		eng.game.joinParty(pc);
+		eng.game.selectPCSingle(pc.InParty);
+		const session = await eng.openStoreSession("ROGER");
+		const entry = session.store.items[0];
+		entry.Flags &= ~IE_INV_ITEM.IDENTIFIED;
+		const { window } = bindShopping(eng, session, 2, {});
+		const button = window.getControl(5);
+		// GUISTORE.py:267–280: three filled overlays, BG2/EE's navy ID color
+		assert.deepEqual(
+			button.borders.slice(0, 3).map((b) => b.filled),
+			[true, true, true],
+		);
+		assert.deepEqual([button.borders[0].color.b, button.borders[0].color.a], [128, 160]);
+		// :1705–1707 — the unidentified first stock entry lights border 0
+		assert.equal(button.borders[0].enabled, true);
+		const usable = eng.guiScript.itemTypes.canUseItemType(
+			SLOT.ANY,
+			eng.gameData.getItem(entry.ItemResRef, true),
+			pc,
+		);
+		assert.equal(button.borders[1].enabled, !usable, ":1667–1668 unusable overlay");
+
+		// RedrawStoreShoppingWindow (GUISTORE.py:1244–1247): buying needs a free backpack slot
+		const buy = window.getControl(2);
+		const backpack = eng.slotLayout().backpack;
+		const filled = backpack.filter((slot) => !pc.inventory.getSlotItem(slot));
+		for (const slot of filled) pc.inventory.setSlotItem(new CREItem(entry), slot);
+		button.performAction(ControlAction.Click);
+		assert.equal(button.state, ButtonState.SELECTED);
+		assert.equal(buy.state, ButtonState.DISABLED, "a full backpack disables Buy");
+		for (const slot of filled) pc.inventory.setSlotItem(null, slot);
+		button.performAction(ControlAction.Click);
+		button.performAction(ControlAction.Click);
+		assert.equal(buy.state, ButtonState.UNPRESSED, "room again: Buy is enabled");
+	});
+
 	test(`GUISTORE Steal opens from the service bar and uses the selected thief (${root})`, {
 		skip: process.env[dataFlag] !== "1" && `set ${dataFlag}=1 to load the game data`,
 	}, async () => {
@@ -333,6 +375,8 @@ for (const [root, dataFlag] of [
 		assert.equal(footer.getControl(service).state, ButtonState.SELECTED);
 		const item = window.getControl(4);
 		const steal = window.getControl(1);
+		// InitStoreStealWindow's SetupBorders (GUISTORE.py:561–577) armed all three overlays
+		assert.ok(item.borders.slice(0, 3).every((border) => border?.filled));
 		assert.equal(steal.state, ButtonState.DISABLED);
 
 		eng.game.selectPCSingle(fighter.InParty);

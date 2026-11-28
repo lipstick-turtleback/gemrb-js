@@ -184,6 +184,6 @@ export function refreshInventoryWindow(window, svc) {
 		else button.setState(ButtonState.UNPRESSED);
 		button.value = i + topIndex;
 		bindItemSlotActions(svc, button, slot, "ground");
-		updateInventorySlot(svc, button, slot, "ground");
+		updateInventorySlot(svc, button, slot, "ground", pc);
 	}
 }

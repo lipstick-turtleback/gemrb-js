@@ -25,7 +25,7 @@ import { Point, Region } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { paramCopyNoOverride } from "./GSUtils.js";
+import { paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";
 import { ParseBCS } from "./ParseBCS.js";
 import {
 	ACF_OVERRIDE,
@@ -46,7 +46,6 @@ import {
 	TF_NEGATE,
 	TF_SAVED,
 } from "./ScriptFlags.js";
-import { ScriptVariables } from "./ScriptVariables.js";
 
 const { ST_ACTOR } = ScriptableType;
 const falseTrigger = () => 0;
@@ -219,16 +218,6 @@ export class ScriptRuntime {
 		// core->GetString(strref) — TLK resolution is a host seam.
 		getString = () => "",
 		tlkEncoding = { encoding: "windows-1252" }, // StringConversion.cpp:70–80
-		dialogMovement = {
-			walkTo: (actor, point, flags, range) => {
-				if (actor.getCurrentArea()?.tileProps) actor.walkTo(point, flags, range);
-				else actor.services.walkTo?.(actor, point, flags, range);
-			},
-			useExit: (actor, id) => {
-				if (actor.getCurrentArea()?.tileProps) actor.useExit(id);
-				else actor.services.useExit?.(actor, id);
-			},
-		},
 		// Presentation seams (rule 5): the DisplayString/PlaySound actions resolve
 		// the target + flags, then hand off to the host. DisplayStringCore's
 		// subtitle/console/sound policy lives in the host, not the engine.
@@ -276,7 +265,6 @@ export class ScriptRuntime {
 		this.tokenDictionary = tokenDictionary;
 		this.getString = getString;
 		this.tlkEncoding = tlkEncoding;
-		this.dialogMovement = dialogMovement;
 		this.displayString = displayString;
 		this.resolveSpeech = resolveSpeech;
 		this.getCurrentContainer = getCurrentContainer;

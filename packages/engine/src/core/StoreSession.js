@@ -233,7 +233,7 @@ export class StoreSession {
 	sellSelected(pc, slotIndices) {
 		const quotes = slotIndices.map((slot) => {
 			const item = pc.inventory.getSlotItem(slot);
-			return item && this.salePrice(item);
+			return item && this.saleQuote(pc, item);
 		});
 		let failure;
 		for (const [index, slot] of slotIndices.entries()) {
@@ -245,6 +245,16 @@ export class StoreSession {
 
 	salePrice(item) {
 		return this.store.isBag() ? 0 : this.price("buy", item.ItemResRef, item.Usages[0], item.Flags);
+	}
+
+	/** One item's share of SellSum (RedrawStoreShoppingWindow, GUISTORE.py:1215–1228): the
+	 * buy-mode price, but an item flagged SHOP_ID (unidentified, Store.cpp:97–99) counts 1.
+	 * SellPressed credits SellSum (:1131), so that is the payout; the row label still shows
+	 * the full price (SetupItems :1688). */
+	saleQuote(pc, item) {
+		if (this.store.isBag()) return 0;
+		if (this.actionsFor(pc, item) & StoreActionFlags.ID) return 1;
+		return this.salePrice(item);
 	}
 
 	#sell(pc, slotIndex, quote) {

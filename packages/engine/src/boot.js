@@ -46,10 +46,11 @@ import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
-import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
+import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
 	displayStringCore,
 	displayStringCoreVC as gsDisplayStringCoreVC,
+	moveItemCore,
 } from "./core/GameScript/GSUtils.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
@@ -137,6 +138,7 @@ import {
 	loadEncoding,
 	loadFonts,
 	loadGemRBFeatures,
+	loadGemRBINIScalars,
 	loadInitialValues,
 	loadSprites,
 	mainLoopFrame,
@@ -282,6 +284,7 @@ import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js
 import * as ContainerGui from "./GUIScripts/Container.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import * as GameGui from "./GUIScripts/Game.js";
+import { isTOB as gameCheckIsTOB } from "./GUIScripts/GameCheck.js";
 import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
 import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
 import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
@@ -2103,9 +2106,12 @@ export async function bootEngine({
 			return rows[idx >= rows.length ? 0 : idx];
 		};
 	};
-	const palettes16At = paletteRows("MPALETTE", 16);
-	const palettes256At = paletteRows("MPAL256", 256); // Interface.cpp:537–539, bg2/gemrb.ini
-	const palettes32Rows = paletteRows("MPALETTE", 32);
+	// LoadPalette<16/32/256> (Interface.cpp:536–539) on the Palette16/32/256 resrefs that
+	// LoadGemRBINI assigned from the game type's gemrb.ini (:1524–1526) — not BG2's names.
+	const paletteRef = (key) => String(gameIni.getKeyAsString("resources", key, "") ?? "");
+	const palettes16At = paletteRows(paletteRef("Palette16"), 16);
+	const palettes256At = paletteRows(paletteRef("Palette256"), 256);
+	const palettes32Rows = paletteRows(paletteRef("Palette32"), 32);
 	/** GetPalette32 (Interface.h:401): the ColorPal<32> — 32 Colors. */
 	const palettes32At = (idx) => palettes32Rows(idx)?.colors.slice(0, 32) ?? null;
 	projectileServices.getPalette32 = palettes32At;
@@ -2167,8 +2173,6 @@ export async function bootEngine({
 		// Interface.cpp:2820/2848 QuerySlotType / QuerySlotFlags — AddSlotItem filters by slot type
 		querySlotType: (idx) => interfaceQuerySlotType(idx),
 		querySlotFlags: (idx) => interfaceQuerySlotFlags(idx),
-		// Interface.cpp:1530 — gemrb.ini resources/FistStat, BG2 default IE_CLASS.
-		fistStat: IE.IE_CLASS,
 		// one EffectQueue per actor, wired to the shared opcode registry
 		createFxqueue: () => new EffectQueue(fxServices),
 		// spellCast's effect-block factory (Scriptable.cpp:1301–1344)
@@ -2204,8 +2208,6 @@ export async function bootEngine({
 		colorGreen: ColorGreen,
 		colorRed: ColorRed,
 		colorCyan: ColorCyan,
-		maxCircleSize: 3, // MAX_CIRCLE_SIZE (Interface.h:194)
-		groundCircles: [], // circle BAMs are the host raster seam (null slots for now)
 		ea: {
 			PC: IE.EA_PC,
 			FAMILIAR: IE.EA_FAMILIAR,
@@ -2566,9 +2568,10 @@ export async function bootEngine({
 			.map((r) => prefetchString(r).catch(() => {})),
 	);
 	actorServices.itemServices.casterLevel = gameData.getMiscRule("ITEM_CASTERLEVEL") || 10;
-	// StepTime (Interface.cpp:1558, gemrb.ini "resources/StepTime", BG2 default 566) — the
-	// per-step time denominator DoStep uses to scale movement (Movable.cpp:499).
-	gameData.setStepTime(566);
+	// The scalar half of LoadGemRBINI (Interface.cpp:1529–1603): FistStat, StepTime (the
+	// DoStep denominator, Movable.cpp:499), GroundCircleBAM*, TextScreenSpeed, the PST voodoo
+	// range, MaxFXOpcode and the MinWidth/MinHeight floor — from the game type's gemrb.ini.
+	loadGemRBINIScalars(gameIni, { gameData, features, config });
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
@@ -4674,15 +4677,13 @@ export async function bootEngine({
 	 * upstream. */
 	function runKeymapFunction(moduleName, functionName, button = null) {
 		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
-			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
-			// Worldm25 and the start screen's oldgame var. This host has no
-			// start screen, so use the active campaign and ToB-only GAM expansion.
-			const tobCampaign =
-				upper(worldMapRef) === "WORLDM25" ||
-				upper(game.currentCampaign) === "TOB" ||
-				game.expansion >= 5;
-			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
-			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
+			// GUISAVE.py:153–161 asks GameCheck.IsTOB (GameCheck.py:64–65): worldm25 exists
+			// and the start screen's oldgame var (bg2/Start.py:15–31) is 0. An unset var is
+			// None upstream (GUIScript.cpp:4059–4063), so without that choice it is not ToB.
+			const isTOB = gameCheckIsTOB({
+				hasResource: (ref) => scheduler.hasSync(ref, extToType("wmp")),
+				getVar: (name) => dictionary.get(name) ?? null,
+			});
 			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
 			return true;
 		}

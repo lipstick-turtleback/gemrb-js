@@ -22,7 +22,7 @@ import { ASI, IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventor
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
-import { ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
+import { Color, ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
@@ -40,8 +40,9 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
+import { isAnyEE, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
-import { cannotLearnSlotSpell, learnFromScroll } from "./Spellbook.js";
+import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
 
 /** GUIEnhancements bits (GUIDefines.py:323–331). */
 export const GUI_ENHANCEMENTS = Object.freeze({
@@ -82,7 +83,7 @@ function tryAutoIdentification(svc, pc, item, nativeSlot, slotItem, enabled = tr
 			return true;
 		}
 	}
-	if (svc.isIWD2?.()) {
+	if (isIWD2(svc)) {
 		Log(LogLevel.DEBUG, "GUIScript", "TryAutoIdentification: IWD2 arcana/alchemy branch pending");
 	}
 	if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
@@ -111,7 +112,7 @@ function identifyUseScroll(svc, pc, entry, nativeSlot) {
 /** IdentifyItemWindow (InventoryCommon.py:996–1023): GUIINV window 9 — spell and item
  * buttons, disabled when the actor has neither, escape, and the prompt text. */
 function identifyItemWindow(svc, pc, entry, nativeSlot) {
-	const pst = svc.isPST?.() ?? false;
+	const pst = isPST(svc);
 	// InventoryCommon.py:997 — the party picker window lives in the GUIINV pack.
 	const window = svc.loadWindow(9, "GUIINV");
 	bindDialogButton(window, 0, svc.getString(pst ? 4259 : 17105), () => {
@@ -408,7 +409,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	const fn = itemFunction(gs, item);
 	let read = !ground && (fn.function & ITM_ACTIONS.READ) !== 0 && fn.spell !== null;
 	if (read) {
-		if (svc.isIWD2?.()) read = pc.getStat(IE.IE_LEVELMAGE) !== 0;
+		if (isIWD2(svc)) read = pc.getStat(IE.IE_LEVELMAGE) !== 0;
 		else read = scrollLearnerClass(pc);
 	}
 	if (read) read = Boolean(gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false));
@@ -455,15 +456,15 @@ export function openItemInfoWindow(svc, button, ground) {
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
 		// InventoryCommon.py:487–492 per-game strrefs.
-		const containerText = svc.isIWD2?.()
+		const containerText = isIWD2(svc)
 			? svc.getString(24891)
-			: svc.isBG2OrEE?.()
+			: isBG2OrEE(svc)
 				? svc.getString(44002)
 				: "Open container";
 		bindDialogButton(window, 9, containerText, () => svc.openBag(entry.ItemResRef, pc));
 	} else if (!ground && item.Dialog !== "" && item.Dialog !== "*") {
 		// InventoryCommon.py:497–505: 'use item' when drinkable, else 'talk to item'.
-		const drink = svc.isPST?.() && entry.Flags & IE_INV_ITEM.CONVERSABLE;
+		const drink = isPST(svc) && entry.Flags & IE_INV_ITEM.CONVERSABLE;
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
 		bindDialogButton(window, 9, svc.getString(drink ? 19392 : item.DialogName), () => {
@@ -472,7 +473,7 @@ export function openItemInfoWindow(svc, button, ground) {
 		});
 	} else if (!ground && item.ItemType === 38 && entry.Flags & IE_INV_ITEM.UNDROPPABLE) {
 		// ReleaseFamiliar (InventoryCommon.py:512–516, 865–870); PST earrings share type 38.
-		if (!svc.isPST?.()) {
+		if (!isPST(svc)) {
 			use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 			use.setState(ButtonState.UNPRESSED);
 			bindDialogButton(window, 9, svc.getString(4373), () => {
@@ -559,11 +560,11 @@ function readItemWindow(svc, pc, entry, slot, spellRef) {
  * HasTOB's branches apply; the PST/demo strrefs (:910–911, :924–928) land with those
  * games (ledger pending). Default 10831 = "You failed to learn this spell!". */
 function scrollFailureRef(svc, ret) {
-	const tob = svc.isBG2OrEE?.() ?? false;
+	const tob = isBG2OrEE(svc);
 	if (ret === LSR_KNOWN && tob) return 72873;
 	if (ret === LSR_STAT && tob) return 72874; // your spell school does not permit you to learn
 	if (ret === LSR_LEVEL && tob) return 48806; // inadequate intelligence (good approximation)
-	if (ret === LSR_FULL && svc.isBG2OrEE?.()) return 32097;
+	if (ret === LSR_FULL && isBG2OrEE(svc)) return 32097;
 	return 10831;
 }
 
@@ -668,13 +669,32 @@ export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont,
 	}
 }
 
+// GUIDefines.py:329 — GemRB GUI enhancement: mark scrolls the PC can still learn.
+const GE_MARK_SCROLLS = 16;
+
+/** SetButtonAnchor (GUICommon.py:813–817): bottom-right anchored text, PST inventory y=1. */
+function setButtonAnchor(svc, button, x = 4, y = 4) {
+	button.setFlags(ButtonFlags.ANCHOR, BitOp.OR);
+	button.setAnchor(x, isPST(svc) ? 1 : y);
+}
+
 /**
- * UpdateInventorySlot (InventoryCommon.py:1074–1152): icon, stack count and tooltip.
- * Deviation: Button borders (the unidentified/unusable/UMD overlays) are not ported yet.
+ * UpdateInventorySlot (InventoryCommon.py:1074–1152) — verified, unit-tested
+ * (inventory-slot-borders.test.js): icon, stack count, tooltip and the three overlay
+ * borders — 0 unidentified (blue), 1 learnable scroll (green, GE_MARK_SCROLLS), 2 unusable
+ * (red) or use-magic-device (yellow) from CanUseItemType(SLOT_ALL, item, pc, Equipped).
  */
-export function updateInventorySlot(svc, button, slot, type) {
+export function updateInventorySlot(svc, button, slot, type, pc = null, equipped = false) {
 	button.font = svc.getFont("NUMBER");
+
+	button.setBorder(0, new Color(128, 128, 255, 64), false, true);
+	const colorUnusable = new Color(255, 128, 128, 64);
+	button.setBorder(2, colorUnusable, false, true);
+	const colorUMD = new Color(255, 255, 0, 64);
+	const colorGreen = new Color(0, 255, 0, 64);
+
 	button.setText("");
+	setButtonAnchor(svc, button);
 	button.setFlags(
 		ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.PICTURE,
 		BitOp.OR,
@@ -682,6 +702,9 @@ export function updateInventorySlot(svc, button, slot, type) {
 	if (!slot) {
 		button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
 		setViewTooltip(svc.gs, button, { inventory: 12013, ground: 12011, container: "" }[type]);
+		button.enableBorder(0, false);
+		button.enableBorder(1, false);
+		button.enableBorder(2, false);
 		return;
 	}
 	const item = svc.gs.gameData.getItem(slot.ItemResRef, true);
@@ -691,12 +714,45 @@ export function updateInventorySlot(svc, button, slot, type) {
 		return;
 	}
 	let identified = Boolean(slot.Flags & IE_INV_ITEM.IDENTIFIED);
+
+	// gemrb extension based on ImprovedGUI - mark scrolls that the pc hasn't learned yet
+	let scroll = false;
+	let knowsScroll = false;
+	let fn = null;
+	if (identified && (svc.gs.getVar?.("GUIEnhancements") ?? 0) & GE_MARK_SCROLLS) {
+		fn = itemFunction(svc.gs, item); // item["Function"] (GUIScript.cpp:9170–9187)
+		scroll = (fn.function & ITM_ACTIONS.READ) !== 0;
+	}
+	if (scroll && pc && !hasSorcererBook(pc)) {
+		knowsScroll = cannotLearnSlotSpell(svc, pc, fn.spell) === LSR_KNOWN;
+	}
+
 	// MaxStackAmount holds the *maximum* item count in the stack while Usages0 holds the actual
 	if (item.MaxStackAmount > 1) button.setText(String(slot.Usages0));
 	// auto-identify mundane items; the actual identification will happen on transfer
 	if (!identified && item.LoreToID === 0) identified = true;
-	button.setTooltip(item.getItemName(identified));
-	setItemIcon(svc.gs, button, slot.ItemResRef, 0);
+	const unknownName = !identified || (item.ItemNameIdentified | 0) === -1; // signed in GetItem
+	button.setTooltip(item.getItemName(!unknownName));
+	button.enableBorder(0, unknownName);
+
+	const usable = svc.gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false, equipped);
+	if (usable) {
+		if (usable & SLOT.UMD) {
+			// enable yellow overlay for "use magical device"
+			button.setBorder(2, colorUMD, true, true);
+			button.enableBorder(1, false); // unset green border
+		} else if (scroll && !knowsScroll) {
+			button.setBorder(1, colorGreen, true); // set green border
+		} else {
+			button.enableBorder(2, false);
+			button.enableBorder(1, false); // unset green border
+		}
+	} else {
+		button.setBorder(2, colorUnusable, true, true);
+		button.enableBorder(1, false);
+	}
+	// non-IWD2: plain icon; EE scrolls use the second icon cycle (:1147–1152)
+	setItemIcon(svc.gs, button, slot.ItemResRef, isAnyEE(svc) && scroll ? 1 : 0);
 }
 
 /** UpdateSlot (InventoryCommon.py:753–863), non-PST. `slot` is 0-based. */
@@ -713,7 +769,14 @@ export function updateSlot(svc, pc, slot) {
 	bindItemSlotActions(svc, button, slotItem, "inventory");
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 	// TryAutoIdentification (GE_TRY_IDENTIFY_ON_TRANSFER) is a GemRB GUI enhancement, off by default
-	updateInventorySlot(svc, button, slotItem, "inventory");
+	updateInventorySlot(
+		svc,
+		button,
+		slotItem,
+		"inventory",
+		pc,
+		(slotType.Type & SLOT.INVENTORY) === 0,
+	);
 	if (!slotItem) {
 		if (slotType.ResRef === "*") {
 			button.setPicture(null);

@@ -15,10 +15,11 @@ import {
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
-import { IE_INV_ITEM } from "../core/Inventory.js";
+import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
+import { Color } from "../core/RGBAColor.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
@@ -30,6 +31,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
+import { isBG2OrEE, isIWD1, isPST } from "./GameCheck.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -180,6 +182,13 @@ export function bindStoreStealWindow(win, footer, svc) {
 	let hasRoom;
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "steal");
+	// InitStoreStealWindow (GUISTORE.py:561–577): SetupBorders on SWLBTN/SWRBTN
+	for (let i = 0; i < rows; i++) {
+		for (const base of [4, 11 + offset]) {
+			const btn = win.getControl(base + i);
+			if (btn) setupBorders(btn, svc);
+		}
+	}
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 
@@ -189,12 +198,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 			win.close();
 			return;
 		}
-		if (result.ok) svc.playDefaultSound?.(DS.DS_STOLEN);
-		else
-			showStoreError(
-				svc,
-				result.reason === "space" ? getString(61794) : "The item could not be stolen.",
-			);
+		// StealPressed (GUISTORE.py:1593–1596): a passed skill check plays DEF_STOLEN even
+		// when ChangeStoreItem then fails (no room); upstream shows no error window.
+		svc.playDefaultSound?.(DS.DS_STOLEN);
+		if (!result.ok) {
+			Log(LogLevel.WARNING, "GUISTORE", "StealPressed: ChangeStoreItem failed ({})", result.reason);
+		}
 		refresh();
 	});
 
@@ -209,7 +218,16 @@ export function bindStoreStealWindow(win, footer, svc) {
 				const button = win.getControl((side ? 11 + offset : 4) + i);
 				const label = win.getControl((side ? 0x10000019 : 0x1000000f) + i);
 				const entry = (side ? slots : store.items)[bars[side].value + i];
+				// SetupItems(…, steal=True) (GUISTORE.py:1644–1707): overlays off, then
+				// unusable (border 1) and unidentified (border 0); no not-sellable border
+				button.enableBorder(0, false);
+				button.enableBorder(1, false);
+				button.enableBorder(2, false);
 				const item = setItemIcon(svc.gs, button, entry?.ItemResRef);
+				if (item) {
+					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
+					if (!(entry.Flags & IE_INV_ITEM.IDENTIFIED)) button.enableBorder(0, true);
+				}
 				const name = item
 					? getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)))
 					: "";
@@ -281,6 +299,21 @@ export function bindStoreStealWindow(win, footer, svc) {
 }
 
 /** InitStoreShoppingWindow/UpdateStoreShoppingWindow (GUISTORE.py:282–472,1182–1297). */
+/** SetupBorders (GUISTORE.py:267–280): the three store-slot overlays, all filled and off —
+ * 0 unidentified (per-game color), 1 unusable, 2 not sellable. */
+function setupBorders(btn, svc) {
+	const unusable = new Color(255, 128, 128, 64);
+	const disabled = new Color(61, 47, 24, 100);
+	const id = isBG2OrEE(svc)
+		? new Color(0, 0, 128, 160)
+		: isPST(svc)
+			? new Color(128, 0, 0, 100)
+			: new Color(32, 32, 192, 128);
+	btn.setBorder(0, id, false, true);
+	btn.setBorder(1, unusable, false, true);
+	btn.setBorder(2, disabled, false, true);
+}
+
 export function bindStoreShoppingWindow(win, footer, svc) {
 	const { session, getString } = svc;
 	const bag = session.store.isBag();
@@ -296,6 +329,13 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
 	// the store bar exists; a loader without it binds later (deviation noted).
 	if (footer) bindStoreFooter(footer, svc, () => win.close());
+	// InitStoreShoppingWindow (GUISTORE.py:339–360): SetupBorders on every item button
+	for (let i = 0; i < rows; i++) {
+		for (const base of [5, 13]) {
+			const btn = win.getControl(base + i);
+			if (btn) setupBorders(btn, svc);
+		}
+	}
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 	win.getControl(50).setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -309,17 +349,22 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	actions[1].setText(getString(bag ? 51883 : 13704));
 
 	const getSelection = (side) => lists[side].filter(({ entry }) => selected[side].has(entry));
+	// BuySum: price × Purchased per selected stock row; SellSum: each selected item's quote
 	const total = (side) =>
-		getSelection(side).reduce((sum, row) => sum + row.price * selected[side].get(row.entry), 0);
+		getSelection(side).reduce(
+			(sum, row) => sum + (side ? row.quote : row.price * selected[side].get(row.entry)),
+			0,
+		);
+	// len(GemRB.GetSlots(pc, SLOT_INVENTORY, -1)) — empty backpack slots (:1238)
+	const freeSlots = () => {
+		const pc = svc.getPC();
+		return svc.getBackpack().filter((index) => !pc.inventory.getSlotItem(index)).length;
+	};
 	const stockAvailable = (entry) =>
 		(bag || Boolean(session.store.Flags & F.Sell)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
-	const refusalMessage = {
-		space: getString(61794) || "There is no room in the backpack.",
-		"bag-full": "The container is full.",
-		unsellable: bag
-			? "That item cannot be put into this container."
-			: "The store will not buy that item.",
-	};
+	// BuyPressed's only player-facing refusal is ErrorWindow(itemstoocostly) (GUISTORE.py:1067–
+	// 1069); failed ChangeStoreItem calls just log upstream (GUIScript.cpp:7493–7603, e.g.
+	// "Store is full."), so the other refusals are logged here too (rule 12).
 	function showError(reason) {
 		Log(
 			LogLevel.WARNING,
@@ -328,12 +373,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			session.store.Name,
 			reason,
 		);
-		showStoreError(
-			svc,
-			reason === "gold"
-				? getString(11047)
-				: (refusalMessage[reason] ?? "The transaction could not be completed."),
-		);
+		if (reason === "gold") showStoreError(svc, getString(11047));
 	}
 
 	function transact(side) {
@@ -368,15 +408,33 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		win.getControl(0x1000002e).setText(svc.getPC().getName());
 		win.getControl(0x1000002a).setText(String(session.game.partyGold));
 		for (const side of [0, 1]) {
-			actions[side].setState(selected[side].size ? ButtonState.UNPRESSED : ButtonState.DISABLED);
-			prices[side].setText(bag ? "" : String(total(side)));
+			// RedrawStoreShoppingWindow (GUISTORE.py:1231–1257): BuySum/SellSum drive the buttons;
+			// buying also needs a free backpack slot per selected entry. From the inventory
+			// (bags) every selected item counts 1 and the price labels stay empty.
+			const sum = bag ? selected[side].size : total(side);
+			const enabled = side ? sum > 0 : sum > 0 && selected[0].size <= freeSlots();
+			actions[side].setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+			prices[side].setText(bag ? "" : String(sum));
 			for (let i = 0; i < rows; i++) {
 				const button = win.getControl((side ? 13 : 5) + i);
 				const label = win.getControl((side ? 0x1000001e : 0x10000012) + i);
 				const row = lists[side][bars[side].value + i];
+				// SetupItems (GUISTORE.py:1644–1646): every overlay starts off
+				button.enableBorder(0, false);
+				button.enableBorder(1, false);
+				button.enableBorder(2, false);
 				const item = setItemIcon(svc.gs, button, row?.entry.ItemResRef);
 				const entry = item && row.entry;
 				label.setVisible(Boolean(entry));
+				if (entry) {
+					const pc = svc.getPC();
+					// :1667–1668 — not usable by this PC
+					if (!svc.gs.itemTypes.canUseItemType(SLOT.ANY, item, pc)) button.enableBorder(1, true);
+					// :1701–1702 — the right (PC) side greys what the store will not take
+					if (side && !row.allowed && !selected[side].has(entry)) button.enableBorder(2, true);
+					// :1705–1707 — SHOP_ID: unidentified (Store::AcceptableItemType, Store.cpp:97–99)
+					if (!(entry.Flags & IE_INV_ITEM.IDENTIFIED)) button.enableBorder(0, true);
+				}
 				button.setText(entry && item.MaxStackAmount > 1 ? String(entry.Usages[0]) : "");
 				button.setState(
 					!entry
@@ -434,6 +492,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					session.store.Type !== StoreType.Temple &&
 					Boolean(session.actionsFor(pc, entry) & F.Sell),
 				price: session.salePrice(entry),
+				quote: session.saleQuote(pc, entry),
 			}));
 		for (const side of [0, 1]) {
 			for (const entry of selected[side].keys()) {
@@ -608,6 +667,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	const rowButtons = Array.from({ length: rows }, (_, i) => {
 		const button = win.getControl(8 + i);
 		button.setValue(i);
+		setupBorders(button, svc); // InitStoreIdentifyWindow (GUISTORE.py:510)
 		button.enableBorder(0, false);
 		button.font = svc.getFont("NUMBER");
 		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
@@ -820,11 +880,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 				const dead = Boolean((pc?.getStat?.(IE.IE_STATE_ID) ?? 0) & IE.STATE_DEAD);
 				const target = spell?.extHeaders?.[0]?.Target ?? spell?.ext_headers?.[0]?.Target ?? 0;
 				// Raise-dead/resurrect toggling (GUISTORE.py:764–775); IWD1/PST skip it.
-				if (
-					!svc.isIWD1?.() &&
-					!svc.isPST?.() &&
-					((dead && target !== 3) || (!dead && target === 3))
-				) {
+				if (!isIWD1(svc) && !isPST(svc) && ((dead && target !== 3) || (!dead && target === 3))) {
 					row.button.setDisabled(true);
 					row.button.setBorder(0, { r: 200, g: 0, b: 0, a: 100 }, true, true);
 				} else {

@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CC, createCreatureCore } from "../src/core/GameScript/ActionLinks.js";
+import { createCreatureCore } from "../src/core/GameScript/GSUtils.js";
+import { CC } from "../src/core/GameScript/ScriptFlags.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -41,7 +42,8 @@ async function arena() {
 }
 
 test("CreateCreatureCore: offset spawn adds actor at point", { skip }, async () => {
-	const { createCreatureCore, CC } = await import("../src/core/GameScript/ActionLinks.js");
+	const { createCreatureCore } = await import("../src/core/GameScript/GSUtils.js");
+	const { CC } = await import("../src/core/GameScript/ScriptFlags.js");
 	const { eng, map } = await arena();
 	const f = eng.createPartyMember({
 		classId: 2,
@@ -74,7 +76,8 @@ test("CreateCreatureCore: offset spawn adds actor at point", { skip }, async () 
 });
 
 test("CreateCreatureCore: missing creature noop", { skip }, async () => {
-	const { createCreatureCore, CC } = await import("../src/core/GameScript/ActionLinks.js");
+	const { createCreatureCore } = await import("../src/core/GameScript/GSUtils.js");
+	const { CC } = await import("../src/core/GameScript/ScriptFlags.js");
 	const { eng, map } = await arena();
 	const f = eng.createPartyMember({
 		classId: 2,

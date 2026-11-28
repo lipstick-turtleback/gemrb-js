@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findEscapePosition, nearEdge } from "../src/core/GameScript/ActionLinks.js";
+import { findEscapePosition } from "../src/core/GameScript/ActionLinks.js";
+import { nearEdge } from "../src/core/GameScript/GSUtils.js";
 
 test("FindEscapePosition: no map -> false", () => {
 	const escapee = { getCurrentArea: () => null };

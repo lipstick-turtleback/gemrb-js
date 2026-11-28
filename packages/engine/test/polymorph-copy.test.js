@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { polymorphCopyCore } from "../src/core/GameScript/ActionLinks.js";
+import { polymorphCopyCore } from "../src/core/GameScript/GSUtils.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 test("PolymorphCopyCore: copies stats + names", () => {

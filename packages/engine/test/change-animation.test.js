@@ -12,7 +12,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("ChangeAnimationCore: swaps creature, copies HP", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
-	const { changeAnimationCore } = await import("../src/core/GameScript/ActionLinks.js");
+	const { changeAnimationCore } = await import("../src/core/GameScript/GSUtils.js");
 	const { IE } = await import("../src/includes/ie_stats.js");
 	const { IF } = await import("../src/core/Scriptable/Scriptable.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");

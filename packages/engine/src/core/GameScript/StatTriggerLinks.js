@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 100% (ported) / 53% (partial)
+// Readiness: 100% (ported)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -43,11 +43,13 @@ import {
 	diffCore,
 	getHappiness,
 	getHPPercent,
+	getPolygon2DA,
 	getReaction,
 	hasItemCore,
 	numBouncingSpellLevelCore,
 	numImmuneToSpellLevelCore,
 	numItemsCore,
+	overrideStatsIDS,
 	seeCore,
 	setMarkedSpell,
 	storeHasItemCore,
@@ -158,37 +160,6 @@ export function idClassMask(actor, parameter) {
 	// otherwise iterate over all the classes
 	if (parameter & actor.getClassMask()) return 1;
 	return 0;
-}
-
-/**
- * OverrideStatsIDS (GSUtils.cpp:2711–2727) — 3ed remaps a handful of precompiled
- * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
- */
-const BAD_STATS_3ED = new Map([
-	[12, 25],
-	[25, 115],
-	[89, 152],
-	[90, 135],
-	[91, 177],
-	[92, 180],
-	[93, 222],
-	[94, 123],
-	[95, 216],
-	[96, 240],
-	[97, 241],
-	[98, 242],
-	[99, 243],
-	[100, 34],
-	[101, 244],
-	[102, 245],
-	[103, 246],
-	[104, 69],
-	[105, 247],
-	[106, 68],
-]);
-export function overrideStatsIDS(stat, hasFeature) {
-	if (!hasFeature(GFFlags.RULES_3ED)) return stat;
-	return BAD_STATS_3ED.get(stat) ?? stat;
 }
 
 /** The shared CheckStat body (Triggers.cpp:2159–2285): stat compare + ENCUMBRANCE veto. */
@@ -3028,24 +2999,3 @@ function rollBones(runtime, dice, size, add) {
 
 // Upstream function-local static (Triggers.cpp:4769): resolved once per process.
 let iniStream;
-
-// GetPolygon2DA (GSUtils.cpp:2157–2188) — ISLANDxx.2da vertex lists, cached per
-// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154); the upstream function-local
-// static `polygons` array is a module-level cache here. — verified, unit-tested.
-const MAX_ISLAND_POLYGONS = 10;
-const islandPolygons = new Array(MAX_ISLAND_POLYGONS).fill(null);
-function getPolygon2DA(index, gameData) {
-	if (index >= MAX_ISLAND_POLYGONS) return null;
-	if (islandPolygons[index]) return islandPolygons[index];
-	const resRef = `ISLAND${String(index).padStart(2, "0")}`;
-	const tm = gameData.loadTable?.(resRef);
-	if (!tm) return null;
-	const cnt = tm.getRowCount();
-	if (!cnt) return null;
-	const p = [];
-	for (let i = 0; i < cnt; i++) {
-		p.push(new Point(tm.queryFieldSigned(i, 0), tm.queryFieldSigned(i, 1)));
-	}
-	islandPolygons[index] = new GemPolygon(p, null);
-	return islandPolygons[index];
-}

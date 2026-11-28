@@ -13,7 +13,7 @@
 // proficiency and exclusion data arrive through the injected ItemMgr services.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { ITMExtHeader, Item } from "../../core/Item.js";
+import { ITEM_AT, ITEM_LOC, ITMExtHeader, Item } from "../../core/Item.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
@@ -208,10 +208,6 @@ export const ITM_V2 = "ITM V2.0";
 
 /** Extended header record size (ITMImporter.cpp:227: `i * 56`). */
 export const EXT_HEADER_SIZE = 56;
-/** ITEM_LOC_WEAPON — "this is a weapon slot (uses thac0 etc)" (Item.h:69). */
-export const ITEM_LOC_WEAPON = 1;
-/** ITEM_AT_MELEE (Item.h:74); ITEM_AT_BOW=4/PROJECTILE=2/MAGIC=3 (:75–77). */
-export const ITEM_AT_MELEE = 1;
 
 /** @typedef {{ attackType: number, idReq: number, location: number, altDiceSides: number, useIcon: string, target: number, targetNumber: number, range: number, projectileType: number, altDiceThrown: number, speed: number, altDamageBonus: number, thac0Bonus: number, diceSides: number, diceThrown: number, damageBonus: number, damageType: number, featureCount: number, featureOffset: number, charges: number, chargeDepletion: number, rechargeFlags: number, projectileAnimation: number }} ItmExtHeader */
 
@@ -362,7 +358,7 @@ export function parseItm({ bytes, name = "itm" }) {
  */
 export function findWeaponExtHeader(itm) {
 	return (
-		itm.extHeaders.find((h) => h.location === ITEM_LOC_WEAPON && h.attackType === ITEM_AT_MELEE) ??
+		itm.extHeaders.find((h) => h.location === ITEM_LOC.WEAPON && h.attackType === ITEM_AT.MELEE) ??
 		null
 	);
 }

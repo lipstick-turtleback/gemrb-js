@@ -111,3 +111,35 @@ export const SC = Object.freeze({
 
 /** RunAwayFlags (GameScript.h:315–319). */
 export const RunAway = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
+
+/** CreateCreature flags (GameScript.h:265–274). */
+export const CC = Object.freeze({
+	OFFSET: 1,
+	OBJECT: 2,
+	OFFSCREEN: 3,
+	MASK: 3,
+	CHECK_IMPASSABLE: 4, // adjust position (searchmap)
+	PLAY_ANIM: 8, // play animation
+	STRING1: 16, // resref is in second string
+	CHECK_OVERLAP: 32, // other actors
+	COPY: 64, // copy appearance
+	SCRIPTNAME: 128, // scriptname in 2nd string
+});
+
+/** BeginDialog flags (GameScript.h:277–290). BD_ITEM is passed by the override wrappers but BeginDialog never reads it. */
+export const BD = Object.freeze({
+	STRING0: 0,
+	TARGET: 1,
+	SOURCE: 2,
+	RESERVED: 3,
+	INTERACT: 4,
+	LOCMASK: 7,
+	TALKCOUNT: 8,
+	SETDIALOG: 16,
+	CHECKDIST: 32,
+	OWN: 64,
+	INTERRUPT: 128,
+	NUMERIC: 256, // GameScript.h:288 — reviewed against upstream; its only use is commented out (Actions.cpp:2238)
+	ITEM: 512,
+	NOEMPTY: 1024,
+});

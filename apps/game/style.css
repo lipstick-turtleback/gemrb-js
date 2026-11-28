@@ -25,9 +25,9 @@ body {
 header {
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	height: 44px;
-	padding: 0 10px 0 14px;
+	gap: 8px;
+	height: 30px;
+	padding: 0 6px 0 10px;
 	background: #191d24;
 	border-bottom: 1px solid var(--border);
 	z-index: 20;
@@ -35,16 +35,31 @@ header {
 .toolbar {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	margin-left: auto;
 	flex: none;
 }
-.toolbar button {
-	padding: 5px 10px;
+/* compact, flat toolbar: borderless controls, outline only on hover/focus */
+.toolbar button,
+.toolbar select {
+	padding: 1px 7px;
+	font-size: 12px;
+	line-height: 18px;
+	border-color: transparent;
+	border-radius: 3px;
+	background: transparent;
+}
+.toolbar select {
+	background: #20252d;
+}
+.toolbar button:hover:not(:disabled),
+.toolbar select:hover:not(:disabled) {
+	border-color: var(--border);
+	background: #2a313c;
 }
 h1 {
 	margin: 0;
-	font-size: 15px;
+	font-size: 13px;
 	letter-spacing: -0.3px;
 	white-space: nowrap;
 }
@@ -93,7 +108,6 @@ input:focus-visible {
 }
 #pick {
 	color: #f1dcaf;
-	border-color: #716143;
 }
 #status {
 	flex: 1;
@@ -107,15 +121,18 @@ input:focus-visible {
 .areapick {
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	font-size: 12px;
+	gap: 4px;
+	font-size: 11px;
 	color: var(--muted);
 }
 .areapick select {
-	width: 112px;
-	padding: 4px 6px;
+	width: 96px;
+	padding: 2px 4px;
 	font-family: ui-monospace, monospace;
 	font-size: 12px;
+}
+.areapick select#zoom {
+	width: auto;
 }
 #play-imported {
 	color: #1a1408;

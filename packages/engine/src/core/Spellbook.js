@@ -894,7 +894,7 @@ export class Spellbook {
 		}
 	}
 
-	/** dump (Spellbook.cpp:1126–1154) — unverified, mechanically translated. */
+	/** dump (Spellbook.cpp:1126–1154) — verified, unit-tested (spellbook-dump.test.js). */
 	dump(print = true) {
 		let buffer = "SPELLBOOK:\n";
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {

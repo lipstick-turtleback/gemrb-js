@@ -117,11 +117,22 @@ test("a partial purchase keeps earlier copies but charges no gold; batch sales u
 	assert.equal(t.pc.inventory.storeCalls[0][1], StoreActionType.BuySell);
 
 	// The synthetic inventory removes items with splice, so sell in reverse slot order.
+	stack.Flags |= IE_INV_ITEM.IDENTIFIED;
 	t.slots.push({ ...stack, Usages: [...stack.Usages] });
 	const gain = t.sess.salePrice(stack);
 	assert.deepEqual(t.sess.sellSelected(t.pc, [1, 0]), { ok: true });
 	assert.equal(t.game.partyGold, 1000 + 2 * gain);
 	assert.equal(t.slots.length, 0);
+});
+
+test("SellSum counts an unidentified (SHOP_ID) item as 1 gold (GUISTORE.py:1226–1227, 1131)", () => {
+	const t = make();
+	const unknown = { ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE };
+	t.slots.push(unknown);
+	assert.ok(t.sess.salePrice(unknown) > 1, "the row label still shows the full price");
+	assert.equal(t.sess.saleQuote(t.pc, unknown), 1);
+	assert.deepEqual(t.sess.sellSelected(t.pc, [0]), { ok: true });
+	assert.equal(t.game.partyGold, 1001);
 });
 
 test("sell: only accepted categories at the buy markup; identify and rooms/drinks/cures charge gold", () => {

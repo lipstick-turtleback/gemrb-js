@@ -354,7 +354,6 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			optionsWin: menuWin,
 			portraitWin: partyWin,
 			actionsWin: actWin,
-			maxWidth: msgWin.frame.w,
 			onPaneChange: () => bottomServices?.onPaneChange?.(),
 		});
 	// DialogHandler.cpp:112,166 disables NOT_DLG windows outside a dialogue; the

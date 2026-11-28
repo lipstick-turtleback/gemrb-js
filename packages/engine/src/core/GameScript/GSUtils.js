@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 53% (partial) / 46% (partial)
+// Readiness: 100% (ported)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -11,31 +11,57 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
+import { HCStrings } from "../../includes/strrefs.js";
+import { AnimationFlags } from "../Animation.js";
+import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { SFXChannel } from "../Audio/AudioSettings.js";
-import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
+import {
+	distance,
+	feet2Pixels,
+	personalDistance,
+	personalDistanceScriptables,
+	ScriptableType,
+	squaredDistance,
+	withinPersonalRange,
+	withinRange,
+} from "../Core.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
+import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
+import { GAME_TOB } from "../Game.js";
+import { angleFromPoints } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { SLOT } from "../Inventory.js";
-import { DiffMode, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
+import { AUTOPAUSE, checkItemType } from "../Interface.js";
+import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";
+import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
+import { log as Log, logData } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
-import { Point, Region } from "../Region.js";
+import { GemPolygon } from "../Polygon.js";
+import { Point, Region, SearchmapPoint, Size } from "../Region.js";
+import { GD_FEEDBACK, MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
-import { Scriptable } from "../Scriptable/Scriptable.js";
-import { getSpellDistance as canonicalGetSpellDistance } from "../Spell.js";
+import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "./../Searchmap.js";
+import {
+	getSpellDistance as canonicalGetSpellDistance,
+	resolveSpellName,
+	resolveSpellNameFromNumber,
+	SPL_FLAGS,
+} from "../Spell.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { ACTION_DEFERRED, DSF } from "./ScriptFlags.js";
+import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
-// TODO(unverified): DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) remain host-injected seams in boot.js; migrating their text/audio policy requires cross-file service wiring.
+// DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) are ported below; boot.js only
+// injects their services (TLK, fog, audio, overhead text) and calls these exports.
 
 /** SetMarkedSpell (Actions.cpp:5687–5703), also used by Triggers.cpp:2343–2349. */
 export function setMarkedSpell(sender, spellID) {
@@ -962,3 +988,1342 @@ export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
 }
 
 const DELIMITER = "/"; // PathDelimiter (System/Paths.h), kept platform-neutral here
+
+/** ClickCore (GSUtils.cpp:263–292) — reviewed against upstream (matches; timer/gameControl are optional host seams). */
+export function clickCore(sender, me, speed, runtime) {
+	const mp = me.Pos;
+	const map = sender.getCurrentArea();
+	if (!map) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const size = map.getTileMap()?.getMapSize();
+	const r = new Region(0, 0, size?.w ?? 0, size?.h ?? 0);
+	if (!r.pointInside(mp)) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const timer = runtime.timer;
+	timer?.setMoveViewPort(mp, speed, true);
+	timer?.doStep(0);
+	if (timer?.viewportIsMoving()) {
+		sender.addActionInFront(sender.getCurrentAction());
+		sender.setWait(1);
+		sender.releaseCurrentAction();
+		return;
+	}
+	const gc = runtime.gameControl;
+	gc?.onMouseDown(me, 0);
+	gc?.onMouseUp(me, 0);
+	sender.releaseCurrentAction();
+}
+
+/** PlaySequenceCore (GSUtils.cpp:294–349) — verified: target/animation arm, AWAKE↔EMERGE
+ * swap, stance set, then the blocking-duration tail (:338–349). */
+export function playSequenceCore(sender, action, value, runtime) {
+	let tar;
+	if (action.objects[1]) {
+		tar = runtime.matching.getScriptableFromObject(sender, action);
+		if (!tar) {
+			// could be an animation
+			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1].objectNameVar);
+			if (anim) {
+				anim.sequence = value;
+				anim.frame = 0;
+				anim.animation.length = 0;
+				anim.initAnimation();
+			}
+			return;
+		}
+	} else {
+		tar = sender;
+	}
+	const actor = asActor(tar);
+	if (!actor) return;
+	// WTF: AWAKE and EMERGE are reversed in iwd2
+	let v = value;
+	if (v === IE_ANI.AWAKE) v = IE_ANI.EMERGE;
+	else if (v === IE_ANI.EMERGE) v = IE_ANI.AWAKE;
+	// plays out the sequence once and stops; does not reset the stance back
+	actor.setStance(v);
+	// pst keeps the action non-blocking (ONE_BYTE_ANIMID, GSUtils.cpp:338)
+	if (runtime.hasFeature(GFFlags.ONE_BYTE_ANIMID)) return;
+	// give some time for 1 cycle of the new stance animation to play out (:342–349)
+	const ca = actor.getAnims?.();
+	const face = actor.getOrientation();
+	const stanceAnim = ca?.getAnimation(v, face)?.[0] ?? null;
+	if (!stanceAnim) {
+		// port addition (rule 12): upstream would deref at(0) unconditionally
+		runtime.log?.("warning", `PlaySequence: stance animation ${v} missing for ${actor.Name}`);
+		return;
+	}
+	const duration = Math.trunc(
+		(stanceAnim.getFrameCount() * runtime.timeStruct.defaultTicksPerSec) / stanceAnim.fps,
+	);
+	actor.setWait(duration);
+}
+
+/** TransformItemCore (GSUtils.cpp:351–367) — verified: scan slots, match resref0,
+ * setSlotItemRes(resref1, charges), onlyone break. Pinned by transform-item.test.js. */
+export function transformItemCore(actor, action, onlyone) {
+	let i = actor.inventory.getSlotCount();
+	while (i--) {
+		const item = actor.inventory.getSlotItem(i);
+		if (!item) continue;
+		if (!resRefEquals(item.ItemResRef, action.resref0Parameter)) continue;
+		actor.inventory.setSlotItemRes(
+			action.resref1Parameter,
+			i,
+			action.int0Parameter,
+			action.int1Parameter,
+			action.int2Parameter,
+		);
+		if (onlyone) break;
+	}
+}
+
+/** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested: MIC Invalid=-2/Full=-1/NoItem=0/
+ * GotItem=1; reverse-slot actor/container removal, carried-bag fallback, familiar
+ * retarget, setflag, drop-at-feet on full, lost/got feedback. Pinned by move-item.test.js. */
+export function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
+	if (!target) return -2; // MIC.Invalid
+	const map = sender.getCurrentArea();
+	let myinv;
+	let lostitem = false;
+	let gotitem = false;
+	if (sender.Type === ST_ACTOR) {
+		const tmp = asActor(sender);
+		myinv = tmp?.inventory;
+		if (tmp?.InParty) lostitem = true;
+	} else if (sender.Type === ST_CONTAINER) {
+		myinv = sender.inventory;
+	} else {
+		return -2; // MIC.Invalid
+	}
+	if (!myinv) return -2;
+	let item = myinv.removeItemByRef(resref, flags, count).item;
+	if (!item) {
+		const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+		if (!gameData) {
+			runtime.log?.("warning", `MoveItemCore: game data unavailable while searching ${resref}`);
+			return 0; // MIC.NoItem
+		}
+		const itemTypeChecker = myinv.svc?.().checkItemType ?? runtime.checkItemType ?? checkItemType;
+		item = new CREItem();
+		if (!getItemContainer(item, myinv, resref, count <= 0 ? 1 : count, gameData, itemTypeChecker)) {
+			runtime.log?.("warning", `MoveItemCore: no ${resref} found in inventory or carried bags`); // port addition: upstream returns MIC.NoItem silently
+			return 0; // MIC.NoItem
+		}
+	}
+	item.Flags |= setflag;
+	let targetActor = asActor(target);
+	if (target.Type === ST_ACTOR) {
+		if (targetActor?.getBase(IE.IE_EA) === IE.EA_FAMILIAR) {
+			targetActor = runtime.matching.game?.findPC(1);
+		}
+		myinv = targetActor?.inventory;
+		if (targetActor?.InParty) gotitem = true;
+	} else if (target.Type === ST_CONTAINER) {
+		myinv = target.inventory;
+	} else {
+		myinv = null;
+	}
+	if (lostitem && !gotitem) runtime.displayMsgCentered?.(HCStrings.LostItem);
+	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
+	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
+		map?.addItemToLocation(target.Pos, item); // drop at feet
+		if (gotitem && targetActor?.InParty) {
+			targetActor.verbalConstant?.(Verbal.InventoryFull, 1, 0);
+			runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+		}
+		return -1; // MIC.Full
+	}
+	if (gotitem && !lostitem) runtime.displayMsgCentered?.(HCStrings.GotItem);
+	return 1; // MIC.GotItem
+}
+
+/** PolymorphCopyCore (GSUtils.cpp:732–744) — verified: copies animation id, armor
+ * type, 7 colors, short/long name. Pinned by polymorph-copy.test.js. */
+export function polymorphCopyCore(src, tar) {
+	tar.setBase(IE.IE_ANIMATION_ID, src.getStat(IE.IE_ANIMATION_ID));
+	tar.setBase(IE.IE_ARMOR_TYPE, src.getStat(IE.IE_ARMOR_TYPE));
+	for (let i = 0; i < 7; i++) tar.setBase(IE.IE_COLORS + i, src.getStat(IE.IE_COLORS + i));
+	tar.setName(src.getShortName(), 0);
+	tar.setName(src.getName(), 1);
+}
+
+/** InspectEdges (GSUtils.cpp:746–788) — verified: the four viewport edges with
+ * offset bounds. Pinned by offscreen-point.test.js. */
+export function inspectEdges(vp, currentStep, offset, runtime) {
+	switch (currentStep) {
+		case 0:
+			return offset < vp.w ? { x: vp.x + offset, y: vp.y } : null;
+		case 1:
+			return offset < vp.w ? { x: vp.x + offset, y: vp.y + vp.h } : null;
+		case 2:
+			return offset < vp.h ? { x: vp.x, y: vp.y + offset } : null;
+		case 3:
+			return offset < vp.h ? { x: vp.x + vp.w, y: vp.y + offset } : null;
+		default:
+			// GSUtils.cpp:781 — unreachable unless the caller broke the step cycle
+			runtime?.log?.("error", "Someone broke FindOffScreenPoint, file a bug!", "GSUtils");
+			return null;
+	}
+}
+
+/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified: 640x480 centered viewport,
+ * random edge walk, passable + walkable-to-goal, phase fallback to center. */
+export function findOffScreenPoint(sender, flags, phase, runtime) {
+	const vp0 = runtime.gameControl?.getViewport?.() ?? { x: 0, y: 0, w: 640, h: 480 };
+	// aim for 640x480 so large viewports interfere less with scripting
+	const vp = {
+		x: vp0.x + Math.trunc((vp0.w - 640) / 2), // C++ int division truncates toward zero
+		y: vp0.y + Math.trunc((vp0.h - 480) / 2),
+		w: 640,
+		h: 480,
+	};
+	const vpCenter = { x: vp.x + Math.floor(vp.w / 2), y: vp.y + Math.floor(vp.h / 2) };
+	const maxRand = Math.max(vp.w, vp.h);
+	// RAND is inclusive (uniform_int_distribution), so "maxRandExclusive" itself can come up
+	const firstRandStep = runtime.rand(0, maxRand);
+	let currentStep = runtime.rand(0, 3);
+	let slowlyIncrements = 0;
+	const map = sender.getCurrentArea();
+	const walkableGoal = flags & CC.OBJECT ? sender.Pos : vpCenter;
+	do {
+		const finalRandStep = (firstRandStep + slowlyIncrements) % maxRand;
+		for (let attempt = 0; attempt < 4; attempt++) {
+			const p = inspectEdges(vp, currentStep, phase ? slowlyIncrements : finalRandStep, runtime);
+			currentStep = (currentStep + 1) % 4;
+			if (!p) continue;
+			if (!(map.getBlocked(p) & PATH_MAP_FLAGS.PASSABLE)) continue;
+			if (flags & CC.OBJECT) {
+				if (map.isWalkableTo(p, walkableGoal, true, null)) return p;
+			} else {
+				return p;
+			}
+		}
+		slowlyIncrements += 10;
+	} while (slowlyIncrements < maxRand);
+	return phase ? vpCenter : { x: 0, y: 0 };
+}
+
+/** CreateCreatureCore (GSUtils.cpp:849–931) — verified: copy guard, STRING1 resref,
+ * offscreen/object/offset/at-feet placement, addActor+position+orientation, LastMarked,
+ * play-anim/death-variable, polymorph copy. Pinned by creature-core.test.js. */
+export function createCreatureCore(sender, action, flags, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const tmp = runtime.matching.getScriptableFromObject(sender, action);
+	// if there is nothing to copy, don't spawn anything
+	if (flags & CC.COPY && (!tmp || tmp.Type !== ST_ACTOR)) return;
+	const creRef = flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter;
+	const ab = gameData?.getCreature(creRef);
+	if (!ab) {
+		// upstream logs ERROR naming the script's string0 parameter (GSUtils.cpp:863–865)
+		runtime.log?.(
+			"error",
+			`Failed to create creature! (missing creature file ${action.string0Parameter}?)`,
+		);
+		return;
+	}
+	// iwd2 allows an optional scriptname; bg2 doesn't, but this works for both
+	if (flags & CC.SCRIPTNAME && action.variable1Parameter)
+		ab.setScriptName(action.variable1Parameter);
+	let pnt;
+	let referer = sender;
+	let origin = sender; // CC_OBJECT retargets the spawn origin (upstream reassigns Sender)
+	switch (flags & CC.MASK) {
+		case CC.OFFSCREEN:
+			if (flags & CC.OBJECT && tmp) referer = tmp;
+			pnt = findOffScreenPoint(referer, flags, 0, runtime);
+			if (pnt.x === 0 && pnt.y === 0) pnt = findOffScreenPoint(referer, flags, 1, runtime);
+			break;
+		case CC.OBJECT:
+			if (tmp) origin = tmp;
+			pnt = {
+				x: action.pointParameter.x + origin.Pos.x,
+				y: action.pointParameter.y + origin.Pos.y,
+			};
+			break;
+		case CC.OFFSET:
+			pnt = {
+				x: action.pointParameter.x + origin.Pos.x,
+				y: action.pointParameter.y + origin.Pos.y,
+			};
+			break;
+		default:
+			// absolute point, but -1,-1 means AtFeet
+			pnt = action.pointParameter;
+			if (pnt && !(pnt.isInvalid?.() ?? (pnt.x === -1 && pnt.y === -1))) break;
+			// only trap regions launch from TrapLaunch (GSUtils.cpp:897–901); doors use Pos
+			pnt =
+				origin.Type === ScriptableType.ST_PROXIMITY || origin.Type === ScriptableType.ST_TRIGGER
+					? origin.TrapLaunch
+					: origin.Pos;
+			break;
+	}
+	const map = origin.getCurrentArea();
+	if (!map) {
+		// port addition (rule 12): upstream derefs the map unconditionally
+		runtime.log?.("error", `CreateCreature: sender has no area; ${creRef} not spawned`);
+		return;
+	}
+	map.addActor(ab, true);
+	ab.setPosition(pnt, !!(flags & CC.CHECK_IMPASSABLE));
+	ab.setOrientation(clampToOrientation(action.int0Parameter), false);
+	// also set as Sender's LastMarkedObject (fixes worg rider dismount killing players)
+	if (origin.Type === ST_ACTOR) origin.objects.LastMarked = ab.getGlobalID();
+	if (flags & CC.PLAY_ANIM) {
+		createVisualEffectCorePoint(ab, ab.Pos, action.resref1Parameter, 1, runtime); // (Scriptable, Point) overload
+	} else if (action.variable1Parameter) {
+		ab.setScriptName(action.variable1Parameter); // death variable if it exists (iwd2)
+	}
+	if (flags & CC.COPY) polymorphCopyCore(tmp, ab);
+}
+
+/** ChangeAnimationCore (GSUtils.cpp:982–1000) — verified: HP copy, orientation,
+ * destroySelf + addActor replacement, position with effect size, spsmpuff VVC.
+ * Pinned by change-animation.test.js. */
+export function changeAnimationCore(src, replacement, effect, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const tar = gameData?.getCreature(replacement);
+	if (!tar) {
+		runtime.log?.("warning", `ChangeAnimation: creature ${replacement} not found`);
+		return;
+	}
+	const map = src.getCurrentArea();
+	const pos = src.Pos;
+	// copy the HP, to avoid things like magically-healing trolls
+	tar.BaseStats[IE.IE_HITPOINTS] = src.BaseStats[IE.IE_HITPOINTS];
+	tar.setOrientation(src.getOrientation(), false);
+	src.destroySelf();
+	// can't SetPosition while the old actor is taking the spot
+	map?.addActor(tar, true);
+	tar.setPosition(pos, true, new Size(8 * effect, 8 * effect));
+	if (effect) createVisualEffectCorePoint(tar, tar.Pos, "spsmpuff", 1, runtime); // point overload
+}
+
+/** NearEdge (GSUtils.cpp:1002–1005) — verified: SMPos tile has TRAVEL flag. */
+export function nearEdge(escapee) {
+	return !!(escapee.getCurrentArea()?.getBlockedTile(escapee.SMPos) & PATH_MAP_FLAGS.TRAVEL);
+}
+
+/** EscapeAreaCore (GSUtils.cpp:1007–1042) — verified: approach-then-escape gate,
+ * Destroy/DestroyNoSee -> DestroySelf else MoveBetweenAreas, wait, action-in-front.
+ * Pinned by escape-area.test.js. */
+export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
+	if (sender.CurrentActionTicks < 100) {
+		const invalid = p.isInvalid ? p.isInvalid() : p.x === -1 && p.y === -1;
+		if (!invalid && personalDistance(p, sender) > (runtime.maxOperatingDistance ?? 40)) {
+			// MoveNearerTo returns 0 while the actor is in move, the flags value
+			// (unreachable); blocking only when it is still moving and not near an edge
+			// (GSUtils.cpp:1012–1020).
+			const ret = moveNearerToPoint(
+				sender,
+				p,
+				runtime.maxOperatingDistance ?? 40,
+				1 /* MNT.NoRelease */,
+				runtime,
+			);
+			if (!ret && !nearEdge(sender)) {
+				if (!sender.inMove?.()) {
+					runtime.log?.("warning", "At least it said so...", "GSUtils");
+				}
+				// ensure the action doesn't get interrupted (Nalia Coronet #253)
+				sender.CurrentActionInterruptible = false;
+				return;
+			}
+		}
+	}
+	let tmp;
+	if (flags === 1 /* EscapeArea.Destroy */ || flags === 2 /* EscapeArea.DestroyNoSee */) {
+		tmp = "DestroySelf()";
+	} else {
+		tmp = `MoveBetweenAreas("${area}",[${enter.x}.${enter.y}],0)`;
+	}
+	runtime.log?.("message", `Executing ${tmp} in EscapeAreaCore`, "GSUtils");
+	if (wait) {
+		runtime.log?.("warning", `But wait a bit... (${wait})`, "GSUtils");
+		sender.setWait(wait);
+	}
+	sender.releaseCurrentAction();
+	sender.addActionInFront(runtime.generateAction(tmp));
+}
+
+/** MoveToObjectCore (GSUtils.cpp:1425–1483) — verified: area guard, offset/use-point
+ * dest, untilsee LastSeen, personal-distance release, walkTo, retry decrement.
+ * Pinned by move-to-object.test.js. */
+export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const target = runtime.matching.getStoredActorFromObject(sender, action);
+	if (!target) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// avoid repeated expensive pathfinding (fighter2 bg1 keeps actor near protagonist)
+	if (target.getCurrentArea() !== sender.getCurrentArea()) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	let dest = {
+		x: target.Pos.x + action.pointParameter.x,
+		y: target.Pos.y + action.pointParameter.y,
+	}; // MoveToObjectOffset adds an offset
+	if (target.Type === ST_TRIGGER && target.getUsePoint()) dest = target.UsePoint;
+	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature)) {
+		sender.objects.LastSeen = target.getGlobalID();
+		sender.releaseCurrentAction();
+		actor.clearPath(true);
+		return;
+	} else if (personalDistanceScriptables(actor, target) < (runtime.maxOperatingDistance ?? 40)) {
+		if (flags & IF.NOINT) actor.interrupt();
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!actor.inMove() || actor.Destination.x !== dest.x || actor.Destination.y !== dest.y) {
+		actor.walkTo(dest, flags);
+	}
+	// hopefully this hack will prevent lockups
+	if (!actor.inMove()) {
+		if (flags & IF.NOINT) actor.interrupt();
+		sender.releaseCurrentAction();
+		return;
+	}
+	// try just a few times (unused in original data)
+	if (action.int0Parameter) {
+		action.int0Parameter--;
+		if (!action.int0Parameter) {
+			actor.interrupt();
+			sender.releaseCurrentAction();
+		}
+	}
+}
+
+/** AttackCore (GSUtils.cpp:1512–1603) — verified: immobile/puppet/self/invisible-dead
+ * guards, weapon equip fallback, range+LOS approach, door bash, faceTarget+performAttack.
+ * Pinned by attack-core.test.js. */
+export function attackCore(sender, target, flags, runtime) {
+	const attacker = asActor(sender);
+	if (!attacker || !target) return;
+	// if held or disabled, etc, cannot start or continue attacking
+	if (attacker.immobile()) {
+		attacker.Timers.roundStart = 0;
+		sender.releaseCurrentAction();
+		return;
+	}
+	// mislead and projected images can't attack
+	const puppet = attacker.getStat(IE.IE_PUPPETMASTERTYPE);
+	if (puppet && puppet < 3) return;
+	const tar = asActor(target);
+	if (attacker === tar) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (tar) {
+		// release if target is invisible/dead/removed to sender
+		if (
+			tar.isInvisibleTo(sender) ||
+			tar.getSafeStat(IE.IE_STATE_ID) & IE.STATE_DEAD ||
+			(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE) ||
+			tar.getStat(IE.IE_AVATARREMOVAL)
+		) {
+			attacker.stopAttack();
+			sender.releaseCurrentAction();
+			attacker.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+			return;
+		}
+	}
+	const leftOrRight = false;
+	const header = attacker.getWeapon(leftOrRight);
+	if (!header) {
+		attacker.stopAttack();
+		attacker.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
+		sender.releaseCurrentAction();
+		if (tar) attacker.addTrigger(new TriggerEntry(TRIGGER.unusable, tar.getGlobalID()));
+		return;
+	}
+	let weaponRange = attacker.getWeaponRange(leftOrRight);
+	if (target.Type === ST_DOOR || target.Type === ST_CONTAINER) weaponRange += 10;
+	if (!(flags & AC.NO_SOUND) && !sender.CurrentActionTicks && !runtime.gameControl?.inDialog?.()) {
+		// if the target changed, scream and display the attack message
+		if (target.getGlobalID() !== sender.objects.LastTargetPersistent) {
+			runtime.displayConstantStringAction?.(HCStrings.ActionAttack, sender, target);
+			attacker.playWarCry(5);
+		}
+	}
+	const angle = angleFromPoints(attacker.Pos, target.Pos);
+	if (
+		attacker.getCurrentArea() !== target.getCurrentArea() ||
+		!withinPersonalRange(attacker, target, weaponRange) ||
+		!attacker.getCurrentArea()?.isVisibleLOS(attacker.Pos, target.Pos) ||
+		!canSee(attacker, target, true, 0, runtime.hasFeature)
+	) {
+		moveNearerTo(sender, target, feet2Pixels(weaponRange, angle), 0, runtime);
+		return;
+	} else if (target.Type === ST_DOOR || target.Type === ST_CONTAINER) {
+		// forcing a lock does not launch the trap
+		if (target.isLocked?.()) target.tryBashLock?.(attacker);
+		sender.releaseCurrentAction();
+		return;
+	}
+	// action performed
+	attacker.faceTarget(target);
+	sender.objects.LastTarget = target.getGlobalID();
+	sender.objects.LastTargetPersistent = sender.objects.LastTarget;
+	attacker.performAttack(runtime.matching.game?.gameTime ?? 0);
+}
+
+/** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — verified: cross-area
+ * travel exit + personal-distance (circleSize2Radius*3 both) unless FinalDistance. */
+export function moveNearerTo(sender, target, distance, flags, runtime) {
+	const mover = asActor(sender);
+	if (!mover) {
+		runtime.log?.("error", "MoveNearerTo only works with actors"); // :1612
+		sender.releaseCurrentAction();
+		return;
+	}
+	const myarea = sender.getCurrentArea();
+	const hisarea = target.getCurrentArea();
+	let dest = target;
+	if (hisarea && hisarea !== myarea) {
+		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
+		if (!dest) {
+			runtime.log?.("warning", "MoveNearerTo failed to find an exit"); // :1623
+			sender.releaseCurrentAction();
+			return;
+		}
+		mover.useExit(dest.getGlobalID());
+	} else {
+		mover.useExit(0);
+	}
+	// deliberately not GetLikelyPosition (:1631–1634)
+	const p = getPositionFromScriptable(dest, false);
+	// account for PersonalDistance (caller uses it, pathfinder doesn't)
+	let dist = distance;
+	if (!(flags & MNT.FinalDistance) && dist) {
+		dist += mover.circleSize2Radius() * 3;
+		if (dest.Type === ST_ACTOR) dist += dest.circleSize2Radius() * 3;
+	}
+	moveNearerToPoint(sender, p, dist, flags, runtime);
+}
+
+/** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
+ * NORETICLE|RUNNING, NoRelease guard, release when unable to move. Pinned by
+ * attack-approach.test.js. Returns the MNT result (GSUtils.cpp:1666–1681):
+ * the passed flags when the actor cannot move and NoRelease was asked,
+ * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
+export function moveNearerToPoint(sender, p, distance, flags, runtime) {
+	const actor = asActor(sender);
+	if (!actor) {
+		runtime.log?.("error", "MoveNearerTo only works with actors"); // :1654
+		sender.releaseCurrentAction();
+		return 0; // MNT::None
+	}
+	if (!actor.inMove() || !actor.Destination.equals(p)) {
+		const f = IF.NORETICLE | (runtime.gameControl?.shouldRun?.(actor) ? IF.RUNNING : 0);
+		actor.walkTo(p, f, distance);
+	}
+	if (!actor.inMove()) {
+		// didn't release: give the caller the flag value (target unreachable)
+		if (flags & MNT.NoRelease) return flags;
+		sender.releaseCurrentAction(); // can't walk any nearer, give up
+	}
+	return 0; // MNT::None
+}
+
+/** SetupWishCore (GSUtils.cpp:2070–2127) — verified (2026-11-20 sweep). */
+export function setupWishCore(sender, column, picks, runtime) {
+	// in the original, picks was at first the number of wish choices, then hard coded to 5
+	let n = picks;
+	if (n === 1) n = 5;
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const tm = gameData?.loadTable("wish");
+	if (!tm) return;
+	const selects = new Array(n).fill(-1);
+	const count = tm.getRowCount();
+	// SetupWishObject passes WIS instead of a column; cut the 1-25 range into four pieces
+	const cols = tm.getColumnCount();
+	let col = column;
+	if (col > cols) {
+		col = Math.trunc((col - 1) / 6);
+		if (col === 4) col = runtime.rand(0, 3);
+	}
+	for (let i = 0; i < 99; i++) {
+		const varname = `wishpower${String(i).padStart(2, "0")}`;
+		if (runtime.variables.checkVariable(sender, varname, "GLOBAL")) {
+			runtime.variables.setVariable(sender, varname, 0, "GLOBAL");
+		}
+	}
+	if (count < n) {
+		for (let i = 0; i < count; i++) selects[i] = i;
+	} else {
+		for (let i = 0; i < n; i++) {
+			selects[i] = runtime.rand(0, count - 1);
+			let j = 0;
+			while (j < i) {
+				if (selects[i] === selects[j]) {
+					selects[i]++;
+					j = 0; // retry from the start
+					continue;
+				}
+				j++;
+			}
+		}
+	}
+	for (let i = 0; i < n; i++) {
+		if (selects[i] < 0) continue;
+		const cell = tm.queryField(selects[i], col - 1);
+		if (cell === "*") continue;
+		const spnum = parseInt(cell, 10) || 0; // atoi: non-numeric is 0, not NaN
+		const varname = `wishpower${String(spnum).padStart(2, "0")}`;
+		runtime.variables.setVariable(sender, varname, 1, "GLOBAL");
+	}
+}
+
+/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified (2026-11-20 sweep). */
+export function ambientActivateCore(sender, action, flag, runtime) {
+	const map = sender.getCurrentArea();
+	let anim = map?.getAnimation(action.variable0Parameter);
+	if (!anim) anim = map?.getAnimation(action.objects[1]?.objectNameVar);
+	if (!anim) {
+		// iwd2 expects this behaviour in ar6001 by (de)activating sound_portal
+		const ambientmgr = runtime.ambientManager;
+		if (flag) ambientmgr?.activate(action.objects[1]?.objectName);
+		else ambientmgr?.deactivate(action.objects[1]?.objectName);
+		return;
+	}
+	const op = flag ? BitOp.OR : BitOp.NAND;
+	anim.flags = setBits(anim.flags, AreaAnimationFlags.Active, op);
+	for (let i = 0; i < anim.animation.length; ++i) {
+		anim.animation[i].flags = setBits(anim.animation[i].flags, AnimationFlags.Active, op);
+	}
+}
+
+/** GetItemDistance (GSUtils.cpp:2050–2067) — verified, unit-tested: cache item released before return. */
+export function getItemDistance(itemres, header, angle, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const itm = gameData?.getItem(itemres);
+	if (!itm) {
+		runtime.log?.("warning", `Item ${itemres} not found`);
+		return 0;
+	}
+	const dist = itm.getCastingDistance(header);
+	gameData.freeItem(itm, itemres, false);
+	// special return values (0x7fffffff = item needs no distance, targeting mode 3)
+	if (dist > 0xff000000) return 0x7fffffff;
+	return feet2Pixels(dist, angle);
+}
+
+/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified: hit disruption +
+ * dead/petrified/frozen target abort unless the spell targets the dead. */
+export function interruptSpellcasting(sender, runtime) {
+	const caster = asActor(sender);
+	if (!caster) return false;
+	// ouch, we got hit
+	if (sender.InterruptCasting) {
+		if (caster.InParty) runtime.displayConstantString?.(HCStrings.SpellDisrupted);
+		else runtime.displayConstantStringName?.(HCStrings.SpellFailed, sender);
+		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, 1 /* DS_CONSOLE */);
+		return true;
+	}
+	// abort casting on invisible or dead targets (some spells target the dead)
+	if (sender.objects.LastSpellTarget) {
+		const target = runtime.matching.game?.getActorByGlobalID(sender.objects.LastSpellTarget);
+		if (!target) return false;
+		const state = target.getStat(IE.IE_STATE_ID);
+		if (!(state & IE.STATE_DEAD) || (state & ~(IE.STATE_PETRIFIED | IE.STATE_FROZEN)) !== state) {
+			return false;
+		}
+		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+		const spl = gameData?.getSpell(sender.SpellResRef, true);
+		if (!spl) {
+			runtime.log?.("warning", `Cast spell ${sender.SpellResRef} not found`);
+			return false;
+		}
+		const seh = spl.getExtHeader(0);
+		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
+		if (!invalidTarget) return false;
+		if (caster.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, caster);
+		caster.setStance(IE_ANI.READY);
+		return true;
+	}
+	return false;
+}
+
+/** SpellCore (GSUtils.cpp:2236–2404) — reviewed against upstream (line-by-line, every branch matches).
+ * Deviations: the red colour argument of the NoSeeNoCast message is a host concern; a missing spell
+ * resource is tolerated (C++ would dereference null). FreeSpell calls and the lost-spell/lost-target
+ * logs mirror upstream (:2263, :2313–2345, :2398). */
+export function spellCore(sender, action, flags, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	let spellRes = "";
+	let level = 0;
+	// iwd2 marked spell casting (MARKED_SPELL is 0)
+	if (
+		runtime.hasFeature(GFFlags.RULES_3ED) &&
+		action.int0Parameter === 0 &&
+		!action.resref0Parameter
+	) {
+		if (!sender.objects.LastMarkedSpell) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		spellRes = resolveSpellNameFromNumber(sender.objects.LastMarkedSpell);
+	}
+	if (!spellRes) {
+		const r = resolveSpellName(action, gameData);
+		if (!r.ok) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		spellRes = r.spellRes;
+	}
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
+		if (sender.CurrentActionTicks) {
+			// GSUtils.cpp:2263 — the action lost its spell mid-cast
+			runtime.log?.("warning", `SpellCore: Action (${action.actionID}) lost spell somewhere!`);
+		}
+		sender.setSpellResRef(spellRes);
+	}
+	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
+	if (flags & SC.SETLEVEL)
+		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
+	const act = asActor(sender);
+	if (act && act.immobile()) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	let seeflag = 0;
+	let dist = getSpellDistance(
+		spellRes,
+		sender,
+		undefined,
+		runtime.gameData ?? runtime.matching.game?.services?.gameData,
+	);
+	if (flags & SC.NO_DEAD && dist !== 0x7fffffff) seeflag = GA.NO_DEAD;
+	const tar = runtime.matching.getStoredActorFromObject(sender, action, seeflag);
+	if (!tar) {
+		action.int2Parameter = 0;
+		sender.releaseCurrentAction();
+		if (act) act.setStance(IE_ANI.READY);
+		return;
+	}
+	dist = getSpellDistance(
+		spellRes,
+		sender,
+		tar.Pos,
+		runtime.gameData ?? runtime.matching.game?.services?.gameData,
+	);
+	if (act) {
+		const target = asActor(tar);
+		const spl = gameData?.getSpell(sender.SpellResRef, true);
+		// make sure we can still see the target
+		if (
+			sender !== tar &&
+			target &&
+			!(flags & SC.NOINTERRUPT) &&
+			((!(spl?.Flags & SPL_FLAGS.TARGETS_INVISIBLE) && target.isInvisibleTo(sender, 7)) ||
+				(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE) ||
+				target.getStat(IE.IE_AVATARREMOVAL))
+		) {
+			sender.releaseCurrentAction();
+			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
+			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
+			return;
+		}
+		// move near to target
+		if (flags & SC.RANGE_CHECK && dist !== 0x7fffffff) {
+			if (personalDistanceScriptables(tar, sender) > dist) {
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2320
+				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
+				return;
+			}
+			if (!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos)) {
+				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
+					gameData?.freeSpell(spl, sender.SpellResRef, false); // :2326
+					moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
+					return;
+				}
+			}
+			if (act.inMove()) {
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2335 (finish approach first)
+				return; // finish approach before casting
+			}
+		}
+		if (tar !== sender) act.setOrientationFromPoints(act.Pos, tar.Pos, false);
+		act.setModal(Modal.None); // stop doing anything else
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // :2345
+	}
+	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
+	sender.CurrentActionInterruptible = false; // guard the casting part
+	let duration;
+	if (!action.int2Parameter) {
+		duration = sender.CurrentActionState--;
+	} else {
+		duration = sender.castSpell(
+			tar,
+			!!(flags & SC.DEPLETE),
+			!!(flags & SC.INSTANT),
+			!!(flags & SC.NOINTERRUPT),
+			level,
+		);
+	}
+	if (sender.Type === ST_DOOR) duration = 0;
+	if (duration === -1) {
+		action.int2Parameter = 0;
+		sender.releaseCurrentAction();
+		return;
+	} else if (duration > 0) {
+		if (action.int2Parameter) {
+			sender.CurrentActionState = duration;
+			action.int2Parameter = 0;
+		}
+		if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime)) {
+			action.int2Parameter = 0;
+			sender.releaseCurrentAction();
+		}
+		return;
+	}
+	if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime)) {
+		action.int2Parameter = 0;
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (sender.objects.LastSpellTarget) {
+		sender.castSpellEnd(level, !!(flags & SC.INSTANT));
+	} else if (!sender.objects.LastTargetPos.isInvalid()) {
+		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	} else {
+		// GSUtils.cpp:2398 — the cast lost its target mid-flight
+		runtime.log?.("error", `SpellCore: Action (${action.actionID}) lost target somewhere!`);
+	}
+	action.int2Parameter = 0;
+	sender.releaseCurrentAction();
+}
+
+/** SpellPointCore (GSUtils.cpp:2407–2517) — reviewed against upstream (line-by-line, every branch matches).
+ * Deviation: a missing spell resource is tolerated (C++ would dereference null). */
+export function spellPointCore(sender, action, flags, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	let level = 0;
+	const r = resolveSpellName(action, gameData);
+	if (!r.ok) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const spellRes = r.spellRes;
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
+		if (sender.CurrentActionTicks) {
+			// GSUtils.cpp:2413
+			runtime.log?.("warning", `SpellPointCore: Action (${action.actionID}) lost spell somewhere!`);
+		}
+		sender.setSpellResRef(spellRes);
+	}
+	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
+	if (flags & SC.SETLEVEL)
+		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
+	const act = asActor(sender);
+	if (act) {
+		if (act.immobile()) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		if (flags & SC.RANGE_CHECK) {
+			const dist = getSpellDistance(
+				spellRes,
+				sender,
+				action.pointParameter,
+				runtime.gameData ?? runtime.matching.game?.services?.gameData,
+			);
+			if (personalDistance(action.pointParameter, sender) > dist) {
+				moveNearerToPoint(sender, action.pointParameter, dist, 2 /* MNT.FinalDistance */, runtime);
+				return;
+			}
+			const spl = gameData?.getSpell(sender.SpellResRef, true);
+			if (
+				!sender
+					.getCurrentArea()
+					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter))
+			) {
+				// GSUtils.cpp:2446–2453: free the spell in BOTH arms of the LOS check
+				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
+					gameData?.freeSpell(spl, sender.SpellResRef, false);
+					moveNearerToPoint(
+						sender,
+						action.pointParameter,
+						dist,
+						2 /* MNT.FinalDistance */,
+						runtime,
+					);
+					return;
+				}
+				gameData?.freeSpell(spl, sender.SpellResRef, false);
+			}
+			if (act.inMove()) return;
+		}
+		act.setOrientationFromPoints(act.Pos, action.pointParameter, false);
+		act.setModal(Modal.None);
+	}
+	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
+	sender.CurrentActionInterruptible = false;
+	let duration;
+	if (!action.int2Parameter) {
+		duration = sender.CurrentActionState--;
+	} else {
+		duration = sender.castSpellPoint(
+			action.pointParameter,
+			!!(flags & SC.DEPLETE),
+			!!(flags & SC.INSTANT),
+			!!(flags & SC.NOINTERRUPT),
+			level,
+		);
+	}
+	if (sender.Type === ST_DOOR) duration = 0;
+	if (duration === -1) {
+		sender.releaseCurrentAction();
+		return;
+	} else if (duration > 0) {
+		if (action.int2Parameter) {
+			sender.CurrentActionState = duration;
+			action.int2Parameter = 0;
+		}
+		if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime))
+			sender.releaseCurrentAction();
+		return;
+	}
+	if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime)) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!sender.objects.LastTargetPos.isInvalid()) {
+		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	} else {
+		// GSUtils.cpp:2512 — the point cast lost its target mid-flight
+		runtime.log?.("error", `SpellPointCore: Action (${action.actionID}) lost target somewhere!`);
+	}
+	sender.releaseCurrentAction();
+}
+
+/** AddXPCore (GSUtils.cpp:2519–2548) — verified: exptable/xplist lookup, P_ prefix
+ * party split, divide flag, DS_GOTXP. Pinned by xp-core.test.js. */
+export function addXPCore(action, runtime, divide) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const game = runtime.matching.game;
+	const xptable = gameData?.loadTable(
+		runtime.hasFeature(GFFlags.HAS_EXPTABLE) ? "exptable" : "xplist",
+	);
+	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true))
+		runtime.displayString?.(action.int0Parameter); // XPCHANGE feedback
+	if (!xptable) return;
+	const xpvalue = String(xptable.queryField(action.string0Parameter, "0") ?? "0"); // level unused
+	const atoi = (str) => Number.parseInt(str, 10) || 0;
+	// GSUtils.cpp:1067–1076: AddXPVar forces a party divide on the raw value (atoi, so a
+	// "P_" value gives 0); otherwise "P_" divides, and anything else goes to everyone
+	if (divide) game?.shareXP(atoi(xpvalue), 1 /* SX_DIVIDE */);
+	else if (xpvalue.startsWith("P_")) game?.shareXP(atoi(xpvalue.slice(2)), 1 /* SX_DIVIDE */);
+	else game?.shareXP(atoi(xpvalue), 0);
+	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */);
+}
+
+/** RunAwayFromCore (GSUtils.cpp:2617–2679) — verified: dead/STOPATTACK release,
+ * pst int1 => NoInterrupt (:2632), flee-state countdown, threat point or stored
+ * actor, max distance from gamedata->GetStepTime() (:2662–2666, area-independent),
+ * MOD_ABSOLUTE morale reset (:2676). Upstream's own TODO stands: LeaveArea only
+ * resets morale (:2673–2675). Pinned by runaway-core.test.js. */
+export function runAwayFromCore(sender, action, runtime, flags) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// Avenger: being dead still interrupts RunAwayFromNoInterrupt (:2624).
+	if (sender.getInternalFlag() & IF.STOPATTACK) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	let runFlags = flags;
+	if (action.int1Parameter) runFlags |= RunAway.NoInterrupt; // :2632–2634
+	if (sender.CurrentActionState > 0) {
+		sender.CurrentActionState--;
+		return;
+	}
+	if (sender.CurrentActionTicks > 0) {
+		if (runFlags & RunAway.NoInterrupt) actor.interrupt();
+		sender.releaseCurrentAction();
+		return;
+	}
+	sender.CurrentActionState = action.int0Parameter;
+	let start = action.pointParameter;
+	if (!(runFlags & RunAway.UsePoint)) {
+		const tar = runtime.matching.getStoredActorFromObject(sender, action);
+		if (!tar) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		start = tar.Pos;
+	}
+	const speed = actor.getSpeed();
+	let maxDistance = action.int0Parameter;
+	if (speed) {
+		// gamedata->GetStepTime() via the engine's one step-time resolver (Map.getStepTime);
+		// an area-less actor reads gamedata directly — upstream needs no area here.
+		const stepTime =
+			actor.getCurrentArea()?.getStepTime(actor) ??
+			(runtime.gameData ?? actor.services?.gameData)?.getStepTime();
+		if (stepTime === undefined) {
+			Log(LogLevel.WARNING, "GameScript", "RunAwayFromCore: no gamedata step time; distance 0");
+		}
+		// int * int / float_t, then static_cast<int> (:2665).
+		maxDistance = Math.trunc(Math.fround(Math.imul(maxDistance, stepTime ?? 0) / speed));
+	}
+	if (runFlags & RunAway.NoInterrupt) actor.noInterrupt();
+	actor.runAwayFrom(start, maxDistance, false);
+	if (runFlags & RunAway.LeaveArea && actor.shouldModifyMorale()) {
+		actor.newBase(IE.IE_MORALE, 20, MOD_TYPE.ABSOLUTE);
+	}
+}
+
+/** MoveGlobalObjectCore (GSUtils.cpp:2681–2707) — verified: target/to resolution,
+ * offscreen dest, persistent/movement-effect gate, MoveBetweenAreasCore + familiars
+ * for the protagonist. Pinned by move-global.test.js. */
+export function moveGlobalObjectCore(sender, action, flags, runtime) {
+	const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+	if (!actor) {
+		runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+		return;
+	}
+	const to = runtime.matching.getScriptableFromObject2(sender, action);
+	if (!to) return;
+	const map = to.getCurrentArea();
+	if (!map) return;
+	let dest = to.Pos;
+	if (flags & CC.OFFSCREEN) {
+		dest = findOffScreenPoint(to, CC.OBJECT, 0, runtime);
+		if (dest.x === 0 && dest.y === 0) dest = findOffScreenPoint(to, CC.OBJECT, 1, runtime);
+	}
+	const game = runtime.matching.game;
+	if (actor.persistent() || !createMovementEffect(game, actor, map.getScriptRef(), dest, 0)) {
+		moveBetweenAreasCore(game, actor, map.getScriptRef(), dest, -1, true);
+		if (actor === game?.getPC(0, false)) {
+			game.moveFamiliars(map.getScriptRef(), dest, -1);
+		}
+	}
+}
+
+/**
+ * SetVariable / SetPointVariable / CheckVariable / CheckPointVariable / VariableExists
+ * (GSUtils.cpp:1753–1888). Upstream reads the core->GetGame() / NoCreate / HasKaputz
+ * globals; this holder carries them as injected state (DI seam for `core->` globals).
+ */
+export class ScriptVariables {
+	constructor(game, { noCreate = false, hasKaputz = false } = {}) {
+		this.game = game;
+		this.noCreate = noCreate;
+		this.hasKaputz = hasKaputz;
+	}
+
+	/** FindMap/GetMap(index) (Game.cpp:665–683) only looks at loaded areas. */
+	#areaLocals(context) {
+		if (!this.game) return null;
+		const index = this.game.findMap(context);
+		return index < 0 ? null : this.game.getMap(index)?.locals;
+	}
+
+	/** SetVariable / CheckVariable address decoding (GSUtils.cpp:1753–1795,1803–1854). */
+	#address(sender, name, context) {
+		let scope = context.slice(0, RESREF_SIZE);
+		let key = name;
+		if (!scope) {
+			scope = name.slice(0, 6);
+			key = name.slice(name[6] === ":" ? 7 : 6);
+		}
+		scope = scope.toUpperCase();
+		let vars;
+		switch (scope) {
+			case "MYAREA":
+				vars = sender.getCurrentArea()?.locals;
+				break;
+			case "LOCALS":
+				vars = sender.locals;
+				break;
+			case "GLOBAL":
+				vars = this.game?.locals;
+				break;
+			default:
+				vars = this.hasKaputz && scope === "KAPUTZ" ? this.game?.kaputz : this.#areaLocals(scope);
+		}
+		return { vars, key: key.slice(0, IE_VARIABLE_SIZE) };
+	}
+
+	setVariable(sender, name, value, context = "") {
+		const { vars, key } = this.#address(sender, name, context);
+		if (!vars) {
+			// GSUtils.cpp:1792–1794
+			if (inDebugMode(DebugMode.VARIABLES))
+				Log(LogLevel.WARNING, "GameScript", "Invalid variable {} {} in SetVariable", context, name);
+			return;
+		}
+		// Port addition: the VARIABLES trace of every successful set (globals are
+		// game state; upstream only reports the invalid case above).
+		if (inDebugMode(DebugMode.VARIABLES))
+			logData(
+				LogLevel.DEBUG,
+				"Variables",
+				{
+					scope: context || null,
+					name: key,
+					value: value >>> 0,
+					sender: sender?.getScriptName?.() ?? null,
+				},
+				"SetVariable {}{} = {}",
+				context ? `${context}:` : "",
+				key,
+				value >>> 0,
+			);
+		vars.updateOrCreate(key, value >>> 0, this.noCreate);
+	}
+
+	/** Null represents an invalid scope. An unset variable in a valid scope reads as zero. */
+	checkVariable(sender, name, context = "") {
+		const { vars, key } = this.#address(sender, name, context);
+		return vars ? (vars.find(key)?.value ?? 0) >>> 0 : null;
+	}
+
+	/** SetPointVariable / CheckPointVariable (GSUtils.cpp:1798–1801,1856–1860). */
+	setPointVariable(sender, name, point, context) {
+		this.setVariable(sender, name, ((point.y & 0xffff) << 16) | (point.x & 0xffff), context);
+	}
+
+	checkPointVariable(sender, name, context) {
+		const value = this.checkVariable(sender, name, context);
+		return value === null ? null : new Point(value & 0xffff, value >>> 16);
+	}
+
+	/** VariableExists (GSUtils.cpp:1862–1888). Uses the literal name in every scope. */
+	variableExists(sender, name, context = "") {
+		const key = name.slice(0, IE_VARIABLE_SIZE);
+		return Boolean(
+			sender.getCurrentArea()?.locals.find(key) ||
+				sender.locals.find(key) ||
+				(this.hasKaputz && this.game?.kaputz.find(key)) ||
+				this.game?.locals.find(key) ||
+				this.#areaLocals(context.slice(0, RESREF_SIZE).toUpperCase())?.find(key),
+		);
+	}
+}
+
+// GetPolygon2DA (GSUtils.cpp:2157–2188) — ISLANDxx.2da vertex lists, cached per
+// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154); the upstream function-local
+// static `polygons` array is a module-level cache here. — verified, unit-tested.
+const MAX_ISLAND_POLYGONS = 10;
+const islandPolygons = new Array(MAX_ISLAND_POLYGONS).fill(null);
+export function getPolygon2DA(index, gameData) {
+	if (index >= MAX_ISLAND_POLYGONS) return null;
+	if (islandPolygons[index]) return islandPolygons[index];
+	const resRef = `ISLAND${String(index).padStart(2, "0")}`;
+	const tm = gameData.loadTable?.(resRef);
+	if (!tm) return null;
+	const cnt = tm.getRowCount();
+	if (!cnt) return null;
+	const p = [];
+	for (let i = 0; i < cnt; i++) {
+		p.push(new Point(tm.queryFieldSigned(i, 0), tm.queryFieldSigned(i, 1)));
+	}
+	islandPolygons[index] = new GemPolygon(p, null);
+	return islandPolygons[index];
+}
+
+/**
+ * OverrideStatsIDS (GSUtils.cpp:2711–2727) — 3ed remaps a handful of precompiled
+ * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
+ */
+const BAD_STATS_3ED = new Map([
+	[12, 25],
+	[25, 115],
+	[89, 152],
+	[90, 135],
+	[91, 177],
+	[92, 180],
+	[93, 222],
+	[94, 123],
+	[95, 216],
+	[96, 240],
+	[97, 241],
+	[98, 242],
+	[99, 243],
+	[100, 34],
+	[101, 244],
+	[102, 245],
+	[103, 246],
+	[104, 69],
+	[105, 247],
+	[106, 68],
+]);
+export function overrideStatsIDS(stat, hasFeature) {
+	if (!hasFeature(GFFlags.RULES_3ED)) return stat;
+	return BAD_STATS_3ED.get(stat) ?? stat;
+}
+
+const APP_NOTURN = 0x4000; // Actor.h:210 — doesn't face gabber in dialogue
+
+/** BeginDialog's inline turn-to-face block (GSUtils.cpp:1321–1333), shared by both limbs. */
+function face(actor, other) {
+	if (
+		!actor ||
+		actor.svc().immobile(actor) ||
+		actor.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP ||
+		actor.AppearanceFlags & APP_NOTURN
+	)
+		return false;
+	actor.setOrientationFromPoints(actor.Pos, other.Pos, true);
+	if (actor.InParty) actor.setStance(IE_ANI.READY);
+	return true;
+}
+
+/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action. */
+export function beginDialog(sender, action, flags, runtime) {
+	const handler = runtime.dialogHandler;
+	const gameControl = handler?.gameControl;
+	const game = handler?.game ?? runtime.matching?.game;
+	let target = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+	let source = flags & BD.OWN ? target : sender;
+	if (!source) {
+		runtime.log("error", "Speaker for dialog couldn't be found");
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!(source.getInternalFlag() & IF.VISIBLE)) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!asActor(target)) {
+		runtime.log("error", "Target for dialog couldn't be found");
+		sender.releaseCurrentAction();
+		return;
+	}
+
+	const speaker = asActor(source);
+	if (speaker && speaker.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
+		runtime.log("error", "Speaker is dead, cannot start dialogue");
+		sender.releaseCurrentAction();
+		return;
+	}
+	const protagonist = speaker ? game?.getPC(0, false) : null;
+	const swap = !speaker || target === protagonist || (speaker !== protagonist && target.InParty);
+	const range = runtime.maxOperatingDistance;
+	if (flags & BD.CHECKDIST) {
+		if (speaker) {
+			const pstBonus = runtime.hasFeature(GFFlags.PST_STATE_FLAGS) ? 160 : 0;
+			const max = (range + speaker.getBase(IE.IE_DIALOGRANGE) + pstBonus) >>> 0;
+			if (
+				source.getCurrentArea() !== target.getCurrentArea() ||
+				personalDistanceScriptables(source, target) > max
+			) {
+				moveNearerTo(sender, target, range, MNT.FinalDistance, runtime);
+				return;
+			}
+		} else {
+			if (target.inMove()) return;
+			const point = getTalkPositionFromScriptable(source);
+			if (
+				personalDistance(point, target) > range &&
+				!moveNearerToPoint(target, point, range, MNT.NoRelease, runtime)
+			)
+				return;
+		}
+	}
+
+	if (!gameControl) {
+		runtime.log("warning", "Dialog cannot be initiated because there is no GameControl");
+		sender.releaseCurrentAction();
+		return;
+	}
+	const inDialog = () => Boolean(gameControl.getDialogueFlags() & DF_IN_DIALOG);
+	if (inDialog() && flags & BD.INTERRUPT) handler.endDialog(true);
+	if (inDialog()) {
+		runtime.log("warning", "Dialog cannot be initiated because there is already one");
+		sender.releaseCurrentAction();
+		return;
+	}
+	handler.setCutSceneMode(false);
+
+	const busy = (name, entity) => {
+		runtime.dialogTokens.set("TARGET", name);
+		handler.emit({ type: "feedback", constant: HCStrings.TargetBusy, entity });
+	};
+	const feedbackDialog = (actor) => actor.getDialog(GD_FEEDBACK, (name) => busy(name, actor));
+	const location = flags & BD.LOCMASK;
+	let ref = "";
+	switch (location) {
+		case BD.STRING0:
+			ref = action.string0Parameter.slice(0, RESREF_SIZE);
+			if (flags & BD.SETDIALOG) source.setDialog(ref);
+			break;
+		case BD.SOURCE:
+			ref = speaker && !swap ? feedbackDialog(speaker) : source.getDialog();
+			break;
+		case BD.TARGET:
+			ref = swap || speaker === target ? source.getDialog() : feedbackDialog(target);
+			break;
+		case BD.RESERVED:
+			ref = "PLAYER1";
+			break;
+		case BD.INTERACT: {
+			if (game.banterBlockFlag || game.banterBlockTime) {
+				runtime.log("message", "Banterblock disabled interaction");
+				sender.releaseCurrentAction();
+				return;
+			}
+			const table = handler.loadTable("interdia");
+			const column = game.expansion === GAME_TOB ? "25FILE" : "FILE";
+			ref = table?.queryField(source.getScriptName(), column).slice(0, RESREF_SIZE) ?? "";
+			break;
+		}
+		default:
+			break;
+	}
+	if (speaker !== target) {
+		const queued = target.getNextAction();
+		const current = target.getCurrentAction();
+		if (
+			(target.getInternalFlag() & IF.NOINT && !current && queued) ||
+			(!swap && !(flags & BD.INTERRUPT) && (current || queued))
+		) {
+			busy(target.getName(), target);
+			sender.releaseCurrentAction();
+			return;
+		}
+		if (swap) [source, target] = [target, source];
+	}
+	if (runtime.hasFeature(GFFlags.RULES_3ED)) {
+		for (let i = game.getPartySize(false) - 1; i >= 0; i--)
+			game.getPC(i, false).clearActions(2, runtime);
+	}
+	if (source !== target) {
+		face(asActor(source), target);
+		const listener = asActor(target);
+		if (face(listener, source) && !gameControl.inCutscene?.()) {
+			gameControl.setDialogueFlags(DF_IN_DIALOG, BitOp.OR);
+			try {
+				listener.dialogInterrupt((kind) =>
+					handler.emit({ type: "verbal", entity: listener, kind }),
+				);
+			} finally {
+				gameControl.setDialogueFlags(DF_IN_DIALOG, BitOp.NAND);
+			}
+		}
+	}
+	if (flags & BD.TALKCOUNT) gameControl.setDialogueFlags(DF_TALKCOUNT, BitOp.OR);
+	else if (location === BD.INTERACT) gameControl.setDialogueFlags(DF_INTERACT, BitOp.OR);
+	handler.dictionary.set("DialogChoose", -1);
+	if (!handler.initDialog(source, target, ref) && !(flags & BD.NOEMPTY)) {
+		handler.emit({ type: "feedback", constant: HCStrings.NothingToSay, entity: target });
+	}
+	sender.releaseCurrentAction();
+}

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { addXPCore } from "../src/core/GameScript/ActionLinks.js";
+import { addXPCore } from "../src/core/GameScript/GSUtils.js";
 
 function mk(xpvalue) {
 	const shared = [];

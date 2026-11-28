@@ -10,7 +10,7 @@
 // --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError } from "./../../core/errors.js";
+import { BinaryFormatError, GEM_ERROR, GEM_OK } from "./../../core/errors.js";
 import { GEM_CURRENT_POS, GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import {
 	CacheFileStream,
@@ -313,9 +313,6 @@ export async function openBifArchive(file, services = {}) {
 // BIFC V1.0 once via CacheCompressedStream), ReadBIF reads both entry tables, GetStream slices one
 // entry by locator. KEYImporter creates one per GetStream exactly as upstream; the platform file
 // layer (and the in-memory CachePath) keep repeated opens cheap.
-
-const GEM_OK = 0;
-const GEM_ERROR = -1;
 
 function signatureOf(bytes) {
 	return bytes === StreamError ? "" : String.fromCharCode(...bytes);

@@ -730,7 +730,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gc.setScalePercent(eng.game.zoomLevel);
 	} else {
 		map = eng.game.getMap(areaName, true);
-		gc.setScalePercent(65, true); // Closest GemRB zoom step to 1.5× on fresh area loads.
+		gc.setScalePercent(100, true); // GemRB's default 100% zoom on fresh area loads.
 	}
 	if (!map) throw new Error(`area ${areaName} not found`);
 
@@ -739,6 +739,53 @@ async function boot(gameFilesystem, label, source = {}) {
 	// The game source survives the reload: ?game= stays in the query; a picked folder
 	// is recovered from IndexedDB (see saveHandle/loadHandle below).
 	areasEl.value = areaName;
+	// Map zoom picker. The options are magnification levels; the engine's law is
+	// GameControl::SetScalePercent (GameControl.cpp:2902–2908): the viewport covers
+	// scale% of the screen, clamped to 25–160% in 5% steps, so magnification = 100/scale
+	// and 50% lands on GemRB's 160% limit. The select mirrors whatever the engine applied
+	// (wheel zoom included) and never stands in for the zoom itself.
+	const zoomEl = document.getElementById("zoom");
+	const zoomOf = (scale) => Math.round(10000 / scale);
+	// The scale SetScalePercent lands on for a magnification: clamp 25–160, 5% steps.
+	const engineScale = (magnification) =>
+		20 + Math.floor((Math.min(Math.max(Math.round(10000 / magnification), 25), 160) - 20) / 5) * 5;
+	for (const option of zoomEl.options) {
+		const actual = zoomOf(engineScale(Number(option.value)));
+		// Say so when GemRB's clamp moves a preset noticeably (50% → 62%).
+		if (Math.abs(actual - Number(option.value)) > 5)
+			option.textContent = `${option.value}% (${actual}%)`;
+	}
+	const syncZoom = () => {
+		const scale = gc.getScalePercent();
+		const preset = [...zoomEl.options].find(
+			(o) => o.dataset.preset !== "0" && engineScale(Number(o.value)) === scale,
+		);
+		let custom = zoomEl.querySelector("option[data-preset='0']");
+		if (preset) {
+			custom?.remove();
+			zoomEl.value = preset.value;
+			return;
+		}
+		const applied = zoomOf(scale);
+		if (!custom) {
+			custom = document.createElement("option");
+			custom.dataset.preset = "0";
+			zoomEl.prepend(custom);
+		}
+		custom.value = `custom-${applied}`;
+		custom.textContent = `${applied}%`;
+		zoomEl.value = custom.value;
+	};
+	zoomEl.disabled = false;
+	zoomEl.onchange = () => {
+		const magnification = Number(zoomEl.value);
+		if (!Number.isFinite(magnification)) return;
+		gc.setScalePercent(Math.round(10000 / magnification), true); // keep the view centre
+		syncZoom();
+		canvas.focus();
+	};
+	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), { passive: true });
+	syncZoom();
 	const debugButton = document.getElementById("debug-party");
 	debugButton.disabled = false;
 	debugButton.onclick = () => {
@@ -2084,7 +2131,7 @@ if (imported) {
 					withCache(new WebFilesystem(handle), `folder:${handle.name}`),
 					handle.name,
 				).catch(reportBootFailure);
-			else setStatus("picked folder needs re-opening (permission) — use Open folder…");
+			else setStatus("picked folder needs re-opening (permission) — use Open");
 		})
 		.catch(() => {});
 }

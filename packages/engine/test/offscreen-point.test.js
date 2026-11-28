@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { inspectEdges } from "../src/core/GameScript/ActionLinks.js";
+import { inspectEdges } from "../src/core/GameScript/GSUtils.js";
 
 const vp = { x: 100, y: 200, w: 640, h: 480 };
 

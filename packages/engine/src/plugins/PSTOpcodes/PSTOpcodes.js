@@ -18,7 +18,7 @@
 
 import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
-import { FX_RESULT } from "../../core/EffectQueue.js";
+import { BASE_ADD, FX_RESULT, STAT_ADD, STAT_SET, STAT_SUB } from "../../core/EffectQueue.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
@@ -26,12 +26,6 @@ import { Color } from "../../core/RGBAColor.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { IE } from "../../includes/ie_stats.js";
-
-// STAT_ADD/SUB, BASE_ADD (EffectQueue.h:88–117) — same as the FXOpcodes slice.
-const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
-const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
-const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
-const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
 
 /** fx_bless (PSTOpcodes.cpp:1027–1048) — the PST-modified Bless. */
 function fx_bless(_owner, target, fx) {

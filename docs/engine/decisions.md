@@ -4331,3 +4331,301 @@ and therefore reports failure until that platform implementation is supplied.
 - `fxopcodes.test.js` now dispatches a bound `Unknown` effect without an actor
   and pins the exact formatted message, log owner/level, result, and expiry.
   The handler needed no runtime change; its final tracked marker is verified.
+
+## GSUtils.cpp canonical home consolidation (2026-11-28, r1286)
+
+- Moved every GSUtils.cpp action core out of `ActionLinks.js` (the Actions.cpp
+  counterpart) into `GSUtils.js`, ordered as upstream: ClickCore through
+  MoveGlobalObjectCore, including both MoveNearerTo overloads, SpellCore,
+  SpellPointCore, AttackCore and EscapeAreaCore. `ScriptVariables.js` (Set/Check
+  variable family, `GSUtils.cpp:1753–1888`) merged into `GSUtils.js` and was
+  deleted; `GetPolygon2DA` and `OverrideStatsIDS` moved from `StatTriggerLinks.js`.
+  Reason: AGENTS.md's "one canonical home per GemRB module".
+- Deleted duplicates: ActionLinks' local `SC`, `CC` and `FLEE` vocabularies now use
+  `ScriptFlags.js` (`SC`, new `CC`, `RunAway`; `GameScript.h:61–67,265–274,315–319`),
+  and its runtime `getSpellDistance` wrapper now calls the single GSUtils export
+  with the runtime's gamedata.
+- `RunAwayFromCore` (`GSUtils.cpp:2617–2679`) differed from upstream in three
+  ways, now fixed: pst `int1Parameter` promotes `RunAwayFlags::NoInterrupt` for the
+  whole call (`:2632`); the distance is gated on speed alone with
+  `gamedata->GetStepTime()` (`:2662–2666`), resolved through `Map.getStepTime` when
+  the actor has an area and gamedata otherwise, with a logged warning when neither
+  exists (rule 12); morale uses `NewBase(…, MOD_ABSOLUTE)` (`:2676`). Pinned in
+  `runaway-core.test.js`.
+- Still scattered: `BeginDialog` stays in `DialogLinks.js` with its own
+  `talkPosition`/`approachPoint`/`approachTarget` copies of
+  GetTalkPositionFromScriptable/MoveNearerTo. Reconcile them with the GSUtils.js
+  versions before moving it, because the dialog copies route through the
+  `dialogMovement` seam.
+
+## BeginDialog joins GSUtils.js; dialog movement stand-in removed (2026-11-28, r1287)
+
+- `BeginDialog` (`GSUtils.cpp:1109–1361`) moved from `DialogLinks.js` into
+  `GSUtils.js`. Its private `talkPosition`, `approachPoint` and `approachTarget`
+  helpers duplicated `GetTalkPositionFromScriptable` (`:1044–1073`) and both
+  `MoveNearerTo` overloads (`:1606–1682`); they were deleted and BeginDialog now
+  calls the canonical functions with upstream's `MNT::FinalDistance` (`:1176`) and
+  `MNT::NoRelease` (`:1193`).
+- Removed the `dialogMovement` runtime option from `GameScript.js`. It was a
+  home-grown walk/exit seam that only tests supplied; upstream calls
+  `Actor::WalkTo`/`UseExit` directly. `dialog-links.test.js` now observes the
+  actor's own methods and sets `runtime.gameControl` as `boot.js` does.
+- `MoveNearerTo` had dropped upstream's ERROR (non-actor, `:1612`, `:1654`) and
+  WARNING (no exit, `:1623`) logs; restored through the `runtime.log` seam used by
+  the other GSUtils cores (rule 12). The scriptable overload now resolves its point
+  with `GetPositionFromScriptable(target, p, false)` (`:1634`).
+- One-home cleanups: `BD` moved to `ScriptFlags.js` (`GameScript.h:277–290`);
+  `GAME_TOB` (`Game.h:198`) is exported once from `Game.js` instead of being
+  redeclared in `DialogHandler.js` and `DialogLinks.js`.
+- GSUtils.cpp and GSUtils.h are now `ported`: every function has its counterpart
+  in `GSUtils.js`. The exception is ResolveSpellName/ResolveSpellNumber, which
+  stay in `Spell.js` and are re-exported there to avoid a Movable import cycle.
+
+## BG2-side unchecked marker sweep (2026-11-28, r1288)
+
+- `GameControl::DebugPaint` (`GameControl.cpp:1501–1521`) passed the game-pixel
+  point straight to `TileProps`; upstream builds `SearchmapPoint tile { p }`
+  first (`:1505`). Fixed. `DumpActorInfo` (`:842–873`) now pads its animation
+  labels to width 10 (`{1:<{0}}`) and prints `{:#x}` values as `0x…` hex.
+  `Log` only expands bare `{}`, so fmt format specs must be rendered by the
+  caller. A search found no other spec placeholders in engine log calls. Both are
+  pinned in `gamecontrol-debug.test.js`.
+- `Spellbook::dump` (`Spellbook.cpp:1126–1154`) matched upstream. Pinned in
+  `spellbook-dump.test.js`. The pst `marked` object alias (`GameScript.cpp:1169`)
+  is pinned in `object-alias.test.js`. `BD_NUMERIC` (`GameScript.h:288`) was
+  reviewed; its only use is commented out (`Actions.cpp:2238`).
+- `VFS` `readonly_mmap`/`munmap` (`VFS.cpp:595–635`) are recorded platform-boundary
+  deviations, not unverified transcriptions. Native mmap ownership cannot cross the
+  engine seam, and `MappedFileMemoryStream` reads whole bytes through the
+  filesystem contract. Both keep their names and refuse with a logged WARNING.
+- The AREImporter and CREImporter file headers no longer say "unverified" or
+  "wired later", and no longer point at the deleted `@grb/core` package. Both
+  files are verified in the ledger, and `importCreature` already loads effects,
+  inventory and spellbooks.
+- After this sweep, the only remaining unchecked markers are the 54 in
+  `IWDOpcodes.js` (IWD-only, after BG2:EE per the sequencing rule).
+
+## Duplicate header-constant sweep (2026-11-28, r1289)
+
+- The `EffectQueue.h` stat macros (`:84–112`: STAT_GET/ADD/SUB/BIT_OR/SET/SET_PCF/
+  BIT_OR_PCF/MUL/MOD, BASE_SET/ADD/SUB/MUL/MOD) are now exported once from
+  `EffectQueue.js`. FXOpcodes, IWDOpcodes and PSTOpcodes import them instead of
+  each defining its own identical copy.
+- `MAX_TIMING_MODE` (`Effect.h:45`) lives only in `Effect.js`. `ITEM_AT_*` and
+  `ITEM_LOC_WEAPON` (`Item.h:69–77`) use `Item.js`'s `ITEM_AT`/`ITEM_LOC` instead of
+  flat copies in Actor.js and ITMImporter.js. `GEM_OK`/`GEM_ERROR`
+  (`includes/errors.h:10–11`) come from `errors.js`. `IE_SPELL_TYPE_SONG` and
+  `LS_MEMO` (`Spellbook.h:36,53`) come from `Spellbook.js`.
+- `EF_PORTRAIT`/`EF_ACTION` (`Interface.h:156–157`) now use `Interface.js`
+  `EventFlags` in Game, DialogHandler, Actor and GameControl. `Scriptable.js` keeps
+  local values because importing `Interface.js` there closes
+  Interface → Actor → Selectable → Scriptable before
+  `class Selectable extends Scriptable` evaluates. The same cycle keeps its
+  `SELECT_QUIET` and `CS_PARTY_AI` copies of Game.h values.
+- Left alone on purpose: per-format names (`SIGNATURE`, `HEADER_SIZE`) are distinct
+  per plugin. GUIScripts constants mirror the Python `GUIDefines`, which duplicate
+  core values upstream too.
+- The generic rule is recorded as lessons-learned Lesson 25.
+
+## CreateEffect stand-in removed from Spell/Item (2026-11-28, r1290)
+
+- `Spell.js` and `Item.js` each had a private `defaultCreateEffect` stand-in for
+  `EffectQueue::CreateEffect` (`EffectQueue.cpp:307–322`). Both left `Target`,
+  `ProbabilityRangeMax` and `Pos` at their `Effect` defaults. Production reached it:
+  `Scriptable` calls `Spell.addCastingGlow` with its own services, which supply no
+  `createEffect`, so casting glows had `ProbabilityRangeMax = 0` and no
+  self-target.
+- The static opcode overload is now one exported `createEffect` and the stand-ins
+  are deleted (rule 13). Its upstream home is EffectQueue, but it lives in leaf
+  `Effect.js`: importing `EffectQueue.js` from Spell/Item closes
+  EffectQueue → Actor → Selectable → Scriptable before the class-extends chain
+  evaluates. `EffectQueue.js` re-exports it, and its instance `createEffect` keeps
+  the EffectRef overload (`:356–363`) and delegates. `spell.test.js` pins the glow's
+  `Target`, `ProbabilityRangeMax` and invalid `Pos`.
+
+## LoadGemRBINI scalar keys (2026-11-28, r1291)
+
+- The port read only the GFFlags half of `Interface::LoadGemRBINI` plus
+  MaximumAbility/INIConfig/TextCursorBAM. New `loadGemRBINIScalars`
+  (`Interface.cpp:1529–1603`) applies the rest after the flags, in upstream order:
+  `FistStat` (→ `CFGCache.fistStat`, `Actor::SetFistStat`), `StepTime` (default 566),
+  `GroundCircleBAM1..3` with the `/N` scale-down suffix, `TextScreenSpeed` (default
+  100), the PST `VOODOO_VISUAL_RANGE = 34`, `MaxFXOpcode` in the dictionary, and the
+  `MinWidth`/`MinHeight` floor on `config`.
+- Real bug fixed: `GameData.TextScreenSpeed` was never set, so it stayed 0 and
+  `GUIScript`'s text-screen pacing (`ticksPerLine`, `GUIScript.cpp:433`) was 0. BG2's
+  gemrb.ini says 175.
+- `boot.js` no longer hard-codes BG2's `StepTime` 566. The `fistStat: IE_CLASS` actor
+  service is removed: nothing read it, and `SetupFist` reads `CFGCache.fistStat`. Both
+  values now come from the game type's ini (rule 15).
+- Corrected a false comment: `GroundCircleBam` does have an upstream writer
+  (`:1560–1574`), so the LoadSprites circle block is live for games that set those keys.
+- The host's GameControl frame now starts at the ini floor (640×480 for BG2) instead of
+  0×0. `apps/game` resizes it to the canvas, so its view is unchanged.
+- Pinned in `interface-gemrbini.test.js`.
+
+## Palette resrefs from gemrb.ini (2026-11-28, r1292)
+
+- `boot.js` loaded the gradient palettes from the literal BG2 names `MPALETTE`/`MPAL256`.
+  Upstream's `LoadPalette<16/32/256>` (`Interface.cpp:536–539`) reads the
+  `Palette16/32/256` resrefs that LoadGemRBINI assigns from the game type's ini
+  (`:1524–1526`). Boot now reads those keys (rule 15; PST/IWD2 use other names). A scan
+  of BG2's `[resources]` values found no other literal copies in boot.js.
+
+## QuickSave ToB check uses GameCheck.IsTOB (2026-11-28, r1293)
+
+- `boot.js`'s quicksave keymap row guessed ToB from the worldmap, `currentCampaign` or
+  GAM expansion because "this host has no start screen". `GUISAVE.QuickSavePressed`
+  (`GUISAVE.py:153–161`) uses `GameCheck.IsTOB` (`GameCheck.py:64–65`): worldm25 exists
+  **and** `oldgame == 0`. An unset var is `None` upstream (`GUIScript.cpp:4059–4063`),
+  so a ToB slot needs the start screen's choice. That choice is ported (`Start.js` sets
+  `oldgame`). Boot now calls the ported `GameCheck.isTOB`, and the host guess is deleted
+  (rule 13).
+- `save-filesystem.test.js` had pinned the guess. It now sets `oldgame = 0`, as
+  `bg2/Start.py` does, before expecting the ToB quicksave slot.
+
+## Actor ground circles read the canonical table (2026-11-28, r1294)
+
+- `Actor.setCircleSize` read `services.groundCircles`. Boot set that to an empty array
+  "for now", so actors never received circle sprites even after LoadSprites loaded them.
+  Upstream reads `core->GroundCircles[csize][idx]` (`Actor.cpp:528`). The actor now
+  reads Interface.js `getGroundCircle` and clamps with the exported `MAX_CIRCLE_SIZE`
+  (`Interface.h:194`). The boot seam and the `maxCircleSize` service are deleted. BG2's
+  ini has no GroundCircleBAM keys, so its circles still come from the video driver's
+  circle drawing. PST's circle BAMs now reach actors. Pinned in
+  `ground-circle-source.test.js`.
+
+## DrawCircle uses the ported GlobalColorCycle (2026-11-28, r1295)
+
+- `Selectable.drawCircle` blended a hovered circle at a fixed midpoint, with a comment
+  saying the color cycle was not ported. `GlobalColorCycle` is ported
+  (`GUIAnimation.js`), advanced each frame (`Interface.cpp:1058–1061`), and already
+  used by GameControl and Button. DrawCircle now calls
+  `globalColorCycle.blend(overColor, selectedColor)` (`Selectable.cpp:45`), so hover
+  circles shimmer as upstream.
+- The PC dimming check compared RGB triples. Upstream compares `Color` with alpha
+  against `ColorGreen/Blue/Red` (`:48`), and so does the port now. Pinned in
+  `selectable-circle-color.test.js`.
+
+## SnapPortraitWindow ported; truthful GUI hook logs (2026-11-28, r1296)
+
+- `PortraitWindow.SnapPortraitWindow` (`PortraitWindow.py:400–443`) is ported. It moves
+  PORTWIN beside WIN_TOP (lifting it when there's room) or restores it to the right
+  border, and the module-global `OriginalH` keeps unsnap-before-snap a no-op.
+  `GUICommonWindows.snapPortraitWindow` calls it directly after its prerequisites
+  (`GUICommonWindows.py:275–286`) instead of an unwired `svc` hook. With the default
+  `GUIEnhancements = 63`, snapping stays off as upstream. Pinned in
+  `snap-portrait.test.js`.
+- `SelectionChanged` logged "UpdatePortraitWindow / CloseContainerWindow not ported"
+  whenever its hook was missing. Both are ported, and `apps/game` wires them
+  (`gui-window.js:598–599`). The messages now say no hook is bound.
+
+## Inventory slot overlay borders (2026-11-28, r1297)
+
+- `UpdateInventorySlot` (`InventoryCommon.py:1074–1152`) noted "Button borders are not
+  ported yet", so inventory, container and ground slots showed no overlays. Ported in
+  full: border 0 (blue) for unidentified items or items with no identified name, border
+  1 (green) for scrolls the PC can still learn (GemRB's `GE_MARK_SCROLLS`, on under the
+  default `GUIEnhancements`), and border 2 red when
+  `CanUseItemType(SLOT_ALL, item, pc, Equipped)` refuses or yellow for its UMD bit. Also
+  `SetButtonAnchor` (`GUICommon.py:813–817`) and EE scrolls' second icon cycle.
+- The signature now carries upstream's `pc` and `Equipped`. `UpdateSlot` passes
+  `SlotType & SLOT_INVENTORY == 0` (`:808`), and Container/GUIINV pass their PC. The
+  scroll function lookup is lazy, as upstream only reads `item["Function"]` inside the
+  enhancement branch.
+- The container test stubs gained the real contract surface (`itemTypes.canUseItemType`,
+  Button `setBorder`/`enableBorder`/`setAnchor`). Pinned in
+  `inventory-slot-borders.test.js`. GUISTORE's own `SetupBorders` (`GUISTORE.py:267`)
+  for store item buttons is still open.
+
+## GUIScript game checks go through GameCheck (2026-11-28, r1298)
+
+- `apps/game`'s `windowServices`, which the inventory, container and store windows
+  receive, carries the GameCheck probes as **booleans** (`isPST: false`). InventoryCommon
+  and GUISTORE called them as `svc.isPST?.()`. Optional chaining only skips
+  null/undefined, so `false?.()` throws "is not a function" in the live host. The
+  affected paths were right-clicking a scroll (`openItemInfoWindow`), auto-identify,
+  container info text, scroll-failure strings, the new slot anchor, and a BG2 temple's
+  cure list with raise-dead rows (`GUISTORE.py:764–775`). Unit stubs passed functions,
+  so they never saw it.
+- These scripts now call the GameCheck functions over `svc.gameType`
+  (`GameCheck.py:13–63`), the law the host derives both shapes from
+  (`gui-window.js:426–429`). The tests now pass `gameType: "bg2"` instead of
+  function-style checks. Recorded as lessons-learned Lesson 26.
+
+## Store shopping slot overlays (2026-11-28, r1299)
+
+- `SetupBorders` (`GUISTORE.py:267–280`) is ported. It arms three filled overlays per
+  item button: ID in BG2/EE navy, PST dark red or the IWD blue; unusable; disabled.
+  `bindStoreShoppingWindow` applies it to `LBTN`/`RBTN` (controls 5+i / 13+i,
+  `:312–313`, `:344–360`). Redraw follows `SetupItems` (`:1643–1734`): every overlay
+  off, then border 1 when `CanUseItemType(SLOT_ANY, …, pc)` refuses, border 2 for
+  PC-side items the store won't take, and border 0 for unidentified items (SHOP_ID,
+  `Store.cpp:97–99`).
+- The shopping window's structure is still a restructured port (row lists, selection
+  maps), not a line-by-line transcription; only the border law was added. Steal and
+  identify windows' `SetupBorders` calls (`:510`, `:568`, `:576`) remain open. Pinned in
+  `gui-inventory.test.js` on classic and EE data. The real-data helper now carries the
+  host's `gameType`.
+- r1300 follow-up: steal and identify now call `SetupBorders` as well
+  (`GUISTORE.py:510`, `:561–577`). The identify window previously toggled a border 0
+  that was never created, so its unidentified overlay could not show. The steal redraw
+  applies `SetupItems(…, steal=True)`: unusable and unidentified overlays, no
+  not-sellable border.
+
+## Store SellSum/BuySum laws (2026-11-28, r1301)
+
+- `RedrawStoreShoppingWindow` (`GUISTORE.py:1182–1257`) prices a selected unidentified
+  item (SHOP_ID, `Store.cpp:97–99`) at **1** in `SellSum` (`:1226–1227`), and
+  `SellPressed` credits `SellSum` (`:1131`). The row label still shows the full
+  `GetRealPrice` (`SetupItems :1688`). The port paid the full price. New
+  `StoreSession.saleQuote` carries the upstream quote; `sellSelected` and the sell total
+  use it.
+- Buy now enables only when `BuySum` is positive **and** the selected entry count fits
+  the free backpack slots (`:1244–1247`). Sell enables on a positive `SellSum`. From the
+  inventory (bags), each item counts 1 and the price labels stay empty (the `Inventory`
+  branch).
+- Pinned in `store-session.test.js` (unidentified sale = 1 gold; the identified batch
+  fixture now sets `IDENTIFIED`) and in the real-data `gui-inventory.test.js` (a full
+  backpack disables Buy).
+
+## Store refusals follow upstream (2026-11-28, r1302)
+
+- The shopping and steal windows opened error windows with invented English text ("The
+  container is full.", "The store will not buy that item.", "The item could not be
+  stolen."). Upstream's only player-facing refusal there is
+  `ErrorWindow(itemstoocostly)` (`GUISTORE.py:1067–1069`, strref 11047). A failed
+  `ChangeStoreItem` only logs (`GUIScript.cpp:7493–7603`). Other refusals now log a
+  WARNING (rule 12) and show nothing.
+- `StealPressed` plays `DEF_STOLEN` whenever the skill check passes, even if the item
+  then fails to fit (`:1593–1596`). The port does the same now.
+- r1302 follow-up: the MessageWindow expand/contract buttons carried invented English
+  tooltips. Upstream sets none (`MessageWindow.py:186–194`), so they are removed. A sweep
+  of GUIScripts found no other invented player-facing English strings.
+
+## MessageWindow SetMWSize follows upstream (2026-11-28, r1303)
+
+- `SetMWSize` clamped the expand/contract buttons inside the window ("GUIW13 overhangs
+  by four pixels") and resized the window to a host-supplied `maxWidth`. Upstream
+  (`MessageWindow.py:154–174`) keeps the authored button frames, raises the expand
+  button above the contract button unless the size is small, and changes only the
+  window's `y`/`h`. Both home-grown changes are removed (rule 13). The `maxWidth` seam
+  was a no-op anyway, since `apps/game` passed the window's own width. It is gone from
+  the host. Checked in the browser on BG2:EE AR0601: expanding to the medium size lays
+  out as upstream, with no errors.
+- Kept for now: the scroll-position restore after a resize (`atEnd`). Whether upstream's
+  TextArea autoscroll already covers it needs its own check.
+
+## SnapPortraitWindow crash fix; HUD test re-pinned (2026-11-28, r1304)
+
+- r1296's `snapPortraitWindow` called `win.getFrame()`, which engine views don't have:
+  the frame is the `.frame` property (`View.Frame()`). Closing a top window
+  (`TopWindowClosed` → `SnapPortraitWindow(False)`) threw in the browser. Its unit test
+  passed only because the fake windows had `getFrame`. Fixed, and
+  `snap-portrait.test.js` now runs on a real `Window`, `Button` and `View`
+  (lessons-learned 21).
+- r1303's MessageWindow change left the EE `gui-hud.test.js` case failing: it had pinned
+  the removed `maxWidth` cap (847 instead of the authored 1206) and the button clamp. It
+  now pins upstream's law: authored width and button x unchanged. That commit went in
+  with the failure because the gate command's `grep` masked the exit status. The gate now
+  fails on any `✖`.

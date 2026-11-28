@@ -162,7 +162,7 @@ export function redrawContainerWindow(svc = boundSvc) {
 			button.bindDictVariable("LeftIndex", INVALID_VALUE);
 		}
 		if (pst) setItemButton(svc, button, slot, callback, null);
-		else updateInventorySlot(svc, button, slot, "container");
+		else updateInventorySlot(svc, button, slot, "container", pc);
 	}
 
 	for (let i = 0; i < 4; i++) {
@@ -180,7 +180,7 @@ export function redrawContainerWindow(svc = boundSvc) {
 			button.bindDictVariable("RightIndex", INVALID_VALUE);
 		}
 		if (pst) setItemButton(svc, button, slot, callback, null);
-		else updateInventorySlot(svc, button, slot, "inventory");
+		else updateInventorySlot(svc, button, slot, "inventory", pc);
 	}
 
 	// shade the inventory icon if it is full

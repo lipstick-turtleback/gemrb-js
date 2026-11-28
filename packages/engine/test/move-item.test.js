@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getItemDistance, moveItemCore } from "../src/core/GameScript/ActionLinks.js";
+import { getItemDistance, moveItemCore } from "../src/core/GameScript/GSUtils.js";
 import { ASI } from "../src/core/Inventory.js";
 
 function mkInv(items) {
