@@ -4959,3 +4959,29 @@ and therefore reports failure until that platform implementation is supplied.
   `game-dream.test.js` (the 1720-byte maze buffer) and `map-update.test.js`.
   The latter now spies on the `Map.drawPortal` method that the InfoPoint
   phase calls, instead of the removed host hook.
+
+## FogRenderer verified; fogowar loads with the real BAM class ID (2026-11-28, r1321)
+
+- Reviewed against `FogRenderer.cpp` and pinned in `fog-vertices.test.js` and
+  `fog-bam.test.js`: `SetFogVerticesByOrigin` (`:402–428`, the full
+  24-value fan), `DrawFogCellVertices` (`:191–232`), `DrawFogSmoothing`
+  (`:234–278`), `DrawFogCellByDirection` and `DrawFogCellByDirectionBAMs`
+  (`:280–332`), `DrawVPBorder` (`:334–341`) and `LoadFogSprites`
+  (`:17–35`).
+  - `DrawFogCellVertices` pins cover the side fill bits, halved center
+    vertices, the `0xDB6` rule and HALFTRANS base alpha 128.
+  - `DrawFogSmoothing` pins show that a corner sharing any side with the
+    adjacent pass is skipped, which is the upstream `!(adjacentDir & NW)`
+    bit test.
+  - The BAM dispatch pins show that corners compose from sides, so `N|W|S`
+    is the `NW|SW` pair and only a fully surrounded cell falls to the fill.
+  - `DrawVPBorder` takes the opaque geometry path or the clipped sprite
+    blit.
+- Bug fixed: `LoadFogSprites` asked the BAM factory for `fogowar` with type
+  `0x400` instead of `IE_BAM_CLASS_ID = 0x3E8` (`includes/SClassID.h:23`).
+  `GameData.getFactoryResource` only builds BAM factories for `0x3E8`, so the
+  BAM fog path never had sprites and always fell back to fills. The geometry
+  path the web host uses was unaffected. The old test stub ignored its
+  arguments; it now answers only `("fogowar", 0x3E8, true)` (lessons 27).
+  The fallbacks for a missing renderer, blit seam or factory are labelled
+  as rule-12 port additions.

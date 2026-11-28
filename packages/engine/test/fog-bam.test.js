@@ -6,10 +6,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { FogDirection, FogRenderer } from "../src/core/FogRenderer.js";
+import { SClassID } from "../src/includes/SClassID.js";
 
 test("LoadFogSprites: N/W/NW frames, S/E/SW mirrored", () => {
-	const ctx = { services: { getFactoryResource: () => ({ getFrame: (c) => `f${c}` }) } };
+	const requests = [];
+	const ctx = {
+		services: {
+			getFactoryResource: (...args) => {
+				requests.push(args);
+				return args[0] === "fogowar" && args[1] === SClassID.IE_BAM_CLASS_ID
+					? { getFrame: (c) => `f${c}` }
+					: null;
+			},
+		},
+	};
 	const s = FogRenderer.prototype.loadFogSprites.call(ctx);
+	// GetFactoryResourceAs("fogowar", IE_BAM_CLASS_ID = 0x3E8, silent) (FogRenderer.cpp:19)
+	assert.deepEqual(requests, [["fogowar", 0x3e8, true]]);
 	assert.equal(s[FogDirection.N], "f0");
 	assert.equal(s[FogDirection.W], "f1");
 	assert.equal(s[FogDirection.NW], "f2");

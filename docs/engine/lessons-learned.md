@@ -402,3 +402,8 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   the requested names, and the test asserts that list. Copy the resref
   string from the cited upstream line; never retype it from memory. When a
   real-data suite exists, confirm the name with `gameData.exists(ref, type)`.
+- The same blind spot hid a wrong class-ID literal. `LoadFogSprites` passed
+  `0x400` as `IE_BAM_CLASS_ID` (really `0x3E8`), so `fogowar` never loaded.
+  Its stub returned frames for any arguments (r1321). Resource-type IDs come
+  from `includes/SClassID.js`, never a typed hex literal, and stubs check
+  the type argument too.
