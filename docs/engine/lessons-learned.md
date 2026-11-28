@@ -450,3 +450,22 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
 scripts/report-unsupplied-services.mjs` after adding a service read; a
   name it lists is either wired in boot or replaced by the upstream
   constant.
+
+## Lesson 31 — audits must also migrate every producer of a renamed field, and stubs must implement the whole seam (r1331–r1332)
+
+- **Error class:** a struct field rename (`delta` → `deltaX/deltaY`, r1330) is only half
+  the change: `Window.dispatchEvent` was migrated but the host wheel dispatch in
+  `apps/game/main.js` still sent `{ delta }`, so the field was silently ignored and CHU
+  scrollbars scrolled by the motion delta under `?video=canvas`. Same family: a test
+  stub for the Video seam implemented every method the happy path calls except
+  `destroyBuffer`, so `Window.releaseBuffer` threw and two tests failed. And a bool→int
+  C++ implicit conversion (`SelectActor(i, true)`) silently fell through a strict
+  `=== 1` check in JS, rerouting hotkeys to the wrong branch.
+- **Prevention:** when a field/type shape changes, grep every producer and consumer in
+  the same round (tests included). Test stubs for a seam implement the seam's full
+  contract, copied from the interface doc — here `Video.js` (`createBuffer` AND
+  `destroyBuffer`, `Video.cpp:71–97`). Port C++ implicit conversions at the boundary:
+  `type === true ? 1 : type === false ? 0 : type` at the entry of a function whose C++
+  parameter is int but callers pass bool. When a review flips "mechanical port,
+  unverified" markers, also check the call sites of the function, not just its body (the
+  missing `DrawDebugOverlay` gate in `Map.drawMap` was found exactly this way).

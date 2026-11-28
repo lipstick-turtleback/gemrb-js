@@ -826,6 +826,11 @@ export class AreaMap extends Scriptable {
 
 	#hostilesNew = false;
 
+	// one-time rule-12 reports for host seams that are absent (r1332)
+	#debugOverlayWarned = false;
+	#wallRasterWarned = false;
+	#iniSpawnWarned = false;
+
 	#isThirdEdition(game) {
 		return (this.services.hasFeature ?? game.svc().hasFeature)(GFFlags.RULES_3ED);
 	}
@@ -1930,9 +1935,21 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** DrawDebugOverlay (Map.cpp) — mechanical port, unverified (host debug raster). */
+	/** DrawDebugOverlay (Map.cpp:1464–1599) — reviewed r1332: host debug raster seam
+	 * (developer-only flags, never set in normal play). The call-site gate in drawMap
+	 * now matches Map.cpp:1155–1157; a missing hook is reported once (rule 12). */
 	drawDebugOverlay(vp, dFlags) {
-		this.services.drawDebugOverlay?.(this, vp, dFlags);
+		if (typeof this.services.drawDebugOverlay === "function") {
+			this.services.drawDebugOverlay(this, vp, dFlags);
+		} else if (!this.#debugOverlayWarned) {
+			this.#debugOverlayWarned = true;
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"DrawDebugOverlay: debug flags {:#x} set but no host raster seam",
+				dFlags,
+			);
+		}
 	}
 
 	/** The engine-wide video driver, or an injected one (tests). */
@@ -2210,6 +2227,10 @@ export class AreaMap extends Scriptable {
 		// 6. weather, debug overlays, fog (Map.cpp:1145–1170)
 		const updateScripts = ((gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS) === 0;
 		game.drawWeather?.(viewport, updateScripts);
+		// Map.cpp:1155–1157 — the debug overlay gate (was missing; r1332)
+		if (dFlags & DEBUG_SHOW_MAPS_ALL) {
+			this.drawDebugOverlay?.(viewport, dFlags);
+		}
 		if (this.exploredBitmap && this.visibleBitmap && fogRenderer) {
 			const exploredBits = dFlags & DEBUG_SHOW_FOG_UNEXPLORED ? null : this.exploredBitmap;
 			const visibleBits = dFlags & DEBUG_SHOW_FOG_INVISIBLE ? null : this.visibleBitmap;
@@ -2430,9 +2451,20 @@ export class AreaMap extends Scriptable {
 		this.addVVCell(sca);
 	}
 
-	/** DrawWallPolygons (Map.cpp) — mechanical port, unverified (host wall raster). */
+	/** DrawWallPolygons (Map.cpp:1203–1235) — reviewed r1332: the call-site gate is
+	 * faithful (Map.js drawMap, Map.cpp:1178–1180); the raster itself is a host debug
+	 * seam (developer-only flags). A missing hook is reported once (rule 12). */
 	drawWallPolygons(viewport) {
-		this.services.drawWallPolygons?.(this, viewport);
+		if (typeof this.services.drawWallPolygons === "function") {
+			this.services.drawWallPolygons(this, viewport);
+		} else if (!this.#wallRasterWarned) {
+			this.#wallRasterWarned = true;
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"DrawWallPolygons: wall debug flags set but no host raster seam",
+			);
+		}
 	}
 
 	/** FadeSparkle (Map.cpp:3315–3328) — verified. */
@@ -2724,10 +2756,23 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** LoadIniSpawn (Map.cpp:2809+) — mechanical port, unverified (PST spawn.ini seam). */
+	/** LoadIniSpawn (Map.cpp:2809–2817) — reviewed r1332: NOT-PORTED-BUT-OK for BG2 —
+	 * the only caller is gated on GFFlags::SPAWN_INI ("pst, iwd, iwd2", globals.h:72;
+	 * Game.cpp:893–897, mirrored at Game.js:1768–1771), so BG2 never reaches it. For a
+	 * future PST/IWD port the engine's own IniSpawn (core/IniSpawn.js) must parse the
+	 * INI here; until then a missing hook is reported once (rule 12). */
 	loadIniSpawn() {
-		// area-specific spawn.ini files (a PST feature); host parses + spawns
-		this.services.loadIniSpawn?.(this);
+		if (typeof this.services.loadIniSpawn === "function") {
+			this.services.loadIniSpawn(this);
+		} else if (!this.#iniSpawnWarned) {
+			this.#iniSpawnWarned = true;
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"LoadIniSpawn: SPAWN_INI area {} has no host spawn.ini seam (PST/IWD only)",
+				this.getScriptName?.() ?? "?",
+			);
+		}
 	}
 
 	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — merge every explored pile into

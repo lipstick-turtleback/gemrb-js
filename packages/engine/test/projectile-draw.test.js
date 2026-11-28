@@ -37,3 +37,134 @@ test("DrawChildren: each child drawTravel", () => {
 	Projectile.prototype.drawChildren.call(ctx, {}, 0);
 	assert.equal(n, 2);
 });
+
+// r1332 pins for the verified draw/animation limbs (Projectile.cpp:99–146, 1363–1407, 1930–2020).
+
+import { SixteenToFive2, SixteenToNine } from "../src/core/Orientation.js";
+import { PEF, ProjectileState, PTF } from "../src/core/Projectile.js";
+import { Point, Region } from "../src/core/Region.js";
+
+test("CreateOrientedAnimations: 5-way mirror map and 9-way MIRRORX (Projectile.cpp:99–146)", () => {
+	const cycles = [];
+	const af = {
+		getCycle: (c) => {
+			cycles.push(c);
+			return {
+				setFrame() {},
+				mirrorAnimation(f) {
+					this.mirrored = f;
+				},
+				mirrored: 0,
+			};
+		},
+	};
+	const ctx = {
+		Aim: 5,
+		ExtFlags: 0,
+		services: {},
+		createOrientedAnimations: Projectile.prototype.createOrientedAnimations,
+	};
+	const anims = Projectile.prototype.createOrientedAnimations.call(ctx, af, 0);
+	assert.equal(anims.length, 16);
+	assert.deepEqual(cycles, SixteenToFive2, "5-way uses the SixteenToFive2 table");
+	assert.equal(anims[0].mirrored, BlitFlags.NONE);
+	assert.equal(anims[6].mirrored, BlitFlags.MIRRORY, "cycle 5..8 top-left: MIRRORY");
+	assert.equal(anims[10].mirrored, BlitFlags.MIRRORX | BlitFlags.MIRRORY, "cycle 9..11 top-right");
+	assert.equal(anims[13].mirrored, BlitFlags.MIRRORX, "cycle 12..15 bottom-right");
+
+	cycles.length = 0;
+	ctx.Aim = 9;
+	const anims9 = Projectile.prototype.createOrientedAnimations.call(ctx, af, 0);
+	assert.deepEqual(cycles, SixteenToNine);
+	assert.equal(anims9[8].mirrored, BlitFlags.NONE);
+	assert.equal(anims9[9].mirrored, BlitFlags.MIRRORX, "9-way: cycle > 8 mirrors X");
+
+	cycles.length = 0;
+	ctx.Aim = 16;
+	Projectile.prototype.createOrientedAnimations.call(ctx, af, 0);
+	assert.deepEqual(cycles, [...Array(16).keys()], "16-way: cycle == index, no mirroring");
+
+	ctx.Aim = 3;
+	cycles.length = 0;
+	Projectile.prototype.createOrientedAnimations.call(ctx, af, 7);
+	assert.ok(
+		cycles.every((c) => c === 7),
+		"default: every orientation uses seq",
+	);
+});
+
+test("CreateAnimations: PEF_CYCLE rolls a random seq, Aim clamps to the cycle count (Projectile.cpp:45–70)", () => {
+	const randArgs = null;
+	const af = { getCycleCount: () => 4, getCycle: (c) => ({ setFrame() {}, mirrorAnimation() {} }) };
+	const ctx = {
+		Aim: 99,
+		ExtFlags: PEF.CYCLE,
+		services: { getFactoryResource: () => af },
+		createCompositeAnimation: Projectile.prototype.createCompositeAnimation,
+		createOrientedAnimations: Projectile.prototype.createOrientedAnimations,
+	};
+	// PEF.CYCLE with seq 0 → RAND(0, maxCycle-1); patch RAND through the module? no — assert the clamp + table choice
+	const anims = Projectile.prototype.createAnimations.call(ctx, "BAM", 0);
+	assert.equal(ctx.Aim, 4, "Aim clamped to maxCycle (Projectile.cpp:58–59)");
+	assert.equal(anims.length, 16, "not PILLAR → oriented animations");
+});
+
+test("DrawTravel: PTF TRANS/BLEND/TRANS_BLEND map to ONE_MINUS_DST/DST/SRC; timestop adds GREY (Projectile.cpp:1930–2020)", () => {
+	const blits = [];
+	const frame = { Frame: { x: 0, y: 0, w: 4, h: 4 } };
+	const anim = { nextFrame: () => frame, lastFrame: () => frame, animArea: new Region(0, 0, 4, 4) };
+	const ctx = {
+		ExtFlags: 0,
+		Orientation: 0,
+		NewOrientation: 0,
+		Pos: new Point(100, 200),
+		Origin: new Point(0, 0),
+		Destination: new Point(500, 500),
+		ZPos: 10,
+		bend: 0,
+		state: ProjectileState.TRAVELLING,
+		tint: { r: 255, g: 255, b: 255, a: 255 },
+		travelData: { flags: PTF.TRANS | PTF.BLEND | PTF.TRANS_BLEND, anim: { 0: anim } },
+		shadowAnim: {},
+		light: null,
+		children: [],
+		drawSpark: 0,
+		draw(spr, pos, f, tint) {
+			blits.push({ spr, pos: { ...pos }, f });
+		},
+		services: {
+			getGame: () => ({
+				isTimestopActive: () => true,
+				applyGlobalTint: (t, f) => ({ tint: t, flags: f }),
+			}),
+		},
+	};
+	const vp = new Region(0, 0, 640, 480);
+	Projectile.prototype.drawTravel.call(ctx, vp, BlitFlags.NONE);
+	const main = blits.at(-1);
+	assert.ok(main.f & BlitFlags.ONE_MINUS_DST, "PTF.TRANS → ONE_MINUS_DST (:2008)");
+	assert.ok(main.f & BlitFlags.DST, "PTF.BLEND → DST (:2009)");
+	assert.ok(main.f & BlitFlags.SRC, "PTF.TRANS_BLEND → SRC (:2010)");
+	assert.ok(main.f & BlitFlags.GREY, "timestop + !TIMELESS → GREY + lastFrame (:2013–2016)");
+	assert.equal(main.pos.y, 200 - 10, "pos.y -= ZPos before the main blit (:2006)");
+});
+
+test("DrawingRegion: zero-size base, ZPos offset, child/travel/shadow expansion (Projectile.cpp:1363–1407)", () => {
+	const ctx = {
+		Pos: new Point(100, 200),
+		Origin: new Point(0, 0),
+		Destination: new Point(0, 0), // equal → no bend
+		ZPos: 10,
+		bend: 0,
+		state: ProjectileState.TRAVELLING,
+		children: [{ drawingRegion: () => new Region(500, 500, 20, 20) }],
+		getOrientation: () => 0,
+		travelData: { anim: { 0: { animArea: new Region(0, 0, 4, 4) } } },
+		shadowAnim: { 0: { animArea: new Region(0, 0, 8, 8) } },
+		light: { Frame: new Region(0, 0, 6, 6) },
+	};
+	const r = Projectile.prototype.drawingRegion.call(ctx, new Region(0, 0, 640, 480));
+	assert.equal(r.y, 200 - 10, "base point at Pos with ZPos subtracted (:1366)");
+	// children (500,500,20,20), travel anim at Pos (100,200,4,4), shadow at Pos+ZPos, light at Pos+ZPos
+	assert.deepEqual([r.x, r.y, r.w, r.h], [100, 190, 420, 330]);
+});

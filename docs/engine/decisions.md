@@ -5290,3 +5290,36 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
   from `resolveGUIScriptFunction` by the r1330 `MUSIC_SOUND_EXTS` insert.
 - Gates: unit 4018/4018, EE 4096/4096, demo 4210/4210, `npm run check` clean (biome
   format fix in `platform-web/test/audio.test.js`), `npm run build:web` OK.
+
+## Verify sweep: Projectile draw limbs, GameControl input/viewport, Map debug gates (2026-11-28, r1332)
+
+Read-only audits of the "mechanical port, unverified" markers against the oracle, then fixes + pins.
+
+- **Projectile — all 11 remaining draw/animation limbs VERIFIED** vs Projectile.cpp
+  (AddTrail :650–680, CreateAnimations :45–70, CreateCompositeAnimation :75–95,
+  CreateOrientedAnimations :99–146, Draw :2098–2106, DrawChildren :1455–1461,
+  DrawExplosion :1808–1821, DrawLine :1850–1870, DrawPopping :1902–1928,
+  DrawTravel :1930–2020, DrawingRegion :1363–1407); BlitFlags/PEF/PTF constants match
+  Sprite2D.h/Projectile.h. Markers flipped; pinned in `projectile-draw.test.js`
+  (oriented-animation mirror tables, PTF→BlitFlags map + timestop GREY, DrawingRegion
+  ZPos/expansion). Projectile is now clear of unverified markers.
+- **GameControl — 34 of 38 verified, 4 fixed:**
+  - `MoveViewportTo` used `Math.floor` where C++ int division truncates toward zero on
+    the (always negative) small-map centering numerators (GameControl.cpp:1762/:1774) —
+    odd-sized maps centred one pixel off. `Math.trunc` now.
+  - `MoveViewportUnlockedTo` kept a fractional `Point` half (`viewport.w/2` is int
+    division in C++, GameControl.cpp:1718) — viewport origin/listener could go .5.
+    `Math.trunc` now.
+  - `SelectActor` compared `type === 0/1`, but C++ callers pass bool (converts to 1/0),
+    so the '0'/'-'/'7'–'9' hotkeys fell into SELECT_REPLACE instead of add/deselect
+    (GameControl.cpp:825/:829) and spuriously set CenterOnActor. Type normalized at entry.
+  - `TryToPick` invalid target now logs ERROR (GameControl.cpp:1836–1838); `TryToCast`
+    failed action compiles log (rule 12 port addition). Touch stubs reviewed: not ported,
+    no touch devices are reported (host seam).
+  - Pins: `r1332-verify.test.js`.
+- **Map:** `DrawMap` was missing the `DrawDebugOverlay` call-site gate entirely
+  (Map.cpp:1155–1157) — added between weather and fog; the overlay/wall-raster/
+  spawn.ini host seams now report once when absent (rule 12) instead of silent `?.`.
+  `LoadIniSpawn` reviewed: PST/IWD-only (`SPAWN_INI`, Game.cpp:893–897 mirrored at
+  Game.js), unreachable in BG2 — recorded, not ported. Pins: `r1332-verify.test.js`.
+- Lessons-learned refreshed (31).
