@@ -66,23 +66,23 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
 | unchecked (transcribed, never checked) | 54      | 8.0%  |
-| reviewed (code-review proven faithful) | 183     | 27.1% |
-| verified (headless unit test pins it)  | 439     | 64.9% |
-| **total**                              | **676** | 100%  |
+| reviewed (code-review proven faithful) | 183     | 27.0% |
+| verified (headless unit test pins it)  | 440     | 65.0% |
+| **total**                              | **677** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~94.5% LOC; the "Remaining
    (realistic)" line above is the ~5.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 676 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **622 (92.0%) are proven** (183 code-review,
-   439 test-pinned); **54 (8.0%) are unverified** and may carry bugs.
+2. **Verification:** the 677 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **623 (92.0%) are proven** (183 code-review,
+   440 test-pinned); **54 (8.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 <details>
-<summary>Per-file marker counts (42 files)</summary>
+<summary>Per-file marker counts (43 files)</summary>
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
@@ -122,6 +122,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/VariableLinks.js    | 0         | 0        | 2        |
 | core/Scriptable/Scriptable.js       | 0         | 0        | 2        |
 | core/Streams/DataStream.js          | 0         | 0        | 2        |
+| GUIScripts/InventoryCommon.js       | 0         | 0        | 1        |
 | core/DisplayMessage.js              | 0         | 0        | 1        |
 | core/FogRenderer.js                 | 0         | 0        | 1        |
 | core/GameScript/ScriptTables.js     | 0         | 0        | 1        |
