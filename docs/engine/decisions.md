@@ -5017,3 +5017,30 @@ TravelData::PTF_SMOKE` (`:212`) to clear the bit. Per the 1:1 rule it
     would dereference.
 - Still unchecked in `Projectile.js`: the draw/animation limbs, `SecondaryTarget`,
   `SpawnChild`, `SetupWall` and `BendPosition`.
+
+## Projectile AOE geometry: C integer and float_t semantics (2026-11-28, r1323)
+
+- Reviewed and pinned in `projectile-cluster.test.js`: `SecondaryTarget`
+  (`Projectile.cpp:1189–1300`), `SetupWall` (`:1152–1187`), `BendPosition`
+  (`:1872–1900`) and `SpawnChild` (`:1560–1672`).
+- GemRB's `float_t` here is `std::float_t`, a 32-bit `float`. `SetupWall`,
+  `BendPosition` and `SpawnChild` computed in doubles, so a vertex or child
+  point could differ by a pixel at a truncation boundary. Each float
+  operation now rounds through `Math.fround` before the int cast.
+  - At orientation 0 the float angle leaves `cos ≈ +1.19e-8`, so wall
+    vertex B truncates −19.99999 to −19 (481). Doubles gave 480.
+  - `BendPosition` assigns back into an integer `Point&`. It now truncates
+    (and drops −0) instead of leaving fractional draw coordinates.
+- `SpawnChild`'s cone offset `(Orientation*45 - ConeWidth)/2` is C integer
+  division, which truncates toward zero. `Math.floor` gave −23 where C
+  gives −22.
+- `SpawnChild`'s `APF_BOTH` coin is the RNG global `RandomFlip()`
+  (`RNG.h:96–99`), now called directly. The boot `randomFlip` projectile seam
+  used `core->Roll(1,2,0)` and is gone. A missing default projectile and a
+  missing explosion child now log.
+- `SecondaryTarget` uses the named PAF/APF/PSF constants,
+  `projectileGameTime`, and direct helper calls.
+- Still unchecked in `Projectile.js`: the 11 draw/animation limbs
+  (`AddTrail`, `CreateAnimations`, `CreateCompositeAnimation`,
+  `CreateOrientedAnimations`, `Draw`, `DrawChildren`, `DrawExplosion`,
+  `DrawLine`, `DrawPopping`, `DrawTravel`, `DrawingRegion`).

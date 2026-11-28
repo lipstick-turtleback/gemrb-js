@@ -407,3 +407,17 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
   Its stub returned frames for any arguments (r1321). Resource-type IDs come
   from `includes/SClassID.js`, never a typed hex literal, and stubs check
   the type argument too.
+
+## Lesson 28 — C arithmetic semantics are part of the law (r1322–r1323)
+
+- **Error class:** a faithful-looking expression diverges by one pixel or
+  one tick. `Math.floor` was used for C integer division of a negative value
+  (C truncates toward zero). Doubles were used where upstream declares
+  `float_t` (32-bit). A float was left in a value C assigns back to an
+  `int` field.
+- **Prevention:** port the types, not just the operators. C `int / int` maps
+  to `Math.trunc`, and `(int)x` to `Math.trunc(x) | 0`. A `float`/`float_t`
+  variable rounds through `Math.fround` at every store and float-float
+  operation. An `int&` or `Point&` out-parameter truncates on assignment.
+  Pin one case where the semantics change the output, such as a negative
+  odd division or a float-angle edge.

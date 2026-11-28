@@ -1997,7 +1997,7 @@ export async function bootEngine({
 		getScriptedAnimation: (ref, dh) => gameData.getScriptedAnimation(ref, dh),
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
-		randomFlip: () => interfaceRoll(1, 2, 0) === 1,
+		// SpawnChild calls the RNG global RandomFlip directly (Projectile.cpp:1564).
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
