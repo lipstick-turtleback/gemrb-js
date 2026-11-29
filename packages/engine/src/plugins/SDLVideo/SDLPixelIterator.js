@@ -2,15 +2,19 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDLPixelIterator.h
 // Purpose: SDLPixelIterator declarations for resource or engine plugin behavior.
-// Readiness: 40% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // PixelFormatForSurface (SDLPixelIterator.h:14–37). The SDLPixelIterator wrapper
-// (:40–60) is not needed: the engine's PixelFormatIterator reads the surface through
-// the PixelFormat this returns.
+// (:40–60), MakeSDLPixelIterator, SurfaceRect, ColorFill, Blit and BlitBlendedRect
+// (:63–121) are used only by the SDL 1.2 driver (SDL12Video.cpp:109,289–369) and are
+// intentionally not ported: this compat layer targets SDL2, where SDLSurfaceSprite2D
+// reads the surface through the PixelFormat this returns.
 
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { Palette } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
@@ -21,6 +25,15 @@ export function PixelFormatForSurface(surf, pal = null) {
 	const fmt = surf.format;
 	let palette = pal;
 	if (fmt.palette && palette === null) {
+		// Rule-12 port addition: upstream asserts ncolors <= 256 (SDLPixelIterator.h:18).
+		if (fmt.palette.ncolors > 256) {
+			Log(
+				LogLevel.WARNING,
+				"SDLVideo",
+				"PixelFormatForSurface: palette has {} colors (> 256)",
+				fmt.palette.ncolors,
+			);
+		}
 		palette = new Palette();
 		palette.copyColors(
 			0,

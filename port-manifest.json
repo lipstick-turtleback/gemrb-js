@@ -1089,19 +1089,6 @@
 			],
 			"portPercent": 90
 		},
-		"plugins/SDLVideo/SDLPixelIterator.h": {
-			"loc": 125,
-			"functions": 0,
-			"kind": "port",
-			"wave": 7,
-			"status": "partial",
-			"tests": [
-				"packages/engine/test/sdl20-video.test.js",
-				"packages/sdl/test/sdl-render.test.js"
-			],
-			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. PixelFormatForSurface ported; the SDLPixelIterator wrapper is unneeded (engine PixelFormatIterator).",
-			"portPercent": 40
-		},
 		"plugins/SDLVideo/SDLVideo.cpp": {
 			"loc": 499,
 			"functions": 14,

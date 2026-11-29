@@ -6833,3 +6833,13 @@ EventMgr `CreateTouchEvent` over-`FINGER_MAX` log aligned verbatim to upstream: 
 "EventManager" (EventMgr.cpp:439), trailing period. `CreateMouseBtnEvent` no-button assert
 (EventMgr.cpp:388) stays a marked rule-12 port addition. Pinned in
 `r1433-eventmgr-touch-log.test.js` (1 test).
+
+## r1434 — SDLPixelIterator.h slice verified (SDL2-only live surface)
+
+`PixelFormatForSurface` (SDLPixelIterator.h:14–37) is the only live piece in the SDL2
+compat layer; the `SDLPixelIteratorWrapper`/`MakeSDLPixelIterator`/`SurfaceRect`/
+`ColorFill`/`Blit`/`BlitBlendedRect` helpers (:40–121) are used only by the SDL 1.2
+driver (SDL12Video.cpp:109,289–369) and are intentionally not ported (recorded in the
+port header comment). Upstream's `assert(fmt->palette->ncolors <= 256)`
+(SDLPixelIterator.h:18) became a logged rule-12 WARNING (owner "SDLVideo"). Pinned in
+`r1434-sdl-pixel-iterator.test.js` (4 tests); manifest record moved to verified.

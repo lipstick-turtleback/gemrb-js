@@ -4953,6 +4953,19 @@
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDLPixelFormatFromBufferFormat + SDLTextureVideoBuffer (Clear/CopyPixels/RenderOnDisplay). · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
 			"portPercent": 100
 		},
+		"plugins/SDLVideo/SDLPixelIterator.h": {
+			"loc": 125,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/r1434-sdl-pixel-iterator.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. PixelFormatForSurface ported; the SDLPixelIterator wrapper is unneeded (engine PixelFormatIterator). r1434: verified — PixelFormatForSurface pinned (4 tests). Iterator wrapper/ColorFill/Blit/BlitBlendedRect/SurfaceRect are SDL12Video.cpp-only (SDL12Video.cpp:109,289-369), intentionally not ported in the SDL2-only compat layer; upstream assert(ncolors<=256) (SDLPixelIterator.h:18) is a logged rule-12 WARNING.",
+			"round": 1434,
+			"portPercent": 100
+		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
 			"loc": 388,
 			"functions": 0,
