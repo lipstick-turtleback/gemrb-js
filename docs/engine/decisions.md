@@ -6276,3 +6276,16 @@ rollBones mirror), Game::RestPartyInternal's partial-rest heal (Game.cpp:1865),
 and GetHPPercent (GSUtils.cpp:136, hp values read as signed int per upstream).
 Pinned in r1388-signed-int32-products.test.js (0x40000000*8 → 0 wrap; 101d6
 normal; GetHPPercent wrap + 25% normal).
+
+## r1389: FXOpcodes ieDword wraps — percentage-damage seconds+product, RPD_SECONDS frequency, Parameter5 latch (2026-11-28)
+
+C++ `ieDword` (stat_t / tick-adjacent unsigned 32-bit) arithmetic wraps mod 2^32, JS floats
+diverge past 2^32. Applied `>>> 0` at the remaining FXOpcodes handlers sites where the
+upstream operand is ieDword: HandlePercentageDamage's remaining-seconds
+`(fx.Duration - gameTime) / ticksPerSec` and the percent product
+`MAXHITPOINTS * Parameter1` before `/100` (FXOpcodes.cpp:963–965), the RPD_SECONDS
+frequency `gameTime % (Parameter1 * round)` (FXOpcodes.cpp:3174), and the five
+Parameter5 latch sites `gameTime + tmp*timeStep` / `gameTime + timeStep`
+(FXOpcodes.cpp:3507/3513/3516). Pinned in r1389-fxopcodes-iedword-wrap.test.js
+(wrap case MAXHITPOINTS*Parameter1 ≥ 2^32 → wrapped damage; normal 200 HP at 50% →
+100 with Parameter1=10; non-percent mode untouched).
