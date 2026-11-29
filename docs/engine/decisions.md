@@ -8113,3 +8113,32 @@ Also fixed while here: `specs/effects.md` § 5 still mapped the subsystem onto t
 law above.
 
 Gates: unit 4544/0/308, EE 4637/0/215, demo 4759/0/93.
+
+## Round 1514 (addendum) — the pending queue now says what is actually left
+
+The queue carried two opcode entries that had not been re-measured since the r863 census, plus a
+VVC entry that described work already finished. Re-measured and rewritten (`port-manifest.json`
+`pending`):
+
+- **`opcodes-bg2-residue` → `PST-only effect opcodes`, P2→P3.** Its "IWD/PST residue" framing
+  over-counted: the retail corpus binds completely and the FX flag/name sets are exact (see the
+  round entry above). What is genuinely left is two PST-only names —
+  `Overlay` (`PSTOpcodes.cpp:745`, 0xc9) and `TintScreen` (`:447`, 0xc3) — neither of which BG2:EE
+  resolves.
+- **`opcodes-iwd2`: name coverage closed, residue is behavioral.** `buildIwdOpcodes` now names
+  every `EffectDesc` row in `IWDOpcodes.cpp`; the earlier "~50 missing, 56 missing" figures were
+  name-diff artifacts (C++ `snake_case` vs JS `camelCase`, and rows upstream comments out). What is
+  left needs a live IWD2 run to exercise, not a registration.
+- **`vvc-full` removed from the queue.** `ScriptedAnimation.js` is a 702-line 1:1 port of the
+  746-line C++ module — every upstream method is present with its cited range (`PrepareAnimation`
+  :43–66, `SetPhase` :314–326, `PlayOnce` :336–347, `GetSequenceDuration` :394–402, `UpdatePhase`
+  :434–505, `IncrementPhase` :540–548, `UpdateDrawingState` :550–568, `AlterPalette` :720–731,
+  `DetachTwin` :733–744), the orientation flags are applied in `updateDrawingState`
+  (`ScriptedAnimation.js:572`), and the blit flags (`NO_SEPIA`/`TINT`/`NO_TIMESTOP`) are honoured.
+  The only unhandled flags are the eight upstream itself marks `// TODO: implement`
+  (`ScriptedAnimation.h:26–72`), so there is nothing left to port; "full ScriptedAnimation port is
+  wave 6" was never true of this tree. Verification of the _drawn_ result is host raster, which is
+  not the engine gate.
+
+Queue: 13 → 12 items, and the two opcode entries now state their real scope instead of a stale
+census.

@@ -12,7 +12,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **95.5%** (129,203 / 135,360 must-port LOC).
 - **Remaining structural work:** **6,157 LOC** across 50 partial files.
-- **Pending work queue:** 13 items (1 P0 · 3 P1 · 4 P2 · 5 P3).
+- **Pending work queue:** 12 items (1 P0 · 3 P1 · 3 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -151,7 +151,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-13 current work contracts (1 P0 · 3 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+12 current work contracts (1 P0 · 3 P1 · 3 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -213,31 +213,17 @@ Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216) + 3 stale markers (
 
 **Source:** [gameplay-gap-review.md P2](./archive/gameplay-gap-review.md)
 
-### P2 · IWD/PST-specific effect opcodes (r863 misclassified as BG2)
-
-**Focus:** Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible…
-
-**Source:** [port-manifest.json meta.census.opcodes (r863)](../../port-manifest.json)
-
-<details><summary>Full detail and 3 oracle cites</summary>
-
-Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible is commented out (dead). Prayer2/Curse2 alias the ported fx_prayer/fx_curse handlers at IWD opcode slots. Low priority for BG2 parity; needed for full IWD/PST coverage.
-
-**Oracle cites:** `FXOpcodes.cpp`, `IWDOpcodes.cpp`, `PSTOpcodes.cpp (fx_overlay)`
-
-</details>
-
 ### P2 · IWD2-specific effect opcodes (~50)
 
-**Focus:** IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r875, ArterialStrike/HamString r876, RapidShot r875). NOTE (r875 census correction): the raw opcode-name diffs OVER-COUNT missing opcodes — many are name…
+**Focus:** Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251,…
 
 **Source:** [port-manifest.json meta.census.opcodes (r863)](../../port-manifest.json)
 
-<details><summary>Full detail and 2 oracle cites</summary>
+<details><summary>Full detail and 5 oracle cites</summary>
 
-IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r875, ArterialStrike/HamString r876, RapidShot r875). NOTE (r875 census correction): the raw opcode-name diffs OVER-COUNT missing opcodes — many are name variants of ported handlers (e.g. C++ Color:FadeRGB = JS FadeRGB) or already ported under camelCase; the handler-name diff is unreliable (C++ snake_case vs JS camelCase). Remaining genuine IWD2 tail: summons (SummonCreature2/SummonPomab/SummonAlly/SummonEnemy), control (ControlUndead/Control2), eye-spell shells (ShroudOfFlame/EntropyShield/StormShell/Aegis/TortoiseShell), and combat feats (Cleave/ArterialStrike/HamString/BarbarianRage/TensersTransformation) — most need IWD2 spell-state/summon infra. Low BG2 priority.
+Registered-name parity is closed (r1514): buildIwdOpcodes now names every EffectDesc row in IWDOpcodes.cpp, including the four that had been ported but never registered (TurnUndead2 :206, AreaEffect :241, ProjectileUseEffectList :251, TurnUndead3 :279). The only omission is PreventAISlowDown (:260), which upstream comments out. All five modal feats and the summon/control/eye-spell handlers named in earlier rounds are present as registered handlers. What remains is behavioral depth inside already-registered handlers, which needs a live IWD2 run to exercise — not a name-coverage gap. Low BG2 priority (BG2:EE resolves none of these symbols).
 
-**Oracle cites:** `IWDOpcodes.cpp`, `FXOpcodes.cpp`
+**Oracle cites:** `IWDOpcodes.cpp:206`, `IWDOpcodes.cpp:241`, `IWDOpcodes.cpp:251`, `IWDOpcodes.cpp:279`, `FXOpcodes.cpp`
 
 </details>
 
@@ -267,6 +253,20 @@ The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Imp
 
 **Oracle cites:** `PathFinderScheduler.cpp`
 
+### P3 · PST-only effect opcodes (Overlay, TintScreen)
+
+**Focus:** Audited from the retail disc in r1514 — the earlier 'IWD/PST residue' framing over-counted. Measured facts: all 297 opcodes used by the BG2:EE SPL/ITM/CRE corpus bind to a handler (0 unbound); all 375 names the FX builder registers carry…
+
+**Source:** [port-manifest.json meta.census.opcodes (r863)](../../port-manifest.json)
+
+<details><summary>Full detail and 4 oracle cites</summary>
+
+Audited from the retail disc in r1514 — the earlier 'IWD/PST residue' framing over-counted. Measured facts: all 297 opcodes used by the BG2:EE SPL/ITM/CRE corpus bind to a handler (0 unbound); all 375 names the FX builder registers carry upstream's exact EFFECT_* bitmask; and the port's registered name set is a strict subset of upstream's for all three plugins (nothing invented). Genuine remaining names: PST Overlay (PSTOpcodes.cpp:745, opcode 0xc9) and TintScreen (:447, 0xc3) have no handler. TintScreen is a long stateful screen-fade machine (window-manager FadeColor + GlobalTimer setFadeTo/FromColor, types 0-10/100/101/200); Overlay is ~150 lines of PST spell-specific cases. Both are PST-only; BG2:EE needs neither. The two names upstream itself comments out (Cure:ImprovedInvisible FXOpcodes.cpp:496, PreventAISlowDown IWDOpcodes.cpp:260) are correctly absent.
+
+**Oracle cites:** `PSTOpcodes.cpp:447`, `PSTOpcodes.cpp:745`, `EffectQueue.h:146-156`, `EffectQueue.cpp:65-123`
+
+</details>
+
 ### P3 · Re-pin e2e after core parity
 
 **Focus:** Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.
@@ -278,12 +278,6 @@ The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Imp
 **Focus:** BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).
 
 **Source:** [format-coverage.md gaps](./archive/format-coverage.md)
-
-### P3 · VVC rotated/sequenced/area overlays
-
-**Focus:** One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6.
-
-**Source:** [gameplay-gap-review.md P1](./archive/gameplay-gap-review.md)
 
 ## Prioritized remaining work (by remaining LOC)
 
