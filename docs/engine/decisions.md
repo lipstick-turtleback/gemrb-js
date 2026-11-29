@@ -5869,3 +5869,17 @@ crash log across the microtask boundary). SDL shim re-audited clean: every
 failure return in packages/sdl sets SDL_SetError and reaches the log hook
 (r1345); the only bare `return false`s are pure predicates
 (SDL_ISPIXELFORMAT_*), where upstream sets no error either.
+
+## r1357: FEAT_MERCANTILE_BACKGROUND markup shift was missing from GetRealPrice (2026-11-28)
+
+Code-level diff of `StorePricing.getRealPrice` against upstream
+`GUISTORE.py:1747–1801` found one gap: the mercantile-background feat adjusts the
+markup by 5 in BOTH modes (`mode=="buy"` → BuyMarkup + 5, else SellMarkup - 5,
+GUISTORE.py:1760–1766, `GemRB.HasFeat(pc, FEAT_MERCANTILE_BACKGROUND)` on the
+bartering pc) and the JS port had no MERCANTILE handling at all. Added a
+`mercantile` boolean to the pure price chain (applied right after the base markup,
+exactly upstream) and a `mercantile()` service on StoreSession, wired in boot.js
+to the best-charisma pc (the same pc the charisma QoL bonus uses) via
+`pc.getFeat(Feat.MercantileBackground)`. Pinned in store-session.test.js (r1357):
+sell-mode 100→95, buy-mode 30→35 with the feat, unchanged without. EE store tests
+(r1353/r1354) unaffected (no feat on the test pc).

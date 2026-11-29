@@ -316,3 +316,16 @@ test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity ch
 	assert.equal(src3.AmountInStock, 1);
 	assert.equal(full.getRealStockSize(), 2, "destination at capacity (2 entries, Capacity 2)");
 });
+
+test("r1357 FEAT_MERCANTILE_BACKGROUND shifts the markup ±5 in both modes (GUISTORE.py:1760–1766)", () => {
+	const t = make(); // SW1H01: price 100, SellMarkup 100, BuyMarkup 50, Depreciation 10, stock 2
+	const sellBase = t.sess.price("sell", "SW1H01", 1, 1);
+	const buyBase = t.sess.price("buy", "SW1H01", 1, 1);
+	assert.equal(sellBase, 100, "sell-mode: 100gp * 100%");
+	assert.equal(buyBase, 30, "buy-mode: max(50 - 2*10, 20) = 30% of 100gp");
+	t.sess.sv.mercantile = () => true;
+	assert.equal(t.sess.price("sell", "SW1H01", 1, 1), 95, "store sells: SellMarkup - 5");
+	assert.equal(t.sess.price("buy", "SW1H01", 1, 1), 35, "store buys: BuyMarkup - depreciation + 5");
+	t.sess.sv.mercantile = () => false;
+	assert.equal(t.sess.price("sell", "SW1H01", 1, 1), 100, "no feat: unchanged");
+});

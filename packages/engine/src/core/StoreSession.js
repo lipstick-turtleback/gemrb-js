@@ -75,7 +75,7 @@ export class StoreSession {
 	 * @param {{ game: object, services: {
 	 *   getItem: (ref: string) => object|null, getStore?: (ref: string) => Store|null,
 	 *   makeItem: (stoItem: STOItem, pc: object) => object|null,
-	 *   chrBonus: () => number, repMod: () => number|null,
+	 *   chrBonus: () => number, repMod: () => number|null, mercantile?: () => boolean,
 	 *   roll?: (n: number, sides: number, add: number) => number, pickpocket?: (pc: object) => number,
 	 *   stealFailed?: (pc: object) => void,
 	 *   isJewelry: (item: object) => boolean, hasFeature?: (f: number) => boolean,
@@ -110,6 +110,7 @@ export class StoreSession {
 				maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
 				usages0,
 				markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
+				mercantile: this.sv.mercantile?.() ?? false,
 				depreciation: this.store.DepreciationRate,
 				storeFlags: this.store.Flags,
 				chrBonus: mode === "sell" ? this.sv.chrBonus() : 0,

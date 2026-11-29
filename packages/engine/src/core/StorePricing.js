@@ -8,13 +8,15 @@ export const SHOP_NOREPADJ = 0x2000; // StoreActionFlags::NOREPADJ
 /**
  * @param {{mode:"buy"|"sell", price:number, maxStack:number, maxCharge:number, usages0:number,
  *   markup:number, depreciation:number, storeFlags:number, chrBonus:number, repMod:number|null,
- *   storeCount:number, jewelry:boolean}} p
+ *   storeCount:number, jewelry:boolean, mercantile:boolean}} p
  */
 export function getRealPrice(p) {
 	let price = p.price;
 	if (p.maxStack > 1) price *= p.usages0;
 	else if (p.maxCharge > 0) price = Math.floor((price * p.usages0) / p.maxCharge);
 	let mod = p.markup;
+	// FEAT_MERCANTILE_BACKGROUND shifts the markup by 5 in both directions (GUISTORE.py:1760–1766)
+	if (p.mercantile) mod += p.mode === "buy" ? 5 : -5;
 	if (p.mode === "buy") {
 		let count = p.storeCount;
 		// jewelry doesn't suffer from depreciation, at least in BG2

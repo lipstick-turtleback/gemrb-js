@@ -5372,6 +5372,16 @@ export async function bootEngine({
 								Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR))) - 1,
 								0,
 							),
+						// FEAT_MERCANTILE_BACKGROUND on the bartering pc (GUISTORE.py:1760–1766):
+						// same best-charisma pc the chr bonus uses
+						mercantile: () => {
+							const best = Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR)));
+							return game.pcs.some(
+								(p) =>
+									p.getStat(IE.IE_CHR) === best &&
+									(p.getFeat?.(Feat.MercantileBackground) ?? 0) > 0,
+							);
+						},
 						repMod: () => {
 							const rep = gameData.loadTable("repmodst", true);
 							if (!rep) return null;
