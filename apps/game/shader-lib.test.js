@@ -24,7 +24,11 @@ describe("parseLibretroShader", () => {
 	it("strips the #version line and defines VERTEX/FRAGMENT per stage", () => {
 		const parsed = parseLibretroShader(SAMPLE);
 		assert.ok(parsed.vertexSource.startsWith("#define VERTEX\n"));
-		assert.ok(parsed.fragmentSource.startsWith("#define FRAGMENT\n"));
+		// Fragment gets a leading precision block (ES 1.00 has no default float precision).
+		assert.ok(
+			parsed.fragmentSource.indexOf("precision ") <
+				parsed.fragmentSource.indexOf("#define FRAGMENT"),
+		);
 		assert.ok(!/^#version/m.test(parsed.vertexSource));
 		// GLSL ES compatibility: texture() mapped to texture2D, params become uniforms.
 		for (const src of [parsed.vertexSource, parsed.fragmentSource]) {
@@ -37,7 +41,10 @@ describe("parseLibretroShader", () => {
 		const parsed = parseLibretroShader(
 			"#version 130\n#define mul(a,b) (b*a)\nvec4 x = mul( mat4x3(I4, C1, A0, G5), y_weight * Y );",
 		);
-		assert.match(parsed.fragmentSource, /grb_mat4x3_mul\(y_weight \* Y, I4, C1, A0, G5\)/);
+		assert.match(
+			parsed.fragmentSource,
+			/grb_mat4x3_mul\(\s*y_weight \* Y\s*,\s*I4, C1, A0, G5\s*\)/,
+		);
 		assert.match(parsed.fragmentSource, /vec4 grb_mat4x3_mul\(vec3 v/);
 		assert.ok(!/mat4x3\(/.test(parsed.fragmentSource.replace(/grb_mat4x3_mul/g, "")));
 	});
@@ -45,7 +52,7 @@ describe("parseLibretroShader", () => {
 	it("leaves version-less (ES 1.00) sources without a #version line", () => {
 		const parsed = parseLibretroShader("void main() { gl_FragColor = vec4(1.0); }");
 		assert.ok(!/^#version/m.test(parsed.fragmentSource));
-		assert.ok(parsed.fragmentSource.startsWith("#define FRAGMENT\n"));
+		assert.match(parsed.fragmentSource, /#define FRAGMENT\n/);
 	});
 
 	it("parses #pragma parameter lines (commented-out ones are ignored)", () => {

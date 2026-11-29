@@ -55,9 +55,19 @@ export function parseLibretroShader(source) {
 			step: m[6] !== undefined ? Number(m[6]) : 1,
 		});
 	}
+	// ES 1.00 fragment shaders have no default float precision and our prelude helper
+	// uses float, so declare it up front (the shader's own later `precision` still wins).
+	const fragPrecision = [
+		"#ifdef GL_FRAGMENT_PRECISION_HIGH",
+		"precision highp float;",
+		"#else",
+		"precision mediump float;",
+		"#endif",
+		"",
+	].join("\n");
 	return {
 		vertexSource: `#define VERTEX\n${prelude}${stripped}`,
-		fragmentSource: `#define FRAGMENT\n${prelude}${stripped}`,
+		fragmentSource: `${fragPrecision}#define FRAGMENT\n${prelude}${stripped}`,
 		params,
 	};
 }

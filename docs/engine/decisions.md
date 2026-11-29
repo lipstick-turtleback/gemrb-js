@@ -5562,3 +5562,12 @@ xBR-lv2 shader ships under `apps/game/shaders/` with a picker in the debug drawe
 (`harness/shader.html` + `harness/shader.js`, wired into `scripts/build-web.mjs`).
 Pinned headless by `apps/game/shader-lib.test.js` (parse/prelude/parameter tests,
 runs in the unit gate). No engine files touched; engine purity check stays at 0.
+
+### r1341 follow-up (2026-11-28): fragment precision prelude fix
+
+The first shader-lib version emitted fragment sources without a default float
+precision declaration; GLSL ES 1.00 fragment shaders have none implicitly, so the
+prelude's `float` helper failed to compile under WebGL1. `parseLibretroShader` now
+prepends `#ifdef GL_FRAGMENT_PRECISION_HIGH / precision highp float / #else mediump
+/#endif` ahead of `#define FRAGMENT` (a shader's own later `precision` still wins),
+and the two over-strict test regexes were relaxed. 8/8 shader-lib tests pass.
