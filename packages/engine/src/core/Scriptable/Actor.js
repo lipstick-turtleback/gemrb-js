@@ -5239,7 +5239,7 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — reviewed against upstream (quiver-dry fallback to fist). */
+	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	checkWeaponQuickSlot(which) {
 		if (!this.PCStats) return;
 		const Inv = this.inventory.constructor;
@@ -6320,7 +6320,7 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetNextStance (Actor.cpp:6396–6402) — reviewed against upstream (debug stance cycle). */
+	/** GetNextStance (Actor.cpp:6396–6402) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	getNextStance() {
 		this._debugStance ??= 1; // IE_ANI_AWAKE
 		this._debugStance--;
@@ -6835,7 +6835,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetWeapon (Actor.cpp:6389–6394) — reviewed against upstream (weapon header, arrow for bow+arrow). */
+	/** GetWeapon (Actor.cpp:6389–6394) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	getWeapon(leftOrRight) {
 		// only use the shield slot if we are dual wielding
 		const lr = leftOrRight && this.isDualWielding();
@@ -7204,7 +7204,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsDualInactive (Actor.cpp:10782–10792) — reviewed against upstream. */
+	/** IsDualInactive (Actor.cpp:10782–10792) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	isDualInactive() {
 		if (!this.isDualClassed()) return false;
 		// we assume the old class is in IE_LEVEL2, unless swapped
@@ -7213,7 +7213,7 @@ export class Actor extends Movable {
 		return oldlevel >= this.getXPLevel(false);
 	}
 
-	/** IsDualSwap (Actor.cpp:10794–10801) — reviewed against upstream. */
+	/** IsDualSwap (Actor.cpp:10794–10801) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	isDualSwap() {
 		// the dualswap[class-1] holds the info
 		if (!this.isDualClassed()) return false;
@@ -7223,7 +7223,7 @@ export class Actor extends Movable {
 		return dualSwap[tmpclass] === (this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY);
 	}
 
-	/** IsDualWielding (Actor.cpp:6363–6387) — reviewed against upstream (shield slot is a weapon). */
+	/** IsDualWielding (Actor.cpp:6363–6387) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	isDualWielding() {
 		const Inv = this.inventory.constructor;
 		// if the shield slot is a weapon, we're dual wielding

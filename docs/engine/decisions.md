@@ -8930,3 +8930,22 @@ reads the lookup key itself. `GetFeat`/`HasFeat` (`:10423–10450`): `IE_FEATS1 
 Pins: `test/r1543-actor-skill-feat-cluster.test.js` (3 tests).
 
 Gates: unit 4681/0/312, EE 4778/0/215, demo 4896/0/97.
+
+## Round 1544 — verify the dual-wield cluster
+
+`IsDualWielding` (`Actor.cpp:6363–6387`): shield-slot weapon check —
+`GetUsedWeapon(true)` null or fist/magic slot → 0; missing item resource → WARNING + 0;
+`CheckItemType(itm, SLOT_WEAPON) > 0` → 1. `GetWeapon` (`:6389–6394`): `weaponInfo[leftOrRight
+&& IsDualWielding()].extHeader`. `GetNextStance` (`:6396–6402`): debug cycle from
+IE_ANI_AWAKE=1 down, wrapping to MAX_ANIMS-1 = 18. `IsDualSwap` (`:10794–10801`):
+`dualSwap[IE_CLASS-1] == Modified[IE_MC_FLAGS] & MC_WAS_ANY` (needs dual class + player
+class). `IsDualInactive` (`:10782–10792`): old level = IE_LEVEL when swapped else
+IE_LEVEL2, inactive when `oldlevel >= GetXPLevel(false)`. `CheckWeaponQuickSlot`
+(`:6102–6135`): empty slot or header 0xffff → `SetupQuickSlot(ACT_WEAPON1+which, fist, 0)`;
+missile slot with a bow found via `FindTypedRangedWeapon(ProjectileQualifier)` keeps the
+slot; no bow or missing ext header → fist fallback. Mutation breaking the fist-slot
+compare fails the pin (4/1 → 5/0 restored).
+
+Pins: `test/r1544-actor-dualwield-cluster.test.js` (5 tests).
+
+Gates: unit 4686/0/312, EE 4783/0/215, demo 4901/0/97.
