@@ -1258,7 +1258,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// DayNight (Actions.cpp:5505–5513) — reviewed against upstream (body matches).
+	// DayNight (Actions.cpp:5505–5513) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"daynight",
 		(sender, action, runtime) => {
@@ -3770,7 +3770,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetPlayerSound (Actions.cpp:944–957) — reviewed against upstream (body matches).
+	// SetPlayerSound (Actions.cpp:944–957) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"setplayersound",
 		(sender, action, runtime) => {
@@ -6027,7 +6027,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16 — reviewed against upstream (body matches).
+	// SetCursorState (Actions.cpp:827–839) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	// r1145: cursor feedback goes through the canonical WindowManager instance
 	// (core->GetWindowManager) and core->config.MouseFeedback, not a host seam.
 	[
@@ -7307,7 +7307,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutScene (Actions.cpp:851–855) — evaluate a fresh script — reviewed against upstream (body matches).
+	// StartCutScene (Actions.cpp:851–855) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"startcutscene",
 		(sender, action, runtime) => {
@@ -7472,7 +7472,7 @@ export const actionLinksBatch = [
 	["deathmatchpositionarea", () => {}, 0],
 	["deathmatchpositionglobal", () => {}, 0],
 	["deathmatchpositionlocal", () => {}, 0],
-	// SoundActivate (Actions.cpp:2056–2064) — reviewed against upstream (body matches).
+	// SoundActivate (Actions.cpp:2056–2064) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"soundactivate",
 		(sender, action, runtime) => {
@@ -7588,7 +7588,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TriggerActivation (Actions.cpp:535–559) — reviewed against upstream (body matches).
+	// TriggerActivation (Actions.cpp:535–559) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"triggeractivation",
 		(sender, action, runtime) => {

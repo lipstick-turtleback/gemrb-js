@@ -8688,3 +8688,21 @@ Pins: `test/r1529-action-xp-social-cluster.test.js` (6 tests). Mutation dropping
 gate fails the pin (5/1 → 6/0 restored).
 
 Gates: unit 4632/0/312, EE 4729/0/215, demo 4847/0/97.
+
+## Round 1530 — verify the ambient/cutscene/time action cluster
+
+Next verify-loop slice, all bodies confirmed against upstream and now unit-pinned:
+TriggerActivation (`Actions.cpp:535–559`) — sender-as-trigger when no object, the
+No-Trigger warning + action dump, `TRAP_DEACTIVATED` set/clear, and the reset-trap re-arm
+(`Trapped = 1` + `trigger_reset` TriggerEntry with the gid in param1); SetCursorState
+(`:827–839`) — `CS_HIDEGUI` OR/NAND plus cursor feedback `MOUSE_NONE` / `config.MouseFeedback`;
+SoundActivate (`:2056–2064`) — ambient activate/deactivate by object name; DayNight
+(`:5505–5513`) — `delta = int0*hour_size - gameTime%day_size` with the `< 0` wrap by a full
+day; SetPlayerSound (`:944–957`) — index ≥ 100 refused with a warning, else
+`StrRefs[int1] = int0`; StartCutScene (`:851–855`) — fresh script evaluated with int0.
+
+Pins: `test/r1530-action-ambient-cutscene-cluster.test.js` (6 tests; SetCursorState exercised
+through the real `setWindowManager`/`setConfig` stores). Mutation dropping DayNight's
+negative wrap fails the pin (5/1 → 6/0 restored).
+
+Gates: unit 4638/0/312, EE 4735/0/215, demo 4853/0/97.
