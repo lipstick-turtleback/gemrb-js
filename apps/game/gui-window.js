@@ -54,12 +54,14 @@ import {
 	openStoreWindow,
 	Point,
 	parseChu,
+	quickLoadPressed,
 	Region,
 	restPress,
 	SClassID,
 	ScrollView,
 	SearchmapPoint,
 	STRING_FLAGS,
+	StartLoadScreen,
 	SV_HEIGHT,
 	SV_WIDTH,
 	selectionChanged,
@@ -762,6 +764,20 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		"GUIREC.ToggleRecordsWindow": (btn) => toggleRecordsWindow(windowServices, btn ?? null),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
 		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
+		// GUILOAD.py:169–175 — the keymap.2da Quick_Load row. The engine's GUILOAD
+		// law picks the slot; the host supplies the load boundary it already uses for
+		// LoadGamePress (a reload bound to the slot, GUILOAD.py:135–150) plus the
+		// authored load screen, so no part of the law is re-implemented here.
+		"GUILOAD.QuickLoadPressed": () =>
+			quickLoadPressed({
+				getSaveGames: () => eng.getSaveGames(),
+				startLoadScreen: () => StartLoadScreen(windowServices),
+				loadGame: (slot) => windowServices.loadGame(slot),
+				// GemRB.EnterGame (GUIScript.cpp:355–358) is the reloaded page's own
+				// boot with the save bound, so the host seam is the navigation already
+				// queued by loadGame; nothing further is deferred here.
+				enterGame: () => true,
+			}),
 		"GUIMG.ToggleSpellWindow": (btn) => {
 			loadCommonTables({
 				gameType: eng.gameType,

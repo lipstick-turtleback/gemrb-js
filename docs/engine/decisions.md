@@ -6019,3 +6019,40 @@ Grepped engine src for `Math.random` — three hits, all drift from the engine-R
 Pinned: `r1458-rng-law-pins.test.js` (deterministic roll seam: verbal-constant pick,
 RandStart frame replacement + range clearing, no-roll-without-flag). Gates: unit 4330,
 EE 4416, demo 4523, biome clean.
+
+## Quick_Load had no consumer: GUILOAD.GetQuickLoadSlot/QuickLoadPressed ported (2026-11-29, r1459)
+
+Census of the ported GUIScripts against `gemrb/GUIScripts/*.py` (a `def name` diff per
+module) found the `Quick_Load` keymap row (`unhardcoded/shared/keymap.2da:30` →
+GUILOAD/QuickLoadPressed) with **no counterpart anywhere in the engine**: pressing the
+quick-load key fell through boot's generic "keymap function {} has no port consumer"
+warning (rule 12's own log), so the hotkey was dead.
+
+Ported verbatim (`GUILOAD.py:154–175`, identical in `iwd2/GUILOAD.py:118–145`):
+
+- `GetQuickLoadSlot` — walk `GemRB.GetSaveGames()` and take the first slot whose
+  SaveID is 1, else the **second** slot when its SaveID is above 1 ("quick save is 1 …
+  but not necessarily in the expansions"). `GetSaveGames` hands slots in slotname
+  order (`SaveGameIterator.cpp:283–297` builds a `std::set<std::string>`), so the
+  fallback is positional, not recency-based. The `idx` increment sits after the test
+  (`:166`), which is why `[3, 2, 1]` resolves to SaveID 2 — pinned as its own case.
+- `QuickLoadPressed` — `LoadScreen.StartLoadScreen`, then `GemRB.LoadGame`
+  (`Interface::SetupLoadGame`, `Interface.cpp:2500`) and `GemRB.EnterGame`
+  (`QF_ENTERGAME`, `GUIScript.cpp:355–358`). All three are deferred-flag calls
+  upstream ("the game won't be loaded before the current GUIScript function returns",
+  `GUIScript.cpp:307`), so the seams queue rather than load. Port addition (rule 12):
+  the empty-slot branch logs instead of returning silently.
+
+Wiring: boot consumes the row **after** the host hook — the platform load boundary is
+the host's (apps/game restarts its session bound to the slot, because the engine's own
+load path replaces a fresh session, r1314), and the host calls the same `GUILOAD` law
+with its own seams (`apps/game/gui-window.js` `keymapHandlers`). Headless/engine boots
+fall back to boot's Interface seams. `StartLoadScreen` is now exported from
+`@grb/engine`. Pinned by `r1459-quickload.test.js` (slot law incl. the positional
+edge, seam order, rule-12 refusal, boot row consumption, host-hook precedence).
+Gates: unit 4339, EE 4425, demo 4532, biome clean, web build ok.
+
+Next pickup recorded in the ledger (`guioptextra`, P2): `GUIOPTExtra.py` is 9/9
+absent, so the BG2:EE Options window has no GemRB-extras button and the implemented
+`GUIEnhancements` bits (`GUIDefines.py:323–331`, honored by Map.js/InventoryCommon.js/
+GUICommonWindows.js) have no UI to toggle them.

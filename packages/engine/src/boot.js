@@ -5018,6 +5018,23 @@ export async function bootEngine({
 			return true;
 		}
 		if (guiHooks.runKeymapFunction?.(moduleName, functionName, button) === true) return true;
+		if (`${moduleName}.${functionName}`.toLowerCase() === "guiload.quickloadpressed") {
+			// GUILOAD.py:169–175 — the `Quick_Load` keymap row. The host gets the first
+			// chance (above): its load boundary is the platform's — the host restarts its
+			// session bound to the slot, because the engine's load path replaces a fresh
+			// session (r1314). When no host handled it, boot runs the same GUILOAD law over
+			// the engine's own Interface calls: StartLoadScreen reaches the script engine
+			// exactly as Game::LoadMap does (Game.cpp:869–872), LoadGame queues
+			// Interface::SetupLoadGame (Interface.cpp:2500–2504) and EnterGame sets
+			// QF_ENTERGAME for HandleFlags (GUIScript.cpp:355–358).
+			GUILOADGui.quickLoadPressed({
+				getSaveGames: () => saveGames.getSaveGames(),
+				startLoadScreen: () => runGUIScript("LoadScreen", "StartLoadScreen"),
+				loadGame: (save) => queueLoadGame(save),
+				enterGame: () => setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME),
+			});
+			return true;
+		}
 		logger.event(
 			LOG_LEVEL.WARNING,
 			"KeyMap",

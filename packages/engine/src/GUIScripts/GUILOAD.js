@@ -111,6 +111,53 @@ export function openLoadWindow(svc) {
 	return window;
 }
 
+/**
+ * GetQuickLoadSlot (GUILOAD.py:154–167, iwd2/GUILOAD.py:118–131 — the same law in
+ * both): walk `GemRB.GetSaveGames()` and pick the first entry whose SaveID is 1,
+ * else the *second* entry when its SaveID is above 1. The comment upstream is the
+ * law: "quick save is 1 ... but not necessarily in the expansions", so a pack
+ * whose quicksave lives in a later slot is still found by position. `GetSaveGames`
+ * hands the slots in slotname order (SaveGameIterator.cpp:283–297 builds a
+ * std::set<std::string>), so this is a name-order walk, not a recency walk.
+ * @returns {object|null} the SaveGame to quickload
+ */
+export function getQuickLoadSlot(saves = []) {
+	let idx = 0;
+	for (const save of saves) {
+		const slotname = save.getSaveID();
+		if (slotname === 1 || (slotname > 1 && idx === 1)) return save;
+		idx++; // GUILOAD.py:166 — only reaches the next row on a miss
+	}
+	return null;
+}
+
+/**
+ * QuickLoadPressed (GUILOAD.py:169–175) — the keymap.2da `Quick_Load` row
+ * (GUILOAD/QuickLoadPressed): start the load screen, queue
+ * `Interface::SetupLoadGame`, then set QF_ENTERGAME. Both of the latter are
+ * deferred flags upstream — "the game won't be loaded before the current GUIScript
+ * function returns" (GUIScript.cpp:307) — so the seams queue rather than load.
+ *
+ * Port note: `getSaveGames`, `startLoadScreen`, `loadGame` and `enterGame` are the
+ * injected GemRB seams (the engine's own Interface calls, the host's platform
+ * boundary for the filesystem). Unlike LoadGamePress (GUILOAD.py:135–150) this
+ * path never opens the load window; there is nothing to close.
+ * @returns {object|null} the SaveGame handed to the load seam
+ */
+export function quickLoadPressed(svc = {}) {
+	const slot = getQuickLoadSlot(svc.getSaveGames?.() ?? []);
+	if (!slot) {
+		// Port addition (rule 12): upstream silently returns when no save matches,
+		// which reads as a dead hotkey. Name the reason instead.
+		Log(LogLevel.WARNING, "GUILOAD", "QuickLoadPressed: no quicksave slot to load");
+		return null;
+	}
+	svc.startLoadScreen?.(); // LoadScreen.StartLoadScreen
+	svc.loadGame?.(slot); // GemRB.LoadGame → Interface::SetupLoadGame
+	svc.enterGame?.(); // GemRB.EnterGame → QF_ENTERGAME
+	return slot;
+}
+
 /** OnLoad from Start2.py:115–138. GUILOAD.py:135–151 enters after loading. */
 export function onLoad(svc) {
 	const window = openLoadWindow({

@@ -6614,6 +6614,15 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/actor-damage.test.js"
 			]
+		},
+		{
+			"source": "GUIScripts/GUILOAD.py:154–175 + unhardcoded/shared/keymap.2da:30 + core/SaveGameIterator.cpp:283–297 + plugins/GUIScript/GUIScript.cpp:324–358 (Quick_Load)",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "GetQuickLoadSlot + QuickLoadPressed ported: the keymap.2da Quick_Load row had no consumer at all (boot only logged 'keymap function GUILOAD.QuickLoadPressed has no port consumer'). Slot law verbatim: the first SaveID-1 slot, else the second slot when its SaveID > 1 (expansions keep the quicksave out of slot 1), with a rule-12 log when nothing matches. Seams: startLoadScreen (LoadScreen.StartLoadScreen), loadGame (Interface::SetupLoadGame) and enterGame (QF_ENTERGAME) — all deferred flags upstream, so no save is loaded inside the GUIScript call. boot consumes the row after the host hook (the host's load boundary is a session restart bound to the slot); apps/game supplies that boundary through the same GUILOAD law.",
+			"tests": [
+				"packages/engine/test/r1459-quickload.test.js"
+			]
 		}
 	]
 }

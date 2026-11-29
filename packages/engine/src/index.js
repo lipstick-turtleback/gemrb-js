@@ -1168,7 +1168,12 @@ export {
 	toggleOrderWindow,
 	updateLogWindow,
 } from "./GUIScripts/GUIJRNL.js";
-export { bindLoadWindow, openLoadWindow } from "./GUIScripts/GUILOAD.js";
+export {
+	bindLoadWindow,
+	getQuickLoadSlot,
+	openLoadWindow,
+	quickLoadPressed,
+} from "./GUIScripts/GUILOAD.js";
 export {
 	addNoteWindow,
 	changeTooltip,
@@ -1256,6 +1261,7 @@ export {
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
+export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";

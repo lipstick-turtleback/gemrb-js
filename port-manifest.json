@@ -1332,7 +1332,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1458,
+		"round": 1459,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1581,6 +1581,18 @@
 			"title": "Re-pin e2e after core parity",
 			"detail": "Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.",
 			"source": "AGENTS.md rule 8"
+		},
+		{
+			"id": "guioptextra",
+			"priority": "P2",
+			"title": "Port GUIOPTExtra (GemRB extras / hidden options / GUIEnhancements windows)",
+			"detail": "GUIOPTExtra.py (350 lines) is ported nowhere: all 9 functions (AddGemRBOptionsButton, OpenGemRBOptionsWindow, OpenINIConfigWindow, PrepareINIKeyList, GuessControlType, AddKeyControls, PrepareBlankWindow, OpenGUIEnhancementsWindow, CloseConfigWindow) are absent, so GUIOPT.py:90–101 adds no extras button to the BG2:EE Options window and the implemented GUIEnhancements bits (GUIDefines.py:323–331 — grey looted containers, auto-identify on transfer, open bag contents, mark learnable scrolls, persistent identification, portrait snap; honored today by Map.js / InventoryCommon.js / GUICommonWindows.js) have no UI to toggle them. Needs two unported GUIScript window bindings first (Window_CreateTextArea, Window_ReparentSubview for the BG2:EE GUIOSTCL reparent case) plus the gem-<ini> round trip over Interface::SaveConfig (already ported).",
+			"source": "completeness census r1459 (GUIScripts def-name diff: GUIOPTExtra.py 9/9 absent)",
+			"cites": [
+				"GUIScripts/GUIOPTExtra.py:20–350",
+				"GUIScripts/GUIOPT.py:90–101",
+				"GUIScripts/GUIDefines.py:323–331"
+			]
 		}
 	]
 }
