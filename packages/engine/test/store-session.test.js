@@ -210,3 +210,44 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 		assert.equal(blocked.slots.length, 0);
 	}
 });
+
+test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.' log (GUIScript.cpp:7563–7567)", async () => {
+	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
+		"../src/core/Logging/Logging.js"
+	);
+	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const t = make({ capacity: 1 }); // one stocked entry ⇒ real stock size 1 ⇒ Capacity <= size
+	t.slots.push({
+		ItemResRef: "SW1H01",
+		Usages: [0, 0, 0],
+		Flags: IE_INV_ITEM.DESTRUCTIBLE | IE_INV_ITEM.IDENTIFIED,
+	});
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	let res;
+	try {
+		res = t.sess.sell(t.pc, 0);
+	} finally {
+		setMainLogLevel(previous);
+		toggleLogging(false, true);
+	}
+	assert.deepEqual(res, { ok: false, reason: "full" });
+	assert.ok(
+		lines.some((l) => l.includes("Store is full.")),
+		`upstream log emitted: ${lines}`,
+	);
+	assert.equal(t.slots.length, 1, "the item stays in the inventory");
+	assert.equal(t.game.partyGold, 1000, "no gold moved");
+	// with room again the same sell goes through
+	t.sess.store.Capacity = 0;
+	assert.equal(t.sess.sell(t.pc, 0).ok, true);
+	assert.equal(t.slots.length, 0);
+});

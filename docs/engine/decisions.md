@@ -5815,3 +5815,19 @@ the item lands in the PC inventory, and `AmountInStock` decrements by one
 ERROR logs. Test-side note (not an engine bug): the buy price quote must use
 `sess.price("sell", ...)` — buying from the store's perspective applies the SELL
 markup (150% on a 100gp scroll → 150), matching GUISTORE.py:1033–1039.
+
+## r1354: store sell-flow parity fix — Capacity refusal was missing from ChangeStoreItem Sell (2026-11-28)
+
+Fidelity audit of the ported sell path against `GUIScript.cpp:7561–7594` (ChangeStoreItem,
+StoreActionFlags::Sell) found one gap: upstream checks `store->Capacity &&
+store->Capacity <= store->GetRealStockSize()` FIRST and fails with a "Store is full." log
+(GUIScript.cpp:7563–7567); the JS `#sell` only had that check on the bag-deposit path
+(`Store.getBagDepositRefusal`). Added the check at the top of `StoreSession.#sell` with the
+upstream `Log(MESSAGE, "GUIScript", "Store is full.")` (rule 12 satisfied by the upstream
+log itself). Pinned two ways: synthetic unit test in `store-session.test.js` (refusal
+shape, log line, item/gold untouched, sell succeeds once Capacity is cleared) and
+EE-gated `r1354-store-ee.test.js` — buy x2 of SCRL67 from real OHBMHSM, sell the stack
+back at the buy-markup quote for the whole stack count (GUISTORE.py:1226), stock fully
+restocked via `Store::AddItem` (Store.cpp:166–201), then a Capacity-saturated store
+refuses with the log. Also recorded: a bought stack sells as one slot (Usages[0] copies),
+so the SellSum quote uses the slot's stack count, not the stock entry's.

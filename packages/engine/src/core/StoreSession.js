@@ -5,6 +5,8 @@
 
 import { readItem } from "./Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { STOItem, Store, StoreActionFlags, StoreActionType, StoreType } from "./Store.js";
 import { getRealPrice } from "./StorePricing.js";
 
@@ -258,6 +260,12 @@ export class StoreSession {
 	}
 
 	#sell(pc, slotIndex, quote) {
+		// store/bag is at full capacity (GUIScript.cpp:7563–7567) — checked before anything
+		// leaves the inventory, exactly upstream; the refusal is logged (rule 12, upstream log)
+		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+			Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
+			return { ok: false, reason: "full" };
+		}
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
 		if (this.store.isBag()) {
