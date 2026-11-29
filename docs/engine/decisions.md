@@ -6756,3 +6756,13 @@ RandomNumValue seeding (GameScript.cpp:1874 `RandomNumValue = RAND<int>()`,
 RNG.h:70–86 default max INT_MAX-1 = 0x7ffffffe) against StatTriggerLinks.js /
 GameScript.js / RNG.js — all match, including the signed `%` semantics (both
 operands non-negative after the guard, so JS and C++ agree). No code change.
+## r1426: verify-unchecked-live — GSUtils.h declarations all resolve; GoNear is dead upstream (2026-11-29)
+
+Cross-checked all 69 GSUtils.h function declarations against the JS homes: each
+resolves to an export (GSUtils.js, the Spell.js re-exports for
+ResolveSpellName/ResolveSpellNumber, DialogLinks.js for BeginDialog) — except
+GoNear (GSUtils.h:96), which has no definition and no caller anywhere in upstream
+gemrb: a dead declaration, correctly absent from the port. GSUtils.h moved
+ported→verified. GSUtils.cpp itself stays unverified (slice-verified only: variable
+math r1424, RandomNum/StateCheck live in StatTriggerLinks r1425). port:report
+zero drift.

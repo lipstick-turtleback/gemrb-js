@@ -726,6 +726,25 @@
 			"notes": "font plugin base; GetFont(pxSize, style, background) abstract",
 			"portPercent": 100
 		},
+		"core/GameScript/GSUtils.h": {
+			"loc": 142,
+			"functions": 0,
+			"kind": "port",
+			"wave": 4,
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/GSUtils.js",
+			"tests": [
+				"packages/engine/test/matching.test.js",
+				"packages/engine/test/batch70-nearest.test.js",
+				"packages/engine/test/batch71-reaction.test.js",
+				"packages/engine/test/batch75-spell-resolution.test.js",
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
+			],
+			"round": 1287,
+			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~36 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining action cores: spell/item resolution and Spell*Core/AttackCore/...; MIC/MNT vocabularies and GetPolygon2DA are verified. · r1238 (verified): MoveItemCore/CreateItemCore/GetItemDistance contracts corrected and pinned; structural percentage unchanged. · r1264 (verified): MIC/MNT values and GetSpellDistance cache-release/default contracts pinned in batch82-cast-end.test.js. · r1286: CC (CreateCreature) flags moved to ScriptFlags.js; all action-core declarations now resolve to GSUtils.js exports except BeginDialog (DialogLinks.js). · r1287: BD (BeginDialog) flags joined ScriptFlags.js; every GSUtils.h function declaration resolves to a GSUtils.js export. · r1426 (verified): all 69 GSUtils.h declarations cross-checked against the JS homes — every one resolves (GSUtils.js exports incl. the Spell.js re-exports resolveSpellName/resolveSpellNumber, DialogLinks.js BeginDialog) except GoNear (GSUtils.h:96), which has no definition or caller anywhere in upstream gemrb — a dead declaration, correctly unported.",
+			"portPercent": 100
+		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
 			"functions": 0,
