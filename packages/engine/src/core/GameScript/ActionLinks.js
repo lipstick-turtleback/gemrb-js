@@ -1914,7 +1914,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyItem (Actions.cpp:3921–3927) — reviewed against upstream (body matches).
+	// DestroyItem (Actions.cpp:3921–3927) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"destroyitem",
 		(sender, action) => {
@@ -1928,7 +1928,7 @@ export const actionLinksBatch = [
 		},
 		AF_DLG_INSTANT,
 	],
-	// CreateItem (Actions.cpp:4209–4259) — reviewed against upstream (body matches).
+	// CreateItem (Actions.cpp:4209–4259) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"createitem",
 		(sender, action, runtime) => {
@@ -3971,7 +3971,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DropInventory (Actions.cpp:4543–4551) — reviewed against upstream (body matches).
+	// DropInventory (Actions.cpp:4543–4551) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"dropinventory",
 		(sender) => {
@@ -4562,7 +4562,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// TakePartyItem (Actions.cpp:4151–4161) — reviewed against upstream (body matches).
+	// TakePartyItem (Actions.cpp:4151–4161) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takepartyitem",
 		(sender, action, runtime) => {
@@ -4639,7 +4639,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemAll (Actions.cpp:4190–4198) — reviewed against upstream (body matches).
+	// TakePartyItemAll (Actions.cpp:4190–4198) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takepartyitemall",
 		(sender, action, runtime) => {
@@ -4700,7 +4700,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemReplace (Actions.cpp:4334–4355) — reviewed against upstream (body matches).
+	// TakeItemReplace (Actions.cpp:4334–4355) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takeitemreplace",
 		(sender, action, runtime) => {
@@ -4794,7 +4794,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformItem (Actions.cpp:7286–7293) — reviewed against upstream (body matches).
+	// TransformItem (Actions.cpp:7286–7293) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"transformitem",
 		(sender, action, runtime) => {

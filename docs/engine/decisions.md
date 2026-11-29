@@ -8648,3 +8648,24 @@ Pins: `test/r1527-action-combat-cluster.test.js` (6 tests, stub actors through t
 handlers). Mutation `>> 16` → `>>> 16` fails the signed-shift pin (5/1 → 6/0 restored).
 
 Gates: unit 4621/0/312, EE 4718/0/215, demo 4836/0/97.
+
+## Round 1528 — verify the item-transfer action cluster
+
+Next verify-loop slice: TakePartyItem / TakePartyItemAll (`Actions.cpp:4151–4198`),
+TakeItemReplace (`:4334–4355`), CreateItem (`:4209–4259`), DestroyItem (`:3921–3927`),
+DropInventory (`:4543–4551`) and TransformItem (`:7286–7293`) are now unit-pinned. The
+pinned laws include the easy-to-get-wrong details: the party scan runs in **reverse**
+(`while (i--)` — `GetPC(PartySize-1)` first) and TakePartyItem stops at the first non-NoItem
+result while TakePartyItemAll drains every copy per PC; TakeItemReplace reuses the removed
+item's slot and drops at the **sender's** feet when `AddSlotItem` fails; CreateItem falls
+back to Player1 when a Player1–6 object (ids 21–26) fails to match (nodecode.ids #2233),
+gives containers `AddItem` and actors `AddSlotItem(SLOT_ONLYINVENTORY)`, dropping at the
+actor's own Pos with the InventoryFull verbal+message on failure and GotItem on success;
+DestroyItem passes `(resref, 0, 1)` — one, even indestructible; DropInventory is
+`DropItem("", 0)`.
+
+Pins: `test/r1528-action-item-transfer-cluster.test.js` (5 tests, stub PCs/container through
+the real handlers and the real `MoveItemCore`/`CreateItemCore`). Mutation removing
+TakePartyItem's early stop fails the reverse-order pin (4/1 → 5/0 restored).
+
+Gates: unit 4626/0/312, EE 4723/0/215, demo 4841/0/97.
