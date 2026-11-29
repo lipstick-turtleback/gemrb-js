@@ -6389,3 +6389,13 @@ creature: {}" (:228), ReadCreature "Missing spawn entry: {}" (:364) and "Invalid
 entry: {}" (:451). The ctor's "No INI Importer Available." (:42) is statically dead
 (the INI importer is compiled in), same class as r1390's EFF guard. Pinned in
 r1395-inispawn-rule12-logs.test.js (3 tests: each ERROR text plus silent controls).
+
+## r1396: DialogChoose bail-outs log upstream's three distinct ERRORs (DialogHandler.cpp:372–390) (2026-11-28)
+
+The port collapsed DialogChoose's three guard failures into one combined message
+("Dialog aborted: missing message area or participant"), hiding which check failed.
+Now mirrors upstream exactly: "Dialog aborted???" (no message text area, :373),
+"Speaker gone???" (:380), "Target gone???" (:387) — each logs at ERROR and ends the
+dialog. "Cannot start dialog" (:64), "Can't redirect dialog" (:348) and "Can't find
+next dialog" (:415) were already present. Pinned in r1396-dialogchoose-logs.test.js
+(2 tests: each distinct message + endDialog/return false).
