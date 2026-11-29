@@ -1280,13 +1280,15 @@ export class Actor extends Movable {
 		if (Number.isInteger(projectileCount) && projectileCount >= 0) {
 			this.projectileImmunity = new Array(projectileCount).fill(false);
 		} else {
+			// headless seam missing (r1430: boot now wires projectileServer, so real
+			// boots size the array like upstream Actor.cpp:284)
 			this.projectileImmunity = [];
 			if (!projectileCountWarningShown) {
 				projectileCountWarningShown = true;
 				Log(
 					LogLevel.WARNING,
 					"Actor",
-					"TODO(unverified): getHighestProjectileNumber service is required to size projectileImmunity (Actor.cpp:284–285).",
+					"getHighestProjectileNumber service missing: projectileImmunity left unsized (Actor.cpp:284–285).",
 				);
 			}
 		}

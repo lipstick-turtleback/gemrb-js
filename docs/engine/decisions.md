@@ -6796,3 +6796,14 @@ console/head/area limbs with party color, and the audio limb — all match,
 including voiceChannel (:524–531: Dialog default, Char0+InParty-1 for party,
 Monster for evil) and the Math.trunc tick counter (:547). The one port addition
 (null-sender ERROR) is marked. No code change.
+## r1430: wire projectileServer into actor services — projectileImmunity now sized like upstream (2026-11-29)
+
+Actor's ctor read `services.projectileServer?.getHighestProjectileNumber()` for
+`projectileImmunity.resize(maxProjectileCount)` (Actor.cpp:284–285), but boot never
+put projectileServer into actorServices — every real-boot actor hit the fallback
+WARNING and left the array unsized (harmless in JS since index writes auto-extend
+and unset reads are falsy like the resized false, but unfaithful and noisy).
+boot.js now sets `projectileServer` on actorServices; the fallback WARNING remains
+for seam-less headless actors and lost its TODO(unverified) marker. Pinned in
+r1430-projectile-immunity-sizing.test.js (2 tests: sized-to-7 all-false with no
+warning; missing seam → [] + one WARNING).

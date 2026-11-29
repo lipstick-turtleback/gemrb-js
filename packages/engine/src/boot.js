@@ -2193,6 +2193,8 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
+		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
+		projectileServer,
 		// CharAnimations services: GetAnimation loads parts through the BAM factory
 		// (CharAnimations.cpp:958), SetupColors reads core->GetPalette16 and named palettes.
 		createCharAnimations: charAnimationsFactory,
