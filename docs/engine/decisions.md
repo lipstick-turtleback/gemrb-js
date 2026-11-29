@@ -6230,3 +6230,17 @@ r1384-actor-error-logs.test.js. GetBase stays silent — upstream GetBase
 were false positives (message present with different quoting) or already-covered
 paths (Inventory's "argh, no area" log, GSUtils SetVariable, Spell lookup,
 OpcodeRegistry assign).
+
+## r1385: rule-12 — restored upstream ERROR logs dropped by the port (2026-11-28)
+
+Extended the Log(ERROR/WARNING) message-diff to all core cpp↔js pairs and fixed
+the real gaps (upstream logs, port was silent): MemoryStream/SlicedStream/
+FileStream past-buffer seek (MemoryStream.cpp:78, SlicedStream.cpp:76,
+FileStream.cpp:178 — FileCache already had it), VEFObject bad signature
+(VEFObject.cpp:242), ScriptedAnimation bad VVC signature / BAM load failure /
+not-initialised phase (ScriptedAnimation.cpp:202/:283/:438), Spell missing ext
+header (Spell.cpp:295), WorldMap invalid-area on CalculateDistances and
+GetEncounterLink (WorldMap.cpp:259/:366), PCStatsStruct illegal favourite
+(PCStatStruct.cpp:233). VFS DirectoryIterator's opendir/readdir warnings are
+commented out upstream, so silence there is faithful. Pinned in
+r1385-dropped-error-logs.test.js (6 tests incl. quiet in-range seek).

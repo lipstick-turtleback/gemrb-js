@@ -17,6 +17,8 @@
 
 import { BitOp, GFFlags, setBits } from "./globals.js";
 import { ieStrRef, resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
@@ -292,7 +294,10 @@ export class WorldMap {
 		this.updateAreaVisibility(areaName, direction);
 		if (direction === WMPDirection.NONE) return 0;
 		const { entry, index } = this.getAreaIndex(areaName);
-		if (!entry) return -1;
+		if (!entry) {
+			Log(LogLevel.ERROR, "WorldMap", "CalculateDistances for invalid Area: {}", areaName); // WorldMap.cpp:259
+			return -1;
+		}
 
 		const n = this.area_entries.length;
 		this.Distances = new Array(n).fill(-1);
@@ -363,8 +368,10 @@ export class WorldMap {
 	getEncounterLink(areaName) {
 		const { rand } = this.svc();
 		let { index: i } = this.getAreaIndex(areaName);
-		if (!this.area_entries[i] || this.getArea(areaName) === null)
+		if (!this.area_entries[i] || this.getArea(areaName) === null) {
+			Log(LogLevel.ERROR, "WorldMap", "No such area: {}", areaName); // WorldMap.cpp:366
 			return { link: null, encounter: false };
+		}
 		const walkpath = [];
 		while (this.GotHereFrom[i] !== -1) {
 			walkpath.push(this.area_links[this.GotHereFrom[i]]);

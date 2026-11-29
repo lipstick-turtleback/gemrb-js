@@ -25,6 +25,8 @@
 import { ANI_DEFAULT_FRAMERATE, AnimationFlags } from "./Animation.js";
 import { setupGlobalRGBModification } from "./CharAnimations.js";
 import { createLight } from "./Light.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import {
 	clampToOrientation,
 	MAX_ORIENT,
@@ -412,7 +414,10 @@ export class ScriptedAnimation {
 	loadVVC(stream) {
 		if (!stream) return false;
 		const sig = stream.read(8);
-		if (String.fromCharCode(...sig) !== "VVC V1.0") return false; // :201
+		if (String.fromCharCode(...sig) !== "VVC V1.0") {
+			Log(LogLevel.ERROR, "ScriptedAnimation", "Not a valid VVC file!"); // ScriptedAnimation.cpp:202
+			return false;
+		}
 		const Anim1ResRef = stream.readResRef(); // :206
 		stream.seek(8, GEM_CURRENT_POS); // unused second resref
 		this.Transparency = stream.readDword();
@@ -467,7 +472,10 @@ export class ScriptedAnimation {
 		}
 		if (this.SequenceFlags & IE_VVC.BAM) {
 			const af = this.getFactoryResource(Anim1ResRef);
-			if (!af) return false; // :280
+			if (!af) {
+				Log(LogLevel.ERROR, "ScriptedAnimation", "Failed to load animation: {}!", Anim1ResRef); // ScriptedAnimation.cpp:283
+				return false;
+			}
 			for (let i = 0; i < MAX_ORIENT; i++) {
 				if (seq1 >= 0) this.anims[P_ONSET * MAX_ORIENT + i] = this.prepareAnimation(af, seq1, i);
 				this.anims[P_HOLD * MAX_ORIENT + i] = this.prepareAnimation(
@@ -489,7 +497,10 @@ export class ScriptedAnimation {
 	updatePhase() {
 		const game = this.game;
 		if (this.justCreated) {
-			if (this.Phase === P_NOTINITED) return true; // :438
+			if (this.Phase === P_NOTINITED) {
+				Log(LogLevel.ERROR, "ScriptedAnimation", "Not fully initialised VVC!"); // ScriptedAnimation.cpp:438
+				return true;
+			}
 			const time = this.getMilliseconds();
 			if (this.starttime === 0) this.starttime = time;
 			let inc = 0;

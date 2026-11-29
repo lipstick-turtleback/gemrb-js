@@ -467,7 +467,16 @@ export class Spell {
 			createEffect = fxCreateEffect,
 		} = services;
 		const seh = this.getExtHeader(header);
-		if (!seh) return null;
+		if (!seh) {
+			Log(
+				LogLevel.ERROR,
+				"Spell",
+				"Cannot retrieve spell header!!! required header: {}, maximum: {}",
+				header,
+				this.ext_headers.length,
+			); // Spell.cpp:295
+			return null;
+		}
 		const pro = getProjectileByIndex(seh.ProjectileAnimation);
 		if (!pro) return null;
 		if (seh.features.length) {

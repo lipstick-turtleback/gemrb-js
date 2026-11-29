@@ -16,6 +16,8 @@
 // outside the engine). Read applies the +2 encryption offset and XOR decryption;
 // no partial reads; Seek END is size − newpos (subtraction, upstream law).
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import {
 	DataStream,
 	GEM_CURRENT_POS,
@@ -78,7 +80,10 @@ export class MemoryStream extends DataStream {
 				return InvalidPos;
 		}
 		// C++ size_t wraps negatives to huge → past-buffer; JS checks < 0 too.
-		if (this.Pos < 0 || this.Pos > this.size) return InvalidPos;
+		if (this.Pos < 0 || this.Pos > this.size) {
+			Log(LogLevel.ERROR, "Streams", "Invalid seek position: {} (limit: {})", this.Pos, this.size); // MemoryStream.cpp:78
+			return InvalidPos;
+		}
 		return 0;
 	}
 }

@@ -12,6 +12,8 @@
 // portrait-icon states, and the iwd2 modal-feat presets. Pure engine state.
 
 import { ieStrRef } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 
 export const MAX_QUICKITEMSLOT = 5; // pst has 5
 export const MAX_QUICKWEAPONSLOT = 8; // iwd2 has 4x2
@@ -297,7 +299,8 @@ export class PCStatsStruct {
 				registerFavorite(this.FavouriteWeapons, fav);
 				return;
 			default:
-				return; // Log(ERROR) upstream
+				Log(LogLevel.ERROR, "PCStatsStruct", "Illegal RegisterFavourite call: {}", what); // PCStatStruct.cpp:233
+				return;
 		}
 	}
 
