@@ -6636,3 +6636,62 @@ unconditional ones must be present, so a resurrected line (the world-map warning
 fails while load-order noise does not.
 
 Gates: unit 4400, EE 4489, demo 4602, `npm run check` clean, web build ok.
+
+## Round 1474 — the opcode message seam was a name-keyed stand-in, and the IWD handlers were mis-read
+
+**How it surfaced.** Auditing the FX context against upstream's call sites while re-reading
+`fx_set_poisoned_state` (FXOpcodes.cpp:1921). Upstream prints through the message object:
+
+```cpp
+displaymsg->DisplayConstantStringName(HCStrings::StateHeld, GUIColors::WHITE, target);
+```
+
+The engine's opcode context instead exposed `displayConstantStringName(target, "Name")` — a
+hand-written seam that looked the string up by **name** and emitted it directly. Two failures
+followed from it:
+
+- the IWD opcodes already call it the upstream way — `(HCStrings.UsingFeat, GUIColors.WHITE,
+target)` — so every one of those messages was silently mis-read: a strref was used as the
+  target and a colour as the "name" (IWDOpcodes.js:1109, 1120, 1155, 1189, 1226, 1263, …);
+- the BG2 handlers looked "fine" only because they matched the stand-in: the text skipped
+  `DisplayMessage` altogether, losing the speaker name/colour and the
+  `SRefs.Get(stridx, speaker)` personalization that is the whole point of
+  `DisplayConstantStringName` (DisplayMessage.cpp:302–316).
+
+The EffectQueue seam had the same home-grown shape in the other direction —
+`(actor, index)`, transposed from upstream — so its three call sites (EffectQueue.cpp:986,
+1052, 1057) also spelled the arguments in a private order.
+
+**Landed.**
+
+- Both seams now mirror `displaymsg`'s own signature, `(ref, color, speaker)`, and delegate to
+  the engine `DisplayMessage` (`boot.js` opcode context + queue services). No name lookup, no
+  private argument order: a call site cannot silently drop or transpose an argument.
+- All 22 BG2 handler call sites and the 3 `EffectQueue` ones now pass what their C++ lines
+  pass (`HCStrings.X, GUIColors.WHITE, target`), including the alignment-glow table lookup
+  (`HCStrings[glow[0]]`, FXOpcodes.cpp:3845) and the `(stridx, stridx2)` pair of
+  `DisplayConstantStringNameString` (FXOpcodes.cpp:3713 "SpellFailed/OffhandUsed").
+- New end-to-end pin `fx-message-seam.test.js` (demo disc): boot → real registry →
+  `State:Poisoned` with `RPD_SNAKE` → the host `onDisplayString` sink receives exactly the text
+  `displaymsg.getStringReference(HCStrings.StateHeld, pc)` resolves to. Checked against the old
+  code: with the name-keyed seam the same path emits an unrelated string, so the pin is real
+  evidence, not a tautology. The opcode and save/resist unit tests now assert the upstream
+  argument shape `[HCStrings.X, GUIColors.WHITE, actor]`.
+
+Rule 13 in one line: the seam was our invention where upstream's message object already
+existed; the fix deletes the invention and calls it.
+
+**Same family, next round (recorded here so it is not re-dug).** A sweep for seams called
+with differing argument counts (`grb-tmp/argshape-audit.mjs`) found the script-runtime
+message seams (`boot.js`, `const rt = script.runtime`) still hand-formatting what
+`DisplayMessage` already owns: `rt.displayConstantString(idx)`,
+`rt.displayConstantStringName(idx, actor)` (2 args where upstream passes
+`(stridx, color, speaker)`), `rt.displayConstantStringAction`, `rt.displayConstantStringValue`
+and `displayStringCore(target, strref, flags)` — the 18 `ActionLinks.js` call sites match
+those private shapes, and the comment above them calls it deliberate ("markup/colour are the
+host's concern, rule 5"). That is exactly the stand-in this round removed from the opcode
+path: the fix is to delegate the runtime seams to `displaymsg` (the engine already builds one
+and the host already receives its text through `onDisplayString`) and let the 18 call sites
+pass upstream's arguments, then re-pin the affected action tests.
+
+Gates: unit 4400, EE 4489, demo 4603 (+1 new test), `npm run check` clean, web build ok.

@@ -30,6 +30,7 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../../core/Core.js";
+import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION, FX_TARGET, MAX_TIMING_MODE } from "../../core/Effect.js";
 import {
 	BASE_ADD,
@@ -108,6 +109,7 @@ import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
+import { HCStrings } from "../../includes/strrefs.js";
 
 /**
  * HandleBonus (FXOpcodes.cpp:876–890) — the save-throw / bonus-stat helper.
@@ -905,7 +907,8 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			target.addPortraitIcon(PI.HELD);
 			target.setSpellState(OpcodeParams.SS_HELD);
 			target.stateSet(IE.STATE_HELPLESS);
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target);
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.StateHeld, GUIColors.WHITE, target);
 			break;
 		case OpcodeParams.RPD_7:
 			damage = fx.Parameter1;
@@ -1745,31 +1748,37 @@ function fxSetCharmed(owner, target, fx, ctx) {
 	switch (fx.Parameter2) {
 		case 0: // charmed (neutral after charm)
 		case 1000:
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Charmed");
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			break;
 		case 1: // charmed (hostile after charm)
 		case 1001:
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Charmed");
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			break;
 		case 2: // dire charmed (neutral after charm)
 		case 1002:
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "DireCharmed");
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.DireCharmed, GUIColors.WHITE, target);
 			break;
 		case 3: // dire charmed (hostile after charm)
 		case 1003:
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "DireCharmed");
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.DireCharmed, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			break;
 		case 4: // controlled by cleric
 		case 1004:
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Controlled");
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.Controlled, GUIColors.WHITE, target);
 			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
 			target.setSpellState(OpcodeParams.SS_DOMINATION);
 			break;
 		case 5: // thrall
 		case 1005:
-			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Charmed");
+			if (fx.FirstApply)
+				ctx.displayConstantStringName?.(HCStrings.Charmed, GUIColors.WHITE, target);
 			STAT_SET(target, IE.IE_EA, IE.EA_ENEMY);
 			STAT_SET(target, IE.IE_THRULLCHARM, 1);
 			return FX_RESULT.PERMANENT;
@@ -3098,7 +3107,7 @@ function fxDetectAlignment(_o, target, fx, ctx) {
 		[IE.AL_LC_NEUTRAL]: ["LCNeutral", [0, 0, 0xff]],
 	}[msk];
 	if (glow) {
-		ctx.displayConstantStringName?.(target, glow[0]);
+		ctx.displayConstantStringName?.(HCStrings[glow[0]], GUIColors.WHITE, target);
 		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(...glow[1], 0), 0);
 	}
 	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:3845
@@ -3757,7 +3766,7 @@ function fxIwdeeMonsterSummoning(owner, target, fx, ctx) {
 // sequencer-creation GUI event for party members.
 function fxCreateSpellSequencer(_o, target, fx, ctx) {
 	if (target.fxqueue.hasEffectWithSource("Sequencer:Store", fx.SourceRef)) {
-		ctx.displayConstantStringName?.(target, "SequencerDupe");
+		ctx.displayConstantStringName?.(HCStrings.SequencerDupe, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (target.InParty) {
@@ -3775,7 +3784,7 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 	}
 	fx.Opcode = ctx.resolveEffect("Protection:Spell2");
 	if (fx.Resource !== fx.SourceRef) return FX_RESULT.APPLIED;
-	ctx.displayConstantStringName?.(target, "ResResisted");
+	ctx.displayConstantStringName?.(HCStrings.ResResisted, GUIColors.WHITE, target);
 	return FX_RESULT.ABORT;
 }
 
@@ -4290,7 +4299,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			if (fx.Parameter2 === P.COND_GOTHIT) {
 				const dist = getSpellDistance(ref, target, actor.Pos, ctx.gameData);
 				if (!dist || !withinPersonalRange(target, actor, dist)) {
-					ctx.displayConstantStringName?.(target, "ContingencyFail");
+					ctx.displayConstantStringName?.(HCStrings.ContingencyFail, GUIColors.WHITE, target);
 					continue;
 				}
 			}
@@ -4428,7 +4437,8 @@ function fxDisableSpellcasting(_o, target, fx, ctx) {
 		if (tmp < 7) STAT_BIT_OR(target, IE.IE_CASTING, DSC_BITS_BG2[tmp]);
 	}
 	if (fx.FirstApply && target.getStat(IE.IE_EA) < IE.EA_CONTROLLABLE) {
-		if (displayWarning) ctx.displayConstantStringName?.(target, "DisabledMageSpells");
+		if (displayWarning)
+			ctx.displayConstantStringName?.(HCStrings.DisabledMageSpells, GUIColors.WHITE, target);
 		ctx.setEventFlag?.(8 /* EF_ACTION */);
 	}
 	return FX_RESULT.APPLIED;
@@ -4439,7 +4449,7 @@ function fxDisableSpellcasting(_o, target, fx, ctx) {
 function fxCreateContingency(_o, target, fx, ctx) {
 	if (ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
 	if (target.fxqueue.hasEffectWithSource("CastSpellOnCondition", fx.SourceRef)) {
-		ctx.displayConstantStringName?.(target, "ContingencyDupe");
+		ctx.displayConstantStringName?.(HCStrings.ContingencyDupe, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (target.InParty) {
@@ -4537,12 +4547,12 @@ function fxFindFamiliar(owner, target, fx, ctx) {
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED; // delay until area
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	if (game?.familiarBlock) {
-		ctx.displayConstantStringName?.(target, "FamiliarBlock");
+		ctx.displayConstantStringName?.(HCStrings.FamiliarBlock, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	// the protagonist is ALWAYS in the first slot
 	if (game?.protagonistMode !== 2 /* Team */ && game?.getPC(0, false) !== target) {
-		ctx.displayConstantStringName?.(target, "FamiliarProtagonistOnly");
+		ctx.displayConstantStringName?.(HCStrings.FamiliarProtagonistOnly, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (fx.Parameter2 !== 2) {
@@ -4598,12 +4608,12 @@ function fxSetTrap(owner, target, fx, ctx) {
 	if (!map || !owner) return FX_RESULT.NOT_APPLIED;
 	// check if the new trap count is cheesy (only saved traps count)
 	if (map.getTrapCount() + 1 > (ctx.gameData?.getTrapLimit?.(owner) ?? 0)) {
-		ctx.displayConstantStringName?.(target, "NoMoreTraps");
+		ctx.displayConstantStringName?.(HCStrings.NoMoreTraps, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	// check if we are under attack
 	if (getNearestEnemyOf(map, target, ORIGIN_SEES_ENEMY | ENEMY_SEES_ORIGIN, ctx.hasFeature)) {
-		ctx.displayConstantStringName?.(target, "MayNotSetTrap");
+		ctx.displayConstantStringName?.(HCStrings.MayNotSetTrap, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	let skill = 0;
@@ -4618,13 +4628,13 @@ function fxSetTrap(owner, target, fx, ctx) {
 		level = owner.getThiefLevel() || owner.getXPLevel(false);
 	}
 	if (roll > skill) {
-		ctx.displayConstantStringName?.(target, "SnareFailed");
+		ctx.displayConstantStringName?.(HCStrings.SnareFailed, GUIColors.WHITE, target);
 		if (target.luckyRoll(1, 100, 0) < 25) {
 			ctx.applySpell?.(`${fx.Resource.slice(0, 7)}F`, target, owner, fx.Power);
 		}
 		return FX_RESULT.NOT_APPLIED;
 	}
-	ctx.displayConstantStringName?.(target, "SnareSucceed");
+	ctx.displayConstantStringName?.(HCStrings.SnareSucceed, GUIColors.WHITE, target);
 	target.verbalConstant(72 /* Verbal::TrapSet */);
 	// save the current spell ref, so the rest of its effects can be applied afterwards
 	const oldSpellResRef = owner.SpellResRef;
@@ -4866,7 +4876,12 @@ function fxCreateMagicItem(_o, target, fx, ctx) {
 		if (target.inventory.getItemFlag(slot) & IE_INV_ITEM.TWOHANDED) {
 			if (!target.inventory.isSlotEmpty(target.inventory.getShieldSlot())) {
 				target.inventory.removeItem(slot);
-				ctx.displayConstantStringNameString?.(target, "SpellFailed", "OffhandUsed");
+				ctx.displayConstantStringNameString?.(
+					HCStrings.SpellFailed,
+					GUIColors.WHITE,
+					HCStrings.OffhandUsed,
+					target,
+				);
 				return FX_RESULT.NOT_APPLIED;
 			}
 		}
@@ -5038,7 +5053,7 @@ function fxProjectImage(_o, target, fx, ctx) {
 // strikes a random seen enemy; the damage spell rides a seam.
 function fxStaticCharge(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN)) {
-		ctx.displayConstantStringName?.(target, "StaticDissipate");
+		ctx.displayConstantStringName?.(HCStrings.StaticDissipate, GUIColors.WHITE, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	let ret = FX_RESULT.APPLIED;
@@ -5060,7 +5075,7 @@ function fxStaticCharge(owner, target, fx, ctx) {
 	// targeted on the caster: find a damage target manually
 	const victim = map.getRandomEnemySeen(target);
 	if (!victim) {
-		ctx.displayConstantStringName?.(target, "StaticDissipate");
+		ctx.displayConstantStringName?.(HCStrings.StaticDissipate, GUIColors.WHITE, target);
 		return FX_RESULT.APPLIED;
 	}
 	victim.Modified[IE.IE_EXTSTATE_ID] |= IE.EXTSTATE_STATIC_CHARGE;

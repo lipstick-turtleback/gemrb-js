@@ -5298,6 +5298,17 @@
 	},
 	"entries": [
 		{
+			"source": "core/DisplayMessage.cpp:277–290,302–316 (DisplayConstantStringName / …NameString: SRefs.Get(stridx, speaker) → DisplayStringName) + plugins/FXOpcodes/FXOpcodes.cpp call sites (e.g. :1992 StateHeld, :2374 Charmed, :7102 SnareSucceed) + plugins/IWDOpcodes/IWDOpcodes.cpp:1109,1120 (UsingFeat/StoppedFeat) + core/EffectQueue.cpp:986,1052,1057 (MagicResisted/Evaded1/Evaded2)",
+			"target": "packages/engine/src/boot.js (opcode-context and queue seams delegate to displaymsg with upstream's (ref, color, speaker) order) + packages/engine/src/plugins/FXOpcodes/handlers.js (22 call sites) + packages/engine/src/core/EffectQueue.js (checkMagicResistance/checkSaves)",
+			"status": "verified",
+			"notes": "r1474: the opcode message seam used a name-keyed stand-in (target, \"Charmed\") that skipped DisplayMessage entirely, so the IWD handlers — which already pass (stridx, color, target) — were mis-read (a strref treated as a target) and BG2 messages lost the speaker formatting. Both seams now mirror displaymsg's own signature.",
+			"tests": [
+				"packages/engine/test/fx-message-seam.test.js",
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/actor-saves.test.js"
+			]
+		},
+		{
 			"id": "r1285-fx-unknown-verification",
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:8667–8671 + core/EffectQueue.cpp:1231–1252",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",

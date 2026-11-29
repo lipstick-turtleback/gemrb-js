@@ -24,6 +24,7 @@ import { DAMAGE } from "../includes/damages.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
+import { GUIColors } from "./DisplayMessage.js";
 import {
 	createEffect,
 	Effect,
@@ -335,13 +336,9 @@ export class EffectQueue {
 			getOpcodeDesc: () => null, // { flags, fn, strref } | null
 			attackedBy: () => {},
 			displayString: () => {},
-			displayConstantStringName: (_actor, index) =>
-				Log(
-					LogLevel.WARNING,
-					"EffectQueue",
-					"Cannot display message {}: service unavailable",
-					index,
-				),
+			// displaymsg->DisplayConstantStringName(ref, color, speaker) (DisplayMessage.cpp:302–316)
+			displayConstantStringName: (ref, _color, _actor) =>
+				Log(LogLevel.WARNING, "EffectQueue", "Cannot display message {}: service unavailable", ref),
 			hasOpcodeWithSource: () => false,
 			hasEffectWithParamPair: () => null,
 			pstflags: false,
@@ -1303,7 +1300,7 @@ export class EffectQueue {
 			resisted = (fx.RandomValue | 0) < (val | 0);
 		}
 		if (resisted) {
-			s.displayConstantStringName(actor, HCStrings.MagicResisted);
+			s.displayConstantStringName(HCStrings.MagicResisted, GUIColors.WHITE, actor);
 			Log(
 				LogLevel.MESSAGE,
 				"EffectQueue",
@@ -1370,7 +1367,7 @@ export class EffectQueue {
 				fx.Parameter1 = 0; // evasion: no damage
 				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested. */
 				if (!fx.SourceRef || fx.SourceType !== 2) {
-					s.displayConstantStringName(actor, HCStrings.Evaded2);
+					s.displayConstantStringName(HCStrings.Evaded2, GUIColors.WHITE, actor);
 				} else {
 					const spell = s.getSpell(fx.SourceRef, true);
 					if (!spell) {
@@ -1384,7 +1381,7 @@ export class EffectQueue {
 						const resourceName = s.getString?.(spell.SpellName) ?? "";
 						if (s.setDictionaryValue) s.setDictionaryValue("RESOURCE", resourceName);
 						else s.setDictionary?.({ RESOURCE: resourceName });
-						s.displayConstantStringName(actor, HCStrings.Evaded1);
+						s.displayConstantStringName(HCStrings.Evaded1, GUIColors.WHITE, actor);
 					}
 				}
 				return FX_RESULT.NOT_APPLIED;

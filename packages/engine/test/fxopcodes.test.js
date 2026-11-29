@@ -7,6 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GUIColors } from "../src/core/DisplayMessage.js";
+import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
 	addLogWriter,
@@ -5803,7 +5805,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	const gctx = {
 		...ctx,
 		gameData: { getTrapLimit: () => 5 },
-		displayConstantStringName: (_t, name) => said.push(name),
+		displayConstantStringName: (ref, color, target) => said.push([ref, color, target]),
 	};
 	assert.equal(
 		buildFxOpcodes(gctx)
@@ -5811,7 +5813,12 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 			.fn(g, g, fx({})),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.deepEqual(said, ["NoMoreTraps"], "Map::GetTrapCount + 1 > GetTrapLimit");
+	// displaymsg->DisplayConstantStringName(HCStrings, GUIColors, speaker) — upstream's args
+	assert.deepEqual(
+		said,
+		[[HCStrings.NoMoreTraps, GUIColors.WHITE, g]],
+		"Map::GetTrapCount + 1 > GetTrapLimit",
+	);
 	// SetTrap success (FXOpcodes.cpp:7097–7113): a skilled thief with no enemy in sight casts the
 	// trap at the point and keeps the snare spell's own resref
 	const thief = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC, [IE.IE_SETTRAPS]: 100 });
@@ -5825,13 +5832,13 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	const tctx = {
 		...ctx,
 		gameData: { getTrapLimit: () => 7 },
-		displayConstantStringName: (_t, name) => said.push(name),
+		displayConstantStringName: (ref, color, target) => said.push([ref, color, target]),
 	};
 	buildFxOpcodes(tctx)
 		.find((x) => x.name === "SetTrap")
 		.fn(thief, thief, fx({ Resource: "SPCL412A", Pos: new Point(30, 40) }));
 	assert.deepEqual(traps, [[30, 40, "SPCL412A", 9]]);
-	assert.equal(said.at(-1), "SnareSucceed");
+	assert.deepEqual(said.at(-1), [HCStrings.SnareSucceed, GUIColors.WHITE, thief]);
 	assert.equal(thief.SpellResRef, "SPCL412", "the old spell ref is restored");
 	// AlterAnimation: no map → NOT_APPLIED
 	assert.equal(D("AlterAnimation").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);

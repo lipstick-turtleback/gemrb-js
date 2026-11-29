@@ -1804,13 +1804,20 @@ export async function bootEngine({
 		personalDistance: (a, b) => personalDistanceScriptables(a, b),
 		// DisplayStringCore(target, str, DS_HEAD) (GSUtils.cpp:513–557)
 		displayStringCore: (target, strref) => displayScriptString(target, strref, DSF.HEAD),
-		// displaymsg->DisplayStringName / DisplayConstantStringName (DisplayMessage.cpp)
+		// displaymsg->DisplayStringName (DisplayMessage.cpp:343–348)
 		displayStringName: (strref, target) => displayScriptString(target, strref, 0),
-		displayConstantStringName: (target, name = "") =>
-			emitString(hcString(HCStrings[name] ?? name, target), target),
-		// DisplayConstantStringNameString (DisplayMessage.cpp): "<name>: <a> <b>"
-		displayConstantStringNameString: (target, a, b) =>
-			emitString(`${hcString(HCStrings[a], target)} ${hcString(HCStrings[b], target)}`, target),
+		// displaymsg->DisplayConstantStringName(stridx, color, speaker) (DisplayMessage.cpp:302–316):
+		// upstream's own signature, so the opcode handlers pass exactly what their C++ call sites
+		// pass and the text goes through the real DisplayMessage — speaker name, colour and the
+		// personalized SRefs.Get(stridx, speaker) resolution. The old name-keyed
+		// `(target, "Charmed")` seam was a home-grown stand-in: it skipped DisplayMessage entirely
+		// and it silently mis-read every IWD handler, which already passes (ref, color, target).
+		displayConstantStringName: (ref, color, target) =>
+			displaymsg.displayConstantStringName(ref, color, target),
+		// DisplayConstantStringNameString(stridx, color, stridx2, speaker) (:277–290):
+		// "<name>: <a> <b>"
+		displayConstantStringNameString: (ref, color, ref2, target) =>
+			displaymsg.displayConstantStringNameString(ref, color, ref2, target),
 		// DisplayStringCoreVC(target, vc, DS_HEAD) (GSUtils.cpp:434–466)
 		displayStringCoreVC: (target, vc) => displayStringCoreVC(target, vc, DSF.HEAD),
 		// GameScript::EvaluateString (GameScript.cpp:2004–2018)
@@ -1896,9 +1903,10 @@ export async function bootEngine({
 		getParty: () => gameRef.game?.pcs ?? [],
 		attackedBy: (target, attacker) => target.attackedBy?.(attacker),
 		displayString: (strref, target) => emitString(getString(strref), target),
-		// EffectQueue.cpp:986,1049–1058 — displaymsg's named constant messages.
-		displayConstantStringName: (actor, index) =>
-			displaymsg.displayConstantStringName(index, GUIColors.WHITE, actor),
+		// EffectQueue.cpp:986,1052,1057 — displaymsg->DisplayConstantStringName(ref, color, actor);
+		// the seam keeps upstream's argument order so a call site cannot drop one silently.
+		displayConstantStringName: (ref, color, actor) =>
+			displaymsg.displayConstantStringName(ref, color, actor),
 		getSpell: (ref) => gameData.getSpell(ref, true),
 		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)
 		getEffect: (ref, level, p) =>
