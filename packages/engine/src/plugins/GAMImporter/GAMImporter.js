@@ -406,7 +406,8 @@ function readPCStats(record) {
 		};
 		readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4, "weapon");
 		for (let i = 0; i < 3; i++) stats.QuickSpells[i] = quick.readResRef();
-		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, 3, "item");
+		// PST keeps five quick-item slots and headers, everything else three (:425–433).
+		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, record.itemSlots ?? 3, "item");
 	}
 	if (record.statistics) {
 		const data = new MemoryStream("GAM actor statistics", record.statistics);
@@ -444,6 +445,8 @@ const ACTOR_SIZE_IWD = 0x180; // GAMImporter.cpp:56
 const ACTOR_SIZE_IWD2 = 0x340; // GAMImporter.cpp:47
 const ACTOR_NAME_OFFSET = 0xc0; // IESDP GAM V2.0, verified by GAMImporter.cpp:336–454
 const ACTOR_STATS_OFFSET = 0xe4; // immediately after TalkCount
+const ACTOR_NAME_OFFSET_PST = 0xc8; // five quick-item slots instead of three (:425–433)
+const ACTOR_STATS_OFFSET_PST = 0xec;
 const GLOBAL_SIZE = 84; // GAMImporter.cpp:208–217
 const JOURNAL_SIZE = 12; // GAMImporter.cpp:679–693
 const LOCATION_SIZE = 12; // GAMImporter.cpp:707–723
@@ -512,17 +515,41 @@ function readTable(reader, offset, count, stride, label, decode) {
 	return records;
 }
 
-/** PCStats stride per GAM version (GAMImporter.cpp:28–64). */
-function actorSizeOf(gamVersion) {
-	if (gamVersion === GAMVersion.PST) return ACTOR_SIZE_PST;
-	if (gamVersion === GAMVersion.IWD) return ACTOR_SIZE_IWD;
-	if (gamVersion === GAMVersion.IWD2) return ACTOR_SIZE_IWD2;
-	return ACTOR_SIZE;
+/**
+ * The PCStats variant inside a GAM actor record (GAMImporter.cpp:335–455). The 0x2a-byte header
+ * through the modal state is shared; then come Interact[24] dwords and the quick slots, whose width
+ * is what moves the name and statistics offsets: BG/ToB/IWD keep 3 quick-item slots, PST keeps 5
+ * (`MAX_QUICKITEMSLOT`, PCStatStruct.h:19 — `:425–433`). The stride is the same difference, which is
+ * why PST packs 0x168 records (:51).
+ */
+function actorLayout(gamVersion) {
+	if (gamVersion === GAMVersion.PST)
+		return {
+			stride: ACTOR_SIZE_PST,
+			nameOffset: ACTOR_NAME_OFFSET_PST,
+			statsOffset: ACTOR_STATS_OFFSET_PST,
+			itemSlots: 5,
+		};
+	// IWD's extra 0x20 bytes are the SoundFolder variable inside the statistics block (:56), which
+	// this importer keeps opaque, so only the stride changes.
+	if (gamVersion === GAMVersion.IWD)
+		return {
+			stride: ACTOR_SIZE_IWD,
+			nameOffset: ACTOR_NAME_OFFSET,
+			statsOffset: ACTOR_STATS_OFFSET,
+			itemSlots: 3,
+		};
+	return {
+		stride: ACTOR_SIZE,
+		nameOffset: ACTOR_NAME_OFFSET,
+		statsOffset: ACTOR_STATS_OFFSET,
+		itemSlots: 3,
+	};
 }
 
-function readActors(reader, offset, count, encoding = "windows-1252", stride = ACTOR_SIZE) {
+function readActors(reader, offset, count, encoding = "windows-1252", layout = actorLayout()) {
 	const nameDecoder = new TextDecoder(encoding);
-	return readTable(reader, offset, count, stride, "actor table", (table) => {
+	return readTable(reader, offset, count, layout.stride, "actor table", (table) => {
 		// GAMImporter.cpp:336–348/454–496. ReadPoint uses signed words
 		// (DataStream.cpp:76–82). Modal has a word-sized underlying type
 		// (Actor.h:50). Keep the remaining PCStats data in its native layout.
@@ -536,13 +563,13 @@ function readActors(reader, offset, count, encoding = "windows-1252", stride = A
 		const pos = point(table);
 		const viewPos = point(table);
 		const modalState = table.readWord();
-		const quickData = table.read(ACTOR_NAME_OFFSET - 0x2a);
+		const quickData = table.read(layout.nameOffset - 0x2a);
 		// GetActor uses StringFromTLK for the saved display name (:470–472).
 		const nameBytes = table.read(32);
 		const nul = nameBytes.indexOf(0);
 		const name = nameDecoder.decode(nul < 0 ? nameBytes : nameBytes.subarray(0, nul)).trimEnd();
 		const talkCount = table.readDword();
-		const statistics = table.read(stride - ACTOR_STATS_OFFSET);
+		const statistics = table.read(layout.stride - layout.statsOffset);
 		if (creOffset && (creOffset < HEADER_SIZE || !creSize)) {
 			throw new BinaryFormatError("Invalid GAM embedded CRE", {
 				file: reader.filename,
@@ -570,6 +597,8 @@ function readActors(reader, offset, count, encoding = "windows-1252", stride = A
 			viewPos,
 			modalState,
 			quickData,
+			// 3 for BG/ToB/IWD, 5 for PST (:425–433) — readPCStats needs it.
+			itemSlots: layout.itemSlots,
 			name,
 			talkCount,
 			statistics,
@@ -750,11 +779,20 @@ export function parseGam(
 		}
 	}
 	enhancedHeader ??= undefined;
-	// GAMImporter.cpp:32–60/175–193 — the PCStats record stride is version-dependent: PST packs
-	// 0x168, IWD 0x180, IWD2 0x340, everything else 0x160.
-	const actorSize = actorSizeOf(gamVersion);
-	const party = readActors(reader, pcOffset, pcCount, encoding, actorSize);
-	const npcs = readActors(reader, npcOffset, npcCount, encoding, actorSize);
+	// GAMImporter.cpp:32–60/175–193 — the actor record (stride and PCStats variant) is
+	// version-dependent.
+	const layout = actorLayout(gamVersion);
+	if (gamVersion === GAMVersion.IWD2 || gamVersion === GAMVersion.GemRB) {
+		// Marked port gap: the extended PCStats layout (:370–430: 8 weapon slots, 9 spells, quick
+		// spell book types, QSlots) is not ported, so name and statistics land on the wrong bytes.
+		Log(
+			LogLevel.WARNING,
+			"GAMImporter",
+			"Extended IWD2/GemRB PCStats layout is unported; actor names and statistics will be unreliable",
+		);
+	}
+	const party = readActors(reader, pcOffset, pcCount, encoding, layout);
+	const npcs = readActors(reader, npcOffset, npcCount, encoding, layout);
 	const globals = new Map(
 		readTable(reader, globalOffset, globalCount, GLOBAL_SIZE, "global table", (r) => {
 			const name = r.readRTrimString(32);

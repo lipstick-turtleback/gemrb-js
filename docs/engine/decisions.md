@@ -8341,10 +8341,23 @@ Four mutations prove the pins bite: swapping the PST/else header branch, writing
 packed +22 instead of +24, dropping the `MazeOffset` guard, and removing the formation swap each fail
 at least one test; so does skipping the KAPUTZ table.
 
+The same digs turned up a third layer, ported in this round: the actor record's **PCStats variant**
+(`:335–455`). The 0x2a-byte header is shared, but PST carries five quick-item slots and five headers
+where BG/ToB/IWD carry three and three (`MAX_QUICKITEMSLOT = 5`, `PCStatStruct.h:19`). Those extra 8
+bytes are exactly PST's stride premium (0x168 vs 0x160) and they push the saved display name from
+0xc0 to 0xc8 and the statistics block from 0xe4 to 0xec — so r1518's stride change alone would have
+read a PST party member's name eight bytes early, swallowing the tail of its quick slots. `readActors`
+now takes an `actorLayout(version)` record and `readPCStats` consumes `itemSlots` instead of a
+constant three. IWD keeps the classic header offsets and only grows its statistics block by the
+32-byte `SoundFolder` (`:56`), which stays opaque here. The **extended** IWD2/GemRB variant
+(`:370–430`: 8 weapon slots, 9 spells, quick spell book types, `QSlots`) is _not_ ported, so that path
+now emits a WARNING naming the unported layout instead of silently decoding a name out of the wrong
+bytes (rule 12).
+
 A follow-on defect fell out of the same change: `resolveSavedGameArea` re-derived the version from
 `SIGNATURE_VERSION.get(gam.version)`, which has no `GAMEV1.1` row, so its PST guard (`:176–180`, PST
 keeps taking its area from STARTARE instead of the `NPCAreaViewed` party override) was unreachable —
 a PST save would have been forced into a party-travel area. It now uses the importer's resolved
 `gamVersion`. Pinned in the same test file, and reverting the line fails that pin.
 
-Gates: unit 4584/0/308, EE 4677/0/215, demo 4799/0/93.
+Gates: unit 4585/0/308, EE 4678/0/215, demo 4800/0/93.

@@ -290,3 +290,72 @@ test("r1518: PST ignores the NPCAreaViewed party override when resolving the sav
 		"AR0010",
 	);
 });
+
+test("r1518: a PST actor record is 0x168 with five quick-item slots, so name and stats shift", () => {
+	// GAMImporter.cpp:335–455 — the 0x2a-byte header is shared, Interact[24] follows, and PST's
+	// quick-item block is five slots plus five headers (MAX_QUICKITEMSLOT, PCStatStruct.h:19)
+	// instead of three plus three. That +8 bytes is exactly the PST stride premium (0x168 vs 0x160)
+	// and it moves the saved display name to 0xc8 and the statistics block to 0xec.
+	const HEAD = HEADER_SIZE;
+	const ACTOR = 0x168;
+	const bytes = new Uint8Array(HEAD + ACTOR);
+	const dv = new DataView(bytes.buffer);
+	bytes.set(new TextEncoder().encode("GAMEV1.1"), 0);
+	// Shared header up to the PST block, then the PC roster pointer.
+	dv.setUint32(0x20, HEAD, true); // pcOffset
+	dv.setUint32(0x24, 1, true); // pcCount
+	dv.setUint32(0x54, 0, true); // MazeOffset
+	dv.setUint32(0x64, 0, true); // KillVarsOffset
+	dv.setUint32(0x68, 0, true); // KillVarsCount
+
+	let o = HEAD;
+	const u16 = (v) => {
+		dv.setUint16(o, v, true);
+		o += 2;
+	};
+	const u32 = (v) => {
+		dv.setUint32(o, v, true);
+		o += 4;
+	};
+	u16(1); // Selected
+	u16(0); // PartyOrder
+	u32(0); // OffsetToCRE — 0 keeps the actor external, no embedded CRE to resolve
+	u32(0); // CRESize
+	bytes.set(new TextEncoder().encode("IMOEN10"), o);
+	o += 8; // CREResRef
+	u32(5); // Orientation
+	bytes.set(new TextEncoder().encode("AR0100"), o);
+	o += 8; // Area
+	u16(100); // Pos.x
+	u16(200); // Pos.y
+	u16(0); // ViewPos.x
+	u16(0); // ViewPos.y
+	u16(0); // ModalState
+	u16(42); // Happiness
+	for (let i = 0; i < 24; i++) u32(1000 + i); // Interact
+	for (let i = 0; i < 4; i++) u16(0xffff); // QuickWeaponSlots
+	for (let i = 0; i < 4; i++) u16(0xffff); // QuickWeaponHeaders
+	for (let i = 0; i < 3; i++) {
+		bytes.set(new TextEncoder().encode("SPWI101"), o);
+		o += 8; // QuickSpells
+	}
+	for (let i = 0; i < 5; i++) u16(400 + i); // QuickItemSlots — PST keeps five
+	for (let i = 0; i < 5; i++) u16(500 + i); // QuickItemHeaders
+	assert.equal(o, HEAD + 0xc8, "PST's saved display name sits at 0xc8");
+	bytes.set(new TextEncoder().encode("Imoen"), o);
+	o += 32; // Name
+	u32(7); // TalkCount
+	assert.equal(o, HEAD + 0xec, "the statistics block starts at 0xec");
+	o = HEAD + ACTOR; // the statistics block stays opaque to this importer
+
+	const gam = parseGam({ name: "BALDUR.gam", bytes }, { hasFeature: PST_FEATURES });
+	assert.equal(gam.party.length, 1);
+	const [record] = gam.party;
+	assert.equal(record.name, "Imoen", "the name must not be read eight bytes early");
+	assert.equal(record.talkCount, 7);
+	assert.equal(record.quickData.length, 0xc8 - 0x2a, "the quick block runs to the PST name offset");
+	assert.equal(record.statistics.length, ACTOR - 0xec);
+	// readPCStats consumes that many slots/headers: with the BG2 three it would leave slot 4's
+	// enabler (504) unread and misalign nothing else, since the block is already sliced by offset.
+	assert.equal(record.itemSlots, 5);
+});
