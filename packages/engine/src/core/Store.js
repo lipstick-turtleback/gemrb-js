@@ -157,11 +157,17 @@ export class Store {
 
 	/**
 	 * IsItemAvailable (Store.cpp:44–56) — infinite/conditional stock: triggers
-	 * evaluate against the selected PC. `services.getSelectedPC()`.
+	 * evaluate against the selected PC. Upstream: `game->GetSelectedPCSingle(false)`
+	 * (Store.cpp:59) — resolved through the engine Game (services.game), with the
+	 * GUIScript-side getPC/getSelectedPC accessors as fallbacks for GUI callers.
 	 */
 	isItemAvailable(item, services = {}) {
 		if (item.triggers) {
-			const shopper = services.getSelectedPC ? services.getSelectedPC() : null;
+			const shopper =
+				services.game?.getSelectedPCSingle?.(false) ??
+				services.getSelectedPC?.() ??
+				services.getPC?.() ??
+				null;
 			return item.triggers.evaluate(shopper) !== 0;
 		}
 		return true;

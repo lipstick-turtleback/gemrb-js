@@ -5766,3 +5766,15 @@ object shapes — Point instances, LastTarget/nextAttack guards, min-HP clamps, 
 continue button, one TouchDown per finger, byte-stream save loads, decodeURIComponent
 on URL paths), Lesson 34 (platform shims follow the platform's error law — every SDL
 failure return sets the error string and reaches the rule-12 log hook, r1345).
+## Store conditional stock now evaluates against the engine-selected PC (2026-11-28, r1350)
+
+The unsupplied-services report flagged `getSelectedPC` at Store.js — upstream
+`Store::IsItemAvailable` evaluates conditional stock triggers against
+`game->GetSelectedPCSingle(false)` (Store.cpp:59), an engine Game method that was
+already ported (Game.js:935); the JS port reached for an unsupplied service seam, so
+every conditional trigger evaluated against null. Fixed: `isItemAvailable` resolves
+the shopper via `services.game.getSelectedPCSingle(false)` first, with the GUIScript
+`getPC`/`getSelectedPC` accessors as fallbacks for GUI callers. Pinned by
+`packages/engine/test/r1350-store-shopper.test.js` (trigger receives the selected PC;
+GetItem/FindItem/GetRealStockSize filter accordingly). Unsupplied-services count 19 → 18;
+the rest are legit host seams (audio, filesystem, movie, save paths, tooltip sounds).
