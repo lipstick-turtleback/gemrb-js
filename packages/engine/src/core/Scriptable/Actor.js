@@ -1765,6 +1765,15 @@ export class Actor extends Movable {
 				if (!level) level = this.getBardLevel();
 				break;
 			default:
+				// Actor.cpp:5239–5241 — non-innate unhandled types log before the average
+				if (spelltype !== IE_SPL.INNATE) {
+					Log(
+						LogLevel.WARNING,
+						"Actor",
+						"Unhandled SPL type {}, using average casting level!",
+						spelltype,
+					);
+				}
 				break;
 		}
 		// if nothing was found, use the average level.
@@ -1977,6 +1986,15 @@ export class Actor extends Movable {
 			newfx.SavingThrowType = 0;
 			newfx.Resistance = FX_RESIST.NO_RESIST_CAN_DISPEL;
 			queue.applyEffect(this, newfx);
+		} else {
+			Log(
+				LogLevel.ERROR,
+				"Actor",
+				"Failed to create effect copy for {}! Target: {}, Owner: {}",
+				ref.Name ?? ref,
+				this.getName?.() ?? "",
+				_owner?.getName?.() ?? "",
+			); // Actor.cpp:11634
 		}
 	}
 
@@ -6409,6 +6427,13 @@ export class Actor extends Movable {
 				idx = 26; // ATTACK_JAB
 				break;
 			default:
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					"Cannot determine 2DA rowcount for index {} for {}, let us know!",
+					idx,
+					this.getLongName?.() ?? "",
+				); // Actor.cpp:8954
 				return false;
 		}
 		const col = RAND(0, (tab.getColumnCount?.(idx) ?? 1) - 1);
@@ -6466,6 +6491,13 @@ export class Actor extends Movable {
 				resource = resdata?.getKeyAsString?.(section, IWDSound ? "att2" : "at2sound") ?? "";
 				break;
 			default:
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					"Cannot determine INI entry for index {} for {}, let us know!",
+					index,
+					this.getLongName?.() ?? "",
+				); // Actor.cpp:9021
 				return false;
 		}
 		const elements = resource.split(/\s+/).filter(Boolean);
@@ -6955,7 +6987,15 @@ export class Actor extends Movable {
 		const slot = used.slot;
 		if (!wield || slot === Inv.getFistSlot() || slot === Inv.getMagicSlot()) return 0;
 		const itm = this.services.gameData?.getItem(wield.ItemResRef, true);
-		if (!itm) return 0;
+		if (!itm) {
+			Log(
+				LogLevel.WARNING,
+				"Actor",
+				"Missing or invalid wielded weapon item: {}!",
+				wield.ItemResRef,
+			); // Actor.cpp:6377
+			return 0;
+		}
 		// if the item is usable in weapon slot, then it is weapon
 		const weapon = this.services.checkItemType?.(itm, SLOT.WEAPON) ?? 0;
 		return weapon > 0 ? 1 : 0;
@@ -7759,6 +7799,13 @@ export class Actor extends Movable {
 				vb = Verbal.Attack4;
 				break;
 			default:
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					"Unknown attack stance detected ({}) for {}, not playing creature swing sound!",
+					stance,
+					this.getLongName?.() ?? "",
+				); // Actor.cpp:4958
 				break;
 		}
 		if (vb !== -1 && vb != null) {
@@ -9593,6 +9640,7 @@ export class Actor extends Movable {
 			// we can set this to 0
 			this.Modal.LastApplyTime = gameTime;
 			if (!this.Modal.Spell) {
+				Log(LogLevel.WARNING, "Actor", "Modal Spell Effect was not set!"); // Actor.cpp:8035
 				this.Modal.Spell = "*";
 			} else if (!isStar(this.Modal.Spell)) {
 				if (this.modalSpellSkillCheck()) {

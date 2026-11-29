@@ -2685,14 +2685,8 @@ export async function bootEngine({
 		for (let i = 0; i < Feat.count; i++) {
 			const stat = translateStat(featreq.queryField(i, 0));
 			if (stat >= MAX_STATS) {
-				// Actor.cpp:1883
-				logTo(
-					logger,
-					LOG_LEVEL.WARNING,
-					"Actor",
-					"Invalid stat value ({}) in featreq.2da",
-					featreq.queryField(i, 0),
-				);
+				// Actor.cpp:1883 — upstream logs the translated stat index, not the raw field
+				logTo(logger, LOG_LEVEL.WARNING, "Actor", "Invalid stat value ({}) in featreq.2da", stat);
 			}
 			let max = featreq.queryFieldUnsigned(i, 1) ?? 0;
 			if (stat && max < 1) max = 1;

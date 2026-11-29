@@ -6911,3 +6911,17 @@ log site. Other scanner hits were throw-covered signature guards, same-name-file
 artifacts (SPL cgtable lives in GameData.js:972, DLG compile warnings in
 DLGImporter.js compileStatements), Python-binding-only, host-boundary audio/video, or
 PST-deferred. Pinned in r1440-are-tilemap-log.test.js (2 tests).
+
+## r1441 — rule-12: seven Actor.cpp guard logs restored verbatim in Actor.js
+
+All were silent `return`s/`default: break`s where upstream logs (owner "Actor"):
+"Unhandled SPL type {}, using average casting level!" (getBaseCasterLevel,
+Actor.cpp:5239 — innate stays silent upstream), "Unknown attack stance detected ({})
+for {}, not playing creature swing sound!" (playSwingSound, :4958), "Cannot determine
+2DA rowcount for index {} for {}, let us know!" (getSoundFrom2DA, :8954), "Cannot
+determine INI entry for index {} for {}, let us know!" (getSoundFromINI, :9021),
+"Modal Spell Effect was not set!" (updateModalState, :8035), "Missing or invalid
+wielded weapon item: {}!" (isDualWielding, :6377), "Failed to create effect copy for
+{}! Target: {}, Owner: {}" (applyEffectCopy else, :11634). boot.js's featreq.2da log
+now passes the translated stat index, matching upstream (Actor.cpp:1883). Pinned in
+r1441-actor-logs.test.js (7 tests).
