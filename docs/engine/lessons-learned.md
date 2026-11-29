@@ -673,3 +673,32 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   r1392 (four AttackCore guards), r1393 (Dead/OpenState/IsLocked), r1395 (IniSpawn),
   r1396 (DialogChoose). Always verify a scanner hit by grepping the JS for a
   distinctive fragment first.
+## Lesson 41 — base-ctor dispatch, comment-only logs, scanner fragments, and silent skips (r1398–r1410)
+
+- **Error class (JS class semantics vs C++):** C++ virtual dispatch during a base
+  constructor resolves to the BASE class; in JS, `super()` runs the SUBCLASS
+  override with its private fields still uninitialized (r1407: Window's
+  subviewAdded → `#trackControls` crashed when ScrollView's ctor called
+  setVScroll during super). Rule: when a base ctor must run an overridable
+  method, gate on `new.target === Base` and let the subclass re-run it after its
+  own field init — and pass ctor args (like the SBGLOB template) THROUGH super so
+  the base lookup happens once, not twice with a spurious failure log between.
+- **Error class (rule-12, comment-only logs):** a `// upstream: Log(...)` comment
+  is NOT a log — several ports had the guard with only the comment (r1408:
+  Projectile payload caster fallback, Actor/Item "Unhandled damagetype"; r1410:
+  fx_uncanny_dodge negative branch). Rule: grep for `// upstream` next to a log
+  message and promote it to a real `Log` call. Also keep upstream quirks verbatim
+  when they are identity, not typos to fix: the owner string "FXOPCodes"
+  (FXOpcodes.cpp:8098) stays as-is for log parity (r1410).
+- **Error class (scanner methodology):** a naive fragment grep misses template
+  literals (`${x}` breaks the C++ `{}` fragment) and rephrased seam logs — match
+  on the text BEFORE the first placeholder (r1408 audit script). And a scanner hit
+  can be a silent `continue`/`return false` skip, not just a missing Log (r1409:
+  AREImporter's unreadable actor); throw→boot-memo coverage does NOT excuse those.
+- **Error class (switch defaults):** a JS `default:` must not absorb a case the
+  upstream switch names explicitly — r1410 fx_bleeding_wounds lumped Parameter2
+  0 (valid, silent) with unknown (ERROR-logged, IWDOpcodes.cpp:2405). Split the
+  named case out of `default` whenever upstream lists it.
+- **Error class (log context args):** upstream logs often name the stream/file
+  (`str->filename`) — thread a name into the port (`IniFile.name`,
+  `parseIni(text, name)`, r1409) instead of logging an empty `{}`.
