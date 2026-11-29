@@ -6843,3 +6843,12 @@ driver (SDL12Video.cpp:109,289–369) and are intentionally not ported (recorded
 port header comment). Upstream's `assert(fmt->palette->ncolors <= 256)`
 (SDLPixelIterator.h:18) became a logged rule-12 WARNING (owner "SDLVideo"). Pinned in
 `r1434-sdl-pixel-iterator.test.js` (4 tests); manifest record moved to verified.
+
+## r1435 — lessons refresh: Lesson 42 (r1412–r1434)
+
+New recurring families: manifest `files` records keyed by source path with no
+`target` field (filter by key); partial-header audits must grep upstream callers
+first (SDL12-only helpers legitimately unported in the SDL2-only layer); seam
+fallback WARNINGs can mask missing boot wiring (grep boot services first);
+assert→log conversions keep upstream owner/punctuation verbatim, and tests must
+pass realistic args where upstream only asserts.
