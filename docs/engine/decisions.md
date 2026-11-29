@@ -6587,3 +6587,52 @@ path. Entries still naming `packages/sim`/`apps/web`: 109 → 93 (each remaining
 same re-verify-before-re-point job).
 
 Gates: unit 4400 (+5: the two new test files), EE 4489, demo 4602, `npm run check` clean, web build ok.
+
+## Round 1473 — boot ran a GUIScript-only step (and warned about it): Game arms its own master script
+
+**How it surfaced.** A headless log sweep of the retail BG2:EE boot (`grb-tmp/logsweep.mjs`
+on `_blobs_/Baldur's Gate II Enhanced Edition`) printed, at every boot:
+
+    warn Core {} UpdateMasterScript: worldmap pair 'worldmap' + ''
+
+**What was wrong.** `boot.js` armed the master script through
+`Interface::UpdateMasterScript` and passed `getWorldMap` (the _current_ instance) as the
+loader. Upstream has no such boot step: `Game::Game` arms the script itself —
+`SetScript(core->GlobalScript, 0)` (Game.cpp:69–72, scratch 0 = SCR_OVERRIDE) — and
+`Interface::UpdateMasterScript` (Interface.cpp:2653–2674) has exactly **one** caller,
+`GemRB_SetMasterScript` (GUIScript.cpp:1506–1516), i.e. the Start.py campaign hand-off.
+So the boot call reloaded nothing (it "loaded" the map it already had, or null), and when
+null it logged a warning that read like a missing resource. The port therefore ran a
+GUI-script step at boot and produced a misleading diagnostic — both rule 13 problems.
+
+**Landed.**
+
+- `boot.js` now mirrors the Game constructor: `game.setScript(getGlobalScript(),
+SCR.OVERRIDE)`. The world-map reload stays where upstream has it — the `setMasterScript`
+  seam, whose loader reads the WMP from the resource manager (`GUIScript.cpp:1513–1515`).
+- The failure message in `Interface::updateMasterScript` now says what failed and that the
+  old map survives: `UpdateMasterScript: could not load world map '<ref>' (companion
+'<none>'); keeping the previous map` (rule 12 — the old text named no failure at all).
+  `interface-masterscript.test.js` pins the new wording.
+- Pin: the demo-disc boot test (`boot installs BALDUR as the global script …`) now captures
+  warnings and asserts the GUIScript-only world-map reload does **not** run at boot, next to
+  its existing `game.Scripts[0].name === "BALDUR"` check — the arming still happens, just
+  through the faithful call.
+
+**Sweep after the fix.** Retail EE boot: 16 → 15 unique log lines (the world-map warning is
+gone), actors and `gameTime` unchanged, so the authored opening still runs. The remaining 15
+lines were audited one by one against `known-issues.md`; the only one not yet recorded,
+`DEACTIVATE(O:OBJECT*): target Object: Malaaq not found (sender AR0601)`, is now documented:
+AR0601.bcs targets a **name** object, name resolution compares `GetScriptName()`
+case-insensitively (`Map.cpp:1969–1985` + `ieVariable`), and all 9 AR0601 actors store
+`None` in the CRE 0x280 script-name field, so upstream's `DEACTIVATE` is a silent no-op —
+the line is our rule-12 report of a real no-op, not a bug.
+
+Also made honest, not just green: `ee-real-data.test.js`'s "only the known startup
+diagnostics" check asserted an exact ordered list, so it was already sensitive to how much a
+previous test had loaded (WEAPPROF shows up in a full-suite run, not in isolation). It now
+asserts the _set_: every line must be in the audited `known-issues.md` list and the
+unconditional ones must be present, so a resurrected line (the world-map warning) still
+fails while load-order noise does not.
+
+Gates: unit 4400, EE 4489, demo 4602, `npm run check` clean, web build ok.

@@ -491,12 +491,14 @@ export function updateMasterScript({ game = null, loadWorldMap = null } = {}) {
 	}
 	const wmp = loadWorldMap(worldMapNames);
 	if (!wmp) {
+		// Interface.cpp:2662–2668: a failed WorldMapMgr::Open leaves the live map alone.
+		// Rule 12: name the failure — which resrefs were asked for, and that the map stayed.
 		Log(
 			LogLevel.WARNING,
 			"Core",
-			"UpdateMasterScript: worldmap pair '{}' + '{}'",
+			"UpdateMasterScript: could not load world map '{}' (companion '{}'); keeping the previous map",
 			worldMapNames[0],
-			worldMapNames[1],
+			worldMapNames[1] || "<none>",
 		);
 		return;
 	}

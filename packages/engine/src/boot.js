@@ -86,6 +86,7 @@ import {
 	getDraggedItem,
 	getFogRenderer,
 	getFont,
+	getGlobalScript,
 	getINIConfig,
 	getMusicLoop,
 	getMusicMgr,
@@ -280,7 +281,7 @@ import {
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
-import { CT, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { CT, SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
@@ -3832,7 +3833,14 @@ export async function bootEngine({
 		// Interface.js; default BALDUR, Interface.h:370). Runtime construction needs
 		// the Game first, so this injected boot defers it until the runtime exists.
 		setGlobalScript(config.globalScript ?? "BALDUR");
-		updateMasterScript({ game, loadWorldMap: getWorldMap });
+		// The Game ctor arms the master script itself — `SetScript(core->GlobalScript, 0)`
+		// (Game.cpp:69–72), scratch 0 = SCR_OVERRIDE. Interface::UpdateMasterScript
+		// (Interface.cpp:2653) is NOT a boot step: its only caller upstream is
+		// GemRB_SetMasterScript (GUIScript.cpp:1506–1516), i.e. the Start.py campaign
+		// hand-off, which boot wires separately (`setMasterScript` → loadWorldMap reads the
+		// WMP from the resource manager). Calling it here reloaded nothing and logged a
+		// misleading "worldmap pair" warning at every boot.
+		game.setScript?.(getGlobalScript(), SCR.OVERRIDE);
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.
 		script.runtime.startCutScene = (ref, sender, testConditions) => {

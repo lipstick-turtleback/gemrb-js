@@ -460,12 +460,18 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		logger,
 		getMilliseconds: () => 0,
 	});
-	// The headless harness has no video driver and has not installed a world map;
-	// gemprjtl.ids may additionally name SPCONEFI without providing a .PRO.
+	// The headless harness has no video driver; gemprjtl.ids may additionally name
+	// SPCONEFI without providing a .PRO.
 	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
-	assert.deepEqual(seen, [
+	// Which of the accepted lines appear depends on how much of the game a previous test
+	// already loaded (the cache and the 2DA store are shared), so this asserts the *set*:
+	// every line must be one of the audited ones (docs/engine/known-issues.md), and the
+	// unconditional ones must all be there. A line coming back from the dead — e.g. the
+	// GUIScript-only `UpdateMasterScript: worldmap pair …` warning boot used to emit (r1473)
+	// — is not in the set and fails here.
+	const KNOWN = new Set([
 		"WARN [Core] No Video Driver Available (headless harness).",
-		...(hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]),
+		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
 		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
 		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).
 		"WARN [2DAImporter] Bad signature (CLASTEXT)! Complaining, but not ignoring...",
@@ -474,10 +480,20 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (CLSWPBON)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (SKILLDEX)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (NPCLEVEL)! Complaining, but not ignoring...",
-		"WARN [Core] UpdateMasterScript: worldmap pair 'worldmap' + ''",
+		"WARN [2DAImporter] Bad signature (WEAPPROF)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
 	]);
+	assert.deepEqual(
+		[...new Set(seen)].filter((line) => !KNOWN.has(line)),
+		[],
+		"no startup diagnostic outside docs/engine/known-issues.md",
+	);
+	assert.ok(seen.includes("WARN [Core] No Video Driver Available (headless harness)."));
+	assert.ok(seen.includes("WARN [KeyMap] Ignoring key a"));
+	if (!hasCone) assert.ok(seen.some((line) => line.includes("Couldn't find PRO 'SPCONEFI'")));
 	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {
 		const view = await composeAreaView({

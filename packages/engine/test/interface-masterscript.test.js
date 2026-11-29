@@ -44,7 +44,7 @@ test("a failed worldmap reload is logged, the live map stays (:2662–2668)", ()
 	});
 	const before = getWorldMap();
 	setMasterScript("BALDUR", "WMX", "", { loadWorldMap: () => null });
-	assert.ok(logs.some((l) => l.includes("worldmap pair")));
+	assert.ok(logs.some((l) => l.includes("could not load world map")));
 	assert.equal(getWorldMap(), before);
 });
 
