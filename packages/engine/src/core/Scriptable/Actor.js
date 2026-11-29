@@ -9361,13 +9361,13 @@ export class Actor extends Movable {
 		);
 		if (success) {
 			if (this.services.hasFeedback?.(FT.CASTING)) {
-				this.services.displayStringName?.(ieStrRef.MD_SUCCESS, this); // 24198
+				this.services.displaymsg?.displayStringNameRef(ieStrRef.MD_SUCCESS, GUIColors.WHITE, this); // 24198 (Actor.cpp:9472 resolves the strref first)
 			}
 			return true;
 		}
 		// don't play with powers you don't comprehend!
 		if (this.services.hasFeedback?.(FT.CASTING)) {
-			this.services.displayStringName?.(ieStrRef.MD_FAIL, this); // 24197
+			this.services.displaymsg?.displayStringNameRef(ieStrRef.MD_FAIL, GUIColors.WHITE, this); // 24197
 		}
 		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.MAGIC, null);
 		return false;

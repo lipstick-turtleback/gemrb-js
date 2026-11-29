@@ -5298,6 +5298,16 @@
 	},
 	"entries": [
 		{
+			"source": "core/GameScript/GSUtils.cpp:468–520 (DisplayStringCore routes by DS_* flags) + plugins/FXOpcodes/FXOpcodes.cpp:4539,4553 (fx_display_string: DisplayStringName with SOUND|SPEECH), :8415,8420,8423 (fx_float_text: DisplayStringCore with DS_HEAD)",
+			"target": "packages/engine/src/boot.js (the FX/actor displayStringCore seams forward the caller's flags; displayStringName delegates to displaymsg.displayStringNameRef) + packages/engine/src/plugins/FXOpcodes/handlers.js (fxDisplayString / fxFloatText pass DSF.HEAD and the SOUND|SPEECH flags)",
+			"status": "verified",
+			"notes": "r1476: the seams hardcoded/flattened the DS_* flags, so a DisplayString effect produced no limb at all (flags 0 = nowhere) and no handler could pick console vs head. Flags and colour now travel from the call site as upstream passes them.",
+			"tests": [
+				"packages/engine/test/r1476-display-limbs.test.js",
+				"packages/engine/test/fxopcodes.test.js"
+			]
+		},
+		{
 			"source": "core/GameScript/Actions.cpp:2259,2953–2957,4088,4103,4254–4296,5100,6191,6545,6877 + core/GameScript/GSUtils.cpp:708,722,727,1576,2199–2201,2314 (actions call displaymsg->… directly)",
 			"target": "packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/src/core/GameScript/GSUtils.js (call runtime.displaymsg with upstream's (ref, color, …) order) + packages/engine/src/boot.js (the transposed rt message seams removed; rt.displaymsg is the engine DisplayMessage)",
 			"status": "verified",

@@ -1802,10 +1802,13 @@ export async function bootEngine({
 		},
 		getString: (strref) => getString(strref),
 		personalDistance: (a, b) => personalDistanceScriptables(a, b),
-		// DisplayStringCore(target, str, DS_HEAD) (GSUtils.cpp:513–557)
-		displayStringCore: (target, strref) => displayScriptString(target, strref, DSF.HEAD),
-		// displaymsg->DisplayStringName (DisplayMessage.cpp:343–348)
-		displayStringName: (strref, target) => displayScriptString(target, strref, 0),
+		// DisplayStringCore(target, str, flags) (GSUtils.cpp:468–557): the flags decide the limb
+		// (console vs head/area), so the seam takes them from the call site like upstream does —
+		// a hardcoded DS_HEAD here silently ignored every caller's flags (r1476).
+		displayStringCore: (target, strref, flags = 0) => displayScriptString(target, strref, flags),
+		// displaymsg->DisplayStringName(ref, color, speaker, flags) (DisplayMessage.cpp:343–348)
+		displayStringName: (ref, color, target, flags = 0) =>
+			displaymsg.displayStringNameRef(ref, color, target, flags),
 		// displaymsg->DisplayConstantStringName(stridx, color, speaker) (DisplayMessage.cpp:302–316):
 		// upstream's own signature, so the opcode handlers pass exactly what their C++ call sites
 		// pass and the text goes through the real DisplayMessage — speaker name, colour and the
@@ -2405,7 +2408,7 @@ export async function bootEngine({
 		playSound: (ref) => playSoundRes(ref),
 		playDefaultSound: (index) => playDefaultSoundIdx(index),
 		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
-		displayStringCore: (actor, strref) => displayScriptString(actor, strref, 0),
+		displayStringCore: (actor, strref, flags = 0) => displayScriptString(actor, strref, flags),
 		// EffectRef seams the combat path resolves by name (Actor.cpp static refs);
 		// the registry binds them to opcodes from effects.ids at boot.
 		fxDamageRef: { name: "Damage", opcode: -1 },

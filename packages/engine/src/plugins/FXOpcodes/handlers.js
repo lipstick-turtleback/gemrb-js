@@ -62,6 +62,7 @@ import {
 	moveBetweenAreasCore,
 	ORIGIN_SEES_ENEMY,
 } from "../../core/GameScript/GSUtils.js";
+import { DSF } from "../../core/GameScript/ScriptFlags.js";
 import { GFFlags, setBits } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
 import { resRefEquals, variableEquals } from "../../core/ie_types.js";
@@ -104,6 +105,7 @@ import {
 	LS_STATS,
 	MAX_SPELL_LEVEL,
 } from "../../core/Spellbook.js";
+import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
@@ -2686,7 +2688,7 @@ function fxDisplayString(_o, target, fx, ctx) {
 				ctx.playSound?.(str, target); // mrttaunt: sound only
 			} else {
 				fx.Parameter1 = str;
-				ctx.displayStringCore?.(target, str);
+				ctx.displayStringCore?.(target, str, DSF.HEAD); // :4539
 			}
 			return FX_RESULT.NOT_APPLIED;
 		}
@@ -2699,7 +2701,13 @@ function fxDisplayString(_o, target, fx, ctx) {
 		fx.Parameter1,
 		0,
 	);
-	if (!guarded) ctx.displayStringName?.(fx.Parameter1, target);
+	if (!guarded)
+		ctx.displayStringName?.(
+			fx.Parameter1,
+			GUIColors.WHITE,
+			target,
+			STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+		); // :4553
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -3332,14 +3340,14 @@ function fxFloatText(_o, target, fx, ctx) {
 		case 2:
 			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) {
 				const list = ctx.gameData?.getListFrom2DA?.(fx.Resource) ?? [];
-				if (list.length) ctx.displayStringCore?.(target, list[RAND(0, list.length - 1)]);
+				if (list.length) ctx.displayStringCore?.(target, list[RAND(0, list.length - 1)], DSF.HEAD); // :8415
 			}
 			return FX_RESULT.APPLIED;
 		case 3: // gemrb extension: verbal constant
-			ctx.displayStringCoreVC?.(target, fx.Parameter1);
+			ctx.displayStringCoreVC?.(target, fx.Parameter1, DSF.HEAD); // :8420
 			break;
 		default:
-			ctx.displayStringCore?.(target, fx.Parameter1);
+			ctx.displayStringCore?.(target, fx.Parameter1, DSF.HEAD); // :8423
 			break;
 	}
 	return FX_RESULT.NOT_APPLIED;

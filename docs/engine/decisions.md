@@ -6741,3 +6741,48 @@ messages were plain strings emitted straight to the host.
 Rule 13 again: the seam was ours, the mechanism was upstream's — delete ours.
 
 Gates: unit 4403 (+3), EE 4492 (+3), demo 4607 (+4), `npm run check` clean, web build ok.
+
+## Round 1476 — a DisplayString effect displayed nothing: the seams flattened GSUtils' DS_* flags
+
+**How it surfaced.** Re-reading `fx_display_string` against FXOpcodes.cpp:4522–4556 for the
+previous round's argument-shape list (`displayStringCore 3arg×3 vs 2arg×2`,
+`displayStringName 2arg×10 vs 3arg×1`). Upstream picks the _limb_ with flags and resolves the
+message through the message object:
+
+```cpp
+DisplayStringCore(target, str, DS_HEAD);                                   // :4539, :8415, :8423
+displaymsg->DisplayStringName(ieStrRef(fx->Parameter1), GUIColors::WHITE,
+                              target, STRING_FLAGS::SOUND | STRING_FLAGS::SPEECH);   // :4553
+```
+
+`GSUtils.cpp:468–520` routes on them: `DS_CONSOLE` → message window, `DS_HEAD`/`DS_AREA` →
+`Sender->overHead`, and with _neither_ bit the string is shown **nowhere** (only its sound
+plays). The engine had flattened that away:
+
+- the FX context's `displayStringCore` seam hardcoded `DSF.HEAD` and ignored its third
+  argument, so the flag belonged to the seam rather than to the call site;
+- `fx_display_string`'s normal path called `displayStringName(strref, target)`, whose seam ran
+  `displayScriptString(target, strref, 0)` — flags 0. For an actor string without subtitles that
+  is neither limb (`GSUtils.cpp:481–520`), so **the effect displayed nothing at all**;
+- the actor-services `displayStringCore` seam did the same `flags = 0` flattening, and two
+  `Actor` call sites handed a _strref_ to the text-based `displayStringName` seam (upstream
+  resolves with `core->GetString` first, Actor.cpp:9472), so the wild-mage surge feedback would
+  have printed the number 24198.
+
+**Landed.**
+
+- Both `displayStringCore` seams forward the caller's `flags` again (no hardcoded `DSF.HEAD`);
+  `displayStringName` is now `displaymsg.displayStringNameRef(ref, color, speaker, flags)`.
+- `fx_display_string` / `fx_float_text` pass what their upstream lines pass: `DSF.HEAD`, and
+  `SOUND | SPEECH` for the DisplayStringName path. `DSF` and `STRING_FLAGS` are imported.
+- `Actor`'s MD_SUCCESS/MD_FAIL feedback goes through `displaymsg.displayStringNameRef`, which
+  resolves the strref exactly like upstream's `GetString` + `DisplayStringName`.
+- Pins (`r1476-display-limbs.test.js`): the two FloatText branches pass `DSF.HEAD` (flags 0
+  would show nothing), DisplayString passes
+  `(24198, GUIColors.WHITE, target, SOUND|SPEECH)` and stays silent under
+  `Protection:DisplayString`, and two demo-disc boot cases apply the real effects through the
+  registry — the FloatText text lands in `pc.overHead`, and the DisplayString text is displayed
+  in _some_ limb. The latter bites: restoring the old flags-0 `displayStringName` seam makes it
+  fail, so the "displayed nowhere" bug is provably pinned.
+
+Gates: unit 4406 (+3), EE 4495 (+3), demo 4612 (+5), `npm run check` clean, web build ok.
