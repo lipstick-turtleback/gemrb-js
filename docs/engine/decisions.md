@@ -7331,3 +7331,43 @@ the specialist veto then acceptance, the generalist freedom, `done` learning the
 the known-spell filter, and the `SpellTopIndex` reset on open — the last one fails without the fix.
 
 Gates: unit 4451, EE 4540, demo 4665, `npm run check` clean, web build ok.
+
+## Round 1490 — the load screen can delete a save again
+
+`GUILOAD.js` carried the last surviving _host stand-in_ of its kind: the per-row delete button was bound
+to `remove.setState(ButtonState.DISABLED)` with the comment "The current host mounts the game data
+read-only". That is a rule-13 violation in its purest form — upstream's mechanism
+(`DeleteGamePress` → `DeleteGameConfirm` → `GemRB.DeleteSaveGame`) was replaced by a host assumption, so
+the entire delete flow, the `GUILOAD:1` prompt window and `ScrollBarUpdated`'s per-row `Button2` state
+were unreachable from the engine. Ported 1:1:
+
+- **OnLoad** (`GUILOAD.py:37–41`): each row's `Button2` (`30+row`) gets `SetText(13957)`,
+  `SetValue(row)` and `OnPress(DeleteGamePress)` — the identical row-value contract the load button has
+  (`:30–34`), which is what `DeleteGameConfirm` indexes `Games` with.
+- **ScrollBarUpdated** (`:81–88`): `Button2` is `ENABLED` for a row that holds a slot and `DISABLED`
+  otherwise, so an empty row cannot open a prompt (the port's `update()` never touched it before).
+- **DeleteGamePress** (`:210–228`): load window `1` of the `GUILOAD` pack, OR in `WF_ALPHA_CHANNEL`,
+  prompt text `15305`, confirm button `13957` carrying the row index in `Value`, cancel `13727` made the
+  escape key, then `ShowModal(MODAL_SHADOW_GRAY)`.
+- **DeleteGameConfirm** (`:184–201`): `GemRB.DeleteSaveGame(Games[TopIndex + Value])` — the new
+  `svc.deleteSaveGame`, wired in `boot.js`'s `guiScriptSvc` to
+  `SaveGameIterator::DeleteSaveGame` (`GUIScript.cpp:4389–4397` → `SaveGameIterator.cpp:704–714`) —
+  then `del Games[Pos]`, `TopIndex − 1` when above zero, `SetVarAssoc("TopIndex", …, 0, max(0, len − 4))`,
+  close the prompt and re-focus the load window.
+- **DeleteGameCancel** (`:203–208`): close the prompt, re-focus. `SetVarAssoc` is the existing
+  `Control.bindDictVariable` port (`GUIScript.cpp:1854–1882`, `Control.cpp:179–200`).
+
+**Deviation kept, deliberately.** The re-bind refreshes the rows only when the slider value really
+changes (`Control.cpp:119–141` fires `ValueChange` on a change; `UpdateDictValue` then redraws just the
+bound control, `:171–174`), so a window whose whole list fits one page keeps its stale row text after a
+delete. That is upstream's own behaviour, not a port shortcut, and the test pins it as such rather than
+papering over it — a later refinement round may override it at the seam.
+
+**Pins** (`gui-load.test.js`): the row state law (filled row deletable, empty row's press dies without
+opening a prompt), the full prompt construction (texts, `Value`, escape key, alpha flag, modal focus),
+cancel deleting nothing and re-focusing, and confirm deleting `Games[TopIndex + Value]`, splicing the
+list and stepping `TopIndex` back — the multi-page case (`TopIndex` 2 → 1, clamped to the new
+`len − 4`) is pinned separately. The one stale assertion in the older test (row 30 disabled) flipped to
+`false`. All three delete pins fail against the previous file.
+
+Gates: unit 4453, EE 4542, demo 4667, `npm run check` clean, web build ok.

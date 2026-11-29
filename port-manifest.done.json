@@ -6919,6 +6919,17 @@
 			"tests": [
 				"packages/engine/test/r1489-luspellselection.test.js"
 			]
+		},
+		{
+			"id": "r1490-guiload-delete-save",
+			"source": "GUIScripts/GUILOAD.py:22–67 (OnLoad row buttons), :69–105 (ScrollBarUpdated Button2 state), :184–201 (DeleteGameConfirm), :203–208 (DeleteGameCancel), :210–228 (DeleteGamePress); plugins/GUIScript/GUIScript.cpp:4389–4397 (GemRB.DeleteSaveGame); core/SaveGameIterator.cpp:704–714",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js + boot.js guiScriptSvc",
+			"status": "verified",
+			"round": 1490,
+			"notes": "The load screen could not delete a save: GUILOAD.js replaced upstream's per-row delete with a disabled button and the comment 'The current host mounts the game data read-only' — a host stand-in for an engine mechanism (rule 13), so the whole GUILOAD delete flow was unreachable. Ported it 1:1: BindLoadWindow now binds each row's Button2 (30+row) with SetValue(row) and DeleteGamePress (:37–41) and ScrollBarUpdated recomputes Button2 as ENABLED/DISABLED per row (:81–88); DeleteGamePress loads window 1 of the GUILOAD pack, ORs WF_ALPHA_CHANNEL, sets the prompt texts (15305 / 13957 / 13727), carries the row index in the confirm button's Value, makes cancel the escape key and shows the prompt modal grey (:210–228); DeleteGameConfirm deletes Games[TopIndex + Value] through the new svc.deleteSaveGame (GemRB.DeleteSaveGame → SaveGameIterator::DeleteSaveGame), del's it from the list, steps TopIndex back when above 0 and re-binds it against max(0, len(Games)−4) (:184–201); DeleteGameCancel closes the prompt and re-focuses the load window (:203–208). Faithful quirk kept: the re-bind fires ScrollBarUpdated only when the slider value really changes (Control.cpp:119–141, UpdateDictValue redraws just the bound control), so a single-page window keeps stale row text exactly as upstream does. boot.js's guiScriptSvc gained deleteSaveGame so the flow has its GemRB binding.",
+			"tests": [
+				"packages/engine/test/gui-load.test.js"
+			]
 		}
 	]
 }

@@ -24,6 +24,7 @@ import {
 	setVideoDriver,
 	TextArea,
 	Video,
+	WindowFlags,
 	WindowManager,
 } from "../src/index.js";
 
@@ -265,7 +266,9 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	assert.equal(scroll.value, 2);
 	assert.equal(root.getControl(0x10000008).text, "Save 2");
 	assert.equal(root.getControl(0x10000013).text, "Day 5");
-	assert.equal(root.getControl(30).isDisabled(), true);
+	// GUILOAD.py:81–88 — Button2 is enabled for a row that holds a slot, and the
+	// delete press is DeleteGamePress, not a disabled stand-in.
+	assert.equal(root.getControl(30).isDisabled(), false);
 	// ScrollBar is not per-pixel scrollable, so each wheel notch is one row (ScrollBar.cpp:211–221).
 	const wheel = () =>
 		root.dispatchEvent({
@@ -297,6 +300,146 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	assert.equal(root.getControl(0x10000008).text, "");
 	assert.equal(row.isDisabled(), true);
 	assert.equal(row.performAction(ControlAction.Click), false);
+});
+
+test("GUILOAD deletes a slot through the GUILOAD:1 prompt", () => {
+	const windows = new WindowManager();
+	const root = windows.createWindow(0, new Region(0, 0, 100, 100));
+	const button = (win, id) => add(win, id, new Button(new Region(0, id, 20, 1)));
+	const scroll = add(root, 25, new ScrollBar(new Region(40, 0, 10, 84)));
+	button(root, 34);
+	for (let row = 0; row < 4; row++) {
+		button(root, 1 + row);
+		button(root, 26 + row);
+		button(root, 30 + row);
+		add(root, 0x10000008 + row, new Label(new Region(50, row * 10, 40, 5)));
+		add(root, 0x10000010 + row, new Label(new Region(50, row * 10 + 5, 40, 5)));
+	}
+	for (let i = 0; i < 24; i++) button(root, 40 + i);
+	const saves = Array.from({ length: 3 }, (_, i) => ({
+		id: i,
+		getName: () => `Save ${i}`,
+		getGameDate: () => `Day ${i}`,
+		getPreview: () => null,
+		getPortrait: () => null,
+	}));
+	const deleted = [];
+	const prompts = [];
+	const services = {
+		saves,
+		getString: String,
+		onLoad: () => {},
+		deleteSaveGame: (save) => {
+			deleted.push(save);
+			return true;
+		},
+		// GemRB.LoadWindow (1, "GUILOAD") — DeleteGamePress (GUILOAD.py:210–228).
+		loadWindow: (position, pack) => {
+			assert.equal(position, 1);
+			assert.equal(pack, "GUILOAD");
+			const prompt = windows.createWindow(1, new Region(0, 0, 60, 30));
+			add(prompt, 0, new Label(new Region(0, 0, 60, 8)));
+			button(prompt, 1);
+			button(prompt, 2);
+			prompts.push(prompt);
+			return prompt;
+		},
+	};
+	bindLoadWindow(root, services);
+
+	// GUILOAD.py:81–88 — an empty row keeps Button2 disabled, so its press dies.
+	assert.equal(root.getControl(31).isDisabled(), false);
+	assert.equal(root.getControl(33).isDisabled(), true);
+	assert.equal(root.getControl(33).performAction(ControlAction.Click), false);
+	assert.equal(prompts.length, 0);
+
+	// DeleteGamePress sets the texts, carries the row index in Value, makes the
+	// cancel button the escape key and shows the prompt modal (GUILOAD.py:210–228).
+	assert.equal(root.getControl(31).performAction(ControlAction.Click), true);
+	const [prompt] = prompts;
+	assert.equal(windows.getFocusWindow(), prompt, "ShowModal");
+	assert.equal(prompt.getControl(0).text, "15305");
+	assert.equal(prompt.getControl(1).text, "13957");
+	assert.equal(prompt.getControl(1).value, 1);
+	assert.equal(prompt.getControl(2).text, "13727");
+	assert.equal(prompt.getControl(2).hotKey?.key, GEM_KEY.ESCAPE);
+	assert.equal(prompt.flags & WindowFlags.AlphaChannel, WindowFlags.AlphaChannel);
+
+	// DeleteGameCancel closes the prompt, deletes nothing and refocuses the list.
+	assert.equal(prompt.getControl(2).performAction(ControlAction.Click), true);
+	assert.deepEqual(deleted, []);
+	assert.equal(windows.isOpenWindow(prompt), false);
+	assert.equal(windows.getFocusWindow(), root);
+
+	// DeleteGameConfirm deletes Games[TopIndex + Value], del's it from the list and
+	// re-binds TopIndex against the shrunk slot count (GUILOAD.py:184–201).
+	assert.equal(root.getControl(31).performAction(ControlAction.Click), true);
+	const second = prompts[1];
+	assert.equal(second.getControl(1).performAction(ControlAction.Click), true);
+	assert.deepEqual(
+		deleted.map((save) => save.id),
+		[1],
+	);
+	assert.deepEqual(
+		saves.map((save) => save.id),
+		[0, 2],
+	);
+	assert.equal(windows.isOpenWindow(second), false);
+	assert.equal(windows.getFocusWindow(), root);
+	assert.equal(scroll.value, 0);
+	// The rebind fires ValueChange only on a real value change (Control.cpp:119–141),
+	// so this single-page window keeps its row text (GUILOAD.py:195); the *list* is
+	// what moved on, and the next row press reaches the shifted slot.
+	assert.equal(root.getControl(0x10000008).text, "Save 0");
+	assert.equal(root.getControl(0x10000009).text, "Save 1");
+});
+
+test("GUILOAD steps TopIndex back after a delete (GUILOAD.py:192–195)", () => {
+	const windows = new WindowManager();
+	const root = windows.createWindow(0, new Region(0, 0, 100, 100));
+	const button = (win, id) => add(win, id, new Button(new Region(0, id, 20, 1)));
+	const scroll = add(root, 25, new ScrollBar(new Region(40, 0, 10, 84)));
+	button(root, 34);
+	for (let row = 0; row < 4; row++) {
+		button(root, 1 + row);
+		button(root, 26 + row);
+		button(root, 30 + row);
+		add(root, 0x10000008 + row, new Label(new Region(50, row * 10, 40, 5)));
+		add(root, 0x10000010 + row, new Label(new Region(50, row * 10 + 5, 40, 5)));
+	}
+	for (let i = 0; i < 24; i++) button(root, 40 + i);
+	const saves = Array.from({ length: 6 }, (_, i) => ({
+		id: i,
+		getName: () => `Save ${i}`,
+		getGameDate: () => `Day ${i}`,
+		getPreview: () => null,
+		getPortrait: () => null,
+	}));
+	let prompt;
+	bindLoadWindow(root, {
+		saves,
+		getString: String,
+		onLoad: () => {},
+		deleteSaveGame: () => true,
+		loadWindow: () => {
+			prompt = windows.createWindow(1, new Region(0, 0, 60, 30));
+			add(prompt, 0, new Label(new Region(0, 0, 60, 8)));
+			button(prompt, 1);
+			button(prompt, 2);
+			return prompt;
+		},
+	});
+	assert.equal(scroll.value, 2, "TopIndex starts at len(Games) - 4");
+	// Row 0 of the visible page is slot 2, so the confirm carries Value 0.
+	root.getControl(30).performAction(ControlAction.Click);
+	assert.equal(prompt.getControl(1).value, 0);
+	prompt.getControl(1).performAction(ControlAction.Click);
+	assert.deepEqual(
+		saves.map((save) => save.id),
+		[0, 1, 3, 4, 5],
+	);
+	assert.equal(scroll.value, 1, "TopIndex - 1, clamped to the new max (len - 4 = 1)");
+	assert.equal(root.getControl(0x10000008).text, "Save 1");
 });
 
 test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {

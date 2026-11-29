@@ -4194,6 +4194,9 @@ export async function bootEngine({
 			setFeature,
 			quit: () => setQuitFlag(getQuitFlag() | QuitFlags.EXITGAME),
 			getSaveGames: () => saveGames.getSaveGames(),
+			// GemRB.DeleteSaveGame (GUIScript.cpp:4389–4397 → SaveGameIterator.cpp:704)
+			// — GUILOAD.py:189.
+			deleteSaveGame: (save) => saveGames.deleteSaveGame(save),
 			loadGame: pumpLoadGame,
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.

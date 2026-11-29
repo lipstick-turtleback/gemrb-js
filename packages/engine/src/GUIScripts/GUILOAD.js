@@ -3,7 +3,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import { ModalShadow } from "../core/GUI/Window.js";
+import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -13,14 +13,88 @@ const PORTRAITS = 6;
 const LOAD = 15590;
 const DELETE = 13957;
 const CANCEL = 13727;
+const DELETE_PROMPT = 15305;
 
-/** OnLoad / ScrollBarUpdated / LoadGamePress (GUILOAD.py:22–105,135–150), BG2. */
-export function bindLoadWindow(window, { saves, getString, loadConfirmation, onLoad }) {
+/**
+ * OnLoad / ScrollBarUpdated / LoadGamePress / DeleteGamePress (GUILOAD.py:22–105,
+ * 135–150, 184–228), BG2.
+ *
+ * Delete flow: `deleteSaveGame` is `GemRB.DeleteSaveGame` → Interface's
+ * `SaveGameIterator::DeleteSaveGame` (SaveGameIterator.cpp:706–714) and
+ * `loadWindow` is `GemRB.LoadWindow` for the `GUILOAD:1` confirmation window.
+ * Upstream's `Games` module tuple is the `saves` array here: DeleteGameConfirm
+ * removes the slot from it (`del Games[Pos]`) and re-binds `TopIndex`.
+ */
+export function bindLoadWindow(
+	window,
+	{ saves, getString, loadConfirmation, onLoad, deleteSaveGame, loadWindow },
+) {
 	const cancel = window.getControl(34);
 	const scrollbar = window.getControl(25);
 	cancel.setText(getString(CANCEL));
 	cancel.setAction(ControlAction.Click, () => window.close());
 	cancel.setHotKey(GEM_KEY.ESCAPE);
+	// GUILOAD.py:19 `ConfirmWindow` — the module-global the delete flow reopens.
+	let confirmWindow = null;
+	/** DeleteGameCancel (GUILOAD.py:203–208): close the prompt, focus the load window. */
+	const deleteGameCancel = () => {
+		confirmWindow?.close();
+		confirmWindow = null;
+		window.focus(); // GUILOAD.py:207 LoadWindow.Focus ()
+	};
+	/** DeleteGameConfirm (GUILOAD.py:184–201). */
+	const deleteGameConfirm = (confirm) => {
+		const topIndex = scrollbar.value; // GUILOAD.py:187 GemRB.GetVar ("TopIndex")
+		const pos = topIndex + confirm.value;
+		const save = saves[pos];
+		if (!save) {
+			// Port addition (rule 12): upstream indexes Games[Pos] blindly.
+			Log(LogLevel.WARNING, "GUILOAD", "DeleteGameConfirm: no save in row {}", pos);
+			return;
+		}
+		if (!deleteSaveGame) {
+			Log(LogLevel.ERROR, "GUILOAD", "DeleteGameConfirm: no deleteSaveGame seam");
+			return;
+		}
+		deleteSaveGame(save); // GUILOAD.py:189 GemRB.DeleteSaveGame
+		saves.splice(pos, 1); // GUILOAD.py:190 del Games[Pos]
+		// GUILOAD.py:192–195: step the top index back, then re-bind the scrollbar.
+		// The rebind refreshes the rows only when the slider value actually changes
+		// (Control.cpp:119–141 fires ValueChange on a real change; UpdateDictValue
+		// then redraws just the bound scrollbar, :171–174), so a single-page window
+		// keeps its stale row text until it is reopened — upstream behaviour, and
+		// the row states follow the same law.
+		scrollbar.bindDictVariable("TopIndex", topIndex > 0 ? topIndex - 1 : topIndex, [
+			0,
+			Math.max(0, saves.length - ROWS),
+		]);
+		confirmWindow?.close();
+		confirmWindow = null;
+		window.focus();
+	};
+	/** DeleteGamePress (GUILOAD.py:210–228) — the per-row delete prompt. */
+	const deleteGamePress = (button) => {
+		if (!loadWindow) {
+			Log(LogLevel.ERROR, "GUILOAD", "DeleteGamePress: no loadWindow seam");
+			return;
+		}
+		confirmWindow = loadWindow(1, "GUILOAD");
+		if (!confirmWindow) {
+			Log(LogLevel.ERROR, "GUILOAD", "DeleteGamePress: the GUILOAD:1 prompt is unavailable");
+			return;
+		}
+		confirmWindow.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
+		confirmWindow.getControl(0).setText(getString(DELETE_PROMPT));
+		const remove = confirmWindow.getControl(1);
+		remove.setText(getString(DELETE));
+		remove.setValue(button.value);
+		remove.setAction(ControlAction.Click, () => deleteGameConfirm(remove));
+		const dismiss = confirmWindow.getControl(2);
+		dismiss.setText(getString(CANCEL));
+		dismiss.setAction(ControlAction.Click, deleteGameCancel);
+		dismiss.setHotKey(GEM_KEY.ESCAPE);
+		confirmWindow.displayModal(ModalShadow.Gray);
+	};
 	const rows = Array.from({ length: ROWS }, (_, row) => {
 		const load = window.getControl(26 + row);
 		const remove = window.getControl(30 + row);
@@ -42,15 +116,18 @@ export function bindLoadWindow(window, { saves, getString, loadConfirmation, onL
 				else Log(LogLevel.ERROR, "GUILOAD", "GUIOPT load confirmation is unavailable");
 			} else onLoad(save);
 		});
-		// The current host mounts the game data read-only.
+		// GUILOAD.py:37–41 — the same row value as the load button, and the state
+		// ScrollBarUpdated (GUILOAD.py:81–88) recomputes per row.
 		remove.setText(getString(DELETE));
-		remove.setState(ButtonState.DISABLED);
+		remove.setValue(row);
+		remove.setAction(ControlAction.Click, (button) => deleteGamePress(button));
 		for (const button of [preview, ...portraits]) {
 			button.setState(ButtonState.LOCKED);
 			button.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 		}
 		return {
 			load,
+			remove,
 			preview,
 			portraits,
 			name: window.getControl(0x10000008 + row),
@@ -61,6 +138,8 @@ export function bindLoadWindow(window, { saves, getString, loadConfirmation, onL
 		for (const [i, row] of rows.entries()) {
 			const save = saves[scrollbar.value + i];
 			row.load.setState(save ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+			// GUILOAD.py:81–88 Button2 — empty rows cannot be deleted.
+			row.remove.setState(save ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 			row.name.setText(save?.getName() ?? "");
 			row.date.setText(save?.getGameDate() ?? "");
 			row.preview.setPicture(save?.getPreview() ?? null);
@@ -107,6 +186,10 @@ export function openLoadWindow(svc) {
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
 		loadConfirmation: svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
+		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:184–228): GemRB.DeleteSaveGame
+		// and the GUILOAD:1 prompt window (GemRB.LoadWindow).
+		deleteSaveGame: svc.deleteSaveGame,
+		loadWindow: svc.loadWindow,
 	});
 	return window;
 }
