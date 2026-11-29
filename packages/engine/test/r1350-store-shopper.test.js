@@ -4,7 +4,7 @@
 // so every conditional trigger evaluated against null. SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Store, STOItem } from "../src/core/Store.js";
+import { STOItem, Store } from "../src/core/Store.js";
 
 function sto(extra = {}) {
 	const it = new STOItem();
@@ -17,8 +17,15 @@ test("r1350: IsItemAvailable passes game->GetSelectedPCSingle(false) to the trig
 	const shopper = { name: "PC1", getGlobalID: () => 42 };
 	let seen = null;
 	let calls = 0;
+	const trigA = {
+		evaluate: (who) => {
+			seen = who;
+			calls++;
+			return 1;
+		},
+	};
 	s.items = [
-		sto({ ItemResRef: "A", triggers: { evaluate: (who) => ((seen = who), calls++, 1) } }),
+		sto({ ItemResRef: "A", triggers: trigA }),
 		sto({ ItemResRef: "B", triggers: { evaluate: () => 0 } }),
 	];
 	s.HasTriggers = true;
@@ -42,7 +49,13 @@ test("r1350: GUIScript-side getPC fallback still works for GUI callers", () => {
 	const s = new Store();
 	const shopper = { name: "PC2" };
 	let seen = null;
-	s.items = [sto({ ItemResRef: "A", triggers: { evaluate: (who) => ((seen = who), 1) } })];
+	const trig = {
+		evaluate: (who) => {
+			seen = who;
+			return 1;
+		},
+	};
+	s.items = [sto({ ItemResRef: "A", triggers: trig })];
 	s.HasTriggers = true;
 	const services = { getPC: () => shopper };
 	assert.equal(s.isItemAvailable(s.items[0], services), true);
