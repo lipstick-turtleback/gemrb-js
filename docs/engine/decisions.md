@@ -5756,3 +5756,13 @@ are non-negative or already clamped (e.g. GameControl::SetScalePercent clamps th
 to [25,160] before dividing, so floor == trunc there; Container.js's `//` is Python
 floor semantics upstream, kept as Math.floor). Existing `Math.trunc` uses (damage
 resists, orientation deltas) already match C++.
+## Lessons-learned refresh through r1348 (2026-11-28, rule 17)
+
+Re-audited the 93 commits since the r1120 refresh and appended three generic rules to
+`docs/engine/lessons-learned.md`: Lesson 32 (C++ numeric-type semantics recur —
+size_t sentinels r1339, trunc-vs-floor division r1348 — sweep the class and pin the
+boundary value), Lesson 33 (headless probes must drive real entry points with real
+object shapes — Point instances, LastTarget/nextAttack guards, min-HP clamps, hidden
+continue button, one TouchDown per finger, byte-stream save loads, decodeURIComponent
+on URL paths), Lesson 34 (platform shims follow the platform's error law — every SDL
+failure return sets the error string and reaches the rule-12 log hook, r1345).

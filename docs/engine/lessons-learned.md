@@ -1,6 +1,6 @@
 # Lessons learned — recurring error classes and how to prevent them
 
-Distilled from the recent commit history (`git log`, rounds ~1090–1119). This file
+Distilled from the recent commit history (`git log`, rounds ~1090–1348). This file
 is the **pre-flight checklist** for porting and UI work: read it before wiring a
 new mechanism or debugging a live UI flow. It is refreshed on a cadence — every
 10–20 commits, re-audit the commits since the last refresh and append any new
@@ -469,3 +469,44 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   parameter is int but callers pass bool. When a review flips "mechanical port,
   unverified" markers, also check the call sites of the function, not just its body (the
   missing `DrawDebugOverlay` gate in `Map.drawMap` was found exactly this way).
+
+## Lesson 32 — C++ numeric-type semantics recur: sweep the class, pin the boundary (r1339, r1348)
+
+- **Error class:** a C++ type whose JS semantics differ bites repeatedly in new
+  places: `size_t encounterArea = -1` wraps to SIZE_MAX upstream, so the JS port
+  must compare unsigned (`>>> 0`) — a signed `-1` made `ClearEncounterArea`'s guard
+  miss and crash (r1339, WorldMap.h:129). C++ int division truncates toward zero, so
+  `Math.floor((bab - 1) / dec)` gave APR 0 where upstream gives 1 for BAB 0 (r1348,
+  Actor.cpp:6800). Same family: signed 32-bit bitwise results vs `ieDword` unsigned,
+  `float_t` vs double.
+- **Prevention:** when one such bug is found, grep the whole engine for the same
+  pattern class (sentinel comparisons, `Math.floor(.../...)`, `| 0` on dwords) in the
+  same round — don't spot-fix one site. Pin the boundary value in a unit test (BAB 0,
+  the -1 sentinel), not just the happy path.
+
+## Lesson 33 — headless probes must drive real entry points with real object shapes (r1340–r1347)
+
+- **Error class:** probes that synthesize plausible-but-wrong shapes fail silently:
+  `Pos` as a plain `{x,y}` instead of a `Point` makes `angleFromPoints` return NaN
+  (it requires `instanceof Point`) and every range check quietly fails; calling
+  `performAttack` without `objects.LastTarget`/`Timers.nextAttack` set early-returns;
+  area actors carry a min-HP clamp that absorbs killing blows; the dialog continue
+  button is hidden while options are up; one TouchDown event registers one finger;
+  save slots load from bytes, not the SaveGame object; `new URL().pathname` needs
+  `decodeURIComponent` for paths with spaces.
+- **Prevention:** drive the engine through its real entry points (`tryToTalk`,
+  `chooseDialogOption`, `loadSavedGame({gam, sav})`, `EventMgr.dispatchEvent`) with
+  real classes; when a probe stalls, instrument the guards (wrap `getCombatDetails`,
+  `withinPersonalRange`) before concluding the engine is wrong. Record the harness
+  gotcha in `decisions.md` the same session — the next probe will hit it too.
+
+## Lesson 34 — platform shims follow the platform's error law, not just its return values (r1345)
+
+- **Error class:** the SDL shim returned -1/NULL on bad input without setting the
+  error string, so failures were invisible unless the caller checked
+  `SDL_GetError` — SDL2 sets the thread error on invalid params
+  (`SDL_InvalidParamError`), and rule 12 wants it logged regardless.
+- **Prevention:** in an SDL-shaped adapter, every failure return goes through
+  `SDL_SetError` (which also feeds the injectable log hook); pin both the return
+  value and the logged message in a unit test. Success returns (0) are not failures —
+  don't blanket-log them.
