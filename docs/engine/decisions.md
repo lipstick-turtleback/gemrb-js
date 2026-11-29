@@ -7006,3 +7006,13 @@ refusal (:829), and the same-cell SAME-CELL STOP with HEAD_TURN (:838) all match
 Pinned in r1449-walkto-guards.test.js (5 tests). doStep's head (Movable.cpp:319–420)
 also re-checked: faithful, except the JS adds a `!area` host-seam guard on the
 timeStartStep check (upstream dereferences the area later; headless actors have none).
+
+## r1450 — boot-log fidelity: caller-side logs for LoadEncoding / InitializeVarsWithINI
+
+Upstream keeps both helpers silent on failure and logs at the Interface::Init caller:
+"Cannot load encoding from {}." (Interface.cpp:493, only when a non-default encoding
+was requested) and "Unable to set dictionary default values!" (:446). The port had
+loadEncoding log a rephrased ERROR itself ("Loading encoding definition failed for
+..."); it now returns false silently and boot.js logs the two verbatim caller
+messages. Pinned in r1450-encoding-vars-logs.test.js (3 tests); interface-encoding.test.js
+re-pinned to the caller-side law.

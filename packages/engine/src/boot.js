@@ -2414,10 +2414,14 @@ export async function bootEngine({
 	gameData.getListFrom2DAImpl = (ref) => interfaceGetListFrom2DA(gameData, ref); // Interface.cpp:4143–4150 canonical (lists cache on Interface)
 	// Interface::LoadEncoding (Interface.cpp:3045–3093) — the canonical TLKEncoding
 	// struct; EEs short-circuit to UTF-8, classic games read config.Encoding (INI).
-	loadEncoding({
+	// Interface.cpp:493 — LoadEncoding itself is silent on a missing stream; the ERROR
+	// belongs to the caller, and only when a non-default encoding was requested
+	const encodingOk = loadEncoding({
 		config: { GameType: gameType, Encoding: config.Encoding ?? "default" },
 		gamedata: gameData,
 	});
+	if (!encodingOk && (config.Encoding ?? "default") !== "default")
+		logTo(logger, LOG_LEVEL.ERROR, "Core", "Cannot load encoding from {}.", config.Encoding);
 	// Interface::InitAudio's channel-table step (Interface.cpp:1136–1140): boot's
 	// audio setup happens before GameData exists, so the sndchann read runs here
 	// (deviation recorded r1185 — same law, later tick).
@@ -3085,7 +3089,11 @@ export async function bootEngine({
 	const dictionary = getDictionary();
 	// InitializeVarsWithINI (Interface.cpp:2308–2377) seeds GemRB's defaults.ini;
 	// entries the host already set keep priority, exactly like GemRB.cfg (:2338).
-	initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] });
+	// Interface.cpp:446 — upstream logs this WARNING when InitializeVarsWithINI fails
+	if (
+		!initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] })
+	)
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Unable to set dictionary default values!");
 	// Canonical GetString seams for engine-side callers without a seams argument
 	// (IESubtitles::SubtitleAtFrame, Interface.cpp:2187)
 	setGetStringSeams({

@@ -2002,12 +2002,9 @@ export function loadEncoding({ config = null, gamedata = null } = {}) {
 		true,
 	);
 	if (!stream) {
-		Log(
-			LogLevel.ERROR,
-			"Core",
-			"Loading encoding definition failed for '{}'",
-			cfg?.Encoding ?? "default",
-		);
+		// Upstream LoadEncoding is silent here (Interface.cpp:1620–1622); the caller
+		// (Interface.cpp:493, wired in boot.js) logs "Cannot load encoding from {}."
+		// when a non-default encoding was requested.
 		return false;
 	}
 	const text = typeof stream === "string" ? stream : streamText(stream);

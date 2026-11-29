@@ -44,18 +44,25 @@ test("classic INI selects encoding, widechar, and NoSpaces (:3053–3088)", () =
 	}
 });
 
-test("a missing encoding INI refuses with a logged error (:3053–3057)", () => {
+test("a missing encoding INI refuses silently in LoadEncoding; the caller logs (:493, r1450)", () => {
 	const logs = [];
+	toggleLogging(false, true);
 	toggleLogging(true);
 	addLogWriter({
 		writeLogMessage: (m) => logs.push(typeof m === "string" ? m : (m.message ?? "")),
 		flush: () => {},
 	});
-	assert.equal(
-		loadEncoding({ config: { GameType: "bg2", Encoding: "missing" }, gamedata: {} }),
-		false,
-	);
-	assert.ok(logs.some((l) => l.includes("encoding definition")));
+	try {
+		assert.equal(
+			loadEncoding({ config: { GameType: "bg2", Encoding: "missing" }, gamedata: {} }),
+			false,
+		);
+		// r1450: upstream LoadEncoding is silent on a missing stream (Interface.cpp:1620);
+		// Interface::Init logs "Cannot load encoding from {}." at :493 (wired in boot.js)
+		assert.ok(!logs.some((l) => l.includes("encoding")), `silent: ${JSON.stringify(logs)}`);
+	} finally {
+		toggleLogging(false, true);
+	}
 });
 
 test("unknown encodings stay ASCII-family flags (:3063–3085 lists)", () => {
