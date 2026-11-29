@@ -10,6 +10,7 @@
 | Where do host responsibilities begin?        | [Platform interface](platform-interface.md)                                                      |
 | How do I verify a rule or cite?              | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md)      |
 | Why was a decision made?                     | [Decision log](decisions.md) and [archive](archive/README.md)                                    |
+| Is this console warning already known?       | [Known & accepted issues](known-issues.md) — audited boot log lines, check before re-digging     |
 
 ## JavaScript counterparts
 

@@ -57,8 +57,14 @@ test("r1345: color-key / palette / fill / blit NULL-arg failures are logged", ()
 
 	const s = SDL.SDL_CreateRGBSurface(0, 4, 4, 32, 0, 0, 0, 0);
 	SDL.SDL_ClearError();
+	const loggedBeforeGet = logged.length;
 	assert.deepEqual(SDL_GetColorKey(s), { ret: -1, key: 0 }); // no key set
-	assert.match(SDL.SDL_GetError(), /no color key/);
+	assert.match(SDL.SDL_GetError(), /no color key/); // error string still set (SDL semantics)
+	assert.equal(
+		logged.length,
+		loggedBeforeGet,
+		"routine no-colorkey query is not log-hooked (SDLPixelIterator.h:30 ignores it; would spam per blit)",
+	);
 
 	assert.equal(SDL_SetPaletteColors(null, [], 0, 0), -1);
 	assert.match(SDL.SDL_GetError(), /SDL_SetPaletteColors/);

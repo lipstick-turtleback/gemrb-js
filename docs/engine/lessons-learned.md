@@ -673,6 +673,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   r1392 (four AttackCore guards), r1393 (Dead/OpenState/IsLocked), r1395 (IniSpawn),
   r1396 (DialogChoose). Always verify a scanner hit by grepping the JS for a
   distinctive fragment first.
+
 ## Lesson 41 — base-ctor dispatch, comment-only logs, scanner fragments, and silent skips (r1398–r1410)
 
 - **Error class (JS class semantics vs C++):** C++ virtual dispatch during a base
@@ -702,25 +703,3 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Error class (log context args):** upstream logs often name the stream/file
   (`str->filename`) — thread a name into the port (`IniFile.name`,
   `parseIni(text, name)`, r1409) instead of logging an empty `{}`.
-
-## Lesson 42 — ledger keying, caller-set audits, boot wiring vs fallbacks, verbatim log punctuation (r1412–r1434)
-
-- **Error class (ledger tooling):** manifest `files` records are keyed by the upstream
-  source path and usually have NO `target` field — filter by the KEY, not `r.target`
-  (r1434: the mark-verified script silently matched nothing until keyed properly).
-- **Error class (partial headers):** before porting or flagging a header's helpers,
-  grep the upstream CALLERS — SDLPixelIterator.h's wrapper/ColorFill/Blit/
-  BlitBlendedRect are used only by the SDL 1.2 driver (SDL12Video.cpp:109,289–369),
-  so they are legitimately absent from an SDL2-only compat layer; record the caller
-  set in the port header comment (r1434).
-- **Error class (boot-service wiring):** a seam fallback WARNING can mask a missing
-  boot wiring — Actor's projectileImmunity sizing fell back until `projectileServer`
-  was wired into boot actorServices (r1430, Actor.cpp:284); stale `TODO(unverified)`
-  markers likewise hid already-wired seams (r1431, boot.js:2604). Rule: grep the boot
-  service map before treating a fallback as the law.
-- **Error class (log fidelity details):** assert→log and restored-message conversions
-  must keep upstream punctuation and owner strings verbatim, including trailing
-  periods and odd casing — "EventManager" + "." (EventMgr.cpp:439, r1433),
-  "KeyImporter" (KEYImporter.cpp:100–104, r1419). And ported functions still crash on
-  args upstream only asserts on — tests must pass realistic arguments (r1433 test
-  passed `null` fingers into CreateTouchEvent and hit `fingers[0]` of null).
