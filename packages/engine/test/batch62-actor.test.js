@@ -422,3 +422,16 @@ test("GetAnims returns the CharAnimations instance (Actor.cpp:2740–2743)", () 
 	a.anims = anims;
 	assert.equal(a.getAnims(), anims);
 });
+
+test("r1367 GetMaxEncumbrance kit percent is C++ trunc (Actor.cpp:10375)", () => {
+	const a = new Actor();
+	a.services = {
+		getStrengthBonus: () => 105,
+		loadTable: () => ({ queryFieldSigned: () => 50 }), // +50%
+	};
+	a.getStat = (s) => (s === IE.IE_KIT ? 1 : 0);
+	a.getKitName = () => "KIT";
+	a.getFeat = () => 0;
+	// 105 * 150 / 100 = 157.5 -> trunc 157 (C++ int division)
+	assert.equal(a.getMaxEncumbrance(), 157);
+});

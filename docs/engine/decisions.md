@@ -6005,3 +6005,15 @@ non-negative; (b) coverage diffs false-positive on statics, private `#` methods,
 inline-with-cites dispatch, enum-key packing, and "replaced" stub seams (SDL12Video)
 — check the manifest Readiness and the port's idioms before declaring a gap;
 (c) rule-14 applies to comments too — "drawing surface", never "canvas".
+
+## r1367: GetMaxEncumbrance kit percent — Math.floor → Math.trunc (2026-11-28)
+
+Continuing the r1364/r1365 trunc sweep: `GetMaxEncumbrance`'s kit-mod line
+`max = (max * (mod + 100)) / 100` is C++ int division (Actor.cpp:10375) but used
+`Math.floor`; operands are non-negative in practice (max >= 0, mod >= -100) so no
+behavior change today, but the law is trunc — fixed both that line and the
+StrongBack `max / 2` (:10377). Pinned in batch62-actor.test.js (105 * 150/100 =
+157.5 → 157). Sweep of all remaining `/ 100` and small-divisor sites in the engine:
+every other site already uses Math.trunc (EffectQueue percent mods, damage resists,
+GameControl viewport scale, Spell duration factor, Region scale) or is provably
+non-negative floor (StorePricing is Python `//` semantics per GUISTORE.py).

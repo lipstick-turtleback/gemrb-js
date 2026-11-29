@@ -2321,9 +2321,11 @@ export class Actor extends Movable {
 		if (encMod) {
 			const kit = this.getStat(IE.IE_KIT);
 			const mod = encMod.queryFieldSigned?.(this.getKitName?.(kit), "ENCUMBRANCE_MOD_PERCENT") ?? 0;
-			max = Math.floor((max * (mod + 100)) / 100);
+			// C++ int division truncates (Actor.cpp:10375); operands are non-negative
+			// in practice (max >= 0, mod >= -100) but the law is trunc
+			max = Math.trunc((max * (mod + 100)) / 100);
 		}
-		if (this.getFeat?.(Feat.StrongBack)) max += Math.floor(max / 2);
+		if (this.getFeat?.(Feat.StrongBack)) max += Math.trunc(max / 2); // :10377
 		return max;
 	}
 
