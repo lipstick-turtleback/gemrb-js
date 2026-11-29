@@ -8017,3 +8017,33 @@ Law recorded in `specs/gui-draw-chain.md`. Note for PST:EE later: the 36-byte fo
 PST/IWD2 window-pack layout, so this is that target's parser too.
 
 Gates: unit 4537/0/306, EE 4628/0/215, demo 4752/0/91.
+
+## Round 1512 — the other two "caller must pass a service" seams: MOS decompression and PVRZ pages
+
+Continuing the corpus sweep from r1511 (this time over every BAM/MOS/DLG/SPL/ITM/CRE in the
+retail install) surfaced the same invented seam in two more places, both with hard failures
+rather than the blank-art symptom of r1510:
+
+- `parseMosSync` threw `Compressed MOS (MOSCV1) needs a CompressionService` unless the caller
+  threaded a `compression` option — **all 617** MOS files in the install are `MOSCV1` containers.
+  Upstream's `MOSImporter::Import` (`MOSImporter.cpp:13–21`) simply calls `DecompressStream`
+  (`Plugin.h:46–57` → `CacheCompressedStream` → `ZLibManager`), a plugin that is always loaded.
+  The importer now falls back to the installed zlib codec, exactly like `parseBamSync`/`parsePvrz`
+  since r1510; a caller's service stays the override and, with no codec at all, it still refuses.
+- `PvrzBlockReader.decode` threw `Decoding PVRZ blocks needs a resource source` when a MOS V2 /
+  BAM V2 record named a `mos%04d` page and no `scheduler` was passed. Upstream reaches those
+  pages through the global gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`). The
+  resource source is now installed once at boot (`setPvrzPageSource`, wired from
+  `createGameSources`, the same shape as `setZLibCodec`), with the per-call option winning.
+
+Measured on the retail corpus: MOS 617/617 open and decode (455 self-contained V1 + 162 V2 via
+the installed page source), and the sweep is now clean across the board — CRE 4,735 · BAM 17,188
+· ITM 2,867 · MOS 617 · SPL 1,648 · DLG 2,884, zero parse failures and zero stream errors.
+
+Pins: `mos.test.js` (a synthetic `MOSCV1` opens with no options once the codec is installed, an
+explicit service still wins, no codec still refuses — bite-proved by disabling the inflate) and a
+`GRB_TEST_EE=1` case that opens `BAR-FINL`, `GMPMAPWB`, `GMPNIPXE` (V1) and `CH01AJON` (V2)
+through the engine with no options and requires painted pixels (bite-proved by removing the page
+install). Laws recorded in `specs/bitmap-resources.md`.
+
+Gates: unit 4538/0/307, EE 4630/0/215, demo 4753/0/92.

@@ -7256,6 +7256,18 @@
 			"notes": "r1511: found by sweeping all 35 CHU packs of the retail BG2:EE install through the engine's KEY→BIF path: WORLD.CHU decoded into seven nonsense windows and its control table produced 18 'Invalid seek position' stream errors, while the other 34 packs were fine. Cause: WORLD begins each 36-byte panel record with an 8-byte window name (header says panels 20→controls 272 over 7 panels); IESDP documents only the 28-byte record and GemRB hardcodes the 0x1c stride. parseChu now derives the stride from the file's own header the way NearInfinity does (|controlsOffset−panelsOffset|/panelCount, ≥36→36 else 28) and reads the optional NUL-terminated windowName. No game branch; a 28-byte pack stays byte-identical to GemRB (documented structure-level deviation). Results: WORLD yields Left/Right/Top/Mage/Priest/Fighter/Default with authored regions and GUILEFT/GUIRIGHT/… backgrounds and exactly 54 buttons; install-wide controls drop from 50,881 garbage records to 4,449 real ones with only modelled types (0,2,3,5,6,7) and the seek errors are gone. Bite-proved by pinning the stride back to 0x1c (the new unit case fails). Also the future PST:EE window-pack layout.",
 			"spec": "docs/engine/specs/gui-draw-chain.md",
 			"round": 1511
+		},
+		{
+			"source": "plugins/MOSImporter/MOSImporter.cpp:13–21 (MOSCV1 → DecompressStream) + core/Plugin.h:46–57 + core/Streams/FileCache.cpp:20–43 + plugins/ZLibManager/ZLibManager.cpp:19–80; and MOSImporter.cpp:47–110 / BAMImporter.cpp:177–231 (a V2 block record opens its mos%04d PVRZ page through gamedata, always present)",
+			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js (parseMosSync/inflateMosPayload) + packages/engine/src/plugins/PVRZImporter/PVRZImporter.js (setPvrzPageSource, PvrzBlockReader.decode) + packages/engine/src/core/Resources/game-sources.js (install at boot)",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/mos.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"notes": "r1512: a corpus sweep of the retail install (every BAM/MOS/DLG/SPL/ITM/CRE through the engine's KEY→BIF path) found two more places where our port made a GemRB plugin into a per-call service. (1) parseMosSync threw 'Compressed MOS (MOSCV1) needs a CompressionService' unless the caller threaded a compression option — all 617 MOS files in the install are MOSCV1; upstream calls DecompressStream → ZLibManager unconditionally. Now falls back to the installed zlib codec (caller service still wins; no codec still refuses). (2) PvrzBlockReader.decode threw 'needs a resource source' for MOS V2/BAM V2 blocks without a per-call scheduler, while upstream opens mos%04d through the global gamedata; the page source is now installed at boot via setPvrzPageSource (per-call option wins). Result: MOS 617/617 open and decode (455 V1 + 162 V2), and the whole sweep is clean — CRE 4,735 · BAM 17,188 · ITM 2,867 · MOS 617 · SPL 1,648 · DLG 2,884 with zero parse failures and zero stream errors. Bite-proved twice (disable the MOS inflate → the unit case fails; remove the boot page install → the EE case fails). Laws in specs/bitmap-resources.md.",
+			"spec": "docs/engine/specs/bitmap-resources.md",
+			"round": 1512
 		}
 	]
 }

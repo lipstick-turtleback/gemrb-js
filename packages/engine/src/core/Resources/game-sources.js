@@ -19,6 +19,7 @@ import {
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
 import { StaticDirectoryImporter } from "../../plugins/DirectoryImporter/DirectoryImporter.js";
+import { setPvrzPageSource } from "../../plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
 import { initializeSearchPath } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
@@ -174,8 +175,14 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 			rm.searchPath.map((s) => s.getDescription()).join(" > "),
 		);
 	}
+	const scheduler = new ResourceBytes(rm, logger);
+	// The importers that decode PVRZ-backed art (MOS V2, BAM V2) resolve their `mos%04d` pages
+	// through gamedata in GemRB, which is always there (MOSImporter.cpp:47–110,
+	// BAMImporter.cpp:177–231). Install the game's own source the way the zlib codec is
+	// installed above, so a decode never depends on the caller threading one.
+	setPvrzPageSource(scheduler);
 	return {
-		scheduler: new ResourceBytes(rm, logger),
+		scheduler,
 		key,
 		resourceManager: rm,
 		gameType: settings.GameType,

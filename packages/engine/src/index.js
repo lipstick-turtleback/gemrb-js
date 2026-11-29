@@ -1395,6 +1395,7 @@ export {
 	getBlockPixelMask,
 	PVRZFormat,
 	parsePvrz,
+	setPvrzPageSource,
 } from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
 export {

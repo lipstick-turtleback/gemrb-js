@@ -274,6 +274,21 @@ export function decodePvrzRgba(pvrz, region) {
 export const PVRZ_BLOCK_SIZE = 28;
 
 /**
+ * The resource source a PVRZ page is fetched through (`mos%04d`). In GemRB the importer asks the
+ * global gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`), which always exists; in
+ * this port a host may hand one per call, and boot installs the game's own source here once
+ * (`core/Resources/game-sources.js`), the same way `setZLibCodec` installs the compressor. The
+ * per-call option still wins.
+ * @type {{getBytesSync: (ref: string, type: number) => Uint8Array|null}|null}
+ */
+let pvrzPageSource = null;
+
+/** Install the game resource source used to resolve PVRZ pages (boot). */
+export function setPvrzPageSource(source) {
+	pvrzPageSource = source;
+}
+
+/**
  * BAMImporter.cpp:177–231 and MOSImporter.cpp:47–110 store and copy the same
  * block records. The last page stays loaded across successive frames.
  */
@@ -287,7 +302,8 @@ export class PvrzBlockReader {
 	}
 
 	decode(reader, width, height, count) {
-		if (count && !this.scheduler) {
+		const source = this.scheduler ?? pvrzPageSource;
+		if (count && !source) {
 			throw new UnsupportedFormatError("Decoding PVRZ blocks needs a resource source", {
 				file: reader.originalfile,
 			});
@@ -308,7 +324,7 @@ export class PvrzBlockReader {
 			}
 			if (page !== this.lastPage) {
 				const ref = `mos${String(page).padStart(4, "0")}`;
-				const bytes = this.scheduler.getBytesSync(ref, TYPE_BY_EXT.pvrz);
+				const bytes = source.getBytesSync(ref, TYPE_BY_EXT.pvrz);
 				// Both C++ importers assume the page exists. Surface a failed lookup as an import error.
 				if (!bytes) throw new BinaryFormatError(`Missing PVRZ page ${ref}`, context);
 				this.pvrz = parsePvrz(bytes, { compression: this.compression });

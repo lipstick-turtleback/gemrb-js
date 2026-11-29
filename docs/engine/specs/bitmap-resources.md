@@ -18,6 +18,18 @@ window's background flag is set
   blocks replace earlier pixels, including their alpha. Uncovered pixels
   stay transparent
   (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`).
+- The same plugin rule covers the importers' two resource-side dependencies, and neither is a
+  per-call service in GemRB:
+  - **decompression** — `MOSCV1` (and `BAMCV1`) go through `DecompressStream`
+    (`MOSImporter.cpp:13–21`, `BAMImporter.cpp:24–33`, `Plugin.h:46–57`) → `ZLibManager`; the
+    port falls back to the installed zlib codec (`setZLibCodec`, wired at boot) and treats a
+    caller's `compression` option as an override. Before round 1512 `parseMosSync` threw
+    "needs a CompressionService" for callers that did not thread one — every one of the retail
+    install's 617 MOS files is a `MOSCV1` container.
+  - **PVRZ pages** — a MOS V2 / BAM V2 block record names a `mos%04d` page that the importer
+    opens through gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`). The page
+    source is installed at boot (`setPvrzPageSource`) and the per-call `scheduler` option wins;
+    without it a V2 decode refused with "needs a resource source".
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS

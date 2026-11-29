@@ -1049,3 +1049,35 @@ test("WORLD.CHU decodes: the one 36-byte name-prefixed window pack in the instal
 		"the control table (7 + 6 + 0 + 12 + 12 + 12 + 5) resolves inside the file",
 	);
 });
+
+test("compressed MOS backgrounds open with no CompressionService passed (MOSImporter.cpp:15–23)", {
+	skip,
+}, async () => {
+	// All 617 MOS files in the retail install are MOSCV1 containers, and upstream inflates them
+	// through DecompressStream → ZLibManager (an always-loaded plugin). Before round 1512 our
+	// parseMosSync threw "needs a CompressionService" for every caller that did not thread one,
+	// so no authored GUI background could be read that way.
+	const { bootEngine } = await import("../src/index.js");
+	const { parseMos } = await import("../src/plugins/MOSImporter/MOSImporter.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 },
+	});
+	// 455 of the 617 are self-contained MOS V1; the other 162 are MOS V2, whose blocks live in
+	// `mos%04d` PVRZ pages resolved through the source boot installs (setPvrzPageSource) — GemRB
+	// reaches the same pages through its global gamedata, so neither form needs a per-call source.
+	for (const name of ["BAR-FINL", "GMPMAPWB", "GMPNIPXE", "CH01AJON"]) {
+		const bytes = eng.scheduler.getBytesSync(name, 0x03ec);
+		assert.ok(bytes?.length, `${name}.MOS present`);
+		const mos = await parseMos({ name, bytes }); // no compression option
+		const { width, height, rgba } = mos.decode();
+		assert.ok(width > 0 && height > 0, `${name} decodes to ${width}×${height}`);
+		let opaque = 0;
+		for (let i = 3; i < rgba.length; i += 4) if (rgba[i]) opaque++;
+		assert.ok(opaque > 0, `${name} has painted pixels (${opaque})`);
+	}
+});
