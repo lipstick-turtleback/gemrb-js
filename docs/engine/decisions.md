@@ -6734,3 +6734,16 @@ TEXT '[' + '/'-close/'+'-concatenate, CLOSE_TAG pop, COLOR push, INT wcstoul
 base-0 → char16). One noted safety guard: the port refuses to pop the last
 context on a stray [/color] where upstream would underflow its stack (assert).
 port:report regenerated, zero drift.
+## r1424: audit-negative — script-variable ieDword wrap lives at the ieVarsMap storage boundary (2026-11-29)
+
+Verified an Actions.cpp slice (IncrementGlobal :3428–3433, IncrementGlobalOnce
+:3437–3447, GlobalSubGlobal :3450–3458, SetVisualRange :3780–3799) against
+ActionLinks.js/VariableLinks.js: all match. The +/− arithmetic sites pass raw JS
+numbers, but every ieVarsMap entry point wraps (create/set/updateOrCreate wrap
+`value >>> 0`; incrementOrCreate wraps `(entry.value + value) >>> 0`, and
+GSUtils setVariable wraps before updateOrCreate) — so the C++ ieDword wrap law is
+enforced once at the storage boundary and no per-site wrap is needed. Also
+re-confirmed: assert-conversion sweep (all upstream asserts are logged refusals,
+WindowManager/Interface/RNG), no console/process/require in engine src outside
+the Logging sinks, no browser-API references (only GemRB's own GUI "window"
+concept). No code change this round.
