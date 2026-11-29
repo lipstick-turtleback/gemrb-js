@@ -6987,3 +6987,12 @@ the generic "Couldn't find matching render driver" (SDL2 keeps the last driver's
 error). The engine's existing "couldnt create renderer" ERROR log (SDL20Video.js)
 now runs instead of an exception escaping the driver ctor. Pinned in
 packages/sdl/test/r1447-webgl-backend-failure.test.js (2 tests).
+
+## r1448 — ScriptTables oversized-symbol guards log upstream's "too high, ignoring"
+
+The three out-of-range guards in ScriptTables.js (createOpcodeTable, applyOverrides,
+applyFlags) now log upstream's verbatim ERROR with the per-kind word
+("action/Trigger/object {id} ({symbol}) is too high, ignoring", GameScript.cpp:1359/
+:1395/:1456/:1511/:1562/:1601) — was rephrased "is out of range, ignoring". Pinned in
+r1448-scripttables-too-high.test.js (1 test driving initializeIEScript with oversized
+action/trigger/object/gemact/gemtrig ids).
