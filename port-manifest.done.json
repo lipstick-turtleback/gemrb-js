@@ -4487,6 +4487,36 @@
 			],
 			"portPercent": 100
 		},
+		"plugins/KEYImporter/KEYImporter.cpp": {
+			"loc": 262,
+			"functions": 7,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/key.test.js"
+			],
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
+			"round": 924,
+			"portPercent": 100
+		},
+		"plugins/KEYImporter/KEYImporter.h": {
+			"loc": 88,
+			"functions": 0,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/key.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
+			"portPercent": 100
+		},
 		"plugins/MOSImporter/MOSImporter.cpp": {
 			"loc": 179,
 			"functions": 5,

@@ -2247,7 +2247,7 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 		!rm.addSource(
 			chitinPath,
 			"chitin.key",
-			() => new KEYImporter(config, log ? (l, m) => log(l, "KEYImporter", m) : null),
+			() => new KEYImporter(config, log ? (l, m, o) => log(l, o ?? "KEYImporter", m) : null),
 		)
 	) {
 		log?.("FATAL", "Core", 'Failed to load "chitin.key"');

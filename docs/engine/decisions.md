@@ -6687,3 +6687,13 @@ DirectoryImporter.cpp:15–122 against the JS: Open/FindIn/SearchIn/Refresh/
 HasResource/GetResource all faithful (CstrLessCI set emulated by lower-cased Map
 keys). DirectoryImporter.cpp/.h moved ported→verified; port:report regenerated,
 zero drift.
+## r1419: rule-12 + verify — KEYImporter open-failure ladder restored, file verified (2026-11-29)
+
+KEYImporter::Open's failure path now logs the full upstream ladder
+(KEYImporter.cpp:95–104): escaped-space MESSAGE, "Cannot open Chitin.key", and the
+two GamePath-hint ERRORs whose owner is "KeyImporter" (sic) — kept verbatim; the
+log seam gained an optional owner arg (Interface.js:2250 passes it through).
+The rest of Open (:106–163: signature, BIF entry loop with the leading-backslash
+strip and \\/: delimiters, 14-byte resource records) re-read faithful.
+KEYImporter.cpp/.h moved ported→verified; pinned in
+r1419-keyimporter-open-logs.test.js (1 test). port:report zero drift.
