@@ -5951,3 +5951,13 @@ trunc. Fixed to `Math.trunc` with a cite; pinned in
 `packages/engine/test/r1362-drawcircle.test.js` (exact 80x60 case, trunc cases 83/62,
 and the 62.6 → 62 case where round would give 63; centering via `w >> 1` matches
 Size::Center for positive sizes).
+
+## r1363: rule-14 comment hygiene sweep in packages/engine (2026-11-28)
+
+Scanned the engine for browser-concept references (rule 14: no DOM/canvas/window
+mentions, even in comments). One leak found and fixed: a boot.js comment said the
+host "sizes it to its canvas" — reworded to "drawing surface". All other hits are
+GemRB's own GUI Window class (engine concept, WindowManager/Window.cpp) or the
+engine-internal software framebuffer `RgbaCanvas` (an RGBA pixel buffer primitive,
+the SDL_Surface analogue — not a host canvas element). No code references to
+document/window/navigator/elementFromPoint/HTML/CSS remain in packages/engine/src.

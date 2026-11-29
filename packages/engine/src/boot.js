@@ -3257,7 +3257,7 @@ export async function bootEngine({
 		},
 	};
 	// one viewport Region: the ported control's (GameControl.h viewport), shared with the
-	// GlobalTimer and the script viewport gate. The host sizes it to its canvas.
+	// GlobalTimer and the script viewport gate. The host sizes it to its drawing surface.
 	const gcViewport = coreGameControl.viewport;
 	gcViewport.w = 0x7fff;
 	gcViewport.h = 0x7fff;
