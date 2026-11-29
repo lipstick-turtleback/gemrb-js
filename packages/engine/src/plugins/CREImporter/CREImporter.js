@@ -28,6 +28,7 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { tlkStringFromString } from "../../core/Strings/StringConversion.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 import {
 	CRE_EFFECT_V1_SIZE,
@@ -308,11 +309,18 @@ export function importCreature(
 	// CREImporter.cpp:915–923: saved effects precede inventory and spellbooks.
 	// Append directly to the owned queue, preserving saved timing and order;
 	// these are not newly cast effects and must not pass through AddAllEffects.
-	if (parsed.effects?.length) {
-		actor.fxqueue ??= new EffectQueue();
-		actor.fxqueue.setOwner(actor);
-		for (const entry of parsed.effects)
-			actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+	// Upstream guards ReadEffects on core->IsAvailable(IE_EFF_CLASS_ID) and logs
+	// an ERROR otherwise (:918–920); the EFF importer is compiled into the engine,
+	// so the services seam defaults to available.
+	if (services.isAvailable ? services.isAvailable(SClassID.IE_EFF_CLASS_ID) : true) {
+		if (parsed.effects?.length) {
+			actor.fxqueue ??= new EffectQueue();
+			actor.fxqueue.setOwner(actor);
+			for (const entry of parsed.effects)
+				actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+		}
+	} else {
+		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:919
 	}
 
 	// ReadInventory (CREImporter.cpp:1088–1145) fills the actor's own creature inventory

@@ -9,10 +9,11 @@
 
 // Phase 2 (core-mirror-gemrb): 2DA decode moved from @grb/core formats/table-2da.js
 // into the engine plugin (GemRB single-file importer location). Table2da/parse2da/
-// queryRow unchanged; BinaryFormatError imported from core transitionally.
+// queryRow unchanged.
 
-import { BinaryFormatError } from "./../../core/errors.js";
 import { validSignedNumber } from "../../core/globals.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 
 /**
  * 2DA table parser — behavior port of GemRB `plugins/2DAImporter/2DAImporter.cpp`.
@@ -230,10 +231,16 @@ export function parse2da(text, name = "<memory>") {
 	// Signature and default-value lines are consumed unconditionally, exactly
 	// like 2DAImporter::Open — a bad signature warns but does not fail.
 	const version = (lines[i] ?? "").trim();
-	if (!version.startsWith("2DA")) {
-		throw new BinaryFormatError(`Not a 2DA table: bad header '${version}' in ${name}`, {
-			file: name,
-		});
+	// 2DAImporter.cpp:25–30: anything but "2DA V1.0" only warns; the parse
+	// continues (upstream's `return false` is commented out), so eg. iwd2's
+	// exptable.2da or signature-less 2DAs still load.
+	if (version.slice(0, 8) !== "2DA V1.0") {
+		Log(
+			LogLevel.WARNING,
+			"2DAImporter",
+			"Bad signature ({})! Complaining, but not ignoring...",
+			name,
+		);
 	}
 	i++;
 	const defaultValue = (lines[i] ?? "").trim().split(/\s+/)[0] ?? "";

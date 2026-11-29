@@ -6289,3 +6289,29 @@ Parameter5 latch sites `gameTime + tmp*timeStep` / `gameTime + timeStep`
 (FXOpcodes.cpp:3507/3513/3516). Pinned in r1389-fxopcodes-iedword-wrap.test.js
 (wrap case MAXHITPOINTS*Parameter1 ≥ 2^32 → wrapped damage; normal 200 HP at 50% →
 100 with Parameter1=10; non-percent mode untouched).
+
+## r1390: rule-12/fidelity — 2DA warn-and-continue, CRE EFF-availability guard, ARE trap-size log (2026-11-28)
+
+Log-diff sweep of the plugins flagged three real gaps (the rest were throw→logging-caller
+or rephrased-seam false positives — CREImporter logs via the `services.log` seam, boot's
+memo catch logs parse throws, boot.js:3299 already covers "No tile map available",
+boot.js:1004–1010 already covers "Couldn't read actor"):
+- 2DAImporter.cpp:25–30 checks the first 8 chars against "2DA V1.0" and only WARNS on a
+  mismatch (the `return false` is commented out upstream); the port threw. Now warns
+  `Bad signature ({})! Complaining, but not ignoring...` and continues — which is why
+  real BG2:EE (V2.0 tables: CLASTEXT, KITLIST, NUMWSLOT, CLSWPBON, SKILLDEX, NPCLEVEL,
+  INTMOD, BACKSTAB) boots with exactly those upstream warnings; ee-real-data's startup
+  diagnostics pin now includes them.
+- CREImporter.cpp:918–920 guards ReadEffects on `core->IsAvailable(IE_EFF_CLASS_ID)`
+  and logs ERROR "Effect importer is unavailable!" otherwise; the port applied saved
+  effects unconditionally. Now mirrors the guard on a `services.isAvailable` seam
+  (defaults to available — the EFF importer is compiled into the engine).
+- AREImporter.cpp:1366–1370 logs ERROR "TrapEffectSize in game: {} != {}. Clearing it"
+  when a trap's effect size isn't a whole number of 0x108 records and drops the trap;
+  the port dropped it silently. Restored in AREFormat's trap reader.
+Pinned in r1390-rule12-importer-logs.test.js (2DA warn+parse/V1.0-silent/V2.0-warns;
+CRE EFF-unavailable ERROR + skip vs available load; ARE tampered 0x109 size → ERROR
+"265 != 264" + trap dropped, control trap silent). The IWD2 character spell-index
+machinery (CREImporter.cpp:196/205/311/1417/1431 — ResolveSpellType/ResolveSpellName/
+ResolveSpellIndex) remains deferred with IWD2 support; BG2:EE stores character spells
+as resrefs, which the port reads.
