@@ -6438,3 +6438,14 @@ miss now logs "Invalid or nonexistent avatar entry: 0x…" (:641) — SetAnimati
 logs "Missing animation for" (:377, r1398), both as upstream does. Pinned in
 r1399-avatar-walksnd-logs.test.js (3 tests: walksnd merge/clear/invalid-log,
 bloodclr+stances invalid logs, factory miss log + hit control).
+
+## r1400: rule-12 — ChangeMap night-lightmap fallback logs (Map.cpp:3460–3462) (2026-11-28)
+
+Map::ChangeMap's fallback to the day lightmap when the night swap fails was silent in
+the port; restored the WARNING "Invalid night lightmap, falling back to day lightmap."
+Pinned in r1400-changemap-lightmap-log.test.js (fallback logs + day-retry order;
+successful swap and non-extended-night areas stay silent). The remaining Map.cpp /
+Inventory.cpp scanner hits were verified covered or rephrased ("Invalid entrance",
+"EntryPoint … does not exist", "_visited" globals, "Invalid item", "Invalid item to
+deplete", "Invalid item equipped", "Missing or invalid weapon item" → "Invalid weapon
+item", "no area and the inventory is full").

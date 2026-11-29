@@ -1380,7 +1380,8 @@ export class AreaMap extends Scriptable {
 		if (this.DayNight === dayOrNight && this.tileMap) return false;
 		const ok = this.services.changeMapTileset?.(this, dayOrNight);
 		if (!ok && !dayOrNight) {
-			// invalid night lightmap, fall back to day lightmap
+			// Map.cpp:3460–3462 — invalid night lightmap, fall back to day lightmap
+			log(LogLevel.WARNING, "Map", "Invalid night lightmap, falling back to day lightmap.");
 			this.services.changeMapTileset?.(this, true);
 		}
 		this.DayNight = dayOrNight;
