@@ -8540,3 +8540,29 @@ Pins: `test/r1522-console-gui-wired.test.js` (3 tests) — the registry resolves
 managerless boot logs + returns null, host seam wins with the exact `(id, pack, pos)` tuple.
 
 Gates: unit 4599/0/310, EE 4694/0/215, demo 4814/0/95.
+
+## Round 1523 — GemRB.ExecuteString resolved no sender: a party wipe crashed in GUIWORLD.DeathWindow
+
+Found by an EE gameplay probe (grb-tmp/ee-probe.mjs): with an empty party,
+`Game::UpdateScripts` runs `GUIWORLD.DeathWindow` (`Game.cpp:1661`), whose
+`GemRB.ExecuteString("SetCursorState(0)")` (`GUIWORLD.py:109`) calls the binding with **no
+slot** — and the port's `executeString(text, pc)` passed that `undefined` straight into
+`GameScript::ExecuteString`, which died at `sender.addActionInFront(action)`
+(`GameScript.cpp:1994–2018`) with a TypeError instead of a logged refusal. Upstream's binding
+(`GUIScript.cpp:7878–7899`) always resolves a sender: `Slot > 1000` →
+`game->GetActorByGlobalID`, `Slot > 0` → `game->FindPC` (with a RuntimeError "Actor not
+found!" when missing), `Slot == 0` → `gc->GetHoverObject()`, else the current **map**.
+
+The boot binding now mirrors that law exactly (object second arguments from port-internal
+callers still pass through as the sender): slot 0 headlessly falls back to the current map,
+so the DeathWindow's `SetCursorState(0)` lands in the map's action queue. The missing-slot
+case logs `ExecuteString: Actor not found! (slot N)` — upstream's RuntimeError as a rule-12
+log, since there is no Python runtime to raise into.
+
+Pins: `test/r1523-executestring-sender.test.js` (2 tests, EE-booted) — slotless call queues on
+the map, slot 1 queues on the PC via FindPC, globalID > 1000 via GetActorByGlobalID, unknown
+slot logs the refusal without throwing, an actor argument passes through; and the party-wipe
+regression: `leaveParty` → `updateScripts` → DeathWindow → slotless ExecuteString completes
+without throwing. Both tests fail with the fix reverted (verified by stashing boot.js).
+
+Gates: unit 4599/0/312, EE 4696/0/215, demo 4814/0/97.

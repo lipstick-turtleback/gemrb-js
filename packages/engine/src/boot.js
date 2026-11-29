@@ -4401,13 +4401,32 @@ export async function bootEngine({
 			},
 			// GemRB.EnterGame (GUIScript.cpp:355–359): HandleFlags enters the game.
 			enterGame: () => setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME),
-			// GemRB.ExecuteString (GUIScript.cpp) → GameScript::ExecuteString.
-			executeString: (text, pc) => {
+			// GemRB.ExecuteString (GUIScript.cpp:7878–7899) → GameScript::ExecuteString.
+			// The sender law: a numeric Slot != 0 resolves via FindPC (or
+			// GetActorByGlobalID above 1000) with an "Actor not found!" error when
+			// missing; Slot 0 (the scripts' common case) uses the GameControl's
+			// hover object, falling back to the current map — never undefined.
+			executeString: (text, slot = 0) => {
 				if (!script?.runtime?.executeString) {
 					Log(LogLevel.ERROR, "GUIScript", "ExecuteString: no script runtime for {}", text);
 					return;
 				}
-				script.runtime.executeString(pc, text);
+				let sender = null;
+				if (slot != null && typeof slot === "object") {
+					sender = slot; // port-internal callers pass the Scriptable itself
+				} else if (slot > 1000) {
+					sender = game.getActorByGlobalID?.(slot) ?? null; // :7886–7890
+				} else if (slot > 0) {
+					sender = game.findPC?.(slot) ?? null;
+				} else {
+					sender = coreGameControl?.getHoverObject?.() ?? game.getCurrentArea?.() ?? null; // :7892–7896
+				}
+				if (!sender) {
+					// upstream: RuntimeError("Actor not found!\n") — a logged refusal here (rule 12)
+					Log(LogLevel.ERROR, "GUIScript", "ExecuteString: Actor not found! (slot {})", slot);
+					return;
+				}
+				script.runtime.executeString(sender, text);
 			},
 			// GemRB.ChargeSpells (GUIScript.cpp:11645–11656).
 			chargeSpells: (pc) => pc.spellbook.chargeAllSpells(),
