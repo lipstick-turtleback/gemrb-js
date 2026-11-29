@@ -5644,3 +5644,38 @@ directly, exactly like the C++ `EventMgr::` statics. Pinned by
 incl. ALT, HP ratio + screenMousePos, selection rect vs target mode, pinch-turn
 formation rotation both branches, viewport pan, keyboard/console swipe sequence,
 missing-console rule-12 log). Manifest verify-unchecked-live detail updated.
+## Native save round trip pinned on retail BG2:EE (2026-11-28, r1347)
+
+P1 save-writing's "remaining edition-specific save state" audited against the EE disc:
+`packages/engine/test/r1347-save-ee.test.js` (GRB_TEST_EE=1) symlink-mounts the EE folder
+into a temp root (so `_blobs_` stays pristine), boots with BALDUR/WORLDMAP, and runs a
+full round trip — `saveGame("EEFirst")` writes slot `000000007-EEFirst`
+(BALDUR.gam/.sav/.bmp); the GAM parses natively with party gold 777, 1 party member in
+AR0602; the SAV carries `ar0602.are` + `worldmap.wmp` (EE keeps the world map inside the
+SAV, no loose .wmp). A rebooted engine lists the slot via SaveGameIterator, and
+`loadSavedGame` restores gold, the PC (InParty), current area AR0602, the area local
+EE_SAVE_MARK=4242 and the actor in the map. A second save from the loaded game
+(`000000008-EESecond`) re-writes the visited area and the live gold. Rule-12 sweep: no
+save-path ERRORs (the fresh-install "Unable to open save game directory" log on first
+boot is upstream behavior and filtered). Note: party gold can change between load and a
+second save (area scripts), so the second GAM is pinned against the live value at save
+time, not the original.
+
+## Post-processing polish: overlay lifecycle, persistence, toolbar redesign (2026-11-29, r1344)
+
+Host-only polish of the r1341/r1343 shader chain; no engine files touched (the engine
+stays a 1:1 GemRB port — the shader pass lives entirely in the host overlay):
+
+- Bug fix: switching the Shader dropdown to Off previously left the WebGL overlay
+  visible with a frozen last frame over the live canvas; the overlay is now hidden
+  via `setEnabled(false)` (verified: canvas keeps animating, screenshots differ).
+- The overlay rect now syncs through a ResizeObserver on the game canvas instead of
+  per-frame getBoundingClientRect reads; switching shaders reuses one overlay/WebGL
+  context (`setShader`) instead of recreating it.
+- The shader choice persists in localStorage (`grb.shader`) and is restored on boot
+  when no `?shader=` param is present; `?shader=` always wins.
+- Top bar redesigned: grouped pill containers (View: Area/Zoom/Shader · Game actions),
+  dividers, accent primary buttons, uppercase micro-labels; all element ids unchanged.
+- Verified in headless Chrome against the real BG2 demo: enable → overlay visible at
+  3072x2304 backing; reload → dropdown+shader restored; off → overlay display:none.
+- Gates: unit 4087/4087, biome/prettier clean on touched files, build:web ok.
