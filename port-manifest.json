@@ -1118,13 +1118,18 @@
 		},
 		{
 			"source": "core/ProjectileServer.{h,cpp} + core/Projectile.{h,cpp} (extensionless flight, DoStep, Payload; Map.cpp:2485 AddProjectile)",
-			"target": "packages/sim/src/projectiles.js (+ map.addProjectile/updateProjectiles, spells.js cast-through-projectile)",
+			"target": "packages/engine/src/core/Projectile.js + packages/engine/src/core/ProjectileServer.js + packages/engine/src/plugins/PROImporter/PROImporter.js (+ Map.addProjectile/updateProjectiles, Spell cast-through-projectile)",
 			"status": "in-progress",
 			"tests": [
-				"packages/sim/test/projectiles.test.js",
-				"packages/sim/test/projectiles-real-disc.test.js"
+				"packages/engine/test/projectile-verify.test.js",
+				"packages/engine/test/projectile-explosion.test.js",
+				"packages/engine/test/projectile-secondarytarget.test.js",
+				"packages/engine/test/projectile-composite.test.js",
+				"packages/engine/test/projectile-draw.test.js",
+				"packages/engine/test/projectile-missile-sound.test.js",
+				"packages/engine/test/r1468-fireball-explosion-lifecycle.test.js"
 			],
-			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated — specs/projectiles.md §7"
+			"notes": "r1468 re-point: the old target (packages/sim/src/projectiles.js) was archived with @grb/sim, and its 'area-extension explosion spawning decoded but unsimulated' note was stale — the whole area lifecycle is ported: AWAITING_TRIGGER/EXPLODING/EXPLODING_AGAIN/BURNING_DOWN with checkTrigger + getNextExplosionState (Projectile.cpp:1715–1805), initExplodingPhase1 (:1490–1557), spawnChildren/spawnFragments, secondaryTarget + SetScreenShake, InCone (:1121), the IsFreezed (:1315–1318) and PTF_TIMELESS timestop (:1320–1323) gates, PEF_LINE/PEF_CONTINUE lineTarget (:1034–1120), PEF_BOUNCE (:672), PEF_CURVE/PEF_FALLING (:1617, :1111), FailedIDS + touchAttack (:388–410, :849), ApplyDefault (:518–526) and the successSpell/failureSpell limbs. Remaining work is display-side only: BAM/trail/VVC playback, ProHeights/ZPos, screen shake and sound emission are host raster/audio seams (rule 5), and motion is tick-stepped at Speed/2 instead of ms-interpolated. Pinned on real data by r1468-fireball-explosion-lifecycle.test.js (FIREBALL.pro: NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED, plus both gates); specs/projectiles.md §7 corrected in the same round."
 		},
 		{
 			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
@@ -1332,7 +1337,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1467,
+		"round": 1468,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

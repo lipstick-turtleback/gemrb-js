@@ -6397,3 +6397,37 @@ Pinned by `r1467-window-borderless.test.js`: no game / no area / area-loaded thr
 the ctor, with `DestroyOnClose` unaffected, plus a booted engine on both real installs
 asserting the HUD window is framed and a window created after `Game::GetMap` is not.
 Gates: unit 4385, EE 4474, demo 4584, `npm run check` clean, web build ok.
+
+## Round 1468 — the area-extension projectile lifecycle was already ported (spec/ledger correction)
+
+**How it surfaced.** Reading `docs/engine/specs/projectiles.md` §7 ("Area extension
+unported … no explosion visuals/children exist") against the engine: the whole state
+machine is there — `checkTrigger`/`getNextExplosionState` (`Projectile.cpp:1715–1805`),
+`initExplodingPhase1` (`:1490–1557`), `spawnChildren`/`spawnFragments`,
+`secondaryTarget` + `SetScreenShake`, `InCone` (`:1121`), the `IsFreezed`
+(`:1315–1318`) and `PTF_TIMELESS` timestop (`:1320–1323`) gates, and even the "unported"
+`PEF_LINE`/`PEF_BOUNCE`/`PEF_CURVE`/`PEF_FALLING`, `FailedIDS`/`touchAttack` and
+`successSpell`/`failureSpell` limbs. §7 was written in round 20 against `packages/sim`,
+which was archived; the census that landed the machine (r1219) updated the section below
+it but never the deviation list.
+
+**Evidence, not reading.** A live probe over the demo disc found 103 of 265
+`projectl.ids` rows carrying an extension block (`FIREBALL`, `WEB`, `ARROWEX`, …), and
+`SPWI304` casts `PSPEART` — a projection with no extension — which is why a spell-level
+check can still look like the old direct-apply path. `FIREBALL.pro` driven through the
+real game loop runs `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED`.
+
+**Landed.** `r1468-fireball-explosion-lifecycle.test.js` pins that lifecycle on real data
+and both `Update` gates (frozen: nothing moves; timestop: `doStep` is not reached unless
+`PTF_TIMELESS`). `specs/projectiles.md` §7 now describes the ported behaviour with cites
+and keeps only the genuine remaining gaps — display-side (BAM/trail/VVC, `ProHeights`,
+screen shake, sound emission are host raster/audio seams, rule 5) and the tick-stepped
+`speed/2` motion. The ledger's projectile entry was re-pointed from the archived
+`packages/sim/src/projectiles.js` to the engine files and its stale note replaced.
+
+**Finding for later rounds.** 116 of the 260 ledger entries still name archived trees
+(`packages/sim`, `packages/core`, `apps/web`, `_archive_/web-ui`) as their `target`; this
+round re-pointed the projectile one and verified its claims, which is the method for the
+rest — each needs its behaviour re-checked against the engine before the target is
+rewritten, not a mechanical string replace.
+Gates: unit 4385, EE 4474, demo 4587, `npm run check` clean, web build ok.
