@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
-import { AUTOPAUSE } from "../core/Interface.js";
+import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
@@ -152,6 +152,17 @@ function openHotkeyOptions() {
 export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
 	const controls = { ...svc, helpControl: 40 };
+	// The sliders' OnChange actions (GUIOPTControls.py:40–45). DisplayHelpTooltipDelay
+	// (GUIOPT.py:330–333) shows the help text and then calls
+	// GemRB.UpdateTooltipDelay (GUIScript.cpp:11494–11499) →
+	// Interface::ApplyTooltipDelay (Interface.cpp:4259–4276), so a moved slider
+	// takes effect without closing the window.
+	const sliderActions = {
+		Tooltips: (show) => {
+			show();
+			applyTooltipDelay();
+		},
+	};
 	for (const [id, label, name, help, variable, factor] of [
 		[1, 21, 17143, 18017, "Tooltips", 10],
 		[2, 22, 17144, 18018, "Mouse Scroll Speed", 5],
@@ -167,6 +178,7 @@ export function openGameplayOptions(svc) {
 			factor,
 			// GUIOPT.py:310–313 — Nightmare Mode locks the difficulty slider.
 			enabled: id !== 12 || svc.getVar?.("Nightmare Mode") !== 1,
+			onChange: sliderActions[variable] ?? null,
 		});
 	}
 	optCheckbox(window, controls, {

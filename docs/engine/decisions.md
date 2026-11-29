@@ -6289,3 +6289,50 @@ vs the corpse's single one, container/door unlock, `1`'s additive
 two flips, and a real-disc frame proving the live `GameControl` runs the law with
 boot's service bag. Gates: unit 4380, EE 4466, demo 4576, `npm run check` clean, web
 build ok.
+
+## Round 1465 — the Interface ctor clock block (`Maximum Frame Rate` + `ApplyTooltipDelay`)
+
+**How it surfaced.** The same dead-law sweep as r1464: `applyTooltipDelay`
+(`Interface.cpp:4259–4276`) was ported, cited and unit-tested, but **nothing called
+it** — not boot, not a GUIScript. Two consequences followed from one missing ctor
+block (`Interface.cpp:473–479`): `WindowManager::ToolTipDelay` stayed at its static
+`500` (`WindowManager.cpp:25`) no matter what the player configured, and
+`Time.ticksPerSec` was never assigned at all, so `GlobalTimer::UpdateViewport`'s
+`1000 / time.ticksPerSec` always ran at `TimeStruct`'s constructor default 15 —
+i.e. `Maximum Frame Rate` had no effect on the game clock. Both variables ship in
+`defaults.ini` (`Maximum Frame Rate = 30`, `Tooltips = 50`), so the stock BG2:EE
+configuration is 15 tps and a **1250 ms** tooltip delay, not 500.
+
+**Ported.** `Interface.cpp:473–479` runs at the same point in boot (right after
+`InitializeVarsWithINI`, `:2308–2377`, seeds `defaults.ini`): the new
+`applyMaximumFrameRate` reads `Maximum Frame Rate` with `vars.Get`'s atoi/ieDword
+semantics (`Math.trunc(x / 2)`) and `applyTooltipDelay` runs immediately after.
+`applyTooltipDelay` lost its mandatory feature argument — upstream's
+`ApplyTooltipDelay()` takes none, reading `HasFeature` and `vars` itself — and now
+defaults to `Interface::GameFeatures` plus the GUI dictionary (`GetDictionary`), so
+boot and the GUIScript path call it bare. The GUIOPT half is
+`DisplayHelpTooltipDelay` (`GUIOPT.py:330–333`): it is the **Tooltips slider's
+OnChange action**, refreshing the `OPTHELP` pane _and_ calling
+`GemRB.UpdateTooltipDelay` (`GUIScript.cpp:11494–11499`), so the delay follows the
+knob live. `optSlider` (`GUIOPTControls.py:31–49`) now takes that action — when one
+is given it replaces the anonymous help-text lambda, exactly as upstream
+(`:40–45`) — and only the Tooltips slider installs one; the mouse-scroll-speed
+sibling is already served by boot's `setGameplayOption` →
+`Interface::SetMouseScrollSpeed` (`:3541–3544`).
+
+**Deviations.** (a) Upstream reads the two variables inline in the constructor; the
+port needs them after the dictionary is seeded, so they are one named step with the
+ctor cite — the same shape as the existing `mouseScrollSpeed` helper for `Main`'s
+inline block (`:996–1013`). (b) `vars.Get` returning 0 for an empty/unparsable
+`Maximum Frame Rate` gives `ticksPerSec = 0`, which `GlobalTimer::UpdateViewport`
+divides by; the port keeps upstream's value and logs an ERROR naming the variable
+and the resulting tick rate instead of freezing silently (rule 12).
+
+Pinned by `r1465-ctor-clock-tooltip.test.js`: `ApplyMaximumFrameRate`'s default
+(30 → 15), 61 → 30 truncation, string values, and the logged zero; the
+`ApplyTooltipDelay` ladder through the canonical stores (BG2 ×25: 99 → 2475 ms, 100 =
+never; PST ×21); the GUIOPT slider reapplying 60 × 25 = 1500 ms while the
+help pane still shows 18017 and the other sliders leave the delay alone; and a real
+BG2:EE + demo boot asserting `game.time.ticksPerSec` and a live
+`WindowManager.ToolTipDelay` of 1250 from `defaults.ini`. Gates: unit 4383, EE 4470,
+demo 4580, `npm run check` clean, web build ok.

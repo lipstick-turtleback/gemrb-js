@@ -66,6 +66,8 @@ import { View } from "./core/GUI/View.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
 	AUTOPAUSE,
+	applyMaximumFrameRate,
+	applyTooltipDelay,
 	askAndExit,
 	canMoveItem,
 	compressSave,
@@ -3170,6 +3172,11 @@ export async function bootEngine({
 		!initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] })
 	)
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Unable to set dictionary default values!");
+	// Interface.cpp:473–479 (ctor, right after the video display is created):
+	// Time.ticksPerSec is half the "Maximum Frame Rate", then ApplyTooltipDelay
+	// turns the "Tooltips" variable into WindowManager::ToolTipDelay.
+	applyMaximumFrameRate(timeStruct, dictionary);
+	applyTooltipDelay(hf, dictionary);
 	// Canonical GetString seams for engine-side callers without a seams argument
 	// (IESubtitles::SubtitleAtFrame, Interface.cpp:2187)
 	setGetStringSeams({

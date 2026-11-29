@@ -6708,6 +6708,15 @@
 			"tests": [
 				"packages/engine/test/r1464-cheat-keys.test.js"
 			]
+		},
+		{
+			"source": "core/Interface.cpp:473–479 (ctor clock block: `ieDword maxRefreshRate = vars.Get(\"Maximum Frame Rate\", 30); Time.ticksPerSec = maxRefreshRate / 2; ApplyTooltipDelay();`) + :4259–4276 (ApplyTooltipDelay) + plugins/GUIScript/GUIScript.cpp:11494–11499 (GemRB.UpdateTooltipDelay) + GUIScripts/GUIOPT.py:302–303,330–333 (DisplayHelpTooltipDelay on the Tooltips slider) + GUIScripts/GUIOPTControls.py:40–45 (OptSlider OnChange gets the caller's action or the default help lambda)",
+			"target": "packages/engine/src/core/Interface.js (new applyMaximumFrameRate; applyTooltipDelay now defaults to the canonical HasFeature/GetDictionary stores) + packages/engine/src/boot.js (calls both at the ctor point, right after InitializeVarsWithINI) + packages/engine/src/GUIScripts/GUIOPTControls.js (optSlider onChange) + packages/engine/src/GUIScripts/GUIOPT.js (Tooltips slider = DisplayHelpTooltipDelay)",
+			"status": "verified",
+			"notes": "Dead-law sweep: `applyTooltipDelay` (Interface.cpp:4259–4276) was ported and unit-tested but had no caller at all, and nothing ever assigned `Time.ticksPerSec` — so the game clock kept TimeStruct's constructor default 15 and WindowManager::ToolTipDelay stayed at its static 500 ms instead of the configured value, even though defaults.ini ships `Maximum Frame Rate = 30` and `Tooltips = 50` (1250 ms). Both lines are one ctor block upstream (:473–479) and now run at the same point in boot. Two nits the port had to settle: (1) upstream reads the variables inline in the constructor, while the port only has them after InitializeVarsWithINI (:2308–2377) seeds defaults.ini, so the two lines are a named step (`applyMaximumFrameRate`) with the ctor cite — same shape as the existing `mouseScrollSpeed` helper for Main's inline block (:996–1013); (2) `applyTooltipDelay` took a mandatory feature function, which upstream's no-argument `ApplyTooltipDelay()` does not — it now defaults to Interface::GameFeatures + the GUI dictionary (GetDictionary), so both boot and GUIScript call it bare. `vars.Get` is an ieDword read with atoi semantics, so a missing/unparsable `Maximum Frame Rate` is 0 → ticksPerSec 0, which GlobalTimer::UpdateViewport divides by (1000 / ticksPerSec); the port keeps upstream's value and logs an ERROR naming the variable instead of freezing silently (rule 12). GUIOPT: DisplayHelpTooltipDelay is the Tooltips slider's OnChange action — it refreshes the OPTHELP pane AND calls GemRB.UpdateTooltipDelay, so the delay follows the knob; optSlider now takes that action (falling back to the default help-text lambda like GUIOPTControls.py:40–45) and only the Tooltips slider installs it (the mouse-scroll-speed one is already covered by boot's setGameplayOption → Interface::SetMouseScrollSpeed, :3541–3544).",
+			"tests": [
+				"packages/engine/test/r1465-ctor-clock-tooltip.test.js"
+			]
 		}
 	]
 }

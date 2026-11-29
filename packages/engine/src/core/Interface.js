@@ -3560,14 +3560,47 @@ export function setNextScript(script) {
 	quitFlag |= QuitFlags.CHANGESCRIPT;
 }
 
+/**
+ * Interface::Interface's ctor clock setup (Interface.cpp:473–477): `Maximum Frame
+ * Rate` is the game's own tick source, and `Time.ticksPerSec` is **half** of it
+ * because the originals used double ticks for haste handling (:475–476).
+ * Upstream reads the variable inline in the constructor (:473); the port has to
+ * wait for InitializeVarsWithINI (:2308–2377) to seed defaults.ini, so the same
+ * two lines live here as a named step boot calls once.
+ * A zero result is what upstream's `ieDword / 2` produces for an unusable value;
+ * GlobalTimer::UpdateViewport then divides by it (1000 / ticksPerSec), so the port
+ * logs the misconfiguration instead of freezing silently (rule 12).
+ * @param {{ticksPerSec:number}|null} time Interface::Time (core/Core.js TimeStruct)
+ * @param {{get(key:string): any}|null} dictionary Interface::vars
+ * @returns {boolean} false when the seams are unavailable
+ */
+export function applyMaximumFrameRate(time, dictionary = getDictionary()) {
+	if (!time || typeof dictionary?.get !== "function") {
+		Log(LogLevel.ERROR, "Interface", "ApplyMaximumFrameRate: clock or dictionary seam unavailable");
+		return false;
+	}
+	// vars.Get("Maximum Frame Rate", 30) is an ieDword: atoi semantics, so a
+	// missing/unparsable entry is 0 rather than a thrown error.
+	const maxRefreshRate = Math.trunc(Number(dictionary.get("Maximum Frame Rate") ?? 30) || 0);
+	time.ticksPerSec = Math.trunc(maxRefreshRate / 2); // :476
+	if (time.ticksPerSec <= 0) {
+		Log(
+			LogLevel.ERROR,
+			"Interface",
+			`ApplyMaximumFrameRate: 'Maximum Frame Rate' = ${maxRefreshRate} gives ticksPerSec ${time.ticksPerSec}; the game clock cannot tick`,
+		);
+	}
+	return true;
+}
+
 /** ApplyTooltipDelay (Interface.cpp:4259–4276) — verified, unit-tested. */
-export function applyTooltipDelay(hasFeature, dictionary = getGuiDictionary()) {
-	if (typeof hasFeature !== "function" || typeof dictionary?.get !== "function") {
+export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGuiDictionary()) {
+	if (typeof hasFeatureFn !== "function" || typeof dictionary?.get !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ApplyTooltipDelay: feature or dictionary seam unavailable");
 		return;
 	}
 	const tooltipDelay = Number(dictionary.get("Tooltips") ?? 0);
-	const delay = hasFeature(GFFlags.PST_STATE_FLAGS)
+	const delay = hasFeatureFn(GFFlags.PST_STATE_FLAGS)
 		? tooltipDelay >= 119
 			? 0x7fffffff
 			: tooltipDelay * 21
