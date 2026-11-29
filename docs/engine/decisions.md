@@ -8912,3 +8912,21 @@ Mutation dropping the dual-swap zero fails the pin (4/1 → 5/0 restored).
 Pins: `test/r1542-actor-class-kit-cluster.test.js` (5 tests).
 
 Gates: unit 4678/0/312, EE 4775/0/215, demo 4893/0/97.
+
+## Round 1543 — verify the skill/feat cluster
+
+`GetSkill` (`Actor.cpp:10391–10420`) pinned: `ids=false` remaps the stat through
+`stat2skill`; out-of-range → -1; the value is `GetStat(skillstats[s][0])` plus
+`GetAbilityBonus(modStat)` only when the skill is trained or flagged no-train AND
+modStat ≠ IE_DEX (DEX rides GetSkillBonus instead); untrained trained-skills return 0;
+negative results clamp to 0 (:10418). `GetSkillBonus` (`:11320–11352`): empty skilldex →
+0; race row found by `GetSubRace()` in skillrac, DEX row by `Modified[IE_DEX]` in
+skilldex, each bounded by `col < row.size()` — including the upstream quirk that col 0
+reads the lookup key itself. `GetFeat`/`HasFeat` (`:10423–10450`): `IE_FEATS1 +
+(idx>>5)` bitfield over BaseStats, numeric `Modified[featStats[idx]]` when set else 1,
+-1/false beyond `Feat.count`. Mutation dropping the untrained-zero fails the pin
+(2/1 → 3/0 restored).
+
+Pins: `test/r1543-actor-skill-feat-cluster.test.js` (3 tests).
+
+Gates: unit 4681/0/312, EE 4778/0/215, demo 4896/0/97.

@@ -6163,7 +6163,7 @@ export class Actor extends Movable {
 		return -20 * penalty;
 	}
 
-	/** GetFeat (Actor.cpp:10423–10440) — reviewed against upstream (numeric feat value). */
+	/** GetFeat (Actor.cpp:10423–10440) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getFeat(idx) {
 		if (idx >= Feat.count) return -1;
 		const feat = idx;
@@ -6497,7 +6497,7 @@ export class Actor extends Movable {
 		return this.PCStats.QuickWeaponSlots[slot];
 	}
 
-	/** GetSkill (Actor.cpp:10391–10420) — reviewed against upstream. */
+	/** GetSkill (Actor.cpp:10391–10420) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkill(skill, ids = false) {
 		// skillstats/stat2skill are the Actor.cpp:72–73 statics (skillsta.2da pass)
 		const skillstats = skillStatsTable;
@@ -6519,7 +6519,7 @@ export class Actor extends Movable {
 		return ret;
 	}
 
-	/** GetSkillBonus (Actor.cpp:11320–11352) — reviewed against upstream (race + DEX thieving bonus). */
+	/** GetSkillBonus (Actor.cpp:11320–11352) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkillBonus(col) {
 		const skilldex = this.services.skilldex ?? [];
 		const skillrac = this.services.skillrac ?? [];
@@ -6926,7 +6926,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** HasFeat (Actor.cpp:10442–10450) — reviewed against upstream. */
+	/** HasFeat (Actor.cpp:10442–10450) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	hasFeat(feat) {
 		if (feat >= Feat.count) return false;
 		const idx = feat;
