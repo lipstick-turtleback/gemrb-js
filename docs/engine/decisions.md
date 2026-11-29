@@ -6184,3 +6184,11 @@ importer Open failures are covered by ResourceManager::AddSource's upstream
 "Invalid path given" log (ResourceManager.cpp:75–77, mirrored with RM_SILENT);
 SDL_SetWindowFullscreen failures reach the console via the shim's SDL_SetError
 log hook; MUSImporter's -1 is logged by OpenPlaylist (:74–76).
+
+## r1381: lessons refresh (Lesson 38) (2026-11-28)
+
+Re-audited r1376–r1380 into lessons-learned.md: signed-int vs ieDword narrowing
+(`| 0` vs `>>> 0` — check the upstream .h field type), percent-multiply wraps
+the product BEFORE the /100, rule-12 caller-coverage vs self-logged distinction,
+and the audit-negative sweep results (SDL keys 37/37, divisions, parseInt
+radix, color math all clean).

@@ -587,3 +587,32 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   regexes must include `logTo(`/`logger.`/lowercase `log(` or they false-positive
   on compliant code. When a "missing function" list looks long, spot-check three
   entries by hand before believing it.
+
+## Lesson 38 — signed int vs ieDword narrowing (`| 0` vs `>>> 0`), percent-multiply wraps before division, rule-12 caller-coverage (r1376–r1380)
+
+- **Error class:** not every integer field is ieDword. `CREItem.Weight` /
+  `Inventory.Weight` are signed `int` ("LEAVE IT SIGNED", Inventory.h:156/:194)
+  while `Item.Weight` is ieDword (Item.h:195): the CopySTOItem assignment narrows
+  ieDword→int (`| 0`), and `Weight += slot->Weight * count` wraps as SIGNED int32
+  (r1378). Rule: before choosing `>>> 0`, check the field's declaration in the
+  upstream .h — ieDword/ieWord → `>>> 0`, plain `int` → `| 0`, ieByte/ieWord
+  narrowing → `& 0xff`/`& 0xffff`. Same for percent math: `stat * percent / 100`
+  wraps the PRODUCT mod 2^32 (or as int32 for int fields) BEFORE the unsigned /
+  100 — `>>> 0`/`| 0` the product, then truncate the division (r1377:
+  EffectQueue.h:94/:107, Actions.cpp:481/:4971). setStat's clampStat already
+  narrows, which is why STAT_ADD/SUB needed nothing.
+- **Error class (rule 12):** a silent `return GEM_ERROR` is fine ONLY if the
+  upstream caller logs it (ResourceManager::AddSource logs "Invalid path given"
+  for failed Open, ResourceManager.cpp:75–77 — mirrored with RM_SILENT). Where
+  upstream itself is silent (ZLibManager guard/short-read/short-write,
+  ZLibManager.cpp:19–120), add a marked port-addition log at the failure site
+  (r1380). SDL shim failures funnel through SDL_SetError's log hook. When
+  scanning, distinguish lookup predicates (return -1/npos) from failure
+  returns.
+- **Audit-negative results (keep sweeping, they do land):** SDL key switch is
+  37/37 identical to SDLVideo.cpp modulo SDL1.2→SDL2 compat aliases
+  (SDLVideo.h:25); shim SDLK_ values completed to SDL_keycode.h (r1360); wheel
+  accumulator matches SDL_mouse.c 2.0.18+; all divisions in Actor/Movable/
+  EffectQueue/Game/Projectile/Map/PathFinder go through Math.* or wrap ops;
+  all parseInt calls carry a radix; color-channel math in CharAnimations/Pixels
+  provably stays in uint8 range (TINT ≤ 255 by construction).
