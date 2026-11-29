@@ -5803,3 +5803,15 @@ upstream's true-floor `FloorDiv`, TraversabilityCache.cpp:23–27; fatigue math 
 non-negative; GUIScript files match Python `//`), Math.round on negative values (none), and
 catch-blocks (upstream-silent PosixFile/ZLibManager paths are logged at the VFS layer). Frame pacing
 is host-side rAF; game time advances on real time, so host fps does not affect game speed.
+
+## r1353: EE store buy flow pinned on the retail disc (2026-11-28)
+
+`packages/engine/test/r1353-store-ee.test.js` (EE-gated) boots BG2:EE, opens the real
+OHBMHSM store through `eng.openStoreSession` (468-resref EE key), and buys the first
+finite-stock available entry (SCRL67): gold is charged exactly the quoted
+store-perspective `sell`-markup price (GUISTORE.py SelectBuy → Store::GetRealPrice),
+the item lands in the PC inventory, and `AmountInStock` decrements by one
+(Inventory.cpp:694–696 via `Inventory::AddStoreItem`). Rule-12 sweep: zero store-path
+ERROR logs. Test-side note (not an engine bug): the buy price quote must use
+`sess.price("sell", ...)` — buying from the store's perspective applies the SELL
+markup (150% on a 100gp scroll → 150), matching GUISTORE.py:1033–1039.
