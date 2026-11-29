@@ -7347,6 +7347,17 @@
 			],
 			"spec": "docs/engine/decisions.md#round-1519--the-are-info-points-infopoint_dialogs-tail-on-the-primary-target",
 			"notes": "The info-point record's four INFOPOINT_DIALOGS fields (enter sound, travel talk position, dialog strref, dialog resref) were never decoded, although GemRB's gemrb.ini sets the feature for classic BG2 and BG2:EE. parseAreEntities now takes hasFeature, reads them at record byte +136 and exposes enterWav/talkPos/dialogName/dialog, which InfoPoint::Entered's travel fallback (:175–178) and SetDialog/SetEnter (:689–695) consume; serializeAre/exportArea write them back. createResourceCache gained an injectable hasFeature defaulting to the canonical Interface store (its memo() swallows loader errors, so an out-of-scope name silently produced null areas)."
+		},
+		{
+			"source": "plugins/SPLImporter/SPLImporter.cpp:43–62,100,109–114 (GetCGSound + SPELLBOOKICONHACK)",
+			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
+			"status": "verified",
+			"round": 1520,
+			"tests": [
+				"packages/engine/test/r1520-spl-casting-sound.test.js"
+			],
+			"spec": "docs/engine/decisions.md#round-1520--spells-were-casting-with-sound-0-and-pointing-at-a-non-existent-icon",
+			"notes": "Spell::CastingSound was never assigned although GameData.initCastingGraphics and Spell::AddCastingGlow were both ported; GetCGSound now reads cgtable.2da and applies the four CASTING_SOUNDS/CASTING_SOUNDS2 combinations (both → sound|0x100, either single → sound or -1, neither → sound), with the past-the-table -1. SPELLBOOKICONHACK rewrites the spellbook icon resref's last character to 'c' (no-op on retail BG2:EE data, which already stores the post-hack letter, but the classic demo stores SPWI101B). importSpell takes an options.hasFeature, defaulting to gameData.hasFeature. Verified on retail data: SPWI101 CastingSound 0x103, SPWI304 0x106, and a 5-tick female SPWI304 cast plays CHA_fm06."
 		}
 	]
 }

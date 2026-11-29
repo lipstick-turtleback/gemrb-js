@@ -15,6 +15,7 @@
 import { FX_TARGET } from "../../core/Effect.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { SpecialSpell } from "../../core/GameData.js";
+import { GFFlags } from "../../core/globals.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -52,10 +53,44 @@ function importExtHeader(h, spellName, gameData) {
 	return eh;
 }
 
-/** GetSpell (SPLImporter.cpp:90–168) — build an engine Spell from a parsed SPL. */
-export function importSpell(parsed, gameData = null) {
+/**
+ * GetCGSound (SPLImporter.cpp:43–62) — the casting-sound index for a spell's casting graphics,
+ * from cgtable.2da, with the two sound features selecting the flavour:
+ *   CASTING_SOUNDS and CASTING_SOUNDS2 → sound | 0x100 (BG2/BG2:EE set both; Spell::AddCastingGlow
+ *     reads that bit to pick the "bg2 style" background-sound naming),
+ *   CASTING_SOUNDS only → sound,
+ *   CASTING_SOUNDS2 only → -1 (the enhanced sounds are the core's, the glow is silent),
+ *   neither → sound (BG1's CAS_ naming).
+ * An index past the table is -1, as upstream returns before touching the array.
+ */
+function getCastingSound(castingGraphics, gameData, hasFeature) {
+	if (!gameData) return -1; // no table source: nothing to index
+	if (!gameData.castingGlows?.length) gameData.initCastingGraphics?.();
+	const sounds = gameData.castingSounds ?? [];
+	if (castingGraphics >= sounds.length) return -1;
+	let ret = -1;
+	if (hasFeature(GFFlags.CASTING_SOUNDS)) {
+		ret = sounds[castingGraphics];
+		if (hasFeature(GFFlags.CASTING_SOUNDS2)) ret |= 0x100;
+	} else if (!hasFeature(GFFlags.CASTING_SOUNDS2)) {
+		ret = sounds[castingGraphics];
+	}
+	return ret;
+}
+
+/**
+ * GetSpell (SPLImporter.cpp:90–168) — build an engine Spell from a parsed SPL.
+ * @param {object} parsed decoded SPL record
+ * @param {object} [gameData] cgtable.2da owner (casting sounds); its `hasFeature` is used unless
+ *   `options.hasFeature` overrides it
+ * @param {{ hasFeature?: (flag: number) => boolean }} [options]
+ */
+export function importSpell(parsed, gameData = null, options = {}) {
 	if (!parsed) return null;
 	const spl = new Spell();
+	const hasFeature =
+		options.hasFeature ??
+		(typeof gameData?.hasFeature === "function" ? gameData.hasFeature.bind(gameData) : () => false);
 	spl.Name = parsed.name ?? "";
 	spl.SpellName = parsed.spellName;
 	spl.SpellNameIdentified = parsed.spellNameIdentified;
@@ -67,11 +102,20 @@ export function importSpell(parsed, gameData = null) {
 	spl.ExclusionSchool = parsed.exclusionSchool;
 	spl.PriestType = parsed.priestType;
 	spl.CastingGraphics = parsed.castingGraphics;
+	// GetCGSound (:100) — the sound index the casting glow plays; 0x100 marks the bg2 flavour.
+	spl.CastingSound = getCastingSound(parsed.castingGraphics ?? 0, gameData, hasFeature);
 	spl.unknown1 = parsed.unknown1;
 	spl.PrimaryType = parsed.primaryType;
 	spl.SecondaryType = parsed.secondaryType;
 	spl.SpellLevel = parsed.spellLevel;
-	spl.SpellbookIcon = parsed.spellbookIcon;
+	// SPLImporter.cpp:109–114 — "this hack is needed in ToB at least": the spellbook icon resref's
+	// last character becomes 'c'. BG2 and BG2:EE both set SpellBookIconHack, and their data does
+	// carry the pre-hack letter (the demo's SPWI101 spells SPWI101B), so skipping it points the
+	// spellbook at a resource that does not exist.
+	let spellbookIcon = parsed.spellbookIcon ?? "";
+	if (spellbookIcon.length && hasFeature(GFFlags.SPELLBOOKICONHACK))
+		spellbookIcon = `${spellbookIcon.slice(0, -1)}c`;
+	spl.SpellbookIcon = spellbookIcon;
 	spl.ExtHeaderOffset = parsed.extHeaderOffset;
 	spl.FeatureBlockOffset = parsed.featureBlockOffset;
 	spl.CastingFeatureOffset = parsed.castingFeatureOffset;

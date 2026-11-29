@@ -8433,3 +8433,39 @@ Pins: `test/r1519-are-infopoint-dialogs.test.js` (3 tests) — the four fields r
 never reading the tail, always reading it, and always writing it.
 
 Gates: unit 4591/0/308, EE 4684/0/215, demo 4806/0/93.
+
+## Round 1520 — spells were casting with sound 0 and pointing at a non-existent icon
+
+The same `GFFlags` sweep, one importer over: `SPLImporter.cpp` reads two features at spell load, and
+`gemrb.ini` sets both for BG2 and BG2:EE (`CastingSounds = 1`, `EnhancedCastingSounds = 1`,
+`SpellBookIconHack = 1`). Neither was ported, so every spell in the game carried the wrong two fields.
+
+- **`CastingSound` (`:43–62`)** was never assigned; the port noted "table, absent" even though
+  `GameData.initCastingGraphics()` had since been ported. `GetCGSound(casting graphics)` reads
+  `cgtable.2da`'s sound column and then lets the features pick the flavour: both on → `sound | 0x100`,
+  `CASTING_SOUNDS` only → `sound`, `CASTING_SOUNDS2` only → `-1` (the enhanced sounds are the core's,
+  the glow is silent), neither → `sound` (BG1's `CAS_` naming). An index past the table is `-1`.
+  The `0x100` bit is not cosmetic: `Spell::AddCastingGlow` (`Spell.cpp:82–110`) tests it to choose
+  between the "bg2 style" `CHA_{g}{t}{nn}` naming with a background-sound letter and the BG1 style,
+  so with `CastingSound = 0` every cast fell into the wrong branch _and_ requested sound `00`.
+- **`SPELLBOOKICONHACK` (`:109–114`)** — "this hack is needed in ToB at least": the last character of
+  the spellbook icon resref becomes `c`. Retail BG2:EE stores the post-hack letter already
+  (`SPWI101C`), so the rewrite is a no-op there, but the classic BG2 demo data stores `SPWI101B` —
+  the pre-hack letter — so the GUI was loading an icon that does not exist. Both are now reproduced,
+  including upstream's lowercase `'c'` and its `!IsEmpty()` guard.
+
+Wiring: `importSpell(parsed, gameData, options)` takes an explicit `hasFeature`, falling back to
+`gameData.hasFeature` (GameData already stores the gemrb.ini predicate), and `boot.js`'s
+`cache.prefetchSpell` path needs no change because it passes the real GameData.
+
+Verified against retail data as well as synthetically: cgtable row 14 → sound 3, row 15 → 6, so
+`SPWI101` now has `CastingSound = 0x103` and `SPWI304` `0x106`, and a 5-tick female cast of `SPWI304`
+plays `CHA_fm06` through the ported `addCastingGlow` instead of `CHA_fm00`. That end-to-end assertion
+is the point: it pins the importer and its consumer together.
+
+Pins: `test/r1520-spl-casting-sound.test.js` (4 tests — three synthetic covering all four feature
+combinations, the out-of-range and no-table cases and the icon guard, plus one `GRB_TEST_EE` case on
+retail `SPWI101`/`SPWI304`). Four mutations each fail at least one: dropping the `CastingSound`
+assignment, dropping the `0x100` bit, dropping the range guard, dropping the icon rewrite.
+
+Gates: unit 4594/0/309, EE 4688/0/215, demo 4809/0/94.
