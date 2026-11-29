@@ -52,7 +52,11 @@ function engineLinkNames() {
 
 function upstreamLinkNames() {
 	const cpp = readFileSync(ORACLE, "utf8");
-	return new Set([...cpp.matchAll(/\{\s*"([a-z0-9_]+)"/g)].map((m) => m[1]));
+	// Case-insensitive: the actionnames table carries mixed-case oddities like
+	// "createvisualeffectobjectSticky" (GameScript.cpp:599) that a lowercase-only
+	// pattern silently skipped (round 1461). FindLink compares case-insensitively
+	// (GameScript.cpp:1284–1298), so the engine registers the lowercased symbol.
+	return new Set([...cpp.matchAll(/\{\s*"([A-Za-z0-9_]+)"/g)].map((m) => m[1].toLowerCase()));
 }
 
 test("every upstream GameScript.cpp link symbol resolves to an engine link (r1336 census)", () => {

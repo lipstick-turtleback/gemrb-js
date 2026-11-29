@@ -216,6 +216,13 @@ export class WindowManager {
 		return win;
 	}
 
+	/** GetGameWindow (WindowManager.h:145) — the borderless root window. Its
+	 * `View::Cursor` trumps every other cursor (WindowManager.cpp:503–510) and is
+	 * where Interface::DragItem installs the dragged item (Interface.cpp:3155). */
+	getGameWindow() {
+		return this.gameWin ?? null;
+	}
+
 	/** IsOpenWindow (WindowManager.cpp). */
 	isOpenWindow(win) {
 		return this.windows.includes(win);

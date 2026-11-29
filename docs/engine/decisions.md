@@ -6115,3 +6115,52 @@ buttons, per-row GUIEnhancements bit toggling, title labels and the 26..39 sweep
 `PrepareBlankWindow`'s used/id sweep, the ini row order/values/descriptions and the
 `Spacer` gap, configparser mirror, `Table::GetRowName` case + case-insensitive
 lookup). Gates: unit 4354, EE 4440, demo 4547, biome clean, web build ok.
+
+## Round 1461 — the game-window cursor channel (`SetCursor`), and a case-blind census
+
+**Why.** Rule 13 has two live cursor stand-ins listed by name: the host DOM
+cursor and the "host-provided `getDraggedItem()`" that `Window::Cursor` consulted
+in place of upstream's `GetGameWindow()->SetCursor`. The drag half was still real
+this round: with an item on the cursor the world surface drew **no** item sprite
+unless the host resolved it itself.
+
+**Ported mechanism.**
+
+- `WindowManager::GetGameWindow` (`WindowManager.h:145`) — the borderless root
+  window.
+- `Interface::DragItem` installs the item icon there
+  (`Interface.cpp:3154–3155`) and `ReleaseDraggedItem` clears it (`:3138`).
+  `WindowManager::DrawCursor` reads exactly that first (`WindowManager.cpp:503–510`),
+  so the icon now reaches the pointer through upstream's channel alone.
+- `Window::Cursor`'s `services.getDraggedItem()` branch **deleted**
+  (`Window.cpp:231–242` has no such source: the window's own `View::cursor` is
+  where the drag lands).
+- `GameControl::UpdateViewport`'s scroll-cursor install
+  (`GameControl.cpp:438–444`, "set these cursors on game window so they are
+  universal" — `View::window` is the game window) replaces boot's private
+  `scrollCursor` mirror; `getGameCursor` now reads `View::cursor` on the game
+  window, and a scroll cursor with no window logs (rule 12) instead of vanishing.
+
+**Wiring bug this exposed.** `Interface::winmgr` is one instance upstream, but boot
+never published the host's WindowManager to `core/Interface.js`
+(`setWindowManager` had no live caller), so _every_ ported `winmgr->…` call reached
+`null` and did nothing. `guiHooks.windowManager` is now an accessor that publishes
+the host's manager to that canonical store — the HUD, chargen and any later host
+share one `winmgr`, as upstream does.
+
+**Second finding — a case-blind census.** Re-running the dispatch census against
+the oracle's own name tables (`triggernames`/`actionnames`/`objectnames`,
+426/629/139 symbols) found one unregistered action:
+`createvisualeffectobjectSticky` (`GameScript.cpp:599`), the mixed-case twin of
+`stickysinisterpoof` (`:1065`), both binding `CreateVisualEffectObjectSticky`. It
+was invisible because the r1336 census regex only matched `{"[a-z0-9_]+"` — any
+mixed-case symbol in any upstream table was silently skipped. The census pattern is
+now case-insensitive (matching `FindLink`'s comparison, `:1284–1298`) and the
+symbol is registered through `actionAliases`. Triggers and objects were already
+complete (426/426, 139/139).
+
+Pinned by `r1461-drag-cursor.test.js` (GetGameWindow identity, the drag installing
+and clearing the icon on the game window, a drag with no manager still tracking the
+item, the deleted stand-in, `DrawCursor`'s game-win-before-hover priority and its
+`View::cursor`-only read) and the widened r1336 census. Gates: unit 4360, EE 4446,
+demo 4553, `npm run check` clean, web build ok.

@@ -79,6 +79,9 @@ export const actionAliases = new Map([
 	["reallyforcespellpointres", "reallyforcespellpoint"],
 	["setcutscenelite", "setcursorstate"],
 	["setglobalrandomplus", "setglobalrandom"],
+	// GameScript.cpp:599,1065 — "createvisualeffectobjectSticky" and
+	// "stickysinisterpoof" both bind GameScript::CreateVisualEffectObjectSticky.
+	["createvisualeffectobjectsticky", "stickysinisterpoof"],
 	["startcutsceneex", "startcutscene"],
 	["useitemslotability", "useitem"],
 	// GameScript.cpp:819–821: both names bind GameScript::MoveToSavedLocation.

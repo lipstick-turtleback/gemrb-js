@@ -253,7 +253,10 @@ world-space actor tooltip exists anywhere upstream.**
 (r1058): `DrawCursor` is the visible path, the canvas keeps `cursor: none` so the browser arrow does not
 double the engine arrow, and `GameControl::SetTargetMode` installs the action cursor on the portrait window
 as upstream does. The remaining host-side cursor resolver (`boot.js getGameCursor`) survives only for the
-interim DOM chrome panes and retires with them. Together these stand-ins were exactly why a hint read as
+interim DOM chrome panes and retires with them; since r1461 it resolves nothing of its own — it reads the
+game window's `View::cursor`, the one channel upstream uses for both the dragged item
+(`Interface.cpp:3155`) and the scroll cursors (`GameControl.cpp:439`), and that `DrawCursor` reads before
+any hovered window (`WindowManager.cpp:503–510`). Together these stand-ins were exactly why a hint read as
 unreadable — the host painted the arrow straight through the hint that upstream would have replaced.
 
 ## 9. Door targets (round 73)

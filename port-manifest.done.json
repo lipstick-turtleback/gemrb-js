@@ -6641,6 +6641,26 @@
 			"tests": [
 				"packages/engine/test/r1460-guioptextra.test.js"
 			]
+		},
+		{
+			"source": "core/Interface.cpp:3135–3139 (ReleaseDraggedItem: DraggedItem = nullptr then GetGameWindow()->SetCursor(nullptr)) + :3141–3156 (DragItem: SetCursor(DraggedItem->cursor)) + core/GUI/WindowManager.h:145 (GetGameWindow) + core/GUI/Window.cpp:231–242 (Window::Cursor) + core/GUI/WindowManager.cpp:503–527 (DrawCursor priority) + core/GUI/GameControl.cpp:438–444 (scroll cursors on the enclosing window) + core/GUI/View.cpp:57–60 (View::SetCursor)",
+			"target": "packages/engine/src/core/Interface.js (dragItem/releaseDraggedItem) + core/GUI/WindowManager.js (getGameWindow) + core/GUI/Window.js (cursor) + packages/engine/src/boot.js (Interface::winmgr accessor, setScrollCursor, getGameCursor)",
+			"status": "verified",
+			"notes": "The game-window cursor channel is now upstream's, so the two host stand-ins are gone. (1) WindowManager::GetGameWindow (WindowManager.h:145) ported; (2) Interface::DragItem installs the item icon on it (:3155) and ReleaseDraggedItem clears it (:3138), which is the first source WindowManager::DrawCursor reads (WindowManager.cpp:503–510) — before this, a drag showed no item cursor on the world surface at all unless the host resolved it; (3) Window::Cursor's `services.getDraggedItem()` branch (a documented deviation) deleted — the dragged item now arrives through the window's own View::cursor exactly as upstream; (4) GameControl::UpdateViewport's `window->SetCursor(...)` scroll cursor (GameControl.cpp:438–444, View::window = the game window) replaces boot's private scrollCursor mirror, so boot and the host read one source (getGameCursor reads View::cursor on the game window, with a rule-12 log when a scroll cursor has no window). (5) Boot wiring: guiHooks.windowManager is now an accessor that publishes the host's manager to core/Interface.js (setWindowManager) — Interface::winmgr is a single instance upstream and boot never set it, so every ported `winmgr->…` call silently no-oped.",
+			"tests": [
+				"packages/engine/test/r1461-drag-cursor.test.js",
+				"packages/engine/test/gui-view.test.js"
+			]
+		},
+		{
+			"source": "core/GameScript/GameScript.cpp:599 and :1065 (both names bind GameScript::CreateVisualEffectObjectSticky) + :1284–1298 (FindLink compares case-insensitively)",
+			"target": "packages/engine/src/core/GameScript/ScriptTables.js (actionAliases) + packages/engine/test/r1336-gamescript-links-census.test.js",
+			"status": "verified",
+			"notes": "Action-name census against the oracle's triggernames/actionnames/objectnames tables (426/629/139 symbols, recomputed this round) found exactly one unregistered action name: 'createvisualeffectobjectSticky', whose mixed case the r1336 census regex (lowercase-only `{\"…\"`) silently skipped — the engine only had the 'stickysinisterpoof' row. Registered as an alias of the same handler and widened the census pattern to case-insensitive so the class of bug cannot hide again. Triggers 426/426 and objects 139/139 already resolved.",
+			"tests": [
+				"packages/engine/test/r1336-gamescript-links-census.test.js",
+				"packages/engine/test/r1461-drag-cursor.test.js"
+			]
 		}
 	]
 }

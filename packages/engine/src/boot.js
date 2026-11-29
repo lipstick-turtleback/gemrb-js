@@ -62,6 +62,7 @@ import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { getScriptingView, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
+import { View } from "./core/GUI/View.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
 	AUTOPAUSE,
@@ -196,6 +197,7 @@ import {
 	setTooltipFontResRef,
 	setupInputStatics,
 	setupLoadGame,
+	setWindowManager,
 	setWorldMap,
 	setWorldMapNames,
 	startGameControl,
@@ -3002,6 +3004,21 @@ export async function bootEngine({
 		// game window attach: the host's map entry, given the first selected PC.
 		enterGame: null,
 	};
+	// Interface::winmgr (Interface.h "std::shared_ptr<WindowManager> winmgr", the one
+	// core->GetWindowManager()). Hosts attach their WindowManager through this
+	// property; the accessor publishes the same instance to core/Interface.js so every
+	// ported `winmgr->…` call (e.g. Interface::DragItem's
+	// `GetGameWindow()->SetCursor`, Interface.cpp:3155) reaches the live manager.
+	let windowManagerRef = null;
+	Object.defineProperty(guiHooks, "windowManager", {
+		configurable: true,
+		enumerable: true,
+		get: () => windowManagerRef,
+		set: (wm) => {
+			windowManagerRef = wm ?? null;
+			setWindowManager(windowManagerRef);
+		},
+	});
 	// The host measures refresh after boot. Until GUIOPT supplies a live
 	// speed, derive Interface::Main's step from the current measurement.
 	const getMouseScrollSpeed = () =>
@@ -3052,7 +3069,6 @@ export async function bootEngine({
 	} catch (error) {
 		logger.warning("GUI", "Cursor art unavailable ({}): {}", cursorRef, error.message);
 	}
-	let scrollCursor = null;
 	// Interface::StartGameControl (Interface.cpp:701–710) — the engine owns the
 	// creation, the "GC" alias (:707) and the canonical store.
 	const coreGameControl = startGameControl(
@@ -3115,9 +3131,20 @@ export async function bootEngine({
 				getCursorSprite,
 				setScrollCursor: (orient, spriteNum) => {
 					// Interface::GetScrollCursorSprite (Interface.cpp:3616–3623) — canonical in
-					// core/Interface.js; null clears the window cursor (GameControl.cpp:443).
-					scrollCursor =
-						orient === null ? null : getScrollCursorSprite(orient, spriteNum, gameData);
+					// core/Interface.js. GameControl.cpp:438–444 installs it on the enclosing
+					// window ("set these cursors on game window so they are universal"),
+					// View::window = the game window; null clears it (:444).
+					const win = guiHooks.windowManager?.getGameWindow?.() ?? null;
+					if (!win) {
+						// rule 12: a scroll cursor with no game window drops nothing silently
+						if (orient !== null) {
+							logger.warning("GUI", "Scroll cursor {} dropped: no game window", spriteNum);
+						}
+						return;
+					}
+					win.setCursor(
+						orient === null ? null : getScrollCursorSprite(orient, spriteNum, gameData),
+					);
 				},
 				resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
 				pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
@@ -5671,11 +5698,14 @@ export async function bootEngine({
 		 * (WindowManager.cpp:499–527), and GameControl::SetTargetMode now installs the
 		 * action cursor on the portrait window the way upstream does
 		 * (GameControl.cpp:2650–2658). This entry survives only for the host's own chrome
-		 * panes and retires with them.
+		 * panes and retires with them. It reads the upstream source it stands in for: the
+		 * game window's `View::Cursor` (WindowManager.cpp:510), which now carries both the
+		 * dragged item (Interface.cpp:3155) and the scroll cursors (GameControl.cpp:439).
 		 */
 		getGameCursor(surface, mouseDown = false) {
 			if (gameControl.inCutscene()) return { sprite: null, hidden: true, grey: false };
-			const override = getDraggedItem(gameData)?.cursor ?? scrollCursor;
+			const gameWin = guiHooks.windowManager?.getGameWindow?.() ?? null;
+			const override = gameWin ? (View.prototype.cursor.call(gameWin) ?? null) : null;
 			const world = surface === "world";
 			const hovered = world
 				? coreGameControl.cursor(mouseDown)

@@ -222,8 +222,8 @@ test("View::MouseWheelScroll gives the scaled delta to a proxy and bubbles unhan
 	assert.deepEqual(innerSeen, [30]); // a proxy replaces the view's own handler
 });
 
-test("Window::Cursor prefers the dragged item, then its own override, then the hovered view (Window.cpp:231–253)", () => {
-	const win = new Window(new Region(0, 0, 50, 50), { services: { getDraggedItem: () => null } });
+test("Window::Cursor prefers the window override, then the hovered view (Window.cpp:231–253)", () => {
+	const win = new Window(new Region(0, 0, 50, 50), { services: {} });
 	assert.equal(win.cursor(), null);
 
 	const hoverSprite = { id: "hover" };
@@ -238,9 +238,11 @@ test("Window::Cursor prefers the dragged item, then its own override, then the h
 	win.setCursor(own);
 	assert.equal(win.cursor(), own);
 
-	const dragged = { cursor: { id: "drag" } };
-	win.manager.services.getDraggedItem = () => dragged;
-	assert.equal(win.cursor(), dragged.cursor);
+	// The dragged item is not a Window::Cursor source: Interface::DragItem installs it
+	// with GetGameWindow()->SetCursor (Interface.cpp:3155), i.e. through the window's
+	// own View::cursor above (round 1461 — the host stand-in is gone).
+	win.manager.services.getDraggedItem = () => ({ cursor: { id: "drag" } });
+	assert.equal(win.cursor(), own);
 
 	// the port has no debug VIEWS mode, so the base never flags a disabled cursor
 	assert.equal(win.isDisabledCursor(), false);

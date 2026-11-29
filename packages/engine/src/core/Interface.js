@@ -3163,8 +3163,8 @@ function getItemDragDummy() {
  * DragDropSource/DragDropDest action; its ~DragOp tail, telling the source view that
  * the drag is over, runs unchanged below.
  * Interface::DragItem also installs `cursor` as the game window's cursor
- * (Interface.cpp:3154–3155); the JS host projects it at the pointer instead (rule 5,
- * Window.cursor over services.getDraggedItem).
+ * (Interface.cpp:3154–3155), which is where WindowManager::DrawCursor looks first
+ * (WindowManager.cpp:503–510) — `dragItem` below does exactly that.
  */
 export class ItemDragOp extends DragOp {
 	constructor(item, gameData) {
@@ -3220,13 +3220,15 @@ export function getDraggedItem(gameData) {
 
 /**
  * ReleaseDraggedItem (Interface.cpp:3135–3139): `DraggedItem = nullptr` runs
- * ~ItemDragOp (the WIN_INV refocus above). The trailing
- * `GetGameWindow()->SetCursor(nullptr)` is the documented host deviation: the view
- * projects `getDraggedItem()?.cursor` at the pointer, so nothing has to be undone.
+ * ~ItemDragOp (the WIN_INV refocus above), then
+ * `GetGameWindow()->SetCursor(nullptr)` clears the cursor the drop installed. The
+ * game window's `View::cursor` is the first source WindowManager::DrawCursor reads
+ * (WindowManager.cpp:510), so clearing it is all that upstream does.
  */
 export function releaseDraggedItem(gameData) {
 	draggedItems.get(gameData)?.dispose();
 	draggedItems.delete(gameData);
+	getWindowManager()?.getGameWindow?.()?.setCursor?.(null); // :3138
 }
 
 /** DragItem (Interface.cpp:3141–3156); the picture argument is unused upstream too. */
@@ -3247,7 +3249,12 @@ export function dragItem(item, gameData) {
 		releaseDraggedItem(gameData);
 	}
 	if (!item) return;
-	draggedItems.set(gameData, new ItemDragOp(item, gameData));
+	const op = new ItemDragOp(item, gameData);
+	draggedItems.set(gameData, op);
+	// Interface.cpp:3155 — the game window carries the item icon as its cursor:
+	// `GetGameWindow()->SetCursor(DraggedItem->cursor)`. WindowManager::DrawCursor
+	// reads that before any window/view cursor (WindowManager.cpp:503–510).
+	getWindowManager()?.getGameWindow?.()?.setCursor?.(op.cursor);
 }
 
 /** ControlStatus (Interface.h:68–75) — the CS_* game window status bits.

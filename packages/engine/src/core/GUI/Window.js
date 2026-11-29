@@ -767,15 +767,10 @@ export class Window extends ScrollView {
 	}
 
 	/** Cursor (Window.cpp:231–242) — the drag operation's cursor wins, else the
-	 * window's own override, else the hovered view's override.
-	 * Deviation (documented, thin seam): the interface-level item drag
-	 * (Interface.h:334 `DraggedItem`, whose cursor upstream installs with
-	 * `GetGameWindow()->SetCursor`, Interface.cpp:3155) is not ported yet, so a
-	 * host-provided `getDraggedItem()` stands in for it below the control drag. */
+	 * window's own override (`View::cursor`, where Interface::DragItem installs the
+	 * dragged item, Interface.cpp:3155), else the hovered view's override. */
 	cursor() {
 		if (this.drag?.cursor) return this.drag.cursor;
-		const dragged = this.manager?.services?.getDraggedItem?.();
-		if (dragged?.cursor) return dragged.cursor;
 		const own = super.cursor();
 		if (own) return own;
 		return this.hoverView?.cursor?.() ?? null;
