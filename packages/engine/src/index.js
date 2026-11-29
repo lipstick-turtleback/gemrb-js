@@ -1358,6 +1358,7 @@ export {
 } from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 export {
+	installMazeData,
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,

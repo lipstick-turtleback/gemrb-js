@@ -7325,6 +7325,17 @@
 			],
 			"spec": "docs/engine/specs/effects.md",
 			"round": 1517
+		},
+		{
+			"source": "plugins/GAMImporter/GAMImporter.cpp",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
+			"status": "verified",
+			"round": 1518,
+			"tests": [
+				"packages/engine/test/r1518-gam-pst-maze.test.js"
+			],
+			"spec": "docs/engine/decisions.md#round-1518--the-pst-gam-header-is-a-second-layout-not-a-missing-tail",
+			"notes": "GAMEV1.1 resolved by feature (HAS_KAPUTZ→PST, SOUNDFOLDERS→IWD, else BG, :53–64); the PST header read as its own 184-byte layout (:111–130) with the formation swap (:96–99), the version-dependent PCStats stride (0x168/0x180/0x340/0x160, :28–64), the 64×26+56 maze block (:249–262) installed into Game.mazedata at the 28-byte in-memory stride (Game.h:138–146), and the KAPUTZ table with its empty-table default (:218–231)."
 		}
 	]
 }

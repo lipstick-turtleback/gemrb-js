@@ -5030,7 +5030,13 @@ export async function bootEngine({
 		await Promise.allSettled([...replacements].map((ref) => cache.prefetchCreature(ref)));
 	}
 
-	const gamOptions = { encoding: gameEncoding, enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS) };
+	// GAMImporter.cpp:53–64 — "GAMEV1.1" is shared by IWD/PST/ToTSC, so the feature table picks the
+	// header layout; the EE suffix is the HAS_EE_EFFECTS gate at :146–155.
+	const gamOptions = {
+		encoding: gameEncoding,
+		enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS),
+		hasFeature: hf,
+	};
 	const saveGames = new SaveGameIterator({
 		prefix: "baldur",
 		get worldMapName() {

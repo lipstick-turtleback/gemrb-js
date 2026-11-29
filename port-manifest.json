@@ -1267,7 +1267,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1517,
+		"round": 1518,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1433,8 +1433,8 @@
 		{
 			"id": "pst-var-initial-values",
 			"priority": "P2",
-			"title": "Restore PST KAPUTZ save and initial variables",
-			"detail": "The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves. The PST maze block (GAMImporter.cpp:251-258 GetMazeEntry/GetMazeHeader, 1149-1155 PutMaze*, MAZE_DATA_SIZE_HARDCODED skip at :623) is also unported (r1320).",
+			"title": "Write PST saves (KAPUTZ table, maze block, PST header)",
+			"detail": "The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte PST header is read as its own layout, the KAPUTZ table fills game.kaputz with the LoadInitialValues(\"KAPUTZ\") fallback for an empty table, and the 64×26+56 maze block is installed into Game.mazedata (GAMImporter.cpp:53–64, 96–99, 111–130, 218–231, 249–262). What remains is the writer: PST's headersize = 0xb8 with the packed-maze skip (:581,600,623), PutKidVars/PutMaze* (:1149–1155) and the PST //yet another area// resref — exportGame still refuses PST. There is no real PST data in _blobs_ (retail install is BG2:EE), so the read half is pinned against a hand-built fixture to the documented layout.",
 			"cites": [
 				"Interface.cpp:1855–1884",
 				"GAMImporter.cpp:202–231",

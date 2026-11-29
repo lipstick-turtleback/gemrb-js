@@ -8283,3 +8283,62 @@ pins bite: dropping the ABSOLUTE GameTime term, never spending a charge, and ign
 VVC cell each fail at least one test.
 
 Gates: unit 4577/0/308, EE 4670/0/215, demo 4792/0/93.
+
+## Round 1518 — the PST GAM header is a second layout, not a missing tail
+
+The ledger's `pst-var-initial-values` residue was described as "the PST maze is also unported". Digging
+it out of `GAMImporter.cpp` showed that the maze was the smaller half: the port read every PST save
+with the **BG2 header layout**, so a PST `.gam` was not merely missing its maze — its reputation, its
+areas, its kill-variable table and its actor stride were all shifted field-by-field.
+
+Two mechanisms upstream has that the port lacked:
+
+- **`GAMEV1.1` is not a version.** IWD, PST and ToTSC share the signature and upstream disambiguates
+  with the feature table (`:53–64`): `HAS_KAPUTZ` → PST, `SOUNDFOLDERS` → IWD, otherwise BG. The port
+  mapped the signature to nothing and read BG2 unconditionally. `resolveGamVersion` (`:28–64`) now
+  does the dispatch, `parseGam` takes a `hasFeature` option and throws `BinaryFormatError` for a
+  signature no branch claims, and `boot.js` passes the same `hf` gate it already used for the EE
+  suffix.
+- **The PST header is 184 bytes, the BG2 one 180.** After the shared 0x54 bytes (through
+  `JournalOffset`) PST stores `MazeOffset`, `Reputation`, `AnotherArea`, `KillVarsOffset`,
+  `KillVarsCount`, `FamiliarsOffset` (which points at the _bestiary_, not a familiar table),
+  a second area resref and 64 bytes of padding (`:111–130`). The port now branches exactly there, so
+  PST's `SavedLoc`/`PPLoc` are zeroed as upstream does, and `LastMasterArea`/`ControlStatus`/
+  `Expansion`/`RealTime` are simply absent rather than garbage.
+
+Three further upstream behaviours that came with the same block, all ported:
+
+- `LoadGame`'s "hack for PST" (`:96–99`) — PST keeps the party formation in `Formations[0]` and
+  leaves `WhichFormation` zeroed, so the importer swaps them;
+- the `PCStats` record stride is version-dependent (`:28–64`): PST `0x168`, IWD `0x180`, IWD2 `0x340`,
+  else `0x160`, which `readActors` now takes;
+- the **KAPUTZ table** (`:218–231`): the same 84-byte variable record as the globals, read into
+  `game.kaputz`, with the "defaults only when the table is empty" rule (`LoadInitialValues("KAPUTZ")`).
+  This matters because PST's kill counters are the variables the death path _decrements_
+  (`Actor.cpp`, `game.kaputz`), so without the table every kill counter started at zero.
+
+The maze itself (`:249–262`) is 64 packed 26-byte `maze_entry` records plus a 56-byte header, while
+the in-memory struct is 28 bytes — five `ieDword`s, an `ieWord`, two alignment bytes and the trailing
+`ieDword` (`Game.h:138–146`). That is why the GAM writes `MAZE_DATA_SIZE_HARDCODED` (1720) rather than
+`MAZE_DATA_SIZE` (1848). `readMaze` reads field by field; the new `installMazeData` copies into
+`Game.allocateMazeData()`'s 1848-byte buffer, which already existed but was dead code. Nothing in the
+engine consumed `game.mazedata` before this round.
+
+Remaining PST residue, deliberately not invented here: the **writer** side — `PutKidVars`/`PutMaze*`
+plus PST's `headersize = 0xb8` and the packed-maze skip (`:581,600,623,1149–1155`) — because
+`exportGame` still refuses PST. Saving a PST game is a separate increment with its own byte-level
+pins.
+
+Not verified against real PST data: there is none in `_blobs_` (the retail install is BG2:EE), so the
+law is pinned against a hand-built fixture to the documented layout instead, and the fixture asserts
+its own total header size (184) so a mis-sized field cannot hide.
+
+Pins: `test/r1518-gam-pst-maze.test.js` (6 tests) — feature-based resolution for all three `GAMEV1.1`
+owners, refusal of an unknown signature, the PST header fields (including the formation swap and the
+absent BG2 fields), the 64×26+56 maze block, `installMazeData`'s 28-byte stride and its padding at
++22–23, the KAPUTZ table, and a BG2 round trip proving the old layout still lands on its own fields.
+Four mutations prove the pins bite: swapping the PST/else header branch, writing `visited` at the
+packed +22 instead of +24, dropping the `MazeOffset` guard, and removing the formation swap each fail
+at least one test; so does skipping the KAPUTZ table.
+
+Gates: unit 4583/0/308, EE 4676/0/215, demo 4798/0/93.

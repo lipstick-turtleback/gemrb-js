@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1517** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1518** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -227,15 +227,19 @@ Registered-name parity is closed (r1514): buildIwdOpcodes now names every Effect
 
 </details>
 
-### P2 · Restore PST KAPUTZ save and initial variables
+### P2 · Write PST saves (KAPUTZ table, maze block, PST header)
 
-**Focus:** The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves. The PST maze block (GAMImporter.cpp:251-258…
+**Focus:** The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte PST header is read as its own layout, the KAPUTZ table fills game.kaputz with the LoadInitialValues("KAPUTZ") fallback for an empty table, and the 64×26+56 maze…
 
 **Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
 
-The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves. The PST maze block (GAMImporter.cpp:251-258 GetMazeEntry/GetMazeHeader, 1149-1155 PutMaze*, MAZE_DATA_SIZE_HARDCODED skip at :623) is also unported (r1320).
+<details><summary>Full detail and 3 oracle cites</summary>
+
+The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte PST header is read as its own layout, the KAPUTZ table fills game.kaputz with the LoadInitialValues("KAPUTZ") fallback for an empty table, and the 64×26+56 maze block is installed into Game.mazedata (GAMImporter.cpp:53–64, 96–99, 111–130, 218–231, 249–262). What remains is the writer: PST's headersize = 0xb8 with the packed-maze skip (:581,600,623), PutKidVars/PutMaze* (:1149–1155) and the PST //yet another area// resref — exportGame still refuses PST. There is no real PST data in _blobs_ (retail install is BG2:EE), so the read half is pinned against a hand-built fixture to the documented layout.
 
 **Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–231`, `AREImporter.cpp:1581–1593`
+
+</details>
 
 ### P3 · Area script pass dependencies
 
@@ -294,7 +298,7 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-302 source→target mappings: 177 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1517); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+303 source→target mappings: 178 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1518); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
