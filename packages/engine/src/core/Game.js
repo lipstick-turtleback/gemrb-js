@@ -977,7 +977,10 @@ export class Game extends Scriptable {
 
 	/** GetXPFromCR (Game.cpp:1553–1571) — moncrate.2da lookup. */
 	getXPFromCR(cr) {
-		if (!this.crtable) return 0;
+		if (!this.crtable) {
+			Log(LogLevel.ERROR, "Game", "Cannot find moncrate.2da!"); // Game.cpp:1211–1214
+			return 0;
+		}
 		const size = this.getPartySize(true);
 		if (!size) return 0;
 		const level = Math.floor(this.getTotalPartyLevel(true) / size);

@@ -20,6 +20,8 @@
 // The MESSAGE-level Log calls are presentation (omitted). RTrim/LTrim use JS
 // trimEnd/trimStart; the upstream char set is "\n\t\r ".
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { StringMap } from "./Strings/StringMap.js";
 import { TABLE_NPOS } from "./Table.js";
 
@@ -63,7 +65,10 @@ export class KeyMap {
 		const kmtable = this.services.loadTable?.(keyfile);
 		if (!kmtable) return false; // KeyMap.cpp:14–16
 		const lines = this.services.getIniLines?.(inifile);
-		if (!lines) return false; // KeyMap.cpp:18–27 (no config stream)
+		if (!lines) {
+			Log(LogLevel.WARNING, "KeyMap", "There is no '{}' file...", inifile); // KeyMap.cpp:32–34
+			return false;
+		}
 
 		const defaultModuleName = kmtable.queryField("Default", "MODULE");
 		const defaultFunction = kmtable.queryField("Default", "FUNCTION");
@@ -91,7 +96,10 @@ export class KeyMap {
 			if (val.length === 0) continue; // KeyMap.cpp:53
 			if (RESERVED_KEY_NAMES.has(val)) continue; // KeyMap.cpp:55
 			// KeyMap.cpp:56–59 — "win1", "win2", "menu": multi-char or already set.
-			if (val.length > 1 || this.keymap.get(val) !== null) continue;
+			if (val.length > 1 || this.keymap.get(val) !== null) {
+				Log(LogLevel.WARNING, "KeyMap", "Ignoring key {}", val); // KeyMap.cpp:69–70
+				continue;
+			}
 
 			key = key.split(" ").join("_"); // KeyMap.cpp:61 — spaces → underscores
 			const func = new KeyMapFunction();

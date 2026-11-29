@@ -22,6 +22,8 @@
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { CHARGE_COUNTERS } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 // --- Item flags (Item.h:27–49) — keep synchronized with GUIDefines.h ---
 export const IE_ITEM = Object.freeze({
@@ -264,7 +266,17 @@ export class Item {
 	/** GetCastingDistance (Item.cpp:243–252) — the header Range, 0 if missing. */
 	getCastingDistance(idx) {
 		const seh = this.getExtHeader(idx);
-		if (!seh) return 0;
+		if (!seh) {
+			// Item.cpp:248–250
+			Log(
+				LogLevel.ERROR,
+				"Item",
+				"Cannot retrieve item header!!! required header: {}, maximum: {}",
+				idx,
+				this.extHeaders.length,
+			);
+			return 0;
+		}
 		return seh.Range;
 	}
 

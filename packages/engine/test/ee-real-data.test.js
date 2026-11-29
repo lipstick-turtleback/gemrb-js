@@ -475,6 +475,8 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (SKILLDEX)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (NPCLEVEL)! Complaining, but not ignoring...",
 		"WARN [Core] UpdateMasterScript: worldmap pair 'worldmap' + ''",
+		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
+		"WARN [KeyMap] Ignoring key a",
 	]);
 	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {

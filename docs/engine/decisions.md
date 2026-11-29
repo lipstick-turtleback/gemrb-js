@@ -6478,3 +6478,18 @@ SaveGameIterator's "Couldn't create the BMPWriter!" (:423–425) is statically d
 the port (`new BMPWriter()` cannot fail — the writer is compiled in), same class as
 the r1390 EFF guard; left documented rather than dead code. Pinned in
 r1402-worldmap-resource-logs.test.js (4 tests).
+
+## r1403: rule-12 batch — AreaAnimation/Game/Item/KeyMap upstream logs (2026-11-28)
+
+Five silent early-returns restored:
+- AreaAnimation::InitAnimation: "Cannot load animation: {}" (AreaAnimation.cpp:55) and
+  "Will not load empty animation: {}" (:61) — the file header's "ERROR Log calls are
+  presentation (omitted)" note is corrected: rule 12 wins over that deviation.
+- Game::GetXPFromCR: "Cannot find moncrate.2da!" (Game.cpp:1211–1214) when crtable is null.
+- Item::GetCastingDistance: "Cannot retrieve item header!!! required header: {},
+  maximum: {}" (Item.cpp:248–250) on a missing ext header.
+- KeyMap::InitializeKeyMap: "There is no '{}' file..." (:32–34) and "Ignoring key {}"
+  (:69–70) for multi-char/duplicate bindings. Real BG2:EE keymap.ini binds 'a' twice,
+  so the EE startup diagnostics pin now includes "WARN [KeyMap] Ignoring key a"
+  (exactly what upstream logs for that file).
+Pinned in r1403-misc-rule12-logs.test.js (4 tests).
