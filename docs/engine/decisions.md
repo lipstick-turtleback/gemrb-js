@@ -6925,3 +6925,12 @@ wielded weapon item: {}!" (isDualWielding, :6377), "Failed to create effect copy
 {}! Target: {}, Owner: {}" (applyEffectCopy else, :11634). boot.js's featreq.2da log
 now passes the translated stat index, matching upstream (Actor.cpp:1883). Pinned in
 r1441-actor-logs.test.js (7 tests).
+
+## r1442 — ledger: SDL12/GL-driver leftovers marked done (not ported by design)
+
+Caller-set audit (Lesson 42): SDLSpriteRendererRLE.h, SDLSurfaceDrawing.h,
+SDL12Video.{cpp,h}, SDL12GamepadMappings.h, GLSLProgram.{cpp,h} and OpenGLEnv.h are
+used only by the SDL 1.2 driver or the GL shader driver variant; the compat layer
+targets SDL2 (@grb/sdl) driving SDL_RENDERER_ACCELERATED with the host's WebGL2
+renderer (SDL20Video.js:322), so these stay unported — manifest records moved to
+done with the caller-set reason in their notes (8 records).

@@ -4897,48 +4897,60 @@
 			"functions": 17,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — GL shader path (SDL_VIDEO_DRIVER=gl*); the port drives SDL_RENDERER_ACCELERATED (SDL20Video.js:322) with the host's WebGL2 renderer — not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — GL shader path header — not ported (see GLSLProgram.cpp)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/OpenGLEnv.h": {
 			"loc": 25,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — used only by the GL driver variant of SDL20Video; not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12GamepadMappings.h": {
 			"loc": 46,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — SDL 1.2 gamepad DB — SDL2 uses SDL_GameControllerDB via the shim; not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.cpp": {
 			"loc": 718,
 			"functions": 33,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — SDL 1.2 driver — not ported; the compat layer targets SDL2 (@grb/sdl)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.h": {
 			"loc": 238,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — SDL 1.2 driver header — not ported (SDL2-only layer)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
 			"loc": 300,
@@ -4971,16 +4983,20 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — used only by SDL12Video.{h,cpp} (SDL12Video.cpp:109,289–369) — SDL2-only compat layer, intentionally not ported (same law as r1434 SDLPixelIterator.h)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
 			"loc": 388,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — DrawPoint/Line/PolygonSurface used only by SDL12Video.cpp; SDL20Video.h includes the header but SDL20Video.cpp never calls them (renderer path) — intentionally not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
 			"loc": 329,
