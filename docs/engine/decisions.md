@@ -6707,3 +6707,13 @@ Z_STREAM_END leftover-input seek-back is unneeded because BIF/SAV callers slice
 exact compressed chunks. Upstream is silent on every failure guard, so the port's
 ERROR logs there are marked rule-12 additions, already pinned in
 r1380-zlib-rule12-logs.test.js. port:report regenerated, zero drift.
+## r1421: verify-unchecked-live — SDLVideo sprite/driver headers verified (2026-11-29)
+
+plugins/SDLVideo/SDLSurfaceSprite2D.cpp/.h, SDLVideo.h, SDL20Video.h moved
+ported→verified. SDLSurfaceSprite2D's ctor (CreateRGBSurfaceFrom vs
+CreateRGBSurface+FillRect), ConvertFormatTo (including upstream's MESSAGE log at
+:144), and the PrepareForRendering shading law (:203–240) match the JS
+line-for-line; the two upstream assert()s are marked rule-12 port additions
+(debug-only upstream). SDLVideo.h/SDL20Video.h declarations cross-checked against
+the driver ports, whose ProcessEvent was audited case-for-case at r1414.
+port:report regenerated, zero drift.

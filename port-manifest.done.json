@@ -4907,6 +4907,19 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
+		"plugins/SDLVideo/SDL20Video.h": {
+			"loc": 300,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDLPixelFormatFromBufferFormat + SDLTextureVideoBuffer (Clear/CopyPixels/RenderOnDisplay). · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
+			"portPercent": 100
+		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
 			"loc": 388,
 			"functions": 0,
@@ -4922,6 +4935,45 @@
 			"wave": 7,
 			"status": "not-started",
 			"portPercent": 0
+		},
+		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
+			"loc": 329,
+			"functions": 20,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDL 2 branch incl. SDLTextureSprite2D; engine-made Sprite2D objects are adopted via SDLTextureSprite2D.forSprite (deviation recorded in the file header). · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
+			"portPercent": 100
+		},
+		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
+			"loc": 90,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Class declarations. · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
+			"portPercent": 100
+		},
+		"plugins/SDLVideo/SDLVideo.h": {
+			"loc": 108,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. GetModState + the SDLVideoDriver class shape. · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
+			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.cpp": {
 			"loc": 238,
