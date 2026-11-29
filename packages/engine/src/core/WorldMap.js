@@ -431,7 +431,9 @@ export class WorldMap {
 
 	/** ClearEncounterArea (WorldMap.cpp:465–481). */
 	clearEncounterArea() {
-		if (this.encounterArea >= this.area_entries.length) return;
+		// encounterArea is size_t upstream (WorldMap.h:129): -1 wraps to SIZE_MAX, so the
+		// guard also catches the "no encounter area" sentinel — compare unsigned (r1339).
+		if (this.encounterArea >>> 0 >= this.area_entries.length) return;
 		const ea = this.area_entries[this.encounterArea];
 		const begin = ea.AreaLinksIndex[WMPDirection.NORTH];
 		this.area_links.splice(begin, ea.AreaLinksCount[WMPDirection.NORTH]);

@@ -5498,3 +5498,22 @@ in r1337.
 Pins: `r1338-sdl-touch.test.js` (4 tests via a real EventMgr so the FingerState
 bookkeeping at EventMgr.cpp:283–305 is exercised: scaled coords + mod, swipe gesture,
 pinch dispatch/swallow, null-finger skip). decisions/manifest/report updated.
+
+## Retail encounter areas load via the real ARE path; ClearEncounterArea size_t fix (2026-11-28, r1339)
+
+P2 "authored encounter-area loading" closed by evidence, not synthesis: the demo
+WORLDMAP's six encounter areas (AR0041–AR0046, AR2601) and BG2:EE's SoA WORLDMAP
+(AR0041–AR0046, AR2601) all load through `Game::GetMap` → AREImporter; EE's AR0042
+keeps its 4 placed encounter creatures. The travel side was already ported
+(WorldMapControl::GetDestinationArea GUIScript.cpp:2849–2929 redirect +
+WorldMap::SetEncounterArea midpoint, WorldMap.cpp:401–463) and is now pinned headless.
+
+**Bug found by the pin:** `WorldMap::encounterArea` is `size_t` upstream (WorldMap.h:129),
+so the `-1` "no encounter" sentinel wraps to SIZE_MAX and `ClearEncounterArea`'s guard
+`encounterArea >= area_entries.size()` (WorldMap.cpp:466) returns early. The JS port used
+a signed `-1`, so the guard missed and `area_entries[-1]` crashed. Fixed by comparing
+unsigned (`>>> 0`) with a cite. This is exactly the class of C++-semantics bug the
+truthfulness sweep exists to catch.
+
+Pins: `r1339-encounter-areas.test.js` (demo + EE real-data tests + headless redirect
+test). P2 queue item marked DONE; WorldMap.js manifest note added.
