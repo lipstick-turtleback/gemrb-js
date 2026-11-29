@@ -7648,3 +7648,39 @@ trimmed demo/EE tables do not ship — e.g. no `Random(`, `CheckState(`, `Sleep(
 are/wed/tis/plt/vvc/2da/ids/mos/wmp/bam, the only complaints being the demo's absent BIF files. The
 loaders and the text parser are sound on real data; the remaining gaps are behavioural nuance, not
 missing paths.
+
+## Round 1501 — gemtrig is a resource, not a line set
+
+Booting both data trees to count handler coverage turned up no missing trigger or action: 2723 demo
+scripts resolve 118 distinct trigger and 187 distinct action ids with **0 missing handlers**, and the
+4358 retail BG2:EE scripts resolve 169/251 ids with exactly one gap — `0xe0`, which is
+`NextTriggerObject(O:Object*)` in `trigger.ids` (16608 & 0x3fff). Chasing it exposed a real deviation in
+boot's symbol loading rather than in the dispatch tables.
+
+`NextTriggerObject` has no handler function upstream; it is a _parser_ redirect. `ReadCondition`
+(`ParseBCS.cpp:150–170`) drops such a record and attaches its object to the next trigger, keyed by
+`NextTriggerObjectID`, and `SetupOverrideTriggers` (`GameScript.cpp:1593–1606`) sets that id from the
+**first** table entry named `NextTriggerObject(O:Object*)` — scanning only the _override_ table
+(gemtrig.ids). GemRB mounts `unhardcoded/shared` as the last resource source
+(`Interface.cpp:328–401`) and the ResourceManager resolves per **resource**
+(`ResourceManager.cpp:166`): a game `gemtrig.ids` — even an empty one — shadows the shared copy whole.
+
+Boot was instead merging the vendored `unhardcoded/shared/gemtrig.ids` with the game's table line by
+line. For `gemact` that merge is a documented deviation kept on purpose (the demo's table is partial and
+scroll/cast-spell effects need `ForceSpellRES` from shared, game entries winning). For `gemtrig` it is
+wrong: the shared file declares `0x40e0 NextTriggerObject` _before_ the game's own line, so any game
+declaring only `0x4100 …` (IWD2 does) would end up with `NextTriggerObjectID = 224` instead of `256`,
+and the parser would redirect the wrong trigger. The rule is now the exported
+`loadScriptSymbolTable`: gemact merges, gemtrig never does.
+
+Shipped data is unaffected, and that is the triage worth recording: **BG2:EE ships a 0-byte
+`gemtrig.ids`**, so the empty table shadows shared by the ordinary search path, `NextTriggerObjectID`
+stays 0, and the 120 NextTriggerObject records in retail scripts land in `Trigger::Evaluate` as an
+unhandled trigger — exactly what upstream does (`GameScript.cpp:2067–2093` logs the same warning and
+returns 0). Recorded in [`known-issues.md`](known-issues.md) so it is not re-dug.
+
+**Pins** (`r1501-gemtrig-shadow.test.js`): a missing game table falls back to shared (`0x40e0`), an
+empty one shadows it whole, a partial one is used verbatim (no shared `0x40e0` leak), gemact still
+merges with the game's entry winning, and end-to-end `initializeIEScript` yields
+`nextTriggerObjectID` 256 for a game that declares only `0x4100` and 224 only when there is no game
+table at all. Reverting the gemact gate fails two of the five.

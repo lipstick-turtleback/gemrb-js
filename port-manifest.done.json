@@ -7061,6 +7061,17 @@
 			"tests": [
 				"packages/engine/test/r1500-error-sites.test.js"
 			]
+		},
+		{
+			"id": "r1501-gemtrig-resource-shadow",
+			"source": "core/Interface.cpp:328–401 (search-path order: … Data > chitin.key > unhardcoded/<game> > unhardcoded/shared); core/ResourceManager.cpp:166 (GetResourceStream resolves per resource, first source wins); core/GameScript/GameScript.cpp:1593–1606 (SetupOverrideTriggers scans only the override table and keeps the first NextTriggerObject(O:Object*))",
+			"target": "packages/engine/src/boot.js (loadScriptSymbolTable + the script runtime's loadSymbol)",
+			"status": "verified",
+			"round": 1501,
+			"notes": "boot's gemact/gemtrig loadSymbol merged the vendored unhardcoded/shared table with the game's table line by line. GemRB's search path is first-wins per *resource*, so a game table — even an empty one — shadows shared whole, and a partial one is used verbatim. The merge is harmless for gemact (a documented deviation kept for the demo's partial table, game entries winning) but wrong for gemtrig: SetupOverrideTriggers remembers the FIRST NextTriggerObject(O:Object*) in table order, so merging the shared 0x40e0 line ahead of a game's own 0x4100 would move NextTriggerObjectID from 256 to 224 and make the parser redirect the wrong trigger. The rule now lives in the exported loadScriptSymbolTable, which gemact merges and gemtrig does not; BG2:EE (0-byte gemtrig, so empty shadows shared -> id 0, upstream-identical) and the demo (no gemtrig -> shared) are unchanged.",
+			"tests": [
+				"packages/engine/test/r1501-gemtrig-shadow.test.js"
+			]
 		}
 	]
 }

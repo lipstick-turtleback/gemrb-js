@@ -426,6 +426,39 @@ export function guiHasResource(gameData, ref, type, silent = false) {
 	return gameData.exists(ref, resourceType, !!silent);
 }
 
+/**
+ * LoadSymbol ("gemact"/"gemtrig") through GemRB's search path: the game's own table
+ * wins whole, and only a *missing* one falls back to the vendored unhardcoded/shared
+ * copy (Interface.cpp:328–401 mounts unhardcoded/shared last, and
+ * ResourceManager::GetResourceStream resolves per resource, ResourceManager.cpp:166).
+ *
+ * Marked deviation, actions only: the demo's gemact.ids is partial (it has no
+ * ForceSpellRES, which scroll/cast-spell effects need), so absent entries are filled
+ * from the shared table with the game's own entries winning — IdsTable.findString scans
+ * backward, so the game text goes last. `gemtrig` must NOT be merged: SetupOverrideTriggers
+ * remembers the first entry named NextTriggerObject(O:Object*) in table order
+ * (GameScript.cpp:1604), so a merged shared line would silently take over the game's own
+ * id (IWD2 declares only 0x4100; the shared table also carries 0x40e0).
+ *
+ * @param {string} name "gemact" | "gemtrig"
+ * @param {object|null} gameTable the game's parsed table, null when absent
+ * @param {Record<string, string>} sharedTables the vendored unhardcoded/shared texts
+ * @param {(text: string, name: string) => object} parseIds
+ * @returns {object|null}
+ */
+export function loadScriptSymbolTable(name, gameTable, sharedTables, parseIds) {
+	const fallbackText = name === "gemact" || name === "gemtrig" ? sharedTables[`${name}.ids`] : null;
+	if (!fallbackText) return gameTable;
+	if (!gameTable) return parseIds(fallbackText, name);
+	// a found but empty table shadows shared, exactly as the search path does
+	if (!gameTable.entries.length) return gameTable;
+	if (name === "gemact") {
+		const gameText = gameTable.entries.map((e) => `${e.value} ${e.symbol}`).join("\n");
+		return parseIds(`${fallbackText}\n${gameText}`, name);
+	}
+	return gameTable;
+}
+
 import { UAW } from "./includes/ie_action.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
@@ -3656,26 +3689,9 @@ export async function bootEngine({
 	let script = null;
 	try {
 		script = initializeIEScript({
-			loadSymbol: (name) => {
-				const ids = cache.peekIds(name);
-				// GemRB mounts unhardcoded/shared as a fallback resource source
-				// (Interface.cpp:328–401). The demo's gemact.ids is partial (no
-				// ForceSpellRES — needed by scroll/cast-spell effects); fill absent
-				// entries from the vendored shared table, game entries winning.
-				if (name === "gemact" || name === "gemtrig") {
-					const fallbackText = UNHARDCODED_SHARED[`${name}.ids`];
-					if (!fallbackText) return ids;
-					if (!ids) return parseIds(fallbackText, name);
-					// A found but empty table shadows shared, as the search path does
-					// (BG2EE's empty gemtrig.ids: LoadSymbol succeeds with no overrides).
-					if (!ids.entries.length) return ids;
-					// IdsTable.findString scans backward (last match wins), so append
-					// the game's entries after the shared fallback — game wins.
-					const gameText = ids.entries.map((e) => `${e.value} ${e.symbol}`).join("\n");
-					return parseIds(`${fallbackText}\n${gameText}`, name);
-				}
-				return ids;
-			},
+			// gemact/gemtrig go through the search-path law (game table wins whole).
+			loadSymbol: (name) =>
+				loadScriptSymbolTable(name, cache.peekIds(name), UNHARDCODED_SHARED, parseIds),
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			game,
 			// core->TLKEncoding (Interface.h:361) — canonical struct from LoadEncoding
