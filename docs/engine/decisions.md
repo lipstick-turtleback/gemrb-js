@@ -6816,3 +6816,13 @@ updated, fallback WARNING kept for headless hosts. The PathFinder markers
 performance/loop-safety divergences, left as-is; TileProps/Projectile palette
 markers are documented UB-avoidance (JS logs instead of crashing); GameScript's
 Canary/dump-refcount markers are JS-GC non-analogues. No behavior change.
+## r1432: verify-unchecked-live — Objects.cpp selector slice faithful (2026-11-29)
+
+Re-read Objects.cpp selectors against ScriptLinks.js: Myself (:27–41 — area
+GetScriptableByGlobalID else game GetActorByGlobalID, GA_NO_UNSCHEDULED stripped),
+Gabber (:146–154 — gameControl.dialogHandler speaker), LastTrigger (:156–168 —
+operand's LastTrigger else sender's), SpellTarget (:187–202 via storedSelector:
+operand actor else sender-if-actor, area LastSpellTarget, add only when found),
+and the XthNearestDoor family (:44–94) — all match. JS uses `?.` where upstream
+dereferences GetCurrentArea() directly (safe superset, no behavior change when an
+area exists). No code change.
