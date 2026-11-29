@@ -6064,3 +6064,14 @@ prefetch-miss `.catch(() => ...)` in boot.js (the VFS layer logs the miss itself
 AreaCensus audit tooling, PosixFile.openRO (ResourceManager logs the failed open),
 MainLogger's safeStringify. IWDOpcodes fx_blinding_orb `damage/2` floor audited safe
 (fx.Parameter1 is unsigned). No behavior changes; gates green.
+
+## r1371: CreateUnsummonEffect ABSOLUTE unprepare — ieDword unsigned wrap + trunc (2026-11-28)
+
+EffectQueue.cpp:402 computes `(Duration - GameTime) / defaultTicksPerSec` on ieDword
+fields: the subtraction wraps UNSIGNED and the division is unsigned truncation. The
+JS port used `Math.floor` on the raw (possibly negative) difference — for
+GameTime > Duration that gave a negative duration instead of the huge wrapped value
+upstream produces. Fixed to `Math.trunc(((Duration - gameTime) >>> 0) / ticks)`.
+Pinned in r1371-unsummon-duration.test.js (3 tests: normal 300/15=20, wrap case
+(100-400)>>>0 = 4294966996 → 286331133, fractional 100/15 → 6 trunc, plus the
+INSTANT_LIMITED guard and Resource3 fallback).

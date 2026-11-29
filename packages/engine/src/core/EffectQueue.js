@@ -559,11 +559,11 @@ export class EffectQueue {
 		newfx.Target = 2; // FX_TARGET_PRESET
 		newfx.Resource = !newfx.Resource3 ? "SPGFLSH1" : newfx.Resource3;
 		if (fx.TimingMode === FX_DURATION.ABSOLUTE) {
-			// unprepare duration.
+			// unprepare duration (EffectQueue.cpp:400–403): Duration and GameTime are
+			// ieDword — the subtraction wraps unsigned, then C++ unsigned division truncs
 			const s = this.svc();
-			newfx.Duration = Math.floor(
-				(newfx.Duration - (s.getGameTime?.() ?? 0)) / (s.defaultTicksPerSec ?? 15), // a number (svc field), not a function
-			);
+			const elapsed = (newfx.Duration - (s.getGameTime?.() ?? 0)) >>> 0;
+			newfx.Duration = Math.trunc(elapsed / (s.defaultTicksPerSec ?? 15)); // a number (svc field), not a function
 		}
 		return newfx;
 	}
