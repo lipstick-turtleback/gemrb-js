@@ -7314,6 +7314,17 @@
 			],
 			"spec": "docs/engine/specs/effects.md",
 			"round": 1516
+		},
+		{
+			"source": "plugins/PSTOpcodes/PSTOpcodes.cpp",
+			"target": "packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js",
+			"status": "verified",
+			"notes": "r1517 — fx_overlay (0xc9) ported: PST's Parameter2-selected shield/buff opcode, with ConvertTiming, the full per-mode component-effect stacks, the VVC cell attach, and the per-tick bookkeeping (stone-skin counter, last-hitter damage reflection with its charge/trigger gate, guardian immunity bit, duplication state, antimagic shell cell). Completes opcode name parity for FX, IWD and PST: the only upstream EffectDesc rows not registered are the two upstream itself comments out. 13 tests; three mutations each fail a pin.",
+			"tests": [
+				"packages/engine/test/r1517-pst-overlay.test.js"
+			],
+			"spec": "docs/engine/specs/effects.md",
+			"round": 1517
 		}
 	]
 }

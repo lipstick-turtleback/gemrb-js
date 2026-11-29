@@ -8238,3 +8238,48 @@ check was never exercised (fixed by starting the tint at white, where `zip()` is
 each now fail a test.
 
 Gates: unit 4564/0/308, EE 4657/0/215, demo 4779/0/93.
+
+## Round 1517 — PST's Overlay: opcode name parity is now complete
+
+`Overlay` (`PSTOpcodes.cpp:745–1018`, opcode 0xc9) was the last upstream `EffectDesc` row with no
+handler. With it ported, **all three opcode plugins register upstream's full active name set** — the
+only omissions are the two rows upstream itself comments out (`Cure:ImprovedInvisible`
+`FXOpcodes.cpp:496`, `PreventAISlowDown` `IWDOpcodes.cpp:260`). Reachability is no longer a gap
+anywhere in the effect system; what is left there is behavioral depth per handler.
+
+What `Overlay` actually is: PST's catch-all shield/buff opcode, where `Parameter2` selects the spell.
+The first apply rewrites the timing (`ConvertTiming`, :735–743: seconds → ticks, plus GameTime for an
+absolute mode) and copies a stack of component effects — the six save/AC pieces for Shield and
+Protection from Evil, the antimagic shell's dispel/miscast/nine protection levels/magic-damage/status,
+Flame Walk's pulse plus a delayed colour change, the strength-spell variant that clears its two
+siblings by projectile. It then attaches the spell's own VVC cell, and on every tick rewrites the
+per-mode bookkeeping: the stone-skin counter and its `IE_STONESKINS` flag, damage reflection to the
+last hitter (with the `hitby` trigger gate and a charge per hit, or unlimited at `0xffffffff`), the
+guardian-mantle `IMM_GUARDIAN` bit in `IE_IMMUNITY`, the duplication state, and the antimagic shell's
+second `S061GLWB` cell.
+
+Three upstream details that are easy to "fix" wrongly, kept verbatim with notes:
+
+- mode 2's `RemoveAllEffectsWithProjectile` is called with `tmp` **after** `fx->Projectile` has been
+  zeroed (:782–785) — the zeroing is for re-entrancy, not an argument change;
+- mode 17 sets the pulse effect's `TimingMode` to ABSOLUTE and _then_ calls `ConvertTiming`, whose
+  last line overwrites the mode back to INSTANT_LIMITED — so the ABSOLUTE exists only to make
+  GameTime get baked into the duration (:920–923 with :735–743);
+- the trailing mode switch runs on the first apply too, so a pending hit is already reflected on the
+  tick the shield lands.
+
+Two deviations, both marked in code: `IMM_GUARDIAN` is a module constant (`0x80000000`,
+`EffectQueue.h:77`) rather than an actor service, and `fx->Parameter3` charge bookkeeping keeps the
+port's "we keep these applied, PST did not" model that upstream also documents at the function's tail.
+
+Pins: `test/r1517-pst-overlay.test.js` (13 tests) drives a recording fake actor: registration and
+flags, the no-target / no-VVC-cell early returns, mode 1's exact six-copy stack, `ConvertTiming` with
+and without ABSOLUTE, mode 0's counter and stat flag, mode 2's projectile de-stacking plus first-tick
+reflection, mode 3's `LastDamage`/damage-type reflection and the charge that terminates the effect,
+modes 4/6, mode 7's hand-fixed permanent AC effect (`Duration 0xffff`, `Resistance 3`,
+`Parameter3 = 8 + CL`), mode 8's full stack, mode 17's clamp either side of the strength limit with
+the pulse retime, and the cell being loaded once then merely reactivated. Three mutations prove the
+pins bite: dropping the ABSOLUTE GameTime term, never spending a charge, and ignoring the missing
+VVC cell each fail at least one test.
+
+Gates: unit 4577/0/308, EE 4670/0/215, demo 4792/0/93.

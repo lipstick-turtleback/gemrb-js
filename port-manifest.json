@@ -958,10 +958,11 @@
 			"tests": [
 				"packages/engine/test/batch57-pstopcodes.test.js",
 				"packages/engine/test/batch77-spellcraft.test.js",
-				"packages/engine/test/r1516-pst-tint-screen.test.js"
+				"packages/engine/test/r1516-pst-tint-screen.test.js",
+				"packages/engine/test/r1517-pst-overlay.test.js"
 			],
-			"round": 1516,
-			"notes": "stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended/play_bam_not_blended/change_background/multiple_vvc + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen) later slices CENSUS r863: missing fx_overlay (Overlay), ColorBoundInfringed, DamageLastHitter, RegisterTormentOpcodes. r1455: fx_hostile_image logs 'fx_hostile_image: not implemented! Source: {}' (:1172). fx_tint_screen (0xc3) still unported — needs the timer fade + audio host seams; stays on the P2 opcodes queue. · r1516: ported fx_tint_screen (PSTOpcodes.cpp:447–597, opcode 0xc3 \"TintScreen\", EFFECT_NO_ACTOR) — the last PST opcode name but Overlay. It touches no actor: it walks WindowManager::FadeColor toward Parameter1 in constant steps (operator+= semantics kept, so the uchar wrap and g/b swap quirks survive) and drives GlobalTimer's two fade counters per Parameter2 mode (0/1, 2/3, 4–7, 8, 9, 10, 100, 101, 200, default ERROR log). Reached entirely through injected seams (getFadeColor/setFadeColor/addFadeColor, setFade*Color, playScreenAction, defaultTicksPerSec, hasFeature), the same shape fx_flash_screen uses; buildPstOpcodes is not boot-wired, so seams come per build. Upstream quirks kept: without HAS_EE_EFFECTS the spell colour is replaced by ColorBlack at alpha 0x80 (:454–460), and ColorBoundInfringed uses r*77 + b*154 + g*25 (b/g swapped, :431–445) with the step applied only while it returns 0. One logged deviation: a zero Parameter4 divisor yields a zero step instead of JS Infinity/NaN. Pinned by r1516-pst-tint-screen.test.js (12 tests); three mutations prove the pins bite (bound check removed, mode-1 To/From order swapped, forced-black block dropped).",
+			"round": 1517,
+			"notes": "stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended/play_bam_not_blended/change_background/multiple_vvc + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen) later slices CENSUS r863: missing fx_overlay (Overlay), ColorBoundInfringed, DamageLastHitter, RegisterTormentOpcodes. r1455: fx_hostile_image logs 'fx_hostile_image: not implemented! Source: {}' (:1172). fx_tint_screen (0xc3) still unported — needs the timer fade + audio host seams; stays on the P2 opcodes queue. · r1516: ported fx_tint_screen (PSTOpcodes.cpp:447–597, opcode 0xc3 \"TintScreen\", EFFECT_NO_ACTOR) — the last PST opcode name but Overlay. It touches no actor: it walks WindowManager::FadeColor toward Parameter1 in constant steps (operator+= semantics kept, so the uchar wrap and g/b swap quirks survive) and drives GlobalTimer's two fade counters per Parameter2 mode (0/1, 2/3, 4–7, 8, 9, 10, 100, 101, 200, default ERROR log). Reached entirely through injected seams (getFadeColor/setFadeColor/addFadeColor, setFade*Color, playScreenAction, defaultTicksPerSec, hasFeature), the same shape fx_flash_screen uses; buildPstOpcodes is not boot-wired, so seams come per build. Upstream quirks kept: without HAS_EE_EFFECTS the spell colour is replaced by ColorBlack at alpha 0x80 (:454–460), and ColorBoundInfringed uses r*77 + b*154 + g*25 (b/g swapped, :431–445) with the step applied only while it returns 0. One logged deviation: a zero Parameter4 divisor yields a zero step instead of JS Infinity/NaN. Pinned by r1516-pst-tint-screen.test.js (12 tests); three mutations prove the pins bite (bound check removed, mode-1 To/From order swapped, forced-black block dropped). · r1517: ported fx_overlay (PSTOpcodes.cpp:745–1018, opcode 0xc9). With this the plugin registers upstream's full active EffectDesc set, and so do FXOpcodes and IWDOpcodes — the only upstream rows still unregistered are the two upstream comments out. Overlay is PST's catch-all shield/buff opcode: Parameter2 picks the spell, the first apply runs ConvertTiming (:735–743) and copies the component stack (Shield/Protection-from-Evil's six save+AC pieces, the antimagic shell's dispel/miscast/nine protection levels/magic-damage/status, Flame Walk's pulse plus delayed colour change, the strength variants that clear their siblings by projectile), attaches the spell's VVC cell, and every tick rewrites the per-mode bookkeeping (stone-skin counter + IE_STONESKINS, damage reflection to the last hitter gated by the hitby trigger and one charge per hit or unlimited at 0xffffffff, IMM_GUARDIAN in IE_IMMUNITY, duplication state, the S061GLWB cell). Kept verbatim with notes: mode 2 passes tmp after zeroing fx.Projectile (:782–785), mode 17's ABSOLUTE only exists to bake GameTime before ConvertTiming overwrites the mode, and the trailing switch also runs on first apply. Deviations marked: IMM_GUARDIAN is a module constant (EffectQueue.h:77), and the charge model keeps the port's 'we keep these applied' behaviour upstream documents at the tail. Pinned by r1517-pst-overlay.test.js (13 tests); three mutations bite (drop the ABSOLUTE GameTime term, never spend a charge, ignore the missing VVC cell).",
 			"portPercent": 80
 		},
 		"plugins/SDLVideo/SDL20Video.cpp": {
@@ -1266,7 +1267,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1516,
+		"round": 1517,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1414,19 +1415,6 @@
 			"detail": "Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path. r1339: CLOSED — pinned on demo (GRB_TEST_DATA) and BG2:EE (GRB_TEST_EE).",
 			"source": "gameplay-gap-review.md P2",
 			"focus": "DONE r1339: retail WMP encounter areas load through the real ARE path — demo WORLDMAP (AR0041-46, AR2601) and BG2:EE SoA WORLDMAP (AR0042 with its 4 placed actors) all load via Game::GetMap; GetDestinationArea encounter redirect + SetEncounterArea midpoint pinned headless. Also fixed a size_t fidelity bug in ClearEncounterArea (encounterArea -1 wraps unsigned upstream). Pinned: r1339-encounter-areas.test.js."
-		},
-		{
-			"id": "opcodes-bg2-residue",
-			"priority": "P3",
-			"title": "PST effect opcode Overlay",
-			"detail": "One name left. FX and IWD2 are at exact upstream EffectDesc parity and PST has only Overlay (PSTOpcodes.cpp:745, opcode 0xc9) unimplemented since TintScreen landed in r1516. Overlay is ~150 lines of PST spell-specific cases (:745–860): each Parameter2 selects a spell and applies a copied effect (armor/save/death/poly/spell/wands for the Shield, a RemoveAllEffectsWithProjectile round trip for Black Barbed Shield, color-pulse for Pain Mirror, …), so it needs live PST data to validate each case rather than a mechanical transcription. BG2:EE resolves neither name.",
-			"cites": [
-				"PSTOpcodes.cpp:447",
-				"PSTOpcodes.cpp:745",
-				"EffectQueue.h:146-156",
-				"EffectQueue.cpp:65-123"
-			],
-			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
 			"id": "opcodes-iwd2",

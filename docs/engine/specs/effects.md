@@ -339,9 +339,14 @@ Reachability therefore has to be measured on the _registered name set_, not on t
 
 `test/r1514-iwdopcodes-registration.test.js` pins the FX/IWD side by binding through
 `OpcodeRegistry.init` — the real path, which `error()`s on an unregistered name — so deleting a
-registration fails the test. `TintScreen` (0xc3) landed in r1516 (`PSTOpcodes.cpp:447–597`, pinned by
-`test/r1516-pst-tint-screen.test.js`). Still open: PST `Overlay` (`PSTOpcodes.cpp:745`, opcode 0xc9),
-which is ~150 lines of PST spell-specific cases and needs live PST data to validate.
+registration fails the test. The last two PST names landed in r1516/r1517: `TintScreen` (0xc3,
+`PSTOpcodes.cpp:447–597`) and `Overlay` (0xc9, `:745–1018`), pinned by
+`test/r1516-pst-tint-screen.test.js` and `test/r1517-pst-overlay.test.js`.
+
+**Name parity is therefore complete for all three plugins**: the only upstream `EffectDesc` rows the
+port does not register are the two upstream itself comments out (`Cure:ImprovedInvisible`,
+`FXOpcodes.cpp:496`; `PreventAISlowDown`, `IWDOpcodes.cpp:260`). What remains in the effect system is
+behavioral — each handler's _depth_ against its C++ body — not reachability.
 
 ### Opening effects on the BG2 demo disc
 

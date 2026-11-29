@@ -16,9 +16,16 @@
 // arrive via the ctx captured by buildPstOpcodes (the 3-arg dispatch is kept).
 // The remaining PST handlers land in subsequent slices.
 
-import { ScriptableType } from "../../core/Core.js";
-import { FX_DURATION } from "../../core/Effect.js";
-import { BASE_ADD, FX_RESULT, STAT_ADD, STAT_SET, STAT_SUB } from "../../core/EffectQueue.js";
+import { personalDistance, ScriptableType } from "../../core/Core.js";
+import { FX_DURATION, FX_RESIST, FX_TARGET } from "../../core/Effect.js";
+import {
+	BASE_ADD,
+	FX_RESULT,
+	STAT_ADD,
+	STAT_BIT_OR,
+	STAT_SET,
+	STAT_SUB,
+} from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -26,9 +33,14 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color, ColorBlack } from "../../core/RGBAColor.js";
+import { RAND } from "../../core/RNG.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { TEF_PROCESSED_EFFECTS, TRIGGER } from "../../core/Scriptable/Scriptable.js";
 import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { IE } from "../../includes/ie_stats.js";
+
+/** IMM_GUARDIAN (EffectQueue.h:77) — the PST-only guardian-mantle bit in IE_IMMUNITY. */
+const IMM_GUARDIAN = 0x80000000;
 
 /** fx_bless (PSTOpcodes.cpp:1027–1048) — the PST-modified Bless. */
 function fx_bless(_owner, target, fx) {
@@ -563,6 +575,302 @@ function fx_multiple_vvc(owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/**
+ * ConvertTiming (PSTOpcodes.cpp:735–743) — rewrite an effect's duration from seconds into ticks.
+ * EffectQueue adds GameTime itself, except for an absolute mode where it is already baked in.
+ */
+function convertTiming(fx, duration, ctx) {
+	// GameTime is added by the EffectQueue, not here.
+	fx.Duration = (duration ? duration * ctx.defaultTicksPerSec() : 1) >>> 0;
+	if (fx.TimingMode === FX_DURATION.ABSOLUTE) fx.Duration = (fx.Duration + ctx.getGameTime()) >>> 0;
+	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+}
+
+/**
+ * DamageLastHitter (PSTOpcodes.cpp:707–733) — hurt whoever last hit us, once per tick, while the
+ * shield still has charges in Parameter3 (0xffffffff means unlimited).
+ */
+function damageLastHitter(fx, target, param1, param2, ctx) {
+	if (!fx.Parameter3) return FX_RESULT.NOT_APPLIED;
+	const map = target.getCurrentArea();
+	const actor = map?.getActorByGlobalID?.(target.objects.LastHitter);
+	if (actor && personalDistance(target, actor) < 30) {
+		// Upstream also requires a still-unprocessed `hitby` trigger, i.e. one real hit per tick.
+		const entry = target.getMatchingTrigger(TRIGGER.hitby, TEF_PROCESSED_EFFECTS);
+		if (entry) {
+			const newFX = ctx.createEffect("Damage", param1, param2 << 16, FX_DURATION.INSTANT_PERMANENT);
+			if (newFX) {
+				newFX.Target = FX_TARGET.PRESET;
+				newFX.Power = fx.Power;
+				newFX.Source = fx.Source;
+				ctx.applyEffect(newFX, actor, target);
+			}
+			if (fx.Parameter3 !== 0xffffffff) fx.Parameter3 = (fx.Parameter3 - 1) >>> 0;
+		}
+	}
+	return fx.Parameter3 ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
+}
+
+/**
+ * fx_overlay (PSTOpcodes.cpp:745–1018, opcode 0xc9 "Overlay") — PST's catch-all shield/buff
+ * opcode. Parameter2 selects the spell: the first apply rewrites the timing and copies the whole
+ * stack of component effects onto the target, then the handler attaches the spell's own VVC cell
+ * and, on every tick, replays the per-mode bookkeeping (stone-skin counter, damage reflection to
+ * the last hitter, the guardian-mantle immunity bit, the duplication state, the antimagic shell's
+ * second VVC).
+ *
+ * Upstream note kept: PST does not keep these effects applied, but we do (no separate stats), which
+ * is what Parameter3 carries. PST:EE split this into separate opcodes using a BAM/VVC instead of an
+ * internal projectile; that shape is not emulated here.
+ */
+function fx_overlay(owner, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	let terminate = FX_RESULT.APPLIED;
+	let playonce = false;
+	let tint = 0;
+
+	if (fx.FirstApply) {
+		switch (fx.Parameter2) {
+			default:
+				break;
+			case 0: // cloak of warding
+				convertTiming(fx, 5 * fx.CasterLevel, ctx);
+				fx.Parameter3 = (RAND(3, 12) + fx.CasterLevel) >>> 0;
+				break;
+			case 1: // shield
+				convertTiming(fx, 25 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 3, 16);
+				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsSpellsModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsWandsModifier", owner, 1, 0);
+				break;
+			case 2: {
+				// black barbed shield
+				// don't stack
+				const tmp = fx.Projectile;
+				fx.Projectile = 0;
+				target.fxqueue.removeAllEffectsWithProjectile(tmp);
+				fx.Projectile = tmp;
+				convertTiming(fx, RAND(10, 30), ctx);
+				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 0);
+				fx.Parameter3 = 0xffffffff;
+				break;
+			}
+			case 3: // pain mirror
+				fx.Parameter3 = 1;
+				convertTiming(fx, 5 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "Color:PulseRGB", owner, 0xfaff7000, 0x30000c);
+				break;
+			case 4: // guardian mantle
+				convertTiming(fx, 50 + 5 * fx.CasterLevel, ctx);
+				break;
+			case 5: // shroud of shadows
+				// should be 5d4 + 10 per level, but the original spell doesn't use the opcode
+				// (unhardcoded in sshadow.spl with 10s as the flat bonus instead of rolling)
+				break;
+			case 6: // duplication
+				ctx.playSound?.("magic02", target);
+				break;
+			case 7: {
+				// armor
+				target.applyEffectCopy(fx, "Color:SetRGB", owner, 0x825a2800, 0xffffffff);
+				// timing is permanent, so the AC effect has to be fixed up by hand
+				const newfx = ctx.createEffectCopy(fx, "ArmorClassModifier", 6, 16);
+				if (newfx) {
+					newfx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+					newfx.Duration = 0xffff; // just something big to mimic permanence
+					newfx.Resistance = FX_RESIST.NO_RESIST_CAN_DISPEL; // Effect.h:53
+					newfx.Parameter3 = (8 + fx.CasterLevel) >>> 0;
+					ctx.applyEffect(newfx, target, owner);
+				}
+				break;
+			}
+			case 8: {
+				// antimagic shell
+				const newfx = ctx.createEffectCopy(fx, "DispelEffects", 100, 0);
+				if (newfx) {
+					newfx.Power = 10;
+					ctx.applyEffect(newfx, target, owner);
+				}
+				for (let i = 0; i < 2; i++) {
+					target.applyEffectCopy(fx, "MiscastMagicModifier", owner, 100, i);
+				}
+				for (let i = 1; i < 10; i++) {
+					target.applyEffectCopy(fx, "Protection:SpellLevel", owner, i, 0);
+				}
+				target.applyEffectCopy(fx, "MagicDamageResistanceModifier", owner, 100, 0);
+				target.applyEffectCopy(fx, "SetStatus", owner, 1, IE.STATE_ANTIMAGIC);
+				break;
+			}
+			case 9:
+			case 10: // unused
+				break;
+			case 11: {
+				// flame walk
+				convertTiming(fx, 10 + 10 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "Color:PulseRGB", owner, 0xff00, 0x400040);
+				const newfx = ctx.createEffectCopy(fx, "Color:SetRGB", 0x64fa00, 0x50005);
+				if (newfx) {
+					newfx.IsVariable = 0x23; // delay for 35 ticks
+					newfx.TimingMode = FX_DURATION.DELAY_LIMITED;
+					ctx.applyEffect(newfx, target, owner);
+				}
+				target.applyEffectCopy(fx, "FireResistanceModifier", owner, 50, 1);
+				target.applyEffectCopy(fx, "MagicalFireResistanceModifier", owner, 50, 1);
+				break;
+			}
+			case 12: // protection from evil
+				convertTiming(fx, 10 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "SaveVsSpellsModifier", owner, 2, 0);
+				target.applyEffectCopy(fx, "SaveVsWandsModifier", owner, 2, 0);
+				break;
+			case 13: // conflagration
+				// NOTE: the spell description contradicts itself, stating both 50s and 5s/level
+				convertTiming(fx, 50, ctx);
+				playonce = true;
+				break;
+			case 14: // infernal shield
+				tint = 0x5ec2fe;
+				convertTiming(fx, 5 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "FireResistanceModifier", owner, 150, 1);
+				target.applyEffectCopy(fx, "MagicalFireResistanceModifier", owner, 150, 1);
+				break;
+			case 15: // submerge the will
+				tint = 0x538d90;
+				convertTiming(fx, 12 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "ArmorClassModifier", owner, 2, 16);
+				target.applyEffectCopy(fx, "SaveVsBreathModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsDeathModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsPolyModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsSpellsModifier", owner, 1, 0);
+				target.applyEffectCopy(fx, "SaveVsWandsModifier", owner, 1, 0);
+				break;
+			case 16: // balance in all things
+				tint = 0x615ab4;
+				fx.Parameter3 = Math.trunc(fx.CasterLevel / 4) >>> 0;
+				convertTiming(fx, 5 * fx.CasterLevel, ctx);
+				target.applyEffectCopy(fx, "Color:PulseRGB", owner, 0x615ab400, 0x30000c);
+				playonce = true;
+				break;
+			case 17: {
+				// gemrb extension: strength spells
+				// duration and saving-throw bonus are reused as the strength limit and the variant
+				const strLimit = (fx.Duration - 1) >>> 0;
+				let bonus = ctx.roll(1, ctx.getSpellAbilityDie(target, 1), fx.SavingThrowBonus);
+				if (target.getStat(IE.IE_STR) + bonus >= strLimit) {
+					bonus = Math.max(0, target.getStat(IE.IE_STR) + bonus - strLimit);
+				}
+				// don't stack strength spells (potentially too aggressive, as upstream notes)
+				let duration = ctx.hourSec * fx.CasterLevel;
+				if (fx.SavingThrowBonus === 1) {
+					// power of one (286)
+					duration = Math.trunc(duration / 2);
+					target.fxqueue.removeAllEffectsWithProjectile(222);
+					target.fxqueue.removeAllEffectsWithProjectile(227);
+				} else if (fx.SavingThrowBonus === 4) {
+					// improved strength (227)
+					duration = 5 * fx.CasterLevel;
+					target.fxqueue.removeAllEffectsWithProjectile(222);
+					target.fxqueue.removeAllEffectsWithProjectile(286);
+				} else {
+					// strength (222)
+					target.fxqueue.removeAllEffectsWithProjectile(227);
+					target.fxqueue.removeAllEffectsWithProjectile(286);
+				}
+				const tmp = fx.Projectile;
+				if (tmp) {
+					fx.Projectile = 0;
+					target.fxqueue.removeAllEffectsWithProjectile(tmp);
+					fx.Projectile = tmp;
+				}
+				fx.Duration = duration >>> 0;
+				fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+				// the spells also carry a pulse effect whose timing has to follow
+				const efx = target.fxqueue.hasEffectWithSource?.("Color:PulseRGB", fx.SourceRef);
+				if (efx) {
+					efx.TimingMode = FX_DURATION.ABSOLUTE;
+					convertTiming(efx, duration, ctx);
+				}
+				target.applyEffectCopy(fx, "StrengthModifier", owner, bonus, 0);
+				playonce = true; // there's no resource set anyway
+				break;
+			}
+		}
+
+		if (!target.hasVVCCell(fx.Resource)) {
+			const sca = ctx.getScriptedAnimation(fx.Resource, true);
+			if (sca) {
+				if (tint) setRGBMod(tint, sca);
+				sca.setBlend();
+				if (playonce) sca.playOnce();
+				else sca.setDefaultDuration((fx.Duration - ctx.getGame().gameTime) >>> 0);
+				sca.setEffectOwned(true);
+				const twin = sca.detachTwin();
+				if (twin) target.addVVCell(twin);
+				target.addVVCell(sca);
+			}
+		}
+	}
+
+	const cells = target.getVVCCells(fx.Resource);
+	if (!cells.length) return FX_RESULT.NOT_APPLIED;
+	for (const cell of cells) cell.active = true;
+
+	switch (fx.Parameter2) {
+		case 0: // cloak of warding
+			if (fx.Parameter3 <= 0) return FX_RESULT.NOT_APPLIED;
+			// flag for the removal trigger
+			target.setStat(IE.IE_STONESKINS, 1);
+			break;
+		case 2: // black barbed shield (damage opponents)
+			if (target.objects.LastHitter) {
+				terminate = damageLastHitter(fx, target, ctx.roll(2, 6, 0), 16, ctx);
+			}
+			break;
+		case 3:
+		case 16: // pain mirror / balance in all things
+			if (target.objects.LastHitter) {
+				terminate = damageLastHitter(fx, target, target.LastDamage, target.LastDamageType, ctx);
+			}
+			break;
+		case 4:
+			// not the original position, but the immunity stat was already used for things like this;
+			// as an added benefit HasImmunityEffects also works with the pst spell
+			STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM_GUARDIAN);
+			break;
+		case 5:
+		case 7:
+		case 11:
+		case 12:
+		case 13:
+		case 14:
+		case 15:
+			break;
+		case 6:
+			target.stateSet(IE.STATE_EE_DUPL);
+			break;
+		case 8: // antimagic shell
+			if (!target.hasVVCCell("S061GLWB")) {
+				const sca = ctx.getScriptedAnimation("S061GLWB", false);
+				if (sca) {
+					sca.setDefaultDuration((fx.Duration - ctx.getGame().gameTime) >>> 0);
+					target.addVVCell(sca);
+				}
+			}
+			break;
+		default:
+			break;
+	}
+	// PST doesn't keep these effects applied; we do (no separate stats), using Parameter3 where needed.
+	return terminate;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = {
@@ -584,6 +892,12 @@ export function buildPstOpcodes(ctx = {}) {
 		setFadeFromColor: () => {},
 		defaultTicksPerSec: () => 15,
 		playScreenAction: () => {},
+		getGameTime: () => 0,
+		// fx_overlay's effect-copy seams (EffectQueue::CreateEffect(Copy) + core->ApplyEffect).
+		createEffectCopy: () => null,
+		hourSec: 300, // core->Time.hour_sec
+		getSpellAbilityDie: () => 6,
+		playSound: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -612,5 +926,6 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("PlayBAM5", wrap(fx_play_bam_not_blended), 0, 0xbf),
 		makeEffectDesc("ChangeBackground", wrap(fx_change_background), 0, 0xc7),
 		makeEffectDesc("MultipleVVC", wrap(fx_multiple_vvc), 0, 0xc5),
+		makeEffectDesc("Overlay", wrap(fx_overlay), 0, 0xc9), // PSTOpcodes.cpp:65
 	];
 }
