@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1459** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1460** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -12,7 +12,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **95.2%** (128,910 / 135,360 must-port LOC).
 - **Remaining structural work:** **6,450 LOC** across 54 partial files.
-- **Pending work queue:** 16 items (1 P0 · 5 P1 · 5 P2 · 5 P3).
+- **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
 ## Completeness
@@ -150,7 +150,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-16 current work contracts (1 P0 · 5 P1 · 5 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+15 current work contracts (1 P0 · 5 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -264,20 +264,6 @@ IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r
 
 </details>
 
-### P2 · Port GUIOPTExtra (GemRB extras / hidden options / GUIEnhancements windows)
-
-**Focus:** GUIOPTExtra.py (350 lines) is ported nowhere: all 9 functions (AddGemRBOptionsButton, OpenGemRBOptionsWindow, OpenINIConfigWindow, PrepareINIKeyList, GuessControlType, AddKeyControls, PrepareBlankWindow, OpenGUIEnhancementsWindow,…
-
-**Source:** `completeness census r1459 (GUIScripts def-name diff: GUIOPTExtra.py 9/9 absent)`
-
-<details><summary>Full detail and 3 oracle cites</summary>
-
-GUIOPTExtra.py (350 lines) is ported nowhere: all 9 functions (AddGemRBOptionsButton, OpenGemRBOptionsWindow, OpenINIConfigWindow, PrepareINIKeyList, GuessControlType, AddKeyControls, PrepareBlankWindow, OpenGUIEnhancementsWindow, CloseConfigWindow) are absent, so GUIOPT.py:90–101 adds no extras button to the BG2:EE Options window and the implemented GUIEnhancements bits (GUIDefines.py:323–331 — grey looted containers, auto-identify on transfer, open bag contents, mark learnable scrolls, persistent identification, portrait snap; honored today by Map.js / InventoryCommon.js / GUICommonWindows.js) have no UI to toggle them. Needs two unported GUIScript window bindings first (Window_CreateTextArea, Window_ReparentSubview for the BG2:EE GUIOSTCL reparent case) plus the gem-<ini> round trip over Interface::SaveConfig (already ported).
-
-**Oracle cites:** `GUIScripts/GUIOPTExtra.py:20–350`, `GUIScripts/GUIOPT.py:90–101`, `GUIScripts/GUIDefines.py:323–331`
-
-</details>
-
 ### P2 · Restore PST KAPUTZ save and initial variables
 
 **Focus:** The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Import and export the PST KAPUTZ table and load its defaults when the table is empty; verify against native saves. The PST maze block (GAMImporter.cpp:251-258…
@@ -351,7 +337,7 @@ Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-248 source→target mappings: 119 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1459); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+250 source→target mappings: 121 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1460); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 115 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

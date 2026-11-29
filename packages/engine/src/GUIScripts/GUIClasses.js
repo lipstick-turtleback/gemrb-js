@@ -187,6 +187,44 @@ export function createButton(window, control, x, y, w, h, services = {}) {
 	return createSubview(window, control, ViewType.BUTTON, new Region(x, y, w, h), services);
 }
 
+/** GView.SetPos (GUIClasses.py:118–122) — move the view, keep its size. */
+export function setPos(view, x, y) {
+	const f = view.frame;
+	view.setFrame(new Region(x, y, f.w, f.h));
+	return view;
+}
+
+/** GView.CreateTextArea (GUIClasses.py:183–185) — `(id, x, y, w, h, font)`. */
+export function createTextArea(window, control, x, y, w, h, font = null, services = {}) {
+	return createSubview(window, control, ViewType.TEXTAREA, new Region(x, y, w, h), services, {
+		font,
+	});
+}
+
+/**
+ * GWindow.ReparentSubview (GUIClasses.py:221–231). Reparenting assumes the same
+ * window: the view leaves its superview, its frame shifts into the new parent's
+ * coordinate space, then it rejoins under the same control id. Upstream calls
+ * `newparent.AddSubview(view, None, newID)`, so the scripting ref is the id the
+ * view already carried (`view.ID & 0xffffffff`) — the port re-registers it the
+ * same way CreateSubview does.
+ * @returns {import("../core/GUI/View.js").View} the reparented view
+ */
+export function reparentSubview(window, view, newParent) {
+	if (!view || !newParent) {
+		Log(LogLevel.WARNING, "GUIClasses", "ReparentSubview: missing view or new parent");
+		return null;
+	}
+	const newId = view.controlId & 0xffffffff;
+	view.removeFromSuperview();
+	const parentFrame = newParent.frame;
+	const frame = view.frame;
+	view.setFrame(new Region(frame.x - parentFrame.x, frame.y - parentFrame.y, frame.w, frame.h));
+	newParent.addSubview(view);
+	registerScriptableControl(view, newId);
+	return view;
+}
+
 /**
  * GWindow.CreateLabel (GUIClasses.py:171–173): a label child at an explicit
  * frame, `(id, x, y, w, h, font, text, alignment)`.

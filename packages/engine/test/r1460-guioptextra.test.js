@@ -1,0 +1,402 @@
+// r1460 — GUIOPTExtra ported (GUIScripts/GUIOPTExtra.py): the GemRB-extras button
+// GUIOPT.py:90–101 adds to the options window, the window it opens, the
+// GUIEnhancements toggles (GUIDefines.py:323–331 bits the engine already honours)
+// and the gem-<ini> key editor. Also pins the GUIClasses primitives it needed
+// (GView.CreateTextArea/SetPos, GWindow.ReparentSubview — GUIClasses.py:118–122,
+// 183–185, 221–231) and the 2DA row-name case law (2DAImporter.cpp:61,66).
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+	addGemRBOptionsButton,
+	Button,
+	ButtonState,
+	bindOptionsWindow,
+	ControlAction,
+	createTextArea,
+	deleteControl,
+	GUI_ENHANCEMENTS,
+	guessControlType,
+	Label,
+	openGemRBOptionsWindow,
+	openGUIEnhancementsWindow,
+	openINIConfigWindow,
+	parseIniSections,
+	prepareBlankWindow,
+	prepareINIKeyList,
+	Region,
+	reparentSubview,
+	setPos,
+	Table,
+	Window,
+} from "@grb/engine";
+
+/** A font stub with the metrics seam the TextContainer layout calls (lesson 24,
+ * r1208; same shape as gui-textedit.test.js): 6px per character, and every
+ * measure honours the target width so the wrapper converges. */
+const font = {
+	LineHeight: 12,
+	stringSize(text, metrics) {
+		let n = text.length;
+		if (metrics?.size?.w > 0) n = Math.min(n, Math.floor(metrics.size.w / 6));
+		if (metrics) metrics.numChars = n;
+		return { w: n * 6, h: 12 };
+	},
+	stringSizeWidth(string, width = 0, out = null) {
+		let n = string.length;
+		if (width > 0) n = Math.min(n, Math.floor(width / 6));
+		if (out) out.numChars = n;
+		return n * 6;
+	},
+	print() {
+		return 0;
+	},
+};
+
+function buttonAt(id, region = new Region(100, 100, 61, 30)) {
+	const button = new Button(region);
+	button.controlId = id;
+	return button;
+}
+
+function labelAt(id) {
+	const label = new Label(new Region(10, 10, 100, 20), font, "");
+	label.controlId = id;
+	return label;
+}
+
+/**
+ * A stand-in for the GUIOPT winpack. Window 10 is the autopause frame GUIOPTExtra
+ * reuses as its host: controls 1–27 (17–27 are the "buddy label" buttons the
+ * option helpers lock and route to the help area), the context-help TextArea at
+ * 15 and the 0x10000000-prefixed authored labels. Window 5 is the extras menu
+ * (buttons 0–2 and the text area at 3); window 4 is PST's equivalent.
+ * @returns {(id: number) => Window} the pack's LoadWindow
+ */
+function guioptPack() {
+	const made = new Map();
+	const make = (id) => {
+		const window = new Window(new Region(0, 0, 640, 480));
+		window.controlId = id;
+		if (id === 4 || id === 5) {
+			for (const cid of [0, 1, 2]) window.addSubview(buttonAt(cid));
+			createTextArea(window, 3, 10, 260, 600, 60, font).setText("");
+			return window;
+		}
+		for (const cid of [
+			0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27,
+		]) {
+			window.addSubview(buttonAt(cid));
+		}
+		createTextArea(window, 15, 10, 300, 200, 40, font).setText("");
+		for (const cid of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 17, 18, 19, 20, 21, 22, 24, 27]) {
+			window.addSubview(labelAt(cid + 0x10000000));
+		}
+		window.addSubview(labelAt(-1 + 0x10000000));
+		window.addSubview(labelAt(0xb + 0x10000000));
+		return window;
+	};
+	return (id) => {
+		if (!made.has(id)) made.set(id, make(id));
+		return made.get(id);
+	};
+}
+
+/** The GemRB module facade GUIOPTExtra talks to (GUIOPTExtra.py:33–350). */
+function optionsSvc(pack, gameType, { vars = new Map(), iniText = null } = {}) {
+	const opened = [];
+	return {
+		gameType,
+		opened,
+		vars,
+		helpControl: 15,
+		loadWindow: (id) => {
+			opened.push(id);
+			return pack(id);
+		},
+		getString: (ref) => String(ref),
+		getSystemVariable: (id) => (id === 1 ? 640 : id === 2 ? 480 : id === 6 ? "bg2ee.ini" : ""),
+		getIniText: () => iniText,
+		getVar: (name) => vars.get(name) ?? null,
+		setVar: (name, value) => vars.set(name, value),
+		getOption: (name) => vars.get(name) ?? 0,
+		setOption: (name, value) => vars.set(name, value),
+		getView: (group) => (group === "OPTHELP" ? pack(10).getControl(15) : null),
+		getFont: () => font,
+		gs: { gameData: { getFactoryResource: () => null } },
+	};
+}
+
+// ── GUIClasses primitives ───────────────────────────────────────────────────
+
+test("r1460 reparentSubview moves a view into a parent and shifts its frame (GUIClasses.py:221–231)", () => {
+	const window = guioptPack()(10);
+	const view = buttonAt(50, new Region(100, 100, 61, 30));
+	window.addSubview(view);
+	const parent = window.getControl(12);
+	parent.setFrame(new Region(40, 60, 100, 40));
+	const moved = reparentSubview(window, view, parent);
+	assert.equal(moved, view);
+	assert.equal(view.superView, parent);
+	// the frame becomes relative to the new parent
+	assert.deepEqual([view.frame.x, view.frame.y, view.frame.w, view.frame.h], [60, 40, 61, 30]);
+});
+
+test("r1460 createTextArea/SetPos use the GUIClasses laws (GUIClasses.py:118–122,183–185)", () => {
+	const window = guioptPack()(10);
+	const area = createTextArea(window, 9001, 10, 20, 50, 20, font);
+	assert.ok(area);
+	assert.equal(area.controlId, 9001);
+	assert.deepEqual([area.frame.x, area.frame.y, area.frame.w, area.frame.h], [10, 20, 50, 20]);
+	setPos(area, 70, 90);
+	assert.deepEqual([area.frame.x, area.frame.y, area.frame.w, area.frame.h], [70, 90, 50, 20]);
+});
+
+test("r1460 Table::GetRowName keeps the authored case; lookups stay case-insensitive (2DAImporter.cpp:61,66,123–124)", () => {
+	const table = new Table("2DA V1.0\n*\n\tVALUE\nMaximum_Frame_Rate\t30\nCHEATS\t1\n");
+	assert.equal(table.getRowName(0), "Maximum_Frame_Rate");
+	assert.equal(table.getRowName(1), "CHEATS");
+	assert.equal(table.getRowIndex("maximum_frame_rate"), 0);
+	assert.equal(table.queryField("Cheats", "VALUE"), "1");
+});
+
+// ── configparser mirror ─────────────────────────────────────────────────────
+
+test("r1460 parseIniSections mirrors configparser's sections/keys, case and inline ';' comments (GUIOPTExtra.py:109–113)", () => {
+	const text = [
+		"stray = ignored",
+		"# comment",
+		"[resources]",
+		"Maximum Frame Rate = 30   ; ticks",
+		"Cheats=1",
+		"[Movies]",
+		"Intro = 1",
+		"[Game Options]",
+		"Key: value with spaces",
+	].join("\n");
+	const { sections, values } = parseIniSections(text);
+	assert.deepEqual(sections, ["resources", "Movies", "Game Options"]);
+	assert.equal(values.get("resources").get("Maximum Frame Rate"), "30");
+	assert.equal(values.get("resources").get("Cheats"), "1");
+	assert.equal(values.get("Game Options").get("Key"), "value with spaces");
+	// keys before the first section are ignored, like configparser
+	assert.equal(values.size, 3);
+});
+
+// ── PrepareINIKeyList / GuessControlType ────────────────────────────────────
+
+const inimeta = new Table(
+	"2DA V1.0\n*\n\tCONTROL\nMaximum_Frame_Rate\ttextedit\nCheats\tcheckbox\nSpacer\tnone\n",
+);
+
+const iniText = [
+	"[resources]",
+	"Maximum Frame Rate = 45",
+	"Cheats = 0",
+	"Zoom Lock = 1",
+	"[Movies]",
+	"Intro = 9",
+].join("\n");
+
+function iniSvc(overrides = {}) {
+	return {
+		getSystemVariable: (id) => (id === 6 ? "bg2ee.ini" : ""),
+		getIniText: () => iniText,
+		loadTable: (name) => (name === "inimeta" ? inimeta : null),
+		...overrides,
+	};
+}
+
+test("r1460 prepareINIKeyList lists inimeta rows first, then the ini's other keys (GUIOPTExtra.py:105–146)", () => {
+	const keys = prepareINIKeyList(iniSvc());
+	assert.deepEqual(
+		keys.map(([key, type, value]) => [key, type, value]),
+		[
+			// table rows keep their order and lose the underscores
+			["Maximum Frame Rate", "textedit", "45"],
+			["Cheats", "checkbox", "0"],
+			["Spacer", "none", null],
+			// then the ini keys not in the table, in section order; Movies is ignored
+			["Zoom Lock", "", "1"],
+		],
+	);
+	// the description map lands on the known key
+	assert.match(keys[0][3], /not drawing FPS/u);
+});
+
+test("r1460 guessControlType only guesses when the table has no type (GUIOPTExtra.py:148–161)", () => {
+	assert.equal(guessControlType(["Cheats", "checkbox", "1"]), "checkbox");
+	assert.equal(guessControlType(["Cheats", "", "1"]), "checkbox");
+	assert.equal(guessControlType(["Cheats", "", "0"]), "checkbox");
+	assert.equal(guessControlType(["Cheats", "", "2"]), "textedit");
+	// the special list wins over the 0/1 rule
+	assert.equal(guessControlType(["Bored Timeout", "", "0"]), "textedit");
+	assert.equal(guessControlType(["Volume Music", "", "0"]), "textedit");
+	assert.equal(guessControlType(["Gamma Level", "", "1"]), "textedit");
+});
+
+// ── AddGemRBOptionsButton ───────────────────────────────────────────────────
+
+test("r1460 BG2:EE reparents the extras button into control 12 with the wide caption (GUIOPTExtra.py:45–52)", () => {
+	const window = guioptPack()(10);
+	const svc = optionsSvc(guioptPack(), "bg2ee");
+	const returnFrame = window.getControl(11).frame;
+	const extra = addGemRBOptionsButton(window, returnFrame, 0, -50, "GUIOSTCL", 0, svc);
+	assert.ok(extra);
+	assert.equal(extra.controlId, 50);
+	const anchor = window.getControl(12);
+	assert.equal(extra.superView, anchor);
+	assert.equal(extra.frame.x, returnFrame.x - anchor.frame.x);
+	assert.equal(extra.frame.y, returnFrame.y - 50 - anchor.frame.y);
+	assert.equal(extra.text, "GemRB   options");
+	assert.ok(extra.flags & 0x8, "CAPS (Button.h:33)");
+});
+
+test("r1460 classic BG2 keeps the button in place with the narrow caption (GUIOPTExtra.py:54–58)", () => {
+	const pack = guioptPack();
+	const window = pack(10);
+	const extra = addGemRBOptionsButton(
+		window,
+		window.getControl(11).frame,
+		0,
+		-40,
+		"GUBOTC",
+		1,
+		optionsSvc(pack, "bg2"),
+	);
+	assert.equal(extra.text, "GemRB options");
+	assert.notEqual(extra.superView, window.getControl(12));
+	assert.equal(extra.frame.y, window.getControl(11).frame.y - 40);
+});
+
+test("r1460 bindOptionsWindow adds the extras button at the authored offset per game (GUIOPT.py:88–101)", () => {
+	const ee = guioptPack()(10);
+	bindOptionsWindow(ee, optionsSvc(guioptPack(), "bg2ee"));
+	const eeExtra = ee.getControl(50);
+	assert.ok(eeExtra, "BG2:EE options window has the extras button");
+	assert.equal(eeExtra.frame.y, ee.getControl(11).frame.y - 50 - ee.getControl(12).frame.y);
+
+	const bg2 = guioptPack()(10);
+	bindOptionsWindow(bg2, optionsSvc(guioptPack(), "bg2"));
+	const bg2Extra = bg2.getControl(50);
+	assert.ok(bg2Extra);
+	assert.equal(bg2Extra.frame.y, bg2.getControl(11).frame.y - 40);
+});
+
+// ── OpenGemRBOptionsWindow ──────────────────────────────────────────────────
+
+test("r1460 the extras menu wires Enhancements / Hidden options / Back on window 5 (GUIOPTExtra.py:33–43)", () => {
+	const pack = guioptPack();
+	const svc = optionsSvc(pack, "bg2ee");
+	const opened = openGemRBOptionsWindow(svc);
+	const menu = pack(5);
+	assert.equal(opened, menu);
+	assert.deepEqual(svc.opened, [5]);
+	assert.equal(menu.getControl(0).text, "Enhancements");
+	assert.equal(menu.getControl(1).text, "Hidden options");
+	assert.equal(menu.getControl(2).text, "Back");
+	assert.equal(
+		menu.getControl(3).text,
+		"Extra configuration windows and GemRB-only option setting.",
+	);
+});
+
+// ── OpenGUIEnhancementsWindow ───────────────────────────────────────────────
+
+test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per row (GUIOPTExtra.py:314–333)", () => {
+	const pack = guioptPack();
+	const vars = new Map([["GUIEnhancements", 0]]);
+	openGUIEnhancementsWindow(optionsSvc(pack, "bg2ee", { vars }));
+	const window = pack(10);
+	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:342 order
+	const rows = [1, 2, 3, 4, 5, 13, 25];
+	const bits = [
+		GUI_ENHANCEMENTS.CONTAINERS,
+		GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER,
+		GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS,
+		GUI_ENHANCEMENTS.UNFOCUS_STOPS_SCROLLING,
+		GUI_ENHANCEMENTS.MARK_SCROLLS,
+		GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION,
+		GUI_ENHANCEMENTS.SNAP_PORTWIN,
+	];
+	for (const [index, id] of rows.entries()) {
+		const box = window.getControl(id);
+		assert.ok(box, `row ${id} exists`);
+		assert.equal(box.state, ButtonState.UNPRESSED, `row ${id} starts unchecked`);
+		box.performAction(ControlAction.Click);
+		assert.equal(vars.get("GUIEnhancements"), bits[index], `row ${id} owns its bit`);
+		assert.equal(box.state, ButtonState.SELECTED, `row ${id} shows the new state`);
+		box.performAction(ControlAction.Click);
+		assert.equal(vars.get("GUIEnhancements"), 0, `row ${id} clears it again`);
+	}
+});
+
+test("r1460 the enhancements window labels its rows and drops the unused controls (GUIOPTExtra.py:335–347)", () => {
+	const pack = guioptPack();
+	openGUIEnhancementsWindow(optionsSvc(pack, "bg2ee"));
+	const window = pack(10);
+	// GUIOPTExtra.py:336–340 titles the label ids [5,6,7,8,9,11,22] in row order
+	assert.equal(window.getControl(5 + 0x10000000).text, "New color for empty containers");
+	assert.equal(window.getControl(9 + 0x10000000).text, "Outline learnable scrolls");
+	assert.equal(window.getControl(22 + 0x10000000).text, "Snap portrait window to top window");
+	// the eighth id (27) is past the seven titles and keeps its authored text
+	assert.notEqual(window.getControl(27 + 0x10000000)?.text, "undefined");
+	// 26..39 are swept (both ids)
+	assert.equal(window.getControl(26), null);
+	assert.equal(window.getControl(27 + 0x10000000), null);
+});
+
+// ── PrepareBlankWindow / OpenINIConfigWindow ────────────────────────────────
+
+test("r1460 prepareBlankWindow keeps only the named controls and retitles the window (GUIOPTExtra.py:74–103)", () => {
+	const pack = guioptPack();
+	const window = prepareBlankWindow(
+		"title",
+		"intro",
+		[11, 14, 15, 16],
+		[1, 16, 17],
+		optionsSvc(pack, "bg2ee"),
+	);
+	assert.equal(window, pack(10));
+	const title = window.getControl(-1 + 0x10000000);
+	assert.equal(title.text, "title");
+	assert.deepEqual([title.frame.x, title.frame.y, title.frame.w, title.frame.h], [0, 10, 640, 20]);
+	// used ids keep their control but lose the label
+	assert.ok(window.getControl(11));
+	assert.equal(window.getControl(12), null);
+	assert.equal(window.getControl(12 + 0x10000000), null);
+	assert.equal(window.getControl(15).text, "intro");
+});
+
+test("r1460 the hidden-options window builds one row per ini key at the authored positions (GUIOPTExtra.py:207–273)", () => {
+	const pack = guioptPack();
+	const svc = optionsSvc(pack, "bg2ee", { iniText });
+	svc.loadTable = (name) => (name === "inimeta" ? inimeta : null);
+	const made = openINIConfigWindow(svc);
+	const window = pack(10);
+	assert.equal(made, window);
+	const labels = [1000, 1001, 1002, 1003].map((id) => window.getControl(id));
+	assert.ok(labels.every(Boolean), "one label row per key");
+	assert.deepEqual(
+		labels.map((l) => l.text),
+		// the "Spacer" row is a plain gap (GUIOPTExtra.py:181–184 clears its text)
+		["Maximum Frame Rate", "Cheats", null, "Zoom Lock"],
+	);
+	// rows start at 150 and step 25
+	assert.equal(labels[0].frame.y, 150);
+	assert.equal(labels[1].frame.y, 175);
+	assert.equal(labels[3].frame.y, 225);
+	// the value controls come from GuessControlType: textedit, checkbox, textedit
+	assert.ok(window.getControl(10000));
+	assert.ok(window.getControl(10001));
+	// the throwaway control below the buttons forces the scrollview resize
+	assert.ok(window.getControl(123));
+});
+
+test("r1460 deleteControl clears the scripting refs and detaches the view (GUIClasses.py:197–200)", () => {
+	const window = guioptPack()(10);
+	const button = window.getControl(1);
+	deleteControl(window, 1, "probe");
+	assert.equal(window.getControl(1), null);
+	assert.equal(button.superView, null);
+});

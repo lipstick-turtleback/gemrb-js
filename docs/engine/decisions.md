@@ -6056,3 +6056,62 @@ Next pickup recorded in the ledger (`guioptextra`, P2): `GUIOPTExtra.py` is 9/9
 absent, so the BG2:EE Options window has no GemRB-extras button and the implemented
 `GUIEnhancements` bits (`GUIDefines.py:323–331`, honored by Map.js/InventoryCommon.js/
 GUICommonWindows.js) have no UI to toggle them.
+
+## GUIOPTExtra ported (GemRB extras + GUIEnhancements UI) and a 2DA row-name case fix (2026-11-29, r1460)
+
+The r1459 census left `GUIOPTExtra.py` as the only whole GUIScript module ported
+nowhere (9/9 functions absent). It is the GemRB-only options surface:
+`GUIOPT.py:88–101` adds an extras button to the main options window and
+`GUIOPTExtra.py` owns the three-way menu behind it. Meanwhile the engine already
+honours every `GUIEnhancements` bit the window toggles (`GUIDefines.py:323–331`:
+grey looted containers in `Map.cpp`'s highlight path, transfer auto-identify, bag
+contents, unfocus scroll stop, learnable-scroll marks, persistent identification,
+portrait snap), so the bits had no UI to flip them.
+
+Ported whole, with the two window-primitive ports it needed
+(`GUIClasses.py:118–122` `SetPos`, `:183–185` `CreateTextArea`, `:221–231`
+`ReparentSubview`):
+
+- `AddGemRBOptionsButton` — the per-game sprite/cycle/offset table from
+  `GUIOPT.py:90–101`, and the BG2:EE special case: `GUIOSTCL` is **reparented**
+  into GUIOPT control 12 ("can't do this in the caller", `:48–50`) and carries the
+  wider `"GemRB   options"` caption with `IE_GUI_BUTTON_CAPS`.
+- `OpenGemRBOptionsWindow` (window 5, PST 4), `PrepareBlankWindow` — the autopause
+  window reused as a full-screen host (black 180-alpha background, `SUB_WIN:1`
+  alias, title/help/done/cancel, then the 1..39 unused-control sweep that deletes
+  both the plain and the `0x10000000`-prefixed id, keeping only the caller's list).
+- `OpenINIConfigWindow` + `PrepareINIKeyList`/`GuessControlType`/`AddKeyControls` —
+  the `gem-<INIConfig>` key editor: `inimeta.2da` rows first in table order, then
+  every other key the file carries (section order, `Movies`/`Multiplayer`
+  skipped), a description map, checkbox vs. fake-TextEdit rows and the two-column
+  layout past half the list.
+- `OpenGUIEnhancementsWindow` — the seven `GUIEnhancements` toggles, one bit each,
+  with the authored label ids and the 26..39 sweep.
+
+Deviation notes (all in the module header): Python's `configparser` becomes
+`parseIniSections` (sections, `optionxform = str` case, `inline_comment_prefixes
+= (';')`, keys before the first section ignored); `MakeDefault`/`MakeEscape` use
+the established engine convention (`setFocused`, the ESCAPE hotkey) since the
+engine has no counterpart yet; `print` on an unknown inimeta control type becomes
+a rule-12 `Log`. The ini text and `SaveConfig` are host/platform seams
+(`getIniText`, `saveConfig`); boot exposes `saveConfig`/`getIniText`/`getINIConfig`
+(Interface.cpp:2384–2425, Interface.h:350) and the host reports
+`SV_GAMEPATH`/`SV_INICONF`.
+
+**Bug found while wiring it:** the 2DA importer stored row names **uppercased**, so
+`Table::GetRowName` returned `MAXIMUM FRAME RATE` where upstream returns
+`Maximum_Frame_Rate` (`2DAImporter.cpp:61,66` keep the authored token; only
+`GetRowIndex` compares upper-cased, `:123–124` StringCompKey). Case-sensitive
+consumers were therefore silently broken — GUIOPTExtra's inimeta-row ↔ ini-key
+join never matched a mixed-case key, and any `GetRowName`-fed display or lookup
+saw a different string than GemRB. The ordered row list now keeps the file's case
+and `rowIndex` compares case-insensitively; the named map stays upper-keyed. The
+full suite (unit, EE, demo) passes unchanged, which is the evidence that no caller
+depended on the uppercased form.
+
+Pinned by `r1460-guioptextra.test.js` (reparent frame shift, extras button per
+game incl. BG2:EE's reparent + caption + anchor-relative frame, the three menu
+buttons, per-row GUIEnhancements bit toggling, title labels and the 26..39 sweep,
+`PrepareBlankWindow`'s used/id sweep, the ini row order/values/descriptions and the
+`Spacer` gap, configparser mirror, `Table::GetRowName` case + case-insensitive
+lookup). Gates: unit 4354, EE 4440, demo 4547, biome clean, web build ok.

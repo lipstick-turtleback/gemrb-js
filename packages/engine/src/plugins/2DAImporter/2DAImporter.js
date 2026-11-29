@@ -164,7 +164,10 @@ export class Table2da {
 	 * @param {string} name
 	 */
 	rowIndex(name) {
-		return this.rowNames.indexOf(name.toUpperCase());
+		// 2DAImporter.cpp:123–124 — StringCompKey: compare upper-cased, but the
+		// stored names keep the authored case.
+		const needle = String(name).toUpperCase();
+		return this.rowNames.findIndex((rowName) => rowName.toUpperCase() === needle);
 	}
 
 	/**
@@ -261,9 +264,11 @@ export function parse2da(text, name = "<memory>") {
 			continue;
 		}
 		const [rowName, ...values] = tokens;
-		const key = rowName.toUpperCase();
-		orderedRows.push([key, values]);
-		rows.set(key, values); // Keep last-wins behavior for callers using the named map.
+		// 2DAImporter.cpp:61,66 keeps the authored row name verbatim (only the
+		// lookup is case-insensitive, :123–124 StringCompKey), so GetRowName
+		// reports the file's own case; the named map stays keyed uppercased.
+		orderedRows.push([rowName, values]);
+		rows.set(rowName.toUpperCase(), values); // last-wins for named lookups
 	}
 	return new Table2da(name, version, defaultValue, columns ?? [], rows, orderedRows);
 }

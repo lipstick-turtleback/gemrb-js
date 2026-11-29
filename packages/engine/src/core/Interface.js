@@ -2438,6 +2438,17 @@ export function getMaximumAbility() {
 	return maximumAbility;
 }
 
+/** Interface::INIConfig (Interface.h:350) — the ini file name SaveConfig writes
+ * (`gem-<name>`, Interface.cpp:2384–2425) and GUIScript's SV_INICONF reports. */
+export function getINIConfig() {
+	return iniConfig;
+}
+
+/** Interface::SetINIConfig (Interface.h:350, set by Interface::LoadConfig). */
+export function setINIConfig(name) {
+	iniConfig = String(name ?? "");
+}
+
 /**
  * Interface::SanitizeItem (Interface.cpp:3298–3340) — canonical entry for
  * `core->SanitizeItem`; the law holder is `Inventory.js` (same cites, incl.

@@ -62,7 +62,9 @@ import {
 	SearchmapPoint,
 	STRING_FLAGS,
 	StartLoadScreen,
+	SV_GAMEPATH,
 	SV_HEIGHT,
+	SV_INICONF,
 	SV_WIDTH,
 	selectionChanged,
 	setCurrentDateTokens,
@@ -452,6 +454,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		const size = services.getScreenSize?.() ?? { w: 0, h: 0 };
 		if (id === SV_WIDTH) return size.w ?? 0;
 		if (id === SV_HEIGHT) return size.h ?? 0;
+		// GUIDefines.py:315,319 — the two values GUIOPTExtra's config windows read.
+		if (id === SV_GAMEPATH) return eng.config?.GamePath ?? "";
+		if (id === SV_INICONF) return eng.getINIConfig?.() ?? "";
 		mainLogger.warning("GUI", "GetSystemVariable({}) unsupported by the host", id);
 		return 0;
 	};
@@ -536,7 +541,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		onLoad: () => services.onLoad?.(),
 		onSave: () => services.onSave?.(),
 		onQuit: () => services.onQuit?.(),
-		saveConfig: () => services.saveConfig?.(),
+		// GUIOPTExtra.py:71,88 — Interface::SaveConfig. The host's own writer (browser
+		// storage of the gameplay options) wins; the engine's ini writer is the fallback.
+		saveConfig: () => services.saveConfig?.() ?? eng.saveConfig?.() ?? false,
 		// GUIOPTControls.js reads/writes the gameplay dictionary variables; boot
 		// already restored persisted values into eng.dictionary.
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
@@ -573,6 +580,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
+		// GUIOPTExtra.py:110–113 — the gem-<ini> text the "Hidden options" window lists.
+		getIniText: (name) => eng.getIniText?.(name) ?? null,
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
 		loadGame: (slot) => {
 			if (!services.onLoadGame) {

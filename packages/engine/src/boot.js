@@ -81,6 +81,7 @@ import {
 	getDraggedItem,
 	getFogRenderer,
 	getFont,
+	getINIConfig,
 	getMusicLoop,
 	getMusicMgr,
 	getMusicPlaylist,
@@ -156,6 +157,7 @@ import {
 	readMusicTable,
 	readSoundChannelsTable,
 	resetDictionaries,
+	saveConfig,
 	savedExtension,
 	setAmbientManager,
 	setAudioDriver,
@@ -5407,6 +5409,27 @@ export async function bootEngine({
 		openSaveAux,
 		/** GUIScript.cpp:5525–5534 and Interface::UpdateString (Interface.cpp:1344–1352). */
 		createString: (ref, text) => guiCreateString(ref, text),
+		/** Interface::SaveConfig (Interface.cpp:2384–2425) — GUIOPTExtra's config
+		 * windows persist through it (GUIOPTExtra.py:71,88). */
+		saveConfig: () => saveConfig({ config, dictionary }),
+		/** Interface::INIConfig (Interface.h:350) — the GUIScript SV_INICONF value. */
+		getINIConfig,
+		/** GetIniText — the `gem-<INIConfig>` text GUIOPTExtra lists (GUIOPTExtra.py:110–113).
+		 * Upstream opens it with Python's configparser; the port reads the same file
+		 * through the engine's own stream, falling back to the mounted install. */
+		getIniText: (name) => {
+			const ref = String(name ?? "").toUpperCase();
+			const stream = FileStream.openFile(name);
+			if (stream) {
+				try {
+					const bytes = stream.read(stream.size);
+					return bytes instanceof Uint8Array ? new TextDecoder("windows-1252").decode(bytes) : null;
+				} finally {
+					stream.close();
+				}
+			}
+			return scheduler.getTextSync(ref, extToType("ini")) ?? null;
+		},
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,

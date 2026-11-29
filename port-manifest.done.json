@@ -6623,6 +6623,24 @@
 			"tests": [
 				"packages/engine/test/r1459-quickload.test.js"
 			]
+		},
+		{
+			"source": "GUIScripts/GUIOPTExtra.py:1–350 + GUIScripts/GUIOPT.py:88–101 + GUIScripts/GUIClasses.py:118–122,183–185,221–231 + GUIScripts/GUIDefines.py:315,319,323–331",
+			"target": "packages/engine/src/GUIScripts/GUIOPTExtra.js + packages/engine/src/GUIScripts/GUIOPT.js + packages/engine/src/GUIScripts/GUIClasses.js",
+			"status": "verified",
+			"notes": "GUIOPTExtra ported whole (it was 9/9 absent): AddGemRBOptionsButton with the per-game sprite/cycle/offset table and the BG2:EE GUIOSTCL reparent into GUIOPT control 12, OpenGemRBOptionsWindow, PrepareBlankWindow (autopause window reused as a full-screen host: black 180-alpha background, SUB_WIN:1 alias, title/help/done/cancel and the unused-control sweep), the gem-<ini> key editor (configparser-mirroring parseIniSections, inimeta.2da rows first then the file's other keys, GuessControlType/AddKeyControls with the checkbox and fake-TextEdit rows, two-column layout) and the GUIEnhancements window toggling the GUIDefines.py:323–331 bits the engine already honours. GUIOPT.bindOptionsWindow now adds the entry button. New GUIClasses primitives: createTextArea, setPos, reparentSubview. Seams: LoadWindow/GetSystemVariable(SV_GAMEPATH,SV_INICONF)/getIniText/SaveConfig/setVar + Interface::SaveConfig and Interface::INIConfig accessors; the host supplies SV_GAMEPATH/SV_INICONF and the ini text.",
+			"tests": [
+				"packages/engine/test/r1460-guioptextra.test.js"
+			]
+		},
+		{
+			"source": "plugins/2DAImporter/2DAImporter.cpp:61,66,120–129 (GetRowName keeps the authored case; lookups compare upper-cased)",
+			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
+			"status": "verified",
+			"notes": "Row names were stored uppercased, so Table::GetRowName reported 'MAXIMUM FRAME RATE' where upstream reports 'Maximum_Frame_Rate'. That silently broke every case-sensitive consumer — GUIOPTExtra's inimeta row ↔ ini key join never matched a mixed-case key (no values, no descriptions). The ordered row list now keeps the file's case and Table2da::rowIndex compares upper-cased (StringCompKey), matching upstream; the named map stays upper-keyed.",
+			"tests": [
+				"packages/engine/test/r1460-guioptextra.test.js"
+			]
 		}
 	]
 }

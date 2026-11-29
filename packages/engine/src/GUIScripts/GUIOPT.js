@@ -4,6 +4,7 @@ import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	optButton,
@@ -12,6 +13,7 @@ import {
 	optSlider,
 	showOptionsDialog,
 } from "./GUIOPTControls.js";
+import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
@@ -74,6 +76,25 @@ export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
 	window.getControl(0x1000000b)?.setText("");
+
+	// GemRB extras (GUIOPT.py:88–101). The frame comes from the Return button, or
+	// from IWD2's Movies button, and each game supplies its own sprite and cycle;
+	// BG2:EE reparents the result inside AddGemRBOptionsButton itself (:48–50).
+	let frame = window.getControl(11)?.frame ?? null;
+	if (isIWD2(svc)) frame = window.getControl(14)?.frame ?? frame;
+	if (!frame) {
+		Log(
+			LogLevel.WARNING,
+			"GUIOPT",
+			"InitOptionsWindow: no anchor frame for the GemRB options button",
+		);
+		return;
+	}
+	if (isIWD2(svc)) addGemRBOptionsButton(window, frame, 0, 110, "GBTNLRG2", 0, svc);
+	else if (isBG2(svc)) addGemRBOptionsButton(window, frame, 0, -40, "GUBOTC", 1, svc);
+	else if (isAnyEE(svc)) addGemRBOptionsButton(window, frame, 0, -50, "GUIOSTCL", 0, svc);
+	else if (isBG1(svc)) addGemRBOptionsButton(window, frame, 0, 55, "BIGBUTT", 0, svc);
+	else if (isIWD1(svc)) addGemRBOptionsButton(window, frame, 0, 50, "STONEOPT", 1, svc);
 }
 
 /** ToggleOptionsWindow (GUIOPT.py:104) — top window 2, pausing. The pressed

@@ -1112,9 +1112,14 @@ export { openRaceWindow } from "./GUIScripts/GUICG8.js";
 export { openProfsWindow } from "./GUIScripts/GUICG9.js";
 export { openRacialEnemyWindow } from "./GUIScripts/GUICG15.js";
 export {
+	createButton,
 	createScrollbarTemplate,
+	createTextArea,
 	createView,
+	deleteControl,
+	reparentSubview,
 	replaceSubview,
+	setPos,
 	ViewType,
 } from "./GUIScripts/GUIClasses.js";
 export {
@@ -1214,6 +1219,20 @@ export {
 	openOptionsWindow,
 	toggleOptionsWindow,
 } from "./GUIScripts/GUIOPT.js";
+export {
+	addGemRBOptionsButton,
+	addKeyControls,
+	closeConfigWindow,
+	guessControlType,
+	openGemRBOptionsWindow,
+	openGUIEnhancementsWindow,
+	openINIConfigWindow,
+	parseIniSections,
+	prepareBlankWindow,
+	prepareINIKeyList,
+	SV_GAMEPATH,
+	SV_INICONF,
+} from "./GUIScripts/GUIOPTExtra.js";
 export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
 export {
 	bindRecordsWindow,
@@ -1258,7 +1277,7 @@ export {
 	OpenDialogButton,
 	OpenEndMessageWindow,
 } from "./GUIScripts/GUIWORLD.js";
-export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+export { GUI_ENHANCEMENTS, onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";
