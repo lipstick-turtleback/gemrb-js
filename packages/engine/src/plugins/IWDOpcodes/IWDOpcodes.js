@@ -1694,7 +1694,7 @@ function fx_overlay_iwd(_owner, target, fx) {
 			target.setOverlay(OV.OV_SEVENEYES2);
 			break;
 		default:
-			// upstream Log(ERROR): fx_overlay_iwd called with unknown mode
+			log(LogLevel.ERROR, "IWDOpcodes", "fx_overlay_iwd called with unknown mode: {}", type); // IWDOpcodes.cpp:2338
 			break;
 	}
 	return FX_RESULT.APPLIED;

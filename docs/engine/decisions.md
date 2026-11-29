@@ -6622,3 +6622,12 @@ r1412-tis-corrupt-tile-log.test.js (1 test: out-of-range logs + blank tile, in-r
 silent). Scanner re-run afterwards: core list is now fully cleared (remaining hits
 are rephrased seams, throw→memo signature guards, platform-only SDL/OpenAL/OGG, and
 Python-binding-only lines); plugins list likewise except PST-only opcodes.
+## r1413: rule-12 — comment-only-log sweep; fx_overlay_iwd unknown mode (2026-11-29)
+
+Lesson 41's "comment-only log" rule applied repo-wide: grepped for
+`// upstream ... Log(` / "logs upstream" comments. All but one already had a real
+log nearby (ResourceSource class-ID ERROR, Scriptable stale-action ERROR from r1394,
+PROImporter signature ERROR, GSUtils createCreatureCore seam, EffectQueue
+ext_headers WARNING). The one genuine miss: fx_overlay_iwd's default branch now
+ERROR-logs "fx_overlay_iwd called with unknown mode: {}" (IWDOpcodes.cpp:2338).
+Pinned in r1413-overlay-iwd-log.test.js (1 test: unknown mode logs, mode 0 silent).
