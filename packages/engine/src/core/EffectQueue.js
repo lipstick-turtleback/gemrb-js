@@ -370,10 +370,30 @@ export class EffectQueue {
 		return this.effects.length > 0;
 	}
 
-	/** AddEffect(fx, insert) (EffectQueue.cpp:407–415). */
+	/**
+	 * AddEffect(fx, insert) (EffectQueue.cpp:407–415). Upstream takes a
+	 * `std::unique_ptr<Effect>` and copies it into the deque, so the queue owns its
+	 * effects; the port stores the caller's object, and the queue mutates timing and
+	 * duration in place during ApplyEffect — which reached straight back into the
+	 * caller's Effect. When that caller is a cached spell's or item's effect list
+	 * (Spell/Item `effects`, shared by every cast of the resource), one cast rewrote
+	 * the resource for the next. Copy on store, as upstream does (r1505).
+	 */
 	addEffect(fx, insert = false) {
-		if (insert) this.effects.unshift(fx);
-		else this.effects.push(fx);
+		// Port guard (rule 12): only an Effect knows how to copy itself. A duck-typed
+		// stand-in (host/test seam) is stored as given, logged rather than thrown.
+		let owned = fx;
+		if (typeof fx?.clone === "function") {
+			owned = fx.clone();
+		} else {
+			Log(
+				LogLevel.WARNING,
+				"EffectQueue",
+				`AddEffect: opcode ${fx?.Opcode} is not an Effect; storing it by reference`,
+			);
+		}
+		if (insert) this.effects.unshift(owned);
+		else this.effects.push(owned);
 	}
 
 	/** RemoveEffect (EffectQueue.cpp:418–430) — content match. */

@@ -7811,3 +7811,39 @@ modules), plus new cases in `batch65-container.test.js` (probe snapshots the ent
 blit sees it) and `sdl20-video.test.js` (the colorkey restore). Bite-proved: reverting
 `setColor` to the alias store fails `SetColorVersion`; reverting either snapshot fails its case.
 Ledger: a new `verified` entry records the four modules plus both copy-semantics call sites.
+
+## Round 1505 — the same value-vs-reference class in EffectQueue: a cast rewrote the cached spell
+
+Round 1504's lesson said to audit every store of a C++ value type the port keeps by reference, and
+to do the snapshots in the same round. The next one on the list was the biggest: `EffectQueue`.
+
+Upstream's `AddEffect(std::unique_ptr<Effect> fx, bool insert)` (`EffectQueue.cpp:407–415`) takes
+ownership through a unique_ptr and then copies the pointee into the deque. The unique_ptr is the
+contract: a caller physically cannot hand over an `Effect` it still holds, so the queue is the sole
+owner — and the queue mutates what it owns, on every ApplyEffect branch (`TimingMode`), in the
+absolute/secondary-delay arms (`Duration`), and in the modifier/decrease-key opcodes
+(`Parameter1..3`).
+
+The port's `addEffect` stored the caller's object. Harmless for `CreateEffect`-built effects, but
+`Spell`/`Item` keep their decoded `effects` array on the _cached_ resource (GameData caches by
+resref), so an effect queued from that array rewrote the spell or item for every later cast: the
+second cast of the same SPL inherited the first cast's expired timing, decremented points and
+rewritten parameters. That is a class of bug that only shows up on the _second_ use of a resource —
+exactly what a single-cast test cannot see.
+
+`addEffect` now copies (`Effect#clone`, the port of `Effect.cpp:26–88`) and, because a JS seam can
+hand over a duck-typed stand-in, keeps a non-`Effect` by reference with a logged WARNING (rule 12)
+rather than throwing mid-cast. Pinned by `r1505-addeffect-copies.test.js` (independence in both
+directions plus insert order, a cached effect surviving `removeAllEffects` on two queues, and the
+guard), bite-proved by reverting the store to the reference.
+
+The cost was 19 existing pins that asserted on the object they had passed in after the queue
+mutated it (`miFx.Parameter1`, `e1.TimingMode`, `q.effects[0] === b`, …). Those did pin the right
+law through the wrong handle — the queue's own entry is the thing that changed — so each now reads
+`queue.effects[i]`, with a `add()` helper where several entries are driven in sequence. That is the
+kind of repair a faithful store always forces; the alias had merely made it unnecessary.
+
+`core/EffectQueue`'s ledger entry is re-pointed from the archived `packages/sim` target to the
+engine files and promoted to `verified`. `docs/engine/specs/effects.md` gains an "Effect ownership"
+section so the next port of a container of C++ values starts from the rule instead of rediscovering
+it.

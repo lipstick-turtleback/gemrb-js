@@ -5384,6 +5384,18 @@
 	},
 	"entries": [
 		{
+			"source": "core/EffectQueue.{h,cpp} (timing tables, ApplyEffect, PrepareDuration, Cleanup) + core/Effect.cpp:26–88 (copy ctor) + EffectQueue.cpp:407–415 (AddEffect takes ownership and copies)",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/core/Effect.js + packages/engine/src/core/OpcodeRegistry.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/effectqueue.test.js",
+				"packages/engine/test/r1505-addeffect-copies.test.js"
+			],
+			"notes": "r1505: re-pointed from the archived packages/sim target and promoted to verified. Timing-mode state machine incl. the conditional NOT_APPLIED/ABORT tombstone, ApplyEffect/PrepareDuration/Cleanup, the query family, and AddEffect now that it honours upstream ownership: AddEffect(std::unique_ptr<Effect>, insert) copies the pointee into the deque (EffectQueue.cpp:407–415), so the queue never shares an Effect with its caller. The port stored the caller's object while the queue mutates timing/duration/parameters in place, so an effect queued from a spell's or item's cached effect list rewrote that resource for every later cast (a second cast of the same SPL/ITM would inherit the first cast's expired timing and decremented parameters). Pinned by r1505-addeffect-copies.test.js (3 tests: independence both ways, a cached effect surviving removal on two queues, and the rule-12 guard that keeps a duck-typed stand-in by reference instead of throwing), bite-proved by reverting the store to the reference. 19 existing pins that asserted on their own Effect objects after a queue mutated them now read the queue's copy (EffectQueue.cpp:407–415).",
+			"round": 1505,
+			"spec": "docs/engine/specs/effects.md"
+		},
+		{
 			"source": "core/PathFinder.cpp:611–640 (ScaleDeltas/NormalizeDeltas verbatim) + :458–465 (PF_SIGHT goal filter)",
 			"target": "packages/engine/src/core/PathFinder.js",
 			"status": "verified",

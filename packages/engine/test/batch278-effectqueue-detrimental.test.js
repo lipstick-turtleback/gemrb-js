@@ -16,6 +16,12 @@ import {
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
+// AddEffect copies into the queue (EffectQueue.cpp:407–415, r1505); hold the
+// queue's own copy when asserting on a queued effect.
+const add = (q, effect, insert = false) => {
+	q.addEffect(effect, insert);
+	return insert ? q.effects[0] : q.effects[q.effects.length - 1];
+};
 
 function detQueue() {
 	const registry = new OpcodeRegistry();
@@ -27,8 +33,7 @@ function detQueue() {
 // Build a single live Curse effect and report whether the removal expired it.
 function expires(p2, p1, current = 50) {
 	const q = detQueue();
-	const e = fx({ Opcode: 12, Parameter2: p2, Parameter1: p1 });
-	q.addEffect(e);
+	const e = add(q, fx({ Opcode: 12, Parameter2: p2, Parameter1: p1 }));
 	q.removeAllDetrimentalEffects(12, current);
 	return e.TimingMode === FX_DURATION.JUST_EXPIRED;
 }
@@ -66,16 +71,18 @@ test("RemoveAllDetrimentalEffects: default mode always expires (EffectQueue.cpp:
 
 test("RemoveAllDetrimentalEffects: only live effects of the opcode (EffectQueue.cpp:1537–1539)", () => {
 	const q = detQueue();
-	const delayed = fx({
-		Opcode: 12,
-		Parameter2: 0,
-		Parameter1: -5,
-		TimingMode: FX_DURATION.DELAY_LIMITED,
-	});
-	const otherOpcode = fx({ Opcode: 99, Parameter2: 0, Parameter1: -5 });
-	const detrimental = fx({ Opcode: 12, Parameter2: 0, Parameter1: -5 });
-	const beneficial = fx({ Opcode: 12, Parameter2: 0, Parameter1: 5 });
-	for (const e of [delayed, otherOpcode, detrimental, beneficial]) q.addEffect(e);
+	const delayed = add(
+		q,
+		fx({
+			Opcode: 12,
+			Parameter2: 0,
+			Parameter1: -5,
+			TimingMode: FX_DURATION.DELAY_LIMITED,
+		}),
+	);
+	const otherOpcode = add(q, fx({ Opcode: 99, Parameter2: 0, Parameter1: -5 }));
+	const detrimental = add(q, fx({ Opcode: 12, Parameter2: 0, Parameter1: -5 }));
+	const beneficial = add(q, fx({ Opcode: 12, Parameter2: 0, Parameter1: 5 }));
 	q.removeAllDetrimentalEffects(12, 50);
 	assert.equal(delayed.TimingMode, FX_DURATION.DELAY_LIMITED, "not-live skipped");
 	assert.equal(otherOpcode.TimingMode, FX_DURATION.INSTANT_LIMITED, "other opcode skipped");
@@ -86,16 +93,14 @@ test("RemoveAllDetrimentalEffects: only live effects of the opcode (EffectQueue.
 
 test("RemoveAllDetrimentalEffects(ref): resolves the reference (EffectQueue.cpp:1562–1566)", () => {
 	const q = detQueue();
-	const e = fx({ Opcode: 12, Parameter2: 1, Parameter1: 20 });
-	q.addEffect(e);
+	const e = add(q, fx({ Opcode: 12, Parameter2: 1, Parameter1: 20 }));
 	const ref = { name: "Curse", opcode: -1 };
 	q.removeAllDetrimentalEffects(ref, 50);
 	assert.equal(ref.opcode, 12, "ref resolved");
 	assert.equal(e.TimingMode, FX_DURATION.JUST_EXPIRED, "20 < 50 expired via ref form");
 	// unresolved ref → nothing matches
 	const q2 = detQueue();
-	const e2 = fx({ Opcode: 12, Parameter2: 0, Parameter1: -5 });
-	q2.addEffect(e2);
+	const e2 = add(q2, fx({ Opcode: 12, Parameter2: 0, Parameter1: -5 }));
 	q2.removeAllDetrimentalEffects({ name: "Nope", opcode: -1 }, 50);
 	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "unresolved ref leaves queue alone");
 });

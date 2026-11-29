@@ -478,3 +478,32 @@ queue effect.
 `Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty).
 Upstream runs it at plugin init only because the table manager is not alive earlier; the
 port runs it on first use, which is the same table read. Pinned by `fxopcodes.test.js`.
+
+## Effect ownership: AddEffect copies (round 1505)
+
+`EffectQueue::AddEffect(std::unique_ptr<Effect> fx, bool insert)` takes a **unique_ptr** and
+then copies the pointee into the deque (`EffectQueue.cpp:407–415`):
+
+```cpp
+if (insert) effects.push_front(*fx);
+else        effects.push_back(*fx);
+```
+
+The unique_ptr is the part that matters: a caller cannot hand over an `Effect` it still holds,
+so the queue is the only owner and the in-place mutations the queue performs on a queued effect
+(`TimingMode` on every ApplyEffect branch, `Duration` in the absolute/secondary-delay arms,
+`Parameter1..3` in the modifier and decrease-key opcodes) can never reach the resource the effect
+came from.
+
+The port stored the caller's object. That is invisible for effects built by `CreateEffect`, but
+`Spell`/`Item` keep their decoded `effects` array on the cached resource
+(`GameData` caches by resref), so a queued effect that pointed into it rewrote the spell or item
+for **every later cast**: a second cast inherited the first cast's expired timing, decremented
+parameters and rewritten points. `addEffect` now copies (`Effect#clone`, the port of
+`Effect.cpp:26–88`) and keeps a non-`Effect` stand-in by reference with a logged WARNING (rule 12
+— only an `Effect` knows how to copy itself, and a host/test seam value must not crash a cast).
+
+Pinned in `packages/engine/test/r1505-addeffect-copies.test.js`. Consequence for tests: a pin
+that drives a queued effect (expiry, parameter decrease, `ModifyEffectPoint`, say) must assert on
+`queue.effects[i]`, never on the object it passed in — 19 older pins did the latter and were
+updated in the same round.

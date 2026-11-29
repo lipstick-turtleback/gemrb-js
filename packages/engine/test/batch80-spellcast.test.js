@@ -9,6 +9,7 @@ import test from "node:test";
 
 import {
 	Actor,
+	Effect,
 	EffectQueue,
 	FX_DURATION,
 	IE,
@@ -116,7 +117,7 @@ test("SpellCast: cfb applies to actor target, else to the caster (Scriptable.cpp
 	const applied = [];
 	const s = scene({
 		spl: mkSpell({
-			casting_features: [{ Opcode: 12, Target: 1, PrimaryType: 0, clone: () => ({ Opcode: 12 }) }],
+			casting_features: [Object.assign(new Effect(), { Opcode: 12, Target: 1, PrimaryType: 0 })],
 			CastingFeatureCount: 1,
 		}),
 		services: {
@@ -146,9 +147,10 @@ test("SpellCast: force-surge cleanup + side effects (Scriptable.cpp:1399–1410)
 	s.actor.Modified[IE.IE_FORCESURGE] = 1;
 	const surgeFx = s.actor.fxqueue.createEffect(201, 0, 1, FX_DURATION.INSTANT_PERMANENT);
 	s.actor.fxqueue.addEffect(surgeFx);
+	const queued = s.actor.fxqueue.effects.at(-1); // AddEffect copies (EffectQueue.cpp:407–415)
 	s.actor.spellCast(false);
 	assert.equal(s.actor.WMLevelMod, 0);
-	assert.equal(surgeFx.TimingMode, FX_DURATION.JUST_EXPIRED, "one-shot force-surge removed");
+	assert.equal(queued.TimingMode, FX_DURATION.JUST_EXPIRED, "one-shot force-surge removed");
 	assert.ok(s.actor.Timers.nextComment > 0, "comment timer re-armed");
 	// the default "Bored Timeout" 3000 keeps party boredom (ResetCommentTime, Actor.cpp:11362)
 	assert.deepEqual(s.eventFlags, [8], "EF_ACTION per cast");
@@ -157,8 +159,9 @@ test("SpellCast: force-surge cleanup + side effects (Scriptable.cpp:1399–1410)
 	s2.actor.Modified[IE.IE_FORCESURGE] = 2;
 	const fx2 = s2.actor.fxqueue.createEffect(201, 0, 1, FX_DURATION.INSTANT_PERMANENT);
 	s2.actor.fxqueue.addEffect(fx2);
+	const queued2 = s2.actor.fxqueue.effects.at(-1);
 	s2.actor.spellCast(false);
-	assert.equal(fx2.TimingMode, FX_DURATION.INSTANT_PERMANENT);
+	assert.equal(queued2.TimingMode, FX_DURATION.INSTANT_PERMANENT);
 });
 
 test("SpellCast: without a queue factory the timing path still runs (seam degradation)", () => {

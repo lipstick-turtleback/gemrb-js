@@ -18,6 +18,12 @@ import {
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
+// AddEffect copies into the queue (EffectQueue.cpp:407–415, r1505); hold the
+// queue's own copy when asserting on a queued effect.
+const add = (q, effect, insert = false) => {
+	q.addEffect(effect, insert);
+	return insert ? q.effects[0] : q.effects[q.effects.length - 1];
+};
 
 // Ward → 12 (no flags), Preset → 40 (EFFECT_PRESET_TARGET).
 function resolveQueue() {
@@ -53,10 +59,8 @@ test("OverrideTarget: EFFECT_PRESET_TARGET flag on the effect's opcode (EffectQu
 
 test("ModifyEffectPoint(opcode): first match only, no live filter, zeroes Parameter3 (EffectQueue.cpp:2243–2252)", () => {
 	const q = resolveQueue();
-	const first = fx({ Opcode: 12, Parameter3: 7 });
-	const second = fx({ Opcode: 12, Parameter3: 9 });
-	q.addEffect(first);
-	q.addEffect(second);
+	const first = add(q, fx({ Opcode: 12, Parameter3: 7 }));
+	const second = add(q, fx({ Opcode: 12, Parameter3: 9 }));
 	q.modifyEffectPoint(12, 30, 40);
 	assert.equal(first.Pos.x, 30);
 	assert.equal(first.Pos.y, 40);
@@ -67,8 +71,7 @@ test("ModifyEffectPoint(opcode): first match only, no live filter, zeroes Parame
 
 test("ModifyEffectPoint: matches expired effects too (no MATCH_LIVE_FX) (EffectQueue.cpp:2245)", () => {
 	const q = resolveQueue();
-	const expired = fx({ Opcode: 12, Parameter3: 5, TimingMode: FX_DURATION.JUST_EXPIRED });
-	q.addEffect(expired);
+	const expired = add(q, fx({ Opcode: 12, Parameter3: 5, TimingMode: FX_DURATION.JUST_EXPIRED }));
 	q.modifyEffectPoint(12, 11, 22);
 	assert.equal(expired.Pos.x, 11, "expired effect still modified (opcode-only match)");
 	assert.equal(expired.Parameter3, 0);
@@ -76,8 +79,7 @@ test("ModifyEffectPoint: matches expired effects too (no MATCH_LIVE_FX) (EffectQ
 
 test("ModifyEffectPoint(ref): resolves the name; unresolved/no-match leaves queue unchanged (EffectQueue.cpp:340–347)", () => {
 	const q = resolveQueue();
-	const target = fx({ Opcode: 12, Parameter3: 3 });
-	q.addEffect(target);
+	const target = add(q, fx({ Opcode: 12, Parameter3: 3 }));
 	q.modifyEffectPoint({ name: "Ward", opcode: -1 }, 5, 6);
 	assert.equal(target.Pos.x, 5);
 	assert.equal(target.Pos.y, 6);

@@ -404,11 +404,12 @@ test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4352–4362)",
 	assert.ok(miOp >= 0, "MirrorImageModifier registered");
 	const miFx = fx({ Opcode: miOp, Parameter1: 3, TimingMode: FX_DURATION.INSTANT_PERMANENT });
 	a.fxqueue.addEffect(miFx);
+	const queuedMi = a.fxqueue.effects.at(-1); // AddEffect copies (EffectQueue.cpp:407–415)
 	// LuckyRoll(1, mirrorimages+1, 0) != 1 → the hit lands on an image
 	a.luckyRoll = () => 2;
 	assert.equal(a.damage(10, DAMAGE.DAMAGE_FIRE, null), 0, "image absorbed the hit");
 	assert.equal(a.Modified[IE.IE_MIRRORIMAGES], 2, "mirror count decremented");
-	assert.equal(miFx.Parameter1, 2, "effect param1 decreased");
+	assert.equal(queuedMi.Parameter1, 2, "effect param1 decreased");
 	assert.equal(a.getStat(IE.IE_HITPOINTS), 50, "no HP lost");
 	// roll == 1 hits the real target
 	a.luckyRoll = () => 1;
@@ -506,9 +507,14 @@ test("Damage — stunning damage sleeps a zero-min-hp target instead of killing 
 		Duration: 100,
 	});
 	b.fxqueue.addEffect(sleepFx);
+	const queuedSleep = b.fxqueue.effects.at(-1);
 	b.damage(8, DAMAGE.DAMAGE_STUNNING, null);
 	assert.equal(applied.length, 1, "no new effect when one exists");
-	assert.equal(sleepFx.Duration, (100 + (8 - 5 + 1) * 15) >>> 0, "duration += 15s per hp below 1");
+	assert.equal(
+		queuedSleep.Duration,
+		(100 + (8 - 5 + 1) * 15) >>> 0,
+		"duration += 15s per hp below 1",
+	);
 });
 
 test("Damage — EE special flags: drain to caster, cap to caster's missing hp (Actor.cpp:4479–4525)", () => {

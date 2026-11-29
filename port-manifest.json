@@ -1045,18 +1045,6 @@
 			]
 		},
 		{
-			"source": "core/EffectQueue.{h,cpp} + core/Effect.cpp:181 (timing tables, ApplyEffect, PrepareDuration, Cleanup)",
-			"target": "packages/sim/src/effects.js",
-			"status": "in-progress",
-			"tests": [
-				"packages/engine/test/batch58-iwdopcodes.test.js",
-				"packages/engine/test/effectqueue-apply.test.js",
-				"packages/engine/test/effectqueue.test.js"
-			],
-			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending Round 234 (pass-2 recheck): restored upstream result semantics — ABORT/NOT_APPLIED tombstone unconditionally (EffectQueue.cpp:1250-1255; the old keep-alive deviation mis-cited the Slow two-pass, which survives via FX_PERMANENT, FXOpcodes.cpp:2270); added ApplyEffect entry gates (JUST_EXPIRED early return :1129-1131, Opcode>=MAX_EFFECTS 512 :1135-1138); Map::UpdateEffects reverse iteration (Map.cpp:1602-1608). Pinned by effect-result-semantics.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (EffectQueue, Effect, ApplyEffect, PrepareDuration), not by the original path.",
-			"round": 234
-		},
-		{
 			"source": "core/ProjectileServer.{h,cpp} + core/Projectile.{h,cpp} (extensionless flight, DoStep, Payload; Map.cpp:2485 AddProjectile)",
 			"target": "packages/engine/src/core/Projectile.js + packages/engine/src/core/ProjectileServer.js + packages/engine/src/plugins/PROImporter/PROImporter.js (+ Map.addProjectile/updateProjectiles, Spell cast-through-projectile)",
 			"status": "in-progress",
@@ -1276,7 +1264,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1504,
+		"round": 1505,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

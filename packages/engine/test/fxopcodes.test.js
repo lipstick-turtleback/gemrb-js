@@ -3776,14 +3776,14 @@ test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (Effe
 			TimingMode: FX_DURATION.INSTANT_LIMITED,
 			Opcode: 1,
 		});
-	const e1 = mk(3, 1, FX_RESIST.CAN_DISPEL, "SPWI1");
-	const e2 = mk(5, 1, FX_RESIST.CAN_DISPEL, "SPWI2"); // power too high
-	const e3 = mk(2, 2, FX_RESIST.CAN_DISPEL, "SPWI3"); // wrong school
-	const e4 = mk(1, 1, 0, "SPWI4"); // not dispellable
-	q.addEffect(e1);
-	q.addEffect(e2);
-	q.addEffect(e3);
-	q.addEffect(e4);
+	const add = (queue, effect) => {
+		queue.addEffect(effect);
+		return queue.effects.at(-1); // AddEffect copies (EffectQueue.cpp:407–415)
+	};
+	const e1 = add(q, mk(3, 1, FX_RESIST.CAN_DISPEL, "SPWI1"));
+	const e2 = add(q, mk(5, 1, FX_RESIST.CAN_DISPEL, "SPWI2")); // power too high
+	const e3 = add(q, mk(2, 2, FX_RESIST.CAN_DISPEL, "SPWI3")); // wrong school
+	const e4 = add(q, mk(1, 1, 0, "SPWI4")); // not dispellable
 	q.removeLevelEffects(3, RL.MATCHSCHOOL | RL.DISPELLABLE, 1, null);
 	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "e1 dispelled");
 	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "e2 power too high");
@@ -3791,10 +3791,8 @@ test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (Effe
 	assert.equal(e4.TimingMode, FX_DURATION.INSTANT_LIMITED, "e4 not dispellable");
 	// remove-first: only the first matching resource
 	const q2 = new EffectQueue({ resolveEffect: () => -1 });
-	const a1 = mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME");
-	const a2 = mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME");
-	q2.addEffect(a1);
-	q2.addEffect(a2);
+	const a1 = add(q2, mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME"));
+	const a2 = add(q2, mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME"));
 	q2.removeLevelEffects(3, RL.MATCHSCHOOL | RL.REMOVEFIRST, 1, null);
 	assert.equal(a1.TimingMode, FX_DURATION.JUST_EXPIRED, "first removed");
 	assert.equal(a2.TimingMode, FX_DURATION.JUST_EXPIRED, "same resource also removed");
@@ -4806,9 +4804,11 @@ test("TurnUndead/Protection:Spell2/SpellDec/RemoveEffectsByResource (FXOpcodes.c
 	});
 	eq.addEffect(e1);
 	eq.addEffect(e2);
+	// AddEffect copies (EffectQueue.cpp:407–415), so inspect the queue's own entries
+	const [stored1, stored2] = eq.effects;
 	eq.removeAllEffectsByResource("SPWI1", 12 /* MAX_TIMING_MODE, mode 0 = all */);
-	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "matching source removed");
-	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "other source kept");
+	assert.equal(stored1.TimingMode, FX_DURATION.JUST_EXPIRED, "matching source removed");
+	assert.equal(stored2.TimingMode, FX_DURATION.INSTANT_LIMITED, "other source kept");
 });
 
 // ── slow-poison/swap-hp/apply-effect-item (round 631) ───────────────────────
