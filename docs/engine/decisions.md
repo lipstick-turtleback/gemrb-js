@@ -6934,3 +6934,12 @@ used only by the SDL 1.2 driver or the GL shader driver variant; the compat laye
 targets SDL2 (@grb/sdl) driving SDL_RENDERER_ACCELERATED with the host's WebGL2
 renderer (SDL20Video.js:322), so these stay unported — manifest records moved to
 done with the caller-set reason in their notes (8 records).
+
+## r1443 — Inventory.js log fidelity: verbatim text, owner, level
+
+equipItem's bad-item ERROR is upstream's exact "Invalid item Equipped: {} Slot: {}"
+(Inventory.cpp:940, was rephrased lowercase); cacheWeaponInfo's missing-weapon guard
+now logs upstream's WARNING "Missing or invalid weapon item: {}!" with owner "Actor"
+(Inventory.cpp:1439 — was an ERROR owned "Inventory"); addSlotItemRes's no-area ERROR
+keeps upstream's "argh, " (Inventory.cpp:1650). Pinned in r1443-inventory-logs.test.js
+(3 tests).

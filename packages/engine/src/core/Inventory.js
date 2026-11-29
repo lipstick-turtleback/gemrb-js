@@ -893,7 +893,7 @@ export class Inventory {
 					Log(
 						LogLevel.ERROR,
 						"Inventory",
-						"AddSlotItemRes: no area and the inventory is full, bailing out!",
+						"AddSlotItemRes: argh, no area and the inventory is full, bailing out!", // Inventory.cpp:1650
 					);
 				}
 			}
@@ -1394,7 +1394,8 @@ export class Inventory {
 		if (!weapon) return;
 		const item = this.svc().getItem(weapon.ItemResRef);
 		if (!item) {
-			Log(LogLevel.ERROR, "Inventory", `Invalid weapon item: ${weapon.ItemResRef}!`);
+			// Inventory.cpp:1439 — upstream owner is "Actor", level WARNING
+			Log(LogLevel.WARNING, "Actor", "Missing or invalid weapon item: {}!", weapon.ItemResRef);
 			return;
 		}
 		wi.item = item;
@@ -1642,7 +1643,7 @@ export class Inventory {
 		let effect = this.svc().querySlotEffects(s);
 		const itm = this.svc().getItem(item.ItemResRef);
 		if (!itm) {
-			Log(LogLevel.ERROR, "Inventory", `Invalid item equipped: ${item.ItemResRef} Slot: ${slot}`);
+			Log(LogLevel.ERROR, "Inventory", "Invalid item Equipped: {} Slot: {}", item.ItemResRef, slot); // Inventory.cpp:940
 			return false;
 		}
 		const armorLevel = (itm.AnimationType?.[0]?.charCodeAt(0) ?? 49) - 49; // '1'
