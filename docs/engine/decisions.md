@@ -6996,3 +6996,13 @@ applyFlags) now log upstream's verbatim ERROR with the per-kind word
 :1395/:1456/:1511/:1562/:1601) — was rephrased "is out of range, ignoring". Pinned in
 r1448-scripttables-too-high.test.js (1 test driving initializeIEScript with oversized
 action/trigger/object/gemact/gemtrig ids).
+
+## r1449 — Movable::WalkTo guard arms slice-verified faithful + pinned
+
+Reviewed Movable.js walkTo against upstream Movable.cpp:783–849 — the
+FindPathScheduled in-flight skip (:795), the Moving + prevTicks + 2 rate limit
+(:804), the PathSearchFailed same-destination one-shot (:818), the pathAbandoned
+refusal (:829), and the same-cell SAME-CELL STOP with HEAD_TURN (:838) all match.
+Pinned in r1449-walkto-guards.test.js (5 tests). doStep's head (Movable.cpp:319–420)
+also re-checked: faithful, except the JS adds a `!area` host-seam guard on the
+timeStartStep check (upstream dereferences the area later; headless actors have none).
