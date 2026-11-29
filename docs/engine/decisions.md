@@ -8858,3 +8858,17 @@ Mutation offsetting the VEF position fails the pin (1/2 → 3/0 restored).
 Pins: `test/r1539-action-createvisualeffect-cluster.test.js` (3 tests).
 
 Gates: unit 4666/0/312, EE 4763/0/215, demo 4881/0/97.
+
+## Round 1540 — verify DisplayStringHeadOwner; ActionLinks.js review pool exhausted
+
+DisplayStringHeadOwner (`Actions.cpp:1683–1696`) pinned: reverse party scan
+(`GetPartySize(true)`/`GetPC(i, true)` with `i--`), every PC whose inventory
+`HasItem(resref0, 0)` gets `DisplayStringCore(actor, int0, DSF.CONSOLE | DSF.HEAD)`
+(:1693); missing game is a no-op (port guard). Dropping DSF.HEAD fails the pin (0/1 →
+1/0 restored). With this round **ActionLinks.js has zero "reviewed" markers left** — all
+its action handlers are either verified/unit-tested or were already verified in earlier
+sweeps. The remaining reviewed pool is Actor.js (~99) and other core files (~19).
+
+Pins: `test/r1540-action-displaystringheadowner.test.js` (1 test).
+
+Gates: unit 4667/0/312, EE 4764/0/215, demo 4882/0/97.

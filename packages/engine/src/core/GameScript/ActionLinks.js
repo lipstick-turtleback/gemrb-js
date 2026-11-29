@@ -3827,7 +3827,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item — reviewed against upstream (body matches).
+	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item — verified, unit-tested (r1540-action-displaystringheadowner.test.js).
 	[
 		"displaystringheadowner",
 		(sender, action, runtime) => {
