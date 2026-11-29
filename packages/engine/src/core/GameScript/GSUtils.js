@@ -759,7 +759,7 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
 	if (!vvc) {
-		log("error", `Failed to create effect ${effect}`);
+		log("error", "Failed to create effect."); // GSUtils.cpp:941 — verbatim, no arg upstream
 		return null;
 	}
 	if (iterations > 1) {
@@ -1565,7 +1565,10 @@ export function setupWishCore(sender, column, picks, runtime) {
 	if (n === 1) n = 5;
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tm = gameData?.loadTable("wish");
-	if (!tm) return;
+	if (!tm) {
+		Log(LogLevel.ERROR, "GameScript", "Cannot find wish.2da."); // GSUtils.cpp:2078
+		return;
+	}
 	const selects = new Array(n).fill(-1);
 	const count = tm.getRowCount();
 	// SetupWishObject passes WIS instead of a column; cut the 1-25 range into four pieces
@@ -1631,7 +1634,7 @@ export function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
 	if (!itm) {
-		runtime.log?.("warning", `Item ${itemres} not found`);
+		Log(LogLevel.ERROR, "GameScript", "Item couldn't be found: {}.", itemres); // GSUtils.cpp:2054
 		return 0;
 	}
 	const dist = itm.getCastingDistance(header);
@@ -1943,7 +1946,10 @@ export function addXPCore(action, runtime, divide) {
 	);
 	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true))
 		runtime.displayString?.(action.int0Parameter); // XPCHANGE feedback
-	if (!xptable) return;
+	if (!xptable) {
+		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2533
+		return;
+	}
 	const xpvalue = String(xptable.queryField(action.string0Parameter, "0") ?? "0"); // level unused
 	const atoi = (str) => Number.parseInt(str, 10) || 0;
 	// GSUtils.cpp:1067–1076: AddXPVar forces a party divide on the raw value (atoi, so a

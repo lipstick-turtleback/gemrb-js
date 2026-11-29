@@ -6866,3 +6866,15 @@ SetToken2DA "Cannot find {}.2da." (:7669), AddStoreItem "AddStoreItem: store {}
 cannot be opened!" (:7820). Remaining 2 scanner hits were fragment artifacts
 ({} placeholders). Pinned in r1436-actionlogs.test.js (7 tests); the stale rephrased
 messages in actionlinks-sweep.test.js were re-pinned to the verbatim text.
+
+## r1437 — rule-12: GSUtils.cpp guard logs restored verbatim (GSUtils.js)
+
+Log-diff over Triggers.cpp/GSUtils.cpp: AddXP core now logs "Can't perform
+AddXP2DA/AddXPVar!" when the xp table is missing (GSUtils.cpp:2533), SetupWishCore
+logs "Cannot find wish.2da." (:2078), GetItemDistance logs upstream's ERROR "Item
+couldn't be found: {}." instead of a rephrased warning (:2054), GetVVCEffect's
+message is verbatim "Failed to create effect." (:941). Spell.js already had
+"Spell couldn't be found: {}." (:2025); StatTriggerLinks' WeaponEffectiveVs/
+WeaponCanDamage keep the file's runtime.log seam but the message text is verbatim
+(Triggers.cpp:4747/:4761). Pinned in r1437-gsutils-logs.test.js (2 tests);
+move-item.test.js and gsutils-cores.test.js re-pinned to the verbatim text.
