@@ -6192,3 +6192,16 @@ Re-audited r1376–r1380 into lessons-learned.md: signed-int vs ieDword narrowin
 the product BEFORE the /100, rule-12 caller-coverage vs self-logged distinction,
 and the audit-negative sweep results (SDL keys 37/37, divisions, parseInt
 radix, color math all clean).
+
+## r1382: ieWord/ieDword wrap on charge & stock counters (2026-11-28)
+
+Narrow-integer fields wrap at their width in C++: CREItem.Usages is
+`std::array<ieWord,3>` (Inventory.h:148) → mod 2^16, STOItem.PurchasedAmount is
+ieWord (Store.h:75), AmountInStock is ieDword (Store.h:81) → mod 2^32. All
+arithmetic sites now wrap: Interface.cpp:3247 (gold charge reroll), Inventory.cpp:549–550
+(split, incl. the `(ieWord) count` cast), :2168–2169 (MergeItems explicit casts),
+:706–707 (buy), GUIScript.cpp:7406–7408 (sell), Store.cpp:293 (restock),
+Spellbook.cpp:543–544 (SlotCount++/SlotCountWithBonus++, ieWord). Pinned in
+r1382-ieword-charges-wrap.test.js (0xffff+100 → 99, merge cap 65535/remainder,
+buy decrement). Guarded decrements (AmountInStock behind `if (!x) break`,
+Parameter1 behind `if (fx->Parameter1)`) verified unreachable at the wrap point.

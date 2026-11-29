@@ -3017,7 +3017,7 @@ export function readItem(itm, svc = {}) {
 	if (game?.time) itm.resolveExpiry?.(Math.trunc(game.gameTime / game.time.hour_size));
 	// iwds used the second gold charge for extra loot randomisation
 	if (itm.Usages[1] > 0 && !svc.useAsLibrary && resRefEquals(itm.ItemResRef, svc.goldResRef)) {
-		itm.Usages[0] += svc.roll?.(1, itm.Usages[1], -1) ?? 0;
+		itm.Usages[0] = (itm.Usages[0] + (svc.roll?.(1, itm.Usages[1], -1) ?? 0)) & 0xffff; // Interface.cpp:3247 — ieWord += wraps mod 2^16
 		itm.Usages[1] = 0;
 	}
 	if (svc.resolveRandomItem ? svc.resolveRandomItem(itm) : true) {

@@ -342,7 +342,7 @@ export class Store {
 		if (temp) {
 			if (temp.InfiniteSupply === -1) return;
 			if (!item.MaxStackAmount) {
-				temp.AmountInStock++;
+				temp.AmountInStock = (temp.AmountInStock + 1) >>> 0; // Store.cpp:293 — AmountInStock is ieDword
 				return;
 			}
 			// stacked: increase usages

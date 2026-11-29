@@ -218,9 +218,9 @@ export class StoreSession {
 			}
 			if (si.InfiniteSupply !== -1) {
 				if (!si.AmountInStock) break;
-				si.AmountInStock--;
+				si.AmountInStock = (si.AmountInStock - 1) >>> 0; // GUIScript.cpp:7406 — ieDword
 			}
-			si.PurchasedAmount--;
+			si.PurchasedAmount = (si.PurchasedAmount - 1) & 0xffff; // :7408 — ieWord, unguarded, wraps at 0
 			dest.addItem(ci, { getItem: this.sv.getItem });
 		}
 		return ASI.SUCCESS;

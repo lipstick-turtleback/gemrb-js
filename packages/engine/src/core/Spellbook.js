@@ -309,8 +309,10 @@ export class Spellbook {
 		// ORDERED_KNOWN_SPELLS name ordering is a later stage; append.
 		this.spells[type][level].knownSpells.push(spl);
 		if (1 << type === this.innate || type === IE_IWD2_SPELL_SONG || type === IE_SPELL_TYPE_SONG) {
-			this.spells[type][level].SlotCount++;
-			this.spells[type][level].SlotCountWithBonus++;
+			// Spellbook.cpp:543–544 — SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88): ++ wraps mod 2^16
+			this.spells[type][level].SlotCount = (this.spells[type][level].SlotCount + 1) & 0xffff;
+			this.spells[type][level].SlotCountWithBonus =
+				(this.spells[type][level].SlotCountWithBonus + 1) & 0xffff;
 		}
 		if (flg) this.memorizeSpell(spl, true);
 		return true;

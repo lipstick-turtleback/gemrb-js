@@ -808,8 +808,8 @@ export class Inventory {
 		returned.Flags = item.Flags;
 		returned.Weight = item.Weight;
 		returned.MaxStackAmount = item.MaxStackAmount;
-		item.Usages[0] -= count;
-		returned.Usages[0] = count;
+		item.Usages[0] = (item.Usages[0] - count) & 0xffff; // Inventory.cpp:549 — ieWord -= wraps mod 2^16
+		returned.Usages[0] = count & 0xffff; // :550 (ieWord) count
 		this.calculateWeight();
 		return returned;
 	}
@@ -941,9 +941,9 @@ export class Inventory {
 			if (ret !== ASI.SUCCESS) break;
 			if (item.InfiniteSupply !== -1) {
 				if (!item.AmountInStock) break;
-				item.AmountInStock--;
+				item.AmountInStock = (item.AmountInStock - 1) >>> 0; // Inventory.cpp:706 — ieDword
 			}
-			item.PurchasedAmount--;
+			item.PurchasedAmount = (item.PurchasedAmount - 1) & 0xffff; // :707 — ieWord, unguarded upstream, wraps at 0
 		}
 		return ret;
 	}
@@ -969,8 +969,8 @@ export class Inventory {
 			}
 			if (chunk <= 0) return ASI.FAILED;
 			slotitem.Flags |= IE_INV_ITEM.ACQUIRED;
-			slotitem.Usages[0] += chunk;
-			item.Usages[0] -= chunk;
+			slotitem.Usages[0] = (slotitem.Usages[0] + chunk) & 0xffff; // Inventory.cpp:2168 — (ieWord) cast
+			item.Usages[0] = (item.Usages[0] - chunk) & 0xffff; // :2169 — (ieWord) cast
 			if (this.Owner) equipItem(slot);
 			this.calculateWeight();
 			if (item.Usages[0] === 0) return ASI.SUCCESS;
