@@ -1980,9 +1980,11 @@ export async function bootEngine({
 		return 0;
 	};
 
-	// PlayDefaultSound(index) (Audio.cpp): defsound.2da column 0 at row `index`; '*' = none.
-	const playDefaultSoundIdx = (index) => {
-		if (audioPlaybackRef) return audioPlaybackRef.playDefaultSound(index) ?? null; // Playback.cpp:124–127
+	// PlayDefaultSound(index, channel) (Audio.cpp): defsound.2da column 0 at row `index`; '*' = none.
+	// The channel picks the ScreenAction preset (Playback.cpp:124–127), so dropping it played
+	// every GUI/action sound on channel 0 (Narrator) instead of the caller's channel.
+	const playDefaultSoundIdx = (index, channel = 0) => {
+		if (audioPlaybackRef) return audioPlaybackRef.playDefaultSound(index, channel) ?? null; // :124–127
 		const ref = cache.peekTable("DEFSOUND")?.queryField(index, 0);
 		if (ref && ref !== "*") playSoundRes(ref);
 	};
@@ -2403,7 +2405,7 @@ export async function bootEngine({
 		hasStringReference: (idx) => hcString(idx) !== "",
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		playSound: (ref) => playSoundRes(ref),
-		playDefaultSound: (index) => playDefaultSoundIdx(index),
+		playDefaultSound: (index, channel = 0) => playDefaultSoundIdx(index, channel),
 		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
 		displayStringCore: (actor, strref, flags = 0) => displayScriptString(actor, strref, flags),
 		// EffectRef seams the combat path resolves by name (Actor.cpp static refs);

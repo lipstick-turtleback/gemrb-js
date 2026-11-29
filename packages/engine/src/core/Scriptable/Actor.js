@@ -25,6 +25,7 @@ import { OV } from "../../includes/overlays.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import {
 	bg2TimeStruct,
 	ScriptableType,
@@ -4943,7 +4944,8 @@ export class Actor extends Movable {
 			case CHG.DAY:
 				break;
 			case CHG.BREAK:
-				if (!silent) this.services.playDefaultSound?.(9 /* DS_ITEM_GONE (defsounds.h:26) */);
+				if (!silent)
+					this.services.playDefaultSound?.(9 /* DS_ITEM_GONE (defsounds.h:26) */, SFXChannel.GUI); // Actor.cpp:9962
 				this.inventory.breakItemSlot?.(slot);
 				break;
 			case CHG.NOSOUND: // remove item

@@ -6815,6 +6815,17 @@
 				"packages/engine/test/action-links.test.js",
 				"packages/engine/test/boot-scripts.test.js"
 			]
+		},
+		{
+			"id": "r1481-defaultsound-channel",
+			"source": "core/GameScript/Actions.cpp:2639–2641,2963,2985,2991,3004 + core/GameScript/GSUtils.cpp:2548 + core/Scriptable/Actor.cpp:9962 + core/Audio/Playback.cpp:124–152",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/src/core/GameScript/GSUtils.js + packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 1481,
+			"notes": "PlayDefaultSound takes an SFX channel (Playback.cpp:124–127 routes it through AudioSettings::ConfigPresetScreenAction), and every upstream call names one: DS_GOTXP on Actions (Actions.cpp:2963,2985,2991,3004 + GSUtils.cpp:2548), DS_ITEM_GONE on GUI (Actor.cpp:9962), and the failed-door open/close sound with a ConfigPresetByChannel(Actions, closest-approach point) config (:2639–2641). The port dropped the channel at all of them (playDefaultSound(idx)) and its boot seam hardcoded playDefaultSound(index), so every action/GUI default sound played on channel 0 (Narrator) — wrong volume/preset — and the door sound lost its spatialisation. The seam now forwards (index, channel); the 8 sites name their channel; the door uses AudioPlayback's config overload with the closest-approach point (channel form as the no-settings fallback).",
+			"tests": [
+				"packages/engine/test/r1481-defaultsound-channel.test.js"
+			]
 		}
 	]
 }

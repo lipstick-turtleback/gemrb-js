@@ -470,8 +470,12 @@ function toggleDoor(sender, action, runtime) {
 				runtime.displaymsg?.displayMsgAtLocation(HCStrings.DoorLocked, FT.MISC, door, actor); // Actions.cpp:2634
 			}
 			door.addTrigger(new TriggerEntry(TRIGGER.failedtoopen, actor.getGlobalID()));
-			// playsound unsuccessful opening of door
-			runtime.playDefaultSound?.(door.isOpen() ? DS.DS_CLOSE_FAIL : DS.DS_OPEN_FAIL);
+			// playsound unsuccessful opening of door (Actions.cpp:2639–2641): the config overload,
+			// with the preset spatialised at the door's closest-approach point.
+			const failSound = door.isOpen() ? DS.DS_CLOSE_FAIL : DS.DS_OPEN_FAIL;
+			const failConfig = runtime.audioSettings?.configPresetByChannel(SFXChannel.ACTIONS, p);
+			if (failConfig) runtime.audioPlayback?.playDefaultSoundConfig?.(failSound, failConfig);
+			else runtime.playDefaultSound?.(failSound, SFXChannel.ACTIONS);
 			sender.releaseCurrentAction();
 			return; // don't open door
 		}
@@ -1280,7 +1284,7 @@ export const actionLinksBatch = [
 			const xp = actor.getStat(IE.IE_XPVALUE);
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1289,7 +1293,7 @@ export const actionLinksBatch = [
 		"addexperienceparty",
 		(sender, action, runtime) => {
 			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1309,7 +1313,7 @@ export const actionLinksBatch = [
 				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
 				0;
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1806,7 +1810,7 @@ export const actionLinksBatch = [
 		"addpartyexperience",
 		(sender, action, runtime) => {
 			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1822,7 +1826,7 @@ export const actionLinksBatch = [
 			const xp = actor.getStat(IE.IE_XPVALUE);
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1852,7 +1856,7 @@ export const actionLinksBatch = [
 				runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2957
 			}
 			actor.addExperience(xp, action.int1Parameter);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],

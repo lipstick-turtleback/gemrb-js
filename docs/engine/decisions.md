@@ -6992,3 +6992,42 @@ channel pins bite (restoring the seam or dropping the party offset fails them);
 `action-links.test.js` and `boot-scripts.test.js` were re-pointed from the old seam shape.
 
 Gates: unit 4423, EE 4512, demo 4632, `npm run check` clean, web build ok.
+
+## Round 1481 — PlayDefaultSound lost its channel: every action sound played on channel 0
+
+**How it surfaced.** Right behind r1480 in the same subsystem: with script sounds now on
+`AudioPlayback`, the default-sound path was next (`playDefaultSound 2arg×3 / 1arg×6`). Upstream's
+signature is `PlayDefaultSound(index, channel)` — the channel selects the ScreenAction preset and
+channel volume (`Playback.cpp:124–127`) — and **every** call names one:
+
+```cpp
+Actions.cpp:2963,2985,2991,3004   PlayDefaultSound(DS_GOTXP, SFXChannel::Actions)
+GSUtils.cpp:2548                  PlayDefaultSound(DS_GOTXP, SFXChannel::Actions)
+Actor.cpp:9962                    PlayDefaultSound(DS_ITEM_GONE, SFXChannel::GUI)
+Actions.cpp:2639–2641             PlayDefaultSound(fail, ConfigPresetByChannel(SFXChannel::Actions, *p))
+```
+
+The port passed only the index at eight sites, and its boot seam was
+`playDefaultSoundIdx(index) => audioPlayback.playDefaultSound(index)` — so `channel` defaulted to
+0, the Narrator channel: wrong preset, wrong volume, and for the door not even the door's
+position. The engine's `playDefaultSoundConfig` overload (the one upstream's door call uses) was
+never reachable.
+
+**Landed.**
+
+- The seam forwards the channel: `playDefaultSoundIdx(index, channel = 0)` →
+  `AudioPlayback.playDefaultSound(index, channel)`; both boot assignments (`actorServices` and the
+  script runtime) forward `(index, channel)`.
+- `ActionLinks.js`: six `DS_GOTXP` sites pass `SFXChannel.ACTIONS`; the failed-door sound builds
+  `configPresetByChannel(SFXChannel.ACTIONS, closestApproachPoint)` and calls
+  `playDefaultSoundConfig`, falling back to the channel form when no AudioSettings seam exists.
+- `GSUtils.js` `DS_GOTXP` and `Actor.js`'s `DS_ITEM_GONE` (`SFXChannel.GUI`) pass their channel.
+
+**Pins** (`r1481-defaultsound-channel.test.js`): AddExperienceParty and AddExperiencePartyGlobal
+report `(31, ACTIONS)`; a failed `ToggleDoor` reports the config overload with `DS_CLOSE_FAIL`,
+the Actions channel and the door's closest-approach point (plus the channel fallback); and
+`ChargeItem`'s breaking charge reports `(9, GUI)`. A demo-disc boot case proves the seam forwards
+the channel into AudioPlayback (spying the object). All four unit pins bite — dropping the channel
+anywhere fails them.
+
+Gates: unit 4427, EE 4516, demo 4637, `npm run check` clean, web build ok.

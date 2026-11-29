@@ -1970,7 +1970,7 @@ export function addXPCore(action, runtime, divide) {
 	if (divide) game?.shareXP(atoi(xpvalue), 1 /* SX_DIVIDE */);
 	else if (xpvalue.startsWith("P_")) game?.shareXP(atoi(xpvalue.slice(2)), 1 /* SX_DIVIDE */);
 	else game?.shareXP(atoi(xpvalue), 0);
-	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */);
+	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */, SFXChannel.ACTIONS); // GSUtils.cpp:2548
 }
 
 /** RunAwayFromCore (GSUtils.cpp:2617–2679) — verified: dead/STOPATTACK release,
