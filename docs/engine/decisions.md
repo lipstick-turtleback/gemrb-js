@@ -6777,3 +6777,13 @@ doors/containers, war-cry gate on LastTargetPersistent, MoveNearerTo approach,
 bash-lock branch, FaceTarget + LastTarget(Persistent) + PerformAttack(GameTime) —
 all faithful. MoveNearerTo (:1606–1645) also re-verified (exit lookup + the two
 logs, PersonalDistance circleSize2Radius*3 both sides).
+## r1428: verify-unchecked-live — WindowManager mouse/cursor/tooltip draw path faithful (2026-11-29)
+
+Re-read WindowManager.cpp:476–585 against WindowManager.js: DrawMouse's
+cursor-vs-tooltip decision (:492–495), the PST overhead lift (:483–490), DrawCursor's
+priority chain + assert(cur)→logged refusal (:503–527), and DrawTooltip's
+delay-once/reset-on-change/sound-seam/clamp law (:531–585, including the upstream
+quirk of clamping y with halfW at :580 — kept) all match. Tooltip.js Draw
+(Tooltip.cpp:47–80: empty-text return, centered textr, background MaxTextSize
+reheight) matches; its ctor assert(:17) is a documented port addition. No code
+change.
