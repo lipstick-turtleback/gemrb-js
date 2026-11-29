@@ -14,6 +14,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js"
 import { TYPE_BY_EXT } from "../../core/Resources/resource-types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { ZLibManager } from "../ZLibManager/ZLibManager.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -54,16 +55,17 @@ export function parsePvrz(data, opts = {}) {
 		if (signature === 0x50565203) {
 			bigEndian = true;
 		} else if (signature !== 0x03525650) {
-			if (!decompressed && (opts.compression?.inflateSync || opts.inflate)) {
-				// PVRZImporter.cpp:18–25 consumes the length word before inflating a game resource.
-				bytes = opts.compression?.inflateSync
-					? opts.compression.inflateSync(bytes.subarray(4))
-					: opts.inflate(bytes);
-				r = new MemoryStream("pvrz", bytes);
-				decompressed = true;
-				continue;
-			}
-			throw new BinaryFormatError("pvrz: unsupported file format");
+			// PVRZImporter.cpp:18–28: a game resource is zlib-deflated with a leading
+			// uncompressed-length dword, which the signature read above has consumed, and
+			// upstream decompresses through DecompressStream (Plugin.h:46–57 →
+			// CacheCompressedStream → ZLibManager) — no injected service, the compressor
+			// plugin is always there. So the installed zlib codec is the fallback.
+			const inflated = decompressed ? null : inflatePayload(bytes.subarray(4), opts);
+			if (!inflated) throw new BinaryFormatError("pvrz: unsupported file format");
+			bytes = inflated;
+			r = new MemoryStream("pvrz", bytes);
+			decompressed = true;
+			continue;
 		}
 		break;
 	}
@@ -90,6 +92,35 @@ export function parsePvrz(data, opts = {}) {
 	const metaDataSize = u32();
 	if (metaDataSize > 0) r.seek(r.Pos + metaDataSize, GEM_STREAM_START);
 	return { format, width, height, data: bytes.subarray(r.Pos) };
+}
+
+/**
+ * The `DecompressStream` half of PVRZImporter::Import (Plugin.h:46–57): inflate the payload that
+ * follows the consumed signature dword. A caller may hand us a CompressionService (or a raw
+ * `inflate`), but the engine also owns the compressor plugin, installed once at boot
+ * (`setZLibCodec`), exactly like `parseBamSync`. Returns null when nothing can inflate.
+ */
+function inflatePayload(src, opts) {
+	const inflateSync = opts.compression?.inflateSync;
+	if (inflateSync) return inflateSync(src);
+	if (opts.inflate) return opts.inflate(src);
+	const chunks = [];
+	const out = {
+		write(b) {
+			chunks.push(b);
+			return b.length;
+		},
+	};
+	if (new ZLibManager().decompress(out, new MemoryStream("pvrz", src), 0) !== 0) return null;
+	let total = 0;
+	for (const c of chunks) total += c.length;
+	const merged = new Uint8Array(total);
+	let at = 0;
+	for (const c of chunks) {
+		merged.set(c, at);
+		at += c.length;
+	}
+	return merged;
 }
 
 function readU32BE(r) {

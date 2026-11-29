@@ -7232,6 +7232,18 @@
 			"notes": "r1508: Replayed two more upstream C++ suites on vendored fixtures — the result is a verification, not a fix: both are already faithful. Streams (9 cases): CheckEncrypted + Seek START/CURRENT/END, scalar widths incl. ReadScalar<uint32_t,uint16_t> consuming 2 bytes, uint16 enum, ReadRTrimString, ReadPoint/ReadSize/ReadRegion(asPoints) max-coord rewrite (DataStream.cpp:96–105), the four-way ReadLine CRLF law (tab→space, lone \\r seek-back, unterminated final line), and the 0xFFFF stream XOR-decrypting to 0…63; the write half is pinned through ByteWriter (our save-path sink) reproducing write_check_le.bin byte for byte incl. the LC/UC field spellings (DataStream.h:163–175). Bite-proved by deleting readLine's lone-\\r seek-back (the CRLF case fails alone). PVRZ: all five hand-computed GetBlockPixelMask masks matched on the first run. This closes the upstream-suite vein; the remaining C++ suites (Test_Map/Test_Movement/Test_SaveGame/TestGameMap.h) test upstream's own live-game scaffolding, and the movement laws they cover are already ported (four-pixel DoStep wall rule Movable.cpp:520; traversability token cache r1228).",
 			"spec": "docs/engine/specs/movement-pathfinding.md",
 			"round": 1508
+		},
+		{
+			"source": "plugins/PVRZImporter/PVRZImporter.cpp:18–28 (a non-PVR first word → DecompressStream) + core/Plugin.h:46–57 (DecompressStream → CacheCompressedStream on the already-consumed signature) + core/Streams/FileCache.cpp:20–43 + plugins/ZLibManager/ZLibManager.cpp:19–80 (the compressor is a plugin, always present)",
+			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js parsePvrz/inflatePayload",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/pvrz.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:125) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in specs/bitmap-resources.md.",
+			"spec": "docs/engine/specs/bitmap-resources.md",
+			"round": 1510
 		}
 	]
 }

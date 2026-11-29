@@ -966,3 +966,46 @@ test("AR0602 prefetches the 2DA named by TakeItemListPartyNum (IMPORT01–03) so
 		assert.ok(t.getRowCount() > 0, `${ref}.2da has item rows`);
 	}
 });
+
+test("an EE area floor composes with no compression service passed (PVRZ pages via ZLibManager)", {
+	skip,
+}, async () => {
+	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
+	// them through DecompressStream → ZLibManager (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
+	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
+	// (game-sources.js:125), so composeAreaView must paint the authored floor with `compression`
+	// left out; before r1510 every page failed with "unsupported file format" and the floor
+	// composed completely blank.
+	const { bootEngine, composeAreaView } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const seen = [];
+	const logger = {
+		warning: (owner, fmt, ...args) => seen.push(`WARN [${owner}] ${logFormat(fmt, ...args)}`),
+		error() {},
+		once: (_k, _lvl, owner, fmt, ...args) =>
+			seen.push(`ONCE [${owner}] ${logFormat(fmt, ...args)}`),
+		debug() {},
+		message() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+	});
+	const view = await composeAreaView({ scheduler: eng.scheduler, name: "AR0600", logger });
+	assert.equal(
+		seen.filter((line) => line.includes("PVRZ page")).length,
+		0,
+		`no PVRZ page may fail to decode: ${seen.filter((l) => l.includes("PVRZ")).join(" | ")}`,
+	);
+	const px = view.canvas.data;
+	let nonBlack = 0;
+	for (let i = 0; i < px.length; i += 4) if (px[i] || px[i + 1] || px[i + 2]) nonBlack++;
+	assert.ok(
+		nonBlack > px.length / 8,
+		`the authored floor is painted (${nonBlack} non-black pixels)`,
+	);
+});

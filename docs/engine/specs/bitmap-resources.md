@@ -22,6 +22,16 @@ window's background flag is set
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
   (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`).
+- Decompression is **not a caller service**. On a non-PVR first word the importer
+  calls `DecompressStream` (`PVRZImporter.cpp:18–28` → `Plugin.h:46–57`), which
+  inflates the rest of the stream through `CacheCompressedStream` →
+  `ZLibManager` (`core/Streams/FileCache.cpp:20–43`). The compressor is an engine
+  plugin, always present; the port therefore falls back to the installed zlib
+  codec (`setZLibCodec`, wired at boot) exactly like `parseBamSync`, and a
+  `compression`/`inflate` option is only an override. Requiring every caller to
+  thread the service left retail EE tilesets decoding to nothing: `AR0600`'s nine
+  PVRZ pages failed with "unsupported file format" and the whole floor composed
+  blank until round 1510.
 
 The JavaScript importer returns RGBA bytes to its caller. It reports a missing
 page or an out-of-bounds rectangle as an import error so the host can log the

@@ -4,12 +4,18 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
+import { deflateSync as zlibDeflate, inflateSync as zlibInflate } from "node:zlib";
+
 import {
 	decodePvrz,
 	getBlockPixelMask,
 	PVRZFormat,
 	parsePvrz,
 } from "../src/plugins/PVRZImporter/PVRZImporter.js";
+import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
+
+const nodeInflate = (b) => new Uint8Array(zlibInflate(b));
+const nodeDeflate = (b) => new Uint8Array(zlibDeflate(b));
 
 /** Build a PVRv3 header + one or more DXT blocks. */
 function mkPvrz({ format = 7, width = 4, height = 4, blocks }) {
@@ -136,4 +142,38 @@ test("GetBlockPixelMask matches upstream's Test_PVRZImporter.cpp masks (PVRZImpo
 		getBlockPixelMask({ x: 2, y: 2, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0),
 		52224,
 	);
+});
+
+// A game PVRZ resource arrives zlib-deflated behind a 4-byte uncompressed-length dword, and
+// PVRZImporter::Import decompresses it through DecompressStream → ZLibManager (Plugin.h:46–57,
+// FileCache.cpp:20–43) — no injected service: the compressor plugin is always present. The
+// installed zlib codec (`setZLibCodec`, as boot wires it) is that plugin in this port.
+test("a deflated PVRZ page decodes through the installed zlib codec (Plugin.h:46–57)", () => {
+	const pvr = mkPvrz({ blocks: redDXT1Block() });
+	const deflated = nodeDeflate(pvr);
+	const sized = new Uint8Array(4 + deflated.length); // the leading size dword the signature read eats
+	new DataView(sized.buffer).setUint32(0, pvr.length, true);
+	sized.set(deflated, 4);
+
+	// boot installs the platform codec (game-sources.js:125 setZLibCodec); with no
+	// `compression` / `inflate` option at all the engine's own ZLibManager must handle the page
+	setZLibCodec({ inflateSync: nodeInflate });
+	const parsed = parsePvrz(sized);
+	assert.equal(parsed.format, PVRZFormat.DXT1);
+	assert.equal(parsed.width, 4);
+	assert.equal(parsed.height, 4);
+	assert.deepEqual(
+		Array.from(parsed.data),
+		Array.from(pvr.subarray(52)),
+		"payload after the header",
+	);
+
+	// and the explicit CompressionService path still wins when a caller passes one
+	const viaService = parsePvrz(sized, { compression: { inflateSync: nodeInflate } });
+	assert.equal(viaService.width, 4);
+
+	// with no codec installed and no service the decode cannot happen: upstream's failed
+	// DecompressStream logs and returns false (PVRZImporter.cpp:24–27 → "Unsupported file format")
+	setZLibCodec(null);
+	assert.throws(() => parsePvrz(sized), /unsupported file format/);
 });

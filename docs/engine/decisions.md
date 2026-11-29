@@ -7955,3 +7955,36 @@ the archived `@grb/sim` / `apps/web` era: the PRO decode still pointed at
 `core/Video/AreaView.js`). Sixteen entries were repointed in one pass, dropping archived host
 paths from any target list; the generated report now has no hygiene warnings, so the remaining
 work it lists is real porting work rather than bookkeeping noise.
+
+## Round 1510 — retail EE tilesets were composing blank: PVRZ decompression is an engine plugin, not a caller service
+
+Found by sweeping the boot log on the retail BG2:EE disc: entering `AR0600` produced nine
+`PVRZ page A0600xx of AR0600 failed to decode: pvrz: unsupported file format` warnings, and the
+composed floor was **0 non-black pixels of 7.86 M** — the area rendered empty.
+
+The cause was a seam we invented. `parsePvrz` only inflated a compressed page when the caller
+handed it a `compression` (or `inflate`) option; without one it threw "unsupported file format".
+`composeAreaView`'s `compression` parameter is optional and the resource-cache prefetch path takes
+it from `bootEngine`, so any caller that drives the engine directly (a second host, a probe, a
+future native driver) silently lost the entire tileset — exactly the "engine must run without the
+host telling it how" rule. Upstream has no such parameter: `PVRZImporter::Import` calls
+`DecompressStream` (`PVRZImporter.cpp:18–28` → `Plugin.h:46–57`), which inflates the rest of the
+stream through `CacheCompressedStream` → `ZLibManager` (`core/Streams/FileCache.cpp:20–43`). The
+compressor is a **plugin**, always loaded.
+
+The port now mirrors that: `inflatePayload` prefers a caller-supplied service (as before) and
+otherwise goes through the installed zlib codec (`setZLibCodec`, wired at boot from
+`game-sources.js:125`) via `ZLibManager.decompress` — the same fallback `parseBamSync` already
+used for `BAMCV1`. The `opts.inflate` branch also stopped passing the 4-byte size prefix into the
+inflater (it now gets `bytes.subarray(4)`, matching the dword the signature read consumes).
+
+Evidence, all real-data: the sweep's nine warnings are gone, and `AR0600` composes
+6,126,577 non-black pixels (23 distinct colours in the first 100 k). Bite-proved twice — removing
+the fallback returns the floor to 0 non-black pixels and the nine warnings, and it fails the new
+`pvrz.test.js` case. Pins: `pvrz.test.js` (a deflated, size-prefixed page decodes with no options
+at all; an explicit service still wins; no codec and no service still refuses) and a
+`GRB_TEST_EE=1` case in `ee-real-data.test.js` that composes `AR0600` with `compression` left out
+and requires zero PVRZ warnings plus a painted floor. Laws recorded in
+`specs/bitmap-resources.md`.
+
+Gates: unit 4536/0/305, EE 4626/0/215, demo 4751/0/90.
