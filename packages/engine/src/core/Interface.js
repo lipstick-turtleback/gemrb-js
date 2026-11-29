@@ -4074,7 +4074,10 @@ export function handleEvents(seams = {}) {
 	}
 	if (eventFlagValue & EventFlags.TEXTSCREEN) {
 		eventFlagValue &= ~EventFlags.TEXTSCREEN; // :802–805
-		seams.cursorFeedback?.(getConfig()?.MouseFeedback ?? 3);
+		// Interface.cpp:803 — `winmgr->SetCursorFeedback(config.MouseFeedback)`.
+		// config.MouseFeedback defaults to 0 = MOUSE_ALL (InterfaceConfig.h:78), so an
+		// unset config must NOT fall back to MOUSE_NONE (3), which hid the cursor.
+		seams.cursorFeedback?.(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 		runGUI?.("TextScreen", "StartTextScreen");
 		return;
 	}

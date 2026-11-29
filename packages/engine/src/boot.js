@@ -4599,6 +4599,16 @@ export async function bootEngine({
 				if (name === "ACTWIN" && guiHooks.updateActionBar) return { interim: true };
 				return null;
 			},
+			// EF_TEXTSCREEN (Interface.cpp:803) — the text screen ends a cutscene-style
+			// cursor suppression: `winmgr->SetCursorFeedback(config.MouseFeedback)`.
+			cursorFeedback: (feedback) => {
+				const wm = guiHooks.windowManager ?? null;
+				if (!wm?.setCursorFeedback) {
+					logger.warning("GUI", "TextScreen: no window manager for the cursor feedback");
+					return;
+				}
+				wm.setCursorFeedback(feedback);
+			},
 		});
 	}
 

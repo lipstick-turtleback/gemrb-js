@@ -6206,3 +6206,44 @@ reset, `GlobalTimer.reset`'s full field list, and a real-disc frame that proves 
 boot loop supplies the seam (fade/shake zeroed, then the same frame's `GSUpdate`
 advances the fresh timer to the clock, as upstream's `:837` → `:1901` order does).
 Gates: unit 4365, EE 4451, demo 4559, `npm run check` clean, web build ok.
+
+## Round 1463 — EF_TEXTSCREEN's cursor restore, and a stale-spec sweep
+
+**Why.** The same unwired-seam hunt as r1461/r1462, this time in
+`Interface::HandleEvents` (`Interface.cpp:716–805`). Its `EF_TEXTSCREEN` branch
+does two things — `winmgr->SetCursorFeedback(config.MouseFeedback)` and
+`RunFunction("TextScreen", "StartTextScreen")` — and boot's `handleEventsLoop`
+supplied `runGUI` but **not** `cursorFeedback`. A text screen opened straight
+after a cutscene therefore kept the `MOUSE_NO_CURSOR`/`MOUSE_NONE` state that
+`WindowManager::DrawCursor` reads (`WindowManager.cpp:500–502`): no cursor at all
+on the screen the player is looking at. Second defect on the same line: the
+engine's fallback for an unset config was `3` (`MOUSE_NONE`) where
+`InterfaceConfig.h:78` defaults `MouseFeedback` to `0` (`MOUSE_ALL`), so even a
+wired seam would have hidden the cursor on any pre-config frame. Both fixed; the
+seam now routes to the host `WindowManager` (`Interface::winmgr`) and logs when
+no manager is attached (rule 12).
+
+**Stale-spec sweep (no code change, but the docs were lying).**
+`docs/engine/specs/avatar-animation.md` still declared `ONE_FILE`,
+`FOUR_FILES_3` and "the rest of the type enum" unported, `bodyLayout` the
+fallback for them, and weapon/ranged stances `null` because equipment was not
+parsed. Verified false against the port: `getAnimResRef` covers **every** upstream
+case including `addHLSuffix` (`CharAnimations.cpp:2662–2730`, the 22
+`FOUR_FILES_3` civilian rows in BG2:EE's 341-row `avatars.2da`), the
+`GetAnimations` merge switch keeps upstream's quirks (`FOUR_FILES_3` halves
+orientations for WALK only, `TWO_FILES_4` writes one part into every
+stance×orient cell, the PST family pairs all but WALK/RUN/PST_START), and
+`Actor::SetUsedWeapon`/`SetUsedShield` (`Actor.cpp:10039–10082`) drive
+`setWeaponType`/`setRangedType` from real equipment. Only `shadows.2da` and
+`wingbuff.2da` remain unmerged — and all three extra tables (`walksnd` included,
+which _is_ ported since r1399) are absent from BG2:EE and the demo
+(`grb find "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches), so the residue is
+moot for this target. The spec now says so, so the next round does not re-dig or
+"re-port" finished laws.
+
+Pinned by `r1463-textscreen-cursor.test.js` (config value honoured, non-default
+`MouseFeedback`, the `MOUSE_ALL` fallback with no config, the text screen still
+opening without the seam, and a real-disc frame proving boot passes the seam
+through to the `WindowManager`) plus the corrected
+`interface-handleevents.test.js` expectation. Gates: unit 4369, EE 4455, demo
+4564, `npm run check` clean, web build ok.

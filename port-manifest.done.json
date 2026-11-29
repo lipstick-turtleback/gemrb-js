@@ -6679,6 +6679,26 @@
 			"tests": [
 				"packages/engine/test/r1336-gamescript-links-census.test.js"
 			]
+		},
+		{
+			"source": "core/Interface.cpp:802–805 (EF_TEXTSCREEN: `winmgr->SetCursorFeedback(config.MouseFeedback)` then `guiscript->RunFunction(\"TextScreen\", \"StartTextScreen\")`) + core/InterfaceConfig.h:78 (MouseFeedback default 0 = MOUSE_ALL) + core/GUI/WindowManager.cpp:154–158 (SetCursorFeedback)",
+			"target": "packages/engine/src/boot.js (handleEventsLoop cursorFeedback seam) + packages/engine/src/core/Interface.js (handleEvents TEXTSCREEN fallback)",
+			"status": "verified",
+			"notes": "Two defects on one branch. (1) boot's handleEventsLoop never passed the `cursorFeedback` seam, so EF_TEXTSCREEN's cursor restore silently did nothing: a text screen opened right after a cutscene kept the MOUSE_NO_CURSOR/MOUSE_NONE suppression that WindowManager::DrawCursor reads, i.e. no cursor at all. (2) The engine's fallback for an unset config was 3 (MOUSE_NONE) where InterfaceConfig.h:78 defaults MouseFeedback to 0 (MOUSE_ALL) — so even with the seam wired, a pre-config frame would have hidden the cursor. Both fixed; the seam now routes to the host WindowManager (Interface::winmgr) and logs when no manager is attached (rule 12).",
+			"tests": [
+				"packages/engine/test/r1463-textscreen-cursor.test.js",
+				"packages/engine/test/interface-handleevents.test.js"
+			]
+		},
+		{
+			"source": "core/CharAnimations.cpp:1244–1367 (GetAnimResRef dispatch) + :2662–2730 (AddHLSuffix) + :1081–1145 (GetAnimations merge switch) + :181–216 (shadows/wingbuff merges) + core/Avatars.cpp walksnd merge",
+			"target": "packages/engine/src/core/CharAnimations.js (getAnimResRef + add*Suffix + the merge switch) + docs/engine/specs/avatar-animation.md",
+			"status": "verified",
+			"notes": "Stale-doc audit, not a code change: the avatar spec claimed ONE_FILE, FOUR_FILES_3 and 'the rest of the type enum' were unported and fell back to the host's structural bodyLayout scan, and that weapon/ranged stances returned null because equipment was not parsed. All three claims are false now — getAnimResRef covers every upstream case (incl. addHLSuffix for the 22 FOUR_FILES_3 civilians), the GetAnimations merge switch carries the FOUR_FILES_3 WALK-only halving / TWO_FILES_4 every-cell / PST pairing quirks, and Actor::SetUsedWeapon/SetUsedShield drive setWeaponType/setRangedType from real equipment. Of the three extra avatar tables only shadows.2da and wingbuff.2da are still unmerged, and all three are absent from BG2:EE and the demo disc (grb find -> 0 matches), so they are moot for the BG2 target. Spec corrected so later rounds do not re-dig or 're-port' finished laws.",
+			"tests": [
+				"packages/engine/test/avatars.test.js",
+				"packages/engine/test/r1399-avatar-walksnd-logs.test.js"
+			]
 		}
 	]
 }

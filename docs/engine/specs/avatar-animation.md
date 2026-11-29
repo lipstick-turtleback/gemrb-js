@@ -17,8 +17,9 @@ relative to its `gemrb/` dir; port: `packages/core/src/avatars.js` +
 `apps/web/sprites.test.js`).
 This **supersedes** the structural `bodyLayout` inference called for in
 [actor-animations.md](actor-animations.md) §"Animation type" — the
-`GetAnimType`-equivalent lookup has now landed; `bodyLayout` remains only as
-fallback for unported types.
+`GetAnimType`-equivalent lookup has now landed and every TYPE in upstream's
+`GetAnimResRef` switch is ported (see § "Suffix-law coverage"), so `bodyLayout`
+is host chrome only — no engine path falls back to it.
 
 ## Why the table matters (rainbow-golem root cause)
 
@@ -132,9 +133,10 @@ weapon parsing deferred) · AWAKE :16 · HEAD_TURN :32 · DAMAGE :40 ·
 DIE/GET_UP/PST_START/EMERGE :48 ("Die reversed" comment) · TWITCH :56 ·
 SLEEP :64. HIDE has no sprite (transparency only, `:2106–2107`) → null.
 Weapon/ranged stances (ATTACK*, CAST/CONJURE/SHOOT variants) pick weapon-
-prefix files via `SlashPrefix[WeaponType]` / `RangedPrefixOld[RangedType]`
-from CRE **equipment**, which we do not parse yet → null there (documented
-deviation; the host's structural fallback keeps the creature visible).
+prefix files via `SlashPrefix[WeaponType]` / `RangedPrefix[RangedType]`, driven
+by the actor's equipment: `Actor::SetUsedWeapon`/`SetUsedShield`
+(`Actor.cpp:10039–10082`, ported) call `setWeaponType`/`setRangedType`, and
+`getEquipmentResRef` supplies the weapon/off-hand/helmet part refs.
 
 ### CODE_MIRROR (type 0 = `IE_ANI_CODE_MIRROR`, humanoid paperdoll)
 
@@ -165,13 +167,31 @@ Other mirror families in the same upstream switch still lack their
 file and cycle rules. The Chromium movement check requires the real
 player BAM to be drawn with the reflected transform while walking east.
 
-### Not ported
+### Suffix-law coverage (re-verified round 1463)
 
-`ONE_FILE` (1), `FOUR_FILES_3` (18, civilians `AddHLSuffix`), and the rest of
-the type enum → `stanceAnimRef` returns `null`; the host falls back to the
-structural `bodyLayout`/`cycleForStance` scan. GemRB would draw _nothing_ for
-an unported row; we draw the structural guess instead (deviation: visibility
-during the port; revisit per-type as equipment/paperdoll work lands).
+**Every** `avatars.2da` TYPE in `GetAnimResRef` (`CharAnimations.cpp:1244–1355`)
+now has its suffix law in `getAnimResRef`/`add*Suffix`: `ONE_FILE` (1),
+`FOUR_FILES_3` (18, `addHLSuffix`, `:2662–2730`), `TWO_FILES`/`_2`/`_3`/`_3B`/
+`_3C`, `TWO_FILES_4`/`_5`, `FOUR_FILES`/`_2`/`_3`, `SIX_FILES`/`_2`,
+`TWENTYTWO`, `TWO_PIECE`, `CODE_MIRROR`/`_2`/`_3`, `BIRD`, `FRAGMENT`,
+`FOUR_FRAMES`/`_2`, `NINE_FRAMES`, and the PST types. The merge switch in
+`GetAnimations` (`:1081–1145`) is ported too, including its quirks:
+`FOUR_FILES_3` halves the orientations for **WALK only**, `TWO_FILES_4` writes
+one part into every stance×orient cell, and the PST family pairs everything
+except WALK/RUN/PST_START. An unknown type throws (`default:` `error()`,
+`:1364–1365`), matching upstream.
+
+There is therefore no "structural fallback for an unported type" left in the
+engine. (The interim host still resolves body sprites through the legacy
+`stanceAnimRef` helper in `Avatars.js` plus `bodyLayout`, which returns `null`
+for the types it does not cover — that is host chrome and retires when the host
+draws from `CharAnimations`, rule 13.) Of the three extra avatar tables GemRB merges, `walksnd.2da` **is**
+ported (`mergeWalkSounds`, r1399); only `shadows.2da` and `wingbuff.2da`
+(`:181–216`) remain unported — and all three are absent from the shipped data
+(`grb find "<game>" "^(shadows|walksnd|wingbuff)\.2da$"` → 0 matches in both the
+retail EE install and the demo disc), so the two unported merges are moot for
+this target and stay deferred with the other games. Walk sounds reach the no-op
+audio seam.
 
 ## Full dispatch census — `GetAnimResRef` switch (`CharAnimations.cpp:1244–1355`)
 
@@ -185,26 +205,26 @@ compass (`Orientation.h:31–47`: S=0, W=4, N=8, E=12).
 | 0        | `IE_ANI_CODE_MIRROR`   | `AddVHSuffix` — 16 orient/file (`:1262`)                                                                                                          | ✅                      |
 | 1        | `IE_ANI_ONE_FILE`      | `Cycle = one_file[stance] * 16 + Orient` (`:1281`)                                                                                                | ✅                      |
 | 2        | `IE_ANI_FOUR_FILES`    | `AddLRSuffix` (`:1319`)                                                                                                                           | ✅ (LR)                 |
-| 3        | `IE_ANI_TWO_FILES`     | `AddTwoFileSuffix` (`:1315`)                                                                                                                      | fallback                |
+| 3        | `IE_ANI_TWO_FILES`     | `AddTwoFileSuffix` (`:1315`)                                                                                                                      | ✅                      |
 | 4        | `IE_ANI_CODE_MIRROR_2` | `AddVHR2Suffix` — 9 orient/file (`:1338`)                                                                                                         | ✅ (VHR2)               |
 | 5        | `IE_ANI_SIX_FILES_2`   | MOGR variant of FOUR_FILES → `AddLR3Suffix` (`:1330`)                                                                                             | ✅ (LR3)                |
 | 6        | `IE_ANI_TWENTYTWO`     | `AddMHRSuffix` — 5+3 files (`:1289`)                                                                                                              | ✅ (MHR)                |
 | 7        | `IE_ANI_BIRD`          | The avatar prefix is the full BAM name. `Cycle = 9 + SixteenToNine[Orient]` (`:1265–1268`), reflected east of north (`:1055–1067`).               | ✅ (single-file family) |
-| 8        | `IE_ANI_SIX_FILES`     | `AddSixSuffix` (MCAR/MWYV) (`:1285`)                                                                                                              | fallback                |
-| 9        | `IE_ANI_TWO_FILES_3`   | IWD anims → `AddMMRSuffix(false)` (`:1297`)                                                                                                       | fallback                |
-| 10       | `IE_ANI_TWO_FILES_2`   | low-res BG1 anims → `AddLR2Suffix` 4+4 (`:1293`)                                                                                                  | fallback                |
-| 11       | `IE_ANI_FOUR_FRAMES`   | `AddFFSuffix` (wyvern) (`:1249`)                                                                                                                  | fallback                |
-| 12       | `IE_ANI_NINE_FRAMES`   | `AddNFSuffix` (dragon) (`:1257`); assembly special `:985`                                                                                         | fallback                |
-| 13       | `IE_ANI_FRAGMENT`      | `(animID & 0xf200) == 0x0200` → `Cycle = (animID - 0x200) / 0x10`; `animID == 0x0100` → `RAND(0, 8)`; else `SixteenToFive[Orient]` (`:1269–1276`) | fallback                |
-| 14       | `IE_ANI_FOUR_FILES_2`  | `AddLRSuffix2` (METT) (`:1323`)                                                                                                                   | fallback                |
-| 15       | `IE_ANI_CODE_MIRROR_3` | like `CODE_MIRROR_2`, fewer cycles in G26 (`:1342`)                                                                                               | fallback                |
-| 16       | `IE_ANI_TWO_FILES_3B`  | IWD → `AddMMR2Suffix` (MBBM) (`:1301`)                                                                                                            | fallback                |
-| 17       | `IE_ANI_TWO_PIECE`     | `AddTwoPieceSuffix` (MAKH); stanceID==HIDE special (`:887`)                                                                                       | fallback                |
-| 18       | `IE_ANI_FOUR_FILES_3`  | `AddHLSuffix` — "mostly civilians" (`:1327`)                                                                                                      | fallback                |
-| 19       | `IE_ANI_TWO_FILES_4`   | **inline: `NewResRef.Append("g1"); Cycle = 0`** — one file, one cycle, all stances (`:1309–1311`)                                                 | fallback                |
-| 20       | `IE_ANI_FOUR_FRAMES_2` | `AddFF2Suffix` (MDEM) (`:1253`)                                                                                                                   | fallback                |
-| 21       | `IE_ANI_TWO_FILES_5`   | `AddTwoFiles5Suffix` (MMEL) (`:1312`)                                                                                                             | fallback                |
-| 22       | `IE_ANI_TWO_FILES_3C`  | IWD → `AddMMRSuffix(true)` (MWDR) (`:1305`)                                                                                                       | fallback                |
+| 8        | `IE_ANI_SIX_FILES`     | `AddSixSuffix` (MCAR/MWYV) (`:1285`)                                                                                                              | ✅                      |
+| 9        | `IE_ANI_TWO_FILES_3`   | IWD anims → `AddMMRSuffix(false)` (`:1297`)                                                                                                       | ✅                      |
+| 10       | `IE_ANI_TWO_FILES_2`   | low-res BG1 anims → `AddLR2Suffix` 4+4 (`:1293`)                                                                                                  | ✅                      |
+| 11       | `IE_ANI_FOUR_FRAMES`   | `AddFFSuffix` (wyvern) (`:1249`)                                                                                                                  | ✅                      |
+| 12       | `IE_ANI_NINE_FRAMES`   | `AddNFSuffix` (dragon) (`:1257`); assembly special `:985`                                                                                         | ✅                      |
+| 13       | `IE_ANI_FRAGMENT`      | `(animID & 0xf200) == 0x0200` → `Cycle = (animID - 0x200) / 0x10`; `animID == 0x0100` → `RAND(0, 8)`; else `SixteenToFive[Orient]` (`:1269–1276`) | ✅                      |
+| 14       | `IE_ANI_FOUR_FILES_2`  | `AddLRSuffix2` (METT) (`:1323`)                                                                                                                   | ✅                      |
+| 15       | `IE_ANI_CODE_MIRROR_3` | like `CODE_MIRROR_2`, fewer cycles in G26 (`:1342`)                                                                                               | ✅                      |
+| 16       | `IE_ANI_TWO_FILES_3B`  | IWD → `AddMMR2Suffix` (MBBM) (`:1301`)                                                                                                            | ✅                      |
+| 17       | `IE_ANI_TWO_PIECE`     | `AddTwoPieceSuffix` (MAKH); stanceID==HIDE special (`:887`)                                                                                       | ✅                      |
+| 18       | `IE_ANI_FOUR_FILES_3`  | `AddHLSuffix` — "mostly civilians" (`:1327`)                                                                                                      | ✅                      |
+| 19       | `IE_ANI_TWO_FILES_4`   | **inline: `NewResRef.Append("g1"); Cycle = 0`** — one file, one cycle, all stances (`:1309–1311`)                                                 | ✅                      |
+| 20       | `IE_ANI_FOUR_FRAMES_2` | `AddFF2Suffix` (MDEM) (`:1253`)                                                                                                                   | ✅                      |
+| 21       | `IE_ANI_TWO_FILES_5`   | `AddTwoFiles5Suffix` (MMEL) (`:1312`)                                                                                                             | ✅                      |
+| 22       | `IE_ANI_TWO_FILES_3C`  | IWD → `AddMMRSuffix(true)` (MWDR) (`:1305`)                                                                                                       | ✅                      |
 | 56/57/58 | PST types              | PST-only, unused in BG2                                                                                                                           | n/a                     |
 
 A second switch in `GetAnimations` (`:1095–1122`) governs how loaded parts

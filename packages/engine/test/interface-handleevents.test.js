@@ -97,6 +97,9 @@ test("TEXTSCREEN sets cursor feedback (:802–805)", () => {
 		cursorFeedback: (v) => h.calls.push(`feedback:${v}`),
 	});
 	handleEvents(h.seams);
-	assert.deepEqual(h.calls, ["feedback:3", "TextScreen.StartTextScreen:none"]);
+	// No config bound here → InterfaceConfig's MouseFeedback default, 0 = MOUSE_ALL
+	// (InterfaceConfig.h:78). The old fallback was 3 = MOUSE_NONE, which hid the
+	// cursor (r1463).
+	assert.deepEqual(h.calls, ["feedback:0", "TextScreen.StartTextScreen:none"]);
 	assert.equal(getEventFlag(), 0);
 });
