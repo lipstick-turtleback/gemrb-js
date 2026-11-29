@@ -198,8 +198,14 @@ export class TLKImporter {
 
 	/** OpenAux (TLKImporter.cpp:57–69) after the save archive entries are available in memory. */
 	openAux(toh, tot, options = this.services.auxOptions) {
-		this.overrideTlk = toh ? new TlkOverride(toh, tot, options) : null;
-		return this.overrideTlk !== null;
+		if (!toh) {
+			// upstream's owner casing is "TlkImporter" here (TLKImporter.cpp:68)
+			Log(LogLevel.ERROR, "TlkImporter", "Cannot open tlk override!");
+			this.overrideTlk = null;
+			return false;
+		}
+		this.overrideTlk = new TlkOverride(toh, tot, options);
+		return true;
 	}
 
 	closeAux() {

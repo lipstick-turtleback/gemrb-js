@@ -6717,3 +6717,11 @@ line-for-line; the two upstream assert()s are marked rule-12 port additions
 (debug-only upstream). SDLVideo.h/SDL20Video.h declarations cross-checked against
 the driver ports, whose ProcessEvent was audited case-for-case at r1414.
 port:report regenerated, zero drift.
+## r1422: rule-12 — TLKImporter::OpenAux "Cannot open tlk override!" (2026-11-29)
+
+openAux with no TOH stream now ERROR-logs "Cannot open tlk override!" with
+upstream's owner casing "TlkImporter" (TLKImporter.cpp:66–68) and returns false;
+the port silently nulled the override. Pinned in r1422-tlk-openaux-log.test.js
+(1 test). Remaining scanner tail after this round is the known false-positive
+class set: host-boundary SDL audio/driver lines, signature throws covered by the
+boot memo, and Python-binding-only GUIScript lines.
