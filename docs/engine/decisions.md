@@ -6677,3 +6677,13 @@ getScriptableFromObject/getScriptableFromObject2 also re-read against
 Matching.cpp:333–391 (global-actor fallback by objectFields[1], FindPC/FindNPC by
 objectNameVar) — faithful; Objects.cpp stays unverified (1388-line long tail).
 port:report regenerated, zero drift.
+## r1418: rule-12 + verify — DirectoryImporter duplicate-files ERROR restored, file verified (2026-11-29)
+
+CachedDirectoryImporter::Refresh now ERROR-logs "Duplicate '{}' files in '{}'
+directory" (DirectoryImporter.cpp:74–77) on case-colliding names — was a
+comment-only guard (Lesson 41 class). Pinned in r1418-dirimporter-dup-log.test.js
+(1 test: duplicate ERROR + first-wins case-insensitive cache). Full re-read of
+DirectoryImporter.cpp:15–122 against the JS: Open/FindIn/SearchIn/Refresh/
+HasResource/GetResource all faithful (CstrLessCI set emulated by lower-cased Map
+keys). DirectoryImporter.cpp/.h moved ported→verified; port:report regenerated,
+zero drift.

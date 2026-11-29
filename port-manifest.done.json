@@ -4281,6 +4281,34 @@
 			],
 			"portPercent": 100
 		},
+		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
+			"loc": 137,
+			"functions": 11,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): DirectoryImporter + CachedDirectoryImporter (CI name set); StaticDirectoryImporter = vendored unhardcoded dirs; CachePathImporter · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
+			"round": 924,
+			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/DirectoryImporter/DirectoryImporter.h": {
+			"loc": 55,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
+			"portPercent": 100
+		},
 		"plugins/DLGImporter/DLGImporter.cpp": {
 			"loc": 363,
 			"functions": 9,

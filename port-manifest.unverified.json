@@ -281,34 +281,6 @@
 			"target": "packages/core/src/formats/cre.js",
 			"portPercent": 100
 		},
-		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
-			"loc": 137,
-			"functions": 11,
-			"kind": "port",
-			"wave": 1,
-			"status": "ported",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): DirectoryImporter + CachedDirectoryImporter (CI name set); StaticDirectoryImporter = vendored unhardcoded dirs; CachePathImporter",
-			"round": 924,
-			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"portPercent": 100
-		},
-		"plugins/DirectoryImporter/DirectoryImporter.h": {
-			"loc": 55,
-			"functions": 0,
-			"kind": "port",
-			"wave": 7,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations",
-			"portPercent": 100
-		},
 		"plugins/EFFImporter/EFFImporter.h": {
 			"loc": 36,
 			"functions": 0,
