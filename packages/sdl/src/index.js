@@ -239,6 +239,7 @@ export function createSDL(opts = {}) {
 		 * The refusal is reported once per full episode (rule 12) instead of per event.
 		 */
 		SDL_PushEvent(event) {
+			if (!event) return error.SDL_SetError("SDL_PushEvent: invalid event"); // SDL_InvalidParamError("event")
 			if (events.length >= sdlEvents.SDL_MAX_QUEUED_EVENTS) {
 				if (!queueFullReported) {
 					queueFullReported = true;
@@ -277,9 +278,10 @@ export function createSDL(opts = {}) {
 		},
 		/** SDL_PollEvent(event) — copies the next queued event into `event`. */
 		SDL_PollEvent(event) {
+			if (!event) return error.SDL_SetError("SDL_PollEvent: invalid event"); // SDL_InvalidParamError("event")
 			const next = events.shift();
 			if (!next) return 0;
-			if (event) Object.assign(event, next);
+			Object.assign(event, next);
 			return 1;
 		},
 		SDL_GetModState: () => modState,

@@ -6890,3 +6890,12 @@ TextArea::QueryText logs upstream's verbatim "QueryText: No selection found!"
 hits were same-name-file mapping artifacts (handlers live in StatTriggerLinks.js /
 OpcodeRegistry.js with verbatim text) or host-boundary/config lines. Pinned in
 r1438-parsetext-textarea-logs.test.js (2 tests).
+
+## r1439 — SDL shim: SDL_PushEvent/PollEvent NULL-event guards (rule 12 + SDL2 fidelity)
+
+SDL2 refuses a NULL event with SDL_InvalidParamError("event") (-1, error string, log)
+in both SDL_AddEvent and SDL_WaitEventTimeout (SDL_events.c). The shim previously
+swallowed a pushed null (falsy shift read as "empty queue") and silently returned 1
+from a null poll; both now return -1 via SDL_SetError("SDL_*: invalid event"), which
+also fires the injectable log hook. Pinned in packages/sdl/test/r1439-sdl-event-params.test.js
+(2 tests).
