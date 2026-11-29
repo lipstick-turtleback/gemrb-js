@@ -6965,3 +6965,15 @@ ResourceSource, SaveGameAREExtractor, ScriptedAnimation, Interface ability table
 GameData.js), comment-only upstream logs (VFS.cpp:744/:771), or dead plugin-registry
 guards (SaveGameIterator's BMPWriter check, KEYImporter's IsAvailable — plugins are
 built in). Pinned in r1445-gamedata-log.test.js (1 test).
+
+## r1446 — EffectQueue::ApplyEffect tail slice-verified faithful + pinned
+
+Reviewed EffectQueue.js applyEffect against upstream EffectQueue.cpp:1127–1284 —
+the timing switch (Delayed/Duration/Permanent + "Unknown delay type" ERROR),
+first-apply prepare (SecondaryDelay, stat-based probability, SF_HOSTILE AttackedBy),
+the targetless-without-NO_ACTOR MESSAGE (:1237), the ToBEx stacking skip, and the
+FX result transitions (ABORT/NOT_APPLIED → JUST_EXPIRED; INSTANT_PERMANENT expires on
+INSERT/PERMANENT; unknown result ERROR) all match upstream. Only nuance: upstream's
+unknown-result error formats the code as hex ({:#x}); the port logs decimal — the Log
+formatter has no hex spec. Pinned in r1446-effectqueue-apply-tail.test.js (5 tests);
+ledger note appended to core/EffectQueue.cpp.
