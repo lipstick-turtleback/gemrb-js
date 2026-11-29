@@ -3077,6 +3077,9 @@ export async function bootEngine({
 				get game() {
 					return gameRef.game;
 				},
+				// core->Time (Interface.h:361) — the ctrl-T cheat key advances an hour
+				// (GameControl.cpp:1052–1054), so the GameControl needs the Time struct.
+				time: timeStruct,
 				getFormation,
 				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 				displaymsg,

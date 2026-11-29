@@ -6699,6 +6699,15 @@
 				"packages/engine/test/avatars.test.js",
 				"packages/engine/test/r1399-avatar-walksnd-logs.test.js"
 			]
+		},
+		{
+			"source": "core/GUI/GameControl.cpp:886–1151 (OnCheatKeyRelease: the whole ctrl debug-key family) + :78 (TestSpell SPWI207) + :883–885 (heal_ref/damage_ref EffectRefs) + :897–913 (fog/wall/map flag cyclers) + :1148–1150 (always consume) + core/Interface.h:705–713 (EnableCheatKeys/CheatEnabled) + core/Map.h:229–245 (DEBUG_SHOW_*) + core/Scriptable/Scriptable.h:106–111 (ScriptableType)",
+			"target": "packages/engine/src/core/GUI/GameControl.js (onCheatKeyRelease + printCollection + ST_/TEST_SPELL/effect-ref/debug-flag constants + DebugPropVal) + packages/engine/src/boot.js (GameControl services.time = core->Time)",
+			"status": "verified",
+			"notes": "The ctrl debug-key family was a host-injected stub (`services.onCheatKeyRelease`) that boot never supplied, so every cheat key silently did nothing and `Interface::CheatEnabled` had no caller at all (found by the dead-law sweep: exported engine functions with no internal caller). Now ported: gating by config.CheatFlag/EnableCheatKeys (:888), and the a/c/d/e/g/i/j/k/l/M/m/n/o/p/q/r/s/t/u/U/V/v/w/x/Y/y/z/1/4/5/6/7 limbs with upstream's quirks — the ctrl-Y→ctrl-y fallthrough (:1087), the magic→acid→crushing finish-off while not REALLYDIED (:1095–1101), TestSpell force-cast (:920–925), the CurrentHPModifier resurrect param 0x30001, ScriptableType 4/5 lock removal, and the fog/wall/map cycler arrays whose index 0 is 'off' (:897–913, :1126–1150). Every dumper keeps the dumpActorInfo convention (Log at MESSAGE instead of fmt::println; FlushLogs is unnecessary because a Log write is immediate). The event is always consumed (:1148–1150), so an unmatched ctrl-key never leaks into normal key handling.",
+			"tests": [
+				"packages/engine/test/r1464-cheat-keys.test.js"
+			]
 		}
 	]
 }

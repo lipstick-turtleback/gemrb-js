@@ -6247,3 +6247,45 @@ opening without the seam, and a real-disc frame proving boot passes the seam
 through to the `WindowManager`) plus the corrected
 `interface-handleevents.test.js` expectation. Gates: unit 4369, EE 4455, demo
 4564, `npm run check` clean, web build ok.
+
+## Round 1464 — the ctrl debug-key family (`GameControl::OnCheatKeyRelease`)
+
+**How it surfaced.** A dead-law sweep — engine functions exported with no caller
+anywhere except tests — flagged `Interface::cheatEnabled` (`Interface.h:710–713`) as
+never called. Its only upstream users are `GameControl::OnCheatKeyRelease`
+(`GameControl.cpp:888`) and `GemRB.CheatEnabled` in the GUIScript binding, and our
+`GameControl.onCheatKeyRelease` was a one-line stub delegating to
+`services.onCheatKeyRelease` — a host hook that **boot never supplied**. So the entire
+ctrl debug-key family was dead: every key fell through to normal key handling and did
+nothing.
+
+**Ported.** `GameControl::OnCheatKeyRelease` (`GameControl.cpp:886–1151`) now lives in
+`core/GUI/GameControl.js`, gated by `config.CheatFlag` (`EnableCheatKeys`,
+`InterfaceConfig.cpp:169`) and **always consuming** the event (`:1148–1150`, so an
+unmatched ctrl-key never leaks). Limb by limb: `a`/`z` animation cycling, `s` stance,
+`c` force-cast `SPWI207` (`:78`) on the hover object, `d` trap/secret detection,
+`e` `ReversePCs`, `g`/`m`/`M`/`n`/`o`/`u`/`U`/`V`/`x` debug dumps, `i` the original
+game's interact trigger (with its `MC_EXPORTABLE` guards and the `Roll(1, size, 0)`
+walk), `j` teleport via `MoveBetweenAreasCore`, `k`/`q` leave/join party actions,
+`l` `S056ICBL` playback, `p` the two centering `ScreenFlags` flips, `r` resurrect
+through a `CurrentHPModifier` effect with param `0x30001`, `t`
+`AdvanceTime(Time.hour_size)`, `v` `ExploreMapChunk(mouse, RAND(0,29), 1)`,
+`w` ground-pile consolidation, `Y` all-enemies damage with the documented
+**fallthrough** to `y`, and `y`'s magic → acid → crushing finish-off while not
+`IF_REALLYDIED`, then container/door unlock by `ScriptableType` (`Scriptable.h:106–111`).
+The `4`/`5`/`6`/`7` overlay cyclers keep upstream's function-static index arrays
+(`:897–913`) whose element 0 is _off_, including `6`'s "a map overlay forces the fog
+display on, leaving it clears `DebugPropVal`" quirk (`:1132–1144`).
+
+**Deviations.** Upstream's `fmt::println` dumps go through `Log` at MESSAGE (the
+`dumpActorInfo` convention, `PrintCollection` → `printCollection`); `FlushLogs()` is
+unnecessary because a log write is immediate. Boot now also hands the GameControl the
+`core->Time` struct (`services.time`) so `t` has `hour_size`.
+
+Pinned by `r1464-cheat-keys.test.js`: the `CheatFlag` gate, always-consume, `e`/`t`/`v`,
+`j`'s same-area teleport tail, `k`/`q`, `r`'s effect params, `y`'s three damage passes
+vs the corpse's single one, container/door unlock, `1`'s additive
+`IE_ARMOR_TYPE`, the `4`/`5`/`6`/`7` cyclers (including the forced-fog clearing), `p`'s
+two flips, and a real-disc frame proving the live `GameControl` runs the law with
+boot's service bag. Gates: unit 4380, EE 4466, demo 4576, `npm run check` clean, web
+build ok.
