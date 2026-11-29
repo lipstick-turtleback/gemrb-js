@@ -5604,3 +5604,18 @@ SDL_RenderReadPixels screenshots), so the presented frame stays readable by
 `texImage2D` after SDL_RenderPresent. `apps/game/main.js` therefore only excludes
 the Pixi backend (no preserved buffer), and the picker tooltip/comment were
 updated. Host-only as before; engine untouched.
+## SDL shim rule-12 sweep: failure paths now set the SDL error string (2026-11-28, r1345)
+
+Audit of `packages/sdl/src` for silent failure returns (rule 12): SDL convention is
+0 = success / -1 or NULL = failure, and SDL2 sets the thread error string on invalid
+params — our shim routes every `SDL_SetError` to the injectable log hook
+(`setErrorLogHook`, wired to `opts.log` in `createSDL`). The render/events modules
+already did this; the gaps were in the surface/pixel layer, now fixed: unknown pixel
+format in `SDL_CreateRGBSurfaceWithFormat`/`SDL_CreateRGBSurfaceFrom`, NULL surface in
+`SDL_SetColorKey`/`SDL_GetColorKey`/`SDL_FillRect`/`SDL_BlitSurface`/`SDL_ConvertSurfaceFormat`,
+no-color-key in `SDL_GetColorKey`, NULL palette + out-of-range ncolors in
+`SDL_SetPaletteColors`, and unsupported/indexed pairs in `SDL_ConvertPixels` — each
+now calls `SDL_SetError` (logged) before returning the failure value, matching SDL2's
+SDL_InvalidParamError behavior. Pinned by `packages/sdl/test/r1345-sdl-error-paths.test.js`
+(3 tests asserting both `SDL_GetError()` content and log-hook delivery).
+

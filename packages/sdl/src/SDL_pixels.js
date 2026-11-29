@@ -2,6 +2,7 @@
 // (SDL_pixels.h / SDL_pixels.c semantics). Packed formats are native-endian
 // (little-endian) integers in memory, exactly like SDL on x86/ARM.
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { SDL_SetError } from "./SDL_error.js";
 
 // SDL_pixels.h enums
 export const SDL_PIXELTYPE_INDEX8 = 3;
@@ -330,9 +331,11 @@ export function encodeFromRGBA(rgba, w, h, fmt, bytes, pitch) {
 
 /** SDL_ConvertPixels — packed formats only (YUV is refused like an unsupported pair). */
 export function SDL_ConvertPixels(w, h, srcFormat, src, srcPitch, dstFormat, dst, dstPitch) {
-	if (!MASKS.has(srcFormat >>> 0) || !MASKS.has(dstFormat >>> 0)) return -1;
+	if (!MASKS.has(srcFormat >>> 0) || !MASKS.has(dstFormat >>> 0))
+		return SDL_SetError("SDL_ConvertPixels: unsupported pixel format pair");
 	const sf = new SDL_PixelFormat(srcFormat);
-	if (sf.palette) return -1; // SDL: indexed conversion needs a palette — "not supported"
+	// SDL: indexed conversion needs a palette — "not supported" (SDL_SetError + -1)
+	if (sf.palette) return SDL_SetError("SDL_ConvertPixels: indexed formats not supported");
 	const rgba = decodeToRGBA(src, srcPitch, sf, w, h);
 	encodeFromRGBA(rgba, w, h, new SDL_PixelFormat(dstFormat), dst, dstPitch);
 	return 0;

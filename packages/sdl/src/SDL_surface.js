@@ -3,6 +3,7 @@
 // owned surfaces, colour keys, palettes, fills, format conversion and plain blits.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { SDL_SetError } from "./SDL_error.js";
 import {
 	decodeToRGBA,
 	encodeFromRGBA,
@@ -49,7 +50,12 @@ export class SDL_Surface {
 
 /** SDL_CreateRGBSurfaceWithFormat */
 export function SDL_CreateRGBSurfaceWithFormat(_flags, w, h, _depth, format) {
-	if (format === SDL_PIXELFORMAT_UNKNOWN) return null;
+	// SDL2 fails unknown formats with an error (SDL_InvalidParamError("format")); the
+	// SDL_SetError also feeds the rule-12 log hook (port addition, SDL_error.js).
+	if (format === SDL_PIXELFORMAT_UNKNOWN) {
+		SDL_SetError("SDL_CreateRGBSurfaceWithFormat: unknown pixel format");
+		return null;
+	}
 	const fmt = new SDL_PixelFormat(format);
 	const pitch = (w * fmt.BytesPerPixel + 3) & ~3; // SDL_CalculatePitch: 4-byte aligned
 	return new SDL_Surface(fmt, w, h, pitch, new Uint8Array(pitch * h));
@@ -67,7 +73,10 @@ export function SDL_CreateRGBSurface(flags, w, h, depth, Rmask, Gmask, Bmask, Am
  */
 export function SDL_CreateRGBSurfaceFrom(pixels, w, h, depth, pitch, Rmask, Gmask, Bmask, Amask) {
 	const format = SDL_MasksToPixelFormatEnum(depth, Rmask, Gmask, Bmask, Amask);
-	if (format === SDL_PIXELFORMAT_UNKNOWN) return null;
+	if (format === SDL_PIXELFORMAT_UNKNOWN) {
+		SDL_SetError("SDL_CreateRGBSurfaceFrom: unknown pixel format");
+		return null;
+	}
 	const bytes = asBytes(pixels);
 	const s = new SDL_Surface(new SDL_PixelFormat(format), w, h, pitch, bytes, SDL_PREALLOC);
 	if (!bytes && pixels && typeof pixels === "object") s.image = pixels;
@@ -93,7 +102,7 @@ export function SDL_UnlockSurface(surface) {
 
 /** SDL_SetColorKey */
 export function SDL_SetColorKey(surface, flag, key) {
-	if (!surface) return -1;
+	if (!surface) return SDL_SetError("SDL_SetColorKey: invalid surface"); // SDL_InvalidParamError("surface")
 	surface.colorkeyEnabled = Boolean(flag);
 	surface.colorkey = key >>> 0;
 	surface.version++;
@@ -102,7 +111,12 @@ export function SDL_SetColorKey(surface, flag, key) {
 
 /** SDL_GetColorKey — returns { ret, key } (out-pointer convention). */
 export function SDL_GetColorKey(surface) {
-	if (!surface?.colorkeyEnabled) return { ret: -1, key: 0 };
+	if (!surface) return (SDL_SetError("SDL_GetColorKey: invalid surface"), { ret: -1, key: 0 });
+	if (!surface.colorkeyEnabled) {
+		// SDL2: "Surface doesn't have a colorkey" (SDL_video.c) — logged via the hook too
+		SDL_SetError("SDL_GetColorKey: surface has no color key");
+		return { ret: -1, key: 0 };
+	}
 	return { ret: 0, key: surface.colorkey };
 }
 
@@ -111,12 +125,12 @@ export const SDL_HasColorKey = (surface) => (surface?.colorkeyEnabled ? SDL_TRUE
 
 /** SDL_SetPaletteColors — copies `ncolors` colours from `colors` into the palette. */
 export function SDL_SetPaletteColors(palette, colors, firstcolor, ncolors) {
-	if (!palette) return -1;
+	if (!palette) return SDL_SetError("SDL_SetPaletteColors: invalid palette");
 	let status = 0;
 	let n = ncolors;
 	if (firstcolor + n > palette.ncolors) {
 		n = palette.ncolors - firstcolor;
-		status = -1;
+		status = SDL_SetError("SDL_SetPaletteColors: ncolors out of palette range"); // SDL2 returns -1 here
 	}
 	for (let i = 0; i < n; i++) {
 		const c = colors[i] ?? { r: 0, g: 0, b: 0, a: 255 };
@@ -135,7 +149,7 @@ export function SDL_SetSurfacePalette(surface, palette) {
 
 /** SDL_FillRect — `color` is a pixel value in the surface format; null rect = all. */
 export function SDL_FillRect(surface, rect, color) {
-	if (!surface?.pixels) return -1;
+	if (!surface?.pixels) return SDL_SetError("SDL_FillRect: invalid surface");
 	const r = clipRect(rect ?? { x: 0, y: 0, w: surface.w, h: surface.h }, surface);
 	const bpp = surface.format.BytesPerPixel;
 	for (let y = r.y; y < r.y + r.h; y++) {
@@ -171,9 +185,12 @@ export function surfaceToRGBA(surface) {
  * alpha 0 when the target has alpha, else the key is remapped into the new format.
  */
 export function SDL_ConvertSurfaceFormat(src, format, _flags) {
-	if (!src?.pixels) return null;
+	if (!src?.pixels) {
+		SDL_SetError("SDL_ConvertSurfaceFormat: invalid surface");
+		return null;
+	}
 	const dst = SDL_CreateRGBSurfaceWithFormat(0, src.w, src.h, 0, format);
-	if (!dst) return null;
+	if (!dst) return null; // CreateRGBSurfaceWithFormat already set the error
 	const rgba = surfaceToRGBA(src);
 	if (src.colorkeyEnabled && !dst.format.Amask) {
 		const c = SDL_GetRGBA(src.colorkey, src.format);
@@ -198,7 +215,7 @@ export function SDL_ConvertSurfaceFormat(src, format, _flags) {
  * copies are byte copies (SDL's "copy" blitter); others convert per pixel.
  */
 export function SDL_BlitSurface(src, srcrect, dst, dstrect) {
-	if (!src?.pixels || !dst?.pixels) return -1;
+	if (!src?.pixels || !dst?.pixels) return SDL_SetError("SDL_BlitSurface: invalid surface"); // SDL_InvalidParamError
 	const sr = clipRect(srcrect ?? { x: 0, y: 0, w: src.w, h: src.h }, src);
 	const dx = dstrect?.x ?? 0;
 	const dy = dstrect?.y ?? 0;
