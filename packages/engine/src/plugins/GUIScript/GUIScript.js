@@ -50,7 +50,7 @@ import {
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "../../core/Inventory.js";
-import { ieStrRef } from "../../core/ie_types.js";
+import { ieStrRef, RESREF_SIZE } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
@@ -1971,5 +1971,33 @@ export function getSystemVariable(index, services) {
 			return config.GemRBUnhardcodedPath ?? "";
 		default:
 			return -1;
+	}
+}
+
+/**
+ * GemRB.GetGameString (GUIScript.cpp:275–297): the three Game resrefs the scripts
+ * ask for by index — `Index & 0xf0` selects the family (only 0 exists) and
+ * `Index & 15` the member: 0 = STR_LOADMOS (the authored loading picture set by
+ * LeaveAreaLUA's second resref), 1 = STR_AREANAME (CurrentArea), 2 =
+ * STR_TEXTSCREEN (the dream/end 2DA). A missing game answers "" (:284), an index
+ * outside the list answers None (:296) — `null` here, which the scripts' `?? ""`
+ * reads exactly as Python's falsy None.
+ * @param {number} index GUIDefines.py's STR_* value
+ * @param {object|null} game the Game whose LoadMos/CurrentArea/TextScreen is read
+ * @returns {string|null} a lowercase resref, "" without a game, or null
+ */
+export function getGameString(index, game) {
+	if ((index & 0xf0) !== 0) return null;
+	if (!game) return "";
+	const resref = (value = "") => String(value).slice(0, RESREF_SIZE).toLowerCase();
+	switch (index & 15) {
+		case 0:
+			return resref(game.loadMos);
+		case 1:
+			return resref(game.currentArea);
+		case 2:
+			return resref(game.textScreen);
+		default:
+			return null;
 	}
 }

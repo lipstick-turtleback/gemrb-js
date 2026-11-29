@@ -460,6 +460,7 @@ import {
 	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
+	getGameString as guiGetGameString,
 	getSystemVariable as guiGetSystemVariable,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
@@ -4181,6 +4182,9 @@ export async function bootEngine({
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
 			getMosaic: (name) => cache.peekMosSprite(name),
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
+			/** GemRB.GetGameString (GUIScript.cpp:275–297) — STR_LOADMOS/STR_AREANAME/
+			 * STR_TEXTSCREEN off the live Game (LoadScreen.py:53, GUIMACommon, TextScreen). */
+			getGameString: (index) => guiGetGameString(index, game),
 			/** GemRB.GetSystemVariable (GUIScript.cpp:9657–9697) — the InterfaceConfig
 			 * attributes (Width/Height/Bpp/GamePath/SavePath/GemRBUnhardcodedPath),
 			 * Interface::INIConfig and the EventMgr::TouchInputEnabled static. */

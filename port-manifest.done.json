@@ -6941,6 +6941,18 @@
 			"tests": [
 				"packages/engine/test/r1491-systemvariable.test.js"
 			]
+		},
+		{
+			"id": "r1492-getgamestring-binding",
+			"source": "plugins/GUIScript/GUIScript.cpp:275–297 (GemRB.GetGameString); core/Game.h:266–270 (CurrentArea/LoadMos/TextScreen); core/GameScript/Actions.cpp:3204,3224,3245,3269 (LoadMos writers); core/Game.cpp:1720 (TextScreen)",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + boot.js guiScriptSvc",
+			"status": "verified",
+			"round": 1492,
+			"notes": "GemRB.GetGameString had no engine home either — LoadScreen.py:53, GUIMACommon and TextScreen asked for it through svc.getGameString?.() and nothing supplied the key, so STR_LOADMOS always read \"\" and the load screen fell through to its rolled GTRSK00{1-5} placeholder even when the travelling script had authored a loading picture (LeaveAreaLUA's second resref → Game::LoadMos, Actions.cpp:3204). Ported the binding into the GUIScript plugin: getGameString(index, game) reproduces upstream's masking — `Index & 0xf0` must be 0, `Index & 15` picks LoadMos / CurrentArea / TextScreen — with PyString_FromResRef semantics (8 chars, lowercase), \"\" when there is no Game (:284) and null for an index outside the list (:296, which the scripts' `?? \"\"` reads as Python's falsy None). boot's guiScriptSvc exposes it over the live Game object, so it reads the same loadMos/currentArea/textScreen fields the travel actions and SetArea write.",
+			"tests": [
+				"packages/engine/test/r1492-game-string.test.js",
+				"packages/engine/test/gui-loadscreen.test.js"
+			]
 		}
 	]
 }

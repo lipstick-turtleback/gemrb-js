@@ -7400,3 +7400,28 @@ boot created, `SV_INICONF` agrees with `eng.getINIConfig()`, and `SV_TOUCH` foll
 The wiring pin fails when the service key is removed.
 
 Gates: unit 4455, EE 4544, demo 4669, `npm run check` clean, web build ok.
+
+## Round 1492 — GetGameString, and the authored loading picture
+
+The same audit that found `GetSystemVariable` missing found its sibling: `GemRB.GetGameString`
+(GUIScript.cpp:275–297) also had no engine home. `LoadScreen.js:61` asks for `STR_LOADMOS` through
+`svc.getGameString?.(…)`, `GUIMACommon` for `STR_AREANAME`, `TextScreen.js` for `STR_TEXTSCREEN` — and
+nothing in the engine or the host supplied the key, so every one of them read `""`. The visible effect is
+on the classic-BG2 load screen: when a travelling script authored a loading picture
+(`LeaveAreaLUA`'s second resref → `Game::LoadMos`, Actions.cpp:3204/3224/3245/3269), the port ignored it
+and always showed the rolled `GTRSK00{1–5}` placeholder (LoadScreen.py:55).
+
+Ported the binding into the GUIScript plugin with upstream's own masking: `index & 0xf0` must be 0 (only
+the game-string family exists), `index & 15` selects `LoadMos` / `CurrentArea` / `TextScreen`, values are
+resrefs (8 chars, lowercase — `PyString_FromResRef`), a missing Game answers `""` (:284) and an index
+outside the list answers `None` (:296), which in JS is `null` and reads exactly like Python's falsy `None`
+through the scripts' `?? ""`. `boot.js`'s GUI-script service exposes it over the live `Game`, so the
+binding reads the very `loadMos`/`currentArea`/`textScreen` fields the travel actions, `Game::SetArea`
+and `Game::StartDream` write — no second store.
+
+**Pins**: `r1492-game-string.test.js` covers the three indices, the resref truncation, the no-game `""`,
+the `null` for out-of-list and the boot wiring (moving `game.currentArea` moves the answer; the wiring pin
+fails without the service key), plus a consumer pin in `gui-loadscreen.test.js` — an authored
+`gtrsk004` from `STR_LOADMOS` reaches `getPicture` instead of the random fallback.
+
+Gates: unit 4458, EE 4547, demo 4672, `npm run check` clean, web build ok.
