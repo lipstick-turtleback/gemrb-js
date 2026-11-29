@@ -25,6 +25,7 @@ import {
 	getIWD2KitIndex,
 	getNextLevelExp,
 	ISCLASS,
+	ISCLASS_NAMES,
 	initActorTables,
 	loadClassSkills,
 	STAT_CON_HP_NORMAL,
@@ -45,7 +46,7 @@ import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
-import { GameData } from "./core/GameData.js";
+import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
 	displayStringCore,
@@ -205,7 +206,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { ieStrRef, resRefEquals } from "./core/ie_types.js";
+import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
@@ -239,13 +240,24 @@ import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
+	applyDamageTable,
+	babClassMap,
 	CFGCache,
+	csound,
+	featMax,
+	featStats,
+	iwd2HitTable,
 	loadActionButtonTables,
 	loadOverlayTables,
 	loadWMLevelMods,
+	MAX_STATS,
+	raceID2Name,
 	readModalStates,
+	skillStatsTable,
+	stat2SkillMap,
 	updateActorConfig,
 	Verbal,
+	vcMap,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
@@ -314,6 +326,7 @@ import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
+import { Feat } from "./includes/ie_feats.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 
 const { GS } = MessageWindowGui;
@@ -2617,20 +2630,133 @@ export async function bootEngine({
 			"Boot",
 			"mdfeats.2da missing on an IWD2 game: modal feat spells inert",
 		);
-	// racetext ID/FAVORED_CLASS → favoredMap (Actor.cpp:2275–2285), skipped for PST (:2276)
+	// racetext ID/FAVORED_CLASS → favoredMap and ID → row name → raceID2Name
+	// (Actor.cpp:2275–2286), skipped for PST (:2276)
 	if (!hf(GFFlags.PST_STATE_FLAGS)) {
 		const racetext = gameData.loadTable("racetext", true);
 		const favoredMap = {};
 		if (racetext) {
 			for (let i = 0; i < racetext.getRowCount(); i++) {
 				const raceName = racetext.getRowName(i);
-				favoredMap[racetext.queryFieldSigned(raceName, "ID")] = racetext.queryFieldSigned(
-					raceName,
-					"FAVORED_CLASS",
-				);
+				const raceID = racetext.queryFieldSigned(raceName, "ID");
+				favoredMap[raceID] = racetext.queryFieldSigned(raceName, "FAVORED_CLASS");
+				raceID2Name[raceID] = raceName; // Actor.cpp:2285
 			}
 		}
 		actorServices.favoredMap = favoredMap;
+	}
+	// featreq.2da MULTIPLE/MAX_LEVEL → the featStats/featMax statics (Actor.cpp:1874–1891):
+	// col 0 is a stat name via TranslateStat, col 1 the max; boolean feats get max 1
+	// when a stat is set (Actor.cpp:1886–1887)
+	const featreq = gameData.loadTable("featreq", true);
+	if (featreq) {
+		for (let i = 0; i < Feat.count; i++) {
+			const stat = translateStat(featreq.queryField(i, 0));
+			if (stat >= MAX_STATS) {
+				// Actor.cpp:1883
+				logTo(
+					logger,
+					LOG_LEVEL.WARNING,
+					"Actor",
+					"Invalid stat value ({}) in featreq.2da",
+					featreq.queryField(i, 0),
+				);
+			}
+			let max = featreq.queryFieldUnsigned(i, 1) ?? 0;
+			if (stat && max < 1) max = 1;
+			featStats[i] = stat & 0xff; // ieByte (Actor.cpp:78)
+			featMax[i] = max;
+		}
+	}
+	// csound.2da col 0 → the csound static (Actor.cpp:1817–1833), bg1/bg2 only:
+	// '*' = no sound, '!' prefix takes the second char, else the first
+	if (!hf(GFFlags.SOUNDFOLDERS)) {
+		const csoundTab = gameData.loadTable("csound", true);
+		if (csoundTab) {
+			for (let i = 0; i < Verbal.count; i++) {
+				const suffix = String(csoundTab.queryField(i, 0) ?? "");
+				if (!suffix || suffix[0] === "*") continue;
+				csound[i] = suffix[0] === "!" ? suffix[1] : suffix[0];
+			}
+		}
+	}
+	// vcremap.2da → the VCMap static (Actor.cpp:2150–2166); identity mapping stays otherwise
+	const vcremap = gameData.loadTable("vcremap", true);
+	if (vcremap) {
+		for (let i = 0; i < vcremap.getRowCount(); i++) {
+			const row = vcremap.queryFieldSigned(i, 0);
+			if (row < 0 || row >= Verbal.count) continue;
+			const value = vcremap.queryFieldUnsigned(i, 1);
+			if (value >= Verbal.count) continue;
+			vcMap[row] = value;
+		}
+	}
+	// skillsta.2da → the skillstats/stat2skill statics (Actor.cpp:2168–2190): cols 0–1 are
+	// stat names via TranslateStat, stat2skill[stat] = row at j == 0, the rest are signed ints
+	const skillsta = gameData.loadTable("skillsta", true);
+	if (skillsta) {
+		skillStatsTable.length = 0;
+		for (const k of Object.keys(stat2SkillMap)) delete stat2SkillMap[k];
+		const rowcount = skillsta.getRowCount();
+		const colcount = skillsta.getColumnCount();
+		for (let i = 0; i < rowcount; i++) {
+			const row = [];
+			for (let j = 0; j < colcount; j++) {
+				let val;
+				if (j < 2) {
+					val = translateStat(skillsta.queryField(i, j));
+					if (j === 0) stat2SkillMap[val] = i;
+				} else {
+					val = skillsta.queryFieldSigned(i, j);
+				}
+				row.push(val);
+			}
+			skillStatsTable[i] = row;
+		}
+	}
+	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803)
+	applyDamageTable(gameData.loadTable("damage"));
+	// IWD2 (LEVELSLOT_PER_CLASS) classes.2da TOHIT tables → BABClassMap/IWD2HitTable
+	// (Actor.cpp:1905–1960), feeding SetLevelBAB (Actor.cpp:6717–6728)
+	if (hf(GFFlags.LEVELSLOT_PER_CLASS)) {
+		const classesTab = gameData.loadTable("classes", true);
+		if (classesTab) {
+			for (let i = 0; i < classesTab.getRowCount(); i++) {
+				const classname = classesTab.getRowName(i);
+				const classis = ISCLASS_NAMES.indexOf(classname); // Actor.cpp:1561–1568
+				const tohit = classesTab.queryField(classname, "TOHIT");
+				if (classis < 0 || !tohit || isStar(tohit)) continue;
+				babClassMap[classis] = tohit;
+				if (iwd2HitTable.has(tohit)) continue;
+				const tht = gameData.loadTable(tohit, true);
+				if (!tht) {
+					// upstream error()s (Actor.cpp:1950–1952)
+					logTo(logger, LOG_LEVEL.ERROR, "Actor", "TOHIT table for {} does not exist!", classname);
+					continue;
+				}
+				const btv = [];
+				for (let row = 0; row < tht.getRowCount(); row++) {
+					btv.push({
+						level: Number.parseInt(tht.getRowName(row), 10),
+						bab: tht.queryFieldSigned(row, 0),
+						apr: tht.queryFieldSigned(row, 1),
+					});
+				}
+				iwd2HitTable.set(tohit, btv);
+			}
+		}
+	}
+	// Interface.cpp:1127–1136: resdata.ini (PST) or sounds.ini (IWD family) → GetResDataINI,
+	// consumed by PlayHitSound / GetVerbalConstantSound (Actor.cpp:4679, 9075)
+	if (hf(GFFlags.RESDATA_INI) || hf(GFFlags.SOUNDS_INI)) {
+		const resName = hf(GFFlags.RESDATA_INI) ? "resdata" : "sounds";
+		const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
+		if (resText) {
+			const iniResdata = parseIni(resText);
+			actorServices.getResDataINI = () => iniResdata; // Interface::GetResDataINI (Interface.cpp:1127–1136)
+		} else {
+			logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load resource data."); // Interface.cpp:1135
+		}
 	}
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol

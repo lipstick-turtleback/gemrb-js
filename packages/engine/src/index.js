@@ -743,6 +743,7 @@ export {
 	pcf_stat_int,
 	pcf_stat_str,
 	pcf_stat_wis,
+	raceID2Name,
 	SAVING_THROWS,
 	WEAPON,
 	WSTC,

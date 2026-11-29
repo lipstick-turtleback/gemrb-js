@@ -669,7 +669,7 @@ export class IniSpawn {
 		}
 		nameless.resurrect(this.NamelessSpawnPoint);
 		game.selectActor(nameless, true, this.services.SELECT_NORMAL);
-		if (this.NamelessState === 36) nameless.setStance(this.services.IE_ANI_PST_START);
+		if (this.NamelessState === 36) nameless.setStance(18); // IE_ANI_PST_START (CharAnimations.h:50; IniSpawn.cpp:600)
 		if (this.NamelessSpawnArea !== nameless.AreaName) {
 			nameless.fxqueue.removeEquippingEffects(0xffffffff);
 		}

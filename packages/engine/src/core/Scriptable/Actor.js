@@ -24,6 +24,7 @@ import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
 import {
 	bg2TimeStruct,
 	ScriptableType,
@@ -73,9 +74,16 @@ import { memoSvc } from "../ServiceCache.js";
 import { getSpellDistance, IE_SPL, resolveSpellNameFromNumber } from "../Spell.js";
 import {
 	HS_DEPLETE,
+	IE_IWD2_SPELL_BARD,
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DRUID,
 	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
 	IE_IWD2_SPELL_SHAPE,
 	IE_IWD2_SPELL_SONG,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
@@ -101,6 +109,7 @@ import {
 	GUIBT_COUNT,
 	MAX_PORTRAIT_ICONS,
 	MAX_QSLOTS,
+	ModalFeat,
 	PCState,
 	PCStatsStruct,
 } from "./PCStatStruct.js";
@@ -475,7 +484,7 @@ export const WSTC = Object.freeze({
 
 /**
  * Verbal (Actor.h:381–438): the sound-slot / StrRefs index of each verbal constant. It was
- * spread over ~30 `services.verbalX` lookups that boot never set (only CritHit/CritMiss), so
+ * spread over ~30 per-slot service lookups that boot never set (only CritHit/CritMiss), so
  * death cries, damage grunts, battle cries, selection, hide and banter never resolved.
  */
 export const Verbal = Object.freeze({
@@ -534,6 +543,146 @@ export const Verbal = Object.freeze({
 	Attack0: 99,
 	count: 100,
 });
+
+// booksiwd2 (Actor.cpp:160–162): isClass -> IWD2 book ID.
+export const booksiwd2 = [
+	-1,
+	IE_IWD2_SPELL_WIZARD,
+	-1,
+	-1,
+	IE_IWD2_SPELL_BARD,
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DRUID,
+	-1,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
+	IE_IWD2_SPELL_SORCERER,
+	-1,
+	-1,
+];
+
+// --- damage animation statics (Actor.cpp:172–207) ---
+// DAMAGE_LEVELS (Actor.cpp:172); slot 0 is unused in the original engine.
+export const DAMAGE_LEVELS = 19;
+// damageMainResources / damageSparks (Actor.cpp:175–193): ANIMATION1/ANIMATION2 defaults;
+// damage.2da's MAIN/SPARKS columns overwrite them in InitActorTables (Actor.cpp:1785–1798,
+// applyDamageTable below).
+export const damageMainResources = [
+	"BLOODCR",
+	"BLOODS",
+	"BLOODM",
+	"BLOODL", // blood
+	"SPFIRIMP",
+	"SPFIRIMP",
+	"SPFIRIMP", // fire
+	"SPSHKIMP",
+	"SPSHKIMP",
+	"SPSHKIMP", // spark
+	"SPFIRIMP",
+	"SPFIRIMP",
+	"SPFIRIMP", // ice
+	"SHACID",
+	"SHACID",
+	"SHACID", // acid
+	"SPDUSTY2",
+	"SPDUSTY2",
+	"SPDUSTY2", // disintegrate
+];
+export const damageSparks = [
+	"",
+	"",
+	"",
+	"",
+	"SPBURN",
+	"SPBURN",
+	"SPBURN", // flames
+	"SPSPARKS",
+	"SPSPARKS",
+	"SPSPARKS", // sparks
+	"",
+	"",
+	"",
+	"",
+	"",
+	"",
+	"",
+	"",
+	"",
+];
+// damageBlendFlags (Actor.cpp:194) — all false until damage.2da says otherwise.
+export const damageBlendFlags = new Array(DAMAGE_LEVELS).fill(false);
+// damageGradients (Actor.cpp:200–207): BLOOD_GRADIENT=FIRE_GRADIENT=19, ICE_GRADIENT=71
+// (STONE_GRADIENT=93 is defined upstream but unused); damage.2da's GRADIENT column overwrites.
+export const damageGradients = [
+	19, 19, 19, 19, 19, 19, 19, -1, -1, -1, 71, 71, 71, -1, -1, -1, -1, -1, -1,
+];
+
+/** damage.2da pass of InitActorTables (Actor.cpp:1785–1803): MAIN/SPARKS/GRADIENT/BLEND per row. */
+export function applyDamageTable(tm) {
+	if (!tm) return;
+	for (let i = 0; i < DAMAGE_LEVELS; i++) {
+		const rowName = tm.getRowName(i);
+		const main = tm.queryField(rowName, "MAIN");
+		damageMainResources[i] = isStar(main) ? "" : main;
+		const sparks = tm.queryField(rowName, "SPARKS");
+		damageSparks[i] = isStar(sparks) ? "" : sparks;
+		damageGradients[i] = tm.queryFieldSigned(rowName, "GRADIENT");
+		damageBlendFlags[i] = (tm.queryFieldUnsigned(rowName, "BLEND") ?? 0) > 0;
+	}
+}
+
+// armor_types / dmg_types (Actor.cpp:4785–4786): IWD2 hit-sound name fragments.
+const armorTypes = ["BN", "CH", "CL", "LR", "ML", "MM", "MS", "PT"];
+const dmgTypes = ["PC", "SL", "BL", "ML", "RK"];
+
+// --- InitActorTables statics (Actor.cpp:72–93), filled by boot.js ---
+// featStats/featMax (Actor.cpp:78–79) from featreq.2da cols 0–1 (Actor.cpp:1874–1891).
+export const featStats = new Array(Feat.count).fill(0);
+export const featMax = new Array(Feat.count).fill(0);
+// csound (Actor.cpp:90) from csound.2da col 0 (Actor.cpp:1817–1833); bg1/bg2 only.
+export const csound = new Array(Verbal.count).fill(0);
+// VCMap (Actor.cpp:93): verbal constant remap, identity when vcremap.2da is absent
+// (Actor.cpp:2150–2166).
+export const vcMap = Array.from({ length: Verbal.count }, (_, i) => i);
+// skillstats/stat2skill (Actor.cpp:72–73) from skillsta.2da (Actor.cpp:2168–2190).
+export const skillStatsTable = [];
+export const stat2SkillMap = [];
+// raceID2Name (Actor.cpp:88) from the racetext.2da pass (Actor.cpp:2279–2286).
+export const raceID2Name = {};
+// IWD2HitTable/BABClassMap (Actor.cpp:80–81), filled for 3ed games only (Actor.cpp:1905–1960).
+export const iwd2HitTable = new Map(); // ResRef -> [{ level, bab, apr }]
+export const babClassMap = {}; // classis (not id!) -> BAB table ResRef
+
+// GetIWD2BoonBonus (Actor.cpp:5193–5207): iwd2 cleric kits casting a boon innate
+// (SPIN263–SPIN271) get +1 caster level.
+function getIWD2BoonBonus(act) {
+	if (!act.third) return 0;
+	if (!act.getClericLevel()) return 0;
+	// no need to check for kits, since if you don't have it, you don't get the spell
+	if (!act.SpellResRef?.startsWith("SPIN2")) return 0;
+	const num = Number.parseInt(act.SpellResRef.slice(4), 10);
+	return num >= 263 && num <= 271 ? 1 : 0;
+}
+
+// SetLevelBAB (Actor.cpp:6717–6728): the 3ed per-class BAB table lookup. Upstream asserts
+// the table exists; the port logs and returns 0 instead (rule 12 — asserts are compiled
+// out upstream, where this would read garbage).
+function setLevelBAB(level, index) {
+	if (!level) return 0;
+	const ref = babClassMap[index];
+	const table = ref ? iwd2HitTable.get(ref) : undefined;
+	if (!table) {
+		Log(
+			LogLevel.ERROR,
+			"Actor",
+			"SetLevelBAB: no IWD2 hit table for classis {} (level {})",
+			index,
+			level,
+		); // Actor.cpp:6722–6725
+		return 0;
+	}
+	return table[level - 1]?.bab ?? 0;
+}
 
 /** Interaction types (Actor.h:160–166). */
 export const I = Object.freeze({
@@ -1665,7 +1814,7 @@ export class Actor extends Movable {
 			case IE_SPL.WIZARD:
 				return (this.getWildMod?.(level) ?? 0) + this.getStat(IE.IE_CASTINGLEVELBONUSMAGE);
 			case IE_SPL.INNATE:
-				return this.services.getIWD2BoonBonus?.(this) ?? 0;
+				return getIWD2BoonBonus(this); // Actor.cpp:5193–5207
 			default:
 				return 0;
 		}
@@ -2245,7 +2394,6 @@ export class Actor extends Movable {
 
 	/** GetRaceName (Actor.cpp:2686–2693). */
 	getRaceName() {
-		const raceID2Name = this.services.raceID2Name ?? {};
 		return raceID2Name[this.BaseStats[IE.IE_RACE]] ?? "";
 	}
 
@@ -2640,7 +2788,7 @@ export class Actor extends Movable {
 	// The class-level accessors (Actor.h:1010–1021): GetClassLevel by the ISCLASS index
 	// (CharGen.js ISCLASS). EffectQueue's evasion and IWD2 save checks call them on the actor;
 	// before 2026-11-20 only getMageLevel existed, so evasion never saw a thief level. A
-	// `services.getXLevel(actor)` is honoured only as a test injection; boot sets none.
+	// An actor-level XP-level test injection is honoured only if a test supplies it; boot sets none.
 	getFighterLevel() {
 		return this.services.getFighterLevel?.(this) ?? this.getClassLevel(0);
 	}
@@ -4732,7 +4880,7 @@ export class Actor extends Movable {
 					}
 					// classes checked out, but we're kitted; ignore kits from "unusable" classes
 					for (let j = 0; j < 13 /* ISCLASSES */; j++) {
-						if (this.Modified[(this.services.levelslotsiwd2 ?? [])[j]] === 0) continue;
+						if (this.Modified[iwd2LevelStats[j]] === 0) continue;
 						const cls = (this.services.classesiwd2 ?? [])[j];
 						if ((1 << (cls - 1)) & ~itemvalue) continue;
 						for (const kit of (this.services.class2kits ?? [])[cls]?.ids ?? []) kitignore |= kit;
@@ -4906,7 +5054,7 @@ export class Actor extends Movable {
 				for (let i = 0; i < 13 /* ISCLASSES */; i++) {
 					const level = this.getClassLevel(i);
 					if (!level) continue;
-					this.BaseStats[(this.services.levelslotsiwd2 ?? [])[i]] += 12;
+					this.BaseStats[iwd2LevelStats[i]] += 12;
 				}
 				this.BaseStats[IE.IE_SPECFLAGS] |= IE.SPECF_DRIVEN;
 			} else {
@@ -5363,7 +5511,7 @@ export class Actor extends Movable {
 		}
 		const mcwas = this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY;
 		const classesiwd2 = this.services.classesiwd2 ?? [];
-		const mcwasflags = this.services.mcwasflags ?? mcWasFlags;
+		const mcwasflags = mcWasFlags; // Actor.cpp:127 static
 		let oldclass = 0;
 		for (let isClass = 0; isClass < 13 /* ISCLASSES */; isClass++) {
 			oldclass = classesiwd2[isClass];
@@ -5471,11 +5619,9 @@ export class Actor extends Movable {
 
 	/** GetBookMask (Actor.cpp:11293–11303) — reviewed against upstream. */
 	getBookMask() {
-		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
-		const booksiwd2 = this.services.booksiwd2 ?? [];
 		let bookmask = 0;
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
-			if (this.Modified[levelslotsiwd2[i]] > 0 && booksiwd2[i] >= 0) {
+			if (this.Modified[iwd2LevelStats[i]] > 0 && booksiwd2[i] >= 0) {
 				bookmask |= 1 << booksiwd2[i];
 			}
 		}
@@ -5490,9 +5636,8 @@ export class Actor extends Movable {
 	/** GetClassLevel (Actor.cpp:10743–10780) — reviewed against upstream (isClass is an internal index). */
 	getClassLevel(isClass) {
 		if (isClass >= 13 /* ISCLASSES */) return 0;
-		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? iwd2LevelStats;
 		// return iwd2 value if appropriate
-		if (this.creVersion === CREVersion.V2_2) return this.BaseStats[levelslotsiwd2[isClass]];
+		if (this.creVersion === CREVersion.V2_2) return this.BaseStats[iwd2LevelStats[isClass]];
 		// only works with PC's
 		let classID = this.BaseStats[IE.IE_CLASS] - 1;
 		if (!this.hasPlayerClass()) return 0;
@@ -5514,7 +5659,7 @@ export class Actor extends Movable {
 		if (!levelStat) return 0;
 		// do dual-swap: if the old class is inactive and is the one searched, return 0
 		if (this.isDualClassed()) {
-			const mcwasflags = this.services.mcwasflags ?? mcWasFlags;
+			const mcwasflags = mcWasFlags; // Actor.cpp:127 static
 			if (
 				this.isDualInactive() &&
 				(this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY) === mcwasflags[isClass]
@@ -5527,11 +5672,10 @@ export class Actor extends Movable {
 
 	/** GetClassMask (Actor.cpp:11281–11291) — reviewed against upstream. */
 	getClassMask() {
-		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		let classmask = 0;
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
-			if (this.Modified[levelslotsiwd2[i]] > 0) {
+			if (this.Modified[iwd2LevelStats[i]] > 0) {
 				classmask |= 1 << (classesiwd2[i] - 1);
 			}
 		}
@@ -5589,7 +5733,7 @@ export class Actor extends Movable {
 			prof += classBonus.queryFieldSigned("BONUS", className) ?? 0;
 		}
 		this.ToHit.SetProficiencyBonus(prof);
-		if (this.third) dmg += this.PCStats?.ExtraSettings?.[this.services.modalFeatPowerAttack] ?? 0;
+		if (this.third) dmg += this.PCStats?.ExtraSettings?.[ModalFeat.POWERATTACK] ?? 0; // Actor.cpp:7646 area, ModalFeat::POWERATTACK
 		// get the remaining boni
 		const th = this.getToHit(wi.wflags, target);
 		// pst increased critical hits
@@ -5669,8 +5813,7 @@ export class Actor extends Movable {
 		const pos = IE.IE_FEATS1 + (feat >> 5);
 		if (this.BaseStats[pos] & (1 << (feat & 31))) {
 			// return the numeric stat value, instead of the boolean
-			const featStats = this.services.featStats ?? [];
-			if (featStats[idx]) return this.Modified[featStats[idx]];
+			if (featStats[idx]) return this.Modified[featStats[idx]]; // Actor.cpp:78 static
 			return 1;
 		}
 		return 0;
@@ -5690,7 +5833,7 @@ export class Actor extends Movable {
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_SLEEP) {
 			if (
 				this.Modified[IE.IE_EXTSTATE_ID] &
-					(this.services.extstateNoWakeup | this.services.extstateDoesntAwakenOnDamage) ||
+					(IE.EXTSTATE_NO_WAKEUP | IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE) || // Actor.cpp:4129
 				this.hasSpellState(OpcodeParams.SS_NOAWAKE)
 			) {
 				return;
@@ -5999,8 +6142,9 @@ export class Actor extends Movable {
 
 	/** GetSkill (Actor.cpp:10391–10420) — reviewed against upstream. */
 	getSkill(skill, ids = false) {
-		const skillstats = this.services.skillstats ?? this.skillstats ?? [];
-		const stat2skill = this.services.stat2skill ?? [];
+		// skillstats/stat2skill are the Actor.cpp:72–73 statics (skillsta.2da pass)
+		const skillstats = skillStatsTable;
+		const stat2skill = stat2SkillMap;
 		let s = skill;
 		if (!ids) s = stat2skill[skill]; // called with a stat, not a skill index
 		if (s >= skillstats.length) return -1;
@@ -6303,12 +6447,12 @@ export class Actor extends Movable {
 				}
 				sound.ref = `${this.PCStats.SoundSet.slice(0, 5)}${suffixes[idx]}`;
 				return;
-			} else if (this.services.csound?.[idx]) {
-				sound.ref = `${this.PCStats.SoundSet}${this.services.csound[idx]}`;
+			} else if (csound[idx]) {
+				sound.ref = `${this.PCStats.SoundSet}${csound[idx]}`; // Actor.cpp:90 static
 				return;
 			}
 			// icewind style
-			const vb = resolved ? idx : ((this.services.vcMap ?? [])[idx] ?? idx);
+			const vb = resolved ? idx : (vcMap[idx] ?? idx); // Actor.cpp:93 static
 			sound.ref = `${this.PCStats.SoundSet}${String(vb).padStart(2, "0")}`;
 			return;
 		}
@@ -7252,9 +7396,9 @@ export class Actor extends Movable {
 		let flags = 1; // AA_PLAYONCE
 		let height = 22;
 		if (this.svc().pstflags) height = 45; // empirical like in fx_visual_spell_hit
-		if ((this.services.damageBlendFlags ?? [])[type]) flags |= 2; // AA_BLEND
+		if (damageBlendFlags[type]) flags |= 2; // AA_BLEND — Actor.cpp:194 static
 		let sparkType = 0;
-		let gradientType = (this.services.damageGradients ?? [])[type] ?? 0;
+		let gradientType = damageGradients[type] ?? 0; // Actor.cpp:200 static
 		switch (type & 255) {
 			// biome-ignore lint/suspicious/noFallthroughSwitchClause: case 0 falls through to the blood case (Actor.cpp:2453–2454)
 			case 0:
@@ -7268,7 +7412,7 @@ export class Actor extends Movable {
 			case 2:
 			case 3: {
 				// blood
-				gradientType = anims.getBloodColor?.() || (this.services.damageGradients ?? [])[type] || 0;
+				gradientType = anims.getBloodColor?.() || damageGradients[type] || 0;
 				const fx = this.fxqueue.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 2);
 				if (fx) gradientType = fx.Parameter1;
 				break;
@@ -7276,22 +7420,22 @@ export class Actor extends Movable {
 			case 4:
 			case 5:
 			case 6: // fire
-				sparkType = this.services.dlFire ?? 0;
+				sparkType = DAMAGE.DL_FIRE; // damages.h:36
 				break;
 			case 7:
 			case 8:
 			case 9: // electricity
-				sparkType = this.services.dlElectricity ?? 0;
+				sparkType = DAMAGE.DL_ELECTRICITY; // damages.h:37
 				break;
 			case 10:
 			case 11:
 			case 12: // cold
-				sparkType = this.services.dlCold ?? 0;
+				sparkType = DAMAGE.DL_COLD; // damages.h:38
 				break;
 			case 13:
 			case 14:
 			case 15: // acid
-				sparkType = this.services.dlAcid ?? 0;
+				sparkType = DAMAGE.DL_ACID; // damages.h:39
 				break;
 			case 16:
 			case 17:
@@ -7301,15 +7445,9 @@ export class Actor extends Movable {
 				Log(LogLevel.ERROR, "Actor", "Unknown damage animation type: {} ({})!", type & 255, type); // Actor.cpp:2493–2494
 				return;
 		}
-		if (hit)
-			this.addAnimation(
-				(this.services.damageMainResources ?? [])[type],
-				gradientType,
-				height,
-				flags,
-			);
+		if (hit) this.addAnimation(damageMainResources[type], gradientType, height, flags); // Actor.cpp:175 static
 		for (let i = sparkType; i && i <= type; i++) {
-			this.addAnimation((this.services.damageSparks ?? [])[i], gradientType, height, flags);
+			this.addAnimation(damageSparks[i], gradientType, height, flags); // Actor.cpp:185 static
 		}
 	}
 
@@ -7326,7 +7464,7 @@ export class Actor extends Movable {
 		if (this.Timers.nextComment >= time) return;
 		let delay = this.Modified[IE.IE_EXISTANCEDELAY];
 		if (delay === 0xffffffff) return;
-		if (delay === 0) delay = this.services.voodooExistenceDelayDefault ?? 30;
+		if (delay === 0) delay = VOODOO_EXISTENCE_DELAY_DEFAULT; // voodooconst.h:38 (=300; was 30 before r1334)
 		const listener = this.services.getListenerPosition?.() ?? { x: 0, y: 0 };
 		const nextDelay = () => time + RAND(Math.floor(delay / 4), Math.floor((delay * 7) / 4));
 		if (
@@ -7439,7 +7577,7 @@ export class Actor extends Movable {
 					armor = 6;
 					break;
 			}
-			Sound = `H_${(this.services.dmgTypes ?? [])[type - 1]}_${(this.services.armorTypes ?? [])[armor]}${RAND(1, 3)}`;
+			Sound = `H_${dmgTypes[type - 1]}_${armorTypes[armor]}${RAND(1, 3)}`; // Actor.cpp:4785–4786 statics
 		} else if (levels) {
 			Sound = `HIT_0${type}${String.fromCharCode(armor + 65)}${suffix ? "1" : "0"}`;
 		} else {
@@ -7798,7 +7936,7 @@ export class Actor extends Movable {
 			) {
 				// eeeh, no token (Heal: 1)
 				this.overHead.setText(
-					`${this.services.getString?.(this.services.ieStrRefHeal) ?? "Heal"} 1`,
+					`${this.services.getString?.(ieStrRef.HEAL) ?? "Heal"} 1`, // ieStrRef.HEAL = 28895
 				);
 			}
 		}
@@ -7998,7 +8136,7 @@ export class Actor extends Movable {
 			}
 		}
 		const range = seenby
-			? (this.services.voodooVisualRange ?? Scriptable.VOODOO_VISUAL_RANGE) / 2 // Scriptable.cpp:34
+			? Scriptable.VOODOO_VISUAL_RANGE / 2 // Scriptable.cpp:34
 			: this.getVisualRange() / 2;
 		const visActors = this.area.getAllActorsInRadius?.(this.Pos, flag, range, this) ?? [];
 		let seeEnemy = false;
@@ -8114,7 +8252,7 @@ export class Actor extends Movable {
 				if (monkLevel + levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) break;
 				continue;
 			}
-			pBAB += this.services.setLevelBAB?.(level, i) ?? 0;
+			pBAB += setLevelBAB(level, i); // Actor.cpp:6717–6728 static fn
 			levelSum += level;
 			if (levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) {
 				this.ToHit.SetBase(pBAB);
@@ -8125,10 +8263,10 @@ export class Actor extends Movable {
 		if (monkLevel) {
 			// act as a rogue unless barefisted and without armor
 			if (!this.inventory.fistsEquipped() || this.getTotalArmorFailure()) {
-				pBAB += this.services.setLevelBAB?.(monkLevel, 2 /* ISTHIEF (Actor.h:183) */) ?? 0;
+				pBAB += setLevelBAB(monkLevel, 2 /* ISTHIEF (Actor.h:183) */);
 			} else {
 				pBABDecrement = 3;
-				pBAB = this.services.setLevelBAB?.(monkLevel, 7 /* ISMONK */) ?? 0;
+				pBAB = setLevelBAB(monkLevel, 7 /* ISMONK */);
 			}
 			levelSum += monkLevel;
 		}
@@ -8324,9 +8462,8 @@ export class Actor extends Movable {
 	/** SetFeatValue (Actor.cpp:10013–10031) — verified r1332. */
 	setFeatValue(idx, value, init = true) {
 		if (idx >= Feat.count) return;
-		const featMax = this.services.featMax ?? [];
+		// featMax/featStats are the Actor.cpp:78–79 statics (featreq.2da pass)
 		const v = Math.max(0, Math.min(value, featMax[idx] ?? 0));
-		const featStats = this.services.featStats ?? [];
 		if (v) {
 			this.setFeat(idx, BitOp.OR);
 			if (featStats[idx]) this.setBase(featStats[idx], v);
@@ -8836,13 +8973,13 @@ export class Actor extends Movable {
 		);
 		if (success) {
 			if (this.services.hasFeedback?.(FT.CASTING)) {
-				this.services.displayStringName?.(this.services.mdSuccess, this);
+				this.services.displayStringName?.(ieStrRef.MD_SUCCESS, this); // 24198
 			}
 			return true;
 		}
 		// don't play with powers you don't comprehend!
 		if (this.services.hasFeedback?.(FT.CASTING)) {
-			this.services.displayStringName?.(this.services.mdFail, this);
+			this.services.displayStringName?.(ieStrRef.MD_FAIL, this); // 24197
 		}
 		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.MAGIC, null);
 		return false;
@@ -9499,8 +9636,7 @@ export class Actor extends Movable {
 
 	/** VerbalConstant (Actor.cpp:3577–3611) — reviewed against upstream (soundset wav vs strref). */
 	verbalConstant(start, count = 1, flags = 0) {
-		const vcMap = this.services.vcMap ?? [];
-		const vb = vcMap[start] ?? start;
+		const vb = vcMap[start] ?? start; // Actor.cpp:93 static, VCMap[start] at :3580
 		if (vb !== Verbal.Die) {
 			// can't talk when dead
 			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
@@ -9549,8 +9685,7 @@ export class Actor extends Movable {
 		if (classID >= levelslotsbg.length) return false;
 		const mcWas = this.getBase(IE.IE_MC_FLAGS) & IE.MC_WAS_ANY;
 		if (!mcWas) return false;
-		const mcwasflags = this.services.mcwasflags ?? mcWasFlags;
-		return mcwasflags[levelslotsbg[classID]] === mcWas;
+		return mcWasFlags[levelslotsbg[classID]] === mcWas; // Actor.cpp:127 static
 	}
 
 	/** WeaponDamageBonus (Actor.cpp:7675–7690) — strength damage: 3rd-edition ability bonus

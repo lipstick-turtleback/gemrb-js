@@ -5369,3 +5369,46 @@ unverified" markers against the oracle, then fixes + pins (`r1332-verify.test.js
   `throw` with the upstream message (file convention, :896).
 - After r1332+r1333 the verify-unchecked queue is clear for BG2 except IWDOpcodes (54,
   IWD2-only) and 3 recorded GameControl touch stubs (no devices reported).
+
+## Unsupplied-service triage: Actor.cpp statics become module state; boot wires the 2DA passes (2026-11-28, r1334)
+
+`scripts/report-unsupplied-services.mjs` listed 52 never-defined `services.X` reads; triage
+against the oracle showed 33 of them are C++ statics/constants, not host seams — the report
+now reads **19**, all confirmed legit injected seams (fs: savePath/readFile/loadDefaultCFG/
+pathListSeparator; audio: audioDrv/spatialMonitor/getMicroseconds/play+stopTooltipSound/
+listSoundFolder; video/host: createMapReverb/smallMap/honourCoverAnims/applyNPCBump/
+walkToFromNewPath/createActor; game: getSelectedPC/saveAsOriginal).
+
+- **Actor.js module statics (mirroring Actor.cpp file-scope statics), filled by boot's
+  InitActorTables passes:** `featStats`/`featMax` ← featreq.2da cols 0–1 via TranslateStat,
+  `if (stat && max<1) max=1` (cpp:78–79, 1874–1891; invalid stat logs, cpp:1883);
+  `csound` ← csound.2da col 0, `'*'` skip / `'!'` second char, only when !SOUNDFOLDERS
+  (cpp:90, 1817–1833); `vcMap` ← vcremap.2da with identity default (cpp:93, 2150–2166);
+  `skillstats`/`stat2skill` ← skillsta.2da, cols 0–1 TranslateStat, `stat2skill[val]=i` at
+  j==0 (cpp:72–73, 2168–2190); `raceID2Name` ← racetext.2da row names (cpp:88, 2279–2286,
+  PST-skipped); damage animation statics `damageMainResources`/`damageSparks`/
+  `damageBlendFlags`/`damageGradients` ← damage.2da MAIN/SPARKS/GRADIENT/BLEND with the
+  cpp:175–207 defaults (`applyDamageTable`, cpp:1785–1803, `IsStar` clears); IWD2
+  `babClassMap`/`iwd2HitTable` ← classes.2da TOHIT tables, LEVELSLOT_PER_CLASS only
+  (cpp:80–81, 1905–1960); `booksiwd2` (cpp:160–162) and `levelslotsiwd2` (cpp:135–137)
+  were already module consts — the remaining service reads now use them.
+- **Module functions instead of services:** `GetIWD2BoonBonus` (cpp:5193–5207: `third` +
+  cleric level + SPIN263–271 → +1) and `SetLevelBAB` (cpp:6717–6728) — the latter logs a
+  rule-12 ERROR and returns 0 where upstream `assert`s (asserts are compiled out upstream,
+  where the find() would read garbage).
+- **Constants inlined at the read sites:** `ieStrRef.HEAL`/`MD_SUCCESS`/`MD_FAIL` (strrefs.h),
+  `IE.EXTSTATE_NO_WAKEUP | IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE` (ie_stats.h:171–172,
+  Actor.cpp:4129), `Scriptable.VOODOO_VISUAL_RANGE` (Scriptable.cpp:34),
+  `VOODOO_EXISTENCE_DELAY_DEFAULT` = **300** (voodooconst.h:38, Actor.cpp:3897 — the old
+  `?? 30` fallback was wrong), `ModalFeat.POWERATTACK` = 4 (PCStatStruct.h),
+  `DAMAGE.DL_FIRE/DL_ELECTRICITY/DL_COLD/DL_ACID` (damages.h:36–39), `dmg_types`/`armor_types`
+  (Actor.cpp:4785–4786), `IE_ANI_PST_START` = 18 (CharAnimations.h:50, IniSpawn.cpp:600).
+- **boot.js:** wires all of the above plus `getResDataINI` ← resdata.ini (RESDATA_INI, PST)
+  or sounds.ini (SOUNDS_INI) via parseIni (Interface.cpp:1127–1136, warning on failure);
+  `translateStat` exported from GameData.js for the featreq/skillsta passes.
+- Pins: `packages/engine/test/r1334-actor-statics.test.js` (14 tests: applyDamageTable,
+  damage defaults, playDamageAnimation spark levels + default log, vcMap/csound sounds,
+  IWD2 H_ hit-sound fragments, feat clamp, getSkill mapping, getRaceName, getBookMask,
+  boon bonus, SetLevelBAB + missing-table log, EXTSTATE sleep mask, voodoo 300,
+  ModalFeat.POWERATTACK). batch62's GetRaceName test now drives the module static.
+- Totals: unit 4050/4050, EE 4128/4128, demo 4242/4242.
