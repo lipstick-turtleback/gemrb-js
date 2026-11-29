@@ -105,6 +105,11 @@ export function importArea(record, deps = {}) {
 	// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime). Copied by
 	// descriptor, not spread, so live accessors (core->DitherSprites) stay live
 	Object.defineProperties(services, Object.getOwnPropertyDescriptors(deps.mapServices ?? {}));
+	if (!tileMap) {
+		// AREImporter.cpp:396/:1445 — upstream also fails the load (return false); the port
+		// tolerates a null host-injected tileMap (tests mount areas without one), so log only.
+		Log(LogLevel.ERROR, "AREImporter", "No tile map available.");
+	}
 	const map = new AreaMap(name, tileMap, services);
 
 	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,

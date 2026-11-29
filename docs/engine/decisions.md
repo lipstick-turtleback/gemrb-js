@@ -6899,3 +6899,15 @@ swallowed a pushed null (falsy shift read as "empty queue") and silently returne
 from a null poll; both now return -1 via SDL_SetError("SDL_*: invalid event"), which
 also fires the injectable log hook. Pinned in packages/sdl/test/r1439-sdl-event-params.test.js
 (2 tests).
+
+## r1440 — rule-12: AREImporter "No tile map available." restored in importArea
+
+The template-normalizing plugin log-diff (grb-tmp/log-diff6) over plugins/ found the
+import-path guard missing: importArea now logs upstream's ERROR "No tile map
+available." (AREImporter.cpp:396 and :1445, the day/night GetMap branches) when the
+host-injected tileMap is null. Upstream also fails the load there; the port logs and
+tolerates null (tests mount areas without a tile map) — the deviation is noted at the
+log site. Other scanner hits were throw-covered signature guards, same-name-file
+artifacts (SPL cgtable lives in GameData.js:972, DLG compile warnings in
+DLGImporter.js compileStatements), Python-binding-only, host-boundary audio/video, or
+PST-deferred. Pinned in r1440-are-tilemap-log.test.js (2 tests).
