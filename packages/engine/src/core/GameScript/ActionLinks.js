@@ -20,6 +20,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
+import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import {
 	distance,
 	feet2Pixels,
@@ -778,11 +779,23 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySound (Actions.cpp:1933–1944) — int0 selects speech vs spatial sound.
+	// PlaySound (Actions.cpp:1933–1943) — int0 selects the speech source vs a spatial sound
+	// on the character channel; both go through AudioPlayback, never straight to the driver.
 	[
 		"playsound",
 		(sender, action, runtime) => {
-			runtime.playSound(sender, action.string0Parameter, action.int0Parameter);
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`); // :1935
+			if (action.int0Parameter) {
+				const config = runtime.audioSettings?.configPresetByChannel(SFXChannel.CHAR0, sender.Pos); // :1938
+				runtime.audioPlayback?.playSpeech(action.string0Parameter, config); // :1939
+			} else {
+				runtime.audioPlayback?.playAt(
+					action.string0Parameter,
+					AudioPreset.SPATIAL,
+					SFXChannel.CHAR0,
+					sender.Pos,
+				); // :1941
+			}
 		},
 		0,
 	],
@@ -798,10 +811,14 @@ export const actionLinksBatch = [
 	// No voice channel is modelled (audio is a host seam): the channel is always ready.
 	["waitforvoicechannel", () => {}, 0],
 	// PlaySoundThroughVoice(S:Sound*) — through the speaker's voice channel = speech playback.
+	// GemRB leaves action 471 unbound (Actions.cpp:7951, only a comment), so this is our own
+	// binding; it takes PlaySound's speech limb (:1937–1939).
 	[
 		"playsoundthroughvoice",
 		(sender, action, runtime) => {
-			runtime.playSound(sender, action.string0Parameter, 1);
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`);
+			const config = runtime.audioSettings?.configPresetByChannel(SFXChannel.CHAR0, sender.Pos);
+			runtime.audioPlayback?.playSpeech(action.string0Parameter, config);
 		},
 		0,
 	],
@@ -6187,19 +6204,31 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio; verified (2026-11-20 sweep):
+	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio on the Actions channel, at the
+	// action's own point (not the sender's position).
 	[
 		"playsoundpoint",
-		(sender, action, runtime) => {
-			runtime.playSound?.(sender, action.string0Parameter, action.pointParameter);
+		(_sender, action, runtime) => {
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`); // :1947
+			runtime.audioPlayback?.playAt(
+				action.string0Parameter,
+				AudioPreset.SPATIAL,
+				SFXChannel.ACTIONS,
+				action.pointParameter,
+			); // :1948
 		},
 		0,
 	],
-	// PlaySoundNotRanged (Actions.cpp:1951–1955) — screen action audio; verified (2026-11-20 sweep):
+	// PlaySoundNotRanged (Actions.cpp:1951–1955) — ScreenAction preset, no position.
 	[
 		"playsoundnotranged",
-		(sender, action, runtime) => {
-			runtime.playSound?.(sender, action.string0Parameter);
+		(_sender, action, runtime) => {
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`); // :1953
+			runtime.audioPlayback?.playPreset(
+				action.string0Parameter,
+				AudioPreset.SCREEN_ACTION,
+				SFXChannel.ACTIONS,
+			); // :1954
 		},
 		0,
 	],
@@ -7832,8 +7861,17 @@ export const actionLinksBatch = [
 			const opcode = actor.fxqueue.svc().resolveEffect({ name: "CastingGlow2", opcode: -1 });
 			const fx = actor.fxqueue.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
 			if (!fx) return;
-			// voice (SFXChannel by party/EA); string1 is the starting sound on the Casting channel
-			runtime.playSound?.(sender, action.string0Parameter, sender.Pos);
+			// voice (Actions.cpp:7437–7444): Dialog for non-party, Char0+party-1 for party members,
+			// Monster for evil creatures; SpatialVoice preset at the sender's position.
+			let channel = SFXChannel.DIALOG;
+			if (actor.InParty > 0) channel = SFXChannel.CHAR0 + actor.InParty - 1;
+			else if (actor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) channel = SFXChannel.MONSTER;
+			runtime.audioPlayback?.playAt(
+				action.string0Parameter,
+				AudioPreset.SPATIAL_VOICE,
+				channel,
+				sender.Pos,
+			); // :7444
 			const caster = asActor(sender);
 			let adjustedDuration = 0;
 			if (caster) {

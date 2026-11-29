@@ -824,8 +824,10 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("EFF_M20")'), eng.scriptRuntime);
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("NOSUCHSD")'), eng.scriptRuntime);
 	for (let i = 0; i < 5; i++) eng.game.updateScripts();
+	// the platform sink reports the caller's resref (AudioPlayback::GetBuffer keeps it); the
+	// engine resource lookup above it is case-insensitive like ResourceManager
 	assert.deepEqual(
-		played.map((p) => p.name),
+		played.map((p) => String(p.name).toUpperCase()),
 		["EFF_M20"],
 		"the existing sound is handed to the host",
 	);

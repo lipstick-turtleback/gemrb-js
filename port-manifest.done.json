@@ -6802,6 +6802,19 @@
 				"packages/engine/test/r1479-strname-overload.test.js",
 				"packages/engine/test/boot-combat.test.js"
 			]
+		},
+		{
+			"id": "r1480-script-audio-via-playback",
+			"source": "core/GameScript/Actions.cpp:1933–1955,7437–7444 + core/Audio/Playback.cpp:61–92,188–209",
+			"target": "packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/src/core/GameScript/GameScript.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1480,
+			"notes": "Action sounds bypassed the ported AudioPlayback: one transposed runtime seam playSound(sender, ref, third) collapsed PlaySound/PlaySoundPoint/PlaySoundNotRanged/SpellCastEffect-voice, its third argument meaning speech-flag, a Point or the sender position depending on the caller, and its boot body played the raw WAV straight through the backend. So no AudioPreset, no SFXChannel (channel volumes), no spatial-monitor registration, no speech source — Playback.cpp:61–92 was ported but unreachable from scripts. The actions now read runtime.audioPlayback/audioSettings (core->GetAudioPlayback()/GetAudioSettings(), assigned next to rt.displaymsg): PlaySound's int0 limb → playSpeech(ConfigPresetByChannel(Char0, Pos)), else playAt(Spatial, Char0, Pos); PlaySoundPoint → playAt(Spatial, Actions, pointParameter); PlaySoundNotRanged → playPreset(ScreenAction, Actions); SpellCastEffect voice → playAt(SpatialVoice, Dialog|Char0+InParty-1|Monster, Pos). The seam and GameScript's dead playSound param are deleted. AudioPlayback::GetBuffer's resource seam now logs ResourceManager's 'Couldn't find' warning, which the old direct path used to emit.",
+			"tests": [
+				"packages/engine/test/r1480-script-audio.test.js",
+				"packages/engine/test/action-links.test.js",
+				"packages/engine/test/boot-scripts.test.js"
+			]
 		}
 	]
 }

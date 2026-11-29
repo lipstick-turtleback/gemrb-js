@@ -2499,8 +2499,15 @@ export async function bootEngine({
 	// list (Interface.cpp:543 ReadResRefTable). SoundMgr decoding is a platform
 	// boundary, so the resource seam hands the driver raw bytes + header length.
 	const loadSoundResource = (ref) => {
-		const bytes = scheduler.getBytesSync(upper(ref), extToType("wav"));
-		if (!bytes) return null;
+		const key = upper(ref);
+		const bytes = scheduler.getBytesSync(key, extToType("wav"));
+		if (!bytes) {
+			// AudioPlayback::GetBuffer → core->GetResourceMgr()->GetResourceStream (Playback.cpp:188–209)
+			// is where upstream reports a missing sound; without this the failure only reached the
+			// DEBUG buffer log and sounded exactly like "played nothing" (rule 12).
+			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+			return null;
+		}
 		return { getLengthMs: () => soundDurationMs(bytes), bytes, name: ref };
 	};
 	audioPlaybackRef = new AudioPlayback(gameData.defaultSounds, {
@@ -3654,14 +3661,6 @@ export async function bootEngine({
 				setCutSceneRunner: (actor) => interfaceSetCutSceneRunner(actor), // Interface.cpp:2429–2432
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
-				// PlaySound/PlaySoundPoint/PlaySoundNotRanged/PlaySoundThroughVoice
-				// (Actions.cpp:1933–1955): log, then AudioPlayback::Play/PlaySpeech. Deviation:
-				// the web audio seam has no spatial/speech channels, so the position and the
-				// isSpeech/channel selection are dropped — every variant plays the resource.
-				playSound: (_sender, ref) => {
-					logger.message("Actions", "PlaySound({})", ref);
-					playSoundRes(ref);
-				},
 				// StartMusic (Actions.cpp:1884–1912 → ActionLinks.js:6781): the MUS
 				// playlist manager (core->GetMusicMgr(), Interface.cpp:1109).
 				switchPlayList: (name, hard) => getMusicMgr()?.switchPlayList?.(name, hard) ?? -1,
@@ -3763,6 +3762,12 @@ export async function bootEngine({
 		// Interface::UpdateWorldMap (Interface.cpp:2624–2650): SetWorldmap swaps in a new WMP and
 		// carries over the status of every area the old map knew. It was an unset hook
 		script.runtime.displaymsg = displaymsg; // the engine's displaymsg-> for script actions
+		// PlaySound/PlaySoundPoint/PlaySoundNotRanged/SpellCastEffect voice (Actions.cpp:1933–1955,
+		// 7444) read core->GetAudioPlayback() and core->GetAudioSettings(): the engine audio objects
+		// carry the preset/channel/spatial law (Playback.cpp:61–92), so the actions pick the preset
+		// and channel themselves instead of a transposed playSound(sender, ref, third) seam.
+		script.runtime.audioPlayback = audioPlaybackRef;
+		script.runtime.audioSettings = audioSettings;
 		// Interface::HasFeedback (Interface.cpp:3040–3043) reads the canonical
 		// FeedbackLevel store (Interface.h:697); Actor::UpdateActorConfig
 		// (Actor.cpp:1574–1575) sets it from "Effect Text Level". Seed it now that the

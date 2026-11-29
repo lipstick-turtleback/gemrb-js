@@ -6936,3 +6936,59 @@ ref form resolves it (and attributes it to the speaker), the text form drops it 
 demo-disc combat test now pins that the roll line reaches the display.
 
 Gates: unit 4419, EE 4508, demo 4627, `npm run check` clean, web build ok.
+
+## Round 1480 — action sounds bypassed the ported AudioPlayback
+
+**How it surfaced.** The argument-shape sweep's next family, `playSound 3arg×2 / 2arg×30 /
+1arg×3`. The arities alone were not the problem: the **meaning** of the third argument changed
+per call site (`action.int0Parameter` for the speech flag, `action.pointParameter` for a point,
+`sender.Pos` for a position), which is the signature of one seam standing in for three upstream
+functions. And the boot body ignored it entirely:
+
+```js
+playSound: (_sender, ref) => {
+  // script runtime seam
+  logger.message("Actions", "PlaySound({})", ref);
+  playSoundRes(ref); // straight to the audio backend
+};
+```
+
+Upstream never plays a script sound through the driver. `Actions.cpp:1933–1955` and `:7444` pick
+an `AudioPreset`, an `SFXChannel` and, where relevant, a position, and go through
+`AudioPlayback` (`Playback.cpp:61–92`):
+
+```cpp
+// PlaySound
+if (parameters->int0Parameter) PlaySpeech(ref, core->GetAudioSettings().ConfigPresetByChannel(SFXChannel::Char0, Sender->Pos));
+else Play(ref, AudioPreset::Spatial, SFXChannel::Char0, Sender->Pos);
+// PlaySoundPoint      Play(ref, AudioPreset::Spatial, SFXChannel::Actions, parameters->pointParameter)
+// PlaySoundNotRanged  Play(ref, AudioPreset::ScreenAction, SFXChannel::Actions)
+// SpellCastEffect     Play(ref, AudioPreset::SpatialVoice, Dialog|Char0+InParty-1|Monster, Sender->Pos)
+```
+
+All of that was ported in `core/Audio/Playback.js` (and `AudioSettings`), but no script action
+could reach it — so channel volumes, the spatial monitor, the persistent speech source and the
+per-EA channel pick were all dead for script-driven sounds.
+
+**Landed.**
+
+- The script runtime carries `audioPlayback` / `audioSettings` (assigned next to the existing
+  `rt.displaymsg`, i.e. `core->GetAudioPlayback()` / `core->GetAudioSettings()`); the transposed
+  `playSound` seam and `GameScript`'s dead `playSound` parameter are gone.
+- `ActionLinks.js`: the four call sites now express upstream's per-action law — speech limb with
+  `ConfigPresetByChannel(Char0, Pos)` vs `Play(Spatial, Char0, Pos)`, the point overload on the
+  Actions channel, the ScreenAction preset without a position, and the SpellCastEffect voice
+  channel chosen by party slot or `EA_EVILCUTOFF`.
+- `AudioPlayback::GetBuffer`'s resource seam now logs ResourceManager's `Couldn't find …Tried
+.wav` warning: the old direct path emitted it, and routing through AudioPlayback had left a
+  missing sound reported only at DEBUG (rule 12).
+
+**Pins** (`r1480-script-audio.test.js`): the point overload's channel+point, the ScreenAction
+preset without a position, the three SpellCastEffect channel cases (party slot 3 → `Char0+2`,
+evil non-party → `Monster`, neutral non-party → `Dialog`), the speech limb's settings lookup at
+the sender position, and a demo-disc boot case asserting the transposed seam is gone and
+`ConfigPresetByChannel` resolves a spatial config off the real `sndchann.2da`. The point and
+channel pins bite (restoring the seam or dropping the party offset fails them);
+`action-links.test.js` and `boot-scripts.test.js` were re-pointed from the old seam shape.
+
+Gates: unit 4423, EE 4512, demo 4632, `npm run check` clean, web build ok.
