@@ -6353,3 +6353,20 @@ release/stop/equip side effects). The other GSUtils scanner hits are covered or
 rephrased: "Spell couldn't be found" lives in Spell.js getSpellDistance (:152),
 "Verbal constant not supported for non actors!" is logged at GSUtils.js:967–973,
 "Failed to create effect"/"But wait a bit..."/"Invalid variable" are present.
+
+## r1393: rule-12 — Dead/OpenState/IsLocked trigger logs restored (Triggers.cpp) (2026-11-28)
+
+- Dead (Triggers.cpp:1813–1830): the port inlined the variable path with a hardcoded
+  "SPRITE_IS_DEAD" and no length check. Now uses Interface::GetDeathVarFormat (or the
+  KAPUTZ "{}_DEAD" form) and emulates ieVariable::Format's 32-char failure
+  (CString.h:155–165): over-long names log ERROR "Scriptname {} (sender: {}) is too
+  long for generating death globals!" (:1828) and query the truncated name.
+  NumDead/NumDeadGT/NumDeadLT (Triggers.cpp:624–665) deliberately differ upstream:
+  KAPUTZ reads string0 raw (no suffix) and Format's return is unchecked — deathVar
+  keeps exactly that semantics (an earlier draft conflated the two; fixed before
+  commit, pinned by stat-trigger-links.test.js's NumDead KAPUTZ case).
+- OpenState (:2639–2644 debug-gated, :2659): "Couldn't find door/container: {}" (only
+  under DebugMode.TRIGGERS) and "OpenState: Not a door/container: {}" restored.
+- IsLocked (:2667, :2676): "Couldn't find door/container 2: {}" and "IsLocked: Not a
+  door/container: {}" restored.
+Pinned in r1393-triggers-rule12-logs.test.js (3 tests).
