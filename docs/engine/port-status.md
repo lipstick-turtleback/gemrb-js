@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1494** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1495** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -13,6 +13,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 - **Realistic structural coverage:** **95.2%** (128,910 / 135,360 must-port LOC).
 - **Remaining structural work:** **6,450 LOC** across 54 partial files.
 - **Pending work queue:** 13 items (1 P0 · 3 P1 · 4 P2 · 5 P3).
+- **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
 ## Completeness
@@ -313,7 +314,7 @@ Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-281 source→target mappings: 154 verified, 115 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1494); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+282 source→target mappings: 155 verified, 115 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1495); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 92 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

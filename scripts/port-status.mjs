@@ -278,6 +278,9 @@ L.push(
 	`- **Remaining structural work:** **${Math.round(realisticRemainingLoc).toLocaleString("en-US")} LOC** across ${partialRecs.length} partial files.`,
 );
 L.push(`- **Pending work queue:** ${pending.length} items (${queueSummary}).`);
+L.push(
+	`- **Method-name inventory:** \`npm run port:methods\` (\`--audit\` for every name) — the line-weight estimate above is a \`portPercent\` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).`,
+);
 L.push(`- **BG2 effect opcodes:** ${engineLine.replace(/\*\*/g, "")}`);
 L.push(``);
 L.push(`## Completeness`);

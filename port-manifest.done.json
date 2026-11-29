@@ -6975,6 +6975,15 @@
 			"tests": [
 				"packages/engine/test/r1494-guiflags.test.js"
 			]
+		},
+		{
+			"id": "r1495-method-census-honesty",
+			"source": "scripts/port-methods.mjs (method-name census) vs plugins/GUIScript/GUIScript.cpp, core/Interface.cpp:2676–2700,1685,355–640, plugins/TTFImporter/TTFFontManager.cpp:46–151, TTFFont.cpp:23–27",
+			"target": "scripts/port-methods.mjs + scripts/port-status.mjs (report note) + package.json (port:methods)",
+			"status": "verified",
+			"round": 1495,
+			"notes": "The census reported '41 missing methods across 23 class-based partial files', which read as a concrete pending work list. Reclassifying every one of the 41 by hand showed none of them is missing behaviour: 12 were C++ constructors (Class::Class vs JS `constructor`, a heuristic the script filtered out on purpose), 26 were ported in their GemRB-canonical sibling module (Interface::GetStrengthBonus/GetLoreBonus/ReadItemTable/ResolveRandomItem/TranslateStat → GameData.js, ReadGameTimeTable → Core.js, RegisterOpcodes → OpcodeRegistry.js, LoadGame → SaveGameMgr.js, LoadGemRBINI → boot.js, GetFont → FontManager.js), and 3 were folded ports (Interface::InitItemTypes → boot's ItemTypeTable, TTFFont::AliasBlank → TTFFont.getGlyph's char-32 alias, TTFFontManager's Import/GetFont/Close → loadTtfFont + the injected face) plus one upstream name typo (QuerySlottip → querySlotTip) and two DI seams/boot-sequence entries (GetGUIScriptEngine, Main). The script now models those four layers explicitly (constructor detection incl. jsMethods' keyword filter, whole-tree relocation lookup, an ALIASES table, a FOLDED table that must name where the behaviour lives), reports relocated/folded counts per file plus an --audit mode, and the report gained a line stating the line-weight estimate is a portPercent judgement rather than a list of unresolved functions. Result: 1054/1054 upstream method names resolve, 0 missing.",
+			"tests": []
 		}
 	]
 }

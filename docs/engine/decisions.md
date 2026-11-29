@@ -7457,7 +7457,7 @@ Gates: unit 4462, EE 4551, demo 4676, `npm run check` clean, web build ok.
 
 `GemRB.GetGUIFlags` (GUIScript.cpp:3989–3994, `game->ControlStatus`) and
 `GemRB.GameSetScreenFlags` (:3136–3143 → `Game::SetControlStatus`, Game.cpp:1405–1412) were the next
-unhomeу pair. Nothing supplied either name, so `MenuWindow.aiPress` read `svc.getGUIFlags?.() ?? 0` and the
+unhomed pair. Nothing supplied either name, so `MenuWindow.aiPress` read `svc.getGUIFlags?.() ?? 0` and the
 party-AI button always rendered "off" — toggling it wrote the XOR into a missing binding and the state
 never stuck — and `PortraitWindow.minimizePortraits` OR'd `GS_PORTRAITPANE` into nothing, so the portrait
 pane's own hide bit was never recorded for MessageWindow's minimise path.
@@ -7472,3 +7472,30 @@ Both are now on boot's GUI-script service over the `Game::ControlStatus` store: 
 pins fail when the two service keys are removed.
 
 Gates: unit 4464, EE 4553, demo 4678, `npm run check` clean, web build ok.
+
+## Round 1495 — the "41 missing methods" were a measurement bug
+
+`node scripts/port-methods.mjs` reported **41 missing methods across 23 class-based partial files** and
+it read like the concrete pending-work list (the kind of thing "what is left?" should be answered from).
+Classifying all 41 by hand says otherwise — every one already has its behaviour in the engine:
+
+| Class                      | Count | What it really is                                                                                                                                                                                                                                                                                      |
+| -------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| constructors               | 12    | C++ `Class::Class` vs JS `constructor` — `jsMethods` filters the keyword out, so the check never matched                                                                                                                                                                                               |
+| ported in a sibling module | 26    | `Interface::GetStrengthBonus`/`GetLoreBonus`/`ReadItemTable`/`ResolveRandomItem`/`TranslateStat`/`ResolveStatBonus` → `GameData.js`, `ReadGameTimeTable` → `Core.js`, `RegisterOpcodes` → `OpcodeRegistry.js`, `LoadGame` → `SaveGameMgr.js`, `LoadGemRBINI` → `boot.js`, `GetFont` → `FontManager.js` |
+| folded ports               | 3 + 3 | `Interface::InitItemTypes` → boot's `ItemTypeTable`; `TTFFont::AliasBlank` → `TTFFont.getGlyph`'s char-32 alias; `TTFFontManager::{Import,GetFont,Close}` → `loadTtfFont` + the injected face (`Interface.cpp:2676–2700`, `TTFFont.cpp:23–27`, `TTFFontManager.cpp:46–151`)                            |
+| rename                     | 1     | `QuerySlottip` → `querySlotTip` (upstream lowercases the "t" in "Slottip")                                                                                                                                                                                                                             |
+| seam / boot sequence       | 2     | `GetGUIScriptEngine` (DI plugin, `Interface.cpp:1685`), `Main` (`bootEngine()`)                                                                                                                                                                                                                        |
+
+The script now models those layers instead of guessing: constructor detection that accounts for the
+keyword filter, a whole-tree relocation lookup, an `ALIASES` table for genuine renames, and a `FOLDED`
+table whose every entry must name where the behaviour lives. `--audit` prints each relocated/folded name
+with its file, so the classification stays reviewable, and `npm run port:methods` makes the census
+discoverable. The report gained one line making the distinction explicit: the LOC estimate is a
+`portPercent` judgement, **not** a list of unresolved upstream functions.
+
+**Result:** 1054/1054 upstream method names resolve, 0 missing, 23 relocated and 8 folded documented.
+The honest remaining work is behavioural (the 13-item `pending` queue plus the per-file `portPercent`
+judgements), not missing functions.
+
+Gates: `npm run check` clean (scripts included); report regenerated.

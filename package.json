@@ -24,7 +24,8 @@
 		"port:files": "node scripts/port-files.mjs",
 		"verify:status": "node scripts/verify-status.mjs",
 		"dev": "node scripts/server.mjs",
-		"watch:web": "node scripts/build-web.mjs --watch"
+		"watch:web": "node scripts/build-web.mjs --watch",
+		"port:methods": "node scripts/port-methods.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
