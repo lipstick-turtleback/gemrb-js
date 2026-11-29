@@ -6613,3 +6613,12 @@ Two opcode handlers had the upstream guard without the log:
 Pinned in r1410-fxopcodes-rule12-logs.test.js (2 tests). PST's fx_tint_screen
 unknown-type ERROR (PSTOpcodes.cpp:593) remains unported with the opcode itself —
 PST-only, deferred per BG2:EE-first.
+## r1412: rule-12 — TISImporter corrupt-tile ERROR (2026-11-29)
+
+GetTilePaletted now ERROR-logs "Corrupt WED file encountered; couldn't find any more
+tiles at tile {}" (TISImporter.cpp:160) when a tile index runs past the data, before
+returning the shared blank tile — the port had only the comment. Pinned in
+r1412-tis-corrupt-tile-log.test.js (1 test: out-of-range logs + blank tile, in-range
+silent). Scanner re-run afterwards: core list is now fully cleared (remaining hits
+are rephrased seams, throw→memo signature guards, platform-only SDL/OpenAL/OGG, and
+Python-binding-only lines); plugins list likewise except PST-only opcodes.
