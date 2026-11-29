@@ -8812,3 +8812,19 @@ guard fails the pin (3/1 → 4/0 restored).
 Pins: `test/r1536-action-misc-small-cluster.test.js` (4 tests).
 
 Gates: unit 4659/0/312, EE 4756/0/215, demo 4874/0/97.
+
+## Round 1537 — verify ClearActions/ClearAllActions
+
+ClearActions (`Actions.cpp:3641–3659`): no `objects[1]` → target is the sender; present →
+`GetScriptableFromObject`, null → WARNING "Couldn't find target for ClearActions!" +
+`objects[1]->dump()` and return before any Stop (:3645–3649); then `tar->Stop(3)` (clears
+the queue, keeps a non-interruptible current action) and `SetModal(Modal::None)` only for
+ST_ACTOR targets (:3654–3658). ClearAllActions (`:3618–3639`): every actor on the sender's
+map except the sender itself and targets failing `ValidTarget(GA_NO_DEAD)` gets
+Stop(3)+SetModal(None); then, if the sender is not ST_GLOBAL and the area is a master area,
+`core->GetGame()->Stop()` (:3634–3637 — the baldur.bcs clear; area scripts untouched).
+Mutation dropping the game->Stop() tail fails the pin (1/1 → 2/0 restored).
+
+Pins: `test/r1537-action-clear-actions-cluster.test.js` (2 tests).
+
+Gates: unit 4661/0/312, EE 4758/0/215, demo 4876/0/97.

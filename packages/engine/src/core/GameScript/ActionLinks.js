@@ -1766,7 +1766,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearActions (Actions.cpp:3641–3659) — reviewed against upstream (body matches).
+	// ClearActions (Actions.cpp:3641–3659) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
 	[
 		"clearactions",
 		(sender, action, runtime) => {
@@ -1784,7 +1784,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearAllActions (Actions.cpp:3618–3639) — reviewed against upstream (body matches).
+	// ClearAllActions (Actions.cpp:3618–3639) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
 	[
 		"clearallactions",
 		(sender, action, runtime) => {
