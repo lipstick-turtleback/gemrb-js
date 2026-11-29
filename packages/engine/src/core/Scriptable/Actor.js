@@ -5859,7 +5859,7 @@ export class Actor extends Movable {
 		return ar;
 	}
 
-	/** GetActiveClass (Actor.cpp:11655–11682) — reviewed against upstream (effective class, inactive dual). */
+	/** GetActiveClass (Actor.cpp:11655–11682) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getActiveClass() {
 		if (!this.isDualInactive()) {
 			// on load, Modified is not populated yet
@@ -5974,7 +5974,7 @@ export class Actor extends Movable {
 		return backstabDamage;
 	}
 
-	/** GetBookMask (Actor.cpp:11293–11303) — reviewed against upstream. */
+	/** GetBookMask (Actor.cpp:11293–11303) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getBookMask() {
 		let bookmask = 0;
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -5990,7 +5990,7 @@ export class Actor extends Movable {
 		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
 
-	/** GetClassLevel (Actor.cpp:10743–10780) — reviewed against upstream (isClass is an internal index). */
+	/** GetClassLevel (Actor.cpp:10743–10780) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getClassLevel(isClass) {
 		if (isClass >= 13 /* ISCLASSES */) return 0;
 		// return iwd2 value if appropriate
@@ -6027,7 +6027,7 @@ export class Actor extends Movable {
 		return this.BaseStats[levelStat];
 	}
 
-	/** GetClassMask (Actor.cpp:11281–11291) — reviewed against upstream. */
+	/** GetClassMask (Actor.cpp:11281–11291) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getClassMask() {
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		let classmask = 0;
@@ -6276,7 +6276,7 @@ export class Actor extends Movable {
 		item.Charges = headerindex >= (slot.Usages?.length ?? 0) ? 0 : slot.Usages[headerindex];
 	}
 
-	/** GetKitIndex (Actor.cpp:656–677) — reviewed against upstream. */
+	/** GetKitIndex (Actor.cpp:656–677) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getKitIndex(kit, baseclass) {
 		let kitindex = 0;
 		if (this.creVersion === CREVersion.V2_2) {
@@ -6293,7 +6293,7 @@ export class Actor extends Movable {
 		return kitindex;
 	}
 
-	/** GetLevelInClass (Actor.cpp:10723–10741) — reviewed against upstream. */
+	/** GetLevelInClass (Actor.cpp:10723–10741) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getLevelInClass(classid) {
 		let cid = classid >>> 0;
 		if (this.creVersion === CREVersion.V2_2) {

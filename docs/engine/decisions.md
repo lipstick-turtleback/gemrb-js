@@ -8891,3 +8891,24 @@ dwmods.2da BASE/AMBIDEXTERITY/2WFIGHTING/SIMPLEWEAPONS rows keyed by LEFT/RIGHT 
 Pins: `test/r1541-actor-getproficiencybonus.test.js` (6 tests).
 
 Gates: unit 4673/0/312, EE 4770/0/215, demo 4888/0/97.
+
+## Round 1542 — verify the class/kit accessor cluster
+
+Six Actor accessors pinned on a real `Actor` with stub services. `GetClassMask`
+(`Actor.cpp:11281–11291`) and `GetBookMask` (`:11293–11303`) walk the 13 internal class
+slots, setting bit `classesiwd2[i]-1` per nonzero `Modified[levelslotsiwd2[i]]` (book mask
+additionally requires `booksiwd2[i] >= 0`). `GetClassLevel` (`:10743–10780`): V2_2 →
+`BaseStats[levelslotsiwd2[isClass]]`; else requires `HasPlayerClass`, maps
+`classID = IE_CLASS-1` through `levelStats`, with the barbarian-kit special case
+(returns `IE_LEVEL`, :10757) and TNO's fake-multiclass remap; dual-swap returns 0 when
+the inactive old class is the one searched (:10769–10773). `GetLevelInClass`
+(`:10723–10741`): V2_2 scans `classesiwd2`, else `levelslotsbg[classid]` with out-of-range
+wrapping to 0. `GetKitIndex` (`:656–677`): V2_2 delegates to `GetIWD2KitIndex`; baseclass
+kit without baseclass → 0; npos → 0; baseclass defaults to `GetActiveClass()`.
+`GetActiveClass` (`:11655–11682`): `Modified[IE_CLASS]` with the `BaseStats` load
+fallback, else the dual-inactive mcwas walk to the lowest remaining multiclass bit.
+Mutation dropping the dual-swap zero fails the pin (4/1 → 5/0 restored).
+
+Pins: `test/r1542-actor-class-kit-cluster.test.js` (5 tests).
+
+Gates: unit 4678/0/312, EE 4775/0/215, demo 4893/0/97.
