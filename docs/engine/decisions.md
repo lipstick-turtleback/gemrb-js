@@ -8796,3 +8796,19 @@ EscapeArea::Destroy, int0)` (:6319–6324) — observed through escapeAreaCore's
 Pins: `test/r1535-action-escapeareaobject.test.js` (3 tests).
 
 Gates: unit 4655/0/312, EE 4752/0/215, demo 4870/0/97.
+
+## Round 1536 — verify the small misc action cluster
+
+Four small handlers pinned behaviorally. DestroySelf (`Actions.cpp:1991–2002`):
+`actor->DestroySelf()`, plus — only with `PST_STATE_FLAGS` AND the actor being the cutscene
+runner — `SetCutSceneMode(false)` (:2000–2001, the pst #532 fix). StartMovie
+(`:3670–3674`): `core->PlayMovie(resref0)` then `ReleaseCurrentAction`. TextScreen
+(`:3698–3709`): `SetPause(PauseState::On, PF_QUIET)`, `game->TextScreen = resref` ONLY when
+the resref is non-empty (the IncrementChapter cancel-out guard, :3702), then
+`SetEventFlag(EF_TEXTSCREEN)`. CutSceneID (`:857–861`): debug log "CutSceneID was called
+by `<script>`!" — "shouldn't get called". Mutation dropping TextScreen's empty-resref
+guard fails the pin (3/1 → 4/0 restored).
+
+Pins: `test/r1536-action-misc-small-cluster.test.js` (4 tests).
+
+Gates: unit 4659/0/312, EE 4756/0/215, demo 4874/0/97.

@@ -1872,7 +1872,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroySelf (Actions.cpp:1991–2002) — reviewed against upstream (body matches).
+	// DestroySelf (Actions.cpp:1991–2002) — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"destroyself",
 		(sender, action, runtime) => {
@@ -2289,7 +2289,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartMovie (Actions.cpp:3670–3674) — reviewed against upstream (body matches).
+	// StartMovie (Actions.cpp:3670–3674) — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"startmovie",
 		(sender, action, runtime) => {
@@ -6045,7 +6045,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — reviewed against upstream (body matches).
+	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"textscreen",
 		(sender, action, runtime) => {
@@ -7461,7 +7461,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CutSceneID (Actions.cpp:857–861) — shouldn't get called — reviewed against upstream (body matches).
+	// CutSceneID (Actions.cpp:857–861) — shouldn't get called — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"cutsceneid",
 		(sender, action, runtime) => {
