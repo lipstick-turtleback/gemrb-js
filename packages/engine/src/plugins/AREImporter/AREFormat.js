@@ -13,6 +13,8 @@
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -700,10 +702,20 @@ export function parseAreEntities(bytes, are) {
 		const resref = rd.readResRef();
 		const effectOffset = rd.readDword();
 		const effectSize = rd.readWord();
-		if (
-			effectSize % CRE_EFFECT_V2_SIZE ||
-			(effectSize && (effectOffset < 0xcc || effectOffset + effectSize > bytes.length))
-		)
+		// AREImporter.cpp:1366–1370: a trap size that isn't a whole number of
+		// 0x108 effect records logs an ERROR and drops the trap (return false).
+		const trapEffectCount = Math.trunc(effectSize / CRE_EFFECT_V2_SIZE);
+		if (trapEffectCount * CRE_EFFECT_V2_SIZE !== effectSize) {
+			Log(
+				LogLevel.ERROR,
+				"AREImporter",
+				"TrapEffectSize in game: {} != {}. Clearing it",
+				effectSize,
+				trapEffectCount * CRE_EFFECT_V2_SIZE,
+			);
+			return null;
+		}
+		if (effectSize && (effectOffset < 0xcc || effectOffset + effectSize > bytes.length))
 			return null;
 		const projectileId = rd.readWord();
 		const frequency = rd.readWord();

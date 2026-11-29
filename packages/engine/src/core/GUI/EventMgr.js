@@ -291,10 +291,12 @@ export class EventMgr {
 	}
 	static createTouchEvent(fingers, numFingers, down, pressure = 0.0) {
 		if (numFingers > FINGER_MAX) {
+			// upstream owner is "EventManager" (EventMgr.cpp:439) — kept verbatim
 			Log(
 				LogLevel.ERROR,
-				"EventMgr",
-				"cannot create a touch event with {} fingers; max is {}",
+				"EventManager",
+				"cannot create a touch event with {} fingers; max is {}.",
+
 				numFingers,
 				FINGER_MAX,
 			);

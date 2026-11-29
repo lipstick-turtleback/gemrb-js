@@ -17,6 +17,8 @@
 // sorting the keys. The MakePluginHolder/GetImporter template helpers collapse
 // to getPlugin calls in JS (no static_pointer_cast). PluginHolder is GC.
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { ResourceDesc } from "./ResourceDesc.js";
 
 /** PluginMgr (PluginMgr.h:18–124). */
@@ -57,7 +59,11 @@ export class PluginMgr {
 
 	/** RegisterPlugin (PluginMgr.cpp:33–39) — false on duplicate. */
 	registerPlugin(id, create) {
-		if (this.plugins.has(id)) return false;
+		if (this.plugins.has(id)) {
+			// PluginLoader.cpp:128–129 — the loader logs the failed Register
+			Log(LogLevel.WARNING, "PluginLoader", "Plugin Registration Failed! Perhaps a duplicate?");
+			return false;
+		}
 		this.plugins.set(id, create);
 		return true;
 	}

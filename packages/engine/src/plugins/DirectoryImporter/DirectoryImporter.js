@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/DirectoryImporter/DirectoryImporter.cpp plugins/DirectoryImporter/DirectoryImporter.h
 // Purpose: DirectoryImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1, wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,8 @@
 // directory once (case-insensitive std::set<path_t, CstrLessCI>) and refreshes on demand.
 // ResolveCase is done by the platform filesystem's case-insensitive resolution.
 
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { ResourceSource, typeExt } from "../../core/ResourceSource.js";
 import { decodeBase64 } from "../../core/Resources/base64.js";
 import { cacheDirectory, openCacheFile } from "../../core/Streams/FileCache.js";
@@ -90,7 +92,13 @@ export class CachedDirectoryImporter extends DirectoryImporter {
 			const name = it.getName();
 			const key = name.toLowerCase();
 			if (this.cache.has(key)) {
-				// Log(ERROR, "CachedDirectoryImporter", "Duplicate '{}' files in '{}' directory")
+				Log(
+					LogLevel.ERROR,
+					"CachedDirectoryImporter",
+					"Duplicate '{}' files in '{}' directory",
+					name,
+					this.path,
+				); // DirectoryImporter.cpp:76
 				continue;
 			}
 			this.cache.set(key, name);

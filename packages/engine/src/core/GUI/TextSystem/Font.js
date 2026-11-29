@@ -9,7 +9,8 @@
 
 import { Point, Region, Size } from "../../Region.js";
 import { ColorBlack, ColorWhite } from "../../RGBAColor.js";
-import { BlitFlags } from "../../Sprite2D.js";
+import { BlitFlags, Sprite2D } from "../../Sprite2D.js";
+import { PixelFormat } from "../../Video/Pixels.js";
 
 /** FontStyle (Font.h:24–29). */
 export const FontStyle = Object.freeze({
@@ -44,15 +45,14 @@ export class PrintColors {
  */
 const glyphSprite = (size, pixels) => {
 	if (!pixels) return null;
-	return {
-		Frame: { x: 0, y: 0, w: size.w, h: size.h },
+	// Font.cpp:128–133 hands the sheet's PixelFormat to CreateSprite; these glyphs are
+	// already palette-applied, so the format is the RGBA byte layout they hold.
+	return new Sprite2D(
+		new Region(0, 0, size.w, size.h),
 		pixels,
-		pitch: size.w * 4,
-		renderFlags: 0,
-		hasTransparency() {
-			return true;
-		},
-	};
+		PixelFormat.rgba32Bit(),
+		size.w * 4,
+	);
 };
 
 /** Glyph (Font.h:40–48) — one character's bitmap + placement. */

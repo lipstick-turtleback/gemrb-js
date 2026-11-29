@@ -22,6 +22,9 @@
  * is dropped when the next section starts (`INIImporter.cpp:24–40`).
  */
 
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+
 /** KeyValueGroup (DataFileMgr.h:31–96) — one `[section]` of key/value pairs. */
 export class KeyValueGroup {
 	/** @param {string} name */
@@ -90,10 +93,12 @@ export class IniFile {
 	constructor() {
 		/** @type {KeyValueGroup[]} */
 		this.tags = [];
+		this.name = ""; // the stream filename, for the Open diagnostics (INIImporter.cpp:39,53)
 	}
 
 	/** Open (INIImporter.cpp:6–52) — parse the whole text. */
-	open(text) {
+	open(text, name = this.name) {
+		this.name = name;
 		let lastTag = null;
 		let startedSection = false;
 		for (const raw of text.split(/\r?\n/)) {
@@ -104,14 +109,34 @@ export class IniFile {
 				const tag = line.slice(1, pos === -1 ? undefined : pos);
 				// ignore empty sections (pst ar0502.ini garbage) — drop the
 				// previous section if it never got a key/value line.
-				if (startedSection) this.tags.pop();
+				if (startedSection) {
+					Log(
+						LogLevel.WARNING,
+						"INIImporter",
+						"Skipping empty section in '{}', entry: '{}'",
+						this.name,
+						lastTag?.name ?? "",
+					); // INIImporter.cpp:39
+					this.tags.pop();
+				}
 				startedSection = true;
 				lastTag = new KeyValueGroup(tag);
 				this.tags.push(lastTag);
 				continue;
 			}
 			if (!lastTag) continue;
-			if (lastTag.addLine(line)) startedSection = false;
+			if (lastTag.addLine(line)) {
+				startedSection = false;
+			} else {
+				Log(
+					LogLevel.ERROR,
+					"INIImporter",
+					"Bad Line in file: {}, Section: [{}], Entry: '{}'",
+					this.name,
+					lastTag.name,
+					line,
+				); // INIImporter.cpp:53
+			}
 		}
 		return true;
 	}
@@ -144,9 +169,9 @@ export class IniFile {
 }
 
 /** Parse an INI text into an IniFile. */
-export function parseIni(text) {
+export function parseIni(text, name = "") {
 	const ini = new IniFile();
-	ini.open(text);
+	ini.open(text, name);
 	return ini;
 }
 

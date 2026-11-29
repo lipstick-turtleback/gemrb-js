@@ -182,7 +182,8 @@ export function RAND(min = 0, max = 0x7ffffffe) {
 export function roll(dice, size, add) {
 	if (dice < 1) return add;
 	if (size < 1) return add;
-	if (dice > 100) return add + Math.trunc((dice * size) / 2);
+	// Interface.cpp:2259 — int*int product wraps as signed int32 before the /2
+	if (dice > 100) return add + Math.trunc(Math.imul(dice, size) / 2);
 	// C++ accumulates into its by-value `add` param; a local keeps that law.
 	let total = add;
 	for (let i = 0; i < dice; i++) {

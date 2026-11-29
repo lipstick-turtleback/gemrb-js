@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Streams/FileStream.cpp core/Streams/FileStream.h
 // Purpose: FileStream implementation for binary resource stream I/O.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,8 @@
 // Deviations: Create/Modify need a platform write seam (PosixFile.openNew/openRW return false),
 // so they fail cleanly; the Create(ClassID) overloads collapse into create(path).
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { extractFileFromPath, fileExists } from "../System/VFS.js";
 import {
 	DataStream,
@@ -128,7 +130,17 @@ export class FileStream extends DataStream {
 			default:
 				return StreamError;
 		}
-		if (this.Pos > this.size) return StreamError;
+		if (this.Pos > this.size) {
+			Log(
+				LogLevel.ERROR,
+				"Streams",
+				"Invalid seek position {} in file {} (limit: {})",
+				this.Pos,
+				this.filename,
+				this.size,
+			); // FileStream.cpp:178
+			return StreamError;
+		}
 		return 0;
 	}
 

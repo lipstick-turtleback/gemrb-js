@@ -2,7 +2,473 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDLVideo.cpp plugins/SDLVideo/SDLVideo.h
 // Purpose: SDLVideo implementation for resource or engine plugin behavior.
-// Readiness: replaced
+// Readiness: 90% (partial) / 100% (verified)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful port of plugins/SDLVideo/SDLVideo.{h,cpp} (SDLVideoDriver), SDL 2 branch,
+// against the injected SDL API (./SDL.js). SDLVideoDriver is a Video subclass, as
+// upstream: the driver methods are its own; Video's service seams resolve to them.
+//
+// `core->` state the driver cannot reach as a module goes through the `core` seam object
+// the host installs (driver.core): getGameControl(), getMoviePlayer(), askAndExit(),
+// pauseMusic(), resumeMusic(), setPause(on), config {GamepadSupport, GUIEnhancements}.
+// The Interface functions themselves (InCutSceneMode, PlayingMovie, DisableGameControl,
+// GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
+//
+// Deviation: the SDL 1.2 joystick block is not ported — the platform reports
+// SDL_NumJoysticks() == 0. GamepadControl (SDLVideo.h:73) is ported (r1337) and
+// SDL20VideoDriver::ProcessControllerEvent drives it (SDL20Video.cpp:777–860).
+
+import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
+import { plotCircle, plotEllipse } from "../../core/Geometry.js";
+import { EventMgr, GEM_KEY, gemFunctionX } from "../../core/GUI/EventMgr.js";
+import {
+	disableGameControl,
+	getDictionary,
+	inCutSceneMode,
+	isConsoleWindowOpen,
+	isFreezed,
+	playingMovie,
+} from "../../core/Interface.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+import { Point, Region } from "../../core/Region.js";
+import { ColorBlack } from "../../core/RGBAColor.js";
+import { BlitFlags } from "../../core/Sprite2D.js";
+import { decodeRLEData } from "../../core/Video/RLE.js";
+import { BufferFormat, Video } from "../../core/Video/Video.js";
+import { GamepadControl } from "./GamepadControl.js";
+import { SDL, setSDL } from "./SDL.js";
+import { SDLTextureSprite2D } from "./SDLSurfaceSprite2D.js";
+
+/** KMOD_* (SDL_keycode.h) and GEM_MOD_* (EventMgr.h). */
+const KMOD_SHIFT = 0x0003;
+const KMOD_CTRL = 0x00c0;
+const KMOD_ALT = 0x0300;
+const GEM_MOD_SHIFT = 1;
+const GEM_MOD_CTRL = 2;
+const GEM_MOD_ALT = 4;
+
+/** GetModState (SDLVideo.h:37–44). */
+export function GetModState(modstate) {
+	let value = 0;
+	if (modstate & KMOD_SHIFT) value |= GEM_MOD_SHIFT;
+	if (modstate & KMOD_CTRL) value |= GEM_MOD_CTRL;
+	if (modstate & KMOD_ALT) value |= GEM_MOD_ALT;
+	return value;
+}
+
+/** TranslateKeycode (SDLVideo.cpp:57–129). */
+export function TranslateKeycode(sym) {
+	switch (sym) {
+		case SDL.SDLK_ESCAPE:
+			return GEM_KEY.ESCAPE;
+		case SDL.SDLK_END:
+		case SDL.SDLK_KP_1:
+			return GEM_KEY.END;
+		case SDL.SDLK_HOME:
+		case SDL.SDLK_KP_7:
+			return GEM_KEY.HOME;
+		case SDL.SDLK_UP:
+		case SDL.SDLK_KP_8:
+			return GEM_KEY.UP;
+		case SDL.SDLK_DOWN:
+		case SDL.SDLK_KP_2:
+			return GEM_KEY.DOWN;
+		case SDL.SDLK_LEFT:
+		case SDL.SDLK_KP_4:
+			return GEM_KEY.LEFT;
+		case SDL.SDLK_RIGHT:
+		case SDL.SDLK_KP_6:
+			return GEM_KEY.RIGHT;
+		case SDL.SDLK_DELETE:
+			// TARGET_OS_IPHONE < 1
+			return GEM_KEY.DELETE;
+		case SDL.SDLK_BACKSPACE:
+			return GEM_KEY.BACKSPACE;
+		case SDL.SDLK_RETURN:
+		case SDL.SDLK_KP_ENTER:
+			return GEM_KEY.RETURN;
+		case SDL.SDLK_LALT:
+		case SDL.SDLK_RALT:
+			return GEM_KEY.ALT;
+		case SDL.SDLK_TAB:
+			return GEM_KEY.TAB;
+		case SDL.SDLK_PAGEUP:
+		case SDL.SDLK_KP_9:
+			return GEM_KEY.PGUP;
+		case SDL.SDLK_PAGEDOWN:
+		case SDL.SDLK_KP_3:
+			return GEM_KEY.PGDOWN;
+		case SDL.SDLK_SCROLLLOCK:
+			return GEM_KEY.GRAB;
+		case SDL.SDLK_F1:
+		case SDL.SDLK_F2:
+		case SDL.SDLK_F3:
+		case SDL.SDLK_F4:
+		case SDL.SDLK_F5:
+		case SDL.SDLK_F6:
+		case SDL.SDLK_F7:
+		case SDL.SDLK_F8:
+		case SDL.SDLK_F9:
+		case SDL.SDLK_F10:
+		case SDL.SDLK_F11:
+		case SDL.SDLK_F12:
+			//assuming they come sequentially,
+			//also, there is no need to ever produce more than 12
+			return gemFunctionX(1) + sym - SDL.SDLK_F1;
+		default:
+			break;
+	}
+	return sym;
+}
+
+/**
+ * Video's service seams are this driver's own methods — but never Video's own
+ * public wrappers of the same name (those would call back into the seam).
+ */
+function driverSeams(self) {
+	return new Proxy(
+		{},
+		{
+			get(_t, name) {
+				const f = self[name];
+				if (typeof f !== "function" || f === Video.prototype[name]) return undefined;
+				return f.bind(self);
+			},
+		},
+	);
+}
+
+/** SDLVideoDriver (SDLVideo.h:46–104). */
+export class SDLVideoDriver extends Video {
+	constructor(sdl) {
+		super({});
+		setSDL(sdl);
+		this.services = driverSeams(this);
+		this.scratchBuffer = null; // SDLVideo.h:72
+		this.refreshRate = 30; // SDLVideo.h:73
+		this.gamepadControl = new GamepadControl(); // SDLVideo.h:73
+		this.core = null; // the core-> seam (header); installed by the host
+		this.missingCore = new Set();
+	}
+
+	/** One `core->` call through the seam; a missing member is reported once (rule 12). */
+	coreCall(name, ...args) {
+		const f = this.core?.[name];
+		if (typeof f === "function") return f.apply(this.core, args);
+		if (!this.missingCore.has(name)) {
+			this.missingCore.add(name);
+			Log(LogLevel.WARNING, "SDLVideo", `core seam missing: ${name}`);
+		}
+		return undefined;
+	}
+
+	/** core->config (InterfaceConfig) through the seam. */
+	coreConfig() {
+		return this.core?.config ?? {};
+	}
+
+	/** core->InCutSceneMode (Interface.cpp:1817–1824). */
+	InCutSceneMode(checkDialog = true) {
+		return inCutSceneMode(() => this.coreCall("getGameControl"), checkDialog);
+	}
+
+	/** core->DisableGameControl (Interface.cpp:3786–3792). */
+	DisableGameControl(disable) {
+		disableGameControl(disable, {
+			gameControl: this.coreCall("getGameControl"),
+			inCutSceneMode: this.InCutSceneMode(),
+		});
+	}
+
+	/**
+	 * BlocksEvents (SDLVideo.cpp:131–147) — in cutscenes: disable everything but cursor
+	 * moves, cheats and console interaction, and make sure textscreens still work.
+	 */
+	blocksEvents(event, modState) {
+		if (event.type === SDL.SDL_MOUSEMOTION || event.type === SDL.SDL_QUIT || modState !== 0)
+			return false;
+		if ((getDictionary().get("AskAndExit") ?? 2) === 1) return false; // asking to quit
+		if (!this.InCutSceneMode(false)) return false;
+		if (isConsoleWindowOpen() || playingMovie(this.coreCall("getMoviePlayer"))) return false;
+		// paused during a cutscene, as needed for CI exit textscreen to work
+		if (isFreezed()) {
+			return false;
+		}
+		return true;
+	}
+
+	/** ~SDLVideoDriver (SDLVideo.cpp:14–21). */
+	dispose() {
+		super.dispose();
+		SDL.SDL_QuitSubSystem(SDL.SDL_INIT_GAMECONTROLLER | SDL.SDL_INIT_JOYSTICK | SDL.SDL_INIT_VIDEO);
+	}
+
+	/** Init (SDLVideo.cpp:23–31). */
+	init() {
+		if (SDL.SDL_InitSubSystem(SDL.SDL_INIT_VIDEO) === -1) {
+			Log(LogLevel.ERROR, "SDLVideo", `InitSubSystem failed: ${SDL.SDL_GetError()}`);
+			return GEM_ERROR;
+		}
+		SDL.SDL_ShowCursor(SDL.SDL_DISABLE);
+		return GEM_OK;
+	}
+
+	/** CreateDriverDisplay (SDLVideo.cpp:33–39). */
+	createDriverDisplay(title, vsync) {
+		const ret = this.createSDLDisplay(title, vsync);
+		this.scratchBuffer = this.createBuffer(
+			new Region(new Point(), this.screenSize),
+			BufferFormat.DISPLAY_ALPHA,
+		);
+		this.scratchBuffer?.clear();
+		return ret;
+	}
+
+	/** PollEvents (SDLVideo.cpp:41–55). */
+	pollEvents() {
+		let ret = GEM_OK;
+		const currentEvent = {};
+		while (ret !== GEM_ERROR && SDL.SDL_PollEvent(currentEvent)) {
+			ret = this.processEvent(currentEvent);
+		}
+		return ret;
+	}
+
+	/** ProcessEvent (SDLVideo.cpp:149–258), SDL 2 branch. */
+	processEvent(event) {
+		if (!this.EvntManager) {
+			// Port addition (rule 12): upstream returns GEM_ERROR silently here.
+			if (!this.missingCore.has("EvntManager")) {
+				this.missingCore.add("EvntManager");
+				Log(
+					LogLevel.WARNING,
+					"SDLVideo",
+					"ProcessEvent: no EventMgr installed yet, dropping event type {}",
+					event.type,
+				);
+			}
+			return GEM_ERROR;
+		}
+
+		// FIXME: technically event.key.keysym.mod should be the mod,
+		// but for the mod keys themselves this is 0 and therefore not what GemRB expects
+		const modstate = GetModState(SDL.SDL_GetModState());
+		let sym = event.key?.keysym?.sym ?? 0;
+		let key;
+		let e;
+		let btn;
+
+		// eat up events in special circumstances
+		if (this.blocksEvents(event, modstate)) {
+			return GEM_OK;
+		}
+
+		switch (event.type) {
+			case SDL.SDL_QUIT:
+				/* Quit event originated from outside GemRB so ask the user if we should exit */
+				this.coreCall("askAndExit");
+				return GEM_OK;
+			case SDL.SDL_KEYUP:
+				key = TranslateKeycode(sym);
+				if (key !== 0) {
+					e = EventMgr.createKeyEvent(key, false, modstate);
+					this.EvntManager.dispatchEvent(e);
+				}
+				break;
+			case SDL.SDL_KEYDOWN:
+				// reenable special numpad keys unless numlock is off
+				if (SDL.SDL_GetModState() & SDL.KMOD_NUM) {
+					switch (sym) {
+						case SDL.SDLK_KP_1:
+							sym = SDL.SDLK_1;
+							break;
+						case SDL.SDLK_KP_2:
+							sym = SDL.SDLK_2;
+							break;
+						case SDL.SDLK_KP_3:
+							sym = SDL.SDLK_3;
+							break;
+						case SDL.SDLK_KP_4:
+							sym = SDL.SDLK_4;
+							break;
+						// 5 is not special
+						case SDL.SDLK_KP_6:
+							sym = SDL.SDLK_6;
+							break;
+						case SDL.SDLK_KP_7:
+							sym = SDL.SDLK_7;
+							break;
+						case SDL.SDLK_KP_8:
+							sym = SDL.SDLK_8;
+							break;
+						case SDL.SDLK_KP_9:
+							sym = SDL.SDLK_9;
+							break;
+						default:
+							break;
+					}
+				}
+				key = TranslateKeycode(sym);
+
+				e = EventMgr.createKeyEvent(key, true, modstate);
+				if (e.character) {
+					if (this.inTextInput() && modstate === 0) {
+						return GEM_OK;
+					}
+					e.character = SDL.SDL_GetKeyFromScancode(event.key.keysym.scancode);
+				}
+
+				this.EvntManager.dispatchEvent(e);
+				break;
+			case SDL.SDL_MOUSEMOTION:
+				e = EventMgr.createMouseMotionEvent(new Point(event.motion.x, event.motion.y), modstate);
+				this.EvntManager.dispatchEvent(e);
+				break;
+			case SDL.SDL_MOUSEBUTTONDOWN:
+			case SDL.SDL_MOUSEBUTTONUP:
+				btn = SDL.SDL_BUTTON(event.button.button);
+				if (btn) {
+					// it has been observed that multibutton mice can
+					// result in 0 for some of their extra buttons
+					// on at least some platforms
+					const down = event.type === SDL.SDL_MOUSEBUTTONDOWN;
+					const p = new Point(event.button.x, event.button.y);
+					e = EventMgr.createMouseBtnEvent(p, btn, down, modstate);
+					this.EvntManager.dispatchEvent(e);
+				}
+				break;
+			default:
+				break;
+		}
+
+		return GEM_OK;
+	}
+
+	/** Wait (SDLVideo.h:89). */
+	wait(w) {
+		SDL.SDL_Delay(w);
+	}
+
+	/** GetDisplayRefreshRate (SDLVideo.h:58). */
+	getDisplayRefreshRate() {
+		return this.refreshRate;
+	}
+
+	/** GetVirtualRefreshCap (SDLVideo.h:59). */
+	getVirtualRefreshCap() {
+		return 0;
+	}
+
+	/** ConfigurePointer (SDLVideo.cpp:333–336) — gamepad pointer settings, kept. */
+	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
+		this.pointerConfig = { pointerSpeed, pointerAccel, deadZoneL, deadZoneR };
+	}
+
+	/** CreateSprite (SDLVideo.cpp:338–353), SDL 2: RLE is decoded first. */
+	createSprite(rgn, pixels, fmt) {
+		if (fmt.RLE) {
+			// SDL2 should not allow RLE sprites so convert it
+			const newpixels = decodeRLEData(pixels, rgn.size, fmt.ColorKey);
+			const newfmt = Object.assign(Object.create(Object.getPrototypeOf(fmt)), fmt);
+			newfmt.RLE = false;
+			return new SDLTextureSprite2D(rgn, newpixels, newfmt);
+		}
+		return new SDLTextureSprite2D(rgn, pixels, fmt);
+	}
+
+	/** CurrentRenderClip (SDLVideo.cpp:370–374). */
+	currentRenderClip() {
+		const bufferRegion = new Region(new Point(), this.drawingBuffer.size());
+		return this.screenClip.intersect(bufferRegion);
+	}
+
+	/** DrawEllipseImp (SDLVideo.cpp:380–384). */
+	drawEllipseImp(rect, color, flags) {
+		const points = plotEllipse(rect);
+		this.drawPoints(points, color, flags);
+	}
+
+	/** DrawCircleImp (SDLVideo.cpp:386–390). */
+	drawCircleImp(origin, r, color, flags) {
+		const points = plotCircle(origin, r, 0xff);
+		this.drawPoints(points, color, flags);
+	}
+
+	/** BlitSpriteClipped (SDLVideo.cpp:392–480), SDL 2 branch. */
+	blitSpriteClipped(engineSprite, srcIn, dst, flagsIn, tint) {
+		// the native sprite upstream's CreateSprite would have made (SDLSurfaceSprite2D.js header)
+		const spr = SDLTextureSprite2D.forSprite(engineSprite);
+		if (!spr) return;
+		let src = new Region(srcIn);
+		let flags = flagsIn;
+		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … lets just not worry
+		// about clipping on SDL2 (SDLVideo.cpp:395–404)
+		const originalSrc = new Region(src);
+		// FIXME?: srect isn't verified
+		let dclipped = this.clippedDrawingRect(dst);
+		let trim = dst.h - dclipped.h;
+		if (trim) {
+			src.h -= trim;
+			if (dclipped.y > dst.y) {
+				// top clipped
+				src.y += trim;
+			} // already have appropriate y for bottom clip
+		}
+		trim = dst.w - dclipped.w;
+		if (trim) {
+			src.w -= trim;
+			if (dclipped.x > dst.x) {
+				// left clipped
+				src.x += trim;
+			}
+		} // already have appropriate y for right clip
+
+		if (dclipped.size.isInvalid() || src.size.isInvalid()) {
+			return;
+		}
+
+		dclipped = dst;
+		src = originalSrc;
+
+		if (spr.renderFlags & BlitFlags.MIRRORX) {
+			flags ^= BlitFlags.MIRRORX;
+		}
+
+		if (spr.renderFlags & BlitFlags.MIRRORY) {
+			flags ^= BlitFlags.MIRRORY;
+		}
+
+		flags |= spr.renderFlags & BlitFlags.BLEND_MASK;
+
+		if (!spr.hasTransparency()) {
+			flags &= ~BlitFlags.BLENDED;
+		}
+
+		const pal = spr.getPalette();
+		let ck = ColorBlack;
+		if (flags & (BlitFlags.ONE_MINUS_DST | BlitFlags.DST | BlitFlags.SRC)) {
+			// FIXME: this is a hack. the video driver just needs to be able to ignore the color key during any blending
+			if (pal) {
+				ck = pal.getColorAt(0);
+				if (!ck.equals(ColorBlack)) {
+					pal.setColor(0, ColorBlack);
+				}
+			}
+		}
+
+		if (spr.format.RLE) {
+			this.blitSpriteRLEClipped(spr, src, dclipped, flags, tint);
+		} else {
+			const native = spr;
+			this.blitSpriteNativeClipped(native, src, dclipped, flags, tint);
+		}
+
+		if (!ck.equals(ColorBlack)) {
+			pal.setColor(0, ck);
+		}
+	}
+}

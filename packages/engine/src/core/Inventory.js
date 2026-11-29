@@ -118,7 +118,7 @@ export class CREItem {
 		this.Expired = 0; // PurchasedAmount in STOItem
 		this.Usages = [...item.Usages];
 		this.Flags = item.Flags;
-		this.Weight = item.Weight;
+		this.Weight = item.Weight | 0; // Inventory.h:171 — ieDword → int narrowing, LEAVE IT SIGNED
 		this.MaxStackAmount = item.MaxStackAmount;
 	}
 
@@ -808,8 +808,8 @@ export class Inventory {
 		returned.Flags = item.Flags;
 		returned.Weight = item.Weight;
 		returned.MaxStackAmount = item.MaxStackAmount;
-		item.Usages[0] -= count;
-		returned.Usages[0] = count;
+		item.Usages[0] = (item.Usages[0] - count) & 0xffff; // Inventory.cpp:549 — ieWord -= wraps mod 2^16
+		returned.Usages[0] = count & 0xffff; // :550 (ieWord) count
 		this.calculateWeight();
 		return returned;
 	}
@@ -893,7 +893,7 @@ export class Inventory {
 					Log(
 						LogLevel.ERROR,
 						"Inventory",
-						"AddSlotItemRes: no area and the inventory is full, bailing out!",
+						"AddSlotItemRes: argh, no area and the inventory is full, bailing out!", // Inventory.cpp:1650
 					);
 				}
 			}
@@ -941,9 +941,9 @@ export class Inventory {
 			if (ret !== ASI.SUCCESS) break;
 			if (item.InfiniteSupply !== -1) {
 				if (!item.AmountInStock) break;
-				item.AmountInStock--;
+				item.AmountInStock = (item.AmountInStock - 1) >>> 0; // Inventory.cpp:706 — ieDword
 			}
-			item.PurchasedAmount--;
+			item.PurchasedAmount = (item.PurchasedAmount - 1) & 0xffff; // :707 — ieWord, unguarded upstream, wraps at 0
 		}
 		return ret;
 	}
@@ -969,8 +969,8 @@ export class Inventory {
 			}
 			if (chunk <= 0) return ASI.FAILED;
 			slotitem.Flags |= IE_INV_ITEM.ACQUIRED;
-			slotitem.Usages[0] += chunk;
-			item.Usages[0] -= chunk;
+			slotitem.Usages[0] = (slotitem.Usages[0] + chunk) & 0xffff; // Inventory.cpp:2168 — (ieWord) cast
+			item.Usages[0] = (item.Usages[0] - chunk) & 0xffff; // :2169 — (ieWord) cast
 			if (this.Owner) equipItem(slot);
 			this.calculateWeight();
 			if (item.Usages[0] === 0) return ASI.SUCCESS;
@@ -1394,7 +1394,8 @@ export class Inventory {
 		if (!weapon) return;
 		const item = this.svc().getItem(weapon.ItemResRef);
 		if (!item) {
-			Log(LogLevel.ERROR, "Inventory", `Invalid weapon item: ${weapon.ItemResRef}!`);
+			// Inventory.cpp:1439 — upstream owner is "Actor", level WARNING
+			Log(LogLevel.WARNING, "Actor", "Missing or invalid weapon item: {}!", weapon.ItemResRef);
 			return;
 		}
 		wi.item = item;
@@ -1642,7 +1643,7 @@ export class Inventory {
 		let effect = this.svc().querySlotEffects(s);
 		const itm = this.svc().getItem(item.ItemResRef);
 		if (!itm) {
-			Log(LogLevel.ERROR, "Inventory", `Invalid item equipped: ${item.ItemResRef} Slot: ${slot}`);
+			Log(LogLevel.ERROR, "Inventory", "Invalid item Equipped: {} Slot: {}", item.ItemResRef, slot); // Inventory.cpp:940
 			return false;
 		}
 		const armorLevel = (itm.AnimationType?.[0]?.charCodeAt(0) ?? 49) - 49; // '1'
@@ -2007,6 +2008,8 @@ export class Inventory {
 }
 
 // weight helper: stack count multiplies (Usages[0] when stacked)
+// Inventory.h:194 Weight is int — the product and sum wrap as SIGNED int32 (| 0), Inventory.cpp:164
 function Weight_add(inv, slot) {
-	inv.Weight += slot.Weight * (slot.Usages[0] && slot.MaxStackAmount ? slot.Usages[0] : 1);
+	inv.Weight =
+		(inv.Weight + slot.Weight * (slot.Usages[0] && slot.MaxStackAmount ? slot.Usages[0] : 1)) | 0;
 }

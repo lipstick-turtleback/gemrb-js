@@ -24,6 +24,7 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../Core.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { IMM } from "../EffectQueue.js";
 import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
 import { GFFlags } from "../globals.js";
@@ -466,7 +467,9 @@ function knowSpell(sender, trigger) {
 	return (ref ? book?.knowSpell(ref) : book?.knowSpellById(trigger.int0Parameter)) ? 1 : 0;
 }
 
-/** NumDead's variable: KAPUTZ direct, else the death-var format (Interface.cpp:168–169,584). */
+/** NumDead/NumDeadGT/NumDeadLT's variable (Triggers.cpp:624–665): KAPUTZ reads the
+ * string0 name directly; otherwise the death-var format is applied. Upstream ignores
+ * Format's return here (no length check — only Dead() logs it, see deadVarFormat). */
 function deathVar(sender, trigger, runtime) {
 	if (runtime.hasFeature(GFFlags.HAS_KAPUTZ)) {
 		return runtime.variables.checkVariable(sender, trigger.string0Parameter, "KAPUTZ") >>> 0;
@@ -474,6 +477,24 @@ function deathVar(sender, trigger, runtime) {
 	const fmt = interfaceGetDeathVarFormat(); // Triggers.cpp:632–660 Interface::GetDeathVarFormat
 	const name = fmt.replace("{}", trigger.string0Parameter);
 	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
+}
+
+/** Dead's variable format (Triggers.cpp:1813–1830): KAPUTZ appends "_DEAD", otherwise
+ * the death-var format; ieVariable::Format fails past 32 chars (CString.h:155–165,
+ * FixedSizeString<32>) — upstream logs the ERROR and queries the truncated name. */
+function deadVarFormat(sender, trigger, runtime) {
+	const kaputz = runtime.hasFeature(GFFlags.HAS_KAPUTZ);
+	let name = kaputz
+		? `${trigger.string0Parameter}_DEAD` // Triggers.cpp:1820
+		: interfaceGetDeathVarFormat().replace("{}", trigger.string0Parameter); // :1822
+	if (name.length > IE_VARIABLE_SIZE) {
+		runtime.log?.(
+			"error",
+			`Scriptname ${trigger.string0Parameter} (sender: ${sender?.getScriptName?.() ?? ""}) is too long for generating death globals!`,
+		); // Triggers.cpp:1828
+		name = name.slice(0, IE_VARIABLE_SIZE); // Format truncates at the NUL (CString.h:160)
+	}
+	return runtime.variables.checkVariable(sender, name, kaputz ? "KAPUTZ" : "GLOBAL");
 }
 
 /** RandomNum core (Triggers.cpp:2611–2633) — (int1-1) vs RandomNumValue % int0. */
@@ -697,16 +718,10 @@ export const statTriggerLinks = [
 	[
 		"dead",
 		(sender, trigger, runtime) => {
+			// Triggers.cpp:1814–1830: the variable0 path applies the KAPUTZ "_DEAD" /
+			// death-var format with the ieVariable length ERROR (deadVarFormat)
 			if (trigger.string0Parameter) {
-				const name = trigger.string0Parameter;
-				const kaputz = runtime.hasFeature(GFFlags.HAS_KAPUTZ);
-				// Interface.cpp:168–169 death-var formats (fmt "{}" substitution).
-				const varName = kaputz ? `${name}_DEAD` : `SPRITE_IS_DEAD${name}`;
-				const value = runtime.variables.checkVariable(
-					sender,
-					varName,
-					kaputz ? "KAPUTZ" : "GLOBAL",
-				);
+				const value = deadVarFormat(sender, trigger, runtime);
 				return value !== null && value > 0 ? 1 : 0;
 			}
 			const actor = resolveActor(sender, trigger, runtime);
@@ -1524,11 +1539,20 @@ export const statTriggerLinks = [
 		"openstate",
 		(sender, trigger, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
-			if (!tar) return 0;
+			if (!tar) {
+				// Triggers.cpp:2639–2644: the ERROR is gated on trigger-debug mode upstream
+				if (inDebugMode(DebugMode.TRIGGERS))
+					runtime.log?.(
+						"error",
+						`Couldn't find door/container: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
+					);
+				return 0;
+			}
 			if (tar.Type === ScriptableType.ST_DOOR)
 				return !tar.isOpen() === !trigger.int0Parameter ? 1 : 0;
 			if (tar.Type === ScriptableType.ST_CONTAINER)
 				return !tar.isLocked() === !trigger.int0Parameter ? 1 : 0;
+			runtime.log?.("error", `OpenState: Not a door/container: ${tar.getScriptName?.() ?? ""}`); // Triggers.cpp:2659
 			return 0;
 		},
 		0,
@@ -1538,7 +1562,16 @@ export const statTriggerLinks = [
 		"islocked",
 		(sender, trigger, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
-			return tar?.isLocked?.() ? 1 : 0;
+			if (!tar) {
+				runtime.log?.(
+					"error",
+					`Couldn't find door/container 2: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
+				); // Triggers.cpp:2667
+				return 0;
+			}
+			if (typeof tar.isLocked === "function") return tar.isLocked() ? 1 : 0;
+			runtime.log?.("error", `IsLocked: Not a door/container: ${tar.getScriptName?.() ?? ""}`); // Triggers.cpp:2676
+			return 0;
 		},
 		0,
 	],
@@ -2991,7 +3024,7 @@ export const statTriggerLinks = [
 /** Interface::Roll (Interface.cpp:2250–2265) — dice/size guards then RAND(1,size). */
 function rollBones(runtime, dice, size, add) {
 	if (dice < 1 || size < 1) return add;
-	if (dice > 100) return add + Math.trunc((dice * size) / 2);
+	if (dice > 100) return add + Math.trunc(Math.imul(dice, size) / 2); // Interface.cpp:2259 — int32 wrap
 	let total = add;
 	for (let i = 0; i < dice; i++) total += runtime.rand(1, size);
 	return total;

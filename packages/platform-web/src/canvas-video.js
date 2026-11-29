@@ -161,8 +161,9 @@ const css = (c) => `rgba(${c.r},${c.g},${c.b},${(c.a ?? 255) / 255})`;
 let nextFontFace = 0;
 
 /** Raster service for TTFFont (TTFFont.cpp:71–158). The web driver uses the
- * platform face and glyph metrics in place of the FreeType face. */
-async function loadFontFace(bytes, pxSize, makeCanvas) {
+ * platform face and glyph metrics in place of the FreeType face. Exported for
+ * reuse by the Pixi driver (pixi-video.js) — font rastering is CPU-side in both. */
+export async function loadFontFace(bytes, pxSize, makeCanvas) {
 	const face = await new FontFace(`grb-font-${++nextFontFace}`, bytes).load();
 	document.fonts.add(face);
 	const font = `${pxSize}px "${face.family}"`;
@@ -528,6 +529,19 @@ export function createCanvasVideo(canvas, opts = {}) {
 				// SDL20Video.cpp:446–447 — the buffer's own origin plus the offset.
 				const origin = buf.rect?.origin ?? { x: 0, y: 0 };
 				t.ctx.drawImage(buf.canvas, origin.x + p.x, origin.y + p.y);
+			});
+			t.version++;
+		},
+
+		/** BlitVideoBufferScaled — the scaled form: upstream's SDL_RenderCopy draws the
+		 * source rect onto a destination rect (SDL20Video.cpp:443–452). The host's
+		 * camera zoom composes the world raster with it (decisions.md r1102). */
+		blitVideoBufferScaled(buf, src, dst, flags, tint) {
+			const t = target();
+			withClip(t.ctx, () => {
+				t.ctx.globalAlpha = blitAlpha(flags, tint);
+				t.ctx.globalCompositeOperation = compositeOp(flags);
+				drawMirrored(t.ctx, buf.canvas, src, dst, flags);
 			});
 			t.version++;
 		},

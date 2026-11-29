@@ -53,7 +53,8 @@ function findLink(symbol, links) {
 // GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
 // share a C++ function pointer. Preserve that identity when binding IDS rows;
 // wrapper functions otherwise report false collisions for ordinary synonyms.
-const actionAliases = new Map([
+// Exported for the link-census test (r1336-…-census.test.js).
+export const actionAliases = new Map([
 	["useitemslot", "useitem"],
 	["useitempointslot", "useitempoint"],
 	["setdialog", "setdialogue"],
@@ -112,10 +113,12 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 	const entries = kind === "object" ? symbols.entries.toReversed() : symbols.entries;
 
 	// SetupTriggers / SetupActions / SetupObjects (GameScript.cpp:1383–1553).
+	// upstream logs "Trigger/action/object {} ({}) is too high, ignoring" (:1395/:1456/:1511)
+	const kindWord = kind === "trigger" ? "Trigger" : kind;
 	for (const { value, symbol } of entries) {
 		const id = opcode(value);
 		if (id < 0 || id >= limit) {
-			log("error", `${kind} ${id} (${symbol}) is out of range, ignoring`);
+			log("error", `${kindWord} ${id} (${symbol}) is too high, ignoring`);
 			continue;
 		}
 		const link = findLink(symbol, links);
@@ -155,7 +158,9 @@ function applyOverrides(table, overrides, log) {
 	for (const { value, symbol } of overrides?.entries ?? []) {
 		const id = table.opcode(value);
 		if (id < 0 || id >= table.limit) {
-			log("error", `${table.kind} ${id} (${symbol}) is out of range, ignoring`);
+			// GameScript.cpp:1562/:1601 -- "action/Trigger {} ({}) is too high, ignoring"
+			const kindWord = table.kind === "trigger" ? "Trigger" : table.kind;
+			log("error", `${kindWord} ${id} (${symbol}) is too high, ignoring`);
 			continue;
 		}
 		const isTrigger = table.kind === "trigger";
@@ -191,7 +196,9 @@ function applyFlags(table, symbols, name, flag, log) {
 	for (const { value, symbol } of symbols.entries.toReversed()) {
 		const id = table.opcode(value);
 		if (id < 0 || id >= table.limit) {
-			log("error", `${name} ${table.kind} ${id} (${symbol}) is out of range, ignoring`);
+			// GameScript.cpp:1359 -- "{} action {} ({}) is too high, ignoring"
+			const kindWord = table.kind === "trigger" ? "Trigger" : table.kind;
+			log("error", `${name} ${kindWord} ${id} (${symbol}) is too high, ignoring`);
 		} else if (!table.handlers[id]) {
 			log("warning", `${name} ${table.kind} ${id} (${symbol}) doesn't exist, ignoring`);
 		} else {
@@ -227,7 +234,7 @@ function readObjectLayouts(table, links, log) {
 	const dialogIDSOrder = dialogIDSTableNames.map((_, i) =>
 		orderRow === TABLE_NPOS ? i : table.queryFieldSigned(orderRow, i + 1) - 1,
 	);
-	/** Layout counts (GameScript.cpp:1695–1732) — verified, unit-tested. */
+	/** Layout counts (GameScript.cpp:1695–1732) -- verified, unit-tested. */
 	const dialogObjectIDSCount = dialogIDSTableNames.length;
 	const objectFieldsCount = objectIDSCount - extraParametersCount;
 	const idTargets = objectIDSTableNames.map((name) => {

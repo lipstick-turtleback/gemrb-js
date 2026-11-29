@@ -1,0 +1,120 @@
+// r1392 — rule-12: AttackCore's upstream guard logs restored (GSUtils.cpp:1512–1603,
+// GSUtils.js attackCore). Upstream logs at four bail-outs the port was silent on:
+//  - :1528 DEBUG "Tried attacking with an illusionary copy: {}!" (puppet < 3)
+//  - :1535 WARNING "Tried attacking itself: {}!"
+//  - :1550 WARNING "Tried attacking invisible/dead actor: {}!"
+//  - :1564 WARNING "Weapon unusable: {}!" (no weapon header; equip-best fallback runs)
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { attackCore } from "../src/core/GameScript/GSUtils.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { IF } from "../src/core/Scriptable/Scriptable.js";
+import { IE } from "../src/includes/ie_stats.js";
+
+function capture(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			const levelName = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(typeof m === "string" ? m : `${levelName} [${m.owner ?? ""}] ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
+
+const mkActor = (name) => {
+	const a = new Actor({});
+	a.setScriptName?.(name);
+	return a;
+};
+
+const rt = () => ({
+	log: () => {},
+	gameControl: null,
+	hasFeature: () => false,
+	matching: { game: { gameTime: 0, services: {} } },
+});
+
+test("r1392 attackCore: self-attack logs 'Tried attacking itself' (GSUtils.cpp:1535)", () => {
+	const a = mkActor("SELF");
+	let released = 0;
+	a.releaseCurrentAction = () => released++;
+	const { lines } = capture(() => attackCore(a, a, 0, rt()));
+	assert.equal(released, 1, "action released upstream (:1534)");
+	assert.ok(
+		lines.some(
+			(l) => l.startsWith("WARNING [AttackCore]") && l.includes("Tried attacking itself:"),
+		),
+		`got: ${JSON.stringify(lines)}`,
+	);
+});
+
+test("r1392 attackCore: puppet < 3 logs 'illusionary copy' at DEBUG (GSUtils.cpp:1528)", () => {
+	const a = mkActor("PUPPET");
+	a.setBase(IE.IE_PUPPETMASTERTYPE, 1);
+	let released = 0;
+	a.releaseCurrentAction = () => released++;
+	const t = mkActor("T");
+	const { lines } = capture(() => attackCore(a, t, 0, rt()));
+	assert.equal(released, 0, "upstream returns without releasing (:1529)");
+	assert.ok(
+		lines.some(
+			(l) =>
+				l.startsWith("DEBUG [AttackCore]") &&
+				l.includes("Tried attacking with an illusionary copy:"),
+		),
+		`got: ${JSON.stringify(lines)}`,
+	);
+});
+
+test("r1392 attackCore: dead target logs 'invisible/dead actor' (GSUtils.cpp:1550)", () => {
+	const a = mkActor("ATK");
+	const t = mkActor("DEAD");
+	t.InternalFlags |= IF.ACTIVE | IF.VISIBLE;
+	t.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
+	let stopped = 0;
+	a.stopAttack = () => stopped++;
+	const { lines } = capture(() => attackCore(a, t, 0, rt()));
+	assert.equal(stopped, 1);
+	assert.ok(
+		lines.some(
+			(l) =>
+				l.startsWith("WARNING [AttackCore]") && l.includes("Tried attacking invisible/dead actor:"),
+		),
+		`got: ${JSON.stringify(lines)}`,
+	);
+});
+
+test("r1392 attackCore: no weapon logs 'Weapon unusable' (GSUtils.cpp:1564)", () => {
+	const a = mkActor("UNARMED");
+	const t = mkActor("LIVE");
+	t.InternalFlags |= IF.ACTIVE | IF.VISIBLE;
+	// fresh actor has no weapon header -> the getWeapon(false) guard fires
+	let equipped = 0;
+	a.inventory.equipBestWeapon = () => equipped++;
+	let released = 0;
+	a.releaseCurrentAction = () => released++;
+	const { lines } = capture(() => attackCore(a, t, 0, rt()));
+	assert.equal(equipped, 1, "EquipBestWeapon(EQUIP_MELEE) fallback (:1560)");
+	assert.equal(released, 1);
+	assert.ok(
+		lines.some((l) => l.startsWith("WARNING [AttackCore]") && l.includes("Weapon unusable:")),
+		`got: ${JSON.stringify(lines)}`,
+	);
+});

@@ -105,8 +105,9 @@ export class Selectable extends Scriptable {
 			vd?.blitSprite(sprite, at, null, BlitFlags.NONE);
 		} else {
 			const baseSize = this.circleSize2Radius() * this.sizeFactor;
-			const w = Math.round(baseSize * 8);
-			const h = Math.round(baseSize * 6);
+			// Size(int, int) truncates toward zero (Selectable.cpp:55–56), not rounds
+			const w = Math.trunc(baseSize * 8);
+			const h = Math.trunc(baseSize * 6);
 			vd?.drawEllipse(new Region(at.x - (w >> 1), at.y - (h >> 1), w, h), col, BlitFlags.NONE);
 		}
 	}

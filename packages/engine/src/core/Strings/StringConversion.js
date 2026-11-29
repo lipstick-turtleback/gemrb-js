@@ -11,6 +11,9 @@
 // StringConversion.cpp (round 405, wave 8). Encoding conversion between the
 // game's byte encodings (TLK/INI) and JS strings.
 //
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+
 // Deviations: GemRB uses iconv to/from UTF-16; JS strings are already UTF-16,
 // so the decode direction is TextDecoder(encoding) and the UTF-8 encode
 // direction is TextEncoder. The core supports Windows-1252 directly and accepts
@@ -37,8 +40,14 @@ export function stringFromEncodedData(bytes, encoding) {
 	if (!bytes || bytes.length === 0) return "";
 	try {
 		return decoderFor(encoding).decode(bytes);
-	} catch {
-		return ""; // iconv_open / iconv failure → empty
+	} catch (err) {
+		// iconv_open / iconv failure → empty (upstream silent); rule-12 marked port addition
+		Log(
+			LogLevel.DEBUG,
+			"StringConversion",
+			`decode failed for encoding ${encoding}: ${err?.message ?? err}`,
+		);
+		return "";
 	}
 }
 

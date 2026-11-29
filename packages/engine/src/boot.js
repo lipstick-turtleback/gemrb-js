@@ -25,6 +25,7 @@ import {
 	getIWD2KitIndex,
 	getNextLevelExp,
 	ISCLASS,
+	ISCLASS_NAMES,
 	initActorTables,
 	loadClassSkills,
 	STAT_CON_HP_NORMAL,
@@ -45,7 +46,7 @@ import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { EF_SELECTION, Game, RestChecks } from "./core/Game.js";
-import { GameData } from "./core/GameData.js";
+import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
 	displayStringCore,
@@ -81,6 +82,9 @@ import {
 	getMusicLoop,
 	getMusicMgr,
 	getMusicPlaylist,
+	getPalette16,
+	getPalette32,
+	getPalette256,
 	getQuitFlag,
 	getResourceDirectory,
 	getScrollCursorSprite,
@@ -156,6 +160,7 @@ import {
 	setAudioPlayback,
 	setAudioSettings,
 	setAudioSpatialMonitor,
+	setBeastsIni,
 	setConfig,
 	setDeathVarFormatFromFeature,
 	setDisplayMessage,
@@ -163,16 +168,21 @@ import {
 	setFeature,
 	setFeedbackLevel,
 	setFontConfigResRefs,
+	setGame,
 	setGameControl,
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
 	setGuiScriptEngine,
+	setIniResdata,
 	setItemTypeTable,
 	setMasterScript,
 	setMusicLoop,
 	setMusicMgr,
+	setPaletteRows,
+	setPartyIni,
 	setProjectileServer,
+	setQuestsIni,
 	setQuitFlag,
 	setSaveGameIterator,
 	setScrollCursorBam,
@@ -205,7 +215,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { ieStrRef, resRefEquals } from "./core/ie_types.js";
+import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
@@ -239,15 +249,27 @@ import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
+	applyDamageTable,
+	babClassMap,
 	CFGCache,
+	csound,
+	featMax,
+	featStats,
+	iwd2HitTable,
 	loadActionButtonTables,
 	loadOverlayTables,
 	loadWMLevelMods,
+	MAX_STATS,
+	raceID2Name,
 	readModalStates,
+	skillStatsTable,
+	stat2SkillMap,
 	updateActorConfig,
 	Verbal,
+	vcMap,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
+import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
 import { CT, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
@@ -313,6 +335,7 @@ import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
+import { Feat } from "./includes/ie_feats.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 
 const { GS } = MessageWindowGui;
@@ -365,6 +388,14 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUICG13: GUICG13Gui,
 });
 
+/**
+ * The SoundMgr resource extensions music is looked up under, in plugin registration
+ * order: ACMReader registers acm + wav (ACMReader.cpp:130–131), OGGReader ogg
+ * (OGGReader.cpp:163). MUSImporter::PlayMusic asks the ResourceManager for a SoundMgr
+ * (MUSImporter.cpp:265), which tries these. BG2 and BG2:EE music is all .acm.
+ */
+export const MUSIC_SOUND_EXTS = Object.freeze(["acm", "wav", "ogg"]);
+
 /** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
 export function resolveGUIScriptFunction(moduleName, fnName) {
 	const mod = GUI_SCRIPT_MODULES[moduleName];
@@ -400,7 +431,7 @@ import {
 } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
-import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
+import { applyHitterExtension, buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import {
 	importCampaignTemplate,
 	importSavedGame,
@@ -472,14 +503,25 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 			let file;
 			try {
 				file = filesystem.openSync(path);
-			} catch {
-				continue; // classic root TLK absent → EE language layout
+			} catch (err) {
+				// rule-12 marked port addition (deliberate layout probe): classic root TLK absent → EE layout
+				logTo(logger, LOG_LEVEL.DEBUG, "boot", `TLK probe ${path}: ${err?.message ?? err}`);
+				continue;
 			}
 			try {
 				tlk = parseTlkSync(file, { encoding });
 				break;
-			} catch {
+			} catch (err) {
 				file.close?.(); // invalid TLK: don't leak the handle
+				// rule-12 marked port addition: invalid TLK at this path, trying the next
+				logTo(
+					logger,
+					LOG_LEVEL.DEBUG,
+					"boot",
+					`TLK parse failed {}: {}`,
+					path,
+					err?.message ?? err,
+				);
 			}
 		}
 		return tlk;
@@ -1012,6 +1054,7 @@ export function createResourceCache(
 			["avatarsText", "AVATARS"],
 			["stancesText", "STANCES"],
 			["bloodclrText", "BLOODCLR"],
+			["walksndText", "WALKSND"],
 		]) {
 			const text = scheduler.getTextSync(ref, type2da);
 			if (text) texts[prop] = text;
@@ -1249,6 +1292,8 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		s.Size = row.size;
 		s.BloodColor = row.bloodColor;
 		s.StanceOverride = Array.from(row.stanceOverride);
+		s.WalkSound = row.walkSound;
+		s.WalkSoundCount = row.walkSoundCount;
 		return s;
 	});
 	const factory = (animID, armorType = 0) => {
@@ -1262,6 +1307,14 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 				return anims;
 			}
 		}
+		// CharAnimations.cpp:641 — floor-lookup miss ({:#x} pre-rendered); SetAnimationID
+		// then logs "Missing animation for" (:377, r1398) on the empty ResRefBase
+		Log(
+			LogLevel.ERROR,
+			"CharAnimations",
+			"Invalid or nonexistent avatar entry: 0x{}",
+			(animID & 0xffff).toString(16),
+		);
 		return anims; // no row: ResRefBase stays "" and SetAnimationID bails (GemRB parity)
 	};
 	// CharAnimations::GetAvatarsCount / GetAvatarStruct (CharAnimations.cpp:219–227) are
@@ -1697,13 +1750,8 @@ export async function bootEngine({
 		gameData: null,
 		time: timeStruct,
 		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
-		// FXOpcodes.cpp:1395–1400 — the gemrb hitter extension (Parameter3)
-		addHitterTrigger: (target, caster) => {
-			if (caster?.Type === 0 /* ST_ACTOR */) {
-				target.addTrigger?.(new TriggerEntry(0x20 /* TRIGGER.hitby */, caster.getGlobalID()));
-				target.objects.LastHitter = caster.getGlobalID();
-			}
-		},
+		// FXOpcodes.cpp:1395–1405 — the gemrb hitter extension (Parameter3)
+		addHitterTrigger: (target, caster) => applyHitterExtension(target, caster),
 		// --- the `core->`/`displaymsg->` reach of the opcode handlers. Every one was unset
 		// until 2026-11-20, so the handlers' `ctx.x?.()` calls silently did nothing. ---
 		// Interface::SummonCreature (Interface.cpp:1691–1828): ops 67, 127, 151, 331
@@ -2105,9 +2153,13 @@ export async function bootEngine({
 				} else {
 					logTo(logger, LOG_LEVEL.WARNING, "Interface", `${resref} (Palette${size}) not found`);
 				}
+				// register into the canonical Interface::palettes16/32/256 store (Interface.h:400–402)
+				setPaletteRows(size, rows);
 			}
 			if (!rows.length) return null;
-			return rows[idx >= rows.length ? 0 : idx];
+			// GetPalette16/32/256 (Interface.h:400–402): out-of-range idx falls back to palette 0
+			const at = size === 16 ? getPalette16 : size === 32 ? getPalette32 : getPalette256;
+			return at(idx);
 		};
 	};
 	// LoadPalette<16/32/256> (Interface.cpp:536–539) on the Palette16/32/256 resrefs that
@@ -2141,6 +2193,8 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
+		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
+		projectileServer,
 		// CharAnimations services: GetAnimation loads parts through the BAM factory
 		// (CharAnimations.cpp:958), SetupColors reads core->GetPalette16 and named palettes.
 		createCharAnimations: charAnimationsFactory,
@@ -2360,10 +2414,14 @@ export async function bootEngine({
 	gameData.getListFrom2DAImpl = (ref) => interfaceGetListFrom2DA(gameData, ref); // Interface.cpp:4143–4150 canonical (lists cache on Interface)
 	// Interface::LoadEncoding (Interface.cpp:3045–3093) — the canonical TLKEncoding
 	// struct; EEs short-circuit to UTF-8, classic games read config.Encoding (INI).
-	loadEncoding({
+	// Interface.cpp:493 — LoadEncoding itself is silent on a missing stream; the ERROR
+	// belongs to the caller, and only when a non-default encoding was requested
+	const encodingOk = loadEncoding({
 		config: { GameType: gameType, Encoding: config.Encoding ?? "default" },
 		gamedata: gameData,
 	});
+	if (!encodingOk && (config.Encoding ?? "default") !== "default")
+		logTo(logger, LOG_LEVEL.ERROR, "Core", "Cannot load encoding from {}.", config.Encoding);
 	// Interface::InitAudio's channel-table step (Interface.cpp:1136–1140): boot's
 	// audio setup happens before GameData exists, so the sndchann read runs here
 	// (deviation recorded r1185 — same law, later tick).
@@ -2442,8 +2500,12 @@ export async function bootEngine({
 						}
 					},
 					getSound: (fName) => {
-						// music/<plName>/<file> — BG2EE ships .ogg, classic .wav/.acm
-						for (const ext of ["ogg", "mp3", "wav"]) {
+						// music/<plName>/<file> through the SoundMgr resource types
+						// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
+						// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
+						// OGGReader.cpp:163). BG2 and BG2:EE music is .acm — ogg/wav covers
+						// the other games and EE mislabels.
+						for (const ext of MUSIC_SOUND_EXTS) {
 							const p = `music/${fName}.${ext}`;
 							if (!filesystem.existsSync?.(p)) continue;
 							const f = filesystem.openSync(p);
@@ -2564,6 +2626,16 @@ export async function bootEngine({
 	});
 	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
 	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
+	// ReadDamageTypeTable (Interface.cpp:937–955) into the Actor damage services —
+	// the svc() default `damageInfo: () => null` made HandleDamageTypeMods skip every
+	// dmginfo row and DisplayCombatFeedback print "unknown" (r1332 wiring fix).
+	const damageInfoMap = gameData.readDamageTypeTable();
+	for (const info of damageInfoMap.values()) {
+		// :943 — column 0 is an HCStrings ordinal; resolve it via strings.2da
+		info.strref = displaymsg.getStringReference(info.strref);
+	}
+	actorServices.damageInfo = () => damageInfoMap;
+	actorServices.damageInfoMap = Object.fromEntries(damageInfoMap);
 	// Prefetch the resolved HCStrings strrefs so the sync getString seam resolves the
 	// combat labels (raw HCStrings indices are not TLK strrefs; strings.2da maps them).
 	await Promise.all(
@@ -2579,6 +2651,144 @@ export async function bootEngine({
 
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
+	// InitActorTables' static tables the Actor services read (r1332 wiring fixes):
+	// mdfeats.2da column 0 per ModalFeat (Actor.cpp:1867–1873) drives ApplyExtraSettings
+	const mdfeats = gameData.loadTable("mdfeats", true);
+	actorServices.featSpells = mdfeats
+		? Array.from({ length: ModalFeat.count }, (_, i) => mdfeats.queryField(i, 0))
+		: [];
+	// mdfeats.2da is IWD2-only; BG2 ships without it and upstream loads it silently —
+	// only warn where the table is expected (rule-12 marked port addition)
+	if (!mdfeats && hf(GFFlags.RULES_3ED))
+		logTo(
+			logger,
+			LOG_LEVEL.WARNING,
+			"Boot",
+			"mdfeats.2da missing on an IWD2 game: modal feat spells inert",
+		);
+	// racetext ID/FAVORED_CLASS → favoredMap and ID → row name → raceID2Name
+	// (Actor.cpp:2275–2286), skipped for PST (:2276)
+	if (!hf(GFFlags.PST_STATE_FLAGS)) {
+		const racetext = gameData.loadTable("racetext", true);
+		const favoredMap = {};
+		if (racetext) {
+			for (let i = 0; i < racetext.getRowCount(); i++) {
+				const raceName = racetext.getRowName(i);
+				const raceID = racetext.queryFieldSigned(raceName, "ID");
+				favoredMap[raceID] = racetext.queryFieldSigned(raceName, "FAVORED_CLASS");
+				raceID2Name[raceID] = raceName; // Actor.cpp:2285
+			}
+		}
+		actorServices.favoredMap = favoredMap;
+	}
+	// featreq.2da MULTIPLE/MAX_LEVEL → the featStats/featMax statics (Actor.cpp:1874–1891):
+	// col 0 is a stat name via TranslateStat, col 1 the max; boolean feats get max 1
+	// when a stat is set (Actor.cpp:1886–1887)
+	const featreq = gameData.loadTable("featreq", true);
+	if (featreq) {
+		for (let i = 0; i < Feat.count; i++) {
+			const stat = translateStat(featreq.queryField(i, 0));
+			if (stat >= MAX_STATS) {
+				// Actor.cpp:1883 — upstream logs the translated stat index, not the raw field
+				logTo(logger, LOG_LEVEL.WARNING, "Actor", "Invalid stat value ({}) in featreq.2da", stat);
+			}
+			let max = featreq.queryFieldUnsigned(i, 1) ?? 0;
+			if (stat && max < 1) max = 1;
+			featStats[i] = stat & 0xff; // ieByte (Actor.cpp:78)
+			featMax[i] = max;
+		}
+	}
+	// csound.2da col 0 → the csound static (Actor.cpp:1817–1833), bg1/bg2 only:
+	// '*' = no sound, '!' prefix takes the second char, else the first
+	if (!hf(GFFlags.SOUNDFOLDERS)) {
+		const csoundTab = gameData.loadTable("csound", true);
+		if (csoundTab) {
+			for (let i = 0; i < Verbal.count; i++) {
+				const suffix = String(csoundTab.queryField(i, 0) ?? "");
+				if (!suffix || suffix[0] === "*") continue;
+				csound[i] = suffix[0] === "!" ? suffix[1] : suffix[0];
+			}
+		}
+	}
+	// vcremap.2da → the VCMap static (Actor.cpp:2150–2166); identity mapping stays otherwise
+	const vcremap = gameData.loadTable("vcremap", true);
+	if (vcremap) {
+		for (let i = 0; i < vcremap.getRowCount(); i++) {
+			const row = vcremap.queryFieldSigned(i, 0);
+			if (row < 0 || row >= Verbal.count) continue;
+			const value = vcremap.queryFieldUnsigned(i, 1);
+			if (value >= Verbal.count) continue;
+			vcMap[row] = value;
+		}
+	}
+	// skillsta.2da → the skillstats/stat2skill statics (Actor.cpp:2168–2190): cols 0–1 are
+	// stat names via TranslateStat, stat2skill[stat] = row at j == 0, the rest are signed ints
+	const skillsta = gameData.loadTable("skillsta", true);
+	if (skillsta) {
+		skillStatsTable.length = 0;
+		for (const k of Object.keys(stat2SkillMap)) delete stat2SkillMap[k];
+		const rowcount = skillsta.getRowCount();
+		const colcount = skillsta.getColumnCount();
+		for (let i = 0; i < rowcount; i++) {
+			const row = [];
+			for (let j = 0; j < colcount; j++) {
+				let val;
+				if (j < 2) {
+					val = translateStat(skillsta.queryField(i, j));
+					if (j === 0) stat2SkillMap[val] = i;
+				} else {
+					val = skillsta.queryFieldSigned(i, j);
+				}
+				row.push(val);
+			}
+			skillStatsTable[i] = row;
+		}
+	}
+	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803)
+	applyDamageTable(gameData.loadTable("damage"));
+	// IWD2 (LEVELSLOT_PER_CLASS) classes.2da TOHIT tables → BABClassMap/IWD2HitTable
+	// (Actor.cpp:1905–1960), feeding SetLevelBAB (Actor.cpp:6717–6728)
+	if (hf(GFFlags.LEVELSLOT_PER_CLASS)) {
+		const classesTab = gameData.loadTable("classes", true);
+		if (classesTab) {
+			for (let i = 0; i < classesTab.getRowCount(); i++) {
+				const classname = classesTab.getRowName(i);
+				const classis = ISCLASS_NAMES.indexOf(classname); // Actor.cpp:1561–1568
+				const tohit = classesTab.queryField(classname, "TOHIT");
+				if (classis < 0 || !tohit || isStar(tohit)) continue;
+				babClassMap[classis] = tohit;
+				if (iwd2HitTable.has(tohit)) continue;
+				const tht = gameData.loadTable(tohit, true);
+				if (!tht) {
+					// upstream error()s (Actor.cpp:1950–1952)
+					logTo(logger, LOG_LEVEL.ERROR, "Actor", "TOHIT table for {} does not exist!", classname);
+					continue;
+				}
+				const btv = [];
+				for (let row = 0; row < tht.getRowCount(); row++) {
+					btv.push({
+						level: Number.parseInt(tht.getRowName(row), 10),
+						bab: tht.queryFieldSigned(row, 0),
+						apr: tht.queryFieldSigned(row, 1),
+					});
+				}
+				iwd2HitTable.set(tohit, btv);
+			}
+		}
+	}
+	// Interface.cpp:1127–1136: resdata.ini (PST) or sounds.ini (IWD family) → GetResDataINI,
+	// consumed by PlayHitSound / GetVerbalConstantSound (Actor.cpp:4679, 9075)
+	if (hf(GFFlags.RESDATA_INI) || hf(GFFlags.SOUNDS_INI)) {
+		const resName = hf(GFFlags.RESDATA_INI) ? "resdata" : "sounds";
+		const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
+		if (resText) {
+			const iniResdata = parseIni(resText);
+			setIniResdata(iniResdata); // Interface::INIresdata (Interface.cpp:1130) — canonical GetResDataINI home
+			actorServices.getResDataINI = () => iniResdata; // Interface::GetResDataINI (Interface.h:473–476)
+		} else {
+			logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load resource data."); // Interface.cpp:1135
+		}
+	}
 	// InitActorTables splstate sizing (Actor.cpp:2290–2302): the spell-state bitfield
 	// capacity follows splstate.ids' highest value — IWD/IWD2/BG:EE ship the symbol
 	// (BG2:EE reaches SS_DISEASED=250 → 8 words); iwd1's practically empty ids keeps
@@ -2879,7 +3089,11 @@ export async function bootEngine({
 	const dictionary = getDictionary();
 	// InitializeVarsWithINI (Interface.cpp:2308–2377) seeds GemRB's defaults.ini;
 	// entries the host already set keep priority, exactly like GemRB.cfg (:2338).
-	initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] });
+	// Interface.cpp:446 — upstream logs this WARNING when InitializeVarsWithINI fails
+	if (
+		!initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] })
+	)
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Unable to set dictionary default values!");
 	// Canonical GetString seams for engine-side callers without a seams argument
 	// (IESubtitles::SubtitleAtFrame, Interface.cpp:2187)
 	setGetStringSeams({
@@ -3064,7 +3278,7 @@ export async function bootEngine({
 		},
 	};
 	// one viewport Region: the ported control's (GameControl.h viewport), shared with the
-	// GlobalTimer and the script viewport gate. The host sizes it to its canvas.
+	// GlobalTimer and the script viewport gate. The host sizes it to its drawing surface.
 	const gcViewport = coreGameControl.viewport;
 	gcViewport.w = 0x7fff;
 	gcViewport.h = 0x7fff;
@@ -3254,6 +3468,7 @@ export async function bootEngine({
 	});
 	gameRef.game = game;
 	actorServices.game = game;
+	setGame(game); // Interface::SetGame (Interface.h:482) — canonical core->GetGame() home
 	// Interface.h:368 owns a default-constructed extractor even for a new game;
 	// LoadGame replaces it with the extractor for the selected SAV (:2533).
 	game.services.saveGameAREExtractor = new SaveGameAREExtractor();
@@ -4644,6 +4859,46 @@ export async function bootEngine({
 	if (script) script.runtime.requestSaveGame = requestSaveGame;
 	game.services.autosaveTravel = () => requestSaveGame(0);
 
+	// Interface.cpp:572–606 — Party.ini (HAS_PARTY_INI, iwd2), beast.ini + quests.ini
+	// (HAS_BEASTS_INI, pst), read from GamePath into the canonical INIparty/INIbeasts/
+	// INIquests homes (Interface.h:461–472). BG2 ships none of these → the getters stay null.
+	const readGamePathIni = (name) => {
+		const stream = FileStream.openFile(name);
+		if (!stream) return null;
+		try {
+			const bytes = stream.read(stream.size);
+			return bytes instanceof Uint8Array
+				? parseIni(new TextDecoder("windows-1252").decode(bytes))
+				: null;
+		} finally {
+			stream.close();
+		}
+	};
+	if (hf(GFFlags.HAS_PARTY_INI)) {
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading precreated teams setup..."); // :573
+		const ini = readGamePathIni("Party.ini");
+		if (ini) setPartyIni(ini);
+		else {
+			logTo(logger, LOG_LEVEL.ERROR, "Core", "Failed to load precreated teams."); // :579
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"Core",
+				"It seems you did not install iwd2 fully, expect problems!",
+			); // :580
+		}
+	}
+	if (hf(GFFlags.HAS_BEASTS_INI)) {
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading beasts definition File..."); // :589
+		const beast = readGamePathIni("beast.ini");
+		if (beast) setBeastsIni(beast);
+		else logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load beast definitions."); // :595
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading quests definition File..."); // :598
+		const quests = readGamePathIni("quests.ini");
+		if (quests) setQuestsIni(quests);
+		else logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load quest definitions."); // :604
+	}
+
 	// Interface.cpp:635–639 and KeyMap.cpp:20–27: the installation's keymap.ini
 	// takes precedence over the unhardcoded resource.
 	const keyMap = new KeyMap({
@@ -5138,6 +5393,16 @@ export async function bootEngine({
 								Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR))) - 1,
 								0,
 							),
+						// FEAT_MERCANTILE_BACKGROUND on the bartering pc (GUISTORE.py:1760–1766):
+						// same best-charisma pc the chr bonus uses
+						mercantile: () => {
+							const best = Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR)));
+							return game.pcs.some(
+								(p) =>
+									p.getStat(IE.IE_CHR) === best &&
+									(p.getFeat?.(Feat.MercantileBackground) ?? 0) > 0,
+							);
+						},
 						repMod: () => {
 							const rep = gameData.loadTable("repmodst", true);
 							if (!rep) return null;

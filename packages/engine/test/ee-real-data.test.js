@@ -349,7 +349,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	// ToScreen (view→super chain + the window's own origin), not ToWindow.
 	const pos = area.convertPointToScreen(new Point(24, 24));
 	assert.equal(
-		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, -1) }),
+		win.dispatchEvent({ type: EventType.MouseScroll, pos, deltaX: 0, deltaY: -1 }),
 		true,
 	);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
@@ -466,7 +466,17 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	assert.deepEqual(seen, [
 		"WARN [Core] No Video Driver Available (headless harness).",
 		...(hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]),
+		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
+		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).
+		"WARN [2DAImporter] Bad signature (CLASTEXT)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (KITLIST)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (NUMWSLOT)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (CLSWPBON)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (SKILLDEX)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (NPCLEVEL)! Complaining, but not ignoring...",
 		"WARN [Core] UpdateMasterScript: worldmap pair 'worldmap' + ''",
+		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
+		"WARN [KeyMap] Ignoring key a",
 	]);
 	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {
@@ -487,8 +497,19 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"ERROR [LoadScreen] StartLoadScreen: GemRB.LoadWindow is not available",
 		"ERROR [Interface] LoadProgress: window manager or video seam unavailable",
 	];
+	// Lazy table loads during area boot add the same upstream 2DA V2.0 signature
+	// warnings (2DAImporter.cpp:25–30, r1390) — pin them separately, then require
+	// that nothing else appears.
 	assert.deepEqual(
-		seen,
+		seen.filter((l) => l.includes("Bad signature")).sort(),
+		[
+			"WARN [2DAImporter] Bad signature (BACKSTAB)! Complaining, but not ignoring...",
+			"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
+		],
+		"area loads only add the upstream 2DA V2.0 signature warnings",
+	);
+	assert.deepEqual(
+		seen.filter((l) => !l.includes("Bad signature")),
 		[...headless, ...headless, ...headless],
 		"loading these areas emits no additional warnings or errors",
 	);

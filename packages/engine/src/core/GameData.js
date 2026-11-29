@@ -214,8 +214,9 @@ let xpBonusIgnore = false;
  * readSpellProtTable / getItemUse. Upstream returns ~0 (0xFFFFFFFF) with a
  * warning for an unknown name; this port returns 0 — valid stat cells always
  * resolve, so the unknown-name path is inert on real data.
+ * Exported for boot.js's InitActorTables passes (featreq/skillsta, Actor.cpp:1874/2168).
  */
-function translateStat(raw) {
+export function translateStat(raw) {
 	const name = String(raw).trim();
 	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
 	const upper = name.toUpperCase();
@@ -1684,7 +1685,7 @@ export class GameData {
 		data.length = 0;
 		const tm = this.loadTable(tableName);
 		if (!tm) {
-			Log(LogLevel.WARNING, "GameData", "ReadResRefTable could not load {}", tableName);
+			Log(LogLevel.ERROR, "GameData", "Cannot find {}.2da.", tableName); // GameData.cpp:627
 			return false;
 		}
 		const count = tm.getRowCount();

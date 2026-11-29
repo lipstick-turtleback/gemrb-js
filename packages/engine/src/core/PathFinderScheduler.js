@@ -7,6 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import {
 	FindPathRequestIds,
 	FindPathRequestPriority,
@@ -47,8 +49,14 @@ export class PathFinderScheduler {
 		for (let index = 0; index < workerCount; index++) {
 			try {
 				this.#workers.push({ worker: createWorker(index), busy: false, snapshotVersion: 0 });
-			} catch {
-				// Keep workers already started. With none, use the configured main-thread mode.
+			} catch (err) {
+				// rule-12 marked port addition (host worker seam, no upstream counterpart):
+				// keep workers already started; with none, use the configured main-thread mode.
+				Log(
+					LogLevel.ERROR,
+					"PathFinderScheduler",
+					`worker ${index} failed to start: ${err?.message ?? err}`,
+				);
 				break;
 			}
 		}
@@ -264,7 +272,13 @@ export class PathFinderScheduler {
 			if (this.#scheduled[entry.request.priority].get(id) === entry) {
 				this.#published.push({ id, entry, result });
 			}
-		} catch {
+		} catch (err) {
+			// rule-12 marked port addition (host worker seam): a crashed worker must not vanish silently
+			Log(
+				LogLevel.ERROR,
+				"PathFinderScheduler",
+				`worker path computation failed: ${err?.message ?? err}`,
+			);
 			const index = this.#workers.indexOf(slot);
 			if (index < 0) return;
 			this.#workers.splice(index, 1);

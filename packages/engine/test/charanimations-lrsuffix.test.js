@@ -281,8 +281,18 @@ test("LockPalette: locks when MAIN palette present; PST never locks", () => {
 	CharAnimations.prototype.lockPalette.call(pst, []);
 	assert.equal(pst.paletteLocked, false);
 });
-test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () => {
-	const PAL = { id: 7 };
+test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette with a copy (cpp:289)", () => {
+	// MakeHolder<Palette>(*palette) copy-constructs upstream — the BAM's own palette
+	// must not be mutated by setupColors (fixed r1332: was the live reference)
+	const PAL = {
+		colors: [1, 2, 3],
+		copy() {
+			return { colors: [...this.colors], copied: true };
+		},
+		equals(p) {
+			return p === this;
+		},
+	};
 	const ctx = {
 		previousStanceID: 0,
 		stanceID: 1,
@@ -293,7 +303,9 @@ test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () =>
 	};
 	const anim = { getFrame: () => ({ getPalette: () => PAL }) };
 	CharAnimations.prototype.maybeUpdateMainPalette.call(ctx, anim);
-	assert.equal(ctx.PartPalettes[0], PAL);
+	assert.notEqual(ctx.PartPalettes[0], PAL, "stored palette is a copy, not the frame's live one");
+	assert.equal(ctx.PartPalettes[0].copied, true);
+	assert.deepEqual(ctx.PartPalettes[0].colors, [1, 2, 3]);
 	assert.equal(ctx.PaletteResRef[0], "");
 });
 
@@ -306,4 +318,43 @@ test("LockPalette (method) is not shadowed by the paletteLocked bool field; Acto
 		setLockedPalette: Actor.prototype.setLockedPalette,
 	};
 	assert.doesNotThrow(() => actor.setLockedPalette([]));
+});
+
+test("GetShadowAnimation: ReduceToHalf stores the orientation pair, not orientation/2 (cpp:1235–1238, fixed r1332)", () => {
+	// orientation 10 → reduceToHalf = 10 & ~1 = 10 → slots 10 AND 11 (Math.floor(10/2)=5 was wrong)
+	const anim = { flags: 0, setFrame() {}, addAnimArea() {}, gameAnimation: false };
+	const af = { getCycle: () => anim };
+	const ctx = {
+		getTotalPartCount: () => 1,
+		getAnimType: () => AnimCode.TWENTYTWO,
+		maybeOverrideStance: (s) => s,
+		AvatarTable: [{ ShadowAnimation: "SHADOW" }],
+		AvatarsRowNum: 0,
+		addMHRSuffix: (dest) => ({ dest, cycle: 0 }),
+		services: { getFactoryResource: () => af },
+		shadowAnimations: null,
+		shadowPalette: null,
+	};
+	const r = CharAnimations.prototype.getShadowAnimation.call(ctx, Stance.ATTACK, 10);
+	assert.ok(r, "returns the pair");
+	assert.equal(ctx.shadowAnimations[Stance.ATTACK][10], r, "slot 10");
+	assert.equal(ctx.shadowAnimations[Stance.ATTACK][11], r, "slot 11 (the pair)");
+	assert.equal(ctx.shadowAnimations[Stance.ATTACK][5], undefined, "NOT slot 5 (the old /2 bug)");
+	// probe with the odd twin hits the cache
+	const r2 = CharAnimations.prototype.getShadowAnimation.call(ctx, Stance.ATTACK, 11);
+	assert.equal(r2, r);
+	// Once flag is Animation::Flags::Once = 8 (was | 1 = Active, fixed r1332)
+	assert.equal(anim.flags & 8, 8, "AnimationFlags.Once set");
+	assert.equal(anim.flags & 1, 0, "Active not set");
+});
+
+test("suffix default arms throw like upstream error() (r1332)", () => {
+	assert.throws(
+		() => CharAnimations.prototype.addVHRSuffix.call({}, "X", 999, 0, 0, {}),
+		/CharAnimations: VHR Animation: unhandled stance/,
+	);
+	assert.throws(
+		() => CharAnimations.prototype.addFF2Suffix.call({}, "X", 999, 0, 0, {}),
+		/Four frames 2 Animation: unhandled stance/,
+	);
 });

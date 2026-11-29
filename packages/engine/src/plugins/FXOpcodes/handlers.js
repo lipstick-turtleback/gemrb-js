@@ -80,7 +80,12 @@ import { Color } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
-import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "../../core/Scriptable/Scriptable.js";
+import {
+	IF,
+	TEF_PROCESSED_EFFECTS,
+	TRIGGER,
+	TriggerEntry,
+} from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
 import {
@@ -131,8 +136,9 @@ export function handlePercentageDamage(fx, target, ctx) {
 	if (fx.Parameter2 === OpcodeParams.RPD_PERCENT && fx.FirstApply) {
 		const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
 		const gameTime = ctx.game?.gameTime ?? 0;
-		const seconds = Math.trunc((fx.Duration - gameTime) / ticksPerSec);
-		damage = Math.trunc((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100);
+		// FXOpcodes.cpp:963–964 — ieDword sub wraps mod 2^32; stat_t*ieDword product wraps before the unsigned /100
+		const seconds = Math.trunc(((fx.Duration - gameTime) >>> 0) / ticksPerSec);
+		damage = Math.trunc(((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) >>> 0) / 100);
 		// seconds is >= 1 for a live duration; guard 0 to avoid a divide-by-zero
 		fx.Parameter1 = Math.trunc(damage / (seconds || 1));
 	}
@@ -770,7 +776,8 @@ function fxSetDiseased(owner, target, fx, ctx) {
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_SECONDS:
 			damage = 1;
-			if (fx.Parameter1 && gameTime % target.getAdjustedTime(fx.Parameter1 * aRound))
+			// FXOpcodes.cpp:3174 — ieDword*int product wraps mod 2^32
+			if (fx.Parameter1 && gameTime % target.getAdjustedTime((fx.Parameter1 * aRound) >>> 0))
 				return FX_RESULT.APPLIED;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
@@ -988,25 +995,25 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 		case OpcodeParams.RPD_TURNS: // param3 hp every param1 turns (→rounds→seconds)
 			tmp *= roundsPerTurn;
 			tmp *= roundSec;
-			fx.Parameter5 = gameTime + tmp * timeStep;
+			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_ROUNDS: // param3 hp every param1 rounds (→seconds)
 			tmp *= roundSec;
-			fx.Parameter5 = gameTime + tmp * timeStep;
+			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_SECONDS: // param3 hp every param1 seconds
-			fx.Parameter5 = gameTime + tmp * timeStep;
+			fx.Parameter5 = (gameTime + tmp * timeStep) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
 		case OpcodeParams.RPD_POINTS: // param1 hp every second
 			damage = fx.Parameter1;
-			fx.Parameter5 = gameTime + timeStep;
+			fx.Parameter5 = (gameTime + timeStep) >>> 0; // FXOpcodes.cpp:3516 — ieDword wrap
 			break;
 		default:
-			fx.Parameter5 = gameTime + timeStep;
+			fx.Parameter5 = (gameTime + timeStep) >>> 0; // FXOpcodes.cpp:3516 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 	}
@@ -1406,7 +1413,8 @@ function fxToHit(_o, target, fx) {
 			else target.ToHit.SetFxBonus(fx.Parameter1 - target.ToHit.GetBase(), MOD_TYPE.ADDITIVE);
 			break;
 		case MOD_TYPE.PERCENT: {
-			const percentage = Math.trunc((target.ToHit.GetBase() * fx.Parameter1) / 100);
+			// FXOpcodes.cpp:2570 — int * ieDword promotes to unsigned: product wraps mod 2^32 before /100
+			const percentage = Math.trunc(((target.ToHit.GetBase() * fx.Parameter1) >>> 0) / 100);
 			if (permanent) target.ToHit.SetBase(percentage);
 			else target.ToHit.SetFxBonus(percentage - target.ToHit.GetBase(), MOD_TYPE.ADDITIVE);
 			break;
@@ -3138,7 +3146,8 @@ function fxUncannyDodge(_o, target, fx) {
 	const high = stat >> 8; // the "bitsy" part
 	const val = fx.Parameter1;
 	if ((val | 0) < 0) {
-		// fx_uncanny_dodge does not support negative modifiers
+		// upstream keeps the owner typo "FXOPCodes" (FXOpcodes.cpp:8098)
+		log(LogLevel.ERROR, "FXOPCodes", "fx_uncanny_dodge does not support negative modifiers!");
 	} else if (val === 0) {
 		STAT_SET(target, IE.IE_UNCANNY_DODGE, 0);
 	} else if (val <= mask) {
@@ -5334,6 +5343,24 @@ function fxCureHold(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** FXOpcodes.cpp:1395–1405 — the gemrb Parameter3 hitter extension: HitBy trigger +
+ * LastHitter; a non-actor caster logs ERROR and falls back to the target itself. */
+export function applyHitterExtension(target, caster) {
+	if (caster && caster.Type === ScriptableType.ST_ACTOR) {
+		target.addTrigger?.(new TriggerEntry(TRIGGER.hitby, caster.getGlobalID()));
+		target.objects.LastHitter = caster.getGlobalID();
+	} else {
+		log(
+			LogLevel.ERROR,
+			"Actor",
+			"LastHitter (type {}) falling back to target: {}.",
+			caster?.Type ?? -1,
+			target.getName?.() ?? "",
+		);
+		target.objects.LastHitter = target.getGlobalID();
+	}
+}
+
 // fx_damage (op 0x0c, FXOpcodes.cpp:1372–1413) — the damage entry. Parameter2
 // packs the damage type in the high word and the mod type in the low 2 bits;
 // modtype 3 means "save for half" which is too late to set here, so it is
@@ -5357,6 +5384,7 @@ function fxDamage(_owner, target, fx, ctx) {
 	if (fx.Parameter3 && ctx.addHitterTrigger) ctx.addHitterTrigger(target, caster);
 
 	if (ctx.hasFeature(GFFlags.RULES_3ED) && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
+		log(LogLevel.DEBUG, "fx_damage", "Attacking invulnerable target, skipping!"); // FXOpcodes.cpp:1408
 		return FX_RESULT.NOT_APPLIED;
 	}
 

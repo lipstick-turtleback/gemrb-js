@@ -173,13 +173,15 @@ export const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
 export const STAT_SET_PCF = (target, stat, mod) => target.setStat(stat, mod, 1);
 export const STAT_BIT_OR_PCF = (target, stat, mod) => target.newStat(stat, mod, MOD_TYPE.BITOR);
 export const STAT_MUL = (target, stat, mod) =>
-	target.setStat(stat, Math.trunc((target.getStat(stat) * mod) / 100), 0);
+	// EffectQueue.h:94 — ieDword*int wraps mod 2^32 BEFORE the unsigned /100
+	target.setStat(stat, Math.trunc(((target.getStat(stat) * mod) >>> 0) / 100), 0);
 export const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
 export const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
 export const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
 export const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
 export const BASE_MUL = (target, stat, mod) =>
-	target.setBase(stat, Math.trunc((target.getBase(stat) * mod) / 100));
+	// EffectQueue.h:107 — ieDword*int wraps mod 2^32 BEFORE the unsigned /100
+	target.setBase(stat, Math.trunc(((target.getBase(stat) * mod) >>> 0) / 100));
 export const BASE_MOD = (target, stat, fx) => target.newBase(stat, fx.Parameter1, fx.Parameter2);
 const fx_prepared = [
 	TimingType.Duration,
@@ -559,11 +561,11 @@ export class EffectQueue {
 		newfx.Target = 2; // FX_TARGET_PRESET
 		newfx.Resource = !newfx.Resource3 ? "SPGFLSH1" : newfx.Resource3;
 		if (fx.TimingMode === FX_DURATION.ABSOLUTE) {
-			// unprepare duration.
+			// unprepare duration (EffectQueue.cpp:400–403): Duration and GameTime are
+			// ieDword — the subtraction wraps unsigned, then C++ unsigned division truncs
 			const s = this.svc();
-			newfx.Duration = Math.floor(
-				(newfx.Duration - (s.getGameTime?.() ?? 0)) / (s.defaultTicksPerSec ?? 15), // a number (svc field), not a function
-			);
+			const elapsed = (newfx.Duration - (s.getGameTime?.() ?? 0)) >>> 0;
+			newfx.Duration = Math.trunc(elapsed / (s.defaultTicksPerSec ?? 15)); // a number (svc field), not a function
 		}
 		return newfx;
 	}
@@ -1077,7 +1079,8 @@ export class EffectQueue {
 					inTicks = true;
 				}
 				if (inTicks) {
-					fx.Duration = (fx.Duration ? fx.Duration : 1) + GameTime;
+					// ieDword addition wraps mod 2^32 (EffectQueue.cpp:1191)
+					fx.Duration = ((fx.Duration ? fx.Duration : 1) + GameTime) >>> 0;
 				} else {
 					fx.prepareDuration(GameTime, s.defaultTicksPerSec);
 				}

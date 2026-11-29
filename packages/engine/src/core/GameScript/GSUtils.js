@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 100% (ported)
+// Readiness: 100% (ported) / 100% (verified)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -335,7 +335,8 @@ export function getHPPercent(sender) {
 	if (hp1 < 1) return 0;
 	const hp2 = ab.getBase(IE.IE_HITPOINTS) | 0;
 	if (hp2 < 1) return 0;
-	return Math.trunc((hp2 * 100) / hp1);
+	// GSUtils.cpp:136 — int*int product wraps as signed int32 before the /hp1
+	return Math.trunc(Math.imul(hp2, 100) / hp1);
 }
 
 // Spell-number resolution lives in Spell.js (the cast pipeline needs it
@@ -758,7 +759,7 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
 	if (!vvc) {
-		log("error", `Failed to create effect ${effect}`);
+		log("error", "Failed to create effect."); // GSUtils.cpp:941 — verbatim, no arg upstream
 		return null;
 	}
 	if (iterations > 1) {
@@ -965,11 +966,7 @@ export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
 	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
 	if (!actor) {
 		// :446–449 verbal constants only exist on actors
-		Log(
-			LogLevel.ERROR,
-			"GameScript",
-			`displayStringCoreVC: verbal constant on non-actor ${sender.Type}`,
-		);
+		Log(LogLevel.ERROR, "GameScript", "Verbal constant not supported for non actors!");
 		return;
 	}
 
@@ -1408,7 +1405,17 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
  * Pinned by attack-core.test.js. */
 export function attackCore(sender, target, flags, runtime) {
 	const attacker = asActor(sender);
-	if (!attacker || !target) return;
+	if (!attacker || !target) {
+		// upstream assert(attacker)/assert(target) (GSUtils.cpp:1519–1520) — debug-only;
+		// port logs the refusal instead (rule 12)
+		Log(
+			LogLevel.WARNING,
+			"AttackCore",
+			"AttackCore without attacker or target: {}",
+			!attacker ? "no attacker" : "no target",
+		);
+		return;
+	}
 	// if held or disabled, etc, cannot start or continue attacking
 	if (attacker.immobile()) {
 		attacker.Timers.roundStart = 0;
@@ -1417,10 +1424,19 @@ export function attackCore(sender, target, flags, runtime) {
 	}
 	// mislead and projected images can't attack
 	const puppet = attacker.getStat(IE.IE_PUPPETMASTERTYPE);
-	if (puppet && puppet < 3) return;
+	if (puppet && puppet < 3) {
+		Log(
+			LogLevel.DEBUG,
+			"AttackCore",
+			"Tried attacking with an illusionary copy: {}!",
+			attacker.getName(),
+		); // GSUtils.cpp:1528
+		return;
+	}
 	const tar = asActor(target);
 	if (attacker === tar) {
 		sender.releaseCurrentAction();
+		Log(LogLevel.WARNING, "AttackCore", "Tried attacking itself: {}!", tar.getName()); // GSUtils.cpp:1535
 		return;
 	}
 	if (tar) {
@@ -1434,6 +1450,12 @@ export function attackCore(sender, target, flags, runtime) {
 			attacker.stopAttack();
 			sender.releaseCurrentAction();
 			attacker.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+			Log(
+				LogLevel.WARNING,
+				"AttackCore",
+				"Tried attacking invisible/dead actor: {}!",
+				tar.getName(),
+			); // GSUtils.cpp:1550
 			return;
 		}
 	}
@@ -1444,6 +1466,7 @@ export function attackCore(sender, target, flags, runtime) {
 		attacker.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		sender.releaseCurrentAction();
 		if (tar) attacker.addTrigger(new TriggerEntry(TRIGGER.unusable, tar.getGlobalID()));
+		Log(LogLevel.WARNING, "AttackCore", "Weapon unusable: {}!", attacker.getName()); // GSUtils.cpp:1564
 		return;
 	}
 	let weaponRange = attacker.getWeaponRange(leftOrRight);
@@ -1542,7 +1565,10 @@ export function setupWishCore(sender, column, picks, runtime) {
 	if (n === 1) n = 5;
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tm = gameData?.loadTable("wish");
-	if (!tm) return;
+	if (!tm) {
+		Log(LogLevel.ERROR, "GameScript", "Cannot find wish.2da."); // GSUtils.cpp:2078
+		return;
+	}
 	const selects = new Array(n).fill(-1);
 	const count = tm.getRowCount();
 	// SetupWishObject passes WIS instead of a column; cut the 1-25 range into four pieces
@@ -1608,7 +1634,7 @@ export function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
 	if (!itm) {
-		runtime.log?.("warning", `Item ${itemres} not found`);
+		Log(LogLevel.ERROR, "GameScript", "Item couldn't be found: {}.", itemres); // GSUtils.cpp:2054
 		return 0;
 	}
 	const dist = itm.getCastingDistance(header);
@@ -1920,7 +1946,10 @@ export function addXPCore(action, runtime, divide) {
 	);
 	if (action.int0Parameter > 0 && (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true))
 		runtime.displayString?.(action.int0Parameter); // XPCHANGE feedback
-	if (!xptable) return;
+	if (!xptable) {
+		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2533
+		return;
+	}
 	const xpvalue = String(xptable.queryField(action.string0Parameter, "0") ?? "0"); // level unused
 	const atoi = (str) => Number.parseInt(str, 10) || 0;
 	// GSUtils.cpp:1067–1076: AddXPVar forces a party divide on the raw value (atoi, so a

@@ -5160,3 +5160,692 @@ SX_COMBAT`). A new audit, `scripts/check-annotated-literals.mjs`, now runs
   verbalX voodooExistenceDelayDefault voodooVisualRange walkToFromNewPath
 - `derived-stats.test.js` injected `kitSwashbuckler: 0x4009` through the
   removed service. It is re-pinned to `0x400C`.
+
+## SDL compatibility layer: GemRB's SDL 2 driver ported mechanically (2026-11-28, r1327)
+
+- New package `@grb/sdl` implements the SDL2 API subset that `plugins/SDLVideo` calls
+  (pixels, surfaces, blend modes, the 2D renderer) with `SDL_render.c` state rules, on
+  two backends: WebGL2 (browser) and a CPU renderer (Node/tests). It is the platform
+  side of the video boundary, like libSDL2 for GemRB.
+- `plugins/SDLVideo/{SDLVideo,SDL20Video,SDLSurfaceSprite2D,SDLPixelIterator}.js` are now
+  mechanical ports (were `replaced` stubs). They call the injected API as `SDL.SDL_*` in
+  upstream order. Branch: `OPENGL_BACKEND=None` (upstream default, `CMakeLists.txt:53`).
+- `SDLVideoDriver extends Video`; Video's service seams resolve to the driver's own
+  methods through a proxy that never returns Video's own wrappers (no recursion).
+- Engine fix: `Font.js` glyph sprites were duck-typed objects without a `format`; they are
+  now `Sprite2D`s with `PixelFormat.rgba32Bit()` (`Font.cpp:128–133` gives glyph sheets
+  a format). Found when the SDL driver refused them.
+- Engine-made `Sprite2D`s are adopted by `SDLTextureSprite2D.forSprite` (deviation: upstream
+  sprites always come from `CreateSprite`).
+- Host: `@grb/platform-web/sdl-video` `createSDLVideo(canvas)`, `apps/game?video=sdl`.
+  Canvas stays the default. Live AR0601 renders area, actors, HUD and text through it.
+- Renderer backends: PixiJS v8 (`render/pixi.js`, the browser default — exact SDL blend
+  modes registered in Pixi's `blendModesMap`, shader scissor), raw WebGL2
+  (`render/webgl.js`, `&sdl=webgl`) and software (CPU reference). A browser probe found
+  them byte-identical after two fixes: WebGL2 untextured draws now sample a white texture
+  (a target bound to unit 0 made WebGL reject every draw into it), and the software
+  triangle rasterizer uses the GPU top-left fill rule.
+- The stale `pixi-video.test.js` colour test is re-pinned to its documented 0xRRGGBB law.
+- Pending: `ProcessEvent` input translation, gamepad, and the GL branch (`BlitRGBA.glsl`).
+- Spec: [`specs/sdl-compat.md`](specs/sdl-compat.md). Tests: `sdl20-video.test.js` (11),
+  `packages/sdl/test/sdl-render.test.js` (9 + the fill-rule case).
+
+## SDL input: ProcessEvent ported, ?video=sdl input goes through SDL (2026-11-28, r1328)
+
+- `SDLVideoDriver::ProcessEvent`/`TranslateKeycode`/`BlocksEvents` and
+  `SDL20VideoDriver::ProcessEvent` are ported (`plugins/SDLVideo`). `@grb/sdl` gained the
+  SDL event types, keycodes, scancodes, `KMOD_*`, `SDL_BUTTON` and `SDL_GetKeyFromScancode`.
+- `@grb/platform-web/sdl-input` translates host input into `SDL_Event`s (the job of SDL's
+  video backend). With `?video=sdl`, `apps/game` registers it, hands the HUD's `EventMgr`
+  to the driver (`Video::SetEventMgr`) and its own mouse/key/wheel listeners stand down —
+  supersedes the r1193 "host feeds EventMgr" deviation for that mode.
+- `core->` access goes through a driver `core` seam (getGameControl, getMoviePlayer,
+  askAndExit, setPause, music, config); Interface.js functions are called directly.
+- Live AR0601: click-to-move (GameControl via gameWin), HUD buttons, `j` journal toggle.
+- Pending: ProcessControllerEvent/ProcessAxisMotion (gamepad), touch, GL branch.
+- Tests: `sdl20-input.test.js` (8).
+
+## SDL video: Pixi backend memory leak fixed, raw WebGL2 is the default (2026-11-28, r1329)
+
+- `?video=sdl` on the PixiJS backend grew the heap to 1.27 GB within 24 s on AR0601 (fps
+  29 → 1). Cause: `render/pixi.js` built a new Geometry + Shader + UniformGroup + Mesh per
+  SDL draw. Pixi's `Mesh.destroy` frees neither the geometry's GL buffers/VAO nor the
+  shader, and the GL uniform cache keys every UniformGroup uid forever.
+- Fix: a pool of mesh slots (growable vertex arrays, one shared identity index buffer,
+  `Geometry.indexCount` as the draw size) reused flush after flush. Consecutive draws with
+  the same texture/blend/clip append to one slot — exact, since triangles in one draw call
+  blend in submission order (what SDL_render.c's command batching relies on). After the fix:
+  ~290 MB flat, 60 fps, textures plateau (animation frames cached on first use).
+- Owner direction: `?video=sdl` simulates SDL, so its default renderer is now @grb/sdl's own
+  raw WebGL2 backend (`render/webgl.js`, SDL GLES2-renderer rules, no scene graph); Pixi is
+  opt-in via `&sdl=pixi` for comparison. Both render AR0601 identically.
+- Owner direction: the SDL driver on WebGL2 is now the `apps/game` default with no URL
+  options; `?video=canvas` and `?video=pixi` select the older drivers.
+- Hover-highlight fps drop (60 → 30 over an info-point): `SDL_RenderDrawLine` went through
+  Bresenham as 1×1 rects, so `DrawPolygonImp`'s per-scanline fill became one quad per pixel.
+  Ported SDL2's default `SDL_RENDERLINEMETHOD_POINTS` path (`SDL_RenderDrawLineF` →
+  `SDL_RenderDrawLinesF` → `RenderDrawLinesWithRectsF`, SDL_render.c SDL2 branch):
+  axis-aligned segments are one fill rect, diagonals Bresenham, `draw_last` joint rule kept.
+  The engine side is faithful (rasterData built once, one DrawLine per span).
+- Camera panning at 5–10 fps: `Map::RedrawScreenStencil` refills the wall stencil on every
+  viewport change (~6.5k scanline DrawLines/frame on AR0601, same as upstream). The WebGL2
+  backend did three `bufferData` + one draw per SDL call. It now keeps SDL's render-command
+  queue (GLES2_RunCommandQueue): one vertex upload per flush, redundant state skipped,
+  consecutive same texture/blend/clip commands merged; flushes where SDL flushes (target
+  switch, texture update/destroy, readback, clear, present). Panning frame incl. `gl.finish`:
+  18.1 → 1.5 ms median. `blendModeFactors` now returns one frozen object per mode so the
+  queue batches by identity.
+- Kept as upstream: a new `SDLTextureSprite2D` uploads twice (create, then the stale-flag
+  `SDL_UpdateTexture` on its next draw — `SDLSurfaceSprite2D.cpp:310–326` does the same).
+- AR0607 (reported 5 MB/s growth on the Pixi default): flat at ~755 MB, textures stable.
+- Host debug hooks (apps/game, profiling only): `?stopAfter=<ms>` halts the frame loop after
+  that long; `grbDebug.pause()/resume()/stop()/step(n)/stats()` from the dev console. Each
+  state change logs a `Debug` line (rule 12).
+
+## SDL input audit: wheel steps, bounded queue, Window wheel Delta() (2026-11-28, r1330)
+
+- Bug (engine): `Window.dispatchEvent` read `event.delta` for `MouseScroll`; upstream reads
+  `event.mouse.Delta()` = `Point(deltaX, deltaY)` (`Window.cpp:557–567`, `EventMgr.h:103`).
+  `EventMgr.createMouseWheelEvent` (what SDL `ProcessEvent` dispatches) sets only
+  `deltaX/deltaY`, so every SDL wheel event over a view threw in `onMouseWheelScroll`.
+  Fixed to read `deltaX/deltaY`; the host-built events (`apps/game` engineEvent, CHU
+  harness) and five tests now use the engine's shape. Test: `mouse-scroll-speed.test.js`.
+- Wheel (platform): one browser wheel event was one full notch, so trackpads (many tiny
+  deltas) panned ~30 px per event. Now SDL's web-backend scaling + `SDL_SendMouseWheel`
+  accumulation (spec `sdl-compat.md` § Input). Live AR0601 (Zoom Lock on → wheel pans):
+  a 100 px notch pans 30 px, ten 4 px trackpad deltas pan nothing and carry 0.4 step.
+- Event queue (platform): unbounded before — with the loop paused or stopped, motion
+  events piled up. Now `SDL_MAX_QUEUED_EVENTS`; live: 70k pushes stop at 65535, one error.
+- Checked faithful, unchanged: mod state read at processing time, buttons 3/4 dropped
+  (SDL's web backend does the same), key repeat passed through, `SDL_TEXTINPUT` after
+  `SDL_KEYDOWN`, numpad digits only with NumLock.
+- Live probe (synthetic host events into the SDL path): wheel pans, `j` toggles the
+  journal, click-to-move walks the PC (cursor WALK).
+- Remaining stand-in (rule 13): `GameControl.willDraw` gates `UpdateCursor()` on the host
+  `pointerOverWorld` flag; upstream always calls it (`GameControl.cpp:417`) and handles
+  leaving through `SDL_WINDOWEVENT_LEAVE` / WindowManager hover. Kept for now because the
+  canvas-driver path still uses it.
+- Not done: clipboard paste (see spec).
+
+## SDL I/O adapter + ported-code polish sweep (2026-11-28, r1331)
+
+- Bug (tests): `window-scale-buffer.test.js`'s video stub lacked `destroyBuffer`
+  (Video.cpp:84–97), so `Window.releaseBuffer` threw — 2 failing tests. The stub now
+  implements the Video contract (`destroyBuffer() {}`), like the other GUI stubs.
+- Bug (host): the non-SDL wheel path in `apps/game/main.js` still dispatched
+  `{ delta }`, but `Window.dispatchEvent` reads `MouseEvent::Delta()` =
+  `(deltaX, deltaY)` since r1330 — CHU scrollbars under `?video=canvas` got the
+  mouse-motion delta instead of the wheel step. Now dispatches `deltaX/deltaY`.
+- Rule 12 (engine): `SDLVideoDriver.processEvent` returned GEM_ERROR silently when no
+  EventMgr was installed (upstream is silent too) — now logs once (marked port
+  addition) via the `missingCore` set.
+- SDL input emulation (platform): a host `paste` event now becomes one `SDL_TEXTINPUT`
+  while text input is active — what desktop SDL does via `SDL_SendKeyboardText`
+  (clamped to SDL_TEXTINPUTEVENT_TEXT_SIZE-1 bytes) — in `platform-web/sdl-input.js`.
+  `SDL_GetClipboardText` stays empty (browsers expose the clipboard only inside the
+  paste event, after the Ctrl+V keydown GemRB reads it on); spec `sdl-compat.md`
+  updated. Tests: `platform-web/test/sdl-input.test.js`.
+- Stale comments fixed: `platform-web/sdl-video.js` header still said input bypasses
+  SDL through input.js (r1193) — superseded by r1328; `boot.js` had a JSDoc detached
+  from `resolveGUIScriptFunction` by the r1330 `MUSIC_SOUND_EXTS` insert.
+- Gates: unit 4018/4018, EE 4096/4096, demo 4210/4210, `npm run check` clean (biome
+  format fix in `platform-web/test/audio.test.js`), `npm run build:web` OK.
+
+## Verify sweep: Projectile draw limbs, GameControl input/viewport, Map debug gates (2026-11-28, r1332)
+
+Read-only audits of the "mechanical port, unverified" markers against the oracle, then fixes + pins.
+
+- **Projectile — all 11 remaining draw/animation limbs VERIFIED** vs Projectile.cpp
+  (AddTrail :650–680, CreateAnimations :45–70, CreateCompositeAnimation :75–95,
+  CreateOrientedAnimations :99–146, Draw :2098–2106, DrawChildren :1455–1461,
+  DrawExplosion :1808–1821, DrawLine :1850–1870, DrawPopping :1902–1928,
+  DrawTravel :1930–2020, DrawingRegion :1363–1407); BlitFlags/PEF/PTF constants match
+  Sprite2D.h/Projectile.h. Markers flipped; pinned in `projectile-draw.test.js`
+  (oriented-animation mirror tables, PTF→BlitFlags map + timestop GREY, DrawingRegion
+  ZPos/expansion). Projectile is now clear of unverified markers.
+- **GameControl — 34 of 38 verified, 4 fixed:**
+  - `MoveViewportTo` used `Math.floor` where C++ int division truncates toward zero on
+    the (always negative) small-map centering numerators (GameControl.cpp:1762/:1774) —
+    odd-sized maps centred one pixel off. `Math.trunc` now.
+  - `MoveViewportUnlockedTo` kept a fractional `Point` half (`viewport.w/2` is int
+    division in C++, GameControl.cpp:1718) — viewport origin/listener could go .5.
+    `Math.trunc` now.
+  - `SelectActor` compared `type === 0/1`, but C++ callers pass bool (converts to 1/0),
+    so the '0'/'-'/'7'–'9' hotkeys fell into SELECT_REPLACE instead of add/deselect
+    (GameControl.cpp:825/:829) and spuriously set CenterOnActor. Type normalized at entry.
+  - `TryToPick` invalid target now logs ERROR (GameControl.cpp:1836–1838); `TryToCast`
+    failed action compiles log (rule 12 port addition). Touch stubs reviewed: not ported,
+    no touch devices are reported (host seam).
+  - Pins: `r1332-verify.test.js`.
+- **Map:** `DrawMap` was missing the `DrawDebugOverlay` call-site gate entirely
+  (Map.cpp:1155–1157) — added between weather and fog; the overlay/wall-raster/
+  spawn.ini host seams now report once when absent (rule 12) instead of silent `?.`.
+  `LoadIniSpawn` reviewed: PST/IWD-only (`SPAWN_INI`, Game.cpp:893–897 mirrored at
+  Game.js), unreachable in BG2 — recorded, not ported. Pins: `r1332-verify.test.js`.
+- Lessons-learned refreshed (31).
+
+## Verify sweep: Actor + CharAnimations markers; dmginfo/mdfeats/racetext wiring (2026-11-28, r1333)
+
+Read-only audits of all 62 Actor.js and 33 CharAnimations.js "mechanical port,
+unverified" markers against the oracle, then fixes + pins (`r1332-verify.test.js`,
+`charanimations-lrsuffix.test.js`, `projectile-draw.test.js`).
+
+- **Actor (62/62 resolved):**
+  - `PerformAttack` ignored the `critical` out-param of `ModifyWeaponDamage`
+    (Actor.cpp:7646; immunity/PST-crit-protection/helmet-aversion clear it at
+    :9674–9691) — crits still fired on immune targets. Now `critical = md.critical`.
+  - `Unusable` was missing its whole tail: MinLevel + `checkAbilities` + the six
+    Min* ability checks with the 18/STREXTRA case (Actor.cpp:10290–10327) — items
+    with requirements were reported usable. Ported.
+  - `ShouldDrawCircle` tested `& 1` instead of `1 << ScreenFlags.Cutscene` (= 4,
+    GameControlDefs.h:30) — circles were hidden whenever CenterOnActor was set.
+  - `PlayDamageAnimation`: case 0 now falls through to the blood case
+    (cpp:2453–2454; a stray `break` skipped it) and `default:` logs
+    "Unknown damage animation type" (cpp:2493–2494).
+  - `GetFavoredPenalties`: missing-race fallback is 0 (`std::map::operator[]`,
+    cpp:8221), not -1; `favoredMap` is now loaded from racetext.2da in boot
+    (cpp:2275–2285, skipped for PST).
+  - `GetItemSlotInfo` logs invalid quick-slot items (cpp:5971–5973); `GetNextAnimation`
+    reproduces the size_t wraparound on `AvatarsRowNum - 1` (cpp:6345);
+    `SeeAnyOne` defaults to `VOODOO_VISUAL_RANGE` = 28 (Scriptable.cpp:34, was 0 →
+    the seenby check always failed); qslot translation tables log "here be dragons"
+    (cpp:9121–9123, :9159–9161); `DisplayCombatFeedback` passes RED overhead text for
+    party members and `ieStrRef.DAMAGE` (cpp:4635–4641); `dumpMaxValues` logs via
+    `Log` instead of console.
+- **Boot wiring (unwired seams the audit exposed):** `mdfeats.2da` → `featSpells`
+  (Actor.cpp:1867–1873; warning only on IWD2, where the table ships — BG2:EE lacks
+  it and upstream loads it silently), `racetext.2da` → `favoredMap`, and
+  `dmginfo.2da` → `damageInfo`/`damageInfoMap` (Interface.cpp:937–955, strref column
+  resolved via strings.2da). **Behavior change:** damage-type resistances now apply —
+  the demo-disc scorcher-vs-MEPFIR01 test (125% RESISTFIRE) is re-pinned to the
+  faithful outcome: full resist → DR_IMMUNE, HP unchanged, scroll consumed
+  (boot-items.test.js).
+- **CharAnimations (33/33 resolved):** `GetShadowAnimation` stored shadow anims at
+  `floor(orient/2)` instead of the `ReduceToHalf` pair (cpp:1235–1238,
+  `orient & ~1` clamped) and set flag `1` (Active) instead of `AnimationFlags.Once`
+  = 8 (cpp:1225, Animation.h:33); `MaybeUpdateMainPalette` stored the frame's live
+  palette instead of a copy (cpp:289) — now `palette.copy()`; 17 suffix/`getAnimResRef`/
+  `getEquipmentResRef` default arms silently `break` where upstream `error()`s — now
+  `throw` with the upstream message (file convention, :896).
+- After r1332+r1333 the verify-unchecked queue is clear for BG2 except IWDOpcodes (54,
+  IWD2-only) and 3 recorded GameControl touch stubs (no devices reported).
+
+## Unsupplied-service triage: Actor.cpp statics become module state; boot wires the 2DA passes (2026-11-28, r1334)
+
+`scripts/report-unsupplied-services.mjs` listed 52 never-defined `services.X` reads; triage
+against the oracle showed 33 of them are C++ statics/constants, not host seams — the report
+now reads **19**, all confirmed legit injected seams (fs: savePath/readFile/loadDefaultCFG/
+pathListSeparator; audio: audioDrv/spatialMonitor/getMicroseconds/play+stopTooltipSound/
+listSoundFolder; video/host: createMapReverb/smallMap/honourCoverAnims/applyNPCBump/
+walkToFromNewPath/createActor; game: getSelectedPC/saveAsOriginal).
+
+- **Actor.js module statics (mirroring Actor.cpp file-scope statics), filled by boot's
+  InitActorTables passes:** `featStats`/`featMax` ← featreq.2da cols 0–1 via TranslateStat,
+  `if (stat && max<1) max=1` (cpp:78–79, 1874–1891; invalid stat logs, cpp:1883);
+  `csound` ← csound.2da col 0, `'*'` skip / `'!'` second char, only when !SOUNDFOLDERS
+  (cpp:90, 1817–1833); `vcMap` ← vcremap.2da with identity default (cpp:93, 2150–2166);
+  `skillstats`/`stat2skill` ← skillsta.2da, cols 0–1 TranslateStat, `stat2skill[val]=i` at
+  j==0 (cpp:72–73, 2168–2190); `raceID2Name` ← racetext.2da row names (cpp:88, 2279–2286,
+  PST-skipped); damage animation statics `damageMainResources`/`damageSparks`/
+  `damageBlendFlags`/`damageGradients` ← damage.2da MAIN/SPARKS/GRADIENT/BLEND with the
+  cpp:175–207 defaults (`applyDamageTable`, cpp:1785–1803, `IsStar` clears); IWD2
+  `babClassMap`/`iwd2HitTable` ← classes.2da TOHIT tables, LEVELSLOT_PER_CLASS only
+  (cpp:80–81, 1905–1960); `booksiwd2` (cpp:160–162) and `levelslotsiwd2` (cpp:135–137)
+  were already module consts — the remaining service reads now use them.
+- **Module functions instead of services:** `GetIWD2BoonBonus` (cpp:5193–5207: `third` +
+  cleric level + SPIN263–271 → +1) and `SetLevelBAB` (cpp:6717–6728) — the latter logs a
+  rule-12 ERROR and returns 0 where upstream `assert`s (asserts are compiled out upstream,
+  where the find() would read garbage).
+- **Constants inlined at the read sites:** `ieStrRef.HEAL`/`MD_SUCCESS`/`MD_FAIL` (strrefs.h),
+  `IE.EXTSTATE_NO_WAKEUP | IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE` (ie_stats.h:171–172,
+  Actor.cpp:4129), `Scriptable.VOODOO_VISUAL_RANGE` (Scriptable.cpp:34),
+  `VOODOO_EXISTENCE_DELAY_DEFAULT` = **300** (voodooconst.h:38, Actor.cpp:3897 — the old
+  `?? 30` fallback was wrong), `ModalFeat.POWERATTACK` = 4 (PCStatStruct.h),
+  `DAMAGE.DL_FIRE/DL_ELECTRICITY/DL_COLD/DL_ACID` (damages.h:36–39), `dmg_types`/`armor_types`
+  (Actor.cpp:4785–4786), `IE_ANI_PST_START` = 18 (CharAnimations.h:50, IniSpawn.cpp:600).
+- **boot.js:** wires all of the above plus `getResDataINI` ← resdata.ini (RESDATA_INI, PST)
+  or sounds.ini (SOUNDS_INI) via parseIni (Interface.cpp:1127–1136, warning on failure);
+  `translateStat` exported from GameData.js for the featreq/skillsta passes.
+- Pins: `packages/engine/test/r1334-actor-statics.test.js` (14 tests: applyDamageTable,
+  damage defaults, playDamageAnimation spark levels + default log, vcMap/csound sounds,
+  IWD2 H_ hit-sound fragments, feat clamp, getSkill mapping, getRaceName, getBookMask,
+  boon bonus, SetLevelBAB + missing-table log, EXTSTATE sleep mask, voodoo 300,
+  ModalFeat.POWERATTACK). batch62's GetRaceName test now drives the module static.
+- Totals: unit 4050/4050, EE 4128/4128, demo 4242/4242.
+
+## Interface.h residue: inline-accessor census closed (2026-11-28, r1335)
+
+Census of all 26 inline accessor bodies in `Interface.h` against the engine (case-insensitive,
+camelCase homes count): 20 already had named homes (Core.js TimeStruct GetHour/Ticks2Ms,
+GameData.js ItemList, boot/Interface.js for the rest, incl. resetEventFlag at Interface.js).
+The 6 without any engine home are now canonical module accessors in `Interface.js`, wired by
+boot:
+
+- `GetPalette16/32/256` (Interface.h:400–402) — `setPaletteRows(size, rows)` +
+  `getPalette16/32/256(idx)` with the upstream `idx >= size ? [0] : [idx]` fallback; boot's
+  lazy LoadPalette closures register their decoded rows there and read back through the
+  accessors. Deviation (marked in code): an unloaded table returns null — upstream indexes
+  `[0]` of an empty vector (UB) when LoadPalette failed.
+- `GetPartyINI`/`GetBeastsINI`/`GetQuestsINI` (h:461–472) — boot loads Party.ini
+  (HAS_PARTY_INI, iwd2) and beast.ini/quests.ini (HAS_BEASTS_INI, pst) from GamePath with the
+  exact upstream log lines (Interface.cpp:572–606, incl. the two ERROR lines for a missing
+  iwd2 Party.ini). BG2 ships none → getters stay null, faithful.
+- `SetGame`/`GetGame` (h:478–482) — boot calls `setGame(game)` right after `new Game(...)`.
+- `GetResDataINI` store (h:473–476) — boot now also populates `setIniResdata` from the
+  resdata.ini/sounds.ini load (Interface.cpp:1127–1136, wired r1334).
+
+`portPercent` for `core/Interface.h` re-assessed 36 → 44 from the census (the inline-accessor
+slice ≈ 8% of the 755 LOC). Pins: `r1335-interface-h.test.js` (5 tests: palette fallback,
+game singleton, INI trio null defaults + round trip, INIresdata, event-flag bits).
+New accessors re-exported from `src/index.js`. Gates: unit/EE/demo/check/build all green.
+
+## GameScript.h residue: link-symbol census closed (2026-11-28, r1336)
+
+Runtime census (not text grep — ordinal/Player names expand at module load): all **1189**
+link symbols in GameScript.cpp's trigger/action/object/IDS tables resolve to an
+engine-registered link (`triggerLinks`/`statTriggerLinks`/`variableTriggerLinks`/
+`dialogTriggerLinks`/`actionLinks`/`actionLinksBatch`/`variableActionLinks`/
+`dialogActionLinks`/`journalActionLinks`/`travelActionLinks`/`objectLinks`/`idsLinks` +
+`actionAliases`, now exported from ScriptTables.js for the test). The single apparent gap,
+`setglobalrandomplus`, is the EE synonym of `setglobalrandom` (ScriptTables.js:79). The
+GameScript class methods live in GameScript.js (`ScriptRuntime`: update,
+evaluateAllBlocks, executeString/s, executeAction, cacheScript, getName) and the
+ReadResponseBlock/Set/Response trio in ParseBCS.js; the header's only inline bodies are
+GetName and the canary debug checks (recorded TODO: no JS lifetime analogue). Static text
+searches overcounted ~130 "missing" declarations that are template-generated
+(`secondnearest`…`tenth…`, `player1..10`, `partyslot1..10`).
+
+`core/GameScript/GameScript.h` portPercent re-assessed 40 → 92 from the census; residue is
+canary/host-seam declarations. Pin: `r1336-gamescript-links-census.test.js` (3 tests:
+full upstream⊆engine coverage, template families, class-method homes).
+
+## SDL20 gamepad input ported: ProcessControllerEvent + GamepadControl + DPadSoftKeyboard (2026-11-28, r1337)
+
+The SDL compatibility layer's recorded gamepad gap is closed. `GamepadControl.{h,cpp}`
+and `DPadSoftKeyboard.{h,cpp}` were empty "replaced" stubs; both are now 1:1 ports
+(GamepadControl.js: dead-zone axis handling, ConfigurePointer speed= p/500 accel=a/100;
+DPadSoftKeyboard.js: 37-key a–z/space/digits cycle with uppercase shift and the
+add/next/previous/remove state machine). `SDL20VideoDriver` gained the `gameController`
+(SDL20Video.h:218) and `dPadSoftKeyboard` (:219) members plus `processControllerEvent`
+(SDL20Video.cpp:777–860): device add opens the first controller, remove closes it via
+`SDL_GameControllerFromInstanceID`, axis motion feeds `gamepadControl.handleAxisEvent`,
+and buttons either drive the d-pad soft keyboard during text input (DPAD_LEFT/RIGHT/
+DOWN/UP, shoulders toggle case; each dispatches GEM_BACKSP + the text event per
+:805–838) or dispatch `EventMgr.createControllerButtonEvent`. `processEvent` calls it
+first when `config.GamepadSupport` is on (:834–836); the main switch then ignores
+controller events as upstream does (:866–872). `@grb/sdl` gained the SDL_GameControllerAxis/
+Button constants (SDL_gamecontroller.h ABI values) and the `SDL_GameControllerFromInstanceID`
+stub. Touch/gesture branches (GetTouchFingers) remain the recorded unported residue.
+
+Pins: `r1337-sdl-gamepad.test.js` (6 tests: dead zones/configure, soft-keyboard cycle,
+device open/close, axis+button dispatch, d-pad text-input flow, GamepadSupport routing).
+Manifest: the four stub files flipped replaced→verified. Gates: unit/EE/demo/check/build green.
+
+## SDL20 touch/gesture input ported: GetTouchFingers + FINGER*/MULTIGESTURE branches (2026-11-28, r1338)
+
+The last recorded unported SDL20Video input residue is ported:
+`getTouchFingers` (SDL20Video.cpp:758–776 — SDL_GetNumTouchFingers/GetTouchFinger per
+finger, screen-scaled, deltas vs EventMgr::FingerState, zero-init when untracked) and the
+ProcessEvent touch branches (:876–916): FINGERDOWN/UP build a one-finger touch event from
+`event.tfinger`, FINGERMOTION and MULTIGESTURE go through GetTouchFingers +
+CreateTouchEvent/CreateTouchGesture, with `e.mod = GetModState(SDL_GetModState())` (:831,
+previously skipped as "touch-only") and MULTIGESTURE swallowed when there is no movement
+(:912–914). SDL_DOLLARGESTURE stays a faithful no-op TODO (:902). `@grb/sdl` gained the
+SDL_GetNumTouchFingers/SDL_GetTouchFinger stubs. The former "event type not ported"
+rule-12 warnings for FINGER*/MULTIGESTURE are gone; controller events were already handled
+in r1337.
+
+Pins: `r1338-sdl-touch.test.js` (4 tests via a real EventMgr so the FingerState
+bookkeeping at EventMgr.cpp:283–305 is exercised: scaled coords + mod, swipe gesture,
+pinch dispatch/swallow, null-finger skip). decisions/manifest/report updated.
+
+## Retail encounter areas load via the real ARE path; ClearEncounterArea size_t fix (2026-11-28, r1339)
+
+P2 "authored encounter-area loading" closed by evidence, not synthesis: the demo
+WORLDMAP's six encounter areas (AR0041–AR0046, AR2601) and BG2:EE's SoA WORLDMAP
+(AR0041–AR0046, AR2601) all load through `Game::GetMap` → AREImporter; EE's AR0042
+keeps its 4 placed encounter creatures. The travel side was already ported
+(WorldMapControl::GetDestinationArea GUIScript.cpp:2849–2929 redirect +
+WorldMap::SetEncounterArea midpoint, WorldMap.cpp:401–463) and is now pinned headless.
+
+**Bug found by the pin:** `WorldMap::encounterArea` is `size_t` upstream (WorldMap.h:129),
+so the `-1` "no encounter" sentinel wraps to SIZE_MAX and `ClearEncounterArea`'s guard
+`encounterArea >= area_entries.size()` (WorldMap.cpp:466) returns early. The JS port used
+a signed `-1`, so the guard missed and `area_entries[-1]` crashed. Fixed by comparing
+unsigned (`>>> 0`) with a cite. This is exactly the class of C++-semantics bug the
+truthfulness sweep exists to catch.
+
+Pins: `r1339-encounter-areas.test.js` (demo + EE real-data tests + headless redirect
+test). P2 queue item marked DONE; WorldMap.js manifest note added.
+
+## Combat revalidated end-to-end on the retail BG2:EE disc (2026-11-28, r1340)
+
+P0 "combat revalidation" closed against the EE game folder with the same harness shape
+as the demo-disc `boot-combat.test.js`: boot → AR0602 → level-7 fighter party member
+with an autoequipped SW1H01 (slot 35, `Equipped = 0`) → `NIDSpecial3()` command →
+`game.updateScripts()` + `timer.update()` + `updateDrawingState()` frame loop.
+
+Pinned headless (GRB_TEST_EE=1, `packages/engine/test/r1340-combat-ee.test.js`):
+
+- full hit chain on an EE area actor (Rielev): attack-roll diagnostic, attack
+  projectile spawned, `fx_damage` payload wrote `LastDamage`, HP dropped;
+- killing blow on a spawned MEPFIR01 at 1 HP: `STATE_DEAD` through pcf_hitpoint
+  (Actor.cpp:1145–1175) and `REALLYDIED` latched after the DIE stance;
+- rule-12 sweep: the capturing logger asserted zero combat-path ERROR lines.
+
+Harness notes recorded for future probes (not engine bugs): `Pos` must be a real
+`Point` (`angleFromPoints` requires `instanceof Point`, Core geometry
+Geometry.cpp:44–58 — a plain `{x,y}` yields NaN angle and silently fails every
+range check); melee reach is feet-based (`getWeaponRange` 2 ft ≈ 32 px via
+`feet2Pixels`, Core.cpp:148–173), so place the target ~20 px away; `performAttack`
+needs `objects.LastTarget` set and `Timers.nextAttack` ≤ gameTime (the initiative
+branch returns early otherwise); area actors carry derived `Modified` stats and a
+min-HP clamp (Rielev has IE_MINHITPOINTS 1, which absorbs a killing blow — spawn a
+creature with min-HP 0 for death pins).
+
+Manifest P0 detail updated; report regenerated.
+
+## Host-only libretro-style GLSL post-processing for apps/game (2026-11-28, r1341)
+
+Rendering-fidelity polish landed on the host side only, per rule 13/14: the engine
+never sees shaders — `apps/game/shader-post.js` stacks a WebGL overlay canvas exactly
+over `#view` (pointer-events none, z-index 4, below the DOM UI layers), samples the
+2D game canvas as a texture each frame and runs a chain of libretro-style GLSL shaders
+(one fullscreen pass per shader, ping-pong FBOs). Requires the canvas 2D driver
+(`?video=canvas`); under a GL driver the game canvas holds the GL context itself and
+cannot be re-sampled, so the Shader picker stays hidden. `apps/game/shader-lib.js` is
+pure (no DOM/WebGL): strips the desktop `#version` line (WebGL1 = GLSL ES 1.00, so
+`__VERSION__ < 130` branches take the ES path), maps `texture()` → `texture2D`, and
+parses `#pragma parameter` blocks into runtime-adjustable uniforms; the bundled
+xBR-lv2 shader ships under `apps/game/shaders/` with a picker in the debug drawer
+(`#shader` select, `?shader=` URL param) and a standalone harness page
+(`harness/shader.html` + `harness/shader.js`, wired into `scripts/build-web.mjs`).
+Pinned headless by `apps/game/shader-lib.test.js` (parse/prelude/parameter tests,
+runs in the unit gate). No engine files touched; engine purity check stays at 0.
+
+### r1341 follow-up (2026-11-28): fragment precision prelude fix
+
+The first shader-lib version emitted fragment sources without a default float
+precision declaration; GLSL ES 1.00 fragment shaders have none implicitly, so the
+prelude's `float` helper failed to compile under WebGL1. `parseLibretroShader` now
+prepends `#ifdef GL_FRAGMENT_PRECISION_HIGH / precision highp float / #else mediump
+/#endif` ahead of `#define FRAGMENT` (a shader's own later `precision` still wins),
+and the two over-strict test regexes were relaxed. 8/8 shader-lib tests pass.
+
+## Dialogue choices revalidated on the retail BG2:EE disc (2026-11-28, r1343)
+
+P0 "dialogue choice polish" closed against EE data with the boot-dialog harness shape
+(boot → EE AR0602 → level-7 fighter PC → `tryToTalk` on the placed Imoen (dialog
+`Imoen10`) → `updateDialogBehaviour` pump). Pinned in
+`packages/engine/test/r1343-dialog-ee.test.js` (GRB_TEST_EE=1):
+
+- the tree opens: state line 19752, DF_IN_DIALOG set, 3 trigger-passing options
+  (strRefs 19753/19754/19756 — the rest fail their triggers, DialogHandler.cpp:195);
+- walking the choices to the natural end has observable consequences: player reply
+  lines, a journal entry via TR_JOURNAL (DialogHandler.cpp:35–48), Imoen's JoinParty
+  (InParty 2, party size 2) from the transition actions (DialogHandler.cpp:259–367),
+  and a clean teardown (`ended` event, DF_IN_DIALOG cleared, dlg null);
+- rule-12 sweep: zero dialog-path ERROR logs except the data-dependent
+  `ActionOverride failed: target Object: m05pcspy` (the spy actors are spawned by the
+  area script, which the arena detaches — the log is rule 12 working, not a bug).
+
+Probe notes: while player options are up, `NextDialogState` (GUIWORLD.py:74–79) hides
+the continue button, so a driver must prefer `chooseDialogOption` over clicking
+continue; the continue/end button's Click action is
+`CloseContinueWindow` (GUIWORLD.py:69–72), which writes DialogChoose = DialogOption.
+
+### r1344 (2026-11-28): shader post-processing extended to the default SDL WebGL2 driver
+
+Follow-up to r1341: the WebGL overlay can now sample the game canvas under the
+default SDL WebGL2 driver too, not just `?video=canvas` —
+`packages/sdl/src/render/webgl.js` already creates its context with
+`preserveDrawingBuffer: true` (committed in the SDL input audit round for
+SDL_RenderReadPixels screenshots), so the presented frame stays readable by
+`texImage2D` after SDL_RenderPresent. `apps/game/main.js` therefore only excludes
+the Pixi backend (no preserved buffer), and the picker tooltip/comment were
+updated. Host-only as before; engine untouched.
+
+## SDL shim rule-12 sweep: failure paths now set the SDL error string (2026-11-28, r1345)
+
+Audit of `packages/sdl/src` for silent failure returns (rule 12): SDL convention is
+0 = success / -1 or NULL = failure, and SDL2 sets the thread error string on invalid
+params — our shim routes every `SDL_SetError` to the injectable log hook
+(`setErrorLogHook`, wired to `opts.log` in `createSDL`). The render/events modules
+already did this; the gaps were in the surface/pixel layer, now fixed: unknown pixel
+format in `SDL_CreateRGBSurfaceWithFormat`/`SDL_CreateRGBSurfaceFrom`, NULL surface in
+`SDL_SetColorKey`/`SDL_GetColorKey`/`SDL_FillRect`/`SDL_BlitSurface`/`SDL_ConvertSurfaceFormat`,
+no-color-key in `SDL_GetColorKey`, NULL palette + out-of-range ncolors in
+`SDL_SetPaletteColors`, and unsupported/indexed pairs in `SDL_ConvertPixels` — each
+now calls `SDL_SetError` (logged) before returning the failure value, matching SDL2's
+SDL_InvalidParamError behavior. Pinned by `packages/sdl/test/r1345-sdl-error-paths.test.js`
+(3 tests asserting both `SDL_GetError()` content and log-hook delivery).
+
+## Shader registry expanded; post pass fixed-scale; zoom options trimmed (2026-11-29, r1342)
+
+Host-side post-processing follow-up to r1341, all verified in headless Chrome against
+the real BG2 demo (`?game=/game&debug=1&area=AR0601`, default SDL WebGL2 driver):
+
+- The SDL WebGL2 backend already creates its canvas context with
+  `preserveDrawingBuffer: true` (packages/sdl/src/render/webgl.js, for
+  SDL_RenderReadPixels), so the overlay can sample the presented frame under the
+  default driver too — the earlier "needs ?video=canvas" restriction is gone; only
+  the Pixi backend (no preserved buffer) is still excluded, with a logged reason.
+- Zoom fix: the engine's zoom magnifies the world inside the fixed 1024x768 frame,
+  so a display-sized shader output left no headroom (xBR looked like a no-op at
+  150/200%). The post passes now always render at a fixed 3x of the game frame
+  (xBR's native XBR_SCALE) and the overlay element is CSS-scaled to the canvas rect,
+  so the shader runs on the raw frame before any display scaling at every zoom.
+- Registry (`apps/game/shaders/index.js`) now vendors six more libretro shaders,
+  each compile-tested in a real browser via `harness/shader.html?shader=<raw url>`
+  before vendoring: simple — sharp-bilinear-simple, pixellate, scanline; advanced —
+  sabr-v3.0, 5xbrz, crt-geom. (xbr-lv3 and the bayer dithers were rejected: they need
+  ES 3.00-only constructs — transpose(mat4x3(...)), fwidth, array initializers.)
+  The toolbar Shader dropdown lists all seven; `?shader=<name|url>` still works and
+  accepts any raw shader URL.
+- Zoom dropdown trimmed to 100/150/200% (50%/75% were indistinguishable from 100%
+  through GemRB's 25–160% scale clamp); toolbar selects polished (auto width).
+- Gates: unit 4077/4077, biome/prettier/purity clean, build:web ok; screenshots in
+  grb-tmp (not committed) show xbr-lv2 and crt-geom active at 100/150/200%.
+
+## AMD FSR added as a 2-pass chain; dropdown ordered by GPU cost (2026-11-29, r1343)
+
+- `apps/game/shaders/` now also vendors `fsr-easu` + `fsr-rcas` (libretro fsr passes 0/1);
+  the registry entry `fsr` carries both in `sources` and runs them as chained passes
+  over the ping-pong FBOs (EASU upscales the frame 3x, RCAS sharpens at output res).
+  `resolveShader` now returns a pass list; `?shader=fsr` or the dropdown both work.
+  Compat fixes in the pipeline: attribute alias `COLOR` (FSR's name) alongside
+  `Color`, and `TextureSize`/`InputSize` now describe the _current pass input_
+  (RCAS needs its own texel size), which is identical to before for single-pass.
+- Registry entries carry a `cost` (1=cheap … 5=heavy) and the toolbar/harness dropdowns
+  list them cheapest-first: Pixellate, Scanlines, Sharp-bilinear → 5xBRz, CRT-geom →
+  xBR-lv2, SABR → AMD FSR (2-pass, heaviest).
+- Verified in headless Chrome: harness `?shader=fsr` compiles+runs both passes; the
+  real demo at 200% zoom with FSR selected reconstructs edges (grb-tmp/fsr-*.png).
+  Caveat, noted for the record: at 150/200% the engine pre-magnifies the world inside
+  the 1024x768 frame with NEAREST blits (the WebGL2 SDL renderer samples NEAREST,
+  packages/sdl/src/render/webgl.js), so a post pass can smooth but not fully
+  de-pixelate the zoomed world; a true "shader before zoom" would need the pass
+  inside the driver's compose step (a platform video seam), not done here.
+- Gates: unit 4077/4077 (shader-lib 8/8), biome clean on touched files, build:web ok.
+
+## GameControl touch handlers ported (GameControl.cpp:1567–1652) (2026-11-28, r1346)
+
+The 3 recorded GameControl touch stubs are now faithful ports, completing the r1338
+SDL touch pipeline end to end (SDL FINGER*/MULTIGESTURE → EventMgr Touch events →
+WindowManager/View dispatch → GameControl):
+
+- `onTouchDown` (:1567–1588): two fingers down set DEBUG_SHOW_CONTAINERS|DOORS;
+  one finger delegates to `View::onTouchDown` (left-mouse equivalent), then records
+  `screenMousePos` and calls `DisplayHeadHPRatio` on the last actor. The upstream
+  pressure TODO (:1575) is kept as a comment.
+- `onTouchUp` (:1590–1597): clears the debug highlights unless ALT is held, then the
+  View default.
+- `onTouchGesture` (:1599–1652): 1 finger starts a selection rect (swallowed in target
+  mode); 2 fingers with |dTheta| > 0.2 rotate the formation via InitFormation at
+  finger[1] (single selected → just clears the rect), else pan the viewport by
+  `-gesture.Delta()`; 3 fingers swipe up/down drive StartTextInput/StopTextInput and
+  the WIN_CON console window. Deviation (rule-12 port addition): upstream `assert`s
+  the console window exists; the port logs an ERROR and returns true instead.
+
+`EventMgr` module statics (`numFingersDown`, `modState`, `MOUSE_DRAG_RADIUS`) are used
+directly, exactly like the C++ `EventMgr::` statics. Pinned by
+`packages/engine/test/r1346-gamecontrol-touch.test.js` (7 tests: debug-flag set/clear
+incl. ALT, HP ratio + screenMousePos, selection rect vs target mode, pinch-turn
+formation rotation both branches, viewport pan, keyboard/console swipe sequence,
+missing-console rule-12 log). Manifest verify-unchecked-live detail updated.
+
+## Native save round trip pinned on retail BG2:EE (2026-11-28, r1347)
+
+P1 save-writing's "remaining edition-specific save state" audited against the EE disc:
+`packages/engine/test/r1347-save-ee.test.js` (GRB_TEST_EE=1) symlink-mounts the EE folder
+into a temp root (so `_blobs_` stays pristine), boots with BALDUR/WORLDMAP, and runs a
+full round trip — `saveGame("EEFirst")` writes slot `000000007-EEFirst`
+(BALDUR.gam/.sav/.bmp); the GAM parses natively with party gold 777, 1 party member in
+AR0602; the SAV carries `ar0602.are` + `worldmap.wmp` (EE keeps the world map inside the
+SAV, no loose .wmp). A rebooted engine lists the slot via SaveGameIterator, and
+`loadSavedGame` restores gold, the PC (InParty), current area AR0602, the area local
+EE_SAVE_MARK=4242 and the actor in the map. A second save from the loaded game
+(`000000008-EESecond`) re-writes the visited area and the live gold. Rule-12 sweep: no
+save-path ERRORs (the fresh-install "Unable to open save game directory" log on first
+boot is upstream behavior and filtered). Note: party gold can change between load and a
+second save (area scripts), so the second GAM is pinned against the live value at save
+time, not the original.
+
+## Post-processing polish: overlay lifecycle, persistence, toolbar redesign (2026-11-29, r1344)
+
+Host-only polish of the r1341/r1343 shader chain; no engine files touched (the engine
+stays a 1:1 GemRB port — the shader pass lives entirely in the host overlay):
+
+- Bug fix: switching the Shader dropdown to Off previously left the WebGL overlay
+  visible with a frozen last frame over the live canvas; the overlay is now hidden
+  via `setEnabled(false)` (verified: canvas keeps animating, screenshots differ).
+- The overlay rect now syncs through a ResizeObserver on the game canvas instead of
+  per-frame getBoundingClientRect reads; switching shaders reuses one overlay/WebGL
+  context (`setShader`) instead of recreating it.
+- The shader choice persists in localStorage (`grb.shader`) and is restored on boot
+  when no `?shader=` param is present; `?shader=` always wins.
+- Top bar redesigned: grouped pill containers (View: Area/Zoom/Shader · Game actions),
+  dividers, accent primary buttons, uppercase micro-labels; all element ids unchanged.
+- Verified in headless Chrome against the real BG2 demo: enable → overlay visible at
+  3072x2304 backing; reload → dropdown+shader restored; off → overlay display:none.
+- Gates: unit 4087/4087, biome/prettier clean on touched files, build:web ok.
+
+## int-division truthfulness sweep; BAB2APR trunc-toward-zero fix (2026-11-28, r1348)
+
+Sweep for the C++-vs-JS division class (C++ int division truncates toward zero,
+Math.floor rounds toward -inf) across engine core. One real bug found and fixed:
+`Actor::BAB2APR` (Actor.cpp:6800) computes `(pBAB - 1) / pBABDecrement + 1` — the JS
+port used `Math.floor`, so a zero-BAB actor with decrement > 1 got APR 0 where upstream
+gets APR 1 (stored doubled: IE_NUMBEROFATTACKS 0 vs 2). Fixed to `Math.trunc` with a
+cite; pinned by `packages/engine/test/r1348-bab2apr.test.js` (BAB 0/1/6/20 at dec 5,
+BAB 0 at dec 1). All other `Math.floor`/`Math.round` division sites audited: operands
+are non-negative or already clamped (e.g. GameControl::SetScalePercent clamps the scale
+to [25,160] before dividing, so floor == trunc there; Container.js's `//` is Python
+floor semantics upstream, kept as Math.floor). Existing `Math.trunc` uses (damage
+resists, orientation deltas) already match C++.
+
+## Lessons-learned refresh through r1348 (2026-11-28, rule 17)
+
+Re-audited the 93 commits since the r1120 refresh and appended three generic rules to
+`docs/engine/lessons-learned.md`: Lesson 32 (C++ numeric-type semantics recur —
+size_t sentinels r1339, trunc-vs-floor division r1348 — sweep the class and pin the
+boundary value), Lesson 33 (headless probes must drive real entry points with real
+object shapes — Point instances, LastTarget/nextAttack guards, min-HP clamps, hidden
+continue button, one TouchDown per finger, byte-stream save loads, decodeURIComponent
+on URL paths), Lesson 34 (platform shims follow the platform's error law — every SDL
+failure return sets the error string and reaches the rule-12 log hook, r1345).
+
+## Store conditional stock now evaluates against the engine-selected PC (2026-11-28, r1350)
+
+The unsupplied-services report flagged `getSelectedPC` at Store.js — upstream
+`Store::IsItemAvailable` evaluates conditional stock triggers against
+`game->GetSelectedPCSingle(false)` (Store.cpp:59), an engine Game method that was
+already ported (Game.js:935); the JS port reached for an unsupplied service seam, so
+every conditional trigger evaluated against null. Fixed: `isItemAvailable` resolves
+the shopper via `services.game.getSelectedPCSingle(false)` first, with the GUIScript
+`getPC`/`getSelectedPC` accessors as fallbacks for GUI callers. Pinned by
+`packages/engine/test/r1350-store-shopper.test.js` (trigger receives the selected PC;
+GetItem/FindItem/GetRealStockSize filter accordingly). Unsupplied-services count 19 → 18;
+the rest are legit host seams (audio, filesystem, movie, save paths, tooltip sounds).
+
+## Map::GetLightLevel unsigned-return fix (2026-11-28, r1351)
+
+Same C++-numeric-semantics family as r1348/r1339: `Map::GetLightLevel` (Map.cpp:477–486)
+returns `unsigned int` and computes the luma with C++ truncating division; the port
+used `Math.floor` without the unsigned wrap, so a negative numerator (bright global
+tint over dark lighting) wrapped one lower than upstream. Fixed to `Math.trunc(...) >>> 0`
+on both the tinted and plain branches; pinned by
+`packages/engine/test/r1351-lightlevel.test.js` (white=100, tinted 78, and the
+(10,10,10)-vs-tint(200,200,200) boundary: trunc(−74.5)=−74 → 4294967222, where floor
+would give 4294967221). The hide-in-shadows consumer (Actor.cpp:11143) already handled
+the unsigned `lightness` wrap correctly.
+
+## Render-fidelity + rule-12 audit sweep (2026-11-28, r1352)
+
+Audited the remaining boot-plan §6 render slices against the oracle — all faithful, no changes:
+PRO orientation cycles (`CreateOrientedAnimations`, Projectile.cpp:98–140, verified r1332), ARE
+area-animation flags (`AreaAnimation` flags union + Sync/NoWall handling, Map.cpp:987–1019),
+fog borders (r1321), wall occlusion (`DrawWallPolygons` + `BehindWall`, Map.cpp:1203–1235/2389–2393),
+the zoom law (`SetScalePercent` clamps [25,160], `zoomLevel=(value−20)/5`, GameControl.cpp:2902–2908),
+VVC layering in the painter queue (Map.cpp:1024–1143), and day/night lighting. One fix from the
+same C++-numeric family landed as r1351 (`GetLightLevel` unsigned return). Additional sweeps this
+round, all clean: Math.floor/Math.round division sites (TraversabilityCache's `Math.floor` matches
+upstream's true-floor `FloorDiv`, TraversabilityCache.cpp:23–27; fatigue math operands are
+non-negative; GUIScript files match Python `//`), Math.round on negative values (none), and
+catch-blocks (upstream-silent PosixFile/ZLibManager paths are logged at the VFS layer). Frame pacing
+is host-side rAF; game time advances on real time, so host fps does not affect game speed.
+
+## Live-boot log audit (BG2:EE, AR0602 new-game) + grb CLI probes (2026-11-28, r1353)
+
+Audited every warning/error from a real BG2:EE browser boot into AR0602 against the
+oracle and the real game data (`_blobs_/Baldur's Gate II Enhanced Edition`, probed with
+the new `grb` CLI commands — see below). Verdicts:
+
+- `Invalid scripting action: 'equipweapon()'` — **upstream-identical**. BG2:EE's
+  `action.ids` (453 lines, verified via key) and `gemact.ids` (6 override entries) contain
+  no `EquipWeapon(`; `ParseText.cpp:507–518` resolves actions only via gemact + action.ids,
+  and `bg2/CharGenEnd.py:136` calls `ExecuteString("EquipWeapon()")` regardless, so upstream
+  logs the same error on EE data. Handler exists in `ActionLinks.js` for games whose IDS
+  do define it. No change.
+- `Failed to find CutSceneID target in cutscene "newgame"` — **upstream-identical**
+  (`GameScript.cpp:1971`). NEWGAME.bcs's four blocks target `CSJon` by name (not yet
+  spawned) and PLAYER2/PLAYER3/PLAYER4 filters (object.ids 22–24) with a 1-PC party;
+  reproduced headlessly (`getScriptableFromObject` returns null for each; PLAYER1/Myself
+  filters resolve correctly). No change.
+- `SetCutSceneBreakable is not implemented yet!` — **upstream-identical stub**
+  (`Actions.cpp:866–870` logs the same ERROR, TODO for EE). No change.
+- `Nonexistent random item (bad table entry) detected: RNDMAG03` — **upstream-identical**
+  (`Interface.cpp:3427`); an AR0602 CRE references random table RNDMAG03, which does not
+  exist in EE data (only RNDMAGIC.2da/RNDMAG01.bcs). No change.
+- `Bad signature (SONGLIST/CLASTEXT/...)! Complaining, but not ignoring...` —
+  **upstream-identical** (`2DAImporter.cpp:27`); those files simply aren't `2DA Vx.y`.
+  No change.
+- `Couldn't find PRO 'SPCONEFI' / table 'ANIMFPS','MDFEATS','FEATREQ','VCREMAP',
+'SKILLSTA','ITEMDATA','CLABMA01' / IDS 'DLGINST' / BCS 'KBARCH01'` — all absent from
+  BG2:EE data (verified via key census); upstream logs the same "Couldn't find"
+  (`ResourceManager.cpp:180`) and falls back. No change.
+- `KeyMap: Ignoring key a` — upstream-identical (`KeyMap.cpp:70`). No change.
+- `Window frame edge 'STONL'/'STON10L' unavailable` — BG2:EE ships no STON frame-edge
+  MOS at all (classic demo has STON08L.mos…STON10R.mos); upstream silently skips the
+  frame when the edge is null (`WindowManager.cpp:600–601`). Our warning is the
+  deliberate rule-12 port addition, cached per ref. No change.
+- `Couldn't create animationfactory for knob: COADBAR` — **upstream-identical**
+  (`CHUImporter.cpp:160–162`): GUILS.chu references `COADBAR`, the classic demo ships
+  COADBAR.bam, BG2:EE ships only `COADBAR_.bam`. No change.
+- `SDL_GetColorKey: surface has no color key` per-frame spam — **fixed**. This is a
+  routine query SDL answers with -1 (SDL_video.c) that the engine issues per sprite blit
+  (`SDLPixelIterator.h:30` ignores the return). The rule-12 log hook fired on it every
+  blit; now `SDL_GetColorKey`'s no-key branch sets the error string via the new silent
+  `setLastError` (`packages/sdl/src/SDL_error.js`) without firing the hook — genuine
+  failures (null surface etc.) still log. Pinned in
+  `packages/sdl/test/r1345-sdl-error-paths.test.js`.
+- `UpdateMasterScript: worldmap pair 'WORLDMAP' + ''` — benign one-time port-addition
+  warning before the host selects WORLDM25/BALDUR25 for EE. No change.
+- `AudioContext was not allowed to start` — browser autoplay policy; music starts after
+  the first user gesture. Expected.
+
+Tooling added this round (permanent, in `apps/cli`): `grb ids <game> <name...>
+[--grep R]`, `grb res <game> <resref.ext...>`, `grb find <game> <regex> [--ext E]`,
+`grb grep <game> <regex> [--ext LIST] [--max N]`, `grb 2da <game> <name> [--grep R]
+[--row N] [--col NAME]` — read-only probes over a real install's chitin.key/BIFs;
+`parseIds`/`IdsTable` now exported from `@grb/engine` for them.

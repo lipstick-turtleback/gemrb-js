@@ -9,6 +9,7 @@ import {
 	ASI,
 	avatarStance,
 	BitOp,
+	BlitFlags,
 	BufferFormat,
 	bootEngine,
 	Color,
@@ -33,7 +34,6 @@ import {
 	MapDebugFlags,
 	mainLogger,
 	markupToPlainText,
-	PixelFormat,
 	Point,
 	parseBam,
 	Region,
@@ -121,6 +121,7 @@ function mountDebugDrawer() {
 import { createAudioService } from "@grb/platform-web/audio";
 import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
+import { createSDLInput } from "@grb/platform-web/sdl-input";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
@@ -152,13 +153,122 @@ import {
 	redrawDebugGeometry,
 } from "./log-console.js";
 import { createRandomHero } from "./random-hero.js";
+import { parseShaderParams } from "./shader-lib.js";
+import { createShaderPost } from "./shader-post.js";
+import { resolveShader, shaderRegistry } from "./shaders/index.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
-const video = createCanvasVideo(canvas); // the engine Video over this canvas
+// The engine Video over this canvas. The default is the engine's own port of GemRB's
+// SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
+// (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
+// older canvas 2D driver, `?video=pixi` the PixiJS driver (docs/engine/pixi-renderer-plan.md).
+// GL drivers are created asynchronously at the start of boot(), before any draw,
+// because one canvas element cannot hold a 2d and a GL context at once.
+const videoParam = new URLSearchParams(location.search).get("video");
+const videoBackend = videoParam === "canvas" || videoParam === "pixi" ? videoParam : "sdl";
+let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
+
+// --- GLSL post-processing over the rendered game canvas (host-only) ---
+// A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
+// libretro-style shaders over it. Works with the canvas 2D driver and with the default
+// SDL WebGL2 driver (preserveDrawingBuffer: true, so the presented frame is readable);
+// only the Pixi backend is excluded. We must not grab a 2d context on the game canvas
+// before the GL driver does, hence the backend check in applyShaderPost.
+let shaderPost = null;
+const shaderEl = document.getElementById("shader");
+const SHADER_STORAGE_KEY = "grb.shader";
+
+/** Persist the shader dropdown choice across reloads (best effort, logged on failure). */
+function persistShaderChoice(value) {
+	try {
+		localStorage.setItem(SHADER_STORAGE_KEY, value);
+	} catch (error) {
+		mainLogger.warning("Config", "Could not save shader choice: {}", error.message);
+	}
+}
+
+/** The last persisted shader choice ("off"/absent = none). */
+function persistedShaderChoice() {
+	try {
+		return localStorage.getItem(SHADER_STORAGE_KEY) ?? "";
+	} catch {
+		return "";
+	}
+}
+
+/**
+ * Apply a toolbar/`?shader=` selection: "off", a registry name ("xbr-lv2") or a raw
+ * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
+ *
+ * @param {string} value
+ */
+async function applyShaderPost(value) {
+	const log = (msg) => mainLogger.event(LOG_LEVEL.WARNING, "ShaderPost", {}, "{}", msg);
+	if (!value || value === "off") {
+		shaderPost?.setEnabled(false); // hide the overlay, never leave a frozen frame
+		persistShaderChoice("off");
+		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
+		return;
+	}
+	// The overlay samples the game canvas as a texture. That works for the canvas 2D
+	// driver and for the default SDL WebGL2 driver (packages/sdl/src/render/webgl.js
+	// creates its context with preserveDrawingBuffer: true, so the presented frame
+	// stays readable after SDL_RenderPresent). The Pixi backend does not preserve its
+	// drawing buffer, so it cannot be re-sampled — use the default driver instead.
+	if (videoBackend === "pixi") {
+		log(
+			`shader "${value}" skipped: the Pixi backend does not preserve its drawing buffer — use the default SDL driver or ?video=canvas`,
+		);
+		if (shaderEl) shaderEl.value = "off";
+		return;
+	}
+	try {
+		const { passes } = await resolveShader(value);
+		const overrides = parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam"));
+		if (!shaderPost)
+			shaderPost = createShaderPost({
+				sourceCanvas: canvas,
+				shaders: passes,
+				paramOverrides: overrides,
+				log,
+			});
+		else shaderPost.setShader(passes); // reuse the overlay/WebGL context
+		shaderPost.setEnabled(true);
+		if (shaderPost.error) log(shaderPost.error);
+		else
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"ShaderPost",
+				{ shaders: shaderPost.names },
+				"post-processing on: {}",
+				shaderPost.names.join(", "),
+			);
+		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("XBR_Y_WEIGHT", 60)
+		persistShaderChoice(value);
+	} catch (error) {
+		log(`shader "${value}" failed to load: ${error.message}`);
+		if (shaderEl) shaderEl.value = "off";
+	}
+}
+if (shaderEl) {
+	// Dropdown lists registry shaders ordered by GPU cost (cheapest first).
+	for (const s of shaderRegistry) {
+		const opt = document.createElement("option");
+		opt.value = s.name;
+		opt.textContent = s.label;
+		opt.title = s.url;
+		shaderEl.appendChild(opt);
+	}
+	shaderEl.onchange = () => {
+		applyShaderPost(shaderEl.value);
+	};
+}
+/** Opaque black for the replace-fill bases (host paint constants). */
+const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const input = createInputService(canvas);
 const time = createTimeService();
 
@@ -247,6 +357,31 @@ async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard = keyboard;
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
+	// A GL driver (SDL or Pixi) must exist before anything grabs a 2d context on
+	// `canvas`; on failure the canvas driver takes over (plan §4 fallback, logged per rule 12).
+	if (!video) {
+		try {
+			if (videoBackend === "sdl") {
+				const { createSDLVideo } = await import("@grb/platform-web/sdl-video");
+				// the default is @grb/sdl's own WebGL2 renderer; ?sdl=pixi opts into PixiJS
+				video = await createSDLVideo(canvas, { backend: params.get("sdl") ?? "webgl" });
+			} else {
+				const { createPixiVideo } = await import("@grb/platform-web/pixi-video");
+				video = await createPixiVideo(canvas);
+			}
+			console.info(`${videoBackend} video driver active`, video.getStats());
+		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"Boot",
+				{ stack: error?.stack },
+				"{} video driver failed: {} — falling back to the canvas driver",
+				videoBackend,
+				error?.message ?? String(error),
+			);
+			video = createCanvasVideo(canvas);
+		}
+	}
 	const worldMap = saveSlot && params.get("saveWorldMap") === "WORLDM25" ? "WORLDM25" : "WORLDMAP";
 	const loadButton = document.getElementById("load-game");
 	const saveButton = document.getElementById("save-game");
@@ -858,7 +993,17 @@ async function boot(gameFilesystem, label, source = {}) {
 		w: (map.tileMap?.XCellCount ?? 0) * 64,
 		h: (map.tileMap?.YCellCount ?? 0) * 64,
 	});
+	// Direct 2d context only exists under the canvas driver (also after a GL-driver
+	// fallback) — under a GL driver (SDL, Pixi) the canvas holds the GL context and
+	// getContext("2d") is null (perfGpu drain is skipped).
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
+	// mirrors it); without the param, restore the last persisted choice.
+	const initialShader = params.get("shader") ?? persistedShaderChoice();
+	if (initialShader && initialShader !== "off") {
+		if (shaderEl) shaderEl.value = initialShader;
+		await applyShaderPost(initialShader);
+	}
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -906,6 +1051,24 @@ async function boot(gameFilesystem, label, source = {}) {
 	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
 	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
 	const gameVideo = video; // one engine Video for the whole screen (SDLVideo.cpp:368–482)
+	// ?video=sdl: input runs the upstream way — host input becomes SDL events
+	// (platform-web sdl-input.js), SDLVideoDriver::PollEvents/ProcessEvent (run in
+	// SwapBuffers) dispatches them to EventMgr. The host listeners below stand down.
+	const sdlInput = gameVideo.SDL
+		? createSDLInput(gameVideo.SDL, canvas, { signal: keyboard.signal })
+		: null;
+	if (sdlInput) {
+		// the driver's `core->` seam (SDLVideo.js header)
+		gameVideo.core = {
+			config: eng.config ?? {},
+			getGameControl: () => gc,
+			getMoviePlayer: () => null, // movies are skipped (boot-plan)
+			askAndExit: () => eng.askAndExit(),
+			setPause: (on) => eng.setPause(on),
+			pauseMusic: () => {}, // music loop: skipped audio seam (boot-plan)
+			resumeMusic: () => {},
+		};
+	}
 	window.__grbVideo = gameVideo; // debug handle
 	// No display push: upstream keeps the display as the render target and SwapBuffers
 	// composites only the pushed buffers onto it (SDL20Video.cpp:293–313).
@@ -1356,6 +1519,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
+		// Video::SetEventMgr (Video.cpp:165–170, Interface.cpp:1086–1092): the driver's
+		// ProcessEvent dispatches to the HUD's EventMgr from now on.
+		if (sdlInput) gameVideo.setEventMgr(hudCanvas.events);
 		window.__grbHud = hudCanvas; // debug handle
 		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {
@@ -1371,16 +1537,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
 	);
 	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
-	// game window alone at one fifth the original dimensions.
+	// game window alone at one fifth the original dimensions — through the driver
+	// seam (SDL20Video.cpp:732–754), not a raw canvas read.
 	const screenshotPreview = () => {
 		const { width, height } = canvas;
 		if (width < 5 || height < 5) throw new Error("The game viewport is too small");
-		const { data } = ctx.getImageData(0, 0, width, height);
-		const shot = gameVideo.createSprite(
-			new Region(0, 0, width, height),
-			new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-			PixelFormat.rgba32Bit(),
-		);
+		const shot = gameVideo.getScreenshot(new Region(0, 0, width, height));
+		if (!shot) throw new Error("GetScreenshot is unavailable on this video driver");
 		return gameVideo.spriteScaleDown(shot, 5);
 	};
 	const openSaveScreen = () => {
@@ -1486,9 +1649,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
-		worldBuf.ctx.fillStyle = "#000";
-		worldBuf.ctx.fillRect(0, 0, vw, vh);
 		gameVideo.pushDrawingBuffer(worldBuf);
+		// The world raster starts black (SDL_RenderFillRect on the game viewport).
+		gameVideo.drawRect(new Region(0, 0, vw, vh), BLACK, true);
 		gameVideo.setScreenClip(new Region(0, 0, vw, vh));
 		// GameControl::DrawSelf (GameControl.cpp:577–592): outline passes, then the map.
 		// "Highlight objects" is GemRB's Alt key: DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS.
@@ -1521,7 +1684,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		map.services.getDebugFlags = () => dflags;
 		map.drawMap(gc.viewport, fogRenderer, dflags);
 		gameVideo.setScreenClip(null);
-		gameVideo.popDrawingBuffer();
+		// worldBuf stays the bottom of the Video buffer stack: SwapBuffers composites
+		// it below the pushed GUI window buffers (Interface.cpp:1061–1066). PopDrawingBuffer
+		// cannot pop the last buffer (Video.cpp:106–114), so the old pop call here was
+		// a no-op that left worldBuf as the drawing target — the scene base below must
+		// therefore push its own buffer first.
 		const _t1 = performance.now();
 		// The zoomed world raster becomes the bottom of the Video buffer stack.
 		// SwapBuffers then composites it below the pushed GUI window buffers
@@ -1533,23 +1700,21 @@ async function boot(gameFilesystem, label, source = {}) {
 				BufferFormat.DISPLAY,
 			);
 		}
-		const sctx = sceneBuf.ctx;
-		sctx.setTransform(1, 0, 0, 1, 0, 0);
-		sctx.globalAlpha = 1;
-		sctx.globalCompositeOperation = "source-over";
-		sctx.fillStyle = "#000";
-		sctx.fillRect(0, 0, canvas.width, canvas.height);
-		sctx.imageSmoothingEnabled = false;
-		sctx.drawImage(
-			worldBuf.canvas,
-			0,
-			0,
-			vw,
-			vh,
-			(vx - view.x) * view.zoom,
-			(vy - view.y) * view.zoom,
-			vw * view.zoom,
-			vh * view.zoom,
+		// Driver-neutral scene composition (the platform seam, decisions.md r1102):
+		// sceneBuf is the drawing target for the black base and the world raster
+		// scaled by the camera zoom — upstream's SDL_RenderCopy with a dstrect
+		// (SDL20Video.cpp:443–452).
+		gameVideo.pushDrawingBuffer(sceneBuf);
+		gameVideo.drawRect(new Region(0, 0, canvas.width, canvas.height), BLACK, true);
+		gameVideo.blitVideoBufferScaled(
+			worldBuf,
+			new Region(0, 0, vw, vh),
+			new Region(
+				(vx - view.x) * view.zoom,
+				(vy - view.y) * view.zoom,
+				vw * view.zoom,
+				vh * view.zoom,
+			),
 		);
 		const _t3 = performance.now();
 		// Overhead text is drawn by the engine inside drawMap (Map.cpp:1173 →
@@ -1558,33 +1723,42 @@ async function boot(gameFilesystem, label, source = {}) {
 		ema("floor", _t1 - _t0);
 		ema("ent", _t3 - _t1);
 		if (isWorldInputBlocked()) {
-			sctx.fillStyle = "#0008";
-			sctx.fillRect(0, 0, canvas.width, canvas.height);
+			// "#0008" input-block darkening (UpdateRenderTarget: BLENDED → source-over).
+			gameVideo.drawRect(
+				new Region(0, 0, canvas.width, canvas.height),
+				{ r: 0, g: 0, b: 0, a: 136 },
+				true,
+				BlitFlags.BLENDED,
+			);
 		}
 		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
 		if (gc.isSelectionRect) {
 			const r = gc.selectionRect();
-			sctx.strokeStyle = "#40ff40";
-			sctx.lineWidth = 1;
-			sctx.strokeRect(
-				(r.x - view.x) * view.zoom,
-				(r.y - view.y) * view.zoom,
-				r.w * view.zoom,
-				r.h * view.zoom,
+			gameVideo.drawRect(
+				new Region(
+					(r.x - view.x) * view.zoom,
+					(r.y - view.y) * view.zoom,
+					r.w * view.zoom,
+					r.h * view.zoom,
+				),
+				{ r: 0x40, g: 0xff, b: 0x40, a: 255 },
+				false,
 			);
 		}
 		// Push the world layer, let the ported WindowManager push every GUI window
 		// (each into its persistent back buffer) plus the HUD buffer, then composite
-		// the whole stack in push order — world, windows, HUD — over a cleared screen
-		// (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px == authored
-		// CHU coords (Window::WillDraw sets each buffer's frame origin).
-		gameVideo.pushDrawingBuffer(sceneBuf);
+		// the whole stack in push order — world, scene, windows, HUD — over a cleared
+		// screen (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px ==
+		// authored CHU coords (Window::WillDraw sets each buffer's frame origin).
 		if (hudCanvas) {
 			syncGameWindowInput();
 			globalColorCycle.advanceTime(Date.now());
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
 		gameVideo.swapBuffers();
+		// Host post-processing runs over the presented frame (after SwapBuffers); the
+		// engine is unaware of it. No-op unless a shader is selected in the toolbar.
+		shaderPost?.render();
 	};
 	drawWorld();
 
@@ -1653,7 +1827,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		buttonStates: me.buttonStates,
 		mod: me.mod,
 		repeats: me.repeats,
-		delta: { x: me.deltaX ?? 0, y: me.deltaY ?? 0 },
+		deltaX: me.deltaX ?? 0, // MouseEvent::Delta() reads these (EventMgr.h:103)
+		deltaY: me.deltaY ?? 0,
 		...extra,
 	});
 	const dispatchEngine = (e) => hudCanvas?.events.dispatchEvent(e) ?? false;
@@ -1662,7 +1837,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		"pointerenter",
 		(event) => {
 			gc.setPointerOverWorld(true);
-			if (!hudCanvas) gc.onGlobalMouseMove(mouseEvent(event));
+			if (!hudCanvas && !sdlInput) gc.onGlobalMouseMove(mouseEvent(event));
 		},
 		{ signal: keyboard.signal },
 	);
@@ -1673,6 +1848,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// A pointer leaving the canvas produces a motion event at an
 			// off-screen position upstream (WindowManager.cpp:444–449 clears
 			// hoverWin) — the HUD tooltip must not linger over DOM windows.
+			if (sdlInput) return; // SDL reports the leave as SDL_WINDOWEVENT_LEAVE
 			dispatchEngine({
 				type: EventType.MouseMove,
 				pos: new Point(-1, -1),
@@ -1684,6 +1860,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		{ signal: keyboard.signal },
 	);
 	canvas.addEventListener("mousedown", (ev) => {
+		if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
 		const me = mouseEvent(ev);
 		// The CHU windows hit first: a consumed press means no world action
 		// (upstream EventMgr law — GameControl only sees unconsumed events).
@@ -1705,6 +1882,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 	});
 	window.addEventListener("mousemove", (ev) => {
+		if (sdlInput) return;
 		const me = mouseEvent(ev);
 		// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
 		// inside dispatchEngine; without a HUD the host feeds it directly.
@@ -1733,6 +1911,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		else gc.onMouseOver(me);
 	});
 	window.addEventListener("mouseup", (ev) => {
+		if (sdlInput) return;
 		const button = BUTTON[ev.button] ?? 0;
 		const me = mouseEvent(ev);
 		// A press owned by a CHU window releases there; the world clears any own
@@ -1760,14 +1939,24 @@ async function boot(gameFilesystem, label, source = {}) {
 	canvas.addEventListener(
 		"wheel",
 		(ev) => {
+			if (sdlInput) return;
 			ev.preventDefault();
 			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
 			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
 			const delta = { x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() };
 			// CHU scrollbars and text areas consume the wheel first
 			// (Window.js:274 MouseWheel → onMouseWheelScroll chain); unconsumed
-			// events keep zooming the world.
-			if (dispatchEngine(engineEvent(EventType.MouseScroll, mouseEvent(ev), { delta }))) return;
+			// events keep zooming the world. The Event carries the wheel step as
+			// deltaX/deltaY (MouseEvent::Delta(), EventMgr.h:103).
+			if (
+				dispatchEngine(
+					engineEvent(EventType.MouseScroll, mouseEvent(ev), {
+						deltaX: delta.x,
+						deltaY: delta.y,
+					}),
+				)
+			)
+				return;
 			if (isWorldInputBlocked()) return;
 			gc.onMouseWheelScroll(delta);
 		},
@@ -1775,7 +1964,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	);
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 	const onGameKeyDown = (ev) => {
-		if (ev.defaultPrevented) return;
+		if (sdlInput || ev.defaultPrevented) return;
 		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
 		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
 		const functionKey = plain && /^F([1-9]|1[0-2])$/.exec(ev.key);
@@ -1839,6 +2028,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!hudCanvas && gc.onKeyPress(key, key.mod)) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
+		if (sdlInput) return;
 		// Releases go to the engine regardless of an open top window (GameControl's
 		// KeyDown tap observes every event — GameControl.cpp:116–118), so held
 		// scroll keys clear while a page is open.
@@ -1944,9 +2134,55 @@ async function boot(gameFilesystem, label, source = {}) {
 	perfEl.style.cssText =
 		"position:absolute;top:4px;left:6px;z-index:50;padding:2px 6px;font:11px monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none";
 	stage.append(perfEl);
+	// Debug loop control (host-only, for profiling runaway renderers): `?stopAfter=<ms>`
+	// halts the frame loop that long after the first frame; `grbDebug.pause()` /
+	// `.resume()` / `.stop()` / `.step()` drive it from the dev console, and
+	// `.stats()` reports the video driver's live counters.
+	let stopAfter = Number(params.get("stopAfter")) || 0;
+	const loopCtl = { paused: false, stopped: false, steps: 0, start: 0 };
+	const dbgLog = (what, data = null) =>
+		mainLogger.event(LOG_LEVEL.MESSAGE, "Debug", { stats: data }, "frame loop {}", what);
+	globalThis.grbDebug = {
+		pause() {
+			loopCtl.paused = true;
+			dbgLog("paused");
+		},
+		resume() {
+			loopCtl.paused = false;
+			stopAfter = 0; // a manual resume lifts the ?stopAfter cap
+			if (loopCtl.stopped) {
+				loopCtl.stopped = false;
+				requestAnimationFrame(frame);
+			}
+			dbgLog("resumed");
+		},
+		stop() {
+			loopCtl.stopped = true;
+			dbgLog("stopped");
+		},
+		step(n = 1) {
+			loopCtl.paused = true;
+			loopCtl.steps += n;
+			if (loopCtl.stopped) {
+				loopCtl.stopped = false;
+				requestAnimationFrame(frame);
+			}
+		},
+		stats: () => gameVideo?.getStats?.() ?? null,
+	};
 	function frame(now = performance.now()) {
+		if (loopCtl.stopped) return;
+		if (!loopCtl.start) loopCtl.start = now;
+		if (stopAfter && now - loopCtl.start >= stopAfter) {
+			loopCtl.stopped = true;
+			dbgLog(`stopped by ?stopAfter=${stopAfter}`, gameVideo?.getStats?.() ?? null);
+			return;
+		}
 		requestAnimationFrame(frame);
-		if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
+		if (loopCtl.paused) {
+			if (!loopCtl.steps) return;
+			loopCtl.steps--;
+		} else if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
 		perf.last = now;
 		perf.frames++;
 		if (now - perf.since >= 1000) {
@@ -2011,7 +2247,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			swapToArea(eng.game.currentArea);
 		if (advanced) ema("upd", performance.now() - _f0); // ms per ENGINE TICK (ticks run at 15/s, not every frame)
 		drawWorld();
-		if (perfGpu) {
+		if (perfGpu && ctx) {
 			const g0 = performance.now();
 			ctx.getImageData(0, 0, 1, 1); // forces the GPU queue to drain
 			ema("gpu", performance.now() - g0);

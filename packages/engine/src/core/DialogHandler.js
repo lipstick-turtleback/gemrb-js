@@ -358,14 +358,22 @@ export class DialogHandler {
 
 	/** DialogChoose (DialogHandler.cpp:369–449). */
 	dialogChoose(choice = -1) {
+		// DialogHandler.cpp:372–390: three distinct bail-outs, each logged and each
+		// ending the dialog (r1396 — was one combined message)
+		if (!this.hasMessageArea()) {
+			this.runtime.log("error", "Dialog aborted???", "DialogHandler"); // :373
+			this.endDialog();
+			return false;
+		}
 		const speaker = this.getSpeaker();
+		if (!speaker) {
+			this.runtime.log("error", "Speaker gone???", "DialogHandler"); // :380
+			this.endDialog();
+			return false;
+		}
 		let target = this.getTarget();
-		if (!this.hasMessageArea() || !speaker || !target) {
-			this.runtime.log(
-				"error",
-				"Dialog aborted: missing message area or participant",
-				"DialogHandler",
-			);
+		if (!target) {
+			this.runtime.log("error", "Target gone???", "DialogHandler"); // :387
 			this.endDialog();
 			return false;
 		}

@@ -4,11 +4,19 @@
  *
  *   grb inspect <game-path>
  *   grb export <game-path> <resref.ext> [out.png] [--frame N]
+ *   grb area <game-path> <area.are> [out.png]
+ *   grb ids <game-path> <name...> [--grep REGEX]     dump IDS symbol tables
+ *   grb res <game-path> <resref.ext...>              dump raw resource text (hex head if binary)
+ *   grb find <game-path> <regex> [--ext EXT]         list chitin.key entries matching regex
+ *   grb grep <game-path> <regex> [--ext LIST] [--max N]   search text resources' contents
+ *   grb 2da <game-path> <name> [--grep R] [--row N] [--col NAME]   parse and print a 2DA table
  *
  * `inspect` validates installation discovery and the full resource pipeline
  * against a directory containing a chitin.key (the GemRB demo data works and
  * is a good smoke test; a purchased BG2 install is the real target).
  * `export` decodes a graphics resource to PNG for visual inspection.
+ * `ids`/`res`/`find`/`grep`/`2da` are read-only probes over the real game
+ * files — the fastest way to answer "what does the data actually say?".
  */
 
 import {
@@ -20,13 +28,40 @@ import {
 	extToType,
 	parse2da,
 	parseBam,
+	parseIds,
 	parseMos,
 	parsePal,
 	parseTis,
 	parseTlk,
+	splitLocator,
 } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
+
+/** Extensions whose payload is plain text and safe to dump/search. */
+const TEXT_EXTS = new Set(["2da", "ids", "bcs", "dlg", "ini", "bio"]);
+
+/** Open a game folder and build the resource pipeline (scheduler + key). */
+async function openSources(gamePath) {
+	const filesystem = new NodeFilesystem(gamePath);
+	if (!(await filesystem.exists("chitin.key"))) {
+		console.error(`No chitin.key found under ${filesystem.root}`);
+		process.exit(1);
+	}
+	const { scheduler, key } = await createGameSources(
+		filesystem,
+		{ gamePath: filesystem.root },
+		{ compression: nodeCompression },
+	);
+	return { filesystem, scheduler, key };
+}
+
+/** Parse `--flag value` out of an argv tail; returns [value, remainingArgs]. */
+function flagValue(args, name) {
+	const i = args.indexOf(name);
+	if (i === -1) return [undefined, args];
+	return [args[i + 1], args.filter((_, j) => j !== i && j !== i + 1)];
+}
 
 const [, , command, ...rest] = process.argv;
 
@@ -54,28 +89,85 @@ if (command === "area") {
 	process.exit(0);
 }
 
+if (command === "ids") {
+	const [gamePath, ...names] = rest;
+	const [grep, args] = flagValue(names, "--grep");
+	const clean = args.filter((a) => a !== gamePath);
+	if (!gamePath || clean.length === 0) {
+		console.error("usage: grb ids <game-path> <name...> [--grep REGEX]");
+		process.exit(2);
+	}
+	await runIds(gamePath, clean, grep ? new RegExp(grep, "i") : null);
+	process.exit(0);
+}
+
+if (command === "res") {
+	const [gamePath, ...refs] = rest;
+	if (!gamePath || refs.length === 0) {
+		console.error("usage: grb res <game-path> <resref.ext...>");
+		process.exit(2);
+	}
+	await runRes(gamePath, refs);
+	process.exit(0);
+}
+
+if (command === "find") {
+	const [gamePath, pattern, ...tail] = rest;
+	const [ext] = flagValue(tail, "--ext");
+	if (!gamePath || !pattern) {
+		console.error("usage: grb find <game-path> <regex> [--ext EXT]");
+		process.exit(2);
+	}
+	await runFind(gamePath, new RegExp(pattern, "i"), ext?.toLowerCase());
+	process.exit(0);
+}
+
+if (command === "grep") {
+	const [gamePath, pattern, ...tail] = rest;
+	const [extList, t2] = flagValue(tail, "--ext");
+	const [maxStr] = flagValue(t2, "--max");
+	if (!gamePath || !pattern) {
+		console.error("usage: grb grep <game-path> <regex> [--ext 2da,ids,...] [--max N]");
+		process.exit(2);
+	}
+	const exts = (extList ?? "2da,ids,bcs,dlg,ini,bio").split(",").map((e) => e.trim().toLowerCase());
+	await runGrep(gamePath, new RegExp(pattern, "i"), exts, Number(maxStr ?? 50));
+	process.exit(0);
+}
+
+if (command === "2da") {
+	const [gamePath, name, ...tail] = rest;
+	const [grep, t1] = flagValue(tail, "--grep");
+	const [rowStr, t2] = flagValue(t1, "--row");
+	const [col] = flagValue(t2, "--col");
+	if (!gamePath || !name) {
+		console.error("usage: grb 2da <game-path> <name> [--grep REGEX] [--row N] [--col NAME]");
+		process.exit(2);
+	}
+	await run2da(
+		gamePath,
+		name,
+		grep ? new RegExp(grep, "i") : null,
+		rowStr ? Number(rowStr) : null,
+		col,
+	);
+	process.exit(0);
+}
+
 const gamePath = rest[0];
 if (command !== "inspect" || !gamePath) {
 	console.error("usage: grb inspect <game-path>");
 	console.error("       grb export <game-path> <resref.ext> [out.png] [--frame N]");
 	console.error("       grb area <game-path> <area.are> [out.png]");
+	console.error("       grb ids <game-path> <name...> [--grep REGEX]");
+	console.error("       grb res <game-path> <resref.ext...>");
+	console.error("       grb find <game-path> <regex> [--ext EXT]");
+	console.error("       grb grep <game-path> <regex> [--ext LIST] [--max N]");
+	console.error("       grb 2da <game-path> <name> [--grep R] [--row N] [--col NAME]");
 	process.exit(2);
 }
 
-const filesystem = new NodeFilesystem(gamePath);
-
-if (!(await filesystem.exists("chitin.key"))) {
-	console.error(`No chitin.key found under ${filesystem.root}`);
-	process.exit(1);
-}
-
-const { scheduler, key } = await createGameSources(
-	filesystem,
-	{ gamePath: filesystem.root },
-	{
-		compression: nodeCompression,
-	},
-);
+const { filesystem, scheduler, key } = await openSources(gamePath);
 
 // Spot-check the resolution pipeline on a known table.
 const mastarea = await scheduler.getText("mastarea", extToType("2da"));
@@ -167,14 +259,7 @@ console.log("Resource pipeline OK.");
  * @param {number} frameOrTile Frame (BAM) or tile (TIS) index.
  */
 async function runExport(gamePath, resref, outPath, frameOrTile) {
-	const filesystem = new NodeFilesystem(gamePath);
-	const { scheduler } = await createGameSources(
-		filesystem,
-		{ gamePath: filesystem.root },
-		{
-			compression: nodeCompression,
-		},
-	);
+	const { filesystem, scheduler } = await openSources(gamePath);
 
 	let name = resref;
 	let tile = frameOrTile;
@@ -247,12 +332,7 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
  * @param {string | undefined} outPath
  */
 async function runArea(gamePath, areaResref, outPath) {
-	const filesystem = new NodeFilesystem(gamePath);
-	const { scheduler } = await createGameSources(
-		filesystem,
-		{ gamePath: filesystem.root },
-		{ compression: nodeCompression },
-	);
+	const { scheduler } = await openSources(gamePath);
 	const name = areaResref.replace(/\.are$/i, "");
 	const { are, wed, canvas } = await composeAreaView({ scheduler, name });
 	const base = wed.overlays[0].tileset || wed.name;
@@ -279,5 +359,134 @@ async function readLoose(filesystem, relPosix) {
 		return await file.read(0, file.size);
 	} finally {
 		await file.close();
+	}
+}
+
+/** Split `resref.ext` into [resref, ext]; `#N` tile suffix stays out of the resref. */
+function splitResRef(ref) {
+	const dot = ref.lastIndexOf(".");
+	if (dot <= 0) return null;
+	return [ref.slice(0, dot).replace(/#\d+$/, ""), ref.slice(dot + 1).toLowerCase()];
+}
+
+/** `grb ids` — dump one or more IDS symbol tables, optionally filtered. */
+async function runIds(gamePath, names, grep) {
+	const { scheduler } = await openSources(gamePath);
+	const idsType = extToType("ids");
+	for (const name of names) {
+		const base = name.replace(/\.ids$/i, "");
+		const text = await scheduler.getText(base, idsType);
+		if (text == null) {
+			console.log(`=== ${base}.ids: NOT FOUND`);
+			continue;
+		}
+		const table = parseIds(text, base);
+		console.log(`=== ${base}.ids: ${table.entries.length} entries`);
+		for (const { value, symbol } of table.entries) {
+			const line = `${value}\t${symbol}`;
+			if (!grep || grep.test(line)) console.log(line);
+		}
+	}
+}
+
+/** `grb res` — dump raw resource contents (text dump, or a hex head for binary). */
+async function runRes(gamePath, refs) {
+	const { scheduler } = await openSources(gamePath);
+	for (const ref of refs) {
+		const split = splitResRef(ref);
+		if (!split) {
+			console.error(`${ref}: expected resref.ext`);
+			continue;
+		}
+		const [base, ext] = split;
+		if (TEXT_EXTS.has(ext)) {
+			const text = await scheduler.getText(base, extToType(ext));
+			if (text == null) console.log(`=== ${ref}: NOT FOUND`);
+			else console.log(`=== ${ref} (${text.length} chars)\n${text}`);
+			continue;
+		}
+		const bytes = await scheduler.getBytes(base, extToType(ext));
+		if (!bytes) {
+			console.log(`=== ${ref}: NOT FOUND`);
+			continue;
+		}
+		const head = bytes.subarray(0, 64);
+		const hex = [...head].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+		console.log(
+			`=== ${ref}: ${bytes.length} bytes, sig ${JSON.stringify(String.fromCharCode(...bytes.subarray(0, 8)))}\n  ${hex}`,
+		);
+	}
+}
+
+/** `grb find` — list chitin.key entries whose `RESREF.EXT` matches the regex. */
+async function runFind(gamePath, pattern, ext) {
+	const { key } = await openSources(gamePath);
+	let count = 0;
+	for (const [mapKey, entry] of key.resources) {
+		const extName = (EXT_BY_TYPE[entry.type] ?? `0x${entry.type.toString(16)}`).toLowerCase();
+		if (ext && extName !== ext) continue;
+		const label = `${entry.resRef}.${extName}`;
+		if (!pattern.test(label)) continue;
+		const bif = key.bifs[splitLocator(entry.locator).bifIndex];
+		console.log(`${label.padEnd(24)} <- ${bif ? bif.name : "?"}`);
+		count++;
+	}
+	console.log(`${count} match(es)`);
+}
+
+/** `grb grep` — search the text contents of all key resources of the given types. */
+async function runGrep(gamePath, pattern, exts, max) {
+	const { scheduler, key } = await openSources(gamePath);
+	const types = exts.map((e) => extToType(e)).filter((t) => t !== undefined);
+	let hits = 0;
+	let files = 0;
+	for (const [mapKey, entry] of key.resources) {
+		if (!types.includes(entry.type)) continue;
+		const extName = (EXT_BY_TYPE[entry.type] ?? "").toLowerCase();
+		const text = scheduler.getTextSync(entry.resRef, entry.type);
+		if (text == null) continue;
+		files++;
+		const lines = text.split(/\r?\n/);
+		for (let i = 0; i < lines.length; i++) {
+			if (!pattern.test(lines[i])) continue;
+			console.log(`${entry.resRef}.${extName}:${i + 1}: ${lines[i].slice(0, 200)}`);
+			if (++hits >= max) {
+				console.log(`… stopped at --max ${max} hits (${files} files scanned so far)`);
+				return;
+			}
+		}
+	}
+	console.log(`${hits} hit(s) in ${files} file(s)`);
+}
+
+/** `grb 2da` — parse a 2DA table and print its columns/rows, optionally filtered. */
+async function run2da(gamePath, name, grep, row, col) {
+	const { scheduler } = await openSources(gamePath);
+	const base = name.replace(/\.2da$/i, "");
+	const text = await scheduler.getText(base, extToType("2da"));
+	if (text == null) {
+		console.error(`${base}.2da: NOT FOUND`);
+		process.exit(1);
+	}
+	const table = parse2da(text, base);
+	console.log(
+		`=== ${base}.2da: sig '${table.version}', default '${table.defaultValue}', ${table.rowCount} row(s)`,
+	);
+	console.log(`columns: ${table.columns.join(" | ")}`);
+	const colIdx = col ? table.columns.findIndex((c) => c.toLowerCase() === col.toLowerCase()) : -1;
+	if (col && colIdx === -1) {
+		console.error(`no column '${col}' (have: ${table.columns.join(", ")})`);
+		process.exit(1);
+	}
+	for (let i = 0; i < table.rowCount; i++) {
+		if (row !== null && i !== row) continue;
+		const rowName = table.rowNames[i];
+		const values = table.rowValues[i];
+		const line =
+			colIdx >= 0
+				? `${i}\t${rowName}\t${values[colIdx] ?? ""}`
+				: `${i}\t${rowName}\t${values.join("\t")}`;
+		if (grep && !grep.test(line)) continue;
+		console.log(line);
 	}
 }

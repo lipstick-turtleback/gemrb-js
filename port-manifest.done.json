@@ -726,6 +726,25 @@
 			"notes": "font plugin base; GetFont(pxSize, style, background) abstract",
 			"portPercent": 100
 		},
+		"core/GameScript/GSUtils.h": {
+			"loc": 142,
+			"functions": 0,
+			"kind": "port",
+			"wave": 4,
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/GSUtils.js",
+			"tests": [
+				"packages/engine/test/matching.test.js",
+				"packages/engine/test/batch70-nearest.test.js",
+				"packages/engine/test/batch71-reaction.test.js",
+				"packages/engine/test/batch75-spell-resolution.test.js",
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
+			],
+			"round": 1287,
+			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~36 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining action cores: spell/item resolution and Spell*Core/AttackCore/...; MIC/MNT vocabularies and GetPolygon2DA are verified. · r1238 (verified): MoveItemCore/CreateItemCore/GetItemDistance contracts corrected and pinned; structural percentage unchanged. · r1264 (verified): MIC/MNT values and GetSpellDistance cache-release/default contracts pinned in batch82-cast-end.test.js. · r1286: CC (CreateCreature) flags moved to ScriptFlags.js; all action-core declarations now resolve to GSUtils.js exports except BeginDialog (DialogLinks.js). · r1287: BD (BeginDialog) flags joined ScriptFlags.js; every GSUtils.h function declaration resolves to a GSUtils.js export. · r1426 (verified): all 69 GSUtils.h declarations cross-checked against the JS homes — every one resolves (GSUtils.js exports incl. the Spell.js re-exports resolveSpellName/resolveSpellNumber, DialogLinks.js BeginDialog) except GoNear (GSUtils.h:96), which has no definition or caller anywhere in upstream gemrb — a dead declaration, correctly unported.",
+			"portPercent": 100
+		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
 			"functions": 0,
@@ -1243,6 +1262,24 @@
 			],
 			"portPercent": null
 		},
+		"core/GUI/TextEdit.cpp": {
+			"loc": 141,
+			"functions": 11,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/TextEdit.js",
+			"round": 1041,
+			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned in gui-console.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`). · r1417 (verified): TextEdit.cpp:52–131 re-read against TextEdit.js — OnKeyPress Return→Done/Change interpose, OnTextInput Alpha/Numeric filter (upstream size_t underflow when len>max clamps to full input; the port clamps to 0, unreachable under the SetText/SetBufferLength len≤max invariant — noted), SetText truncation, SetBufferLength shrink-retext, QueryText all match.",
+			"tests": [
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-save.test.js",
+				"packages/engine/test/gui-records.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/GUI/TextEdit.h": {
 			"loc": 95,
 			"functions": 0,
@@ -1277,6 +1314,20 @@
 			"wave": 7,
 			"status": "partial",
 			"portPercent": null
+		},
+		"core/GUI/TextSystem/GemMarkup.cpp": {
+			"loc": 252,
+			"functions": 3,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"notes": "r996: ParseColor (13–86) and the GemMarkupParser state machine (115–249) ported — [color]/[cap]/[p]/[int=]/[+] tags into colored TextContainer spans; markupToPlainText strips tags for overhead speech and the debug log. [p] inline-block vertical growth simplified to the seam's whole-line wrap. r1208 fixed paragraph frames. r1216a: [cap] swaps the active font and color, [color] preserves the authored background, and append keeps the markup context (GemMarkup.h:65–69; GemMarkup.cpp:100–113,145–226). Numeric tags now preserve base-zero integer prefixes and emit one UTF-16 glyph code unit (:222–233), verified with Record APR and status-icon runs. · r1423 (verified): ParseColor (:14–87, min(8) nibble shift 28-4i, 0xff low byte when short) and the full ParseMarkupStringIntoContainer state machine (:115–249) re-read against GemMarkup.js — OPEN_TAG/CLOSE_TAG/TEXT/COLOR/INT transitions, the [ rewind, the + concatenate, and INT's wcstoul base-0 narrowed to char16 all match; one safety guard added over upstream: [/color] pop is guarded on context depth (upstream would pop the last context and assert).",
+			"tests": [
+				"packages/engine/test/gui-markup.test.js"
+			],
+			"round": 1216,
+			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/GemMarkup.h": {
 			"loc": 88,
@@ -2304,6 +2355,34 @@
 			"notes": "resource type descriptor contract",
 			"portPercent": 100
 		},
+		"core/ResourceManager.cpp": {
+			"loc": 230,
+			"functions": 7,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
+			"target": "packages/engine/src/core/ResourceManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/ResourceManager.h": {
+			"loc": 63,
+			"functions": 0,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): RM_* flags + ResourceManager class · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
+			"target": "packages/engine/src/core/ResourceManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/ResourceSource.h": {
 			"loc": 39,
 			"functions": 0,
@@ -2897,6 +2976,34 @@
 			],
 			"portPercent": 100
 		},
+		"core/Streams/FileStream.cpp": {
+			"loc": 195,
+			"functions": 12,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Open/Read/Seek/Clone/OpenFile over PosixFile; Create/Modify fail (no platform write seam yet) · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"target": "packages/engine/src/core/Streams/FileStream.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/Streams/FileStream.h": {
+			"loc": 72,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): FileStream class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"target": "packages/engine/src/core/Streams/FileStream.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
 			"loc": 114,
 			"functions": 5,
@@ -2957,6 +3064,20 @@
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/save-writing.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/Streams/PosixFile.h": {
+			"loc": 40,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"round": 924,
+			"target": "packages/engine/src/core/Streams/PosixFile.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3979,6 +4100,36 @@
 			"notes": "BAM V1/BAMCV1 with paletted color-key sprites, real FLT mapping and physical frames in the factory. BAM V2 copies PVRZ blocks from each frame's range, retaining the last page across frames. Both versions preserve signed origins. Synthetic and opt-in EE tests cover the factory and decoded sprites.",
 			"portPercent": 100
 		},
+		"plugins/BIFImporter/BIFImporter.cpp": {
+			"loc": 195,
+			"functions": 5,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/bif.test.js"
+			],
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests · r1414 (verified): OpenArchive signature ladder (BIFFV1/BIF V1.0/BIFCV1.0 + cache-first) and GetStream locator masks (TIS 0xfc000, files 0x3fff) re-read against BIFImporter.cpp:76–157 — faithful; ReadBIF header parse matches.",
+			"round": 924,
+			"portPercent": 100
+		},
+		"plugins/BIFImporter/BIFImporter.h": {
+			"loc": 55,
+			"functions": 0,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/bif.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests · r1414 (verified): OpenArchive signature ladder (BIFFV1/BIF V1.0/BIFCV1.0 + cache-first) and GetStream locator masks (TIS 0xfc000, files 0x3fff) re-read against BIFImporter.cpp:76–157 — faithful; ReadBIF header parse matches.",
+			"portPercent": 100
+		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
 			"loc": 1469,
 			"functions": 28,
@@ -4163,6 +4314,34 @@
 			],
 			"portPercent": 100
 		},
+		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
+			"loc": 137,
+			"functions": 11,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): DirectoryImporter + CachedDirectoryImporter (CI name set); StaticDirectoryImporter = vendored unhardcoded dirs; CachePathImporter · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
+			"round": 924,
+			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
+		"plugins/DirectoryImporter/DirectoryImporter.h": {
+			"loc": 55,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
+			"portPercent": 100
+		},
 		"plugins/DLGImporter/DLGImporter.cpp": {
 			"loc": 363,
 			"functions": 9,
@@ -4339,6 +4518,36 @@
 				"packages/engine/test/gui-hud.test.js",
 				"packages/engine/test/gui-spellbar.test.js"
 			],
+			"portPercent": 100
+		},
+		"plugins/KEYImporter/KEYImporter.cpp": {
+			"loc": 262,
+			"functions": 7,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/key.test.js"
+			],
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
+			"round": 924,
+			"portPercent": 100
+		},
+		"plugins/KEYImporter/KEYImporter.h": {
+			"loc": 88,
+			"functions": 0,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/key.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.cpp": {
@@ -4638,159 +4847,195 @@
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
 			"loc": 100,
 			"functions": 9,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.h": {
 			"loc": 48,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.cpp": {
 			"loc": 54,
 			"functions": 4,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.h": {
 			"loc": 47,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.cpp": {
 			"loc": 351,
 			"functions": 17,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — GL shader path (SDL_VIDEO_DRIVER=gl*); the port drives SDL_RENDERER_ACCELERATED (SDL20Video.js:322) with the host's WebGL2 renderer — not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — GL shader path header — not ported (see GLSLProgram.cpp)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/OpenGLEnv.h": {
 			"loc": 25,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — used only by the GL driver variant of SDL20Video; not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12GamepadMappings.h": {
 			"loc": 46,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — SDL 1.2 gamepad DB — SDL2 uses SDL_GameControllerDB via the shim; not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.cpp": {
 			"loc": 718,
 			"functions": 33,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — SDL 1.2 driver — not ported; the compat layer targets SDL2 (@grb/sdl)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.h": {
 			"loc": 238,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDL20Video.cpp": {
-			"loc": 1122,
-			"functions": 37,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "SDL 2 driver → platform-web canvas-video.js (r921): RenderCopyShaded + Shaders/BlitRGBA.glsl (COLOR_MOD/ALPHA_MOD/HALFTRANS/GREY/SEPIA/stencil channels + dither), SetTextureBlendMode, UpdateRenderTarget and the Draw*Imp primitives mirrored on canvas 2D.",
-			"tests": [
-				"packages/platform-web/test/canvas-video.test.js"
-			],
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — SDL 1.2 driver header — not ported (SDL2-only layer)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
 			"loc": 300,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDLPixelFormatFromBufferFormat + SDLTextureVideoBuffer (Clear/CopyPixels/RenderOnDisplay). · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLPixelIterator.h": {
 			"loc": 125,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/r1434-sdl-pixel-iterator.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. PixelFormatForSurface ported; the SDLPixelIterator wrapper is unneeded (engine PixelFormatIterator). r1434: verified — PixelFormatForSurface pinned (4 tests). Iterator wrapper/ColorFill/Blit/BlitBlendedRect/SurfaceRect are SDL12Video.cpp-only (SDL12Video.cpp:109,289-369), intentionally not ported in the SDL2-only compat layer; upstream assert(ncolors<=256) (SDLPixelIterator.h:18) is a logged rule-12 WARNING.",
+			"round": 1434,
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
 			"loc": 388,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — used only by SDL12Video.{h,cpp} (SDL12Video.cpp:109,289–369) — SDL2-only compat layer, intentionally not ported (same law as r1434 SDLPixelIterator.h)",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
 			"loc": 388,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "done",
+			"round": 1442,
+			"notes": "r1442: done (not ported by design) — DrawPoint/Line/PolygonSurface used only by SDL12Video.cpp; SDL20Video.h includes the header but SDL20Video.cpp never calls them (renderer path) — intentionally not ported",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
 			"loc": 329,
 			"functions": 20,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDL 2 branch incl. SDLTextureSprite2D; engine-made Sprite2D objects are adopted via SDLTextureSprite2D.forSprite (deviation recorded in the file header). · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
 			"loc": 90,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
-		},
-		"plugins/SDLVideo/SDLVideo.cpp": {
-			"loc": 499,
-			"functions": 14,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md) · r921: BlitGameSprite/BlitSprite/BlitSpriteClipped's platform-free half lives in engine core/Video/Video.js; the canvas driver (platform-web canvas-video.js) is the native half.",
-			"portPercent": 0
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Class declarations. · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
 			"loc": 108,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/sdl20-video.test.js",
+				"packages/sdl/test/sdl-render.test.js"
+			],
+			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. GetModState + the SDLVideoDriver class shape. · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
+			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.cpp": {
 			"loc": 238,
@@ -4965,6 +5210,34 @@
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces @grb/core formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js. Boot wiring: buildWorldMapArray (GetWorldMapArray/GetAreaEntry/GetAreaLink) constructs WorldMapArray from parseWmp; boot.loadCampaignTemplate loads worldmap.wmp + game.services.getWorldMap (Interface::LoadGame/GetWorldMap). Fixed DIRECTIONS 8->4 (WMPDirection count=4, WorldMap.h:27-34). · r982: PutWorldMap/PutMap/PutAreas/PutLinks (WMPImporter.cpp:184–360), one or two files; the reader keeps endGarbage. The demo worldmap.wmp writes back byte for byte.",
 			"round": 982,
+			"portPercent": 100
+		},
+		"plugins/ZLibManager/ZLibManager.cpp": {
+			"loc": 133,
+			"functions": 2,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Decompress/Compress over the platform inflateSync/deflateSync codec (one window, same bytes) · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
+			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"round": 924,
+			"portPercent": 100
+		},
+		"plugins/ZLibManager/ZLibManager.h": {
+			"loc": 24,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): ZLibManager class · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
 			"portPercent": 100
 		}
 	},

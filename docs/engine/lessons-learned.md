@@ -1,6 +1,6 @@
 # Lessons learned — recurring error classes and how to prevent them
 
-Distilled from the recent commit history (`git log`, rounds ~1090–1119). This file
+Distilled from the recent commit history (`git log`, rounds ~1090–1348). This file
 is the **pre-flight checklist** for porting and UI work: read it before wiring a
 new mechanism or debugging a live UI flow. It is refreshed on a cadence — every
 10–20 commits, re-audit the commits since the last refresh and append any new
@@ -450,3 +450,256 @@ width, out)`, `print(rgn, string, …)` returning the chars that fit) so the
 scripts/report-unsupplied-services.mjs` after adding a service read; a
   name it lists is either wired in boot or replaced by the upstream
   constant.
+
+## Lesson 31 — audits must also migrate every producer of a renamed field, and stubs must implement the whole seam (r1331–r1332)
+
+- **Error class:** a struct field rename (`delta` → `deltaX/deltaY`, r1330) is only half
+  the change: `Window.dispatchEvent` was migrated but the host wheel dispatch in
+  `apps/game/main.js` still sent `{ delta }`, so the field was silently ignored and CHU
+  scrollbars scrolled by the motion delta under `?video=canvas`. Same family: a test
+  stub for the Video seam implemented every method the happy path calls except
+  `destroyBuffer`, so `Window.releaseBuffer` threw and two tests failed. And a bool→int
+  C++ implicit conversion (`SelectActor(i, true)`) silently fell through a strict
+  `=== 1` check in JS, rerouting hotkeys to the wrong branch.
+- **Prevention:** when a field/type shape changes, grep every producer and consumer in
+  the same round (tests included). Test stubs for a seam implement the seam's full
+  contract, copied from the interface doc — here `Video.js` (`createBuffer` AND
+  `destroyBuffer`, `Video.cpp:71–97`). Port C++ implicit conversions at the boundary:
+  `type === true ? 1 : type === false ? 0 : type` at the entry of a function whose C++
+  parameter is int but callers pass bool. When a review flips "mechanical port,
+  unverified" markers, also check the call sites of the function, not just its body (the
+  missing `DrawDebugOverlay` gate in `Map.drawMap` was found exactly this way).
+
+## Lesson 32 — C++ numeric-type semantics recur: sweep the class, pin the boundary (r1339, r1348)
+
+- **Error class:** a C++ type whose JS semantics differ bites repeatedly in new
+  places: `size_t encounterArea = -1` wraps to SIZE_MAX upstream, so the JS port
+  must compare unsigned (`>>> 0`) — a signed `-1` made `ClearEncounterArea`'s guard
+  miss and crash (r1339, WorldMap.h:129). C++ int division truncates toward zero, so
+  `Math.floor((bab - 1) / dec)` gave APR 0 where upstream gives 1 for BAB 0 (r1348,
+  Actor.cpp:6800). Same family: signed 32-bit bitwise results vs `ieDword` unsigned,
+  `float_t` vs double.
+- **Prevention:** when one such bug is found, grep the whole engine for the same
+  pattern class (sentinel comparisons, `Math.floor(.../...)`, `| 0` on dwords) in the
+  same round — don't spot-fix one site. Pin the boundary value in a unit test (BAB 0,
+  the -1 sentinel), not just the happy path.
+
+## Lesson 33 — headless probes must drive real entry points with real object shapes (r1340–r1347)
+
+- **Error class:** probes that synthesize plausible-but-wrong shapes fail silently:
+  `Pos` as a plain `{x,y}` instead of a `Point` makes `angleFromPoints` return NaN
+  (it requires `instanceof Point`) and every range check quietly fails; calling
+  `performAttack` without `objects.LastTarget`/`Timers.nextAttack` set early-returns;
+  area actors carry a min-HP clamp that absorbs killing blows; the dialog continue
+  button is hidden while options are up; one TouchDown event registers one finger;
+  save slots load from bytes, not the SaveGame object; `new URL().pathname` needs
+  `decodeURIComponent` for paths with spaces.
+- **Prevention:** drive the engine through its real entry points (`tryToTalk`,
+  `chooseDialogOption`, `loadSavedGame({gam, sav})`, `EventMgr.dispatchEvent`) with
+  real classes; when a probe stalls, instrument the guards (wrap `getCombatDetails`,
+  `withinPersonalRange`) before concluding the engine is wrong. Record the harness
+  gotcha in `decisions.md` the same session — the next probe will hit it too.
+
+## Lesson 34 — platform shims follow the platform's error law, not just its return values (r1345)
+
+- **Error class:** the SDL shim returned -1/NULL on bad input without setting the
+  error string, so failures were invisible unless the caller checked
+  `SDL_GetError` — SDL2 sets the thread error on invalid params
+  (`SDL_InvalidParamError`), and rule 12 wants it logged regardless.
+- **Prevention:** in an SDL-shaped adapter, every failure return goes through
+  `SDL_SetError` (which also feeds the injectable log hook); pin both the return
+  value and the logged message in a unit test. Success returns (0) are not failures —
+  don't blanket-log them.
+
+## Lesson 35 — store-law audits: quote from the law, diff the guards, grep with the port's shape in mind (r1350–r1358)
+
+- **Error class (test-side):** asserting with values read AFTER the mutation (stock
+  decremented, then `entry.AmountInStock - 1` computed from the already-decremented
+  object) produces 5 !== 4 phantom failures; quoting a price from memory instead of
+  `sess.price(...)` mispredicts the markup direction (buying from the store's
+  perspective is the SELL markup, GUISTORE.py:1033–1039; a stack slot sells as its
+  whole Usages[0] count, GUISTORE.py:1226).
+- **Error class (audit-side):** name-based coverage greps false-positive on this
+  port's shapes — GUIScript handlers are inline `setAction` lambdas with
+  `// Name (file.py:NN)` cites (not named exports), and the SDL namespace functions
+  are object properties (`\t\tSDL_X(...)`), not `export function`. SDL_WINDOWEVENT_*
+  may appear only in comments where upstream handles resize automatically.
+- **Error class (semantics):** upstream helpers used inside numeric laws do not do
+  the obvious thing — `GemRB.FindStoreItem` counts the FIRST matching entry and
+  returns 0 for infinite supply (GUIScript.cpp:7301–7329); `GetRealStockSize` counts
+  stock ENTRIES, not copies (Store.cpp:65–69); ChangeStoreItem checks Capacity before
+  selling (GUIScript.cpp:7563–7567); GetRealPrice shifts the markup ±5 for
+  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1766).
+- **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
+  the price law; probe in grb-tmp first when an assert fails unexpectedly (the engine
+  is usually right); when auditing coverage, grep cite comments and property shapes,
+  then verify with a runtime probe; after behavior is pinned on real data, do a
+  line-level diff of the ported function against upstream for guard clauses and log
+  lines the happy path never exercises, and pin boundary semantics (infinite,
+  duplicates, empty, capacity-full) in unit tests. Rule-12 catch sweeps: distinguish
+  deliberate probes (TLK layout fallback, audit tooling, safeStringify) from real
+  gaps, and mark port additions where upstream is silent.
+
+## Lesson 36 — C++ int-narrowing is trunc, and percent math bites only when the operand can be negative (r1360–r1365)
+
+- **Error class:** `Math.floor(x / y)` is NOT the C++ `x / y` when x can be negative,
+  and `Math.round` is not the C++ int cast of a positive-but-fractional value
+  (r1362: `Size(baseSize*8, baseSize*6)` truncates; r1364: ShareXP `xp / PartySize`;
+  r1365: AddExperience `(exp*(100+bonus))/100` — with bonus 0 the product is always
+  divisible by 100, so the bug only shows with a non-zero bonus AND a sign that
+  makes floor differ, i.e. negative xp scripts). Prevention: at every `Math.floor`/
+  `Math.round` division site, ask "can the numerator be negative?" — if yes or
+  unsure, use `Math.trunc` (C++ semantics) and pin the negative boundary value in a
+  unit test. Sites with provably non-negative operands (orientation 0–15, monotonic
+  time deltas, reputation in Python-`//` GUISTORE paths) can keep floor deliberately —
+  record which class a site is in the cite comment.
+- **Error class (coverage diffs):** method-name diffs against upstream .cpp false-positive
+  on statics (`static isCriticalEffectEligible` — grep `static` too), private methods
+  (`#restPartyInternal`), inline-with-cites dispatch switches (Window.dispatchEvent),
+  enum values packed into keys (Control's ActionKey), and archived/replaced stubs
+  (SDL12Video.js is a documented "replaced" seam — check the manifest Readiness line
+  before declaring a gap). Prevention: before reporting a missing method, check the
+  port's structural idioms and the manifest status; verify with a runtime probe.
+- **Rule-14:** engine comments must say "the host's drawing surface", never "canvas";
+  the engine's own `RgbaCanvas` framebuffer and GUI `Window` class are engine concepts
+  and fine. Sweep `packages/engine/src` for browser identifiers in comments too, not
+  just code.
+
+## Lesson 37 — ieDword arithmetic wraps mod 2^32 on BOTH + and −; tick_t is the exception (r1367–r1375)
+
+- **Error class:** once `>>> 0` was added to ieDword additions (r1371–r1373), the
+  same law was still violated by ieDword SUBTRACTIONS: C++ `gameTime - x` on
+  uint32 wraps to a huge positive where JS goes negative (r1374: Actor.cpp:4023,
+  :7367, :7982, :7995 — `gameTime - 1` at gameTime==0 is 0xffffffff, which flips
+  real comparisons at game start). Prevention: at every ieDword +/- site ask
+  "wrap or not?" — if the field is ieDword/ieWord (check the .h), apply `>>> 0` to
+  the result of BOTH additions and subtractions, and to `%` operands. ieVarsMap
+  already does this centrally (ie_types.js) — prefer the central wrapper over
+  sprinkling. Exception: `tick_t` is `unsigned long` (64-bit on LP64,
+  globals.h:160) — millisecond clocks do NOT wrap at 2^32, so leave tick_t
+  arithmetic as plain floats (JS doubles are exact to 2^53); only narrow when a
+  value is stored INTO an ieDword field (that's the `>>> 0`). Mixed
+  ieDword−tick_t expressions promote to 64-bit in C++ — keep them in float land
+  and only `>>> 0` at the ieDword assignment boundary.
+- **Error class (sweep tooling):** grep-shape artifacts — shim functions may be
+  object properties (`SDL_X(...) {` inside a namespace object) not
+  `export function`, so coverage diffs must match both shapes; likewise catch-scan
+  regexes must include `logTo(`/`logger.`/lowercase `log(` or they false-positive
+  on compliant code. When a "missing function" list looks long, spot-check three
+  entries by hand before believing it.
+
+## Lesson 38 — signed int vs ieDword narrowing (`| 0` vs `>>> 0`), percent-multiply wraps before division, rule-12 caller-coverage (r1376–r1380)
+
+- **Error class:** not every integer field is ieDword. `CREItem.Weight` /
+  `Inventory.Weight` are signed `int` ("LEAVE IT SIGNED", Inventory.h:156/:194)
+  while `Item.Weight` is ieDword (Item.h:195): the CopySTOItem assignment narrows
+  ieDword→int (`| 0`), and `Weight += slot->Weight * count` wraps as SIGNED int32
+  (r1378). Rule: before choosing `>>> 0`, check the field's declaration in the
+  upstream .h — ieDword/ieWord → `>>> 0`, plain `int` → `| 0`, ieByte/ieWord
+  narrowing → `& 0xff`/`& 0xffff`. Same for percent math: `stat * percent / 100`
+  wraps the PRODUCT mod 2^32 (or as int32 for int fields) BEFORE the unsigned /
+  100 — `>>> 0`/`| 0` the product, then truncate the division (r1377:
+  EffectQueue.h:94/:107, Actions.cpp:481/:4971). setStat's clampStat already
+  narrows, which is why STAT_ADD/SUB needed nothing.
+- **Error class (rule 12):** a silent `return GEM_ERROR` is fine ONLY if the
+  upstream caller logs it (ResourceManager::AddSource logs "Invalid path given"
+  for failed Open, ResourceManager.cpp:75–77 — mirrored with RM_SILENT). Where
+  upstream itself is silent (ZLibManager guard/short-read/short-write,
+  ZLibManager.cpp:19–120), add a marked port-addition log at the failure site
+  (r1380). SDL shim failures funnel through SDL_SetError's log hook. When
+  scanning, distinguish lookup predicates (return -1/npos) from failure
+  returns.
+- **Audit-negative results (keep sweeping, they do land):** SDL key switch is
+  37/37 identical to SDLVideo.cpp modulo SDL1.2→SDL2 compat aliases
+  (SDLVideo.h:25); shim SDLK_ values completed to SDL_keycode.h (r1360); wheel
+  accumulator matches SDL_mouse.c 2.0.18+; all divisions in Actor/Movable/
+  EffectQueue/Game/Projectile/Map/PathFinder go through Math.* or wrap ops;
+  all parseInt calls carry a radix; color-channel math in CharAnimations/Pixels
+  provably stays in uint8 range (TINT ≤ 255 by construction).
+
+## Lesson 39 — signed-int products use Math.imul; the log-diff scanner finds dropped upstream logs (r1381–r1386)
+
+- **Error class:** C++ `int * int` wraps as SIGNED int32, not unsigned — for
+  signed fields the product needs `Math.imul(a, b)` (ToInt32 wrap), and the
+  following `/ n` truncates toward zero (`Math.trunc`), NOT floor (r1386:
+  Actor.cpp:4363 difficulty damage mod). So the wrap operator is chosen by the
+  OPERAND types, not the field you store into: ieDword operands → `>>> 0`, plain
+  `int` operands → `Math.imul`/`| 0`. Narrow fields wrap at their width on
+  assignment: ieByte `& 0xff`, ieWord `& 0xffff`, ieDword `>>> 0`, int `| 0`
+  (r1378 weight, r1382 charges/stock/slot counts). Before touching a numeric
+  site, grep the upstream .h for the field/param types.
+- **Error class (rule-12 methodology):** a `Log(ERROR/WARNING, "Owner", "msg")`
+  message-diff of each cpp↔js pair (strip `{}` placeholders, compare message
+  prefix) finds dropped upstream logs that catch-scans miss (r1384 Actor stat
+  guards, r1385 stream/VEF/VVC/Spell/WorldMap/PCStatsStruct sites). Beware false
+  positives: messages rephrased in template literals, throws caught by a logging
+  caller (boot catches), Python-binding-only logs (GUIScript sender), and logs
+  COMMENTED OUT upstream (VFS opendir) — verify each hit by grepping the JS for
+  a distinctive fragment before editing. Where upstream is silent, add the log
+  as a marked port addition (r1380 ZLibManager); where the upstream caller logs,
+  the site may stay silent (ResourceManager::AddSource).
+- **Audit-negative:** bare-division/modulo scans of GUI, Video, System, boot.js,
+  SDLVideo plugins and packages/sdl/src find only float-by-design sites (color
+  normalization, PCM /32768, FPS); SDL_RenderCopyEx clipping matches
+  SDL_render.c (src ∩ texture, empty → 0, errors via SDL_SetError hook).
+
+## Lesson 40 — warn-not-fail ports, sibling-function variants, debug-only asserts, and guard-identifying logs (r1388–r1396)
+
+- **Error class (control flow):** a COMMENTED-OUT `return false` upstream means
+  warn-and-continue, not throw (r1390: 2DAImporter.cpp:25–30 warns on any non-"2DA
+  V1.0" signature and still parses — real BG2:EE V2.0 tables boot with exactly those
+  warnings). Similarly an upstream `assert(...)` is debug-only: porting it as a JS
+  `throw` changes control flow — upstream logs and continues (r1394:
+  Scriptable::ProcessActions :517–521 logs "Last action: {}" and pops the next
+  action). Rule: read the lines AROUND the guard before choosing throw vs log.
+- **Error class (shared helpers):** sibling upstream functions often differ in small
+  ways — Dead (Triggers.cpp:1813) applies the KAPUTZ "{}_DEAD" suffix AND checks
+  ieVariable::Format's return, while NumDead* (:624–665) reads the raw name and
+  ignores it. When the port shares one helper, verify EACH upstream caller's variant
+  (r1393 — caught by the existing NumDead pin before commit). Same for
+  FixedSizeString<32>::Format: failure past 32 chars is a real branch
+  (CString.h:155–165) — emulate truncation + the log where upstream tests `valid`.
+- **Error class (rule-12, log identity):** don't merge adjacent upstream log lines
+  into one combined message — the distinct texts identify WHICH guard failed
+  (r1396: DialogChoose's "Dialog aborted???" / "Speaker gone???" / "Target gone???").
+  The log-diff scanner's false-positive classes now also include the
+  `services.log(level, msg)` and `runtime.log(level, msg, owner)` seams (rephrased
+  but present: CREImporter, DialogHandler, StatTriggerLinks) and statically-dead
+  `core->IsAvailable(...)` guards where the plugin is compiled into the engine
+  (r1390 CRE EFF guard — mirrored on a services seam defaulting to available;
+  r1395 IniSpawn INI guard left as a noted dead branch).
+- **Methodology:** the cpp↔js log-diff sweep stays the highest-yield rule-12 tool —
+  this round it found and fixed r1390 (2DA/ARE/CRE), r1391 (six ActionLinks guards),
+  r1392 (four AttackCore guards), r1393 (Dead/OpenState/IsLocked), r1395 (IniSpawn),
+  r1396 (DialogChoose). Always verify a scanner hit by grepping the JS for a
+  distinctive fragment first.
+
+## Lesson 41 — base-ctor dispatch, comment-only logs, scanner fragments, and silent skips (r1398–r1410)
+
+- **Error class (JS class semantics vs C++):** C++ virtual dispatch during a base
+  constructor resolves to the BASE class; in JS, `super()` runs the SUBCLASS
+  override with its private fields still uninitialized (r1407: Window's
+  subviewAdded → `#trackControls` crashed when ScrollView's ctor called
+  setVScroll during super). Rule: when a base ctor must run an overridable
+  method, gate on `new.target === Base` and let the subclass re-run it after its
+  own field init — and pass ctor args (like the SBGLOB template) THROUGH super so
+  the base lookup happens once, not twice with a spurious failure log between.
+- **Error class (rule-12, comment-only logs):** a `// upstream: Log(...)` comment
+  is NOT a log — several ports had the guard with only the comment (r1408:
+  Projectile payload caster fallback, Actor/Item "Unhandled damagetype"; r1410:
+  fx_uncanny_dodge negative branch). Rule: grep for `// upstream` next to a log
+  message and promote it to a real `Log` call. Also keep upstream quirks verbatim
+  when they are identity, not typos to fix: the owner string "FXOPCodes"
+  (FXOpcodes.cpp:8098) stays as-is for log parity (r1410).
+- **Error class (scanner methodology):** a naive fragment grep misses template
+  literals (`${x}` breaks the C++ `{}` fragment) and rephrased seam logs — match
+  on the text BEFORE the first placeholder (r1408 audit script). And a scanner hit
+  can be a silent `continue`/`return false` skip, not just a missing Log (r1409:
+  AREImporter's unreadable actor); throw→boot-memo coverage does NOT excuse those.
+- **Error class (switch defaults):** a JS `default:` must not absorb a case the
+  upstream switch names explicitly — r1410 fx_bleeding_wounds lumped Parameter2
+  0 (valid, silent) with unknown (ERROR-logged, IWDOpcodes.cpp:2405). Split the
+  named case out of `default` whenever upstream lists it.
+- **Error class (log context args):** upstream logs often name the stream/file
+  (`str->filename`) — thread a name into the port (`IniFile.name`,
+  `parseIni(text, name)`, r1409) instead of logging an empty `{}`.

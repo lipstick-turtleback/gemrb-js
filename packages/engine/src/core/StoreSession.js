@@ -5,6 +5,8 @@
 
 import { readItem } from "./Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { STOItem, Store, StoreActionFlags, StoreActionType, StoreType } from "./Store.js";
 import { getRealPrice } from "./StorePricing.js";
 
@@ -73,7 +75,7 @@ export class StoreSession {
 	 * @param {{ game: object, services: {
 	 *   getItem: (ref: string) => object|null, getStore?: (ref: string) => Store|null,
 	 *   makeItem: (stoItem: STOItem, pc: object) => object|null,
-	 *   chrBonus: () => number, repMod: () => number|null,
+	 *   chrBonus: () => number, repMod: () => number|null, mercantile?: () => boolean,
 	 *   roll?: (n: number, sides: number, add: number) => number, pickpocket?: (pc: object) => number,
 	 *   stealFailed?: (pc: object) => void,
 	 *   isJewelry: (item: object) => boolean, hasFeature?: (f: number) => boolean,
@@ -90,10 +92,15 @@ export class StoreSession {
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
 	}
 
+	/** GemRB.FindStoreItem (GUIScript.cpp:7301–7329): first FindItem match's stock via
+	 * GetItem(slot, true); infinite supply counts 0 (depreciation-free), not the sum
+	 * over duplicate entries. */
 	stock(ref) {
-		return this.store.items
-			.filter((i) => i.ItemResRef.toUpperCase() === ref.toUpperCase())
-			.reduce((n, i) => n + (i.InfiniteSupply === -1 ? 1 : i.AmountInStock), 0);
+		const slot = this.store.findItem(ref, false);
+		if (slot === -1) return 0;
+		const si = this.store.getItem(slot, true);
+		if (!si || si.InfiniteSupply === -1) return 0;
+		return si.AmountInStock;
 	}
 
 	/** The price the party pays (`sell`) or receives (`buy`) for one entry (GUISTORE.GetRealPrice). */
@@ -108,6 +115,7 @@ export class StoreSession {
 				maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
 				usages0,
 				markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
+				mercantile: this.sv.mercantile?.() ?? false,
 				depreciation: this.store.DepreciationRate,
 				storeFlags: this.store.Flags,
 				chrBonus: mode === "sell" ? this.sv.chrBonus() : 0,
@@ -194,6 +202,30 @@ export class StoreSession {
 		return { ok: true, cost: 0 };
 	}
 
+	/** SellBetweenStores (GUIScript.cpp:7388–7411): in the two-window rhstore mode,
+	 * ChangeStoreItem moves `si->PurchasedAmount` copies straight from this store into
+	 * `dest` (the bag/other store) — no gold, no pc inventory. Each copy re-checks the
+	 * destination capacity with the upstream "Store is full." log. The single-session
+	 * bag model routes through the pc inventory instead (#takeFromBag / bag #sell). */
+	sellBetweenStores(si, action, dest) {
+		const ci = new CREItem(si);
+		ci.Flags &= ~IE_INV_ITEM.SELECTED;
+		if (action === StoreActionFlags.Steal) ci.Flags |= IE_INV_ITEM.STOLEN;
+		while (si.PurchasedAmount) {
+			if (dest.Capacity && dest.Capacity <= dest.getRealStockSize()) {
+				Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
+				return ASI.FAILED;
+			}
+			if (si.InfiniteSupply !== -1) {
+				if (!si.AmountInStock) break;
+				si.AmountInStock = (si.AmountInStock - 1) >>> 0; // GUIScript.cpp:7406 — ieDword
+			}
+			si.PurchasedAmount = (si.PurchasedAmount - 1) & 0xffff; // :7408 — ieWord, unguarded, wraps at 0
+			dest.addItem(ci, { getItem: this.sv.getItem });
+		}
+		return ASI.SUCCESS;
+	}
+
 	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility. */
 	canSteal(entry) {
 		return (
@@ -258,6 +290,12 @@ export class StoreSession {
 	}
 
 	#sell(pc, slotIndex, quote) {
+		// store/bag is at full capacity (GUIScript.cpp:7563–7567) — checked before anything
+		// leaves the inventory, exactly upstream; the refusal is logged (rule 12, upstream log)
+		if (this.store.Capacity && this.store.Capacity <= this.store.getRealStockSize()) {
+			Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
+			return { ok: false, reason: "full" };
+		}
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
 		if (this.store.isBag()) {

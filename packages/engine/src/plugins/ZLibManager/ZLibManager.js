@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/ZLibManager/ZLibManager.cpp plugins/ZLibManager/ZLibManager.h
 // Purpose: ZLibManager implementation for resource or engine plugin behavior.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1, wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,6 +15,8 @@
 
 import { Compressor } from "../../core/Compressor.js";
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { StreamError } from "../../core/Streams/DataStream.js";
 
 /** @type {{inflateSync: (b: Uint8Array) => Uint8Array, deflateSync?: (b: Uint8Array) => Uint8Array}|null} */
@@ -28,27 +30,66 @@ export function setZLibCodec(c) {
 export class ZLibManager extends Compressor {
 	/** Decompress (ZLibManager.cpp:19–80) — read compressed bytes from source, write to dest. */
 	decompress(dest, source, sizeGuess = 0) {
-		if (!codec?.inflateSync) return GEM_ERROR;
+		// rule-12 marked port additions: upstream ZLibManager.cpp is silent on these guards
+		if (!codec?.inflateSync) {
+			Log(LogLevel.ERROR, "ZLibManager", "decompress refused: no inflateSync codec installed");
+			return GEM_ERROR;
+		}
 		let avail = sizeGuess;
 		if (!avail || avail > source.remains()) avail = source.remains();
 		const input = source.read(avail);
-		if (input === StreamError) return GEM_ERROR;
+		if (input === StreamError) {
+			Log(
+				LogLevel.ERROR,
+				"ZLibManager",
+				`decompress refused: short read on ${source.filename ?? "stream"}`,
+			);
+			return GEM_ERROR;
+		}
 		let out;
 		try {
 			out = codec.inflateSync(input);
-		} catch {
+		} catch (err) {
+			// rule-12 marked port addition: upstream ZLibManager.cpp is silent on inflate failure
+			Log(LogLevel.ERROR, "ZLibManager", `inflate failed: ${err?.message ?? err}`);
 			return GEM_ERROR;
 		}
-		if (dest.write(out) !== out.length) return GEM_ERROR;
+		if (dest.write(out) !== out.length) {
+			Log(
+				LogLevel.ERROR,
+				"ZLibManager",
+				`decompress failed: short write to ${dest.filename ?? "dest"}`,
+			);
+			return GEM_ERROR;
+		}
 		return GEM_OK;
 	}
 
 	/** Compress (ZLibManager.cpp:82–120). */
 	compress(dest, source) {
-		if (!codec?.deflateSync) return GEM_ERROR;
+		// rule-12 marked port additions: upstream ZLibManager.cpp is silent on these guards
+		if (!codec?.deflateSync) {
+			Log(LogLevel.ERROR, "ZLibManager", "compress refused: no deflateSync codec installed");
+			return GEM_ERROR;
+		}
 		const input = source.read(source.remains());
-		if (input === StreamError) return GEM_ERROR;
+		if (input === StreamError) {
+			Log(
+				LogLevel.ERROR,
+				"ZLibManager",
+				`compress refused: short read on ${source.filename ?? "stream"}`,
+			);
+			return GEM_ERROR;
+		}
 		const out = codec.deflateSync(input);
-		return dest.write(out) === out.length ? GEM_OK : GEM_ERROR;
+		if (dest.write(out) !== out.length) {
+			Log(
+				LogLevel.ERROR,
+				"ZLibManager",
+				`compress failed: short write to ${dest.filename ?? "dest"}`,
+			);
+			return GEM_ERROR;
+		}
+		return GEM_OK;
 	}
 }

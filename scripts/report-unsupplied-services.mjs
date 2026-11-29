@@ -31,6 +31,8 @@ const defined = new Set();
 for (const m of all.matchAll(/(?:^|[{,\s])([A-Za-z_$][\w$]*)\s*[:(]/gm)) defined.add(m[1]);
 for (const m of all.matchAll(/\.([A-Za-z_$][\w$]*)\s*(?:\?\?)?=(?!=)/g)) defined.add(m[1]);
 for (const m of all.matchAll(/\b(?:get|set)\s+([A-Za-z_$][\w$]*)\s*\(/g)) defined.add(m[1]);
+// shorthand properties in object literals ({ a, b }) — e.g. table loaders merged by Object.assign
+for (const m of all.matchAll(/[{,]\s*([A-Za-z_$][\w$]*)\s*(?=[,}])/g)) defined.add(m[1]);
 const reads = new Map();
 for (const f of walk("packages/engine/src")) {
 	const t = readFileSync(f, "utf8").split("\n");

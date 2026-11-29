@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Actor, IE } from "../src/index.js";
+import { Actor, IE, raceID2Name } from "../src/index.js";
 
 test("GetHighestLevel max of warrior levels (Actor.cpp:2469–2477)", () => {
 	const a = new Actor();
@@ -351,16 +351,27 @@ test("GetKitName/GetClassName/GetRaceName (Actor.cpp:2666–2693)", () => {
 		class2kits: [
 			{ className: "Fighter", ids: [0x4000, 0x8000], kitNames: ["Berserker", "WizardSlayer"] },
 		],
-		raceID2Name: { 1: "Human", 2: "Elf" },
 	};
 	assert.equal(a.getKitName(0x8000), "WizardSlayer");
 	assert.equal(a.getKitName(0x1), "", "no kit match");
 	assert.equal(a.getClassName(0), "Fighter");
 	assert.equal(a.getClassName(99), "");
-	a.BaseStats[IE.IE_RACE] = 2;
-	assert.equal(a.getRaceName(), "Elf");
-	a.BaseStats[IE.IE_RACE] = 99;
-	assert.equal(a.getRaceName(), "");
+	// r1334: raceID2Name is the Actor.cpp:88 static (racetext.2da pass), not a service
+	const saved1 = raceID2Name[1];
+	const saved2 = raceID2Name[2];
+	raceID2Name[1] = "Human";
+	raceID2Name[2] = "Elf";
+	try {
+		a.BaseStats[IE.IE_RACE] = 2;
+		assert.equal(a.getRaceName(), "Elf");
+		a.BaseStats[IE.IE_RACE] = 99;
+		assert.equal(a.getRaceName(), "");
+	} finally {
+		if (saved1 === undefined) delete raceID2Name[1];
+		else raceID2Name[1] = saved1;
+		if (saved2 === undefined) delete raceID2Name[2];
+		else raceID2Name[2] = saved2;
+	}
 });
 
 // ── verbal constants (round 519) ────────────────────────────────────────────
@@ -410,4 +421,17 @@ test("GetAnims returns the CharAnimations instance (Actor.cpp:2740–2743)", () 
 	const anims = { getCircleSize: () => 2 };
 	a.anims = anims;
 	assert.equal(a.getAnims(), anims);
+});
+
+test("r1367 GetMaxEncumbrance kit percent is C++ trunc (Actor.cpp:10375)", () => {
+	const a = new Actor();
+	a.services = {
+		getStrengthBonus: () => 105,
+		loadTable: () => ({ queryFieldSigned: () => 50 }), // +50%
+	};
+	a.getStat = (s) => (s === IE.IE_KIT ? 1 : 0);
+	a.getKitName = () => "KIT";
+	a.getFeat = () => 0;
+	// 105 * 150 / 100 = 157.5 -> trunc 157 (C++ int division)
+	assert.equal(a.getMaxEncumbrance(), 157);
 });

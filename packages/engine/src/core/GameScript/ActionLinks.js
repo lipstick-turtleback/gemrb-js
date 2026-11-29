@@ -92,6 +92,7 @@ import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.j
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
+import { dumpAction, dumpObject } from "./GameScript.js";
 import {
 	addXPCore,
 	ambientActivateCore,
@@ -261,8 +262,19 @@ function moveToPoint(sender, action, flags, useHome = false) {
 }
 
 /** GetScriptableFromObject with the DisplayString "fall back to Sender" rule. */
-function displayTarget(sender, action, runtime) {
-	return runtime.matching.getScriptableFromObject(sender, action) ?? sender;
+function displayTarget(sender, action, runtime, warnNoTarget = false) {
+	const target = runtime.matching.getScriptableFromObject(sender, action);
+	if (!target) {
+		// Actions.cpp:1661: only DisplayStringHead (and FloatMessageRnd at ERROR) log
+		if (warnNoTarget)
+			Log(
+				LogLevel.WARNING,
+				"Actions",
+				"DisplayStringHead/FloatMessage got no target, assuming Sender!",
+			);
+		return sender;
+	}
+	return target;
 }
 
 /** The SetFaction/SetTeam/SetHP target rule: objects[1] if present, else sender. */
@@ -602,7 +614,7 @@ export const actionLinksBatch = [
 	[
 		"displaystringhead",
 		(sender, action, runtime) => {
-			const target = displayTarget(sender, action, runtime);
+			const target = displayTarget(sender, action, runtime, true); // Actions.cpp:1661 logs the fallback
 			let flags = DSF.HEAD | DSF.SPEECH;
 			let strRef = action.int0Parameter;
 			if (runtime.hasFeature(GFFlags.ONSCREEN_TEXT) && strRef > 1000000) {
@@ -1009,7 +1021,8 @@ export const actionLinksBatch = [
 			} else {
 				actor.newBase(
 					IE.IE_HITPOINTS,
-					Math.trunc((actor.getStat(IE.IE_MAXHITPOINTS) * action.int0Parameter) / 100),
+					// Actions.cpp:481 — stat_t is ieDword: product wraps mod 2^32 before the unsigned /100
+					Math.trunc(((actor.getStat(IE.IE_MAXHITPOINTS) * action.int0Parameter) >>> 0) / 100),
 					MOD_TYPE.ABSOLUTE,
 				);
 			}
@@ -1465,7 +1478,8 @@ export const actionLinksBatch = [
 			const damager = asActor(sender) ?? damagee;
 			// percent calculated from current hp
 			damagee.damage(
-				Math.trunc((action.int0Parameter * damagee.Modified[IE.IE_HITPOINTS]) / 100),
+				// Actions.cpp:4971 — int * ieDword wraps mod 2^32 before the unsigned /100
+				Math.trunc(((action.int0Parameter * damagee.Modified[IE.IE_HITPOINTS]) >>> 0) / 100),
 				action.int1Parameter >> 16,
 				damager,
 			);
@@ -1657,7 +1671,15 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 			const store = gameData?.getStore(action.resref0Parameter);
-			if (!store) return;
+			if (!store) {
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"AddStoreItem: store {} cannot be opened!",
+					action.resref0Parameter,
+				); // Actions.cpp:7820
+				return;
+			}
 			const itm = new CREItem();
 			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0, 0, itemCoreSvc(runtime))) return;
 			itm.Flags |= action.int1Parameter;
@@ -1730,7 +1752,11 @@ export const actionLinksBatch = [
 			let tar = sender;
 			if (action.objects[1]) {
 				tar = runtime.matching.getScriptableFromObject(sender, action);
-				if (!tar) return;
+				if (!tar) {
+					Log(LogLevel.WARNING, "GameScript", "Couldn't find target for ClearActions!"); // Actions.cpp:3647
+					dumpObject(action.objects[1]); // parameters->objects[1]->dump() (Actions.cpp:3648)
+					return;
+				}
 			}
 			tar.stop(3);
 			if (tar.Type === ST_ACTOR) tar.setModal(Modal.None);
@@ -2193,7 +2219,16 @@ export const actionLinksBatch = [
 		"staticstart",
 		(sender, action) => {
 			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
-			if (!anim) return;
+			if (!anim) {
+				// Actions.cpp:2088
+				Log(
+					LogLevel.WARNING,
+					"Actions",
+					'Script error: No Animation Named "{}"',
+					action.objects[1]?.objectName,
+				);
+				return;
+			}
 			anim.flags &= ~AreaAnimationFlags.Once;
 		},
 		0,
@@ -2203,7 +2238,16 @@ export const actionLinksBatch = [
 		"staticstop",
 		(sender, action) => {
 			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
-			if (!anim) return;
+			if (!anim) {
+				// Actions.cpp:2098
+				Log(
+					LogLevel.WARNING,
+					"Actions",
+					'Script error: No Animation Named "{}"',
+					action.objects[1]?.objectName,
+				);
+				return;
+			}
 			anim.flags |= AreaAnimationFlags.Once;
 		},
 		0,
@@ -3205,6 +3249,7 @@ export const actionLinksBatch = [
 			if (tar?.Type !== ST_ACTOR) return;
 			const gc = runtime.gameControl;
 			if (gc?.inDialog?.()) gc.dialogHandler?.setSpeaker?.(tar);
+			else Log(LogLevel.WARNING, "GameScript", "Can't set gabber!"); // Actions.cpp:4045
 		},
 		0,
 	],
@@ -3689,7 +3734,16 @@ export const actionLinksBatch = [
 				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
 				return;
 			}
-			if (action.int1Parameter >= 100) return; // invalid index
+			if (action.int1Parameter >= 100) {
+				// Actions.cpp:951–953
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"Invalid index {} in SetPlayerSound.",
+					action.int1Parameter,
+				);
+				return;
+			}
 			actor.StrRefs[action.int1Parameter] = action.int0Parameter;
 		},
 		0,
@@ -4770,6 +4824,13 @@ export const actionLinksBatch = [
 				ip = sender;
 			}
 			if (!ip || (ip.Type !== ST_TRIGGER && ip.Type !== ST_TRAVEL && ip.Type !== ST_PROXIMITY)) {
+				Log(
+					LogLevel.WARNING,
+					"Actions",
+					'Script error: No trigger named "{}"',
+					action.objects[1] ? action.objects[1].objectName : "null",
+				); // Actions.cpp:6564
+				dumpAction(action); // parameters->dump() (Actions.cpp:6565)
 				return;
 			}
 			ip.clearTriggers();
@@ -4928,7 +4989,16 @@ export const actionLinksBatch = [
 			else return;
 			if (!myinv) return;
 			const slot = myinv.findItem(action.resref0Parameter, 0);
-			if (slot === -1) return;
+			if (slot === -1) {
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"Item {} not found in inventory of {}",
+					action.string0Parameter,
+					tar.getScriptName(),
+				); // Actions.cpp:4325
+				return;
+			}
 			const op = action.int1Parameter ? BitOp.OR : BitOp.NAND;
 			myinv.changeItemFlag(slot, action.int0Parameter, op);
 		},
@@ -5270,7 +5340,14 @@ export const actionLinksBatch = [
 	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; verified (2026-11-20 sweep):
 	["movecursorpoint", () => {}, 0],
 	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; verified (2026-11-20 sweep):
-	["setcutscenebreakable", () => {}, 0],
+	// SetCutSceneBreakable (Actions.cpp:866–869): upstream only logs, it is unimplemented
+	[
+		"setcutscenebreakable",
+		() => {
+			Log(LogLevel.ERROR, "GameScript", "SetCutSceneBreakable is not implemented yet!"); // Actions.cpp:868
+		},
+		0,
+	],
 	// PauseGame (Actions.cpp:6540–6551) — verified (2026-11-20 sweep):
 	[
 		"pausegame",
@@ -5733,18 +5810,12 @@ export const actionLinksBatch = [
 				// Actions.cpp:5817 — only Interface::SetCurrentContainer (Interface.cpp:3494–3501)
 				// arms this for the first selected PC, so a command from an unselected actor
 				// (or one superseded by a new selection) lands here and must say so.
-				runtime.log?.(
-					"warning",
-					`UseContainer: no container selected for ${sender.getScriptName?.()}`,
-				);
+				Log(LogLevel.WARNING, "GameScript", "No container selected!"); // Actions.cpp:5817
 				sender.releaseCurrentAction();
 				return;
 			}
 			if (action.int2Parameter > 20) {
-				runtime.log?.(
-					"warning",
-					`UseContainer: could not get close enough to container ${container.getScriptName?.()}`,
-				); // Actions.cpp:5822
+				Log(LogLevel.WARNING, "GameScript", "Could not get close enough to container!"); // Actions.cpp:5822
 				sender.releaseCurrentAction(); // could not get close enough
 				return;
 			}
@@ -6564,7 +6635,10 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 			const tm = gameData?.loadTable(action.resref0Parameter);
-			if (!tm) return;
+			if (!tm) {
+				Log(LogLevel.ERROR, "Actions", "Cannot find {}.2da.", action.string0Parameter); // Actions.cpp:7669
+				return;
+			}
 			const count = tm.getRowCount();
 			for (let i = 0; i < count; i++) {
 				// roll a random number between 0 and column #
@@ -6775,11 +6849,21 @@ export const actionLinksBatch = [
 		"floatmessagernd",
 		(sender, action, runtime) => {
 			let target = runtime.matching.getScriptableFromObject(sender, action);
-			if (!target) target = sender;
+			if (!target) {
+				target = sender;
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"DisplayStringHead/FloatMessage got no target, assuming Sender!",
+				); // Actions.cpp:1729
+			}
 			const strList = (
 				runtime.gameData ?? runtime.matching.game?.services?.gameData
 			)?.SrcManager?.getSrc(action.resref0Parameter); // gamedata->SrcManager (was an unset runtime.srcManager);
-			if (!strList || strList.isEmpty?.()) return;
+			if (!strList || strList.isEmpty?.()) {
+				Log(LogLevel.ERROR, "GameScript", "Cannot display resource!"); // Actions.cpp:1733
+				return;
+			}
 			runtime.displayStringCore?.(target, strList.randomRef?.(), DSF.CONSOLE | DSF.HEAD);
 		},
 		0,
@@ -7247,7 +7331,10 @@ export const actionLinksBatch = [
 			const strList = (
 				runtime.gameData ?? runtime.matching.game?.services?.gameData
 			)?.SrcManager?.getSrc(action.resref0Parameter); // gamedata->SrcManager (was an unset runtime.srcManager);
-			if (!strList || strList.isEmpty?.()) return;
+			if (!strList || strList.isEmpty?.()) {
+				Log(LogLevel.ERROR, "GameScript", "Cannot display resource!"); // Actions.cpp:1716
+				return;
+			}
 			floatMessageAtPoint(sender, action.pointParameter, strList.randomRef?.(), runtime);
 		},
 		0,
@@ -7397,11 +7484,12 @@ export const actionLinksBatch = [
 			const gcWidth = runtime.windowManager?.getGameWindow?.()?.Frame?.w ?? 640;
 			const newWidth = action.pointParameter.x;
 			let bestScale = -1;
-			let minDiff = (gcWidth * 150) / 100 - newWidth;
+			// Actions.cpp:7914–7917 — plain C++ int division truncates, no float fractions
+			let minDiff = Math.trunc((gcWidth * 150) / 100) - newWidth;
 			for (let i = 0; i < 27; i++) {
 				const scale = 20 + i * 5; // mimicking GameControl::GetScalePercent()
-				if ((gcWidth * scale) / 100 - newWidth < minDiff) {
-					minDiff = (gcWidth * scale) / 100 - newWidth;
+				if (Math.trunc((gcWidth * scale) / 100) - newWidth < minDiff) {
+					minDiff = Math.trunc((gcWidth * scale) / 100) - newWidth;
 					bestScale = scale;
 				}
 			}
@@ -7414,10 +7502,15 @@ export const actionLinksBatch = [
 		"triggeractivation",
 		(sender, action, runtime) => {
 			let ip = sender;
+			let name = action.string0Parameter; // StringParam& name = parameters->string0Parameter (:538)
 			if (action.objects[1]) {
 				ip = runtime.matching.getScriptableFromObject(sender, action);
+				if (ip) name = action.objects[1].objectName;
 			}
 			if (!ip || (ip.Type !== ST_TRIGGER && ip.Type !== ST_TRAVEL && ip.Type !== ST_PROXIMITY)) {
+				// Actions.cpp:545–547: warn and dump the action, then bail (r1391)
+				Log(LogLevel.WARNING, "Actions", 'Script error: No Trigger Named "{}"', name);
+				dumpAction(action); // parameters->dump() — logs the action body at DEBUG
 				return;
 			}
 			if (action.int0Parameter !== 0) {

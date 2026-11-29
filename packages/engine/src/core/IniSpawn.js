@@ -21,6 +21,8 @@ import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { DiffMode } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
@@ -192,7 +194,10 @@ export function varHasContext(str) {
  * Returns { point, orient } (orient -1 when absent) or null on malformed. */
 export function parsePointDef(pointString) {
 	const m = /^\[\s*(-?\d+)\s*[,.]\s*(-?\d+)\s*(?::\s*(-?\d+))?\s*\]/.exec(pointString);
-	if (!m) return null;
+	if (!m) {
+		Log(LogLevel.ERROR, "IniSpawn", "Malformed spawn point definition: {}", pointString); // IniSpawn.cpp:145
+		return null;
+	}
 	return {
 		point: new Point(Number.parseInt(m[1], 10), Number.parseInt(m[2], 10)),
 		orient: m[3] !== undefined ? Number.parseInt(m[3], 10) : -1,
@@ -291,7 +296,15 @@ export class IniSpawn {
 		const pointSelect = inifile.getKeyAsString(critterName, "point_select");
 		critter.SpawnMode = pointSelect ? pointSelect.charCodeAt(0) : 0;
 		const spawnPoints = inifile.getKeyAsString(critterName, "spawn_point");
-		if (!spawnPoints) return;
+		if (!spawnPoints) {
+			Log(
+				LogLevel.ERROR,
+				"IniSpawn",
+				"No spawn points defined, skipping creature: {}",
+				critterName,
+			); // IniSpawn.cpp:228
+			return;
+		}
 		critter.SpawnPointsDef = spawnPoints;
 		const pointSelectVar = inifile.getKeyAsString(critterName, "point_select_var");
 		if (pointSelectVar) {
@@ -331,7 +344,10 @@ export class IniSpawn {
 	readCreature(inifile, crittername) {
 		const critter = new CritterEntry();
 		const lookup = inifile.find(crittername);
-		if (!lookup || lookup.size === 0) return critter;
+		if (!lookup || lookup.size === 0) {
+			Log(LogLevel.ERROR, "IniSpawn", "Missing spawn entry: {}", crittername); // IniSpawn.cpp:364
+			return critter;
+		}
 		critter.TimeOfDay = inifile.getKeyAsInt(crittername, "time_of_day", 0xffffffff);
 		let s = inifile.getKeyAsString(crittername, "time_of_day");
 		if (s && s.length >= 24) {
@@ -387,6 +403,7 @@ export class IniSpawn {
 				.map((x) => x.trim())
 				.filter((x) => x.length > 0);
 		} else {
+			Log(LogLevel.ERROR, "IniSpawn", "Invalid spawn entry: {}", crittername); // IniSpawn.cpp:451
 			return critter;
 		}
 		this.prepareSpawnPoints(inifile, crittername, critter);
@@ -669,7 +686,7 @@ export class IniSpawn {
 		}
 		nameless.resurrect(this.NamelessSpawnPoint);
 		game.selectActor(nameless, true, this.services.SELECT_NORMAL);
-		if (this.NamelessState === 36) nameless.setStance(this.services.IE_ANI_PST_START);
+		if (this.NamelessState === 36) nameless.setStance(18); // IE_ANI_PST_START (CharAnimations.h:50; IniSpawn.cpp:600)
 		if (this.NamelessSpawnArea !== nameless.AreaName) {
 			nameless.fxqueue.removeEquippingEffects(0xffffffff);
 		}

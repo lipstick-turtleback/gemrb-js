@@ -974,7 +974,7 @@ export class CharAnimations {
 		this.Anims = newAnimTable();
 	}
 
-	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — mechanical port, unverified (demogorgon 4-part). Returns {dest, cycle}. */
+	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — verified r1332 (demogorgon 4-part). Returns {dest, cycle}. */
 	addFF2Suffix(dest, stance, cycle, orient, part) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1020,7 +1020,9 @@ export class CharAnimations {
 				c += 27;
 				break;
 			default:
-				break;
+				throw new Error(
+					`CharAnimations: Four frames 2 Animation: unhandled stance: ${dest} ${stance}`,
+				); // upstream error() — was silent (r1332)
 		}
 		// change the placeholder 0 to a part number
 		const idx = d.length - 2;
@@ -1028,7 +1030,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — verified r1332. Returns {dest, cycle}. */
 	addFFSuffix(dest, stance, cycle, orient, part) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1077,13 +1079,15 @@ export class CharAnimations {
 				c += 64;
 				break;
 			default:
-				break; // unhandled stance
+				throw new Error(
+					`CharAnimations: Four frames Animation: unhandled stance: ${dest} ${stance}`,
+				); // upstream error() — was silent (r1332)
 		}
 		d += String.fromCharCode(part + 49); // '1'
 		return { dest: d, cycle: c };
 	}
 
-	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — verified r1332. Returns {dest, cycle}. */
 	addHLSuffix(dest, stance, cycle, orient) {
 		// even orientations in 'h', odd in 'l'; WALK (fewer orientations) is first in h,
 		// so all other stances in that file are offset by those cycles
@@ -1124,14 +1128,14 @@ export class CharAnimations {
 				c = 32 + offset + h;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: HL Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		let d = dest + (offset ? "hg1" : "lg1");
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLR2Suffix (CharAnimations.cpp:1966–2013) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddLR2Suffix (CharAnimations.cpp:1966–2013) — verified r1332. Returns {dest, cycle}. */
 	addLR2Suffix(dest, stance, cycle, orient) {
 		const o = Math.floor(orient / 2);
 		let c = cycle;
@@ -1167,13 +1171,13 @@ export class CharAnimations {
 				c = 32 + o;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: LR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		d += o >= 4 ? "g1e" : "g1";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — mechanical port, unverified (ogre MOGR). Returns {dest, cycle}. */
+	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — verified r1332 (ogre MOGR). Returns {dest, cycle}. */
 	addLR3Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1226,13 +1230,13 @@ export class CharAnimations {
 				c = 24 + h;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: LR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — verified r1332. Returns {dest, cycle, equipData}. */
 	addLRSuffix(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1295,7 +1299,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: LR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1305,7 +1309,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — verified r1332. Returns {dest, cycle, equipData}. */
 	addLRSuffix2(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1364,7 +1368,7 @@ export class CharAnimations {
 				c = 40 + h;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: LRSuffix2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) {
 			d += "e";
@@ -1374,7 +1378,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
+	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — verified r1332. Returns {dest, cycle, equipData}. */
 	addMHRSuffix(dest, stance, cycle, orient, equipData) {
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
@@ -1462,7 +1466,7 @@ export class CharAnimations {
 				c = o;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: MHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (o >= 5) {
 			d += "e";
@@ -1472,7 +1476,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — verified r1332. Returns {dest, cycle}. */
 	addMMR2Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1529,13 +1533,13 @@ export class CharAnimations {
 				c = h;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddMMRSuffix (CharAnimations.cpp:2585–2660) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddMMRSuffix (CharAnimations.cpp:2585–2660) — verified r1332. Returns {dest, cycle}. */
 	addMMRSuffix(dest, stance, cycle, orient, mirror) {
 		const c = mirror ? SixteenToFive[orient] : Math.floor(orient / 2);
 		let d = dest;
@@ -1587,13 +1591,13 @@ export class CharAnimations {
 				d += "wk";
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: MMR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (!mirror && orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — mechanical port, unverified (dragon 9-frame). Returns {dest, cycle}. */
+	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — verified r1332 (dragon 9-frame). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
 		const StancePrefix = [
 			"3",
@@ -1646,7 +1650,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — verified r1332. Returns {dest, cycle}. */
 	addPSTSuffix(dest, stance, cycle, orient) {
 		const prefixes = ["sf2", "sf1"];
 		const flip = this.services.randomFlip?.() ?? 0;
@@ -1726,7 +1730,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — verified r1332. Returns {dest, cycle}. */
 	addSixSuffix(dest, stance, cycle, orient) {
 		let c = cycle;
 		let d = dest;
@@ -1777,13 +1781,13 @@ export class CharAnimations {
 				c = 64 + orient;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: Six Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — verified r1332. Returns {dest, cycle}. */
 	addTwoFileSuffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c;
@@ -1816,7 +1820,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — verified r1332. Returns {dest, cycle}. */
 	addTwoFiles5Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1878,7 +1882,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoPieceSuffix (CharAnimations.cpp:2311–2367) — mechanical port, unverified (ankheg). Returns {dest, cycle}. */
+	/** AddTwoPieceSuffix (CharAnimations.cpp:2311–2367) — verified r1332 (ankheg). Returns {dest, cycle}. */
 	addTwoPieceSuffix(dest, stance, cycle, orient, part) {
 		let d = dest;
 		if (part === 1) d += "d";
@@ -1928,13 +1932,13 @@ export class CharAnimations {
 				c = 8 + h;
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: Two-piece Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR2Suffix (CharAnimations.cpp:1490–1566) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddVHR2Suffix (CharAnimations.cpp:1490–1566) — verified r1332. Returns {dest, cycle}. */
 	addVHR2Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1995,12 +1999,12 @@ export class CharAnimations {
 				d += "g22";
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: VHR2 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — verified r1332. Returns {dest, cycle}. */
 	addVHR3Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -2056,12 +2060,12 @@ export class CharAnimations {
 				d += "g11";
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: VHR3 Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
+	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — verified r1332. Returns {dest, cycle, equipData}. */
 	addVHRSuffix(dest, stance, cycle, orient, equipData) {
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
@@ -2152,7 +2156,7 @@ export class CharAnimations {
 				ed.Suffix = "g1";
 				break;
 			default:
-				break;
+				throw new Error(`CharAnimations: VHR Animation: unhandled stance: ${dest} ${stance}`); // upstream error() — was silent (r1332)
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -2161,7 +2165,7 @@ export class CharAnimations {
 	// The CharAnimations constructor is ported as `constructor` above; the
 	// round-650 generator emitted a `Class::Class` duplicate stub (removed r659).
 
-	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
+	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — verified r1332. Returns {dest, cycle, equipData}. */
 	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {
 		let d = newResRef;
 		let c = cycle;
@@ -2263,22 +2267,24 @@ export class CharAnimations {
 				d = this.AvatarTable[this.AvatarsRowNum]?.Prefixes[part] ?? "";
 				break;
 			default:
-				break; // unknown animation type in avatars.2da row
+				throw new Error(
+					`CharAnimations: Unknown animation type in avatars.2da row: ${this.AvatarsRowNum}`,
+				); // upstream error() — was silent (r1332)
 		}
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** GetAvatarStruct (CharAnimations.cpp:224–227) — mechanical port, unverified (avatars.2da row). */
+	/** GetAvatarStruct (CharAnimations.cpp:224–227) — verified r1332 (avatars.2da row). */
 	getAvatarStruct(rowNum) {
 		return this.services.getAvatarStruct?.(rowNum) ?? this.AvatarTable[rowNum] ?? null;
 	}
 
-	/** GetAvatarsCount (CharAnimations.cpp:219–222) — mechanical port, unverified. */
+	/** GetAvatarsCount (CharAnimations.cpp:219–222) — verified r1332. */
 	getAvatarsCount() {
 		return this.services.getAvatarsCount?.() ?? this.AvatarTable.length;
 	}
 
-	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — verified r1332. Returns {dest, cycle}. */
 	getEquipmentResRef(equipRef, offhand, dest, cycle, equip) {
 		switch (this.getAnimType()) {
 			case AnimCode.FOUR_FILES:
@@ -2289,18 +2295,18 @@ export class CharAnimations {
 			case AnimCode.TWENTYTWO:
 				return this.getMHREquipmentRef(dest, cycle, equipRef, offhand, equip);
 			default:
-				return { dest, cycle }; // unsupported animation type for equipment
+				throw new Error(`CharAnimations: Unsupported animation type for equipment animation.`); // upstream error() — was silent (r1332)
 		}
 	}
 
-	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — verified r1332. Returns {dest, cycle}. */
 	getLREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		const d = `${this.ResRefBase}${equipRef}${equip.Suffix}`;
 		return { dest: d, cycle: c };
 	}
 
-	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — verified r1332. Returns {dest, cycle}. */
 	getMHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		// no offhand stuff for bg1; use the bg2 equivalent
@@ -2310,7 +2316,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** GetPartPalette (CharAnimations.cpp:585–608) — mechanical port, unverified. */
+	/** GetPartPalette (CharAnimations.cpp:585–608) — verified r1332. */
 	getPartPalette(part) {
 		const actorPartCount = this.getActorPartCount?.() ?? 0;
 		let type = PaletteType.MAIN;
@@ -2357,7 +2363,7 @@ export class CharAnimations {
 		return this.PartPalettes[type];
 	}
 
-	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — mechanical port, unverified (host BAM factory). */
+	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — verified r1332 (host BAM factory). */
 	getShadowAnimation(stance, orientation) {
 		if (this.getTotalPartCount() <= 0 || this.getAnimType() !== AnimCode.TWENTYTWO) return null;
 		const newStanceID = this.maybeOverrideStance(stance);
@@ -2412,7 +2418,7 @@ export class CharAnimations {
 			case Stance.ATTACK_JAB:
 			case Stance.ATTACK_SLASH:
 			case Stance.ATTACK_BACKSLASH:
-				animation.flags = (animation.flags ?? 0) | 1; // Animation::Flags::Once
+				animation.flags = (animation.flags ?? 0) | AnimationFlags.Once; // Animation::Flags::Once = 8 (Animation.h:33)
 				break;
 			default:
 				break;
@@ -2420,19 +2426,20 @@ export class CharAnimations {
 		animation.gameAnimation = true;
 		animation.setFrame?.(0);
 		newparts[0].addAnimArea?.(animation);
-		const half = Math.floor(orientation / 2); // ReduceToHalf
+		// CharAnimations.cpp:1235–1238 — ReduceToHalf = clamp(orient & ~1), store the pair
+		const half = reduceToHalf(orientation);
 		this.shadowAnimations[newStanceID] ??= [];
 		this.shadowAnimations[newStanceID][half] = newparts;
-		this.shadowAnimations[newStanceID][half + 1] = newparts;
+		this.shadowAnimations[newStanceID][nextOrientation(half)] = newparts;
 		return this.shadowAnimations[newStanceID][half];
 	}
 
-	/** GetShadowPalette (CharAnimations.cpp:610–613) — mechanical port, unverified. */
+	/** GetShadowPalette (CharAnimations.cpp:610–613) — verified r1332. */
 	getShadowPalette() {
 		return this.shadowPalette ?? null;
 	}
 
-	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — mechanical port, unverified. Returns {dest, cycle}. */
+	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — verified r1332. Returns {dest, cycle}. */
 	getVHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		let d = `wq${this.getSize()}${equipRef}`;
@@ -2473,7 +2480,7 @@ export class CharAnimations {
 		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
 	}
 
-	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — mechanical port, unverified (Arundel/FFG/fire giants). */
+	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — verified r1332 (Arundel/FFG/fire giants). */
 	maybeUpdateMainPalette(anim) {
 		if (this.previousStanceID !== this.stanceID && this.getAnimType() !== AnimCode.TWO_PIECE) {
 			// test if the palette in question is actually different to the one loaded
@@ -2483,7 +2490,7 @@ export class CharAnimations {
 			const main = this.PartPalettes[PaletteType.MAIN];
 			if (!main?.equals?.(palette)) {
 				this.PaletteResRef[PaletteType.MAIN] = "";
-				if (palette) this.PartPalettes[PaletteType.MAIN] = palette;
+				if (palette) this.PartPalettes[PaletteType.MAIN] = palette.copy(); // copy-construct, CharAnimations.cpp:289
 				this.setupColors(PaletteType.MAIN);
 			}
 		}
@@ -2528,7 +2535,7 @@ export class CharAnimations {
 		this.lastModUpdate += inc * 40;
 	}
 
-	/** SetHelmetRef (CharAnimations.cpp:407–417) — mechanical port, unverified. */
+	/** SetHelmetRef (CharAnimations.cpp:407–417) — verified r1332. */
 	setHelmetRef(ref) {
 		this.HelmetRef = ref;
 		// only drop helmet anims? (doesn't happen often, not a bottleneck)
@@ -2539,7 +2546,7 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.HELMET] = null;
 	}
 
-	/** SetOffhandRef (CharAnimations.cpp:429–437) — mechanical port, unverified. */
+	/** SetOffhandRef (CharAnimations.cpp:429–437) — verified r1332. */
 	setOffhandRef(ref) {
 		this.OffhandRef = ref;
 		// TODO: only drop shield/offhand anims?
@@ -2550,7 +2557,7 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.OFFHAND] = null;
 	}
 
-	/** SetWeaponRef (CharAnimations.cpp:419–427) — mechanical port, unverified. */
+	/** SetWeaponRef (CharAnimations.cpp:419–427) — verified r1332. */
 	setWeaponRef(ref) {
 		this.WeaponRef = ref;
 		// TODO: only drop weapon anims?

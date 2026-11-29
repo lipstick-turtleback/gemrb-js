@@ -1017,6 +1017,9 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 	let damage = fx.Parameter1;
 	let tmp;
 	switch (fx.Parameter2) {
+		case 0: // Parameter1 per round
+			tmp = ctx.roundSec();
+			break;
 		case 1: // Parameter1 per second
 			tmp = 1;
 			break;
@@ -1024,8 +1027,9 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 			tmp = fx.Parameter1;
 			damage = 1;
 			break;
-		default: // Parameter1 per round (0 and unknown)
+		default: // Parameter1 per round, but the type is unknown
 			tmp = ctx.roundSec();
+			log(LogLevel.ERROR, "IWDOpcodes", "Unknown type in fx_bleeding_wounds: {}!", fx.Parameter2); // IWDOpcodes.cpp:2405
 			break;
 	}
 	tmp *= ctx.defaultTicksPerSec();
@@ -1690,7 +1694,7 @@ function fx_overlay_iwd(_owner, target, fx) {
 			target.setOverlay(OV.OV_SEVENEYES2);
 			break;
 		default:
-			// upstream Log(ERROR): fx_overlay_iwd called with unknown mode
+			log(LogLevel.ERROR, "IWDOpcodes", "fx_overlay_iwd called with unknown mode: {}", type); // IWDOpcodes.cpp:2338
 			break;
 	}
 	return FX_RESULT.APPLIED;

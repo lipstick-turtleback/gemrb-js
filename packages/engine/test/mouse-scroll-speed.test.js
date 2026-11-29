@@ -33,7 +33,7 @@ test("View::MouseWheelScroll divides speed-scaled clicks back into scrollbar ste
 	bar.setValueRange(0, 10);
 	bar.setValue(5);
 	const wheel = (pos, y) =>
-		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, y) });
+		win.dispatchEvent({ type: EventType.MouseScroll, pos, deltaX: 0, deltaY: y });
 
 	// Over the bar itself: one click (14 px) is one step; a partial delta still moves one.
 	wheel(new Point(85, 10), 14);
@@ -60,4 +60,23 @@ test("View::MouseWheelScroll divides speed-scaled clicks back into scrollbar ste
 	wheel(new Point(10, 10), 28);
 	assert.deepEqual(seen, [28, 28]);
 	assert.equal(bar.value, 0);
+});
+
+test("Window reads an EventMgr wheel event's Delta() = (deltaX, deltaY) (Window.cpp:557–567)", async () => {
+	const { EventMgr } = await import("../src/core/GUI/EventMgr.js");
+	const windows = new WindowManager({ getMouseScrollSpeed: () => 1 });
+	const win = windows.createWindow(0, new Region(0, 0, 100, 100));
+	const seen = [];
+	const pane = new View(new Region(0, 0, 50, 50));
+	pane.isPerPixelScrollable = () => true;
+	pane.onMouseWheelScroll = (delta) => {
+		seen.push([delta.x, delta.y]);
+		return true;
+	};
+	win.addSubview(pane);
+	// what SDL20VideoDriver::ProcessEvent dispatches for SDL_MOUSEWHEEL
+	const e = EventMgr.createMouseWheelEvent(new Point(2, -3));
+	e.pos = new Point(10, 10);
+	win.dispatchEvent(e);
+	assert.deepEqual(seen, [[2, -3]]);
 });

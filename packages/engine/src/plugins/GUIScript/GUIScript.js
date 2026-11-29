@@ -1204,20 +1204,27 @@ export function setPlt(gs, button, ref, colors, type) {
 		return;
 	}
 	const plt = gs.getPlt(ref);
-	const sprites =
-		plt && gs.getPalette256(0)
-			? [plt.getSprite2D(type, colors, gs.getPalette256)]
-			: getPaperdollImages(
-					gs.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
-					colors[0] === -1 ? null : colors,
-					type,
-					gs.getPalette16,
-					gs.getTranslucentShadows(),
-				);
-	if (!sprites.length) {
-		Log(LogLevel.WARNING, "GUIScript", "Button_SetPLT: no paperdoll sprite for {}", ref);
-		return;
+	let sprites;
+	if (plt && gs.getPalette256(0)) {
+		// PLT branch (GUIScript.cpp:3481–3487)
+		const pic = plt.getSprite2D(type, colors, gs.getPalette256);
+		if (!pic) Log(LogLevel.ERROR, "Button_SetPLT", "Picture is null ({})", ref); // GUIScript.cpp:3484
+		sprites = pic ? [pic] : [];
+	} else {
+		// BAM fallback (GUIScript.cpp:3474–3479): GetPaperdollImage logs a missing factory
+		const factory = gs.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
+		if (!factory) Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", ref); // CharAnimations.cpp:2993
+		sprites = getPaperdollImages(
+			factory,
+			colors[0] === -1 ? null : colors,
+			type,
+			gs.getPalette16,
+			gs.getTranslucentShadows(),
+		);
+		if (!sprites.length)
+			Log(LogLevel.ERROR, "Button_SetPLT", "Paperdoll picture is null ({})", ref); // GUIScript.cpp:3477
 	}
+	if (!sprites.length) return;
 	if (type === 0) button.clearPictureList();
 	for (const sprite of sprites) button.stackPicture(sprite);
 	if (sprites.length === 2) button.setFlags(ButtonFlags.BG1_PAPERDOLL, BitOp.OR);

@@ -193,7 +193,8 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 		win.dispatchEvent({
 			type: EventType.MouseScroll,
 			pos: new Point(30 + x, 40 + y),
-			delta: new Point(0, -1),
+			deltaX: 0,
+			deltaY: -1,
 		});
 	const mouse = (type, x, y, buttonStates = 1) =>
 		win.dispatchEvent({ type, pos: new Point(30 + x, 40 + y), buttonStates });
@@ -447,7 +448,8 @@ test("Window scrolls its root content without moving its template bar or window 
 	win.dispatchEvent({
 		type: EventType.MouseScroll,
 		pos: new Point(35, 25), // screen space; Window converts once
-		delta: new Point(0, -1),
+		deltaX: 0,
+		deltaY: -1,
 	});
 	assert.equal(bar.value, 11);
 	win.setFrameSize({ w: 100, h: 60 });

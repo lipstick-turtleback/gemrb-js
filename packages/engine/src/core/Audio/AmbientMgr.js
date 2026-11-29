@@ -30,7 +30,7 @@ import { AudioBufferCache } from "./BufferCache.js";
 const TICK_MAX = Number.MAX_SAFE_INTEGER; // std::numeric_limits<tick_t>::max (:201)
 
 /** AmbientSource (AmbientMgr.h:57–85, AmbientMgr.cpp:197–343). */
-class AmbientSource {
+export class AmbientSource {
 	constructor(ambient, bufferCache, services) {
 		this.ambient = ambient; // :72
 		this.bufferCache = bufferCache; // :73 reference_wrapper
@@ -173,7 +173,8 @@ class AmbientSource {
 
 	/** SetVolume (AmbientMgr.cpp:338–343) — ambient volume × captured gain. */
 	setVolume(volume) {
-		if (this.source) this.source.setVolume?.((volume * this.gain) / 100); // :341
+		// :341 — volume*gain/100 is C++ int division, truncates
+		if (this.source) this.source.setVolume?.(Math.trunc((volume * this.gain) / 100));
 	}
 
 	getAmbient() {

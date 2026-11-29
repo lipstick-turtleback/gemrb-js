@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextSystem/GemMarkup.cpp core/GUI/TextSystem/GemMarkup.h
 // Purpose: GemMarkup implementation for game controls and interface behavior.
-// Readiness: 100% (ported) / seam
+// Readiness: 100% (verified) / seam
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

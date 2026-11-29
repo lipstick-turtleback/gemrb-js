@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/ResourceManager.cpp core/ResourceManager.h
 // Purpose: ResourceManager implementation for core engine behavior.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -169,6 +169,7 @@ export class ResourceManager {
 	 */
 	getResource(resRef, types, silent = false, preferredType = 0) {
 		if (!resRef) return null;
+		if (!silent) this.log?.("MESSAGE", "ResourceManager", `Searching for '${resRef}'...`); // ResourceManager.cpp:189
 		let types2 = types;
 		if (preferredType) {
 			types2 = [];

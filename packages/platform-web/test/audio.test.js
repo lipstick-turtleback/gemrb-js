@@ -99,3 +99,47 @@ test("AudioService: master volume defaults to 25%, mute/unmute restores it", () 
 	svc.setMuted(false);
 	assert.equal(master.gain.value, 0.6);
 });
+
+test("music stream de-interleaves MusicLoop's stereo frames into planar channels", () => {
+	const ctx = fakeAudioContext();
+	ctx.currentTime = 0;
+	const buffers = [];
+	ctx.createBuffer = (channels, frames, rate) => {
+		const planes = Array.from({ length: channels }, () => new Float32Array(frames));
+		const b = { channels, frames, rate, getChannelData: (c) => planes[c] };
+		buffers.push(b);
+		return b;
+	};
+	const audio = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const stream = audio.createMusicStream(1);
+	// L,R,L,R,L,R — three frames (MusicLoop.cpp:40–45, 114–127)
+	assert.equal(stream.feed(22050, new Float32Array([0.1, -0.1, 0.2, -0.2, 0.3, -0.3])), true);
+	assert.equal(buffers.length, 1);
+	assert.equal(buffers[0].frames, 3);
+	assert.deepEqual(
+		[...buffers[0].getChannelData(0)].map((v) => +v.toFixed(2)),
+		[0.1, 0.2, 0.3],
+	);
+	assert.deepEqual(
+		[...buffers[0].getChannelData(1)].map((v) => +v.toFixed(2)),
+		[-0.1, -0.2, -0.3],
+	);
+});
+
+test("music stream HasProcessed follows OpenAL: true once any queued chunk finished", () => {
+	const ctx = fakeAudioContext();
+	ctx.currentTime = 0;
+	ctx.createBuffer = (channels, frames) => ({
+		getChannelData: () => new Float32Array(frames),
+	});
+	const audio = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const stream = audio.createMusicStream(1);
+	assert.equal(stream.hasProcessed(), true, "nothing fed yet");
+	const chunk = new Float32Array(8);
+	for (let i = 0; i < 3; i++) stream.feed(22050, chunk); // ramp-up
+	assert.equal(stream.hasProcessed(), false, "queue full, nothing finished");
+	ctx.started[0].onended(); // one chunk played out
+	assert.equal(stream.hasProcessed(), true);
+	stream.feed(22050, chunk); // the refill reuses the processed slot
+	assert.equal(stream.hasProcessed(), false, "two chunks still queued");
+});

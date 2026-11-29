@@ -18,6 +18,8 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
@@ -28,6 +30,7 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { tlkStringFromString } from "../../core/Strings/StringConversion.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 import {
 	CRE_EFFECT_V1_SIZE,
@@ -104,7 +107,11 @@ function setupColor(stat, gameData) {
 	if (!map || map.size === 0) return stat;
 	const firstIndex = Math.min(...map.keys());
 	if (stat < firstIndex) return stat;
-	const grads = map.get(stat) ?? map.get(firstIndex);
+	let grads = map.get(stat);
+	if (!grads) {
+		Log(LogLevel.ERROR, "CREImporter", "Missing random color index in randcolr.2da: {}", stat); // CREImporter.cpp:792
+		grads = map.get(firstIndex); // fall back to browns
+	}
 	return grads[RAND(0, grads.length - 1)];
 }
 
@@ -308,11 +315,18 @@ export function importCreature(
 	// CREImporter.cpp:915–923: saved effects precede inventory and spellbooks.
 	// Append directly to the owned queue, preserving saved timing and order;
 	// these are not newly cast effects and must not pass through AddAllEffects.
-	if (parsed.effects?.length) {
-		actor.fxqueue ??= new EffectQueue();
-		actor.fxqueue.setOwner(actor);
-		for (const entry of parsed.effects)
-			actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+	// Upstream guards ReadEffects on core->IsAvailable(IE_EFF_CLASS_ID) and logs
+	// an ERROR otherwise (:918–920); the EFF importer is compiled into the engine,
+	// so the services seam defaults to available.
+	if (services.isAvailable ? services.isAvailable(SClassID.IE_EFF_CLASS_ID) : true) {
+		if (parsed.effects?.length) {
+			actor.fxqueue ??= new EffectQueue();
+			actor.fxqueue.setOwner(actor);
+			for (const entry of parsed.effects)
+				actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+		}
+	} else {
+		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:919
 	}
 
 	// ReadInventory (CREImporter.cpp:1088–1145) fills the actor's own creature inventory

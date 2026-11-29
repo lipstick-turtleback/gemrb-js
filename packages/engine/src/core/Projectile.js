@@ -841,7 +841,10 @@ export class Projectile {
 			return;
 		}
 		let owner = this.area?.getScriptableByGlobalID?.(this.Caster);
-		if (!owner) owner = target; // upstream warning: caster not found, using target
+		if (!owner) {
+			log(LogLevel.WARNING, "Projectile", "Payload: Caster not found, using target!"); // Projectile.cpp:458
+			owner = target;
+		}
 		// apply this spell on the target when the projectile fails
 		if (this.failedIDS(target) && !target.touchAttack?.(this)) {
 			if (this.failureSpell !== "") {
@@ -1503,7 +1506,7 @@ export class Projectile {
 		}
 	}
 
-	/** AddTrail (Projectile.cpp:650–680) — mechanical port, unverified (host VEF seam). */
+	/** AddTrail (Projectile.cpp:650–680) — verified r1332 (host VEF seam). */
 	addTrail(bAM, pal) {
 		const vef = this.services.getVEFObject?.(bAM, false);
 		if (!vef) return 0;
@@ -1561,7 +1564,7 @@ export class Projectile {
 		pos.y = Math.trunc(f(pos.y - f(xVector * lengthOfNormal))) | 0;
 	}
 
-	/** CreateAnimations (Projectile.cpp:45–70) — mechanical port, unverified (host BAM factory). */
+	/** CreateAnimations (Projectile.cpp:45–70) — verified r1332 (host BAM factory). */
 	createAnimations(bam, seq) {
 		const af = this.services.getFactoryResource?.(bam, SClassID.IE_BAM_CLASS_ID);
 		if (!af) return new Array(MAX_ORIENT).fill(null);
@@ -1578,7 +1581,7 @@ export class Projectile {
 		return this.createOrientedAnimations(af, s);
 	}
 
-	/** CreateCompositeAnimation (Projectile.cpp:75–95) — mechanical port, unverified. */
+	/** CreateCompositeAnimation (Projectile.cpp:75–95) — verified r1332. */
 	createCompositeAnimation(af, seq) {
 		const anims = new Array(MAX_ORIENT).fill(null);
 		for (let cycle = 0; cycle < this.Aim; cycle++) {
@@ -1625,7 +1628,7 @@ export class Projectile {
 		inserted?.update?.();
 	}
 
-	/** CreateOrientedAnimations (Projectile.cpp:99–146) — mechanical port, unverified. */
+	/** CreateOrientedAnimations (Projectile.cpp:99–146) — verified r1332. */
 	createOrientedAnimations(af, seq) {
 		const anims = new Array(MAX_ORIENT).fill(null);
 		for (let cycle = 0; cycle < MAX_ORIENT; cycle++) {
@@ -1662,7 +1665,7 @@ export class Projectile {
 		return anims;
 	}
 
-	/** Draw (Projectile.cpp:2098–2106) — mechanical port, unverified (host blit). */
+	/** Draw (Projectile.cpp:2098–2106) — verified r1332 (host blit). */
 	draw(spr, p, flags, overrideTint) {
 		const pal = spr?.format?.Bpp === 1 ? this.palette : null; // spr->Format().Bpp
 		let f = flags;
@@ -1717,7 +1720,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawChildren (Projectile.cpp:1455–1461) — mechanical port, unverified. */
+	/** DrawChildren (Projectile.cpp:1455–1461) — verified r1332. */
 	drawChildren(vp, flags) {
 		for (const child of this.children) {
 			// regardless of the state, always use this draw method
@@ -1725,7 +1728,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawExplosion (Projectile.cpp:1808–1821) — mechanical port, unverified (host sparkle). */
+	/** DrawExplosion (Projectile.cpp:1808–1821) — verified r1332 (host sparkle). */
 	drawExplosion(vp, flags) {
 		this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
@@ -1742,7 +1745,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawLine (Projectile.cpp:1850–1870) — mechanical port, unverified (scorcher / wand of frost). */
+	/** DrawLine (Projectile.cpp:1850–1870) — verified r1332 (scorcher / wand of frost). */
 	drawLine(vp, face, flag) {
 		const game = this.services.getGame?.();
 		let f = flag;
@@ -1760,7 +1763,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawPopping (Projectile.cpp:1902–1928) — mechanical port, unverified (pop in/hold/pop out). */
+	/** DrawPopping (Projectile.cpp:1902–1928) — verified r1332 (pop in/hold/pop out). */
 	drawPopping(face, pos, flags, popTint) {
 		const game = this.services.getGame?.();
 		let f = flags;
@@ -1786,7 +1789,7 @@ export class Projectile {
 		this.draw(frame, pos, f, popTint);
 	}
 
-	/** DrawTravel (Projectile.cpp:1930–2020) — mechanical port, unverified (host blit). */
+	/** DrawTravel (Projectile.cpp:1930–2020) — verified r1332 (host blit). */
 	drawTravel(viewport, flags) {
 		const game = this.services.getGame?.();
 		let f = flags;
@@ -1859,7 +1862,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawingRegion (Projectile.cpp:1363–1407) — mechanical port, unverified. */
+	/** DrawingRegion (Projectile.cpp:1363–1407) — verified r1332. */
 	drawingRegion(viewPort) {
 		// adjust position for magic missile and the like
 		const pos = { x: this.Pos.x, y: this.Pos.y };

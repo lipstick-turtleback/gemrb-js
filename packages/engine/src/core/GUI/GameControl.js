@@ -52,7 +52,14 @@ import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
-import { GEM_KEY, GEM_MB, GEM_MOD, modState } from "./EventMgr.js";
+import {
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
+	MOUSE_DRAG_RADIUS,
+	modState,
+	numFingersDown,
+} from "./EventMgr.js";
 import { globalColorCycle } from "./GUIAnimation.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
@@ -414,7 +421,7 @@ export class GameControl extends View {
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}
 
-	/** ChangeMap (GameControl.cpp:2726–2764) — mechanical port, unverified (swap to selected PC's area). */
+	/** ChangeMap (GameControl.cpp:2726–2764) — verified r1332 (swap to selected PC's area). */
 	changeMap(pc, forced) {
 		const game = this.services.game;
 		if (forced || (pc && !resRefEquals(pc.AreaName, game?.currentArea))) {
@@ -445,7 +452,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** CommandSelectedMovement (GameControl.cpp:2402–2452) — mechanical port, unverified (sorted party movement). */
+	/** CommandSelectedMovement (GameControl.cpp:2402–2452) — verified r1332 (sorted party movement). */
 	commandSelectedMovement(p, formation, append, tryToRun) {
 		const game = this.services.game;
 		// construct a sorted party: first from the actual party
@@ -483,7 +490,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** CreateMovement (GameControl.cpp:259–286) — mechanical port, unverified (only PST supports RunToPoint). */
+	/** CreateMovement (GameControl.cpp:259–286) — verified r1332 (only PST supports RunToPoint). */
 	createMovement(actor, p, append, tryToRun) {
 		const run = tryToRun || this.AlwaysRun;
 		let action;
@@ -507,7 +514,7 @@ export class GameControl extends View {
 		actor.Destination = p; // just to force target reticle drawing if paused
 	}
 
-	/** CurrentArea (GameControl.cpp:2789–2795) — mechanical port, unverified. */
+	/** CurrentArea (GameControl.cpp:2789–2795) — verified r1332. */
 	currentArea() {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
@@ -565,7 +572,7 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** DisplayString (GameControl.cpp:2711–2724) — mechanical port, unverified (overhead text). */
+	/** DisplayString (GameControl.cpp:2711–2724) — verified r1332 (overhead text). */
 	displayString(target) {
 		if (!target || target.overHead?.empty?.() || target.overHead?.isDisplaying?.()) return;
 		// add as a "subtitle" to the main message window
@@ -811,7 +818,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** FlagsChanged (GameControl.cpp:2766–2773) — mechanical port, unverified. */
+	/** FlagsChanged (GameControl.cpp:2766–2773) — verified r1332. */
 	flagsChanged(_oldflags) {
 		if (this.flags & ViewFlags.IgnoreEvents) {
 			this.clearMouseState();
@@ -821,7 +828,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** GetFormationOffset (GameControl.cpp:131–135) — mechanical port, unverified. */
+	/** GetFormationOffset (GameControl.cpp:131–135) — verified r1332. */
 	getFormationOffset(formation, pos) {
 		const table = this.services.getFormation?.(formation) ?? [];
 		const p = Math.min(pos, (table.length || 10) - 1); // FORMATIONSIZE
@@ -890,7 +897,7 @@ export class GameControl extends View {
 		return dest;
 	}
 
-	/** GetFormationPoints (GameControl.cpp:231–239) — mechanical port, unverified. */
+	/** GetFormationPoints (GameControl.cpp:231–239) — verified r1332. */
 	getFormationPoints(origin, actors, angle) {
 		const formation = [];
 		for (let i = 0; i < actors.length; i++) {
@@ -899,7 +906,7 @@ export class GameControl extends View {
 		return formation;
 	}
 
-	/** GetTargetActionCursor (GameControl.cpp:1256–1282) — mechanical port, unverified. */
+	/** GetTargetActionCursor (GameControl.cpp:1256–1282) — verified r1332. */
 	getTargetActionCursor(mode) {
 		let curIdx = -1;
 		switch (mode) {
@@ -925,7 +932,7 @@ export class GameControl extends View {
 		return null;
 	}
 
-	/** HandleActiveRegion (GameControl.cpp:2068–2135) — mechanical port, unverified (infopoint/trap/travel). */
+	/** HandleActiveRegion (GameControl.cpp:2068–2135) — verified r1332 (infopoint/trap/travel). */
 	handleActiveRegion(trap, actor, p) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return false;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
@@ -985,7 +992,7 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** HandleContainer (GameControl.cpp:1993–2033) — mechanical port, unverified. */
+	/** HandleContainer (GameControl.cpp:1993–2033) — verified r1332. */
 	handleContainer(container, actor) {
 		if (
 			actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
@@ -1023,7 +1030,7 @@ export class GameControl extends View {
 		actor.commandActor?.(this.services.generateAction?.("UseContainer()"));
 	}
 
-	/** HandleDoor (GameControl.cpp:2036–2065) — mechanical port, unverified. */
+	/** HandleDoor (GameControl.cpp:2036–2065) — verified r1332. */
 	handleDoor(door, actor) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
@@ -1048,7 +1055,7 @@ export class GameControl extends View {
 		actor.commandActor?.(toggle);
 	}
 
-	/** InitFormation (GameControl.cpp:2139–2152) — mechanical port, unverified. */
+	/** InitFormation (GameControl.cpp:2139–2152) — verified r1332. */
 	initFormation(clickPoint, rotating) {
 		// single actors don't get rotated, but ensure isFormationRotation is set (OnMouseUp tests it)
 		if (this.isFormationRotation || !this.services.game?.selected?.length) return;
@@ -1058,7 +1065,7 @@ export class GameControl extends View {
 		this.cursorIndex = IE_CURSOR.IE_CURSOR_USE;
 	}
 
-	/** IsDisabledCursor (GameControl.cpp:1492–1499) — mechanical port, unverified. */
+	/** IsDisabledCursor (GameControl.cpp:1492–1499) — verified r1332. */
 	isDisabledCursor() {
 		let isDisabled = super.isDisabledCursor(); // View::IsDisabledCursor
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
@@ -1067,7 +1074,7 @@ export class GameControl extends View {
 		return isDisabled;
 	}
 
-	/** MakeSelection (GameControl.cpp:2681–2693) — mechanical port, unverified. */
+	/** MakeSelection (GameControl.cpp:2681–2693) — verified r1332. */
 	makeSelection(extend) {
 		const game = this.services.game;
 		if (!extend && this.highlighted.length) {
@@ -1079,7 +1086,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** MoveViewportTo (GameControl.cpp:1727–1795) — mechanical port, unverified (viewport clamping). */
+	/** MoveViewportTo (GameControl.cpp:1727–1795) — verified r1332; C trunc-toward-zero division fixed at :1107/:1118. */
 	moveViewportTo(p, center, speed) {
 		const area = this.currentArea();
 		let canMove = area != null;
@@ -1104,7 +1111,8 @@ export class GameControl extends View {
 			}
 			// TODO: make the overflow more dynamic
 			if (this.viewport.w >= mapsize.w + 64) {
-				pp.x = Math.floor((mapsize.w - this.viewport.w) / 2);
+				// C int division truncates toward zero; the numerator is <= -64 here (GameControl.cpp:1762)
+				pp.x = Math.trunc((mapsize.w - this.viewport.w) / 2);
 				canMove = false;
 			} else if (pp.x + this.viewport.w >= mapsize.w + 64) {
 				pp.x = mapsize.w - this.viewport.w + 64;
@@ -1115,7 +1123,8 @@ export class GameControl extends View {
 			}
 			const padding = 50;
 			if (this.viewport.h >= mapsize.h + mwinh + padding) {
-				pp.y = Math.floor((mapsize.h - this.viewport.h) / 2) + padding;
+				// C int division truncates toward zero; the numerator is negative here (GameControl.cpp:1774)
+				pp.y = Math.trunc((mapsize.h - this.viewport.h) / 2) + padding;
 				canMove = false;
 			} else if (pp.y + this.viewport.h >= mapsize.h + mwinh + padding) {
 				pp.y = mapsize.h - this.viewport.h + mwinh + padding;
@@ -1133,9 +1142,10 @@ export class GameControl extends View {
 		return canMove;
 	}
 
-	/** MoveViewportUnlockedTo (GameControl.cpp:1716–1725) — mechanical port, unverified. */
+	/** MoveViewportUnlockedTo (GameControl.cpp:1716–1725) — verified r1332; int Point half (Math.trunc) fixed. */
 	moveViewportUnlockedTo(p, center) {
-		const half = new Point(this.viewport.w / 2, this.viewport.h / 2);
+		// Point is int in C++: viewport.w / 2 is integer division (GameControl.cpp:1718)
+		const half = new Point(Math.trunc(this.viewport.w / 2), Math.trunc(this.viewport.h / 2));
 		const pp = new Point(p.x, p.y);
 		if (center) {
 			pp.x -= half.x;
@@ -1609,19 +1619,96 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnTouchDown (GameControl.cpp) — mechanical port, unverified. */
+	/** OnTouchDown (GameControl.cpp:1567–1588) — two fingers flag the container/door
+	 * debug highlights; one finger acts as left mouse down via View::OnTouchDown,
+	 * then records the screen pos and shows the touched actor's HP ratio. */
 	onTouchDown(te, mod) {
-		return this.services.onTouchDown?.(this, te, mod) ?? false;
+		if (numFingersDown() === 2) {
+			// container highlights (:1569–1572)
+			GameControl.DebugFlags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		}
+		// TODO upstream (:1575): check pressure to distinguish tooltip vs HP modes
+		if (super.onTouchDown(te, mod)) {
+			if (te.numFingers === 1) {
+				this.screenMousePos = new Point(te.pos.x, te.pos.y); // te.Pos() (:1579)
+				// if an actor is being touched show HP (:1582–1585)
+				const actor = this.getLastActor();
+				if (actor) actor.displayHeadHPRatio?.();
+			}
+			return true;
+		}
+		return false;
 	}
 
-	/** OnTouchGesture (GameControl.cpp) — mechanical port, unverified. */
-	onTouchGesture(gesture) {
-		return this.services.onTouchGesture?.(this, gesture) ?? false;
-	}
-
-	/** OnTouchUp (GameControl.cpp) — mechanical port, unverified. */
+	/** OnTouchUp (GameControl.cpp:1590–1597) — clears the debug highlights unless ALT
+	 * is held, then the View default (one finger = left mouse up). */
 	onTouchUp(te, mod) {
-		return this.services.onTouchUp?.(this, te, mod) ?? false;
+		if (!modState(GEM_MOD.ALT)) {
+			GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
+		}
+		return super.onTouchUp(te, mod);
+	}
+
+	/** OnTouchGesture (GameControl.cpp:1599–1652) — 1 finger: selection rect (unless
+	 * targeting); 2 fingers: rotate formation on pinch-turn, else pan the viewport;
+	 * 3 fingers: swipe up/down drives the soft keyboard + console window. */
+	onTouchGesture(gesture) {
+		if (gesture.numFingers === 1) {
+			if (this.targetMode !== TargetMode.None) {
+				// we are in a target mode; nothing here applies (:1602–1605)
+				return true;
+			}
+			this.screenMousePos = new Point(gesture.pos.x, gesture.pos.y); // gesture.Pos()
+			this.isSelectionRect = true;
+		} else if (gesture.numFingers === 2) {
+			if (gesture.dTheta < -0.2 || gesture.dTheta > 0.2) {
+				// TODO upstream (:1610): actually figure out a good number
+				if (!modState(GEM_MOD.ALT)) {
+					GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
+				}
+				this.isSelectionRect = false;
+				const selected = this.services.game?.selected ?? [];
+				if (selected.length <= 1) {
+					this.isFormationRotation = false;
+				} else {
+					const f1 = gesture.fingers[1] ?? {};
+					this.screenMousePos = new Point(f1.x ?? f1.pos?.x ?? 0, f1.y ?? f1.pos?.y ?? 0);
+					this.initFormation(this.screenMousePos, true);
+				}
+			} else {
+				// scroll viewport (:1623–1624): viewport.origin - gesture.Delta()
+				this.moveViewportTo(
+					new Point(
+						this.viewport.x - (gesture.deltaX ?? 0),
+						this.viewport.y - (gesture.deltaY ?? 0),
+					),
+					false,
+				);
+			}
+		} else if (gesture.numFingers === 3) {
+			// keyboard/console (:1626–1651)
+			let swipe = 0; // SWIPE::NONE
+			if (gesture.deltaY < -MOUSE_DRAG_RADIUS)
+				swipe = 1; // UP
+			else if (gesture.deltaY > MOUSE_DRAG_RADIUS) swipe = -1; // DOWN
+			const consoleWin = getWindow(0, "WIN_CON");
+			if (!consoleWin) {
+				// upstream asserts here; rule-12 port addition: log instead
+				Log(LogLevel.ERROR, "GameControl", "OnTouchGesture: console window WIN_CON not found");
+				return true;
+			}
+			if (swipe === -1) {
+				// swipe down hides both keyboard and console (:1640–1643)
+				consoleWin.close?.();
+				this.services.video?.stopTextInput?.();
+				consoleWin.close?.();
+			} else if (swipe === 1) {
+				// swipe up shows the keyboard; if already showing, focus the console
+				if (this.services.video?.inTextInput?.()) consoleWin.focus?.();
+				this.services.video?.startTextInput?.();
+			}
+		}
+		return true;
 	}
 
 	/** The current area's TileMap, for the outline passes. */
@@ -1713,7 +1800,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformActionOn (GameControl.cpp:2552–2648) — mechanical port, unverified (clicked-actor action). */
+	/** PerformActionOn (GameControl.cpp:2552–2648) — verified r1332 (clicked-actor action). */
 	performActionOn(actor) {
 		const game = this.services.game;
 		// determining the type of the clicked actor
@@ -1784,7 +1871,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformSelectedAction (GameControl.cpp:2352–2400) — mechanical port, unverified. */
+	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified r1332. */
 	performSelectedAction(p) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
@@ -1833,7 +1920,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** ResetTargetMode (GameControl.cpp:2661–2665) — mechanical port, unverified. */
+	/** ResetTargetMode (GameControl.cpp:2661–2665) — verified r1332. */
 	resetTargetMode() {
 		this.targetTypes = GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 		this.setTargetMode(TargetMode.None);
@@ -1856,8 +1943,10 @@ export class GameControl extends View {
 		);
 	}
 
-	/** SelectActor (GameControl.cpp) — mechanical port, unverified. */
+	/** SelectActor (GameControl.cpp:821–838) — verified, unit-tested (gamecontrol-select.test.js). */
 	selectActor(whom, type) {
+		// upstream takes int type; C++ callers pass bool, which converts to 1/0 (GameControl.cpp:825/:829)
+		const t = type === true ? 1 : type === false ? 0 : type;
 		const game = this.services.game;
 		if (whom === -1) {
 			game?.selectActor(null, true, 0 /* SELECT_NORMAL */);
@@ -1865,11 +1954,11 @@ export class GameControl extends View {
 		}
 		const actor = game?.findPC?.(whom);
 		if (!actor) return;
-		if (type === 0) {
+		if (t === 0) {
 			game.selectActor(actor, false, 0 /* SELECT_NORMAL */);
 			return;
 		}
-		if (type === 1) {
+		if (t === 1) {
 			game.selectActor(actor, true, 0 /* SELECT_NORMAL */);
 			return;
 		}
@@ -1881,7 +1970,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** SelectionRect (GameControl.cpp:2672–2679) — mechanical port, unverified. */
+	/** SelectionRect (GameControl.cpp:2672–2679) — verified r1332. */
 	selectionRect() {
 		const pos = this.gameMousePos();
 		if (this.isSelectionRect) {
@@ -1890,7 +1979,7 @@ export class GameControl extends View {
 		return new Region(pos.x, pos.y, 1, 1);
 	}
 
-	/** SetupCasting (GameControl.cpp:2865–2874) — mechanical port, unverified (spell targeting setup). */
+	/** SetupCasting (GameControl.cpp:2865–2874) — verified r1332 (spell targeting setup). */
 	setupCasting(spellname, type, level, idx, targettype, cnt) {
 		this.spellName = spellname;
 		this.spellOrItem = type;
@@ -1901,7 +1990,7 @@ export class GameControl extends View {
 		this.spellCount = cnt;
 	}
 
-	/** SetupItemUse (GameControl.cpp:2846–2856) — mechanical port, unverified. */
+	/** SetupItemUse (GameControl.cpp:2846–2856) — verified r1332. */
 	setupItemUse(slot, header, targettype, cnt) {
 		this.spellName = "";
 		this.spellOrItem = -1;
@@ -1913,12 +2002,12 @@ export class GameControl extends View {
 		this.spellCount = cnt;
 	}
 
-	/** ShouldRun (GameControl.cpp) — mechanical port, unverified. */
+	/** ShouldRun (GameControl.cpp) — verified r1332. */
 	shouldRun(actor) {
 		return this.canRun(actor) && this.AlwaysRun;
 	}
 
-	/** ShouldTriggerWorldMap (GameControl.cpp:2208–2232) — mechanical port, unverified (PST whitelist). */
+	/** ShouldTriggerWorldMap (GameControl.cpp:2208–2232) — verified r1332 (PST whitelist). */
 	shouldTriggerWorldMap(pc) {
 		if (!this.services.hasFeature?.(GFFlags.TEAM_MOVEMENT)) return false;
 		const keyAreaVisited = this.services.checkVariable?.(pc, "AR0500_Visited", "GLOBAL") === 1;
@@ -1952,7 +2041,7 @@ export class GameControl extends View {
 		return teamMoved;
 	}
 
-	/** TooltipText (GameControl.cpp) — mechanical port, unverified. */
+	/** TooltipText (GameControl.cpp) — verified r1332. */
 	tooltipText() {
 		const area = this.currentArea();
 		if (!area) return super.tooltipText(); // View::TooltipText (GameControl.cpp:1193)
@@ -1994,13 +2083,13 @@ export class GameControl extends View {
 		return tip ?? "";
 	}
 
-	/** TryDefaultTalk (GameControl.cpp:2155–2161) — mechanical port, unverified. */
+	/** TryDefaultTalk (GameControl.cpp:2155–2161) — verified r1332. */
 	tryDefaultTalk() {
 		const targetActor = this.getLastActor();
 		if (targetActor) targetActor.playSelectionSound?.(true);
 	}
 
-	/** TryToAttack (GameControl.cpp:1803–1807) — mechanical port, unverified. */
+	/** TryToAttack (GameControl.cpp:1803–1807) — verified r1332. */
 	tryToAttack(source, tgt) {
 		if (source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial3()", tgt));
@@ -2026,7 +2115,11 @@ export class GameControl extends View {
 			tmp = 'UseItemPoint("",[0,0],0)'; // using item on target
 		}
 		const action = this.services.generateAction?.(tmp);
-		if (!action) return;
+		if (!action) {
+			// Port addition (rule 12): a failed action compile must not pass silently
+			Log(LogLevel.ERROR, "GameControl", "TryToCast: GenerateAction({}) failed", tmp);
+			return;
+		}
 		action.pointParameter = tgt;
 		if (this.spellOrItem >= 0) {
 			if (this.spellIndex < 0) {
@@ -2079,7 +2172,11 @@ export class GameControl extends View {
 		if (this.spellOrItem >= 0) tmp = this.spellIndex < 0 ? "NIDSpecial7()" : "NIDSpecial6()";
 		else tmp = "NIDSpecial5()"; // using item on target
 		const action = this.services.generateActionDirect?.(tmp, tgt);
-		if (!action) return;
+		if (!action) {
+			// Port addition (rule 12): a failed action compile must not pass silently
+			Log(LogLevel.ERROR, "GameControl", "TryToCast: GenerateActionDirect({}) failed", tmp);
+			return;
+		}
 		if (this.spellOrItem >= 0) {
 			if (this.spellIndex < 0) {
 				action.resref0Parameter = this.spellName;
@@ -2108,20 +2205,20 @@ export class GameControl extends View {
 		if (!this.spellCount) this.resetTargetMode();
 	}
 
-	/** TryToDefend (GameControl.cpp:1810–1814) — mechanical port, unverified. */
+	/** TryToDefend (GameControl.cpp:1810–1814) — verified r1332. */
 	tryToDefend(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial4()", tgt));
 	}
 
-	/** TryToDisarm (GameControl.cpp:1844–1850) — mechanical port, unverified (only trap-type active regions). */
+	/** TryToDisarm (GameControl.cpp:1844–1850) — verified r1332 (only trap-type active regions). */
 	tryToDisarm(source, tgt) {
 		if (tgt.Type !== 1 /* ST_PROXIMITY */) return;
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("RemoveTraps([-1])", tgt));
 	}
 
-	/** TryToPick (GameControl.cpp:1819–1841) — mechanical port, unverified (-1 = dynamic target ID). */
+	/** TryToPick (GameControl.cpp:1819–1841) — verified r1332; invalid-target now logs (rule 12). */
 	tryToPick(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		let cmdString;
@@ -2134,12 +2231,13 @@ export class GameControl extends View {
 				cmdString = tgt.Trapped && tgt.TrapDetected ? "RemoveTraps([-1])" : "PickLock([-1])";
 				break;
 			default:
-				return; // invalid pick target
+				Log(LogLevel.ERROR, "GameControl", "Invalid pick target of type {}", tgt?.Type); // GameControl.cpp:1837
+				return;
 		}
 		source.commandActor?.(this.services.generateActionDirect?.(cmdString, tgt));
 	}
 
-	/** TryToTalk (GameControl.cpp:1978–1991) — mechanical port, unverified. */
+	/** TryToTalk (GameControl.cpp:1978–1991) — verified r1332. */
 	tryToTalk(source, tgt) {
 		if (
 			source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
@@ -2260,12 +2358,12 @@ export class GameControl extends View {
 		if (nextCursor >= 0) this.lastCursor = nextCursor;
 	}
 
-	/** UpdateTargetMode (GameControl.cpp:2667–2670) — mechanical port, unverified. */
+	/** UpdateTargetMode (GameControl.cpp:2667–2670) — verified r1332. */
 	updateTargetMode() {
 		this.setTargetMode(this.targetMode);
 	}
 
-	/** Viewport (GameControl.cpp:1797–1800) — mechanical port, unverified. */
+	/** Viewport (GameControl.cpp:1797–1800) — verified r1332. */
 	viewport() {
 		return this.viewport;
 	}

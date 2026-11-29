@@ -17,6 +17,8 @@
 
 import { BitOp, GFFlags, setBits } from "./globals.js";
 import { ieStrRef, resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
@@ -111,7 +113,17 @@ export class WMPAreaEntry {
 				frame = 0;
 			}
 			this.MapIcon = bam.getFrame(frame, this.IconSeq);
-			if (!this.MapIcon) return null;
+			if (!this.MapIcon) {
+				// WorldMap.cpp:70–72
+				Log(
+					LogLevel.ERROR,
+					"WMPAreaEntry",
+					"GetMapIcon failed for frame {}, seq {}",
+					frame,
+					this.IconSeq,
+				);
+				return null;
+			}
 		}
 		return this.MapIcon;
 	}
@@ -292,7 +304,10 @@ export class WorldMap {
 		this.updateAreaVisibility(areaName, direction);
 		if (direction === WMPDirection.NONE) return 0;
 		const { entry, index } = this.getAreaIndex(areaName);
-		if (!entry) return -1;
+		if (!entry) {
+			Log(LogLevel.ERROR, "WorldMap", "CalculateDistances for invalid Area: {}", areaName); // WorldMap.cpp:259
+			return -1;
+		}
 
 		const n = this.area_entries.length;
 		this.Distances = new Array(n).fill(-1);
@@ -308,7 +323,17 @@ export class WorldMap {
 			for (const d of DIRECTIONS) {
 				let j = ae.AreaLinksIndex[d];
 				const k = j + ae.AreaLinksCount[d];
-				if (k > this.area_links.length) break; // corrupted worldmap
+				if (k > this.area_links.length) {
+					// WorldMap.cpp:284–286
+					Log(
+						LogLevel.ERROR,
+						"WorldMap",
+						"The worldmap file is corrupted... and it would crash right now! Entry #: {} Direction: {}",
+						i,
+						d,
+					);
+					break;
+				}
 				for (; j < k; j++) {
 					const al = this.area_links[j];
 					const ae2 = this.area_entries[al.AreaIndex];
@@ -363,8 +388,10 @@ export class WorldMap {
 	getEncounterLink(areaName) {
 		const { rand } = this.svc();
 		let { index: i } = this.getAreaIndex(areaName);
-		if (!this.area_entries[i] || this.getArea(areaName) === null)
+		if (!this.area_entries[i] || this.getArea(areaName) === null) {
+			Log(LogLevel.ERROR, "WorldMap", "No such area: {}", areaName); // WorldMap.cpp:366
 			return { link: null, encounter: false };
+		}
 		const walkpath = [];
 		while (this.GotHereFrom[i] !== -1) {
 			walkpath.push(this.area_links[this.GotHereFrom[i]]);
@@ -393,7 +420,10 @@ export class WorldMap {
 			if (link === this.area_links[j]) break;
 		}
 		const i = this.whoseLinkAmI(j);
-		if (i === -1) return;
+		if (i === -1) {
+			Log(LogLevel.ERROR, "WorldMap", "Could not add encounter area"); // WorldMap.cpp:416–418
+			return;
+		}
 
 		const ae = new WMPAreaEntry();
 		ae.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE | WMP_ENTRY.VISITED, BitOp.SET);
@@ -409,7 +439,17 @@ export class WorldMap {
 		ae.pos.y = src.pos.y + Math.trunc((dest.pos.y - src.pos.y) / 2);
 
 		const backLink = this.getLink(dest.AreaName, src.AreaName);
-		if (!backLink) return;
+		if (!backLink) {
+			// WorldMap.cpp:437–440
+			Log(
+				LogLevel.ERROR,
+				"WorldMap",
+				"Could not find link from {} to {}",
+				dest.AreaName,
+				src.AreaName,
+			);
+			return;
+		}
 		const ldest = Object.assign(new WMPAreaLink(), backLink, {
 			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
 			EncounterChance: 0,
@@ -431,7 +471,9 @@ export class WorldMap {
 
 	/** ClearEncounterArea (WorldMap.cpp:465–481). */
 	clearEncounterArea() {
-		if (this.encounterArea >= this.area_entries.length) return;
+		// encounterArea is size_t upstream (WorldMap.h:129): -1 wraps to SIZE_MAX, so the
+		// guard also catches the "no encounter area" sentinel — compare unsigned (r1339).
+		if (this.encounterArea >>> 0 >= this.area_entries.length) return;
 		const ea = this.area_entries[this.encounterArea];
 		const begin = ea.AreaLinksIndex[WMPDirection.NORTH];
 		this.area_links.splice(begin, ea.AreaLinksCount[WMPDirection.NORTH]);

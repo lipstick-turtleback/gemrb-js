@@ -70,7 +70,10 @@ export class Window extends ScrollView {
 	#responderStack = [];
 
 	constructor(frame, manager = null, scrollbarTemplate = null) {
-		super(frame);
+		// Window.cpp:18–29 — `Window::Window : ScrollView(frame)`: the base
+		// ctor already does the SBGLOB lookup (SetVScroll(nullptr)), so the
+		// template is passed through instead of being re-applied below.
+		super(frame, scrollbarTemplate);
 		this.manager = manager;
 		this.windowId = 0;
 		this.focused = null;
@@ -92,8 +95,9 @@ export class Window extends ScrollView {
 		this.video = null; // port seam: the Video that owns backBuffer (no global driver)
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 		this.addedToWindow(this);
-		this.scrollbarTemplate = scrollbarTemplate;
-		if (scrollbarTemplate) this.setVScroll(null);
+		// The base ctor skips SetVScroll for subclasses (C++ base-ctor dispatch);
+		// run the SBGLOB lookup now that the Window fields exist.
+		if (this.scrollbarTemplate) this.setVScroll(null);
 	}
 
 	/** CreateScriptingRef (Window.cpp:707–710) — windows alias as WindowScriptingRef. */
@@ -140,6 +144,10 @@ export class Window extends ScrollView {
 	 * Video threaded into Draw, created lazily on the first WillDraw. */
 	recreateBuffer() {
 		if (!this.video) return; // created on first draw (no global video driver)
+		// `backBuffer = CreateBuffer(...)` drops the old VideoBufferPtr, whose deleter
+		// is Video::DestroyBuffer (Video.cpp:71–82): JS has no refcount, so release it.
+		this.releaseBuffer(this.backBuffer);
+		this.backBuffer = null;
 		const fmt =
 			this.flags & WindowFlags.AlphaChannel ? BufferFormat.DISPLAY_ALPHA : BufferFormat.DISPLAY;
 		this.backBuffer = this.video.createBuffer(
@@ -260,7 +268,26 @@ export class Window extends ScrollView {
 	/** DropScaleBuffer (Window.cpp:712–716). */
 	dropScaleBuffer() {
 		this.scale = 100;
+		this.releaseBuffer(this.scaleBuffer); // the scaleBuffer VideoBufferPtr reset
 		this.scaleBuffer = null;
+	}
+
+	/**
+	 * The VideoBufferPtr deleter (Video.cpp:71–82 → DestroyBuffer :84–97) for a buffer
+	 * this window owned. Upstream frees a buffer when its last shared_ptr goes; the
+	 * window is the only owner of its back and scale buffers, so the points where it
+	 * drops one (reassignment, ~Window) destroy it here explicitly.
+	 */
+	releaseBuffer(buf) {
+		if (buf) this.video?.destroyBuffer(buf);
+	}
+
+	/** ~Window (Window.h: the backBuffer/scaleBuffer members die with it): release both. */
+	dispose() {
+		this.releaseBuffer(this.scaleBuffer);
+		this.releaseBuffer(this.backBuffer);
+		this.scaleBuffer = null;
+		this.backBuffer = null;
 	}
 
 	/** UseScaleBuffer(percent, force) (Window.cpp:718–736): recreate a scaled
@@ -654,9 +681,16 @@ export class Window extends ScrollView {
 			case EventType.MouseScroll:
 				if (!inside) return false;
 				// Window.cpp:557–567 retargets a missing or disabled target to the window.
-				(target && !target.isDisabled() ? target : this).mouseWheelScroll(event.delta);
+				// `Point delta = event.mouse.Delta()` = Point(deltaX, deltaY) (EventMgr.h:103)
+				(target && !target.isDisabled() ? target : this).mouseWheelScroll(
+					new Point(event.deltaX ?? 0, event.deltaY ?? 0),
+				);
 				return true;
 			default:
+				// Window.cpp:608–611 — logged unless gamepad support is on (the
+				// unhandled types are controller events)
+				if (!this.manager?.services?.config?.GamepadSupport)
+					Log(LogLevel.ERROR, "Window", "Unhandled event type generated: {}", event?.type);
 				return false;
 		}
 	}

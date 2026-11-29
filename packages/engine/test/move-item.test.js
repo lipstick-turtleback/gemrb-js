@@ -6,6 +6,32 @@ import test from "node:test";
 
 import { getItemDistance, moveItemCore } from "../src/core/GameScript/GSUtils.js";
 import { ASI } from "../src/core/Inventory.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
+
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			const levelName = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(`${levelName} [${m.owner ?? ""}] ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
 
 function mkInv(items) {
 	const list = Array.isArray(items) ? items : [items];
@@ -184,13 +210,13 @@ test("GetItemDistance releases its cache reference for normal and sentinel dista
 });
 
 test("GetItemDistance logs missing items without releasing a cache reference", () => {
-	const logs = [];
 	let freed = 0;
 	const runtime = {
 		gameData: { getItem: () => null, freeItem: () => freed++ },
-		log: (_level, message) => logs.push(message),
 	};
-	assert.equal(getItemDistance("MISSING", 0, 0, runtime), 0);
+	// r1437: upstream message verbatim via the Log seam (GSUtils.cpp:2054)
+	const { lines, result } = captureLogs(() => getItemDistance("MISSING", 0, 0, runtime));
+	assert.equal(result, 0);
 	assert.equal(freed, 0);
-	assert.deepEqual(logs, ["Item MISSING not found"]);
+	assert.deepEqual(lines, ["ERROR [GameScript] Item couldn't be found: MISSING."]);
 });

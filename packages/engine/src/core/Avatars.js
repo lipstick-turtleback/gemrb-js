@@ -18,6 +18,8 @@ import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index
 import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
 // IE_ANI/MAX_ANIMS canonical home is CharAnimations (CharAnimations.h:29–50).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 export { IE_ANI, MAX_ANIMS };
 
@@ -95,6 +97,8 @@ function num(str, fallback = 0) {
  * @property {Uint8Array} stanceOverride identity by default; stances.2da remaps (:80, :176)
  * @property {number} bloodColor bloodclr merge result (:145-152)
  * @property {number} bloodFlags bloodclr merge result
+ * @property {string} walkSound walksnd merge result (:148-153)
+ * @property {number} walkSoundCount walksnd merge result (ieByte range)
  */
 
 /**
@@ -105,7 +109,12 @@ function num(str, fallback = 0) {
  * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null }} input
  * @returns {AvatarRow[]} rows sorted by animId ascending (:124-126)
  */
-export function parseAvatarTables({ avatarsText, stancesText = null, bloodclrText = null }) {
+export function parseAvatarTables({
+	avatarsText,
+	stancesText = null,
+	bloodclrText = null,
+	walksndText = null,
+}) {
 	const avatars = parse2da(avatarsText);
 	/** @type {AvatarRow[]} */
 	const rows = [];
@@ -129,13 +138,16 @@ export function parseAvatarTables({ avatarsText, stancesText = null, bloodclrTex
 			stanceOverride: Uint8Array.from({ length: MAX_ANIMS }, (_, j) => j),
 			bloodColor: 0,
 			bloodFlags: 0,
+			walkSound: "",
+			walkSoundCount: 0,
 		};
 		rows.push(row);
 	}
 	rows.sort((a, b) => a.animId - b.animId);
 
-	if (stancesText) mergeStanceOverrides(rows, parse2da(stancesText));
 	if (bloodclrText) mergeBloodColors(rows, parse2da(bloodclrText));
+	if (walksndText) mergeWalkSounds(rows, parse2da(walksndText));
+	if (stancesText) mergeStanceOverrides(rows, parse2da(stancesText));
 	return rows;
 }
 
@@ -147,7 +159,19 @@ function mergeStanceOverrides(rows, stances) {
 		if (!f) continue;
 		const s1 = num(f[0], -1);
 		const s2 = num(f[1], -1);
-		if (Number.isNaN(id) || s1 >= MAX_ANIMS || s2 >= MAX_ANIMS) continue;
+		if (s1 >= MAX_ANIMS || s2 >= MAX_ANIMS) {
+			// CharAnimations.cpp:168–169 ({:#x} pre-rendered)
+			Log(
+				LogLevel.ERROR,
+				"CharAnimations",
+				"Invalid stances entry: 0x{} {} {}",
+				id.toString(16),
+				s1,
+				s2,
+			);
+			continue;
+		}
+		if (Number.isNaN(id)) continue;
 		for (const row of rows) {
 			if (id < row.animId) break; // rows sorted
 			if (id === row.animId) {
@@ -166,12 +190,57 @@ function mergeBloodColors(rows, bloodclr) {
 		const rmin = num(f[1], 0);
 		const rmax = num(f[2], 0);
 		const flags = num(f[3], 0);
-		if (rmin > rmax || rmax > 0xffff) continue;
+		if (rmin > rmax || rmax > 0xffff) {
+			// CharAnimations.cpp:114–115 ({:#x} pre-rendered)
+			Log(
+				LogLevel.ERROR,
+				"CharAnimations",
+				"Invalid bloodclr entry: 0x{} 0x{}-0x{} ",
+				value.toString(16),
+				rmin.toString(16),
+				rmax.toString(16),
+			);
+			continue;
+		}
 		for (const row of rows) {
 			if (rmax < row.animId) break;
 			if (rmin > row.animId) continue;
 			row.bloodColor = value;
 			row.bloodFlags = flags;
+		}
+	}
+}
+
+/** `walksnd.2da`: [sound, rmin, rmax, range] applied over [rmin..rmax] (:128–154).
+ * A "*" sound cell clears the sound and zeroes the range (IsStar, :140–143). */
+function mergeWalkSounds(rows, walksnd) {
+	for (const f of walksnd.rowNames.map((n) => walksnd.getRow(n))) {
+		if (!f) continue;
+		let value = f[0] ?? "";
+		const rmin = num(f[1], 0);
+		const rmax = num(f[2], 0xffff);
+		let range = num(f[3], 0) & 0xff; // ieByte
+		if (value === "*") {
+			value = "";
+			range = 0;
+		}
+		if (rmin > rmax || rmax > 0xffff) {
+			// CharAnimations.cpp:144–145 ({:#x} pre-rendered)
+			Log(
+				LogLevel.ERROR,
+				"CharAnimations",
+				"Invalid walksnd entry: 0x{} 0x{}-0x{} ",
+				range.toString(16),
+				rmin.toString(16),
+				rmax.toString(16),
+			);
+			continue;
+		}
+		for (const row of rows) {
+			if (rmax < row.animId) break;
+			if (rmin > row.animId) continue;
+			row.walkSound = value;
+			row.walkSoundCount = range;
 		}
 	}
 }
@@ -447,5 +516,6 @@ export function avatarTablesFromUnhardcoded(overrides = {}) {
 		avatarsText: overrides.avatarsText ?? vendored("avatars.2da"),
 		stancesText: overrides.stancesText ?? vendored("stances.2da"),
 		bloodclrText: overrides.bloodclrText ?? vendored("bloodclr.2da"),
+		walksndText: overrides.walksndText ?? vendored("walksnd.2da"),
 	});
 }

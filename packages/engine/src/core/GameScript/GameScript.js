@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.cpp core/GameScript/GameScript.h
 // Purpose: GameScript implementation for game script evaluation and dispatch.
-// Readiness: 91% (partial) / 40% (partial)
+// Readiness: 91% (partial) / 92% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

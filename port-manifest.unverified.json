@@ -77,25 +77,6 @@
 			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveToObjectCore/AttackCore, LoadSrc/FreeSrc, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear. CreateItemCore (GSUtils.cpp:1485, r645). r844 +6 exported helpers in GSUtils.js: HandleBitMod (setBits wrapper), StoreCountItems, GetEntryPoint (entries.2da x.y), NumItemsCore (inventory.countItems stacks), GetTalkPositionFromScriptable/GetPositionFromScriptable (Type switch, getMostLikelyPosition/getUsePoint/TrapLaunch; fallthrough made explicit for biome). Many listed helpers already live as ActionLinks.js local helpers; these are now also exported from GSUtils.js. r845 +4 NumBouncingSpellLevelCore/NumImmuneToSpellLevelCore (hasEffectWithPower Bounce/Protection SpellLevel + Dec, 0xFFFFFFFF sentinel else Parameter1), ObjectCopy/ParamCopy (deep object/action copy incl. override object[0]). r846 +3 GetVVCEffect (getScriptedAnimation + iterations duration/playOnce), StoreGetItemCore (findItem/getItem/copySTOItem + stock decrement/removeItem + saveStore), GetItemContainer (bag-slot search via checkItemType SLOT.BAG + storeGetItemCore). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. r925 (verified): SpellCore/UseItemCore/Interact/plunder/give-item/marked-spell range checks use PersonalDistance(Scriptable,Scriptable) — both circles (Core.cpp:84–98). The port had the Point,Scriptable one-circle overload at six ActionLinks sites, forcing bogus touch-range approaches. Fixed to personalDistanceScriptables; Cure Light Wounds pinned. · r934: sweep 9: CreateCreatureCore at-feet TrapLaunch fixed and verified. · r948: CreateVisualEffectCore overloads split as upstream (actor vs area point, VEF branch ported). · r990: CreateItemCore narrows the expiry field to an ieWord. · r1130 (verified): MoveNearerTo point overload returns the MNT result exactly (GSUtils.cpp:1666–1681 — passed flags when the actor cannot move under NoRelease, MNT::None otherwise; the non-actor ERROR log ported), and EscapeAreaCore gates on it (:1012–1020) with the MESSAGE/WARNING traces (:1032–1039); pinned in escape-area.test.js. · r1131 (verified): PlaySequenceCore tail ported — after the stance set (AWAKE↔EMERGE swap), ONE_BYTE_ANIMID returns early (:338); otherwise the action waits one cycle of the new stance animation: GetAnims().GetAnimation(value, face).at(0), frameCount * Time.defaultTicksPerSec / fps integer division, SetWait (:342–349), with a marked port-addition warning instead of upstream's unguarded at(0). Pinned in play-sequence.test.js. · r1132 (verified): CreateCreatureCore failure law ported — the missing-creature log is ERROR and names the script's string0Parameter, not the resref (GSUtils.cpp:863–865), and a sender without a current area is a logged refusal (port addition, rule 12) instead of upstream's unconditional map deref (:903). Pinned in creature-core.test.js. · r1133 (verified): SpellCore/SpellPointCore faithfulness — the lost-spell WARNING (:2263, :2413) and lost-target ERROR (:2398, :2512) now log upstream's exact text; FreeSpell is called in every upstream arm (:2313, :2320, :2326, :2335, :2345; SpellPointCore frees in BOTH arms of the LOS check, :2446–2453) instead of being dropped; InspectEdges' broken-step ERROR (:781) ported. Pinned in spell-core-branches.test.js and offscreen-point.test.js. | DisplayStringCore+VC canonical round 54 (GSUtils.cpp:434-466,468-557): subtitles console echo, PST suppression, party colour, overHead limbs, voice channel/wait/circle via seams. r1215: DisplayStringCore uses the sender's area fog, the TLK StringBlock, and the unnamed message markup path (:472–519). · r1238 (verified): MoveItemCore uses reverse-slot direct removal plus carried-bag fallback with fallback-only count normalization and store persistence; GetItemDistance releases cache references on both return paths; CreateItemCore explicit charges use ieWord casts. Pinned in move-item.test.js and fxopcodes.test.js; structural coverage unchanged. r1263: GetPolygon2DA's ISLANDxx table/cache/index laws are pinned in stat-trigger-links-verify.test.js (GSUtils.cpp:2157–2188). r1264: GetSpellDistance releases every acquired spell reference before its special-value/target branches (GSUtils.cpp:2029); MIC/MNT values and wrapper defaults are pinned in batch82-cast-end.test.js. · r1286 (structural home): the GSUtils.cpp action cores that lived in ActionLinks.js (Actions.cpp file) moved to GSUtils.js in upstream order — ClickCore, PlaySequenceCore, TransformItemCore, MoveItemCore, PolymorphCopyCore, InspectEdges, FindOffScreenPoint, CreateCreatureCore, ChangeAnimationCore, NearEdge, EscapeAreaCore, MoveToObjectCore, AttackCore, MoveNearerTo (both overloads), SetupWishCore, AmbientActivateCore, GetItemDistance, InterruptSpellcasting, SpellCore, SpellPointCore, AddXPCore, RunAwayFromCore, MoveGlobalObjectCore; ScriptVariables.js (Set/Check/PointVariable, VariableExists) merged in and deleted; GetPolygon2DA/OverrideStatsIDS moved from StatTriggerLinks.js. Duplicates removed: ActionLinks SC/CC/FLEE (now ScriptFlags SC/CC/RunAway, GameScript.h:61–67,265–274,315–319) and the runtime getSpellDistance wrapper. RunAwayFromCore fixed: pst int1 promotes NoInterrupt for both arms (:2632), distance gated on speed only with gamedata step time (:2662–2666), NewBase MOD_ABSOLUTE morale (:2676); pinned in runaway-core.test.js. Remaining: BeginDialog lives in DialogLinks.js alongside duplicate GetTalkPositionFromScriptable/MoveNearerTo variants (talkPosition/approachPoint/approachTarget) to reconcile with the GSUtils.js ones. · r1287: BeginDialog moved from DialogLinks.js into GSUtils.js; its private talkPosition/approachPoint/approachTarget copies were deleted in favour of GetTalkPositionFromScriptable/MoveNearerTo (both overloads), and the test-only dialogMovement runtime stand-in was removed (upstream calls the actor's WalkTo/UseExit). MoveNearerTo now logs upstream's ERROR/WARNING (:1612, :1623, :1654) and resolves the point through GetPositionFromScriptable(target, false) (:1634). Every GSUtils.cpp function now has its counterpart in GSUtils.js (Spell.js keeps ResolveSpellName/Number, re-exported, to break a Movable import cycle). Pinned in move-nearer.test.js and dialog-links.test.js.",
 			"portPercent": 100
 		},
-		"core/GameScript/GSUtils.h": {
-			"loc": 142,
-			"functions": 0,
-			"kind": "port",
-			"wave": 4,
-			"status": "ported",
-			"target": "packages/engine/src/core/GameScript/GSUtils.js",
-			"tests": [
-				"packages/engine/test/matching.test.js",
-				"packages/engine/test/batch70-nearest.test.js",
-				"packages/engine/test/batch71-reaction.test.js",
-				"packages/engine/test/batch75-spell-resolution.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/batch82-cast-end.test.js"
-			],
-			"round": 1287,
-			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~36 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining action cores: spell/item resolution and Spell*Core/AttackCore/...; MIC/MNT vocabularies and GetPolygon2DA are verified. · r1238 (verified): MoveItemCore/CreateItemCore/GetItemDistance contracts corrected and pinned; structural percentage unchanged. · r1264 (verified): MIC/MNT values and GetSpellDistance cache-release/default contracts pinned in batch82-cast-end.test.js. · r1286: CC (CreateCreature) flags moved to ScriptFlags.js; all action-core declarations now resolve to GSUtils.js exports except BeginDialog (DialogLinks.js). · r1287: BD (BeginDialog) flags joined ScriptFlags.js; every GSUtils.h function declaration resolves to a GSUtils.js export.",
-			"portPercent": 100
-		},
 		"core/GameScript/Objects.cpp": {
 			"loc": 1389,
 			"functions": 147,
@@ -133,108 +114,6 @@
 			"round": 1263,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
 			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js including the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency) and the weapon family OutOfAmmo/HaveUsableWeaponEquipped/HasWeaponEquipped (+typo/EE aliases)/IsWeaponRanged/InWeaponRange/ChargeCount/Sequence (r570)) + variable/dialog triggers. r847 +7 AnimState/AreaFlag/Frame/OnScreen/CalendarDay(+GT/LT) triggers in StatTriggerLinks.js (getStance, map.AreaFlags, getAnimation.frame range, viewport.pointInside, calendar.getCalendarDay(gameTime/day_size)). r848 +4 Summoned/Reset (matchTrigger summoned/reset globalID), InMyGroup (IE_SPECIFIC equality), Vacant (ST_AREA getActorCount/getActor, IF.USEEXIT + isInExtendedParty); added ST_AREA to the ScriptableType destructure. r849 +3 IsRotation (getOrientation==int0), ModalState (objectParameter retarget, Modal.State==int0), MovementRate (getBase IE_MOVEMENTRATE, immobile->0, ==int0). r850 +5 IsFacingObject (getOrient), IsExtendedNight (AREA_TYPE.EXTENDED_NIGHT), IsWeather (weatherBits&int0==int1), IsCreatureHiddenInShadows (Modal.Stealth), IsPathCriticalObject (IE_MC_FLAGS&0x2000); added AREA_TYPE/getOrient/Modal imports. r851 +9 verified triggers: IsFacingSavedRotation, OriginalClass, HasDLC, StoryModeOn, IsInGuardianMantle, AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber (stat-trigger-links.test.js, through IDS dispatch). r852 +8 event predicates and 2 aliases: TargetUnreachable, TrapTriggered, TurnedBy, SpellCast/Priest/Innate/OnMe, SecretDoorDetected, TriggerClick and FailedToOpen (event-triggers.test.js). r853 +15 verified area/name/flag/modal/movement bindings and verified ModalState and MovementRate through IDS dispatch (area-xp-triggers.test.js, stat-trigger-links.test.js). r854 +8 predicates and 5 inventory aliases verified in stat-trigger-links.test.js. r855 +13 verified class-level, unselectable/combat-counter, enemy-visibility and CanTurn predicates (stat-trigger-links.test.js). r856 verified CurrentAmmo against the initialized slot table and inventory (stat-trigger-links.test.js). r857 +18 creature-count, spellbook and help bindings, verified in stat-trigger-links.test.js and event-triggers.test.js. r858 +13 dialogue and LOS bindings through DialogLinks.js and StatTriggerLinks.js (dialog-links.test.js). r859 finish-all-transcription: the trigger dispatch table is now fully covered (every triggernames entry; nexttriggerobject stays inline/NULL). Landed the pending misc batch (InCutSceneMode, CheckAreaDiffLevel, NightmareModeOn/IsHeartOfFuryModeOn, Delay, RandomStatCheck + Bones/Interface::Roll, Unusable, SystemVariable, UsedExit, IsTouchGUI, Assign/Eval TODO stubs, E/GT/LT, CutSceneBroken, WeaponEffectiveVs/WeaponCanDamage TODO stubs, INI, IsForcedRandomEncounterActive, StuffGlobalRandom, calanderday typo trio, reserved no-ops) plus OnIsland (GetPolygon2DA ISLANDxx.2da cache), IsSpellTargetValid (MSO flags) and PCInStore. Owner directive: mechanical-copy-only mode — new handlers are marked unverified, mechanically translated; verification/tests deferred. CENSUS r863: engine-complete. The name-absent residue is false positives — ordinal/GT-LT selectors are generated string keys and ID_*/*_Trigger handlers register under unprefixed keys; the full dispatch was verified complete in r859. r1263: the EE WeaponEffectiveVs/WeaponCanDamage TODO stubs and INI stream probe are pinned in stat-trigger-links-verify.test.js; StatTriggerLinks now has 0 unchecked markers.",
-			"portPercent": 100
-		},
-		"core/GUI/TextEdit.cpp": {
-			"loc": 141,
-			"functions": 11,
-			"kind": "port",
-			"wave": 7,
-			"status": "ported",
-			"target": "packages/engine/src/core/GUI/TextEdit.js",
-			"round": 1041,
-			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned in gui-console.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`).",
-			"tests": [
-				"packages/engine/test/gui-textedit.test.js",
-				"packages/engine/test/gui-controls.test.js",
-				"packages/engine/test/gui-save.test.js",
-				"packages/engine/test/gui-records.test.js",
-				"packages/platform-web/test/save-filesystem.test.js"
-			],
-			"portPercent": 100
-		},
-		"core/GUI/TextSystem/GemMarkup.cpp": {
-			"loc": 252,
-			"functions": 3,
-			"kind": "port",
-			"wave": 7,
-			"status": "ported",
-			"notes": "r996: ParseColor (13–86) and the GemMarkupParser state machine (115–249) ported — [color]/[cap]/[p]/[int=]/[+] tags into colored TextContainer spans; markupToPlainText strips tags for overhead speech and the debug log. [p] inline-block vertical growth simplified to the seam's whole-line wrap. r1208 fixed paragraph frames. r1216a: [cap] swaps the active font and color, [color] preserves the authored background, and append keeps the markup context (GemMarkup.h:65–69; GemMarkup.cpp:100–113,145–226). Numeric tags now preserve base-zero integer prefixes and emit one UTF-16 glyph code unit (:222–233), verified with Record APR and status-icon runs.",
-			"tests": [
-				"packages/engine/test/gui-markup.test.js"
-			],
-			"round": 1216,
-			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
-			"portPercent": 100
-		},
-		"core/ResourceManager.cpp": {
-			"loc": 230,
-			"functions": 7,
-			"kind": "port",
-			"wave": 1,
-			"status": "ported",
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401)",
-			"target": "packages/engine/src/core/ResourceManager.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"portPercent": 100
-		},
-		"core/ResourceManager.h": {
-			"loc": 63,
-			"functions": 0,
-			"kind": "port",
-			"wave": 1,
-			"status": "ported",
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): RM_* flags + ResourceManager class",
-			"target": "packages/engine/src/core/ResourceManager.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"portPercent": 100
-		},
-		"core/Streams/FileStream.cpp": {
-			"loc": 195,
-			"functions": 12,
-			"kind": "port",
-			"wave": 0,
-			"status": "ported",
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Open/Read/Seek/Clone/OpenFile over PosixFile; Create/Modify fail (no platform write seam yet)",
-			"target": "packages/engine/src/core/Streams/FileStream.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"portPercent": 100
-		},
-		"core/Streams/FileStream.h": {
-			"loc": 72,
-			"functions": 0,
-			"kind": "port",
-			"wave": 0,
-			"status": "ported",
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): FileStream class",
-			"target": "packages/engine/src/core/Streams/FileStream.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"portPercent": 100
-		},
-		"core/Streams/PosixFile.h": {
-			"loc": 40,
-			"functions": 0,
-			"kind": "port",
-			"wave": 0,
-			"status": "ported",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class",
-			"round": 924,
-			"target": "packages/engine/src/core/Streams/PosixFile.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
 			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.h": {
@@ -342,36 +221,6 @@
 			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
 			"portPercent": 100
 		},
-		"plugins/BIFImporter/BIFImporter.cpp": {
-			"loc": 195,
-			"functions": 5,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/bif.test.js"
-			],
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests",
-			"round": 924,
-			"portPercent": 100
-		},
-		"plugins/BIFImporter/BIFImporter.h": {
-			"loc": 55,
-			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/bif.test.js"
-			],
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests",
-			"portPercent": 100
-		},
 		"plugins/BMPImporter/BMPImporter.h": {
 			"loc": 51,
 			"functions": 0,
@@ -397,34 +246,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/cre.js",
-			"portPercent": 100
-		},
-		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
-			"loc": 137,
-			"functions": 11,
-			"kind": "port",
-			"wave": 1,
-			"status": "ported",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): DirectoryImporter + CachedDirectoryImporter (CI name set); StaticDirectoryImporter = vendored unhardcoded dirs; CachePathImporter",
-			"round": 924,
-			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"portPercent": 100
-		},
-		"plugins/DirectoryImporter/DirectoryImporter.h": {
-			"loc": 55,
-			"functions": 0,
-			"kind": "port",
-			"wave": 7,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
@@ -475,36 +296,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/itm.js",
-			"portPercent": 100
-		},
-		"plugins/KEYImporter/KEYImporter.cpp": {
-			"loc": 262,
-			"functions": 7,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js"
-			],
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests",
-			"round": 924,
-			"portPercent": 100
-		},
-		"plugins/KEYImporter/KEYImporter.h": {
-			"loc": 88,
-			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js"
-			],
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests",
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
@@ -624,34 +415,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/wmp.js",
-			"portPercent": 100
-		},
-		"plugins/ZLibManager/ZLibManager.cpp": {
-			"loc": 133,
-			"functions": 2,
-			"kind": "port",
-			"wave": 1,
-			"status": "ported",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Decompress/Compress over the platform inflateSync/deflateSync codec (one window, same bytes)",
-			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"round": 924,
-			"portPercent": 100
-		},
-		"plugins/ZLibManager/ZLibManager.h": {
-			"loc": 24,
-			"functions": 0,
-			"kind": "port",
-			"wave": 7,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js"
-			],
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): ZLibManager class",
 			"portPercent": 100
 		}
 	},

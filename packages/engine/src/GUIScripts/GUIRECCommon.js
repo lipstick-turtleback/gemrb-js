@@ -500,8 +500,15 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 				res.push(`${getString(strref)}: ${value}${stattype}`);
 			}
 			lines = 1;
-		} catch {
-			// the upstream except (:662–679): headings, blank lines, recolouring
+		} catch (err) {
+			// the upstream except (:662–679): headings, blank lines, recolouring.
+			// rule-12 marked port addition: upstream is silent, so log at DEBUG
+			Log(
+				LogLevel.DEBUG,
+				"GUIRECCommon",
+				"record line formatting fell back to plain text: {}",
+				err?.message ?? err,
+			);
 			if (s === null || s === undefined) {
 				if (!lines) res.push(strNone ?? "");
 				res.push("");

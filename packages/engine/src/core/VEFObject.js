@@ -18,6 +18,8 @@
 // injected via options. The ERROR Log calls are presentation (omitted).
 
 import { SClassID } from "../includes/SClassID.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
 import { Point } from "./Region.js";
 import { GEM_CURRENT_POS, GEM_STREAM_START } from "./Streams/DataStream.js";
@@ -64,7 +66,7 @@ export class VEFObject {
 			this.ResName = sca.ResName;
 			const entry = new ScheduleEntry();
 			entry.start = this.game.gameTime;
-			entry.length = sca.Duration === 0xffffffff ? 0xffffffff : sca.Duration + entry.start;
+			entry.length = sca.Duration === 0xffffffff ? 0xffffffff : (sca.Duration + entry.start) >>> 0; // VEFObject.cpp:32, length is ieDword
 			entry.offset = new Point(0, 0);
 			entry.type = VEFTypes.VVC;
 			entry.resourceName = sca.ResName;
@@ -94,8 +96,8 @@ export class VEFObject {
 	addEntry(res, st, len, pos, type, gtime) {
 		const entry = new ScheduleEntry();
 		entry.resourceName = res;
-		entry.start = gtime + st;
-		entry.length = len !== 0xffffffff ? len + entry.start : len;
+		entry.start = (gtime + st) >>> 0; // VEFObject.cpp:63, start is ieDword
+		entry.length = len !== 0xffffffff ? (len + entry.start) >>> 0 : len; // VEFObject.cpp:64, length is ieDword
 		entry.offset = pos;
 		entry.type = type;
 		this.entries.push(entry);
@@ -229,7 +231,10 @@ export class VEFObject {
 		this.init();
 		if (!stream) return;
 		const sig = stream.read(8);
-		if (String.fromCharCode(...sig) !== "VEF V1.0") return;
+		if (String.fromCharCode(...sig) !== "VEF V1.0") {
+			Log(LogLevel.ERROR, "VEFObject", "Not a valid VEF File: {}", this.ResName); // VEFObject.cpp:242
+			return;
+		}
 		this.SingleObject = false;
 		const offset1 = stream.readDword();
 		const count1 = stream.readDword();

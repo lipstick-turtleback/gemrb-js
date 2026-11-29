@@ -19,6 +19,8 @@
 
 import { AnimationFlags } from "./Animation.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Point, Region } from "./Region.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
@@ -109,9 +111,15 @@ export class AreaAnimation {
 	/** InitAnimation (AreaAnimation.cpp:43–95). */
 	initAnimation() {
 		const af = this.getFactoryResource(this.BAM);
-		if (!af) return; // :45–48
+		if (!af) {
+			Log(LogLevel.ERROR, "Map", "Cannot load animation: {}", this.BAM); // AreaAnimation.cpp:55
+			return;
+		}
 		const animCount = af.getCycleCount();
-		if (!animCount) return; // :50–53
+		if (!animCount) {
+			Log(LogLevel.ERROR, "Map", "Will not load empty animation: {}", this.BAM); // AreaAnimation.cpp:61
+			return;
+		}
 
 		const getAnimationPiece = (animCycle) => {
 			let anim = af.getCycle(animCycle);

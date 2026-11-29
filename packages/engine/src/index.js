@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.h
 // Purpose: Public JavaScript API over the portable GemRB subsystems.
-// Readiness: 36% (partial)
+// Readiness: 44% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -363,6 +363,7 @@ export {
 	getAudioPlayback,
 	getAudioSettings,
 	getAudioSpatialMonitor,
+	getBeastsIni,
 	getConfig,
 	getCriticalMultiplier,
 	getCriticalRange,
@@ -379,6 +380,7 @@ export {
 	getFirstSelectedPC,
 	getFogRenderer,
 	getFont,
+	getGame,
 	getGameControl,
 	getGlobalScript,
 	getGroundCircle,
@@ -390,8 +392,13 @@ export {
 	getListFrom2DAInternal,
 	getMusicLoop,
 	getMusicMgr,
+	getPalette16,
+	getPalette32,
+	getPalette256,
+	getPartyIni,
 	getPluginFlags,
 	getProjectileServer,
+	getQuestsIni,
 	getRumour,
 	getSaveGameIterator,
 	getScrollCursorBam,
@@ -444,6 +451,7 @@ export {
 	setAudioPlayback,
 	setAudioSettings,
 	setAudioSpatialMonitor,
+	setBeastsIni,
 	setConfig,
 	setCurrentContainer,
 	setCurrentStore,
@@ -454,16 +462,21 @@ export {
 	setFeature,
 	setFeedbackLevel,
 	setFogRenderer,
+	setGame,
 	setGameControl,
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
 	setGroundCircle,
 	setGuiScriptEngine,
+	setIniResdata,
 	setItemTypeTable,
 	setMasterScript,
+	setPaletteRows,
+	setPartyIni,
 	setPluginFlag,
 	setProjectileServer,
+	setQuestsIni,
 	setSaveGameIterator,
 	setScrollCursorBam,
 	setSpellCore,
@@ -743,6 +756,7 @@ export {
 	pcf_stat_int,
 	pcf_stat_str,
 	pcf_stat_wis,
+	raceID2Name,
 	SAVING_THROWS,
 	WEAPON,
 	WSTC,
@@ -1331,6 +1345,7 @@ export {
 	setSpellIcon,
 	tableGetValue,
 } from "./plugins/GUIScript/GUIScript.js";
+export { IdsTable, parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export {
@@ -1354,6 +1369,13 @@ export {
 	parsePvrz,
 } from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
+export {
+	SDL20VideoDriver,
+	SDLPixelFormatFromBufferFormat,
+	SDLTextureVideoBuffer,
+} from "./plugins/SDLVideo/SDL20Video.js";
+export { SDLSurfaceSprite2D, SDLTextureSprite2D } from "./plugins/SDLVideo/SDLSurfaceSprite2D.js";
+export { SDLVideoDriver } from "./plugins/SDLVideo/SDLVideo.js";
 export { parseTis, Tis } from "./plugins/TISImporter/TISImporter.js";
 export {
 	parseTlk,

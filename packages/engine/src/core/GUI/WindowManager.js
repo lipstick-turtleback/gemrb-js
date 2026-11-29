@@ -828,14 +828,19 @@ export class WindowManager {
 	}
 
 	/** DestroyClosedWindows (WindowManager.cpp:111–124) — drop the queued
-	 * windows once no callback is running inside them. A JS object is freed by
-	 * GC, so all that remains here is detaching it from the manager; the
-	 * scripting-ref purge (View.cpp:35–47) already happened in CloseWindow.
-	 * Called from MakeWindow (WindowManager.cpp:246) like upstream. */
+	 * windows once no callback is running inside them. `delete win` here is
+	 * ~Window: its back/scale VideoBufferPtrs are released (Window.dispose — the
+	 * video buffers are not garbage-collected, Video::DestroyBuffer frees them); the
+	 * object itself is freed by GC and the scripting-ref purge (View.cpp:35–47)
+	 * already happened in CloseWindow. Called from MakeWindow (WindowManager.cpp:246)
+	 * like upstream. */
 	destroyClosedWindows() {
 		const doomed = this.closedWindows;
 		this.closedWindows = [];
-		for (const win of doomed) win.manager = null;
+		for (const win of doomed) {
+			win.dispose?.();
+			win.manager = null;
+		}
 	}
 
 	/** CloseAllWindows (WindowManager.cpp:304–310): force every window to close

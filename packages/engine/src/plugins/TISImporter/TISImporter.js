@@ -13,6 +13,8 @@
 
 import { ANI_DEFAULT_FRAMERATE, Animation } from "../../core/Animation.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
 import { Region } from "../../core/Region.js";
 import { Sprite2D } from "../../core/Sprite2D.js";
@@ -174,6 +176,12 @@ export class Tis {
 		}
 		const end = this.headerShift + (index + 1) * TILE_PALLETED_SECTION;
 		if (index < 0 || end > this.data.length) {
+			Log(
+				LogLevel.ERROR,
+				"TISImporter",
+				"Corrupt WED file encountered; couldn't find any more tiles at tile {}",
+				index,
+			); // TISImporter.cpp:160
 			this.badTile ??= new Sprite2D(
 				new Region(0, 0, TILE_SIZE, TILE_SIZE),
 				new Uint8Array(TILE_SIZE * TILE_SIZE),

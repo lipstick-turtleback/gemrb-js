@@ -16,6 +16,8 @@
 // into a MemoryStream ("small substream, avoid expensive file I/O"), larger
 // windows stay sliced (SlicedStream.cpp:82–99).
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { DataStream, GEM_CURRENT_POS, GEM_STREAM_START, StreamError } from "./DataStream.js";
 import { MemoryStream } from "./MemoryStream.js";
 
@@ -64,7 +66,10 @@ export class SlicedStream extends DataStream {
 				return StreamError;
 		}
 		this.str.seek(this.startpos + this.Pos, GEM_STREAM_START);
-		if (this.Pos < 0 || this.Pos > this.size) return StreamError;
+		if (this.Pos < 0 || this.Pos > this.size) {
+			Log(LogLevel.ERROR, "Streams", "Invalid seek position: {} (limit: {})", this.Pos, this.size); // SlicedStream.cpp:76
+			return StreamError;
+		}
 		return 0;
 	}
 }

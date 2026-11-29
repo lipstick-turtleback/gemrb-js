@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/KEYImporter/KEYImporter.cpp plugins/KEYImporter/KEYImporter.h
 // Purpose: KEYImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -285,7 +285,7 @@ const keyMapKey = (ref, type) => `${String(ref).toUpperCase()}\u0000${type}`;
 export class KEYImporter extends ResourceSource {
 	/**
 	 * @param {{GamePath:string, GameDataPath:string, CD:Array<string|string[]>}} config core->config
-	 * @param {(level:string, msg:string)=>void} [log]
+	 * @param {(level:string, msg:string, owner?:string)=>void} [log]
 	 */
 	constructor(config, log = null) {
 		super();
@@ -302,7 +302,25 @@ export class KEYImporter extends ResourceSource {
 		this.description = desc;
 		const f = FileStream.openFile(resfile);
 		if (!f) {
+			// Check for backslashes (false escape characters) — KEYImporter.cpp:95–98
+			if (resfile.includes("\\ ")) {
+				this.log?.(
+					"MESSAGE",
+					"Escaped space(s) detected in path!. Do not escape spaces in your GamePath!",
+				);
+			}
 			this.log?.("ERROR", "Cannot open Chitin.key");
+			// upstream's second/third lines carry the owner "KeyImporter" (sic)
+			this.log?.(
+				"ERROR",
+				"This means you set the GamePath config variable incorrectly.",
+				"KeyImporter",
+			);
+			this.log?.(
+				"ERROR",
+				"It must point to the directory that holds a readable Chitin.key",
+				"KeyImporter",
+			);
 			return false;
 		}
 		const sig = f.read(8);
