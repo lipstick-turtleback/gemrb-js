@@ -1009,7 +1009,8 @@ export const actionLinksBatch = [
 			} else {
 				actor.newBase(
 					IE.IE_HITPOINTS,
-					Math.trunc((actor.getStat(IE.IE_MAXHITPOINTS) * action.int0Parameter) / 100),
+					// Actions.cpp:481 — stat_t is ieDword: product wraps mod 2^32 before the unsigned /100
+					Math.trunc(((actor.getStat(IE.IE_MAXHITPOINTS) * action.int0Parameter) >>> 0) / 100),
 					MOD_TYPE.ABSOLUTE,
 				);
 			}
@@ -1465,7 +1466,8 @@ export const actionLinksBatch = [
 			const damager = asActor(sender) ?? damagee;
 			// percent calculated from current hp
 			damagee.damage(
-				Math.trunc((action.int0Parameter * damagee.Modified[IE.IE_HITPOINTS]) / 100),
+				// Actions.cpp:4971 — int * ieDword wraps mod 2^32 before the unsigned /100
+				Math.trunc(((action.int0Parameter * damagee.Modified[IE.IE_HITPOINTS]) >>> 0) / 100),
 				action.int1Parameter >> 16,
 				damager,
 			);
@@ -7397,11 +7399,12 @@ export const actionLinksBatch = [
 			const gcWidth = runtime.windowManager?.getGameWindow?.()?.Frame?.w ?? 640;
 			const newWidth = action.pointParameter.x;
 			let bestScale = -1;
-			let minDiff = (gcWidth * 150) / 100 - newWidth;
+			// Actions.cpp:7914–7917 — plain C++ int division truncates, no float fractions
+			let minDiff = Math.trunc((gcWidth * 150) / 100) - newWidth;
 			for (let i = 0; i < 27; i++) {
 				const scale = 20 + i * 5; // mimicking GameControl::GetScalePercent()
-				if ((gcWidth * scale) / 100 - newWidth < minDiff) {
-					minDiff = (gcWidth * scale) / 100 - newWidth;
+				if (Math.trunc((gcWidth * scale) / 100) - newWidth < minDiff) {
+					minDiff = Math.trunc((gcWidth * scale) / 100) - newWidth;
 					bestScale = scale;
 				}
 			}

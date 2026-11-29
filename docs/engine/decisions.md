@@ -6138,3 +6138,15 @@ modulo as well as additions (`>>> 0` at every ieDword +/-/% site; tick_t is
 64-bit and stays float); coverage-diff and catch-scan greps must match the port's
 actual declaration shapes (namespace object properties, `logTo`/`logger.`).
 Recorded as Lesson 37 in lessons-learned.md. port:report regenerated — zero drift.
+
+## r1377: percent-multiply wrap — STAT_MUL/BASE_MUL and ActionLinks percent sites (2026-11-28)
+
+`stat_t` is ieDword (Actor.h:448), so every "stat * percent / 100" in C++ wraps
+the product mod 2^32 BEFORE the unsigned /100 — JS float products grew past it.
+Fixed: STAT_MUL/BASE_MUL macros (EffectQueue.h:94/:107) now `>>> 0` the product
+before dividing; SetHPPercent (Actions.cpp:481) and the Damage percent-of-current-
+hp (Actions.cpp:4971) likewise; SetZoomViewport's int divisions (Actions.cpp:7914–
+7917) now Math.trunc (plain C++ int division, no float fractions). STAT_ADD/SUB/
+BIT_OR were already exact — setStat narrows via clampStat's `>>> 0`. Pinned in
+r1377-statmul-wrap.test.js (0xffffffff*100 → 42949671 not 4294967295; negative
+mod via unsigned conversion → 42949172; normal range unchanged).
