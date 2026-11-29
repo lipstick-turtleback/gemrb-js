@@ -2403,7 +2403,6 @@ export async function bootEngine({
 		hasStringReference: (idx) => hcString(idx) !== "",
 		displayStringName: (text, actor, presentation) => emitString(text, actor, presentation),
 		displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor),
-		displayMsgAtLocation: (idx, _ft, actor) => emitString(hcString(idx, actor), actor),
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		playSound: (ref) => playSoundRes(ref),
 		playDefaultSound: (index) => playDefaultSoundIdx(index),
@@ -3670,11 +3669,6 @@ export async function bootEngine({
 				resolveSpeech,
 				getCurrentContainer,
 				setCurrentContainer,
-				displayMsgAtLocation: (idx, _container, actor) =>
-					emitString(
-						hcString(idx, actor) || (idx === HCStrings.ContLocked ? "Container locked" : ""),
-						actor,
-					),
 				// CacheScript (GameScript.cpp:1816–1849): the BCS bytes were prefetched
 				// with the CRE/area; the parser reads them synchronously here.
 				readScriptStream: (name) => {

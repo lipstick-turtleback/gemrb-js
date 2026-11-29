@@ -7664,7 +7664,13 @@ export class Actor extends Movable {
 			// critical failure
 			attackLog("[Critical Miss]", rollData); // Actor.cpp:7613
 			if (!inDialog) {
-				this.services.displayMsgAtLocation?.(HCStrings.CriticalMiss, FT.COMBAT, this, this);
+				this.services.displaymsg?.displayMsgAtLocation(
+					HCStrings.CriticalMiss,
+					FT.COMBAT,
+					this,
+					this,
+					GUIColors.WHITE,
+				); // Actor.cpp:7615
 				this.verbalConstant(Verbal.CritMiss);
 			}
 			Actor.applyCriticalEffect(this, target, wi, false);
@@ -7702,7 +7708,13 @@ export class Actor extends Movable {
 			// critical success
 			attackLog("[Critical Hit]", { ...rollData, damage }); // Actor.cpp:7655
 			if (!inDialog) {
-				this.services.displayMsgAtLocation?.(HCStrings.CriticalHit, FT.COMBAT, this, this);
+				this.services.displaymsg?.displayMsgAtLocation(
+					HCStrings.CriticalHit,
+					FT.COMBAT,
+					this,
+					this,
+					GUIColors.WHITE,
+				); // Actor.cpp:7657
 				this.verbalConstant(
 					Verbal.CritHit,
 					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,

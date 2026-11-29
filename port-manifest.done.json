@@ -6767,6 +6767,17 @@
 			"tests": [
 				"packages/engine/test/r1470-inispawn-spawngroup.test.js"
 			]
+		},
+		{
+			"id": "r1477-displaymsg-at-location-args",
+			"source": "core/DisplayMessage.cpp:374–388 + core/GameScript/Actions.cpp:2634,4684,4729,4762,4778,4786,5846 + core/Scriptable/Actor.cpp:7615,7657",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/src/core/GameScript/GameScript.js + packages/engine/src/core/Scriptable/Actor.js",
+			"status": "verified",
+			"round": 1477,
+			"notes": "DisplayMsgAtLocation payload: the engine DisplayMessage.displayMsgAtLocation (DisplayMessage.cpp:374–388: HasFeedback gate, ONSCREEN_TEXT → owner.overHead, owner==trigger → DisplayConstantStringName else DisplayConstantString) already existed, but every caller reached it through transposed boot stand-ins that dropped the FT type, the colour and the owner/trigger split — boot's actor-services seam re-formatted hcString(idx) and the container seam even invented a hardcoded \"Container locked\" fallback. Both stand-ins and the dead GameScript runtime param are deleted; 7 action sites (ToggleDoor :2634, UseContainer :5846, PickPocket :4684/4729/4762/4778/4786) and 2 Actor sites (critical miss :7615 / hit :7657) now call runtime.displaymsg/services.displaymsg->displayMsgAtLocation with upstream's (strIdx, FT_*, owner, trigger, colour) tuple.",
+			"tests": [
+				"packages/engine/test/r1477-displayat.test.js"
+			]
 		}
 	]
 }

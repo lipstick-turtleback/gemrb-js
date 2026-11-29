@@ -466,7 +466,7 @@ function toggleDoor(sender, action, runtime) {
 				// window, not overhead text
 				runtime.displaymsg?.displayStringRef(door.LockedStrRef, GUIColors.LIGHTGREY, 2 | 4);
 			} else {
-				runtime.displayMsgAtLocation?.(HCStrings.DoorLocked, door, actor);
+				runtime.displaymsg?.displayMsgAtLocation(HCStrings.DoorLocked, FT.MISC, door, actor); // Actions.cpp:2634
 			}
 			door.addTrigger(new TriggerEntry(TRIGGER.failedtoopen, actor.getGlobalID()));
 			// playsound unsuccessful opening of door
@@ -5856,7 +5856,7 @@ export const actionLinksBatch = [
 			}
 			if (distance <= needed) {
 				if (!container.tryUnlock(actor)) {
-					runtime.displayMsgAtLocation?.(HCStrings.ContLocked, container, actor);
+					runtime.displaymsg?.displayMsgAtLocation(HCStrings.ContLocked, FT.MISC, container, actor); // :5846
 					sender.releaseCurrentAction();
 					return;
 				}
@@ -6404,7 +6404,14 @@ export const actionLinksBatch = [
 				);
 			if (scr.getStat(IE.IE_EA) > IE.EA_EVILCUTOFF) {
 				ppLog(LogLevel.MESSAGE, "hostile target");
-				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketEvil, sender, sender);
+				if (reportFailure)
+					runtime.displaymsg?.displayMsgAtLocation(
+						HCStrings.PickpocketEvil,
+						FT.ANY,
+						sender,
+						sender,
+						GUIColors.WHITE,
+					); // :4684
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -6451,7 +6458,14 @@ export const actionLinksBatch = [
 			if (check) {
 				// noticed attempt
 				ppLog(LogLevel.MESSAGE, "noticed", { skill, checkDC });
-				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketFail, sender, sender);
+				if (reportFailure)
+					runtime.displaymsg?.displayMsgAtLocation(
+						HCStrings.PickpocketFail,
+						FT.ANY,
+						sender,
+						sender,
+						GUIColors.WHITE,
+					); // :4729
 				if (breakInvisibility) {
 					snd.setModal(Modal.None);
 					snd.cureInvisibility();
@@ -6483,7 +6497,13 @@ export const actionLinksBatch = [
 					// no stuff to steal
 					ppLog(LogLevel.MESSAGE, "nothing to steal");
 					if (reportFailure)
-						runtime.displayMsgAtLocation?.(HCStrings.PickpocketNone, sender, sender);
+						runtime.displaymsg?.displayMsgAtLocation(
+							HCStrings.PickpocketNone,
+							FT.ANY,
+							sender,
+							sender,
+							GUIColors.WHITE,
+						); // :4762
 					sender.releaseCurrentAction();
 					return;
 				}
@@ -6511,7 +6531,13 @@ export const actionLinksBatch = [
 				}
 			}
 			if (runtime.hasFeedback?.(32 /* FT_MISC */)) {
-				runtime.displayMsgAtLocation?.(HCStrings.PickpocketDone, sender, sender);
+				runtime.displaymsg?.displayMsgAtLocation(
+					HCStrings.PickpocketDone,
+					FT.ANY,
+					sender,
+					sender,
+					GUIColors.WHITE,
+				); // :4778
 			}
 			ppLog(LogLevel.MESSAGE, ret === -1 ? "stolen (dropped: inventory full)" : "stolen", { slot });
 			runtime.displayStringCoreVC?.(snd, 69 /* Verbal.PickedPocket */, DSF.CONSOLE);
@@ -6521,7 +6547,13 @@ export const actionLinksBatch = [
 				if (!runtime.hasFeature(GFFlags.PST_STATE_FLAGS))
 					snd.verbalConstant(Verbal.InventoryFull /* was 110; Actor.h: 68 */, 1);
 				if (reportFailure)
-					runtime.displayMsgAtLocation?.(HCStrings.PickpocketInventoryFull, sender, sender);
+					runtime.displaymsg?.displayMsgAtLocation(
+						HCStrings.PickpocketInventoryFull,
+						FT.ANY,
+						sender,
+						sender,
+						GUIColors.WHITE,
+					); // :4786
 			}
 			sender.releaseCurrentAction();
 		},

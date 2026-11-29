@@ -6786,3 +6786,52 @@ plays). The engine had flattened that away:
   fail, so the "displayed nowhere" bug is provably pinned.
 
 Gates: unit 4406 (+3), EE 4495 (+3), demo 4612 (+5), `npm run check` clean, web build ok.
+
+## Round 1477 — DisplayMsgAtLocation was reached through transposed one-arg stand-ins
+
+**How it surfaced.** The next family on the argument-shape list
+(`argshape-audit.mjs`): `displayMsgAtLocation` was called with **three**
+(`idx, ft, actor`) and **two** (`idx, container, actor`) arguments, while the engine's own
+payload is five. Upstream (`DisplayMessage.cpp:374–388`):
+
+```cpp
+void DisplayMessage::DisplayMsgAtLocation(HCStrings strIdx, int type, Scriptable* owner,
+                                          const Scriptable* trigger, GUIColors color) const
+{
+	if (!core->HasFeedback(type)) return;
+	if (core->HasFeature(GFFlags::ONSCREEN_TEXT)) { owner->overHead.SetText(...); }
+	else { if (owner == trigger) DisplayConstantStringName(strIdx, color, owner);
+	       else DisplayConstantString(strIdx, color, owner); }
+}
+```
+
+`core/DisplayMessage.js` implements exactly that — but no caller ever reached it. Both boot
+seams were one-argument re-formatters: the actor-services seam turned `hcString(idx, actor)`
+into a host string (dropping the FT gate and the colour), and the container seam additionally
+invented a hardcoded `"Container locked"` fallback for `ContLocked` when the TLK string was
+empty — text upstream never produces. The owner/trigger split could not even be expressed
+through them, and `GameScript`'s runtime object carried a `displayMsgAtLocation` field that
+nothing passed any more (dead seam).
+
+**Landed.**
+
+- Both boot stand-ins deleted; the container `ContLocked` fallback string with them.
+- `ActionLinks.js`: `ToggleDoor` (`Actions.cpp:2634` → `FT.MISC, door, actor`), `UseContainer`
+  (`:5846` → `FT.MISC, container, actor`) and the five `PickPocket` reports
+  (`:4684/4729/4762/4778/4786` → `FT.ANY, sender, sender, GUIColors.WHITE`) call
+  `runtime.displaymsg?.displayMsgAtLocation(...)`.
+- `Actor.js`: critical miss / critical hit (`Actor.cpp:7615/7657` →
+  `FT.COMBAT, this, this, GUIColors.WHITE`) call `services.displaymsg?.displayMsgAtLocation`.
+- `GameScript`'s dead `displayMsgAtLocation` construction parameter removed.
+
+**Pins** (`r1477-displayat.test.js`). The engine method's three branches: `owner == trigger`
+chooses the named limb, a different owner the plain limb with the owner (not the trigger) as
+display target; the FT type goes through `HasFeedback` and a refused type displays nothing;
+`ONSCREEN_TEXT` routes to `owner.overHead` and nowhere else. Then the call sites' tuples:
+`ToggleDoor`'s failure reports exactly `(DoorLocked, FT_MISC, door, actor, undefined)` and
+`PerformAttack`'s crit exactly `(CriticalHit, FT_COMBAT, this, this, WHITE)`. Both site pins
+bite — removing `FT.MISC` or reverting to the transposed `services.displayMsgAtLocation` seam
+fails them. A demo-disc boot case asserts the old seams are `undefined`, the runtime reaches
+the engine object, and a real `displayMsgAtLocation` call reaches the host sink.
+
+Gates: unit 4411, EE 4500, demo 4618, `npm run check` clean, web build ok.
