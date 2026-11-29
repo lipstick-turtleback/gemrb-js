@@ -7242,3 +7242,41 @@ and replaces the handle when the text changes, plays nothing and clears the hand
 stays a quiet no-op without audio playback; plus the `storehasitem` triple shape.
 
 Gates: unit 4445, EE 4534, demo 4658, `npm run check` clean, web build ok.
+
+## Round 1487 — object matching threw on every protected creature
+
+`DoObjectChecks` (`Matching.cpp:122–140`) ends with the creature-protection veto: for each of the seven
+IDS stats it asks whether the target carries `Protection:Creature` with that pair, and the CLASS slot
+reads the **sender itself**:
+
+```cpp
+ieDword idsStat[] = { IE_EA, IE_GENERAL, IE_RACE, IE_CLASS, IE_SPECIFIC, IE_SEX, IE_ALIGNMENT };
+...
+ieDword statValue = source->Modified[idsStat[i]];
+if (idsStat[i] == IE_CLASS) {
+    statValue = source->GetActiveClass();
+}
+```
+
+The port had translated that into `this.getActiveClass(sender)` — a `Matching` constructor option.
+Static reading said nothing supplied it (`matchingOptions` is empty and `ScriptTables` only passes
+`getObjectFilterName`); a probe on a booted demo engine confirmed it: `typeof
+eng.scriptRuntime.matching.getActiveClass === "undefined"`. So the loop reached the CLASS slot and
+threw `TypeError: this.getActiveClass is not a function` whenever a candidate actor carried a
+`Protection:Creature` effect, which is exactly the state every script selector walks into around
+protected/immune creatures. It went unnoticed because the demo sweep never had such a candidate pass
+the invisibility/range/LOS gates.
+
+**Landed.** `#doObjectChecks` calls `sender.getActiveClass()`; the constructor option, its
+assignment and the "Supply getActiveClass(actor)" note are gone (rule 13: no stand-in where upstream
+has a mechanism). `getXPLevel` stays injected — its default already calls the actor's own method and
+tests use it as a hook.
+
+**The old pin had to be flipped.** `matching.test.js`'s "IDS targeting applies invisibility, range,
+searchmap LOS and Protection:Creature in order" constructed `new Matching({ ..., getActiveClass: () =>
+9 })` and set the sender's `IE_CLASS` to 3 — i.e. it asserted the _seam_, not the law. It now drives
+the veto from the sender's own class in both directions (class 3 → the protected actor stays; class 9
+→ it is vetoed) and adds a negative case proving a leftover `getActiveClass` option is ignored. Both
+assertions fail on the old code (the first by throwing).
+
+Gates: unit 4445, EE 4534, demo 4658, `npm run check` clean, web build ok.

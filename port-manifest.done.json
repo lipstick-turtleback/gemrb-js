@@ -6886,6 +6886,17 @@
 			"tests": [
 				"packages/engine/test/r1486-tooltip-sound.test.js"
 			]
+		},
+		{
+			"id": "r1487-matching-protection-class",
+			"source": "core/GameScript/Matching.cpp:122–140 (DoObjectChecks' Protection:Creature loop)",
+			"target": "packages/engine/src/core/GameScript/Matching.js",
+			"status": "verified",
+			"round": 1487,
+			"notes": "DoObjectChecks' creature-protection loop (Matching.cpp:122–140) asks the sender itself for the CLASS slot: `statValue = source->GetActiveClass()`. The port called `this.getActiveClass(sender)`, a Matching constructor option that ScriptTables never supplies and boot never passes (matchingOptions is empty) — proved undefined on a booted demo engine. Every object evaluation that reached a candidate with a Protection:Creature effect therefore threw a TypeError once the loop advanced past EA/GENERAL/RACE, i.e. any script selecting by a bare IDS object spec near a protected creature. `#doObjectChecks` now calls sender.getActiveClass() (upstream's query), the constructor option and its assignment are gone (rule 13: no stand-in for an upstream mechanism), and matching.test.js — which had pinned the seam with getActiveClass: () => 9 — now drives the veto from the sender's own IE_CLASS in both directions and asserts a leftover option is ignored.",
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			]
 		}
 	]
 }

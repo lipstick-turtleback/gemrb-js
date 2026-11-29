@@ -119,9 +119,10 @@ export function xthNearestMyGroupOfType(origin, targets, count, flags) {
 /**
  * GameScript matching with per-game configuration (GameScript.cpp:1670–1692).
  * The defaults match GSUtils.cpp:52–55 and BG2's script.2da. The IDS table is
- * indexed by field and the object filter table by filter ID. Supply
- * getActiveClass(actor) and getXPLevel(actor, modified) to override the
- * actor queries used for creature protection and level counts.
+ * indexed by field and the object filter table by filter ID. getXPLevel is the
+ * one upstream-injected query (there is no `getActiveClass` seam: the creature
+ * protection loop asks the sender itself, `source->GetActiveClass()`,
+ * Matching.cpp:126–135 — r1487).
  */
 export class Matching {
 	constructor({
@@ -135,7 +136,6 @@ export class Matching {
 		objects = [],
 		warn = () => {},
 		getObjectFilterName = () => "",
-		getActiveClass,
 		getXPLevel = (actor, modified) => actor.getXPLevel(modified),
 	} = {}) {
 		this.game = game;
@@ -148,7 +148,6 @@ export class Matching {
 		this.objects = objects;
 		this.warn = warn;
 		this.getObjectFilterName = getObjectFilterName;
-		this.getActiveClass = getActiveClass;
 		this.getXPLevel = getXPLevel;
 	}
 
@@ -224,7 +223,10 @@ export class Matching {
 		const protection = queue?.hasEffect(protectionCreature);
 		if (protection) {
 			for (const [i, stat] of protectionStats.entries()) {
-				const value = stat === IE.IE_CLASS ? this.getActiveClass(sender) : sender.Modified[stat];
+				// Matching.cpp:126–135 — the CLASS slot asks the sender itself
+				// (`source->GetActiveClass()`); r1487: it read an injected seam that
+				// nothing must supply, so the loop threw on every protected target.
+				const value = stat === IE.IE_CLASS ? sender.getActiveClass() : sender.Modified[stat];
 				if (queue.hasOpcodeWithParamPair(protection.Opcode, value, i + 2)) return null;
 			}
 		}
