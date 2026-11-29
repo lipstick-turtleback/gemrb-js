@@ -5517,3 +5517,30 @@ truthfulness sweep exists to catch.
 
 Pins: `r1339-encounter-areas.test.js` (demo + EE real-data tests + headless redirect
 test). P2 queue item marked DONE; WorldMap.js manifest note added.
+
+## Combat revalidated end-to-end on the retail BG2:EE disc (2026-11-28, r1340)
+
+P0 "combat revalidation" closed against the EE game folder with the same harness shape
+as the demo-disc `boot-combat.test.js`: boot → AR0602 → level-7 fighter party member
+with an autoequipped SW1H01 (slot 35, `Equipped = 0`) → `NIDSpecial3()` command →
+`game.updateScripts()` + `timer.update()` + `updateDrawingState()` frame loop.
+
+Pinned headless (GRB_TEST_EE=1, `packages/engine/test/r1340-combat-ee.test.js`):
+
+- full hit chain on an EE area actor (Rielev): attack-roll diagnostic, attack
+  projectile spawned, `fx_damage` payload wrote `LastDamage`, HP dropped;
+- killing blow on a spawned MEPFIR01 at 1 HP: `STATE_DEAD` through pcf_hitpoint
+  (Actor.cpp:1145–1175) and `REALLYDIED` latched after the DIE stance;
+- rule-12 sweep: the capturing logger asserted zero combat-path ERROR lines.
+
+Harness notes recorded for future probes (not engine bugs): `Pos` must be a real
+`Point` (`angleFromPoints` requires `instanceof Point`, Core geometry
+Geometry.cpp:44–58 — a plain `{x,y}` yields NaN angle and silently fails every
+range check); melee reach is feet-based (`getWeaponRange` 2 ft ≈ 32 px via
+`feet2Pixels`, Core.cpp:148–173), so place the target ~20 px away; `performAttack`
+needs `objects.LastTarget` set and `Timers.nextAttack` ≤ gameTime (the initiative
+branch returns early otherwise); area actors carry derived `Modified` stats and a
+min-HP clamp (Rielev has IE_MINHITPOINTS 1, which absorbs a killing blow — spawn a
+creature with min-HP 0 for death pins).
+
+Manifest P0 detail updated; report regenerated.
