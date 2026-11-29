@@ -32,6 +32,7 @@ import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region, SearchmapPoint } from "../../core/Region.js";
+import { roll as coreRoll } from "../../core/RNG.js";
 import { Door, DoorTrigger } from "../../core/Scriptable/Door.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
@@ -89,7 +90,7 @@ function getSongs(songs) {
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
-	const { gameData, game, tileMap = null, searchMap = null, hasFeature } = deps;
+	const { gameData, game, tileMap = null, searchMap = null, hasFeature, roll = null } = deps;
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
 	const services = {
 		area: header,
@@ -273,7 +274,13 @@ export function importArea(record, deps = {}) {
 		anim.originalFlags = a.flags;
 		anim.height = a.height;
 		anim.transparency = a.transparency;
-		anim.startFrameRange = a.startFrameRange;
+		// AREImporter.cpp:1205–1209 — RandStart: frame = RAND(0, startFrameRange-1)
+		// (engine RNG via the roll seam); startFrameRange is then cleared unconditionally
+		// (never resaved). r1457: was deferred to a Math.random helper.
+		if (a.startFrameRange > 0 && a.flags & AreaAnimationFlags.RandStart) {
+			anim.frame = (roll ?? coreRoll)(1, a.startFrameRange, -1); // RAND(0, range-1)
+		}
+		anim.startFrameRange = 0;
 		anim.skipcycle = a.skipCycle;
 		anim.startchance = a.startChance;
 		anim.unknown48 = a.unknown48 ?? 0; // seems utterly unused, but saved (:2311)

@@ -6000,3 +6000,22 @@ Swept the remaining "not ported / later stage" comments for engine law (not host
 Skipped as genuinely host/PST-only: `Window.SetCursor` (GUI cursor seam), PST
 autonote.ini conversion, ITM V2 equipping reader, EFF FixSaveFlags rewrite, GUIScript
 SetItemIcon exotic types. Gates: unit 4327, EE 4413, demo 4520, biome clean, web build ok.
+
+## RNG-law drift sweep: no Math.random in engine randomness (2026-11-29, r1458)
+
+Grepped engine src for `Math.random` — three hits, all drift from the engine-RNG law
+(upstream rolls via `RAND`/`core->Roll`, `RNG.h:70–78`):
+
+- `Actor::GetVerbalConstant(start, count)` picked with `Math.random()`; upstream is
+  `RAND(0, count-1)` (`Actor.cpp:3575`). Now `(services.roll ?? coreRoll)(1, n, -1)`.
+- ARE area animations with `RandStart` were deferred to an unused
+  `areaAnimStartFrame` helper doing `frame + Math.random()*range`. Upstream replaces the
+  frame at import with `RAND(0, startFrameRange-1)` and clears the range
+  (`AREImporter.cpp:1205–1209`). `importArea` now applies that law through a new `roll`
+  dep (boot passes `interfaceRoll`); the helper mirrors the same law.
+- boot's `getRumour` percent-gate fallback used `Math.random`; now defaults to
+  `coreRoll` (`GUIScript.cpp:7815–7823`).
+
+Pinned: `r1458-rng-law-pins.test.js` (deterministic roll seam: verbal-constant pick,
+RandStart frame replacement + range clearing, no-roll-without-flag). Gates: unit 4330,
+EE 4416, demo 4523, biome clean.

@@ -183,7 +183,8 @@ export function readEffectV1(ms, offset) {
 		// DiceThrown @28, DiceSides @32 (:99–100)
 		diceThrown: ms.readDword(),
 		diceSides: ms.readDword(),
-		// SavingThrowType @36 (FixSaveFlags may rewrite it; not ported),
+		// SavingThrowType @36 (raw here; importEffect applies FixSaveFlags,
+		// EFFImporter.cpp:54–66,105 — rewrites only on non-EE games),
 		// SavingThrowBonus @40, IsVariable @44, IsSaveForHalfDamage @46
 		savingThrowType: ms.readDword(),
 		savingThrowBonus: ms.readDwordSigned(),

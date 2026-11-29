@@ -2438,12 +2438,14 @@ export class Actor extends Movable {
 			return this.StrRefs[index] ?? -1;
 		}
 		// find the first INVALID in [index, index+count), then pick at random.
+		// Actor.cpp:3575 — upstream picks with RAND(0, count-1) (the engine RNG),
+		// not Math.random; the port rolls through the injected core->Roll seam.
 		let n = 0;
 		for (let i = 0; i < count; i++) {
 			if (this.getVerbalConstant(index + i) === -1) break;
 			n++;
 		}
-		if (n > 0) return this.getVerbalConstant(index + Math.floor(Math.random() * n));
+		if (n > 0) return this.getVerbalConstant(index + (this.services.roll ?? coreRoll)(1, n, -1));
 		return -1;
 	}
 

@@ -228,17 +228,16 @@ export class AreaAnimation {
 }
 
 /**
- * The start frame for an area animation (InitAnimation, AreaAnimation.cpp): the
- * stored `frame`, plus a random offset in [0, startFrameRange) when RandStart is
- * set. Memoised on the anim so the random pick is stable across frames.
- * @param {{frame?:number,startFrameRange?:number,flags?:number,_startFrame?:number}} anim
- * @param {() => number} [rand] uniform [0,1)
+ * The RandStart law (AREImporter.cpp:1205–1209): when RandStart is set, the stored
+ * frame is REPLACED by RAND(0, startFrameRange-1) at area import and startFrameRange
+ * cleared. importArea applies it with the engine roll seam; this helper mirrors that
+ * law for hosts that need it post-hoc. @param anim @param roll core->Roll seam
  */
-export function areaAnimStartFrame(anim, rand = Math.random) {
+export function areaAnimStartFrame(anim, roll) {
 	if (anim._startFrame != null) return anim._startFrame;
 	let f = anim.frame ?? 0;
-	if ((anim.flags ?? 0) & AreaAnimationFlags.RandStart && anim.startFrameRange > 0) {
-		f += Math.floor(rand() * anim.startFrameRange);
+	if ((anim.flags ?? 0) & AreaAnimationFlags.RandStart && anim.startFrameRange > 0 && roll) {
+		f = roll(1, anim.startFrameRange, -1); // RAND(0, range-1)
 	}
 	anim._startFrame = f;
 	return f;

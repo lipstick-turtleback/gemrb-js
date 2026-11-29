@@ -3444,6 +3444,7 @@ export async function bootEngine({
 				actorServices,
 				game,
 				hasFeature: hf,
+				roll: interfaceRoll, // AREImporter.cpp:1205 RAND(0, startFrameRange-1)
 				searchMap: cache.peekSearchmap(name),
 				// container/door registry — ground piles (Map.GetPile) add their own
 				// heap containers here; fog/pathfinding use the searchmap, not this.
@@ -5342,9 +5343,10 @@ export async function bootEngine({
 		 * Interface::GetRumour (Interface.cpp:3551–3569) — rerandomize and pick a
 		 * random eligible dialog state's StrRef (-1 when none). */
 		getRumour: (percent, resRef) => {
-			const rand =
-				script?.runtime?.rand ?? ((min, max) => Math.floor(Math.random() * (max - min + 1)) + min);
-			if (rand(0, 99) >= percent) return -1; // GUIScript.cpp:7815–7823 percent gate
+			// GUIScript.cpp:7815–7823 percent gate — upstream rolls on the engine RNG
+			// (RAND(0,99)); default to coreRoll, never Math.random (r1457).
+			const rand = script?.runtime?.rand ?? ((min, max) => interfaceRoll(1, max - min + 1, min));
+			if (rand(0, 99) >= percent) return -1;
 			// Interface::GetRumour canonical (:3551–3570)
 			return interfaceGetRumour(resRef, {
 				getResourceStream: () => cache.peekDlg(resRef),
