@@ -6257,3 +6257,12 @@ scan clean (only float-by-design color/PCM/FPS sites); modulo scan clean except
 non-negative Usages; GUIScript sender paths covered via scriptError; SDL
 RenderCopyEx clipping matches SDL_render.c (src intersect, empty→0, errors via
 SDL_SetError hook).
+
+## r1387: lessons refresh (Lesson 39) (2026-11-28)
+
+Re-audited r1381–r1386 (10 commits since Lesson 37) into lessons-learned.md:
+signed-int products need Math.imul (| 0) not >>> 0 — operand types pick the wrap
+operator; narrow fields wrap at their width on assignment; the
+Log(ERROR/WARNING) cpp↔js message-diff is the rule-12 scanner for dropped
+upstream logs, with the false-positive classes listed (rephrased messages,
+throw→logging-caller, Python-binding-only, upstream-commented-out).

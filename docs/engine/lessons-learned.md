@@ -616,3 +616,29 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   EffectQueue/Game/Projectile/Map/PathFinder go through Math.* or wrap ops;
   all parseInt calls carry a radix; color-channel math in CharAnimations/Pixels
   provably stays in uint8 range (TINT ≤ 255 by construction).
+
+## Lesson 39 — signed-int products use Math.imul; the log-diff scanner finds dropped upstream logs (r1381–r1386)
+
+- **Error class:** C++ `int * int` wraps as SIGNED int32, not unsigned — for
+  signed fields the product needs `Math.imul(a, b)` (ToInt32 wrap), and the
+  following `/ n` truncates toward zero (`Math.trunc`), NOT floor (r1386:
+  Actor.cpp:4363 difficulty damage mod). So the wrap operator is chosen by the
+  OPERAND types, not the field you store into: ieDword operands → `>>> 0`, plain
+  `int` operands → `Math.imul`/`| 0`. Narrow fields wrap at their width on
+  assignment: ieByte `& 0xff`, ieWord `& 0xffff`, ieDword `>>> 0`, int `| 0`
+  (r1378 weight, r1382 charges/stock/slot counts). Before touching a numeric
+  site, grep the upstream .h for the field/param types.
+- **Error class (rule-12 methodology):** a `Log(ERROR/WARNING, "Owner", "msg")`
+  message-diff of each cpp↔js pair (strip `{}` placeholders, compare message
+  prefix) finds dropped upstream logs that catch-scans miss (r1384 Actor stat
+  guards, r1385 stream/VEF/VVC/Spell/WorldMap/PCStatsStruct sites). Beware false
+  positives: messages rephrased in template literals, throws caught by a logging
+  caller (boot catches), Python-binding-only logs (GUIScript sender), and logs
+  COMMENTED OUT upstream (VFS opendir) — verify each hit by grepping the JS for
+  a distinctive fragment before editing. Where upstream is silent, add the log
+  as a marked port addition (r1380 ZLibManager); where the upstream caller logs,
+  the site may stay silent (ResourceManager::AddSource).
+- **Audit-negative:** bare-division/modulo scans of GUI, Video, System, boot.js,
+  SDLVideo plugins and packages/sdl/src find only float-by-design sites (color
+  normalization, PCM /32768, FPS); SDL_RenderCopyEx clipping matches
+  SDL_render.c (src ∩ texture, empty → 0, errors via SDL_SetError hook).
