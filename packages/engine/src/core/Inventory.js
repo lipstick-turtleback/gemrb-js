@@ -227,7 +227,7 @@ import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { error, log as Log } from "./Logging/Logging.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -279,11 +279,11 @@ export class ItemExtHeader {
 
 const _ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
 
-/** InvalidSlot (Inventory.cpp:45–49) — error() abort mirror: log + throw. —
- * verified, unit-tested. */
+/** InvalidSlot (Inventory.cpp:45–49) — `error("Inventory", "Invalid slot: {}!", slot)`,
+ * i.e. a FATAL log then exit(1) (Logging.h:39–43), mirrored as the port's FATAL log +
+ * throw. — verified, unit-tested. */
 function invalidSlot(slot) {
-	Log(LogLevel.ERROR, "Inventory", `Invalid slot: ${slot}!`);
-	throw new Error(`Invalid slot: ${slot}`);
+	error("Inventory", "Invalid slot: {}!", slot);
 }
 
 /** Inventory (Inventory.h:188–372). */

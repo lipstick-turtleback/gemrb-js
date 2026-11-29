@@ -543,7 +543,10 @@ export class Scriptable {
 		const busy = this.CurrentAction || this.getNextAction();
 		if (this.InternalFlags & IF.NOINT && busy) return;
 		if (!this.CurrentActionInterruptible) {
-			if (!busy) throw new Error("No current action and no next action.");
+			// Scriptable.cpp:296 — error("Scriptable", "No current action and no next
+			// action."): FATAL log + exit(1) (Logging.h:39–43), mirrored as the port's
+			// FATAL log + throw (r1500).
+			if (!busy) error("Scriptable", "No current action and no next action.");
 			return;
 		}
 		if (this.CurrentAction?.flags & ACF_OVERRIDE) return;

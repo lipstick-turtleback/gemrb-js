@@ -13,7 +13,7 @@
 
 import { ieStrRef } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
+import { error, log as Log } from "../Logging/Logging.js";
 
 export const MAX_QUICKITEMSLOT = 5; // pst has 5
 export const MAX_QUICKWEAPONSLOT = 8; // iwd2 has 4x2
@@ -273,7 +273,10 @@ export class PCStatsStruct {
 				idx = which - ACT.IWDQITEM;
 				break;
 			default:
-				throw new Error(`Unknown Quickslot accessed '${which}'.`);
+				// PCStatStruct.cpp:164 — error("Core", "Unknown Quickslot accessed '{}'.",
+				// which): a FATAL log and a [[noreturn]] exit(1) (Logging.h:39–43). The
+				// port threw a bare Error, so the refusal never reached the console (r1500).
+				error("Core", "Unknown Quickslot accessed '{}'.", which);
 		}
 		return { slot: this.QuickItemSlots[idx], headerindex: this.QuickItemHeaders[idx] };
 	}

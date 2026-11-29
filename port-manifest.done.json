@@ -7050,6 +7050,17 @@
 			"tests": [
 				"packages/engine/test/r1499-combatinfo-fatal.test.js"
 			]
+		},
+		{
+			"id": "r1500-error-sites-fatal-log",
+			"source": "core/Scriptable/PCStatStruct.cpp:164 (error(\"Core\", \"Unknown Quickslot accessed '{}'.\", which)); core/Scriptable/Scriptable.cpp:296 (error(\"Scriptable\", \"No current action and no next action.\")); core/Inventory.cpp:45–49 (InvalidSlot: error(\"Inventory\", \"Invalid slot: {}!\", slot)); all through core/Logging/Logging.h:39–43 (error = FATAL Log + exit(1))",
+			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js (getSlotAndIndex) + packages/engine/src/core/Scriptable/Scriptable.js (executeScript) + packages/engine/src/core/Inventory.js (invalidSlot)",
+			"status": "verified",
+			"round": 1500,
+			"notes": "A verbatim-message sweep of the engine's 170 throw sites against the oracle found the four whose text is exactly upstream's; three are upstream error() calls (Logging.h:39–43: FATAL log then a [[noreturn]] exit(1)) but were ported as bare throws, and Inventory logged the invalid slot at ERROR instead of FATAL. All three now go through Logging.error(), the port's model of that pair, so the refusal reaches the dev console before it aborts. The fourth hit, Interface.loadFonts' \"Cannot find fonts.2da.\", is upstream ThrowException (Interface.cpp:69–72: FlushLogs + throw CIE), which is log-silent by design — triaged, no change.",
+			"tests": [
+				"packages/engine/test/r1500-error-sites.test.js"
+			]
 		}
 	]
 }

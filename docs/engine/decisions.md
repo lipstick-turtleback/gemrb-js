@@ -7616,3 +7616,35 @@ that then fails on the missing actor; the no-label case stays a non-error), `mat
 `-1` filter slot now logs and returns `false` instead of throwing) and `r1499-combatinfo-fatal.test.js`
 (the FATAL line names the owner and the mod; the fold/mirror law). Each fails when its fix is
 reverted.
+
+## Round 1500 — the FATAL-log sweep: three `error()` sites that logged nothing
+
+The engine had 170 `throw new Error(...)` sites. Cross-checking each message against the oracle
+turned up four whose text is _verbatim upstream's_, and three of those are upstream `error()` calls —
+`Log(FATAL, …)` followed by a `[[noreturn]] exit(1)` (`Logging.h:39–43`) — that the port had turned
+into a bare throw. A bare throw still aborts, but it never reaches the dev console, so a bad quickslot
+id or a broken non-interruptible action vanished from the log entirely (rule 12):
+
+- `PCStatsStruct::GetSlotAndIndex` — `error("Core", "Unknown Quickslot accessed '{}'.", which)`
+  (`PCStatStruct.cpp:164`). The default arm now calls `Logging.error()`.
+- `Scriptable::ExecuteScript` — `error("Scriptable", "No current action and no next action.")`
+  (`Scriptable.cpp:296`), the `CurrentActionInterruptible == false` guard. Same treatment.
+- `Inventory`'s `InvalidSlot` (`Inventory.cpp:45–49`) had the pair but at `ERROR`; upstream's level is
+  `FATAL`, so it now just calls `error("Inventory", "Invalid slot: {}!", slot)` instead of hand-rolled
+  log+throw.
+
+The fourth hit, `Interface::LoadFonts`' “Cannot find fonts.2da.”, is upstream `ThrowException`
+(`Interface.cpp:69–72`: `FlushLogs(); throw CIE(msg);`) — deliberately log-silent, the exception carries
+the message. Triaged, left alone, and recorded in the ledger note so it is not re-dug.
+
+**Pins** (`r1500-error-sites.test.js`): each site produces a `FATAL` line naming the owner and the
+offending id _before_ the throw — an unknown quickslot 9999, `getSlotItem(9999)`, and a
+non-interruptible `executeScript` with no action. All three fail when the fix is reverted.
+
+Also this round, two empirical probes over the demo data (both kept in `grb-tmp/`): **2721 DLGs
+imported with 0 throws** (57 distinct `Can't compile` complaints, every one traced to IDS entries the
+trimmed demo/EE tables do not ship — e.g. no `Random(`, `CheckState(`, `Sleep(` in `trigger.ids`/
+`action.ids`), and **19 500+ indexed resources loaded with 0 throws** across cre/itm/spl/sto/eff/pro/
+are/wed/tis/plt/vvc/2da/ids/mos/wmp/bam, the only complaints being the demo's absent BIF files. The
+loaders and the text parser are sound on real data; the remaining gaps are behavioural nuance, not
+missing paths.
