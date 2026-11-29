@@ -6744,6 +6744,15 @@
 			"tests": [
 				"packages/engine/test/r1469-window-drag.test.js"
 			]
+		},
+		{
+			"source": "core/IniSpawn.cpp:787–815 (SpawnGroup: interval gate, Schedule gate, SpawnCount loop, CF_HOLD_POINT, lastSpawndate re-arm) + :152–208 (SelectSpawnPoint: 'e'/'s'/'r'/'i' modes, orientation fallback) + :817–848 (InitialSpawn/ExitSpawn/CheckSpawn) + core/Core.cpp:255–262 (Schedule) + includes/globals.h:158 (SCHEDULE_MASK)",
+			"target": "packages/engine/src/core/IniSpawn.js + packages/engine/src/core/Core.js (schedule)",
+			"status": "verified",
+			"notes": "IniSpawn was the least-pinned large module (701 LOC, two test references). Audited against the oracle line by line and pinned: the interval gate (`lastSpawndate + interval >= gameTime`, with the `gameTime == 0` escape for the first area), the hour mask — which upstream evaluates against **lastSpawndate**, not the current time (Core.cpp Schedule + globals.h SCHEDULE_MASK, bit n covering n:30–n+1:29) — the SpawnCount loop with CF_HOLD_POINT keeping one selected point, the per-critter `lastSpawndate` re-arm, and SelectSpawnPoint's four modes ('e' keeps the stored point and returns before the list, 's' first entry, 'i' point_select_var % count, plus the Orientation2/Roll(1,16,-1) facing fallbacks). No port change was needed: the JS matches upstream; the round adds the missing pin and a specs/area-spawns.md section that records the lastSpawndate quirk.",
+			"tests": [
+				"packages/engine/test/r1470-inispawn-spawngroup.test.js"
+			]
 		}
 	]
 }

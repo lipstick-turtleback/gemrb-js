@@ -6457,3 +6457,28 @@ already ported as module statics and feed the gate. Tests pin the flag limb, the
 Ctrl+action limb, the frame move with `delta`, the skipped motion dispatch, and the two
 negative cases (no flag ⇒ no move; a control's drag is not a window move).
 Gates: unit 4390, EE 4479, demo 4592, `npm run check` clean, web build ok.
+
+## Round 1470 — pinning `IniSpawn`, the least-tested large module
+
+**How it surfaced.** Ranking core modules by lines against how many tests mention them
+put `IniSpawn.js` first (701 LOC, two references). Rule 8 says a port increment is not
+done until its law is exercised headlessly — the `spawn.ini` pipeline never was.
+
+**What the audit found.** The JS matches upstream; no port change was needed. Two
+behaviours are worth recording because they are easy to get wrong later:
+
+- The hour mask (`Core.cpp:255–262` `Schedule`, `globals.h:158` `SCHEDULE_MASK`) is
+  evaluated against **`event.lastSpawndate`**, not the current game time
+  (`IniSpawn.cpp:802`) — it asks "did the previous spawn fall in an allowed hour?".
+  My first test assumed game time and failed; the code was right.
+- `lastSpawndate` is re-armed _inside_ the critter loop (`:807–814`), so each
+  scheduled critter stamps its own spawn time within one group pass.
+
+**Landed.** `r1470-inispawn-spawngroup.test.js` pins the interval gate (including the
+`gameTime == 0` first-area escape), the SpawnCount loop with `CF_HOLD_POINT` keeping one
+selected point, the per-critter re-arm, the hour mask (no bits / wrong hour / matching
+hour), and `SelectSpawnPoint`'s modes (`e` returns before the point list, `s` takes the
+first entry, `i` uses `point_select_var % count`) with the `Orientation2` →
+`Roll(1, 16, -1)` facing fallbacks. `specs/area-spawns.md` gained a section documenting
+the `spawn.ini` pipeline, which the spec previously omitted entirely.
+Gates: unit 4395, EE 4484, demo 4597, `npm run check` clean, web build ok.
