@@ -6017,3 +6017,24 @@ StrongBack `max / 2` (:10377). Pinned in batch62-actor.test.js (105 * 150/100 =
 every other site already uses Math.trunc (EffectQueue percent mods, damage resists,
 GameControl viewport scale, Spell duration factor, Region scale) or is provably
 non-negative floor (StorePricing is Python `//` semantics per GUISTORE.py).
+
+## r1368: fidelity audit sweep — GameControl zoom, Projectile cone, scroll speed, SDL display APIs (2026-11-28)
+
+Line-level audits against upstream, all verified faithful (no changes needed):
+- `GameControl::SetScalePercent` (GameControl.cpp:2902–2911): clamp [25,160],
+  `zoomLevel = (value-20)/5` (value-20 >= 5 so floor==trunc), GetScalePercent
+  20+5*zoom — JS matches, `convertPointFromScreen` uses Math.trunc on
+  `(p*scale)/100` exactly like :2924–2926.
+- `Projectile::SetupCone`/`InCone` (Projectile.cpp:1104–1119, 1130–1145): minDeg
+  trunc, degOffset wrap, atan2 deg via Math.trunc then `((deg%360)+360+off)%360` —
+  identical; already pinned in batch18-projectile.test.js.
+- `Interface::Main` scroll-speed law (Interface.cpp:996–1013): speed+1 initial,
+  CapFPS==0 → refreshRate branch, CapFPS>=30 → cap branch, step
+  `max(trunc(1080*(speed/36)/fps), 1)`, SetMouseScrollSpeed = speed*2 — JS
+  `mouseScrollSpeed` matches; already pinned in mouse-scroll-speed.test.js.
+- SDL shim display APIs: SDL_GetNumVideoDisplays/SDL_GetCurrentDisplayMode present
+  in the namespace and drive SDL20Video's refresh-rate fetch (:342–357, falls back
+  to 30, SDLVideo.h:73); event queue bound SDL_MAX_QUEUED_EVENTS with SDL_SetError
+  + -1 matches SDL_events.c SDL_AddEvent.
+- SDL12Video.js is a documented "replaced" stub (the SDL2 shim is the active
+  driver) — manifest Readiness says so; not a gap.
