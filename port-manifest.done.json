@@ -6735,6 +6735,15 @@
 			"tests": [
 				"packages/engine/test/r1467-window-borderless.test.js"
 			]
+		},
+		{
+			"source": "core/GUI/Window.cpp:316–325 (Window::IsDraggable: trackingView == this, then the Draggable flag or ModState(GEM_MOD_CTRL) && MouseButtonState(GEM_MB_ACTION)) + :551–553 (a draggable window retargets a subview-less point to itself) + :571–577 (target == this runs OnMouseDrag instead of DispatchMouseMotion, \"so that we can move windows that otherwise ignore events\") + :658–669 (Window::OnMouseDrag: frame.origin - me.Delta(), else ScrollView::OnMouseDrag) + core/GUI/EventMgr.cpp:141–158 (ModState / MouseButtonState)",
+			"target": "packages/engine/src/core/GUI/Window.js (isDraggable + onMouseDrag + the MouseMove retarget branch)",
+			"status": "verified",
+			"notes": "r1469: `Window.isDraggable` was a host stand-in that answered `!(flags & Modal)` — the wrong gate in both directions (upstream has no modal exception, and requires a press tracked **by the window itself** plus either the CHU Draggable flag or Ctrl+action-button) — and it had no caller at all, while the surrounding comment said window moving \"is not ported, the host owns window move\" (a rule-13 stand-in). Now the engine owns the law: IsDraggable (:316–325), the subview-less retarget (:551–553), the `target == this` branch that runs OnMouseDrag before MOUSE_DRAG_RADIUS and without DispatchMouseMotion (:571–577), and OnMouseDrag's `frame.origin - me.Delta()` move (:662–664) for draggable windows, ScrollView::OnMouseDrag otherwise. EventMgr::ModState/MouseButtonState already existed (module statics) and feed the gate. Consequence: dragging a window's empty space moves it, a control's drag is not a window move, and Ctrl+action drags any tracked window — the originals' reposition gesture.",
+			"tests": [
+				"packages/engine/test/r1469-window-drag.test.js"
+			]
 		}
 	]
 }

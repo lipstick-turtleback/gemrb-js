@@ -6431,3 +6431,29 @@ round re-pointed the projectile one and verified its claims, which is the method
 rest — each needs its behaviour re-checked against the engine before the target is
 rewritten, not a mechanical string replace.
 Gates: unit 4385, EE 4474, demo 4587, `npm run check` clean, web build ok.
+
+## Round 1469 — the engine owns window dragging (`Window::IsDraggable` / `OnMouseDrag`)
+
+**How it surfaced.** `Window.isDraggable` was a host stand-in answering
+`!(flags & Modal)` — and it had **no caller**. The comment beside the press path
+admitted the rest: _"moving windows with OnMouseDrag is not ported, the host owns
+window move"_ — a rule-13 stand-in for a mechanism upstream keeps in the engine.
+
+**The upstream law** (`core/GUI/Window.cpp`):
+
+- `IsDraggable` (`:316–325`): false unless `trackingView == this` — the press must have
+  been tracked by the **window itself**, not a control — and then the CHU `Draggable`
+  flag, or `ModState(GEM_MOD_CTRL) && MouseButtonState(GEM_MB_ACTION)`. There is no
+  modal exception; the stand-in had both limbs wrong.
+- `:551–553`: a draggable window retargets a subview-less point to itself, so
+  `:571–577` can run `OnMouseDrag` _instead of_ `DispatchMouseMotion` — upstream's
+  stated purpose is "so that we can move windows that otherwise ignore events". This
+  happens **before** the `MOUSE_DRAG_RADIUS` gate, so a one-pixel move already drags.
+- `OnMouseDrag` (`:658–669`): draggable → `frame.origin - me.Delta()`; otherwise
+  `ScrollView::OnMouseDrag` (the scrollbar/scroll behaviour).
+
+**Landed.** All three in `GUI/Window.js`; `EventMgr::ModState`/`MouseButtonState` were
+already ported as module statics and feed the gate. Tests pin the flag limb, the
+Ctrl+action limb, the frame move with `delta`, the skipped motion dispatch, and the two
+negative cases (no flag ⇒ no move; a control's drag is not a window move).
+Gates: unit 4390, EE 4479, demo 4592, `npm run check` clean, web build ok.

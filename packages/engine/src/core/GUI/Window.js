@@ -23,7 +23,10 @@ import {
 	mousePos as eventMgrMousePos,
 	GEM_KEY,
 	GEM_MB,
+	GEM_MOD,
 	MOUSE_DRAG_RADIUS,
+	modState,
+	mouseButtonState,
 } from "./EventMgr.js";
 import { getControlRef, getGuiDictionary, WindowScriptingRef } from "./GUIScriptInterface.js";
 import { ScrollView } from "./ScrollView.js";
@@ -607,9 +610,8 @@ export class Window extends ScrollView {
 				if (event.button === GEM_MB.ACTION && (this.flags & ViewFlags.IgnoreEvents) === 0)
 					this.manager?.focusWindow?.(this);
 				// DispatchMouseDown (Window.cpp:395–398): focus the target, pass it the
-				// press, and track it — tracking the window is what makes the following
-				// moves a window drag (IsDraggable, Window.cpp:316–325; moving windows
-				// with OnMouseDrag is not ported, the host owns window move).
+				// press, and track it — tracking the window itself is what makes the
+				// following moves a window drag (IsDraggable, Window.cpp:316–325).
 				this.setFocused(hit);
 				this.#dispatchMouse(hit, "onMouseDown", pos, event);
 				this.trackingView = hit;
@@ -617,6 +619,14 @@ export class Window extends ScrollView {
 				return true;
 			}
 			case EventType.MouseMove:
+				// Window.cpp:551–553: a draggable window retargets a point that hits
+				// no subview to itself, and :571–577 then runs the drag instead of
+				// DispatchMouseMotion — that is how windows which ignore events can
+				// still be moved. Hover bookkeeping is skipped exactly like upstream.
+				if (!target && this.isDraggable()) {
+					this.onMouseDrag(event);
+					return true;
+				}
 				// DispatchMouseMotion (Window.cpp:350–384): leave/enter fire around
 				// the move, carrying the live drag; hoverView follows the target.
 				if (this.hoverView && target !== this.hoverView)
@@ -785,9 +795,35 @@ export class Window extends ScrollView {
 		return super.isDisabledCursor() || (this.hoverView?.isDisabledCursor?.() ?? false);
 	}
 
-	/** IsDraggable (Window.cpp) — modal windows are not draggable. */
+	/**
+	 * IsDraggable (Window.cpp:316–325): only a press that tracked the **window
+	 * itself** (not a control) drags it — and then either the CHU `Draggable`
+	 * flag or Ctrl held with the action button down, which is how the originals
+	 * let you reposition any window. The old port stand-in ("not modal ⇒
+	 * draggable") had the wrong gate in both directions.
+	 */
 	isDraggable() {
-		return !(this.flags & WindowFlags.Modal);
+		if (this.trackingView !== this) return false;
+		return Boolean(
+			this.flags & WindowFlags.Draggable ||
+				(modState(GEM_MOD.CTRL) && mouseButtonState(GEM_MB.ACTION)),
+		);
+	}
+
+	/**
+	 * OnMouseDrag (Window.cpp:658–669): dragging the window to a new position —
+	 * "only happens with left mouse" — otherwise the base ScrollView scroll.
+	 */
+	onMouseDrag(me) {
+		if (this.isDraggable()) {
+			// frame.origin - me.Delta() (:662–664)
+			this.setFrameOrigin(
+				new Point(this.frame.x - (me.deltaX ?? 0), this.frame.y - (me.deltaY ?? 0)),
+			);
+		} else {
+			super.onMouseDrag(me);
+		}
+		return true;
 	}
 
 	/** DisplayModal (Window.cpp:73–77). */
