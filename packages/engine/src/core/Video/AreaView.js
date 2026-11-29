@@ -161,7 +161,7 @@ export async function composeAreaView({
 		let tis = null;
 		if (bytes) {
 			try {
-				tis = parseTis({ name: resRef, bytes });
+				tis = parseTis({ name: resRef, bytes, hasFeature });
 				if (tis.pvr) await loadPvrPages(tis, resRef);
 			} catch (err) {
 				tis = null; // PVR-page tilesets: metadata-only for now

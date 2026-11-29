@@ -52,9 +52,10 @@ export function keyAreaNames(key) {
  * load would throw with composeAreaView's own law message).
  * @param {import("../resources/scheduler.js").ResourceScheduler} scheduler
  * @param {string} name upper-case area resref
+ * @param {(flag: number) => boolean} [hasFeature] gemrb.ini feature table (EE tileset detection)
  * @returns {Promise<"ok" | "bytes" | "runtime">}
  */
-async function floorProbe(scheduler, name) {
+async function floorProbe(scheduler, name, hasFeature) {
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are, { logMiss: false });
 	if (!areBytes) return "bytes";
 	let are;
@@ -79,7 +80,7 @@ async function floorProbe(scheduler, name) {
 	try {
 		// A PVR-paged tileset parses metadata-only here and still fails at
 		// tile read (runtime gap) — count it ok; the load-time error names it.
-		parseTis({ name: baseTisName, bytes: tisBytes });
+		parseTis({ name: baseTisName, bytes: tisBytes, hasFeature });
 		return "ok";
 	} catch {
 		return "runtime";
@@ -96,13 +97,13 @@ async function floorProbe(scheduler, name) {
  * @param {{ message: (cat: string, msg: string, ...args: unknown[]) => void }} [options.logger]
  * @returns {Promise<string[]>} sorted upper-case resrefs
  */
-export async function loadableAreas({ scheduler, key, logger }) {
+export async function loadableAreas({ scheduler, key, logger, hasFeature = () => false }) {
 	const names = keyAreaNames(key);
 	const out = [];
 	let byteMisses = 0;
 	let runtimeMisses = 0;
 	for (const name of names) {
-		const why = await floorProbe(scheduler, name);
+		const why = await floorProbe(scheduler, name, hasFeature);
 		if (why === "ok") {
 			out.push(name);
 		} else if (why === "bytes") {

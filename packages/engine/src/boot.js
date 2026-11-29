@@ -939,7 +939,8 @@ export function createResourceCache(
 		return memo(tilesets, key, "TIS", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("tis"));
 			if (!bytes) return null;
-			const tis = parseTis({ name: key, bytes });
+			// TISImporter::Open:44–48 — an EE game reads headerless (BIF-sliced) tilesets as PVRZ refs.
+			const tis = parseTis({ name: key, bytes, hasFeature });
 			// EE tilesets reference PVRZ texture pages (TISImporter::GetTilePVR)
 			if (tis.pvr) {
 				for (const page of tis.pvrPageList()) {

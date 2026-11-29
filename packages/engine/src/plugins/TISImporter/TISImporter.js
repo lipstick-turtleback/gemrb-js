@@ -13,6 +13,7 @@
 
 import { ANI_DEFAULT_FRAMERATE, Animation } from "../../core/Animation.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
@@ -263,10 +264,14 @@ export function parseTis(resource, options = {}) {
 		// fine because GetTilePaletted ignores the header fields and seeks by
 		// the fixed 1024+4096 stride; mirror that here. A buffer smaller than
 		// one tile can't be a tile array either way.
-		// EE hack (TISImporter::Open:44–48): headerless data in an EE game is PVRZ refs. We have no
-		// GF flag here, so infer: 12-byte records that cannot be a whole number of palette tiles.
+		// EE hack (TISImporter::Open:44–48): headerless data in an EE game is PVRZ refs and the section
+		// length is forced to 0xc. Callers pass the gemrb.ini feature table; only when they do not
+		// (a standalone decode) does this fall back to guessing from 12-byte records that cannot be a
+		// whole number of palette tiles — a marked port inference, not upstream law.
 		const looksPvr = bytes.length % 12 === 0 && bytes.length % TILE_PALLETED_SECTION !== 0;
-		if (options.pvr ?? (bytes.length >= 12 && looksPvr)) {
+		const eePvr =
+			typeof options.hasFeature === "function" ? options.hasFeature(GFFlags.HAS_EE_EFFECTS) : null;
+		if (options.pvr ?? eePvr ?? (bytes.length >= 12 && looksPvr)) {
 			return new Tis(name, bytes.length / 12, 0, bytes, { tileSize: TILE_SIZE });
 		}
 		if (bytes.length < TILE_PALLETED_SECTION) {

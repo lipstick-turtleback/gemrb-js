@@ -7358,6 +7358,17 @@
 			],
 			"spec": "docs/engine/decisions.md#round-1520--spells-were-casting-with-sound-0-and-pointing-at-a-non-existent-icon",
 			"notes": "Spell::CastingSound was never assigned although GameData.initCastingGraphics and Spell::AddCastingGlow were both ported; GetCGSound now reads cgtable.2da and applies the four CASTING_SOUNDS/CASTING_SOUNDS2 combinations (both → sound|0x100, either single → sound or -1, neither → sound), with the past-the-table -1. SPELLBOOKICONHACK rewrites the spellbook icon resref's last character to 'c' (no-op on retail BG2:EE data, which already stores the post-hack letter, but the classic demo stores SPWI101B). importSpell takes an options.hasFeature, defaulting to gameData.hasFeature. Verified on retail data: SPWI101 CastingSound 0x103, SPWI304 0x106, and a 5-tick female SPWI304 cast plays CHA_fm06."
+		},
+		{
+			"source": "plugins/TISImporter/TISImporter.cpp:44–50 (headerless tileset → HAS_EE_EFFECTS PVR rule)",
+			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
+			"status": "verified",
+			"round": 1521,
+			"tests": [
+				"packages/engine/test/r1521-tis-ee-headerless.test.js"
+			],
+			"spec": "docs/engine/decisions.md#round-1521--the-flag-sweep-is-exhausted-for-bg2ee-so-take-the-tis-rule-it-left-behind",
+			"notes": "A headerless (BIF-sliced) tileset is decided by the game flag upstream: HAS_EE_EFFECTS forces hasPVRData and TilesSectionLen = 0xc, otherwise the paletted 5120-byte stride applies. The port guessed from the byte length; parseTis now takes the gemrb.ini predicate from boot's cache, AreaView and AreaCensus, and keeps the guess only as a marked inference when no predicate is supplied. The 15360-byte ambiguous case (3 palette tiles == 1280 PVR refs) is the pin. Flag-level audit recorded in the decisions entry: of 91 upstream HasFeature flags only 5 are absent from the port and gemrb.ini sets all five to 0 for BG2/BG2:EE."
 		}
 	]
 }

@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1520** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1521** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -193,6 +193,8 @@ Loop (boot-critical first): DONE StatTriggerLinks 29 (r1216) + 3 stale markers (
 
 The AREImporter GFFlags audit (r1519) found INFOPOINT_DIALOGS missing and closed it; the remaining unported ARE feature branches are PST/IWD2-only: IWD2_SCRIPTNAME (:594,1133), REVERSE_DOOR door baseline (:914), RULES_3ED (:1138) and FORCE_AREA_SCRIPT (:1503) — none set by BG2/BG2:EE's gemrb.ini.
 
+GFFlags sweep (r1521): flag-level matrix across the tree shows 91 upstream flags, 5 absent from the port (DIALOGUE_SCROLLS, IN_PARTY_ALLOWS_DEAD, BIOGRAPHY_RES, FORCE_AREA_SCRIPT, MELEEHEADER_USESPROJECTILE) — all 0 in BG2 and BG2:EE's gemrb.ini — and only AUTOMAP_INI thin (13 up / 2 port, 0 for BG2). port:methods --audit reports 1029/1029 methods present. The flag seam is closed for the primary target.
+
 **Oracle cites:** `Triggers.cpp`, `Actor.cpp`, `Actions.cpp`, `Projectile.cpp`, `Inventory.cpp`, `Interface.cpp`, `GSUtils.cpp`, `Spell.cpp`, `Cache.h`, `GameData.cpp`, `GameData.h`, `DataStream.cpp`, `VFS.cpp`, `VFS.h`, `Video.cpp`, `Video.h`, `GameScript.h`, `GameScript.cpp`, `DisplayMessage.cpp`, `EffectQueue.cpp`, `FXOpcodes.cpp`, `TlkOverride.cpp`, `TlkOverride.h`
 
 </details>
@@ -300,7 +302,7 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-305 source→target mappings: 180 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1520); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+306 source→target mappings: 181 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1521); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

@@ -8469,3 +8469,33 @@ retail `SPWI101`/`SPWI304`). Four mutations each fail at least one: dropping the
 assignment, dropping the `0x100` bit, dropping the range guard, dropping the icon rewrite.
 
 Gates: unit 4594/0/309, EE 4688/0/215, demo 4809/0/94.
+
+## Round 1521 — the flag sweep is exhausted for BG2:EE, so take the TIS rule it left behind
+
+Before picking work I finished the audit the last two rounds used: a flag-level matrix of every
+`HasFeature(GFFlags::X)` in upstream against `GFFlags.X` in the port. Of 91 flags, exactly five appear
+nowhere in the port — `DIALOGUE_SCROLLS`, `IN_PARTY_ALLOWS_DEAD`, `BIOGRAPHY_RES`,
+`FORCE_AREA_SCRIPT`, `MELEEHEADER_USESPROJECTILE` — and GemRB's `gemrb.ini` sets all five to `0` for
+BG2 _and_ BG2:EE, so those are PST/IWD2 work, not primary-target gaps. Only `AUTOMAP_INI` is thin
+(13 upstream sites, 2 in the port) and it too is `0` for BG2. `npm run port:methods --audit` agrees the
+inventory is complete: 1029/1029 methods present. The flag seam is therefore done for the target, and
+the matrix is the evidence for saying so.
+
+The one place the sweep still had something real is TIS, and it was self-documented as a deviation.
+`TISImporter::Open:44–50` handles a headerless tileset (a KEY archive stores tiles as a bare array)
+by asking the game: with `HAS_EE_EFFECTS` it sets `hasPVRData = true` and `TilesSectionLen = 0xc`
+("hack!"), so the array is 12-byte `{page,x,y}` references; without it the paletted 5120-byte stride
+applies. The port had no flag and guessed from the length instead — its own comment admitted "we have
+no GF flag here". `parseTis` now takes the feature predicate from its three callers (`boot`'s cache,
+`AreaView`, `AreaCensus`) and follows upstream's rule; the length guess survives only for a standalone
+decode with no predicate, marked as an inference.
+
+The difference is not academic: 15360 bytes is simultaneously three palette tiles and 1280 PVR
+references, so the two rules disagree exactly where a real tileset lands. The pin uses that case.
+
+Pins: `test/r1521-tis-ee-headerless.test.js` (3 tests) — the flag decides both directions on ambiguous
+bytes, the guess survives without a predicate, an explicit `pvr` override still wins, and a 4-byte
+buffer still refuses with the file name. Two mutations fail: ignoring the flag (1 test) and forcing it
+on (2).
+
+Gates: unit 4597/0/309, EE 4691/0/215, demo 4812/0/94.
