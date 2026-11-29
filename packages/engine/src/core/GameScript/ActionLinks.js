@@ -4494,7 +4494,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObject (Actions.cpp:6302–6326) — reviewed against upstream (body matches).
+	// EscapeAreaObject (Actions.cpp:6302–6326) — verified, unit-tested (r1535-action-escapeareaobject.test.js).
 	[
 		"escapeareaobject",
 		(sender, action, runtime) => {

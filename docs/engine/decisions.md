@@ -8781,3 +8781,18 @@ the pin (1/1 → 2/0 restored).
 Pins: `test/r1534-action-selectweaponability.test.js` (2 tests).
 
 Gates: unit 4652/0/312, EE 4749/0/215, demo 4867/0/97.
+
+## Round 1535 — verify EscapeAreaObject
+
+EscapeAreaObject (`Actions.cpp:6302–6326`) pinned behaviorally: non-actor sender, missing
+current area, and null target each `ReleaseCurrentAction` (:6303–6317). With
+`resref0Parameter` set it calls `EscapeAreaCore(Sender, tar.Pos, resref, Point(int0,int1),
+EscapeArea::None, int2)`; without, `EscapeAreaCore(Sender, tar.Pos, "", tar.Pos,
+EscapeArea::Destroy, int0)` (:6319–6324) — observed through escapeAreaCore's
+`Executing MoveBetweenAreas("AR1200",[10.20],0)` / `Executing DestroySelf()` log,
+`setWait(wait)` + "But wait a bit...", release, and `addActionInFront(generateAction(...))`
+(GSUtils.cpp:1030–1041). Mutation flipping the Destroy flag fails the pin (2/1 → 3/0).
+
+Pins: `test/r1535-action-escapeareaobject.test.js` (3 tests).
+
+Gates: unit 4655/0/312, EE 4752/0/215, demo 4870/0/97.
