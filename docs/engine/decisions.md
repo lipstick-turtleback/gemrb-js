@@ -8627,3 +8627,24 @@ walkTo/release). Mutation dropping the point offset from `MoveToObjectCore`'s de
 the pin (4/1 → 5/0 restored).
 
 Gates: unit 4615/0/312, EE 4712/0/215, demo 4830/0/97.
+
+## Round 1527 — verify the combat/equip action cluster
+
+Next verify-loop slice: AttackOneRound / AttackReevaluate (`Actions.cpp:5197–5227`,
+`:5340–5388`), ApplyDamage (`:4943–4958`), Kill (`:4023–4033`), SwingOnce (`:3359–3367`),
+Hide (`:6033–6043`), EquipMostDamagingMelee / EquipRanged (`:6718–6734`) are now unit-pinned.
+Pinned laws: the guard/release paths (non-actor sender, null or wrong-type target — doors
+and containers count, `IF_STOPATTACK`); `CurrentActionState` init from `core->Time.round_size`
+then decrement per tick with release at ≤1; AttackReevaluate's stored-target revalidation
+(clearing `CurrentActionTarget`), int0 init, `IF_USEEXIT` early return, and the
+`AC_NO_SOUND` war-cry suppression keyed on `LastTargetPersistent`; ApplyDamage's
+`int1Parameter >> 16` is a **signed** shift (GameScript.h:191 declares plain `int`, so JS
+`>>` matches C++ exactly — pinned with int1 = -1 → -1; the `>>>` mutation fails the pin)
+plus the damager fallback to the damagee; Kill's Death effect as
+`FX_DURATION_INSTANT_PERMANENT` with `AddEffect(fx, false)`; Hide's stealth modal only on a
+successful `TryToHide`; the equip actions calling `EquipBestWeapon(EQUIP_MELEE / RANGED)`.
+
+Pins: `test/r1527-action-combat-cluster.test.js` (6 tests, stub actors through the real
+handlers). Mutation `>> 16` → `>>> 16` fails the signed-shift pin (5/1 → 6/0 restored).
+
+Gates: unit 4621/0/312, EE 4718/0/215, demo 4836/0/97.

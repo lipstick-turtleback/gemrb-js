@@ -1136,7 +1136,7 @@ export const actionLinksBatch = [
 	["battlesong", (sender) => asActor(sender)?.setModal(Modal.BattleSong), AF_ALIVE],
 	// FindTraps (Actions.cpp:6024–6031) — verified (2026-11-20 sweep):
 	["findtraps", (sender) => asActor(sender)?.setModal(Modal.DetectTraps), 0],
-	// Hide (Actions.cpp:6033–6043) — reviewed against upstream (body matches).
+	// Hide (Actions.cpp:6033–6043) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"hide",
 		(sender) => {
@@ -1222,7 +1222,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// ApplyDamage (Actions.cpp:4943–4958) — reviewed against upstream (body matches).
+	// ApplyDamage (Actions.cpp:4943–4958) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"applydamage",
 		(sender, action, runtime) => {
@@ -1507,7 +1507,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AttackOneRound (Actions.cpp:5197–5227) — reviewed against upstream (body matches).
+	// AttackOneRound (Actions.cpp:5197–5227) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"attackoneround",
 		(sender, action, runtime) => {
@@ -1533,7 +1533,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AttackReevaluate (Actions.cpp:5340–5388) — reviewed against upstream (body matches).
+	// AttackReevaluate (Actions.cpp:5340–5388) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"attackreevaluate",
 		(sender, action, runtime) => {
@@ -2831,7 +2831,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — reviewed against upstream (body matches).
+	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"equipmostdamagingmelee",
 		(sender) => {
@@ -2840,7 +2840,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipRanged (Actions.cpp:6727–6734) — reviewed against upstream (body matches).
+	// EquipRanged (Actions.cpp:6727–6734) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"equipranged",
 		(sender) => {
@@ -3510,7 +3510,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// SwingOnce (Actions.cpp:3359–3367) — reviewed against upstream (body matches).
+	// SwingOnce (Actions.cpp:3359–3367) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"swingonce",
 		(sender, action, runtime) => {
@@ -4970,7 +4970,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Kill (Actions.cpp:4023–4033) — reviewed against upstream (body matches).
+	// Kill (Actions.cpp:4023–4033) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"kill",
 		(sender, action, runtime) => {
