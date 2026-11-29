@@ -6130,3 +6130,11 @@ in packages/sdl (namespace object properties + named re-exports — the earlier
 SDL_events.h/SDL_keyboard.h/SDL_mouse.h, the wheel accumulator matches
 SDL_mouse.c SDL_SendMouseWheel (2.0.18+), and the rule-12 catch scan over
 packages/engine + packages/sdl finds no silent catch (only rethrow at boot.js:4729).
+
+## r1376: lessons refresh (Lesson 37) — ieDword wrap law covers subtraction too (2026-11-28)
+
+Re-audited r1367–r1375: the ieDword (uint32) wrap law applies to subtractions and
+modulo as well as additions (`>>> 0` at every ieDword +/-/% site; tick_t is
+64-bit and stays float); coverage-diff and catch-scan greps must match the port's
+actual declaration shapes (namespace object properties, `logTo`/`logger.`).
+Recorded as Lesson 37 in lessons-learned.md. port:report regenerated — zero drift.

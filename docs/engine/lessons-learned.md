@@ -564,3 +564,26 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   the engine's own `RgbaCanvas` framebuffer and GUI `Window` class are engine concepts
   and fine. Sweep `packages/engine/src` for browser identifiers in comments too, not
   just code.
+
+## Lesson 37 — ieDword arithmetic wraps mod 2^32 on BOTH + and −; tick_t is the exception (r1367–r1375)
+
+- **Error class:** once `>>> 0` was added to ieDword additions (r1371–r1373), the
+  same law was still violated by ieDword SUBTRACTIONS: C++ `gameTime - x` on
+  uint32 wraps to a huge positive where JS goes negative (r1374: Actor.cpp:4023,
+  :7367, :7982, :7995 — `gameTime - 1` at gameTime==0 is 0xffffffff, which flips
+  real comparisons at game start). Prevention: at every ieDword +/- site ask
+  "wrap or not?" — if the field is ieDword/ieWord (check the .h), apply `>>> 0` to
+  the result of BOTH additions and subtractions, and to `%` operands. ieVarsMap
+  already does this centrally (ie_types.js) — prefer the central wrapper over
+  sprinkling. Exception: `tick_t` is `unsigned long` (64-bit on LP64,
+  globals.h:160) — millisecond clocks do NOT wrap at 2^32, so leave tick_t
+  arithmetic as plain floats (JS doubles are exact to 2^53); only narrow when a
+  value is stored INTO an ieDword field (that's the `>>> 0`). Mixed
+  ieDword−tick_t expressions promote to 64-bit in C++ — keep them in float land
+  and only `>>> 0` at the ieDword assignment boundary.
+- **Error class (sweep tooling):** grep-shape artifacts — shim functions may be
+  object properties (`SDL_X(...) {` inside a namespace object) not
+  `export function`, so coverage diffs must match both shapes; likewise catch-scan
+  regexes must include `logTo(`/`logger.`/lowercase `log(` or they false-positive
+  on compliant code. When a "missing function" list looks long, spot-check three
+  entries by hand before believing it.
