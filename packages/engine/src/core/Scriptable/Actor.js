@@ -8867,7 +8867,9 @@ export class Actor extends Movable {
 		if (this.third) {
 			const creLight = this.services.gameData?.loadTable?.("crelight", true);
 			const hideMod = creLight?.queryFieldSigned?.(this.getRaceName(), "LIGHTMOD") ?? 0;
-			chance = skill - Math.floor((lightness * hideMod * skill) / 10000) + 10;
+			// C++ int division truncates (Actor.cpp:11153); hideMod is signed, so the
+			// product can be negative — floor would diverge from trunc here
+			chance = skill - Math.trunc((lightness * hideMod * skill) / 10000) + 10;
 			skill = chance; // improve feedback
 			roll = roll + 1;
 		}

@@ -6038,3 +6038,16 @@ Line-level audits against upstream, all verified faithful (no changes needed):
   + -1 matches SDL_events.c SDL_AddEvent.
 - SDL12Video.js is a documented "replaced" stub (the SDL2 shim is the active
   driver) — manifest Readiness says so; not a gap.
+
+## r1369: TryToHide IWD2 crelight branch — Math.floor → Math.trunc (2026-11-28)
+
+Sweeping Actor.js Math.floor sites for negative operands found one: the IWD2
+crelight branch `chance = skill - (lightness * hideMod * skill) / 10000 + 10`
+(Actor.cpp:11153) used `Math.floor`, but `hideMod` (crelight LIGHTMOD) is a SIGNED
+table value, so a negative hideMod makes the product negative and floor diverges
+from C++ trunc (−15.25 → floor −16 vs trunc −15, flipping the hide outcome at the
+boundary). Fixed to `Math.trunc` with cite. All other Actor.js Math.floor sites
+verified non-negative-operand (level/round/delay/idx divisions, CON/2, initiative
+spdfactor clamped ≥ 0). Pinned in truthfulness-sweep.test.js (r1369): with lightness
+61, hideMod −50, skill 50, chance = 75 under trunc (76 under floor), and the third
+branch's roll+1 (:11155) makes rollValue 75 the discriminating case.
