@@ -1009,3 +1009,43 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 		`the authored floor is painted (${nonBlack} non-black pixels)`,
 	);
 });
+
+test("WORLD.CHU decodes: the one 36-byte name-prefixed window pack in the install", {
+	skip,
+}, async () => {
+	// Every other CHU in the install (34 packs) is the 28-byte layout IESDP documents; WORLD is
+	// written with 8-byte window names in front of each record (panels 20 → controls 272 over
+	// 7 panels = 36). Reading it as 28 bytes garbles all seven windows and sends the control
+	// table seek past EOF (18 error lines), which is exactly what happened before round 1511.
+	const { bootEngine } = await import("../src/index.js");
+	const { parseChu } = await import("../src/plugins/CHUImporter/CHUImporter.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 },
+	});
+	const bytes = eng.scheduler.getBytesSync("WORLD", 0x03ea);
+	assert.ok(bytes?.length, "WORLD.CHU present");
+	const chu = parseChu(bytes, "WORLD");
+	assert.deepEqual(
+		chu.windows.map((w) => w.windowName),
+		["Left", "Right", "Top", "Mage", "Priest", "Fighter", "Default"],
+		"the authored window names come back in order",
+	);
+	assert.deepEqual(
+		chu.windows.map((w) => w.windowId),
+		[0, 1, 2, 3, 4, 5, 6],
+	);
+	assert.equal(chu.windows[0].backgroundMos, "GUILEFT");
+	assert.equal(chu.windows[1].backgroundMos, "GUIRIGHT");
+	assert.equal(chu.windows[0].width, 64);
+	assert.equal(chu.windows[0].height, 480);
+	assert.equal(
+		chu.controls.length,
+		54,
+		"the control table (7 + 6 + 0 + 12 + 12 + 12 + 5) resolves inside the file",
+	);
+});

@@ -47,7 +47,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
-import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { SClassID } from "../../includes/SClassID.js";
 
@@ -217,10 +217,34 @@ export function parseChu(input, name = "<memory>") {
 	const controlsOffset = s.readDword(); // 0x0c
 	const windowsOffset = s.readDword(); // 0x10
 
+	// Panel record size and the optional window-name prefix. IESDP's chu_v1 table documents
+	// the 28-byte record only, and GemRB hardcodes it (`WEOffset + 0x1c * c`,
+	// CHUImporter.cpp:393); the shipped data also carries a 36-byte variant whose record
+	// begins with an 8-byte window name, e.g. WORLD.CHU in the BG2:EE install (panels
+	// 20→272 over 7 windows = 36). NearInfinity derives the size from the header gaps
+	// (`ChuResource.initData`: |controlsOffset − panelsOffset| / panelCount, clamped to
+	// 36 else 28) and skips the name (`Window.read`: `getPanelSize() == 36` → 8 bytes).
+	// Read the same way: the number comes from the file itself, no game branch. Deviation
+	// from GemRB is recorded in docs/engine/decisions.md (round 1511) — for every 28-byte
+	// pack, which is all of BG2:EE's gameplay packs, this is byte-identical to it.
+	const panelSpan = Math.abs(controlsOffset - windowsOffset);
+	const derived = windowCount > 0 ? Math.round(panelSpan / windowCount) : CHU_WINDOW_SIZE;
+	const panelSize = derived >= 36 ? 36 : CHU_WINDOW_SIZE;
+	const namePrefix = panelSize === 36 ? 8 : 0;
+
 	const windows = [];
 	for (let i = 0; i < windowCount; i++) {
-		s.seek(windowsOffset + i * CHU_WINDOW_SIZE, GEM_STREAM_START);
+		s.seek(windowsOffset + i * panelSize, GEM_STREAM_START);
+		let windowName = "";
+		if (namePrefix) {
+			const raw = s.read(namePrefix);
+			if (raw === StreamError) break;
+			// a char[8] name: C-string semantics, so cut at the first NUL (the tail of
+			// WORLD's `Top\0.\0\0\0` field carries unrelated bytes)
+			windowName = new TextDecoder("windows-1252").decode(raw).split("\0")[0];
+		}
 		windows.push({
+			windowName,
 			windowId: s.readWord(),
 			unknown2: s.readWord(),
 			x: s.readWord(),

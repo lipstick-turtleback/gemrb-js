@@ -7988,3 +7988,32 @@ and requires zero PVRZ warnings plus a painted floor. Laws recorded in
 `specs/bitmap-resources.md`.
 
 Gates: unit 4536/0/305, EE 4626/0/215, demo 4751/0/90.
+
+## Round 1511 — one shipped window pack uses 36-byte panel records; derive the stride from the header
+
+Sweeping all 35 `CHU` packs in the retail BG2:EE install (through the engine's own KEY → BIF
+path) turned up two things at once: `WORLD.CHU` decoded into seven nonsense windows, and its
+control table sent 18 `Invalid seek position` errors through the stream log. The other 34 packs
+were fine.
+
+The cause is a layout variant. IESDP documents a 28-byte panel record and GemRB hardcodes that
+stride (`WEOffset + 0x1c * c`, `CHUImporter.cpp:392–412`). `WORLD` instead begins each record with
+an 8-byte window name: its header says panels 20 → controls 272 over 7 panels, i.e. 36 bytes per
+record. NearInfinity derives exactly that (`ChuResource.initData`: `|controlsOffset −
+panelsOffset| / panelCount`, clamped ≥36 → 36 else 28) and skips the name when the size is 36
+(`Window.read`).
+
+`parseChu` now derives the stride the same way — the number comes from the file's own header, so
+there is no game branch and a 28-byte pack is byte-identical to before — and reads the optional
+name (`windowName`, NUL-terminated). `WORLD` now yields `Left`, `Right`, `Top`, `Mage`, `Priest`,
+`Fighter`, `Default` with authored regions (`64×480`, `576,0`, …), their `GUILEFT`/`GUIRIGHT`/…
+backgrounds, and exactly 54 buttons; the seek errors are gone, and across the whole install the
+control count falls from 50,881 garbage records to 4,449 real ones with no unmodelled types.
+
+Pins: `chu-parse.test.js` builds a synthetic 36-byte pack (names read, 28-byte tail intact) and
+the same panels at 28 bytes (unchanged), bite-proved by fixing the stride back to 0x1c; the
+`GRB_TEST_EE=1` suite pins the authored `WORLD` names/ids/regions and the 54-control table.
+Law recorded in `specs/gui-draw-chain.md`. Note for PST:EE later: the 36-byte form is exactly the
+PST/IWD2 window-pack layout, so this is that target's parser too.
+
+Gates: unit 4537/0/306, EE 4628/0/215, demo 4752/0/91.

@@ -7244,6 +7244,18 @@
 			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:125) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in specs/bitmap-resources.md.",
 			"spec": "docs/engine/specs/bitmap-resources.md",
 			"round": 1510
+		},
+		{
+			"source": "plugins/CHUImporter/CHUImporter.cpp:377–470 (Import header; GetWindow seeks WEOffset + 0x1c*c and walks CTOffset + (firstControl+i)*8) + structure authorities for the 36-byte variant: NearInfinity src/org/infinity/resource/chu/ChuResource.java:255–290 (initData panel size = |ofsControls−ofsPanels|/numPanels, clamped ≥36→36 else 28) and Window.java:144–160 (8-byte CHU_WINDOW_NAME skipped when the panel size is 36); IESDP file_formats/ie_formats/chu_v1.htm (28-byte record)",
+			"target": "packages/engine/src/plugins/CHUImporter/CHUImporter.js parseChu",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/chu-parse.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"notes": "r1511: found by sweeping all 35 CHU packs of the retail BG2:EE install through the engine's KEY→BIF path: WORLD.CHU decoded into seven nonsense windows and its control table produced 18 'Invalid seek position' stream errors, while the other 34 packs were fine. Cause: WORLD begins each 36-byte panel record with an 8-byte window name (header says panels 20→controls 272 over 7 panels); IESDP documents only the 28-byte record and GemRB hardcodes the 0x1c stride. parseChu now derives the stride from the file's own header the way NearInfinity does (|controlsOffset−panelsOffset|/panelCount, ≥36→36 else 28) and reads the optional NUL-terminated windowName. No game branch; a 28-byte pack stays byte-identical to GemRB (documented structure-level deviation). Results: WORLD yields Left/Right/Top/Mage/Priest/Fighter/Default with authored regions and GUILEFT/GUIRIGHT/… backgrounds and exactly 54 buttons; install-wide controls drop from 50,881 garbage records to 4,449 real ones with only modelled types (0,2,3,5,6,7) and the seek errors are gone. Bite-proved by pinning the stride back to 0x1c (the new unit case fails). Also the future PST:EE window-pack layout.",
+			"spec": "docs/engine/specs/gui-draw-chain.md",
+			"round": 1511
 		}
 	]
 }
