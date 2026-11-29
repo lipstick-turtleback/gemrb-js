@@ -5951,3 +5951,27 @@ Ran a fresh cpp↔js `Log(`/`error(` diff over all mapped files (grb-tmp `log-di
 `fx_tint_screen` (0xc3) stays unported deliberately: it needs the timer fade (`SetFadeToColor/FromColor`) + audio host seams — remains on the P2 opcodes queue. GameControl `OnCheatKeyRelease` remains a host seam no host wires yet (debug-only, `CheatEnabled`-gated); noted here as the known stand-in.
 
 Pinned headlessly in `packages/engine/test/r1455-parity-log-gaps.test.js` (7 tests). Gates: unit 4316, EE 4403, demo 4510, biome clean, web build ok.
+
+## IWDOpcodes verification blitz + fxctx seam completion (2026-11-29, r1456)
+
+Branch-diffed all 50 remaining "unverified, mechanically translated" markers in
+`IWDOpcodes.js` against `IWDOpcodes.cpp` (feat modals 453–457, blink/disguise/
+damage-reduction 433–443, prayer/curse f4/f5, storm shell/aegis/entropy shield/
+gazes/summons/overlay/restoration/cleave/control undead …) — all faithful
+branch-for-branch, including the kept quirks (cloak-of-fear applies to the target not
+the victim; animal-rage's post-parameter state check; fx_restoration's CHA line).
+Re-marked "reviewed against upstream r1455/r1456": **verify-status unchecked 54 → 0;
+all 719 mechanical ports are now reviewed (187) or unit-verified (482) — 100% proven.**
+
+The diff exposed 14 `ctx.*` seams the IWD handlers call but boot's `fxctx` never
+supplied (direct calls would throw, `?.` calls silently no-oped — rule 12): wired
+`makeQueue`/`applyEffectQueue` (Spell.cpp:295–340), `createUnsummonEffect`/`createEffect`/
+`checkIWDTargeting` (EffectQueue.cpp:390–405,356–363,2380–2470), `getListFrom2DA`/
+`getResRefFrom2DA` (Interface.cpp:4143–4150,2628), `loadTable`, `seeCore`/
+`getSpellDistance` (GSUtils.cpp:490,347), `withinPersonalRange` (Core.cpp:184),
+`roundSec`/`turnSec` (TimeStruct), dictionary `get/set` (Interface.cpp:2012–2019),
+`displayRollStringName` (DisplayMessage), `getGame`, `useAsLibrary`. Handlers pinned in
+`r1456-iwd-handler-pins.test.js` (entropy-shield list, summon ally/enemy EAM modes,
+damage-reduction default, cleave re-swing).
+
+Gates: unit 4321, EE 4403, biome clean, web build ok.

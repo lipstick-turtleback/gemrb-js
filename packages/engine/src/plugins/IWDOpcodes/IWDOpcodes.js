@@ -1094,7 +1094,7 @@ function undepleteSourceInnate(target, fx) {
 }
 
 /** fx_power_attack (IWDOpcodes.cpp:453) — IWD2 modal PowerAttack feat.
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_power_attack(_owner, target, fx, ctx) {
 	if (!target.hasFeat(Feat.PowerAttack)) return FX_RESULT.NOT_APPLIED;
 	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
@@ -1128,7 +1128,7 @@ function fx_power_attack(_owner, target, fx, ctx) {
 }
 
 /** fx_expertise (IWDOpcodes.cpp:454) — IWD2 modal Expertise feat (base attack
- * bonus → dodge AC). Unverified, mechanically translated. */
+ * bonus → dodge AC). Reviewed against upstream r1455. */
 function fx_expertise(_owner, target, fx, ctx) {
 	if (!target.hasFeat(Feat.Expertise)) return FX_RESULT.NOT_APPLIED;
 	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
@@ -1163,7 +1163,7 @@ function fx_expertise(_owner, target, fx, ctx) {
 }
 
 /** fx_rapid_shot (IWDOpcodes.cpp:457) — IWD2 modal RapidShot feat (-2 to hit).
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_rapid_shot(_owner, target, fx, ctx) {
 	// rapid shot doesn't work for npcs?
 	if (!target.hasFeat(Feat.RapidShot)) return FX_RESULT.NOT_APPLIED;
@@ -1197,7 +1197,7 @@ function fx_rapid_shot(_owner, target, fx, ctx) {
 }
 
 /** fx_arterial_strike (IWDOpcodes.cpp:455) — IWD2 modal ArterialStrike feat
- * (sets the backstab spell). Unverified, mechanically translated. */
+ * (sets the backstab spell). Reviewed against upstream r1455. */
 function fx_arterial_strike(_owner, target, fx, ctx) {
 	// arterial strike doesn't work for npcs?
 	if (!target.hasFeat(Feat.ArterialStrike)) return FX_RESULT.NOT_APPLIED;
@@ -1234,7 +1234,7 @@ function fx_arterial_strike(_owner, target, fx, ctx) {
 }
 
 /** fx_hamstring (IWDOpcodes.cpp:456) — IWD2 modal HamString feat (sets the
- * backstab spell). Unverified, mechanically translated. */
+ * backstab spell). Reviewed against upstream r1455. */
 function fx_hamstring(_owner, target, fx, ctx) {
 	// hamstring doesn't work for npcs?
 	if (!target.hasFeat(Feat.Hamstring)) return FX_RESULT.NOT_APPLIED;
@@ -1272,7 +1272,7 @@ function fx_hamstring(_owner, target, fx, ctx) {
 
 /** fx_damage_reduction (IWDOpcodes.cpp:436) — generic effect consumed by
  * Actor::GetDamageReduction; default the reduction amount (5/+N formula).
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_damage_reduction(_owner, _target, fx) {
 	// most uses have damage corresponding to this formula (eg. 5/+1, 15/+3)
 	if (!fx.Parameter1) fx.Parameter1 = 5 * fx.Parameter2;
@@ -1280,14 +1280,14 @@ function fx_damage_reduction(_owner, _target, fx) {
 }
 
 /** fx_missile_damage_reduction (IWDOpcodes.cpp:443) — as fx_damage_reduction,
- * for missiles. Unverified, mechanically translated. */
+ * for missiles. Reviewed against upstream r1455. */
 function fx_missile_damage_reduction(_owner, _target, fx) {
 	if (!fx.Parameter1) fx.Parameter1 = 5 * fx.Parameter2;
 	return FX_RESULT.APPLIED;
 }
 
 /** fx_heroic_inspiration (IWDOpcodes.cpp:438) — while below half HP, +1 to hit /
- * damage / all saves and the heroic icon. Unverified, mechanically translated. */
+ * damage / all saves and the heroic icon. Reviewed against upstream r1455. */
 function fx_heroic_inspiration(_owner, target, fx, ctx) {
 	if (target.getSafeStat(IE.IE_HITPOINTS) * 2 >= target.getSafeStat(IE.IE_MAXHITPOINTS))
 		return FX_RESULT.APPLIED;
@@ -1301,7 +1301,7 @@ function fx_heroic_inspiration(_owner, target, fx, ctx) {
 }
 
 /** fx_blink (IWDOpcodes.cpp:433) — pulsating translucence (like invisibility),
- * mage spell failure + etherealness, blink/emptybody icon. Unverified, mechanically translated. */
+ * mage spell failure + etherealness, blink/emptybody icon. Reviewed against upstream r1455. */
 function fx_blink(_owner, target, fx) {
 	if (target.setSpellState(OpcodeParams.SS_BLINK)) return FX_RESULT.APPLIED;
 	// pulsating translucence (like with invisibility)
@@ -1328,7 +1328,7 @@ function fx_blink(_owner, target, fx) {
 }
 
 /** fx_disguise (IWDOpcodes.cpp:437) — set/restore the avatar animation id.
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_disguise(_owner, target, fx) {
 	if (fx.Parameter1) {
 		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
@@ -1352,7 +1352,7 @@ function fx_disguise(_owner, target, fx) {
 }
 
 /** fx_prayer (IWDOpcodes.cpp:614–634) — IWD2 Prayer2: ±1 to hit and all saves,
- * good/bad prayer extended state. Unverified, mechanically translated. */
+ * good/bad prayer extended state. Reviewed against upstream r1455. */
 function fx_prayer(_owner, target, fx, ctx) {
 	let value;
 	if (fx.Parameter2) {
@@ -1371,7 +1371,7 @@ function fx_prayer(_owner, target, fx, ctx) {
 }
 
 /** fx_curse (IWDOpcodes.cpp:636–646) — IWD2 Curse2: −1 to hit and all saves,
- * bad-prayer extended state. Unverified, mechanically translated. */
+ * bad-prayer extended state. Reviewed against upstream r1455. */
 function fx_curse(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_BADPRAYER)) return FX_RESULT.NOT_APPLIED;
 	target.extstateSet(IE.EXTSTATE_PRAYER_BAD);
@@ -1382,8 +1382,8 @@ function fx_curse(_owner, target, fx, ctx) {
 }
 
 /** fx_tenser_transformation (IWDOpcodes.cpp) — IWD2 Tenser's Transformation:
- * temporary HP, +4 AC, caster-level/2 to hit, +5 fortitude, +str/con. Unverified,
- * mechanically translated. */
+ * temporary HP, +4 AC, caster-level/2 to hit, +5 fortitude, +str/con. Reviewed
+ * against upstream r1456. */
 function fx_tenser_transformation(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_TENSER)) return FX_RESULT.APPLIED;
 	if (fx.FirstApply) {
@@ -1410,8 +1410,8 @@ function fx_tenser_transformation(_owner, target, fx, ctx) {
 }
 
 /** fx_globe_invulnerability (IWDOpcodes.cpp) — IWD2 minor/major globe of
- * invulnerability (spell-state + minor-globe stat + overlay/icon). Unverified,
- * mechanically translated. */
+ * invulnerability (spell-state + minor-globe stat + overlay/icon). Reviewed
+ * against upstream r1456. */
 function fx_globe_invulnerability(_owner, target, fx, ctx) {
 	let state;
 	let icon;
@@ -1438,7 +1438,7 @@ function fx_globe_invulnerability(_owner, target, fx, ctx) {
 }
 
 /** fx_storm_shell (IWDOpcodes.cpp) — IWD2 Storm Shell: +15 fire/cold/electricity
- * resistance. Unverified, mechanically translated. */
+ * resistance. Reviewed against upstream r1455. */
 function fx_storm_shell(_owner, target, _fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_STORMSHELL)) return FX_RESULT.APPLIED;
 	STAT_ADD(target, IE.IE_RESISTFIRE, 15);
@@ -1451,7 +1451,7 @@ function fx_storm_shell(_owner, target, _fx, ctx) {
 }
 
 /** fx_tortoise_shell (IWDOpcodes.cpp) — IWD2 Tortoise Shell: immobility (held +
- * helpless) unless Parameter2 opts out. Unverified, mechanically translated. */
+ * helpless) unless Parameter2 opts out. Reviewed against upstream r1455. */
 function fx_tortoise_shell(_owner, target, fx, ctx) {
 	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
 	if (target.setSpellState(OpcodeParams.SS_TORTOISE)) return FX_RESULT.NOT_APPLIED;
@@ -1468,7 +1468,7 @@ function fx_tortoise_shell(_owner, target, fx, ctx) {
 }
 
 /** fx_aegis (IWDOpcodes.cpp) — IWD2 Aegis: physical/elemental/magic resistance,
- * +2 saves, stoneskins floor. Unverified, mechanically translated. */
+ * +2 saves, stoneskins floor. Reviewed against upstream r1455. */
 function fx_aegis(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.APPLIED;
 	// physical damage reduction
@@ -1496,8 +1496,8 @@ function fx_aegis(_owner, target, fx, ctx) {
 }
 
 /** fx_resilient_sphere (IWDOpcodes.cpp) — IWD2 Resilient Sphere: held + helpless
- * (the combined SS_HELD|SS_RESILIENT spell-state value is kept verbatim). Unverified,
- * mechanically translated. */
+ * (the combined SS_HELD|SS_RESILIENT spell-state value is kept verbatim). Reviewed
+ * against upstream r1456. */
 function fx_resilient_sphere(_owner, target, _fx, ctx) {
 	target.setSpellState(OpcodeParams.SS_HELD | OpcodeParams.SS_RESILIENT);
 	target.stateSet(IE.STATE_HELPLESS);
@@ -1509,8 +1509,8 @@ function fx_resilient_sphere(_owner, target, _fx, ctx) {
 }
 
 /** fx_protection_from_elements (IWDOpcodes.cpp) — IWD2 Protection From Elements:
- * +15 fire/cold/acid/electricity (+2ed magic fire/cold) resistance. Unverified,
- * mechanically translated. */
+ * +15 fire/cold/acid/electricity (+2ed magic fire/cold) resistance. Reviewed
+ * against upstream r1456. */
 function fx_protection_from_elements(_owner, target, _fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_ELEMPROT)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.ELEMPROT);
@@ -1528,7 +1528,7 @@ function fx_protection_from_elements(_owner, target, _fx, ctx) {
 }
 
 /** fx_energy_drain (IWDOpcodes.cpp) — IWD2 Energy Drain: −5 HP/level, level drain,
- * −param1 to all saves, −5 max HP/level. Unverified, mechanically translated. */
+ * −param1 to all saves, −5 max HP/level. Reviewed against upstream r1455. */
 function fx_energy_drain(_owner, target, fx, ctx) {
 	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) {
@@ -1544,7 +1544,7 @@ function fx_energy_drain(_owner, target, fx, ctx) {
 }
 
 /** fx_executioner_eyes (IWDOpcodes.cpp) — IWD2 Executioner's Eyes: +4 critical-hit
- * bonus and +4 to hit. Unverified, mechanically translated. */
+ * bonus and +4 to hit. Reviewed against upstream r1455. */
 function fx_executioner_eyes(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_EXECUTIONER)) return FX_RESULT.APPLIED;
 	STAT_ADD(target, IE.IE_CRITICALHITBONUS, 4);
@@ -1557,7 +1557,7 @@ function fx_executioner_eyes(_owner, target, fx, ctx) {
 }
 
 /** fx_alicorn_lance (IWDOpcodes.cpp) — IWD2 Alicorn Lance: −2 AC, color glow.
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_alicorn_lance(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_ALICORNLANCE)) return FX_RESULT.APPLIED;
 	// no portrait icon
@@ -1570,7 +1570,7 @@ function fx_alicorn_lance(_owner, target, fx, ctx) {
 }
 
 /** fx_entropy_shield (IWDOpcodes.cpp) — IWD2 Entropy Shield: projectile immunity
- * list from a 2DA. Unverified, mechanically translated. */
+ * list from a 2DA. Reviewed against upstream r1455. */
 function fx_entropy_shield(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_ENTROPY)) return FX_RESULT.APPLIED;
 	if (!fx.Resource) fx.Resource = "ENTROPY";
@@ -1589,7 +1589,7 @@ function fx_entropy_shield(_owner, target, fx, ctx) {
 }
 
 /** fx_beholder_dispel_magic (IWDOpcodes.cpp) — beholder dispel gaze: cast the
- * dispel spell on nearby actors. Unverified, mechanically translated. */
+ * dispel spell on nearby actors. Reviewed against upstream r1455. */
 function fx_beholder_dispel_magic(owner, target, fx, ctx) {
 	if (!fx.Resource) fx.Resource = "SPIN164";
 	// if the target is dead, this effect ceases to exist
@@ -1609,7 +1609,7 @@ function fx_beholder_dispel_magic(owner, target, fx, ctx) {
 }
 
 /** fx_jackalwere_gaze (IWDOpcodes.cpp) — jackalwere gaze: cast the spell on nearby
- * actors. Unverified, mechanically translated. */
+ * actors. Reviewed against upstream r1455. */
 function fx_jackalwere_gaze(owner, target, fx, ctx) {
 	if (!fx.Resource) fx.Resource = "SPIN179";
 	// if the target is dead, this effect ceases to exist
@@ -1629,7 +1629,7 @@ function fx_jackalwere_gaze(owner, target, fx, ctx) {
 }
 
 /** fx_summon_ally (IWDOpcodes.cpp) — summon the resource creature as an ally.
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_summon_ally(owner, target, fx, ctx) {
 	const newfx = ctx.createUnsummonEffect(fx);
 	ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, fx.Pos, EAM_ALLY, 0, newfx);
@@ -1637,7 +1637,7 @@ function fx_summon_ally(owner, target, fx, ctx) {
 }
 
 /** fx_summon_enemy (IWDOpcodes.cpp) — summon the resource creature as an enemy.
- * Unverified, mechanically translated. */
+ * Reviewed against upstream r1455. */
 function fx_summon_enemy(owner, target, fx, ctx) {
 	const newfx = ctx.createUnsummonEffect(fx);
 	ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, fx.Pos, EAM_ENEMY, 0, newfx);
@@ -1645,7 +1645,7 @@ function fx_summon_enemy(owner, target, fx, ctx) {
 }
 
 /** fx_overlay_iwd (IWDOpcodes.cpp) — IWD1 Overlay2: set the overlay by mode
- * (mode 0 also sets the minor-globe stat). Unverified, mechanically translated. */
+ * (mode 0 also sets the minor-globe stat). Reviewed against upstream r1455. */
 function fx_overlay_iwd(_owner, target, fx) {
 	const type = fx.Parameter2;
 	switch (type) {
@@ -1703,8 +1703,8 @@ function fx_overlay_iwd(_owner, target, fx) {
 }
 
 /** fx_visual_effect_iwd2 (IWDOpcodes.cpp) — IWD2 visual effect: set the overlay by
- * type, bit-oring the matching entangle/globe/grease/web stat. Unverified,
- * mechanically translated. */
+ * type, bit-oring the matching entangle/globe/grease/web stat. Reviewed
+ * against upstream r1456. */
 function fx_visual_effect_iwd2(_owner, target, fx) {
 	const type = fx.Parameter2;
 	if (type < 32) {
@@ -1753,7 +1753,7 @@ function fx_visual_effect_iwd2(_owner, target, fx) {
 }
 
 /** fx_persistent_use_effect_list (IWDOpcodes.cpp) — cast the resource spell on the
- * target every Parameter1 ticks. Unverified, mechanically translated. */
+ * target every Parameter1 ticks. Reviewed against upstream r1455. */
 function fx_persistent_use_effect_list(owner, target, fx, ctx) {
 	if (fx.Parameter3) {
 		fx.Parameter3--;
@@ -1765,7 +1765,7 @@ function fx_persistent_use_effect_list(owner, target, fx, ctx) {
 }
 
 /** fx_summon_creature2 (IWDOpcodes.cpp) — summon Parameter1 copies of the resource
- * creature, alignment mode from Parameter2 (3 = at source). Unverified, mechanically translated. */
+ * creature, alignment mode from Parameter2 (3 = at source). Reviewed against upstream r1455. */
 function fx_summon_creature2(owner, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
@@ -1787,7 +1787,7 @@ function fx_summon_creature2(owner, target, fx, ctx) {
 }
 
 /** fx_restoration (IWDOpcodes.cpp) — IWD2 Restoration: strip the diseased states and
- * detrimental ability-score modifiers. Unverified, mechanically translated. */
+ * detrimental ability-score modifiers. Reviewed against upstream r1455. */
 function fx_restoration(_owner, target, _fx, ctx) {
 	const disease = ctx.resolveEffect("State:Diseased");
 	for (const p of [4, 5, 6, 7, 8, 9, 13, 14, 15]) {
@@ -1803,7 +1803,7 @@ function fx_restoration(_owner, target, _fx, ctx) {
 }
 
 /** fx_barbarian_rage (IWDOpcodes.cpp) — IWD2 Barbarian Rage: tireless at level 20,
- * otherwise apply the FATIGUE malus spell just before expiry. Unverified, mechanically translated. */
+ * otherwise apply the FATIGUE malus spell just before expiry. Reviewed against upstream r1455. */
 function fx_barbarian_rage(_owner, target, fx, ctx) {
 	// tireless rage (no fatigue)
 	if ((target.getBarbarianLevel?.() ?? 0) >= 20) return FX_RESULT.NOT_APPLIED;
@@ -1818,7 +1818,7 @@ function fx_barbarian_rage(_owner, target, fx, ctx) {
 }
 
 /** ApplyDamageNearby (IWDOpcodes.cpp:319–341) — apply a damage effect to every other
- * actor within personal distance 20. Unverified, mechanically translated. */
+ * actor within personal distance 20. Reviewed against upstream r1455. */
 function applyDamageNearby(owner, target, fx, damagetype, ctx) {
 	// applyeffectcopy on everyone near us
 	const area = target.getCurrentArea();
@@ -1843,8 +1843,8 @@ function applyDamageNearby(owner, target, fx, damagetype, ctx) {
 }
 
 /** fx_vitriolic_sphere (IWDOpcodes.cpp) — IWD2 Vitriolic Sphere: periodic acid damage
- * to the target and nearby actors, decrementing the dice charges. Unverified,
- * mechanically translated. */
+ * to the target and nearby actors, decrementing the dice charges. Reviewed
+ * against upstream r1456. */
 function fx_vitriolic_sphere(owner, target, fx, ctx) {
 	// timing
 	if (ctx.getGameTime() % 6) return FX_RESULT.APPLIED;
@@ -1864,7 +1864,7 @@ function fx_vitriolic_sphere(owner, target, fx, ctx) {
 }
 
 /** fx_shroud_of_flame (IWDOpcodes.cpp) — IWD2/HOW Shroud of Flame: color mod, then
- * periodic fire damage to the target and nearby actors. Unverified, mechanically translated. */
+ * periodic fire damage to the target and nearby actors. Reviewed against upstream r1456. */
 function fx_shroud_of_flame(_owner, target, fx, ctx) {
 	// if the target is dead, this effect ceases to exist
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
@@ -1907,7 +1907,7 @@ function fx_shroud_of_flame(_owner, target, fx, ctx) {
 }
 
 /** fx_shroud_of_flame2 (IWDOpcodes.cpp) — IWD2 Shroud of Flame (spell-state variant):
- * color mod, then periodic effsof1/effsof2 spell casts. Unverified, mechanically translated. */
+ * color mod, then periodic effsof1/effsof2 spell casts. Reviewed against upstream r1456. */
 function fx_shroud_of_flame2(_owner, target, fx, ctx) {
 	// if the target is dead, this effect ceases to exist
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
@@ -1929,8 +1929,8 @@ function fx_shroud_of_flame2(_owner, target, fx, ctx) {
 }
 
 /** fx_rod_of_smithing (IWDOpcodes.cpp) — IWD2 Rod of Smithing: 5% chance of instant
- * death (golems) or 8d3 damage (outsiders), else 1d8+3 to golems. Unverified,
- * mechanically translated. */
+ * death (golems) or 8d3 damage (outsiders), else 1d8+3 to golems. Reviewed
+ * against upstream r1456. */
 function fx_rod_of_smithing(owner, target, fx, ctx) {
 	let damage = 0;
 	const fivePercent = ctx.roll(1, 100, 0) < 5;
@@ -1962,7 +1962,7 @@ function fx_rod_of_smithing(owner, target, fx, ctx) {
 }
 
 /** fx_mace_of_disruption (IWDOpcodes.cpp) — IWD2 Mace of Disruption: race/level-based
- * chance to destroy undead / outer-planar creatures. Unverified, mechanically translated. */
+ * chance to destroy undead / outer-planar creatures. Reviewed against upstream r1456. */
 function fx_mace_of_disruption(owner, target, fx, ctx) {
 	const race = target.getStat(IE.IE_RACE);
 	// golem / outer planar gets hit
@@ -2020,7 +2020,7 @@ function fx_mace_of_disruption(owner, target, fx, ctx) {
 }
 
 /** fx_harpy_wail (IWDOpcodes.cpp) — harpy wail: play the wail sound, then cast the
- * spell on nearby actors. Unverified, mechanically translated. */
+ * spell on nearby actors. Reviewed against upstream r1456. */
 function fx_harpy_wail(owner, target, fx, ctx) {
 	if (!fx.Resource) fx.Resource = "SPIN166";
 	if (!fx.Resource2) fx.Resource2 = "EFF_P111";
@@ -2043,7 +2043,7 @@ function fx_harpy_wail(owner, target, fx, ctx) {
 }
 
 /** fx_summon_pomab (IWDOpcodes.cpp) — summon the pomab (protection from magic) table
- * creatures at the listed positions. Unverified, mechanically translated. */
+ * creatures at the listed positions. Reviewed against upstream r1456. */
 function fx_summon_pomab(owner, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
@@ -2072,8 +2072,8 @@ function fx_summon_pomab(owner, target, fx, ctx) {
 }
 
 /** fx_call_lightning (IWDOpcodes.cpp) — IWD2/HOW Call Lightning: periodically strike a
- * random seen enemy with the resource spell or electricity dice. Unverified,
- * mechanically translated. */
+ * random seen enemy with the resource spell or electricity dice. Reviewed
+ * against upstream r1456. */
 function fx_call_lightning(_owner, target, fx, ctx) {
 	// this effect ceases to affect dead targets (probably on frozen and stoned too)
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -2113,7 +2113,7 @@ const AT_DAYNIGHT = 2; // Map.h:70
 const AT_EXTENDED_NIGHT = 0x40; // Map.h:75
 
 /** fx_day_blindness (IWDOpcodes.cpp) — IWD2 Day Blindness: daylight penalties for
- * dark elves / duergar. Unverified, mechanically translated. */
+ * dark elves / duergar. Reviewed against upstream r1456. */
 function fx_day_blindness(owner, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.NOT_APPLIED;
@@ -2148,7 +2148,7 @@ function fx_day_blindness(owner, target, fx, ctx) {
 }
 
 /** fx_soul_eater (IWDOpcodes.cpp) — IWD2 Soul Eater: soul damage; on a kill summon a
- * souleatr and grant the caster +1 str/dex/con for a turn. Unverified, mechanically translated. */
+ * souleatr and grant the caster +1 str/dex/con for a turn. Reviewed against upstream r1456. */
 function fx_soul_eater(owner, target, fx, ctx) {
 	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SPIRIT) {
 		target.fxqueue.removeAllEffects("EyeOfTheSpirit");
@@ -2199,7 +2199,7 @@ function fx_soul_eater(owner, target, fx, ctx) {
 }
 
 /** fx_cloak_of_fear (IWDOpcodes.cpp) — IWD2/HOW Cloak of Fear: periodic fear gaze on
- * nearby actors (or the resource spell). Unverified, mechanically translated. */
+ * nearby actors (or the resource spell). Reviewed against upstream r1456. */
 function fx_cloak_of_fear(owner, target, fx, ctx) {
 	// if the target is dead, this effect ceases to exist
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
@@ -2241,8 +2241,8 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 }
 
 /** fx_effects_on_struck (IWDOpcodes.cpp) — when struck, cast the resource spell back at
- * the last hitter if a hitby trigger matches and it is in spell range. Unverified,
- * mechanically translated. */
+ * the last hitter if a hitby trigger matches and it is in spell range. Reviewed
+ * against upstream r1456. */
 function fx_effects_on_struck(owner, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
@@ -2259,7 +2259,7 @@ function fx_effects_on_struck(owner, target, fx, ctx) {
 }
 
 /** fx_animal_rage (IWDOpcodes.cpp) — IWD2 Animal Rage: spell-state mode, or the
- * berserk check + attack the first enemy in sight. Unverified, mechanically translated. */
+ * berserk check + attack the first enemy in sight. Reviewed against upstream r1456. */
 function fx_animal_rage(_owner, target, fx, ctx) {
 	// param2==1 sets only the spell state
 	if (fx.Parameter2) {
@@ -2291,7 +2291,7 @@ function fx_animal_rage(_owner, target, fx, ctx) {
 }
 
 /** fx_cleave (IWDOpcodes.cpp) — IWD2 Cleave feat: on kill, redirect the attack count to
- * a nearby enemy and swing again. Unverified, mechanically translated. */
+ * a nearby enemy and swing again. Reviewed against upstream r1456. */
 function fx_cleave(_owner, target, fx, ctx) {
 	// just remain dormant after first apply for the remaining duration (possibly
 	// disabling more cleaves)
@@ -2328,7 +2328,7 @@ function fx_cleave(_owner, target, fx, ctx) {
 }
 
 /** fx_control_undead (IWDOpcodes.cpp) — IWD2 Control Undead: charm/dominate an undead
- * creature (blood rage / prot-from-evil immune). Unverified, mechanically translated. */
+ * creature (blood rage / prot-from-evil immune). Reviewed against upstream r1456. */
 function fx_control_undead(owner, target, fx, ctx) {
 	// blood rage berserking gives immunity to charm (in iwd2)
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
@@ -2385,8 +2385,8 @@ function fx_control_undead(owner, target, fx, ctx) {
 }
 
 /** fx_control (IWDOpcodes.cpp) — IWD2 Control (charm): prot-from-evil deflects,
- * slippery-mind save, then charm with the caster's EA alignment. Unverified,
- * mechanically translated. */
+ * slippery-mind save, then charm with the caster's EA alignment. Reviewed
+ * against upstream r1456. */
 function fx_control(_owner, target, fx, ctx) {
 	// prot from evil deflects it
 	if (target.fxqueue.hasEffect("ProtectionFromEvil")) return FX_RESULT.NOT_APPLIED;

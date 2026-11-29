@@ -50,8 +50,10 @@ import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
 	displayStringCore,
+	getSpellDistance,
 	displayStringCoreVC as gsDisplayStringCoreVC,
 	moveItemCore,
+	seeCore,
 } from "./core/GameScript/GSUtils.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
@@ -1900,6 +1902,39 @@ export async function bootEngine({
 			queue.setOwner(self);
 			queue.addAllEffects(target, target?.Pos);
 		},
+		// EffectQueue::CreateUnsummonEffect (EffectQueue.cpp:390–405) and
+		// Interface::GetListFrom2DA (Interface.cpp:4143–4150) — the IWD summon /
+		// entropy-shield handlers reach them through the fx context (r1455).
+		createUnsummonEffect: (fx) => new EffectQueue(fxServices).createUnsummonEffect(fx),
+		getListFrom2DA: (ref) => interfaceGetListFrom2DA(gameData, ref),
+		// r1456: the remaining ctx.* reach of the IWD opcode handlers, all previously
+		// undefined on fxctx (direct ctx.x() calls would throw; ctx.x?.() silently
+		// no-oped — rule 12): SeeCore/GetSpellDistance (GSUtils.cpp), WithinPersonalRange
+		// (GSUtils.cpp), TimeStruct.round_sec, the dictionary Get/Set (Interface.cpp:
+		// 2012–2019), EffectQueue::CreateEffectCopy/:CheckIWDTargeting (:405/:2380–2470),
+		// DisplayMessage::DisplayRollStringName, and core->GetGame.
+		seeCore: (sender, trigger, flags) => seeCore(sender, trigger, flags, script?.runtime),
+		getSpellDistance: (res, sender, pos) => getSpellDistance(res, sender, pos),
+		withinPersonalRange: (a, b, dist) => withinPersonalRange(a, b, dist),
+		roundSec: () => timeStruct.round_sec,
+		getGame: () => gameRef.game,
+		getDictionaryValue: (key, def = 0) => dictionary.get(key) ?? def,
+		setDictionaryValue: (key, value) => dictionary.set(key, value),
+		createEffectCopy: (fx, op, p1, p2) =>
+			new EffectQueue(fxServices).createEffectCopy(fx, op, p1, p2),
+		checkIWDTargeting: (owner, target, value, type, fx) =>
+			new EffectQueue(fxServices).checkIWDTargeting(owner, target, value, type, fx),
+		displayRollStringName: (stridx, color, speaker, ...args) =>
+			displaymsg.displayRollStringName(stridx, color, speaker, ...args),
+		// r1456 tail: EffectQueue::CreateEffect (:356–363), Interface::GetResRefFrom2DA
+		// (:2628), GameData::LoadTable, TimeStruct.turn_sec, config UseAsLibrary.
+		createEffect: (op, p1, p2, timing) =>
+			new EffectQueue(fxServices).createEffect(op, p1, p2, timing),
+		getResRefFrom2DA: (ref) =>
+			interfaceGetResRefFrom2DA(ref, { loadTable: (name) => gameData.loadTable(name) }),
+		loadTable: (name) => gameData.loadTable(name, true),
+		turnSec: () => timeStruct.turn_sec,
+		useAsLibrary: () => Boolean(config.UseAsLibrary),
 		gameData: null, // filled below
 	};
 
