@@ -5743,3 +5743,16 @@ are non-negative or already clamped (e.g. GameControl::SetScalePercent clamps th
 to [25,160] before dividing, so floor == trunc there; Container.js's `//` is Python
 floor semantics upstream, kept as Math.floor). Existing `Math.trunc` uses (damage
 resists, orientation deltas) already match C++.
+## int-division truthfulness sweep; BAB2APR trunc-toward-zero fix (2026-11-28, r1348)
+
+Sweep for the C++-vs-JS division class (C++ int division truncates toward zero,
+Math.floor rounds toward -inf) across engine core. One real bug found and fixed:
+`Actor::BAB2APR` (Actor.cpp:6800) computes `(pBAB - 1) / pBABDecrement + 1` — the JS
+port used `Math.floor`, so a zero-BAB actor with decrement > 1 got APR 0 where upstream
+gets APR 1 (stored doubled: IE_NUMBEROFATTACKS 0 vs 2). Fixed to `Math.trunc` with a
+cite; pinned by `packages/engine/test/r1348-bab2apr.test.js` (BAB 0/1/6/20 at dec 5,
+BAB 0 at dec 1). All other `Math.floor`/`Math.round` division sites audited: operands
+are non-negative or already clamped (e.g. GameControl::SetScalePercent clamps the scale
+to [25,160] before dividing, so floor == trunc there; Container.js's `//` is Python
+floor semantics upstream, kept as Math.floor). Existing `Math.trunc` uses (damage
+resists, orientation deltas) already match C++.

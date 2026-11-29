@@ -4499,7 +4499,9 @@ export class Actor extends Movable {
 				bab += this.BaseAttackBonusDecrement ?? 0;
 			}
 		}
-		let apr = Math.floor((bab - 1) / pBABDecrement) + 1;
+		// C++ int division truncates toward zero (Actor.cpp:6800): with BAB 0 and a
+		// decrement > 1 upstream gets APR 1, Math.floor would wrongly give 0
+		let apr = Math.trunc((bab - 1) / pBABDecrement) + 1;
 		// 5 is the real max, but not without dualwielding or effects
 		if (apr > 4) apr = 4;
 		// we double the value, since it is stored doubled in other games and effects rely on it
