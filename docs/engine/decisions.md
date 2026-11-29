@@ -6101,3 +6101,18 @@ Map.cpp:3355/3362 (sparkle ttl); VEFObject.cpp:32/:63/:64 (schedule start/length
 Interface.cpp:1802 (summon-disable duration). Pinned in
 r1373-iedword-timer-wrap.test.js (VEFObject ctor/AddEntry wraps + sentinel,
 ResetCommentTime wrap, PlayExistenceSounds wrap incl. the delay*7 arm).
+
+## r1374: ieDword subtraction wrap on game-time comparisons (2026-11-28)
+
+Second half of the time-math sweep: ieDword (uint32) SUBTRACTIONS in C++ wrap
+mod 2^32, so `gameTime - x` can yield huge positives where JS floats go
+negative. All such sites in Actor.js now `>>> 0`: Actor.cpp:4023
+(lastOverrideCheck round check), :7367 (roundStart), :7982 (modal
+roundFraction — unsigned sub then unsigned %), :7995 (`lastAttack <
+gameTime - 1` wraps to 0xffffffff at gameTime==0), :3185 (lastRested
+approximation — hour_size is unsigned int, so the whole expression is uint32),
+:3188 (FatigueDiff — tick_t quotients, difference narrows to ieDword).
+Pinned in r1374-iedword-timesub-wrap.test.js: the gameTime==0 lastAttack reset
+fires (5 < 0xffffffff), the normal range does not, and the wrapped
+roundFraction 0xffffffff % 90 = 75 drives the autosearch branch (without the
+wrap JS would compute -1 and never apply).

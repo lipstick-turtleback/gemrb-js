@@ -3273,7 +3273,8 @@ export class Actor extends Movable {
 		// each round also re-confuse the actor (combat round size, like skald song)
 		const roundSize = this.svc().getTime?.()?.attack_round_size ?? 0;
 		const gameTime = game?.gameTime ?? 0;
-		const roundPassed = gameTime - this.Timers.lastOverrideCheck > this.getAdjustedTime(roundSize);
+		const roundPassed =
+			(gameTime - this.Timers.lastOverrideCheck) >>> 0 > this.getAdjustedTime(roundSize); // Actor.cpp:4023 — ieDword sub wraps
 		if (roundPassed && this.checkConfusionOverride(runtime)) {
 			this.Timers.lastOverrideCheck = gameTime;
 			return true;
@@ -7060,7 +7061,7 @@ export class Actor extends Movable {
 		}
 		if (
 			!this.Timers.roundStart ||
-			gameTime - this.Timers.roundStart > (this.services.attackRoundSize ?? 6)
+			(gameTime - this.Timers.roundStart) >>> 0 > (this.services.attackRoundSize ?? 6) // Actor.cpp:7367 — ieDword sub wraps
 		) {
 			this.initRound(gameTime);
 		}
@@ -9367,12 +9368,15 @@ export class Actor extends Movable {
 		const hourSize = coreTime(this).hour_size;
 		if (!this.Timers.lastRested) {
 			// just loaded the game; approximate last rest
-			this.Timers.lastRested = game.gameTime - 2 * hourSize * (2 * this.getBase(IE.IE_FATIGUE) + 1);
+			this.Timers.lastRested =
+				(game.gameTime - 2 * hourSize * (2 * this.getBase(IE.IE_FATIGUE) + 1)) >>> 0; // Actor.cpp:3185 — uint32 wrap (hour_size is unsigned int)
 			updated = true;
 		} else if (this.Timers.lastFatigueCheck) {
+			// Actor.cpp:3188 — quotients are tick_t (uint64) division, the difference narrows to ieDword
 			const fatigueDiff =
-				Math.floor((game.gameTime - this.Timers.lastRested) / (4 * hourSize)) -
-				Math.floor((this.Timers.lastFatigueCheck - this.Timers.lastRested) / (4 * hourSize));
+				(Math.trunc((game.gameTime - this.Timers.lastRested) / (4 * hourSize)) -
+					Math.trunc((this.Timers.lastFatigueCheck - this.Timers.lastRested) / (4 * hourSize))) >>>
+				0;
 			if (fatigueDiff) {
 				this.newBase(IE.IE_FATIGUE, fatigueDiff, MOD_TYPE.ADDITIVE);
 				updated = true;
@@ -9422,8 +9426,9 @@ export class Actor extends Movable {
 	updateModalState(gameTime) {
 		if (this.Modal.LastApplyTime === gameTime) return;
 		// use the combat round size as the original; also skald song duration matches it
+		// Actor.cpp:7982 — ieDword sub wraps, then unsigned % before the int narrowing
 		const roundFraction =
-			(gameTime - (this.Modal.LastApplyTime ?? 0)) %
+			((gameTime - (this.Modal.LastApplyTime ?? 0)) >>> 0) %
 			this.getAdjustedTime(this.services.attackRoundSize ?? 6);
 		// iwd2 has autosearch, also useful for dayblindness; apply about every second
 		if (
@@ -9437,7 +9442,7 @@ export class Actor extends Movable {
 		if (
 			this.objects.LastTarget &&
 			this.Timers.lastAttack &&
-			this.Timers.lastAttack < gameTime - 1
+			this.Timers.lastAttack < (gameTime - 1) >>> 0 // Actor.cpp:7995 — gameTime-1 wraps at gameTime==0
 		) {
 			const target = this.area?.getActorByGlobalID?.(this.objects.LastTarget);
 			if (
