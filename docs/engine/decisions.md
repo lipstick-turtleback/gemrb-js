@@ -7584,3 +7584,35 @@ table. The demo-gated case imports AR0601 and asserts `map.reverb` is a real `Ma
 numeric 0 disables it — it fails when the seam is removed.
 
 Gates: unit 4475, EE 4564, demo 4690, `npm run check` clean, web build ok.
+
+## Round 1499 — three refusals that never reached the console
+
+A rule-12 sweep of the engine's throw sites, plus the last unsupplied GUI seam, turned up three
+places where a failure existed only as a silent branch:
+
+- **`DropDraggedItem`** opened with `gs.clearMessageLabel?.()` — a seam _no_ code supplies, so the
+  optional call swallowed the miss and the temporary message-label text stayed on screen through the
+  drop. Upstream reads the `MsgSys` 1 `Label` through `core->GetMessageLabel()` and clears it
+  (`GUIScript.cpp:9454–9458`), which is exactly `Interface.getMessageLabel()` (the
+  `GetControl<Label>` cast, with its wrong-alias log). The drop path now calls it, keeping the
+  `if (l)` guard for a game that has no message label yet.
+- **`Matching#matchActor`** threw `new Error("Global ID object filter in MatchActor")` when
+  `objectFilters[0]` was `-1`. Upstream has an _assertion_ there (`Matching.cpp:427–429`, "globalID
+  hack should never get here"): NDEBUG builds compile it out, fall through and hand the object to
+  `DoObjectFiltering`, whose filter loop skips negative slots (`Matching.cpp:76`). A port cannot
+  abort the engine on bad script data, so the release behaviour is what is mirrored now — the
+  assert became an ERROR log line and matching continues.
+- **`SetBonusInternal`**'s default arm threw a bare `Error`. Upstream calls
+  `error("CombatInfo", "Bad bonus mod type: {}", mod)` (`CombatInfo.cpp:56`), i.e. a FATAL `Log`
+  followed by `exit(1)` (`Logging.h:39–43`); the port already models that pair as
+  `Logging.error()` (FATAL log + throw), so a bad `STAT_*` modifier id now reaches the dev console
+  before it aborts. The round also pinned the surrounding law that had no test at all: the 2ed
+  cumulative fold, the 3ed largest-magnitude / opposite-sign-cancel fold, flat and percent mods
+  (C++ truncating division), and `ArmorClass`/`ToHitStats` mirroring totals into `Owner.Modified`
+  and bases into `Owner.BaseStats`, `ResetAll` keeping the natural/base value.
+
+**Pins**: `r1499-drop-message-label.test.js` (a registered `MsgSys` 1 label loses its text on a drop
+that then fails on the missing actor; the no-label case stays a non-error), `matching.test.js` (the
+`-1` filter slot now logs and returns `false` instead of throwing) and `r1499-combatinfo-fatal.test.js`
+(the FATAL line names the owner and the mod; the fold/mirror law). Each fails when its fix is
+reverted.

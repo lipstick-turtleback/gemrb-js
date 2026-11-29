@@ -22,6 +22,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
+import { error } from "../Logging/Logging.js";
 
 /** ReverseToHit — Actor::IsReverseToHit() (set from gemrb.ini). BG2 = 1. */
 function reverseToHit(actor) {
@@ -68,7 +69,10 @@ export function setBonusInternal(state, key, bonus, mod, third, cumulative = fal
 			newBonus = Math.trunc((state[key] * bonus) / 100);
 			break;
 		default:
-			throw new Error(`CombatInfo: bad bonus mod type: ${mod}`);
+			// CombatInfo.cpp:56 — `error("CombatInfo", "Bad bonus mod type: {}", mod)`:
+			// a FATAL log and [[noreturn]] exit(1) (Logging.h:39–43). `error()` is the
+			// port of that exact pair (FATAL log + throw).
+			error("CombatInfo", "Bad bonus mod type: {}", mod);
 	}
 	state[key] = newBonus;
 }

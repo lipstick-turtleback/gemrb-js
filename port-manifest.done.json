@@ -7017,6 +7017,39 @@
 			"tests": [
 				"packages/engine/test/r1498-map-reverb.test.js"
 			]
+		},
+		{
+			"id": "r1499-drop-message-label",
+			"source": "plugins/GUIScript/GUIScript.cpp:9442–9459 (DropDraggedItem: the dragged-item guard, then Core->GetMessageLabel()->SetText(u\"\") clears the temporary label before the drop); core/Interface.cpp:3024–3027 (GetMessageLabel)",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js (DropDraggedItem)",
+			"status": "verified",
+			"round": 1499,
+			"notes": "DropDraggedItem opened with `gs.clearMessageLabel?.()` — a seam nothing supplies, so the temporary message-label text was never cleared and the optional call swallowed the miss silently. Upstream reads the MsgSys 1 Label through core->GetMessageLabel() and clears it. The port now resolves the same alias through Interface.getMessageLabel() (the GetControl<Label> cast with its wrong-type log), keeping the `if (l)` guard. Pins: a registered MsgSys 1 label loses its text on a drop that then fails on the missing actor, and the no-label case stays a non-error.",
+			"tests": [
+				"packages/engine/test/r1499-drop-message-label.test.js"
+			]
+		},
+		{
+			"id": "r1499-matchactor-assert-log",
+			"source": "core/GameScript/Matching.cpp:427–429 (assert(oC->objectFilters[0] != -1), the 'globalID hack should never get here' debug assert) + Matching.cpp:76 (DoObjectFiltering `if (filterid < 0) continue`)",
+			"target": "packages/engine/src/core/GameScript/Matching.js (Matching#matchActor)",
+			"status": "verified",
+			"round": 1499,
+			"notes": "matchActor threw a bare Error when objectFilters[0] was -1. Upstream's is a debug-only assertion: NDEBUG builds skip it and fall through to the filter loop, which drops negative filter slots (`filterid < 0 continue`), so a release game keeps matching. The port cannot abort on bad script data, so it mirrors the release behaviour and turns the assert into a logged ERROR (rule 12); the filter search then runs exactly as upstream.",
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			]
+		},
+		{
+			"id": "r1499-combatinfo-fatal-log",
+			"source": "core/Scriptable/CombatInfo.cpp:56 (error(\"CombatInfo\", \"Bad bonus mod type: {}\", mod)); core/Logging/Logging.h:39–43 (error = FATAL log + exit(1))",
+			"target": "packages/engine/src/core/Scriptable/CombatInfo.js (setBonusInternal)",
+			"status": "verified",
+			"round": 1499,
+			"notes": "SetBonusInternal's default arm threw `new Error(...)` with no log line, so a bad STAT modifier id vanished from the dev console (rule 12). Upstream calls error(), which is a FATAL Log followed by exit(1); the port already has that exact pair as Logging.error() (FATAL log + throw), and the call site now uses it. The round also pins the surrounding law that had no test: the 2ed cumulative fold, the 3ed largest-magnitude/opposite-sign-cancel fold, the flat and percent mods (C++ truncating division), and ArmorClass/ToHitStats mirroring their totals into Owner.Modified and their bases into Owner.BaseStats.",
+			"tests": [
+				"packages/engine/test/r1499-combatinfo-fatal.test.js"
+			]
 		}
 	]
 }

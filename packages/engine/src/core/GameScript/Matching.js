@@ -14,6 +14,8 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { GFFlags } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { GroupType, getGroup, isInObjectRect } from "./GSUtils.js";
 import { ACF_MISSING_OBJECT, TF_MISSING_OBJECT } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
@@ -355,7 +357,14 @@ export class Matching {
 			if (filtered === null) return false;
 		}
 		const firstFilter = object.objectFilters?.[0];
-		if (firstFilter === -1) throw new Error("Global ID object filter in MatchActor");
+		if (firstFilter === -1) {
+			// Matching.cpp:427 — `assert(oC->objectFilters[0] != -1);` a debug-only
+			// assertion (NDEBUG builds skip it and fall through to the filter loop,
+			// where Matching.cpp:76 `filterid < 0 continue` drops the slot).
+			// A port cannot abort the engine on bad script data, so the release
+			// behaviour is mirrored and the assert becomes a log line (rule 12).
+			Log(LogLevel.ERROR, "GameScript", "MatchActor: global-ID object filter slot reached");
+		}
 		if (!firstFilter) return true;
 
 		const targets = new Targets();

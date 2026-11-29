@@ -37,6 +37,7 @@ import {
 	canMoveItem,
 	dragItem as coreDragItem,
 	getDraggedItem,
+	getMessageLabel,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
 } from "../../core/Interface.js";
@@ -720,8 +721,10 @@ export function dropDraggedItem(gs, actor, slot) {
 		Log(LogLevel.DEBUG, "GUIScript", "DropDraggedItem: nothing is being dragged");
 		return ASI.FAILED;
 	}
-	// clear the temporary message-label contents, not the whole MSGWIN history
-	gs.clearMessageLabel?.();
+	// GUIScript.cpp:9454–9458 — Label* l = core->GetMessageLabel(); if (l) l->SetText("")
+	// clears the temporary contents, not the whole MSGWIN history. The port called an
+	// unsupplied `gs.clearMessageLabel` seam, so the label kept its text (r1499).
+	getMessageLabel()?.setText("");
 	const game = gs.getGame();
 	if (!actor) {
 		scriptError("DropDraggedItem", "Actor not found!");
