@@ -49,6 +49,8 @@ const OVERLAY_ALPHA = 0.5;
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {string} options.name area resref (e.g. "AR0100")
  * @param {ReturnType<typeof import("../Logging/MainLogger.js").createLogger>} [options.logger]
+ * @param {(flag: number) => boolean} [options.hasFeature] gemrb.ini feature table; it selects the
+ *   ARE info points' INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612)
  * @returns {Promise<AreaView>}
  */
 export async function composeAreaView({
@@ -58,6 +60,7 @@ export async function composeAreaView({
 	night = false,
 	compression,
 	floor = true,
+	hasFeature = () => false,
 }) {
 	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
@@ -66,7 +69,7 @@ export async function composeAreaView({
 		throw new Error(`Area resource ${name} not found`);
 	}
 	const are = parseAre({ name, bytes: areBytes });
-	const entities = parseAreEntities(areBytes, are);
+	const entities = parseAreEntities(areBytes, are, { hasFeature });
 
 	const wedName = are.wedResRef || name;
 	// Night mode (AREImporter::GetMap/ChangeMap, AREImporter.cpp:1432–1436,370–381): an area

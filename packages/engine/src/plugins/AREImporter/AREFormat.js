@@ -13,6 +13,7 @@
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
@@ -226,8 +227,10 @@ export const AF_CRE_NOT_LOADED = 1;
 /**
  * @param {Uint8Array} bytes whole ARE file
  * @param {Are} are parsed header
+ * @param {{ hasFeature?: (flag: number) => boolean }} [options] `hasFeature` selects the
+ *   INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612)
  */
-export function parseAreEntities(bytes, are) {
+export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) {
 	const r = new MemoryStream(are.name, bytes);
 	/** Shared vertex pool: polygons reference VerticesOffset + i*4. */
 	const vertices = [];
@@ -326,6 +329,20 @@ export function parseAreEntities(bytes, are) {
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
 		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
+		// AREImporter.cpp:607–612 — the four PST-adopted fields exist when the game has
+		// INFOPOINT_DIALOGS (PST and, as its gemrb.ini records, BG2:EE). They occupy the first 24 of
+		// the 36 reserved bytes, so the record stride is the same either way; skipping them only
+		// loses the travel-region talk position InfoPoint::Entered falls back to (:175–178).
+		let enterWav;
+		let talkPos;
+		let dialogName;
+		let dialog;
+		if (hasFeature(GFFlags.INFOPOINT_DIALOGS)) {
+			enterWav = rd.readResRef(); // wavResRef
+			talkPos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+			dialogName = rd.readDword(); // ieStrRef
+			dialog = rd.readResRef(); // SetDialog when IsASCII (AREImporter.cpp:689–695)
+		}
 		rd.seek(rd.Pos + 36, GEM_STREAM_START); // bg2 reserved (stride-padded to 0xC4)
 		// Port of the vertex/bbox handling at AREImporter.cpp:615-644.
 		const bbox = {
@@ -371,6 +388,8 @@ export function parseAreEntities(bytes, are) {
 			keyResRef,
 			script,
 			usePoint,
+			// Present only with INFOPOINT_DIALOGS (AREImporter.cpp:607–612, 686–695).
+			...(talkPos ? { enterWav, talkPos, dialogName, dialog } : {}),
 		};
 	});
 
@@ -852,6 +871,9 @@ const region = (w, bbox) => {
  */
 export function serializeAre(input) {
 	const e = input.entities;
+	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
+	// set the feature (PST, BG2:EE); the caller passes it in.
+	const writeInfopointDialogs = input.hasInfopointDialogs === true;
 	const traps = e.traps ?? [];
 	for (const [k, arr] of Object.entries({
 		actors: e.actors,
@@ -1006,7 +1028,18 @@ export function serializeAre(input) {
 		w.i16(ip.infoLaunchPoint?.x ?? 0).i16(ip.infoLaunchPoint?.y ?? 0);
 		w.resRef(ip.keyResRef ?? "").resRef(ip.script ?? "");
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
-		w.pad(60); // 0xc4 stride tail, unread by the decoder
+		// AREImporter.cpp:2149–2160 — with INFOPOINT_DIALOGS the first 24 bytes of the tail are the
+		// PST-adopted wav/talk-position/dialog fields; the rest stays reserved.
+		if (writeInfopointDialogs) {
+			w.resRef(ip.enterWav ?? "")
+				.i16(ip.talkPos?.x ?? 0)
+				.i16(ip.talkPos?.y ?? 0)
+				.u32(ip.dialogName ?? 0xffffffff) // ieStrRef(-1)
+				.resRef(ip.dialog ?? "");
+			w.pad(36);
+		} else {
+			w.pad(60); // 0xc4 stride tail, unread by the decoder
+		}
 	}
 	at("spawns", off.spawn);
 	for (const s of e.spawns) {

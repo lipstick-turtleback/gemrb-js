@@ -803,7 +803,15 @@ export function logStoreSession(logger, ref, session) {
  */
 export function createResourceCache(
 	scheduler,
-	{ logger = mainLogger, compression, getMilliseconds = null } = {},
+	{
+		logger = mainLogger,
+		compression,
+		getMilliseconds = null,
+		// gemrb.ini feature table (Interface::HasFeature). The ARE decode needs it for the info
+		// points' INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612); default to the canonical store,
+		// which bootEngine fills after the cache exists.
+		hasFeature = interfaceHasFeature,
+	} = {},
 ) {
 	const tables = new Map();
 	const parsed = new Map(); // `${type}:${REF}` -> parsed object | null
@@ -1039,7 +1047,9 @@ export function createResourceCache(
 			const bytes = scheduler.getBytesSync(key, extToType("are"));
 			if (!bytes) return null;
 			const header = parseAre({ name: key, bytes });
-			const entities = parseAreEntities(bytes, header);
+			// AREImporter.cpp:607–612 — INFOPOINT_DIALOGS (PST, BG2:EE) adds the info points' talk
+			// position and dialog fields.
+			const entities = parseAreEntities(bytes, header, { hasFeature });
 			for (const e of entities.actors ?? []) {
 				if (!e.embedded) continue;
 				// AREImporter::GetActor:1107–1111: an unreadable embedded CRE (e.g. OH8100's
@@ -1496,7 +1506,14 @@ export async function bootEngine({
 			"game sources opened without chitin.key — using loose data/override sources",
 		);
 	}
-	const cache = createResourceCache(scheduler, { logger, compression, getMilliseconds });
+	// The feature table is read lazily: bootEngine fills the canonical store below, and a host may
+	// inject `hasFeature`, so the cache asks at decode time rather than at construction.
+	const cache = createResourceCache(scheduler, {
+		logger,
+		compression,
+		getMilliseconds,
+		hasFeature: (flag) => (hasFeature ?? interfaceHasFeature)(flag),
+	});
 	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
 
@@ -5352,7 +5369,9 @@ export async function bootEngine({
 			source.getResource(currentArea, areaType)?.data ??
 			scheduler.getBytesSync(currentArea, areaType);
 		if (!areaBytes) throw new Error(`Saved area ${currentArea}.are not found`);
-		parseAreEntities(areaBytes, parseAre({ name: currentArea, bytes: areaBytes }));
+		parseAreEntities(areaBytes, parseAre({ name: currentArea, bytes: areaBytes }), {
+			hasFeature: hf,
+		});
 		const [party, actors, auxiliary] = await Promise.all([
 			loadGamActors(gam.party, "Party"),
 			loadGamActors(gam.npcs, "Campaign"),

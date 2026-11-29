@@ -8391,3 +8391,45 @@ runs the live path — `exportGame` → `serializeGam` → `parseGam` → `insta
 entry point, not just the serializer, is exercised.
 
 Gates: unit 4588/0/308, EE 4681/0/215, demo 4803/0/93.
+
+## Round 1519 — the ARE info points' INFOPOINT_DIALOGS tail, on the primary target
+
+Chasing the `GFFlags` audit of `AREImporter.cpp` (every `HasFeature` site vs the port) turned up a
+missing branch that is _not_ PST-only: `INFOPOINT_DIALOGS` gates four fields in the info-point record
+(`:607–612`) — the enter sound, the travel talk position, the dialog strref and the dialog resref —
+and GemRB's own `gemrb.ini` sets `HasInfopointDialogs = 1` for **both** classic BG2 and BG2:EE. The
+port read the record up to `UsePoint` and then skipped 36 bytes, so those fields were never decoded.
+
+The stride is unaffected (they occupy the first 24 of the 36 reserved bytes, `0xC4` either way), which
+is why this was invisible: nothing shifted, the data was simply blank. What consumes it is real
+engine behaviour — `InfoPoint::Entered` falls back to `TalkPos` for travel regions because "fuzzie
+can't escape pst's ar1405 without this one" (`InfoPoint.cpp:175–178`), and `:689–695` adopts the
+dialog and enter sound when the resrefs are ASCII. Before this round every ARE info point reached the
+engine with `TalkPos = (-1, -1)` (the `toPoint` default for an absent record field) instead of the
+stored value, and with no dialog or enter sound at all.
+
+Ported on both sides: `parseAreEntities` takes `{ hasFeature }`, reads the four fields, and exposes
+them as `enterWav` / `talkPos` / `dialogName` / `dialog` — the names `InfoPoint.js` already consumed
+(`record.dialog` → `setDialog`, `record.enterWav` → `setEnter`), which is why the fix needed no
+Scriptable change. `serializeAre` writes the tail when `hasInfopointDialogs` is set, and `exportArea`
+passes `hasFeature(GFFlags.INFOPOINT_DIALOGS)` plus the four fields, so a saved area keeps them.
+
+Real BG2:EE data (`AR0602`, `AR0601`, `AR0700`) decodes with all of them zero/empty — the fields exist
+in every record but retail BG2 leaves them blank, so this was a latent gap for BG2 and a live one for
+PST. The probe is recorded in the decisions because it is the reason `TalkPos` still reads `(0,0)`
+rather than something interesting.
+
+One trap worth recording: plumbing the feature into `createResourceCache` first produced a _silent_
+null area — the cache's `memo` helper catches loader errors and caches null, so a `hasFeature` name
+that was out of scope in `loadArea` (it lives in `bootEngine`, not in `createResourceCache`) surfaced
+only as "area could not be loaded" and then as a null record in a test. The cache now takes an
+injectable `hasFeature` defaulting to the canonical Interface store, and `bootEngine` passes a lazy
+`(flag) => (hostHasFeature ?? interfaceHasFeature)(flag)` because it fills that store _after_ building
+the cache.
+
+Pins: `test/r1519-are-infopoint-dialogs.test.js` (3 tests) — the four fields round-trip through
+`serializeAre`/`parseAreEntities` when the feature is on, stay absent when it is off, and sit at byte
++136 of the record with the tail (not the next section) behind them. Three mutations each fail a pin:
+never reading the tail, always reading it, and always writing it.
+
+Gates: unit 4591/0/308, EE 4684/0/215, demo 4806/0/93.

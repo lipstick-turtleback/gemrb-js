@@ -513,6 +513,11 @@ export function exportArea(map, services = {}) {
 		keyResRef: ip.KeyResRef ?? "",
 		script: scriptName(ip, 0),
 		usePoint: point(ip.UsePoint),
+		// PutArea's INFOPOINT_DIALOGS tail (:2149–2160).
+		talkPos: point(ip.TalkPos),
+		dialogName: ip.DialogName >>> 0,
+		dialog: ip.getDialog?.() ?? "",
+		enterWav: ip.EnterWav ?? "",
 	}));
 
 	// PutActors (:2208–2280): only saved actors; party, familiars and globals live in the GAM
@@ -666,6 +671,8 @@ export function exportArea(map, services = {}) {
 		entities: {
 			actors,
 			infoPoints: infoRecords,
+			// PutArea's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160).
+			hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 			spawns,
 			entrances,
 			containers: containerRecords,

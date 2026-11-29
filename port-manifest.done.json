@@ -7336,6 +7336,17 @@
 			],
 			"spec": "docs/engine/decisions.md#round-1518--the-pst-gam-header-is-a-second-layout-not-a-missing-tail",
 			"notes": "GAMEV1.1 resolved by feature (HAS_KAPUTZ→PST, SOUNDFOLDERS→IWD, else BG, :53–64); the PST header read as its own 184-byte layout (:111–130) with the formation swap (:96–99), the version-dependent PCStats stride (0x168/0x180/0x340/0x160, :28–64), the 64×26+56 maze block (:249–262) installed into Game.mazedata at the 28-byte in-memory stride (Game.h:138–146), and the KAPUTZ table with its empty-table default (:218–231). resolveSavedGameArea now reads the importer's resolved gamVersion instead of re-deriving PST from the shared GAMEV1.1 signature (:176–180), so PST keeps taking its area from STARTARE rather than the NPCAreaViewed party override. The actor record carries a version-dependent PCStats variant too (:335–455): PST keeps five quick-item slots and headers (MAX_QUICKITEMSLOT, PCStatStruct.h:19) instead of three, which is exactly the 0x168-vs-0x160 stride premium and moves the display name to 0xc8 and the statistics block to 0xec; actorLayout() supplies stride/nameOffset/statsOffset/itemSlots and readPCStats consumes itemSlots. IWD keeps the classic offsets (its +0x20 is the SoundFolder variable inside the opaque statistics block); the extended IWD2/GemRB layout is unported and now logs a WARNING rather than decoding a name from the wrong bytes. The writer landed too: PST headersize 0xb8 with the packed 1720-byte maze between the actors and the globals (GetStoredFileSize :568–664, PutHeader :813–822, PutMaze* :1120–1161, PutKillVars :760–773), the one-formation header (:778–782, mirrored by the read-side swap :96–99), PPLocOffset = 0 while PPLocCount is still written (:654–662 — upstream loses PST plane locations, reproduced deliberately), and putGame now accepts PST so Interface::writeGame can save one at all. exportGame gained currentArea/kaputz/maze; mazeFromData is the inverse of installMazeData. ieVarsMap iterates {key,value} entries, so the KAPUTZ scope must be read through keys()."
+		},
+		{
+			"source": "plugins/AREImporter/AREImporter.cpp:607–612,686–695,2149–2160 (INFOPOINT_DIALOGS)",
+			"target": "packages/engine/src/plugins/AREImporter/AREFormat.js",
+			"status": "verified",
+			"round": 1519,
+			"tests": [
+				"packages/engine/test/r1519-are-infopoint-dialogs.test.js"
+			],
+			"spec": "docs/engine/decisions.md#round-1519--the-are-info-points-infopoint_dialogs-tail-on-the-primary-target",
+			"notes": "The info-point record's four INFOPOINT_DIALOGS fields (enter sound, travel talk position, dialog strref, dialog resref) were never decoded, although GemRB's gemrb.ini sets the feature for classic BG2 and BG2:EE. parseAreEntities now takes hasFeature, reads them at record byte +136 and exposes enterWav/talkPos/dialogName/dialog, which InfoPoint::Entered's travel fallback (:175–178) and SetDialog/SetEnter (:689–695) consume; serializeAre/exportArea write them back. createResourceCache gained an injectable hasFeature defaulting to the canonical Interface store (its memo() swallows loader errors, so an out-of-scope name silently produced null areas)."
 		}
 	]
 }
