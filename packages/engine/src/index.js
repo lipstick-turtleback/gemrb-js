@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.h
 // Purpose: Public JavaScript API over the portable GemRB subsystems.
-// Readiness: 36% (partial)
+// Readiness: 44% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -363,6 +363,7 @@ export {
 	getAudioPlayback,
 	getAudioSettings,
 	getAudioSpatialMonitor,
+	getBeastsIni,
 	getConfig,
 	getCriticalMultiplier,
 	getCriticalRange,
@@ -379,6 +380,7 @@ export {
 	getFirstSelectedPC,
 	getFogRenderer,
 	getFont,
+	getGame,
 	getGameControl,
 	getGlobalScript,
 	getGroundCircle,
@@ -390,8 +392,13 @@ export {
 	getListFrom2DAInternal,
 	getMusicLoop,
 	getMusicMgr,
+	getPalette16,
+	getPalette32,
+	getPalette256,
+	getPartyIni,
 	getPluginFlags,
 	getProjectileServer,
+	getQuestsIni,
 	getRumour,
 	getSaveGameIterator,
 	getScrollCursorBam,
@@ -444,6 +451,7 @@ export {
 	setAudioPlayback,
 	setAudioSettings,
 	setAudioSpatialMonitor,
+	setBeastsIni,
 	setConfig,
 	setCurrentContainer,
 	setCurrentStore,
@@ -454,16 +462,21 @@ export {
 	setFeature,
 	setFeedbackLevel,
 	setFogRenderer,
+	setGame,
 	setGameControl,
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
 	setGroundCircle,
 	setGuiScriptEngine,
+	setIniResdata,
 	setItemTypeTable,
 	setMasterScript,
+	setPaletteRows,
+	setPartyIni,
 	setPluginFlag,
 	setProjectileServer,
+	setQuestsIni,
 	setSaveGameIterator,
 	setScrollCursorBam,
 	setSpellCore,

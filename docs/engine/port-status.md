@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **94.5%** (127,649 / 135,111 must-port LOC).
-- **Remaining structural work:** **7,462 LOC** across 56 partial files.
+- **Realistic structural coverage:** **94.5%** (127,710 / 135,111 must-port LOC).
+- **Remaining structural work:** **7,401 LOC** across 56 partial files.
 - **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -40,8 +40,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 127,649 | **94.5%**      |
-| Remaining (realistic)                                        | 7,462   | 5.5%           |
+| **Realistic done** (full files + assessed partial slices)    | 127,710 | **94.5%**      |
+| Remaining (realistic)                                        | 7,401   | 5.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -317,7 +317,7 @@ Top 20 of 56 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 1   | `core/GameScript/GameScript.h`      | 874           | 1,457     | 40%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
 | 2   | `core/Inventory.cpp`                | 716           | 2,237     | 68%    | 1    | core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases,…       |
 | 3   | `core/Game.cpp`                     | 498           | 2,622     | 81%    | 5    | party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream +…  |
-| 4   | `core/Interface.h`                  | 483           | 755       | 36%    | 5    | Central hub: behavioral declarations distributed across engine modules…                                         |
+| 4   | `core/Interface.h`                  | 423           | 755       | 44%    | 5    | Central hub: behavioral declarations distributed across engine modules…                                         |
 | 5   | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog +…  |
 | 6   | `core/Map.cpp`                      | 352           | 3,518     | 90%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles +…                         |
 | 7   | `core/System/VFS.cpp`               | 350           | 778       | 55%    | 0    | FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem…                       |

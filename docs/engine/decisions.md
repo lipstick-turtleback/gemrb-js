@@ -5412,3 +5412,29 @@ walkToFromNewPath/createActor; game: getSelectedPC/saveAsOriginal).
   boon bonus, SetLevelBAB + missing-table log, EXTSTATE sleep mask, voodoo 300,
   ModalFeat.POWERATTACK). batch62's GetRaceName test now drives the module static.
 - Totals: unit 4050/4050, EE 4128/4128, demo 4242/4242.
+
+## Interface.h residue: inline-accessor census closed (2026-11-28, r1335)
+
+Census of all 26 inline accessor bodies in `Interface.h` against the engine (case-insensitive,
+camelCase homes count): 20 already had named homes (Core.js TimeStruct GetHour/Ticks2Ms,
+GameData.js ItemList, boot/Interface.js for the rest, incl. resetEventFlag at Interface.js).
+The 6 without any engine home are now canonical module accessors in `Interface.js`, wired by
+boot:
+
+- `GetPalette16/32/256` (Interface.h:400–402) — `setPaletteRows(size, rows)` +
+  `getPalette16/32/256(idx)` with the upstream `idx >= size ? [0] : [idx]` fallback; boot's
+  lazy LoadPalette closures register their decoded rows there and read back through the
+  accessors. Deviation (marked in code): an unloaded table returns null — upstream indexes
+  `[0]` of an empty vector (UB) when LoadPalette failed.
+- `GetPartyINI`/`GetBeastsINI`/`GetQuestsINI` (h:461–472) — boot loads Party.ini
+  (HAS_PARTY_INI, iwd2) and beast.ini/quests.ini (HAS_BEASTS_INI, pst) from GamePath with the
+  exact upstream log lines (Interface.cpp:572–606, incl. the two ERROR lines for a missing
+  iwd2 Party.ini). BG2 ships none → getters stay null, faithful.
+- `SetGame`/`GetGame` (h:478–482) — boot calls `setGame(game)` right after `new Game(...)`.
+- `GetResDataINI` store (h:473–476) — boot now also populates `setIniResdata` from the
+  resdata.ini/sounds.ini load (Interface.cpp:1127–1136, wired r1334).
+
+`portPercent` for `core/Interface.h` re-assessed 36 → 44 from the census (the inline-accessor
+slice ≈ 8% of the 755 LOC). Pins: `r1335-interface-h.test.js` (5 tests: palette fallback,
+game singleton, INI trio null defaults + round trip, INIresdata, event-flag bits).
+New accessors re-exported from `src/index.js`. Gates: unit/EE/demo/check/build all green.

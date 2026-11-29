@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 99% (partial) / 36% (partial)
+// Readiness: 99% (partial) / 44% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -647,6 +647,18 @@ let musicHolder = null;
 let iniResdata = null;
 let audioSpatialMonitor = null;
 let musicLoop = null;
+// Interface::INIparty/INIbeasts/INIquests (Interface.h:461–472) — loaded from GamePath only
+// for HAS_PARTY_INI (iwd2) / HAS_BEASTS_INI (pst) games (Interface.cpp:572–606); null elsewhere.
+let partyIni = null;
+let beastsIni = null;
+let questsIni = null;
+// Interface::palettes16/32/256 (Interface.h:400–402 members) — LoadPalette<SIZE> fills them
+// (Interface.cpp:536–539); boot registers the decoded rows here.
+let palettes16 = [];
+let palettes32 = [];
+let palettes256 = [];
+// Interface::game (Interface.h:478–482) — SetGame/GetGame.
+let gameHolder = null;
 
 /** Interface::GetVideoDriver (Interface.h) — reads the Video.js live binding. */
 export function getVideoDriver() {
@@ -658,6 +670,63 @@ export function getMusicMgr() {
 }
 export function getIniResdata() {
 	return iniResdata;
+}
+/** Interface::GetResDataINI store (Interface.h:473–476, loaded at Interface.cpp:1127–1136). */
+export function setIniResdata(ini) {
+	iniResdata = ini ?? null;
+}
+
+/** Interface::GetPartyINI (Interface.h:461–464). */
+export function setPartyIni(ini) {
+	partyIni = ini ?? null;
+}
+export function getPartyIni() {
+	return partyIni;
+}
+/** Interface::GetBeastsINI (Interface.h:465–468). */
+export function setBeastsIni(ini) {
+	beastsIni = ini ?? null;
+}
+export function getBeastsIni() {
+	return beastsIni;
+}
+/** Interface::GetQuestsINI (Interface.h:469–472). */
+export function setQuestsIni(ini) {
+	questsIni = ini ?? null;
+}
+export function getQuestsIni() {
+	return questsIni;
+}
+
+/** Interface::SetGame / GetGame (Interface.h:478–482). */
+export function setGame(game) {
+	gameHolder = game ?? null;
+}
+export function getGame() {
+	return gameHolder;
+}
+
+/** Registers the decoded LoadPalette<SIZE> rows (Interface.cpp:536–539). */
+export function setPaletteRows(size, rows) {
+	if (size === 16) palettes16 = rows ?? [];
+	else if (size === 32) palettes32 = rows ?? [];
+	else if (size === 256) palettes256 = rows ?? [];
+}
+/** GetPalette16/32/256 (Interface.h:400–402): an out-of-range idx falls back to palette 0.
+ * Empty table returns null — deviation: upstream indexes [0] of the vector unconditionally
+ * (UB when LoadPalette failed); the port cannot fabricate a palette. */
+function paletteAt(rows, idx) {
+	if (!rows.length) return null;
+	return rows[idx >= rows.length ? 0 : idx];
+}
+export function getPalette16(idx) {
+	return paletteAt(palettes16, idx);
+}
+export function getPalette32(idx) {
+	return paletteAt(palettes32, idx);
+}
+export function getPalette256(idx) {
+	return paletteAt(palettes256, idx);
 }
 export function getMusicLoop() {
 	return musicLoop;

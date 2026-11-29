@@ -82,6 +82,9 @@ import {
 	getMusicLoop,
 	getMusicMgr,
 	getMusicPlaylist,
+	getPalette16,
+	getPalette32,
+	getPalette256,
 	getQuitFlag,
 	getResourceDirectory,
 	getScrollCursorSprite,
@@ -157,6 +160,7 @@ import {
 	setAudioPlayback,
 	setAudioSettings,
 	setAudioSpatialMonitor,
+	setBeastsIni,
 	setConfig,
 	setDeathVarFormatFromFeature,
 	setDisplayMessage,
@@ -164,16 +168,21 @@ import {
 	setFeature,
 	setFeedbackLevel,
 	setFontConfigResRefs,
+	setGame,
 	setGameControl,
 	setGameFeatures,
 	setGetStringSeams,
 	setGlobalScript,
 	setGuiScriptEngine,
+	setIniResdata,
 	setItemTypeTable,
 	setMasterScript,
 	setMusicLoop,
 	setMusicMgr,
+	setPaletteRows,
+	setPartyIni,
 	setProjectileServer,
+	setQuestsIni,
 	setQuitFlag,
 	setSaveGameIterator,
 	setScrollCursorBam,
@@ -2127,9 +2136,13 @@ export async function bootEngine({
 				} else {
 					logTo(logger, LOG_LEVEL.WARNING, "Interface", `${resref} (Palette${size}) not found`);
 				}
+				// register into the canonical Interface::palettes16/32/256 store (Interface.h:400–402)
+				setPaletteRows(size, rows);
 			}
 			if (!rows.length) return null;
-			return rows[idx >= rows.length ? 0 : idx];
+			// GetPalette16/32/256 (Interface.h:400–402): out-of-range idx falls back to palette 0
+			const at = size === 16 ? getPalette16 : size === 32 ? getPalette32 : getPalette256;
+			return at(idx);
 		};
 	};
 	// LoadPalette<16/32/256> (Interface.cpp:536–539) on the Palette16/32/256 resrefs that
@@ -2753,7 +2766,8 @@ export async function bootEngine({
 		const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
 		if (resText) {
 			const iniResdata = parseIni(resText);
-			actorServices.getResDataINI = () => iniResdata; // Interface::GetResDataINI (Interface.cpp:1127–1136)
+			setIniResdata(iniResdata); // Interface::INIresdata (Interface.cpp:1130) — canonical GetResDataINI home
+			actorServices.getResDataINI = () => iniResdata; // Interface::GetResDataINI (Interface.h:473–476)
 		} else {
 			logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load resource data."); // Interface.cpp:1135
 		}
@@ -3433,6 +3447,7 @@ export async function bootEngine({
 	});
 	gameRef.game = game;
 	actorServices.game = game;
+	setGame(game); // Interface::SetGame (Interface.h:482) — canonical core->GetGame() home
 	// Interface.h:368 owns a default-constructed extractor even for a new game;
 	// LoadGame replaces it with the extractor for the selected SAV (:2533).
 	game.services.saveGameAREExtractor = new SaveGameAREExtractor();
@@ -4822,6 +4837,46 @@ export async function bootEngine({
 	};
 	if (script) script.runtime.requestSaveGame = requestSaveGame;
 	game.services.autosaveTravel = () => requestSaveGame(0);
+
+	// Interface.cpp:572–606 — Party.ini (HAS_PARTY_INI, iwd2), beast.ini + quests.ini
+	// (HAS_BEASTS_INI, pst), read from GamePath into the canonical INIparty/INIbeasts/
+	// INIquests homes (Interface.h:461–472). BG2 ships none of these → the getters stay null.
+	const readGamePathIni = (name) => {
+		const stream = FileStream.openFile(name);
+		if (!stream) return null;
+		try {
+			const bytes = stream.read(stream.size);
+			return bytes instanceof Uint8Array
+				? parseIni(new TextDecoder("windows-1252").decode(bytes))
+				: null;
+		} finally {
+			stream.close();
+		}
+	};
+	if (hf(GFFlags.HAS_PARTY_INI)) {
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading precreated teams setup..."); // :573
+		const ini = readGamePathIni("Party.ini");
+		if (ini) setPartyIni(ini);
+		else {
+			logTo(logger, LOG_LEVEL.ERROR, "Core", "Failed to load precreated teams."); // :579
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"Core",
+				"It seems you did not install iwd2 fully, expect problems!",
+			); // :580
+		}
+	}
+	if (hf(GFFlags.HAS_BEASTS_INI)) {
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading beasts definition File..."); // :589
+		const beast = readGamePathIni("beast.ini");
+		if (beast) setBeastsIni(beast);
+		else logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load beast definitions."); // :595
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading quests definition File..."); // :598
+		const quests = readGamePathIni("quests.ini");
+		if (quests) setQuestsIni(quests);
+		else logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to load quest definitions."); // :604
+	}
 
 	// Interface.cpp:635–639 and KeyMap.cpp:20–27: the installation's keymap.ini
 	// takes precedence over the unhardcoded resource.
