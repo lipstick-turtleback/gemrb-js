@@ -6379,3 +6379,13 @@ debug-only). The port threw `Stale state after script action …`, aborting the 
 tick — a fidelity deviation, not just a logging one. Now logs via the same seam and
 continues. Pinned in r1394-processactions-stale-log.test.js (stale state logs
 "Last action: -1" and recovers without throwing; clean state stays silent).
+
+## r1395: rule-12 — IniSpawn ERROR logs restored (IniSpawn.cpp) (2026-11-28)
+
+IniSpawn.js had no logging at all; restored the four upstream ERRORs on the ported
+paths: ParsePointDef "Malformed spawn point definition: {}" (:145, now logged inside
+parsePointDef on a null parse), PrepareSpawnPoints "No spawn points defined, skipping
+creature: {}" (:228), ReadCreature "Missing spawn entry: {}" (:364) and "Invalid spawn
+entry: {}" (:451). The ctor's "No INI Importer Available." (:42) is statically dead
+(the INI importer is compiled in), same class as r1390's EFF guard. Pinned in
+r1395-inispawn-rule12-logs.test.js (3 tests: each ERROR text plus silent controls).
