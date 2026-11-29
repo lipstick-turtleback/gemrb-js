@@ -615,3 +615,48 @@ The `packages/sim` paths in §7–§8 above are historical: the live implementat
 is `packages/engine/src/core/PathFinder.js` (`gridRayCast` /
 `accumulateAlongTheLine` / `getBlockedInLine{,Tile}` / `isVisibleLOS` /
 `isLineWalkable` / `isWalkableTo` / `findPath`).
+
+## Upstream suite, part 2: value semantics and the open-set laws (round 1504)
+
+Continuing the oracle above with the cheap modules. Two of these caught real defects, so
+the "read it against upstream" method is what to keep doing:
+
+- **`core/MurmurHash`** — exact: `feed(0x34333231)` → `0x721C5DC3`, then `0x38373635` →
+  `0x91B313CE` (`tests/core/Test_MurmurHash.cpp`). That matters beyond the hash: the
+  palette _version_ is a MurmurHash of all 256 `Color::Packed()` words
+  (`Palette.cpp:93–104`), so it is the cache key every palette consumer trusts.
+- **`core/Palette` — a real divergence, fixed (r1504).** Upstream's
+  `void SetColor(size_t index, const Color& c) { colors[index] = c; … }` (`Palette.cpp:58–62`)
+  assigns the `Color` _struct_: the palette owns its entries. The port stored the caller's
+  object, so `pal.setColor(1, c); c.a = 123;` changed an entry **without** bumping the
+  version — a cache key that lies. `setColor`/`copyColors` now copy the values into the
+  existing slot (the slot identity is kept, which matches upstream's `const_reference`
+  observation semantics). `tests/core/Test_Palette.cpp:SetColorVersion` is the case that
+  catches it: an identical re-write must not bump the version, and a mutated caller
+  `Color` must not change an entry.
+- **Two latent live-reference snapshots, exposed by that fix** — both had only worked
+  because the alias store _replaced_ the slot object, so the "saved" reference kept the old
+  values:
+  - `Container::Draw` (`Container.cpp:56–58`): `Color tmpc = p->GetColorAt(1)`, hide index 1
+    for the blit, restore it. With a live reference the transparent write overwrites the
+    saved entry and the ground icon loses its outline colour.
+  - `SDLVideo::BlitSpriteClipped` (`SDLVideo.cpp:466–481`): `Color ck = pal->GetColorAt(0)`,
+    force index 0 black for `ONE_MINUS_DST|DST|SRC` blits, then restore only
+    `if (ck != ColorBlack)`. With a live reference `ck` is the slot, the black write makes
+    `ck` black, and the restore is skipped — the sprite's transparency colour is destroyed
+    for every later blit of that palette.
+    Both now copy the entry, as upstream does. Pinned in `batch65-container.test.js` and
+    `sdl20-video.test.js` (both bite when reverted).
+- **`core/Orientation`** — all 16 segment centres map back to their own direction
+  (`tests/core/Test_Orient.cpp`), self is `S`.
+- **`core/BucketPriorityQueue`** — the eight invariants of
+  `tests/core/Test_BucketPriorityQueue.cpp` hold: 300/3000 same-cost pushes all return;
+  an overfull bucket does not corrupt its neighbour; `Pop()` is exactly cheapest-first over
+  20 000 random costs and under 2000-per-bucket collision; a re-push _moves_ the entry
+  (`[3,1,2]`); 4000 decrease-key rounds stay bounded by the cell count; `Clear()` returns
+  every chunk so one queue survives five searches. The port uses a small deterministic PRNG
+  instead of reproducing `std::mt19937` — the property is the ordering law, not the stream.
+
+Still unmined: `Test_Movement.cpp` / `Test_GameMap` (live-game fixture),
+`Test_SaveGame.cpp` (real data), and `Test_DataStream.cpp` / `Test_2DAImporter.cpp`
+need their `tests/resources/` fixtures.

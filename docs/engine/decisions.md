@@ -7767,3 +7767,47 @@ Unmined on purpose: `Test_Movement.cpp` / `TestGameMap.h` need the live-game fix
 drawn actors, traversability tokens) and `Test_SaveGame.cpp`/`LiveGameFixture.h` need real data — the
 next increment along this line is the cheap ones (`Test_Orient.cpp`, `Test_MurmurHash.cpp`,
 `Test_Palette.cpp`, `Test_BucketPriorityQueue.cpp`, `Test_DataStream.cpp`).
+
+## Round 1504 — value semantics: the Palette alias bug the upstream suite caught
+
+The cheap half of GemRB's suite (`Test_MurmurHash`, `Test_Palette`, `Test_Orient`,
+`Test_BucketPriorityQueue`) went in as pins, and this time the oracle bit. MurmurHash matches
+upstream's literal values, Orientation and the eight bucket-queue invariants hold unchanged —
+but `Test_Palette.cpp`'s `SetColorVersion` failed, and it was right to.
+
+`Palette::SetColor` upstream is `colors[index] = c` (`Palette.cpp:58–62`) — a **struct
+assignment**. The port stored the caller's `Color` object, so this compiles but is wrong:
+
+```js
+pal.setColor(1, c); // c is kept by reference
+c.a = 123; // ... and the palette silently changed
+```
+
+The entry changed while `version` — a MurmurHash of the packed colours, the cache key every
+palette consumer trusts (`Palette.cpp:93–104`) — did not. `setColor`/`copyColors` now copy the
+values into the existing slot; the slot identity is preserved, which keeps upstream's
+`const_reference` observation semantics (a `getColorAt` handle sees later writes, as it does in
+C++).
+
+Fixing the store exposed two call sites that had been _silently relying on the alias_. Both
+snapshot a palette entry, overwrite it for the duration of a blit, and restore it:
+
+- `Container::Draw` — `Color tmpc = p->GetColorAt(1)` (`Container.cpp:56–58`): index 1 is the
+  ground-icon outline; a live reference means the transparent write destroys the saved value and
+  the outline colour is gone.
+- `SDLVideo::BlitSpriteClipped` — `Color ck = pal->GetColorAt(0)` (`SDLVideo.cpp:466–481`): the
+  colorkey is forced black, then restored **only** `if (ck != ColorBlack)`. With a live reference
+  `ck` _is_ the slot, the write makes it black, and the restore is skipped — the sprite's
+  transparency colour stays black for every later blit of that palette.
+
+Both now copy the entry, as the C++ does. This is one error family worth naming for
+`lessons-learned.md` (rule 17): **a C++ value type ported as a JS reference silently changes the
+meaning of every "save a copy, mutate, restore" sequence** — the alias usually works by accident
+until the store is made faithful, and then the restore breaks. When porting a struct with
+value semantics, audit its store _and_ every snapshot of it in the same round.
+
+Pins: `packages/engine/test/upstream-core-pins.test.js` (10 tests, 31 assertions across the four
+modules), plus new cases in `batch65-container.test.js` (probe snapshots the entry, as upstream's
+blit sees it) and `sdl20-video.test.js` (the colorkey restore). Bite-proved: reverting
+`setColor` to the alias store fails `SetColorVersion`; reverting either snapshot fails its case.
+Ledger: a new `verified` entry records the four modules plus both copy-semantics call sites.

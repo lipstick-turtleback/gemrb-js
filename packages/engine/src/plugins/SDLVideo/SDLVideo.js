@@ -35,7 +35,7 @@ import {
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
-import { ColorBlack } from "../../core/RGBAColor.js";
+import { Color, ColorBlack } from "../../core/RGBAColor.js";
 import { BlitFlags } from "../../core/Sprite2D.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
 import { BufferFormat, Video } from "../../core/Video/Video.js";
@@ -453,7 +453,11 @@ export class SDLVideoDriver extends Video {
 		if (flags & (BlitFlags.ONE_MINUS_DST | BlitFlags.DST | BlitFlags.SRC)) {
 			// FIXME: this is a hack. the video driver just needs to be able to ignore the color key during any blending
 			if (pal) {
-				ck = pal.getColorAt(0);
+				// SDLVideo.cpp:466 copies (`Color ck = pal->GetColorAt(0)`): the palette
+				// stores values, so the snapshot must be a copy or the transparent write
+				// below would overwrite it and the restore would be skipped (r1504).
+				const saved = pal.getColorAt(0);
+				ck = new Color(saved.r, saved.g, saved.b, saved.a);
 				if (!ck.equals(ColorBlack)) {
 					pal.setColor(0, ColorBlack);
 				}

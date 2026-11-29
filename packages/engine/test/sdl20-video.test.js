@@ -240,3 +240,28 @@ test("a dropped sprite's SDL texture is destroyed when it is collected (~SDLText
 	kept.dispose();
 	assert.equal(renderer.textures.size, before);
 });
+
+test("BlitSpriteClipped restores the colorkey entry it hid (SDLVideo.cpp:460–482, r1504)", () => {
+	// The blend hack forces palette index 0 to black for the duration of the blit.
+	// Upstream copies the entry first (`Color ck = pal->GetColorAt(0)`); with a live
+	// reference the black write overwrites the saved value, `ck != ColorBlack` turns
+	// false, and the restore is skipped — the sprite keeps its index 0 black.
+	const { video } = driver();
+	const greenKeyed = new Color(0, 0xff, 0, 0);
+	const palette = new Palette();
+	palette.setColor(0, greenKeyed);
+	const spr = new Sprite2D(
+		new Region(0, 0, 2, 1),
+		new Uint8Array([0, 1]),
+		PixelFormat.paletted8Bit(palette, true, 0),
+		2,
+	);
+
+	video.blitGameSprite(spr, new Point(4, 0), F.SRC);
+	const after = palette.getColorAt(0);
+	assert.deepEqual(
+		[after.r, after.g, after.b, after.a],
+		[greenKeyed.r, greenKeyed.g, greenKeyed.b, greenKeyed.a],
+		"index 0 must be exactly what it was before the blit",
+	);
+});

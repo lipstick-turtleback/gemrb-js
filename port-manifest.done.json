@@ -7170,6 +7170,19 @@
 			"tests": [
 				"packages/engine/test/r1501-gemtrig-shadow.test.js"
 			]
+		},
+		{
+			"source": "tests/core/Test_MurmurHash.cpp + Test_Palette.cpp + Test_Orient.cpp + Test_BucketPriorityQueue.cpp (GemRB's own suite, replayed on the port) → core/MurmurHash.{h,cpp}, core/Palette.{h,cpp}, core/Orientation.h, core/BucketPriorityQueue.h, plus the two copy-semantics call sites core/Scriptable/Container.cpp:45–62 (Draw) and plugins/SDLVideo/SDLVideo.cpp:460–482 (BlitSpriteClipped colorkey hack)",
+			"target": "packages/engine/src/core/{MurmurHash,Palette,Orientation,BucketPriorityQueue}.js + core/Scriptable/Container.js draw + plugins/SDLVideo/SDLVideo.js blitSpriteClipped",
+			"status": "verified",
+			"notes": "r1504, continuing r1503's use of upstream's C++ test suite as an oracle. MurmurHash3_32 matches upstream's literal expectations (feed(0x34333231) → 0x721C5DC3, then 0x38373635 → 0x91B313CE). Palette: SetColor/CopyColors store *values* — upstream's `colors[index] = c` is a struct assignment, so a caller mutating the Color it passed can never change an entry behind the MurmurHash version's back; the port stored the reference, which upstream's own SetColorVersion case catches (an identical re-write must not bump the version, and a mutated caller Color must not silently alter an entry). Fixing that exposed two latent live-reference snapshots that had only worked because the alias store replaced the slot object: Container::Draw's `Color tmpc = p->GetColorAt(1)` and BlitSpriteClipped's `Color ck = pal->GetColorAt(0)` both must copy the entry or their restore writes back the value they just clobbered — Container would lose the ground-icon outline colour and SDLVideo would leave index 0 permanently black. Orientation: all 16 segments map back through getOrient; BucketPriorityQueue: 8 invariants (many same-cost pushes at 300 and 3000, an overfull bucket not corrupting its neighbour, exact cheapest-first order over 20k random costs and under 2k-per-bucket collision, move-instead-of-duplicate with the exact [3,1,2] order, 4000 decrease-key rounds bounded by the cell count, and Clear() returning every chunk so a queue survives five searches). Deviation: the queue cases use a small deterministic PRNG instead of reproducing std::mt19937, since the property is the ordering law, not the stream.",
+			"tests": [
+				"packages/engine/test/upstream-core-pins.test.js",
+				"packages/engine/test/batch65-container.test.js",
+				"packages/engine/test/sdl20-video.test.js"
+			],
+			"spec": "docs/engine/specs/movement-pathfinding.md",
+			"round": 1504
 		}
 	]
 }

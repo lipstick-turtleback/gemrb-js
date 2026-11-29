@@ -132,8 +132,12 @@ test("Container Draw hides and restores palette index 1 only when unhighlighted 
 	};
 	const c = new Container({
 		videoDriver: {
-			blitGameSprite: (sprite, pos, flags, tint) =>
-				seen.push({ sprite, pos, flags, tint, color: palette.getColorAt(1) }),
+			// the probe snapshots the entry as the blit sees it — a live reference
+			// would be rewritten by the restore the draw performs afterwards (r1504)
+			blitGameSprite: (sprite, pos, flags, tint) => {
+				const c = palette.getColorAt(1);
+				seen.push({ sprite, pos, flags, tint, color: new Color(c.r, c.g, c.b, c.a) });
+			},
 		},
 	});
 	c.Pos = new Point(100, 50);
