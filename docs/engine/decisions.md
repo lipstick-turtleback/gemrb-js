@@ -8706,3 +8706,23 @@ through the real `setWindowManager`/`setConfig` stores). Mutation dropping DayNi
 negative wrap fails the pin (5/1 → 6/0 restored).
 
 Gates: unit 4638/0/312, EE 4735/0/215, demo 4853/0/97.
+
+## Round 1531 — verify the spell-cast action cluster
+
+Next verify-loop slice, pinned through the observable seam rather than by reading flags:
+Spell/SpellPoint (`Actions.cpp:2687–2696`) and the whole ForceSpell/ReallyForceSpell family
+(`:2719–2764`) funnel into `spellCore`/`spellPointCore`, whose `castSpell(tar, deplete,
+instant, nointerrupt, level)` arguments map one-to-one from the `SC_*` bits — the test spies
+those arguments, so the flag sets are pinned behaviorally: Spell =
+`NO_DEAD|RANGE_CHECK|DEPLETE|AURA_CHECK` (and `GA.NO_DEAD` reaches target resolution only on
+a finite spell range, `GSUtils.cpp:2259–2261`); ForceSpell = `NOINTERRUPT|SETLEVEL` with
+level = int0 when a resref is given; ReallyForceSpell adds `INSTANT` (propagated to
+`castSpellEnd`); the `Res` variants carry byte-identical handler bodies; only
+ReallyForceSpellDead drops `AF_ALIVE` on the link entry (`:2760–2764`); `AURA_CHECK` aborts a
+polluted-aura cast when int2 is set (`:2367`). Mutation dropping `SC.DEPLETE` from Spell
+fails the pin (4/1 → 5/0 restored).
+
+Pins: `test/r1531-action-spell-cluster.test.js` (5 tests, stub caster through the real
+spellCore).
+
+Gates: unit 4643/0/312, EE 4740/0/215, demo 4858/0/97.

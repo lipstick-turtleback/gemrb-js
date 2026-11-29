@@ -2313,14 +2313,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Spell (Actions.cpp:2687–2690) — reviewed against upstream (SC_* flags match).
+	// Spell (Actions.cpp:2687–2690) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"spell",
 		(sender, action, runtime) =>
 			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellPoint (Actions.cpp:2693–2696) — reviewed against upstream (SC_* flags match).
+	// SpellPoint (Actions.cpp:2693–2696) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"spellpoint",
 		(sender, action, runtime) =>
@@ -5212,7 +5212,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceSpell family (Actions.cpp:2719–2764) — Res variants are synonyms; reviewed against upstream (every SC_* flag set matches).
+	// ForceSpell family (Actions.cpp:2719–2764) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"forcespell",
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
