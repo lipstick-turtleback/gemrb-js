@@ -6835,3 +6835,49 @@ fails them. A demo-disc boot case asserts the old seams are `undefined`, the run
 the engine object, and a real `displayMsgAtLocation` call reaches the host sink.
 
 Gates: unit 4411, EE 4500, demo 4618, `npm run check` clean, web build ok.
+
+## Round 1478 — DisplayConstantStringName lost its colour and its speaker
+
+**How it surfaced.** The next family off the same argument-shape sweep:
+`displayConstantStringName` was called `3arg×22` (GameControl/script/fx sites) and
+`2arg×12` (Actor), and `displayConstantString` `2arg×1` (GameControl) `1arg×1` (Interface).
+Upstream has one signature for each — `DisplayConstantString(stridx, color, target)` and
+`DisplayConstantStringName(stridx, color, speaker)` (`DisplayMessage.cpp:186–192, 302–316`) —
+and both funnel into `DisplayStringName`, which is what attaches the speaker:
+`<colour>Speaker - </colour>text` (`DisplayMessage.cpp:350–372`).
+
+Two boot seams reshaped them, and both dropped the colour by construction:
+
+```js
+displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor); // actor services
+displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor); // GameControl services
+displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor); // GameControl services
+```
+
+`emitString` writes the raw TLK text to the host sink, so every one of those messages displayed
+**without a colour and without the "Name:" attribution** — and through a seam the engine's
+`DisplayMessage` never saw, so no `HasFeedback`/colour/formatting law applied. The EE suite made
+the difference visible the moment it was fixed: `Actor::Damage`'s counter line
+(`Actor.cpp:4633`) had been swallowed by the 2-arg seam, so `gui-options` saw only the
+`ApUnusable` notice and now sees `Damage1` too.
+
+**Landed.**
+
+- `Actor.js`: 12 feedback sites now call `services.displaymsg?.displayConstantStringName(idx,
+GUIColors.WHITE, speaker)` with upstream's colour — encumbrance HalfSpeed/CantMove
+  (`Actor.cpp:5323/5328`), death (`:5623`), the damage counter (`:4633`), Damage2 (`:4655`),
+  two DamageImmunity sites (`:4663/4668`), CasterLvlInc/Dec (`:5268/5270`), BardSongSilenced
+  (`:11015`), NoCritical (`:9690`), ConcealedMiss (`:7519`).
+- `GameControl.js`: FamiliarNoHands (`GameControl.cpp:2026`, WHITE) and NoSeeNoCast (`:1927`,
+  RED) reach `services.displaymsg`.
+- All three arg-dropping boot stand-ins deleted; nothing in the engine references them.
+
+**Pins** (`r1478-constname-speaker.test.js`). `GetEncumbranceFactor(true)` reports
+`(HalfSpeed, WHITE, this)` at 1.5× the limit and `(CantMove, WHITE, this)` beyond 2×, and stays
+silent without the `FT_STATES` channel; a familiar clicking a container reports
+`(FamiliarNoHands, WHITE, actor)` and does not register the click; and a real `DisplayMessage`
+produces the speaker-formatted line (`"Minsc - "` plus a colour tag) instead of bare text. The
+site pins bite: restoring either transposed seam fails them. A demo-disc boot case asserts the
+2-arg actor seam is `undefined` and that the engine method reaches the host sink.
+
+Gates: unit 4416, EE 4505, demo 4624, `npm run check` clean, web build ok.

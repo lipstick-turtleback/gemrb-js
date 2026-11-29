@@ -349,7 +349,10 @@ for (const [edition, install, env] of [
 		const said = [];
 		pc.svc().displaymsg.displayConstantStringName = (idx) => said.push(idx);
 		pc.damage(1, 0, null, 0, 0, 0);
-		assert.deepEqual(said, [HCStrings.ApUnusable + AUTOPAUSE.HIT]);
+		// both lines go through the engine displaymsg: the damage counter (Actor.cpp:4633) and
+		// the autopause notice (Interface.cpp:4088). The damage line used to be swallowed by a
+		// transposed actor-services seam (r1478).
+		assert.deepEqual(said, [HCStrings.Damage1, HCStrings.ApUnusable + AUTOPAUSE.HIT]);
 		assert.equal(eng.isPaused(), true);
 		eng.setPause(false, { forced: true, quiet: true });
 		pc.setBase(IE.IE_HITPOINTS, 3);

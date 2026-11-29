@@ -2402,7 +2402,6 @@ export async function bootEngine({
 		displaymsg: null, // the engine DisplayMessage, assigned once it is built below
 		hasStringReference: (idx) => hcString(idx) !== "",
 		displayStringName: (text, actor, presentation) => emitString(text, actor, presentation),
-		displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor),
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		playSound: (ref) => playSoundRes(ref),
 		playDefaultSound: (index) => playDefaultSoundIdx(index),
@@ -3140,8 +3139,6 @@ export async function bootEngine({
 				hasAction: (text) => script?.textCompiler.hasAction(text) ?? false,
 				setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
 				closeCurrentContainer: () => closeCurrentContainer(),
-				displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
-				displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 				getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
 				getDictionary: (name, def) => dictionary.get(name) ?? def,
 				getMouseScrollSpeed,

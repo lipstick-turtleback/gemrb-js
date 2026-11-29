@@ -1090,7 +1090,12 @@ export class GameControl extends View {
 		}
 		// familiars can not pick up items
 		if (actor.getBase(IE.IE_EA) === IE.EA_FAMILIAR) {
-			this.services.displayConstantString?.(HCStrings.FamiliarNoHands, actor);
+			// GameControl.cpp:2026 — displaymsg->DisplayConstantString(FamiliarNoHands, WHITE, actor)
+			this.services.displaymsg?.displayConstantString(
+				HCStrings.FamiliarNoHands,
+				GUIColors.WHITE,
+				actor,
+			);
 			return;
 		}
 		container.addTrigger?.(new TriggerEntry(TRIGGER.clicked, actor.getGlobalID()));
@@ -2488,7 +2493,12 @@ export class GameControl extends View {
 		source.stop?.();
 		// cannot target spells on invisible or sanctuaried creatures
 		if (source !== tgt && tgt.untargetable?.(this.spellName, source)) {
-			this.services.displayConstantStringName?.(HCStrings.NoSeeNoCast, GUIColors.RED, source);
+			// GameControl.cpp:1927 — displaymsg->DisplayConstantStringName(NoSeeNoCast, RED, source)
+			this.services.displaymsg?.displayConstantStringName(
+				HCStrings.NoSeeNoCast,
+				GUIColors.RED,
+				source,
+			);
 			this.resetTargetMode();
 			return;
 		}

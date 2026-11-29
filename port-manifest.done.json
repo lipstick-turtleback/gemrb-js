@@ -6778,6 +6778,18 @@
 			"tests": [
 				"packages/engine/test/r1477-displayat.test.js"
 			]
+		},
+		{
+			"id": "r1478-displayconstantstring-args",
+			"source": "core/DisplayMessage.cpp:302–316,350–372 + core/Scriptable/Actor.cpp:4633,4655,4663,4668,5268,5270,5323,5328,5623,7519,9690,11015 + core/GUI/GameControl.cpp:1927,2026",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/GUI/GameControl.js",
+			"status": "verified",
+			"round": 1478,
+			"notes": "DisplayConstantStringName needs (stridx, colour, speaker): the engine method (DisplayMessage.cpp:302–316 → DisplayStringName's 'Name - text' speaker limb) was reachable only through arg-dropping stand-ins — the actor-services seam was 2-arg (idx, actor) and the GameControl-services seam discarded the colour, both emitting raw hcString text into the host sink. 12 Actor sites (HalfSpeed/CantMove encumbrance, death, damage counters, wild-mage level notes, bard-song silenced, no-critical, concealment miss) and 2 GameControl sites (FamiliarNoHands, NoSeeNoCast) now call services.displaymsg->displayConstantStringName/displayConstantString with upstream's tuple in WHITE/RED; both stand-ins deleted. Consequence visible in EE: Actor::Damage's Damage1 line now reaches displaymsg (previously swallowed), so gui-options' ApUnusable assertion lists both.",
+			"tests": [
+				"packages/engine/test/r1478-constname-speaker.test.js",
+				"packages/engine/test/gui-options.test.js"
+			]
 		}
 	]
 }

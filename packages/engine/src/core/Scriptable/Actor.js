@@ -2370,12 +2370,20 @@ export class Actor extends Movable {
 			return 1;
 		if (encumbrance <= maxWeight * 2) {
 			if (feedback && this.services.hasFeedback?.(FT.STATES)) {
-				this.services.displayConstantStringName?.(HCStrings.HalfSpeed, this);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.HalfSpeed,
+					GUIColors.WHITE,
+					this,
+				); // Actor.cpp:5323
 			}
 			return 2; // half speed
 		}
 		if (feedback && this.services.hasFeedback?.(FT.STATES)) {
-			this.services.displayConstantStringName?.(HCStrings.CantMove, this);
+			this.services.displaymsg?.displayConstantStringName(
+				HCStrings.CantMove,
+				GUIColors.WHITE,
+				this,
+			); // Actor.cpp:5328
 		}
 		return 123456789; // large enough to round to 0 as a divisor
 	}
@@ -4316,7 +4324,7 @@ export class Actor extends Movable {
 		const s = this.svc();
 		// can't simply set Selected to false, game has its own little list
 		game?.selectActor?.(this, false, 0 /* SELECT_NORMAL */);
-		this.services.displayConstantStringName?.(HCStrings.Death, this);
+		this.services.displaymsg?.displayConstantStringName(HCStrings.Death, GUIColors.WHITE, this); // Actor.cpp:5623
 		const found = this.verbalConstant(
 			Verbal.Die,
 			this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -5561,7 +5569,7 @@ export class Actor extends Movable {
 					}
 					if (damager) tokens.set("DAMAGER", damager.getName?.() ?? "");
 					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
-					this.services.displayConstantStringName?.(strref, this);
+					this.services.displaymsg?.displayConstantStringName(strref, GUIColors.WHITE, this); // Actor.cpp:4633
 				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 					// eeeh, no token (Damage: x) — party members get red overhead text (Actor.cpp:4635–4641)
 					const color = this.InParty ? GUIColors.RED : GUIColors.WHITE;
@@ -5581,7 +5589,11 @@ export class Actor extends Movable {
 					tokens.set("DAMAGEE", this.getName?.() ?? "");
 					tokens.set("DAMAGER", ""); // wipe so we can color it
 					setTokenAsString(this, "AMOUNT", damage);
-					this.services.displayConstantStringName?.(HCStrings.Damage2, hitter);
+					this.services.displaymsg?.displayConstantStringName(
+						HCStrings.Damage2,
+						GUIColors.WHITE,
+						hitter,
+					); // Actor.cpp:4655
 				}
 			}
 		} else if (resisted === DR_IMMUNE && damager) {
@@ -5597,14 +5609,22 @@ export class Actor extends Movable {
 				// <DAMAGEE> was immune to my <TYPE> damage
 				tokens.set("DAMAGEE", this.getName?.() ?? "");
 				tokens.set("TYPE", type_name);
-				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.DamageImmunity,
+					GUIColors.WHITE,
+					hitter,
+				); // Actor.cpp:4663,4668
 			} else if (
 				this.services.hasStringReference?.(HCStrings.DamageImmunity) &&
 				this.services.hasStringReference?.(HCStrings.Damage1)
 			) {
 				// bg2: <DAMAGEE> was immune to my damage
 				tokens.set("DAMAGEE", this.getName?.() ?? "");
-				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.DamageImmunity,
+					GUIColors.WHITE,
+					hitter,
+				); // Actor.cpp:4663,4668
 			}
 		} else if (resisted === DR_IMMUNE) {
 			Log(LogLevel.COMBAT, "Actor", "is immune to damage type: {}.", type_name); // Actor.cpp:4671
@@ -6838,9 +6858,17 @@ export class Actor extends Movable {
 		setTokenAsString(this, "LEVELDIF", Math.abs(this.WMLevelMod));
 		if (this.services.hasFeedback?.(FT.STATES)) {
 			if (this.WMLevelMod > 0)
-				this.services.displayConstantStringName?.(HCStrings.CasterLvlInc, this);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.CasterLvlInc,
+					GUIColors.WHITE,
+					this,
+				); // Actor.cpp:5268
 			else if (this.WMLevelMod < 0)
-				this.services.displayConstantStringName?.(HCStrings.CasterLvlDec, this);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.CasterLvlDec,
+					GUIColors.WHITE,
+					this,
+				); // Actor.cpp:5270
 		}
 		return this.WMLevelMod;
 	}
@@ -7273,7 +7301,12 @@ export class Actor extends Movable {
 			case Modal.BattleSong:
 				if (this.getBardLevel()) {
 					const silenced = this.checkSilenced();
-					if (silenced) this.services.displayConstantStringName?.(HCStrings.BardSongSilenced, this);
+					if (silenced)
+						this.services.displaymsg?.displayConstantStringName(
+							HCStrings.BardSongSilenced,
+							GUIColors.WHITE,
+							this,
+						); // Actor.cpp:11015
 					return !silenced;
 				}
 				return false;
@@ -7380,7 +7413,11 @@ export class Actor extends Movable {
 			if (target.inventory.providesCriticalAversion?.()) {
 				// critical hit is averted by helmet
 				if (this.services.hasFeedback?.(FT.COMBAT))
-					this.services.displayConstantStringName?.(HCStrings.NoCritical, target);
+					this.services.displaymsg?.displayConstantStringName(
+						HCStrings.NoCritical,
+						GUIColors.WHITE,
+						target,
+					); // Actor.cpp:9690
 				crit = false;
 			} else {
 				// multiply the damage with the critical multiplier
@@ -7551,7 +7588,11 @@ export class Actor extends Movable {
 				const tokens = this.services.getTokenDictionary?.() ?? new Map(); // core->GetTokenDictionary()
 				tokens.set("TARGETNAME", target.getDefaultName?.() ?? "");
 				if (this.services.hasFeedback?.(FT.COMBAT))
-					this.services.displayConstantStringName?.(HCStrings.ConcealedMiss, this);
+					this.services.displaymsg?.displayConstantStringName(
+						HCStrings.ConcealedMiss,
+						GUIColors.WHITE,
+						this,
+					); // Actor.cpp:7519
 				attackLog("[Concealment Miss]"); // Actor.cpp:7521
 				this.resetState();
 				return;
