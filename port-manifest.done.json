@@ -7195,6 +7195,18 @@
 			],
 			"spec": "docs/engine/specs/movement-pathfinding.md",
 			"round": 1504
+		},
+		{
+			"source": "plugins/INIImporter/INIImporter.{cpp,h} + core/DataFileMgr.h:25–146 (KeyValueGroup::AddLine, the GetAs specializations) + core/Strings/StringMap.h:47–66 (CstrHashCI/CstrEqCI case-insensitive keys, Set keeps the first spelling)",
+			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/ini-decode.test.js",
+				"packages/engine/test/upstream-ini-pins.test.js"
+			],
+			"notes": "r1506: verified against GemRB's own tests/INIImporter/Test_INIImporter.cpp (8 tests, 32 assertions replayed on an inline fixture with the same shapes — the upstream sample.ini is not vendored). Laws pinned: keyless sections are popped when the next starts (:24–48), a repeated section name is kept and find() resolves to the first (case-insensitively), a repeated key keeps the LAST value, an empty value is consumed but stores nothing, off-limits lines log and continue, and GetAs<X> is atoi/atof/stricmp-true/false-then-atoi. The divergence it caught: upstream's kvMap is a StringMap, which is case-INSENSITIVE (StringMap.h:47–49), so GetKeyAsString('SectionA','Stringvalue') must return 'abc' and keys differing only in case must be one entry — the port used a plain JS Map (exact match), so such reads silently fell back to the default. Fixed with an upper-cased index that keeps the stored spelling, which also preserves Interface's SaveConfig round trip (it writes kvMap keys back). Bite-proved: reverting the lookup fails 5 of the 8 cases.",
+			"spec": "docs/engine/specs/gamedata-tables.md",
+			"round": 1506
 		}
 	]
 }

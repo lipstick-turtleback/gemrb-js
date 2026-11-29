@@ -7847,3 +7847,30 @@ kind of repair a faithful store always forces; the alias had merely made it unne
 engine files and promoted to `verified`. `docs/engine/specs/effects.md` gains an "Effect ownership"
 section so the next port of a container of C++ values starts from the rule instead of rediscovering
 it.
+
+## Round 1506 — INI keys are case-insensitive upstream; the port matched exactly
+
+Continuing the upstream-suite mining with the text formats, where the fixture is small enough
+to reproduce inline: `tests/INIImporter/Test_INIImporter.cpp` (8 cases, 32 assertions) is now
+pinned in `upstream-ini-pins.test.js`.
+
+Most of the parser was already faithful — the empty-section pop, the "consumed but stores
+nothing" empty value, the last-duplicate-wins key, `atoi`/`atof`/`stricmp` conversions all
+matched on first replay. One law did not: upstream's `KeyValueGroup::kvMap` is a
+`StringMap<std::string>` (`core/DataFileMgr.h:33`), and **`StringMap` is case-insensitive**
+(`core/Strings/StringMap.h:47–49`, `CstrHashCI`/`CstrEqCI`). The port used a plain JS `Map`,
+which matches exactly, so:
+
+- `getKeyAsString("SectionA", "Stringvalue")` returned the default where upstream returns
+  `"abc"` — any config read that spells a key differently from the file silently fell back;
+- two keys differing only in case (`FullScreen` / `fullscreen`) became two entries instead of
+  one, so the later one did not override.
+
+Fixed with an upper-cased index that remembers the stored spelling: lookups go through
+`actualKey()`, writes through `set()`, and iteration still yields the original spelling —
+which is required, because `Interface`'s SaveConfig writes `kvMap` keys back to disk and must
+not rewrite the file's own casing (`StringMap::Set` keeps the first spelling on update).
+
+Bite-proved: reverting the lookup to exact match fails 5 of the 8 cases. Ledger gains a
+`verified` entry for the importer (round 1506) and `specs/gamedata-tables.md` a section on the
+INI laws so the next reader does not have to rediscover them.

@@ -30,8 +30,14 @@ export class KeyValueGroup {
 	/** @param {string} name */
 	constructor(name) {
 		this.name = name;
+		// Original spellings, in insertion order — SaveConfig writes these back
+		// (Interface.js SaveConfig), as upstream's kvMap iterator does.
 		/** @type {Map<string, string>} */
 		this.kvMap = new Map();
+		// StringMap is case-insensitive (core/Strings/StringMap.h:47–49,
+		// CstrHashCI/CstrEqCI): upper-cased key → the spelling stored in kvMap.
+		/** @type {Map<string, string>} */
+		this.ci = new Map();
 	}
 
 	getName() {
@@ -40,6 +46,11 @@ export class KeyValueGroup {
 
 	get size() {
 		return this.kvMap.size;
+	}
+
+	/** StringMap::Get (DataFileMgr.h:100) — the stored spelling, or undefined. */
+	actualKey(key) {
+		return this.ci.get(key.toUpperCase());
 	}
 
 	/** AddLine (DataFileMgr.h:66–95) — parse a `key = value` line. */
@@ -54,33 +65,51 @@ export class KeyValueGroup {
 		const valueEnd = lastNotOf(iniLine, " ");
 		if (valueEnd === -1) return true;
 		const value = iniLine.slice(valueStart, valueEnd + 1);
-		this.kvMap.set(key, value);
+		// StringMap::Set (StringMap.h:54–66): an existing key keeps its original
+		// spelling and takes the new value, so a later `intValue=` overrides.
+		this.set(key, value);
 		return true;
 	}
 
-	/** GetAs<StringView> (DataFileMgr.h:98–107). */
+	/** Store `value` under `key`, case-insensitively (StringMap::Set, StringMap.h:54–66). */
+	set(key, value) {
+		const norm = key.toUpperCase();
+		const existing = this.ci.get(norm);
+		if (existing === undefined) {
+			this.ci.set(norm, key);
+			this.kvMap.set(key, value);
+		} else {
+			this.kvMap.set(existing, value);
+		}
+	}
+
+	/** GetAs<StringView> (DataFileMgr.h:98–107) — case-insensitive key. */
 	getAsString(key, def = "") {
-		return this.kvMap.has(key) ? this.kvMap.get(key) : def;
+		const actual = this.actualKey(key);
+		return actual === undefined ? def : this.kvMap.get(actual);
 	}
 
 	/** GetAs<int> (DataFileMgr.h:109–118) — atoi semantics. */
 	getAsInt(key, def) {
-		if (!this.kvMap.has(key)) return def;
-		const n = Number.parseInt(this.kvMap.get(key), 10);
+		const actual = this.actualKey(key);
+		if (actual === undefined) return def;
+		const n = Number.parseInt(this.kvMap.get(actual), 10);
 		return Number.isNaN(n) ? 0 : n;
 	}
 
 	/** GetAs<float> (DataFileMgr.h:120–129) — atof semantics. */
 	getAsFloat(key, def) {
-		if (!this.kvMap.has(key)) return def;
-		const n = Number.parseFloat(this.kvMap.get(key));
+		const actual = this.actualKey(key);
+		if (actual === undefined) return def;
+		const n = Number.parseFloat(this.kvMap.get(actual));
 		return Number.isNaN(n) ? 0 : n;
 	}
 
 	/** GetAs<bool> (DataFileMgr.h:131–146) — true/false/atoi. */
 	getAsBool(key, def) {
-		if (!this.kvMap.has(key)) return def;
-		const str = this.kvMap.get(key);
+		const actual = this.actualKey(key);
+		if (actual === undefined) return def;
+		const str = this.kvMap.get(actual);
 		if (str.toLowerCase() === "true") return true;
 		if (str.toLowerCase() === "false") return false;
 		const n = Number.parseInt(str, 10);
