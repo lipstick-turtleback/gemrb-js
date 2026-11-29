@@ -6161,3 +6161,14 @@ Weight_add now `| 0`. The `slot->Weight > 0` guard (:163) was already present.
 ResolveExpiry's `& 0xffff` already matches the ieWord narrowing. Pinned in
 r1378-inventory-weight-int32.test.js (0x80000000 → INT_MIN on copy; 0x40000000*3
 stack → -1073741824; zero-weight skipped; normal range unchanged).
+
+## r1379: AmbientSource::SetVolume int-division trunc + audio sweep (2026-11-28)
+
+`AmbientMgr.cpp:341` computes `volume * gain / 100` in C++ int arithmetic — the
+JS port passed a fractional volume to the backend. Now Math.trunc; AmbientSource
+exported for the pin test (r1379-ambient-volume-trunc.test.js: 255*50/100 → 127,
+exact 80 unchanged, null-source no-op). Swept the rest of core/Audio: the other
+percent sites (AudioSettings.cpp:157/:175) already truncate correctly and
+AudioBackend.h:23's byte math matches; VVC orientation/sequence handling
+(ScriptedAnimation prepareAnimation/SetOrientation/UpdatePhase) verified
+line-faithful, and its `Duration += GameTime` already had the r1373 wrap.
