@@ -55,7 +55,7 @@ import {
 	sanitizeItem,
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
-import { ieStrRef, resRefEquals } from "../ie_types.js";
+import { ieStrRef, isStar, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
 import {
@@ -5943,7 +5943,9 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			// the force play logic should be handled by SwitchPlayList
 			const poi = runtime.getMusicPlaylist?.(action.int0Parameter);
-			if (poi == null || poi === "*") return; // IsStar
+			// IsStar (ie_types.h) — `poi[0] == '*'`, not just a lone "*": songlist row 0 is
+			// "****", which the old equality check let through as a playlist name.
+			if (poi == null || isStar(poi)) return;
 			// if fade parameter is force, force the music, otherwise schedule for next
 			const force = action.int1Parameter === 1;
 			const ret = runtime.switchPlayList?.(poi, force);

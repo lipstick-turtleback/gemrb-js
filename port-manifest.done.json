@@ -6838,6 +6838,18 @@
 				"packages/engine/test/r1482-setmodal.test.js",
 				"packages/engine/test/gui-hud.test.js"
 			]
+		},
+		{
+			"id": "r1483-startsong-music-seams",
+			"source": "core/GameScript/Actions.cpp:1861–1878 + core/Interface.cpp:981–992,1110–1119 + core/ie_types.h (IsStar)",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/GameScript/GameScript.js + packages/engine/src/core/GameScript/ActionLinks.js",
+			"status": "verified",
+			"round": 1483,
+			"notes": "StartSong (Actions.cpp:1861–1878) was dead four ways over. (1) The music list was only read inside boot's `if (audioBackend)` block, so a headless boot left Interface::musiclist empty and GetMusicPlaylist (Interface.cpp:981–985) returned '*' for every index — it is pure table data, now read unconditionally (songlist col 1 for HAS_SONGLIST, else music col 0, Interface.cpp:1110–1119), with the 'Didn't find music list' warning kept. (2) core->GetMusicPlaylist / DisableMusicPlaylist were never handed to the script runtime; they are now in runtimeOptions. (3) SwitchPlayList WAS passed but the ScriptRuntime constructor copied only its declared parameters, silently dropping every other option — the constructor now keeps them (Object.assign of the rest, marked port addition) so the runtime stands in for the whole `core->` surface. (4) The IsStar guard compared `poi === '*'`, while IsStar is `poi[0] === '*'`; the demo's songlist row 0 is '****', which became a playlist name — it now uses the engine's isStar. Consequence: rt.getMusicPlaylist(1) is 'CDAY1.MUS' on the demo disc.",
+			"tests": [
+				"packages/engine/test/r1483-startsong.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
 		}
 	]
 }

@@ -7080,3 +7080,55 @@ still advances). `gui-hud.test.js` pins the GUI half (click stealth twice → St
 four unit pins bite — dropping the default or restoring either dead seam fails them.
 
 Gates: unit 4431, EE 4520, demo 4641, `npm run check` clean, web build ok.
+
+## Round 1483 — StartSong was dead four ways over: music list, two seams, and a dropped option
+
+**How it surfaced.** Round 1482 ended with "who _are_ the call sites that reach an unset seam?".
+A scan of engine-core `<seam>.<name>?.(` call names against the objects boot actually builds
+(`grb-tmp/seam-missing3.mjs`) flagged `switchPlayList`, `getMusicPlaylist` and
+`disableMusicPlaylist`, i.e. exactly the three `core->` calls of `GameScript::StartSong`
+(`Actions.cpp:1861–1878`):
+
+```cpp
+const ieVariable& poi = core->GetMusicPlaylist(parameters->int0Parameter);
+if (IsStar(poi)) return;
+bool force = parameters->int1Parameter == 1;
+int ret = core->GetMusicMgr()->SwitchPlayList(poi, force);
+if (ret) core->DisableMusicPlaylist(parameters->int0Parameter);
+```
+
+Probing a booted engine showed all three `undefined`, and `getMusicPlaylist(1) === "*"`. Four
+independent causes:
+
+1. **The music list was never read.** `readMusicTable` (`Interface.cpp:1110–1119`) sat inside
+   boot's `if (audioBackend)` block. The list is pure table data — upstream reads it in `Init`
+   before any playback — so a headless boot left `Interface::musiclist` empty and
+   `GetMusicPlaylist` (`Interface.cpp:981–985`) answered `"*"` for every index.
+2. `core->GetMusicPlaylist` / `DisableMusicPlaylist` were wired into `mapServices` (for
+   `Map::PlayAreaSong`) but never into the script runtime.
+3. `SwitchPlayList` _was_ passed in `runtimeOptions` — and **silently dropped**: the
+   `ScriptRuntime` constructor copies only the parameters it destructures, so any other option
+   vanishes. (That is the general form of r1482's `services.setModal`, one layer down.)
+4. The guard compared `poi === "*"`, while `IsStar` is `poi[0] === '*'` (`ie_types.h`); the demo's
+   `songlist.2da` row 0 is `"****"`, which the equality check happily used as a playlist name.
+
+**Landed.**
+
+- The music-list read moved out of the `if (audioBackend)` block (the `MusicLoop`/`MUSImporter`
+  creation stays inside — playback needs the driver); the `Didn't find music list` warning stays.
+- `runtimeOptions` now carries `getMusicPlaylist` / `disableMusicPlaylist`, next to
+  `switchPlayList`.
+- `ScriptRuntime` keeps every option it is given (`...rest` + `Object.assign`, marked as a port
+  addition): the runtime is our stand-in for the whole `core->` surface, so an undeclared option
+  must not disappear.
+- `ActionLinks`' StartSong guard uses the engine's `isStar` instead of a string comparison.
+
+**Pins** (`r1483-startsong.test.js`): StartSong's call order and force flag, the
+`disable`-only-on-hit branch, both starred forms (`"*"` and `"****"`), the runtime keeping an
+undeclared option, and a demo-disc boot case asserting `getMusicPlaylist(1) === "CDAY1.MUS"`,
+row 0 being starred, and — as a structural guard — that **every** `runtimeOptions` key parsed out
+of `boot.js` exists on the booted runtime. Reverting the ctor change, the `isStar` fix or the
+hoisted read fails three of the five pins. `ee-real-data` gained the `Bad signature (SONGLIST)`
+line that reading the table now produces (upstream-identical, already in `known-issues.md`).
+
+Gates: unit 4435, EE 4524, demo 4646, `npm run check` clean, web build ok.

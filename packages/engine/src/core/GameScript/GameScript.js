@@ -236,6 +236,7 @@ export class ScriptRuntime {
 		readScriptStream = () => null,
 		parser,
 		timeStruct,
+		...extraOptions
 	} = {}) {
 		this.triggers = triggers;
 		this.actions = actions;
@@ -276,6 +277,11 @@ export class ScriptRuntime {
 		this.reallowScripts =
 			reallowScripts ??
 			(() => this.dialogHandler?.gameControl?.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.NAND));
+		// Port addition (rule 1/13): the runtime stands in for upstream's `core->`, whose
+		// whole surface is reachable from a script. Copying only the parameters declared
+		// above silently dropped every other option the caller supplied — that is how
+		// `switchPlayList` (StartSong, Actions.cpp:1884) vanished while boot passed it.
+		Object.assign(this, extraOptions);
 		this.setCutSceneRunner = setCutSceneRunner;
 		this.getCutSceneRunner = getCutSceneRunner;
 		this.setCutSceneMode = setCutSceneMode;

@@ -2530,18 +2530,22 @@ export async function bootEngine({
 		currentAreaName: () => gameRef.game?.currentArea ?? "",
 	});
 	setAmbientManager(ambientMgr);
+	// Interface.cpp:1110–1119 — "Loading music list...": songlist.2da col 1 for
+	// HAS_SONGLIST games, else the override music table col 0. It is pure table data
+	// (Interface::ReadMusicTable), so it is read even when no audio driver exists —
+	// getMusicPlaylist/DisableMusicPlaylist (Interface.cpp:981–992) and therefore
+	// StartSong and Map::PlayAreaSong read it. Inside `if (audioBackend)` the list
+	// stayed empty in a headless boot and every song index resolved to "*" (IsStar).
+	const musicOk = readMusicTable(
+		hf(GFFlags.HAS_SONGLIST) ? "songlist" : "music",
+		hf(GFFlags.HAS_SONGLIST) ? 1 : 0,
+		{ loadTable: (ref) => gameData.loadTable(ref, true) },
+	);
+	if (!musicOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Didn't find music list."); // :1117
 	// MusicLoop + MUSImporter (Interface.cpp:1109 holder, :1147–1148 loop store).
 	// Upstream's MusicLoop thread runs as tick() per boot frame (deviation r1190);
 	// playlist files and sound decode are platform seams (rule 14).
 	if (audioBackend) {
-		// Interface.cpp:1110–1119 — "Loading music list..." (songlist.2da col 1 for
-		// HAS_SONGLIST games, else the override music table col 0).
-		const musicOk = readMusicTable(
-			hf(GFFlags.HAS_SONGLIST) ? "songlist" : "music",
-			hf(GFFlags.HAS_SONGLIST) ? 1 : 0,
-			{ loadTable: (ref) => gameData.loadTable(ref, true) },
-		);
-		if (!musicOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Didn't find music list."); // :1117
 		const musicLoop = new MusicLoop();
 		setMusicLoop(musicLoop);
 		setMusicMgr(
@@ -3663,8 +3667,10 @@ export async function bootEngine({
 				setCutSceneRunner: (actor) => interfaceSetCutSceneRunner(actor), // Interface.cpp:2429–2432
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
-				// StartMusic (Actions.cpp:1884–1912 → ActionLinks.js:6781): the MUS
-				// playlist manager (core->GetMusicMgr(), Interface.cpp:1109).
+				// StartSong (Actions.cpp:1861–1878): core->GetMusicPlaylist / the manager's
+				// SwitchPlayList / core->DisableMusicPlaylist (Interface.cpp:981–992, 1109).
+				getMusicPlaylist: (idx) => getMusicPlaylist(idx),
+				disableMusicPlaylist: (idx) => disableMusicPlaylist(idx),
 				switchPlayList: (name, hard) => getMusicMgr()?.switchPlayList?.(name, hard) ?? -1,
 				resolveSpeech,
 				getCurrentContainer,

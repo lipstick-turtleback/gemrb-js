@@ -483,6 +483,8 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (WEAPPROF)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
+		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1116)
+		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
 	]);
