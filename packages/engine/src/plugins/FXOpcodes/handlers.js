@@ -2891,10 +2891,15 @@ function fxChangeName(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// WB_TYPEMASK (Game.h:82) — WB_NORMAL 0 / WB_RAIN 1 / WB_SNOW 2 / WB_FOG 3, so the
+// low two bits are the weather type (the rest of the word carries rain/wind/lightning
+// intensity, Game.h:78–97). fx_change_weather masks with it, nothing else.
+const WB_TYPEMASK = 3; // Game.h:82
+
 // fx_change_weather (op 0x12f, FXOpcodes.cpp:8057) — rain/snow by type mask.
 function fxChangeWeather(_o, target, fx, ctx) {
 	const game = ctx.game ?? target?.services?.game;
-	game?.startRainOrSnow?.(false, fx.Parameter1 & 3 /* WB_TYPEMASK */);
+	game?.startRainOrSnow?.(false, fx.Parameter1 & WB_TYPEMASK);
 	return FX_RESULT.NOT_APPLIED;
 }
 

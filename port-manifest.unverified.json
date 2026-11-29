@@ -533,10 +533,12 @@
 		},
 		{
 			"source": "plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
-			"target": "apps/web/creature-info.js + apps/web/ui/overlays.jsx (InspectWindow) + apps/web/ui/store.js (inspect) + packages/sim/src/area-boot.js (actor.cre diagnostic projection)",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js (APR ×2/fold-11 in the combat stats block)",
 			"status": "ported",
-			"tests": [],
-			"notes": "i, left click, or the object menu; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push r1471: dropped some archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js)."
+			"tests": [
+				"packages/engine/test/cre-apr-roundtrip.test.js"
+			],
+			"notes": "i, left click, or the object menu; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push r1471: dropped some archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). r1472: the web-host diagnostic limb this entry also carried (creature inspector overlay) was archived with apps/web and has no upstream equivalent, so only the APR law is recorded.."
 		},
 		{
 			"source": "core/Scriptable/Scriptable.cpp:120–136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) — the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
@@ -550,10 +552,12 @@
 		},
 		{
 			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
-			"target": "_archive_/web-ui/dlg-harness.js + _archive_/web-ui/dlg-harness.html + header #dlgs button",
+			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js (DLG v1.0/v1.0.4 parse + IE_DLG_TR_* flags)",
 			"status": "ported",
-			"tests": [],
-			"notes": "lists DLGs referenced by ARE actor dialog slots per area (demo census: only AR0700/AR1201/AR2201/AR2401), or any resref via ?dlg=; renders states with raw script triggers, TLK-resolved lines, transitions with IE_DLG_TR_* decode and cross-dialog/state targets; INVALID_STRREF rendered as em-dash, excluded from TLK totals r1471: dropped non-evidence reference(s) _archive_/e2e/dlg-harness.spec.js (archived suite, deleted probe script, or missing path — none runs in the gate)."
+			"tests": [
+				"packages/engine/test/dialog.test.js"
+			],
+			"notes": "lists DLGs referenced by ARE actor dialog slots per area (demo census: only AR0700/AR1201/AR2201/AR2401), or any resref via ?dlg=; renders states with raw script triggers, TLK-resolved lines, transitions with IE_DLG_TR_* decode and cross-dialog/state targets; INVALID_STRREF rendered as em-dash, excluded from TLK totals r1471: dropped non-evidence reference(s) _archive_/e2e/dlg-harness.spec.js (archived suite, deleted probe script, or missing path — none runs in the gate). r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists)."
 		},
 		{
 			"source": "core/TileMap.cpp:175–197 (GetContainer pick law) + core/Scriptable/Container.h:19–24 (flags) + plugins/AREImporter/AREImporter.cpp:755–790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
@@ -1003,10 +1007,13 @@
 		},
 		{
 			"source": "core/RNG.cpp (RAND) — replaced by seeded splitmix64/xorshift32 for determinism (implementation-plan §3.4)",
-			"target": "packages/sim/src/rng.js",
+			"target": "packages/engine/src/core/RNG.js (seeded splitmix64/xorshift32; deterministic deviation documented)",
 			"status": "ported",
-			"tests": [],
-			"notes": "Deviation: the engine RNG stream is not bit-identical to upstream; same-seed reruns ARE byte-identical (golden traces). Math.random/Date.now banned in packages/sim. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
+			"tests": [
+				"packages/engine/test/rng.test.js",
+				"packages/engine/test/r1458-rng-law-pins.test.js"
+			],
+			"notes": "Deviation: the engine RNG stream is not bit-identical to upstream; same-seed reruns ARE byte-identical (golden traces). Math.random/Date.now banned in packages/sim. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
 			"round": 233
 		},
 		{
@@ -1035,14 +1042,6 @@
 			"round": 233
 		},
 		{
-			"source": "no upstream equivalent — GemRB loads authored encounter areas (core/IniSpawn.cpp / Map spawns); the demo ships none, so the sim spawns a synthetic ambush + lightweight monster AI (deviation, TRAVEL-02)",
-			"target": "packages/sim/src/encounters.js",
-			"status": "ported",
-			"tests": [],
-			"notes": "monsterAiTick runs inside the Map::UpdateScripts run loop (map.js): idle ambush creatures acquire + attack the nearest living party member in visual range. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"round": 233
-		},
-		{
 			"source": "plugins/GAMImporter + plugins/SAVImporter + core/SaveGameIterator.cpp (save/load orchestration, area swap-out)",
 			"target": "packages/sim/src/save.js",
 			"status": "ported",
@@ -1056,43 +1055,44 @@
 		},
 		{
 			"source": "plugins/GAMImporter (GAM actor block) + plugins/CREImporter (CRE serialize/parse round-trip)",
-			"target": "packages/sim/src/actor-save.js",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js (GAM actor block) + packages/engine/src/plugins/CREImporter/CREImporter.js (embedded CRE / ActorBlock round-trip)",
 			"status": "ported",
-			"tests": [],
+			"tests": [
+				"packages/engine/test/gam.test.js",
+				"packages/engine/test/gam-write.test.js"
+			],
 			"spec": "docs/engine/specs/savegame.md",
-			"notes": "captureActorCre/restore; loaded corpses keep IF_REALLYDIED without IF_JUSTDIED (no post-load script chance). r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"round": 233
-		},
-		{
-			"source": "no upstream equivalent — dev log labels (GemRB logs name actors via GetName(), Actor.cpp:4658)",
-			"target": "packages/sim/src/debug-label.js",
-			"status": "ported",
-			"tests": [],
-			"notes": "describeActor ('MEPHIT#1004') used by every sim debug log; host/dev convenience.",
+			"notes": "captureActorCre/restore; loaded corpses keep IF_REALLYDIED without IF_JUSTDIED (no post-load script chance). r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
 			"round": 233
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:3571 (fx_protection_spelllevel), :5027 (fx_set_minorglobe_state), :5040 (fx_set_shieldglobe_state); core/EffectQueue.cpp (immunity gates)",
-			"target": "packages/sim/src/spells.js (op102 effect-queue absorption gate + globe overlays op155/156) + packages/sim/src/effects.js (hasOpcodeWithParam1) + packages/sim/src/stats.js (STAT.SHIELDGLOBE=65)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxProtectionSpellLevel op 0x66, fxSetMinorglobeState op 0x9b, fxSetShieldglobeState op 0x9c; IE_MINORGLOBE/IE_IMMUNITY bits)",
 			"status": "ported",
-			"notes": "Round 245: op102 aligned to the immunity-family effect-queue approach (live record read via hasOpcodeWithParam1, not the MINORGLOBE bitmask); globe overlays op155/156 are presentation-only markers. specs/spell-protection.md. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 245: op102 aligned to the immunity-family effect-queue approach (live record read via hasOpcodeWithParam1, not the MINORGLOBE bitmask); globe overlays op155/156 are presentation-only markers. specs/spell-protection.md. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			],
 			"round": 245
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1804 (fx_lore_modifier)",
-			"target": "packages/sim/src/spells.js (LoreModifier op21)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxLoreModifier op 0x15)",
 			"status": "ported",
-			"notes": "Round 246: NewBase/NewStat(IE_LORE, p1, p2) by timing mode, FX_PERMANENT; Parameter2==2 = guaranteed identification (absolute 100). r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 246: NewBase/NewStat(IE_LORE, p1, p2) by timing mode, FX_PERMANENT; Parameter2==2 = guaranteed identification (absolute 100). r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			],
 			"round": 246
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:5169 (fx_magic_resistance_modifier)",
-			"target": "packages/sim/src/spells.js (MagicResistanceModifier op166) + packages/sim/src/stats.js (RESISTMAGIC writer note)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxMagicResistance op 0xa6)",
 			"status": "ported",
-			"notes": "Round 247: STAT_MOD(IE_RESISTMAGIC), FX_APPLIED, always Modified stack; closes the MR loop (CheckMagicResistance reader predates it, rounds 216-231). IWD2 Diamond Soul branch dead on BG2. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 247: STAT_MOD(IE_RESISTMAGIC), FX_APPLIED, always Modified stack; closes the MR loop (CheckMagicResistance reader predates it, rounds 216-231). IWD2 Diamond Soul branch dead on BG2. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			],
 			"round": 247
 		},
 		{
@@ -1190,10 +1190,12 @@
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4822 (fx_identify); includes/ie_stats.h:283 (IE_IDENTIFYMODE)",
-			"target": "packages/sim/src/spells.js (Identify op149) + packages/sim/src/stats.js (STAT.IDENTIFYMODE=61)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxIdentify op 0x95; BASE IE_IDENTIFYMODE 1 + EF_IDENTIFY seam)",
 			"status": "ported",
-			"notes": "Round 262: party-member target → BASE_SET(IDENTIFYMODE,1) + game.onIdentify seam (EF_IDENTIFY); identify screen host-side. FX_NOT_APPLIED. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 262: party-member target → BASE_SET(IDENTIFYMODE,1) + game.onIdentify seam (EF_IDENTIFY); identify screen host-side. FX_NOT_APPLIED. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js"
+			],
 			"round": 262
 		},
 		{
@@ -1269,10 +1271,12 @@
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:2781-2799 (attackedby charm snap-out)",
-			"target": "packages/sim/src/spells.js (charmSnapOut + damageActor call)",
+			"target": "packages/engine/src/core/Scriptable/Actor.js (refreshEffects trigger pass, Actor.cpp:2781–2799)",
 			"status": "ported",
-			"notes": "Round 269: charmed actor hurt by charmer snaps out — EA_CHARMED+good attacker→ENEMY, EA_CHARMEDPC+evil attacker→PC; removes only plain charm (Parameter2 1/1001). Runs from damageActor with the hitter (objects.LastAttacker unported). Tombstoned charm skips the expiry allegiance restore so the reverted EA sticks. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 269: charmed actor hurt by charmer snaps out — EA_CHARMED+good attacker→ENEMY, EA_CHARMEDPC+evil attacker→PC; removes only plain charm (Parameter2 1/1001). Runs from damageActor with the hitter (objects.LastAttacker unported). Tombstoned charm skips the expiry allegiance restore so the reverted EA sticks. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/actor-refresh.test.js"
+			],
 			"round": 269
 		},
 		{
@@ -1324,10 +1328,13 @@
 		},
 		{
 			"source": "core/Game.cpp:2597 (MoveFamiliars), :1481-1484 (AdvanceTime AT_DAYNIGHT call); core/Map.h:70 (AT_DAYNIGHT)",
-			"target": "packages/sim/src/game.js (Game.moveFamiliars + advanceTime >= hourSize call)",
+			"target": "packages/engine/src/core/Game.js (moveFamiliars Game.cpp:2597–2604 + advanceTime AT_DAYNIGHT Game.cpp:1481–1484)",
 			"status": "ported",
-			"notes": "Round 274: rest-skip familiar teleport to protagonist, gated on AREA_TYPE.DAYNIGHT. Scans loaded maps for allegiance===EA.FAMILIAR (no NPCs list; upstream GetBase(IE_EA) global NPCs). moveActorTo (MoveBetweenAreasCore). Evicted-map familiars not reached (deviation). Completes AdvanceTime >= 1h limbs with r272/r273. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 274: rest-skip familiar teleport to protagonist, gated on AREA_TYPE.DAYNIGHT. Scans loaded maps for allegiance===EA.FAMILIAR (no NPCs list; upstream GetBase(IE_EA) global NPCs). moveActorTo (MoveBetweenAreasCore). Evicted-map familiars not reached (deviation). Completes AdvanceTime >= 1h limbs with r272/r273. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/move-familiars.test.js",
+				"packages/engine/test/time.test.js"
+			],
 			"round": 274
 		},
 		{
@@ -1473,10 +1480,13 @@
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1645-1716 (fx_maximum_hp_modifier op 18); core/Scriptable/Actor.cpp:2822-2836 (checkHP tail), :1145-1183 (pcf_hitpoint/pcf_maxhitpoint)",
-			"target": "packages/sim/src/spells.js (fxMaximumHpModifier op 18) + packages/sim/src/map.js (refreshActorEffects checkHP tail) + packages/sim/src/stats.js (STATE.FROZEN/PETRIFIED/FLAME/ACID)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxMaximumHpModifier op 0x12) + packages/engine/src/core/Scriptable/Actor.js (pcf_hitpoint clamp/death) + packages/engine/src/EffectQueue.js (checkHP tail)",
 			"status": "ported",
-			"notes": "Round 287: max-HP modifier (modes 0/3 additive, 1/4 set, 2/5 percent, with/without current-HP bonus) + the checkHP delayed-HP re-clamp on the next tick (ERWAN.CRE maxhp-0 survival quirk). op 18 lands once (firstApply); timed-mode re-apply/expiry follow-up (actor.hpMax not a recompute stat); chargen lastConBonus limb unported. 13 pins maxhp-modifier.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 287: max-HP modifier (modes 0/3 additive, 1/4 set, 2/5 percent, with/without current-HP bonus) + the checkHP delayed-HP re-clamp on the next tick (ERWAN.CRE maxhp-0 survival quirk). op 18 lands once (firstApply); timed-mode re-apply/expiry follow-up (actor.hpMax not a recompute stat); chargen lastConBonus limb unported. 13 pins maxhp-modifier.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/actor-pcf.test.js"
+			],
 			"round": 287
 		},
 		{
@@ -1627,18 +1637,22 @@
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp (pcf_morale / pcf_morale_break)",
-			"target": "packages/sim/src/pcf.js (pcfMorale) + packages/sim/src/stats.js (STAT.MORALEBREAK)",
+			"target": "packages/engine/src/core/Scriptable/Actor.js (pcf_morale / pcf_morale_break Actor.cpp:827–868)",
 			"status": "ported",
-			"notes": "Round 301: morale break/recovery. Base morale clamps [0,20]; morale ≤ MORALEBREAK (not panicked/overridden) → op-24 INSTANT_PERMANENT panic (flee from LastAttacker); morale rise above break → recover (clear STATE_PANIC + actions). ACF_OVERRIDE/random PanicMode simplified. 8 pins morale-break.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 301: morale break/recovery. Base morale clamps [0,20]; morale ≤ MORALEBREAK (not panicked/overridden) → op-24 INSTANT_PERMANENT panic (flee from LastAttacker); morale rise above break → recover (clear STATE_PANIC + actions). ACF_OVERRIDE/random PanicMode simplified. 8 pins morale-break.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/batch215-morale.test.js"
+			],
 			"round": 301
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:1258-1275 (pcf_xp level-up feedback)",
-			"target": "packages/sim/src/pcf.js (pcfXp)",
+			"target": "packages/engine/src/core/Scriptable/Actor.js (pcf_xp Actor.cpp:1258–1275)",
 			"status": "ported",
-			"notes": "Round 302: last individual gameplay PCF. Level-up feedback once (gotLUFeedback) when canLevelUp (game.canLevelUp seam); actual advancement is game.checkLevelUp; feedback via onDisplayString. Gameplay PCFs (gold/reputation/morale/xp) now ported; rest are presentation. 5 pins pcf-xp.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 302: last individual gameplay PCF. Level-up feedback once (gotLUFeedback) when canLevelUp (game.canLevelUp seam); actual advancement is game.checkLevelUp; feedback via onDisplayString. Gameplay PCFs (gold/reputation/morale/xp) now ported; rest are presentation. 5 pins pcf-xp.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/actor-pcfs.test.js"
+			],
 			"round": 302
 		},
 		{
@@ -1675,18 +1689,24 @@
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:8057-8064 (fx_change_weather op 320); core/Game.cpp (StartRainOrSnow); core/Game.h:78-97 (WB_* weather bits)",
-			"target": "packages/sim/src/spells.js (fxChangeWeather op 320) + packages/sim/src/game.js (weatherBits + startRainOrSnow) + packages/sim/src/constants.js (WB_*)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxChangeWeather op 0x12f, WB_TYPEMASK) + packages/engine/src/core/Game.js (startRainOrSnow, WB_* weather bits)",
 			"status": "ported",
-			"notes": "Round 306: ChangeWeather. StartRainOrSnow(false, p1 & WB_TYPEMASK) sets weatherBits | WB_HASWEATHER; conditional arm skips rain/snow when already raining/snowing (fog=3 carries both bits). Lightning/audio → onWeatherChange seam. 6 pins weather.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 306: ChangeWeather. StartRainOrSnow(false, p1 & WB_TYPEMASK) sets weatherBits | WB_HASWEATHER; conditional arm skips rain/snow when already raining/snowing (fog=3 carries both bits). Lightning/audio → onWeatherChange seam. 6 pins weather.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/game-weather.test.js"
+			],
 			"round": 306
 		},
 		{
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4561-4607 (fx_casting_glow op 140, 0x8c)",
-			"target": "packages/sim/src/spells.js (fxCastingGlow op 140, onCastingGlow presentation seam)",
+			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js (fxCastingGlow op 0x8c; sparkle fallback, termination sound) + packages/engine/src/core/GameData.js (initCastingGraphics = SPLImporter.cpp:16–40 cgtable)",
 			"status": "ported",
-			"notes": "Round 307: CastingGlow presentation seam. onCastingGlow({actor, glowIndex, spellCastEffect, resource, duration}); VVC rendering + sparkle fallback host-side (rule 5). FX_NOT_APPLIED. 4 pins casting-glow.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence.",
-			"tests": [],
+			"notes": "Round 307: CastingGlow presentation seam. onCastingGlow({actor, glowIndex, spellCastEffect, resource, duration}); VVC rendering + sparkle fallback host-side (rule 5). FX_NOT_APPLIED. 4 pins casting-glow.test.js. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1472: re-verified against the engine port and re-pointed (was a packages/sim path that no longer exists).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/spell.test.js"
+			],
 			"round": 307
 		}
 	]

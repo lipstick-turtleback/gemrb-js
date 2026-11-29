@@ -438,30 +438,43 @@ subband decoder. Chromium verifies that Dimension Door starts a
 stereo Web Audio source for the original cue.
 The demo census decoded all 4,112 WAVC/ACM resources.
 
-## ChangeWeather — op 320 (ported round 306)
+## ChangeWeather — op 320 (re-verified r1472)
 
-`fxChangeWeather` (spells.js) ports `fx_change_weather` (FXOpcodes.cpp:8057,
-effects.ids 0x140): `Game::StartRainOrSnow(false, Parameter1 & WB_TYPEMASK)`.
-Weather types (Game.h:78–82): 0 normal / 1 rain / 2 snow / 3 fog; `WB_TYPEMASK=3`.
+`fxChangeWeather` (`plugins/FXOpcodes/handlers.js`) ports `fx_change_weather`
+(FXOpcodes.cpp:8057, effects.ids 0x140): `Game::StartRainOrSnow(false, Parameter1 &
+WB_TYPEMASK)`. Weather types (Game.h:78–82): 0 normal / 1 rain / 2 snow / 3 fog;
+`WB_TYPEMASK = 3` is named beside the handler the way the EAM_* allegiance modes are,
+because the rest of the word is not a type (rain/wind/lightning intensity lives in bits
+2–8).
 
-`Game.startRainOrSnow(conditional, w)` (game.js) ports `Game::StartRainOrSnow`:
+`Game.startRainOrSnow(conditional, w)` (`core/Game.js`) ports `Game::StartRainOrSnow`:
 
 - the conditional arm skips a rain/snow request when `WeatherBits` already has
   rain/snow. Note `WB_FOG=3` carries both rain/snow bits, so a conditional fog
   request is skipped too (GemRB parity).
 - `WeatherBits = w | WB_HASWEATHER(0x200)`.
-- the lightning/audio playback is presentation — the `onWeatherChange` host seam
-  carries `{weather, weatherBits}` (rule 5).
+- the lightning/snow/rain default sounds go through `getAudioPlayback()` (the audio
+  contract), and the particle type/phase/colour go through `Particles`; there is no
+  host seam for the weather itself — the engine owns both.
 
-EFFECT_NO_ACTOR (no target needed); FX_NOT_APPLIED (:8063). 6 pins in weather.test.js.
+EFFECT_NO_ACTOR (no target needed); FX_NOT_APPLIED (:8063). Pinned by
+`fxopcodes.test.js` (the handler's mask) and `game-weather.test.js` (the game side).
 
-## CastingGlow — op 140 (ported round 307)
+## CastingGlow — op 140 (re-verified r1472)
 
-`fxCastingGlow` (spells.js) ports `fx_casting_glow` (FXOpcodes.cpp:4561, effects.ids
-0x8c) as a **presentation seam** (rule 5). The casting-glow VVC uses
-`castingGlows[Parameter2]` (or `castingHits[Parameter2]` in the Parameter4
-SpellCastEffect mode); an out-of-range Parameter2 falls back to a sparkle glow. The
-termination sound plays when `Duration − GameTime == 1 && Resource` (:4601). The sim
-notifies via `game.onCastingGlow({actor, glowIndex, spellCastEffect, resource,
-duration})`; the VVC rendering / sparkle / audio are the host's. FX_NOT_APPLIED
-(:4606) — the VVC is not a queue effect. 4 pins in casting-glow.test.js.
+`fxCastingGlow` (`plugins/FXOpcodes/handlers.js`) ports `fx_casting_glow`
+(FXOpcodes.cpp:4561, effects.ids 0x8c). The casting-glow VVC uses
+`gamedata.castingGlows[Parameter2]` (or `castingHits[Parameter2]` in the Parameter4
+SpellCastEffect mode); an out-of-table Parameter2 falls back to a Sparkle copy
+(`ApplyEffectCopy(fx_sparkle_ref, …)`, :4590). The animation is offset by
+`Projectile::GetStartOffset(target)` and its Z by `ProHeights` (dragon when the target is
+`GA_BIGBAD`, `None` for PST), blended, given `Duration − GameTime` (or 10000), flagged
+`IE_VVC_STATIC` and attached to the target. The termination sound plays when
+`Duration − GameTime == 1 && Resource` (:4601). FX_NOT_APPLIED (:4606) — the VVC is not a
+queue effect.
+
+`gamedata.castingGlows/castingHits/castingSounds` come from
+`GameData.initCastingGraphics()` (`core/GameData.js`), the port of the SPLImporter
+`Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty).
+Upstream runs it at plugin init only because the table manager is not alive earlier; the
+port runs it on first use, which is the same table read. Pinned by `fxopcodes.test.js`.

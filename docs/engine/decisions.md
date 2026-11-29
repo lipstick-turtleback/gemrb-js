@@ -6529,3 +6529,61 @@ Verified after the sweep: 262 entries, **0** references to a missing path, **0**
 to an archived suite or a deleted probe, 17 entries honestly unlinked. No engine code
 changed; the round makes the project's single source of truth true, which is what the branch
 exists for. Gates: unit 4395, EE 4484, demo 4597, `npm run check` clean, web build ok.
+
+## Round 1472 — the 17 unlinked ledger entries: behaviour re-verified, targets re-pointed, 2 dead entries removed
+
+**Where this came from.** r1471 left 17 entries with no evidence link. All 17 named a
+`packages/sim/*` (or `apps/web/*`) target — the archived behavioural port — so each one had
+to be _re-verified against the engine_ before its target could be rewritten (a mechanical
+string replace would just move a lie).
+
+**Verified faithful, re-pointed to the engine home + the real test.**
+
+| Law (upstream)                                                | Engine home                                     | Pinned by                           |
+| ------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
+| `fx_protection_spelllevel` :3572 (+ globe states :5027/:5040) | `plugins/FXOpcodes/handlers.js`                 | `fxopcodes.test.js`                 |
+| `fx_lore_modifier` :1804                                      | same                                            | same                                |
+| `fx_magic_resistance_modifier` :5169                          | same                                            | same                                |
+| `fx_identify` :4822                                           | same                                            | same                                |
+| `fx_maximum_hp_modifier` :1645–1716                           | same + `Actor.js` `pcf_hitpoint`                | `fxopcodes` + `actor-pcf`           |
+| `fx_change_weather` :8057                                     | same + `Game.js` `startRainOrSnow`              | `fxopcodes` + `game-weather`        |
+| `fx_casting_glow` :4561–4605                                  | same + `GameData.js` `initCastingGraphics`      | `fxopcodes` + `spell`               |
+| `Game::MoveFamiliars` :2597–2604                              | `core/Game.js` `moveFamiliars`                  | **new** `move-familiars.test.js`    |
+| CRE APR `×2`/fold-11 :1301–1305                               | `plugins/CREImporter/CREImporter.js`            | **new** `cre-apr-roundtrip.test.js` |
+| `pcf_morale`/`pcf_morale_break` :827–868                      | `core/Scriptable/Actor.js`                      | `batch215-morale`                   |
+| `pcf_xp` :1258–1275                                           | same                                            | `actor-pcfs`                        |
+| `attackedby` charm snap-out :2781–2799                        | same (`refreshEffects` trigger pass)            | `actor-refresh`                     |
+| `core/RNG.cpp`                                                | `core/RNG.js`                                   | `rng` + `r1458-rng-law-pins`        |
+| `DLGImporter`                                                 | `plugins/DLGImporter/DLGImporter.js`            | `dialog`                            |
+| GAM actor block + CRE round-trip                              | `plugins/GAMImporter/` + `plugins/CREImporter/` | `gam` + `gam-write`                 |
+
+**Two entries removed, not re-pointed** — they recorded sim-only helpers with no upstream
+mechanism behind them: `describeActor` (a dev log label; gone from the tree, the engine names
+actors upstream's way via `getScriptName` + `getGlobalID`) and the sim's synthetic ambush
+monster AI (the engine loads authored encounter areas through the `IniSpawn` port, i.e. the
+real mechanism). An entry describing a stand-in has no place in a 1:1 ledger.
+
+**New pins this round.**
+
+- `move-familiars.test.js` (3 cases): only the NPC store is walked, the gate reads the
+  **base** `IE_EA` (a modified EA does not make a familiar), an unplaced familiar
+  (`getCurrentArea()` null) is skipped, and the transfer goes through
+  `MoveBetweenAreasCore` (position + READY stance + `face −1` keeps the facing). A missing
+  target map leaves the familiar in place and reports `script-travel-failed` (rule 12).
+- `cre-apr-roundtrip.test.js` (2 cases): the stored attacks byte is doubled and folded by
+  −11 above 10 — 5 → 10 but 6 → 1 (the threshold is on the _doubled_ value), 10 → 9,
+  11 → 11; built through `serializeCre` → `parseCre` → `importCreature`, so the whole
+  read path is exercised.
+- Engine change: `WB_TYPEMASK` is now a named constant beside `fxChangeWeather`
+  (Game.h:82) instead of a bare `& 3`.
+
+**Spec fixups (rule 10).** `specs/effects.md` § ChangeWeather and § CastingGlow still
+described `spells.js`, sim seams (`onWeatherChange`, `onCastingGlow`) and test files that do
+not exist (`weather.test.js`, `casting-glow.test.js`). Both sections now name the engine
+implementations, the real code cites and the tests that actually run.
+
+Ledger after this round: 260 entries, **0** without a test link, 0 references to a missing
+path. Entries still naming `packages/sim`/`apps/web`: 109 → 93 (each remaining one is the
+same re-verify-before-re-point job).
+
+Gates: unit 4400 (+5: the two new test files), EE 4489, demo 4602, `npm run check` clean, web build ok.
