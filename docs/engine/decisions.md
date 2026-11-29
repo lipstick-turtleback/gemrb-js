@@ -8142,3 +8142,56 @@ VVC entry that described work already finished. Re-measured and rewritten (`port
 
 Queue: 13 → 12 items, and the two opcode entries now state their real scope instead of a stale
 census.
+
+## Round 1515 — replaying GemRB's own pathfinder-queue tests, and four audits that came up clean
+
+The mechanical sweeps of rounds 1513–1514 (opcode names/flags, script names, retail corpora) had
+reached the point where the next gap could no longer be read off a residue list. This round therefore
+tried two new discovery routes and one upstream oracle.
+
+**Oracle: `tests/core/Test_BucketPriorityQueue.cpp`.** GemRB tests its own open-set queue because a
+queue defect does not crash — it shows up as a _detour_ in the path found. The suite had never been
+replayed against `core/BucketPriorityQueue.js`; all eight cases now are, with upstream's counts
+(`r1515-bucket-priority-queue-oracle.test.js`): 300 and 3000 same-cost pushes (a bucket holds four
+entries per chunk, so both are multi-chunk chains), an overfull bucket beside a neighbour bucket,
+20000 pushes over ~390 buckets in exact cost order, the same at 8000 pushes into four buckets,
+a re-pushed cell moving instead of duplicating, 200k decrease-keys over 50 cells without storage
+growth, and `Clear()` resetting across five searches. **All pass** — the queue is faithful.
+
+One finding worth keeping: upstream's _own_ dedupe test cannot catch a missing `Detach`. Its pop loop
+is gated by `count`, so a leaked entry is never reached — I verified this by deleting the detach and
+watching all eight upstream cases still pass. The test now additionally reads the occupied-bucket set
+_before_ draining (a moved cell must leave its old bucket empty), which does fail on that mutation.
+Two mutations were used as bite proofs: removing the in-bucket minimum scan fails both ordering cases,
+removing the detach fails the dedupe case; the file was restored after each.
+
+**Audits that came up clean** (so the next round does not repeat them):
+
+- _Function-level coverage._ Comparing every `Class::method` in `core/*.cpp` against the JS modules
+  looks alarming — `Actions.cpp` 515, `Triggers.cpp` 377, `Objects.cpp` 147 — but those are the
+  IDS-driven dispatch tables, already proven complete by name in r1514. Restricting to modules where
+  the port is a real class, everything named as "missing" turned out to be relocated
+  (`ReadDamageTypeTable` lives on `GameData`, `Interface.cpp:937`), renamed to a `#private`
+  (`Movable::FindBumpSpot` → `#findBumpSpot`, `TextArea::KeyEvent` → `onKeyPress`,
+  `DialogHandler::GetLocalActorByGlobalID` → `#getLocalActor`), or restructured (`Font`'s nested
+  `GlyphAtlasPage` became `Font`'s own glyph index). `GUIScriptInterface.cpp` is the clearest case:
+  all seven of its functions are ported, and the ledger's "GetScriptGroupFromObject /
+  RegisterScriptableControl / ModifiedCtrlIdForWin still pending" note was simply stale —
+  `GetScriptGroupFromObject` does not exist upstream at all, and `ScriptingClass()` is the Python
+  proxy class id, i.e. the documented no-Python-GUI deviation itself.
+- _Unregistered handlers_ (the r1514 bug class) was closed for IWD2; `PSTOpcodes` has no such case
+  (its only unreferenced function, `setRGBMod`, is a helper), and after the r1514 registration the
+  port's registered name set is a strict subset of upstream's in all three plugins.
+- Two ERROR lines seen in corpus probes are **faithful upstream behavior**, now recorded in
+  [`known-issues.md`](known-issues.md) so they are not re-dug: the `Invalid seek position: 14724
+(limit: 8000)` on retail `OHHGHST1–3.CRE` (an empty section carries a garbage offset that
+  `CREImporter::ReadSpellbook` seeks unconditionally, `CREImporter.cpp:1155`; `MemoryStream.cpp:75–80`
+  logs and returns `InvalidPos`, exactly as we do), and `No extension associated to class ID`
+  for the EE-only GLSL/MENU/LUA classes (upstream's `TypeExt` map has no entry either,
+  `ResourceManager.cpp:19–66`).
+
+Net: one new oracle suite pinned (8 cases, 2 mutations shown to bite), two log lines accepted with
+cites, and the stale-ledger claims above retired. No engine behavior changed — the audits did not
+find a defect to fix, which is itself the result.
+
+Gates: unit 4552/0/308, EE 4645/0/215, demo 4767/0/93.

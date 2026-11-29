@@ -345,11 +345,12 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/BucketPriorityQueue.js",
-			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage. · r1207: faithful rewrite — chunk pool (TakeChunk/FreeChunk bump+free list), occupancy-bitmap bucket jump, gen-stamped cellState, dirty-range Clear, Pop copies Entry before Detach (:132–138).",
+			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage. · r1207: faithful rewrite — chunk pool (TakeChunk/FreeChunk bump+free list), occupancy-bitmap bucket jump, gen-stamped cellState, dirty-range Clear, Pop copies Entry before Detach (:132–138). · r1515: replayed GemRB's own tests/core/Test_BucketPriorityQueue.cpp (8 cases) against the port — all pass. 300/3000 same-cost pushes across multi-chunk chains, an overfull bucket beside a neighbour, 20000 pushes in exact cost order over ~390 buckets, the same at 8000 into four buckets, a re-pushed cell moving instead of duplicating, 200k decrease-keys over 50 cells with no storage growth, and Clear() across five searches. Two mutations prove the pins bite: removing Pop()'s in-bucket minimum scan fails both ordering cases, removing the detach in the cross-bucket move fails the dedupe case. Port addition in the dedupe case: upstream's pop loop is gated by count, so a leaked entry hides behind it — the test also reads the occupied-bucket set before draining, which is what catches a missing detach.",
 			"tests": [
-				"packages/engine/test/find-path.test.js"
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/r1515-bucket-priority-queue-oracle.test.js"
 			],
-			"round": 367,
+			"round": 1515,
 			"portPercent": 100
 		},
 		"core/Cache.h": {
@@ -7291,6 +7292,17 @@
 			],
 			"spec": "docs/engine/specs/effects.md",
 			"round": 1514
+		},
+		{
+			"source": "tests/core/Test_BucketPriorityQueue.cpp",
+			"target": "packages/engine/src/core/BucketPriorityQueue.js",
+			"status": "verified",
+			"notes": "r1515 — replayed upstream's own 8-case open-set suite (the queue whose defects surface as path detours, not crashes) against the port: all pass. Bite-proved with two mutations (in-bucket minimum scan removed → both ordering cases fail; cross-bucket detach removed → the dedupe case fails). Strengthened the dedupe case: upstream's pop loop is count-gated, so a leaked entry is invisible to it, so the test also asserts the moved cell leaves its old bucket empty before draining.",
+			"tests": [
+				"packages/engine/test/r1515-bucket-priority-queue-oracle.test.js"
+			],
+			"spec": "docs/engine/decisions.md",
+			"round": 1515
 		}
 	]
 }
