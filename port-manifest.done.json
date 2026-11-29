@@ -7268,6 +7268,18 @@
 			"notes": "r1512: a corpus sweep of the retail install (every BAM/MOS/DLG/SPL/ITM/CRE through the engine's KEY→BIF path) found two more places where our port made a GemRB plugin into a per-call service. (1) parseMosSync threw 'Compressed MOS (MOSCV1) needs a CompressionService' unless the caller threaded a compression option — all 617 MOS files in the install are MOSCV1; upstream calls DecompressStream → ZLibManager unconditionally. Now falls back to the installed zlib codec (caller service still wins; no codec still refuses). (2) PvrzBlockReader.decode threw 'needs a resource source' for MOS V2/BAM V2 blocks without a per-call scheduler, while upstream opens mos%04d through the global gamedata; the page source is now installed at boot via setPvrzPageSource (per-call option wins). Result: MOS 617/617 open and decode (455 V1 + 162 V2), and the whole sweep is clean — CRE 4,735 · BAM 17,188 · ITM 2,867 · MOS 617 · SPL 1,648 · DLG 2,884 with zero parse failures and zero stream errors. Bite-proved twice (disable the MOS inflate → the unit case fails; remove the boot page install → the EE case fails). Laws in specs/bitmap-resources.md.",
 			"spec": "docs/engine/specs/bitmap-resources.md",
 			"round": 1512
+		},
+		{
+			"source": "plugins/BAMImporter/BAMImporter.cpp:233–247 (CacheFLT: entries are index_t, count = max(firstFrame+framesCount)) + core/AnimationFactory.h:19 (InvalidIndex = index_t(-1) = 0xffff) + core/AnimationFactory.cpp:26–63 (GetCycle/GetFrame index frames[FLTable[i]] with no bounds check; getFrameWithoutCycle returns the slot)",
+			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js decodeFrame/decodeFrameIndices",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/bam.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"notes": "r1513: finished the corpus decode sweep — every frame of all 17,188 BAMs in the retail install (5,863,928 frames) — which first reported 112 'No frame N' failures, all on the WPLA*/WPLB* water/animation BAMs. Cause: a BAM V1 FLT may hold 0xffff (AnimationFactory::InvalidIndex) in unused slots; GemRB indexes frames[0xffff] with no bounds check (AnimationFactory.cpp:36,54), while our two views disagreed — AnimationFactory.getFrameWithoutCycle already returned null for such a mapping, but Bam.decodeFrame/decodeFrameIndices threw and so refused the whole file. They now agree: an FLT slot of exactly 0xffff decodes to null; any other out-of-range mapping still throws BinaryFormatError. After: 17,188 BAMs / 5,863,928 frames, 0 failures. Bite-proved by disabling the hole check (the new unit case fails). Pins: bam.test.js synthetic FLT [0xffff,0,0xffff,1] (holes null, real slots decode, factory cycle keeps 4 logical slots, non-hole out-of-range still throws) + a GRB_TEST_EE case on shipped WPLBWSAE (12 frames / 51 slots / 8 cycles). Law in specs/bitmap-resources.md.",
+			"spec": "docs/engine/specs/bitmap-resources.md",
+			"round": 1513
 		}
 	]
 }

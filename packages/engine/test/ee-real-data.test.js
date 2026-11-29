@@ -1081,3 +1081,39 @@ test("compressed MOS backgrounds open with no CompressionService passed (MOSImpo
 		assert.ok(opaque > 0, `${name} has painted pixels (${opaque})`);
 	}
 });
+
+test("a shipped BAM with FLT holes decodes its real frames and reports the holes as empty", {
+	skip,
+}, async () => {
+	// The WPLA*/WPLB* water BAMs carry an FLT whose unused slots are 0xffff
+	// (AnimationFactory::InvalidIndex, AnimationFactory.h:19). GemRB indexes frames[0xffff]
+	// (AnimationFactory.cpp:36,54) — past the end; the port reports an empty slot so a cycle
+	// with holes can still be built and drawn (round 1513).
+	const { bootEngine } = await import("../src/index.js");
+	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 },
+	});
+	const bytes = eng.scheduler.getBytesSync("WPLBWSAE", 0x03e8);
+	assert.ok(bytes?.length, "WPLBWSAE present");
+	const bam = await parseBam({ name: "WPLBWSAE", bytes }); // no compression option
+	assert.equal(bam.version, "V1");
+	assert.equal(bam.frames.length, 12);
+	assert.equal(bam.logicalFrameCount, 51);
+	const holes = Array.from(bam.flt).filter((v) => v === 0xffff).length;
+	assert.ok(holes > 0, `the authored FLT has ${holes} invalid slots`);
+	assert.equal(bam.decodeFrame(0), null, "slot 0 is a hole");
+	const first = Array.from(bam.flt).findIndex((v) => v !== 0xffff);
+	assert.ok(first > 0, "the leading slots are holes");
+	const real = bam.decodeFrame(first);
+	assert.ok(real && real.w > 0 && real.h > 0, `slot ${first} decodes (${real?.w}×${real?.h})`);
+	assert.equal(real.rgba.length, real.w * real.h * 4);
+	const factory = bam.getAnimationFactory({ getMilliseconds: () => 0 });
+	assert.equal(factory.getCycleCount(), 8);
+	assert.ok(factory.getCycle(5), "a cycle with real frames still builds");
+});

@@ -52,6 +52,18 @@ Its PVRZ importer logs an out-of-bounds source and returns an empty sprite
 (`plugins/MOSImporter/MOSImporter.cpp:50–71`,
 `plugins/PVRZImporter/PVRZImporter.cpp:105–114`).
 
+### BAM frame lookup slots and 0xffff
+
+A BAM V1 carries a frame-lookup table (FLT) whose slots each name a physical frame; a cycle's
+`FirstFrame + FramesCount` index the FLT, not the frame array (`CacheFLT`,
+`BAMImporter.cpp:233–247`). Shipped water/animation BAMs (`WPLA*`, `WPLB*`) fill unused slots with
+`0xffff`, which `AnimationFactory.h:19` names `index_t(-1)` — an intentional "no frame here".
+GemRB indexes `frames[FLTable[i]]` with no bounds check (`AnimationFactory.cpp:36,54`), i.e. past
+the end of the vector. The port reports such a slot as an empty frame instead: `Bam.decodeFrame`/
+`decodeFrameIndices` return `null`, and `AnimationFactory.getFrameWithoutCycle` already yielded
+`null`. A slot that names a frame outside the table without being `0xffff` is still an error (a
+corrupt file). All 17,188 BAMs of the retail install decode cleanly under that law (5.86 M frames).
+
 ## BAM V2 sprite frames
 
 The BAM V2 header gives the frame, cycle and block-table sizes and offsets.

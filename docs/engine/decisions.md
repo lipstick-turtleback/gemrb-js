@@ -8047,3 +8047,30 @@ through the engine with no options and requires painted pixels (bite-proved by r
 install). Laws recorded in `specs/bitmap-resources.md`.
 
 Gates: unit 4538/0/307, EE 4630/0/215, demo 4753/0/92.
+
+## Round 1513 — BAM frame-lookup holes are "no frame", not a parse error
+
+Finished the corpus decode sweep by translating every frame of every BAM in the retail install:
+17,188 files, 5.86 M frames. The first pass reported 112 failures, all of them
+`No frame N in <resref>` on the `WPLA*`/`WPLB*` water/animation BAMs.
+
+The cause is a data law we had not modelled. A BAM V1's frame-lookup table may hold `0xffff` in
+slots nothing uses — `AnimationFactory.h:19` calls that value `index_t(-1)`, "this logical frame
+has no physical frame". GemRB builds cycles with `frames[FLTable[i]]` and no bounds check
+(`AnimationFactory.cpp:36,54`), i.e. it reads past the vector (undefined behavior that happens to
+survive because those cycles are never played).
+
+Our two views of the same table disagreed: `AnimationFactory.getFrameWithoutCycle` already
+returned an empty slot (`frames[index] ?? null`, an existing documented deviation), while
+`Bam.decodeFrame`/`decodeFrameIndices` threw, so any caller walking logical slots refused the
+whole file. They now agree: a slot whose FLT entry is exactly `0xffff` decodes to `null`; any
+other out-of-range mapping is still a `BinaryFormatError` (corrupt data is not a hole).
+
+Result: the full sweep is 17,188 BAMs / 5,863,928 frames decoded with **0 failures** (was 112).
+Pins: `bam.test.js` builds a two-frame BAM whose FLT is `[0xffff, 0, 0xffff, 1]` and asserts the
+holes return null, the real slots decode their pixels, the factory's cycle keeps four logical
+slots, and a non-hole out-of-range entry still throws (bite-proved by disabling the hole check);
+`GRB_TEST_EE=1` pins the shipped `WPLBWSAE` (12 frames, 51 logical slots, leading holes, 8
+cycles). Law recorded in `specs/bitmap-resources.md`.
+
+Gates: unit 4539/0/308, EE 4632/0/215, demo 4754/0/93.

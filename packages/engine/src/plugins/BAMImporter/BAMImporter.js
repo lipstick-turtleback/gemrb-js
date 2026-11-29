@@ -117,8 +117,19 @@ export class Bam {
 	 * @returns {{w: number, h: number, x: number, y: number, indices: Uint8Array}}
 	 */
 	decodeFrameIndices(index) {
-		const frame = this.frames[this.frameIndexOf(index)];
-		if (!frame) throw new BinaryFormatError(`No frame ${index}`, { file: this.name });
+		const mapped = this.frameIndexOf(index);
+		const frame = this.frames[mapped];
+		if (!frame) {
+			// An FLT slot holding 0xffff is `AnimationFactory::InvalidIndex` — a logical frame
+			// that maps to no physical one. Shipped water/animation BAMs use them (WPLA*/WPLB*
+			// in the retail install are 3/4 holes), and GemRB indexes `frames[0xffff]`
+			// unconditionally (AnimationFactory.cpp:36,54), i.e. past the end. The port's
+			// AnimationFactory already yields an empty slot for such a mapping
+			// (AnimationFactory.js getFrameWithoutCycle), so report the same thing here rather
+			// than refusing the whole file; a slot that is not a hole is still an error.
+			if (this.flt?.[index] === 0xffff) return null; // InvalidIndex, not a stray offset
+			throw new BinaryFormatError(`No frame ${index}`, { file: this.name });
+		}
 		if (this.version === "V2") {
 			throw new UnsupportedFormatError("BAM V2 frames have RGBA pixels");
 		}
@@ -167,7 +178,9 @@ export class Bam {
 			if (!frame) throw new BinaryFormatError(`No frame ${index}`, { file: this.name });
 			return this.#decodeV2(frame);
 		}
-		const { w, h, x, y, indices } = this.decodeFrameIndices(index);
+		const decoded = this.decodeFrameIndices(index);
+		if (!decoded) return null; // FLT hole (see decodeFrameIndices)
+		const { w, h, x, y, indices } = decoded;
 		const pal = palette ?? this.palette;
 		if (!pal) {
 			throw new BinaryFormatError("BAM V1 frame needs a palette", { file: this.name });

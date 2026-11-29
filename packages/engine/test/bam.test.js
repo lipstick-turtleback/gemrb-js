@@ -220,3 +220,79 @@ test("parses the FLT (frame lookup table); V1 cycles index it, not frames (Cache
 test("rejects non-BAM data", async () => {
 	await assert.rejects(parseBam({ name: "junk", bytes: new Uint8Array(100) }), /Not a BAM file/);
 });
+
+// AnimationFactory.h:19 names 0xffff `InvalidIndex`: an FLT slot that maps to no physical frame.
+// Shipped water/animation BAMs (WPLA*/WPLB* in the retail install) are mostly holes, and GemRB
+// indexes `frames[FLTable[i]]` without a bounds check (AnimationFactory.cpp:36,54) — past the end.
+// The port's AnimationFactory already yields an empty slot for such a mapping; Bam.decodeFrame
+// must agree instead of refusing the whole file (round 1513).
+test("an FLT hole (0xffff = AnimationFactory::InvalidIndex) decodes to null, not an error", async () => {
+	// BAM V1: 2 physical frames (2×2, one colour index each), 1 cycle of 4 logical slots whose
+	// FLT is [0xffff, 0, 0xffff, 1] — alternating holes and real frames.
+	const header = 24; // sig(8) + frames/cycles/cidx(4) + framesOff(4) + palOff(4) + fltOff(4)
+	const frameEntry = 12; // w,h,x,y (2 each) + data offset (4) — BAMImporter.cpp readFramesV1
+	const framesOff = header;
+	const cyclesOff = framesOff + 2 * frameEntry; // the cycle table follows the frame table
+	const palOff = cyclesOff + 4;
+	const fltOff = palOff + 1024;
+	const dataStart = fltOff + 8; // 4 FLT words
+	const bytes = new Uint8Array(dataStart + 8); // 2 frames × 4 pixels
+	const dv = new DataView(bytes.buffer);
+	bytes.set([...Buffer.from("BAM V1  ")], 0);
+	dv.setUint16(8, 2, true); // frame count
+	dv.setUint8(10, 1); // cycle count
+	dv.setUint8(11, 0); // compressed colour index
+	dv.setUint32(12, framesOff, true);
+	dv.setUint32(16, palOff, true);
+	dv.setUint32(20, fltOff, true);
+	// frame records: w,h,x,y (16-bit each) + the data offset, whose bit 31 clear means RLE
+	for (let i = 0; i < 2; i++) {
+		const o = framesOff + i * frameEntry;
+		dv.setUint16(o, 2, true); // w
+		dv.setUint16(o + 2, 2, true); // h
+		dv.setInt16(o + 4, 0, true); // x
+		dv.setInt16(o + 6, 0, true); // y
+		dv.setUint32(o + 8, (dataStart + i * 4) | 0x80000000, true); // uncompressed frame data
+	}
+	// cycle table follows the frame table: framesCount word + firstFrame word
+	dv.setUint16(cyclesOff, 4, true); // framesCount
+	dv.setUint16(cyclesOff + 2, 0, true); // firstFrame
+	for (let i = 0; i < 256; i++) {
+		bytes[palOff + i * 4] = i;
+		bytes[palOff + i * 4 + 1] = i;
+		bytes[palOff + i * 4 + 2] = i;
+		bytes[palOff + i * 4 + 3] = 0;
+	}
+	dv.setUint16(fltOff, 0xffff, true);
+	dv.setUint16(fltOff + 2, 0, true);
+	dv.setUint16(fltOff + 4, 0xffff, true);
+	dv.setUint16(fltOff + 6, 1, true);
+	bytes.set([0x10, 0x10, 0x10, 0x10, 0x20, 0x20, 0x20, 0x20], dataStart);
+
+	const bam = await parseBam({ name: "fltholes", bytes });
+	assert.deepEqual(Array.from(bam.flt), [0xffff, 0, 0xffff, 1]);
+	assert.equal(bam.logicalFrameCount, 4);
+
+	assert.equal(bam.decodeFrame(0), null, "the hole maps to no frame");
+	assert.equal(bam.decodeFrame(2), null);
+	assert.equal(bam.decodeFrameIndices(0), null);
+
+	const real = bam.decodeFrame(1);
+	assert.equal(real.w, 2);
+	assert.equal(real.h, 2);
+	assert.deepEqual([...real.rgba.slice(0, 4)], [0x10, 0x10, 0x10, 255]);
+	assert.deepEqual([...bam.decodeFrame(3).rgba.slice(0, 4)], [0x20, 0x20, 0x20, 255]);
+
+	// the factory view of the same table: empty slots, cycle still playable
+	const factory = bam.getAnimationFactory({ getMilliseconds: () => 0 });
+	assert.equal(factory.getFrame(0, 0), null);
+	assert.ok(factory.getFrame(1, 0), "a real slot still resolves");
+	const cycle = factory.getCycle(0);
+	assert.equal(cycle.getFrameCount(), 4, "the cycle keeps its four logical slots");
+
+	// a slot that is NOT a hole but out of range is still an error (corrupt data, not a hole)
+	const broken = bytes.slice();
+	new DataView(broken.buffer).setUint16(fltOff + 2, 9, true); // maps to a frame that isn't there
+	const bad = await parseBam({ name: "fltbroken", bytes: broken });
+	assert.throws(() => bad.decodeFrameIndices(1), /No frame 1/);
+});
