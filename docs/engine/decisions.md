@@ -6656,3 +6656,12 @@ entry MESSAGE "Searching for '{}'..." (:189–191) was absent — added and pinn
 r1415-resourcemanager-logs.test.js (2 tests: Searching/Found order + preferredType
 first + silent mode, and GetResourceStream Found/ERROR pair). Ledger split via
 manifest-io.mjs; port:report regenerated, zero drift.
+## r1416: verify-unchecked-live — FileStream/PosixFile verified (2026-11-29)
+
+core/Streams/FileStream.cpp/.h and PosixFile.h moved ported→verified. Read/Write/
+Seek re-read against FileStream.cpp:115–182: the opened/created guards, the
+no-partial-read Error law, all three seek modes, and the "Invalid seek position"
+ERROR (:178) match the C++ exactly (that log already pinned in
+r1385-dropped-error-logs.test.js). PosixFile.h is the platform read seam
+(PosixFile.js); the Create/Modify write overloads are documented seam-false.
+port:report regenerated, zero drift.

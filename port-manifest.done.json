@@ -2925,6 +2925,34 @@
 			],
 			"portPercent": 100
 		},
+		"core/Streams/FileStream.cpp": {
+			"loc": 195,
+			"functions": 12,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Open/Read/Seek/Clone/OpenFile over PosixFile; Create/Modify fail (no platform write seam yet) · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"target": "packages/engine/src/core/Streams/FileStream.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/Streams/FileStream.h": {
+			"loc": 72,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): FileStream class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"target": "packages/engine/src/core/Streams/FileStream.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
 			"loc": 114,
 			"functions": 5,
@@ -2985,6 +3013,20 @@
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/save-writing.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/Streams/PosixFile.h": {
+			"loc": 40,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
+			"round": 924,
+			"target": "packages/engine/src/core/Streams/PosixFile.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
 			],
 			"portPercent": 100
 		},
