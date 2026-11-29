@@ -3685,7 +3685,7 @@ export class Actor extends Movable {
 		dmgIn,
 		damagetype,
 		hitter,
-		_modType = 0,
+		modType = 0,
 		criticalIn = 0,
 		_saveflags = 0,
 		specialFlagsIn = 0,
@@ -3703,6 +3703,35 @@ export class Actor extends Movable {
 		if (!s.pstflags) _critical = 0;
 		if (!s.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) _specialFlags = 0;
 
+		// Actor.cpp:4316–4336: LastDamageType |= damagetype, then the modtype
+		// switch (r1398 — the port previously ignored modType entirely)
+		this.lastDamageType = damagetype;
+		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null;
+		switch (modType) {
+			case MOD_TYPE.ADDITIVE:
+				// bonus vs creature applies to additive damage only (Actor.cpp:4323–4326)
+				if (dmg && damager)
+					dmg +=
+						damager.fxqueue?.bonusAgainstCreature?.(
+							{ name: "DamageVsCreature", opcode: -1 },
+							this,
+						) ?? 0;
+				break;
+			case MOD_TYPE.ABSOLUTE:
+				dmg = this.getBase(IE.IE_HITPOINTS) - dmg; // :4328 — sets HP to the given value
+				break;
+			case MOD_TYPE.PERCENT: {
+				// :4329 — stat_t (ieDword) * int wraps mod 2^32 before the /100 trunc (r1389 law)
+				const maxHP = this.getStat(IE.IE_MAXHITPOINTS);
+				dmg = Math.trunc(((maxHP * dmg) >>> 0) / 100);
+				break;
+			}
+			default:
+				// :4331–4334 "this shouldn't happen"
+				Log(LogLevel.ERROR, "Actor", "Invalid damage modifier type!");
+				return 0;
+		}
+
 		// difficulty damage modifier vs non-good targets
 		if (s.damageModActor?.() && this.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF) {
 			const adjustmentPercent = s.difficultyDamageMod ?? 0;
@@ -3715,7 +3744,6 @@ export class Actor extends Movable {
 		// iwd2: an invulnerable target takes nothing
 		if (s.third && this.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) return 0;
 
-		this.lastDamageType = damagetype;
 		const res = this.modifyDamage(hitter, dmg, damagetype);
 		let damage = res.damage;
 		const _resisted = res.resisted;
@@ -4844,6 +4872,7 @@ export class Actor extends Movable {
 				this.Modified[IE.IE_STATE_ID] |= IE.STATE_HELPLESS;
 				break;
 			default:
+				Log(LogLevel.ERROR, "Actor", "Unknown puppet type: {}!", type); // Actor.cpp:2662
 				break;
 		}
 		this.Modified[IE.IE_PUPPETTYPE] = type;
@@ -8259,6 +8288,13 @@ export class Actor extends Movable {
 		}
 		// hacking PST no palette
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID) && (animID & 0xf000) === 0xe000) {
+			Log(
+				LogLevel.WARNING,
+				"Actor",
+				// Actor.cpp:369 — upstream's {:#x} hex format, pre-rendered
+				"Animation ID 0x{} is supposed to be real colored (no recoloring), patched creature",
+				animID.toString(16),
+			);
 			this.BaseStats[IE.IE_COLORCOUNT] = 0;
 		}
 		const anims = this.services.createCharAnimations?.(
@@ -8267,6 +8303,7 @@ export class Actor extends Movable {
 		);
 		if (!anims || !anims.ResRefBase) {
 			this.anims = null;
+			Log(LogLevel.ERROR, "Actor", "Missing animation for {}", this.getName()); // Actor.cpp:377
 			return;
 		}
 		this.anims = anims;
@@ -8306,6 +8343,14 @@ export class Actor extends Movable {
 		if (row === -1) {
 			const anim = anims.getAnimation?.(IE_ANI.WALK, 0 /* S */);
 			if (anim) this.setBase(IE.IE_MOVEMENTRATE, anim[0]?.getFrameCount?.() ?? 9);
+			// Actor.cpp:427 — upstream's {:#x} hex format, pre-rendered
+			else
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					"Unable to determine movement rate for animation 0x{}!",
+					animID.toString(16),
+				);
 		}
 		// set internal speed too, since we may need it in the same tick (eg. csgolem in the bg2 intro)
 		this.setSpeed(false);

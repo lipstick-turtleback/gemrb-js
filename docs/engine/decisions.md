@@ -6407,3 +6407,20 @@ docs/engine/lessons-learned.md as Lesson 40; per-round detail stays in r1389–r
 above. Net effect of the round: +21 unit tests (4176→4199), all gates green, and the
 log-diff scanner's false-positive list now includes the `services.log(level, msg)` /
 `runtime.log(level, msg, owner)` seams and statically-dead IsAvailable guards.
+
+## r1398: Actor::Damage modtype switch ported; CheckPuppet/SetAnimationID logs (Actor.cpp) (2026-11-28)
+
+Behavioral gap, not just logging: the port's `damage()` took `_modType` and ignored
+it, so fx_damage's ABSOLUTE/PERCENT modtypes (Parameter2 & 3, FXOpcodes.cpp:5346)
+applied raw damage. Now mirrors Actor.cpp:4316–4336 — LastDamageType set, then the
+switch: ADDITIVE adds the hitter's DamageVsCreature bonus (fx_damage_vs_creature_ref,
+:4322), ABSOLUTE computes baseHP − damage (:4328, "set HP to value" semantics),
+PERCENT computes trunc((maxHP·dmg >>> 0)/100) with the ieDword product wrap per the
+r1389 law (:4329), default logs ERROR "Invalid damage modifier type!" and returns 0
+(:4331–4334). The switch sits before the difficulty adjustment, matching upstream
+order. Also restored: CheckPuppet's "Unknown puppet type: {}!" (:2662) and
+SetAnimationID's "Missing animation for {}" (:377), "Unable to determine movement
+rate for animation 0x…!" (:427) and the ONE_BYTE_ANIMID "real colored" WARNING
+(:369, {:#x} pre-rendered). Pinned in r1398-actor-damage-modtype.test.js (6 tests:
+PERCENT normal+wrap, ABSOLUTE, invalid-modtype ERROR, ADDITIVE control, puppet,
+missing animation).
