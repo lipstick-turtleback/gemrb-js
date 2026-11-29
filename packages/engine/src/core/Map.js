@@ -3129,14 +3129,14 @@ export class AreaMap extends Scriptable {
 				grow = SP_SPAWN.SOME;
 				size = 40;
 				width = 40;
-				ttl = this.services.game.gameTime + Zpos;
+				ttl = (this.services.game.gameTime + Zpos) >>> 0; // Map.cpp:3355 — timetolive is ieDword (Particles.h:113)
 				break;
 			case SPARKLE_EXPLOSION: // this isn't in the original engine, but it is a nice effect to have
 				path = SP_PATH.EXPL;
 				grow = SP_SPAWN.SOME;
 				size = 10;
 				width = 40;
-				ttl = this.services.game.gameTime + Zpos;
+				ttl = (this.services.game.gameTime + Zpos) >>> 0; // Map.cpp:3362 — timetolive is ieDword
 				break;
 			default:
 				break;

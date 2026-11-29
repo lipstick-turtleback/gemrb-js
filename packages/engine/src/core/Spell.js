@@ -344,7 +344,7 @@ export class Spell {
 			fx.CasterLevel = level;
 			// hack the effect according to Level
 			if (this.Flags & SPL_FLAGS.SIMPLIFIED_DURATION && block_index >= 0 && fx.hasDuration()) {
-				fx.Duration = (this.TimePerLevel * block_index + this.TimeConstant) * round_sec;
+				fx.Duration = ((this.TimePerLevel * block_index + this.TimeConstant) * round_sec) >>> 0; // Spell.cpp:222 ieDword wrap
 			} else if (pstflags) {
 				adjustPSTDurations(this, fx, i, spldurat);
 			}
@@ -370,7 +370,7 @@ export class Spell {
 					factor = durFx ? durFx.Parameter1 : 0;
 				}
 				if (factor) {
-					fx.Duration = Math.trunc((fx.Duration * factor) / 100);
+					fx.Duration = Math.trunc(((fx.Duration * factor) >>> 0) / 100); // Spell.cpp:258 — ieDword*factor wraps
 				}
 				addSpellFocusBonus(fx, caster, spellfocus);
 			}
@@ -449,7 +449,7 @@ export class Spell {
 		}
 		// CastingGlow = op 140 (bg2/effects.ids), ABSOLUTE timing
 		const fx = createEffect(140, 0, this.CastingGraphics, FX_DURATION.ABSOLUTE);
-		fx.Duration = gameTime + duration;
+		fx.Duration = (gameTime + duration) >>> 0; // Spell.cpp:130 ieDword wrap
 		fx.InventorySlot = 0xffff;
 		fx.Projectile = 0;
 		fxqueue.addEffect(fx);
@@ -510,7 +510,7 @@ function adjustPSTDurations(spl, fx, ignoreFx, spldurat) {
 	const row = spldurat(spl.Name);
 	if (!row) return;
 	if (row.skipFx === ignoreFx) return;
-	fx.Duration = row.duration + row.perLevel * fx.CasterLevel;
+	fx.Duration = (row.duration + row.perLevel * fx.CasterLevel) >>> 0; // Spell.cpp:152–153 ieDword wrap
 	if (row.maxDuration !== 0) {
 		fx.Duration = Math.min(fx.Duration, row.maxDuration);
 	}

@@ -2977,8 +2977,10 @@ export function summonCreature(
 			vvc.setPos(ab.Pos);
 			vvc.playOnce(); // force the vvc to play only once
 			const newDuration =
-				Math.trunc((vvc.getSequenceDuration(svc.defaultTicksPerSec) * 9) / 10) +
-				(game?.gameTime ?? 0);
+				// Interface.cpp:1802 — ieDword arithmetic: *9 wraps, +GameTime wraps
+				(Math.trunc(((vvc.getSequenceDuration(svc.defaultTicksPerSec) * 9) >>> 0) / 10) +
+					(game?.gameTime ?? 0)) >>>
+				0;
 			map.addVVCell(vvc);
 			// set up the summon disable effect
 			const newfx = svc.createEffect?.(

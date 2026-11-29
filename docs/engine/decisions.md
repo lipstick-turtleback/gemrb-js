@@ -6086,3 +6086,18 @@ ieDword fields — C++ wraps mod 2^32, JS floats grow past 2^32. Both now `>>> 0
 r1372-duration-wrap.test.js: PrepareDuration 0x20000000*15 wraps to 0xe0000000,
 zero-duration → 1 tick + gameTime, and the inTicks arm via a real applyEffect
 (0x200 + 0xffffff00 → 0x100).
+
+## r1373: ieDword wrap on TimerData / Duration / ttl / VEF schedule arithmetic (2026-11-28)
+
+Continued the r1372 sweep into the remaining time fields. `Actor.h` TimerData's
+ieDword fields (nextAttack, nextComment, nextWalkSound, removalTime), `Effect.Duration`,
+`Particles.timetolive` and `VEFObject.ScheduleEntry` start/length all add game-time
+values in C++ as unsigned 32-bit — the sums wrap mod 2^32. JS now `>>> 0` at:
+Actor.cpp:11363/11366 (ResetCommentTime), :5913/:5917 (removalTime), :7465/:7485
+(nextAttack), :3889 (nextComment += time), :3907/3913/3926 (delay is an ieDword stat —
+`delay*7` wraps before /4), :4714 (ieDword(thisTime+length)); Spell.cpp:130 (casting
+glow), :222 (simplified duration), :258 (duration*factor), :152–153 (PST spldurat);
+Map.cpp:3355/3362 (sparkle ttl); VEFObject.cpp:32/:63/:64 (schedule start/length);
+Interface.cpp:1802 (summon-disable duration). Pinned in
+r1373-iedword-timer-wrap.test.js (VEFObject ctor/AddEntry wraps + sentinel,
+ResetCommentTime wrap, PlayExistenceSounds wrap incl. the delay*7 arm).

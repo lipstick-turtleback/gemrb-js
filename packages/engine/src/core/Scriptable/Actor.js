@@ -1984,10 +1984,11 @@ export class Actor extends Movable {
 		const { roll } = this.svc();
 		const boredTimeout = CFGCache.boredTimeout;
 		if (boredTimeout) {
-			this.Timers.nextComment = game.gameTime + roll(5, 1000, Math.trunc(boredTimeout / 2));
+			// Actor.cpp:11363 — ieDword wrap
+			this.Timers.nextComment = (game.gameTime + roll(5, 1000, Math.trunc(boredTimeout / 2))) >>> 0;
 		} else {
 			game.nextBored = 0;
-			this.Timers.nextComment = game.gameTime + roll(10, 500, 150);
+			this.Timers.nextComment = (game.gameTime + roll(10, 500, 150)) >>> 0; // Actor.cpp:11366
 		}
 	}
 
@@ -4748,10 +4749,10 @@ export class Actor extends Movable {
 			return true;
 		}
 		if (this.Modified[IE.IE_MC_FLAGS] & IE.MC_KEEP_CORPSE) return false;
-		this.Timers.removalTime = time + coreTime(this).day_size; // keep corpse around for a day
+		this.Timers.removalTime = (time + coreTime(this).day_size) >>> 0; // Actor.cpp:5913 ieDword wrap, keep corpse around for a day
 		// if chunked death, don't return true either, so delayed effects and scripts have more time
 		if (this.LastDamageType & DAMAGE.DAMAGE_CHUNKING) {
-			this.Timers.removalTime = time + 2 * (this.services.defaultTicksPerSec ?? 15);
+			this.Timers.removalTime = (time + 2 * (this.services.defaultTicksPerSec ?? 15)) >>> 0; // Actor.cpp:5917
 			return false;
 		}
 		return false;
@@ -7134,9 +7135,12 @@ export class Actor extends Movable {
 			spdfactor = Math.max(0, Math.min(spdfactor + this.luckyRoll(1, 6, -4, LR.NEGATIVE), 10));
 			// (round_size/attacks_per_round)*(initiative) is the first delta
 			this.Timers.nextAttack =
-				Math.floor(
+				// Actor.cpp:7465 — ieDword arithmetic wraps mod 2^32
+				(Math.floor(
 					((this.services.attackRoundSize ?? 6) * spdfactor) / (this.attacksperround * 10),
-				) + gameTime;
+				) +
+					gameTime) >>>
+				0;
 			// we can still attack this round if we have a speed factor of 0
 			if (this.Timers.nextAttack > gameTime) return;
 		}
@@ -7151,7 +7155,9 @@ export class Actor extends Movable {
 		this.playSwingSound(wi);
 		// figure out the time for our next attack (old time has the initiative in it)
 		this.attackcount--;
-		this.Timers.nextAttack += Math.floor(coreTime(this).round_size / this.attacksperround);
+		// Actor.cpp:7485 — ieDword += wraps mod 2^32
+		this.Timers.nextAttack =
+			(this.Timers.nextAttack + Math.floor(coreTime(this).round_size / this.attacksperround)) >>> 0;
 		this.Timers.lastAttack = gameTime;
 		// debug messages (Actor.cpp:7488–7499): the "Attack" COMBAT line is built up
 		// and emitted once the outcome is known. `attackLog` also carries the
@@ -7464,14 +7470,16 @@ export class Actor extends Movable {
 		const time = game?.gameTime ?? 0;
 		if (Math.floor(time / (this.Timers.nextComment || 1)) > 1) {
 			// first run, not adjusted for game time yet
-			this.Timers.nextComment += time;
+			this.Timers.nextComment = (this.Timers.nextComment + time) >>> 0; // Actor.cpp:3889 ieDword wrap
 		}
 		if (this.Timers.nextComment >= time) return;
 		let delay = this.Modified[IE.IE_EXISTANCEDELAY];
 		if (delay === 0xffffffff) return;
 		if (delay === 0) delay = VOODOO_EXISTENCE_DELAY_DEFAULT; // voodooconst.h:38 (=300; was 30 before r1334)
 		const listener = this.services.getListenerPosition?.() ?? { x: 0, y: 0 };
-		const nextDelay = () => time + RAND(Math.floor(delay / 4), Math.floor((delay * 7) / 4));
+		// Actor.cpp:3907/3913/3926 — delay is an ieDword stat: delay*7 wraps, time+rand wraps
+		const nextDelay = () =>
+			(time + RAND(Math.floor(delay / 4), Math.floor(((delay * 7) >>> 0) / 4))) >>> 0;
 		if (
 			this.Timers.nextComment &&
 			!this.immobile() &&
@@ -7694,7 +7702,7 @@ export class Actor extends Movable {
 		}
 		const handle = this.services.playSound?.(Sound, this.Pos);
 		const length = handle?.getLengthMs?.() ?? 0;
-		this.Timers.nextWalkSound = thisTime + length;
+		this.Timers.nextWalkSound = (thisTime + length) >>> 0; // Actor.cpp:4714 ieDword(thisTime + length)
 	}
 
 	/** PlayWarCry (Actor.cpp:3794–3804) — reviewed against upstream. */
