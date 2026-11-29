@@ -8842,3 +8842,19 @@ fails the pin (1/1 → 2/0 restored).
 Pins: `test/r1538-action-addstoreitem.test.js` (2 tests).
 
 Gates: unit 4663/0/312, EE 4760/0/215, demo 4878/0/97.
+
+## Round 1539 — verify CreateVisualEffect/CreateVisualEffectObject
+
+CreateVisualEffect (`Actions.cpp:1986–1989`) forwards `pointParameter` and
+CreateVisualEffectObject (`:1962–1969`) resolves the target and uses `tar->Pos` (null
+target: logged warning — marked port addition over upstream's silent return, rule 12).
+Both land in the `CreateVisualEffectCore` point overload (`GSUtils.cpp:960–979`): missing
+area → WARNING "Skipping visual effect positioning…" and return (:965–968); effect
+exists as `IE_VEF_CLASS_ID` → `GetVEFObject`, `vef->Pos = position`, `area->AddVVCell`
+(:971–974 — the VEF branch is implemented and now pinned, the "deferred" marker comment was
+stale); otherwise `GetVVCEffect(effect, iterations)` → `SetPos` + `AddVVCell` (:975–979).
+Mutation offsetting the VEF position fails the pin (1/2 → 3/0 restored).
+
+Pins: `test/r1539-action-createvisualeffect-cluster.test.js` (3 tests).
+
+Gates: unit 4666/0/312, EE 4763/0/215, demo 4881/0/97.

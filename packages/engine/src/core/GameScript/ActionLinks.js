@@ -3211,7 +3211,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffect (Actions.cpp:1986–1989) — reviewed against upstream (VEF branch deferred, see createVisualEffectCorePoint).
+	// CreateVisualEffect (Actions.cpp:1986–1989) — verified, unit-tested (r1539-action-createvisualeffect-cluster.test.js).
 	[
 		"createvisualeffect",
 		(sender, action, runtime) => {
@@ -3225,7 +3225,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffectObject (Actions.cpp:1962–1969) — reviewed against upstream (VEF branch deferred).
+	// CreateVisualEffectObject (Actions.cpp:1962–1969) — verified, unit-tested (r1539-action-createvisualeffect-cluster.test.js).
 	[
 		"createvisualeffectobject",
 		(sender, action, runtime) => {
