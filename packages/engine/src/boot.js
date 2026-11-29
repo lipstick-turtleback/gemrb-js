@@ -1054,6 +1054,7 @@ export function createResourceCache(
 			["avatarsText", "AVATARS"],
 			["stancesText", "STANCES"],
 			["bloodclrText", "BLOODCLR"],
+			["walksndText", "WALKSND"],
 		]) {
 			const text = scheduler.getTextSync(ref, type2da);
 			if (text) texts[prop] = text;
@@ -1291,6 +1292,8 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		s.Size = row.size;
 		s.BloodColor = row.bloodColor;
 		s.StanceOverride = Array.from(row.stanceOverride);
+		s.WalkSound = row.walkSound;
+		s.WalkSoundCount = row.walkSoundCount;
 		return s;
 	});
 	const factory = (animID, armorType = 0) => {
@@ -1304,6 +1307,14 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 				return anims;
 			}
 		}
+		// CharAnimations.cpp:641 — floor-lookup miss ({:#x} pre-rendered); SetAnimationID
+		// then logs "Missing animation for" (:377, r1398) on the empty ResRefBase
+		Log(
+			LogLevel.ERROR,
+			"CharAnimations",
+			"Invalid or nonexistent avatar entry: 0x{}",
+			(animID & 0xffff).toString(16),
+		);
 		return anims; // no row: ResRefBase stays "" and SetAnimationID bails (GemRB parity)
 	};
 	// CharAnimations::GetAvatarsCount / GetAvatarStruct (CharAnimations.cpp:219–227) are

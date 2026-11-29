@@ -6424,3 +6424,17 @@ rate for animation 0x…!" (:427) and the ONE_BYTE_ANIMID "real colored" WARNING
 (:369, {:#x} pre-rendered). Pinned in r1398-actor-damage-modtype.test.js (6 tests:
 PERCENT normal+wrap, ABSOLUTE, invalid-modtype ERROR, ADDITIVE control, puppet,
 missing animation).
+
+## r1399: walksnd.2da merge ported + avatar-table invalid-entry logs (CharAnimations.cpp:109–180, :641) (2026-11-28)
+
+Feature gap: walksnd.2da was vendored but never loaded — WalkSound/WalkSoundCount
+stayed empty. parseAvatarTables now takes walksndText and merges it
+(CharAnimations.cpp:128–154, incl. the IsStar "*" clear :140–143 and ieByte range),
+wired through avatarTablesFromUnhardcoded and boot's table ladder (WALKSND ref), and
+createCharAnimationsFactory maps walkSound/walkSoundCount into AvatarStruct. Rule-12:
+"Invalid bloodclr entry" (:114), "Invalid walksnd entry" (:144) and "Invalid stances
+entry" (:168) restored in the merges ({:#x} pre-rendered); the factory's floor-lookup
+miss now logs "Invalid or nonexistent avatar entry: 0x…" (:641) — SetAnimationID then
+logs "Missing animation for" (:377, r1398), both as upstream does. Pinned in
+r1399-avatar-walksnd-logs.test.js (3 tests: walksnd merge/clear/invalid-log,
+bloodclr+stances invalid logs, factory miss log + hit control).
