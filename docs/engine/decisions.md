@@ -6645,3 +6645,14 @@ Pinned in r1413-overlay-iwd-log.test.js (1 test: unknown mode logs, mode 0 silen
   default falls through to the base like SDL20Video.cpp:1031 — upstream has no
   log there, so none added. The one port addition (missing-EvntManager WARNING,
   rule 12) stays documented.
+## r1415: verify-unchecked-live — ResourceManager verified, "Searching for" MESSAGE restored (2026-11-29)
+
+core/ResourceManager.cpp/.h moved ported→verified. Line-by-line re-read of
+AddSource (:72–102), AddPathToSource (:104–112), Exists (:120–163),
+GetResourceStream (:166–183) and GetResource (:185–229) against the JS: loop
+order (types outer, searchPath inner), preferredType sorted to the front, and the
+Found/Couldn't-find log sites all match. One genuine miss fixed: GetResource's
+entry MESSAGE "Searching for '{}'..." (:189–191) was absent — added and pinned in
+r1415-resourcemanager-logs.test.js (2 tests: Searching/Found order + preferredType
+first + silent mode, and GetResourceStream Found/ERROR pair). Ledger split via
+manifest-io.mjs; port:report regenerated, zero drift.

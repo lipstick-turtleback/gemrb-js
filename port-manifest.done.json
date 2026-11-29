@@ -2304,6 +2304,34 @@
 			"notes": "resource type descriptor contract",
 			"portPercent": 100
 		},
+		"core/ResourceManager.cpp": {
+			"loc": 230,
+			"functions": 7,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
+			"target": "packages/engine/src/core/ResourceManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
+		"core/ResourceManager.h": {
+			"loc": 63,
+			"functions": 0,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): RM_* flags + ResourceManager class · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
+			"target": "packages/engine/src/core/ResourceManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/ResourceSource.h": {
 			"loc": 39,
 			"functions": 0,
