@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 100% (ported)
+// Readiness: 100% (ported) / 100% (verified)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1405,7 +1405,17 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
  * Pinned by attack-core.test.js. */
 export function attackCore(sender, target, flags, runtime) {
 	const attacker = asActor(sender);
-	if (!attacker || !target) return;
+	if (!attacker || !target) {
+		// upstream assert(attacker)/assert(target) (GSUtils.cpp:1519–1520) — debug-only;
+		// port logs the refusal instead (rule 12)
+		Log(
+			LogLevel.WARNING,
+			"AttackCore",
+			"AttackCore without attacker or target: {}",
+			!attacker ? "no attacker" : "no target",
+		);
+		return;
+	}
 	// if held or disabled, etc, cannot start or continue attacking
 	if (attacker.immobile()) {
 		attacker.Timers.roundStart = 0;

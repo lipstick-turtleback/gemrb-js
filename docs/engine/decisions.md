@@ -6766,3 +6766,14 @@ gemrb: a dead declaration, correctly absent from the port. GSUtils.h moved
 ported→verified. GSUtils.cpp itself stays unverified (slice-verified only: variable
 math r1424, RandomNum/StateCheck live in StatTriggerLinks r1425). port:report
 zero drift.
+## r1427: rule-12 + verify — AttackCore assert→logged WARNING; GSUtils.cpp attack slice verified (2026-11-29)
+
+attackCore's upstream `assert(attacker); assert(target);` (GSUtils.cpp:1519–1520)
+was a silent `return` in the port — now a WARNING naming the missing operand
+(pinned in r1427-attackcore-guard-log.test.js). Full AttackCore body re-read against
+GSUtils.cpp:1517–1605: immobile release, illusionary-puppet DEBUG, self-attack
+WARNING, invisible/dead/unusable guards with their triggers, weapon-range +10 for
+doors/containers, war-cry gate on LastTargetPersistent, MoveNearerTo approach,
+bash-lock branch, FaceTarget + LastTarget(Persistent) + PerformAttack(GameTime) —
+all faithful. MoveNearerTo (:1606–1645) also re-verified (exit lookup + the two
+logs, PersonalDistance circleSize2Radius*3 both sides).
