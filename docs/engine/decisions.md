@@ -5939,3 +5939,15 @@ sector boundaries: dy/dx 0.375/0.5 → ESE, 2.0/2.67 → SSE); `OrientedOffset`
 Note: upstream has no GetPrevFace — only GetNextFace. The unverified-manifest
 Orientation entry targets the archived `_archive_/sim` port, not this file, so the
 ledger is unchanged.
+
+## r1362: DrawCircle ellipse sizing — Math.round → Math.trunc (Selectable.cpp:55–56) (2026-11-28)
+
+Line-diff of `Selectable::DrawCircle` found a rounding-class deviation: upstream builds
+`const Size s(baseSize * 8, baseSize * 6)` — Size takes ints, so C++ truncates toward
+zero — while the JS port used `Math.round`, which differs for fractional products
+(e.g. baseSize 10.4333 → h: trunc 62 vs round 63). `CircleSize2Radius` is integer and
+`sizeFactor` is normally integral, so no game-visible difference today, but the law is
+trunc. Fixed to `Math.trunc` with a cite; pinned in
+`packages/engine/test/r1362-drawcircle.test.js` (exact 80x60 case, trunc cases 83/62,
+and the 62.6 → 62 case where round would give 63; centering via `w >> 1` matches
+Size::Center for positive sizes).
