@@ -7371,3 +7371,32 @@ list and stepping `TopIndex` back — the multi-page case (`TopIndex` 2 → 1, c
 `false`. All three delete pins fail against the previous file.
 
 Gates: unit 4453, EE 4542, demo 4667, `npm run check` clean, web build ok.
+
+## Round 1491 — GetSystemVariable belongs to the engine, not the host
+
+`GemRB.GetSystemVariable` (GUIScript.cpp:9634–9697) had no engine home. The ported GUI scripts ask
+for it through an optional service key (`svc.getSystemVariable?.(SV_WIDTH)`, Container.js,
+GUICommonWindows.js, PortraitWindow.js, GUIOPTExtra.js, GameCheck.js) and the only thing that ever
+answered was the browser host: `apps/game/gui-window.js` re-implemented _four_ of the eight indices from
+the canvas size, answered `0` for the rest, and carried a stale `GUIScript.cpp:7481–7494` citation. That
+is the rule-13 pattern again — a host stand-in for an engine binding — and it left `SV_BPP`, `SV_TOUCH`,
+`SV_SAVEPATH` and `SV_UNHARDCODEDPATH` unanswerable.
+
+The binding now lives where upstream's does, in the GUIScript plugin: `getSystemVariable(index, {
+config, getINIConfig, touchInput })` in `plugins/GUIScript/GUIScript.js` reproduces the switch exactly —
+`Bpp`/`Width`/`Height`/`GamePath`/`SavePath`/`GemRBUnhardcodedPath` read from `core->config`
+(InterfaceConfig), `SV_TOUCH` from the `EventMgr::TouchInputEnabled` static (EventMgr.cpp:49, written by
+the Interface setup probe), `SV_INICONF` from `Interface::INIConfig`, and `-1` for any index outside the
+list (:9691). The plugin also owns the `SV_*` index table; the GUIScript-side copies
+(GameCheck.js:16–17, GUIOPTExtra.js:57–58) stay because they mirror GUIDefines.py's own imports.
+
+`boot.js`'s GUI-script service exposes it over the engine's single config store plus `getINIConfig` and
+the static, so `svc.getSystemVariable(SV_WIDTH)` is `core->config.Width` — not a second source of truth
+about the screen. The host's stand-in is deleted, and with it the four `SV_*` imports it needed.
+
+**Pins** (`r1491-systemvariable.test.js`): all eight indices plus `-1` for an unknown one and the
+empty-config fallbacks (0 / ""), then the boot wiring — the service answers from the very InterfaceConfig
+boot created, `SV_INICONF` agrees with `eng.getINIConfig()`, and `SV_TOUCH` follows the EventMgr static.
+The wiring pin fails when the service key is removed.
+
+Gates: unit 4455, EE 4544, demo 4669, `npm run check` clean, web build ok.

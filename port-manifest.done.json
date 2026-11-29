@@ -6930,6 +6930,17 @@
 			"tests": [
 				"packages/engine/test/gui-load.test.js"
 			]
+		},
+		{
+			"id": "r1491-getsystemvariable-binding",
+			"source": "plugins/GUIScript/GUIScript.cpp:9634–9697 (GemRB.GetSystemVariable); core/Interface.cpp:705,1145,1602,2368–2377 (the config.Width/Height/Bpp/GamePath/SavePath reads); core/GUI/EventMgr.cpp:49 (TouchInputEnabled)",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + boot.js guiScriptSvc + apps/game/gui-window.js",
+			"status": "verified",
+			"round": 1491,
+			"notes": "GemRB.GetSystemVariable had no engine home: every GUI script asked for it through an optional service key that only the host supplied (apps/game/gui-window.js re-implemented four indices from the canvas size and answered 0 — or nothing — for the rest, with a stale GUIScript.cpp:7481–7494 cite). That is a host stand-in for an engine binding (rule 13), and it also meant SV_BPP, SV_TOUCH, SV_SAVEPATH and SV_UNHARDCODEDPATH were unreachable. Ported the binding into the GUIScript plugin: getSystemVariable(index, {config, getINIConfig, touchInput}) reproduces the upstream switch exactly — Bpp/Width/Height/GamePath/SavePath/GemRBUnhardcodedPath from InterfaceConfig, SV_TOUCH from the EventMgr::TouchInputEnabled static, SV_INICONF from Interface::INIConfig, and -1 for anything outside the list — plus the SV_* index table the binding needs. boot.js's guiScriptSvc now exposes it over the engine's own config + getINIConfig + EventMgr static, and the host's stand-in is deleted (the GUIScript SV_* imports went with it).",
+			"tests": [
+				"packages/engine/test/r1491-systemvariable.test.js"
+			]
 		}
 	]
 }

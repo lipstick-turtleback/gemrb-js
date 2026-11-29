@@ -62,10 +62,6 @@ import {
 	SearchmapPoint,
 	STRING_FLAGS,
 	StartLoadScreen,
-	SV_GAMEPATH,
-	SV_HEIGHT,
-	SV_INICONF,
-	SV_WIDTH,
 	selectionChanged,
 	setCurrentDateTokens,
 	setWindowManager,
@@ -448,18 +444,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const hasTopWindow = () => Boolean(getTopWindow() || getSaveWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
-	/** GetSystemVariable (GUIScript.cpp:7481–7494) — the screen dimensions the GUI
-	 * scripts ask for; anything else is reported and answered with 0 (rule 12). */
-	const getSystemVariable = (id) => {
-		const size = services.getScreenSize?.() ?? { w: 0, h: 0 };
-		if (id === SV_WIDTH) return size.w ?? 0;
-		if (id === SV_HEIGHT) return size.h ?? 0;
-		// GUIDefines.py:315,319 — the two values GUIOPTExtra's config windows read.
-		if (id === SV_GAMEPATH) return eng.config?.GamePath ?? "";
-		if (id === SV_INICONF) return eng.getINIConfig?.() ?? "";
-		mainLogger.warning("GUI", "GetSystemVariable({}) unsupported by the host", id);
-		return 0;
-	};
+	/** GetSystemVariable is the engine binding (GUIScript.cpp:9657–9697, owned by
+	 * boot's GUI-script service since r1491); the host's former re-implementation
+	 * is retired (rule 13). */
+	const getSystemVariable = (id) => eng.guiScriptSvc().getSystemVariable(id);
 	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
 	// GameCheck functions over svc.gameType (Container.js) and plain fields
 	// (svc.isIWD2 in Clock.js) — so both are derived from the same GameCheck law

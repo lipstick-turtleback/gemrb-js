@@ -59,6 +59,7 @@ import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
+import { EventMgr } from "./core/GUI/EventMgr.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { getScriptingView, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
 import { Label } from "./core/GUI/Label.js";
@@ -459,6 +460,7 @@ import {
 	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
+	getSystemVariable as guiGetSystemVariable,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
@@ -4179,6 +4181,15 @@ export async function bootEngine({
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
 			getMosaic: (name) => cache.peekMosSprite(name),
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
+			/** GemRB.GetSystemVariable (GUIScript.cpp:9657–9697) — the InterfaceConfig
+			 * attributes (Width/Height/Bpp/GamePath/SavePath/GemRBUnhardcodedPath),
+			 * Interface::INIConfig and the EventMgr::TouchInputEnabled static. */
+			getSystemVariable: (index) =>
+				guiGetSystemVariable(index, {
+					config,
+					getINIConfig,
+					touchInput: () => EventMgr.TouchInputEnabled,
+				}),
 			bg2Demo,
 			loadMusicPL:
 				guiHooks.windowServices?.loadMusicPL ??

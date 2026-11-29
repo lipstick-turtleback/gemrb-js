@@ -1921,3 +1921,55 @@ export function textAreaListResources(gs, textArea, type, flags = 0) {
 	);
 	return strings;
 }
+
+/**
+ * GetSystemVariable's index values (GUIScript.cpp:9634–9655 doc block; the
+ * `SV_*` constants GemRB.h defines for the binding). The GUIScript-side copies
+ * (GameCheck.js, GUIOPTExtra.js) mirror GUIDefines.py's own imports; this table
+ * is the binding's list, which is what the boot service needs.
+ */
+export const SV = Object.freeze({
+	Bpp: 0,
+	Width: 1,
+	Height: 2,
+	GamePath: 3,
+	Touch: 4,
+	SavePath: 5,
+	INIConfig: 6,
+	UnhardcodedPath: 7,
+});
+
+/**
+ * GemRB.GetSystemVariable (GUIScript.cpp:9657–9697): report `core->config`'s
+ * screen/path attributes, the static `EventMgr::TouchInputEnabled`, and
+ * `core->INIConfig`. Paths come back as strings, numbers as numbers, and an
+ * index outside the list as -1 (`:9691`).
+ * @param {number} index the SV_* index
+ * @param {{config: object, getINIConfig: () => string, touchInput: () => boolean}} services
+ *   the `core->` reads: InterfaceConfig (Width/Height/Bpp/GamePath/SavePath/
+ *   GemRBUnhardcodedPath), Interface::INIConfig, and the EventMgr static
+ * @returns {number|string} the value, or -1 when the index is unknown
+ */
+export function getSystemVariable(index, services) {
+	const config = services.config ?? {};
+	switch (index) {
+		case SV.Bpp:
+			return config.Bpp ?? 0;
+		case SV.Width:
+			return config.Width ?? 0;
+		case SV.Height:
+			return config.Height ?? 0;
+		case SV.GamePath:
+			return config.GamePath ?? "";
+		case SV.Touch:
+			return services.touchInput?.() ? 1 : 0;
+		case SV.SavePath:
+			return config.SavePath ?? "";
+		case SV.INIConfig:
+			return services.getINIConfig?.() ?? "";
+		case SV.UnhardcodedPath:
+			return config.GemRBUnhardcodedPath ?? "";
+		default:
+			return -1;
+	}
+}
