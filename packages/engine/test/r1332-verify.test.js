@@ -103,8 +103,9 @@ test("TryToPick logs an invalid target type (GameControl.cpp:1836–1838)", () =
 	const { lines } = captureLogs(() =>
 		GameControl.prototype.tryToPick.call(ctx, src, { Type: 7 /* ST_REGION? no — invalid here */ }),
 	);
+	// r1444: message is now upstream-verbatim (no "TryToPick:" prefix)
 	assert.ok(
-		lines.some((l) => l.includes("TryToPick") && l.includes("invalid pick target")),
+		lines.some((l) => l.includes("Invalid pick target of type 7")),
 		`logged: ${lines.join(" | ")}`,
 	);
 });

@@ -6943,3 +6943,15 @@ now logs upstream's WARNING "Missing or invalid weapon item: {}!" with owner "Ac
 (Inventory.cpp:1439 — was an ERROR owned "Inventory"); addSlotItemRes's no-area ERROR
 keeps upstream's "argh, " (Inventory.cpp:1650). Pinned in r1443-inventory-logs.test.js
 (3 tests).
+
+## r1444 — rule-12/verbatim: Button_SetPLT paperdoll logs + TryToPick message
+
+setPlt (GUIScript.js) now mirrors upstream's three distinct logs: the BAM-fallback
+factory miss logs GetPaperdollImage's "BAM/PLT not found for ref: {}" WARNING
+(CharAnimations.cpp:2993), a failed BAM read logs Button_SetPLT's "Paperdoll picture
+is null ({})" ERROR (GUIScript.cpp:3477), and a failed PLT read logs "Picture is null
+({})" (:3484) — previously one rephrased WARNING. GameControl::TryToPick's default arm
+is upstream's exact "Invalid pick target of type {}" (GameControl.cpp:1837, was
+prefixed "TryToPick: "). VFS readdir/opendir hits are comment-only upstream logs
+(VFS.cpp:744/:771) — not ported, per the comment-only-log class. Pinned in
+r1444-guiscript-gamecontrol-logs.test.js (3 tests); r1332-verify re-pinned.

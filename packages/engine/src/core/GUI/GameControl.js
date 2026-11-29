@@ -2231,8 +2231,7 @@ export class GameControl extends View {
 				cmdString = tgt.Trapped && tgt.TrapDetected ? "RemoveTraps([-1])" : "PickLock([-1])";
 				break;
 			default:
-				// GameControl.cpp:1836–1838 logs this; kept as the engine's error log
-				Log(LogLevel.ERROR, "GameControl", "TryToPick: invalid pick target of type {}", tgt?.Type);
+				Log(LogLevel.ERROR, "GameControl", "Invalid pick target of type {}", tgt?.Type); // GameControl.cpp:1837
 				return;
 		}
 		source.commandActor?.(this.services.generateActionDirect?.(cmdString, tgt));
