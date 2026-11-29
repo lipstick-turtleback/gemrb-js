@@ -966,11 +966,7 @@ export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
 	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
 	if (!actor) {
 		// :446–449 verbal constants only exist on actors
-		Log(
-			LogLevel.ERROR,
-			"GameScript",
-			`displayStringCoreVC: verbal constant on non-actor ${sender.Type}`,
-		);
+		Log(LogLevel.ERROR, "GameScript", "Verbal constant not supported for non actors!");
 		return;
 	}
 

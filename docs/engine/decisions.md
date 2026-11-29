@@ -6561,3 +6561,26 @@ event ERROR + gamepad gate, template passthrough with vscroll copy). Existing pi
 updated for the faithful new line: chu-createwindow.test.js (2/3 ScrollView lines in
 template-less synthetic contexts), gui-container-interaction.test.js no-refusal test
 (filters the pre-SBGLOB ctor noise), r1343-dialog-ee.test.js BENIGN (same).
+## r1408: rule-12 — five more upstream logs restored (ProjectileServer/Projectile/DisplayMessage/GSUtils/ModifyDamage) (2026-11-29)
+
+Scanner pass (grb-tmp/log-diff3.mjs + fragment grep) over core ERROR/WARNING logs;
+after clearing rephrased/dead ones, five were genuinely silent in the port:
+- ProjectileServer::PrepareSymbols now WARNING-logs "Too high projectilenumber"
+  (ProjectileServer.cpp:203–206); AddSymbols' identical guard stays silent, like
+  upstream (:220–222).
+- Projectile::Payload WARNING-logs "Payload: Caster not found, using target!" when
+  the caster GlobalID lookup fails and the owner falls back to the target
+  (Projectile.cpp:457–460) — was a comment-only note.
+- DisplayMessage::StrRefs::LoadTable ERROR-logs "Unable to initialize
+  DisplayMessage::StrRefs" when the strings.2da load fails (DisplayMessage.cpp:56).
+- GSUtils displayStringCoreVC's non-actor ERROR message aligned verbatim to upstream
+  "Verbal constant not supported for non actors!" (GSUtils.cpp:448; was rephrased).
+- ModifyDamage ERROR-logs "Unhandled damagetype: {}" for unknown damage types
+  (Actor.cpp:7821) and Item::GetDamageOpcodesDetails ERROR-logs the same under owner
+  "Combat" (Item.cpp:276) — both were comment-only.
+Pinned in r1408-rule12-logs-2.test.js (6 tests). Verified already-covered rephrased
+neighbours while auditing: ScriptTables "is out of range/doesn't exist, ignoring"
+(GameScript.cpp:1359/1364), ParseText "Missing IDS file"/"Invalid|Malformed
+scripting" (r1401), bloodclr "Invalid bloodclr entry" (Avatars.js), ActionLinks
+SetPlayerSound index, GSUtils "Invalid variable"/"But wait a bit", StatTriggerLinks
+RandomStatCheck, Inventory "AddSlotItemRes ... full".

@@ -20,6 +20,8 @@
 
 import { SClassID } from "../includes/SClassID.js";
 import { isStar } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 // AP_RESCNT (ProjectileServer.h:19), MAX_PROJ_IDX (ProjectileServer.cpp:21),
 // PAF_VVC (Projectile.h:109).
@@ -75,7 +77,10 @@ export class ProjectileServer {
 		let rows = projlist.getSize();
 		while (rows--) {
 			const value = projlist.getValueIndex(rows);
-			if (value > MAX_PROJ_IDX) continue; // ignore too-high numbers
+			if (value > MAX_PROJ_IDX) {
+				Log(LogLevel.WARNING, "ProjectileServer", "Too high projectilenumber"); // ProjectileServer.cpp:204
+				continue; // ignore
+			}
 			if (value > count) count = value;
 		}
 		return count;

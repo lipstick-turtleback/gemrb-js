@@ -25,6 +25,8 @@ import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 
@@ -100,7 +102,10 @@ export class StrRefs {
 	/** LoadTable (DisplayMessage.cpp:30–66). */
 	loadTable(name, loadTable) {
 		const tab = loadTable(name);
-		if (!tab) return false;
+		if (!tab) {
+			Log(LogLevel.ERROR, "DisplayMessage", "Unable to initialize DisplayMessage::StrRefs"); // DisplayMessage.cpp:56
+			return false;
+		}
 		for (let i = 0; i < HCStrings.count; i++) this.table[i] = tab.queryFieldAsStrRef(i, 0);
 		this.loadedTable = name;
 		// only pst has flags and complications.

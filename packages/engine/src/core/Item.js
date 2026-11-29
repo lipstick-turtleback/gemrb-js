@@ -398,7 +398,10 @@ export class Item {
 			if (fx.Opcode !== damageOpcode) continue;
 			const damagetype = fx.Parameter2 >>> 16;
 			const info = damageInfoMap.get(damagetype);
-			if (!info) continue; // upstream logs "Unhandled damagetype"
+			if (!info) {
+				Log(LogLevel.ERROR, "Combat", "Unhandled damagetype: {}", damagetype); // Item.cpp:276
+				continue;
+			}
 			out.push({
 				TypeName: getString(info.strref),
 				DiceThrown: fx.DiceThrown,

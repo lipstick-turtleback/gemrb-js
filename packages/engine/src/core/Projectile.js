@@ -841,7 +841,10 @@ export class Projectile {
 			return;
 		}
 		let owner = this.area?.getScriptableByGlobalID?.(this.Caster);
-		if (!owner) owner = target; // upstream warning: caster not found, using target
+		if (!owner) {
+			log(LogLevel.WARNING, "Projectile", "Payload: Caster not found, using target!"); // Projectile.cpp:458
+			owner = target;
+		}
 		// apply this spell on the target when the projectile fails
 		if (this.failedIDS(target) && !target.touchAttack?.(this)) {
 			if (this.failureSpell !== "") {

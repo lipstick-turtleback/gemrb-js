@@ -3567,7 +3567,7 @@ export class Actor extends Movable {
 		let damage = damageIn; // upstream mutates int& damage in place
 		const info = s.damageInfo?.()?.get(dmgType);
 		if (!info) {
-			// upstream: Log(ERROR, "Unhandled damagetype")
+			Log(LogLevel.ERROR, "ModifyDamage", "Unhandled damagetype: {}", dmgType); // Actor.cpp:7821
 			return { damage, resisted: 0 };
 		}
 		if (!info.resistStat) return { damage, resisted: 0 };
