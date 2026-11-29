@@ -539,3 +539,28 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   duplicates, empty, capacity-full) in unit tests. Rule-12 catch sweeps: distinguish
   deliberate probes (TLK layout fallback, audit tooling, safeStringify) from real
   gaps, and mark port additions where upstream is silent.
+
+## Lesson 36 — C++ int-narrowing is trunc, and percent math bites only when the operand can be negative (r1360–r1365)
+
+- **Error class:** `Math.floor(x / y)` is NOT the C++ `x / y` when x can be negative,
+  and `Math.round` is not the C++ int cast of a positive-but-fractional value
+  (r1362: `Size(baseSize*8, baseSize*6)` truncates; r1364: ShareXP `xp / PartySize`;
+  r1365: AddExperience `(exp*(100+bonus))/100` — with bonus 0 the product is always
+  divisible by 100, so the bug only shows with a non-zero bonus AND a sign that
+  makes floor differ, i.e. negative xp scripts). Prevention: at every `Math.floor`/
+  `Math.round` division site, ask "can the numerator be negative?" — if yes or
+  unsure, use `Math.trunc` (C++ semantics) and pin the negative boundary value in a
+  unit test. Sites with provably non-negative operands (orientation 0–15, monotonic
+  time deltas, reputation in Python-`//` GUISTORE paths) can keep floor deliberately —
+  record which class a site is in the cite comment.
+- **Error class (coverage diffs):** method-name diffs against upstream .cpp false-positive
+  on statics (`static isCriticalEffectEligible` — grep `static` too), private methods
+  (`#restPartyInternal`), inline-with-cites dispatch switches (Window.dispatchEvent),
+  enum values packed into keys (Control's ActionKey), and archived/replaced stubs
+  (SDL12Video.js is a documented "replaced" seam — check the manifest Readiness line
+  before declaring a gap). Prevention: before reporting a missing method, check the
+  port's structural idioms and the manifest status; verify with a runtime probe.
+- **Rule-14:** engine comments must say "the host's drawing surface", never "canvas";
+  the engine's own `RgbaCanvas` framebuffer and GUI `Window` class are engine concepts
+  and fine. Sweep `packages/engine/src` for browser identifiers in comments too, not
+  just code.

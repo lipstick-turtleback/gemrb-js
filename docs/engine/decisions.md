@@ -5991,3 +5991,17 @@ noExtraDifficultyDmg escape for negative adjustments (:8177–8180), favored-cla
 penalties, PST protagonist XP-stat switch (:8187–8199), xpCap clamp (:8203–8208).
 Pinned in r1365-addexperience.test.js (3 tests: trunc boundary cases both signs,
 combat flag on/off/suppressed/negative, xpCap clamp).
+
+## r1366: lessons-learned refresh through r1365 (2026-11-28, rule 17)
+
+Audited the 6 commits since the r1359 refresh and appended Lesson 36 to
+docs/engine/lessons-learned.md: (a) C++ int-narrowing is trunc toward zero — at
+every Math.floor/Math.round division site ask whether the numerator can be negative
+(r1362 Size ctor, r1364 ShareXP, r1365 AddExperience all bit there; with bonus 0 the
+percent product is always divisible by 100 so the bug hides until a non-zero bonus
+AND negative sign coincide) — use Math.trunc and pin the negative boundary, and
+record in the cite whether a floor site is Python-`//` semantics or provably
+non-negative; (b) coverage diffs false-positive on statics, private `#` methods,
+inline-with-cites dispatch, enum-key packing, and "replaced" stub seams (SDL12Video)
+— check the manifest Readiness and the port's idioms before declaring a gap;
+(c) rule-14 applies to comments too — "drawing surface", never "canvas".
