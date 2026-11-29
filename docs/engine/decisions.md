@@ -6878,3 +6878,15 @@ message is verbatim "Failed to create effect." (:941). Spell.js already had
 WeaponCanDamage keep the file's runtime.log seam but the message text is verbatim
 (Triggers.cpp:4747/:4761). Pinned in r1437-gsutils-logs.test.js (2 tests);
 move-item.test.js and gsutils-cores.test.js re-pinned to the verbatim text.
+
+## r1438 — rule-12: ParseText sidetracked warning + TextArea verbatim message
+
+A template-normalizing log-diff over all of core/ (grb-tmp/log-diff5) cut the raw
+hit list to real gaps: ParseText's arg loop now logs "parser was sidetracked: ..."
+when the char after the type letter isn't ':' (ParseText.cpp:178 actions / :350
+triggers — upstream fires it for point args like "p(..." too), and
+TextArea::QueryText logs upstream's verbatim "QueryText: No selection found!"
+(TextArea.cpp:629, was rephrased lowercase with a cite suffix). Remaining scanner
+hits were same-name-file mapping artifacts (handlers live in StatTriggerLinks.js /
+OpcodeRegistry.js with verbatim text) or host-boundary/config lines. Pinned in
+r1438-parsetext-textarea-logs.test.js (2 tests).

@@ -232,6 +232,11 @@ export class ParseText {
 		if (args[0] !== "")
 			for (let i = 0; i < args.length; i++) {
 				const arg = args[i];
+				// ParseText.cpp:178 (actions) / :350 (triggers) — upstream warns when the
+				// char after the type letter isn't ':' (fires for point args like "p(..." too).
+				if (arg !== "" && arg[1] !== ":") {
+					this.log("warning", `parser was sidetracked: ${arg}`);
+				}
 				switch (arg[0]) {
 					case "i": {
 						const star = arg.indexOf("*");
