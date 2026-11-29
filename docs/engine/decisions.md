@@ -7725,3 +7725,45 @@ Coverage moves 95.2 % → 95.5 % (129 203 / 135 360 LOC), partial files 54 → 5
 next rounds is the 23 `partial` files whose upstream methods all resolve (`core/GameData.cpp` 70 %,
 `core/Inventory.cpp` 68 %, `core/Game.cpp` 81 %, `core/Map.cpp` 90 %, …): each needs the same
 read-it-whole treatment before its percentage can be trusted.
+
+## Round 1503 — upstream's C++ test suite as an oracle (PathFinder)
+
+Continuous with the truthfulness sweep: the open question was not "which upstream function is missing"
+(the method census reports none) but "on what evidence do we claim a re-derivation matches". This round
+found a source we had never used: **GemRB's own test suite**, `_blobs_/gemrb-master/gemrb/tests/`.
+
+`tests/core/SearchMapBuilder.h` draws a whole area as ASCII art (`#` wall, `.` floor, `D`/`O` doors,
+digits/lowercase actors) with a `SearchMapBuilder`→`TileProps` painter, so its assertions need **no
+game data**: each case is a pure `TileProps`→`PathFinder` query we can replay verbatim on the port.
+That makes it an independent oracle for the hardest-to-eyeball code in the engine — the Amanatides &
+Woo segment walk — where "looks faithful" is worthless because the failure mode is one tile of
+rounding.
+
+Ported as pins: `packages/engine/test/upstream-pathfinder-pins.test.js`, 11 drawn-map cases / 31
+assertions from `tests/core/Test_PathFinder.cpp` (:658 open corridor, :684 barrier detour, :710 sealed
+room, :731 actor size through a one-tile slit, :860 `minDistance` in navmap pixels, :1230 shut door
+seals the corridor, :1254/:1266 plain vs opaque door sight, :1435 segment-walk through a wall gap,
+:1457 pixel-LOS uses the tile walk, :1486/:1511 shallow-line staircase, :1533 the three-tile corner
+region). All 31 hold on the port with no engine change — the sweep's finding, again, is that these
+modules are faithful.
+
+The pins are proved to bite, not merely green: replacing `isVisibleLOS`'s `SIDEWALL` test with
+`DOOR_OPAQUE` fails 4 of them; dropping `circleSize > 2 ? circleSize : -1` from `findPath`'s
+`getBlockedTile` call fails the actor-size case. `minDistance` is documented in the spec as navmap
+pixels with the tests' own `Tiles(n) = n * 20` conversion, so the units of every upstream caller now
+have a citation.
+
+Two stale things in `docs/engine/specs/movement-pathfinding.md` were corrected while there (rule 10):
+§1's per-cell flag vocabulary described a pre-`PathMapFlags` GemRB (`WALKABLE`/`UNREACHABLE`,
+`mask<<8 | cost`) that no longer exists upstream — it is now `PathMapFlags : uint8_t`
+(`TileProps.h:25–42`) in the top byte of the packed prop (`:52–60`), with the two fixup tables at
+`PathFinder.h:164–218`; and the newly appended §"upstream test suite as the oracle" records that
+§7–§8's `packages/sim` paths are historical, with the live implementation named.
+
+`core/PathFinder.cpp`'s ledger entry is re-pointed from the archived `packages/sim/src/pathfinder.js`
+to `packages/engine/src/core/PathFinder.js` and promoted to `verified` with both test files.
+
+Unmined on purpose: `Test_Movement.cpp` / `TestGameMap.h` need the live-game fixture (frame loop,
+drawn actors, traversability tokens) and `Test_SaveGame.cpp`/`LiveGameFixture.h` need real data — the
+next increment along this line is the cheap ones (`Test_Orient.cpp`, `Test_MurmurHash.cpp`,
+`Test_Palette.cpp`, `Test_BucketPriorityQueue.cpp`, `Test_DataStream.cpp`).

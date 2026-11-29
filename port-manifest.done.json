@@ -5384,6 +5384,18 @@
 	},
 	"entries": [
 		{
+			"source": "core/PathFinder.cpp:611–640 (ScaleDeltas/NormalizeDeltas verbatim) + :458–465 (PF_SIGHT goal filter)",
+			"target": "packages/engine/src/core/PathFinder.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/upstream-pathfinder-pins.test.js"
+			],
+			"spec": "docs/engine/specs/movement-pathfinding.md",
+			"notes": "Theta* A* over the searchmap cells with the PathFinderScheduler request modes (immediate default, queued, worker); gridRayCast/accumulateAlongTheLine/isVisibleLOS/findPath transcribed line by line (PathFinder.cpp:293–467,700–867). r1471: dropped all archived/renamed test path(s) that no longer exist. r1503: re-pointed from the archived packages/sim target to the live engine file and promoted to verified — upstream's own test suite (tests/core/Test_PathFinder.cpp) is now replayed on the port as an independent oracle: 11 drawn-map cases / 31 assertions pinning the segment walk (pixel and cell), the staircase/corner geometries, the plain-vs-opaque door sight law, the shut-door corridor, single-waypoint open corridors, barrier detours, sealed rooms, GetBlockedInRadiusTile actor size and minDistance-in-navmap-pixels; bite-proved by mutating the SIDEWALL test in isVisibleLOS and the GetBlockedTile size argument in findPath.",
+			"round": 1503
+		},
+		{
 			"source": "core/GameScript/GSUtils.cpp:468–520 (DisplayStringCore routes by DS_* flags) + plugins/FXOpcodes/FXOpcodes.cpp:4539,4553 (fx_display_string: DisplayStringName with SOUND|SPEECH), :8415,8420,8423 (fx_float_text: DisplayStringCore with DS_HEAD)",
 			"target": "packages/engine/src/boot.js (the FX/actor displayStringCore seams forward the caller's flags; displayStringName delegates to displaymsg.displayStringNameRef) + packages/engine/src/plugins/FXOpcodes/handlers.js (fxDisplayString / fxFloatText pass DSF.HEAD and the SOUND|SPEECH flags)",
 			"status": "verified",

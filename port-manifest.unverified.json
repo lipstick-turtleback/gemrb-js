@@ -995,17 +995,6 @@
 			"round": 233
 		},
 		{
-			"source": "core/PathFinder.cpp:611–640 (ScaleDeltas/NormalizeDeltas verbatim) + :458–465 (PF_SIGHT goal filter)",
-			"target": "packages/sim/src/pathfinder.js",
-			"status": "ported",
-			"tests": [
-				"packages/engine/test/find-path.test.js"
-			],
-			"spec": "docs/engine/specs/movement-pathfinding.md",
-			"notes": "Deviation: synchronous A* on searchmap cells vs upstream Theta* + PathFinderScheduler async workers (movement spec §0); drainCompletedPaths keeps the Game::UpdateScripts seam. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (PathFinder, ScaleDeltas, NormalizeDeltas), not by the original path.",
-			"round": 233
-		},
-		{
 			"source": "core/RNG.cpp (RAND) — replaced by seeded splitmix64/xorshift32 for determinism (implementation-plan §3.4)",
 			"target": "packages/engine/src/core/RNG.js (seeded splitmix64/xorshift32; deterministic deviation documented)",
 			"status": "ported",
