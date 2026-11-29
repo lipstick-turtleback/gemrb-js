@@ -57,7 +57,7 @@ test("a real FIREBALL .pro runs NEW → TRAVELLING → EXPLODING → BURNING_DOW
 	const server = eng.projectileServer;
 	// projectl.ids row 37 is FIREBALL on the demo disc; its .pro carries the
 	// area-extension block (AreaExtension == 3).
-	const index = server.projectiles.findIndex((row) => row.resname === "FIREBALL");
+	const index = server.projectiles.findIndex((row) => row.resname.toLowerCase() === "fireball");
 	assert.ok(index > 0, "projectl.ids lists FIREBALL");
 	const pro = server.getProjectileByIndex(index);
 	assert.ok(pro, "the .pro decodes");
@@ -89,7 +89,7 @@ test("IsFreezed stops Update before any state change (Projectile.cpp:1315–1318
 }, async () => {
 	const { eng, map } = await bootArena();
 	const pro = eng.projectileServer.getProjectileByIndex(
-		eng.projectileServer.projectiles.findIndex((row) => row.resname === "FIREBALL"),
+		eng.projectileServer.projectiles.findIndex((row) => row.resname.toLowerCase() === "fireball"),
 	);
 	map.addProjectile(pro, { x: 1000, y: 1000 }, { x: 1080, y: 1000 });
 	pro.update({ isFreezed: () => false }); // NEW → TRAVELLING (:1309–1313)
@@ -105,7 +105,7 @@ test("an active timestop holds the projectile unless PTF_TIMELESS (Projectile.cp
 }, async () => {
 	const { eng, map } = await bootArena();
 	const pro = eng.projectileServer.getProjectileByIndex(
-		eng.projectileServer.projectiles.findIndex((row) => row.resname === "FIREBALL"),
+		eng.projectileServer.projectiles.findIndex((row) => row.resname.toLowerCase() === "fireball"),
 	);
 	map.addProjectile(pro, { x: 1000, y: 1000 }, { x: 1080, y: 1000 });
 	const running = { isFreezed: () => false };

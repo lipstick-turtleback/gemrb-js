@@ -476,7 +476,9 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 			(event) =>
 				event.type === "script-action" &&
 				event.sender === imoen &&
-				event.name.startsWith("JOINPARTY("),
+				// IDS symbols are stored lower-case upstream (IDSImporter.cpp:32), so the
+				// debug name renders as `joinparty(o:object*)`.
+				event.name.toUpperCase().startsWith("JOINPARTY("),
 		),
 		"the final transition executes JoinParty",
 	);

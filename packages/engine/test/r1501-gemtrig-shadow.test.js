@@ -18,8 +18,8 @@ const shared = UNHARDCODED_SHARED;
 test("a missing game table falls back to the vendored shared table", () => {
 	const table = loadScriptSymbolTable("gemtrig", null, shared, parseIds);
 	assert.ok(table, "the shared gemtrig.ids is used");
-	assert.equal(table.valueToSymbol.get(0x40e0), "NEXTTRIGGEROBJECT(O:OBJECT*)");
-	assert.equal(table.valueToSymbol.get(0x4100), "NEXTTRIGGEROBJECT(O:OBJECT*)");
+	assert.equal(table.valueToSymbol.get(0x40e0), "nexttriggerobject(o:object*)");
+	assert.equal(table.valueToSymbol.get(0x4100), "nexttriggerobject(o:object*)");
 });
 
 test("an empty game table shadows the shared table whole (BG2:EE ships an empty gemtrig)", () => {
@@ -39,7 +39,7 @@ test("a partial game table is never line-merged for triggers", () => {
 		undefined,
 		"the shared 0x40e0 line does not leak in",
 	);
-	assert.equal(table.valueToSymbol.get(0x4100), "NEXTTRIGGEROBJECT(O:OBJECT*)");
+	assert.equal(table.valueToSymbol.get(0x4100), "nexttriggerobject(o:object*)");
 });
 
 test("a partial gemact keeps the documented merge, the game's entries winning", () => {

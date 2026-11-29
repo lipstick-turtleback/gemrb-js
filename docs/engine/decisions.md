@@ -7874,3 +7874,40 @@ not rewrite the file's own casing (`StringMap::Set` keeps the first spelling on 
 Bite-proved: reverting the lookup to exact match fails 5 of the 8 cases. Ledger gains a
 `verified` entry for the importer (round 1506) and `specs/gamedata-tables.md` a section on the
 INI laws so the next reader does not have to rediscover them.
+
+## Round 1507 — IDS symbols are lower-case upstream; name comparisons must be ResRef comparisons
+
+The IDS importer was the last of the small text formats with a documented deviation: we stored
+parsed symbols in their file spelling (upper-case on the IE discs) and compared them that way.
+`IDSImporter::Open` does the opposite — `StringToLower(parts[1])` at `IDSImporter.cpp:32` before
+`pairs.emplace_back`, so **every symbol a table hands back is lower-case**, and `GetStringIndex`
+on `ACTION.ids` returns `joinparty(o:object*)`. `AddSymbol` (`:95–98`) is the one exception and
+keeps the caller's spelling.
+
+Replayed against the vendored upstream fixture (`test/fixtures/gemrb-oracle/`,
+`tests/IDSImporter/Test_IDSImporter.cpp`), all 20 assertions now hold on the true upstream
+values: lower-case storage, `GetValue(text)` via `stricmp` (`:41–48`), the backward
+case-insensitive _prefix_ `FindString` (`:63–72`), and `AddSymbol`'s verbatim spelling. The
+port lowers on parse, indexes `symbolToValue` by upper case (so any caller spelling resolves),
+and compares `findString` prefixes on upper case.
+
+The interesting damage was downstream, not in the importer. Six tests read a rendered symbol
+(the debug-action name, the no-handler warning, projectile resnames) and had pinned the old
+upper-case rendering; those became lower-case expectations — and two of them were real bugs
+the change exposed:
+
+- `ProjectileServer::GetProjectileByName` compared `resname === row.resname`. Upstream's
+  `resname == projectiles[idx].resname` at `ProjectileServer.cpp:101` compares **ResRefs**
+  (`FixedSizeString<8, strnicmp>`, `ie_types.h:104`), and `AddSymbols` fills that field from
+  `projectl.ids` (`:220–223`) — so with upstream's lower-case rows, an upper-case caller still
+  matches. The `===` only worked because our tables were upper-case. Now `resRefEquals`
+  (case-insensitive, 8 chars), pinned in `batch41-projectileserver.test.js`.
+- The opening-cutscene test's `event.name.startsWith("JOINPARTY(")` assertion was checking our
+  debug seam against a symbol spelling the engine no longer produces; it now compares
+  case-insensitively (`joinparty(o:object*)`).
+
+Bite-proved twice: reverting `toLowerCase()` to store the file spelling fails both oracle IDS
+tests, and reverting the projectile comparison to `===` fails the new pin. Gates: unit
+4525/0/304, EE 4614/0/215, demo 4740/0/89. `specs/bcs-interpreter.md` § 24 records the five
+importer laws and the "a table-sourced name is a ResRef, compare it as one" rule so the next
+reader starts from the law.

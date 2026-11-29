@@ -6,16 +6,13 @@
  * the whole block runs twice, mirroring
  * `INSTANTIATE_TEST_SUITE_P(..., Values(SAMPLE_FILE, ENC_SAMPLE_FILE))`.
  *
- * Known, documented deviations from the C++ (see formats/ids.js header and
+ * Known, documented deviations from the C++ (see the plugin header and
  * docs/engine/decisions.md):
- *  - GemRB stores symbols lower-cased; we store them upper-cased. Every
- *    expected symbol below is the C++ one upper-cased.
  *  - GemRB returns "" for "not found" (`StringMgr::Blank`); we return
  *    `undefined`. The `#include <cassert>` abort on `GetValueIndex(100)`
  *    becomes `undefined` too.
  *  - The fixture's `IDS V1.0` header line is skipped by GemRB's
- *    `line[0] == 'I'` rule (IDSImporter.cpp:75–80); our parser simply
- *    ignores it as a non-numeric first token (documented in ids.js).
+ *    `line[0] == 'I'` rule (IDSImporter.cpp:18–22); our parser mirrors that rule.
  *  - `GetSize()` counts pairs including duplicates; our `size` counts
  *    unique symbols. The pair count is exposed as `pairCount` and asserted.
  *
@@ -43,16 +40,16 @@ for (const { label, text } of variants) {
 		assert.equal(unit.valueOf("spsMpuff"), 43);
 		assert.equal(unit.valueOf("HMGRML"), undefined); // C++: -1
 
-		// GetValue(int): forward first-match → symbol (lower-cased in C++)
-		assert.equal(unit.symbolOf(8), "AXEFLM");
-		assert.equal(unit.symbolOf(9), "AXEFLM");
-		assert.equal(unit.symbolOf(44), "SPSMPUFF");
+		// GetValue(int): forward first-match → symbol (StringToLower on Open, :32)
+		assert.equal(unit.symbolOf(8), "axeflm");
+		assert.equal(unit.symbolOf(9), "axeflm");
+		assert.equal(unit.symbolOf(44), "spsmpuff");
 		assert.equal(unit.symbolOf(2), undefined); // bare "2" line → skipped
 		assert.equal(unit.symbolOf(200), undefined);
 
 		// GetStringIndex(i): ordered pair index → symbol, out-of-range → ""
-		assert.equal(unit.symbolAt(0), "AXEFLM");
-		assert.equal(unit.symbolAt(10), "ARGHXXL");
+		assert.equal(unit.symbolAt(0), "axeflm");
+		assert.equal(unit.symbolAt(10), "arghxxl");
 		assert.equal(unit.symbolAt(100), undefined); // C++: ""; ours: undefined
 
 		// GetValueIndex(i): ordered pair index → value

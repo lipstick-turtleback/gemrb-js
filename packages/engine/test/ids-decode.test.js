@@ -26,7 +26,7 @@ test("parses decimal symbol tables and tolerates headers", () => {
 	assert.equal(ids.valueOf("opened"), 82); // case-insensitive lookup
 	assert.equal(ids.valueOf("NEGATIVE_ONE"), -1);
 	assert.equal(ids.valueOf("MISSING"), undefined);
-	assert.equal(ids.symbolOf(82), "OPENED");
+	assert.equal(ids.symbolOf(82), "opened"); // stored lower-case (IDSImporter.cpp:32)
 	assert.equal(ids.size, 4);
 });
 
@@ -43,7 +43,7 @@ test("parses 0x-prefixed hex ids from GemRB-style tables", () => {
 	assert.equal(ids.valueOf("SEE(O:OBJECT*)"), 16412);
 	assert.equal(ids.valueOf("OR(I:ORCOUNT*)"), 16521);
 	assert.equal(ids.valueOf("TRUE()"), 0);
-	assert.equal(ids.symbolOf(16412), "SEE(O:OBJECT*)");
+	assert.equal(ids.symbolOf(16412), "see(o:object*)"); // StringToLower on Open
 	assert.equal(ids.size, 5);
 });
 

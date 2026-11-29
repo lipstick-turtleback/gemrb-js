@@ -7207,6 +7207,19 @@
 			"notes": "r1506: verified against GemRB's own tests/INIImporter/Test_INIImporter.cpp (8 tests, 32 assertions replayed on an inline fixture with the same shapes — the upstream sample.ini is not vendored). Laws pinned: keyless sections are popped when the next starts (:24–48), a repeated section name is kept and find() resolves to the first (case-insensitively), a repeated key keeps the LAST value, an empty value is consumed but stores nothing, off-limits lines log and continue, and GetAs<X> is atoi/atof/stricmp-true/false-then-atoi. The divergence it caught: upstream's kvMap is a StringMap, which is case-INSENSITIVE (StringMap.h:47–49), so GetKeyAsString('SectionA','Stringvalue') must return 'abc' and keys differing only in case must be one entry — the port used a plain JS Map (exact match), so such reads silently fell back to the default. Fixed with an upper-cased index that keeps the stored spelling, which also preserves Interface's SaveConfig round trip (it writes kvMap keys back). Bite-proved: reverting the lookup fails 5 of the 8 cases.",
 			"spec": "docs/engine/specs/gamedata-tables.md",
 			"round": 1506
+		},
+		{
+			"source": "plugins/IDSImporter/IDSImporter.cpp (Open :18–35 with StringToLower at :32, GetValue(StringView) :39–48, GetValue(int) :50–56, GetStringIndex :58–61, GetValueIndex :64–69, FindString :71–80, FindValue :82–91, AddSymbol :95–98, GetHighestValue :100–114) + core/ie_types.h:104 (ResRef = FixedSizeString<8, strnicmp>) + core/ProjectileServer.cpp:94–106/215–225 (GetProjectileByName compares ResRefs; AddSymbols stores GetStringIndex)",
+			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js + core/ProjectileServer.js getProjectileByName",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gemrb-oracle-ids.test.js",
+				"packages/engine/test/batch41-projectileserver.test.js",
+				"packages/engine/test/r1448-scripttables-too-high.test.js"
+			],
+			"notes": "r1507: verified against GemRB's own tests/IDSImporter/Test_IDSImporter.cpp on the vendored fixture (sample.ids / sample_encrypted.ids) — 20/20 assertions. The divergence it caught was a documented deviation: upstream lower-cases every parsed symbol (IDSImporter.cpp:32 StringToLower before pairs.emplace_back), so GetStringIndex hands back `joinparty(o:object*)`, while our port stored the file's upper-case spelling. The port now lowers on parse and indexes symbolToValue by upper case (GetValue's stricmp law, :41–48); findString keeps the backward case-insensitive PREFIX compare (:63–72); addSymbol keeps the caller's spelling (:95–98) but indexes its prototype key by upper case. Downstream this exposed a real bug: ProjectileServer::GetProjectileByName compared `resname === row.resname`, but upstream's `resname == projectiles[idx].resname` (:101) is a ResRef comparison (FixedSizeString<8, strnicmp>, ie_types.h:104) and the stored name comes from projectl.ids (:220–223) — the === only worked while our tables were upper-case; it now uses resRefEquals. Bite-proved twice (revert lower-casing → both oracle IDS tests fail; revert to === → the new pin fails). Gates: unit 4525/0/304, EE 4614/0/215, demo 4740/0/89.",
+			"spec": "docs/engine/specs/bcs-interpreter.md",
+			"round": 1507
 		}
 	]
 }
