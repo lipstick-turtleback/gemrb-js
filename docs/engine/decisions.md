@@ -7911,3 +7911,36 @@ tests, and reverting the projectile comparison to `===` fails the new pin. Gates
 4525/0/304, EE 4614/0/215, demo 4740/0/89. `specs/bcs-interpreter.md` § 24 records the five
 importer laws and the "a table-sourced name is a ResRef, compare it as one" rule so the next
 reader starts from the law.
+
+## Round 1508 — the stream and PVRZ oracles are replayed: both already faithful
+
+Two of the last unread upstream suites checked out clean, so this round records a verification
+result rather than a fix.
+
+`tests/core/Streams/Test_DataStream.cpp` (222 lines, the foundation every importer parses
+through) is now replayed in `upstream-stream-pins.test.js` over the vendored stream fixtures
+(`file_le.bin`, `file_encrypted.bin`, `write_check_le.bin`, copied from
+`tests/resources/streams/`): CheckEncrypted + the Seek START/CURRENT/END laws, the scalar widths
+(including `ReadScalar<uint32_t, uint16_t>` — a wider destination still consumes 2 bytes), the
+uint16 enum, `ReadRTrimString`, `ReadPoint`/`ReadSize`/`ReadRegion(asPoints)` (the max-coord
+rewrite at `DataStream.cpp:96–105`), the four-way `ReadLine` CRLF law (tab → space, a lone `\r`
+breaks without eating the next byte, an unterminated last line still yields), and the
+`0xFFFF`-marked stream XOR-decrypting to 0…63. All nine replay green on the first run: the read
+laws were already faithful. The write half is pinned through `ByteWriter` (our actual save-path
+sink) reproducing upstream's `write_check_le.bin` byte for byte, including the LC/UC field
+spellings (`WriteStringLC`/`WriteStringUC`, `DataStream.h:163–175`). Bite-proved by deleting
+`readLine`'s lone-`\r` seek-back: the CRLF case fails, the rest hold.
+
+`tests/PVRZImporter/Test_PVRZImporter.cpp`'s five hand-computed `GetBlockPixelMask` masks are
+now pinned in `pvrz.test.js` (the two "diagram" grids plus the three corner cases). All five
+matched on the first run as well — the block-mask clip at `PVRZImporter.cpp:141–205` is exact.
+
+That closes the upstream-suite vein: 2DA, IDS, INI, the core pins (Murmur/Palette/Orient/
+BucketPriorityQueue) and now the streams and PVRZ all pass, and the remaining C++ suites
+(`Test_Map`, `Test_Movement`, `Test_SaveGame`, `TestGameMap.h`) are about upstream's live-game
+test scaffolding and per-edition retail saves rather than portable laws we have not yet ported —
+the movement laws they do test (the four-pixel `DoStep` wall rule, `Movable.cpp:520`; the
+traversability token cache, `TraversabilityCache.cpp`) are already ported and pinned
+(`r1228`, `batch68-traversability.test.js`, `Movable.js`).
+
+Gates: unit 4535/0/304, EE 4624/0/215, demo 4750/0/89.

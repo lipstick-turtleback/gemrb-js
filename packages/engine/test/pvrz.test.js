@@ -103,3 +103,37 @@ test("sub-region decode respects block margins", () => {
 	assert.equal(height, 4);
 	assert.equal(pixels[0], 0xfff80000);
 });
+
+// The five cases of GemRB's own `tests/PVRZImporter/Test_PVRZImporter.cpp`
+// (GPL-2.0-or-later, ported). Each diagram is the test's comment: the in-region
+// pixels of the block, `1` = inside the request.
+test("GetBlockPixelMask matches upstream's Test_PVRZImporter.cpp masks (PVRZImporter.cpp:141–205)", () => {
+	// region {1,1,2,13} over a 1×4 grid of blocks: the request's left column and
+	// its top/bottom rows clip the inner 2 pixels of each block.
+	const grid1 = { x: 0, y: 0, w: 1, h: 4 };
+	const region1 = { x: 1, y: 1, w: 2, h: 13 };
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 0), 26208);
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 1), 26214);
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 2), 26214);
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 3), 102);
+
+	// region {1,1,6,2} over a 2×1 grid: a single horizontal band, still clipped at
+	// both ends of each block.
+	const grid2 = { x: 0, y: 0, w: 2, h: 1 };
+	const region2 = { x: 1, y: 1, w: 6, h: 2 };
+	assert.equal(getBlockPixelMask(region2, grid2, 0, 0), 3808);
+	assert.equal(getBlockPixelMask(region2, grid2, 1, 0), 1904);
+
+	// region {1,1,2,2}: the inner square only.
+	assert.equal(
+		getBlockPixelMask({ x: 1, y: 1, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0),
+		1632,
+	);
+	// region {0,0,2,2}: a corner square anchored at the block origin.
+	assert.equal(getBlockPixelMask({ x: 0, y: 0, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0), 51);
+	// region {2,2,2,2}: the opposite corner.
+	assert.equal(
+		getBlockPixelMask({ x: 2, y: 2, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0),
+		52224,
+	);
+});
