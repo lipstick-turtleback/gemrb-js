@@ -1288,7 +1288,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddExperienceParty (Actions.cpp:2988–2992) — reviewed against upstream (body matches).
+	// AddExperienceParty (Actions.cpp:2988–2992) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"addexperienceparty",
 		(sender, action, runtime) => {
@@ -1834,7 +1834,7 @@ export const actionLinksBatch = [
 	["addxp2da", (sender, action, runtime) => addXPCore(action, runtime, false), 0],
 	// AddXPVar (Actions.cpp:2971–2974) — verified (2026-11-20 sweep) with AddXPCore:
 	["addxpvar", (sender, action, runtime) => addXPCore(action, runtime, true), AF_INSTANT],
-	// AddXPObject (Actions.cpp:2944–2964) — reviewed against upstream (body matches).
+	// AddXPObject (Actions.cpp:2944–2964) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"addxpobject",
 		(sender, action, runtime) => {
@@ -1845,22 +1845,25 @@ export const actionLinksBatch = [
 			}
 			const xp = action.int0Parameter;
 			runtime.setTokenAsString?.("EXPERIENCEAMOUNT", xp);
-			if (runtime.displaymsg?.hasStringReference(HCStrings.GotQuestXP)) {
-				// Actions.cpp:2953
-				runtime.displaymsg?.displayConstantStringName(
-					HCStrings.GotQuestXP,
-					GUIColors.XPCHANGE,
-					actor,
-				); // :2955
-			} else {
-				runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2957
+			// Actions.cpp:2953 — the XP message is gated on HasFeedback(FT_MISC)
+			// (r1529: the port had dropped this gate; addXPCore keeps it)
+			if (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true) {
+				if (runtime.displaymsg?.hasStringReference(HCStrings.GotQuestXP)) {
+					runtime.displaymsg?.displayConstantStringName(
+						HCStrings.GotQuestXP,
+						GUIColors.XPCHANGE,
+						actor,
+					); // :2955
+				} else {
+					runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2957
+				}
 			}
 			actor.addExperience(xp, action.int1Parameter);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
-	// ChangeAIScript (Actions.cpp:897–904) — reviewed against upstream (body matches).
+	// ChangeAIScript (Actions.cpp:897–904) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"changeaiscript",
 		(sender, action) => {
@@ -3252,7 +3255,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayDead (Actions.cpp:3304–3324) — reviewed against upstream (body matches).
+	// PlayDead (Actions.cpp:3304–3324) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"playdead",
 		(sender, action) => {
@@ -3490,7 +3493,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// LeaveParty (Actions.cpp:3142–3149) — reviewed against upstream (body matches).
+	// LeaveParty (Actions.cpp:3142–3149) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"leaveparty",
 		(sender, action, runtime) => {
@@ -3854,7 +3857,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Enemy (Actions.cpp:874–883) — reviewed against upstream (body matches).
+	// Enemy (Actions.cpp:874–883) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"enemy",
 		(sender) => {

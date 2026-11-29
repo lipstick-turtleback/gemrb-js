@@ -8669,3 +8669,22 @@ the real handlers and the real `MoveItemCore`/`CreateItemCore`). Mutation removi
 TakePartyItem's early stop fails the reverse-order pin (4/1 → 5/0 restored).
 
 Gates: unit 4626/0/312, EE 4723/0/215, demo 4841/0/97.
+
+## Round 1529 — verify the XP/social cluster; fix AddXPObject's dropped FT_MISC gate
+
+The XP/social handlers were "reviewed" but unpinned, and the line-level re-read found one
+real gap: **AddXPObject dropped upstream's `HasFeedback(FT_MISC)` gate** on the XP message
+(`Actions.cpp:2953`) — with misc feedback off, upstream shows no message, the port did.
+Restored (`runtime.hasFeedback?.(FT_MISC) ?? true`, matching addXPCore's existing gate at
+GSUtils.cpp:2527); the only other upstream `HasFeedback` call sites in Actions.cpp
+(4088/4103 FT_STATES, 4674, 4778) were already ported. The rest of the cluster is now
+unit-pinned: AddXPObject's EXPERIENCEAMOUNT token, GotQuestXP-vs-GotXP branches,
+`AddExperience(xp, int1)` and the `DS_GOTXP` sound; AddExperienceParty's
+`ShareXP(int0, SX_DIVIDE)`; Enemy/Ally's charm removal + EA set with Ally's familiar guard;
+ChangeAIScript's `MAX_SCRIPTS` guard and `SetScript(resref, slot, false)`; LeaveParty's
+delegation; PlayDead's arm-once/decrement/GET_UP+release law (check before decrement).
+
+Pins: `test/r1529-action-xp-social-cluster.test.js` (6 tests). Mutation dropping the FT_MISC
+gate fails the pin (5/1 → 6/0 restored).
+
+Gates: unit 4632/0/312, EE 4729/0/215, demo 4847/0/97.
