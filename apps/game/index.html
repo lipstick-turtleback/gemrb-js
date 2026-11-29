@@ -14,21 +14,25 @@
 			<h1>GemRB<span>.js</span></h1>
 			<div id="status" role="status">Choose a game folder to start.</div>
 			<div class="toolbar">
-				<label class="areapick" title="Area — reloads with a debug party in the chosen area"><span>Area</span><select id="areas" disabled><option>—</option></select></label>
-				<label class="areapick" title="Map zoom (GameControl::SetScalePercent). GemRB limits the view scale to 25–160%, so zoom out stops at 62%"><span>Zoom</span><select id="zoom" disabled>
-					<option value="50">50%</option>
-					<option value="75">75%</option>
-					<option value="100">100%</option>
-					<option value="150">150%</option>
-					<option value="200">200%</option>
-				</select></label>
-				<label class="areapick" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders; works with the default SDL driver and ?video=canvas, not Pixi)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
-				<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)">Hero</button>
-				<button id="pick" type="button" title="Open your game folder">Open</button>
-				<button id="load-game" type="button" disabled title="Load game">Load</button>
-				<button id="save-game" type="button" disabled title="Save game">Save</button>
-				<button id="play-imported" type="button" class="primary" hidden>▶ Play</button>
-				<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder">Copy</button>
+				<div class="tb-group">
+					<label class="areapick" title="Area — reloads with a debug party in the chosen area"><span>Area</span><select id="areas" disabled><option>—</option></select></label>
+					<label class="areapick" title="Map zoom (GameControl::SetScalePercent; GemRB clamps the view scale to 25–160%)"><span>Zoom</span><select id="zoom" disabled>
+						<option value="100">100%</option>
+						<option value="150">150%</option>
+						<option value="200">200%</option>
+					</select></label>
+					<label class="areapick" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; works with the default SDL driver and ?video=canvas, not Pixi; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
+				</div>
+				<div class="tb-sep" aria-hidden="true"></div>
+				<div class="tb-group">
+					<button id="random-hero" type="button" hidden title="Skip character creation: start a new campaign with a random hero (?hero=random)">Hero</button>
+					<button id="pick" type="button" class="primary" title="Open your game folder">Open</button>
+					<button id="play-imported" type="button" class="primary" hidden>▶ Play</button>
+					<button id="load-game" type="button" disabled title="Load game">Load</button>
+					<button id="save-game" type="button" disabled title="Save game">Save</button>
+					<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder">Copy</button>
+				</div>
+				<div class="tb-sep" aria-hidden="true"></div>
 				<button id="debug-toggle" type="button" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)">Debug</button>
 			</div>
 		</header>

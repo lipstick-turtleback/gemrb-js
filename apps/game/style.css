@@ -25,48 +25,63 @@ body {
 header {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	height: 30px;
-	padding: 0 6px 0 10px;
-	background: #191d24;
+	gap: 12px;
+	height: 42px;
+	padding: 0 10px;
+	background: linear-gradient(180deg, #1e232c 0%, #181c23 100%);
 	border-bottom: 1px solid var(--border);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 	z-index: 20;
+}
+h1 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: -0.3px;
+	white-space: nowrap;
+	color: #f0e6d2;
+}
+h1 span {
+	color: var(--accent);
+	font-weight: 500;
 }
 .toolbar {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 6px;
 	margin-left: auto;
 	flex: none;
 }
-/* compact, flat toolbar: borderless controls, outline only on hover/focus */
+.tb-group {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 8px;
+	background: rgba(255, 255, 255, 0.03);
+	border: 1px solid rgba(255, 255, 255, 0.05);
+	border-radius: 8px;
+}
+.tb-sep {
+	width: 1px;
+	height: 20px;
+	background: var(--border);
+}
+/* compact flat controls inside the bar: chips with a border only on hover/focus */
 .toolbar button,
 .toolbar select {
-	padding: 1px 7px;
+	padding: 3px 9px;
 	font-size: 12px;
 	line-height: 18px;
-	border-color: transparent;
-	border-radius: 3px;
+	border: 1px solid transparent;
+	border-radius: 6px;
 	background: transparent;
-}
-.toolbar select {
-	background: #20252d;
 }
 .toolbar button:hover:not(:disabled),
 .toolbar select:hover:not(:disabled) {
 	border-color: var(--border);
 	background: #2a313c;
 }
-h1 {
-	margin: 0;
-	font-size: 13px;
-	letter-spacing: -0.3px;
-	white-space: nowrap;
-}
-h1 span {
-	color: var(--muted);
-	font-weight: 400;
-}
+
 button,
 select,
 summary {
@@ -91,6 +106,17 @@ summary:hover {
 button:active:not(:disabled) {
 	background: #3b4657;
 }
+/* accent primary action in the top bar (Open / Play) — after the generic button
+   rules so selector specificity stays ascending */
+.toolbar button.primary {
+	background: var(--accent);
+	border-color: transparent;
+	color: #1a1408;
+	font-weight: 600;
+}
+.toolbar button.primary:hover:not(:disabled) {
+	background: #e2c78d;
+}
 button:disabled,
 select:disabled {
 	opacity: 0.45;
@@ -106,9 +132,6 @@ input:focus-visible {
 [hidden] {
 	display: none;
 }
-#pick {
-	color: #f1dcaf;
-}
 #status {
 	flex: 1;
 	min-width: 0;
@@ -121,18 +144,26 @@ input:focus-visible {
 .areapick {
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	font-size: 11px;
+	gap: 5px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
 	color: var(--muted);
 }
 .areapick select {
 	width: 96px;
-	padding: 2px 4px;
+	padding: 2px 6px;
 	font-family: ui-monospace, monospace;
 	font-size: 12px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: #20252d;
 }
-.areapick select#zoom {
+.areapick select#zoom,
+.areapick select#shader {
 	width: auto;
+	max-width: 180px;
 }
 /* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
    Pointer events pass through to the game canvas; sits above the world raster but
@@ -144,9 +175,6 @@ input:focus-visible {
 	image-rendering: auto;
 }
 #play-imported {
-	color: #1a1408;
-	font-weight: 600;
-	background: var(--accent);
 	border-color: var(--accent);
 }
 #debug-toggle.on {

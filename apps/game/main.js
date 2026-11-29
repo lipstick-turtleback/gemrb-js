@@ -180,6 +180,25 @@ let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
 // before the GL driver does, hence the backend check in applyShaderPost.
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
+const SHADER_STORAGE_KEY = "grb.shader";
+
+/** Persist the shader dropdown choice across reloads (best effort, logged on failure). */
+function persistShaderChoice(value) {
+	try {
+		localStorage.setItem(SHADER_STORAGE_KEY, value);
+	} catch (error) {
+		mainLogger.warning("Config", "Could not save shader choice: {}", error.message);
+	}
+}
+
+/** The last persisted shader choice ("off"/absent = none). */
+function persistedShaderChoice() {
+	try {
+		return localStorage.getItem(SHADER_STORAGE_KEY) ?? "";
+	} catch {
+		return "";
+	}
+}
 
 /**
  * Apply a toolbar/`?shader=` selection: "off", a registry name ("xbr-lv2") or a raw
@@ -190,7 +209,8 @@ const shaderEl = document.getElementById("shader");
 async function applyShaderPost(value) {
 	const log = (msg) => mainLogger.event(LOG_LEVEL.WARNING, "ShaderPost", {}, "{}", msg);
 	if (!value || value === "off") {
-		shaderPost = null;
+		shaderPost?.setEnabled(false); // hide the overlay, never leave a frozen frame
+		persistShaderChoice("off");
 		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
 		return;
 	}
@@ -207,14 +227,17 @@ async function applyShaderPost(value) {
 		return;
 	}
 	try {
-		const { name, source } = await resolveShader(value);
+		const { passes } = await resolveShader(value);
 		const overrides = parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam"));
-		shaderPost = createShaderPost({
-			sourceCanvas: canvas,
-			shaders: [{ name, source }],
-			paramOverrides: overrides,
-			log,
-		});
+		if (!shaderPost)
+			shaderPost = createShaderPost({
+				sourceCanvas: canvas,
+				shaders: passes,
+				paramOverrides: overrides,
+				log,
+			});
+		else shaderPost.setShader(passes); // reuse the overlay/WebGL context
+		shaderPost.setEnabled(true);
 		if (shaderPost.error) log(shaderPost.error);
 		else
 			mainLogger.event(
@@ -225,12 +248,14 @@ async function applyShaderPost(value) {
 				shaderPost.names.join(", "),
 			);
 		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("XBR_Y_WEIGHT", 60)
+		persistShaderChoice(value);
 	} catch (error) {
 		log(`shader "${value}" failed to load: ${error.message}`);
 		if (shaderEl) shaderEl.value = "off";
 	}
 }
 if (shaderEl) {
+	// Dropdown lists registry shaders ordered by GPU cost (cheapest first).
 	for (const s of shaderRegistry) {
 		const opt = document.createElement("option");
 		opt.value = s.name;
@@ -973,9 +998,9 @@ async function boot(gameFilesystem, label, source = {}) {
 	// getContext("2d") is null (perfGpu drain is skipped).
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
 	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
-	// mirrors it); needs the canvas 2D driver, see applyShaderPost.
-	const initialShader = params.get("shader");
-	if (initialShader) {
+	// mirrors it); without the param, restore the last persisted choice.
+	const initialShader = params.get("shader") ?? persistedShaderChoice();
+	if (initialShader && initialShader !== "off") {
 		if (shaderEl) shaderEl.value = initialShader;
 		await applyShaderPost(initialShader);
 	}

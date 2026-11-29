@@ -30,8 +30,8 @@ async function applyShader(value) {
 		return;
 	}
 	try {
-		const { name, source } = await resolveShader(value);
-		post = createShaderPost({ sourceCanvas: canvas, shaders: [{ name, source }], log });
+		const { passes } = await resolveShader(value);
+		post = createShaderPost({ sourceCanvas: canvas, shaders: passes, log });
 		statusEl.textContent = post.error
 			? `error: ${post.error}`
 			: `post-processing: ${post.names.join(", ")} · params: ${post.params.map((p) => p.name).join(", ") || "none"}`;

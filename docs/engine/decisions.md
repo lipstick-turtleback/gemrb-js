@@ -5604,6 +5604,7 @@ SDL_RenderReadPixels screenshots), so the presented frame stays readable by
 `texImage2D` after SDL_RenderPresent. `apps/game/main.js` therefore only excludes
 the Pixi backend (no preserved buffer), and the picker tooltip/comment were
 updated. Host-only as before; engine untouched.
+
 ## SDL shim rule-12 sweep: failure paths now set the SDL error string (2026-11-28, r1345)
 
 Audit of `packages/sdl/src` for silent failure returns (rule 12): SDL convention is
@@ -5618,6 +5619,54 @@ no-color-key in `SDL_GetColorKey`, NULL palette + out-of-range ncolors in
 now calls `SDL_SetError` (logged) before returning the failure value, matching SDL2's
 SDL_InvalidParamError behavior. Pinned by `packages/sdl/test/r1345-sdl-error-paths.test.js`
 (3 tests asserting both `SDL_GetError()` content and log-hook delivery).
+
+## Shader registry expanded; post pass fixed-scale; zoom options trimmed (2026-11-29, r1342)
+
+Host-side post-processing follow-up to r1341, all verified in headless Chrome against
+the real BG2 demo (`?game=/game&debug=1&area=AR0601`, default SDL WebGL2 driver):
+
+- The SDL WebGL2 backend already creates its canvas context with
+  `preserveDrawingBuffer: true` (packages/sdl/src/render/webgl.js, for
+  SDL_RenderReadPixels), so the overlay can sample the presented frame under the
+  default driver too — the earlier "needs ?video=canvas" restriction is gone; only
+  the Pixi backend (no preserved buffer) is still excluded, with a logged reason.
+- Zoom fix: the engine's zoom magnifies the world inside the fixed 1024x768 frame,
+  so a display-sized shader output left no headroom (xBR looked like a no-op at
+  150/200%). The post passes now always render at a fixed 3x of the game frame
+  (xBR's native XBR_SCALE) and the overlay element is CSS-scaled to the canvas rect,
+  so the shader runs on the raw frame before any display scaling at every zoom.
+- Registry (`apps/game/shaders/index.js`) now vendors six more libretro shaders,
+  each compile-tested in a real browser via `harness/shader.html?shader=<raw url>`
+  before vendoring: simple — sharp-bilinear-simple, pixellate, scanline; advanced —
+  sabr-v3.0, 5xbrz, crt-geom. (xbr-lv3 and the bayer dithers were rejected: they need
+  ES 3.00-only constructs — transpose(mat4x3(...)), fwidth, array initializers.)
+  The toolbar Shader dropdown lists all seven; `?shader=<name|url>` still works and
+  accepts any raw shader URL.
+- Zoom dropdown trimmed to 100/150/200% (50%/75% were indistinguishable from 100%
+  through GemRB's 25–160% scale clamp); toolbar selects polished (auto width).
+- Gates: unit 4077/4077, biome/prettier/purity clean, build:web ok; screenshots in
+  grb-tmp (not committed) show xbr-lv2 and crt-geom active at 100/150/200%.
+
+## AMD FSR added as a 2-pass chain; dropdown ordered by GPU cost (2026-11-29, r1343)
+
+- `apps/game/shaders/` now also vendors `fsr-easu` + `fsr-rcas` (libretro fsr passes 0/1);
+  the registry entry `fsr` carries both in `sources` and runs them as chained passes
+  over the ping-pong FBOs (EASU upscales the frame 3x, RCAS sharpens at output res).
+  `resolveShader` now returns a pass list; `?shader=fsr` or the dropdown both work.
+  Compat fixes in the pipeline: attribute alias `COLOR` (FSR's name) alongside
+  `Color`, and `TextureSize`/`InputSize` now describe the _current pass input_
+  (RCAS needs its own texel size), which is identical to before for single-pass.
+- Registry entries carry a `cost` (1=cheap … 5=heavy) and the toolbar/harness dropdowns
+  list them cheapest-first: Pixellate, Scanlines, Sharp-bilinear → 5xBRz, CRT-geom →
+  xBR-lv2, SABR → AMD FSR (2-pass, heaviest).
+- Verified in headless Chrome: harness `?shader=fsr` compiles+runs both passes; the
+  real demo at 200% zoom with FSR selected reconstructs edges (grb-tmp/fsr-*.png).
+  Caveat, noted for the record: at 150/200% the engine pre-magnifies the world inside
+  the 1024x768 frame with NEAREST blits (the WebGL2 SDL renderer samples NEAREST,
+  packages/sdl/src/render/webgl.js), so a post pass can smooth but not fully
+  de-pixelate the zoomed world; a true "shader before zoom" would need the pass
+  inside the driver's compose step (a platform video seam), not done here.
+- Gates: unit 4077/4077 (shader-lib 8/8), biome clean on touched files, build:web ok.
 
 ## GameControl touch handlers ported (GameControl.cpp:1567–1652) (2026-11-28, r1346)
 
@@ -5644,6 +5693,7 @@ directly, exactly like the C++ `EventMgr::` statics. Pinned by
 incl. ALT, HP ratio + screenMousePos, selection rect vs target mode, pinch-turn
 formation rotation both branches, viewport pan, keyboard/console swipe sequence,
 missing-console rule-12 log). Manifest verify-unchecked-live detail updated.
+
 ## Native save round trip pinned on retail BG2:EE (2026-11-28, r1347)
 
 P1 save-writing's "remaining edition-specific save state" audited against the EE disc:
@@ -5679,3 +5729,17 @@ stays a 1:1 GemRB port — the shader pass lives entirely in the host overlay):
 - Verified in headless Chrome against the real BG2 demo: enable → overlay visible at
   3072x2304 backing; reload → dropdown+shader restored; off → overlay display:none.
 - Gates: unit 4087/4087, biome/prettier clean on touched files, build:web ok.
+
+## int-division truthfulness sweep; BAB2APR trunc-toward-zero fix (2026-11-28, r1348)
+
+Sweep for the C++-vs-JS division class (C++ int division truncates toward zero,
+Math.floor rounds toward -inf) across engine core. One real bug found and fixed:
+`Actor::BAB2APR` (Actor.cpp:6800) computes `(pBAB - 1) / pBABDecrement + 1` — the JS
+port used `Math.floor`, so a zero-BAB actor with decrement > 1 got APR 0 where upstream
+gets APR 1 (stored doubled: IE_NUMBEROFATTACKS 0 vs 2). Fixed to `Math.trunc` with a
+cite; pinned by `packages/engine/test/r1348-bab2apr.test.js` (BAB 0/1/6/20 at dec 5,
+BAB 0 at dec 1). All other `Math.floor`/`Math.round` division sites audited: operands
+are non-negative or already clamped (e.g. GameControl::SetScalePercent clamps the scale
+to [25,160] before dividing, so floor == trunc there; Container.js's `//` is Python
+floor semantics upstream, kept as Math.floor). Existing `Math.trunc` uses (damage
+resists, orientation deltas) already match C++.

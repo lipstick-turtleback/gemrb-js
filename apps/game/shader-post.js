@@ -11,6 +11,13 @@ import { parseLibretroShader } from "./shader-lib.js";
 
 const IDENTITY_MVP = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
+// The shader passes always render at a fixed integer multiple of the game frame
+// (xBR's native XBR_SCALE is 3.0); the overlay element is then CSS-scaled to the
+// game canvas's displayed size. This keeps the shader effective at every engine
+// zoom level — the engine magnifies the world inside the frame, and the post pass
+// always works on the raw frame with full upscale headroom before display scaling.
+const POST_SCALE = 3;
+
 // Interleaved fullscreen quad: VertexCoord.xy (clip space), Color.rgba, TexCoord.xy.
 // One triangle strip; TexCoord (0,0) is the bottom-left of the sampled image (the
 // source canvas is uploaded with UNPACK_FLIP_Y_WEBGL so both canvas and FBO textures
@@ -92,9 +99,19 @@ function compilePass(gl, source, name, paramValues, log) {
 	gl.deleteShader(vs);
 	gl.deleteShader(fs);
 	const attribs = {};
-	for (const a of ["VertexCoord", "Color", "TexCoord"]) {
-		const loc = gl.getAttribLocation(program, a);
-		if (loc >= 0) attribs[a] = loc;
+	// libretro convention is VertexCoord/Color/TexCoord; some shaders (FSR) use COLOR.
+	for (const [key, ...names] of [
+		["VertexCoord", "VertexCoord"],
+		["Color", "Color", "COLOR"],
+		["TexCoord", "TexCoord"],
+	]) {
+		for (const n of names) {
+			const loc = gl.getAttribLocation(program, n);
+			if (loc >= 0) {
+				attribs[key] = loc;
+				break;
+			}
+		}
 	}
 	const uniforms = {};
 	const wanted = [
@@ -175,6 +192,38 @@ export function createShaderPost({
 	gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
 	gl.bufferData(gl.ARRAY_BUFFER, QUAD, gl.STATIC_DRAW);
 
+	// Overlay placement: mirror the game canvas's displayed rect, but only when it
+	// actually changes (ResizeObserver) — not with per-frame layout reads.
+	let enabled = true;
+	let lastRect = null;
+	const syncOverlayRect = () => {
+		const src = sourceCanvas.getBoundingClientRect();
+		const parent = overlay.offsetParent?.getBoundingClientRect();
+		if (!parent) return;
+		const rect = {
+			left: src.left - parent.left,
+			top: src.top - parent.top,
+			width: src.width,
+			height: src.height,
+		};
+		if (
+			lastRect &&
+			lastRect.left === rect.left &&
+			lastRect.top === rect.top &&
+			lastRect.width === rect.width &&
+			lastRect.height === rect.height
+		)
+			return;
+		lastRect = rect;
+		overlay.style.left = `${rect.left}px`;
+		overlay.style.top = `${rect.top}px`;
+		overlay.style.width = `${rect.width}px`;
+		overlay.style.height = `${rect.height}px`;
+	};
+	const rectObserver = new ResizeObserver(syncOverlayRect);
+	rectObserver.observe(sourceCanvas);
+	syncOverlayRect();
+
 	// One texture per intermediate pass (ping-pong); the last pass renders to the overlay.
 	/** @type {Array<{ tex: WebGLTexture, fbo: WebGLFramebuffer, w: number, h: number }>} */
 	const targets = [];
@@ -228,9 +277,10 @@ export function createShaderPost({
 		const u = pass.uniforms;
 		if (u.MVPMatrix) gl.uniformMatrix4fv(u.MVPMatrix, false, IDENTITY_MVP);
 		if (u.OutputSize) gl.uniform2f(u.OutputSize, outputW, outputH);
-		// libretro semantics: TextureSize stays the ORIGINAL input size, InputSize is the
-		// current pass input (xbr-lv2 derives its texel offsets and fp from TextureSize).
-		if (u.TextureSize) gl.uniform2f(u.TextureSize, sourceCanvas.width, sourceCanvas.height);
+		// TextureSize/InputSize describe the texture this pass samples: the original
+		// game frame for pass 0, the previous pass's output for later chain passes
+		// (RCAS after FSR-EASU must use its own input's texel size).
+		if (u.TextureSize) gl.uniform2f(u.TextureSize, inputW, inputH);
 		if (u.InputSize) gl.uniform2f(u.InputSize, inputW, inputH);
 		if (u.FrameCount) gl.uniform1i(u.FrameCount, frameCount);
 		if (u.FrameDirection) gl.uniform1i(u.FrameDirection, 1);
@@ -241,19 +291,10 @@ export function createShaderPost({
 	}
 
 	function render() {
-		if (!passes.length || !gl) return;
-		// Match the overlay exactly over the (zoom-scaled) game canvas.
-		const src = sourceCanvas.getBoundingClientRect();
-		const parent = overlay.offsetParent?.getBoundingClientRect();
-		if (parent) {
-			overlay.style.left = `${src.left - parent.left}px`;
-			overlay.style.top = `${src.top - parent.top}px`;
-			overlay.style.width = `${src.width}px`;
-			overlay.style.height = `${src.height}px`;
-		}
-		const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
-		const outW = Math.max(1, Math.round(src.width * dpr));
-		const outH = Math.max(1, Math.round(src.height * dpr));
+		if (!enabled || !passes.length || !gl) return;
+		// The overlay rect is kept in sync by the ResizeObserver above.
+		const outW = Math.max(1, sourceCanvas.width * POST_SCALE);
+		const outH = Math.max(1, sourceCanvas.height * POST_SCALE);
 		if (overlay.width !== outW || overlay.height !== outH) {
 			overlay.width = outW;
 			overlay.height = outH;
@@ -318,6 +359,11 @@ export function createShaderPost({
 		names: passes.map((p) => p.name),
 		params: passes[0]?.params ?? [],
 		error: lastError,
+		setEnabled(on) {
+			enabled = on;
+			// Never leave a stale post-processed frame covering the raw canvas.
+			overlay.style.display = on ? "" : "none";
+		},
 		setShader(list) {
 			buildPasses(list);
 			this.names = passes.map((p) => p.name);
@@ -325,6 +371,10 @@ export function createShaderPost({
 		},
 		setParam(name, value) {
 			paramValues[name] = value;
+		},
+		dispose() {
+			rectObserver.disconnect();
+			overlay.remove();
 		},
 	};
 }
