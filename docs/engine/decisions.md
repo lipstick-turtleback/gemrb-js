@@ -5978,3 +5978,16 @@ Line-diff of `Game::ShareXP` (Game.cpp:1228–1270) found two gaps in `Game.shar
    101 reported not the 50 share, LostXP abs, zero-share silence, ONSCREEN_TEXT
    routing, no-feedback silence). Existing bare-`new Game()` tests unaffected
    (seams optional-chained).
+
+## r1365: AddExperience — (exp*(100+bonus))/100 is C++ trunc, not floor (2026-11-28)
+
+Line-diff of `Actor::AddExperience` (Actor.cpp:8172–8211) found the percent division
+used `Math.floor`; C++ int division truncates toward zero (Actor.cpp:8201), and with
+a non-zero wisdom/difficulty/favored bonus the product need not be divisible by 100 —
+negative xp (possible via negative ShareXP scripts) then diverged (trunc -360.5 →
+-360 vs floor -361). Fixed to `Math.trunc` with a cite. The rest of the law already
+matched: wisdom bonus, combat-only difficulty adjustment with the
+noExtraDifficultyDmg escape for negative adjustments (:8177–8180), favored-class
+penalties, PST protagonist XP-stat switch (:8187–8199), xpCap clamp (:8203–8208).
+Pinned in r1365-addexperience.test.js (3 tests: trunc boundary cases both signs,
+combat flag on/off/suppressed/negative, xpCap clamp).

@@ -4274,7 +4274,8 @@ export class Actor extends Movable {
 					break;
 			}
 		}
-		let e = Math.floor((exp * (100 + bonus)) / 100) + this.BaseStats[xpStat];
+		// C++ int division truncates toward zero (Actor.cpp:8201) — negative xp matters
+		let e = Math.trunc((exp * (100 + bonus)) / 100) + this.BaseStats[xpStat];
 		const classID = this.getActiveClass() - 1;
 		const xpCap = this.services.xpCap ?? [];
 		const classcount = this.services.classcount ?? 0;
