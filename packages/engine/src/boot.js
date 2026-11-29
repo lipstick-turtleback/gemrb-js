@@ -240,6 +240,7 @@ import {
 	parseLogLevel,
 	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
+import { EFX_PROFILE_REVERB_INVALID, MapReverb } from "./core/MapReverb.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
@@ -3546,6 +3547,18 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// Map.cpp:2747–2761 — SetAmbients builds the area's EFX reverb from the
+					// ARE's numeric reverb id, or from the WED ref through reverbs.2da
+					// (MapReverb.cpp:23–27, 75–99). Without this seam Map.reverb stays null
+					// and every area reported the GENERIC default (r1498).
+					createMapReverb: (env, idOrRef) => {
+						const loadTable = (ref, silent = true) => gameData.loadTable(ref, silent);
+						const id =
+							typeof idOrRef === "string"
+								? MapReverb.obtainProfile(idOrRef, loadTable)
+								: (idOrRef ?? EFX_PROFILE_REVERB_INVALID);
+						return new MapReverb(env, id, { loadTable });
+					},
 					// Door::SetDoorOpen refreshes the target cursor (Door.cpp:138).
 					setEventFlag,
 					// Map.cpp:230/:2749 — core->GetAmbientManager().RemoveAmbients

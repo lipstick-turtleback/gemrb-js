@@ -7558,3 +7558,29 @@ the IWD `SOUNDFOLDERS` path, `openRestError` is PST's rest window, and `onEveryo
 `DeathWindowPlot` gap (upstream logs an error there too).
 
 Gates: unit 4470, EE 4559, demo 4684, `npm run check` clean, web build ok.
+
+## Round 1498 — the reverb parser was complete and never ran
+
+r1497 wired `Game::LoadMap` to hand the area's reverb profile to the audio driver. Chasing that chain one
+step further back found the real break: `Map::SetAmbients` builds the profile through
+`services.createMapReverb?.(AreaType, idOrWEDRef)` (Map.cpp:2747–2761), and **no production code supplied
+that seam** either. So `map.reverb` stayed `null`, `Map.getReverbProperties()` answered the GENERIC
+default for every area, and [MapReverb.js](file:///Users/ruslan/_GitHub_/grb-js/packages/engine/src/core/MapReverb.js)'s
+whole law — the five named presets, `REVERBS.2DA` mapping, the `ARENA` special case, the
+OUTSIDE/DUNGEON/DEFAULT fallback chain — was dead code that no test touched.
+
+boot now supplies the seam in `mapServices`: a numeric ARE reverb id goes straight to
+`new MapReverb(env, id, {loadTable})`, a WED ref goes through `MapReverb.obtainProfile` (MapReverb.cpp:75–99),
+and `reverb`/`reverbs` resolve through GameData exactly as upstream's `LoadTable` calls do. With r1497 the
+chain is now complete: ARE header → `MapReverb` → `Map.getReverbProperties()` → `AudioDriver::SetReverbProperties`.
+
+**Pins** (`r1498-map-reverb.test.js`, six cases): reverbID 0 leaves GENERIC disabled with its own preset
+decay; the named presets (ROOM/ARENA) enable the profile and take the row's decay; an out-of-range decay
+(25) is ignored; the area-type fallback follows the ARE v9.1 `AREA_TYPE` bits (OUTDOOR/FOREST/CITY →
+OUTSIDE profile, DUNGEON → DUNGEON, no bit → DEFAULT); a _resolvable_ row short-circuits the fallback even
+when its name matches no preset (upstream quirk, kept and named); `obtainProfile` respects the
+`EFX_MAX_REVERB_PROFILE_INDEX` bound, returns 0 on a miss and `EFX_PROFILE_REVERB_INVALID` without the
+table. The demo-gated case imports AR0601 and asserts `map.reverb` is a real `MapReverb` and that a
+numeric 0 disables it — it fails when the seam is removed.
+
+Gates: unit 4475, EE 4564, demo 4690, `npm run check` clean, web build ok.

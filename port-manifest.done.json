@@ -7006,6 +7006,17 @@
 			"tests": [
 				"packages/engine/test/r1497-area-reverb.test.js"
 			]
+		},
+		{
+			"id": "r1498-map-reverb-seam",
+			"source": "core/Map.cpp:2747–2761 (SetAmbients builds the MapReverb from the ARE reverb id or the WED ref); core/MapReverb.cpp:9–99 (the profile law, obtainProfile through reverbs.2da)",
+			"target": "packages/engine/src/boot.js (mapServices.createMapReverb) + packages/engine/src/core/MapReverb.js (verified)",
+			"status": "verified",
+			"round": 1498,
+			"notes": "Map.setAmbients calls services.createMapReverb?.(AreaType, id|WEDResRef) to build the area's EFX reverb, but no production code supplied that seam — so Map.reverb stayed null, Map.getReverbProperties() answered the GENERIC default for every area, and MapReverb (profiles, REVERBS.2DA mapping, the ARENA special case, the area-type fallback chain) was dead code in the engine. boot now supplies it in mapServices: a numeric ARE reverb id goes straight to the constructor, a WED ref goes through MapReverb.obtainProfile (MapReverb.cpp:75–99), and loadTable resolves reverb/reverbs through GameData. Together with r1497 (which wired Game::LoadMap to hand getReverbProperties() to the real AudioDriver) the whole chain is live. MapReverb itself had no test at all, so the round also pins the law: a zero id leaves GENERIC disabled, the five named presets enable and apply the row decay, an out-of-range decay is ignored, the OUTSIDE/DUNGEON/DEFAULT fallback chain follows the AREA_TYPE bits, a resolvable row short-circuits the fallback (upstream quirk kept), and obtainProfile's EFX_MAX bound/0-on-miss/invalid-without-table.",
+			"tests": [
+				"packages/engine/test/r1498-map-reverb.test.js"
+			]
 		}
 	]
 }
