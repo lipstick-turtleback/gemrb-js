@@ -5583,7 +5583,8 @@ export class Actor extends Movable {
 				} else if (!this.services.hasStringReference?.(HCStrings.Damage2) || !damager) {
 					// bg1 and iwd, or any traps or self-infliction
 					const msg = this.services.getHCString?.(HCStrings.Damage1) ?? "";
-					this.services.displayStringName?.(`${msg} (${damage})`, this);
+					// Actor.cpp:4648 — displaymsg->DisplayStringName(msg + dmg, WHITE, this)
+					this.services.displaymsg?.displayStringName(`${msg} (${damage})`, GUIColors.WHITE, this);
 				} else {
 					// bg2: <DAMAGER> did <AMOUNT> damage to <DAMAGEE>
 					tokens.set("DAMAGEE", this.getName?.() ?? "");
@@ -7680,7 +7681,8 @@ export class Actor extends Movable {
 			const hitMiss = this.services.getHCString?.(success ? HCStrings.Hit : HCStrings.Miss) ?? "";
 			const sign = rollMod >= 0 ? "+" : "-";
 			const rollLog = `${leftRight} ${roll} ${sign} ${Math.abs(rollMod)} = ${roll + rollMod} : ${hitMiss}`;
-			this.services.displayStringName?.(rollLog, this, { kind: "attack-roll" });
+			// Actor.cpp:7601 — displaymsg->DisplayStringName(rollLog, WHITE, this)
+			this.services.displaymsg?.displayStringName(rollLog, GUIColors.WHITE, this);
 		}
 		let critMissThreshold = 1;
 		const cmfx = this.fxqueue?.hasEffect?.(
@@ -8986,7 +8988,14 @@ export class Actor extends Movable {
 					this.services.modalStates?.[this.Modal.State]?.leaving_str,
 					this,
 				);
-				this.services.displayStringName?.(leaving, this);
+				// Actor.cpp:6597 — `leaving` is a strref (PersonalizePSTString), so this is the
+				// ieStrRef overload with SOUND | SPEECH, not the text one.
+				this.services.displaymsg?.displayStringNameRef(
+					leaving,
+					GUIColors.WHITE,
+					this,
+					STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+				);
 			}
 			// update the action bar
 			if (this.Modal.State !== newstate || newstate !== Modal.None) {
@@ -9922,7 +9931,13 @@ export class Actor extends Movable {
 							(this.services.modalStates ?? [])[this.Modal.State]?.entering_str,
 							this,
 						);
-						this.services.displayStringName?.(entering, this);
+						// Actor.cpp:8046 — strref + SOUND | SPEECH
+						this.services.displaymsg?.displayStringNameRef(
+							entering,
+							GUIColors.WHITE,
+							this,
+							STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+						);
 					}
 				} else {
 					if (this.isInExtendedParty() && this.services.hasFeedback?.(FT.MISC)) {
@@ -9930,7 +9945,13 @@ export class Actor extends Movable {
 							(this.services.modalStates ?? [])[this.Modal.State]?.failed_str,
 							this,
 						);
-						this.services.displayStringName?.(failed, this);
+						// Actor.cpp:8051 — strref + SOUND | SPEECH
+						this.services.displaymsg?.displayStringNameRef(
+							failed,
+							GUIColors.WHITE,
+							this,
+							STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+						);
 					}
 					this.Modal.State = Modal.None;
 				}

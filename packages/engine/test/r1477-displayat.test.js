@@ -198,7 +198,10 @@ test("PerformAttack's crit messages pass (FT_COMBAT, this, this, WHITE) (Actor.c
 			getTokenDictionary: () => new Map(),
 			hasFeedback: () => true,
 			displayConstantStringName: () => {},
-			displaymsg: { displayMsgAtLocation: (...args) => reported.push(args) },
+			displaymsg: {
+				displayMsgAtLocation: (...args) => reported.push(args),
+				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7601)
+			},
 		},
 	};
 	Actor.prototype.performAttack.call(ctx, 1);

@@ -643,7 +643,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		else messageBuffer.push(markup);
 	};
 	eng.onDisplayString = (text, actor, presentation) => {
-		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
 		gameMessage(text, actor, presentation);
 		const plain = markupToPlainText(text);
 		mainLogger.event(

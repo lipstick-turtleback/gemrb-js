@@ -220,11 +220,12 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 			(event) => event.type === "damage" && event.target === foe && event.hp < event.previousHP,
 		),
 	);
+	// Actor.cpp:7601 — displaymsg->DisplayStringName(rollLog, WHITE, this): the roll is a
+	// message like any other (the old `{ kind: "attack-roll" }` seam hint let the host drop
+	// the line entirely, which is not what upstream does).
 	assert.ok(
-		strings.some(
-			({ text, presentation }) => text.includes("=") && presentation?.kind === "attack-roll",
-		),
-		"the to-hit roll remains available and is classified as log feedback",
+		strings.some(({ text }) => text.includes("=")),
+		"the to-hit roll reaches the message display",
 	);
 });
 

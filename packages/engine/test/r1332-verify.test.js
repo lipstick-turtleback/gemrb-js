@@ -312,7 +312,10 @@ function attackCtx({ modifyResult }) {
 			hasFeedback: () => true,
 			displayConstantStringName: (s) => displayed.push(s),
 			// Actor.cpp:7657 calls displaymsg->DisplayMsgAtLocation (r1477)
-			displaymsg: { displayMsgAtLocation: (s) => displayed.push(s) },
+			displaymsg: {
+				displayMsgAtLocation: (s) => displayed.push(s),
+				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7601)
+			},
 		},
 	};
 	return { ctx, used, displayed, target };

@@ -6881,3 +6881,58 @@ site pins bite: restoring either transposed seam fails them. A demo-disc boot ca
 2-arg actor seam is `undefined` and that the engine method reaches the host sink.
 
 Gates: unit 4416, EE 4505, demo 4624, `npm run check` clean, web build ok.
+
+## Round 1479 — DisplayStringName: strrefs sent down the text overload
+
+**How it surfaced.** Same argument-shape sweep, next seam:
+`displayStringName` was called `2arg×7 (Projectile.js) 3arg×1 (Actor.js) 5arg×1 (handlers.js)`.
+Upstream has **two** overloads and they differ by argument _kind_, not arity
+(`DisplayMessage.cpp:343–348, 350–372`):
+
+```cpp
+void DisplayStringName(ieStrRef str, const Color& color, const Scriptable* speaker, STRING_FLAGS flags); // GetString first
+void DisplayStringName(String text, const Color& color, const Scriptable* speaker);
+```
+
+`core/DisplayMessage.js` mirrors both (`displayStringNameRef` / `displayStringName`). But four
+call sites fed a **strref** to the text form, behind boot seams that hid it:
+
+```js
+displayStringName: (strref, actor) => emitString(getString(strref), actor),                 // projectile services
+displayStringName: (text, actor, presentation) => emitString(text, actor, presentation),   // actor services
+```
+
+- `Actor::SetModal`'s leaving / entering / failed notices — `leaving` comes from
+  `PersonalizePSTString`, so it is a strref (`Actor.cpp:6597, 8046, 8051` with
+  `SOUND|SPEECH`) — the actor seam emitted **the number** into the host sink;
+- `Projectile::Setup`'s `PEF_TEXT` line (`Projectile.cpp:222`, LIGHTGREY) — the projectile seam
+  resolved it itself, so the colour and the speaker formatting were simply absent;
+- the damage line (`Actor.cpp:4648`) and the to-hit roll log (`Actor.cpp:7601`) — text, but
+  through the colour-less seam;
+- the IWD turning notices called the 3-arg seam with two arguments
+  (`IWDOpcodes.cpp:1604/1611/1625`), shifting the target into the colour slot.
+
+The last one also exposed a **regression guard**: deleting the actor seam made the to-hit roll
+line vanish entirely (`services.displayStringName` became `undefined`), which the demo-disc
+combat test caught immediately — exactly the "silent disappearance" the seam had been hiding.
+
+**Landed.**
+
+- Modal notices → `displaymsg?.displayStringNameRef(<strref>, GUIColors.WHITE, this,
+STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH)`; projectile `PEF_TEXT` →
+  `displaymsg?.displayStringNameRef(this.StrRef, GUIColors.LIGHTGREY, act, STRING_FLAGS.NONE)`
+  (`projectileServices.displaymsg` wired at boot).
+- Damage line and roll log → `displaymsg?.displayStringName(text, GUIColors.WHITE, this)`; the
+  the `{ kind: "attack-roll" }` seam hint and the host's early return that dropped the roll line
+  are gone (upstream displays it, `Actor.cpp:7601`).
+- IWD turning notices pass `GUIColors.WHITE` in upstream's argument order.
+- Both arg-dropping boot seams deleted.
+
+**Pins** (`r1479-strname-overload.test.js`). `SetModal`'s leaving notice carries
+`(strref, WHITE, this, SOUND|SPEECH)` and still turns the state off; `Projectile::Setup` carries
+`(StrRef, LIGHTGREY, act, NONE)`; and the two overloads are contrasted on the same number — the
+ref form resolves it (and attributes it to the speaker), the text form drops it entirely
+(`:352–353`). Both site pins bite (restoring either transposed seam fails them), and the
+demo-disc combat test now pins that the roll line reaches the display.
+
+Gates: unit 4419, EE 4508, demo 4627, `npm run check` clean, web build ok.

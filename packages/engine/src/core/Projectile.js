@@ -27,6 +27,7 @@ import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
+import { GUIColors } from "./DisplayMessage.js";
 import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { angleFromPoints } from "./Geometry.js";
@@ -54,6 +55,7 @@ import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, RandomFlip } from "./RNG.js";
 import { P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 import { VideoDriver } from "./Video/Video.js";
 
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
@@ -1104,7 +1106,9 @@ export class Projectile {
 		this.timeStartStep = s.getMilliseconds?.() ?? 0;
 		const act = this.area?.getActorByGlobalID?.(this.Caster);
 		if (act && this.ExtFlags & PEF.TEXT) {
-			s.displayStringName?.(this.StrRef, act);
+			// Projectile.cpp:222 — displaymsg->DisplayStringName(StrRef, LIGHTGREY, act, STRING_FLAGS::NONE):
+			// the ieStrRef overload, not the text one.
+			s.displaymsg?.displayStringNameRef(this.StrRef, GUIColors.LIGHTGREY, act, STRING_FLAGS.NONE);
 		}
 		this.setupZPos();
 		// falling = vertical, incoming = right side, both = left side

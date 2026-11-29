@@ -644,14 +644,14 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 		case 0:
 			fx.Opcode = ctx.resolveEffect("ControlUndead");
 			fx.Parameter2 = 4;
-			ctx.displayStringName?.(ieStrRef.COMMANDED, target);
+			ctx.displayStringName?.(ieStrRef.COMMANDED, GUIColors.WHITE, target); // IWDOpcodes.cpp:1604
 			if (!turnedBy()) return FX_RESULT.NOT_APPLIED;
 			break;
 		case 1:
 			target.setSpellState(OpcodeParams.SS_REBUKED);
 			if (fx.FirstApply) {
 				if (!turnedBy()) return FX_RESULT.NOT_APPLIED;
-				ctx.displayStringName?.(ieStrRef.REBUKED, target);
+				ctx.displayStringName?.(ieStrRef.REBUKED, GUIColors.WHITE, target); // IWDOpcodes.cpp:1611
 			}
 			target.AC.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
 			break;
@@ -663,7 +663,7 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 		case 3:
 			if (fx.FirstApply) {
 				if (!turnedBy()) return FX_RESULT.NOT_APPLIED;
-				ctx.displayStringName?.(ieStrRef.TURNED, target);
+				ctx.displayStringName?.(ieStrRef.TURNED, GUIColors.WHITE, target); // IWDOpcodes.cpp:1625
 			}
 			target.panic(owner, PanicMode.RunAway);
 			break;

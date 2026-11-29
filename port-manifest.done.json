@@ -6790,6 +6790,18 @@
 				"packages/engine/test/r1478-constname-speaker.test.js",
 				"packages/engine/test/gui-options.test.js"
 			]
+		},
+		{
+			"id": "r1479-displaystringname-overloads",
+			"source": "core/DisplayMessage.cpp:343–348,350–372 + core/Scriptable/Actor.cpp:4648,6597,7601,8046,8051 + core/Projectile.cpp:222 + plugins/IWDOpcodes/IWDOpcodes.cpp:1604,1611,1625",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Projectile.js + packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js + apps/game/main.js",
+			"status": "verified",
+			"round": 1479,
+			"notes": "DisplayStringName has two upstream overloads distinguished by argument kind: ieStrRef (resolved through core->GetString, DisplayMessage.cpp:343–348) and String text (:350–372). Four sites sent a strref to the text seam — Actor::SetModal's leaving/entering/failed notices (PersonalizePSTString strrefs, Actor.cpp:6597/8046/8051) and Projectile::Setup's PEF_TEXT line (Projectile.cpp:222) — through boot stand-ins that either resolved it themselves (projectile) or emitted the number (actor services), so no colour, no speaker, and the text overload itself drops a numeric argument (no .length). They now call displaymsg->displayStringNameRef with upstream's colour+flags (WHITE + SOUND|SPEECH for modals, LIGHTGREY + NONE for projectiles). The damage line (Actor.cpp:4648) and the to-hit roll log (:7601) use the text overload with WHITE, and the IWD turning notices pass their colour (IWDOpcodes.cpp:1604/1611/1625 — 2-arg calls were shifting target into the colour slot). Both arg-dropping boot seams deleted; the host's `{kind:'attack-roll'}` suppression of the roll line (a stand-in for upstream's message) removed with it.",
+			"tests": [
+				"packages/engine/test/r1479-strname-overload.test.js",
+				"packages/engine/test/boot-combat.test.js"
+			]
 		}
 	]
 }

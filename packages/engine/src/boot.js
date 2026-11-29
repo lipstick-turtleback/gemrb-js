@@ -2094,7 +2094,7 @@ export async function bootEngine({
 		// target may be null (SecondaryTarget's self part).
 		applyEffectQueue: (queue, target, owner) => applyEffectQueueCore(queue, target, owner),
 		setScreenShake: (vec, count) => timer.setScreenShake(vec, count),
-		displayStringName: (strref, actor) => emitString(getString(strref), actor),
+		displaymsg: null, // the engine DisplayMessage (Projectile.cpp:222), assigned below
 		// raster/audio limbs are no-op seams for now (movies/sounds skipped, owner)
 		// Projectile::CreateAnimations (Projectile.cpp:45–70) → gamedata->GetFactoryResource
 		getFactoryResource: (ref) => cache.peekBamFactory(ref),
@@ -2401,7 +2401,6 @@ export async function bootEngine({
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
 		displaymsg: null, // the engine DisplayMessage, assigned once it is built below
 		hasStringReference: (idx) => hcString(idx) !== "",
-		displayStringName: (text, actor, presentation) => emitString(text, actor, presentation),
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		playSound: (ref) => playSoundRes(ref),
 		playDefaultSound: (index) => playDefaultSoundIdx(index),
@@ -2434,6 +2433,8 @@ export async function bootEngine({
 	// GetSmokeAnim (Projectile.cpp:199–206) reads the same CharAnimations statics
 	projectileServices.getAvatarsCount = actorServices.getAvatarsCount;
 	projectileServices.getAvatarStruct = actorServices.getAvatarStruct;
+	// core->GetDisplayMessage() (Projectile.cpp:222) — assigned once the message object exists.
+	projectileServices.displaymsg = null;
 	const gameData = new GameData(
 		createGameDataServices(cache, { hasFeature: hf, actorServices, logger, getMilliseconds }),
 	);
@@ -2679,6 +2680,7 @@ export async function bootEngine({
 	// the engine's displaymsg (DisplayMessage.cpp) for Actor-side feedback, replacing the
 	// three-method facade (getStringReference/DisplayConstantStringValue/… were missing)
 	actorServices.displaymsg = displaymsg;
+	projectileServices.displaymsg = displaymsg;
 	// Interface.cpp:554 — the global displaymsg; canonical store for OverHeadMsg::Draw (:142–151)
 	setDisplayMessage(displaymsg);
 	// OverHeadMsg::Draw (OverHeadText.cpp:140–194) seams: the video driver,
