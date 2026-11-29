@@ -5883,3 +5883,16 @@ to the best-charisma pc (the same pc the charisma QoL bonus uses) via
 `pc.getFeat(Feat.MercantileBackground)`. Pinned in store-session.test.js (r1357):
 sell-mode 100→95, buy-mode 30→35 with the feat, unchanged without. EE store tests
 (r1353/r1354) unaffected (no feat on the test pc).
+
+## r1358: FindStoreItem semantics fix — infinite stock counts 0, first entry only (2026-11-28)
+
+Continuing the GetRealPrice diff (GUISTORE.py:1747–1801): the depreciation count comes
+from `GemRB.FindStoreItem(resref)` (GUIScript.cpp:7301–7329), which is
+`Store::FindItem(resref, false)` + `GetItem(slot, true)` — the FIRST matching entry's
+`AmountInStock`, and **0 for infinite supply** ("0 is also returned for an infinite
+amount", :7293). The JS `StoreSession.stock()` instead summed `AmountInStock` over all
+matching entries and counted infinite as 1 — so infinite-stock items suffered one
+depreciation step and duplicate entries over-counted. Fixed `stock()` to mirror
+FindItem+GetItem exactly. Pinned in store-session.test.js (r1358): duplicate entries
+count only the first, infinite counts 0, missing counts 0, and the buy-mode price law
+uses that count (max(50-2*10,20)=30). EE store tests (r1353/r1354) unaffected.

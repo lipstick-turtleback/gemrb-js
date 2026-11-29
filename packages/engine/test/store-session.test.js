@@ -329,3 +329,18 @@ test("r1357 FEAT_MERCANTILE_BACKGROUND shifts the markup ±5 in both modes (GUIS
 	t.sess.sv.mercantile = () => false;
 	assert.equal(t.sess.price("sell", "SW1H01", 1, 1), 100, "no feat: unchanged");
 });
+
+test("r1358 FindStoreItem semantics: infinite stock counts 0, duplicate entries count only the first (GUIScript.cpp:7301–7329)", () => {
+	const t = make({
+		saleItems: [
+			{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 2, infinite: false },
+			{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 5, infinite: false },
+			{ resref: "POTN08", expiration: 0, charges: [1, 0, 0], flags: 1, stock: 0, infinite: true },
+		],
+	});
+	assert.equal(t.sess.stock("SW1H01"), 2, "first matching entry only, not the sum 7");
+	assert.equal(t.sess.stock("POTN08"), 0, "infinite supply counts 0 (no depreciation)");
+	assert.equal(t.sess.stock("MISSING"), 0);
+	// depreciation uses that count: buy-mode mod = max(50 - 2*10, 20) = 30
+	assert.equal(t.sess.price("buy", "SW1H01", 1, 1), 30);
+});

@@ -92,10 +92,15 @@ export class StoreSession {
 		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
 	}
 
+	/** GemRB.FindStoreItem (GUIScript.cpp:7301–7329): first FindItem match's stock via
+	 * GetItem(slot, true); infinite supply counts 0 (depreciation-free), not the sum
+	 * over duplicate entries. */
 	stock(ref) {
-		return this.store.items
-			.filter((i) => i.ItemResRef.toUpperCase() === ref.toUpperCase())
-			.reduce((n, i) => n + (i.InfiniteSupply === -1 ? 1 : i.AmountInStock), 0);
+		const slot = this.store.findItem(ref, false);
+		if (slot === -1) return 0;
+		const si = this.store.getItem(slot, true);
+		if (!si || si.InfiniteSupply === -1) return 0;
+		return si.AmountInStock;
 	}
 
 	/** The price the party pays (`sell`) or receives (`buy`) for one entry (GUISTORE.GetRealPrice). */
