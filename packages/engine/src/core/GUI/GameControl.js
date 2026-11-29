@@ -52,7 +52,14 @@ import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
-import { GEM_KEY, GEM_MB, GEM_MOD, modState } from "./EventMgr.js";
+import {
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
+	MOUSE_DRAG_RADIUS,
+	modState,
+	numFingersDown,
+} from "./EventMgr.js";
 import { globalColorCycle } from "./GUIAnimation.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
@@ -1612,19 +1619,96 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnTouchDown (GameControl.cpp) — not ported, reviewed r1332: no touch devices are reported, host seam. */
+	/** OnTouchDown (GameControl.cpp:1567–1588) — two fingers flag the container/door
+	 * debug highlights; one finger acts as left mouse down via View::OnTouchDown,
+	 * then records the screen pos and shows the touched actor's HP ratio. */
 	onTouchDown(te, mod) {
-		return this.services.onTouchDown?.(this, te, mod) ?? false;
+		if (numFingersDown() === 2) {
+			// container highlights (:1569–1572)
+			GameControl.DebugFlags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		}
+		// TODO upstream (:1575): check pressure to distinguish tooltip vs HP modes
+		if (super.onTouchDown(te, mod)) {
+			if (te.numFingers === 1) {
+				this.screenMousePos = new Point(te.pos.x, te.pos.y); // te.Pos() (:1579)
+				// if an actor is being touched show HP (:1582–1585)
+				const actor = this.getLastActor();
+				if (actor) actor.displayHeadHPRatio?.();
+			}
+			return true;
+		}
+		return false;
 	}
 
-	/** OnTouchGesture (GameControl.cpp) — not ported, reviewed r1332: no touch devices are reported, host seam. */
-	onTouchGesture(gesture) {
-		return this.services.onTouchGesture?.(this, gesture) ?? false;
-	}
-
-	/** OnTouchUp (GameControl.cpp) — not ported, reviewed r1332: no touch devices are reported, host seam. */
+	/** OnTouchUp (GameControl.cpp:1590–1597) — clears the debug highlights unless ALT
+	 * is held, then the View default (one finger = left mouse up). */
 	onTouchUp(te, mod) {
-		return this.services.onTouchUp?.(this, te, mod) ?? false;
+		if (!modState(GEM_MOD.ALT)) {
+			GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
+		}
+		return super.onTouchUp(te, mod);
+	}
+
+	/** OnTouchGesture (GameControl.cpp:1599–1652) — 1 finger: selection rect (unless
+	 * targeting); 2 fingers: rotate formation on pinch-turn, else pan the viewport;
+	 * 3 fingers: swipe up/down drives the soft keyboard + console window. */
+	onTouchGesture(gesture) {
+		if (gesture.numFingers === 1) {
+			if (this.targetMode !== TargetMode.None) {
+				// we are in a target mode; nothing here applies (:1602–1605)
+				return true;
+			}
+			this.screenMousePos = new Point(gesture.pos.x, gesture.pos.y); // gesture.Pos()
+			this.isSelectionRect = true;
+		} else if (gesture.numFingers === 2) {
+			if (gesture.dTheta < -0.2 || gesture.dTheta > 0.2) {
+				// TODO upstream (:1610): actually figure out a good number
+				if (!modState(GEM_MOD.ALT)) {
+					GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
+				}
+				this.isSelectionRect = false;
+				const selected = this.services.game?.selected ?? [];
+				if (selected.length <= 1) {
+					this.isFormationRotation = false;
+				} else {
+					const f1 = gesture.fingers[1] ?? {};
+					this.screenMousePos = new Point(f1.x ?? f1.pos?.x ?? 0, f1.y ?? f1.pos?.y ?? 0);
+					this.initFormation(this.screenMousePos, true);
+				}
+			} else {
+				// scroll viewport (:1623–1624): viewport.origin - gesture.Delta()
+				this.moveViewportTo(
+					new Point(
+						this.viewport.x - (gesture.deltaX ?? 0),
+						this.viewport.y - (gesture.deltaY ?? 0),
+					),
+					false,
+				);
+			}
+		} else if (gesture.numFingers === 3) {
+			// keyboard/console (:1626–1651)
+			let swipe = 0; // SWIPE::NONE
+			if (gesture.deltaY < -MOUSE_DRAG_RADIUS)
+				swipe = 1; // UP
+			else if (gesture.deltaY > MOUSE_DRAG_RADIUS) swipe = -1; // DOWN
+			const consoleWin = getWindow(0, "WIN_CON");
+			if (!consoleWin) {
+				// upstream asserts here; rule-12 port addition: log instead
+				Log(LogLevel.ERROR, "GameControl", "OnTouchGesture: console window WIN_CON not found");
+				return true;
+			}
+			if (swipe === -1) {
+				// swipe down hides both keyboard and console (:1640–1643)
+				consoleWin.close?.();
+				this.services.video?.stopTextInput?.();
+				consoleWin.close?.();
+			} else if (swipe === 1) {
+				// swipe up shows the keyboard; if already showing, focus the console
+				if (this.services.video?.inTextInput?.()) consoleWin.focus?.();
+				this.services.video?.startTextInput?.();
+			}
+		}
+		return true;
 	}
 
 	/** The current area's TileMap, for the outline passes. */

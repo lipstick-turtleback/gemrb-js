@@ -5619,3 +5619,28 @@ now calls `SDL_SetError` (logged) before returning the failure value, matching S
 SDL_InvalidParamError behavior. Pinned by `packages/sdl/test/r1345-sdl-error-paths.test.js`
 (3 tests asserting both `SDL_GetError()` content and log-hook delivery).
 
+## GameControl touch handlers ported (GameControl.cpp:1567–1652) (2026-11-28, r1346)
+
+The 3 recorded GameControl touch stubs are now faithful ports, completing the r1338
+SDL touch pipeline end to end (SDL FINGER*/MULTIGESTURE → EventMgr Touch events →
+WindowManager/View dispatch → GameControl):
+
+- `onTouchDown` (:1567–1588): two fingers down set DEBUG_SHOW_CONTAINERS|DOORS;
+  one finger delegates to `View::onTouchDown` (left-mouse equivalent), then records
+  `screenMousePos` and calls `DisplayHeadHPRatio` on the last actor. The upstream
+  pressure TODO (:1575) is kept as a comment.
+- `onTouchUp` (:1590–1597): clears the debug highlights unless ALT is held, then the
+  View default.
+- `onTouchGesture` (:1599–1652): 1 finger starts a selection rect (swallowed in target
+  mode); 2 fingers with |dTheta| > 0.2 rotate the formation via InitFormation at
+  finger[1] (single selected → just clears the rect), else pan the viewport by
+  `-gesture.Delta()`; 3 fingers swipe up/down drive StartTextInput/StopTextInput and
+  the WIN_CON console window. Deviation (rule-12 port addition): upstream `assert`s
+  the console window exists; the port logs an ERROR and returns true instead.
+
+`EventMgr` module statics (`numFingersDown`, `modState`, `MOUSE_DRAG_RADIUS`) are used
+directly, exactly like the C++ `EventMgr::` statics. Pinned by
+`packages/engine/test/r1346-gamecontrol-touch.test.js` (7 tests: debug-flag set/clear
+incl. ALT, HP ratio + screenMousePos, selection rect vs target mode, pinch-turn
+formation rotation both branches, viewport pan, keyboard/console swipe sequence,
+missing-console rule-12 log). Manifest verify-unchecked-live detail updated.
