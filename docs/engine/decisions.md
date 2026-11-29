@@ -5923,3 +5923,13 @@ omission). Real gaps fixed:
 CRE/DLG bad-signature paths throw in the port, but boot's memoised loader catches and
 logs "could not be loaded: …" with the file key (boot.js:777–792), so rule-12 visibility
 is preserved; upstream's ERROR + null-return reaches the same console via the caller.
+
+## Day/night movie pin (2026-11-29, r1454)
+
+Pinned the r1451 `getDayNightMovie` fix in rest-completion.test.js: upstream's verbatim
+pick is nightmovies (restmov col 2) when it IS day and daymovies (col 1) at night
+(Game.cpp:1508–1510) — the test asserts both columns so the inversion can't regress.
+Also confirmed via census that the remaining "partial" slices in Game.cpp/Map.cpp/
+InfoPoint/Highlightable/ScriptedAnimation/GameControl are C++-verbosity artifacts or
+already-faithful ports; store footer services (cures/donate/drinks/rooms) are all wired
+through `openService` (stale "not ported" comment fixed in GUISTORE.js).

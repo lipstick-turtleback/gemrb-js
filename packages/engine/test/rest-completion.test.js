@@ -118,6 +118,17 @@ test("player cutscene takes priority over the text dream and ARE movies override
 	);
 	assert.equal(game.playRestDream(-1, map), false);
 	assert.equal(calls.length, 3);
+	// Day/night transition movie: upstream picks nightmovies (col 2) when it IS day
+	// and daymovies (col 1) at night (Game.cpp:1508–1510) — verbatim, inversion included
+	const daynight = new Table(
+		"2DA V1.0\n*\nREST DAY NIGHT\nDEFAULT camp daymv0 nightmv0\nCITY inn daymv nightmv\n",
+	);
+	const game2 = new Game({
+		gameData: new GameData({ loadTable: (name) => (name === "restmov" ? daynight : null) }),
+	});
+	const cityMap = new AreaMap("city", null, { AreaType: AREA_TYPE.CITY });
+	assert.equal(game2.getDayNightMovie(cityMap, true), "nightmv", "day → col 2 (nightmovies)");
+	assert.equal(game2.getDayNightMovie(cityMap, false), "daymv", "night → col 1 (daymovies)");
 });
 
 test("text dream advances only after its chapter and chance gates and grants the reputation power", () => {
