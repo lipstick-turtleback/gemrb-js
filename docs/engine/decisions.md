@@ -5831,3 +5831,18 @@ back at the buy-markup quote for the whole stack count (GUISTORE.py:1226), stock
 restocked via `Store::AddItem` (Store.cpp:166–201), then a Capacity-saturated store
 refuses with the log. Also recorded: a bought stack sells as one slot (Usages[0] copies),
 so the SellSum quote uses the slot's stack count, not the stock entry's.
+
+## r1355: SellBetweenStores ported — ChangeStoreItem rhstore gap closed (2026-11-28)
+
+`SellBetweenStores` (GUIScript.cpp:7388–7411) had no port: the JS single-session model
+routes bag moves through the pc inventory (`#takeFromBag`, bag `#sell`), so the direct
+store↔bag transfer used by the two-window rhstore mode was missing from the
+ChangeStoreItem mirror. Ported as `StoreSession.sellBetweenStores(si, action, dest)`:
+copies `si->PurchasedAmount` from the source entry into `dest` via `Store::AddItem`,
+clearing SELECTED (STOLEN on steal), decrementing source stock, and re-checking
+destination `Capacity` vs `GetRealStockSize` per copy with the upstream
+`Log(MESSAGE, "GUIScript", "Store is full.")` refusal (GUIScript.cpp:7397–7400).
+Pinned in `store-session.test.js` (r1355): two-copy transfer lands merged in the bag,
+steal marks STOLEN, and a capacity-2 bag with one foreign entry refuses the second
+copy with the log (PurchasedAmount 1 left). Noted: `GetRealStockSize` counts stock
+ENTRIES, not copies (Store.cpp:65–69) — capacity is an entry-slot limit.

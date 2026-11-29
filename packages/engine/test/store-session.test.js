@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ASI, IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
-import { StoreActionType } from "../src/core/Store.js";
+import { STOItem, StoreActionFlags, StoreActionType } from "../src/core/Store.js";
 import { StoreSession, storeFromRecord } from "../src/core/StoreSession.js";
 
 const rec = (over = {}) => ({
@@ -250,4 +250,69 @@ test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.
 	t.sess.store.Capacity = 0;
 	assert.equal(t.sess.sell(t.pc, 0).ok, true);
 	assert.equal(t.slots.length, 0);
+});
+
+test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity check and upstream log (GUIScript.cpp:7388–7411)", async () => {
+	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
+		"../src/core/Logging/Logging.js"
+	);
+	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const t = make();
+	const src = t.sess.store.items[0]; // SW1H01, stock 2
+	src.PurchasedAmount = 2;
+	const dest = storeFromRecord(rec({ type: 4, capacity: 0, saleItems: [] }), "BAG"); // BG2Cont bag
+	assert.equal(t.sess.sellBetweenStores(src, StoreActionFlags.Buy, dest), ASI.SUCCESS);
+	assert.equal(src.PurchasedAmount, 0);
+	assert.equal(src.AmountInStock, 0, "source stock depleted");
+	assert.equal(dest.getRealStockSize(), 1, "GetRealStockSize counts entries (Store.cpp:65–69)");
+	assert.equal(
+		dest.items[0].AmountInStock,
+		2,
+		"both copies landed in the bag, merged into one entry",
+	);
+	assert.equal(dest.items[0].Flags & IE_INV_ITEM.SELECTED, 0, "SELECTED cleared on transfer");
+
+	// steal marks the transferred copy stolen (GUIScript.cpp:7392–7394)
+	const t2 = make();
+	const src2 = t2.sess.store.items[0];
+	src2.PurchasedAmount = 1;
+	const dest2 = storeFromRecord(rec({ type: 4, capacity: 0, saleItems: [] }), "BAG");
+	t2.sess.sellBetweenStores(src2, StoreActionFlags.Steal, dest2);
+	assert.equal(dest2.items[0].Flags & IE_INV_ITEM.STOLEN, IE_INV_ITEM.STOLEN);
+
+	// a full destination stops the transfer mid-way with the upstream log (GUIScript.cpp:7397–7400)
+	const t3 = make();
+	const src3 = t3.sess.store.items[0];
+	src3.PurchasedAmount = 2;
+	const full = storeFromRecord(rec({ type: 4, capacity: 2, saleItems: [] }), "BAG");
+	const pre = new STOItem();
+	pre.ItemResRef = "POTN08"; // different resref so copies add entries, not merge
+	pre.Flags = 1;
+	pre.AmountInStock = 1;
+	full.items.push(pre);
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	let res;
+	try {
+		res = t3.sess.sellBetweenStores(src3, StoreActionFlags.Buy, full);
+	} finally {
+		setMainLogLevel(previous);
+		toggleLogging(false, true);
+	}
+	assert.equal(res, ASI.FAILED, "full destination fails the transfer");
+	assert.ok(
+		lines.some((l) => l.includes("Store is full.")),
+		`upstream log emitted: ${lines}`,
+	);
+	assert.equal(src3.PurchasedAmount, 1, "one copy moved before the refusal");
+	assert.equal(src3.AmountInStock, 1);
+	assert.equal(full.getRealStockSize(), 2, "destination at capacity (2 entries, Capacity 2)");
 });

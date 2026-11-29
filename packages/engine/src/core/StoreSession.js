@@ -196,6 +196,30 @@ export class StoreSession {
 		return { ok: true, cost: 0 };
 	}
 
+	/** SellBetweenStores (GUIScript.cpp:7388–7411): in the two-window rhstore mode,
+	 * ChangeStoreItem moves `si->PurchasedAmount` copies straight from this store into
+	 * `dest` (the bag/other store) — no gold, no pc inventory. Each copy re-checks the
+	 * destination capacity with the upstream "Store is full." log. The single-session
+	 * bag model routes through the pc inventory instead (#takeFromBag / bag #sell). */
+	sellBetweenStores(si, action, dest) {
+		const ci = new CREItem(si);
+		ci.Flags &= ~IE_INV_ITEM.SELECTED;
+		if (action === StoreActionFlags.Steal) ci.Flags |= IE_INV_ITEM.STOLEN;
+		while (si.PurchasedAmount) {
+			if (dest.Capacity && dest.Capacity <= dest.getRealStockSize()) {
+				Log(LogLevel.MESSAGE, "GUIScript", "Store is full.");
+				return ASI.FAILED;
+			}
+			if (si.InfiniteSupply !== -1) {
+				if (!si.AmountInStock) break;
+				si.AmountInStock--;
+			}
+			si.PurchasedAmount--;
+			dest.addItem(ci, { getItem: this.sv.getItem });
+		}
+		return ASI.SUCCESS;
+	}
+
 	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility. */
 	canSteal(entry) {
 		return (
