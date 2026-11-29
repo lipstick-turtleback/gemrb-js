@@ -6493,3 +6493,16 @@ Five silent early-returns restored:
   so the EE startup diagnostics pin now includes "WARN [KeyMap] Ignoring key a"
   (exactly what upstream logs for that file).
 Pinned in r1403-misc-rule12-logs.test.js (4 tests).
+
+## r1404: fx_damage hitter-extension fallback + invulnerable-skip logs (FXOpcodes.cpp:1395–1410) (2026-11-28)
+
+- The Parameter3 hitter extension (LastHitter + HitBy) is now an exported helper
+  applyHitterExtension in handlers.js, wired as boot's addHitterTrigger. Its non-actor
+  else-branch was missing: upstream logs ERROR "LastHitter (type {}) falling back to
+  target: {}." (:1401) and sets LastHitter to the target's own global ID (:1404) —
+  the port did neither.
+- fx_damage's 3ED invulnerable-target skip logged DEBUG "Attacking invulnerable
+  target, skipping!" upstream (:1408); restored (was a silent NOT_APPLIED).
+Pinned in r1404-fxdamage-hitter-logs.test.js (3 tests: fallback ERROR + self-ID for
+non-actor and null casters, silent actor-caster path, invulnerable DEBUG skip via the
+opcode registry).

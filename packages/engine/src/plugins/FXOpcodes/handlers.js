@@ -80,7 +80,12 @@ import { Color } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
-import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "../../core/Scriptable/Scriptable.js";
+import {
+	IF,
+	TEF_PROCESSED_EFFECTS,
+	TRIGGER,
+	TriggerEntry,
+} from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
 import {
@@ -5337,6 +5342,24 @@ function fxCureHold(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** FXOpcodes.cpp:1395–1405 — the gemrb Parameter3 hitter extension: HitBy trigger +
+ * LastHitter; a non-actor caster logs ERROR and falls back to the target itself. */
+export function applyHitterExtension(target, caster) {
+	if (caster && caster.Type === ScriptableType.ST_ACTOR) {
+		target.addTrigger?.(new TriggerEntry(TRIGGER.hitby, caster.getGlobalID()));
+		target.objects.LastHitter = caster.getGlobalID();
+	} else {
+		log(
+			LogLevel.ERROR,
+			"Actor",
+			"LastHitter (type {}) falling back to target: {}.",
+			caster?.Type ?? -1,
+			target.getName?.() ?? "",
+		);
+		target.objects.LastHitter = target.getGlobalID();
+	}
+}
+
 // fx_damage (op 0x0c, FXOpcodes.cpp:1372–1413) — the damage entry. Parameter2
 // packs the damage type in the high word and the mod type in the low 2 bits;
 // modtype 3 means "save for half" which is too late to set here, so it is
@@ -5360,6 +5383,7 @@ function fxDamage(_owner, target, fx, ctx) {
 	if (fx.Parameter3 && ctx.addHitterTrigger) ctx.addHitterTrigger(target, caster);
 
 	if (ctx.hasFeature(GFFlags.RULES_3ED) && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
+		log(LogLevel.DEBUG, "fx_damage", "Attacking invulnerable target, skipping!"); // FXOpcodes.cpp:1408
 		return FX_RESULT.NOT_APPLIED;
 	}
 

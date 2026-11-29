@@ -431,7 +431,7 @@ import {
 } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
-import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
+import { applyHitterExtension, buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import {
 	importCampaignTemplate,
 	importSavedGame,
@@ -1750,13 +1750,8 @@ export async function bootEngine({
 		gameData: null,
 		time: timeStruct,
 		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
-		// FXOpcodes.cpp:1395–1400 — the gemrb hitter extension (Parameter3)
-		addHitterTrigger: (target, caster) => {
-			if (caster?.Type === 0 /* ST_ACTOR */) {
-				target.addTrigger?.(new TriggerEntry(0x20 /* TRIGGER.hitby */, caster.getGlobalID()));
-				target.objects.LastHitter = caster.getGlobalID();
-			}
-		},
+		// FXOpcodes.cpp:1395–1405 — the gemrb hitter extension (Parameter3)
+		addHitterTrigger: (target, caster) => applyHitterExtension(target, caster),
 		// --- the `core->`/`displaymsg->` reach of the opcode handlers. Every one was unset
 		// until 2026-11-20, so the handlers' `ctx.x?.()` calls silently did nothing. ---
 		// Interface::SummonCreature (Interface.cpp:1691–1828): ops 67, 127, 151, 331
