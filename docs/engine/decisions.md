@@ -6665,3 +6665,15 @@ ERROR (:178) match the C++ exactly (that log already pinned in
 r1385-dropped-error-logs.test.js). PosixFile.h is the platform read seam
 (PosixFile.js); the Create/Modify write overloads are documented seam-false.
 port:report regenerated, zero drift.
+## r1417: verify-unchecked-live — TextEdit verified (2026-11-29)
+
+core/GUI/TextEdit.cpp moved ported→verified. OnKeyPress (:52–67), OnMouseDown
+(:69–72), OnTextInput's Alpha/Numeric filter (:74–88), SetText truncation
+(:91–102), SetBufferLength (:104–113), TextChanged/QueryText (:115–124) all match
+TextEdit.js. One noted micro-deviation: upstream's `max - QueryText().length()`
+underflows size_t when the buffer exceeds max (admitting the full input); the JS
+clamps to 0 — unreachable because SetText/SetBufferLength keep len ≤ max. Matching.js
+getScriptableFromObject/getScriptableFromObject2 also re-read against
+Matching.cpp:333–391 (global-actor fallback by objectFields[1], FindPC/FindNPC by
+objectNameVar) — faithful; Objects.cpp stays unverified (1388-line long tail).
+port:report regenerated, zero drift.

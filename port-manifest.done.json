@@ -1243,6 +1243,24 @@
 			],
 			"portPercent": null
 		},
+		"core/GUI/TextEdit.cpp": {
+			"loc": 141,
+			"functions": 11,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/TextEdit.js",
+			"round": 1041,
+			"notes": "r985: constructor, length clamp, QueryText, Change and Return/Done dispatch in the model. · r1024: full port — ctor law (TextContainer MIDDLE|LEFT|SINGLE_LINE, white/black, callback, SetMargin(p.y,p.x), Alpha|Numeric flags, container SetEventProxy), silent SetText (clamp + CursorEnd), SetBufferLength, three background MOS refs, SetAlignment, SetFont, DidFocus/DidUnFocus forwarding; OnKeyPress RETURN→Action::Done else container→Action::Change; OnTextInput per-class filter with remaining-buffer slice (space passes: none of alpha/punct/digit). Header comment about container IgnoreEvents does not match the code — port follows the code. Caret sprite comes from CHUImporter GetFrame(curCycle,curFrame). Host verification pending (web fields still on the DOM input mock). · r1029: max wrap — the unsigned-short ctor parameter makes -1 read 65535 (Console.cpp:98 uses it), pinned in gui-console.test.js. · r1041: SetBackground(type) overload ported (stored MOS re-resolved through the loader seam; missing ref is a logged no-op like upstream `if (mos)`). · r1417 (verified): TextEdit.cpp:52–131 re-read against TextEdit.js — OnKeyPress Return→Done/Change interpose, OnTextInput Alpha/Numeric filter (upstream size_t underflow when len>max clamps to full input; the port clamps to 0, unreachable under the SetText/SetBufferLength len≤max invariant — noted), SetText truncation, SetBufferLength shrink-retext, QueryText all match.",
+			"tests": [
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-save.test.js",
+				"packages/engine/test/gui-records.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/GUI/TextEdit.h": {
 			"loc": 95,
 			"functions": 0,
