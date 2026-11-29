@@ -5593,3 +5593,14 @@ Probe notes: while player options are up, `NextDialogState` (GUIWORLD.py:74–79
 the continue button, so a driver must prefer `chooseDialogOption` over clicking
 continue; the continue/end button's Click action is
 `CloseContinueWindow` (GUIWORLD.py:69–72), which writes DialogChoose = DialogOption.
+
+### r1344 (2026-11-28): shader post-processing extended to the default SDL WebGL2 driver
+
+Follow-up to r1341: the WebGL overlay can now sample the game canvas under the
+default SDL WebGL2 driver too, not just `?video=canvas` —
+`packages/sdl/src/render/webgl.js` already creates its context with
+`preserveDrawingBuffer: true` (committed in the SDL input audit round for
+SDL_RenderReadPixels screenshots), so the presented frame stays readable by
+`texImage2D` after SDL_RenderPresent. `apps/game/main.js` therefore only excludes
+the Pixi backend (no preserved buffer), and the picker tooltip/comment were
+updated. Host-only as before; engine untouched.

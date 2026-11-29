@@ -1,8 +1,9 @@
 // Host-side GLSL post-processing over the rendered game canvas: a WebGL overlay canvas
-// stacked on top of #view samples the 2D game canvas as a texture each frame and runs a
+// stacked on top of #view samples the game canvas as a texture each frame and runs a
 // chain of libretro-style shaders (one fullscreen pass per shader, ping-pong FBOs).
-// Works only with the canvas 2D video driver (?video=canvas) — under a GL driver the
-// game canvas itself holds the GL context and cannot be re-sampled this way.
+// The source canvas may be a 2D canvas (?video=canvas) or the SDL WebGL2 driver's
+// canvas — that context is created with preserveDrawingBuffer: true
+// (packages/sdl/src/render/webgl.js), so texImage2D can read the presented frame.
 // Host-only: the engine never sees this; it post-processes the host's presented frame.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

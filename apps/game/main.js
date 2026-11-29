@@ -173,10 +173,11 @@ const videoBackend = videoParam === "canvas" || videoParam === "pixi" ? videoPar
 let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
 
 // --- GLSL post-processing over the rendered game canvas (host-only) ---
-// A WebGL overlay canvas (shader-post.js) samples the 2D game canvas every frame and
-// runs libretro-style shaders over it. Requires the canvas 2D driver (?video=canvas):
-// under a GL driver the game canvas itself holds the GL context and cannot be
-// re-sampled, and we must not grab a 2d context before the GL driver does.
+// A WebGL overlay canvas (shader-post.js) samples the game canvas every frame and runs
+// libretro-style shaders over it. Works with the canvas 2D driver and with the default
+// SDL WebGL2 driver (preserveDrawingBuffer: true, so the presented frame is readable);
+// only the Pixi backend is excluded. We must not grab a 2d context on the game canvas
+// before the GL driver does, hence the backend check in applyShaderPost.
 let shaderPost = null;
 const shaderEl = document.getElementById("shader");
 
@@ -193,9 +194,14 @@ async function applyShaderPost(value) {
 		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
 		return;
 	}
-	if (videoBackend !== "canvas") {
+	// The overlay samples the game canvas as a texture. That works for the canvas 2D
+	// driver and for the default SDL WebGL2 driver (packages/sdl/src/render/webgl.js
+	// creates its context with preserveDrawingBuffer: true, so the presented frame
+	// stays readable after SDL_RenderPresent). The Pixi backend does not preserve its
+	// drawing buffer, so it cannot be re-sampled — use the default driver instead.
+	if (videoBackend === "pixi") {
 		log(
-			`shader "${value}" skipped: post-processing needs the canvas 2D driver — reload with ?video=canvas&shader=${value}`,
+			`shader "${value}" skipped: the Pixi backend does not preserve its drawing buffer — use the default SDL driver or ?video=canvas`,
 		);
 		if (shaderEl) shaderEl.value = "off";
 		return;
