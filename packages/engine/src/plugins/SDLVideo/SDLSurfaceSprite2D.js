@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/SDLVideo/SDLSurfaceSprite2D.cpp plugins/SDLVideo/SDLSurfaceSprite2D.h
 // Purpose: SDLSurfaceSprite2D implementation for resource or engine plugin behavior.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

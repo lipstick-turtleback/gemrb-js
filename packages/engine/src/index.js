@@ -1345,6 +1345,7 @@ export {
 	setSpellIcon,
 	tableGetValue,
 } from "./plugins/GUIScript/GUIScript.js";
+export { IdsTable, parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export {
