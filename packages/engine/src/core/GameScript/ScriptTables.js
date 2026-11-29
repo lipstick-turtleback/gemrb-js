@@ -53,7 +53,8 @@ function findLink(symbol, links) {
 // GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
 // share a C++ function pointer. Preserve that identity when binding IDS rows;
 // wrapper functions otherwise report false collisions for ordinary synonyms.
-const actionAliases = new Map([
+// Exported for the link-census test (r1336-…-census.test.js).
+export const actionAliases = new Map([
 	["useitemslot", "useitem"],
 	["useitempointslot", "useitempoint"],
 	["setdialog", "setdialogue"],

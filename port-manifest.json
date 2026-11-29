@@ -250,11 +250,12 @@
 				"packages/engine/test/script-tick.test.js",
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/dialog-links.test.js",
-				"packages/engine/test/action-links.test.js"
+				"packages/engine/test/action-links.test.js",
+				"packages/engine/test/r1336-gamescript-links-census.test.js"
 			],
 			"round": 1281,
-			"notes": "Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS plain objects for Object/Trigger/Condition/Action/Response/ResponseSet/ResponseBlock/Script), link structs/typedefs (ScriptTables/ScriptLinks), and the GameScript core (Update/ExecuteAction/CacheScript/bcsCache/running/dead, GenerateAction/Trigger via ParseText) ported. Canary is a C++ memory guard — N/A in JS. The ~700 opcode static declarations mirror Actions/Triggers/Objects definitions (no standalone behavior); covered proportionally as those land (Objects 82%, Triggers/Actions partial). · r1234 (verified): Object/Trigger/Action member defaults and string-union aliases pinned; Object name aliases preserve the 32-byte variable and 8-byte resref views (GameScript.h:121–208). · r1281: ACF_FOLLOW_DONE, TF_APPLIED, TF_ADDED, TF_NONE and AF_RESTRICTED verified and pinned with their upstream namespace meanings; all ScriptFlags markers are clear. Structural percentage unchanged. · r1286: CC (CreateCreature, GameScript.h:265–274) joined ScriptFlags.js; the ActionLinks.js duplicates of SC and RunAway were deleted.",
-			"portPercent": 40
+			"notes": "Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS plain objects for Object/Trigger/Condition/Action/Response/ResponseSet/ResponseBlock/Script), link structs/typedefs (ScriptTables/ScriptLinks), and the GameScript core (Update/ExecuteAction/CacheScript/bcsCache/running/dead, GenerateAction/Trigger via ParseText) ported. Canary is a C++ memory guard — N/A in JS. The ~700 opcode static declarations mirror Actions/Triggers/Objects definitions (no standalone behavior); covered proportionally as those land (Objects 82%, Triggers/Actions partial). · r1234 (verified): Object/Trigger/Action member defaults and string-union aliases pinned; Object name aliases preserve the 32-byte variable and 8-byte resref views (GameScript.h:121–208). · r1281: ACF_FOLLOW_DONE, TF_APPLIED, TF_ADDED, TF_NONE and AF_RESTRICTED verified and pinned with their upstream namespace meanings; all ScriptFlags markers are clear. Structural percentage unchanged. · r1286: CC (CreateCreature, GameScript.h:265–274) joined ScriptFlags.js; the ActionLinks.js duplicates of SC and RunAway were deleted. | r1336: census closed — all 1189 link symbols in GameScript.cpp's trigger/action/object/IDS tables resolve engine-side (templates expand at module load; EE synonyms via actionAliases, now exported); GameScript class methods live in GameScript.js ScriptRuntime, the ReadResponse* trio in ParseBCS.js; header inline bodies are GetName + canary debug (no JS lifetime analogue, recorded TODO). portPercent re-assessed 40->92 from the census; residue = canary/host seams. Pinned: r1336-gamescript-links-census.test.js.",
+			"portPercent": 92
 		},
 		"core/GUI/GameControl.cpp": {
 			"loc": 2931,
@@ -1552,11 +1553,12 @@
 			"id": "gsutils-gamescript-h",
 			"priority": "P1",
 			"title": "Close GameScript.h residue",
-			"detail": "GSUtils.cpp/.h are ported (r1287): every function lives in GSUtils.js. GameScript.h (40%, ~870 LOC left): census the unported records/declarations against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly.",
+			"detail": "GSUtils.cpp/.h are ported (r1287): every function lives in GSUtils.js. GameScript.h (40%, ~870 LOC left): census the unported records/declarations against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly. r1336: CLOSED — census test pins upstream⊆engine link coverage (1189/1189, templates + actionAliases included).",
 			"cites": [
 				"GameScript.h"
 			],
-			"source": "docs/engine/port-status.md (Prioritized remaining work)"
+			"source": "docs/engine/port-status.md (Prioritized remaining work)",
+			"focus": "DONE r1336: runtime census proves all 1189 GameScript.cpp link symbols resolve engine-side; class methods homed in GameScript.js/ParseBCS.js; portPercent 40->92. Pinned by r1336-gamescript-links-census.test.js."
 		},
 		{
 			"id": "encounter-areas",

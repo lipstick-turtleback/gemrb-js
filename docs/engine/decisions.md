@@ -5438,3 +5438,23 @@ boot:
 slice ≈ 8% of the 755 LOC). Pins: `r1335-interface-h.test.js` (5 tests: palette fallback,
 game singleton, INI trio null defaults + round trip, INIresdata, event-flag bits).
 New accessors re-exported from `src/index.js`. Gates: unit/EE/demo/check/build all green.
+
+## GameScript.h residue: link-symbol census closed (2026-11-28, r1336)
+
+Runtime census (not text grep — ordinal/Player names expand at module load): all **1189**
+link symbols in GameScript.cpp's trigger/action/object/IDS tables resolve to an
+engine-registered link (`triggerLinks`/`statTriggerLinks`/`variableTriggerLinks`/
+`dialogTriggerLinks`/`actionLinks`/`actionLinksBatch`/`variableActionLinks`/
+`dialogActionLinks`/`journalActionLinks`/`travelActionLinks`/`objectLinks`/`idsLinks` +
+`actionAliases`, now exported from ScriptTables.js for the test). The single apparent gap,
+`setglobalrandomplus`, is the EE synonym of `setglobalrandom` (ScriptTables.js:79). The
+GameScript class methods live in GameScript.js (`ScriptRuntime`: update,
+evaluateAllBlocks, executeString/s, executeAction, cacheScript, getName) and the
+ReadResponseBlock/Set/Response trio in ParseBCS.js; the header's only inline bodies are
+GetName and the canary debug checks (recorded TODO: no JS lifetime analogue). Static text
+searches overcounted ~130 "missing" declarations that are template-generated
+(`secondnearest`…`tenth…`, `player1..10`, `partyslot1..10`).
+
+`core/GameScript/GameScript.h` portPercent re-assessed 40 → 92 from the census; residue is
+canary/host-seam declarations. Pin: `r1336-gamescript-links-census.test.js` (3 tests:
+full upstream⊆engine coverage, template families, class-method homes).
