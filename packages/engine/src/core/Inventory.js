@@ -118,7 +118,7 @@ export class CREItem {
 		this.Expired = 0; // PurchasedAmount in STOItem
 		this.Usages = [...item.Usages];
 		this.Flags = item.Flags;
-		this.Weight = item.Weight;
+		this.Weight = item.Weight | 0; // Inventory.h:171 — ieDword → int narrowing, LEAVE IT SIGNED
 		this.MaxStackAmount = item.MaxStackAmount;
 	}
 
@@ -2007,6 +2007,8 @@ export class Inventory {
 }
 
 // weight helper: stack count multiplies (Usages[0] when stacked)
+// Inventory.h:194 Weight is int — the product and sum wrap as SIGNED int32 (| 0), Inventory.cpp:164
 function Weight_add(inv, slot) {
-	inv.Weight += slot.Weight * (slot.Usages[0] && slot.MaxStackAmount ? slot.Usages[0] : 1);
+	inv.Weight =
+		(inv.Weight + slot.Weight * (slot.Usages[0] && slot.MaxStackAmount ? slot.Usages[0] : 1)) | 0;
 }

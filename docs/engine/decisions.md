@@ -6150,3 +6150,14 @@ hp (Actions.cpp:4971) likewise; SetZoomViewport's int divisions (Actions.cpp:791
 BIT_OR were already exact — setStat narrows via clampStat's `>>> 0`. Pinned in
 r1377-statmul-wrap.test.js (0xffffffff*100 → 42949671 not 4294967295; negative
 mod via unsigned conversion → 42949172; normal range unchanged).
+
+## r1378: Inventory weight is signed int32 — CopySTOItem narrowing + Weight_add wrap (2026-11-28)
+
+`CREItem.Weight` and `Inventory.Weight` are signed `int` ("LEAVE IT SIGNED",
+Inventory.h:156/:194) while `Item.Weight` is ieDword (Item.h:195). So
+`CopySTOItem` narrows ieDword→int (`| 0`, Inventory.h:171) and CalculateWeight's
+`Weight += slot->Weight * count` (Inventory.cpp:164) wraps as SIGNED int32 —
+Weight_add now `| 0`. The `slot->Weight > 0` guard (:163) was already present.
+ResolveExpiry's `& 0xffff` already matches the ieWord narrowing. Pinned in
+r1378-inventory-weight-int32.test.js (0x80000000 → INT_MIN on copy; 0x40000000*3
+stack → -1073741824; zero-weight skipped; normal range unchanged).
