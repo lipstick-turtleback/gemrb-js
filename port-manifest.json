@@ -1332,7 +1332,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1461,
+		"round": 1462,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1425,18 +1425,6 @@
 			"focus": "DONE for BG2 (r1336 census era): verify-status shows 54 unchecked = all IWDOpcodes (IWD2-only, out of BG2 scope per the r869 correction); every BG2-relevant marker is reviewed or verified. Pinned by r1336-gamescript-links-census.test.js and the per-module test files."
 		},
 		{
-			"id": "interface-hub-slices",
-			"priority": "P1",
-			"title": "Close Interface.h residue",
-			"detail": "Interface.cpp is 99% (every method has a counterpart; LoadGemRBINI's scalar half landed in r1291). The remaining hub gap is Interface.h (36%): its declarations are spread across engine modules. Census the members and inline accessors against their JS homes, port the BG2-relevant ones into Interface.js with unit tests, and re-assess portPercent from that census. r1335: CLOSED for the inline-accessor slice; residue = host seams (drivers/window manager/main loop) + table helpers, per the census.",
-			"cites": [
-				"Interface.h",
-				"Interface.cpp"
-			],
-			"source": "docs/engine/port-status.md (Prioritized remaining work)",
-			"focus": "DONE r1335: inline-accessor census closed — all 26 inline bodies in Interface.h have named homes; the 6 without one (GetPalette16/32/256, GetPartyINI/GetBeastsINI/GetQuestsINI, SetGame/GetGame, GetResDataINI store) are canonical accessors in Interface.js wired by boot. portPercent 36->44. Pinned by r1335-interface-h.test.js."
-		},
-		{
 			"id": "authored-bg2-gui",
 			"priority": "P1",
 			"title": "Wire authored BG2 windows and GUI scripts",
@@ -1484,17 +1472,6 @@
 			],
 			"source": "docs/engine/specs/bitmap-resources.md",
 			"notes": "undefined Bound Container/MessageWindow dispatch no longer receives dialogue services; loop-driven opening and closing are pinned on classic and EE (r1201). r1215: preferred TTF fonts render through the engine; GUI overlays opt in, and control 62 follows the authored clock law. Isolated CHU preview verifies assets with fixture text. r1305: SetMWSize follows upstream resize order without added update or scroll calls, pinned on real controls."
-		},
-		{
-			"id": "gsutils-gamescript-h",
-			"priority": "P1",
-			"title": "Close GameScript.h residue",
-			"detail": "GSUtils.cpp/.h are ported (r1287): every function lives in GSUtils.js. GameScript.h (40%, ~870 LOC left): census the unported records/declarations against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly. r1336: CLOSED — census test pins upstream⊆engine link coverage (1189/1189, templates + actionAliases included).",
-			"cites": [
-				"GameScript.h"
-			],
-			"source": "docs/engine/port-status.md (Prioritized remaining work)",
-			"focus": "DONE r1336: runtime census proves all 1189 GameScript.cpp link symbols resolve engine-side; class methods homed in GameScript.js/ParseBCS.js; portPercent 40->92. Pinned by r1336-gamescript-links-census.test.js."
 		},
 		{
 			"id": "encounter-areas",

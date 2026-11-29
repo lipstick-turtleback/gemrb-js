@@ -41,6 +41,36 @@ export class GlobalTimer {
 		this.currentVP = new Region();
 	}
 
+	/**
+	 * `timer = GlobalTimer()` (Interface.cpp:837) — the HandleFlags teardown
+	 * constructs a FRESH timer, and `GlobalTimer() noexcept = default`
+	 * (GlobalTimer.h:47) is exactly the member-initialiser list above: every
+	 * counter back to zero, `fadeToFactor`/`fadeFromFactor` 1, the goal point
+	 * invalid, the viewport region empty. That clears a running cutscene's fade,
+	 * screen shake and viewport pan before the next game loads.
+	 *
+	 * Deviation (thin seam): C++ can rebind the `timer` member, so a stale holder
+	 * dies with it; JS objects are shared by reference with the script runtime and
+	 * the host (`eng.timer`), so the port re-initialises the same instance in place
+	 * instead of swapping it. Same observable state, no dangling references.
+	 */
+	reset() {
+		this.startTime = 0; // forcing an update
+		this.lastFadeDuration = 0;
+		this.fadeToCounter = 0;
+		this.fadeToMax = 0;
+		this.fadeOutFallback = 0;
+		this.fadeFromCounter = 0;
+		this.fadeFromMax = 0;
+		this.fadeToFactor = 1;
+		this.fadeFromFactor = 1;
+		this.shakeCounter = 0;
+		this.shakeVec = new Point(0, 0);
+		this.goal = new Point(-1, -1);
+		this.speed = 0;
+		this.currentVP = new Region();
+	}
+
 	svc() {
 		return {
 			getMilliseconds: () => 0,

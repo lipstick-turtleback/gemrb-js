@@ -4381,6 +4381,15 @@ export async function bootEngine({
 	if (script) script.runtime.timer = timer;
 
 	/**
+	 * Interface.cpp:837 — `timer = GlobalTimer()` on every quit/exit/load/enter:
+	 * the fresh timer drops the running cutscene's fade, screen shake and viewport
+	 * pan before the next game starts. `GlobalTimer.reset()` re-initialises the one
+	 * instance in place (GlobalTimer.js) so the shared holders (the script runtime
+	 * above and the host's `eng.timer`) see the reset too.
+	 */
+	const resetTimer = () => timer.reset();
+
+	/**
 	 * Interface::Autopause (Interface.cpp:4076–4101) — canonical law in
 	 * core/Interface.js; boot supplies the core-member seams (dictionary,
 	 * displaymsg, gamectrl, game) exactly as upstream reads them.
@@ -4616,6 +4625,7 @@ export async function bootEngine({
 				quitGame: pumpQuitGame,
 				closeAllWindows: pumpCloseWindows,
 				enterGame: runEnterGame,
+				resetTimer,
 				guiscript: guiScriptEngine,
 			},
 			gameLoopSeams: { game, gameControl: null, timer },
@@ -4637,6 +4647,7 @@ export async function bootEngine({
 				quitGame: pumpQuitGame,
 				closeAllWindows: pumpCloseWindows,
 				enterGame: runEnterGame,
+				resetTimer,
 				guiscript: guiScriptEngine, // Interface.cpp:889–893
 			},
 			guiSeams: dialogGuiBehaviourSeams(),

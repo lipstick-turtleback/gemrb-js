@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1461** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1462** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -12,7 +12,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **95.2%** (128,910 / 135,360 must-port LOC).
 - **Remaining structural work:** **6,450 LOC** across 54 partial files.
-- **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
+- **Pending work queue:** 13 items (1 P0 · 3 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
 ## Completeness
@@ -150,7 +150,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-15 current work contracts (1 P0 · 5 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+13 current work contracts (1 P0 · 3 P1 · 4 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -163,30 +163,6 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. MoveGlobalsTo batch travel waits for uncached party destinations before changing either roster (2026-11-28). RestorePartyLocations, ExitPocketPlane and TeleportParty likewise wait for required destinations (2026-11-28). Live EE probes now revalidate AR0602 <-> AR0601 direct exits, area-local NPC deferral/resume, and MoveGlobalsTo, ExitPocketPlane and RestorePartyLocations batch travel, including forced uncached return trips (2026-11-28). TeleportParty remains headless-only because BG2:EE does not expose that action symbol. The standalone VAR decoder now reads the 44-byte records used by LoadInitialValues; GAM import now loads GLOBAL defaults for an empty global table; KAPUTZ remains pending (2026-11-28). BG2/EE chargen and level-up proficiency saves now dispel old Proficiency effects, commit through SetPlayerStat and reapply one permanent effect per nonzero non-dual allocation; dual-class back bits remain unchanged (r1311). Saved-area restoration now mirrors GAMImporter's NPCAreaViewed fallback: a matching non-PST party record wins, otherwise STARTARE row 0 is used except for nine-row tables, where PlayMode selects a three-row normal/tutorial/extension group (r1312). Synthetic, authored classic/EE and live BG2:EE Chromium checks cover allocation, replacement and navigation. HUD-era uncached loads now receive the authored guils loading window through the HUD WindowManager facade; a composed boot test and live BG2:EE probe verify progress 100 and delayed close (r1315). The forced AR0603 stall was headless Chromium animation-frame delivery loss: preparation, map load, party transfer and selection completed, and a delivered frame finished the host swap (r1314). The first New Game/saved area now loads after the HUD panes and MsgSys log (Interface.cpp:868–874), so EndLoadScreen appends its hint (r1316). A fresh forced-uncached MoveGlobalsTo probe to AR0604 arrived with the whole party and selection (r1317). Combat revalidated end-to-end on the retail BG2:EE disc (r1340): hit chain (PerformAttack → UseItem projectile → fx_damage → HP loss) and killing blow (STATE_DEAD + REALLYDIED) pinned by packages/engine/test/r1340-combat-ee.test.js with a rule-12 no-combat-ERROR sweep. Dialogue choices revalidated on the retail BG2:EE disc (r1343): the authored Imoen10 tree in EE AR0602 opens with trigger-filtered options, and walking the choices has observable consequences (reply lines, journal entries, JoinParty, clean DF_IN_DIALOG teardown) pinned by packages/engine/test/r1343-dialog-ee.test.js. Render-fidelity slices audited r1351: PRO orientation cycles (CreateOrientedAnimations, r1332), area-animation flags, fog borders (r1321), wall occlusion, the 25-160% zoom law (SetScalePercent), VVC painter-queue layering and Map::GetLightLevel (unsigned-return fix r1351) all match upstream; host-side GLSL post-processing landed r1341/r1344. Remaining: VVC rotated/sequenced subset details (vvc-full, P3) and frame-timing polish. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Area containers and ground piles resolve ITM weights through GameData and release cache references (r1197); WED door wall groups now share the spatial polygon table and follow door state (r1198); real-data diagnostics remain open.
 
 **Oracle cites:** `GAMImporter.cpp`, `Game.cpp`, `GameScript.cpp`, `AREImporter.cpp`
-
-</details>
-
-### P1 · Close GameScript.h residue
-
-**Focus:** GSUtils.cpp/.h are ported (r1287): every function lives in GSUtils.js. GameScript.h (40%, ~870 LOC left): census the unported records/declarations against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder…
-
-**Source:** [docs/engine/port-status.md (Prioritized remaining work)](./port-status.md#prioritized-remaining-work-by-remaining-loc)
-
-GSUtils.cpp/.h are ported (r1287): every function lives in GSUtils.js. GameScript.h (40%, ~870 LOC left): census the unported records/declarations against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly. r1336: CLOSED — census test pins upstream⊆engine link coverage (1189/1189, templates + actionAliases included).
-
-**Oracle cites:** `GameScript.h`
-
-### P1 · Close Interface.h residue
-
-**Focus:** Interface.cpp is 99% (every method has a counterpart; LoadGemRBINI's scalar half landed in r1291). The remaining hub gap is Interface.h (36%): its declarations are spread across engine modules. Census the members and inline accessors…
-
-**Source:** [docs/engine/port-status.md (Prioritized remaining work)](./port-status.md#prioritized-remaining-work-by-remaining-loc)
-
-<details><summary>Full detail and 2 oracle cites</summary>
-
-Interface.cpp is 99% (every method has a counterpart; LoadGemRBINI's scalar half landed in r1291). The remaining hub gap is Interface.h (36%): its declarations are spread across engine modules. Census the members and inline accessors against their JS homes, port the BG2-relevant ones into Interface.js with unit tests, and re-assess portPercent from that census. r1335: CLOSED for the inline-accessor slice; residue = host seams (drivers/window manager/main loop) + table helpers, per the census.
-
-**Oracle cites:** `Interface.h`, `Interface.cpp`
 
 </details>
 
@@ -337,7 +313,7 @@ Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-252 source→target mappings: 123 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1461); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+254 source→target mappings: 125 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1462); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 115 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

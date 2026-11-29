@@ -6661,6 +6661,24 @@
 				"packages/engine/test/r1336-gamescript-links-census.test.js",
 				"packages/engine/test/r1461-drag-cursor.test.js"
 			]
+		},
+		{
+			"source": "core/Interface.cpp:817–838 (HandleFlags teardown: `delete RemoveSubview(gamectrl)`, `gamectrl = nullptr`, `gamewin->SetVisible(false)`, `timer = GlobalTimer()`) + core/GUI/View.cpp:35–47 (~View → ClearScriptingRefs) + core/Interface.cpp:701–710 (StartGameControl's `assert(gamectrl == nullptr)`) + core/GlobalTimer.h:28–45/47 (the default-constructed member list)",
+			"target": "packages/engine/src/core/Interface.js (detachGameControl + handleFlags) + packages/engine/src/core/GlobalTimer.js (reset) + packages/engine/src/boot.js (resetTimer seam in both frame loops)",
+			"status": "verified",
+			"notes": "HandleFlags' teardown was a pair of unwired seams: boot never supplied detachGameControl or resetTimer, so on every quit/exit/load/enter the GameControl stayed a subview of the game window, the 'GC' scripting alias survived, and the GlobalTimer kept the running cutscene's fade/screen-shake/viewport-pan state into the next game. detachGameControl is now canonical in Interface.js (Interface.cpp:832–836 + ~View's ClearScriptingRefs) — without it a later StartGameControl (:703/:867) hits the stale instance and refuses to build the next game's control; GlobalTimer.reset() re-initialises the one instance in place (documented thin seam: C++ rebinds the `timer` member, JS holders are shared) and both boot frame loops pass `resetTimer`. A missing resetTimer seam now logs (rule 12) instead of silently skipping the reset.",
+			"tests": [
+				"packages/engine/test/r1462-handleflags-teardown.test.js"
+			]
+		},
+		{
+			"source": "core/Interface.h (180 member function declarations) + core/GameScript/GameScript.h + core/GameScript/GameScript.cpp:56,487,1123 (triggernames/actionnames/objectnames dispatch tables)",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/GameScript/* (link tables)",
+			"status": "verified",
+			"notes": "Residue census for the two P1 pending items closed with evidence. Interface.h: 180 declared member functions, 0 genuinely absent (its only name miss is 'QuerySlottip' vs the port's `querySlotTip`, a capitalisation artifact of the census). GameScript.h: every declared class method (Update, EvaluateAllBlocks, CacheScript, InBlock/InParty, ExecuteString/EvaluateString/ExecuteAction, Object/Trigger/Action dump) has a counterpart; the dispatch tables resolve completely — triggernames 426/426, objectnames 139/139, actionnames 629/629 (the last one only after r1461's mixed-case alias fix). Remaining name diffs are C++-function-name vs lowercase-table-key artifacts.",
+			"tests": [
+				"packages/engine/test/r1336-gamescript-links-census.test.js"
+			]
 		}
 	]
 }

@@ -6164,3 +6164,45 @@ and clearing the icon on the game window, a drag with no manager still tracking 
 item, the deleted stand-in, `DrawCursor`'s game-win-before-hover priority and its
 `View::cursor`-only read) and the widened r1336 census. Gates: unit 4360, EE 4446,
 demo 4553, `npm run check` clean, web build ok.
+
+## Round 1462 — HandleFlags' teardown was two unwired seams
+
+**Why.** A sweep of every `core/**` `set*` seam plus a full `Interface.h` member census
+(r1461's `setWindowManager` bug suggested more) turned up `handleFlags`
+(`Interface.cpp:817–894`) taking `detachGameControl` and `resetTimer` as injected
+seams that **boot never supplied** — so on every `QF_QUITGAME | QF_EXITGAME |
+QF_LOADGAME | QF_ENTERGAME`:
+
+- `delete winmgr->GetGameWindow()->RemoveSubview(gamectrl)` never ran: the GameControl
+  stayed in the game window's view tree and `gamectrl` stayed set, so the _next_
+  `StartGameControl` (`:703` `assert(gamectrl == nullptr)`, `:867`) hit the stale
+  instance and refused to build the new game's control;
+- the "GC" scripting alias survived (`~View` → `ClearScriptingRefs`, `View.cpp:37`);
+- `gamewin->SetVisible(false)` never ran;
+- `timer = GlobalTimer()` never ran, so a cutscene's fade, screen shake and viewport
+  pan carried into the loaded game.
+
+**Ported.** `detachGameControl()` is now canonical in `core/Interface.js` — the
+GameControl store and the WindowManager are both Interface members, exactly as
+upstream, so the host has no business supplying it. `GlobalTimer.reset()` reproduces
+`GlobalTimer() noexcept = default` (`GlobalTimer.h:47`: the whole member-initialiser
+list) so the script runtime and the host's `eng.timer` keep pointing at the reset
+timer — a documented thin seam, because C++ can rebind the `timer` member while JS
+holders share the instance. Both boot frame loops now pass `resetTimer`, and a missing
+`resetTimer` logs (rule 12) instead of skipping the reset silently.
+
+**Census result (two P1 pending items closed).** `Interface.h`: 180 declared member
+functions, **0 genuinely absent** (the single name miss, `QuerySlottip`, is
+`querySlotTip` — a census capitalisation artifact). `GameScript.h`: every declared
+class method has a counterpart and the dispatch tables resolve completely —
+triggernames 426/426, objectnames 139/139, actionnames 629/629 (the last only after
+r1461's mixed-case alias fix). `interface-hub-slices` and `gsutils-gamescript-h` are
+therefore removed from the pending queue with the evidence recorded in the ledger.
+
+Pinned by `r1462-handleflags-teardown.test.js`: the canonical teardown (subview gone,
+alias cleared, window hidden), a detached control letting `StartGameControl` build the
+next one, `handleFlags` driving it for `QF_LOADGAME`/`QF_ENTERGAME` with the timer
+reset, `GlobalTimer.reset`'s full field list, and a real-disc frame that proves the
+boot loop supplies the seam (fade/shake zeroed, then the same frame's `GSUpdate`
+advances the fresh timer to the clock, as upstream's `:837` → `:1901` order does).
+Gates: unit 4365, EE 4451, demo 4559, `npm run check` clean, web build ok.

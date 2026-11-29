@@ -2102,6 +2102,41 @@ export function startGameControl(factory, width, height) {
 	return gc;
 }
 
+/**
+ * The GameControl teardown half of HandleFlags (Interface.cpp:832–836):
+ *
+ * ```
+ * delete winmgr->GetGameWindow()->RemoveSubview(gamectrl);
+ * gamectrl = nullptr;
+ * winmgr->GetGameWindow()->SetVisible(false);
+ * ```
+ *
+ * `delete` runs ~GameControl → ~View (View.cpp:35–47: ClearScriptingRefs, then the
+ * superView unlink and the subview cascade), so the "GC" scripting alias dies with
+ * it — otherwise a later StartGameControl (:867) would find the stale instance and
+ * refuse to create the game control for the next game. Canonical here because the
+ * GameControl store and the WindowManager are both Interface members, exactly as
+ * upstream; the host supplies neither.
+ */
+export function detachGameControl() {
+	const win = getWindowManager()?.getGameWindow?.() ?? null;
+	const gc = gameControlInstance;
+	if (!gc && !win) return; // pregame / headless: nothing bound yet (no failure)
+	if (!win) {
+		// rule-12 port addition: upstream would dereference a null winmgr
+		Log(
+			LogLevel.ERROR,
+			"Core",
+			"detachGameControl: no game window to remove the game control from",
+		);
+	} else {
+		win.removeSubview(gc); // :832 — RemoveSubview(gamectrl)
+	}
+	gc?.clearScriptingRefs?.(); // ~View → ClearScriptingRefs (View.cpp:37)
+	gameControlInstance = null; // :833 — gamectrl = nullptr
+	win?.setVisible(false); // :835 — gamewin->SetVisible(false)
+}
+
 // Global `displaymsg` (Interface.cpp:554: displaymsg = make_unique<DisplayMessage>()).
 // Canonical instance store; boot injects it the same way InitGame does.
 let displaymsgInstance = null;
@@ -3369,7 +3404,7 @@ export function handleFlags({
 	quitGame = null,
 	loadGame = null,
 	closeAllWindows = null,
-	detachGameControl = null,
+	detachGameControl: detachSeam = null,
 	resetTimer = null,
 	enterGame = null,
 	guiscript = null,
@@ -3385,8 +3420,10 @@ export function handleFlags({
 		quitFlag &
 		(QuitFlags.QUITGAME | QuitFlags.EXITGAME | QuitFlags.LOADGAME | QuitFlags.ENTERGAME)
 	) {
-		detachGameControl?.(); // :832–835 — RemoveSubview(gamectrl), gamewin hidden
-		resetTimer?.(); // :836–837 — new GlobalTimer clears cutscene/fade state
+		(detachSeam ?? detachGameControl)(); // :832–836 — game control + gamewin
+		if (resetTimer) resetTimer();
+		else
+			Log(LogLevel.ERROR, "Core", "HandleFlags: no GlobalTimer seam to reset (Interface.cpp:837)");
 		quitFlag &= ~QuitFlags.QUITGAME; // :838
 	}
 
