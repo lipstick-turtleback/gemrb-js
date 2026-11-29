@@ -6075,3 +6075,14 @@ upstream produces. Fixed to `Math.trunc(((Duration - gameTime) >>> 0) / ticks)`.
 Pinned in r1371-unsummon-duration.test.js (3 tests: normal 300/15=20, wrap case
 (100-400)>>>0 = 4294966996 → 286331133, fractional 100/15 → 6 trunc, plus the
 INSTANT_LIMITED guard and Resource3 fallback).
+
+## r1372: ieDword wrap on duration+gameTime additions (Effect.cpp:183, EffectQueue.cpp:1191) (2026-11-28)
+
+Following r1371's unsigned-wrap finding, swept Effect/EffectQueue time math:
+`Effect::PrepareDuration` (Effect.cpp:181–184) and the inTicks arm of
+`EffectQueue::ApplyEffect` (EffectQueue.cpp:1191) compute `Duration + gameTime` on
+ieDword fields — C++ wraps mod 2^32, JS floats grow past 2^32. Both now `>>> 0`.
+`RemoveExpiredEffects`' overflow guard (:1627–1631) already matched. Pinned in
+r1372-duration-wrap.test.js: PrepareDuration 0x20000000*15 wraps to 0xe0000000,
+zero-duration → 1 tick + gameTime, and the inTicks arm via a real applyEffect
+(0x200 + 0xffffff00 → 0x100).

@@ -1077,7 +1077,8 @@ export class EffectQueue {
 					inTicks = true;
 				}
 				if (inTicks) {
-					fx.Duration = (fx.Duration ? fx.Duration : 1) + GameTime;
+					// ieDword addition wraps mod 2^32 (EffectQueue.cpp:1191)
+					fx.Duration = ((fx.Duration ? fx.Duration : 1) + GameTime) >>> 0;
 				} else {
 					fx.prepareDuration(GameTime, s.defaultTicksPerSec);
 				}
