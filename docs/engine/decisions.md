@@ -6955,3 +6955,13 @@ is upstream's exact "Invalid pick target of type {}" (GameControl.cpp:1837, was
 prefixed "TryToPick: "). VFS readdir/opendir hits are comment-only upstream logs
 (VFS.cpp:744/:771) — not ported, per the comment-only-log class. Pinned in
 r1444-guiscript-gamecontrol-logs.test.js (3 tests); r1332-verify re-pinned.
+
+## r1445 — GameData::ReadResRefTable guard log verbatim
+
+The missing-table guard now logs upstream's ERROR "Cannot find {}.2da."
+(GameData.cpp:627) — was a rephrased WARNING ("ReadResRefTable could not load {}").
+Remaining core scanner hits this round were covered elsewhere (DialogHandler,
+ResourceSource, SaveGameAREExtractor, ScriptedAnimation, Interface ability tables in
+GameData.js), comment-only upstream logs (VFS.cpp:744/:771), or dead plugin-registry
+guards (SaveGameIterator's BMPWriter check, KEYImporter's IsAvailable — plugins are
+built in). Pinned in r1445-gamedata-log.test.js (1 test).

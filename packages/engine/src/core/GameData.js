@@ -1685,7 +1685,7 @@ export class GameData {
 		data.length = 0;
 		const tm = this.loadTable(tableName);
 		if (!tm) {
-			Log(LogLevel.WARNING, "GameData", "ReadResRefTable could not load {}", tableName);
+			Log(LogLevel.ERROR, "GameData", "Cannot find {}.2da.", tableName); // GameData.cpp:627
 			return false;
 		}
 		const count = tm.getRowCount();
