@@ -27,6 +27,7 @@ export function gameOptions({ dev = false } = {}) {
 			join(GAME, "harness", "dialog.jsx"),
 			join(GAME, "harness", "charbuilder.jsx"),
 			join(GAME, "harness", "chu.js"),
+			join(GAME, "harness", "shader.js"),
 		],
 		bundle: true,
 		format: "esm",

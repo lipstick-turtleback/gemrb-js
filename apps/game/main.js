@@ -153,6 +153,9 @@ import {
 	redrawDebugGeometry,
 } from "./log-console.js";
 import { createRandomHero } from "./random-hero.js";
+import { parseShaderParams } from "./shader-lib.js";
+import { createShaderPost } from "./shader-post.js";
+import { resolveShader, shaderRegistry } from "./shaders/index.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
 
@@ -168,6 +171,71 @@ const emptyEl = document.getElementById("empty");
 const videoParam = new URLSearchParams(location.search).get("video");
 const videoBackend = videoParam === "canvas" || videoParam === "pixi" ? videoParam : "sdl";
 let video = videoBackend === "canvas" ? createCanvasVideo(canvas) : null;
+
+// --- GLSL post-processing over the rendered game canvas (host-only) ---
+// A WebGL overlay canvas (shader-post.js) samples the 2D game canvas every frame and
+// runs libretro-style shaders over it. Requires the canvas 2D driver (?video=canvas):
+// under a GL driver the game canvas itself holds the GL context and cannot be
+// re-sampled, and we must not grab a 2d context before the GL driver does.
+let shaderPost = null;
+const shaderEl = document.getElementById("shader");
+
+/**
+ * Apply a toolbar/`?shader=` selection: "off", a registry name ("xbr-lv2") or a raw
+ * shader URL. Logs every refusal/failure (rule 12) — never fails silently.
+ *
+ * @param {string} value
+ */
+async function applyShaderPost(value) {
+	const log = (msg) => mainLogger.event(LOG_LEVEL.WARNING, "ShaderPost", {}, "{}", msg);
+	if (!value || value === "off") {
+		shaderPost = null;
+		mainLogger.event(LOG_LEVEL.MESSAGE, "ShaderPost", {}, "post-processing off");
+		return;
+	}
+	if (videoBackend !== "canvas") {
+		log(
+			`shader "${value}" skipped: post-processing needs the canvas 2D driver — reload with ?video=canvas&shader=${value}`,
+		);
+		if (shaderEl) shaderEl.value = "off";
+		return;
+	}
+	try {
+		const { name, source } = await resolveShader(value);
+		const overrides = parseShaderParams(new URLSearchParams(location.search).getAll("shaderParam"));
+		shaderPost = createShaderPost({
+			sourceCanvas: canvas,
+			shaders: [{ name, source }],
+			paramOverrides: overrides,
+			log,
+		});
+		if (shaderPost.error) log(shaderPost.error);
+		else
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"ShaderPost",
+				{ shaders: shaderPost.names },
+				"post-processing on: {}",
+				shaderPost.names.join(", "),
+			);
+		window.__grbShader = shaderPost; // console handle: __grbShader.setParam("XBR_Y_WEIGHT", 60)
+	} catch (error) {
+		log(`shader "${value}" failed to load: ${error.message}`);
+		if (shaderEl) shaderEl.value = "off";
+	}
+}
+if (shaderEl) {
+	for (const s of shaderRegistry) {
+		const opt = document.createElement("option");
+		opt.value = s.name;
+		opt.textContent = s.label;
+		opt.title = s.url;
+		shaderEl.appendChild(opt);
+	}
+	shaderEl.onchange = () => {
+		applyShaderPost(shaderEl.value);
+	};
+}
 /** Opaque black for the replace-fill bases (host paint constants). */
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
 const input = createInputService(canvas);
@@ -898,6 +966,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	// fallback) — under a GL driver (SDL, Pixi) the canvas holds the GL context and
 	// getContext("2d") is null (perfGpu drain is skipped).
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	// ?shader=<name|url> pre-selects a post-processing shader (the toolbar dropdown
+	// mirrors it); needs the canvas 2D driver, see applyShaderPost.
+	const initialShader = params.get("shader");
+	if (initialShader) {
+		if (shaderEl) shaderEl.value = initialShader;
+		await applyShaderPost(initialShader);
+	}
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -1650,6 +1725,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
 		gameVideo.swapBuffers();
+		// Host post-processing runs over the presented frame (after SwapBuffers); the
+		// engine is unaware of it. No-op unless a shader is selected in the toolbar.
+		shaderPost?.render();
 	};
 	drawWorld();
 

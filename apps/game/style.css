@@ -134,6 +134,15 @@ input:focus-visible {
 .areapick select#zoom {
 	width: auto;
 }
+/* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
+   Pointer events pass through to the game canvas; sits above the world raster but
+   below the DOM UI layers (gameui z-index 5+, debug drawer 15+). */
+.shader-post {
+	position: absolute;
+	pointer-events: none;
+	z-index: 4;
+	image-rendering: auto;
+}
 #play-imported {
 	color: #1a1408;
 	font-weight: 600;

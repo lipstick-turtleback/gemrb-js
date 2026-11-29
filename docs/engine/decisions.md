@@ -5544,3 +5544,21 @@ min-HP clamp (Rielev has IE_MINHITPOINTS 1, which absorbs a killing blow — spa
 creature with min-HP 0 for death pins).
 
 Manifest P0 detail updated; report regenerated.
+
+## Host-only libretro-style GLSL post-processing for apps/game (2026-11-28, r1341)
+
+Rendering-fidelity polish landed on the host side only, per rule 13/14: the engine
+never sees shaders — `apps/game/shader-post.js` stacks a WebGL overlay canvas exactly
+over `#view` (pointer-events none, z-index 4, below the DOM UI layers), samples the
+2D game canvas as a texture each frame and runs a chain of libretro-style GLSL shaders
+(one fullscreen pass per shader, ping-pong FBOs). Requires the canvas 2D driver
+(`?video=canvas`); under a GL driver the game canvas holds the GL context itself and
+cannot be re-sampled, so the Shader picker stays hidden. `apps/game/shader-lib.js` is
+pure (no DOM/WebGL): strips the desktop `#version` line (WebGL1 = GLSL ES 1.00, so
+`__VERSION__ < 130` branches take the ES path), maps `texture()` → `texture2D`, and
+parses `#pragma parameter` blocks into runtime-adjustable uniforms; the bundled
+xBR-lv2 shader ships under `apps/game/shaders/` with a picker in the debug drawer
+(`#shader` select, `?shader=` URL param) and a standalone harness page
+(`harness/shader.html` + `harness/shader.js`, wired into `scripts/build-web.mjs`).
+Pinned headless by `apps/game/shader-lib.test.js` (parse/prelude/parameter tests,
+runs in the unit gate). No engine files touched; engine purity check stays at 0.
