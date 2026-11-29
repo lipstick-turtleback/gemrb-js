@@ -6116,3 +6116,17 @@ Pinned in r1374-iedword-timesub-wrap.test.js: the gameTime==0 lastAttack reset
 fires (5 < 0xffffffff), the normal range does not, and the wrapped
 roundFraction 0xffffffff % 90 = 75 drives the autosearch branch (without the
 wrap JS would compute -1 and never apply).
+
+## r1375: CurrentActionTicks ieDword wrap + SDL shim coverage audit (2026-11-28)
+
+`Scriptable::ProcessActions` does `CurrentActionTicks++` on an ieDword
+(Scriptable.h:272, Scriptable.cpp:523) — now `>>> 0`, pinned in
+r1375-currentactionticks-wrap.test.js (0xffffffff → 0, and 41 → 42 below the wrap).
+ieVarsMap already normalizes every set/create/increment with `>>> 0`
+(ie_types.js), so script variables were covered. Also re-audited the SDL shim:
+every SDL_* function the ported SDL20Video/SDLVideo/SDLAudio JS calls resolves
+in packages/sdl (namespace object properties + named re-exports — the earlier
+"missing" list was a grep-shape artifact), KMOD_*/SDL_BUTTON/event constants match
+SDL_events.h/SDL_keyboard.h/SDL_mouse.h, the wheel accumulator matches
+SDL_mouse.c SDL_SendMouseWheel (2.0.18+), and the rule-12 catch scan over
+packages/engine + packages/sdl finds no silent catch (only rethrow at boot.js:4729).

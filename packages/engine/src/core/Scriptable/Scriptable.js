@@ -849,7 +849,7 @@ export class Scriptable {
 		while (true) {
 			this.CurrentActionInterruptible = true;
 			if (this.CurrentAction) {
-				this.CurrentActionTicks++;
+				this.CurrentActionTicks = (this.CurrentActionTicks + 1) >>> 0; // Scriptable.cpp:523 — ieDword wrap
 			} else {
 				if (this.CurrentActionTicks !== 0 || this.CurrentActionState !== 0) {
 					throw new Error(`Stale state after script action ${lastAction}`);
