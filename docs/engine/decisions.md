@@ -8949,3 +8949,24 @@ compare fails the pin (4/1 → 5/0 restored).
 Pins: `test/r1544-actor-dualwield-cluster.test.js` (5 tests).
 
 Gates: unit 4686/0/312, EE 4783/0/215, demo 4901/0/97.
+
+## Round 1545 — verify Actor.GetCombatDetails
+
+`GetCombatDetails` (`Actor.cpp:6985–7058`) audited line-by-line and pinned on a real `Actor`
+with stub seams: `SetBaseAPRandAB(true)` first; `weaponInfo[leftOrRight && dual]`, no
+extHeader → `ok:false` with out-params untouched (:6991); `THAC0Bonus = header +
+launcherTHAC0Bonus`, negated when ReverseToHit, → `ToHit.SetWeaponBonus` (:6993–6997);
+damage = header + launcher + dual-hand `IE_DAMAGEBONUSLEFT/RIGHT` + `IE_DAMAGEBONUS`;
+stars from `GetProficiency(wi.prof) & 7`, forced to 1 by SS_TENSER or a magic-slot weapon
+(:7020–7023); `wi.profdmgbon = GetWSpecialBonus(1, stars)`; speed = `-IE_PHYSICALSPEED +
+GetWSpecialBonus(2, stars)`; ranger favored-enemy bonus; `prof =
+GetNonProficiencyPenalty(stars) + GetProficiencyBonus(...)` with damage/speed/crit threaded
+through as out-params (:7037–7041), negated on ReverseToHit, then clasthac.2da BONUS rows
+for kit and class names (:7044–7050) → `ToHit.SetProficiencyBonus`; 3ed adds
+`PCStats.ExtraSettings[POWERATTACK]` (:7051–7053); `toHit = GetToHit(wi.wflags, target)`
+last (:7055); pst `STATE_CRIT_ENH` → crit++ (:7057–7059). Mutation dropping the pst crit
+fails the pin (2/1 → 3/0 restored).
+
+Pins: `test/r1545-actor-getcombatdetails.test.js` (3 tests).
+
+Gates: unit 4689/0/312, EE 4786/0/215, demo 4904/0/97.
