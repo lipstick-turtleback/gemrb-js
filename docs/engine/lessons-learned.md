@@ -510,3 +510,32 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   `SDL_SetError` (which also feeds the injectable log hook); pin both the return
   value and the logged message in a unit test. Success returns (0) are not failures —
   don't blanket-log them.
+
+## Lesson 35 — store-law audits: quote from the law, diff the guards, grep with the port's shape in mind (r1350–r1358)
+
+- **Error class (test-side):** asserting with values read AFTER the mutation (stock
+  decremented, then `entry.AmountInStock - 1` computed from the already-decremented
+  object) produces 5 !== 4 phantom failures; quoting a price from memory instead of
+  `sess.price(...)` mispredicts the markup direction (buying from the store's
+  perspective is the SELL markup, GUISTORE.py:1033–1039; a stack slot sells as its
+  whole Usages[0] count, GUISTORE.py:1226).
+- **Error class (audit-side):** name-based coverage greps false-positive on this
+  port's shapes — GUIScript handlers are inline `setAction` lambdas with
+  `// Name (file.py:NN)` cites (not named exports), and the SDL namespace functions
+  are object properties (`\t\tSDL_X(...)`), not `export function`. SDL_WINDOWEVENT_*
+  may appear only in comments where upstream handles resize automatically.
+- **Error class (semantics):** upstream helpers used inside numeric laws do not do
+  the obvious thing — `GemRB.FindStoreItem` counts the FIRST matching entry and
+  returns 0 for infinite supply (GUIScript.cpp:7301–7329); `GetRealStockSize` counts
+  stock ENTRIES, not copies (Store.cpp:65–69); ChangeStoreItem checks Capacity before
+  selling (GUIScript.cpp:7563–7567); GetRealPrice shifts the markup ±5 for
+  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1766).
+- **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
+  the price law; probe in grb-tmp first when an assert fails unexpectedly (the engine
+  is usually right); when auditing coverage, grep cite comments and property shapes,
+  then verify with a runtime probe; after behavior is pinned on real data, do a
+  line-level diff of the ported function against upstream for guard clauses and log
+  lines the happy path never exercises, and pin boundary semantics (infinite,
+  duplicates, empty, capacity-full) in unit tests. Rule-12 catch sweeps: distinguish
+  deliberate probes (TLK layout fallback, audit tooling, safeStringify) from real
+  gaps, and mark port additions where upstream is silent.

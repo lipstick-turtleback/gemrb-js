@@ -5896,3 +5896,17 @@ depreciation step and duplicate entries over-counted. Fixed `stock()` to mirror
 FindItem+GetItem exactly. Pinned in store-session.test.js (r1358): duplicate entries
 count only the first, infinite counts 0, missing counts 0, and the buy-mode price law
 uses that count (max(50-2*10,20)=30). EE store tests (r1353/r1354) unaffected.
+
+## r1359: lessons-learned refresh through r1358 (2026-11-28, rule 17)
+
+Audited the 9 substantive commits since the r1349 refresh and appended Lesson 35
+to docs/engine/lessons-learned.md: (a) test-side phantom failures from asserting
+with post-mutation values — snapshot baselines before the action and quote prices
+from the law, not memory; (b) name-based coverage greps false-positive on this
+port's shapes (GUIScript handlers are inline lambdas with cite comments, SDL
+namespace functions are object properties) — grep cites/shapes, then verify with
+a runtime probe; (c) upstream helpers inside numeric laws don't do the obvious
+thing (FindStoreItem first-entry/infinite-0, GetRealStockSize entry count, Capacity
+check, mercantile ±5) — line-diff the ported function for guards the happy path
+misses and pin boundary semantics; rule-12 catch sweeps distinguish deliberate
+probes from real gaps and mark port additions where upstream is silent.
