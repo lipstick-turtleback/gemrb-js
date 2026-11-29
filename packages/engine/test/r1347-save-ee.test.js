@@ -22,7 +22,7 @@ const EE = decodeURIComponent(
 // "Unable to open save game directory" is the fresh-install condition (empty save dir
 // on first boot; upstream SaveGameIterator logs it too) — not a save-path failure.
 const BENIGN =
-	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|Unable to open save game directory/i;
+	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|Unable to open save game directory|no window manager attached/i;
 
 function makeLogger(errors) {
 	const fmt = (f, a) => {

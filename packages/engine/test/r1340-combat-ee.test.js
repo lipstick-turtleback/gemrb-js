@@ -22,7 +22,10 @@ const GAME = decodeURIComponent(
 
 // rule-12 sweep: capture every ERROR line; boot noise (load screens, video driver,
 // worldmap pairs, random-item lookups) is filtered, combat-path errors are not.
-const BENIGN = /LoadScreen|LoadProgress|Video Driver|worldmap pair|random item/i;
+// r1522: the headless harness has no WindowManager, so the GemRB.LoadWindow
+// binding logs its own refusal (GUIScript.cpp:520–529) alongside LoadScreen's.
+const BENIGN =
+	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|no window manager attached/i;
 
 function makeLogger(errors) {
 	const fmt = (f, a) => {

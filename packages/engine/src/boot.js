@@ -317,6 +317,7 @@ import * as CharGen9Gui from "./GUIScripts/CharGen9.js";
 import * as CharGenEndGui from "./GUIScripts/CharGenEnd.js";
 import { loadCommonTables } from "./GUIScripts/CommonTables.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
+import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import * as GameGui from "./GUIScripts/Game.js";
@@ -356,6 +357,9 @@ const { GS } = MessageWindowGui;
 // GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
 // loop-driven ones land here; the rest reach the host via guiHooks/binding seams.
 const GUI_SCRIPT_MODULES = Object.freeze({
+	// Interface.cpp:859–860 runs Console.OnLoad when the game is entered; the window comes from the
+	// shared unhardcoded `console.chu` (Console.py:12–31), so it exists for every install.
+	Console: ConsoleGui,
 	Container: ContainerGui,
 	ExportFile: ExportFileGui,
 	GUILOAD: GUILOADGui,
@@ -4227,6 +4231,27 @@ export async function bootEngine({
 	function guiScriptSvc() {
 		return {
 			...dialogGuiSvc(),
+			/** GemRB.LoadWindow (GUIScript.cpp:520–529): WindowManager::LoadWindow
+			 * (WindowManager.cpp:87–100, the AlphaChannel flag folded in at
+			 * :527–529). The host's own manager wins when it supplies the seam
+			 * (apps/game routes it through its pack-aware importer); otherwise the
+			 * attached WindowManager serves it; a headless boot with no manager
+			 * gets a logged refusal (rule 12) instead of a TypeError — upstream
+			 * ABORT_IF_NULLs there because a WindowManager always exists. */
+			loadWindow: (id, pack, pos) => {
+				const host = guiHooks.windowServices?.loadWindow;
+				if (host) return host(id, pack, pos);
+				const wm = guiHooks.windowManager;
+				if (wm) return wm.loadWindow(id, pack, pos);
+				Log(
+					LogLevel.ERROR,
+					"GUIScript",
+					"LoadWindow({}, {}): no window manager attached",
+					id,
+					pack,
+				);
+				return null;
+			},
 			getVar: (name) => dictionary.get(name) ?? null,
 			setVar: (name, value) => {
 				if (value === null || value === undefined) dictionary.delete(name);

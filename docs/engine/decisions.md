@@ -8499,3 +8499,44 @@ buffer still refuses with the file name. Two mutations fail: ignoring the flag (
 on (2).
 
 Gates: unit 4597/0/309, EE 4691/0/215, demo 4812/0/94.
+
+## Round 1522 — the Console GUI script was ported but never reachable; wiring it exposed the missing GemRB.LoadWindow binding
+
+The audit that found the gap: `RunFunction: Console.OnLoad not available` was sitting in
+`known-issues.md` as an "interim host gap", but it was not one — `Interface.cpp:858–860` runs
+`Console.OnLoad` as part of QF_ENTERGAME ("Setting up the Console…"), and the `console.chu`
+pack ships in GemRB's own `unhardcoded/shared/`, so the debug console is an engine feature for
+every install. The port had `GUIScripts/Console.js` with a tested `onLoad`; only the
+`GUI_SCRIPT_MODULES` whitelist in `boot.js` lacked the module. Adding it made
+`resolveGUIScriptFunction("Console", "OnLoad")` return the real function and `loadScript` accept
+it; the known-issues line is removed.
+
+Wiring it immediately exposed the next gap one seam down: the live EE boot (random-hero probe)
+died with `svc.loadWindow is not a function` inside `Console.onLoad` (`Console.py:12` calls
+`GemRB.LoadWindow(0, "console")`). The host supplies `loadWindow` in its `windowServices`, but
+the RunFunction facade (`guiScriptSvc()`) had no canonical binding of its own. Ported
+`GemRB.LoadWindow` (`GUIScript.cpp:520–529` — `core->GetWindowManager()->LoadWindow(...)` plus
+the `SetFlags(AlphaChannel)` at `:527–529`, already folded into `WindowManager.loadWindow`,
+`WindowManager.cpp:87–100`): the host's seam wins when present, else the attached WindowManager
+serves it, else a headless boot gets a logged refusal (rule 12) and `null` — upstream
+`ABORT_IF_NULL`s there because a WindowManager always exists in the real runtime; the refusal
+is recorded as the headless deviation.
+
+That surfaced two harness-side contract bugs, both fixed at the stub (lesson 27, stubs check the
+requested name): the EE diagnostic pin in `ee-real-data.test.js` now expects the binding's
+`LoadWindow(0, guils): no window manager attached` plus LoadScreen's own "window 0 of pack
+guils not found" instead of the old "GemRB.LoadWindow is not available"; and the four
+stub GUI factories (`boot-scripts`, `boot-dialog`, `gui-dialog`, `r1343-dialog-ee`) answered
+`loadWindowPack: () => true`, so `StartLoadScreen`'s `loadWindow(0, "guils")` returned their
+dialog window and crashed at `middle.setPicture` (LoadScreen.js:67 — upstream would throw the
+same way on a control-less window). The stubs now answer only their own pack
+(`GUIW13`/`GUIW`), so a `guils` load refuses at `WindowManager.loadWindow` exactly like a real
+CHUImporter without that pack. The scenario BENIGN filters gained the `no window manager
+attached` line, same class as the existing LoadScreen/LoadProgress entries.
+
+Pins: `test/r1522-console-gui-wired.test.js` (3 tests) — the registry resolves `Console.OnLoad`
+/ `ToggleConsole` and still refuses unknown scripts; a real-data boot accepts `loadScript`
+("Console" true, typo false); and the `loadWindow` seam law — binding present on the facade,
+managerless boot logs + returns null, host seam wins with the exact `(id, pack, pos)` tuple.
+
+Gates: unit 4599/0/310, EE 4694/0/215, demo 4814/0/95.

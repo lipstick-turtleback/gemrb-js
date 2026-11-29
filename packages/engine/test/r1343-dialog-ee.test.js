@@ -29,7 +29,7 @@ const GAME = decodeURIComponent(
 // and the WindowManager's game window plus the dialog window ERROR-log the
 // missing template (ScrollView.cpp:114–118 — upstream's pre-Main.py FIXME noise).
 const BENIGN =
-	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|ActionOverride failed: target Object: m05pcspy|Unable to add scrollbars: missing default scrollbar template\./s;
+	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|ActionOverride failed: target Object: m05pcspy|Unable to add scrollbars: missing default scrollbar template\.|no window manager attached/s;
 
 function makeLogger(errors) {
 	const fmt = (f, a) => {
@@ -49,7 +49,8 @@ function makeLogger(errors) {
 function fakeWindowStack() {
 	const manager = new WindowManager();
 	manager.setGUIFactory({
-		loadWindowPack: () => true,
+		// r1522: the stub stands in for one pack only (lesson 27: check the name).
+		loadWindowPack: (ref) => ref === "GUIW",
 		getWindow: () => {
 			const win = manager.createWindow(9, new Region(37, 798, 846, 58));
 			const button = new Button(new Region(0, 0, 846, 58));

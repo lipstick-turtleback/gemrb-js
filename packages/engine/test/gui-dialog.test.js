@@ -49,7 +49,8 @@ function makeStack() {
 		updateActionBar: () => {},
 	};
 	manager.setGUIFactory({
-		loadWindowPack: () => true,
+		// r1522: the stub stands in for one pack only (lesson 27: check the name).
+		loadWindowPack: (ref) => ref === "GUIW13",
 		getWindow: () => buttonWin,
 		getWindowsCount: () => 1,
 	});

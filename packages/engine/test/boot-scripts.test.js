@@ -34,7 +34,9 @@ const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathnam
 function dialogWindowStack(eng) {
 	const manager = new WindowManager();
 	manager.setGUIFactory({
-		loadWindowPack: () => true,
+		// r1522: the stub stands in for one pack only — a LoadWindow for any other
+		// pack (e.g. guils) must refuse, like a real CHUImporter with no such pack.
+		loadWindowPack: (ref) => ref === "GUIW13",
 		getWindow: () => {
 			const win = manager.createWindow(9, new Region(37, 798, 846, 58));
 			const button = new Button(new Region(0, 0, 846, 58));
