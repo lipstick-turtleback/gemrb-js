@@ -7529,3 +7529,32 @@ paths (`getFont`, `getSingleSelection`, `repaint`, `selectAll`, `setColor`, `can
 function, so the sweep is now empty for BG2.
 
 Gates: unit 4467, EE 4556, demo 4681, `npm run check` clean, web build ok.
+
+## Round 1497 — the area reverb profile that never reached the mixer
+
+The engine-internal version of the binding probe asks a sharper question than "is this optional seam
+supplied?" — _does anything in production supply it at all?_ That turned up
+`Game::LoadMap`'s `this.services.audioDrv?.setReverbProperties(newMap.getReverbProperties())`: **no code
+path ever set `services.audioDrv`**. Same failure class as r1485's phantom `idclass` seams, and here it
+silenced a whole subsystem: the port already parses the ARE's EFX profile (`core/MapReverb.js` — profiles,
+`REVERBS.2DA` names, the `ARENA` special case) and `Map.getReverbProperties()` returns it, but the value
+went into a property nobody read, so every area kept the previous reverb (or none).
+
+Upstream (`Game.cpp:899`) reads `core->GetAudioDrv()`, i.e. Interface's canonical AudioDriver store
+(`Interface.cpp:1145`, getter `:1316–1319`). The port now does the same through a getter seam —
+`services.getAudioDrv()` — wired in boot next to the other `core->` holders (`getMusicMgr`), so the store
+stays the single source of truth when a driver is replaced. The OpenAL backend's
+`SetReverbProperties` (`OpenALAudio.cpp:653`) is the platform half; a host that does not implement it now
+gets one DEBUG line at boot naming the dropped capability (rule 12), instead of silence.
+
+**Pins** (`r1497-area-reverb.test.js`): `LoadMap` handing the new area's profile to the installed driver
+(`setAudioDriver` → recorded), the retired phantom seam proven dead (a `services.audioDrv` decoy receives
+nothing while the Interface store does), and a headless boot with no driver staying quiet. The first two
+fail when the call site is reverted.
+
+Also this round: the seam probe's remaining unsupplied engine keys are triaged — `getSelectedPC` /
+`getPC` in `Store.isItemAvailable` are documented fallbacks behind `services.game`, `listSoundFolder` is
+the IWD `SOUNDFOLDERS` path, `openRestError` is PST's rest window, and `onEveryoneDead` is the known
+`DeathWindowPlot` gap (upstream logs an error there too).
+
+Gates: unit 4470, EE 4559, demo 4684, `npm run check` clean, web build ok.

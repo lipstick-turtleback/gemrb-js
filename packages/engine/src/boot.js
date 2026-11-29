@@ -1498,6 +1498,17 @@ export async function bootEngine({
 		for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
 		return out;
 	};
+	// AudioBackend.h — the host may not implement EFX reverb (Game.cpp:899 hands the
+	// area's profile to the driver). One DEBUG line at boot keeps that absence loud
+	// enough to see without spamming per area change (rule 12).
+	if (audio && !audio.setReverbProperties) {
+		logTo(
+			logger,
+			LOG_LEVEL.DEBUG,
+			"Core",
+			"Audio backend has no SetReverbProperties; area reverb profiles are dropped.",
+		);
+	}
 	const audioBackend = audio
 		? {
 				...audio,
@@ -4382,6 +4393,9 @@ export async function bootEngine({
 	game.services.guiScriptEngine = guiScriptEngine;
 	setGuiScriptEngine(guiScriptEngine); // Interface::guiscript (core->GetGUIScriptEngine)
 	game.services.getMusicMgr = () => getMusicMgr();
+	// Game.cpp:899 — core->GetAudioDrv(): the Interface::AudioDriver store, so
+	// Game::LoadMap can hand the area's reverb profile to the mixer.
+	game.services.getAudioDrv = () => interfaceGetAudioDrv();
 	// core->ToggleViewsEnabled (EveryoneDead, Game.cpp:1662) and core->PlayMovie (the
 	// day/night transition, Game.cpp:1512); movies stay a logged no-op (boot plan).
 	game.services.toggleViewsEnabled = (enabled, group) => toggleViewsEnabled(enabled, group);

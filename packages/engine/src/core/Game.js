@@ -1804,7 +1804,12 @@ export class Game extends Scriptable {
 			newMap.updateFog?.();
 			newMap.loadIniSpawn?.();
 		}
-		this.services.audioDrv?.setReverbProperties?.(newMap.getReverbProperties?.());
+		// Game.cpp:899 — core->GetAudioDrv()->SetReverbProperties(newMap
+		// ->GetReverbProperties()). The driver is Interface's canonical store
+		// (Interface.cpp:1145 SetAudioDriver), reached through the same getter seam
+		// as the music manager; a `services.audioDrv` object was never supplied, so
+		// the area's EFX reverb profile never reached the mixer (r1497).
+		this.services.getAudioDrv?.()?.setReverbProperties?.(newMap.getReverbProperties?.());
 		this.services.loadProgress?.(100);
 		return ret;
 	}

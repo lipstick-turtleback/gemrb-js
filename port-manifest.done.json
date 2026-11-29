@@ -6995,6 +6995,17 @@
 			"tests": [
 				"packages/engine/test/r1496-guicommon-bindings.test.js"
 			]
+		},
+		{
+			"id": "r1497-area-reverb-driver",
+			"source": "core/Game.cpp:899 (core->GetAudioDrv()->SetReverbProperties(newMap->GetReverbProperties())); core/Interface.cpp:1145 (SetAudioDriver store), :1316–1319 (GetAudioDrv); plugins/OpenALAudio/OpenALAudio.cpp:653",
+			"target": "packages/engine/src/core/Game.js (LoadMap) + boot.js (game.services.getAudioDrv) + the audio-backend boot log",
+			"status": "verified",
+			"round": 1497,
+			"notes": "The engine-internal seam probe (does anything in production supply this optional key?) found Game::LoadMap reading `this.services.audioDrv?.setReverbProperties` — a phantom object nobody sets, the same failure class as r1485's idclass seams. The engine side was complete: MapReverb parses the ARE's reverb profile and Map.getReverbProperties returns it, but the profile never reached the mixer, so every area played with the previous reverb (or none). LoadMap now reads Interface's canonical AudioDriver store through a getter seam (services.getAudioDrv(), wired in boot to getAudioDrv() like the other core-> holders) exactly as Game.cpp:899 does, and boot logs one DEBUG line when the host audio backend has no setReverbProperties so the dropped capability stays visible (rule 12).",
+			"tests": [
+				"packages/engine/test/r1497-area-reverb.test.js"
+			]
 		}
 	]
 }
