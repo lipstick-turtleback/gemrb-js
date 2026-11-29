@@ -3707,7 +3707,8 @@ export class Actor extends Movable {
 		if (s.damageModActor?.() && this.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF) {
 			const adjustmentPercent = s.difficultyDamageMod ?? 0;
 			if (!s.noExtraDifficultyDmg || adjustmentPercent < 0) {
-				dmg += Math.trunc((dmg * adjustmentPercent) / 100);
+				// Actor.cpp:4363 — int*int wraps as signed int32 (Math.imul), then /100 truncates toward zero
+				dmg += Math.trunc(Math.imul(dmg, adjustmentPercent) / 100);
 			}
 		}
 

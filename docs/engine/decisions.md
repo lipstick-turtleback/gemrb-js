@@ -6244,3 +6244,16 @@ GetEncounterLink (WorldMap.cpp:259/:366), PCStatsStruct illegal favourite
 (PCStatStruct.cpp:233). VFS DirectoryIterator's opendir/readdir warnings are
 commented out upstream, so silence there is faithful. Pinned in
 r1385-dropped-error-logs.test.js (6 tests incl. quiet in-range seek).
+
+## r1386: Actor::Damage difficulty-mod product is signed int32 (2026-11-28)
+
+`damage += (damage * adjustmentPercent) / 100` (Actor.cpp:4363) multiplies two
+C++ ints — the product wraps as SIGNED int32 and the division truncates toward
+zero. JS now uses Math.imul for the product. Pinned in
+r1386-damage-difficulty-mod-int32.test.js (0x08000000*100 wraps to 5368709/100
+addition → total 139586437; 1000*150% → 2500; negative percent truncates toward
+zero). Sweeps this round: GUI/Video/System/boot/SDLVideo/sdl-shim bare-division
+scan clean (only float-by-design color/PCM/FPS sites); modulo scan clean except
+non-negative Usages; GUIScript sender paths covered via scriptError; SDL
+RenderCopyEx clipping matches SDL_render.c (src intersect, empty→0, errors via
+SDL_SetError hook).
