@@ -3493,6 +3493,10 @@ export async function bootEngine({
 					// DisplayTrackString's core->GetTokenDictionary()/GetString (Map.cpp:3426)
 					getTokenDictionary: () => tokenDictionary,
 					getString: (strref, flags) => getString(strref, flags),
+					// Interface::UpdateString (Interface.cpp:1344–1351) — MapNote's text
+					// ctor allocates a dynamic strref (Map.cpp:149–153) via the TLK
+					// override table (wired r1457).
+					updateString: (ref, text) => interfaceUpdateString(ref, text, { strings: tlkImporter }),
 					inCutSceneMode: () => gameControl.inCutSceneMode(),
 					getCutsceneRunner: () => gameControl.getCutSceneRunner(),
 					onDebugEvent: emitDebugEvent,

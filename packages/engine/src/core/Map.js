@@ -1823,11 +1823,15 @@ export class AreaMap extends Scriptable {
 			if (noteOrColor.text != null) note.text = noteOrColor.text;
 			if (noteOrColor.unknowns != null) note.unknowns = noteOrColor.unknowns;
 		} else if (typeof textOrStrref === "string") {
-			// MapNote(txt, c, readonly, garbage) also runs core->UpdateString (Map.cpp:149);
-			// the dynamic-string table is not ported, so the text is held inline instead.
-			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly);
+			// MapNote(txt, c, readonly, garbage) (Map.cpp:149–153): color clamped in the
+			// ctor, and the text is allocated a dynamic strref via core->UpdateString
+			// (Interface.cpp:1344–1351 → TLK override). The text stays inline as well so
+			// hosts without a writable TLK override still render (r1457 wiring).
+			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly, this.services);
 			note.text = textOrStrref;
 			note.unknowns = unknowns;
+			const ref = this.services?.updateString?.(ieStrRef.INVALID, textOrStrref);
+			if (typeof ref === "number" && ref !== ieStrRef.INVALID) note.strref = ref >>> 0;
 		} else {
 			note = new MapNote(textOrStrref, noteOrColor, readonly, this.services);
 			note.unknowns = unknowns;

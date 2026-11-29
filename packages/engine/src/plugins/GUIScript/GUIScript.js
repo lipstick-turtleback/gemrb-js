@@ -22,6 +22,7 @@ import {
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
+import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
@@ -124,7 +125,8 @@ export const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
  * indices; an unknown name reads the table default (:647). GTV_STR returns the
  * cell text, GTV_REF the TLK string of its number, GTV_INT the number (0 when
  * invalid), and the default type a number when the cell parses as one, else the
- * text. GTV_STAT needs core->TranslateStat, which is not ported: logged, -1.
+ * text. GTV_STAT resolves the cell through core->TranslateStat (Interface.cpp:4154–4170,
+ * ported in GameData.js since r1455; unknown names → -1 like PyLong_FromLong(~0)).
  */
 export function tableGetValue(table, row, col, type = -1, getString = null) {
 	if (!table) {
@@ -143,8 +145,9 @@ export function tableGetValue(table, row, col, type = -1, getString = null) {
 		case GTV.STR:
 			return ret;
 		case GTV.STAT:
-			Log(LogLevel.ERROR, "GUIScript", "Table_GetValue: GTV_STAT needs TranslateStat ({})", ret);
-			return -1;
+			// GUIScript.cpp:653 — PyLong_FromLong(core->TranslateStat(ret)); the | 0
+			// mirrors the long cast, so an unknown name's ~0 comes back as -1.
+			return translateStat(ret) | 0;
 		default: {
 			const { ok, val } = validSignedNumber(ret);
 			if (type === GTV.REF) return getString ? getString(val >>> 0) : "";

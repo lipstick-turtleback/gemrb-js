@@ -5975,3 +5975,28 @@ supplied (direct calls would throw, `?.` calls silently no-oped — rule 12): wi
 damage-reduction default, cleave re-swing).
 
 Gates: unit 4321, EE 4403, biome clean, web build ok.
+
+## Deferred-law sweep: map-note dynamic strrefs, ORDERED_KNOWN_SPELLS insert, GTV_STAT (2026-11-29, r1457)
+
+Swept the remaining "not ported / later stage" comments for engine law (not host seams):
+
+- `MapNote(txt, …)` held literal text inline with strref INVALID; upstream allocates a
+  dynamic strref via `core->UpdateString` (`Map.cpp:149–153` → `Interface.cpp:1344–1351`
+  → TLK override). boot's mapServices now wires `updateString`, and `AddMapNote`'s text
+  form stores the returned strref (text kept inline for hosts without a writable TLK).
+  Pinned: `r1457-map-note-strref.test.js`.
+- `Spellbook::AddKnownSpell` always appended; upstream inserts in **descending spell-name
+  order** when `ORDERED_KNOWN_SPELLS` is set (`Spellbook.cpp:527–541`) — a **bg2/ees**
+  feature (GFFlags 90), so it changes BG2:EE behavior. Ported via the book's
+  hasFeature/getSpell/getString services. Consequence: a chargen mage's first shown
+  quick-spell changed — the EE `gui-spellbar` test had pinned the append-order accident;
+  it now expects the first usable memorized spell in level order
+  (`GetUsableMemorizedSpells`, Spellbook.py:32–73), matching upstream. Pinned:
+  `r1457-spellbook-gtv-pins.test.js`.
+- GUIScript `Table_GetValue` GTV_STAT was a logged −1 stub "TranslateStat not ported";
+  `translateStat` is ported since r1455, so GTV_STAT now resolves the cell
+  (`GUIScript.cpp:653`; unknown name → `~0` → −1 via the `| 0` long-cast mirror).
+
+Skipped as genuinely host/PST-only: `Window.SetCursor` (GUI cursor seam), PST
+autonote.ini conversion, ITM V2 equipping reader, EFF FixSaveFlags rewrite, GUIScript
+SetItemIcon exotic types. Gates: unit 4327, EE 4413, demo 4520, biome clean, web build ok.

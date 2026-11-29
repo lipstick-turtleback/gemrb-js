@@ -12,9 +12,9 @@
  *
  * Known and memorized spells organized as spells[type][level] pages
  * (CRESpellMemorization), with slot counts, sorcerer-style depletion, and
- * innate handling. The spellid→type lookup (GetType/alltypes) and the
- * ORDERED_KNOWN_SPELLS name ordering are later stages; the resref-based
- * queries and the page/slot bookkeeping are ported here.
+ * innate handling. The spellid→type lookup (GetType/alltypes) is a later stage;
+ * the resref-based queries, page/slot bookkeeping and the ORDERED_KNOWN_SPELLS
+ * descending-name insert (Spellbook.cpp:527–541, r1457) are ported here.
  */
 
 import { SpecialSpell } from "./GameData.js";
@@ -306,8 +306,20 @@ export class Spellbook {
 			const sm = new CRESpellMemorization(type, level);
 			if (!this.addSpellMemorization(sm)) return false;
 		}
-		// ORDERED_KNOWN_SPELLS name ordering is a later stage; append.
-		this.spells[type][level].knownSpells.push(spl);
+		// Spellbook.cpp:525–541 — ORDERED_KNOWN_SPELLS (bg2/ees): insert in descending
+		// spell-name order (newName.compare(curName) > 0 → insert before curName);
+		// otherwise append. Name = core->GetString(gamedata->GetSpell(ref)->SpellName).
+		if (this.services.hasFeature?.(GFFlags.ORDERED_KNOWN_SPELLS)) {
+			const known = this.spells[type][level].knownSpells;
+			const getName = (ref) =>
+				this.services.getString?.(this.services.getSpell?.(ref, true)?.SpellName ?? 0) ?? "";
+			const newName = getName(spl.SpellResRef);
+			let pos = 0;
+			while (pos < known.length && !(newName > getName(known[pos].SpellResRef))) pos++;
+			known.splice(pos, 0, spl);
+		} else {
+			this.spells[type][level].knownSpells.push(spl);
+		}
 		if (1 << type === this.innate || type === IE_IWD2_SPELL_SONG || type === IE_SPELL_TYPE_SONG) {
 			// Spellbook.cpp:543–544 — SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88): ++ wraps mod 2^16
 			this.spells[type][level].SlotCount = (this.spells[type][level].SlotCount + 1) & 0xffff;
