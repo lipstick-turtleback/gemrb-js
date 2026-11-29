@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1508** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1509** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -314,16 +314,9 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-294 source→target mappings: 169 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1508); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+294 source→target mappings: 169 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1509); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
-> 90 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
-
-### Hygiene warnings
-
-- missing target/test: `plugins/PROImporter/PROImporter.cpp (base record :36–91 + Ge…` → packages/core/src/formats/pro.js
-- missing target/test: `core/Scriptable/Tile.h:18–50 (Tile { anim[2] }, GetAnimation…` → apps/web/main.js
-- missing target/test: `core/Scriptable/Tile.h:18–50 (Tile { anim[2] }, GetAnimation…` → apps/web/index.html
-- missing target/test: `plugins/FXOpcodes/FXOpcodes.cpp:1645-1716 (fx_maximum_hp_mod…` → packages/engine/src/EffectQueue.js
+> 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
 ## Where everything lives
 

@@ -7944,3 +7944,14 @@ traversability token cache, `TraversabilityCache.cpp`) are already ported and pi
 (`r1228`, `batch68-traversability.test.js`, `Movable.js`).
 
 Gates: unit 4535/0/304, EE 4624/0/215, demo 4750/0/89.
+
+## Round 1509 — the ledger's dead targets are gone: hygiene warnings now zero
+
+`port-status.md` carried four "missing target/test" hygiene warnings, all of them stale paths from
+the archived `@grb/sim` / `apps/web` era: the PRO decode still pointed at
+`packages/core/src/formats/pro.js` (folded into the engine plugin), `EffectQueue` at
+`packages/engine/src/EffectQueue.js` (its home is `core/`), and the Tile/WED-overlay entry at
+`apps/web/main.js` + `apps/web/index.html` (archived; the behavior lives in
+`core/Video/AreaView.js`). Sixteen entries were repointed in one pass, dropping archived host
+paths from any target list; the generated report now has no hygiene warnings, so the remaining
+work it lists is real porting work rather than bookkeeping noise.
