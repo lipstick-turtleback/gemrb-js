@@ -5552,7 +5552,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UseItem (Actions.cpp:6820–6921) — 4 signatures — reviewed against upstream (body matches).
+	// UseItem (Actions.cpp:6820–6921) — 4 signatures — verified, unit-tested (r1533-action-useitem-cluster.test.js).
 	[
 		"useitem",
 		(sender, action, runtime) => {
@@ -5608,6 +5608,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
 				runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // :6877
+				runtime.autopause?.(AUTOPAUSE.NOTARGET, sender); // :6878 (no InParty gate here, unlike GSUtils.cpp:2227)
 				return;
 			}
 			const hh = itm?.getExtHeader(header);

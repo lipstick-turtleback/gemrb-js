@@ -8744,3 +8744,23 @@ logs). Mutation flipping the `type === 2` branch fails the pin (2/1 → 3/0 rest
 Pins: `test/r1532-action-spellbook-cluster.test.js` (3 tests).
 
 Gates: unit 4646/0/312, EE 4743/0/215, demo 4861/0/97.
+
+## Round 1533 — verify UseItem; restore dropped Autopause (real fix)
+
+UseItem (`Actions.cpp:6820–6921`) audited line-by-line and pinned behaviorally. The 4
+signatures decode as upstream: resref present → `FindItem(res, IE_INV_ITEM_UNDROPPABLE)`
+with a skip-loop until `Slot == int0` when int0 is set (UseItemAbility depletes the right
+item), `header = int0`, `flags = int1`; no resref → `Slot = int0`, `header = int1`,
+`flags = int2` (:6842–6864). The invisible-target branch (:6875–6881) releases, adds
+`targetunreachable`, shows NoSeeNoCast in red — and calls
+`core->Autopause(AUTOPAUSE::NOTARGET, Sender)` at `:6878` with NO InParty gate (unlike
+`GSUtils.cpp:2227`, which gates). **The port had dropped that autopause call — restored**
+in ActionLinks.js. TARGET_DEAD header law (:6891–6903) and the non-dead
+removed/inactive gate (:6905–6910), the `PersonalDistance > GetItemDistance` →
+MoveNearerTo gate (:6907–6911), and the aura-pollution early return WITHOUT release
+unless `flags & UI_NOAURA` (:6916–6918) all pinned. Mutation deleting the autopause
+line fails the pin (3/1 → 4/0 restored).
+
+Pins: `test/r1533-action-useitem-cluster.test.js` (4 tests).
+
+Gates: unit 4650/0/312, EE 4747/0/215, demo 4865/0/97.
