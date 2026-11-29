@@ -4225,6 +4225,26 @@ export async function bootEngine({
 			/** GemRB.GameGetReputation (GUIScript.cpp:4797–4802) — `game->Reputation`,
 			 * the party value scaled by ten (TextScreen.py:24). */
 			gameGetReputation: () => (game ? Math.trunc(game.reputation ?? 0) : null),
+			/** GemRB.GameSwapPCs (GUIScript.cpp:5988–5998) — `Game::SwapPCs`
+			 * (Game.cpp:1634–1652): a portrait dragged onto another swaps party order
+			 * (GUICommonWindows.py:306). */
+			gameSwapPCs: (pc1, pc2) => {
+				if (!game) {
+					Log(LogLevel.ERROR, "GUIScript", "GameSwapPCs: no game");
+					return;
+				}
+				game.swapPCs(pc1, pc2);
+			},
+			/** GemRB.GameControlToggleAlwaysRun (GUIScript.cpp:3278–3285) —
+			 * `GET_GAMECONTROL()->ToggleAlwaysRun()` (GameControl.cpp:2887–2891), the
+			 * Always Run key (GUICommonWindows.py:389). */
+			gameControlToggleAlwaysRun: () => {
+				if (!coreGameControl) {
+					Log(LogLevel.ERROR, "GUIScript", "GameControlToggleAlwaysRun: no game control");
+					return;
+				}
+				coreGameControl.toggleAlwaysRun();
+			},
 			/** GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) — `game->ControlStatus`, the
 			 * GS_ screen bits MenuWindow's AI toggle and CommonWindow's pane probes read
 			 * (MenuWindow.py:290, CommonWindow.py:14,36). */

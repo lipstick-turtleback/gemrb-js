@@ -6984,6 +6984,17 @@
 			"round": 1495,
 			"notes": "The census reported '41 missing methods across 23 class-based partial files', which read as a concrete pending work list. Reclassifying every one of the 41 by hand showed none of them is missing behaviour: 12 were C++ constructors (Class::Class vs JS `constructor`, a heuristic the script filtered out on purpose), 26 were ported in their GemRB-canonical sibling module (Interface::GetStrengthBonus/GetLoreBonus/ReadItemTable/ResolveRandomItem/TranslateStat → GameData.js, ReadGameTimeTable → Core.js, RegisterOpcodes → OpcodeRegistry.js, LoadGame → SaveGameMgr.js, LoadGemRBINI → boot.js, GetFont → FontManager.js), and 3 were folded ports (Interface::InitItemTypes → boot's ItemTypeTable, TTFFont::AliasBlank → TTFFont.getGlyph's char-32 alias, TTFFontManager's Import/GetFont/Close → loadTtfFont + the injected face) plus one upstream name typo (QuerySlottip → querySlotTip) and two DI seams/boot-sequence entries (GetGUIScriptEngine, Main). The script now models those four layers explicitly (constructor detection incl. jsMethods' keyword filter, whole-tree relocation lookup, an ALIASES table, a FOLDED table that must name where the behaviour lives), reports relocated/folded counts per file plus an --audit mode, and the report gained a line stating the line-weight estimate is a portPercent judgement rather than a list of unresolved functions. Result: 1054/1054 upstream method names resolve, 0 missing.",
 			"tests": []
+		},
+		{
+			"id": "r1496-guicommon-bindings",
+			"source": "plugins/GUIScript/GUIScript.cpp:5988–5998 (GameSwapPCs → Game::SwapPCs, Game.cpp:1634–1652), :3278–3285 (GameControlToggleAlwaysRun → GameControl::ToggleAlwaysRun, GameControl.cpp:2887–2891); GUIScripts/GUICommonWindows.py:306,389",
+			"target": "packages/engine/src/boot.js guiScriptSvc (+ the GUICommonWindows consumers)",
+			"status": "verified",
+			"round": 1496,
+			"notes": "A sharper probe than r1491/r1494's: for every optional service key the ported GUI scripts call, ask (a) is it supplied by boot or the host, and (b) does GUIScript.cpp bind it upstream? Exactly two unsupplied keys have a real binding — both in GUICommonWindows: GameSwapPCs (portrait dragged onto another portrait, GUICommonWindows.py:306) and GameControlToggleAlwaysRun (the Always Run key, :389). Both underlying engine methods already existed (Game.swapPCs, GameControl.toggleAlwaysRun); only the GemRB-facing binding was missing, so dragging a portrait to reorder the party and the Always Run toggle were silent no-ops. Wired both on boot's GUI-script service with GET_GAME()/GET_GAMECONTROL() semantics plus a rule-12 log when the store is absent.",
+			"tests": [
+				"packages/engine/test/r1496-guicommon-bindings.test.js"
+			]
 		}
 	]
 }

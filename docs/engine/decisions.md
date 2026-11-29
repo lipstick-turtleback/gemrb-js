@@ -7499,3 +7499,33 @@ The honest remaining work is behavioural (the 13-item `pending` queue plus the p
 judgements), not missing functions.
 
 Gates: `npm run check` clean (scripts included); report regenerated.
+
+## Round 1496 — two bindings a sharper probe found: swap PCs and Always Run
+
+The binding sweep needed a sharper question than "which optional key is unsupplied?" — many of those are
+legitimate DI seams. The probe now also asks: **does `GUIScript.cpp` bind that name upstream?** (the
+`METHOD(...)` table). Of the eleven unsupplied keys the ported GUI scripts still call, exactly two have a
+real upstream binding, both in `GUICommonWindows`:
+
+| Binding                        | Upstream                                                                           | Consumer                  | What silently did not happen                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------- |
+| `GameSwapPCs(pc1, pc2)`        | `game->SwapPCs` (`GUIScript.cpp:5988–5998`, `Game.cpp:1634–1652`)                  | `GUICommonWindows.py:306` | dragging a portrait onto another portrait never reordered the party |
+| `GameControlToggleAlwaysRun()` | `GET_GAMECONTROL()->ToggleAlwaysRun()` (`:3278–3285`, `GameControl.cpp:2887–2891`) | `GUICommonWindows.py:389` | the Always Run key did nothing                                      |
+
+Both engine methods already existed (`Game.swapPCs`, `GameControl.toggleAlwaysRun`) — only the
+`GemRB.*`-facing binding was missing, which is exactly the class of gap the sweep is for. Both now live on
+boot's GUI-script service with `GET_GAME()`/`GET_GAMECONTROL()` semantics and a rule-12 ERROR line when
+the store is absent (upstream would dereference null).
+
+**Pins** (`r1496-guicommon-bindings.test.js`): the party-slot swap through `Game.swapPCs` including the
+unknown-id no-op and the swap back; the authored portrait drag (source handler → dest handler) actually
+reordering the party and a second drop with no drag source doing nothing; and
+`GameControlToggleAlwaysRun` (both directly and through `GUICommonWindows.toggleAlwaysRun`) flipping the
+live GameControl's `AlwaysRun`. All three fail when the two service keys are removed.
+
+Remaining unsupplied keys with no upstream binding are internal DI seams or already-covered crossing
+paths (`getFont`, `getSingleSelection`, `repaint`, `selectAll`, `setColor`, `cantUseSpellbook`,
+`gamePreview`, `getRaceRowName`, `openRestError`) — each is a host/game-object read, not a `GemRB.*`
+function, so the sweep is now empty for BG2.
+
+Gates: unit 4467, EE 4556, demo 4681, `npm run check` clean, web build ok.
