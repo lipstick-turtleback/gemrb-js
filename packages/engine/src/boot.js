@@ -1892,6 +1892,14 @@ export async function bootEngine({
 		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)
 		getEffect: (ref, level, p) =>
 			interfaceGetEffect(String(ref), level, p ?? new Point(), { gamedata: gameData }),
+		// Spell::GetEffectBlock's queue factory + application seam (Spell.cpp:295–340) —
+		// the IWD opcode handlers read these from the fx context and were falling into
+		// their logged NOT_APPLIED path (IWDOpcodes.cpp:2466–2469,2686; wired r1455).
+		makeQueue: () => new EffectQueue(fxServices),
+		applyEffectQueue: (queue, target, self) => {
+			queue.setOwner(self);
+			queue.addAllEffects(target, target?.Pos);
+		},
 		gameData: null, // filled below
 	};
 
@@ -2616,7 +2624,8 @@ export async function bootEngine({
 	// GameData::ModifyColor names the color via displaymsg->GetColorName (GameData.cpp:1019–1022)
 	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
 	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
-	// abilities, feat/modal spells, opcode 146 …); it was never installed here.
+	// abilities, feat/modal spells, opcode 146 …) — wired to the projectile side's
+	// applySpell (r1455).
 	actorServices.applySpell = projectileServices.applySpell;
 	// Interface spell-application entry (Interface.cpp:3648–3674) canonical store
 	setSpellCore({
@@ -4926,7 +4935,9 @@ export async function bootEngine({
 			runKeymapFunction(moduleName, functionName, button);
 		},
 	});
-	keyMap.initializeKeyMap("keymap.ini", "keymap");
+	// Interface.cpp:637–640 — a failed keymap init logs upstream's warning
+	const keymapOk = keyMap.initializeKeyMap("keymap.ini", "keymap");
+	if (!keymapOk) logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to initialize keymaps."); // :639
 	const binding = keyMap.lookupFunction("quick_save");
 	const quickSaveKey =
 		binding?.moduleName === "GUISAVE" &&
@@ -5121,13 +5132,22 @@ export async function bootEngine({
 		try {
 			if (!gam || !sav) {
 				logger.error("SaveGame", "Queued save '{}' has no GAM/SAV stream", save.getName?.() ?? "?");
+				// Interface.cpp:2620 — upstream error() FATAL-aborts on any load
+				// failure; the hosted engine logs FATAL verbatim and returns null
+				// instead of killing the host process (recorded deviation, r1455).
+				logTo(logger, LOG_LEVEL.FATAL, "Core", "Unable to load game.");
 				return null;
 			}
-			return loadSavedGame({
-				gam: streamBytes(gam),
-				sav: streamBytes(sav),
-				wmp: wmpStream ? streamBytes(wmpStream) : null,
-			});
+			try {
+				return loadSavedGame({
+					gam: streamBytes(gam),
+					sav: streamBytes(sav),
+					wmp: wmpStream ? streamBytes(wmpStream) : null,
+				});
+			} catch (err) {
+				logTo(logger, LOG_LEVEL.FATAL, "Core", "Unable to load game."); // Interface.cpp:2620
+				throw err;
+			}
 		} finally {
 			gam?.close?.();
 			sav?.close?.();

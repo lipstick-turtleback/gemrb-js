@@ -320,8 +320,8 @@ function restActor(sender, restoreSpells) {
  * guards then AttackCore. */
 /**
  * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1485–1512): ResolveRandomItem,
- * GetItem (default charges) and SanitizeItem. No caller passed it, so random treasure was never
- * resolved, CreateItem(…, -1) kept zero charges and created items were never sanitized.
+ * GetItem (default charges) and SanitizeItem. Wired into every CreateItem* call site since r1455;
+ * random treasure resolves, CreateItem(…, -1) gets default charges, items are sanitized.
  */
 function itemCoreSvc(runtime) {
 	const gameData = runtime?.gameData ?? runtime?.matching?.game?.services?.gameData ?? null;

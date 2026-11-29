@@ -10,6 +10,7 @@
 // GameScript.cpp:1284–1801. Resource loading is supplied by the caller.
 
 import { GFFlags } from "../globals.js";
+import { error } from "../Logging/Logging.js";
 import { TABLE_NPOS } from "../Table.js";
 import { actionLinksBatch } from "./ActionLinks.js";
 import { dialogActionLinks, dialogTriggerLinks } from "./DialogLinks.js";
@@ -215,10 +216,11 @@ function readObjectLayouts(table, links, log) {
 	const extraParametersCount = field("EXTRA_PARAMETERS_COUNT");
 	const hasAdditionalRect = field("ADDITIONAL_RECT") !== 0;
 	const hasTriggerPoint = field("TRIGGER_POINT") !== 0;
+	// GameScript.cpp:1671–1672,1688–1689 — upstream error() is FATAL+abort; JS throws
 	if (objectIDSCount < 0 || objectIDSCount > MAX_OBJECT_FIELDS)
-		throw new RangeError("Invalid object IDS count");
+		error("GameScript", "The IDS Count shouldn't be more than 10!");
 	if (maxObjectNesting < 0 || maxObjectNesting > MAX_NESTING)
-		throw new RangeError("Invalid object nesting");
+		error("GameScript", "The Object Nesting Count shouldn't be more than 5!");
 	const idsRow = table.getRowIndex("OBJECT_IDS_COUNT");
 	const dialogRow = table.getRowIndex("DIALOG_IDS_COUNT");
 	const orderRow = table.getRowIndex("DIALOG_IDS_ORDER");
@@ -278,8 +280,11 @@ export function initializeIEScript({
 	const gemact = loadSymbol("gemact");
 	const gemtrig = loadSymbol("gemtrig");
 	const scriptTable = loadTable("script");
+	// GameScript.cpp:1752–1762 — upstream error() is FATAL+abort. The port's loadSymbol
+	// merges LoadSymbol(<0) and GetSymbol(null) into one null, so upstream's separate
+	// "damaged!" limb (:1762) collapses into this "missing!" throw (recorded r1455).
 	if (!triggerSymbols || !actionSymbols || !objectSymbols || !scriptTable) {
-		throw new Error("A critical scripting file is missing");
+		error("GameScript", "A critical scripting file is missing!");
 	}
 	const layout = readObjectLayouts(scriptTable, [...idsLinks, ...(links.ids ?? [])], log);
 	const triggers = createOpcodeTable(
@@ -322,7 +327,7 @@ export function initializeIEScript({
 	const loadActionFlags = (name, flag, required = false) => {
 		const symbols = loadSymbol(name);
 		if (symbols) applyFlags(actions, symbols, name, flag, log);
-		else if (required) throw new Error(`Couldn't find ${name} symbols`);
+		else if (required) error("GameScript", "Couldn't find {} symbols!", name); // GameScript.cpp:1346
 	};
 	const dlginst = loadSymbol("dlginst");
 	if (dlginst) {

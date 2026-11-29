@@ -280,6 +280,10 @@ export class Scriptable {
 
 		globalActorCounter = (globalActorCounter + 1) >>> 0;
 		this.globalID = globalActorCounter;
+		// Scriptable.cpp:46–48 — upstream error() is FATAL+abort; JS throws (r1455)
+		if (globalActorCounter === 0) {
+			error("Scriptable", "GlobalID overflowed, quitting due to too many actors.");
+		}
 
 		this.Type = type;
 		this.WaitCounter = 0;

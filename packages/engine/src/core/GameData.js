@@ -31,7 +31,7 @@ import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef, isStar } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { error, log as Log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
 import { Palette } from "./Palette.js";
 import { SearchmapPoint } from "./Region.js";
@@ -211,9 +211,10 @@ let xpBonusIgnore = false;
  * cell is the index; a name resolves against the transcribed IE registry (bare
  * then IE_-prefixed key). The compiled `stats` symbol is not shipped as a table,
  * so this is the documented deviation shared by readDamageTypeTable /
- * readSpellProtTable / getItemUse. Upstream returns ~0 (0xFFFFFFFF) with a
- * warning for an unknown name; this port returns 0 — valid stat cells always
- * resolve, so the unknown-name path is inert on real data.
+ * readSpellProtTable / getItemUse. An unknown name now logs the verbatim
+ * upstream warning and returns ~0 (0xFFFFFFFF) exactly like upstream
+ * (Interface.cpp:4167–4169); callers' `>= MAX_STATS` guards (Actor.cpp:1883,
+ * getSafeStat) then report it as an invalid stat, as upstream does.
  * Exported for boot.js's InitActorTables passes (featreq/skillsta, Actor.cpp:1874/2168).
  */
 export function translateStat(raw) {
@@ -221,7 +222,9 @@ export function translateStat(raw) {
 	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
 	const upper = name.toUpperCase();
 	const v = IE[upper] ?? IE[`IE_${upper}`];
-	return typeof v === "number" ? v : 0;
+	if (typeof v === "number") return v;
+	Log(LogLevel.WARNING, "Core", "Cannot translate symbol: {}", name); // Interface.cpp:4168
+	return 0xffffffff; // ieDword ~0 on miss (Interface.cpp:4169)
 }
 
 /**
@@ -821,10 +824,22 @@ export class GameData {
 	 */
 	saveStore(store) {
 		if (!store) return;
-		if (!this.stores.has(store.Name))
-			throw new Error("GameData: Saving a store that wasn't cached.");
-		const str = new CacheFileStream(pathJoinExt(CachePath, store.Name, "sto"));
-		str.write(putStore(store));
+		// GameData.cpp:382–400 — each failure limb is upstream error() (FATAL+abort;
+		// JS throws). The "Can't save store to cache." plugin-holder limb (:388–390)
+		// is dead in the port: putStore is a direct function, always available.
+		if (!this.stores.has(store.Name)) error("GameData", "Saving a store that wasn't cached.");
+		let str;
+		try {
+			str = new CacheFileStream(pathJoinExt(CachePath, store.Name, "sto"));
+		} catch {
+			error("GameData", "Can't create file while saving store."); // :394–396
+		}
+		try {
+			str.write(putStore(store));
+		} catch {
+			str.close();
+			error("GameData", "Error saving store."); // :397–399
+		}
 		str.close();
 		this.svc().forgetStore?.(store.Name);
 		this.stores.delete(store.Name);

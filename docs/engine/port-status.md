@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1454** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1455** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -65,8 +65,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 54      | 7.5%  |
-| reviewed (code-review proven faithful) | 183     | 25.5% |
+| unchecked (transcribed, never checked) | 50      | 7.0%  |
+| reviewed (code-review proven faithful) | 187     | 26.0% |
 | verified (headless unit test pins it)  | 482     | 67.0% |
 | **total**                              | **719** | 100%  |
 
@@ -76,8 +76,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
    (realistic)" line above is the ~4.8% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 719 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **665 (92.5%) are proven** (183 code-review,
-   482 test-pinned); **54 (7.5%) are unverified** and may carry bugs.
+   "works". Only **669 (93.0%) are proven** (187 code-review,
+   482 test-pinned); **50 (7.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -89,7 +89,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/StatTriggerLinks.js | 0         | 0        | 127      |
 | core/Scriptable/Actor.js            | 0         | 99       | 26       |
 | core/GameScript/ActionLinks.js      | 0         | 69       | 5        |
-| plugins/IWDOpcodes/IWDOpcodes.js    | 54        | 0        | 0        |
+| plugins/IWDOpcodes/IWDOpcodes.js    | 50        | 4        | 0        |
 | core/Video/Video.js                 | 0         | 0        | 37       |
 | core/Interface.js                   | 0         | 0        | 31       |
 | core/GameScript/GSUtils.js          | 0         | 3        | 21       |
@@ -337,7 +337,7 @@ Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-247 source→target mappings: 118 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1454); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+247 source→target mappings: 118 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1455); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 115 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

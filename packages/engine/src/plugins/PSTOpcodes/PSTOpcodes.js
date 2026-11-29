@@ -20,6 +20,8 @@ import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { BASE_ADD, FX_RESULT, STAT_ADD, STAT_SET, STAT_SUB } from "../../core/EffectQueue.js";
 import { ieStrRef } from "../../core/ie_types.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -220,6 +222,7 @@ function fx_prayer(owner, target, fx, ctx) {
 
 /** fx_hostile_image (PSTOpcodes.cpp:1170–1174) — not implemented upstream. */
 function fx_hostile_image(_owner, _target, _fx) {
+	Log(LogLevel.ERROR, "PSTOpcodes", "fx_hostile_image: not implemented! Source: {}", _fx.Source); // PSTOpcodes.cpp:1172
 	return FX_RESULT.NOT_APPLIED;
 }
 

@@ -593,7 +593,7 @@ const fx_intimidate_modifier = skillHandler(IE.IE_INTIMIDATE);
 const fx_search_modifier = skillHandler(IE.IE_SEARCH);
 const fx_spellcraft_modifier = skillHandler(IE.IE_SPELLCRAFT);
 
-/** fx_turn_undead2 (IWDOpcodes.cpp:1566–1642) — unverified, mechanically translated. */
+/** fx_turn_undead2 (IWDOpcodes.cpp:1566–1642) — reviewed against upstream r1455 (branch diff clean; caster/owner guards are rule-12 additions). */
 function fx_turn_undead2(owner, target, fx, ctx) {
 	if (fx.FirstApply) ctx.playSound("ACT_06");
 	target.setSpellState(OpcodeParams.SS_TURNED);
@@ -684,7 +684,7 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_turn_undead3 (IWDOpcodes.cpp:1646–1700) — unverified, mechanically translated. */
+/** fx_turn_undead3 (IWDOpcodes.cpp:1646–1700) — reviewed against upstream r1455 (branch diff clean; applySpell seam wired in boot). */
 function fx_turn_undead3(_owner, target, _fx, ctx) {
 	if (!(target instanceof Actor)) return FX_RESULT.NOT_APPLIED;
 	const area = target.getCurrentArea();
@@ -716,9 +716,9 @@ function fx_turn_undead3(_owner, target, _fx, ctx) {
 		let turningSpell;
 		if (evil) turningSpell = turnUndeadStat < levelSum * 2 ? "EffTU2" : "EffTU1";
 		else turningSpell = turnUndeadStat < levelSum * 2 ? "EffTU4" : "EffTU3";
-		// The boot spell-application seam is shared with this plugin.
+		// The boot spell-application seam is shared with this plugin (wired in
+		// boot.js's fxctx as of r1455); the guard stays as a rule-12 log for bare ctxs.
 		if (!ctx.applySpell) {
-			// TODO(unverified): supply the spell-application seam to TurnUndead3 (IWDOpcodes.cpp:1697).
 			log(
 				LogLevel.ERROR,
 				"IwdOpcodes",
@@ -735,7 +735,7 @@ function fx_turn_undead3(_owner, target, _fx, ctx) {
 const AE_REPEAT = 1;
 const AE_TARGETEXCL = 2;
 
-/** fx_area_effect (IWDOpcodes.cpp:2424–2476) — unverified, mechanically translated. */
+/** fx_area_effect (IWDOpcodes.cpp:2424–2476) — reviewed against upstream r1455 (branch diff clean; queue seams wired in boot). */
 function fx_area_effect(owner, target, fx, ctx) {
 	const game = ctx.getGame();
 	if (target?.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -757,7 +757,8 @@ function fx_area_effect(owner, target, fx, ctx) {
 	}
 	const makeQueue = ctx.makeQueue ?? ctx.makeEffectQueue;
 	if (!makeQueue || !ctx.applyEffectQueue) {
-		// TODO(unverified): wire spell effect-block queue factories into the IWD fx context (IWDOpcodes.cpp:2466–2469).
+		// boot.js's fxctx supplies both since r1455 (IWDOpcodes.cpp:2466–2469);
+		// the guard stays as a rule-12 log for bare ctxs.
 		log(
 			LogLevel.ERROR,
 			"IwdOpcodes",
@@ -784,7 +785,7 @@ function fx_area_effect(owner, target, fx, ctx) {
 	return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_projectile_use_effect_list (IWDOpcodes.cpp:2666–2695) — unverified, mechanically translated. */
+/** fx_projectile_use_effect_list (IWDOpcodes.cpp:2666–2695) — reviewed against upstream r1455 (queue seams wired in boot). */
 function fx_projectile_use_effect_list(owner, target, fx, ctx) {
 	if (!owner) return FX_RESULT.NOT_APPLIED;
 	const map = owner.getCurrentArea();
@@ -811,7 +812,8 @@ function fx_projectile_use_effect_list(owner, target, fx, ctx) {
 	}
 	const makeQueue = ctx.makeQueue ?? ctx.makeEffectQueue;
 	if (!makeQueue || !ctx.applyEffectQueue) {
-		// TODO(unverified): wire spell effect-block queue factories into the IWD fx context (IWDOpcodes.cpp:2686).
+		// boot.js's fxctx supplies both since r1455 (IWDOpcodes.cpp:2686);
+		// the guard stays as a rule-12 log for bare ctxs.
 		log(
 			LogLevel.ERROR,
 			"IwdOpcodes",

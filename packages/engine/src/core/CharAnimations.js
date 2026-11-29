@@ -17,6 +17,8 @@
 import { SClassID } from "../includes/SClassID.js";
 import { AnimationFlags } from "./Animation.js";
 import { isStar } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { error, log as Log } from "./Logging/Logging.js";
 import {
 	MAX_ORIENT,
 	nextOrientation,
@@ -616,7 +618,10 @@ export class CharAnimations {
 	/** GetAnimation (CharAnimations.cpp:813–905) — stance substitution + cycle
 	 * sequencing. The animation resource loading is the host raster seam. */
 	getAnimation(stance, orient) {
-		if (stance >= MAX_ANIMS) return null; // illegal stance ID
+		if (stance >= MAX_ANIMS) {
+			// CharAnimations.cpp:815–817 — upstream error() is FATAL + abort; JS throws
+			error("CharAnimation", "Illegal stance ID");
+		}
 		let face = orient;
 		this.stanceID = this.nextStanceID = stance;
 		const animType = this.getAnimType();
@@ -671,6 +676,7 @@ export class CharAnimations {
 				this.autoSwitchOnEnd = true;
 				break;
 			default:
+				Log(LogLevel.MESSAGE, "CharAnimation", "Invalid Stance: {}", this.stanceID); // CharAnimations.cpp:882
 				break;
 		}
 		// IE_ANI_RUN == IE_ANI_HIDE; limit to anim types where it matters.
@@ -1724,6 +1730,7 @@ export class CharAnimations {
 			default: // just in case
 				c = SixteenToFive[orient];
 				prefix = "stc";
+				Log(LogLevel.DEBUG, "CharAnimation", "Unhandled pst stance: {}", s); // CharAnimations.cpp:1484
 				break;
 		}
 		const d = `${this.ResRefBase[0]}${prefix}${this.ResRefBase.slice(1)}`;

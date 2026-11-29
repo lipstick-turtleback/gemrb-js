@@ -14,7 +14,7 @@ import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { distance, withinRange } from "./Core.js";
 import { area2, squaredDistance } from "./Geometry.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
+import { log, logData } from "./Logging/Logging.js";
 import {
 	getOrient,
 	nextOrientation,
@@ -390,11 +390,21 @@ export function findPath(
 	let iterations = 0;
 
 	while (!open.isEmpty()) {
-		if (getMilliseconds && ++iterations % 25 === 0 && getMilliseconds() - startTime > 15000) {
-			log(LogLevel.WARNING, "PathFinder", "Path search timed out", {
-				source: { x: source.x, y: source.y },
-				destination: { x: destination.x, y: destination.y },
-			});
+		// PathFinder.cpp:432–442 — every 25 iterations, abandon past the 15s threshold
+		const elapsed = getMilliseconds && ++iterations % 25 === 0 ? getMilliseconds() - startTime : -1;
+		if (elapsed > 15000) {
+			// verbatim message/level/owner; scriptName + elapsed ms
+			logData(
+				LogLevel.DEBUG,
+				"FindPath",
+				{
+					source: { x: source.x, y: source.y },
+					destination: { x: destination.x, y: destination.y },
+				},
+				"Abandoning path of {}, it was executing for {}ms which exceeds the threshold.",
+				actorContext.scriptName,
+				elapsed,
+			);
 			return [];
 		}
 		const current = open.pop(); // Pop returns the SearchmapPoint (:110–139)

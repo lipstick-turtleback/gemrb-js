@@ -8309,8 +8309,8 @@ export class Actor extends Movable {
 			}
 		}
 		// adjust thieving skills with dex and race (Actor.cpp:3151–3173). Upstream
-		// does this inline; the former adjustThievingSkills seam was never wired, so
-		// the bonuses were silently dropped. GetSkillBonus reads skilldex/skillrac
+		// does this inline, and so does the port now (the former adjustThievingSkills
+		// seam is gone). GetSkillBonus reads skilldex/skillrac
 		// (absent on the demo disc → 0 there, faithful for full installs).
 		this.Modified[IE.IE_PICKPOCKET] += this.getSkillBonus(1);
 		if (this.Modified[IE.IE_RACE] === 153 && !this.third) {

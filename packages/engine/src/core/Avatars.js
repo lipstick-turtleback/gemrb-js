@@ -19,7 +19,7 @@ import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
 // IE_ANI/MAX_ANIMS canonical home is CharAnimations (CharAnimations.h:29–50).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { error, log as Log } from "./Logging/Logging.js";
 
 export { IE_ANI, MAX_ANIMS };
 
@@ -115,6 +115,9 @@ export function parseAvatarTables({
 	bloodclrText = null,
 	walksndText = null,
 }) {
+	// CharAnimations.cpp:58–60 — upstream error() on a missing avatars table is
+	// FATAL+abort; the JS error() logs FATAL and throws (r1455).
+	if (!avatarsText) error("CharAnimations", "A critical animation file is missing!");
 	const avatars = parse2da(avatarsText);
 	/** @type {AvatarRow[]} */
 	const rows = [];

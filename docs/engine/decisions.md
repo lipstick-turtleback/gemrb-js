@@ -5933,3 +5933,21 @@ Also confirmed via census that the remaining "partial" slices in Game.cpp/Map.cp
 InfoPoint/Highlightable/ScriptedAnimation/GameControl are C++-verbosity artifacts or
 already-faithful ports; store footer services (cures/donate/drinks/rooms) are all wired
 through `openService` (stale "not ported" comment fixed in GUISTORE.js).
+
+## Rule-12/error-path sweep + seam wiring: verbatim fatals, PathFinder timeout, IWD queue seams (2026-11-29, r1455)
+
+Ran a fresh cpp↔js `Log(`/`error(` diff over all mapped files (grb-tmp `log-diff-all.mjs` / `error-diff.mjs` scratch scanners) plus the r863 "genuine gap" census notes. Split-target false positives (Avatars.js, ScriptTables.js, ParseBCS.js, boot.js, GUIScript.js carry those messages) were triaged by hand; the r863 IsInstant entry is dead upstream (commented out, `EffectQueue.cpp:243–251`), the DialogHandler GetLocalActorByGlobalID/SetVar entries are inlined (`DialogHandler.js:434,461,467`), and InvalidSlot is covered (`Inventory.js:282`). Real gaps fixed:
+
+- `CharAnimations::GetAnimation` stance ≥ MAX_ANIMS was a **silent null**; upstream is `error("CharAnimation", "Illegal stance ID")` (`CharAnimations.cpp:815–817`) — now FATAL-log + throw. The stance-switch default logs `Invalid Stance: {}` (:882) and `AddPSTSuffix`'s default logs `Unhandled pst stance: {}` (:1484); `parseAvatarTables` errors `A critical animation file is missing!` on a missing avatars table (:58–60). The old batch48 test pinned the buggy silent null — rewritten to pin the upstream throw (r1451 precedent).
+- `PathFinder::FindPath` timeout now logs the verbatim `Abandoning path of {}, it was executing for {}ms which exceeds the threshold.` at DEBUG/`FindPath` (:432–442) — was a paraphrased WARNING — with a single `getMilliseconds` read per 25-iteration check.
+- `fx_hostile_image` logs `fx_hostile_image: not implemented! Source: {}` (`PSTOpcodes.cpp:1172`); TlkOverride's bad-TOH path logs `Not a valid TOH file.` (:37) before the `BinaryFormatError` throw (boot's loader still logs the throw, r1452 precedent).
+- `TranslateStat` now logs `Cannot translate symbol: {}` and returns `~0` (0xffffffff) on an unknown name, exactly like `Interface.cpp:4167–4169` — the old `return 0` silently aliased unknown names to stat 0 and skipped callers' `>= MAX_STATS` invalid-stat reports (boot.js:2692, `getSafeStat`).
+- Script-table fatals now `error()` verbatim: `A critical scripting file is missing!` (`GameScript.cpp:1754`), `The IDS Count shouldn't be more than 10!` (:1672), `The Object Nesting Count shouldn't be more than 5!` (:1689), `Couldn't find {} symbols!` (:1346) — live in ScriptTables.js. The `GetSymbol`-null "damaged!" (:1762) and :1353/:1646 limbs merge into the port's single-step `loadSymbol` (recorded).
+- `Scriptable`'s global-ID wrap now `error()`s `GlobalID overflowed, quitting due to too many actors.` (`Scriptable.cpp:46–48`).
+- `GameData::SaveStore` failure limbs `error()` verbatim (:382–399); the plugin-holder limb is dead in the port (putStore is a direct function).
+- boot: `pumpLoadGame` logs FATAL `Unable to load game.` (`Interface.cpp:2620`) on missing GAM/SAV or a load throw — the hosted engine returns null instead of aborting the process (recorded deviation); a failed `initializeKeyMap` logs `Failed to initialize keymaps.` (:639).
+- IWD seam wiring: boot's `fxctx` now supplies `makeQueue`/`applyEffectQueue` (`Spell.cpp:295–340`), so `fx_area_effect` / `fx_projectile_use_effect_list` / `fx_turn_undead3` no longer fall into their logged NOT_APPLIED guards (`IWDOpcodes.cpp:2466–2469,2686,1697`); all four marked-unverified IWD handlers were branch-diffed clean and re-marked reviewed. Stale "never wired" comments fixed (boot.js applySpell, ActionLinks itemCoreSvc, Actor thieving inline).
+
+`fx_tint_screen` (0xc3) stays unported deliberately: it needs the timer fade (`SetFadeToColor/FromColor`) + audio host seams — remains on the P2 opcodes queue. GameControl `OnCheatKeyRelease` remains a host seam no host wires yet (debug-only, `CheatEnabled`-gated); noted here as the known stand-in.
+
+Pinned headlessly in `packages/engine/test/r1455-parity-log-gaps.test.js` (7 tests). Gates: unit 4316, EE 4403, demo 4510, biome clean, web build ok.
