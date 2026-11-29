@@ -8074,3 +8074,42 @@ slots, and a non-hole out-of-range entry still throws (bite-proved by disabling 
 cycles). Law recorded in `specs/bitmap-resources.md`.
 
 Gates: unit 4539/0/308, EE 4632/0/215, demo 4754/0/93.
+
+## Round 1514 — an opcode handler is dead code until the builder _names_ it
+
+Before picking this round's gap I re-measured the whole effect subsystem from the retail disc
+rather than from the ledger's residue lists, because several entries there had not been rechecked
+in hundreds of rounds. Three measurements, all of them now settled:
+
+1. **Reachability.** Every `SPL`/`ITM`/`CRE` in the BG2:EE install uses 297 distinct opcodes;
+   `OpcodeRegistry.init` over the shipped `effects.ids` binds **all 297 to a handler** (0 unbound).
+   Only 4 of the 317 `fx*` functions are inert, and all four match upstream's own stubs
+   (`fxCrash`, `fxDither`, `fxRevealCreatures`, `fxGenericEffect`).
+2. **Flags.** All 375 names the FX builder registers carry exactly upstream's `EFFECT_*` bitmask
+   (0 mismatches). My first pass reported 73 "mismatches" — that was my audit guessing the enum
+   values; `EffectQueue.h:146–156` gives `DICED=1, NO_LEVEL_CHECK=2, NO_ACTOR=4, REINIT_ON_LOAD=8,
+PRESET_TARGET=16, SPECIAL_UNDO=32, TAMING=64`, and against those the port is exact.
+3. **Names, both directions.** Diffing `EffectDesc` rows against the builders found the real defect:
+   `TurnUndead2` (IWDOpcodes.cpp:206), `AreaEffect` (:241), `ProjectileUseEffectList` (:251) and
+   `TurnUndead3` (:279) were **ported as functions but never named in `buildIwdOpcodes`**. Upstream
+   resolves opcodes by name from `effects.ids` (`EffectQueue.cpp:65–123`), so an unnamed handler can
+   never be bound: four faithful ports were unreachable dead code, and any future IWD2 run would
+   have hit `init`'s "unregistered effect" abort the moment a script carried them. They are now
+   registered with upstream's slots and flags (`AreaEffect` keeps `EFFECT_NO_ACTOR`). The reverse
+   direction is clean too — the port's name set is a strict subset of upstream's for all three
+   plugins, so nothing is invented. The only still-missing names are upstream's own _commented-out_
+   rows (`Cure:ImprovedInvisible` FXOpcodes.cpp:496, `PreventAISlowDown` IWDOpcodes.cpp:260), which
+   are correctly absent, plus PST `Overlay`/`TintScreen` (PSTOpcodes.cpp:745,447), which have no
+   handler yet and stay recorded as the PST-only residue.
+
+Pins: `test/r1514-iwdopcodes-registration.test.js` (5 tests) walks the real binding path —
+`OpcodeRegistry.init` over an `effects.ids` map, which `error()`s on an unregistered name — so
+removing a registration fails it; bite-proved by deleting the four rows (all 5 tests fail, restored).
+The last test is a source-level guard that keeps the class closed: every `fx_` function in
+`IWDOpcodes.js` must be reachable from its builder or be listed as a non-opcode helper.
+
+Also fixed while here: `specs/effects.md` § 5 still mapped the subsystem onto the archived
+`packages/sim` files (rule 7 drift); it now points at the live homes and carries the registration
+law above.
+
+Gates: unit 4544/0/308, EE 4637/0/215, demo 4759/0/93.

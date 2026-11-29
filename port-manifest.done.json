@@ -7280,6 +7280,17 @@
 			"notes": "r1513: finished the corpus decode sweep — every frame of all 17,188 BAMs in the retail install (5,863,928 frames) — which first reported 112 'No frame N' failures, all on the WPLA*/WPLB* water/animation BAMs. Cause: a BAM V1 FLT may hold 0xffff (AnimationFactory::InvalidIndex) in unused slots; GemRB indexes frames[0xffff] with no bounds check (AnimationFactory.cpp:36,54), while our two views disagreed — AnimationFactory.getFrameWithoutCycle already returned null for such a mapping, but Bam.decodeFrame/decodeFrameIndices threw and so refused the whole file. They now agree: an FLT slot of exactly 0xffff decodes to null; any other out-of-range mapping still throws BinaryFormatError. After: 17,188 BAMs / 5,863,928 frames, 0 failures. Bite-proved by disabling the hole check (the new unit case fails). Pins: bam.test.js synthetic FLT [0xffff,0,0xffff,1] (holes null, real slots decode, factory cycle keeps 4 logical slots, non-hole out-of-range still throws) + a GRB_TEST_EE case on shipped WPLBWSAE (12 frames / 51 slots / 8 cycles). Law in specs/bitmap-resources.md.",
 			"spec": "docs/engine/specs/bitmap-resources.md",
 			"round": 1513
+		},
+		{
+			"source": "plugins/IWDOpcodes/IWDOpcodes.cpp",
+			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
+			"status": "verified",
+			"notes": "r1514 — four handlers (TurnUndead2/AreaEffect/ProjectileUseEffectList/TurnUndead3) were ported but never named in buildIwdOpcodes, so upstream's name-based binding (EffectQueue.cpp:65–123) could never reach them: dead code, and a guaranteed 'unregistered effect' abort once an IWD2 effects.ids carried those symbols. Registered with upstream's EffectDesc rows (IWDOpcodes.cpp:206,241,251,279) and flags; the plugin's registered name set now equals upstream's active set (only the upstream-commented-out PreventAISlowDown, :260, is omitted). Full FX/IWD audit also recorded: all 297 retail BG2:EE opcodes bind, all 375 FX names carry upstream's exact EFFECT_* flags, and the port invents no name upstream lacks. Open: PST Overlay (PSTOpcodes.cpp:745) and TintScreen (:447) have no handler.",
+			"tests": [
+				"packages/engine/test/r1514-iwdopcodes-registration.test.js"
+			],
+			"spec": "docs/engine/specs/effects.md",
+			"round": 1514
 		}
 	]
 }

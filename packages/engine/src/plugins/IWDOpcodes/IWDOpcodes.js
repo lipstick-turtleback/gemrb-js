@@ -2583,5 +2583,12 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ControlUndead", wrap(fx_control_undead), 0, 0x107),
 		makeEffectDesc("ControlUndead2", wrap(fx_control_undead), 0, 0x425),
 		makeEffectDesc("Control2", wrap(fx_control), 0, 0x412),
+		// Handlers ported earlier but never named in this table (r1514). Upstream binds every
+		// opcode by name from effects.ids, so a missing EffectDesc is an unreachable opcode —
+		// the ports below were dead code until these four entries existed.
+		makeEffectDesc("TurnUndead2", wrap(fx_turn_undead2), 0, -1), // IWDOpcodes.cpp:206
+		makeEffectDesc("TurnUndead3", wrap(fx_turn_undead3), 0, -1), // IWDOpcodes.cpp:279
+		makeEffectDesc("AreaEffect", wrap(fx_area_effect), EFFECT_FLAGS.NO_ACTOR, -1), // IWDOpcodes.cpp:241
+		makeEffectDesc("ProjectileUseEffectList", wrap(fx_projectile_use_effect_list), 0, -1), // IWDOpcodes.cpp:251
 	];
 }

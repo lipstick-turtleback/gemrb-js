@@ -310,21 +310,37 @@ implementation or is explicitly whitelisted-stubbed.
 
 ## 5. Port mapping
 
-| GemRB                       | grb-js (status)                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `fx V2` record              | decoded by the owners: `spl.js` (SPL), `itm.js` (ITM), `cre.js` (CRE); shared `fx.js` module still open                            |
-| opcode table                | `OPCODE_HANDLERS` map in `packages/sim/src/spells.js` (replaces the FXOpcodes plugin; grows per opcode)                            |
-| `EffectQueue`               | `packages/sim/src/effects.js` — **ported round 19**: tables, PrepareDuration, ApplyEffect state machine, Cleanup, per-tick refresh |
-| `RefreshEffects`            | `refresh()` in `effects.js` is the fx pass; the full stats pipeline (stat array, pcf_* hooks) pending — needs the stat system      |
-| spellbook/cast              | `packages/sim/src/spells.js` (spellCoreAction + ApplyEffectQueue-equivalent attach; spellbook depletion pending)                   |
-| `Projectile::Update/Impact` | `packages/sim/src/projectile.js` pending (the `map.updateProjectiles` driver hook is already wired in `game.js`)                   |
+| GemRB                                        | grb-js (status)                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `fx V2` record                               | `core/Effect.js`; decoded by `plugins/SPLImporter` (SPL), `plugins/ITMImporter` (ITM), `plugins/CREImporter` (CRE)  |
+| opcode table (`Opcodes[]` + `effectnames[]`) | `core/OpcodeRegistry.js`; handlers from `plugins/FXOpcodes/handlers.js`, `plugins/IWDOpcodes`, `plugins/PSTOpcodes` |
+| `EffectQueue`                                | `core/EffectQueue.js` — tables, PrepareDuration, ApplyEffect state machine, Cleanup, per-tick refresh               |
+| `Actor::RefreshEffects`                      | `refreshEffects()` in `core/Scriptable/Actor.js`, driving the stat array and the `pcf_*` hooks                      |
+| spellbook / casting                          | `core/Spell.js` (GetEffectBlock, ability selection) + `core/Spellbook.js` (pages, memorisation, depletion)          |
+| `Projectile` / `ProjectileServer`            | `core/Projectile.js` (`update`/`impact`) + `core/ProjectileServer.js` (data table, `getProjectileByIndex`)          |
 
-The planned `packages/sim/src/effects/` directory was flattened into the
-single `effects.js` module (one file for the queue + law tables is enough
-until the opcode set grows past one screen).
+### Opcode registration law — a handler is not ported until it is _named_
 
-Pure-data `fx` decode lives in core (no state); application logic in sim
-(needs world + RNG).
+Upstream binds opcodes by name: `Globals::Init` walks the game's `effects.ids` and looks each
+symbol up in the sorted `effectnames[]` table built from the `EffectDesc(name, fn, flags, -1)`
+rows of the three opcode plugins (`core/EffectQueue.cpp:65–123`). A function that exists in C++ but
+has no `EffectDesc` row is **unreachable**, and the port inherits that exactly: a JS handler that
+`buildFxOpcodes`/`buildIwdOpcodes`/`buildPstOpcodes` never names can never be bound, so the effect
+silently does nothing.
+
+Reachability therefore has to be measured on the _registered name set_, not on the handler list:
+
+- every `EffectDesc` name in `FXOpcodes.cpp` / `IWDOpcodes.cpp` / `PSTOpcodes.cpp` must appear in
+  the matching builder, with the same `EFFECT_*` flags;
+- names upstream _comments out_ are correct to omit — currently `Cure:ImprovedInvisible`
+  (`FXOpcodes.cpp:496`) and `PreventAISlowDown` (`IWDOpcodes.cpp:260`);
+- the port must not invent names upstream never declares (verified: the port's name set is a
+  strict subset of upstream's for all three plugins).
+
+`test/r1514-iwdopcodes-registration.test.js` pins the FX/IWD side by binding through
+`OpcodeRegistry.init` — the real path, which `error()`s on an unregistered name — so deleting a
+registration fails the test. Still open: PST `Overlay` (`PSTOpcodes.cpp:745`, opcode 0xc9) and
+`TintScreen` (`PSTOpcodes.cpp:447`, 0xc3) have no handler yet; both are PST-only screen fades.
 
 ### Opening effects on the BG2 demo disc
 
