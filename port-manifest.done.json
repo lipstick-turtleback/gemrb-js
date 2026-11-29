@@ -6908,6 +6908,17 @@
 			"tests": [
 				"packages/engine/test/r1488-audio-clock.test.js"
 			]
+		},
+		{
+			"id": "r1489-luspellselection-spelltopindex",
+			"source": "GUIScripts/LUSpellSelection.py:47–223 (OpenSpellsWindow), :246–305 (SpellsDonePress), :481–523 (SpellsSelectPress), :637–663 (HasSpecialistSpell), :665–681 (RowIndex)",
+			"target": "packages/engine/src/GUIScripts/LUSpellSelection.js",
+			"status": "verified",
+			"round": 1489,
+			"notes": "The BG2/EE spell picker was the only 200+ line engine file with no test of its own. Its BG2 path checks out against the oracle — points from learn(level)−learn(level−diff) with the chargen specialist +1 (:173–180), known spells filtered through HasSpell (:186–193), the specialist rule that reserves the last pick for the school (canPickSchool is the exact negation of :504–512 + :637–663), SpellsPickPress' splautop/splautos fill, and SpellsCancelPress' RemoveKnownSpells(1,9,true)+CharGen6 (:567–591) — and is now pinned (6 cases). One real deviation found and fixed: the picker never published SpellTopIndex, the GUI variable RowIndex (:665) uses for the scroll offset, because the port tracked the offset in a closure. Upstream resets it when the window opens (:153) and on every level change (:278); the port now writes it through svc.setVar at both points, so the shared dictionary matches upstream for any other script that reads it.",
+			"tests": [
+				"packages/engine/test/r1489-luspellselection.test.js"
+			]
 		}
 	]
 }

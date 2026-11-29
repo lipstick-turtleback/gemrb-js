@@ -135,6 +135,10 @@ export function openSpellsWindow(
 		window.getControl(i + (chargen ? 2 : 0)),
 	);
 	const columnCount = chargen ? 6 : 5;
+	// LUSpellSelection.py:153 — the picker owns the GUI variable RowIndex (:665)
+	// reads for the scroll offset; the port tracked it locally, leaving the shared
+	// dictionary stale for every other script that looks at it (r1489).
+	svc.setVar?.("SpellTopIndex", 0);
 	const tokens = svc.getTokenDictionary?.();
 	let pageIndex = 0;
 	let offset = 0;
@@ -279,8 +283,11 @@ export function openSpellsWindow(
 			}
 		}
 		pageIndex++;
-		if (pageIndex < pages.length) showPage();
-		else {
+		if (pageIndex < pages.length) {
+			// LUSpellSelection.py:278 resets SpellTopIndex with each new level
+			svc.setVar?.("SpellTopIndex", 0);
+			showPage();
+		} else {
 			window.close();
 			advance();
 		}

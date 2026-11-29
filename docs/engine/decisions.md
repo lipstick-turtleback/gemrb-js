@@ -7302,3 +7302,32 @@ take the driver the boot installed, enqueue a 400 ms buffer, and assert the sour
 stopped source reporting finished.
 
 Gates: unit 4445, EE 4534, demo 4659, `npm run check` clean, web build ok.
+
+## Round 1489 — the spell picker's shared scroll variable
+
+`GUIScripts/LUSpellSelection.js` was the only engine file above 200 lines with no test of its own
+(a `basename`-in-tests scan over `packages/engine/src` found it alone), so this round read it against
+`LUSpellSelection.py` end to end and pinned the BG2/EE path.
+
+**What checks out.** The point budget (`SpellsSelectPointsLeft[i] = learn(level) − learn(level−diff)`,
+`:173–180`, plus the chargen `+1` for a specialist), the `HasSpell` known-spell filter (`:186–193`),
+`SpellsSelectPress`' rejection rule — engine `canPickSchool` is the exact negation of `:504–512`
+together with `HasSpecialistSpell` (`:637–663`: generalist kit, a selected school spell, or no school
+spell on the level) — `SpellsPickPress`' `splautop`/`splautos` recommendation fill (`:593–635`), and
+`SpellsCancelPress`' `RemoveKnownSpells(pc, wizard, 1, 9, true)` + `SetNextScript("CharGen6")`
+(`:567–591`). The unported `ShowKnownSpells`/`MemorizePress`/`SpellsSelectPress` triples are the
+BG1/IWD2 chargen memorization phase, outside the BG2 target.
+
+**The deviation.** The picker owns a GUI variable: `RowIndex()` (`:665–681`) computes the visible row
+offset from `GemRB.GetVar("SpellTopIndex")`, and upstream resets it when the window opens (`:153`) and
+again on every level change inside `SpellsDonePress` (`:278`). The port had translated the whole scroll
+offset into a closure local and never wrote the variable, so the shared dictionary kept a stale value
+from any earlier window. Both resets now go through `svc.setVar("SpellTopIndex", 0)`, keeping
+upstream's state where upstream keeps it (the local offset stays for the drawing path, which is what
+`RowIndex` feeds upstream anyway).
+
+**Pins** (`r1489-luspellselection.test.js`, fake window + tables): the level-2-vs-level-1 point budget,
+the specialist veto then acceptance, the generalist freedom, `done` learning the selection and closing,
+the known-spell filter, and the `SpellTopIndex` reset on open — the last one fails without the fix.
+
+Gates: unit 4451, EE 4540, demo 4665, `npm run check` clean, web build ok.
