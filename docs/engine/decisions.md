@@ -6601,3 +6601,15 @@ paths were silently skipping upstream-logged failures:
 Pinned in r1409-importer-rule12-logs.test.js (4 tests). Noted deferred: CREImporter's
 IWD2 kit booktype resolution (FindSpellType/ResolveSpellName, CREImporter.cpp:185–315)
 is IWD2-only and unported — BG2:EE-first per AGENTS.md.
+## r1410: rule-12 — fx_uncanny_dodge + fx_bleeding_wounds logs (2026-11-29)
+
+Two opcode handlers had the upstream guard without the log:
+- fx_uncanny_dodge now ERROR-logs "fx_uncanny_dodge does not support negative
+  modifiers!" on a negative Parameter1 (FXOpcodes.cpp:8098). The owner string is
+  upstream's own typo "FXOPCodes" — kept verbatim for log parity.
+- fx_bleeding_wounds now ERROR-logs "Unknown type in fx_bleeding_wounds: {}!" for
+  Parameter2 outside 0/1/2 (IWDOpcodes.cpp:2405); case 0 (per round) stays silent
+  like upstream — the JS switch previously lumped 0 with unknown.
+Pinned in r1410-fxopcodes-rule12-logs.test.js (2 tests). PST's fx_tint_screen
+unknown-type ERROR (PSTOpcodes.cpp:593) remains unported with the opcode itself —
+PST-only, deferred per BG2:EE-first.

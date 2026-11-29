@@ -3146,7 +3146,8 @@ function fxUncannyDodge(_o, target, fx) {
 	const high = stat >> 8; // the "bitsy" part
 	const val = fx.Parameter1;
 	if ((val | 0) < 0) {
-		// fx_uncanny_dodge does not support negative modifiers
+		// upstream keeps the owner typo "FXOPCodes" (FXOpcodes.cpp:8098)
+		log(LogLevel.ERROR, "FXOPCodes", "fx_uncanny_dodge does not support negative modifiers!");
 	} else if (val === 0) {
 		STAT_SET(target, IE.IE_UNCANNY_DODGE, 0);
 	} else if (val <= mask) {
