@@ -153,7 +153,9 @@ export function bindActionsWindow(win, svc) {
 	const modal = (state, sound) => {
 		const pc = firstSelected();
 		if (!pc) return Log(LogLevel.WARNING, "GUI", "Action bar: no actor for modal state {}", state);
-		pc.setModal(state);
+		// GemRB.SetModalState (GUIScript.cpp:11122) passes force == false, so pressing the same
+		// modal button again turns the state off (Actor.cpp:6605–6610).
+		pc.setModal(state, false);
 		if (sound) svc.playSound?.(sound);
 		refresh();
 	};

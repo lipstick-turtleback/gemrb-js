@@ -7031,3 +7031,52 @@ the channel into AudioPlayback (spying the object). All four unit pins bite — 
 anywhere fails them.
 
 Gates: unit 4427, EE 4516, demo 4637, `npm run check` clean, web build ok.
+
+## Round 1482 — SetModal's force default, and two call sites that reached a seam nothing set
+
+**How it surfaced.** The sweep's next family: `setModal 3arg×1 (Game.js) 2arg×1 (Movable.js)`.
+The arity question led to the signature, and upstream's is
+`void SetModal(enum Modal newstate, bool force = true)` (`Actor.h:826`). The port declared
+`setModal(newstate, force)` — **no default** — so every one-argument call behaved like
+`force == false`:
+
+```js
+// with force undefined this branch is taken for *any* repeat call
+if (!force && this.Modal.State === newstate) this.Modal.State = Modal.None; // Actor.cpp:6605–6610
+```
+
+Re-selecting the modal an actor is already in therefore _turned it off_ — a law upstream reserves
+for the explicit `false`. And restoring the default immediately showed the inverse: the one site
+that does mean the toggle is `GemRB.SetModalState`, which calls `SetModal((Modal)state, false)`
+(`GUIScript.cpp:11122`); `ActionsWindow`'s modal helper passed no force, so the HUD stealth
+button only toggled _because_ of the port's wrong default. The EE HUD test caught it.
+
+The next question — who _are_ the two non-Actor call sites? — found a dead seam. Both went
+through `services.setModal?.()`:
+
+```js
+actor.services.setModal?.(actor, 0, false); // Game.js — Game::RestParty (Game.cpp:1882)
+this.services.setModal?.(this, 0); // Movable.js — Movable::DoStep (Movable.cpp:414–419)
+```
+
+`actorServices` has no `setModal` member — nothing ever assigned it, so both calls were silent
+no-ops (a PC detecting traps kept detecting across a rest; moving never broke a `ModalStateCheck`
+modal). Verified at runtime: `typeof pc.services.setModal === "undefined"` after a boot.
+
+**Landed.**
+
+- `Actor.setModal(newstate, force = true)` — upstream's default (`Actor.h:826`), with the toggle
+  branch reachable only by an explicit `false`.
+- `ActionsWindow`'s modal helper passes `force = false` (`GUIScript.cpp:11122`), keeping the HUD
+  button's toggle.
+- `Game.js`'s rest path calls `actor.setModal(Modal.None, false)` and `Movable.js`'s step calls
+  `this.setModal(Modal.None)` guarded to actors (`Scriptable::As<Actor>`); both now go to the
+  actor's own method like every other call site.
+
+**Pins** (`r1482-setmodal.test.js`): a one-argument `SetModal` keeps the state for a selected
+actor while `force == false` still toggles it off; `RestParty` clears a `DetectTraps` modal; and a
+real walking actor's `doStep` clears the modal only while `ModalStateCheck` is active (the step
+still advances). `gui-hud.test.js` pins the GUI half (click stealth twice → Stealth → None). All
+four unit pins bite — dropping the default or restoring either dead seam fails them.
+
+Gates: unit 4431, EE 4520, demo 4641, `npm run check` clean, web build ok.

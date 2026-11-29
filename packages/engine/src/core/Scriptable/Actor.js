@@ -8953,8 +8953,10 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
 
-	/** SetModal (Actor.cpp:6557–6614) — reviewed against upstream (modal state toggle + lingering song). */
-	setModal(newstate, force) {
+	/** SetModal (Actor.cpp:6557–6614) — reviewed against upstream (modal state toggle + lingering song).
+	 * `force` defaults to true (Actor.h:826); only the callers that pass false let a repeated
+	 * call toggle the state off. */
+	setModal(newstate, force = true) {
 		switch (newstate) {
 			case Modal.None:
 			case Modal.BattleSong:

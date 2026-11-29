@@ -6826,6 +6826,18 @@
 			"tests": [
 				"packages/engine/test/r1481-defaultsound-channel.test.js"
 			]
+		},
+		{
+			"id": "r1482-setmodal-force-and-dead-seam",
+			"source": "core/Scriptable/Actor.h:826 + core/Scriptable/Actor.cpp:6557–6614 + core/Game.cpp:1882 + core/Scriptable/Movable.cpp:414–419 + plugins/GUIScript/GUIScript.cpp:11122",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Game.js + packages/engine/src/core/Scriptable/Movable.js + packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"round": 1482,
+			"notes": "SetModal's force parameter defaults to true (Actor.h:826), but the port had no default, so every one-argument call behaved like force==false: re-selecting the modal an actor is already in toggled it off instead of forcing it, and the toggle was available to callers upstream reserves for an explicit false. Restoring the default then exposed the inverse at the one site that does mean the toggle: GemRB.SetModalState passes (state, false) (GUIScript.cpp:11122), so ActionsWindow's modal helper now passes false and the HUD stealth button toggles again (caught by gui-hud). Two call sites also reached SetModal through services.setModal?, an actorServices member nothing ever assigned — a silent no-op: Game::RestParty's tar->SetModal(None, false) (Game.cpp:1882) and Movable::DoStep's modal-movement check actor->SetModal(None) (Movable.cpp:414–419). Both now call the actor's own method (the Movable one guarded to actors, matching Scriptable::As<Actor>).",
+			"tests": [
+				"packages/engine/test/r1482-setmodal.test.js",
+				"packages/engine/test/gui-hud.test.js"
+			]
 		}
 	]
 }

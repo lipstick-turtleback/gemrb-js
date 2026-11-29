@@ -544,8 +544,10 @@ export class Movable extends Selectable {
 			this.pathAbandoned = true;
 			return;
 		}
-		if (this.fxqueue?.hasEffect({ name: "ModalStateCheck", opcode: -1 }))
-			this.services.setModal?.(this, 0);
+		// Movable.cpp:414–419: "trying to move should break the current modal action if a special
+		// effect is in place" — Scriptable::As<Actor>(this) then SetModal(Modal::None).
+		if (this.fxqueue?.hasEffect?.({ name: "ModalStateCheck", opcode: -1 }))
+			if (typeof this.setModal === "function") this.setModal(0 /* Modal::None */);
 
 		const blocks = this.blocksSearchMap();
 		const blocker = this.#findCollision(area, dx, dy, remainingX, remainingY, game);

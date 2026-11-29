@@ -745,7 +745,7 @@ export class Game extends Scriptable {
 		let repeat = false;
 		const prepare = (actor) => {
 			actor.clearPath(true);
-			actor.services.setModal?.(actor, 0, false);
+			actor.setModal(0 /* Modal::None */, false); // Game.cpp:1882 — force == false
 			actor.heal(amount);
 		};
 		const recover = (actor) => {
