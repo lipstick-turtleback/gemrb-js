@@ -8726,3 +8726,21 @@ Pins: `test/r1531-action-spell-cluster.test.js` (5 tests, stub caster through th
 spellCore).
 
 Gates: unit 4643/0/312, EE 4740/0/215, demo 4858/0/97.
+
+## Round 1532 — verify the spellbook action cluster
+
+RemoveSpell (`Actions.cpp:5455–5481`): the type law is 2 = remove from book AND
+memorization (`spellbook.RemoveSpell`), 1 = memorization only, 0 = deplete only, via
+`UnmemorizeSpell(res, !type, 2)`; when `resref0Parameter` is empty the spell NUMBER is in
+int0 (`type*1000+id` against suffices SPIT/SPPR/SPWI/SPIN/SPCL, `GSUtils.cpp:151–166`) and
+the type comes from int1 (`:5469–5473`) — so 2101+2 resolves SPWI101 and removes it fully.
+Polymorph (`:6143–6150`) sets `IE_ANIMATION_ID` base to int0 on actors only. ApplySpell
+(`:6485–6505`) branches on the resolved target: actor → `ApplySpell(spell, tar, sender,
+int1)`, other scriptable → `ApplySpellPoint(spell, area, tar.Pos, sender, int1)` — the point
+branch uses `Pos` because `GetPositionFromScriptable(tar, d, false)` returns Pos when
+dest=false (`GSUtils.cpp:2080–2084`); unknown spell or null target is a no-op (null target
+logs). Mutation flipping the `type === 2` branch fails the pin (2/1 → 3/0 restored).
+
+Pins: `test/r1532-action-spellbook-cluster.test.js` (3 tests).
+
+Gates: unit 4646/0/312, EE 4743/0/215, demo 4861/0/97.

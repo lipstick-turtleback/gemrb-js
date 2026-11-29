@@ -1433,7 +1433,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// ApplySpell (Actions.cpp:6485–6505) — reviewed against upstream (point branch uses tar.Pos, not GetPositionFromScriptable's door TrapLaunch).
+	// ApplySpell (Actions.cpp:6485–6505) — verified, unit-tested (r1532-action-spellbook-cluster.test.js); point branch uses tar.Pos because GetPositionFromScriptable(tar,d,false) is Pos when dest=false (GSUtils.cpp:2080–2084).
 	[
 		"applyspell",
 		(sender, action, runtime) => {
@@ -5294,7 +5294,7 @@ export const actionLinksBatch = [
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// Polymorph (Actions.cpp:6143–6150) — reviewed against upstream (body matches).
+	// Polymorph (Actions.cpp:6143–6150) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
 	[
 		"polymorph",
 		(sender, action) => {
@@ -5966,7 +5966,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveSpell (Actions.cpp:5455–5481) — reviewed against upstream (body matches).
+	// RemoveSpell (Actions.cpp:5455–5481) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
 	[
 		"removespell",
 		(sender, action, runtime) => {
