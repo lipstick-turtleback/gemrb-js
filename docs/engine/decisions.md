@@ -8872,3 +8872,22 @@ sweeps. The remaining reviewed pool is Actor.js (~99) and other core files (~19)
 Pins: `test/r1540-action-displaystringheadowner.test.js` (1 test).
 
 Gates: unit 4667/0/312, EE 4764/0/215, demo 4882/0/97.
+
+## Round 1541 — verify Actor.GetProficiencyBonus
+
+`GetProficiencyBonus` (`Actor.cpp:6890–6983`) pinned on a real `Actor` with a stub
+gameData: racial THAC0 via `GetRacialTHAC0Bonus(wi.prof, GetRaceName())` (:6893); weapon
+style selection — dual wield → `WS.TwoWeapons` with `weaponInfo[leftOrRight && dual]` and
+left/right THAC0+Damage columns by the `leftOrRight` arg (:6892,6936–6943), two-handed
+melee → `WS.TwoHanded` (:6945), melee with a shield-slot weapon → `WS.SwordAndShield`
+(:6957), bare melee → `WS.SingleWeapon` (:6952), ranged → `WS.None` with out-params
+untouched; common tail adds DamageLeft/Speed and ASSIGNS CriticalRoll, plus
+THAC0Right/DamageRight except for TwoWeapons (:6970–6978). Third-person branch:
+dwmods.2da BASE/AMBIDEXTERITY/2WFIGHTING/SIMPLEWEAPONS rows keyed by LEFT/RIGHT hand
+(`WEAPON_LEFTHAND`), SIMPLEWEAPONS only when `weaponInfo[1]` has `WEAPON_FINESSE`
+(:6927–6932), and rangers in armor weight class ≤ 1 get ambidexterity + 2WF for free
+(:6901–6908). Mutation dropping SIMPLEWEAPONS fails the pin (5/1 → 6/0 restored).
+
+Pins: `test/r1541-actor-getproficiencybonus.test.js` (6 tests).
+
+Gates: unit 4673/0/312, EE 4770/0/215, demo 4888/0/97.

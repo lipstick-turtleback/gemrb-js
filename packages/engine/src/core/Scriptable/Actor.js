@@ -6393,7 +6393,7 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetProficiencyBonus (Actor.cpp:6890–6983) — reviewed against upstream (returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
+	/** GetProficiencyBonus (Actor.cpp:6890–6983) — verified, unit-tested (r1541-actor-getproficiencybonus.test.js; returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
 	getProficiencyBonus(style, leftOrRight, damageBonus, speedBonus, criticalBonus) {
 		// out-params style/damageBonus/speedBonus/criticalBonus returned alongside prof
 		let st = style;
