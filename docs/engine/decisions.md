@@ -6807,3 +6807,12 @@ boot.js now sets `projectileServer` on actorServices; the fallback WARNING remai
 for seam-less headless actors and lost its TODO(unverified) marker. Pinned in
 r1430-projectile-immunity-sizing.test.js (2 tests: sized-to-7 all-false with no
 warning; missing seam → [] + one WARNING).
+## r1431: stale TODO(unverified) sweep (2026-11-29)
+
+Swept the remaining TODO(unverified) markers: Highlightable's displaymsg fallback
+is wired in real boots (boot.js:2604 sets actorServices.displaymsg) — comment
+updated, fallback WARNING kept for headless hosts. The PathFinder markers
+(zero-stepTime, retreat cap, request-local search arrays) are documented
+performance/loop-safety divergences, left as-is; TileProps/Projectile palette
+markers are documented UB-avoidance (JS logs instead of crashing); GameScript's
+Canary/dump-refcount markers are JS-GC non-analogues. No behavior change.

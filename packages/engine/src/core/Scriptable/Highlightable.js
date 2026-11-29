@@ -83,9 +83,9 @@ export class Highlightable extends Scriptable {
 		return this.OriginalName;
 	}
 
-	// TODO(unverified): DisplayMessage.cpp:153–180,194–203,343–348 — standalone hosts
-	// must supply the canonical displaymsg object; retain their legacy message seam only
-	// until that dependency is wired, and make the missing roll presentation visible.
+	// DisplayMessage.cpp:153–180,194–203,343–348 — boot wires the canonical
+	// displaymsg into actorServices (boot.js:2604); headless hosts without it get
+	// the legacy message seam below plus a WARNING (rule 12), verified r1431.
 	#feedback(method, ...args) {
 		const s = this.svc();
 		if (typeof s.displaymsg?.[method] === "function") {
