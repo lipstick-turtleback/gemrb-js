@@ -5961,3 +5961,20 @@ GemRB's own GUI Window class (engine concept, WindowManager/Window.cpp) or the
 engine-internal software framebuffer `RgbaCanvas` (an RGBA pixel buffer primitive,
 the SDL_Surface analogue — not a host canvas element). No code references to
 document/window/navigator/elementFromPoint/HTML/CSS remain in packages/engine/src.
+
+## r1364: ShareXP fidelity — trunc division + missing FT_MISC feedback block (2026-11-28)
+
+Line-diff of `Game::ShareXP` (Game.cpp:1228–1270) found two gaps in `Game.shareXP`:
+1. The SX_DIVIDE share used `Math.floor(amount / partySize)`; C++ int division
+   truncates toward zero (Game.cpp:1240), so negative xp scripts (e.g. -7 over 2
+   alive PCs) gave -4 each instead of -3. Fixed to `Math.trunc`.
+2. The FT_MISC feedback block (Game.cpp:1250–1261) was missing entirely: the TOTAL
+   post-CR amount is reported as GotXP (LostXP + abs for negative), skipped when the
+   per-PC share is 0, with the ONSCREEN_TEXT (PST) variant routed to
+   `GameControl::SetDisplayText("{GotXP}: {n}", 120)` and the classic variant to
+   `displaymsg->DisplayConstantStringValue(strIdx, GUIColors::XPCHANGE, n)`.
+   Ported over the existing seams (services.displaymsg / services.gameControl /
+   svc().hasFeature). Pinned in r1364-sharexp.test.js (5 tests: trunc -7/2=-3, total
+   101 reported not the 50 share, LostXP abs, zero-share silence, ONSCREEN_TEXT
+   routing, no-feedback silence). Existing bare-`new Game()` tests unaffected
+   (seams optional-chained).

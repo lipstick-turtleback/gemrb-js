@@ -16,7 +16,7 @@ import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
-import { GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
+import { FT, GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
@@ -985,7 +985,8 @@ export class Game extends Scriptable {
 		return Math.floor(this.crtable[level - 1][c - 1] / 2);
 	}
 
-	/** ShareXP (Game.cpp:1573–1605) — divide/CR xp among the party. */
+	/** ShareXP (Game.cpp:1228–1270) — divide/CR xp among the living party, with the
+	 * FT_MISC GotXP/LostXP feedback on the TOTAL (post-CR) amount. */
 	shareXP(xp, flags = 0) {
 		let amount = xp;
 		if (flags & SX.CR) amount = this.getXPFromCR(amount);
@@ -993,11 +994,32 @@ export class Game extends Scriptable {
 		if (flags & SX.DIVIDE) {
 			const partySize = this.getPartySize(true);
 			if (partySize < 1) return;
-			individual = Math.floor(amount / partySize);
+			// C++ int division truncates toward zero (Game.cpp:1240) — negative xp scripts
+			individual = Math.trunc(amount / partySize);
 		} else {
 			individual = amount;
 		}
 		if (!individual) return;
+		// FT_MISC feedback (Game.cpp:1250–1261), skipped entirely when the share is 0
+		if (this.svc().hasFeature?.(FT.MISC)) {
+			let shown = amount;
+			let strIdx = HCStrings.GotXP;
+			if (amount < 0) {
+				shown = -amount;
+				strIdx = HCStrings.LostXP;
+			}
+			const displaymsg = this.services.displaymsg;
+			if (this.svc().hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+				const complaint = displaymsg?.getStringReference?.(strIdx);
+				const text =
+					complaint != null
+						? `${displaymsg?.resolveStringRef?.(complaint) ?? ""}: ${shown}`
+						: `${shown}`;
+				this.services.gameControl?.setDisplayText?.(text, 120);
+			} else {
+				displaymsg?.displayConstantStringValue?.(strIdx, GUIColors.XPCHANGE, shown >>> 0);
+			}
+		}
 		for (const pc of this.pcs) {
 			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
 			pc.addExperience?.(individual, flags & SX.COMBAT);
