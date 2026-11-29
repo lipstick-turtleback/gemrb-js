@@ -852,7 +852,9 @@ export class Scriptable {
 				this.CurrentActionTicks = (this.CurrentActionTicks + 1) >>> 0; // Scriptable.cpp:523 — ieDword wrap
 			} else {
 				if (this.CurrentActionTicks !== 0 || this.CurrentActionState !== 0) {
-					throw new Error(`Stale state after script action ${lastAction}`);
+					// Scriptable.cpp:517–519: upstream logs the stale state (the assert is
+					// debug-only) and continues with PopNextAction — no throw.
+					log(LogLevel.ERROR, "Scriptable", "Last action: {}", lastAction);
 				}
 				this.CurrentAction = this.popNextAction();
 			}

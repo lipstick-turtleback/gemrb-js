@@ -6370,3 +6370,12 @@ rephrased: "Spell couldn't be found" lives in Spell.js getSpellDistance (:152),
 - IsLocked (:2667, :2676): "Couldn't find door/container 2: {}" and "IsLocked: Not a
   door/container: {}" restored.
 Pinned in r1393-triggers-rule12-logs.test.js (3 tests).
+
+## r1394: ProcessActions stale-state — log and continue like upstream (Scriptable.cpp:517–521) (2026-11-28)
+
+Upstream's ProcessActions, when CurrentAction is null but CurrentActionTicks/State are
+non-zero, logs ERROR "Last action: {}" and continues with PopNextAction (the assert is
+debug-only). The port threw `Stale state after script action …`, aborting the whole
+tick — a fidelity deviation, not just a logging one. Now logs via the same seam and
+continues. Pinned in r1394-processactions-stale-log.test.js (stale state logs
+"Last action: -1" and recovers without throwing; clean state stays silent).
