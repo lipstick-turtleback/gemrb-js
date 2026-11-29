@@ -2991,7 +2991,7 @@ export const statTriggerLinks = [
 /** Interface::Roll (Interface.cpp:2250–2265) — dice/size guards then RAND(1,size). */
 function rollBones(runtime, dice, size, add) {
 	if (dice < 1 || size < 1) return add;
-	if (dice > 100) return add + Math.trunc((dice * size) / 2);
+	if (dice > 100) return add + Math.trunc(Math.imul(dice, size) / 2); // Interface.cpp:2259 — int32 wrap
 	let total = add;
 	for (let i = 0; i < dice; i++) total += runtime.rand(1, size);
 	return total;

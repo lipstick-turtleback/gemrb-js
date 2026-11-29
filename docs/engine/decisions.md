@@ -6266,3 +6266,13 @@ operator; narrow fields wrap at their width on assignment; the
 Log(ERROR/WARNING) cpp↔js message-diff is the rule-12 scanner for dropped
 upstream logs, with the false-positive classes listed (rephrased messages,
 throw→logging-caller, Python-binding-only, upstream-commented-out).
+
+## r1388: signed int32 products via Math.imul — Roll average, rest heal, GetHPPercent (2026-11-28)
+
+C++ `int * int` wraps as signed int32 before any following division: JS float
+products diverge past 2^31. Fixed with Math.imul at Interface::Roll's dice>100
+average (Interface.cpp:2259 — both RNG.js roll and the StatTriggerLinks
+rollBones mirror), Game::RestPartyInternal's partial-rest heal (Game.cpp:1865),
+and GetHPPercent (GSUtils.cpp:136, hp values read as signed int per upstream).
+Pinned in r1388-signed-int32-products.test.js (0x40000000*8 → 0 wrap; 101d6
+normal; GetHPPercent wrap + 25% normal).

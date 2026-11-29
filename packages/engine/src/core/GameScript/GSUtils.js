@@ -335,7 +335,8 @@ export function getHPPercent(sender) {
 	if (hp1 < 1) return 0;
 	const hp2 = ab.getBase(IE.IE_HITPOINTS) | 0;
 	if (hp2 < 1) return 0;
-	return Math.trunc((hp2 * 100) / hp1);
+	// GSUtils.cpp:136 — int*int product wraps as signed int32 before the /hp1
+	return Math.trunc(Math.imul(hp2, 100) / hp1);
 }
 
 // Spell-number resolution lives in Spell.js (the cast pipeline needs it

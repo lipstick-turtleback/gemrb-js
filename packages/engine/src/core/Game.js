@@ -733,7 +733,8 @@ export class Game extends Scriptable {
 		}
 		const slept = hours - left;
 		if (!slept) return { slept, repeat: false };
-		const amount = left && hp ? Math.max(1, Math.trunc((hp * slept) / hours)) : hp;
+		// Game.cpp:1865 — int*int product wraps as signed int32 before the /hours
+		const amount = left && hp ? Math.max(1, Math.trunc(Math.imul(hp, slept) / hours)) : hp;
 		const count = this.getPartySize(true);
 		let repeat = false;
 		const prepare = (actor) => {
