@@ -15,6 +15,8 @@
 
 import { Compressor } from "../../core/Compressor.js";
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { StreamError } from "../../core/Streams/DataStream.js";
 
 /** @type {{inflateSync: (b: Uint8Array) => Uint8Array, deflateSync?: (b: Uint8Array) => Uint8Array}|null} */
@@ -36,7 +38,9 @@ export class ZLibManager extends Compressor {
 		let out;
 		try {
 			out = codec.inflateSync(input);
-		} catch {
+		} catch (err) {
+			// rule-12 marked port addition: upstream ZLibManager.cpp is silent on inflate failure
+			Log(LogLevel.ERROR, "ZLibManager", `inflate failed: ${err?.message ?? err}`);
 			return GEM_ERROR;
 		}
 		if (dest.write(out) !== out.length) return GEM_ERROR;

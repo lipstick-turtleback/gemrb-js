@@ -5846,3 +5846,26 @@ Pinned in `store-session.test.js` (r1355): two-copy transfer lands merged in the
 steal marks STOLEN, and a capacity-2 bag with one foreign entry refuses the second
 copy with the log (PurchasedAmount 1 left). Noted: `GetRealStockSize` counts stock
 ENTRIES, not copies (Store.cpp:65–69) — capacity is an entry-slot limit.
+
+## r1356: rule-12 sweep — silent catch blocks in PROImporter / ZLibManager / PathFinderScheduler now log (2026-11-28)
+
+Full-engine scan for catch blocks without a log line found three real rule-12 gaps
+(the rest are deliberate probes — TLK layout fallback in boot.js, AreaCensus audit
+tooling, MainLogger's safeStringify — or already log via services.log):
+- `PROImporter.open` returned false silently on a bad record; upstream logs
+  "This file is not a valid PRO File" (PROImporter.cpp:29–32). Restored the log
+  (with the resource name appended).
+- `ZLibManager.decompress` returned GEM_ERROR silently on inflate failure;
+  upstream ZLibManager.cpp is silent, so the log is a marked rule-12 port
+  addition (ERROR, "inflate failed: …").
+- `PathFinderScheduler` worker-seam failures (createWorker throw at start, and a
+  worker run() rejection mid-request) dropped the worker silently; both now log
+  ERROR as marked port additions (the host worker pool has no upstream
+  counterpart). Behavior otherwise unchanged: start falls back to main-thread
+  mode, a crashed worker is removed and its request re-dispatched.
+Pinned in `packages/engine/test/r1356-rule12-silent-catches.test.js` (4 tests:
+invalid-PRO log+false, inflate-failure GEM_ERROR+log, worker-start log, worker-
+crash log across the microtask boundary). SDL shim re-audited clean: every
+failure return in packages/sdl sets SDL_SetError and reaches the log hook
+(r1345); the only bare `return false`s are pure predicates
+(SDL_ISPIXELFORMAT_*), where upstream sets no error either.

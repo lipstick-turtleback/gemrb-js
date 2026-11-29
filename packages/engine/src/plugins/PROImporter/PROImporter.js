@@ -19,6 +19,8 @@
 // ResRefs upper-cased for inspection. Error classes are shared core primitives.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { ProjectileExtension } from "../../core/Projectile.js";
 import { ProjectileMgr } from "../../core/ProjectileMgr.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -269,6 +271,12 @@ export class PROImporter extends ProjectileMgr {
 			this.version = 10;
 			return true;
 		} catch {
+			// "This file is not a valid PRO File" (PROImporter.cpp:29–32) — upstream logs here
+			Log(
+				LogLevel.ERROR,
+				"PROImporter",
+				`This file is not a valid PRO File: ${stream?.name ?? "?"}`,
+			);
 			return false;
 		}
 	}
