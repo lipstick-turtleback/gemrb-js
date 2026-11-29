@@ -6697,3 +6697,13 @@ The rest of Open (:106–163: signature, BIF entry loop with the leading-backsla
 strip and \\/: delimiters, 14-byte resource records) re-read faithful.
 KEYImporter.cpp/.h moved ported→verified; pinned in
 r1419-keyimporter-open-logs.test.js (1 test). port:report zero drift.
+## r1420: verify-unchecked-live — ZLibManager verified (2026-11-29)
+
+plugins/ZLibManager/ZLibManager.cpp/.h moved ported→verified. Decompress
+(:17–80) and Compress (:82–120) re-read: the INPUTSIZE/OUTPUTSIZE streaming window
+loop is a documented seam deviation — the platform codec (node:zlib /
+CompressionStream) inflates in one call, same bytes in and out. Upstream's
+Z_STREAM_END leftover-input seek-back is unneeded because BIF/SAV callers slice
+exact compressed chunks. Upstream is silent on every failure guard, so the port's
+ERROR logs there are marked rule-12 additions, already pinned in
+r1380-zlib-rule12-logs.test.js. port:report regenerated, zero drift.

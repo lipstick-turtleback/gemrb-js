@@ -5097,6 +5097,34 @@
 			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces @grb/core formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js. Boot wiring: buildWorldMapArray (GetWorldMapArray/GetAreaEntry/GetAreaLink) constructs WorldMapArray from parseWmp; boot.loadCampaignTemplate loads worldmap.wmp + game.services.getWorldMap (Interface::LoadGame/GetWorldMap). Fixed DIRECTIONS 8->4 (WMPDirection count=4, WorldMap.h:27-34). · r982: PutWorldMap/PutMap/PutAreas/PutLinks (WMPImporter.cpp:184–360), one or two files; the reader keeps endGarbage. The demo worldmap.wmp writes back byte for byte.",
 			"round": 982,
 			"portPercent": 100
+		},
+		"plugins/ZLibManager/ZLibManager.cpp": {
+			"loc": 133,
+			"functions": 2,
+			"kind": "port",
+			"wave": 1,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Decompress/Compress over the platform inflateSync/deflateSync codec (one window, same bytes) · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
+			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"round": 924,
+			"portPercent": 100
+		},
+		"plugins/ZLibManager/ZLibManager.h": {
+			"loc": 24,
+			"functions": 0,
+			"kind": "port",
+			"wave": 7,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): ZLibManager class · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
+			"portPercent": 100
 		}
 	},
 	"entries": [
