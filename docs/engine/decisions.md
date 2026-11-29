@@ -6521,3 +6521,16 @@ SDL20Video icon/shader logs are host-window/GL-boundary paths (webgl renderer th
 loudly on shader failure). GUIScript's remaining scanner hits are Python-binding-only
 ("No Sender!" in GemRB_GetVar/SetGlobal frames). Pinned in r1405-tlk-rule12-logs.test.js
 (2 tests).
+
+## r1406: rule-12 — PluginMgr::RegisterPlugin duplicate now logs (PluginLoader.cpp:128–129) (2026-11-28)
+
+With dlopen replaced by ES module imports (PluginLoader.js is a documented "replaced"
+stub), the dlopen failure logs ("Cannot Load", "Skipping invalid plugin", version
+mismatch) are statically dead — plugins are compiled in. The one live path was
+RegisterPlugin's duplicate rejection, which returned false silently; it now logs
+WARNING "Plugin Registration Failed! Perhaps a duplicate?" like the upstream loader.
+Pinned in r1406-pluginmgr-dup-log.test.js (1 test: duplicate warns + false, first
+registration silent). Also verified this round: the remaining `*x / 100` percent sites
+(Region scale, GameControl scale, AudioSettings/AmbientMgr volume, StorePricing,
+Game tick counter, ActionLinks GC scale) all have operands bounded well under 2^31 —
+verified non-wrapping per Lesson 39, no change needed.
