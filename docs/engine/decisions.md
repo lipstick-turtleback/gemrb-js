@@ -7132,3 +7132,39 @@ hoisted read fails three of the five pins. `ee-real-data` gained the `Bad signat
 line that reading the table now produces (upstream-identical, already in `known-issues.md`).
 
 Gates: unit 4435, EE 4524, demo 4646, `npm run check` clean, web build ok.
+
+## Round 1484 — four call sites that reached names their object never carried
+
+**How it surfaced.** The `seam-missing` scan from r1483 left a short engine-core list:
+`openTravelWindow`, `setNextScript`, `setDebugMode`, `beastsINI`, `spawnCreature`,
+`getDebugFlags`. Each was checked against its upstream line rather than fixed by name:
+
+| call site                                         | upstream                                                               | what the port did                                                                                                                   |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `QuitGame` / `DemoEnd` (`Actions.cpp:4919, 4930`) | `core->SetNextScript("QuitGame")` (`Interface.cpp:4238–4242`)          | `runtime.setNextScript` was only on the **GUIScript** service, so the GUI quit path worked and the script action was a silent no-op |
+| `Debug` (`Actions.cpp:3823`)                      | `SetDebugMode(DebugMode(int0))` (`Debug.cpp:18–22`)                    | ported in `core/Debug.js` but never handed to the runtime                                                                           |
+| `NIDSpecial2` (`Actions.cpp:2305`)                | `GUIScriptEngine::RunFunction("GUIMA", "OpenTravelWindow", direction)` | `runtime.openTravelWindow` unset → the worldmap travel hack never opened the window                                                 |
+| `IniSpawn::SpawnGroup` (`IniSpawn.cpp:810`)       | `SpawnCreature(critter)` — the object's own method                     | called `services.spawnCreature?.()`, which nothing sets → **every** initial/exit/event spawn group was a no-op                      |
+
+The last one is the r1482/r1483 shape again, one level deeper: a _method_ called through a seam.
+It is dormant on BG2 (upstream gates `LoadIniSpawn` on `SPAWN_INI`, which BG2 lacks) but it is the
+exact path IWD2/PST spawning takes, so it was fixed with the same round.
+
+**Landed.**
+
+- `runtimeOptions` gains `setNextScript` (`Interface::SetNextScript`), `setDebugMode`
+  (`Debug::SetDebugMode`, SET default) and `openTravelWindow` (a `runGUIScript("GUIMA",
+"OpenTravelWindow", direction)` call, so it goes through the same module resolution as every
+  other `RunFunction`).
+- `IniSpawn.spawnGroup` calls `this.spawnCreature(critter)`.
+- `batch24-inispawn` and `r1470-inispawn-spawngroup` were pinned to the transposed seam; they now
+  stub the instance method.
+
+**Pins** (`r1484-orphan-seams.test.js`): QuitGame's three dictionary writes plus the
+`setNextScript("QuitGame")` hand-over, the Debug action reaching `setDebugMode`, NIDSpecial2
+handing its computed edge direction to the travel seam, `SetDebugMode`'s SET/NAND behaviour on the
+module word, `SetNextScript`'s canonical store, `SpawnGroup` going through the instance method (and
+_not_ the service, even when one is supplied), and a demo-disc boot case asserting all three seams
+exist on the booted runtime and that `rt.setNextScript` really reaches `getNextScript()`.
+
+Gates: unit 4441, EE 4530, demo 4653, `npm run check` clean, web build ok.

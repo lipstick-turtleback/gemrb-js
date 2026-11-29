@@ -6850,6 +6850,19 @@
 				"packages/engine/test/r1483-startsong.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			]
+		},
+		{
+			"id": "r1484-orphan-core-seams",
+			"source": "core/GameScript/Actions.cpp:2305,3823,4919,4930 + core/Interface.cpp:4238–4242 + core/Debug.cpp:18–22 + core/IniSpawn.cpp:810",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/IniSpawn.js",
+			"status": "verified",
+			"round": 1484,
+			"notes": "Four call sites reached names their object never carried. (1) QuitGame/DemoEnd (Actions.cpp:4919,4930) call core->SetNextScript('QuitGame') (Interface.cpp:4238–4242): the port had setNextScript only on the GUIScript service, so the GUI quit path worked and the script action was a silent no-op; it is now in runtimeOptions. (2) The Debug action (Actions.cpp:3823) calls the global Debug::SetDebugMode (Debug.cpp:18–22), which the port has in core/Debug.js but never wired to the runtime. (3) NIDSpecial2 (:2305) ends with GUIScriptEngine::RunFunction('GUIMA','OpenTravelWindow',direction); runtime.openTravelWindow was unset, so the worldmap travel hack never opened the window — it now runs the GUIScript through the same resolveGUIScriptFunction path as every other RunFunction. (4) IniSpawn::SpawnGroup calls the object's own SpawnCreature (IniSpawn.cpp:810), but the port called services.spawnCreature?, which nothing sets — every initial/exit/event spawn group was a no-op (dormant for BG2, which gates LoadIniSpawn on SPAWN_INI, but the PFX for IWD/PST). batch24/r1470 tests were pinned to the transposed seam and now stub the instance method instead.",
+			"tests": [
+				"packages/engine/test/r1484-orphan-seams.test.js",
+				"packages/engine/test/batch24-inispawn.test.js",
+				"packages/engine/test/r1470-inispawn-spawngroup.test.js"
+			]
 		}
 	]
 }

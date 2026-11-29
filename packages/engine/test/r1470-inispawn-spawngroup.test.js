@@ -13,9 +13,10 @@ function makeSpawn(services = {}) {
 	const points = [];
 	const spawn = new IniSpawn({ isVisible: () => true }, "AR0602", {
 		game: { gameTime: 0 },
-		spawnCreature: (critter) => spawned.push(critter),
 		...services,
 	});
+	// IniSpawn.cpp:810 calls the object's own SpawnCreature — a method, not a service seam
+	spawn.spawnCreature = (critter) => spawned.push(critter);
 	spawn.selectSpawnPoint = (critter) => points.push(critter);
 	return { spawn, spawned, points };
 }

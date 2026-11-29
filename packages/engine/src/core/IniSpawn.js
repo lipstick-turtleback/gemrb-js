@@ -514,7 +514,9 @@ export class IniSpawn {
 			for (let j = 0; j < critter.SpawnCount; j++) {
 				// try a potentially different location unless specified.
 				if (j === 0 || !(critter.Flags & CF.HOLD_POINT)) this.selectSpawnPoint(critter);
-				this.services.spawnCreature?.(critter);
+				// IniSpawn.cpp:810 calls the object's own SpawnCreature (a method, not a seam);
+				// the injected seam nothing ever set made every spawn group a silent no-op.
+				this.spawnCreature(critter);
 			}
 			event.lastSpawndate = gameTime;
 		}

@@ -39,7 +39,7 @@ import {
 	TimeStruct,
 	withinPersonalRange,
 } from "./core/Core.js";
-import { DebugMode, inDebugMode } from "./core/Debug.js";
+import { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
 import { DF_FREEZE_SCRIPTS } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
@@ -3665,6 +3665,16 @@ export async function bootEngine({
 					}), // Interface.cpp:2435–2448
 				inCutSceneMode: () => gameControl.inCutSceneMode(),
 				setCutSceneRunner: (actor) => interfaceSetCutSceneRunner(actor), // Interface.cpp:2429–2432
+				// Interface::SetNextScript (Interface.cpp:4238–4242): QuitGame/DemoEnd
+				// (Actions.cpp:4919, 4930) set the next GUIScript module. Only the
+				// GUIScript service had it, so the actions were silent no-ops.
+				setNextScript: (name) => interfaceSetNextScript(name),
+				// Debug::SetDebugMode (Debug.cpp:18–22) for the Debug action
+				// (Actions.cpp:3823) — the module-global bit word, op defaults to SET.
+				setDebugMode: (mode) => setDebugMode(mode),
+				// NIDSpecial2 (Actions.cpp:2305): the worldmap travel hack hands the edge
+				// direction to the GUIScript — RunFunction("GUIMA", "OpenTravelWindow", d).
+				openTravelWindow: (direction) => runGUIScript("GUIMA", "OpenTravelWindow", direction),
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
 				// StartSong (Actions.cpp:1861–1878): core->GetMusicPlaylist / the manager's
