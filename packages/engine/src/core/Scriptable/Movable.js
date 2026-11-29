@@ -540,6 +540,7 @@ export class Movable extends Selectable {
 		this.stepFractionY = f(exactY - y);
 		if (!dx && !dy) {
 			this.clearPath(true);
+			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm exactly at the goal"); // Movable.cpp:410
 			this.pathAbandoned = true;
 			return;
 		}
@@ -557,6 +558,7 @@ export class Movable extends Selectable {
 			if (this.path.length === 1 && inRange && nearStep) {
 				this.clearPath(true);
 				this.NewOrientation = this.Orientation;
+				Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm close to the goal"); // Movable.cpp:478
 				this.pathAbandoned = true;
 				return;
 			}
@@ -580,8 +582,9 @@ export class Movable extends Selectable {
 			wall(x, y + 1) &&
 			wall(x + 1, y + 1)
 		) {
+			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm in front of a wall"); // Movable.cpp:520
 			this.clearPath(true);
-			this.releaseCurrentAction();
+			this.releaseCurrentAction(); // otherwise MoveToPoint and others that keep retrying will loop
 			this.NewOrientation = this.Orientation;
 			return;
 		}

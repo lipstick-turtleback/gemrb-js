@@ -5901,3 +5901,25 @@ ieDword, so upstream's `MINHITPOINTS <= 0` / `!MINHITPOINTS` both mean `== 0`.
 Unsupplied-services triage (19 names): all legit host seams (audio/movie/save-path/
 tooltip/config) except the Map movement pair fixed above; `honourCoverAnims` stays as the
 recorded owner deviation (2026-11-18).
+
+## Rule-12 log sweep: EffectQueue resist/bounce gauntlet, Movable abandon reasons, misc (2026-11-29, r1452)
+
+Ran a cpp↔js Log-message diff over all 138 mapped cpp files (grb-tmp scratch scanner).
+Most hits were split-target false positives (OpcodeRegistry/Avatars/GameData/ScriptTables
+carry the messages; Animation's "inactive" MESSAGE logs are a documented presentation
+omission). Real gaps fixed:
+
+- `EffectQueue::CheckType` (check_type, EffectQueue.cpp:774–949) — every resist/bounce
+  branch now logs the verbatim upstream DEBUG line ("Resisted by level immunity",
+  "Resisted by spell immunity2 ({})" with the "detect" exception, "Absorbed by
+  spelltrap", "Bounced by …" incl. the decrementing variants). `CheckOpcodeImmunity`
+  (:746–762) now logs the two MESSAGE-level "is immune (2) to effect" lines.
+- `Movable::DoStep` abandon sites log "Abandoning because I'm exactly at the goal /
+  close to the goal / in front of a wall" (Movable.cpp:410/:478/:520).
+- `Map::WhichEdge` logs "Not a travel region {}?" (Map.cpp:2725).
+- `Game::GetXPFromCR` logs "Challenge Rating: {}, party level: {}" (Game.cpp:1222).
+- `Inventory::FindStealableItem` logs "Start Slot: {}, increment: {}" (Inventory.cpp:2101).
+
+CRE/DLG bad-signature paths throw in the port, but boot's memoised loader catches and
+logs "could not be loaded: …" with the file key (boot.js:777–792), so rule-12 visibility
+is preserved; upstream's ERROR + null-return reaches the same console via the caller.

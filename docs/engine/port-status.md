@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1451** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1452** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -337,7 +337,7 @@ Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-246 source→target mappings: 117 ported, 117 verified, 12 in-progress. These record the behavioral port milestones (rounds 1–1451); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+247 source→target mappings: 118 verified, 117 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1452); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 115 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

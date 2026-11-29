@@ -1233,10 +1233,27 @@ export class EffectQueue {
 	checkOpcodeImmunity(fx, target) {
 		const s = this.svc();
 		const imm1 = s.resolveEffect({ name: "Protection:Opcode", opcode: -1 });
-		if (imm1 >= 0 && target.fxqueue.hasEffectWithParam(imm1, fx.Opcode))
+		if (imm1 >= 0 && target.fxqueue.hasEffectWithParam(imm1, fx.Opcode)) {
+			Log(
+				LogLevel.MESSAGE,
+				"EffectQueue",
+				"{} is immune to effect: {}",
+				target.getName?.() ?? "unknown",
+				s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode,
+			); // :752
 			return FX_RESULT.NOT_APPLIED;
+		}
 		const imm2 = s.resolveEffect({ name: "Protection:Opcode2", opcode: -1 });
-		if (imm2 >= 0 && target.fxqueue.hasEffectWithParam(imm2, fx.Opcode)) return FX_RESULT.ABORT;
+		if (imm2 >= 0 && target.fxqueue.hasEffectWithParam(imm2, fx.Opcode)) {
+			Log(
+				LogLevel.MESSAGE,
+				"EffectQueue",
+				"{} is immune2 to effect: {}",
+				target.getName?.() ?? "unknown",
+				s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode,
+			); // :757
+			return FX_RESULT.ABORT;
+		}
 		return -1;
 	}
 
@@ -1824,24 +1841,41 @@ export class EffectQueue {
 			q.hasEffectWithParamPair({ name: "Protection:SpellLevel", opcode: -1 }, fx.Power, 0) &&
 			!self
 		) {
+			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :790
 			return 0;
 		}
 		// source immunity (spell name); unspecified source is never resisted
 		if (fx.SourceRef !== "") {
-			if (q.hasEffectWithResource({ name: "Protection:Spell", opcode: -1 }, fx.SourceRef)) return 0;
-			if (q.hasEffectWithResource({ name: "Protection:Spell2", opcode: -1 }, fx.SourceRef))
+			if (q.hasEffectWithResource({ name: "Protection:Spell", opcode: -1 }, fx.SourceRef)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity ({})", fx.SourceRef); // :800
 				return 0;
+			}
+			if (q.hasEffectWithResource({ name: "Protection:Spell2", opcode: -1 }, fx.SourceRef)) {
+				// "detect" is our secret door pervasive effect — no log upstream (:805–806)
+				if (fx.SourceRef !== "detect")
+					Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity2 ({})", fx.SourceRef);
+				return 0;
+			}
 		}
-		if (q.hasEffectWithParam({ name: "Protection:Projectile", opcode: -1 }, fx.Projectile))
+		if (q.hasEffectWithParam({ name: "Protection:Projectile", opcode: -1 }, fx.Projectile)) {
+			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by projectile"); // :815
 			return 0;
+		}
 		// primary type immunity (school)
 		if (fx.PrimaryType && !self && !pierce) {
-			if (q.hasEffectWithParam({ name: "Protection:School", opcode: -1 }, fx.PrimaryType)) return 0;
+			if (q.hasEffectWithParam({ name: "Protection:School", opcode: -1 }, fx.PrimaryType)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by school/primary type"); // :823
+				return 0;
+			}
 		}
 		// secondary type immunity (usage)
 		if (fx.SecondaryType && !self) {
-			if (q.hasEffectWithParam({ name: "Protection:SecondaryType", opcode: -1 }, fx.SecondaryType))
+			if (
+				q.hasEffectWithParam({ name: "Protection:SecondaryType", opcode: -1 }, fx.SecondaryType)
+			) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by usage/secondary type"); // :831
 				return 0;
+			}
 		}
 		// decrementing level immunity
 		if (
@@ -1851,7 +1885,10 @@ export class EffectQueue {
 			!pierce &&
 			q.hasEffectWithParam({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)
 		) {
-			if (decParam1({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) return 0;
+			if (decParam1({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity (decrementing)"); // :831
+				return 0;
+			}
 		}
 		// decrementing spell immunity
 		if (fx.SourceRef !== "") {
@@ -1859,7 +1896,10 @@ export class EffectQueue {
 				{ name: "Protection:SpellDec", opcode: -1 },
 				fx.SourceRef,
 			);
-			if (efx && dec(efx)) return 0;
+			if (efx && dec(efx)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity (decrementing)"); // :841
+				return 0;
+			}
 		}
 		// decrementing primary type immunity (school)
 		if (fx.PrimaryType && !self && !pierce) {
@@ -1867,7 +1907,10 @@ export class EffectQueue {
 				{ name: "Protection:SchoolDec", opcode: -1 },
 				fx.PrimaryType,
 			);
-			if (efx && dec(efx)) return 0;
+			if (efx && dec(efx)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by school immunity (decrementing)"); // :849
+				return 0;
+			}
 		}
 		// decrementing secondary type immunity (usage)
 		if (fx.SecondaryType && !self) {
@@ -1875,14 +1918,20 @@ export class EffectQueue {
 				{ name: "Protection:SecondaryTypeDec", opcode: -1 },
 				fx.SecondaryType,
 			);
-			if (efx && dec(efx)) return 0;
+			if (efx && dec(efx)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by usage/sectype immunity (decrementing)"); // :857
+				return 0;
+			}
 		}
 		// spelltrap (absorb)
 		if (fx.Power && fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ && !self && !pierce) {
 			const efx = q.hasEffectWithParamPair({ name: "SpellTrap", opcode: -1 }, 0, fx.Power);
 			if (efx) {
 				efx.Parameter3 += fx.Power; // store the absorbed spell level
-				if (decParam1({ name: "SpellTrap", opcode: -1 }, fx.Power)) return 0;
+				if (decParam1({ name: "SpellTrap", opcode: -1 }, fx.Power)) {
+					Log(LogLevel.DEBUG, "EffectQueue", "Absorbed by spelltrap"); // :872
+					return 0;
+				}
 			}
 		}
 		// bounce checks; skip all if bypass is set, or casting on oneself
@@ -1893,6 +1942,7 @@ export class EffectQueue {
 				bounce & BNC.LEVEL &&
 				q.hasEffectWithParamPair({ name: "Bounce:SpellLevel", opcode: -1 }, 0, fx.Power)
 			) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level"); // :886
 				return -1;
 			}
 		}
@@ -1900,6 +1950,7 @@ export class EffectQueue {
 			bounce & BNC.PROJECTILE &&
 			q.hasEffectWithParam({ name: "Bounce:Projectile", opcode: -1 }, fx.Projectile)
 		) {
+			Log(LogLevel.DEBUG, "EffectQueue", "Bounced by projectile"); // :892
 			return -1;
 		}
 		if (
@@ -1907,14 +1958,20 @@ export class EffectQueue {
 			bounce & BNC.RESOURCE &&
 			q.hasEffectWithResource({ name: "Bounce:Spell", opcode: -1 }, fx.SourceRef)
 		) {
+			Log(LogLevel.DEBUG, "EffectQueue", "Bounced by resource"); // :898
 			return -1;
 		}
 		if (fx.PrimaryType && bounce & BNC.SCHOOL && !pierce) {
-			if (q.hasEffectWithParam({ name: "Bounce:School", opcode: -1 }, fx.PrimaryType)) return -1;
+			if (q.hasEffectWithParam({ name: "Bounce:School", opcode: -1 }, fx.PrimaryType)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by school"); // :904
+				return -1;
+			}
 		}
 		if (fx.SecondaryType && bounce & BNC.SECTYPE) {
-			if (q.hasEffectWithParam({ name: "Bounce:SecondaryType", opcode: -1 }, fx.SecondaryType))
+			if (q.hasEffectWithParam({ name: "Bounce:SecondaryType", opcode: -1 }, fx.SecondaryType)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by usage/sectype"); // :910
 				return -1;
+			}
 		}
 		// decrementing bounce checks
 		if (
@@ -1923,23 +1980,35 @@ export class EffectQueue {
 			!pierce &&
 			q.hasEffectWithParamPair({ name: "Bounce:SpellLevelDec", opcode: -1 }, 0, fx.Power)
 		) {
-			if (decParam1({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) return -1;
+			if (decParam1({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level (decrementing)"); // :918
+				return -1;
+			}
 		}
 		if (fx.SourceRef !== "" && bounce & BNC.RESOURCE_DEC) {
 			// upstream passes fx.Resource here (not SourceRef) — kept verbatim
 			const efx = q.hasEffectWithResource({ name: "Bounce:SpellDec", opcode: -1 }, fx.Resource);
-			if (efx && dec(efx)) return -1;
+			if (efx && dec(efx)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by resource (decrementing)"); // :927
+				return -1;
+			}
 		}
 		if (fx.PrimaryType && bounce & BNC.SCHOOL_DEC && !pierce) {
 			const efx = q.hasEffectWithParam({ name: "Bounce:SchoolDec", opcode: -1 }, fx.PrimaryType);
-			if (efx && dec(efx)) return -1;
+			if (efx && dec(efx)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by school (decrementing)"); // :935
+				return -1;
+			}
 		}
 		if (fx.SecondaryType && bounce & BNC.SECTYPE_DEC) {
 			const efx = q.hasEffectWithParam(
 				{ name: "Bounce:SecondaryTypeDec", opcode: -1 },
 				fx.SecondaryType,
 			);
-			if (efx && dec(efx)) return -1;
+			if (efx && dec(efx)) {
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by usage (decrementing)"); // :943
+				return -1;
+			}
 		}
 		return 1;
 	}

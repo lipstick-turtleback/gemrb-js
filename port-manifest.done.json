@@ -6603,6 +6603,16 @@
 			"tests": [
 				"packages/engine/test/actor-damage.test.js"
 			]
+		},
+		{
+			"source": "core/EffectQueue.cpp:746–762,774–949 + core/Scriptable/Movable.cpp:410,478,520 + Map.cpp:2725 + Game.cpp:1222 + Inventory.cpp:2101",
+			"target": "packages/engine/src/core/EffectQueue.js (checkOpcodeImmunity/checkType) + core/Scriptable/Movable.js (doStep) + core/Map.js (whichEdge) + core/Game.js (getXPFromCR) + core/Inventory.js (findStealableItem)",
+			"status": "verified",
+			"notes": "cpp↔js Log-message diff across all 138 mapped cpp files; restored the genuinely dropped upstream logs (most other hits were split-target false positives).",
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/actor-damage.test.js"
+			]
 		}
 	]
 }

@@ -567,7 +567,10 @@ export class AreaMap extends Scriptable {
 
 	/** WhichEdge (Map.cpp:2722–2744) — the world-map edge of a travel region. */
 	whichEdge(s) {
-		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) return WMPDirection.NONE;
+		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) {
+			log(LogLevel.DEBUG, "Map", "Not a travel region {}?", s); // Map.cpp:2725
+			return WMPDirection.NONE;
+		}
 		const mapSize = this.tileProps.size;
 		const tileP = new SearchmapPoint(s);
 		tileP.x *= mapSize.h;

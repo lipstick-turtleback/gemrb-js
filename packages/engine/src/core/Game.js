@@ -987,6 +987,7 @@ export class Game extends Scriptable {
 		if (!size) return 0;
 		const level = Math.floor(this.getTotalPartyLevel(true) / size);
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
+		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
 		// average of averages; the original halved as a rebalancing tweak.
 		return Math.floor(this.crtable[level - 1][c - 1] / 2);
 	}

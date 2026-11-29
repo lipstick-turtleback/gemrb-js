@@ -1216,6 +1216,7 @@ export class Inventory {
 		if (!slotcnt) return -1;
 		const start = roll(1, slotcnt, -1);
 		const inc = start & 1 ? 1 : -1;
+		Log(LogLevel.DEBUG, "Inventory", "Start Slot: {}, increment: {}", start, inc); // Inventory.cpp:2101
 		const ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
 		for (let i = 0; i < slotcnt; i++) {
 			const slot = (slotcnt - 1 + start + i * inc) % slotcnt;
