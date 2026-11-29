@@ -6725,3 +6725,12 @@ the port silently nulled the override. Pinned in r1422-tlk-openaux-log.test.js
 (1 test). Remaining scanner tail after this round is the known false-positive
 class set: host-boundary SDL audio/driver lines, signature throws covered by the
 boot memo, and Python-binding-only GUIScript lines.
+## r1423: verify-unchecked-live — GemMarkup verified (2026-11-29)
+
+core/GUI/TextSystem/GemMarkup.cpp moved ported→verified. ParseColor
+(:14–87) and the whole ParseMarkupStringIntoContainer state machine (:115–249)
+match GemMarkup.js transition-for-transition (OPEN_TAG '=' / ']' / '[' rewind,
+TEXT '[' + '/'-close/'+'-concatenate, CLOSE_TAG pop, COLOR push, INT wcstoul
+base-0 → char16). One noted safety guard: the port refuses to pop the last
+context on a stray [/color] where upstream would underflow its stack (assert).
+port:report regenerated, zero drift.
