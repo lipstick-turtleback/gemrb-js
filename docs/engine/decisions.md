@@ -8341,4 +8341,10 @@ Four mutations prove the pins bite: swapping the PST/else header branch, writing
 packed +22 instead of +24, dropping the `MazeOffset` guard, and removing the formation swap each fail
 at least one test; so does skipping the KAPUTZ table.
 
-Gates: unit 4583/0/308, EE 4676/0/215, demo 4798/0/93.
+A follow-on defect fell out of the same change: `resolveSavedGameArea` re-derived the version from
+`SIGNATURE_VERSION.get(gam.version)`, which has no `GAMEV1.1` row, so its PST guard (`:176–180`, PST
+keeps taking its area from STARTARE instead of the `NPCAreaViewed` party override) was unreachable —
+a PST save would have been forced into a party-travel area. It now uses the importer's resolved
+`gamVersion`. Pinned in the same test file, and reverting the line fails that pin.
+
+Gates: unit 4584/0/308, EE 4677/0/215, demo 4799/0/93.

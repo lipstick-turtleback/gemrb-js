@@ -14,7 +14,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE } from "../src/core/Game.js";
-import { GAMVersion, GFFlags, installMazeData, parseGam, serializeGam } from "../src/index.js";
+import {
+	GAMVersion,
+	GFFlags,
+	installMazeData,
+	parseGam,
+	resolveSavedGameArea,
+	serializeGam,
+} from "../src/index.js";
 
 // 0x54 bytes of common header (through JournalOffset) plus the PST-only block: MazeOffset,
 // Reputation, AnotherArea, KillVarsOffset, KillVarsCount, FamiliarsOffset, a second area resref
@@ -253,4 +260,33 @@ test("r1518: a BG2 GAM still parses its own header (no regression)", () => {
 	assert.equal(gam.mazeOffset, 0);
 	assert.equal(gam.maze, null);
 	assert.deepEqual([...gam.kaputz], [], "only PST reads a kill-variable table");
+});
+
+test("r1518: PST ignores the NPCAreaViewed party override when resolving the saved area", () => {
+	// GAMImporter.cpp:176–180: the party-record override is explicitly skipped for PST, which picks
+	// the area from STARTARE instead. "GAMEV1.1" only means PST through the feature table, so the
+	// resolved GAM version — not the signature — must drive that branch.
+	const gam = {
+		version: "GAMEV1.1",
+		gamVersion: GAMVersion.PST,
+		npcAreaViewed: 1,
+		party: [{ partyOrder: 1, area: "ar0010" }],
+	};
+	const table = {
+		getRowCount: () => 6,
+		queryField: (row, col) => (row === 0 && col === 0 ? "ar0100" : ""),
+	};
+	assert.equal(
+		resolveSavedGameArea(gam, {
+			loadTable: () => table,
+			getDictionary: () => 0,
+		}),
+		"AR0100",
+		"PST leaves CurrentArea to STARTARE",
+	);
+	// The same record read as BG2 still honours the party override.
+	assert.equal(
+		resolveSavedGameArea({ ...gam, gamVersion: GAMVersion.BG2 }, { loadTable: () => table }),
+		"AR0010",
+	);
 });

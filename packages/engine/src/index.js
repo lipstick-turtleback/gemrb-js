@@ -1362,6 +1362,7 @@ export {
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,
+	resolveSavedGameArea,
 	serializeGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
 export {

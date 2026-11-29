@@ -212,7 +212,9 @@ export function importCampaignTemplate(game, gam, actors) {
 
 /** Resolve the area before ARE loading (GAMImporter.cpp:158–182). */
 export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
-	const version = SIGNATURE_VERSION.get(gam.version) ?? gam.version;
+	// GAMImporter.cpp:176–180 — "GAMEV1.1" resolves to PST only through the feature table, which
+	// the importer already did, so use its answer rather than re-deriving from the signature.
+	const version = gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? gam.version;
 	if (version !== GAMVersion.PST) {
 		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
 		if (viewed) return String(viewed.area ?? "").toUpperCase();
