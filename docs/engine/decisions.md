@@ -5571,3 +5571,25 @@ prelude's `float` helper failed to compile under WebGL1. `parseLibretroShader` n
 prepends `#ifdef GL_FRAGMENT_PRECISION_HIGH / precision highp float / #else mediump
 /#endif` ahead of `#define FRAGMENT` (a shader's own later `precision` still wins),
 and the two over-strict test regexes were relaxed. 8/8 shader-lib tests pass.
+
+## Dialogue choices revalidated on the retail BG2:EE disc (2026-11-28, r1343)
+
+P0 "dialogue choice polish" closed against EE data with the boot-dialog harness shape
+(boot → EE AR0602 → level-7 fighter PC → `tryToTalk` on the placed Imoen (dialog
+`Imoen10`) → `updateDialogBehaviour` pump). Pinned in
+`packages/engine/test/r1343-dialog-ee.test.js` (GRB_TEST_EE=1):
+
+- the tree opens: state line 19752, DF_IN_DIALOG set, 3 trigger-passing options
+  (strRefs 19753/19754/19756 — the rest fail their triggers, DialogHandler.cpp:195);
+- walking the choices to the natural end has observable consequences: player reply
+  lines, a journal entry via TR_JOURNAL (DialogHandler.cpp:35–48), Imoen's JoinParty
+  (InParty 2, party size 2) from the transition actions (DialogHandler.cpp:259–367),
+  and a clean teardown (`ended` event, DF_IN_DIALOG cleared, dlg null);
+- rule-12 sweep: zero dialog-path ERROR logs except the data-dependent
+  `ActionOverride failed: target Object: m05pcspy` (the spy actors are spawned by the
+  area script, which the arena detaches — the log is rule 12 working, not a bug).
+
+Probe notes: while player options are up, `NextDialogState` (GUIWORLD.py:74–79) hides
+the continue button, so a driver must prefer `chooseDialogOption` over clicking
+continue; the continue/end button's Click action is
+`CloseContinueWindow` (GUIWORLD.py:69–72), which writes DialogChoose = DialogOption.
