@@ -1903,7 +1903,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ScreenShake (Actions.cpp:2004–2012) — reviewed against upstream (body matches).
+	// ScreenShake (Actions.cpp:2004–2012) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"screenshake",
 		(sender, action, runtime) => {
@@ -2020,7 +2020,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FadeToColor (Actions.cpp:562–566) — reviewed against upstream (body matches).
+	// FadeToColor (Actions.cpp:562–566) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"fadetocolor",
 		(sender, action, runtime) => {
@@ -2029,7 +2029,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FadeFromColor (Actions.cpp:568–572) — reviewed against upstream (body matches).
+	// FadeFromColor (Actions.cpp:568–572) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"fadefromcolor",
 		(sender, action, runtime) => {
@@ -2619,7 +2619,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Shout (Actions.cpp:5140–5152) — reviewed against upstream (body matches).
+	// Shout (Actions.cpp:5140–5152) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"shout",
 		(sender, action) => {
@@ -2629,7 +2629,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalShout (Actions.cpp:5154–5162) — reviewed against upstream (body matches).
+	// GlobalShout (Actions.cpp:5154–5162) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"globalshout",
 		(sender, action) => {
@@ -2639,7 +2639,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Help (Actions.cpp:5164–5172) — shout 0 — reviewed against upstream (body matches).
+	// Help (Actions.cpp:5164–5172) — shout 0, and NO STATE_DEAD guard upstream — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"help",
 		(sender) => {
@@ -2950,7 +2950,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnhideGUI (Actions.cpp:2014–2018) — reviewed against upstream (body matches).
+	// UnhideGUI (Actions.cpp:2014–2018) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"unhidegui",
 		(sender, action, runtime) => {
@@ -3049,7 +3049,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToPoint (Actions.cpp:581–596) — reviewed against upstream (body matches).
+	// JumpToPoint (Actions.cpp:581–596) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"jumptopoint",
 		(sender, action, runtime) => {
@@ -3064,7 +3064,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToPointInstant (Actions.cpp:598–606) — reviewed against upstream (body matches).
+	// JumpToPointInstant (Actions.cpp:598–606) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"jumptopointinstant",
 		(sender, action, runtime) => {

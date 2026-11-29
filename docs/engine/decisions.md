@@ -8589,3 +8589,21 @@ real Door/Container/Actor objects and a mock runtime. A mutation dropping OpenDo
 `releaseCurrentAction` fails the pin (verified 5/1 → 6/0 after restore).
 
 Gates: unit 4605/0/312, EE 4702/0/215, demo 4820/0/97.
+
+## Round 1525 — verify the cutscene/UI action cluster (fade, shake, jump, shout, GUI)
+
+Next slice of the verify loop: nine more "reviewed" handlers in ActionLinks.js now have
+headless pins. Line-level re-read against upstream confirmed the bodies; the pins lock the
+laws and quirks: FadeToColor/FadeFromColor/FadeToAndFromColor drive
+`timer.setFadeTo/FromColor(pointParameter.x)` and release the action, while ScreenShake
+never releases and packs `int1/int2` into the shake Point for the IWD2 profile
+(`Actions.cpp:2004–2012`); JumpToPoint moves the sender and calls `MoveFamiliars` only when
+the sender is the protagonist (`GetPC(0, false)`, `:581–596`), JumpToPointInstant moves the
+resolved target (`:598–606`); Shout/GlobalShout skip `STATE_DEAD` actors (the paladin-ogre
+guard, `:5144–5147`) but **Help does not** — upstream's `Help` (:5164–5172) has no dead check
+and the port keeps that quirk; UnhideGUI clears `CS_HIDEGUI` with `BitOp::NAND` (:2014–2018).
+
+Pins: `test/r1525-action-fade-shout-cluster.test.js` (5 tests, real Actor objects + mock
+runtime/timer). Mutation dropping Shout's dead guard fails the pin (4/1 → 5/0 restored).
+
+Gates: unit 4610/0/312, EE 4707/0/215, demo 4825/0/97.
