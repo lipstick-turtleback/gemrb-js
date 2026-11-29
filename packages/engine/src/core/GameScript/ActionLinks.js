@@ -92,7 +92,7 @@ import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.j
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
-import { dumpAction } from "./GameScript.js";
+import { dumpAction, dumpObject } from "./GameScript.js";
 import {
 	addXPCore,
 	ambientActivateCore,
@@ -1671,7 +1671,15 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 			const store = gameData?.getStore(action.resref0Parameter);
-			if (!store) return;
+			if (!store) {
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"AddStoreItem: store {} cannot be opened!",
+					action.resref0Parameter,
+				); // Actions.cpp:7820
+				return;
+			}
 			const itm = new CREItem();
 			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0, 0, itemCoreSvc(runtime))) return;
 			itm.Flags |= action.int1Parameter;
@@ -1744,7 +1752,11 @@ export const actionLinksBatch = [
 			let tar = sender;
 			if (action.objects[1]) {
 				tar = runtime.matching.getScriptableFromObject(sender, action);
-				if (!tar) return;
+				if (!tar) {
+					Log(LogLevel.WARNING, "GameScript", "Couldn't find target for ClearActions!"); // Actions.cpp:3647
+					dumpObject(action.objects[1]); // parameters->objects[1]->dump() (Actions.cpp:3648)
+					return;
+				}
 			}
 			tar.stop(3);
 			if (tar.Type === ST_ACTOR) tar.setModal(Modal.None);
@@ -3237,6 +3249,7 @@ export const actionLinksBatch = [
 			if (tar?.Type !== ST_ACTOR) return;
 			const gc = runtime.gameControl;
 			if (gc?.inDialog?.()) gc.dialogHandler?.setSpeaker?.(tar);
+			else Log(LogLevel.WARNING, "GameScript", "Can't set gabber!"); // Actions.cpp:4045
 		},
 		0,
 	],
@@ -4811,6 +4824,13 @@ export const actionLinksBatch = [
 				ip = sender;
 			}
 			if (!ip || (ip.Type !== ST_TRIGGER && ip.Type !== ST_TRAVEL && ip.Type !== ST_PROXIMITY)) {
+				Log(
+					LogLevel.WARNING,
+					"Actions",
+					'Script error: No trigger named "{}"',
+					action.objects[1] ? action.objects[1].objectName : "null",
+				); // Actions.cpp:6564
+				dumpAction(action); // parameters->dump() (Actions.cpp:6565)
 				return;
 			}
 			ip.clearTriggers();
@@ -4969,7 +4989,16 @@ export const actionLinksBatch = [
 			else return;
 			if (!myinv) return;
 			const slot = myinv.findItem(action.resref0Parameter, 0);
-			if (slot === -1) return;
+			if (slot === -1) {
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"Item {} not found in inventory of {}",
+					action.string0Parameter,
+					tar.getScriptName(),
+				); // Actions.cpp:4325
+				return;
+			}
 			const op = action.int1Parameter ? BitOp.OR : BitOp.NAND;
 			myinv.changeItemFlag(slot, action.int0Parameter, op);
 		},
@@ -5781,18 +5810,12 @@ export const actionLinksBatch = [
 				// Actions.cpp:5817 — only Interface::SetCurrentContainer (Interface.cpp:3494–3501)
 				// arms this for the first selected PC, so a command from an unselected actor
 				// (or one superseded by a new selection) lands here and must say so.
-				runtime.log?.(
-					"warning",
-					`UseContainer: no container selected for ${sender.getScriptName?.()}`,
-				);
+				Log(LogLevel.WARNING, "GameScript", "No container selected!"); // Actions.cpp:5817
 				sender.releaseCurrentAction();
 				return;
 			}
 			if (action.int2Parameter > 20) {
-				runtime.log?.(
-					"warning",
-					`UseContainer: could not get close enough to container ${container.getScriptName?.()}`,
-				); // Actions.cpp:5822
+				Log(LogLevel.WARNING, "GameScript", "Could not get close enough to container!"); // Actions.cpp:5822
 				sender.releaseCurrentAction(); // could not get close enough
 				return;
 			}
@@ -6612,7 +6635,10 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 			const tm = gameData?.loadTable(action.resref0Parameter);
-			if (!tm) return;
+			if (!tm) {
+				Log(LogLevel.ERROR, "Actions", "Cannot find {}.2da.", action.string0Parameter); // Actions.cpp:7669
+				return;
+			}
 			const count = tm.getRowCount();
 			for (let i = 0; i < count; i++) {
 				// roll a random number between 0 and column #

@@ -6852,3 +6852,17 @@ first (SDL12-only helpers legitimately unported in the SDL2-only layer); seam
 fallback WARNINGs can mask missing boot wiring (grep boot services first);
 assert→log conversions keep upstream owner/punctuation verbatim, and tests must
 pass realistic args where upstream only asserts.
+
+## r1436 — rule-12: seven dropped/rephrased Actions.cpp guard logs restored verbatim
+
+Log-diff over Actions.cpp found 9 candidates; 7 were real gaps in ActionLinks.js,
+all silent `return`s where upstream logs: ClearActions "Couldn't find target for
+ClearActions!" + objects[1] dump (Actions.cpp:3647–3648), SetGabber "Can't set
+gabber!" else-branch (:4045), SetItemFlags "Item {} not found in inventory of {}"
+(:4325), UseContainer "No container selected!"/"Could not get close enough to
+container!" (:5817/:5822, were rephrased through the runtime seam — now verbatim via
+Log), SetNoOneOnTrigger 'Script error: No trigger named "{}"' + dump (:6564–6566),
+SetToken2DA "Cannot find {}.2da." (:7669), AddStoreItem "AddStoreItem: store {}
+cannot be opened!" (:7820). Remaining 2 scanner hits were fragment artifacts
+({} placeholders). Pinned in r1436-actionlogs.test.js (7 tests); the stale rephrased
+messages in actionlinks-sweep.test.js were re-pinned to the verbatim text.

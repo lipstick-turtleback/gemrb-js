@@ -4,10 +4,36 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as Links from "../src/core/GameScript/ActionLinks.js";
 import { BitOp } from "../src/core/globals.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { TRIGGER } from "../src/core/Scriptable/Scriptable.js";
 import { WMP_ENTRY } from "../src/core/WorldMap.js";
 import { IE } from "../src/includes/ie_stats.js";
+
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			const levelName = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(`${levelName} [${m.owner ?? ""}] ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
 
 const all = () =>
 	Object.values(Links)
@@ -640,9 +666,7 @@ test("CopyGroundPilesTo: only (-1,-1) means 'keep each pile's position' (Region.
 });
 
 test("UseContainer refuses without an armed container or a close approach and says why (Actions.cpp:5817, 5822)", () => {
-	const logs = [];
 	const runtime = {
-		log: (level, message) => logs.push([level, message]),
 		maxOperatingDistance: 40,
 	};
 	const sender = {
@@ -655,13 +679,13 @@ test("UseContainer refuses without an armed container or a close approach and sa
 	};
 	// Interface::SetCurrentContainer (Interface.cpp:3494–3501) never armed this actor's
 	// container (an unselected actor, or the selection moved on): the action must not
-	// die silently (rule 12).
-	handler("usecontainer")(sender, {}, runtime);
+	// die silently (rule 12). r1436: messages are upstream-verbatim via the Log seam.
+	const none = captureLogs(() => handler("usecontainer")(sender, {}, runtime));
 	assert.equal(sender.released, 1, "the blocking action is released");
-	assert.deepEqual(logs, [["warning", "UseContainer: no container selected for PC1"]]);
+	assert.deepEqual(none.lines, ["WARNING [GameScript] No container selected!"]);
 	// 21 retries from the same spot (int2Parameter) is the upstream give-up threshold.
 	runtime.getCurrentContainer = () => ({ getScriptName: () => "Shelf1" });
-	handler("usecontainer")(sender, { int2Parameter: 21 }, runtime);
+	const far = captureLogs(() => handler("usecontainer")(sender, { int2Parameter: 21 }, runtime));
 	assert.equal(sender.released, 2);
-	assert.equal(logs[1][1], "UseContainer: could not get close enough to container Shelf1");
+	assert.deepEqual(far.lines, ["WARNING [GameScript] Could not get close enough to container!"]);
 });
