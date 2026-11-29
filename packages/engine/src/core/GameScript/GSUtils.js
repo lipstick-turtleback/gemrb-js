@@ -1418,10 +1418,19 @@ export function attackCore(sender, target, flags, runtime) {
 	}
 	// mislead and projected images can't attack
 	const puppet = attacker.getStat(IE.IE_PUPPETMASTERTYPE);
-	if (puppet && puppet < 3) return;
+	if (puppet && puppet < 3) {
+		Log(
+			LogLevel.DEBUG,
+			"AttackCore",
+			"Tried attacking with an illusionary copy: {}!",
+			attacker.getName(),
+		); // GSUtils.cpp:1528
+		return;
+	}
 	const tar = asActor(target);
 	if (attacker === tar) {
 		sender.releaseCurrentAction();
+		Log(LogLevel.WARNING, "AttackCore", "Tried attacking itself: {}!", tar.getName()); // GSUtils.cpp:1535
 		return;
 	}
 	if (tar) {
@@ -1435,6 +1444,12 @@ export function attackCore(sender, target, flags, runtime) {
 			attacker.stopAttack();
 			sender.releaseCurrentAction();
 			attacker.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+			Log(
+				LogLevel.WARNING,
+				"AttackCore",
+				"Tried attacking invisible/dead actor: {}!",
+				tar.getName(),
+			); // GSUtils.cpp:1550
 			return;
 		}
 	}
@@ -1445,6 +1460,7 @@ export function attackCore(sender, target, flags, runtime) {
 		attacker.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		sender.releaseCurrentAction();
 		if (tar) attacker.addTrigger(new TriggerEntry(TRIGGER.unusable, tar.getGlobalID()));
+		Log(LogLevel.WARNING, "AttackCore", "Weapon unusable: {}!", attacker.getName()); // GSUtils.cpp:1564
 		return;
 	}
 	let weaponRange = attacker.getWeaponRange(leftOrRight);

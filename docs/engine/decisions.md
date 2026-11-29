@@ -6338,3 +6338,18 @@ against the JS and restored six silent bail-outs in ActionLinks.js:
 Pinned in r1391-actions-rule12-logs.test.js (6 tests: each warning/error text+level plus
 the silent control paths). Remaining scanner hits in GameScript are rephrased-seam
 false positives (ScriptTables logs via its own `log` callback with the same texts).
+
+## r1392: rule-12 — AttackCore guard logs restored (GSUtils.cpp:1512–1603) (2026-11-28)
+
+attackCore (GSUtils.js) bailed silently at four guards where upstream logs; restored:
+- :1528 DEBUG "Tried attacking with an illusionary copy: {}!" (IE_PUPPETMASTERTYPE < 3,
+  returns without releasing — behavior unchanged)
+- :1535 WARNING "Tried attacking itself: {}!" (after ReleaseCurrentAction)
+- :1550 WARNING "Tried attacking invisible/dead actor: {}!" (after targetunreachable)
+- :1564 WARNING "Weapon unusable: {}!" (after StopAttack + EquipBestWeapon(EQUIP_MELEE)
+  + unusable trigger)
+Pinned in r1392-attackcore-rule12-logs.test.js (4 tests: each log text+level plus the
+release/stop/equip side effects). The other GSUtils scanner hits are covered or
+rephrased: "Spell couldn't be found" lives in Spell.js getSpellDistance (:152),
+"Verbal constant not supported for non actors!" is logged at GSUtils.js:967–973,
+"Failed to create effect"/"But wait a bit..."/"Invalid variable" are present.
