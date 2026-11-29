@@ -5480,3 +5480,21 @@ stub. Touch/gesture branches (GetTouchFingers) remain the recorded unported resi
 Pins: `r1337-sdl-gamepad.test.js` (6 tests: dead zones/configure, soft-keyboard cycle,
 device open/close, axis+button dispatch, d-pad text-input flow, GamepadSupport routing).
 Manifest: the four stub files flipped replaced→verified. Gates: unit/EE/demo/check/build green.
+
+## SDL20 touch/gesture input ported: GetTouchFingers + FINGER*/MULTIGESTURE branches (2026-11-28, r1338)
+
+The last recorded unported SDL20Video input residue is ported:
+`getTouchFingers` (SDL20Video.cpp:758–776 — SDL_GetNumTouchFingers/GetTouchFinger per
+finger, screen-scaled, deltas vs EventMgr::FingerState, zero-init when untracked) and the
+ProcessEvent touch branches (:876–916): FINGERDOWN/UP build a one-finger touch event from
+`event.tfinger`, FINGERMOTION and MULTIGESTURE go through GetTouchFingers +
+CreateTouchEvent/CreateTouchGesture, with `e.mod = GetModState(SDL_GetModState())` (:831,
+previously skipped as "touch-only") and MULTIGESTURE swallowed when there is no movement
+(:912–914). SDL_DOLLARGESTURE stays a faithful no-op TODO (:902). `@grb/sdl` gained the
+SDL_GetNumTouchFingers/SDL_GetTouchFinger stubs. The former "event type not ported"
+rule-12 warnings for FINGER*/MULTIGESTURE are gone; controller events were already handled
+in r1337.
+
+Pins: `r1338-sdl-touch.test.js` (4 tests via a real EventMgr so the FingerState
+bookkeeping at EventMgr.cpp:283–305 is exercised: scaled coords + mod, swipe gesture,
+pinch dispatch/swallow, null-finger skip). decisions/manifest/report updated.

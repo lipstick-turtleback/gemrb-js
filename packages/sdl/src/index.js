@@ -302,6 +302,8 @@ export function createSDL(opts = {}) {
 		},
 		SDL_IsTextInputActive: () => (textInput ? 1 : 0),
 		SDL_GetNumTouchDevices: () => 0,
+		SDL_GetNumTouchFingers: () => 0,
+		SDL_GetTouchFinger: () => null,
 		SDL_NumJoysticks: () => 0,
 		SDL_IsGameController: () => 0,
 		SDL_GameControllerOpen: () => null,

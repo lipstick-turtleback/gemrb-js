@@ -19,14 +19,14 @@
 //   (SDL20Video.cpp:85–105, 140–158) are omitted: no system window manager, no pads.
 // - Input: ProcessEvent is ported; ProcessControllerEvent (r1337) handles controller
 //   device/axis/button events when config.GamepadSupport is on, incl. the d-pad soft
-//   keyboard during text input. The touch/gesture branches (GetTouchFingers) are not
-//   ported — the platform reports no touch devices, and those events are logged once
-//   if they ever arrive.
+//   keyboard during text input. The touch/gesture branches are ported too (r1338:
+//   GetTouchFingers + FINGERDOWN/UP/MOTION + MULTIGESTURE, SDL20Video.cpp:758–776,
+//   876–916); SDL_DOLLARGESTURE stays a faithful no-op TODO (:902).
 // - blitVideoBufferScaled is a host-requested seam (decisions.md r1102): the same
 //   BlitSpriteNativeClipped with a scaled destination rect.
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
-import { EventMgr, GEM_KEY } from "../../core/GUI/EventMgr.js";
+import { EventMgr, FINGER_MAX, fingerState, GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { getMouseScrollSpeed } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -38,7 +38,7 @@ import { BufferFormat, VideoBuffer } from "../../core/Video/Video.js";
 import { DPadSoftKeyboard } from "./DPadSoftKeyboard.js";
 import { SDL } from "./SDL.js";
 import { SDLTextureSprite2D } from "./SDLSurfaceSprite2D.js";
-import { SDLVideoDriver } from "./SDLVideo.js";
+import { GetModState, SDLVideoDriver } from "./SDLVideo.js";
 
 /** RectFromRegion (SDLVideo.h) — Region and SDL_Rect share x/y/w/h. */
 const RectFromRegion = (r) => ({ x: r.x, y: r.y, w: r.w, h: r.h });
@@ -803,10 +803,31 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return processed;
 	}
 
+	/** GetTouchFingers (SDL20Video.cpp:758–776) — ported r1338. Fills `fingers` with up to
+	 * FINGER_MAX {id,x,y,deltaX,deltaY} entries (screen pixels; deltas vs FingerState). */
+	getTouchFingers(fingers, device) {
+		const numf = SDL.SDL_GetNumTouchFingers(device);
+		for (let i = 0; i < numf; i++) {
+			const finger = SDL.SDL_GetTouchFinger(device, i);
+			if (!finger) continue; // upstream asserts; rule-12 skip
+			fingers[i] = fingers[i] ?? {};
+			fingers[i].id = finger.id;
+			fingers[i].x = finger.x * this.screenSize.w;
+			fingers[i].y = finger.y * this.screenSize.h;
+			fingers[i].deltaX = 0; // upstream zero-inits the fingers array
+			fingers[i].deltaY = 0;
+			const current = fingerState(finger.id);
+			if (current) {
+				fingers[i].deltaX = fingers[i].x - current.x;
+				fingers[i].deltaY = fingers[i].y - current.y;
+			}
+		}
+		return numf;
+	}
+
 	/** ProcessEvent (SDL20Video.cpp:829–1018). */
 	processEvent(event) {
-		// `int modstate = GetModState(SDL_GetModState())` (:831) feeds only the touch
-		// branches, which are not ported (header).
+		const modstate = GetModState(SDL.SDL_GetModState()); // :831
 		let e;
 
 		// `core->config.GamepadSupport && ProcessControllerEvent(event)` (:834–836)
@@ -823,23 +844,53 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 				// ignore, handled in ProcessControllerEvent when needed (:866–872)
 				break;
 			case SDL.SDL_FINGERDOWN:
-			case SDL.SDL_FINGERUP:
-			case SDL.SDL_FINGERMOTION:
-			case SDL.SDL_MULTIGESTURE:
-				// Port addition (rule 12): the touch/gesture branches (GetTouchFingers)
-				// are not ported (header)
-				if (!this.missingCore.has(`event ${event.type}`)) {
-					this.missingCore.add(`event ${event.type}`);
-					Log(
-						LogLevel.WARNING,
-						"SDL20Video",
-						`ProcessEvent: event type ${event.type} is not ported`,
-					);
-				}
+			// biome-ignore lint/suspicious/noFallthroughSwitchClause: FINGERDOWN falls through to FINGERUP (SDL20Video.cpp:876)
+			case SDL.SDL_FINGERUP: {
+				// :876–888
+				const fingers = [{}];
+				fingers[0].x = event.tfinger.x * this.screenSize.w;
+				fingers[0].y = event.tfinger.y * this.screenSize.h;
+				fingers[0].deltaX = event.tfinger.dx * this.screenSize.w;
+				fingers[0].deltaY = event.tfinger.dy * this.screenSize.h;
+				fingers[0].id = event.tfinger.fingerId;
+				e = EventMgr.createTouchEvent(
+					fingers,
+					1,
+					event.type === SDL.SDL_FINGERDOWN,
+					event.tfinger.pressure,
+				);
+				e.mod = modstate;
+				this.EvntManager.dispatchEvent(e);
 				break;
+			}
+			// For swipes only. Gestures requiring pinch or rotate need to use SDL_MULTIGESTURE or SDL_DOLLARGESTURE
+			case SDL.SDL_FINGERMOTION: {
+				// :889–901
+				const fingers = new Array(FINGER_MAX).fill(null);
+				const numf = this.getTouchFingers(fingers, event.mgesture.touchId);
+				const touch = EventMgr.createTouchEvent(fingers, numf, true, event.tfinger.pressure);
+				// TODO: it may make more sense to calculate a pinch/rotation from screen center?
+				e = EventMgr.createTouchGesture(touch, 0.0, 0.0);
+				e.mod = modstate;
+				this.EvntManager.dispatchEvent(e);
+				break;
+			}
 			case SDL.SDL_DOLLARGESTURE:
 				// TODO: this could be useful for predefining gestures
 				break;
+			case SDL.SDL_MULTIGESTURE: {
+				// use this for pinch or rotate gestures. see also SDL_DOLLARGESTURE (:902–916)
+				const fingers = new Array(FINGER_MAX).fill(null);
+				const numf = this.getTouchFingers(fingers, event.mgesture.touchId);
+				// TODO: it may make more sense to calculate the pressure as an avg?
+				const touch = EventMgr.createTouchEvent(fingers, numf, true, 0.0);
+				e = EventMgr.createTouchGesture(touch, event.mgesture.dTheta, event.mgesture.dDist);
+				if (e.deltaX !== 0 || e.deltaY !== 0) {
+					e.mod = modstate;
+					this.EvntManager.dispatchEvent(e);
+				}
+				break;
+			}
 			case SDL.SDL_MOUSEWHEEL:
 				{
 					if (SDL.SDL_TOUCH_MOUSEID === event.wheel.which) {
