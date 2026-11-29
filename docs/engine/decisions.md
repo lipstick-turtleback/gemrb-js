@@ -6534,3 +6534,30 @@ registration silent). Also verified this round: the remaining `*x / 100` percent
 (Region scale, GameControl scale, AudioSettings/AmbientMgr volume, StorePricing,
 Game tick counter, ActionLinks GC scale) all have operands bounded well under 2^31 —
 verified non-wrapping per Lesson 39, no change needed.
+## r1407: rule-12 + ctor fidelity — ScrollView missing-SBGLOB ERROR; Window passes the template to the ScrollView base ctor (2026-11-29)
+
+Two GUI-cluster fixes found by pinning the last upstream logs:
+- ScrollView's ctor always ran SetVScroll(nullptr), whose SBGLOB fetch fails without
+  a template and ERROR-logs "Unable to add scrollbars: missing default scrollbar
+  template." (ScrollView.cpp:114–118 — the upstream FIXME noise for windows created
+  before Main.py:44–50 aliases SBGLOB). The port skipped the call silently; it now
+  logs. The SBGLOB fetch upstream is the GLOBAL scripting-registry lookup
+  (GUIScriptInterface.cpp:33, GetControl("SBGLOB",0) via Main.py's AddAlias), which
+  the port injects as the `scrollbarTemplate` ctor arg.
+- Window (Window.cpp:18–29 `: ScrollView(frame)`) did not pass its template to the
+  base ctor, so every templated window still logged the missing-template ERROR from
+  the base, then re-applied the template afterwards. Window now passes it through
+  super(); the base ctor runs setVScroll only for direct ScrollView construction —
+  C++ virtual dispatch during a base ctor resolves to the base class, and Window's
+  overrides (subviewAdded → #trackControls) touch fields not yet initialized, so
+  Window re-runs the lookup after its own init. Net effect matches upstream: a
+  window created after Main.py logs nothing and owns a fresh SBGLOB copy.
+- Window::DispatchEvent's default also ERROR-logs "Unhandled event type generated: {}"
+  (Window.cpp:608–611), gated on !GamepadSupport like upstream (controller events are
+  expected to fall through when gamepad support is on). GameControl pick-target and
+  TextArea no-selection were already covered (rephrased).
+Pinned in r1407-gui-rule12-logs.test.js (3 tests: missing-template ERROR, unhandled-
+event ERROR + gamepad gate, template passthrough with vscroll copy). Existing pins
+updated for the faithful new line: chu-createwindow.test.js (2/3 ScrollView lines in
+template-less synthetic contexts), gui-container-interaction.test.js no-refusal test
+(filters the pre-SBGLOB ctor noise), r1343-dialog-ee.test.js BENIGN (same).

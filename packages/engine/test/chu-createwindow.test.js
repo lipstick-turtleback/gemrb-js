@@ -165,7 +165,15 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.ok(four.flags & ButtonFlags.CAPS);
 	assert.equal(invalid.getStateImage(), null);
 	assert.equal(textOnly.getStateImage(), null);
-	assert.deepEqual(errors, [["CHUImporter", "Cannot Load Button Images, skipping control"]]);
+	// r1407: no SBGLOB template is registered in this synthetic context, so the
+	// WindowManager's game window and the CHU window itself ERROR-log the missing
+	// default scrollbar template (ScrollView.cpp:114–118 — upstream's FIXME noise
+	// for windows created before Main.py:44–50 aliases SBGLOB).
+	assert.deepEqual(errors, [
+		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
+		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
+		["CHUImporter", "Cannot Load Button Images, skipping control"],
+	]);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
 
 	const explicit = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews.at(-1);
@@ -373,8 +381,16 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		"the scrollbar without its BAM is not a subview",
 	);
 	// GetScrollbar refuses without a BAM and ERROR-logs the ResRef
-	// (CHUImporter.cpp:348).
-	assert.deepEqual(errors, [["CHUImporter", "Unable to create scrollbar, no BAM: SCROLL"]]);
+	// (CHUImporter.cpp:348). The three ScrollView lines are the same faithful
+	// missing-SBGLOB noise as above (r1407, ScrollView.cpp:114–118): the fresh
+	// WindowManager's game window, the CHU window, and the TextArea's scroll
+	// view — this call passes no scrollbarTemplate.
+	assert.deepEqual(errors, [
+		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
+		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
+		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
+		["CHUImporter", "Unable to create scrollbar, no BAM: SCROLL"],
+	]);
 });
 
 test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, async () => {

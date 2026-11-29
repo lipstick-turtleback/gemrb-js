@@ -112,8 +112,20 @@ export class ScrollView extends View {
 		);
 		this.contentView.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.contentView);
-		// Upstream always calls SetVScroll(nullptr) and fetches SBGLOB (ScrollView.cpp:99).
-		if (scrollbarTemplate) this.setVScroll(null);
+		// Upstream always calls SetVScroll(nullptr) and fetches SBGLOB (ScrollView.cpp:99);
+		// with no template that fetch fails and logs (ScrollView.cpp:114–118).
+		// C++ virtual dispatch during a base ctor resolves to the base class, so a
+		// subclass (Window) must not run setVScroll here — its overrides touch
+		// fields not yet initialized; Window re-runs the lookup after its own init.
+		if (scrollbarTemplate) {
+			if (new.target === ScrollView) this.setVScroll(null);
+		} else {
+			Log(
+				LogLevel.ERROR,
+				"ScrollView",
+				"Unable to add scrollbars: missing default scrollbar template.",
+			);
+		}
 	}
 
 	/** IsAnimated (ScrollView.h:64) — `static_cast<bool>(animation)`. */

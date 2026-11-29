@@ -25,8 +25,11 @@ const GAME = decodeURIComponent(
 // data-dependent line allowed is the Imoen10 DESTROYSELF on m05pcspy — the spy
 // actors are spawned by the area script, which this arena detaches to isolate the
 // dialog, so the target lookup legitimately fails and logs (rule 12 working).
+// r1407: the harness runs no Main.py:44–50, so no global SBGLOB scrollbar exists
+// and the WindowManager's game window plus the dialog window ERROR-log the
+// missing template (ScrollView.cpp:114–118 — upstream's pre-Main.py FIXME noise).
 const BENIGN =
-	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|ActionOverride failed: target Object: m05pcspy/s;
+	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|ActionOverride failed: target Object: m05pcspy|Unable to add scrollbars: missing default scrollbar template\./s;
 
 function makeLogger(errors) {
 	const fmt = (f, a) => {

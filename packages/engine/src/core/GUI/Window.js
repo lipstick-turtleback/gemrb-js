@@ -70,7 +70,10 @@ export class Window extends ScrollView {
 	#responderStack = [];
 
 	constructor(frame, manager = null, scrollbarTemplate = null) {
-		super(frame);
+		// Window.cpp:18–29 — `Window::Window : ScrollView(frame)`: the base
+		// ctor already does the SBGLOB lookup (SetVScroll(nullptr)), so the
+		// template is passed through instead of being re-applied below.
+		super(frame, scrollbarTemplate);
 		this.manager = manager;
 		this.windowId = 0;
 		this.focused = null;
@@ -92,8 +95,9 @@ export class Window extends ScrollView {
 		this.video = null; // port seam: the Video that owns backBuffer (no global driver)
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 		this.addedToWindow(this);
-		this.scrollbarTemplate = scrollbarTemplate;
-		if (scrollbarTemplate) this.setVScroll(null);
+		// The base ctor skips SetVScroll for subclasses (C++ base-ctor dispatch);
+		// run the SBGLOB lookup now that the Window fields exist.
+		if (this.scrollbarTemplate) this.setVScroll(null);
 	}
 
 	/** CreateScriptingRef (Window.cpp:707–710) — windows alias as WindowScriptingRef. */
@@ -683,6 +687,10 @@ export class Window extends ScrollView {
 				);
 				return true;
 			default:
+				// Window.cpp:608–611 — logged unless gamepad support is on (the
+				// unhandled types are controller events)
+				if (!this.manager?.services?.config?.GamepadSupport)
+					Log(LogLevel.ERROR, "Window", "Unhandled event type generated: {}", event?.type);
 				return false;
 		}
 	}
