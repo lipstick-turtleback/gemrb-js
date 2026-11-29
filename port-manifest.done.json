@@ -6953,6 +6953,17 @@
 				"packages/engine/test/r1492-game-string.test.js",
 				"packages/engine/test/gui-loadscreen.test.js"
 			]
+		},
+		{
+			"id": "r1493-textscreen-bindings",
+			"source": "plugins/GUIScript/GUIScript.cpp:3862–3867 (HardEndPL), :4797–4802 (GameGetReputation), :7963–7975 (UpdateVolume); GUIScripts/TextScreen.py:24,91,167,174; core/MusicMgr.cpp HardEnd; core/Audio/MusicLoop.cpp / AmbientMgr.cpp UpdateVolume",
+			"target": "packages/engine/src/boot.js guiScriptSvc + packages/engine/src/GUIScripts/TextScreen.js",
+			"status": "verified",
+			"round": 1493,
+			"notes": "The chapter/end text screen called three GemRB bindings that nothing supplied — not the engine service and not the host: GameGetReputation (TextScreen.py:24, the reputation branch of FindTextRow), HardEndPL (:91 and :174, stop the playlist before the chapter music and on close) and UpdateVolume (:167, re-apply the muted ambient volume). All three were optional calls, so the screen silently degraded: FindTextRow fell back to a hand-rolled svc.game.reputation read, the playlist kept playing under the chapter text, and the ambient mute never reached the mixer. Ported them onto boot's GUI-script service with upstream's own semantics: gameGetReputation is game->Reputation (party value ×10, null without a Game like GET_GAME()), hardEndPL is core->GetMusicMgr()->HardEnd() with a rule-12 DEBUG line when no music plugin is installed, and updateVolume defaults to type 3 and routes bit 1 to the MusicLoop and bit 2 to the AmbientMgr stores. TextScreen's invented reputation fallback is gone, so findTextRow reads the binding exactly like upstream.",
+			"tests": [
+				"packages/engine/test/r1493-textscreen-bindings.test.js"
+			]
 		}
 	]
 }

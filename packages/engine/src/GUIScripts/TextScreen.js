@@ -90,7 +90,8 @@ export function findTextRow(svc, table) {
 	}
 	row = table.getRowIndex("DEFAULT");
 	if (tableValue(table, row, 1) === -1) {
-		const reputation = svc.gameGetReputation?.() ?? svc.game?.reputation ?? 0;
+		// GUIScript.cpp:4797–4802 — GameGetReputation is the binding (party value ×10).
+		const reputation = svc.gameGetReputation?.() ?? 0;
 		row = table.getRowIndex(reputation >= 100 ? "GOOD_REPUTATION" : "BAD_REPUTATION");
 	}
 	return row;

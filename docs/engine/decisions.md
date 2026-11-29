@@ -7425,3 +7425,30 @@ fails without the service key), plus a consumer pin in `gui-loadscreen.test.js` 
 `gtrsk004` from `STR_LOADMOS` reaches `getPicture` instead of the random fallback.
 
 Gates: unit 4458, EE 4547, demo 4672, `npm run check` clean, web build ok.
+
+## Round 1493 — the three bindings the chapter screen was calling into the void
+
+Continuing the binding sweep (r1491/r1492), the chapter/end text screen
+(`TextScreen.py`) turned out to call three `GemRB.*` functions that **nothing** supplied — not boot's
+GUI-script service, not the browser host:
+
+| Call                          | Upstream                                        | What silently did not happen                                                                               |
+| ----------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GameGetReputation()` (`:24`) | `game->Reputation` (`GUIScript.cpp:4797–4802`)  | `FindTextRow`'s reputation branch fell back to a hand-rolled `svc.game.reputation` read — a port invention |
+| `HardEndPL()` (`:91`, `:174`) | `core->GetMusicMgr()->HardEnd()` (`:3862–3867`) | the previous playlist kept playing under the chapter text and after close                                  |
+| `UpdateVolume(type)` (`:167`) | `MusicLoop`/`AmbientMgr` stores (`:7963–7975`)  | the ambient mute never reached the mixer                                                                   |
+
+All three are optional (`?.()`) calls, so the degradation was silent — exactly the failure class rule 12
+exists for. They now live on boot's GUI-script service with upstream's semantics: `gameGetReputation`
+returns `game->Reputation` (the party value ×10, `null` without a Game, like `GET_GAME()`), `hardEndPL`
+calls the installed music manager's `hardEnd()` and logs a DEBUG line when a headless boot has no music
+plugin (rule 12), and `updateVolume` defaults to type 3 and splits bit 1 (music loop) from bit 2
+(ambients). `TextScreen.findTextRow`'s invented fallback is deleted, so it reads the binding exactly like
+upstream.
+
+**Pins** (`r1493-textscreen-bindings.test.js`): the live reputation read (120 / 30 / 0), `hardEndPL`
+reaching a stubbed manager and tolerating its absence, the full `UpdateVolume` type matrix (1 / 2 / 3 /
+default / 0) plus missing stores, and `FindTextRow`'s GOOD/BAD branch driven by the boot binding. All four
+fail when the three service keys are removed.
+
+Gates: unit 4462, EE 4551, demo 4676, `npm run check` clean, web build ok.

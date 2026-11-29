@@ -4206,6 +4206,25 @@ export async function bootEngine({
 			playMovie:
 				guiHooks.windowServices?.playMovie ??
 				((ref) => Log(LogLevel.DEBUG, "GUIScript", "Movie playback is unavailable for {}", ref)),
+			/** GemRB.HardEndPL (GUIScript.cpp:3862–3867) — `core->GetMusicMgr()->HardEnd()`:
+			 * stop the playlist at once (TextScreen.py:91,174). */
+			hardEndPL: () => {
+				const music = getMusicMgr();
+				if (!music) {
+					Log(LogLevel.DEBUG, "GUIScript", "HardEndPL: no music manager");
+					return;
+				}
+				music.hardEnd();
+			},
+			/** GemRB.UpdateVolume (GUIScript.cpp:7963–7975) — type 1 music, 2 ambients,
+			 * 3 (the default) both, through the MusicLoop and AmbientMgr stores. */
+			updateVolume: (type = 3) => {
+				if (type & 1) getMusicLoop()?.updateVolume();
+				if (type & 2) getAmbientManager()?.updateVolume();
+			},
+			/** GemRB.GameGetReputation (GUIScript.cpp:4797–4802) — `game->Reputation`,
+			 * the party value scaled by ten (TextScreen.py:24). */
+			gameGetReputation: () => (game ? Math.trunc(game.reputation ?? 0) : null),
 			setFeature,
 			quit: () => setQuitFlag(getQuitFlag() | QuitFlags.EXITGAME),
 			getSaveGames: () => saveGames.getSaveGames(),
