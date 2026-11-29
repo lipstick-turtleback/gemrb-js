@@ -1515,6 +1515,10 @@ export async function bootEngine({
 				createPlaybackSource: (config = {}, persistent = false) => {
 					let handle = 0;
 					let finishedAt = 0;
+					// The simulated end-of-buffer is measured on the injected engine
+					// clock (r1488): a host-side Date.now() would be a second clock, so
+					// PlaybackHandle.isPlaying / WaitForVoiceChannel would drift from the
+					// frame clock and stay unreproducible headlessly.
 					let cfg = { ...config };
 					let position = { x: 0, y: 0, z: 0 };
 					let occluded = false;
@@ -1529,7 +1533,7 @@ export async function bootEngine({
 									loop: Boolean(cfg.loop),
 									name: buffer.name ?? "",
 								}) ?? 0;
-							finishedAt = Date.now() + (buffer.length ?? 0);
+							finishedAt = getMilliseconds() + (buffer.length ?? 0);
 						},
 						reconfigure(next) {
 							cfg = { ...cfg, ...next };
@@ -1564,7 +1568,7 @@ export async function bootEngine({
 							this.stop();
 						},
 						hasFinishedPlaying() {
-							return Date.now() >= finishedAt;
+							return getMilliseconds() >= finishedAt;
 						},
 					};
 				},

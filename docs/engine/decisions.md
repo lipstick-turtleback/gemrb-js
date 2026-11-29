@@ -7280,3 +7280,25 @@ the veto from the sender's own class in both directions (class 3 → the protect
 assertions fail on the old code (the first by throwing).
 
 Gates: unit 4445, EE 4534, demo 4658, `npm run check` clean, web build ok.
+
+## Round 1488 — the audio source ran on a second clock
+
+`PlaybackHandle::IsPlaying` (`Playback.cpp:26–33`) is the law every speech wait consults. Host backends
+here have no per-handle query, so the boot adapter (`boot.js`, the object installed by
+`Interface.cpp:1150` `SetAudioDriver`) fabricates a deadline: `finishedAt = now + buffer.length`. It
+computed `now` with `Date.now()` and compared with `Date.now()`, while everything else in the engine
+runs on `bootEngine`'s injected `getMilliseconds`. That is the "one clock" lesson-learned family: the
+source's `isPlaying()` drifted from the frame clock and could not be reproduced headlessly, so speech
+waits, the speech limbs of `StopTrigger` and the audio spatial monitor all read a differently-clocked
+answer than the loop that drives them.
+
+**Landed.** Both the deadline and the finished check use `getMilliseconds()`. In the browser this is
+identical (the default is `Date.now()`); under a host that injects a frame clock it is now the same
+clock as the game loop.
+
+**Pin** (`r1488-audio-clock.test.js`, demo-disc gated): boot with a manual clock and a stub audio host,
+take the driver the boot installed, enqueue a 400 ms buffer, and assert the source reports playing at
+399 ms and finished at 400 ms of the _injected_ clock (it fails when reverted to `Date.now()`), plus a
+stopped source reporting finished.
+
+Gates: unit 4445, EE 4534, demo 4659, `npm run check` clean, web build ok.

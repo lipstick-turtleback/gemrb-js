@@ -6897,6 +6897,17 @@
 			"tests": [
 				"packages/engine/test/matching.test.js"
 			]
+		},
+		{
+			"id": "r1488-audio-source-clock",
+			"source": "core/Audio/Playback.cpp:26–33 (PlaybackHandle::IsPlaying) + core/Interface.cpp:1150 (SetAudioDriver)",
+			"target": "packages/engine/src/boot.js (the host audio backend adapter)",
+			"status": "verified",
+			"round": 1488,
+			"notes": "The boot audio adapter fabricates an end-of-buffer deadline so PlaybackHandle::IsPlaying (Playback.cpp:26–33) works on a backend with no per-handle query. It measured that deadline with Date.now() while the rest of the engine runs on bootEngine's injected getMilliseconds — a second clock, so isPlaying drifted from the frame clock and was unreproducible headlessly (speech waits, StopTrigger's speech ops and the audio-spatial monitor all read it). The deadline and the finished check now use the injected clock (identical in the browser, where the default is Date.now). Pinned by r1488-audio-clock.test.js, which boots the demo with a manual clock plus a stub audio host, enqueues a 400 ms buffer through the driver the boot installed and asserts the source reports playing at 399 ms and finished at 400 ms of the injected clock.",
+			"tests": [
+				"packages/engine/test/r1488-audio-clock.test.js"
+			]
 		}
 	]
 }
