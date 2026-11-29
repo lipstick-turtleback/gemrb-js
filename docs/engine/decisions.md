@@ -8566,3 +8566,26 @@ regression: `leaveParty` → `updateScripts` → DeathWindow → slotless Execut
 without throwing. Both tests fail with the fix reverted (verified by stashing boot.js).
 
 Gates: unit 4599/0/312, EE 4696/0/215, demo 4814/0/97.
+
+## Round 1524 — verify the door/lock/activate action cluster (reviewed → verified)
+
+Continuing the verify loop (pending `verify-unchecked-live`): the seven handlers
+Lock/Unlock (`Actions.cpp:2351–2385`), OpenDoor/CloseDoor (`:2572–2609`),
+Activate/Deactivate (`:2764–2815`) and MakeUnselectable (`:3802–3812`) were marked
+"reviewed against upstream (body matches)" but had no headless pin. A line-level re-read
+against upstream confirmed the bodies, so this round pins the laws instead of changing
+them — including the quirks: OpenDoor on a non-door target returns **without**
+`ReleaseCurrentAction` (`:2576–2578`), and on a locked door `TryUnlock` fails and it
+likewise returns without releasing (`:2580–2582`); Deactivate only sets `CONT_DISABLED`
+when `SPECIFIC_DMG_BONUS` is off (`:2801–2803`, the IWD ar9705 chest caveat); MakeUnselectable
+always calls `SetCircleSize` and deselects via `SelectActor(actor, false, SELECT_QUIET)`
+when int0 is set. Live soaks this round were clean (spells 1085/1085 cast, 172 stores
+bought/sold 1477/1473, 4735 creatures) — the only ERRORs are accepted upstream-identical
+lines (`WeaponEffectiveVs has not been implemented yet!` is upstream's own stub,
+`Triggers.cpp:4747`).
+
+Pins: `test/r1524-action-door-cluster.test.js` (6 tests) driving the real handlers with
+real Door/Container/Actor objects and a mock runtime. A mutation dropping OpenDoor's
+`releaseCurrentAction` fails the pin (verified 5/1 → 6/0 after restore).
+
+Gates: unit 4605/0/312, EE 4702/0/215, demo 4820/0/97.

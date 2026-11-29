@@ -2204,7 +2204,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CloseDoor (Actions.cpp:2593–2609) — reviewed against upstream (body matches).
+	// CloseDoor (Actions.cpp:2593–2609) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"closedoor",
 		(sender, action, runtime) => {
@@ -2685,7 +2685,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MakeUnselectable (Actions.cpp:3802–3812) — reviewed against upstream (body matches).
+	// MakeUnselectable (Actions.cpp:3802–3812) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"makeunselectable",
 		(sender, action, runtime) => {
@@ -2700,7 +2700,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Lock (Actions.cpp:2351–2367) — reviewed against upstream (body matches).
+	// Lock (Actions.cpp:2351–2367) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"lock",
 		(sender, action, runtime) => {
@@ -2710,7 +2710,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Unlock (Actions.cpp:2369–2385) — reviewed against upstream (body matches).
+	// Unlock (Actions.cpp:2369–2385) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"unlock",
 		(sender, action, runtime) => {
@@ -2720,7 +2720,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// OpenDoor (Actions.cpp:2572–2591) — reviewed against upstream (body matches).
+	// OpenDoor (Actions.cpp:2572–2591) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"opendoor",
 		(sender, action, runtime) => {
@@ -3159,7 +3159,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Activate (Actions.cpp:2764–2788) — reviewed against upstream (body matches).
+	// Activate (Actions.cpp:2764–2788) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"activate",
 		(sender, action, runtime) => {
@@ -3183,7 +3183,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Deactivate (Actions.cpp:2790–2815) — reviewed against upstream (body matches).
+	// Deactivate (Actions.cpp:2790–2815) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"deactivate",
 		(sender, action, runtime) => {
