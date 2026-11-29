@@ -112,7 +112,14 @@ export function createSDL(opts = {}) {
 				opts.canvas.width = window.w;
 				opts.canvas.height = window.h;
 			}
-			return opts.createWebGLBackend({ canvas: opts.canvas, log: opts.log });
+			// The webgl backend throws on an unavailable context; SDL_CreateRenderer
+			// must see a null + error string instead, like SDL2 with no matching driver.
+			try {
+				return opts.createWebGLBackend({ canvas: opts.canvas, log: opts.log });
+			} catch (e) {
+				error.SDL_SetError(`webgl backend init failed: ${e?.message ?? e}`);
+				return null;
+			}
 		}
 		return createSoftwareBackend({ w: window.w, h: window.h });
 	};

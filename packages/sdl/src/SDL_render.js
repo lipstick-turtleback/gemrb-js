@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { blendModeFactors, SDL_BLENDMODE_BLEND, SDL_BLENDMODE_NONE } from "./SDL_blendmode.js";
-import { SDL_SetError, SDL_Unsupported } from "./SDL_error.js";
+import { SDL_GetError, SDL_SetError, SDL_Unsupported } from "./SDL_error.js";
 import {
 	decodeToRGBA,
 	encodeFromRGBA,
@@ -163,7 +163,9 @@ export function SDL_CreateRenderer(window, _index, flags) {
 	}
 	const backend = window.createBackend?.(window);
 	if (!backend) {
-		SDL_SetError("Couldn't find matching render driver");
+		// keep a more specific driver error when the backend set one (SDL2 keeps the
+		// last driver's error too); fall back to the generic message otherwise
+		if (!SDL_GetError()) SDL_SetError("Couldn't find matching render driver");
 		return null;
 	}
 	const renderer = new SDL_Renderer(window, backend, flags);

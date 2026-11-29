@@ -6977,3 +6977,13 @@ INSERT/PERMANENT; unknown result ERROR) all match upstream. Only nuance: upstrea
 unknown-result error formats the code as hex ({:#x}); the port logs decimal — the Log
 formatter has no hex spec. Pinned in r1446-effectqueue-apply-tail.test.js (5 tests);
 ledger note appended to core/EffectQueue.cpp.
+
+## r1447 — SDL shim: webgl backend failure becomes SDL_CreateRenderer's null+error path
+
+The shipped webgl backend throws when WebGL2 is unavailable; backendFor now catches
+that and returns null + SDL_SetError("webgl backend init failed: ..."), and
+SDL_CreateRenderer keeps the driver's specific error instead of overwriting it with
+the generic "Couldn't find matching render driver" (SDL2 keeps the last driver's
+error). The engine's existing "couldnt create renderer" ERROR log (SDL20Video.js)
+now runs instead of an exception escaping the driver ctor. Pinned in
+packages/sdl/test/r1447-webgl-backend-failure.test.js (2 tests).
