@@ -503,14 +503,25 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 			let file;
 			try {
 				file = filesystem.openSync(path);
-			} catch {
-				continue; // classic root TLK absent → EE language layout
+			} catch (err) {
+				// rule-12 marked port addition (deliberate layout probe): classic root TLK absent → EE layout
+				logTo(logger, LOG_LEVEL.DEBUG, "boot", `TLK probe ${path}: ${err?.message ?? err}`);
+				continue;
 			}
 			try {
 				tlk = parseTlkSync(file, { encoding });
 				break;
-			} catch {
+			} catch (err) {
 				file.close?.(); // invalid TLK: don't leak the handle
+				// rule-12 marked port addition: invalid TLK at this path, trying the next
+				logTo(
+					logger,
+					LOG_LEVEL.DEBUG,
+					"boot",
+					`TLK parse failed {}: {}`,
+					path,
+					err?.message ?? err,
+				);
 			}
 		}
 		return tlk;

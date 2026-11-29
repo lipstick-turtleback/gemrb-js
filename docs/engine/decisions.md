@@ -6051,3 +6051,16 @@ verified non-negative-operand (level/round/delay/idx divisions, CON/2, initiativ
 spdfactor clamped ≥ 0). Pinned in truthfulness-sweep.test.js (r1369): with lightness
 61, hideMod −50, skill 50, chance = 75 under trunc (76 under floor), and the third
 branch's roll+1 (:11155) makes rollValue 75 the discriminating case.
+
+## r1370: rule-12 catch sweep completed — remaining silent catches now log (2026-11-28)
+
+Re-ran the full-engine catch scan after r1356. Three more silent catches got marked
+rule-12 port-addition logs (upstream silent, so DEBUG level): `StringConversion`
+decode failure (iconv failure → empty string), the two boot.js TLK layout probes
+(classic root TLK absent → EE language layout; invalid TLK → try next path), and
+GUIRECCommon's record-line formatting fallback (upstream `except` at
+GUIRECCommon.py:662–679). The remaining no-log catches are deliberate and documented:
+prefetch-miss `.catch(() => ...)` in boot.js (the VFS layer logs the miss itself),
+AreaCensus audit tooling, PosixFile.openRO (ResourceManager logs the failed open),
+MainLogger's safeStringify. IWDOpcodes fx_blinding_orb `damage/2` floor audited safe
+(fx.Parameter1 is unsigned). No behavior changes; gates green.
