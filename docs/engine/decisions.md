@@ -6315,3 +6315,26 @@ CRE EFF-unavailable ERROR + skip vs available load; ARE tampered 0x109 size → 
 machinery (CREImporter.cpp:196/205/311/1417/1431 — ResolveSpellType/ResolveSpellName/
 ResolveSpellIndex) remains deferred with IWD2 support; BG2:EE stores character spells
 as resrefs, which the port reads.
+
+## r1391: rule-12 — dropped upstream logs restored in GameScript action handlers (2026-11-28)
+
+Log-diff sweep of core/GameScript flagged the Actions.cpp family; verified hit-by-hit
+against the JS and restored six silent bail-outs in ActionLinks.js:
+- TriggerActivation (Actions.cpp:545–547): WARNING 'Script error: No Trigger Named "{}"'
+  + parameters->dump() (dumpAction) when the named object isn't ST_TRIGGER/ST_TRAVEL/
+  ST_PROXIMITY — was a silent return.
+- SetPlayerSound (Actions.cpp:951–953): WARNING "Invalid index {} in SetPlayerSound."
+  for int1 >= 100 — was a silent return.
+- SetCutSceneBreakable (Actions.cpp:868): ERROR "SetCutSceneBreakable is not
+  implemented yet!" — was a silent no-op (behavior unchanged, upstream also only logs).
+- StaticStart/StaticStop (Actions.cpp:2088/2098): WARNING 'Script error: No Animation
+  Named "{}"' when the area has no such animation.
+- DisplayStringHead (Actions.cpp:1661): WARNING "DisplayStringHead/FloatMessage got no
+  target, assuming Sender!" on the sender fallback; plain DisplayString's fallback
+  (:1626–1628) stays silent upstream, so displayTarget only logs for the head variant.
+  FloatMessageRnd's fallback logs at ERROR/GameScript (:1729) and its empty SRC list
+  logs ERROR "Cannot display resource!" (:1733, also FloatMessageFixedRnd :1716) — both
+  restored in the floatmessagernd/floatmessagefixedrnd handlers.
+Pinned in r1391-actions-rule12-logs.test.js (6 tests: each warning/error text+level plus
+the silent control paths). Remaining scanner hits in GameScript are rephrased-seam
+false positives (ScriptTables logs via its own `log` callback with the same texts).

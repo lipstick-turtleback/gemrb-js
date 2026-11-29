@@ -92,6 +92,7 @@ import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.j
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
+import { dumpAction } from "./GameScript.js";
 import {
 	addXPCore,
 	ambientActivateCore,
@@ -261,8 +262,19 @@ function moveToPoint(sender, action, flags, useHome = false) {
 }
 
 /** GetScriptableFromObject with the DisplayString "fall back to Sender" rule. */
-function displayTarget(sender, action, runtime) {
-	return runtime.matching.getScriptableFromObject(sender, action) ?? sender;
+function displayTarget(sender, action, runtime, warnNoTarget = false) {
+	const target = runtime.matching.getScriptableFromObject(sender, action);
+	if (!target) {
+		// Actions.cpp:1661: only DisplayStringHead (and FloatMessageRnd at ERROR) log
+		if (warnNoTarget)
+			Log(
+				LogLevel.WARNING,
+				"Actions",
+				"DisplayStringHead/FloatMessage got no target, assuming Sender!",
+			);
+		return sender;
+	}
+	return target;
 }
 
 /** The SetFaction/SetTeam/SetHP target rule: objects[1] if present, else sender. */
@@ -602,7 +614,7 @@ export const actionLinksBatch = [
 	[
 		"displaystringhead",
 		(sender, action, runtime) => {
-			const target = displayTarget(sender, action, runtime);
+			const target = displayTarget(sender, action, runtime, true); // Actions.cpp:1661 logs the fallback
 			let flags = DSF.HEAD | DSF.SPEECH;
 			let strRef = action.int0Parameter;
 			if (runtime.hasFeature(GFFlags.ONSCREEN_TEXT) && strRef > 1000000) {
@@ -2195,7 +2207,16 @@ export const actionLinksBatch = [
 		"staticstart",
 		(sender, action) => {
 			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
-			if (!anim) return;
+			if (!anim) {
+				// Actions.cpp:2088
+				Log(
+					LogLevel.WARNING,
+					"Actions",
+					'Script error: No Animation Named "{}"',
+					action.objects[1]?.objectName,
+				);
+				return;
+			}
 			anim.flags &= ~AreaAnimationFlags.Once;
 		},
 		0,
@@ -2205,7 +2226,16 @@ export const actionLinksBatch = [
 		"staticstop",
 		(sender, action) => {
 			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
-			if (!anim) return;
+			if (!anim) {
+				// Actions.cpp:2098
+				Log(
+					LogLevel.WARNING,
+					"Actions",
+					'Script error: No Animation Named "{}"',
+					action.objects[1]?.objectName,
+				);
+				return;
+			}
 			anim.flags |= AreaAnimationFlags.Once;
 		},
 		0,
@@ -3691,7 +3721,16 @@ export const actionLinksBatch = [
 				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
 				return;
 			}
-			if (action.int1Parameter >= 100) return; // invalid index
+			if (action.int1Parameter >= 100) {
+				// Actions.cpp:951–953
+				Log(
+					LogLevel.WARNING,
+					"GameScript",
+					"Invalid index {} in SetPlayerSound.",
+					action.int1Parameter,
+				);
+				return;
+			}
 			actor.StrRefs[action.int1Parameter] = action.int0Parameter;
 		},
 		0,
@@ -5272,7 +5311,14 @@ export const actionLinksBatch = [
 	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; verified (2026-11-20 sweep):
 	["movecursorpoint", () => {}, 0],
 	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; verified (2026-11-20 sweep):
-	["setcutscenebreakable", () => {}, 0],
+	// SetCutSceneBreakable (Actions.cpp:866–869): upstream only logs, it is unimplemented
+	[
+		"setcutscenebreakable",
+		() => {
+			Log(LogLevel.ERROR, "GameScript", "SetCutSceneBreakable is not implemented yet!"); // Actions.cpp:868
+		},
+		0,
+	],
 	// PauseGame (Actions.cpp:6540–6551) — verified (2026-11-20 sweep):
 	[
 		"pausegame",
@@ -6777,11 +6823,21 @@ export const actionLinksBatch = [
 		"floatmessagernd",
 		(sender, action, runtime) => {
 			let target = runtime.matching.getScriptableFromObject(sender, action);
-			if (!target) target = sender;
+			if (!target) {
+				target = sender;
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"DisplayStringHead/FloatMessage got no target, assuming Sender!",
+				); // Actions.cpp:1729
+			}
 			const strList = (
 				runtime.gameData ?? runtime.matching.game?.services?.gameData
 			)?.SrcManager?.getSrc(action.resref0Parameter); // gamedata->SrcManager (was an unset runtime.srcManager);
-			if (!strList || strList.isEmpty?.()) return;
+			if (!strList || strList.isEmpty?.()) {
+				Log(LogLevel.ERROR, "GameScript", "Cannot display resource!"); // Actions.cpp:1733
+				return;
+			}
 			runtime.displayStringCore?.(target, strList.randomRef?.(), DSF.CONSOLE | DSF.HEAD);
 		},
 		0,
@@ -7249,7 +7305,10 @@ export const actionLinksBatch = [
 			const strList = (
 				runtime.gameData ?? runtime.matching.game?.services?.gameData
 			)?.SrcManager?.getSrc(action.resref0Parameter); // gamedata->SrcManager (was an unset runtime.srcManager);
-			if (!strList || strList.isEmpty?.()) return;
+			if (!strList || strList.isEmpty?.()) {
+				Log(LogLevel.ERROR, "GameScript", "Cannot display resource!"); // Actions.cpp:1716
+				return;
+			}
 			floatMessageAtPoint(sender, action.pointParameter, strList.randomRef?.(), runtime);
 		},
 		0,
@@ -7417,10 +7476,15 @@ export const actionLinksBatch = [
 		"triggeractivation",
 		(sender, action, runtime) => {
 			let ip = sender;
+			let name = action.string0Parameter; // StringParam& name = parameters->string0Parameter (:538)
 			if (action.objects[1]) {
 				ip = runtime.matching.getScriptableFromObject(sender, action);
+				if (ip) name = action.objects[1].objectName;
 			}
 			if (!ip || (ip.Type !== ST_TRIGGER && ip.Type !== ST_TRAVEL && ip.Type !== ST_PROXIMITY)) {
+				// Actions.cpp:545–547: warn and dump the action, then bail (r1391)
+				Log(LogLevel.WARNING, "Actions", 'Script error: No Trigger Named "{}"', name);
+				dumpAction(action); // parameters->dump() — logs the action body at DEBUG
 				return;
 			}
 			if (action.int0Parameter !== 0) {
