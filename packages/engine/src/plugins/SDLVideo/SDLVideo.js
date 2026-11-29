@@ -17,8 +17,9 @@
 // The Interface functions themselves (InCutSceneMode, PlayingMovie, DisableGameControl,
 // GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
 //
-// Deviation: gamepad (GamepadControl, ProcessAxisMotion, the SDL 1.2 joystick block)
-// is not ported — the platform reports SDL_NumJoysticks() == 0.
+// Deviation: the SDL 1.2 joystick block is not ported — the platform reports
+// SDL_NumJoysticks() == 0. GamepadControl (SDLVideo.h:73) is ported (r1337) and
+// SDL20VideoDriver::ProcessControllerEvent drives it (SDL20Video.cpp:777–860).
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
 import { plotCircle, plotEllipse } from "../../core/Geometry.js";
@@ -38,6 +39,7 @@ import { ColorBlack } from "../../core/RGBAColor.js";
 import { BlitFlags } from "../../core/Sprite2D.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
 import { BufferFormat, Video } from "../../core/Video/Video.js";
+import { GamepadControl } from "./GamepadControl.js";
 import { SDL, setSDL } from "./SDL.js";
 import { SDLTextureSprite2D } from "./SDLSurfaceSprite2D.js";
 
@@ -148,6 +150,7 @@ export class SDLVideoDriver extends Video {
 		this.services = driverSeams(this);
 		this.scratchBuffer = null; // SDLVideo.h:72
 		this.refreshRate = 30; // SDLVideo.h:73
+		this.gamepadControl = new GamepadControl(); // SDLVideo.h:73
 		this.core = null; // the core-> seam (header); installed by the host
 		this.missingCore = new Set();
 	}

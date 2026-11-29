@@ -10,7 +10,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **95.1%** (128,467 / 135,111 must-port LOC).
+- **Realistic structural coverage:** **95.1%** (128,716 / 135,360 must-port LOC).
 - **Remaining structural work:** **6,644 LOC** across 56 partial files.
 - **Pending work queue:** 15 items (1 P0 · 5 P1 · 4 P2 · 5 P3).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -21,12 +21,12 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 337 (135,111 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 281 files · 63,676 LOC · **47.1%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 56 files · 71,435 LOC · 52.9%                         |
+| Must-port files (kind port + parser)                          | 341 (135,360 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 285 files · 63,925 LOC · **47.2%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 56 files · 71,435 LOC · 52.8%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 74 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 81 files — reasons in the ledger                      |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 77 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
 
@@ -40,7 +40,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 128,467 | **95.1%**      |
+| **Realistic done** (full files + assessed partial slices)    | 128,716 | **95.1%**      |
 | Remaining (realistic)                                        | 6,644   | 4.9%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
@@ -145,7 +145,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 27   | 9       | 0           | 0             | 39.0%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 12   | 5       | 0           | 107           | 5.3%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 16   | 5       | 0           | 103           | 6.2%     |
 | 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 86   | 5       | 0           | 4             | 36.8%    |
 
 ## Pending work queue (prioritized)

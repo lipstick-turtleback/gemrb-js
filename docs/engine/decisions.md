@@ -5458,3 +5458,25 @@ searches overcounted ~130 "missing" declarations that are template-generated
 `core/GameScript/GameScript.h` portPercent re-assessed 40 → 92 from the census; residue is
 canary/host-seam declarations. Pin: `r1336-gamescript-links-census.test.js` (3 tests:
 full upstream⊆engine coverage, template families, class-method homes).
+
+## SDL20 gamepad input ported: ProcessControllerEvent + GamepadControl + DPadSoftKeyboard (2026-11-28, r1337)
+
+The SDL compatibility layer's recorded gamepad gap is closed. `GamepadControl.{h,cpp}`
+and `DPadSoftKeyboard.{h,cpp}` were empty "replaced" stubs; both are now 1:1 ports
+(GamepadControl.js: dead-zone axis handling, ConfigurePointer speed= p/500 accel=a/100;
+DPadSoftKeyboard.js: 37-key a–z/space/digits cycle with uppercase shift and the
+add/next/previous/remove state machine). `SDL20VideoDriver` gained the `gameController`
+(SDL20Video.h:218) and `dPadSoftKeyboard` (:219) members plus `processControllerEvent`
+(SDL20Video.cpp:777–860): device add opens the first controller, remove closes it via
+`SDL_GameControllerFromInstanceID`, axis motion feeds `gamepadControl.handleAxisEvent`,
+and buttons either drive the d-pad soft keyboard during text input (DPAD_LEFT/RIGHT/
+DOWN/UP, shoulders toggle case; each dispatches GEM_BACKSP + the text event per
+:805–838) or dispatch `EventMgr.createControllerButtonEvent`. `processEvent` calls it
+first when `config.GamepadSupport` is on (:834–836); the main switch then ignores
+controller events as upstream does (:866–872). `@grb/sdl` gained the SDL_GameControllerAxis/
+Button constants (SDL_gamecontroller.h ABI values) and the `SDL_GameControllerFromInstanceID`
+stub. Touch/gesture branches (GetTouchFingers) remain the recorded unported residue.
+
+Pins: `r1337-sdl-gamepad.test.js` (6 tests: dead zones/configure, soft-keyboard cycle,
+device open/close, axis+button dispatch, d-pad text-input flow, GamepadSupport routing).
+Manifest: the four stub files flipped replaced→verified. Gates: unit/EE/demo/check/build green.

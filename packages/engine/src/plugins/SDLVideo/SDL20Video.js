@@ -17,14 +17,16 @@
 // Deviations:
 // - Window icon (BAKE_ICON), KMSDRM soft-fullscreen probing and the gamepad init block
 //   (SDL20Video.cpp:85–105, 140–158) are omitted: no system window manager, no pads.
-// - Input: ProcessEvent is ported; ProcessControllerEvent and the touch/gesture
-//   branches (GetTouchFingers) are not — the platform reports no controllers and no
-//   touch devices, and those events are logged once if they ever arrive.
+// - Input: ProcessEvent is ported; ProcessControllerEvent (r1337) handles controller
+//   device/axis/button events when config.GamepadSupport is on, incl. the d-pad soft
+//   keyboard during text input. The touch/gesture branches (GetTouchFingers) are not
+//   ported — the platform reports no touch devices, and those events are logged once
+//   if they ever arrive.
 // - blitVideoBufferScaled is a host-requested seam (decisions.md r1102): the same
 //   BlitSpriteNativeClipped with a scaled destination rect.
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
-import { EventMgr } from "../../core/GUI/EventMgr.js";
+import { EventMgr, GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { getMouseScrollSpeed } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -33,6 +35,7 @@ import { Color } from "../../core/RGBAColor.js";
 import { BlitFlags } from "../../core/Sprite2D.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
 import { BufferFormat, VideoBuffer } from "../../core/Video/Video.js";
+import { DPadSoftKeyboard } from "./DPadSoftKeyboard.js";
 import { SDL } from "./SDL.js";
 import { SDLTextureSprite2D } from "./SDLSurfaceSprite2D.js";
 import { SDLVideoDriver } from "./SDLVideo.js";
@@ -267,6 +270,9 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		const ver = {};
 		SDL.SDL_GetVersion(ver);
 		this.sdl2_runtime_version = SDL.SDL_VERSIONNUM(ver.major, ver.minor, ver.patch);
+
+		this.gameController = null; // SDL20Video.h:218 SDL_GameController*
+		this.dPadSoftKeyboard = new DPadSoftKeyboard(); // SDL20Video.h:219
 	}
 
 	/** ~SDL20VideoDriver (SDL20Video.cpp:68–84). */
@@ -721,14 +727,92 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return screenshot;
 	}
 
+	/** ProcessControllerEvent (SDL20Video.cpp:777–860) — ported r1337. Handles the
+	 * controller device add/remove, axis motion through gamepadControl, and the
+	 * d-pad soft keyboard while text input is active; other buttons dispatch a
+	 * ControllerButton event. Returns whether the event was consumed. */
+	processControllerEvent(event) {
+		let processed = true;
+		switch (event.type) {
+			case SDL.SDL_CONTROLLERDEVICEREMOVED:
+				if (this.gameController != null) {
+					const removed = SDL.SDL_GameControllerFromInstanceID(event.jdevice.which);
+					if (removed === this.gameController) {
+						SDL.SDL_GameControllerClose(this.gameController);
+						this.gameController = null;
+					}
+				}
+				break;
+			case SDL.SDL_CONTROLLERDEVICEADDED:
+				// I guess we assume that if you plug in a device while play that is the one to use?
+				if (this.gameController == null) {
+					this.gameController = SDL.SDL_GameControllerOpen(event.jdevice.which);
+				}
+				break;
+			case SDL.SDL_CONTROLLERAXISMOTION:
+				this.gamepadControl.handleAxisEvent(event.caxis.axis, event.caxis.value);
+				break;
+			case SDL.SDL_CONTROLLERBUTTONDOWN:
+			case SDL.SDL_CONTROLLERBUTTONUP: {
+				if (this.inTextInput() && event.type === SDL.SDL_CONTROLLERBUTTONDOWN) {
+					const bsp = EventMgr.createKeyEvent(GEM_KEY.BACKSPACE, true); // GEM_BACKSP
+					switch (event.cbutton.button) {
+						case SDL.SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+							this.dPadSoftKeyboard.removeCharacter();
+							this.EvntManager.dispatchEvent(bsp);
+							break;
+						case SDL.SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+							this.dPadSoftKeyboard.addCharacter();
+							this.EvntManager.dispatchEvent(this.dPadSoftKeyboard.getTextEvent());
+							break;
+						case SDL.SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+							this.dPadSoftKeyboard.nextCharacter();
+							this.EvntManager.dispatchEvent(bsp);
+							this.EvntManager.dispatchEvent(this.dPadSoftKeyboard.getTextEvent());
+							break;
+						case SDL.SDL_CONTROLLER_BUTTON_DPAD_UP:
+							this.dPadSoftKeyboard.previousCharacter();
+							this.EvntManager.dispatchEvent(bsp);
+							this.EvntManager.dispatchEvent(this.dPadSoftKeyboard.getTextEvent());
+							break;
+						case SDL.SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+						case SDL.SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+							this.dPadSoftKeyboard.toggleUppercase();
+							this.EvntManager.dispatchEvent(bsp);
+							this.EvntManager.dispatchEvent(this.dPadSoftKeyboard.getTextEvent());
+							break;
+						default:
+							processed = false;
+							break;
+					}
+				} else {
+					processed = false;
+				}
+				if (!processed) {
+					const down = event.type === SDL.SDL_CONTROLLERBUTTONDOWN;
+					const e2 = EventMgr.createControllerButtonEvent(event.cbutton.button, down);
+					this.EvntManager.dispatchEvent(e2);
+				}
+				processed = true;
+				break;
+			}
+			default:
+				processed = false;
+				break;
+		}
+		return processed;
+	}
+
 	/** ProcessEvent (SDL20Video.cpp:829–1018). */
 	processEvent(event) {
 		// `int modstate = GetModState(SDL_GetModState())` (:831) feeds only the touch
 		// branches, which are not ported (header).
 		let e;
 
-		// `core->config.GamepadSupport && ProcessControllerEvent(event)` (:834–836):
-		// ProcessControllerEvent is not ported (header).
+		// `core->config.GamepadSupport && ProcessControllerEvent(event)` (:834–836)
+		if (this.coreConfig().GamepadSupport && this.processControllerEvent(event)) {
+			return GEM_OK;
+		}
 
 		switch (event.type) {
 			case SDL.SDL_CONTROLLERDEVICEREMOVED:
@@ -736,11 +820,14 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			case SDL.SDL_CONTROLLERAXISMOTION:
 			case SDL.SDL_CONTROLLERBUTTONDOWN:
 			case SDL.SDL_CONTROLLERBUTTONUP:
+				// ignore, handled in ProcessControllerEvent when needed (:866–872)
+				break;
 			case SDL.SDL_FINGERDOWN:
 			case SDL.SDL_FINGERUP:
 			case SDL.SDL_FINGERMOTION:
 			case SDL.SDL_MULTIGESTURE:
-				// Port addition (rule 12): these branches are not ported (header)
+				// Port addition (rule 12): the touch/gesture branches (GetTouchFingers)
+				// are not ported (header)
 				if (!this.missingCore.has(`event ${event.type}`)) {
 					this.missingCore.add(`event ${event.type}`);
 					Log(

@@ -31,6 +31,31 @@ export const SDL_MULTIGESTURE = 0x802;
 export const SDL_RENDER_TARGETS_RESET = 0x2000;
 export const SDL_RENDER_DEVICE_RESET = 0x2001;
 
+// SDL_GameControllerAxis (SDL_gamecontroller.h) — stable SDL2 ABI values
+export const SDL_CONTROLLER_AXIS_LEFTX = 0;
+export const SDL_CONTROLLER_AXIS_LEFTY = 1;
+export const SDL_CONTROLLER_AXIS_RIGHTX = 2;
+export const SDL_CONTROLLER_AXIS_RIGHTY = 3;
+export const SDL_CONTROLLER_AXIS_TRIGGERLEFT = 4;
+export const SDL_CONTROLLER_AXIS_TRIGGERRIGHT = 5;
+
+// SDL_GameControllerButton (SDL_gamecontroller.h) — same numbering as EventMgr's ControllerButton
+export const SDL_CONTROLLER_BUTTON_A = 0;
+export const SDL_CONTROLLER_BUTTON_B = 1;
+export const SDL_CONTROLLER_BUTTON_X = 2;
+export const SDL_CONTROLLER_BUTTON_Y = 3;
+export const SDL_CONTROLLER_BUTTON_BACK = 4;
+export const SDL_CONTROLLER_BUTTON_GUIDE = 5;
+export const SDL_CONTROLLER_BUTTON_START = 6;
+export const SDL_CONTROLLER_BUTTON_LEFTSTICK = 7;
+export const SDL_CONTROLLER_BUTTON_RIGHTSTICK = 8;
+export const SDL_CONTROLLER_BUTTON_LEFTSHOULDER = 9;
+export const SDL_CONTROLLER_BUTTON_RIGHTSHOULDER = 10;
+export const SDL_CONTROLLER_BUTTON_DPAD_UP = 11;
+export const SDL_CONTROLLER_BUTTON_DPAD_DOWN = 12;
+export const SDL_CONTROLLER_BUTTON_DPAD_LEFT = 13;
+export const SDL_CONTROLLER_BUTTON_DPAD_RIGHT = 14;
+
 // SDL_WindowEventID
 export const SDL_WINDOWEVENT_MINIMIZED = 7;
 export const SDL_WINDOWEVENT_RESTORED = 9;

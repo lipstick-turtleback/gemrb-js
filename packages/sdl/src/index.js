@@ -307,6 +307,7 @@ export function createSDL(opts = {}) {
 		SDL_GameControllerOpen: () => null,
 		SDL_GameControllerGetAttached: () => 0,
 		SDL_GameControllerClose: () => {},
+		SDL_GameControllerFromInstanceID: () => null,
 		SDL_HasClipboardText: () => 0,
 		SDL_GetClipboardText: () => "",
 		SDL_free: () => {},

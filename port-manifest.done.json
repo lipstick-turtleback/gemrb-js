@@ -4638,34 +4638,50 @@
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
 			"loc": 100,
 			"functions": 9,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.h": {
 			"loc": 48,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.cpp": {
 			"loc": 54,
 			"functions": 4,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.h": {
 			"loc": 47,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"notes": " r1337: fully ported (was a 'replaced' stub) — GamepadControl.{h,cpp} and DPadSoftKeyboard.{h,cpp} are 1:1 in the engine, driven by SDL20VideoDriver::processControllerEvent (SDL20Video.cpp:777–860); pinned in r1337-sdl-gamepad.test.js.",
+			"tests": [
+				"packages/engine/test/r1337-sdl-gamepad.test.js"
+			],
+			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.cpp": {
 			"loc": 351,
