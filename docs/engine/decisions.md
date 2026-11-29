@@ -6399,3 +6399,11 @@ Now mirrors upstream exactly: "Dialog aborted???" (no message text area, :373),
 dialog. "Cannot start dialog" (:64), "Can't redirect dialog" (:348) and "Can't find
 next dialog" (:415) were already present. Pinned in r1396-dialogchoose-logs.test.js
 (2 tests: each distinct message + endDialog/return false).
+
+## r1397: lessons refresh — Lesson 40 (2026-11-28, rule 17, covers r1388–r1396)
+
+Nine commits since the r1387 refresh. New generic rules appended to
+docs/engine/lessons-learned.md as Lesson 40; per-round detail stays in r1389–r1396
+above. Net effect of the round: +21 unit tests (4176→4199), all gates green, and the
+log-diff scanner's false-positive list now includes the `services.log(level, msg)` /
+`runtime.log(level, msg, owner)` seams and statically-dead IsAvailable guards.

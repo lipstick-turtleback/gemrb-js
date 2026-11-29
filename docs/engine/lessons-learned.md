@@ -642,3 +642,34 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   SDLVideo plugins and packages/sdl/src find only float-by-design sites (color
   normalization, PCM /32768, FPS); SDL_RenderCopyEx clipping matches
   SDL_render.c (src ∩ texture, empty → 0, errors via SDL_SetError hook).
+
+## Lesson 40 — warn-not-fail ports, sibling-function variants, debug-only asserts, and guard-identifying logs (r1388–r1396)
+
+- **Error class (control flow):** a COMMENTED-OUT `return false` upstream means
+  warn-and-continue, not throw (r1390: 2DAImporter.cpp:25–30 warns on any non-"2DA
+  V1.0" signature and still parses — real BG2:EE V2.0 tables boot with exactly those
+  warnings). Similarly an upstream `assert(...)` is debug-only: porting it as a JS
+  `throw` changes control flow — upstream logs and continues (r1394:
+  Scriptable::ProcessActions :517–521 logs "Last action: {}" and pops the next
+  action). Rule: read the lines AROUND the guard before choosing throw vs log.
+- **Error class (shared helpers):** sibling upstream functions often differ in small
+  ways — Dead (Triggers.cpp:1813) applies the KAPUTZ "{}_DEAD" suffix AND checks
+  ieVariable::Format's return, while NumDead* (:624–665) reads the raw name and
+  ignores it. When the port shares one helper, verify EACH upstream caller's variant
+  (r1393 — caught by the existing NumDead pin before commit). Same for
+  FixedSizeString<32>::Format: failure past 32 chars is a real branch
+  (CString.h:155–165) — emulate truncation + the log where upstream tests `valid`.
+- **Error class (rule-12, log identity):** don't merge adjacent upstream log lines
+  into one combined message — the distinct texts identify WHICH guard failed
+  (r1396: DialogChoose's "Dialog aborted???" / "Speaker gone???" / "Target gone???").
+  The log-diff scanner's false-positive classes now also include the
+  `services.log(level, msg)` and `runtime.log(level, msg, owner)` seams (rephrased
+  but present: CREImporter, DialogHandler, StatTriggerLinks) and statically-dead
+  `core->IsAvailable(...)` guards where the plugin is compiled into the engine
+  (r1390 CRE EFF guard — mirrored on a services seam defaulting to available;
+  r1395 IniSpawn INI guard left as a noted dead branch).
+- **Methodology:** the cpp↔js log-diff sweep stays the highest-yield rule-12 tool —
+  this round it found and fixed r1390 (2DA/ARE/CRE), r1391 (six ActionLinks guards),
+  r1392 (four AttackCore guards), r1393 (Dead/OpenState/IsLocked), r1395 (IniSpawn),
+  r1396 (DialogChoose). Always verify a scanner hit by grepping the JS for a
+  distinctive fragment first.
