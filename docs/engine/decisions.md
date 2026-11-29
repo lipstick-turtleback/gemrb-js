@@ -6747,3 +6747,12 @@ re-confirmed: assert-conversion sweep (all upstream asserts are logged refusals,
 WindowManager/Interface/RNG), no console/process/require in engine src outside
 the Logging sinks, no browser-API references (only GemRB's own GUI "window"
 concept). No code change this round.
+## r1425: verify-unchecked-live — Triggers.cpp slice (RandomNum family, StateCheck) faithful (2026-11-29)
+
+Re-read Triggers.cpp:2566–2590 (StateCheck: object resolve → As<Actor> → STATE_ID
+mask → SetLastTrigger on hit) and :2611–2633 (RandomNum/GT/LT: the int0/int1 <= 0
+guard, then (int1-1) compared against RandomNumValue % int0) plus the
+RandomNumValue seeding (GameScript.cpp:1874 `RandomNumValue = RAND<int>()`,
+RNG.h:70–86 default max INT_MAX-1 = 0x7ffffffe) against StatTriggerLinks.js /
+GameScript.js / RNG.js — all match, including the signed `%` semantics (both
+operands non-negative after the guard, so JS and C++ agree). No code change.
