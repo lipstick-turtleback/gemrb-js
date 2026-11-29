@@ -5910,3 +5910,18 @@ thing (FindStoreItem first-entry/infinite-0, GetRealStockSize entry count, Capac
 check, mercantile ±5) — line-diff the ported function for guards the happy path
 misses and pin boundary semantics; rule-12 catch sweeps distinguish deliberate
 probes from real gaps and mark port additions where upstream is silent.
+
+## r1360: SDL shim keycode table completed to SDL_keycode.h (2026-11-28)
+
+Auditing the SDL input emulation against SDL_keycode.h found the shim exported only a
+handful of ASCII keycodes — no SDLK_0/SDLK_5 and no letters except SDLK_v. The
+engine's TranslateKeycode (SDLVideo.cpp:57–129) passes letters/digits through as
+their ASCII sym, and the runtime keymap (SDL_default_keymap in SDL_events.js) already
+mapped scancodes to the right ASCII values, so no behavior broke; but the emulated
+SDL2 surface itself was incomplete. Added the full printable-ASCII keycode set
+(SDLK_0–9, SDLK_a–z, punctuation/symbols, SPACE/TAB/RETURN/ESCAPE/BACKSPACE/DELETE)
+in SDL_keycode.h order and values. Pinned in packages/sdl/test/r1360-sdl-keycodes.test.js:
+every digit/letter/punct constant equals its ASCII value, masked keycodes match
+SDL_SCANCODE_TO_KEYCODE, and defaultKeyFromScancode agrees with the table (A→SDLK_a,
+N1+4→SDLK_5, N0→SDLK_0). Also re-verified ProcessEvent's SDL_MOUSEWHEEL branch is
+line-identical to SDL20Video.cpp:923–941 (pixel/click heuristic, shift-swap).
