@@ -1393,9 +1393,9 @@ export function openStoreStealWindow(svc, button = null) {
  * session (`svc.session`), getPC, getBackpack, loadWindow, getView, setVar,
  * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
  * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
- * :146–162) lands; footer tabs re-run the service law through openService.
- * Deviation (rule 12): the heal/donate/rumour/rent windows are not ported yet —
- * those footer tabs log and leave the current service open. */
+ * :146–162) lands; footer tabs re-run the service law through openService, which
+ * routes buy/identify/steal/cures/donate/drinks/rooms to their ported windows and
+ * logs (rule 12) only for an unknown tab. */
 export function openStoreWindow(svc) {
 	const store = svc.session?.store ?? null;
 	if (!store) {

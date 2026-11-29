@@ -340,7 +340,13 @@ export class Game extends Scriptable {
 			)
 				return false;
 			const map = actor.getCurrentArea();
-			return !map || (map === area && distance(point, actor) <= MAX_TRAVELING_DISTANCE);
+			if (!map) return true; // ok for familiars
+			if (map !== area) return false;
+			if (distance(point, actor) > MAX_TRAVELING_DISTANCE) {
+				Log(LogLevel.MESSAGE, "Game", "Actor {} is not near!", actor.getName?.() ?? "?"); // Game.cpp:1314
+				return false;
+			}
+			return true;
 		};
 		if (!this.pcs.every(nearPoint)) return false;
 		return (
