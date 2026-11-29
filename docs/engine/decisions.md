@@ -8324,10 +8324,32 @@ the in-memory struct is 28 bytes — five `ieDword`s, an `ieWord`, two alignment
 `Game.allocateMazeData()`'s 1848-byte buffer, which already existed but was dead code. Nothing in the
 engine consumed `game.mazedata` before this round.
 
-Remaining PST residue, deliberately not invented here: the **writer** side — `PutKidVars`/`PutMaze*`
-plus PST's `headersize = 0xb8` and the packed-maze skip (`:581,600,623,1149–1155`) — because
-`exportGame` still refuses PST. Saving a PST game is a separate increment with its own byte-level
-pins.
+The **writer** landed in the same round (`GetStoredFileSize` `:568–664`, `PutHeader`'s PST case
+`:813–822`, `PutMaze`/`PutMazeEntry`/`PutMazeHeader` `:1120–1161`, `PutKillVars` `:760–773`,
+`PutActor`'s PST quick-item variant `:931–940`). Three upstream laws are reproduced verbatim and were
+each easy to "fix" wrongly:
+
+- the header is `0xb8`, and the packed maze sits **between the actor tables and the globals** (1720
+  bytes = `MAZE_DATA_SIZE_HARDCODED`, not the 1848-byte in-memory block);
+- a PST save writes one formation only: `WriteWord(Formations[0]); WriteFilling(10)` (`:778–782`), so
+  the five formation words are zeroed and this importer's read-side swap (`:96–99`) puts the preset
+  back into `Formations[0]` — the round trip is exact, the bytes are not symmetric;
+- PST writes `PPLocOffset = 0` while still appending `PPLocCount` entries (`:654–662`), i.e. upstream
+  loses plane locations on PST saves. Reproduced rather than "fixed": a deviation here would make our
+  files diverge from the game's. Note the read side never sees them (the PST header read zeroes
+  `PPLoc*` inside its 64-byte pad), so the loss is symmetric.
+
+`putGame` now accepts PST — it previously refused everything but BG2/ToB, so `Interface::writeGame`
+could not save a PST game at all. `exportGame` gained `currentArea` (PST's double-stored area),
+`kaputz` and `maze` (`mazeFromData` unpacks the 28-byte in-memory strides back into 26-byte records;
+it is the exact inverse of `installMazeData`). One trap: `ieVarsMap` iterates `{key, value}` entries
+rather than `[key, value]` pairs, so `new Map(game.kaputz)` throws — the KAPUTZ scope is read through
+`keys()`.
+
+Still open, and named in the ledger: the **bestiary** block (`BESTIARY_SIZE` 260, `Game.h:35,236`;
+`GetBeastsINI` gating at `:256–277`/`:1163–1186`) is neither read nor written, and there is no PST
+data in `_blobs_` to check byte fidelity against. `game.beasts` exists but stays untouched by the GAM
+code, which matches an install without BEASTS.INI.
 
 Not verified against real PST data: there is none in `_blobs_` (the retail install is BG2:EE), so the
 law is pinned against a hand-built fixture to the documented layout instead, and the fixture asserts
@@ -8360,4 +8382,12 @@ keeps taking its area from STARTARE instead of the `NPCAreaViewed` party overrid
 a PST save would have been forced into a party-travel area. It now uses the importer's resolved
 `gamVersion`. Pinned in the same test file, and reverting the line fails that pin.
 
-Gates: unit 4585/0/308, EE 4678/0/215, demo 4800/0/93.
+Pins now cover the write side as well (11 tests in the same file): the 0xb8 header and the exact
+offset chain header → actor (0x168) → maze (1720) → globals → kill vars, the packed maze rather than
+the 28-byte stride, the KAPUTZ table, the one-formation header, and the total file length including the
+400-byte familiar block. Four write-side mutations each fail a test: header `0xb8`→`0xb4`, the classic
+formation block, dropping the KAPUTZ loop, and writing the maze at the in-memory stride. A final case
+runs the live path — `exportGame` → `serializeGam` → `parseGam` → `installMazeData` — so the save
+entry point, not just the serializer, is exercised.
+
+Gates: unit 4588/0/308, EE 4681/0/215, demo 4803/0/93.

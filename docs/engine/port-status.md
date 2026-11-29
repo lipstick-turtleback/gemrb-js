@@ -12,7 +12,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 - **Realistic structural coverage:** **95.5%** (129,203 / 135,360 must-port LOC).
 - **Remaining structural work:** **6,157 LOC** across 50 partial files.
-- **Pending work queue:** 11 items (1 P0 · 3 P1 · 3 P2 · 4 P3).
+- **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -151,7 +151,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 ## Pending work queue (prioritized)
 
-11 current work contracts (1 P0 · 3 P1 · 3 P2 · 4 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
+11 current work contracts (1 P0 · 3 P1 · 2 P2 · 5 P3). Each item links to its governing doc; long detail and oracle cites stay collapsed.
 
 ### P0 · Complete the authored BG2 opening and playable campaign
 
@@ -227,20 +227,6 @@ Registered-name parity is closed (r1514): buildIwdOpcodes now names every Effect
 
 </details>
 
-### P2 · Write PST saves (KAPUTZ table, maze block, PST header)
-
-**Focus:** The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte PST header is read as its own layout, the KAPUTZ table fills game.kaputz with the LoadInitialValues("KAPUTZ") fallback for an empty table, and the 64×26+56 maze…
-
-**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
-
-<details><summary>Full detail and 3 oracle cites</summary>
-
-The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte PST header is read as its own layout, the KAPUTZ table fills game.kaputz with the LoadInitialValues("KAPUTZ") fallback for an empty table, and the 64×26+56 maze block is installed into Game.mazedata (GAMImporter.cpp:53–64, 96–99, 111–130, 218–231, 249–262). What remains is the writer: PST's headersize = 0xb8 with the packed-maze skip (:581,600,623), PutKidVars/PutMaze* (:1149–1155) and the PST //yet another area// resref — exportGame still refuses PST. There is no real PST data in _blobs_ (retail install is BG2:EE), so the read half is pinned against a hand-built fixture to the documented layout.
-
-**Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–231`, `AREImporter.cpp:1581–1593`
-
-</details>
-
 ### P3 · Area script pass dependencies
 
 **Focus:** AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate, queued or worker-backed requests. Fog owns the explored and visible masks and activates authored spawn points. Port actor state/death and INI spawns.
@@ -256,6 +242,20 @@ The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte P
 **Source:** [port-manifest.json census notes (r863, r1228)](../../port-manifest.json)
 
 **Oracle cites:** `PathFinderScheduler.cpp`
+
+### P3 · PST GAM bestiary block and native-save byte fidelity
+
+**Focus:** The import and export halves are ported (r1518): GAMEV1.1 resolves PST by feature, the 184-byte header is read and written as its own layout, the packed 1720-byte maze round-trips through Game.mazedata (28-byte in-memory strides), the…
+
+**Source:** [docs/engine/specs/bg2-new-game-audit.md](./specs/bg2-new-game-audit.md)
+
+<details><summary>Full detail and 3 oracle cites</summary>
+
+The import and export halves are ported (r1518): GAMEV1.1 resolves PST by feature, the 184-byte header is read and written as its own layout, the packed 1720-byte maze round-trips through Game.mazedata (28-byte in-memory strides), the KAPUTZ table imports and exports with the LoadInitialValues fallback, PST actor records use the five-quick-item PCStats variant, and putGame accepts PST so writes reach Interface::writeGame. What remains: the BESTIARY block (BESTIARY_SIZE 260, Game.h:35,236; GetBeastsINI gate at GAMImporter.cpp:256–277 and 1163–1186) is neither read nor written, and there is no PST data in _blobs_ (retail install is BG2:EE) to verify byte fidelity against native saves. Also on purpose: PST writes PPLocOffset = 0 while appending the plane-location entries (:654–662), reproducing upstream's own data loss.
+
+**Oracle cites:** `Interface.cpp:1855–1884`, `GAMImporter.cpp:202–231`, `AREImporter.cpp:1581–1593`
+
+</details>
 
 ### P3 · Re-pin e2e after core parity
 

@@ -1359,6 +1359,7 @@ export {
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 export {
 	installMazeData,
+	mazeFromData,
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,

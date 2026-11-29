@@ -18,10 +18,12 @@ import {
 	GAMVersion,
 	GFFlags,
 	installMazeData,
+	mazeFromData,
 	parseGam,
 	resolveSavedGameArea,
 	serializeGam,
 } from "../src/index.js";
+import { exportGame } from "../src/plugins/GAMImporter/GAMImporter.js";
 
 // 0x54 bytes of common header (through JournalOffset) plus the PST-only block: MazeOffset,
 // Reputation, AnotherArea, KillVarsOffset, KillVarsCount, FamiliarsOffset, a second area resref
@@ -358,4 +360,161 @@ test("r1518: a PST actor record is 0x168 with five quick-item slots, so name and
 	// readPCStats consumes that many slots/headers: with the BG2 three it would leave slot 4's
 	// enabler (504) unread and misalign nothing else, since the block is already sliced by offset.
 	assert.equal(record.itemSlots, 5);
+});
+
+test("r1518: a PST GAM writes the 0xb8 header, the packed maze, KAPUTZ and 0x168 actors", () => {
+	// Write side: GetStoredFileSize (:568–664) + PutHeader's PST case (:813–822) + PutMaze
+	// (:1146–1161) + PutKillVars (:760–773) + PutActor's PST quick-item variant (:931–940).
+	const maze = {
+		entries: Array.from({ length: MAZE_ENTRY_COUNT }, (_, i) => ({
+			me_override: i + 1,
+			valid: i % 2,
+			accessible: 1,
+			trapped: 0,
+			traptype: i % 5,
+			walls: i % 16,
+			visited: i * 3,
+		})),
+		header: {
+			mazeSizex: 6,
+			mazeSizey: 7,
+			pos1x: 1,
+			pos1y: 2,
+			pos2x: 3,
+			pos2y: 4,
+			pos3x: 5,
+			pos3y: 6,
+			pos4x: 7,
+			pos4y: 8,
+			trapcount: 9,
+			initialized: 1,
+			unknown2c: 0x2c,
+			unknown30: 0x30,
+		},
+	};
+	const bytes = serializeGam({
+		version: "GAMEV1.1",
+		gameTimeSeconds: 4242,
+		formations: [3, 0, 0, 0, 0],
+		partyGold: 77,
+		npcAreaViewed: 2,
+		weatherBits: 1,
+		worldMapArea: "WORLDMAP",
+		currentLink: 12,
+		reputation: 19,
+		currentArea: "AR0100",
+		kaputz: new Map([
+			["SKELETON_DEAD", 4],
+			["KILL_GOLEM", 2],
+		]),
+		globals: new Map([["CHAPTER", 5]]),
+		maze,
+		party: [
+			{
+				pos: { x: 10, y: 20 },
+				creResRef: "IMOEN10",
+				area: "AR0100",
+				name: "Imoen",
+				talkCount: 3,
+			},
+		],
+	});
+
+	// Offsets, straight from GetStoredFileSize's PST branch.
+	const PC = 0xb8;
+	const MAZE = PC + 0x168;
+	const GLOBALS = MAZE + 1720;
+	const KILLVARS = GLOBALS + 84;
+	assert.equal(MAZE, 0xb8 + 0x168);
+	const gam = parseGam({ name: "PST.gam", bytes }, { hasFeature: PST_FEATURES });
+	assert.equal(gam.gamVersion, GAMVersion.PST);
+	assert.equal(gam.gameTimeSeconds, 4242);
+	// The PST formation law on the write side: Formations[0] fills the WhichFormation slot and the
+	// read-side swap then puts it back into Formations[0].
+	assert.equal(gam.whichFormation, 0);
+	assert.deepEqual(gam.formations, [3, 0, 0, 0, 0]);
+	assert.equal(gam.partyGold, 77);
+	assert.equal(gam.reputation, 19);
+	assert.equal(gam.anotherArea, "AR0100", "PST stores the current area twice");
+	assert.equal(gam.mazeOffset, MAZE);
+	assert.equal(gam.killVarsOffset, KILLVARS);
+	assert.equal(gam.killVarsCount, 2);
+	assert.deepEqual(
+		[...gam.kaputz],
+		[
+			["SKELETON_DEAD", 4],
+			["KILL_GOLEM", 2],
+		],
+	);
+	assert.equal(gam.globals.get("CHAPTER"), 5);
+
+	// The maze is written packed (26-byte records), not as the 28-byte in-memory strides.
+	assert.equal(gam.maze.entries[9].me_override, 10);
+	assert.equal(gam.maze.entries[9].visited, 27);
+	assert.equal(gam.maze.header.mazeSizex, 6);
+	assert.equal(gam.maze.header.unknown30, 0x30);
+
+	// The party record is a PST actor: name at 0xc8 within the record.
+	const [actor] = gam.party;
+	assert.equal(actor.name, "Imoen");
+	assert.equal(actor.talkCount, 3);
+	assert.equal(actor.itemSlots, 5);
+	assert.equal(actor.creResRef, "IMOEN10");
+	// header + actor + 1720 maze + one global + two kill vars + the 400-byte familiar block.
+	assert.equal(
+		bytes.length,
+		KILLVARS + 2 * 84 + 400,
+		"no journal entries, then the familiar block",
+	);
+});
+
+test("r1518: mazeFromData unpacks the 28-byte in-memory strides back to the record shape", () => {
+	const game = new Game({});
+	const data = game.allocateMazeData();
+	const view = new DataView(data.buffer);
+	view.setUint32(3 * MAZE_ENTRY_SIZE, 33, true); // me_override of entry 3
+	view.setUint16(3 * MAZE_ENTRY_SIZE + 20, 7, true); // walls
+	view.setUint32(3 * MAZE_ENTRY_SIZE + 24, 99, true); // visited
+	view.setUint32(MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE, 8, true); // mazeSizex
+
+	const maze = mazeFromData(data);
+	assert.equal(maze.entries.length, MAZE_ENTRY_COUNT);
+	assert.equal(maze.entries[3].me_override, 33);
+	assert.equal(maze.entries[3].walls, 7);
+	assert.equal(maze.entries[3].visited, 99, "visited must come from +24, past the alignment bytes");
+	assert.equal(maze.header.mazeSizex, 8);
+	assert.equal(mazeFromData(null), null);
+	assert.equal(mazeFromData(new Uint8Array(10)), null);
+});
+
+test("r1518: a PST game saves through putGame, carrying its maze and KAPUTZ scope", () => {
+	// PutGame (GAMImporter.cpp:1186–1249) used to refuse every version but BG2/ToB. With the PST
+	// branch in place the live state round-trips: mazedata (in-memory 28-byte strides) → packed
+	// records, and the KAPUTZ scope → the kill-variable table.
+	const game = new Game({});
+	game.version = GAMVersion.PST;
+	game.currentArea = "AR0200";
+	game.locals.set("CHAPTER", 2);
+	game.kaputz.set("SKELETON_DEAD", 6);
+	const data = game.allocateMazeData();
+	const view = new DataView(data.buffer);
+	view.setUint32(1 * MAZE_ENTRY_SIZE, 0xdead, true);
+	view.setUint32(1 * MAZE_ENTRY_SIZE + 24, 5, true);
+
+	const services = { putActor: () => new Uint8Array(0) };
+	const bytes = serializeGam(exportGame(game, services));
+	const written = parseGam({ name: "PST.gam", bytes }, { hasFeature: PST_FEATURES });
+	assert.equal(written.gamVersion, GAMVersion.PST);
+	assert.equal(written.anotherArea, "AR0200");
+	assert.equal(written.kaputz.get("SKELETON_DEAD"), 6);
+	assert.equal(written.globals.get("CHAPTER"), 2);
+	assert.equal(written.maze.entries[1].me_override, 0xdead);
+	assert.equal(written.maze.entries[1].visited, 5);
+
+	// And the loader path installs it back into the live buffer at the 28-byte stride.
+	const restored = new Game({});
+	installMazeData(restored, written.maze);
+	const restoredView = new DataView(restored.mazedata.buffer);
+	assert.equal(restoredView.getUint32(1 * MAZE_ENTRY_SIZE, true), 0xdead);
+	assert.equal(restoredView.getUint32(1 * MAZE_ENTRY_SIZE + 24, true), 5);
 });

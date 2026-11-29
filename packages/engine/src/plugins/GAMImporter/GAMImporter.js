@@ -8,7 +8,13 @@
 // End GemRB port metadata
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { JP_SELECT, MAZE_ENTRY_COUNT, MAZE_ENTRY_SIZE } from "../../core/Game.js";
+import {
+	JP_SELECT,
+	MAZE_DATA_SIZE,
+	MAZE_DATA_SIZE_HARDCODED,
+	MAZE_ENTRY_COUNT,
+	MAZE_ENTRY_SIZE,
+} from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -352,17 +358,30 @@ export function exportGame(game, services) {
 		},
 		savedLocations: locations(game.savedpositions),
 		planeLocations: locations(game.planepositions),
+		// PST-only blocks (GAMImporter.cpp:218–231, 813–822, 1146–1161). `currentArea` is what PST
+		// stores twice in place of LastMasterArea.
+		currentArea: (game.currentArea ?? "").toUpperCase(),
+		// ieVarsMap iterates {key, value} entries, not pairs, so read it through keys().
+		kaputz: new Map(
+			(game.kaputz?.keys?.() ?? []).map((key) => [key, game.kaputz.find(key)?.value ?? 0]),
+		),
+		maze: mazeFromData(game.mazedata),
 	};
 }
 
 /**
- * PutGame (GAMImporter.cpp:1186–1249). The BG2/ToB layouts are ported; other game
- * families (GemRB's own extended layout, PST, IWD, IWD2) are refused like a failed write.
+ * PutGame (GAMImporter.cpp:1186–1249). The BG2, ToB and PST layouts are ported; other game
+ * families (GemRB's own extended layout, IWD, IWD2) are refused like a failed write.
  * @returns {number} 0 on success, -1 on failure
  */
 export function putGame(stream, game, services) {
 	if (!stream || !game) return -1;
-	if (game.version !== GAMVersion.BG2 && game.version !== GAMVersion.TOB) return -1;
+	if (
+		game.version !== GAMVersion.BG2 &&
+		game.version !== GAMVersion.TOB &&
+		game.version !== GAMVersion.PST
+	)
+		return -1;
 	const bytes = serializeGam(exportGame(game, services));
 	return stream.write(bytes) === bytes.length ? 0 : -1;
 }
@@ -439,6 +458,7 @@ function readPCStats(record) {
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 const HEADER_SIZE = 0xb4; // GAMImporter.cpp:568–599
+const HEADER_SIZE_PST = 0xb8; // GAMImporter.cpp:596 — the PST header is 4 bytes longer
 const ACTOR_SIZE = 0x160; // GAMImporter.cpp:32–39
 const ACTOR_SIZE_PST = 0x168; // GAMImporter.cpp:51
 const ACTOR_SIZE_IWD = 0x180; // GAMImporter.cpp:56
@@ -901,6 +921,94 @@ export function parseGam(
 	};
 }
 
+/**
+ * PutMaze (GAMImporter.cpp:1146–1161) — the packed GAM maze: 64 `maze_entry` records of 26 bytes
+ * then the 56-byte `maze_header`, which is MAZE_DATA_SIZE_HARDCODED (1720) rather than the 28-byte
+ * in-memory stride's MAZE_DATA_SIZE. An absent maze is 1720 zero bytes.
+ */
+function writeMaze(w, maze) {
+	if (!maze) {
+		w.pad(MAZE_DATA_SIZE_HARDCODED);
+		return;
+	}
+	for (const entry of maze.entries) {
+		w.u32(entry.me_override ?? 0)
+			.u32(entry.valid ?? 0)
+			.u32(entry.accessible ?? 0)
+			.u32(entry.trapped ?? 0)
+			.u32(entry.traptype ?? 0)
+			.u16(entry.walls ?? 0)
+			.u32(entry.visited ?? 0);
+	}
+	const header = maze.header ?? {};
+	for (const value of [
+		header.mazeSizex,
+		header.mazeSizey,
+		header.pos1x,
+		header.pos1y,
+		header.pos2x,
+		header.pos2y,
+		header.pos3x,
+		header.pos3y,
+		header.pos4x,
+		header.pos4y,
+		header.trapcount,
+		header.initialized,
+		header.unknown2c,
+		header.unknown30,
+	])
+		w.u32(value ?? 0);
+}
+
+/**
+ * The inverse of `installMazeData`: unpack the 28-byte in-memory strides back into the record shape
+ * `writeMaze` expects (Game.h:138–165). Returns null for a buffer that is not a maze block.
+ */
+export function mazeFromData(data) {
+	if (!data || data.length !== MAZE_DATA_SIZE) return null;
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	const entries = [];
+	for (let i = 0; i < MAZE_ENTRY_COUNT; i++) {
+		const base = i * MAZE_ENTRY_SIZE;
+		entries.push({
+			me_override: view.getUint32(base, true),
+			valid: view.getUint32(base + 4, true),
+			accessible: view.getUint32(base + 8, true),
+			trapped: view.getUint32(base + 12, true),
+			traptype: view.getUint32(base + 16, true),
+			walls: view.getUint16(base + 20, true),
+			visited: view.getUint32(base + 24, true),
+		});
+	}
+	const h = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE;
+	const [mazeSizex, mazeSizey, pos1x, pos1y, pos2x, pos2y, pos3x, pos3y, pos4x, pos4y] = Array.from(
+		{ length: 10 },
+		(_, i) => view.getUint32(h + i * 4, true),
+	);
+	const [trapcount, initialized, unknown2c, unknown30] = Array.from({ length: 4 }, (_, i) =>
+		view.getUint32(h + 40 + i * 4, true),
+	);
+	return {
+		entries,
+		header: {
+			mazeSizex,
+			mazeSizey,
+			pos1x,
+			pos1y,
+			pos2x,
+			pos2y,
+			pos3x,
+			pos3y,
+			pos4x,
+			pos4y,
+			trapcount,
+			initialized,
+			unknown2c,
+			unknown30,
+		},
+	};
+}
+
 /** Encode fixed text as the same Windows-1252 bytes read by BinaryReader. */
 function writeVariable(w, value) {
 	let encoded = "";
@@ -925,17 +1033,21 @@ function writeOpaque(w, bytes, length) {
 	else throw new BinaryFormatError(`Invalid GAM block length ${bytes.length}, expected ${length}`);
 }
 
-function actorSectionSize(actors) {
-	return actors.reduce((size, actor) => size + ACTOR_SIZE + (actor.embeddedCre?.length ?? 0), 0);
+function actorSectionSize(actors, layout = actorLayout()) {
+	return actors.reduce((size, actor) => size + layout.stride + (actor.embeddedCre?.length ?? 0), 0);
 }
 
 /** @typedef {ReturnType<typeof readActors>[number]} GamActor */
 /** @typedef {Partial<GamActor> & Pick<GamActor, "pos">} GamActorInput */
 
-/** @param {ByteWriter} w @param {GamActorInput[]} actors @param {boolean} isParty */
-function writeActors(w, actors, isParty) {
-	// GAMImporter.cpp:1026–1080. Each table is followed by its embedded CREs.
-	let creOffset = w.size + actors.length * ACTOR_SIZE;
+/**
+ * PutPCs/PutNPCs (GAMImporter.cpp:1026–1080 + PutActor :860–997). Each table is followed by its
+ * embedded CREs.
+ * @param {ByteWriter} w @param {GamActorInput[]} actors @param {boolean} isParty
+ * @param {ReturnType<typeof actorLayout>} layout
+ */
+function writeActors(w, actors, isParty, layout) {
+	let creOffset = w.size + actors.length * layout.stride;
 	for (const [index, actor] of actors.entries()) {
 		const creSize = actor.embeddedCre?.length ?? 0;
 		w.u16(actor.selected ?? 0).u16(actor.partyOrder ?? (isParty ? index : 0xffff));
@@ -947,17 +1059,18 @@ function writeActors(w, actors, isParty) {
 		writePoint(w, actor.viewPos ?? { x: 0, y: 0 });
 		w.u16(actor.modalState ?? 0);
 		if (actor.quickData) {
-			writeOpaque(w, actor.quickData, ACTOR_NAME_OFFSET - 0x2a);
+			writeOpaque(w, actor.quickData, layout.nameOffset - 0x2a);
 		} else {
-			// IESDP GAM V2.0: empty quick weapon/item slots and headers are -1.
+			// IESDP GAM V2.0: empty quick weapon/item slots and headers are -1. PST keeps five
+			// quick-item slots and headers (_:425–433), the others three.
 			w.pad(0x8c - 0x2a)
 				.pad(16, 0xff)
 				.pad(24)
-				.pad(12, 0xff);
+				.pad(layout.itemSlots * 4, 0xff);
 		}
 		writeVariable(w, actor.name ?? "");
 		w.u32(actor.talkCount ?? 0);
-		writeOpaque(w, actor.statistics, ACTOR_SIZE - ACTOR_STATS_OFFSET);
+		writeOpaque(w, actor.statistics, layout.stride - layout.statsOffset);
 		creOffset += creSize;
 	}
 	for (const actor of actors) {
@@ -982,20 +1095,47 @@ export function serializeGam(game) {
 		familiar = null,
 		savedLocations = [],
 		planeLocations = [],
+		kaputz = new Map(),
+		maze = null,
 	} = game;
-	checkVersion(version);
-	const pcOffset = HEADER_SIZE;
-	const npcOffset = pcOffset + actorSectionSize(party);
-	const globalOffset = npcOffset + actorSectionSize(npcs);
-	const journalOffset = globalOffset + globals.size * GLOBAL_SIZE;
-	const familiarOffset = journalOffset + journal.length * JOURNAL_SIZE;
-	const savedOffset = familiarOffset + FAMILIAR_SIZE;
-	const planeOffset = savedOffset + savedLocations.length * LOCATION_SIZE;
+	const pst = version === "GAMEV1.1";
+	if (!pst) checkVersion(version);
+	const layout = pst ? actorLayout(GAMVersion.PST) : actorLayout();
+	// GetStoredFileSize (GAMImporter.cpp:568–664). The PST header is 0xb8 and a PST file carries the
+	// packed 1720-byte maze between the actor tables and the globals.
+	const headerSize = pst ? HEADER_SIZE_PST : HEADER_SIZE;
+	const pcOffset = headerSize;
+	const npcOffset = pcOffset + actorSectionSize(party, layout);
+	let cursor = npcOffset + actorSectionSize(npcs, layout);
+	const mazeOffset = pst ? cursor : 0;
+	if (pst) cursor += MAZE_DATA_SIZE_HARDCODED;
+	const globalOffset = cursor;
+	cursor += globals.size * GLOBAL_SIZE;
+	const killVars = pst ? kaputz : new Map();
+	const killVarsOffset = killVars.size ? cursor : 0;
+	cursor += killVars.size * GLOBAL_SIZE;
+	const journalOffset = cursor;
+	cursor += journal.length * JOURNAL_SIZE;
+	const familiarOffset = cursor;
+	cursor += FAMILIAR_SIZE;
+	const savedOffset = pst ? 0 : cursor; // PST zeroes SavedLoc (:120–123)
+	if (!pst) cursor += savedLocations.length * LOCATION_SIZE;
+	const planeOffset = planeLocations.length && !pst ? cursor : 0;
+	// PST cannot address its plane locations at all: upstream writes PPLocOffset = 0 (:654–662)
+	// while still appending the entries, so they are unreachable — reproduced, and logged by
+	// callers that would lose data.
 
 	const w = new ByteWriter();
 	writeFixed(w, version, 8);
-	w.u32(game.gameTimeSeconds ?? 0).u16(game.whichFormation ?? 0);
-	for (let i = 0; i < 5; i++) w.u16(game.formations?.[i] ?? 0);
+	w.u32(game.gameTimeSeconds ?? 0);
+	if (pst) {
+		// GAMImporter.cpp:778–782 — "pst has a single preset of formations": Formations[0] goes into
+		// the WhichFormation slot and the five formation words are written as zero filling.
+		w.u16(game.formations?.[0] ?? 0).pad(10);
+	} else {
+		w.u16(game.whichFormation ?? 0);
+		for (let i = 0; i < 5; i++) w.u16(game.formations?.[i] ?? 0);
+	}
 	w.u32(game.partyGold ?? 0)
 		.u16(game.npcAreaViewed ?? 0)
 		.u16(game.weatherBits ?? 0);
@@ -1003,11 +1143,24 @@ export function serializeGam(game) {
 	w.u32(npcOffset).u32(npcs.length).u32(globalOffset).u32(globals.size);
 	w.resRef(game.worldMapArea ?? "").u32(game.currentLink ?? 0xffffffff);
 	w.u32(journal.length).u32(journalOffset);
-	w.u32(game.reputation ?? 0).resRef(game.lastMasterArea ?? "");
-	w.u32(game.controlStatus ?? 0).u32(game.expansion ?? 0);
-	w.u32(familiarOffset).u32(savedOffset).u32(savedLocations.length);
+	if (pst) {
+		// GAMImporter.cpp:813–822 — PST's block: maze offset, reputation, the current area (written
+		// twice, the second time into what other layouts call "last master area").
+		const currentArea = (game.currentArea ?? "").toUpperCase();
+		w.u32(mazeOffset)
+			.u32(game.reputation ?? 0)
+			.resRef(currentArea)
+			.u32(killVarsOffset)
+			.u32(killVars.size)
+			.u32(familiarOffset)
+			.resRef(currentArea);
+	} else {
+		w.u32(game.reputation ?? 0).resRef(game.lastMasterArea ?? "");
+		w.u32(game.controlStatus ?? 0).u32(game.expansion ?? 0);
+		w.u32(familiarOffset).u32(savedOffset).u32(savedLocations.length);
+	}
 	w.u32(game.realTime ?? 0)
-		.u32(planeLocations.length ? planeOffset : 0)
+		.u32(planeOffset)
 		.u32(planeLocations.length);
 	if (game.enhancedHeader) {
 		// Layout of the EE header suffix in GAMImporter.cpp:838–844.
@@ -1022,10 +1175,17 @@ export function serializeGam(game) {
 		writeOpaque(w, game.headerPadding, 52);
 	}
 
-	writeActors(w, party, true);
-	writeActors(w, npcs, false);
+	writeActors(w, party, true, layout);
+	writeActors(w, npcs, false, layout);
+	// PutGame (GAMImporter.cpp:1214–1226): the maze sits between the actor tables and the variables.
+	if (pst) writeMaze(w, maze);
 	for (const [name, value] of globals) {
 		writeVariable(w, name.toUpperCase()); // GAMImporter.cpp:742–760
+		w.pad(8).u32(value).pad(40);
+	}
+	// PutKillVars (:760–773) — the same record shape, read from the KAPUTZ scope.
+	for (const [name, value] of killVars) {
+		writeVariable(w, name.toUpperCase());
 		w.pad(8).u32(value).pad(40);
 	}
 	for (const entry of journal) {
@@ -1036,7 +1196,8 @@ export function serializeGam(game) {
 			.u8(entry.group);
 	}
 	for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
-	w.u32(savedOffset); // GAMImporter.cpp:1177, FamiliarsOffset2
+	// GAMImporter.cpp:1186–1200, FamiliarsOffset2: PST leaves it zero (:651–661).
+	w.u32(pst ? 0 : savedOffset);
 	writeOpaque(w, familiar?.padding, FAMILIAR_PADDING_SIZE);
 	for (const location of savedLocations) writePoint(w.resRef(location.area), location.pos);
 	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);

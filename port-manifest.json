@@ -1432,9 +1432,9 @@
 		},
 		{
 			"id": "pst-var-initial-values",
-			"priority": "P2",
-			"title": "Write PST saves (KAPUTZ table, maze block, PST header)",
-			"detail": "The import half landed (r1518): GAMEV1.1 resolves PST by feature, the 184-byte PST header is read as its own layout, the KAPUTZ table fills game.kaputz with the LoadInitialValues(\"KAPUTZ\") fallback for an empty table, and the 64×26+56 maze block is installed into Game.mazedata (GAMImporter.cpp:53–64, 96–99, 111–130, 218–231, 249–262). What remains is the writer: PST's headersize = 0xb8 with the packed-maze skip (:581,600,623), PutKidVars/PutMaze* (:1149–1155) and the PST //yet another area// resref — exportGame still refuses PST. There is no real PST data in _blobs_ (retail install is BG2:EE), so the read half is pinned against a hand-built fixture to the documented layout.",
+			"priority": "P3",
+			"title": "PST GAM bestiary block and native-save byte fidelity",
+			"detail": "The import and export halves are ported (r1518): GAMEV1.1 resolves PST by feature, the 184-byte header is read and written as its own layout, the packed 1720-byte maze round-trips through Game.mazedata (28-byte in-memory strides), the KAPUTZ table imports and exports with the LoadInitialValues fallback, PST actor records use the five-quick-item PCStats variant, and putGame accepts PST so writes reach Interface::writeGame. What remains: the BESTIARY block (BESTIARY_SIZE 260, Game.h:35,236; GetBeastsINI gate at GAMImporter.cpp:256–277 and 1163–1186) is neither read nor written, and there is no PST data in _blobs_ (retail install is BG2:EE) to verify byte fidelity against native saves. Also on purpose: PST writes PPLocOffset = 0 while appending the plane-location entries (:654–662), reproducing upstream's own data loss.",
 			"cites": [
 				"Interface.cpp:1855–1884",
 				"GAMImporter.cpp:202–231",
