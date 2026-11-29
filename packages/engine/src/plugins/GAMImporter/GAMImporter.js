@@ -310,17 +310,23 @@ function readPCStats(record) {
 		const quick = new MemoryStream("GAM quick slots", record.quickData);
 		stats.Happiness = quick.readWordSigned();
 		for (let i = 0; i < stats.Interact.length; i++) stats.Interact[i] = quick.readDword();
-		const readSlots = (slots, headers, count) => {
+		const readSlots = (slots, headers, count, what) => {
 			for (let i = 0; i < count; i++) slots[i] = quick.readWord();
 			for (let i = 0; i < count; i++) {
 				const header = quick.readWord();
-				// SanityCheck (:309–318) clears an absent slot and enables a present one.
-				headers[i] = slots[i] === 0xffff ? 0xffff : header === 0xffff ? 0 : header;
+				// SanityCheck (:309–318): an absent slot keeps 0xffff; a 0xffff
+				// header under a present slot is invalid and ERROR-logs (:316).
+				if (slots[i] !== 0xffff && header === 0xffff) {
+					Log(LogLevel.ERROR, "GAMImporter", "Invalid Slot Enabler caught: {}!", what);
+					headers[i] = 0;
+				} else {
+					headers[i] = slots[i] === 0xffff ? 0xffff : header;
+				}
 			}
 		};
-		readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4);
+		readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4, "weapon");
 		for (let i = 0; i < 3; i++) stats.QuickSpells[i] = quick.readResRef();
-		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, 3);
+		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, 3, "item");
 	}
 	if (record.statistics) {
 		const data = new MemoryStream("GAM actor statistics", record.statistics);

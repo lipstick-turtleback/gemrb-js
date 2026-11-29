@@ -219,7 +219,10 @@ export function importArea(record, deps = {}) {
 				? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
 				: null // unreadable embedded CRE: skipped (AREImporter.cpp:1107–1111)
 			: gameData?.getCreature?.(ent.creResRef);
-		if (!actor) continue;
+		if (!actor) {
+			Log(LogLevel.ERROR, "AREImporter", "Couldn't read actor: {}!", ent.creResRef); // AREImporter.cpp:1109
+			continue;
+		}
 		actor.creResRef = ent.creResRef;
 		map.addActor(actor, false);
 		actor.setPos(ent.pos);

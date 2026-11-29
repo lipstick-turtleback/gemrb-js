@@ -18,6 +18,8 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
@@ -105,7 +107,11 @@ function setupColor(stat, gameData) {
 	if (!map || map.size === 0) return stat;
 	const firstIndex = Math.min(...map.keys());
 	if (stat < firstIndex) return stat;
-	const grads = map.get(stat) ?? map.get(firstIndex);
+	let grads = map.get(stat);
+	if (!grads) {
+		Log(LogLevel.ERROR, "CREImporter", "Missing random color index in randcolr.2da: {}", stat); // CREImporter.cpp:792
+		grads = map.get(firstIndex); // fall back to browns
+	}
 	return grads[RAND(0, grads.length - 1)];
 }
 

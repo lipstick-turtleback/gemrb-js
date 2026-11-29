@@ -6584,3 +6584,20 @@ neighbours while auditing: ScriptTables "is out of range/doesn't exist, ignoring
 scripting" (r1401), bloodclr "Invalid bloodclr entry" (Avatars.js), ActionLinks
 SetPlayerSound index, GSUtils "Invalid variable"/"But wait a bit", StatTriggerLinks
 RandomStatCheck, Inventory "AddSlotItemRes ... full".
+## r1409: rule-12 — importer-side logs restored (ARE/CRE/GAM/INI) (2026-11-29)
+
+Plugins scanner pass (grb-tmp/log-diff4.mjs + fragment grep); after clearing
+throw→memo-covered signature checks and Python-binding-only lines, four importer
+paths were silently skipping upstream-logged failures:
+- AREImporter actor load now ERROR-logs "Couldn't read actor: {}!" and skips the
+  entry (AREImporter.cpp:1109) — was a bare `continue`.
+- CREImporter::SetupColor ERROR-logs "Missing random color index in randcolr.2da: {}"
+  before the brown fallback (CREImporter.cpp:792).
+- GAMImporter::SanityCheck ERROR-logs "Invalid Slot Enabler caught: weapon/item!"
+  when a present quick slot carries a 0xffff header (GAMImporter.cpp:309–318).
+- INIImporter::Open WARNING-logs "Skipping empty section in '{}', entry: '{}'" (:39)
+  and ERROR-logs "Bad Line in file: {}, Section: [{}], Entry: '{}'" (:53); IniFile
+  gained a `name` (the stream filename) for those messages, parseIni(text, name).
+Pinned in r1409-importer-rule12-logs.test.js (4 tests). Noted deferred: CREImporter's
+IWD2 kit booktype resolution (FindSpellType/ResolveSpellName, CREImporter.cpp:185–315)
+is IWD2-only and unported — BG2:EE-first per AGENTS.md.
