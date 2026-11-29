@@ -6172,3 +6172,15 @@ percent sites (AudioSettings.cpp:157/:175) already truncate correctly and
 AudioBackend.h:23's byte math matches; VVC orientation/sequence handling
 (ScriptedAnimation prepareAnimation/SetOrientation/UpdatePhase) verified
 line-faithful, and its `Duration += GameTime` already had the r1373 wrap.
+
+## r1380: rule-12 logs on ZLibManager guard/short-read/short-write returns (2026-11-28)
+
+Upstream ZLibManager.cpp:19–80/:82–120 is silent on its GEM_ERROR guards; per rule
+12 the JS decompress/compress now log marked port additions for: no codec
+installed, short read (names the source file), short write (names the dest) —
+joining the r1356 inflate-catch log. Pinned in r1380-zlib-rule12-logs.test.js
+(5 tests incl. happy path stays quiet). Silent-return scan of all plugins:
+importer Open failures are covered by ResourceManager::AddSource's upstream
+"Invalid path given" log (ResourceManager.cpp:75–77, mirrored with RM_SILENT);
+SDL_SetWindowFullscreen failures reach the console via the shim's SDL_SetError
+log hook; MUSImporter's -1 is logged by OpenPlaylist (:74–76).
