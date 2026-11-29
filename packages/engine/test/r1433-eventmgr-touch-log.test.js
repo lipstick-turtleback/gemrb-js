@@ -1,0 +1,47 @@
+// r1433 — EventMgr::CreateTouchEvent's over-FINGER_MAX ERROR keeps upstream's
+// owner string "EventManager" (EventMgr.cpp:439) verbatim, and returns an empty
+// event like upstream. The CreateMouseBtnEvent no-button assert (:388) stays a
+// marked rule-12 port addition.
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { EventMgr, FINGER_MAX } from "../src/core/GUI/EventMgr.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
+
+function capture(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			const levelName = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(`${levelName} [${m.owner ?? ""}] ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
+
+test("r1433 CreateTouchEvent over FINGER_MAX logs with owner EventManager (EventMgr.cpp:439)", () => {
+	const { lines, result } = capture(() => EventMgr.createTouchEvent(null, FINGER_MAX + 1, true));
+	assert.equal(result, null, "empty event like upstream Event()");
+	assert.deepEqual(lines, [
+		`ERROR [EventManager] cannot create a touch event with ${FINGER_MAX + 1} fingers; max is ${FINGER_MAX}.`,
+	]);
+	// within range: no log
+	const fingers = Array.from({ length: 2 }, () => ({ x: 0, y: 0 }));
+	const ok = capture(() => EventMgr.createTouchEvent(fingers, 2, true));
+	assert.ok(ok.result, "event created");
+	assert.deepEqual(ok.lines, []);
+});

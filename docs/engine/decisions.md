@@ -6826,3 +6826,10 @@ operand actor else sender-if-actor, area LastSpellTarget, add only when found),
 and the XthNearestDoor family (:44–94) — all match. JS uses `?.` where upstream
 dereferences GetCurrentArea() directly (safe superset, no behavior change when an
 area exists). No code change.
+
+## r1433 — EventMgr touch/mouse-event log fidelity
+
+EventMgr `CreateTouchEvent` over-`FINGER_MAX` log aligned verbatim to upstream: owner
+"EventManager" (EventMgr.cpp:439), trailing period. `CreateMouseBtnEvent` no-button assert
+(EventMgr.cpp:388) stays a marked rule-12 port addition. Pinned in
+`r1433-eventmgr-touch-log.test.js` (1 test).
