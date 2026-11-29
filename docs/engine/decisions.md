@@ -6217,3 +6217,16 @@ need no product wrap: setStat/setBase narrow via clampStat's `>>> 0`, and the
 divisions are unsigned on non-negative operands. Pinned in
 r1383-newstat-percent-wrap.test.js (0xffffffff*100 → 42949671 not 4294967295;
 normal 200*50% → 100; four zero-modifier ERROR logs fire, stat untouched).
+
+## r1384: restored dropped upstream ERROR logs (Actor stat guards) (2026-11-28)
+
+A Log(ERROR/WARNING) message-diff of 10 core cpp↔js pairs found three upstream
+ERROR sites the port had silently dropped (rule 12): GetStat out-of-range
+(Actor.cpp:444 "using 0!"), GetSafeStat out-of-range (:454 "using 0 instead!"),
+and the NewStat/NewBase default case (:3454/:3509 "Invalid modifier type").
+All now log and keep the upstream fallback. Pinned in
+r1384-actor-error-logs.test.js. GetBase stays silent — upstream GetBase
+(Actor.cpp:2545–2552) returns 0xffff without logging. The remaining diff hits
+were false positives (message present with different quoting) or already-covered
+paths (Inventory's "argh, no area" log, GSUtils SetVariable, Spell lookup,
+OpcodeRegistry assign).

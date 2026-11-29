@@ -1673,13 +1673,24 @@ export class Actor extends Movable {
 
 	/** GetStat (Actor.cpp:441–448). */
 	getStat(StatIndex) {
-		if (StatIndex >= MAX_STATS) return 0;
+		if (StatIndex >= MAX_STATS) {
+			Log(LogLevel.ERROR, "Actor", "Invalid creature stat queried ({}), using 0!", StatIndex); // Actor.cpp:444
+			return 0;
+		}
 		return this.Modified[StatIndex];
 	}
 
 	/** GetSafeStat (Actor.cpp:451–460) — final value, not partial. */
 	getSafeStat(StatIndex) {
-		if (StatIndex >= MAX_STATS) return 0;
+		if (StatIndex >= MAX_STATS) {
+			Log(
+				LogLevel.ERROR,
+				"Actor",
+				"Invalid creature stat queried ({}), using 0 instead!",
+				StatIndex,
+			); // Actor.cpp:454
+			return 0;
+		}
 		if (this.PrevStats) return this.PrevStats[StatIndex];
 		return this.Modified[StatIndex];
 	}
@@ -2592,7 +2603,7 @@ export class Actor extends Movable {
 						"Actor",
 						"Invalid modifier value (0) passed to NewStat: {} ({})!",
 						ModifierType,
-						this.Name ?? "",
+						this.getName(),
 					); // Actor.cpp:3425
 					break;
 				}
@@ -2605,7 +2616,7 @@ export class Actor extends Movable {
 						"Actor",
 						"Invalid modifier value (0) passed to NewStat: {} ({})!",
 						ModifierType,
-						this.Name ?? "",
+						this.getName(),
 					); // Actor.cpp:3433
 					break;
 				}
@@ -2627,6 +2638,13 @@ export class Actor extends Movable {
 				this.setStat(StatIndex, base ? 0 : 1, 1);
 				break;
 			default:
+				Log(
+					LogLevel.ERROR,
+					"Actor",
+					"Invalid modifier type passed to NewStat: {} ({})!",
+					ModifierType,
+					this.getName(),
+				); // Actor.cpp:3454
 				break;
 		}
 		return this.Modified[StatIndex] - oldmod;
@@ -2657,7 +2675,7 @@ export class Actor extends Movable {
 						"Actor",
 						"Invalid modifier value (0) passed to NewBase: {} ({})!",
 						ModifierType,
-						this.Name ?? "",
+						this.getName(),
 					); // Actor.cpp:3481
 					break;
 				}
@@ -2670,7 +2688,7 @@ export class Actor extends Movable {
 						"Actor",
 						"Invalid modifier value (0) passed to NewBase: {} ({})!",
 						ModifierType,
-						this.Name ?? "",
+						this.getName(),
 					); // Actor.cpp:3489
 					break;
 				}
@@ -2692,6 +2710,13 @@ export class Actor extends Movable {
 				this.setBase(StatIndex, base ? 0 : 1);
 				break;
 			default:
+				Log(
+					LogLevel.ERROR,
+					"Actor",
+					"Invalid modifier type passed to NewBase: {} ({})!",
+					ModifierType,
+					this.getName(),
+				); // Actor.cpp:3509
 				break;
 		}
 		return this.BaseStats[StatIndex] - oldmod;
