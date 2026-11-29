@@ -8607,3 +8607,23 @@ Pins: `test/r1525-action-fade-shout-cluster.test.js` (5 tests, real Actor object
 runtime/timer). Mutation dropping Shout's dead guard fails the pin (4/1 → 5/0 restored).
 
 Gates: unit 4610/0/312, EE 4707/0/215, demo 4825/0/97.
+
+## Round 1526 — verify the movement/view action cluster
+
+Next verify-loop slice: MoveToObject / MoveToObjectNoInterrupt / MoveToObjectUntilSee /
+MoveToObjectFollow (`Actions.cpp:1484–1523` via `MoveToObjectCore`, GSUtils.cpp),
+MoveViewPoint / MoveViewObject (`:1152–1168`) and MoveToOffset (`:1580–1595`) are now
+unit-pinned. The pinned laws: the release paths (non-actor sender, null target, target in
+another area, already within `maxOperatingDistance`); `walkTo` destination = target `Pos` +
+the point offset; the anti-lockup no-re-walk when already heading there; `IF_NOINT` on the
+walk plus `interrupt()` on the in-range exit; UntilSee sets `objects.LastSeen` and clears
+the path before any distance check; Follow does `SetLeader(tar, 5)` then `MoveNearerTo`;
+the viewport moves use `int0 << 1` with `CenterOnActor` cleared via `BitOp::NAND` first
+(movie02a.bcs comment); MoveToOffset walks to `Pos + offset` and releases via
+`ClearPath` when it cannot move.
+
+Pins: `test/r1526-action-movement-cluster.test.js` (5 tests, stub actors with spied
+walkTo/release). Mutation dropping the point offset from `MoveToObjectCore`'s dest fails
+the pin (4/1 → 5/0 restored).
+
+Gates: unit 4615/0/312, EE 4712/0/215, demo 4830/0/97.

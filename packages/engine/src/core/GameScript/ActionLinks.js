@@ -4258,25 +4258,25 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToObject (Actions.cpp:1494–1497) — reviewed against upstream (body matches).
+	// MoveToObject (Actions.cpp:1494–1497) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobject",
 		(sender, action, runtime) => moveToObjectCore(sender, action, 0, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — reviewed against upstream (body matches).
+	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobjectnointerrupt",
 		(sender, action, runtime) => moveToObjectCore(sender, action, IF.NOINT, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — reviewed against upstream (body matches).
+	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobjectuntilsee",
 		(sender, action, runtime) => moveToObjectCore(sender, action, 0, true, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectFollow (Actions.cpp:1504–1523) — follow leader from distance 5 — reviewed against upstream (body matches).
+	// MoveToObjectFollow (Actions.cpp:1504–1523) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobjectfollow",
 		(sender, action, runtime) => {
@@ -4314,7 +4314,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewPoint (Actions.cpp:1152–1158) — reviewed against upstream (body matches).
+	// MoveViewPoint (Actions.cpp:1152–1158) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"moveviewpoint",
 		(sender, action, runtime) => {
@@ -4324,7 +4324,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewObject (Actions.cpp:1160–1168) — reviewed against upstream (body matches).
+	// MoveViewObject (Actions.cpp:1160–1168) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"moveviewobject",
 		(sender, action, runtime) => {
@@ -4994,7 +4994,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToOffset (Actions.cpp:1580–1595) — reviewed against upstream (body matches).
+	// MoveToOffset (Actions.cpp:1580–1595) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetooffset",
 		(sender, action) => {
