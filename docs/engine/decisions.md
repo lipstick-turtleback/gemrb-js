@@ -5925,3 +5925,17 @@ every digit/letter/punct constant equals its ASCII value, masked keycodes match
 SDL_SCANCODE_TO_KEYCODE, and defaultKeyFromScancode agrees with the table (A→SDLK_a,
 N1+4→SDLK_5, N0→SDLK_0). Also re-verified ProcessEvent's SDL_MOUSEWHEEL branch is
 line-identical to SDL20Video.cpp:923–941 (pixel/click heuristic, shift-swap).
+
+## r1361: Orientation.h inline laws pinned (GetOrient / ClampToOrientation / OrientedOffset / GetNextFace) (2026-11-28)
+
+Verified the engine's Orientation.js against Orientation.h line-by-line and pinned it
+in `packages/engine/test/r1361-orientation.test.js` (3 tests). Confirmed exact:
+`ClampToOrientation` is `i & (MAX_ORIENT-1)` (:63–66) — JS `i & 15` identical including
+negatives; `GetOrient` (:99–113) folds zero-deltaX to S/N by sign and otherwise maps
+the PI/8 sector through `PrevOrientation(E, segment)` — cross-checked against an
+independent Python evaluation of the upstream formula (cardinals, diagonals, and the
+sector boundaries: dy/dx 0.375/0.5 → ESE, 2.0/2.67 → SSE); `OrientedOffset`
+(:122–141) and `GetNextFace` (:137–147)/`GetMathyOrientation` (:157–160) match.
+Note: upstream has no GetPrevFace — only GetNextFace. The unverified-manifest
+Orientation entry targets the archived `_archive_/sim` port, not this file, so the
+ledger is unchanged.
