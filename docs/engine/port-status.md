@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1501** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1502** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -10,8 +10,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **95.2%** (128,910 / 135,360 must-port LOC).
-- **Remaining structural work:** **6,450 LOC** across 54 partial files.
+- **Realistic structural coverage:** **95.5%** (129,203 / 135,360 must-port LOC).
+- **Remaining structural work:** **6,157 LOC** across 50 partial files.
 - **Pending work queue:** 13 items (1 P0 · 3 P1 · 4 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
@@ -23,8 +23,8 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 341 (135,360 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 287 files · 75,955 LOC · **56.1%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 54 files · 59,405 LOC · 43.9%                         |
+| Faithful counterparts done (ported + verified)                | 291 files · 76,919 LOC · **56.8%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 43.2%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 74 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 77 files — reasons in the ledger                      |
@@ -41,8 +41,8 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 128,910 | **95.2%**      |
-| Remaining (realistic)                                        | 6,450   | 4.8%           |
+| **Realistic done** (full files + assessed partial slices)    | 129,203 | **95.5%**      |
+| Remaining (realistic)                                        | 6,157   | 4.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
 All partial files have an assessed faithful-port percentage, so the realistic figure has no unassessed range.
@@ -73,8 +73,8 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 **Realistic working parity — two separate gaps:**
 
-1. **Structural:** engine-wide faithful-port coverage is ~95.2% LOC; the "Remaining
-   (realistic)" line above is the ~4.8% LOC still un-transcribed (unported slices of the
+1. **Structural:** engine-wide faithful-port coverage is ~95.5% LOC; the "Remaining
+   (realistic)" line above is the ~4.5% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 669 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **669 (100.0%) are proven** (187 code-review,
@@ -145,9 +145,9 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 27   | 9       | 0           | 0             | 39.0%    |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 29   | 7       | 0           | 0             | 43.7%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 17   | 4       | 0           | 103           | 6.6%     |
-| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 86   | 5       | 0           | 4             | 36.8%    |
+| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 88   | 3       | 0           | 4             | 38.2%    |
 
 ## Pending work queue (prioritized)
 
@@ -287,7 +287,7 @@ The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Imp
 
 ## Prioritized remaining work (by remaining LOC)
 
-Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
+Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unassessed partials count their full LOC. The complete ledger remains in `port-manifest*.json`.
 
 | #   | File                                | Remaining LOC | Total LOC | Ported | Wave | Current coverage                                                                                                |
 | --- | ----------------------------------- | ------------- | --------- | ------ | ---- | --------------------------------------------------------------------------------------------------------------- |
@@ -308,13 +308,13 @@ Top 20 of 54 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 | 15  | `core/GameScript/GameScript.h`      | 117           | 1,457     | 92%    | 4    | Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS…  |
 | 16  | `core/GameData.h`                   | 114           | 272       | 58%    | 1    | SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36…  |
 | 17  | `plugins/SDLVideo/SDL20Video.cpp`   | 112           | 1,122     | 90%    | 7    | 2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software +…        |
-| 18  | `core/FogRenderer.cpp`              | 108           | 430       | 75%    | 6    | FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell…         |
-| 19  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
-| 20  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
+| 18  | `core/GUI/GameControl.h`            | 104           | 260       | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene +…                      |
+| 19  | `core/Spellbook.cpp`                | 93            | 1,157     | 92%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries +…                               |
+| 20  | `core/Projectile.h`                 | 92            | 459       | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors +…                           |
 
 ## Curated behavioral ledger (entries)
 
-290 source→target mappings: 163 verified, 115 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1501); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+290 source→target mappings: 163 verified, 115 ported, 12 in-progress. These record the behavioral port milestones (rounds 1–1502); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 92 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 

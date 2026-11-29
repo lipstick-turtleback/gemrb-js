@@ -7684,3 +7684,44 @@ empty one shadows it whole, a partial one is used verbatim (no shared `0x40e0` l
 merges with the game's entry winning, and end-to-end `initializeIEScript` yields
 `nextTriggerObjectID` 256 for a game that declares only `0x4100` and 224 only when there is no game
 table at all. Reverting the gemact gate fails two of the five.
+
+## Round 1502 — the partial list is a judge, not a work queue
+
+Three coverage probes over real data came back clean this session, which changes what the remaining
+"6,450 LOC across 54 partial files" means:
+
+- **Scripting dispatch:** 2723 demo scripts resolve 118 trigger / 187 action ids with 0 missing
+  handlers; 4358 retail BG2:EE scripts resolve 169 / 251 with one gap, `0xe0 NextTriggerObject`, which
+  upstream has no handler for either (r1501).
+- **Loaders:** 19 500+ indexed resources per tree load without a throw (cre/itm/spl/sto/eff/pro/are/
+  wed/tis/plt/vvc/2da/ids/mos/wmp/bam); every complaint is a resource the data really lacks.
+- **Effect opcodes:** 299 distinct opcodes appear in BG2:EE's own ITM/SPL/EFF records and all 299 are
+  bound.
+
+So the ledger's `portPercent` for a `partial` file is a _line-weight judgement from the round that
+opened it_, not a list of unresolved upstream functions. Where the draw half of a module landed later,
+the percentage never caught up. This round retires the first two modules by reading them whole against
+the oracle:
+
+- **`core/FogRenderer.{cpp,h}` — 75 %/50 % → verified.** Every member matches `FogRenderer.cpp`:
+  `DrawFog`'s cell iteration and coalescing (:46–108), the `DrawExploredCell`/`DrawVisibleCell` direction
+  masks (:118–184), `DrawVPBorders` — _including_ upstream's own `x < r.w` loop quirk (:343–387) —
+  `FillFog` (:389–393), the BAM pair table (:291–332), the vertex/smoothing bit law (:190–278),
+  `LoadFogSprites` (:17–35) and `SetFogVerticesByOrigin` (:402–428). Seven existing test files pin it.
+- **`core/TileProps.{cpp,h}` — 70 % → verified.** Packed-channel masks and shifts (:20–25),
+  `SetTileProp`/`QueryTileProp` with their out-of-bounds defaults (:42–95), the greyscale →
+  −7…+7 `QueryElevation` (:102–111), `QueryLighting`'s palette resolve (:113–122), `QuerySearchMap`'s
+  bounds-first load (h:106–120) and `PaintSearchMap`'s `Clamp(1, MAX_CIRCLESIZE)` circle walk with the
+  `CanStoreActor` gate (:124–175) all match; the two deviations are the logged-refusal replacement for
+  the Bpp/pitch asserts and the marked decoded-terrain seam.
+
+One gap did turn up in the reading, and only because a probe cannot see it: `DrawFog`'s **mixed row** —
+an unexplored run, then explored+visible and explored+shrouded cells, then a trailing unexplored run.
+The existing pins only covered homogeneous rows. Three cases now pin the run-start arithmetic, including
+the row-end flush that must start at the whole trailing run (`x - unexploredQueue`) rather than one
+cell. Reverting that expression fails the new case.
+
+Coverage moves 95.2 % → 95.5 % (129 203 / 135 360 LOC), partial files 54 → 50. The audit queue for the
+next rounds is the 23 `partial` files whose upstream methods all resolve (`core/GameData.cpp` 70 %,
+`core/Inventory.cpp` 68 %, `core/Game.cpp` 81 %, `core/Map.cpp` 90 %, …): each needs the same
+read-it-whole treatment before its percentage can be trusted.

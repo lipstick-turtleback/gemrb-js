@@ -68,35 +68,6 @@
 			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + param ops + CheckIWDTargeting + HackColorEffects; remaining plugin-specific helpers later stages",
 			"portPercent": 87
 		},
-		"core/FogRenderer.cpp": {
-			"loc": 430,
-			"functions": 15,
-			"kind": "port",
-			"wave": 6,
-			"status": "partial",
-			"target": "packages/engine/src/core/FogRenderer.js",
-			"tests": [
-				"packages/engine/test/batch53-fogrenderer.test.js",
-				"packages/engine/test/video-blit.test.js"
-			],
-			"round": 679,
-			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921: FillFog (DrawRect, :389–393) and DrawFogCellBAM (BlitGameSprite, :186–189) draw through the engine Video; the constructor loads the fogowar sprites (:43) and gates geometry on CanDrawRawGeometry (:38–44). The browser host's fog now runs entirely through this path. Remaining: DrawVPBorders, the raw-geometry path. · r1128 (verified): geometry flag follows FogRenderer.cpp:39 exactly — false when no videoDriver is injected (header default, FogRenderer.h:64); DrawFogCellByDirection returns true after DrawFogCellVertices regardless of its result (:280–289); the DrawVisibleCell/DrawExploredCell per-cell edge fills (:118–184) are pinned in boot-fog.test.js and fog-vertices.test.js.",
-			"portPercent": 75
-		},
-		"core/FogRenderer.h": {
-			"loc": 127,
-			"functions": 0,
-			"kind": "port",
-			"wave": 6,
-			"status": "partial",
-			"target": "packages/engine/src/core/FogRenderer.js",
-			"round": 447,
-			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs",
-			"tests": [
-				"packages/engine/test/batch53-fogrenderer.test.js"
-			],
-			"portPercent": 50
-		},
 		"core/Game.cpp": {
 			"loc": 2622,
 			"functions": 101,
@@ -910,37 +881,6 @@
 			"round": 1227,
 			"portPercent": 70
 		},
-		"core/TileProps.cpp": {
-			"loc": 246,
-			"functions": 11,
-			"kind": "port",
-			"wave": 8,
-			"status": "partial",
-			"target": "packages/engine/src/core/TileProps.js",
-			"tests": [
-				"packages/engine/test/search-map-runtime.test.js",
-				"packages/engine/test/batch64-tileprops.test.js"
-			],
-			"notes": "Packed terrain channels, sprite locking, query/write accessors, both PaintSearchMap overloads and OwningTileProps copy/empty/rebind are verified. r1230 removed the non-upstream argument-order guess and migrated every caller; radius-one Bresenham spans, uint16 clamping, walkable-only actor marks and palette-free owning copies are pinned. Structural status retained at 70% pending a function-level census rather than inflating coverage for verification.",
-			"round": 1230,
-			"portPercent": 70
-		},
-		"core/TileProps.h": {
-			"loc": 161,
-			"functions": 0,
-			"kind": "port",
-			"wave": 8,
-			"status": "partial",
-			"target": "packages/engine/src/core/TileProps.js",
-			"tests": [
-				"packages/engine/test/search-map-runtime.test.js",
-				"packages/engine/test/batch64-tileprops.test.js",
-				"packages/engine/test/find-path.test.js"
-			],
-			"notes": "PathMapFlags/TileProperty enums, packed pixel format, search-map storage and query contracts are verified against TileProps.h and exercised through live pathfinding. r1230 pins exact overload order, Bresenham footprints and owning-buffer semantics; structural status retained at 70% pending a function-level census.",
-			"round": 1230,
-			"portPercent": 70
-		},
 		"core/Video/Video.cpp": {
 			"loc": 347,
 			"functions": 25,
@@ -1336,7 +1276,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-29",
-		"round": 1501,
+		"round": 1502,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

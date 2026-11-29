@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/FogRenderer.cpp core/FogRenderer.h
 // Purpose: FogRenderer implementation for core engine behavior.
-// Readiness: 75% (partial) / 50% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

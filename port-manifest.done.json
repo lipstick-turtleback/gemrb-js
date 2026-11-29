@@ -698,6 +698,48 @@
 			"notes": "factory record (resRef + SuperClassID)",
 			"portPercent": 100
 		},
+		"core/FogRenderer.cpp": {
+			"loc": 430,
+			"functions": 15,
+			"kind": "port",
+			"wave": 6,
+			"status": "verified",
+			"target": "packages/engine/src/core/FogRenderer.js",
+			"tests": [
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/fog-bam.test.js",
+				"packages/engine/test/fog-vertices.test.js",
+				"packages/engine/test/fog-viewport-borders.test.js",
+				"packages/engine/test/fog-border-direction.test.js",
+				"packages/engine/test/batch53-fogrenderer.test.js",
+				"packages/engine/test/boot-fog.test.js",
+				"packages/engine/test/r1502-fog-mixed-row.test.js"
+			],
+			"round": 1502,
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921: FillFog (DrawRect, :389–393) and DrawFogCellBAM (BlitGameSprite, :186–189) draw through the engine Video; the constructor loads the fogowar sprites (:43) and gates geometry on CanDrawRawGeometry (:38–44). The browser host's fog now runs entirely through this path. Remaining: DrawVPBorders, the raw-geometry path. · r1128 (verified): geometry flag follows FogRenderer.cpp:39 exactly — false when no videoDriver is injected (header default, FogRenderer.h:64); DrawFogCellByDirection returns true after DrawFogCellVertices regardless of its result (:280–289); the DrawVisibleCell/DrawExploredCell per-cell edge fills (:118–184) are pinned in boot-fog.test.js and fog-vertices.test.js. · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52).",
+			"portPercent": 100
+		},
+		"core/FogRenderer.h": {
+			"loc": 127,
+			"functions": 0,
+			"kind": "port",
+			"wave": 6,
+			"status": "verified",
+			"target": "packages/engine/src/core/FogRenderer.js",
+			"round": 1502,
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52). · r1502 (verified): full line-by-line diff against FogRenderer.cpp/.h — DrawFog's cell iteration and horizontal coalescing (:46–108), DrawExploredCell/DrawVisibleCell direction masks (:118–184), DrawVPBorders including upstream's own `x < r.w` loop quirk (:343–387), FillFog (:389–393), DrawFogCellBAM/ByDirection/ByDirectionBAMs (:186–332), DrawFogCellVertices/DrawFogSmoothing bit law (:190–278), DrawVPBorder (:334–341), LoadFogSprites (:17–35), SetFogVerticesByOrigin (:402–428) all match. No code change needed; the residual 25 % was the round-429 line-weight estimate from before the draw half landed (round 52).",
+			"tests": [
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/fog-bam.test.js",
+				"packages/engine/test/fog-vertices.test.js",
+				"packages/engine/test/fog-viewport-borders.test.js",
+				"packages/engine/test/fog-border-direction.test.js",
+				"packages/engine/test/batch53-fogrenderer.test.js",
+				"packages/engine/test/boot-fog.test.js",
+				"packages/engine/test/r1502-fog-mixed-row.test.js"
+			],
+			"portPercent": 100
+		},
 		"core/FontManager.cpp": {
 			"loc": 12,
 			"functions": 0,
@@ -3424,6 +3466,50 @@
 			],
 			"round": 387,
 			"notes": "64px tile grid + overlay contract",
+			"portPercent": 100
+		},
+		"core/TileProps.cpp": {
+			"loc": 246,
+			"functions": 11,
+			"kind": "port",
+			"wave": 8,
+			"status": "verified",
+			"target": "packages/engine/src/core/TileProps.js",
+			"tests": [
+				"packages/engine/test/batch64-tileprops.test.js",
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/fog-bam.test.js",
+				"packages/engine/test/fog-vertices.test.js",
+				"packages/engine/test/fog-viewport-borders.test.js",
+				"packages/engine/test/fog-border-direction.test.js",
+				"packages/engine/test/batch53-fogrenderer.test.js",
+				"packages/engine/test/boot-fog.test.js",
+				"packages/engine/test/r1502-fog-mixed-row.test.js"
+			],
+			"notes": "Packed terrain channels, sprite locking, query/write accessors, both PaintSearchMap overloads and OwningTileProps copy/empty/rebind are verified. r1230 removed the non-upstream argument-order guess and migrated every caller; radius-one Bresenham spans, uint16 clamping, walkable-only actor marks and palette-free owning copies are pinned. Structural status retained at 70% pending a function-level census rather than inflating coverage for verification. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers.",
+			"round": 1502,
+			"portPercent": 100
+		},
+		"core/TileProps.h": {
+			"loc": 161,
+			"functions": 0,
+			"kind": "port",
+			"wave": 8,
+			"status": "verified",
+			"target": "packages/engine/src/core/TileProps.js",
+			"tests": [
+				"packages/engine/test/batch64-tileprops.test.js",
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/fog-bam.test.js",
+				"packages/engine/test/fog-vertices.test.js",
+				"packages/engine/test/fog-viewport-borders.test.js",
+				"packages/engine/test/fog-border-direction.test.js",
+				"packages/engine/test/batch53-fogrenderer.test.js",
+				"packages/engine/test/boot-fog.test.js",
+				"packages/engine/test/r1502-fog-mixed-row.test.js"
+			],
+			"notes": "PathMapFlags/TileProperty enums, packed pixel format, search-map storage and query contracts are verified against TileProps.h and exercised through live pathfinding. r1230 pins exact overload order, Bresenham footprints and owning-buffer semantics; structural status retained at 70% pending a function-level census. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers. · r1502 (verified): full diff against TileProps.cpp/.h — the packed-channel masks/shifts (:20–25) in PixelFormat, GetSize (:37–40), SetTileProp (:42–67) and QueryTileProp (:69–95) with their out-of-bounds defaults (IMPASSABLE / 0 / 128 / 0 and the 0xff fall-through at :94), QueryMaterial (:97–100), QueryElevation's greyscale → -7..+7 mapping (:102–111), QueryLighting's palette resolve with the Color() null-image answer (:113–122), QuerySearchMap's inlined bounds-first load (h:106–120), PaintSearchMap's Clamp(1, MAX_CIRCLESIZE) + PlotCircle row walk + CanStoreActor gate ((PASSABLE|TRAVEL), NOTAREA strip, :124–175), OwningTileProps' CopyFrom/MakeEmpty/rebind (:177–200). Deviations: TileProps.cpp:33–34 asserts become a logged refusal (rule 12) and the decoded-terrain `_palette`/getter-setter seam is a marked compatibility addition for WED snapshots and pathfinder workers.",
+			"round": 1502,
 			"portPercent": 100
 		},
 		"core/Timer.h": {
