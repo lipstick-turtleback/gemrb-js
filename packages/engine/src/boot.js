@@ -3699,23 +3699,15 @@ export async function bootEngine({
 		script.runtime.gameControl = gameControl;
 		// Actions.cpp:5716 — resolve core->GetWindowManager at invocation time.
 		script.runtime.getWindowManager = getWindowManager;
-		// Script-runtime message seams the actions call with `?.` — previously unwired, so these
-		// actions silently showed nothing. Plain-text projection of GemRB's DisplayMessage
-		// (DisplayMessage.cpp:186–349; markup/colour are the host's concern, rule 5).
+		// Script-runtime message seams. The actions talk to displaymsg exactly as upstream does
+		// (`displaymsg->DisplayConstantString…`, Actions.cpp/GSUtils.cpp), so the runtime only
+		// exposes the message object itself: `rt.displaymsg = displaymsg` is set further down.
+		// The old per-method transposition here (idx) / (idx, actor) / (idx, value) hand-formatted
+		// what DisplayMessage already owns — no colour, no speaker name, no FT_* gate — and hid
+		// the fact that the call sites were dropping upstream's arguments (r1475).
 		const rt = script.runtime;
-		rt.displayMsgCentered = (idx) => emitString(hcString(idx), null); // :343
-		rt.displayConstantString = (idx) => emitString(hcString(idx), null); // :186–192
-		rt.displayConstantStringName = (idx, actor) => emitString(hcString(idx, actor), actor); // :292–299
-		rt.hasStringReference = (idx) => hcString(idx) !== ""; // DisplayMessage::HasStringReference
 		rt.hasFeedback = () => true; // the harness wants all feedback types (same as actor services)
 		rt.displayStringCore = (target, strref, flags) => displayScriptString(target, strref, flags);
-		rt.displayConstantStringValue = (idx, value) => emitString(`${hcString(idx)}: ${value}`, null); // :269–275 formatValue
-		rt.displayConstantStringAction = (idx, attacker, target) =>
-			// :300–307 formatAction — "<attacker> <text> <target>"
-			emitString(
-				`${attacker?.getName?.() ?? ""} ${hcString(idx, attacker)} ${target?.getName?.() ?? ""}`.trim(),
-				attacker,
-			);
 		rt.playDefaultSound = playDefaultSoundIdx;
 		rt.displayStringCoreVC = displayStringCoreVC;
 		rt.setTokenAsString = (name, value) => rt.tokenDictionary.set(name, String(value)); // Interface::SetTokenAsString

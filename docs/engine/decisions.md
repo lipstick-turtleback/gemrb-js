@@ -6695,3 +6695,49 @@ and the host already receives its text through `onDisplayString`) and let the 18
 pass upstream's arguments, then re-pin the affected action tests.
 
 Gates: unit 4400, EE 4489, demo 4603 (+1 new test), `npm run check` clean, web build ok.
+
+## Round 1475 — the script actions were printing through hand-formatting seams, not displaymsg
+
+**Where this came from.** The r1474 sweep for seams called with inconsistent argument counts
+(`grb-tmp/argshape-audit.mjs`) flagged the _script-runtime_ message seams: 18
+`ActionLinks.js`/`GSUtils.js` call sites used private shapes (`displayConstantStringName(idx,
+actor)`, `displayMsgCentered(idx)`, `displayConstantStringValue(idx, value)`,
+`displayConstantStringAction(idx, attacker, target)`) that `boot.js` hand-implemented with
+`emitString(hcString(…))`. The comment above them justified it as a plain-text projection
+("markup/colour are the host's concern, rule 5") — but upstream's actions do not go through any
+such helper:
+
+```cpp
+displaymsg->DisplayConstantStringName(HCStrings::GotQuestXP, GUIColors::XPCHANGE, actor);  // Actions.cpp:2955
+displaymsg->DisplayMsgCentered(HCStrings::GotItem, FT_MISC, GUIColors::XPCHANGE);           // :4257
+displaymsg->DisplayConstantStringName(HCStrings::NoSeeNoCast, GUIColors::RED, Sender);      // :6877
+```
+
+**What the stand-in cost.** Every converted call site was dropping information the engine
+already implements: the colour (`XPCHANGE`, `RED`, `WHITE`, `LIGHTGREY`), the `FT_*` feedback
+gate `DisplayMsgCentered` applies (`DisplayMessage.cpp:389`), and the
+`SRefs.Get(stridx, speaker)` + speaker-name formatting of `DisplayConstantStringName` — the
+messages were plain strings emitted straight to the host.
+
+**Landed.**
+
+- `boot.js`: the six transposed runtime seams are **deleted**; the runtime simply carries the
+  message object (`rt.displaymsg`, which boot already set for `displayStringRef`) plus the seams
+  that are not DisplayMessage's (`displayStringCore`/`displayStringCoreVC` for GSUtils, the
+  `playDefaultSound` cue, `hasFeedback`).
+- 12 call sites now mirror their upstream lines, including the colours/types above and the
+  `hasStringReference` probe of `AddXPObject` (`Actions.cpp:2953`). `FT` joins `GUIColors` in
+  the imports where the centered messages are used.
+- Pins: `r1475-runtime-messages.test.js` — `AddXPObject` prints
+  `(HCStrings.GotQuestXP, GUIColors.XPCHANGE, actor)` (and the `GotXP` value fallback),
+  `RevealAreaOnMap` prints `WorldmapChange` with `XPCHANGE`, `PauseGame` prints `ScriptPaused`
+  with `RED`; on the old seams those assertions cannot pass, because the second argument was a
+  target or a value. The demo-gated case boots the real engine and asserts `rt.displaymsg` is
+  reachable while all six transposed seams are `undefined`.
+- `ee-real-data.test.js`'s "script runtime message seams are wired by boot" used to _require_
+  the six stand-ins; it now requires `displaymsg` plus the non-DisplayMessage seams and asserts
+  the stand-ins are gone.
+
+Rule 13 again: the seam was ours, the mechanism was upstream's — delete ours.
+
+Gates: unit 4403 (+3), EE 4492 (+3), demo 4607 (+4), `npm run check` clean, web build ok.

@@ -27,7 +27,7 @@ import {
 } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
-import { GUIColors } from "../DisplayMessage.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { GAME_TOB } from "../Game.js";
@@ -1125,17 +1125,23 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 	} else {
 		myinv = null;
 	}
-	if (lostitem && !gotitem) runtime.displayMsgCentered?.(HCStrings.LostItem);
+	if (lostitem && !gotitem)
+		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:708
 	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
 	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 		map?.addItemToLocation(target.Pos, item); // drop at feet
 		if (gotitem && targetActor?.InParty) {
 			targetActor.verbalConstant?.(Verbal.InventoryFull, 1, 0);
-			runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+			runtime.displaymsg?.displayMsgCentered(
+				HCStrings.InventoryFullItemDrop,
+				FT.ANY,
+				GUIColors.XPCHANGE,
+			); // GSUtils.cpp:722
 		}
 		return -1; // MIC.Full
 	}
-	if (gotitem && !lostitem) runtime.displayMsgCentered?.(HCStrings.GotItem);
+	if (gotitem && !lostitem)
+		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:727
 	return 1; // MIC.GotItem
 }
 
@@ -1474,7 +1480,12 @@ export function attackCore(sender, target, flags, runtime) {
 	if (!(flags & AC.NO_SOUND) && !sender.CurrentActionTicks && !runtime.gameControl?.inDialog?.()) {
 		// if the target changed, scream and display the attack message
 		if (target.getGlobalID() !== sender.objects.LastTargetPersistent) {
-			runtime.displayConstantStringAction?.(HCStrings.ActionAttack, sender, target);
+			runtime.displaymsg?.displayConstantStringAction(
+				HCStrings.ActionAttack,
+				GUIColors.WHITE,
+				sender,
+				target,
+			); // GSUtils.cpp:1576
 			attacker.playWarCry(5);
 		}
 	}
@@ -1651,8 +1662,10 @@ export function interruptSpellcasting(sender, runtime) {
 	if (!caster) return false;
 	// ouch, we got hit
 	if (sender.InterruptCasting) {
-		if (caster.InParty) runtime.displayConstantString?.(HCStrings.SpellDisrupted);
-		else runtime.displayConstantStringName?.(HCStrings.SpellFailed, sender);
+		if (caster.InParty)
+			runtime.displaymsg?.displayConstantString(HCStrings.SpellDisrupted, GUIColors.WHITE, sender); // GSUtils.cpp:2199
+		else
+			runtime.displaymsg?.displayConstantStringName(HCStrings.SpellFailed, GUIColors.WHITE, sender); // GSUtils.cpp:2201
 		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, DSF.CONSOLE); // GSUtils.cpp:2203
 		return true;
 	}
@@ -1758,7 +1771,7 @@ export function spellCore(sender, action, flags, runtime) {
 		) {
 			sender.releaseCurrentAction();
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
-			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+			runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // GSUtils.cpp:2314
 			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
 			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
 			return;

@@ -28,7 +28,7 @@ import {
 	ScriptableType,
 	withinPersonalRange,
 } from "../Core.js";
-import { GUIColors } from "../DisplayMessage.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
@@ -1824,10 +1824,15 @@ export const actionLinksBatch = [
 			}
 			const xp = action.int0Parameter;
 			runtime.setTokenAsString?.("EXPERIENCEAMOUNT", xp);
-			if (runtime.hasStringReference?.(HCStrings.GotQuestXP)) {
-				runtime.displayConstantStringName?.(HCStrings.GotQuestXP, actor);
+			if (runtime.displaymsg?.hasStringReference(HCStrings.GotQuestXP)) {
+				// Actions.cpp:2953
+				runtime.displaymsg?.displayConstantStringName(
+					HCStrings.GotQuestXP,
+					GUIColors.XPCHANGE,
+					actor,
+				); // :2955
 			} else {
-				runtime.displayConstantStringValue?.(HCStrings.GotXP, xp);
+				runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2957
 			}
 			actor.addExperience(xp, action.int1Parameter);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
@@ -1945,10 +1950,14 @@ export const actionLinksBatch = [
 				tar.getCurrentArea()?.addItemToLocation(tar.Pos, item); // drop at feet
 				if (act?.InParty) {
 					act.verbalConstant(Verbal.InventoryFull, 1);
-					runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+					runtime.displaymsg?.displayMsgCentered(
+						HCStrings.InventoryFullItemDrop,
+						FT.MISC,
+						GUIColors.XPCHANGE,
+					); // :4254
 				}
 			} else if (act?.InParty) {
-				runtime.displayMsgCentered?.(HCStrings.GotItem);
+				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
 			}
 		},
 		0,
@@ -1978,10 +1987,14 @@ export const actionLinksBatch = [
 				// party feedback (Actions.cpp:4283–4290) was missing
 				if (act?.InParty) {
 					act.verbalConstant(Verbal.InventoryFull);
-					runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+					runtime.displaymsg?.displayMsgCentered(
+						HCStrings.InventoryFullItemDrop,
+						FT.MISC,
+						GUIColors.XPCHANGE,
+					); // :4254
 				}
 			} else if (act?.InParty) {
-				runtime.displayMsgCentered?.(HCStrings.GotItem);
+				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
 			}
 		},
 		0,
@@ -3385,7 +3398,11 @@ export const actionLinksBatch = [
 				false,
 			);
 			if (act.InParty && (runtime.hasFeedback?.(8 /* FT_STATES */) ?? true))
-				runtime.displayConstantStringName?.(HCStrings.PaladinFall, act);
+				runtime.displaymsg?.displayConstantStringName(
+					HCStrings.PaladinFall,
+					GUIColors.XPCHANGE,
+					act,
+				); // :4088
 		},
 		0,
 	],
@@ -3428,7 +3445,11 @@ export const actionLinksBatch = [
 				false,
 			);
 			if (act.InParty && (runtime.hasFeedback?.(8 /* FT_STATES */) ?? true))
-				runtime.displayConstantStringName?.(HCStrings.RangerFall, act);
+				runtime.displaymsg?.displayConstantStringName(
+					HCStrings.RangerFall,
+					GUIColors.XPCHANGE,
+					act,
+				); // :4103
 		},
 		0,
 	],
@@ -5111,7 +5132,7 @@ export const actionLinksBatch = [
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.OR);
-			runtime.displayConstantString?.(HCStrings.WorldmapChange);
+			runtime.displaymsg?.displayConstantString(HCStrings.WorldmapChange, GUIColors.XPCHANGE); // :5100
 		},
 		0,
 	],
@@ -5355,7 +5376,7 @@ export const actionLinksBatch = [
 			const gc = runtime.gameControl;
 			if (gc) {
 				gc.setDialogueFlags(DF.FREEZE_SCRIPTS, BitOp.OR);
-				runtime.displayConstantString?.(HCStrings.ScriptPaused);
+				runtime.displaymsg?.displayConstantString(HCStrings.ScriptPaused, GUIColors.RED); // :6545
 			}
 			sender.setWait(1); // force a wait so actions don't continue
 			sender.releaseCurrentAction();
@@ -5562,7 +5583,7 @@ export const actionLinksBatch = [
 			) {
 				sender.releaseCurrentAction();
 				sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
-				runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+				runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // :6877
 				return;
 			}
 			const hh = itm?.getExtHeader(header);
@@ -6030,7 +6051,7 @@ export const actionLinksBatch = [
 				// we abort the command, everyone should be here
 				// game->Ticks, the clock Map's own LastGoCloser check uses (was gameTime)
 				if (map.lastGoCloser < game.Ticks) {
-					runtime.displayMsgCentered?.(HCStrings.WholeParty, GUIColors.WHITE);
+					runtime.displaymsg?.displayMsgCentered(HCStrings.WholeParty, FT.ANY, GUIColors.WHITE); // :2259
 					map.lastGoCloser = game.Ticks + (game.time?.round_size ?? 0);
 				}
 				sender.releaseCurrentAction();
@@ -7444,7 +7465,7 @@ export const actionLinksBatch = [
 				const fname = `${action.string0Parameter}${i + 1}`;
 				runtime.writeCharacter?.(fname, actor);
 			}
-			runtime.displayConstantString?.(HCStrings.Exported, GUIColors.XPCHANGE);
+			runtime.displaymsg?.displayConstantString(HCStrings.Exported, GUIColors.XPCHANGE); // :6191
 		},
 		0,
 	],

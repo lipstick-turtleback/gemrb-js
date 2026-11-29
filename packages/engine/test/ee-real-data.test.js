@@ -751,20 +751,29 @@ test("script runtime message seams are wired by boot (DisplayMsgCentered, Displa
 		getMilliseconds: () => 0,
 	});
 	const rt = eng.scriptRuntime ?? eng.game.services.scriptRuntime;
+	// The actions call displaymsg directly (displaymsg->DisplayConstantString…, r1475); the
+	// runtime only has to expose the object, plus the seams that are not DisplayMessage's.
+	assert.ok(rt.displaymsg, "displaymsg reachable from the script runtime");
 	for (const name of [
 		"displayMsgCentered",
-		"displayStringCore",
-		"displayConstantStringValue",
-		"displayConstantStringAction",
-		"setTokenAsString",
 		"displayConstantString",
 		"displayConstantStringName",
+		"displayConstantStringValue",
+		"displayConstantStringAction",
 		"hasStringReference",
+	])
+		assert.equal(typeof rt.displaymsg[name], "function", `displaymsg.${name}`);
+	for (const name of [
+		"displayStringCore",
+		"setTokenAsString",
 		"hasFeedback",
 		"playDefaultSound",
 		"displayStringCoreVC",
 	])
 		assert.equal(typeof rt[name], "function", name);
+	// no transposed stand-ins left behind
+	for (const gone of ["displayMsgCentered", "displayConstantStringName", "hasStringReference"])
+		assert.equal(rt[gone], undefined, `${gone} belongs to displaymsg`);
 	const lines = [];
 	eng.onDisplayString = (text) => lines.push(text);
 	rt.setTokenAsString("KILLCOUNT", 7);

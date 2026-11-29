@@ -422,7 +422,8 @@ test("World map area flags reveal/hide with the right bits (Actions.cpp:5092–5
 	const area = { setAreaStatus: (m, op) => calls.push([m, op]) };
 	const runtime = {
 		worldmap: { getArea: (r) => (r === "AR1000" ? area : null) },
-		displayConstantString: () => calls.push(["msg"]),
+		// the actions talk to displaymsg directly (displaymsg->DisplayConstantString, :5100)
+		displaymsg: { displayConstantString: () => calls.push(["msg"]) },
 	};
 	handler("hideareaonmap")({}, { resref0Parameter: "AR1000" }, runtime);
 	handler("revealareaonmap")({}, { resref0Parameter: "AR1000" }, runtime);
