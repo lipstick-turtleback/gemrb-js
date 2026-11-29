@@ -6631,3 +6631,17 @@ PROImporter signature ERROR, GSUtils createCreatureCore seam, EffectQueue
 ext_headers WARNING). The one genuine miss: fx_overlay_iwd's default branch now
 ERROR-logs "fx_overlay_iwd called with unknown mode: {}" (IWDOpcodes.cpp:2338).
 Pinned in r1413-overlay-iwd-log.test.js (1 test: unknown mode logs, mode 0 silent).
+## r1414: verify-unchecked-live — BIFImporter verified + ledger move; SDL input path re-audit negative (2026-11-29)
+
+- plugins/BIFImporter/BIFImporter.cpp/.h moved ported→verified: OpenArchive's
+  signature ladder (cache-first, BIFFV1/BIF V1.0/BIFCV1.0, :76–135) and GetStream's
+  locator masks (TIS `& 0xfc000`, files `& 0x3fff`, :137–157) re-read line-by-line
+  against the C++ — faithful, no change. Ledger split via scripts/manifest-io.mjs;
+  port:report regenerated with zero drift.
+- SDL input re-audit (user emphasis on SDL emulation fidelity): SDLVideo.js
+  ProcessEvent matches SDLVideo.cpp:149–258 case-for-case (numpad KMOD_NUM remap,
+  GetKeyFromScancode character fix-up, BlocksEvents eat-up, SDL 1.x-only joystick
+  block correctly absent under the SDL2 shim); SDL20Video.js ProcessEvent's
+  default falls through to the base like SDL20Video.cpp:1031 — upstream has no
+  log there, so none added. The one port addition (missing-EvntManager WARNING,
+  rule 12) stays documented.

@@ -342,36 +342,6 @@
 			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
 			"portPercent": 100
 		},
-		"plugins/BIFImporter/BIFImporter.cpp": {
-			"loc": 195,
-			"functions": 5,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/bif.test.js"
-			],
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests",
-			"round": 924,
-			"portPercent": 100
-		},
-		"plugins/BIFImporter/BIFImporter.h": {
-			"loc": 55,
-			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
-			"tests": [
-				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/bif.test.js"
-			],
-			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests",
-			"portPercent": 100
-		},
 		"plugins/BMPImporter/BMPImporter.h": {
 			"loc": 51,
 			"functions": 0,

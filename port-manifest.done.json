@@ -3979,6 +3979,36 @@
 			"notes": "BAM V1/BAMCV1 with paletted color-key sprites, real FLT mapping and physical frames in the factory. BAM V2 copies PVRZ blocks from each frame's range, retaining the last page across frames. Both versions preserve signed origins. Synthetic and opt-in EE tests cover the factory and decoded sprites.",
 			"portPercent": 100
 		},
+		"plugins/BIFImporter/BIFImporter.cpp": {
+			"loc": 195,
+			"functions": 5,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/bif.test.js"
+			],
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests · r1414 (verified): OpenArchive signature ladder (BIFFV1/BIF V1.0/BIFCV1.0 + cache-first) and GetStream locator masks (TIS 0xfc000, files 0x3fff) re-read against BIFImporter.cpp:76–157 — faithful; ReadBIF header parse matches.",
+			"round": 924,
+			"portPercent": 100
+		},
+		"plugins/BIFImporter/BIFImporter.h": {
+			"loc": 55,
+			"functions": 0,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/bif.test.js"
+			],
+			"round": 924,
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests · r1414 (verified): OpenArchive signature ladder (BIFFV1/BIF V1.0/BIFCV1.0 + cache-first) and GetStream locator masks (TIS 0xfc000, files 0x3fff) re-read against BIFImporter.cpp:76–157 — faithful; ReadBIF header parse matches.",
+			"portPercent": 100
+		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
 			"loc": 1469,
 			"functions": 28,
