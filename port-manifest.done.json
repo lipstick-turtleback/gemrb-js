@@ -6726,6 +6726,15 @@
 			"tests": [
 				"packages/engine/test/r1466-displaystring-routing.test.js"
 			]
+		},
+		{
+			"source": "core/GUI/Window.cpp:18–29 (Window::Window(frame, mgr): DestroyOnClose, then `if (core->HasCurrentArea()) SetFlags(Borderless, OR)` — \"default ingame windows to frameless\") + core/Interface.cpp:3604–3608 (Interface::HasCurrentArea = game && game->GetCurrentArea()) + core/Interface.h:559 + the Borderless consumers in core/GUI/WindowManager.cpp (drawFrame and the modal close sound)",
+			"target": "packages/engine/src/core/GUI/Window.js (the Window constructor sets Borderless from hasCurrentArea(getGame())) + packages/engine/src/index.js (hasCurrentArea exported)",
+			"status": "verified",
+			"notes": "Dead-law sweep: `hasCurrentArea` (Interface.cpp:3604–3608) had no caller at all, and the Window constructor only applied the DestroyOnClose default — the `HasCurrentArea` limb of the same ctor (Window.cpp:24–27) was missing, so every authored in-game window kept its frame instead of being frameless. The gate is Game::GetCurrentArea, i.e. the Scriptable `area` field that Game::GetMap(name, change) sets through setMap, so the flag appears exactly when an area is loaded: the HUD windows created by Game.EnterGame before ChangeMap (Interface.cpp:868–874) stay framed, while inventory/records/journal windows opened afterwards become frameless — matching upstream, whose `core->HasCurrentArea()` also reads false during EnterGame. Two existing Borderless consumers now behave as upstream: WindowManager's `drawFrame ||= !(flags & Borderless)` and the modal-close sound test. The window's own CHU frame art is still imported (the flag only suppresses the frame draw), so nothing else changes.",
+			"tests": [
+				"packages/engine/test/r1467-window-borderless.test.js"
+			]
 		}
 	]
 }

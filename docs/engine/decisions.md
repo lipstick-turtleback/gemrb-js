@@ -6373,3 +6373,27 @@ Pinned by `r1466-displaystring-routing.test.js`: all four branches in order (lab
   aliased `TextArea` at `MsgSys:0`, through the visible inventory textarea at `MsgSys:1`,
   and through a `Label` at `MsgSys:1` — with the cast refusing the wrong class each way.
   Gates: unit 4384, EE 4472, demo 4582, `npm run check` clean, web build ok.
+
+## Round 1467 — `Window`'s frameless default (`Interface::HasCurrentArea`)
+
+**How it surfaced.** The dead-law sweep listed `Interface::HasCurrentArea`
+(`Interface.cpp:3604–3608`) with no caller. Its only upstream user is the `Window`
+constructor (`Window.cpp:18–29`), which applies **two** defaults: `DestroyOnClose`
+always, and `Borderless` — "default ingame windows to frameless" — whenever
+`core->HasCurrentArea()`. The port only ever applied the first, so every authored
+in-game window kept its frame, and the two `Borderless` consumers in
+`WindowManager` (the frame draw test, and the modal close-sound test) took the
+wrong branch.
+
+**Ported.** The `Window` ctor now sets `Borderless` from `hasCurrentArea(getGame())`,
+which reads `Game::GetCurrentArea()` — the `Scriptable::area` field that
+`Game::GetMap(name, change)` sets through `setMap`. So the flag appears exactly when
+an area is loaded: the HUD windows created by `Game::EnterGame` **before** `ChangeMap`
+(`Interface.cpp:868–874`) stay framed, while inventory/records/journal windows opened
+afterwards are frameless — the same split upstream has, since `core->HasCurrentArea()`
+also reads false during `EnterGame`.
+
+Pinned by `r1467-window-borderless.test.js`: no game / no area / area-loaded through
+the ctor, with `DestroyOnClose` unaffected, plus a booted engine on both real installs
+asserting the HUD window is framed and a window created after `Game::GetMap` is not.
+Gates: unit 4385, EE 4474, demo 4584, `npm run check` clean, web build ok.

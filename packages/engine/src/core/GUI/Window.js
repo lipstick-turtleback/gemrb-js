@@ -10,6 +10,7 @@
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { distance } from "../Geometry.js";
 import { BitOp } from "../globals.js";
+import { getGame, hasCurrentArea } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
@@ -94,6 +95,9 @@ export class Window extends ScrollView {
 		this.scaleBuffer = null;
 		this.video = null; // port seam: the Video that owns backBuffer (no global driver)
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
+		// Window.cpp:24–27 — default ingame windows to frameless: anything created
+		// while a current area exists (the authored in-game GUI) skips its frame.
+		if (hasCurrentArea(getGame())) this.setFlags(WindowFlags.Borderless, BitOp.OR);
 		this.addedToWindow(this);
 		// The base ctor skips SetVScroll for subclasses (C++ base-ctor dispatch);
 		// run the SBGLOB lookup now that the Window fields exist.

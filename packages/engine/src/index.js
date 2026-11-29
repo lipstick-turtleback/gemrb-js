@@ -422,6 +422,7 @@ export {
 	handleEvents,
 	handleFlags,
 	handleGUIBehaviour,
+	hasCurrentArea,
 	hasFeature,
 	hasFeedback,
 	initAudio,
