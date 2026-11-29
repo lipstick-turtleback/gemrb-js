@@ -6787,3 +6787,12 @@ quirk of clamping y with halfW at :580 — kept) all match. Tooltip.js Draw
 (Tooltip.cpp:47–80: empty-text return, centered textr, background MaxTextSize
 reheight) matches; its ctor assert(:17) is a documented port addition. No code
 change.
+## r1429: verify-unchecked-live — DisplayStringCore slice faithful (2026-11-29)
+
+Re-read GSUtils.cpp:468–557 (DisplayStringCore) against GSUtils.js: the
+INVALID+no-sound early return, subtitles→DS_CONSOLE with the fog-visibility gate,
+ONSCREEN_TEXT/actor console-echo suppression, string-block sound override, the
+console/head/area limbs with party color, and the audio limb — all match,
+including voiceChannel (:524–531: Dialog default, Char0+InParty-1 for party,
+Monster for evil) and the Math.trunc tick counter (:547). The one port addition
+(null-sender ERROR) is marked. No code change.
