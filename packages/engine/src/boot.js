@@ -79,6 +79,7 @@ import {
 	gameLoop,
 	getAmbientManager,
 	getAudioSpatialMonitor,
+	getBeastsIni,
 	getButtonFont,
 	getCurrentWorldMap,
 	getCursorSprite,
@@ -3675,6 +3676,10 @@ export async function bootEngine({
 				// NIDSpecial2 (Actions.cpp:2305): the worldmap travel hack hands the edge
 				// direction to the GUIScript — RunFunction("GUIMA", "OpenTravelWindow", d).
 				openTravelWindow: (direction) => runGUIScript("GUIMA", "OpenTravelWindow", direction),
+				// Interface::GetBeastsINI (Interface.h:465–468) for IncrementKillStat
+				// (Actions.cpp:7386–7402) — the getter existed but the runtime option
+				// it reads (`beastsINI`) was never set, so the action was a no-op.
+				beastsINI: () => getBeastsIni(),
 				getCutSceneRunner: () => interfaceGetCutSceneRunner(),
 				displayString: displayScriptString,
 				// StartSong (Actions.cpp:1861–1878): core->GetMusicPlaylist / the manager's

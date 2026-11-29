@@ -6863,6 +6863,18 @@
 				"packages/engine/test/batch24-inispawn.test.js",
 				"packages/engine/test/r1470-inispawn-spawngroup.test.js"
 			]
+		},
+		{
+			"id": "r1485-idclass-weaponrange-beastsini",
+			"source": "core/GameScript/Objects.cpp:1249–1319 (idclass/ID_Class) + core/GameScript/Triggers.cpp:3625–3652 (InWeaponRange) + core/GameScript/Actions.cpp:7386–7402 + core/Interface.h:465–468 (GetBeastsINI)",
+			"target": "packages/engine/src/core/GameScript/StatTriggerLinks.js + packages/engine/src/boot.js",
+			"status": "verified",
+			"round": 1485,
+			"notes": "Three more names read through an object that never carried them. (1) idclass (Objects.cpp:1251–1310) read actor.services.getActiveClass/get<X>Level — the actor has all of those as its own methods and no service object provides them, so the specific-class branch compared against 0 and every *_ALL group summed zeros: Class(), ClassEx() and the CLASS object-IDS field (Matching.cpp:34–51 idTargets) matched nothing on any game. It now calls actor.getActiveClass() / actor.get<X>Level(), matching idClassMask right beside it. Live check on the demo: a level-7 fighter reports idClass(pc,2)=true and idClass(pc,FIGHTER_ALL=203)=true (both false before). (2) InWeaponRange (Triggers.cpp:3639–3647) did the same with services.getWeapon/getWeaponRange → range stuck at 0, so a ranged attacker only matched targets it was standing on; it now uses actor.getWeapon()/getWeaponRange(false|true) and the max of both hands, as upstream. (3) IncrementKillStat (Actions.cpp:7386–7402) reads core->GetBeastsINI() (:7388); the Interface store and boot's beast.ini load both existed (Interface.cpp:588–597) but the script runtime option beastsINI was never set, so the action was a silent no-op — PST bestiary kill counters never moved. boot now passes beastsINI: () => getBeastsIni() as a live getter. The three old tests that stubbed the phantom seams now pin the real path (a services-provided getActiveClass/getWeapon is ignored).",
+			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/r1485-beasts-ini.test.js"
+			]
 		}
 	]
 }

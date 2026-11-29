@@ -7168,3 +7168,44 @@ _not_ the service, even when one is supplied), and a demo-disc boot case asserti
 exist on the booted runtime and that `rt.setNextScript` really reaches `getNextScript()`.
 
 Gates: unit 4441, EE 4530, demo 4653, `npm run check` clean, web build ok.
+
+## Round 1485 — `Class()` matched nothing, `InWeaponRange` measured nothing
+
+The seam hunt that produced r1483/r1484 was re-run, this time restricted to the DI objects the
+script runtime actually holds (`pc.services`, `map.services`, `game.services`, the live
+`scriptRuntime`). Of the 47 `<seam>.<name>?.(` calls in `core/GameScript/*`, five names were absent
+from every one of them. Three were real behaviour; the pattern is the same error family with a new
+twist: **a method read through `.services` although the object itself has it**.
+
+| call site                                     | upstream                                                                      | what the port did                                                                                                                                        |
+| --------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idclass` (`Objects.cpp:1251–1310`)           | `actor->GetActiveClass()`, `actor->Get<X>Level()`                             | `actor.services.getActiveClass?.(actor)` / `actor.services[name]?.(actor) ?? 0` → specific-class compare against **0**, every `*_ALL` group summed zeros |
+| `InWeaponRange` (`Triggers.cpp:3625–3652`)    | `actor->GetWeapon(false)` / `GetWeaponRange(false)`, max with the left hand   | same phantom seams → range stuck at 0, so only a target the actor was standing on matched                                                                |
+| `IncrementKillStat` (`Actions.cpp:7386–7402`) | `core->GetBeastsINI()->GetKeyAsString(key,"killvar")` (`Interface.h:465–468`) | Interface store + boot's `beast.ini` load existed, but the runtime option `beastsINI` was never set → silent no-op                                       |
+
+**Why `Class()` mattered.** `idclass` is not only the `Class()`/`ClassEx()` trigger: the same
+function is the CLASS target of the object-IDS table, so `DoObjectIDSCheck` (`Matching.cpp:34–51`)
+rejected every object selector carrying a `CLASS` field. `[CLASS.MAGE]`, `[EVILCUTOFF.CLASS.CLERIC]`
+and friends matched nothing on any game. The levels were doubly wrong: `Get<Priest>Level()` style
+methods fold disabled dual-classes through `GetClassLevel`, so the port should never have looked
+past them. `idClassMask` two functions below already called `actor.getActiveClass()` — the fix makes
+`idclass` agree with it.
+
+**Landed.**
+
+- `idclass` calls `actor.getActiveClass()` and `actor[get<Priest>Level]()`; the `*_ALL` sums and the
+  `> 0` return are unchanged, so dual-class and iwd2 group semantics stay exactly as ported.
+- `InWeaponRange` uses `actor.getWeapon(false|true)` + `getWeaponRange(false|true)` and keeps the
+  left-hand `max`, matching `Triggers.cpp:3639–3647`.
+- `runtimeOptions` gains `beastsINI: () => getBeastsIni()` — a live getter onto `Interface.h:465`,
+  not a boot-time snapshot, so a later `setBeastsIni` (a PST `beast.ini` load) is visible.
+
+**Pins.** `stat-trigger-links.test.js` re-pointed: the three cases that stubbed
+`getActiveClass`/`getWeapon`/`getWeaponRange` on the services object now set the actor's own class
+stat and weapon info, plus negative cases asserting a services-supplied `getActiveClass`/
+`getWeapon` is _ignored_ (both assertions fail on the old code). `r1485-beasts-ini.test.js` drives
+`IncrementKillStat` twice through a fake GLOBAL store, and a demo-disc boot case asserts the booted
+runtime carries `beastsINI` as a function returning `null` on BG2 (no `beast.ini`) and that it
+follows the Interface store live.
+
+Gates: unit 4442, EE 4531, demo 4655, `npm run check` clean, web build ok.

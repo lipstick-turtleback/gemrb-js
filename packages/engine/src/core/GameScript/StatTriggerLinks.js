@@ -108,16 +108,18 @@ const allIwd2Classes = [202, 203, 204, 205, 209, 206, 207, 208];
 
 /**
  * idclass (Objects.cpp:1251–1310) — a specific class ID compares against the
- * active class; a *_ALL group (202–209) sums the member class levels. Class
- * levels arrive via the actor service seams until the class system lands.
+ * active class (`actor->GetActiveClass()`); a *_ALL group (202–209) sums the
+ * member class levels (`actor->Get<X>Level()`, which already fold disabled
+ * dual-classes through GetClassLevel). r1485: these read `actor.services.<name>`
+ * — names the actor carries itself and no service object ever provided, so
+ * every Class()/CLASS.* match was false.
  */
 function idclass(actor, parameter, iwd2) {
 	if (parameter < 202 || parameter > 209) {
-		const value = actor.services.getActiveClass?.(actor) ?? 0;
-		return parameter === value;
+		return parameter === actor.getActiveClass();
 	}
 	const classes = iwd2 ? allIwd2Classes : allBgClasses;
-	const lvl = (name) => actor.services[name]?.(actor) ?? 0;
+	const lvl = (name) => actor[name]?.() ?? 0;
 	let value = 0;
 	if (parameter === classes[4]) {
 		// MAGE_ALL (also sorcerers)
@@ -2248,10 +2250,12 @@ export const statTriggerLinks = [
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!tar) return 0;
 			let range = 0;
-			if (actor.services.getWeapon?.(actor, false))
-				range = actor.services.getWeaponRange?.(actor, false) ?? 0;
-			if (actor.services.getWeapon?.(actor, true)) {
-				range = Math.max(actor.services.getWeaponRange?.(actor, true) ?? 0, range);
+			// actor->GetWeapon(false) / GetWeaponRange(false) — the actor's own
+			// methods. r1485: these were read through `actor.services`, which never
+			// carried them, so the range stayed 0 and only touching targets matched.
+			if (actor.getWeapon(false)) range = actor.getWeaponRange(false);
+			if (actor.getWeapon(true)) {
+				range = Math.max(actor.getWeaponRange(true), range);
 			}
 			return withinPersonalRange(actor, tar, range) ? 1 : 0;
 		},
