@@ -8828,3 +8828,17 @@ Mutation dropping the game->Stop() tail fails the pin (1/1 → 2/0 restored).
 Pins: `test/r1537-action-clear-actions-cluster.test.js` (2 tests).
 
 Gates: unit 4661/0/312, EE 4758/0/215, demo 4876/0/97.
+
+## Round 1538 — verify AddStoreItem
+
+AddStoreItem (`Actions.cpp:7816–7838`) pinned: unknown store → ERROR "AddStoreItem: store
+{} cannot be opened!" and return (:7819–7823); otherwise `CreateItemCore(itm, resref1, 1,
+0, 0)` (failure returns, :7826–7829), `itm->Flags |= int1` (:7830 — OR, not set, per the
+upstream "should we just set instead?" comment), `while (int0--) store->AddItem(itm)`
+(:7834, AddItem handles stacking), then `SaveStore(store)` UNCONDITIONALLY (:7837) —
+including the int0 == 0 case, which still saves. Mutation breaking the addItem loop count
+fails the pin (1/1 → 2/0 restored).
+
+Pins: `test/r1538-action-addstoreitem.test.js` (2 tests).
+
+Gates: unit 4663/0/312, EE 4760/0/215, demo 4878/0/97.

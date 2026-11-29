@@ -1686,7 +1686,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddStoreItem (Actions.cpp:7816–7838) — reviewed against upstream (body matches).
+	// AddStoreItem (Actions.cpp:7816–7838) — verified, unit-tested (r1538-action-addstoreitem.test.js).
 	[
 		"addstoreitem",
 		(sender, action, runtime) => {
