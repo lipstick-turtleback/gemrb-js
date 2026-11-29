@@ -6826,7 +6826,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — reviewed against upstream (body matches).
+	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — verified, unit-tested (r1534-action-selectweaponability.test.js).
 	[
 		"selectweaponability",
 		(sender, action, runtime) => {
@@ -6853,7 +6853,7 @@ export const actionLinksBatch = [
 				slot -= Inventory.getQuickSlot();
 				if (slot < 0 || slot >= 5 /* MAX_QUICKITEMSLOT */) return;
 				if (scr.PCStats) {
-					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter;
+					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter & 0xffff; // (ieWord) cast, Actions.cpp:6814
 				}
 			}
 		},

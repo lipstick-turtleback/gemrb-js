@@ -8764,3 +8764,20 @@ line fails the pin (3/1 → 4/0 restored).
 Pins: `test/r1533-action-useitem-cluster.test.js` (4 tests).
 
 Gates: unit 4650/0/312, EE 4747/0/215, demo 4865/0/97.
+
+## Round 1534 — verify SelectWeaponAbility; restore ieWord cast (real fix)
+
+SelectWeaponAbility (`Actions.cpp:6786–6818`) pinned behaviorally. Weapon slots
+(`SLOT_WEAPON` via `QuerySlotType`) map through `Inventory::GetWeaponQuickSlot` into
+`[0, MAX_QUICKWEAPONSLOT=8)`; if the quick slot AND header already match
+`GetEquipped()`/`GetEquippedHeader()` it returns without disrupting (:6800–6801),
+otherwise `SetEquippedQuickSlot(slot, int1)` + `SetEventFlag(EF_ACTION)` (:6803–6804).
+Quick-item slots (`SLOT_ITEM`) map `slot -= Inventory::GetQuickSlot()` into
+`[0, MAX_QUICKITEMSLOT=5)` and store the header in `PCStats.QuickItemHeaders[slot]`.
+**Real fix:** upstream stores `(ieWord) parameters->int1Parameter` (`:6814`) — the port
+assigned the raw dword; restored the word cast (`& 0xffff`). Dropping the cast fails
+the pin (1/1 → 2/0 restored).
+
+Pins: `test/r1534-action-selectweaponability.test.js` (2 tests).
+
+Gates: unit 4652/0/312, EE 4749/0/215, demo 4867/0/97.
