@@ -6964,6 +6964,17 @@
 			"tests": [
 				"packages/engine/test/r1493-textscreen-bindings.test.js"
 			]
+		},
+		{
+			"id": "r1494-guiflags-bindings",
+			"source": "plugins/GUIScript/GUIScript.cpp:3989–3994 (GetGUIFlags → game->ControlStatus), :3136–3143 (GameSetScreenFlags → Game::SetControlStatus); core/Game.cpp:1405–1412; GUIScripts/MenuWindow.py:290 + CommonWindow.py:14,36 + PortraitWindow.py:253",
+			"target": "packages/engine/src/boot.js guiScriptSvc (+ the MenuWindow/PortraitWindow consumers)",
+			"status": "verified",
+			"round": 1494,
+			"notes": "GetGUIFlags/GameSetScreenFlags had no engine home: MenuWindow.aiPress read svc.getGUIFlags?.() ?? 0, so the party-AI button always showed 'off' and its XOR went nowhere, and PortraitWindow's MinimizePortraits OR'd GS_PORTRAITPANE into a missing binding. Both now live on boot's GUI-script service over Game::ControlStatus: getGUIFlags returns game.controlStatus (null without a Game, like GET_GAME()), setGUIFlags forwards to the existing Game.setControlStatus(bits, op) port of Game.cpp:1405–1412 (set the bits, signal EF_CONTROL, report success).",
+			"tests": [
+				"packages/engine/test/r1494-guiflags.test.js"
+			]
 		}
 	]
 }

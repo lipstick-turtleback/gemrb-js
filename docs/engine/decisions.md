@@ -7452,3 +7452,23 @@ default / 0) plus missing stores, and `FindTextRow`'s GOOD/BAD branch driven by 
 fail when the three service keys are removed.
 
 Gates: unit 4462, EE 4551, demo 4676, `npm run check` clean, web build ok.
+
+## Round 1494 — GetGUIFlags / GameSetScreenFlags: the AI button that never lit
+
+`GemRB.GetGUIFlags` (GUIScript.cpp:3989–3994, `game->ControlStatus`) and
+`GemRB.GameSetScreenFlags` (:3136–3143 → `Game::SetControlStatus`, Game.cpp:1405–1412) were the next
+unhomeу pair. Nothing supplied either name, so `MenuWindow.aiPress` read `svc.getGUIFlags?.() ?? 0` and the
+party-AI button always rendered "off" — toggling it wrote the XOR into a missing binding and the state
+never stuck — and `PortraitWindow.minimizePortraits` OR'd `GS_PORTRAITPANE` into nothing, so the portrait
+pane's own hide bit was never recorded for MessageWindow's minimise path.
+
+Both are now on boot's GUI-script service over the `Game::ControlStatus` store: `getGUIFlags` returns
+`game.controlStatus` (`null` without a Game, like `GET_GAME()`), `setGUIFlags` forwards to the existing
+`Game.setControlStatus(bits, op)` port (:1405–1412 — set the bits, signal `EF_CONTROL`, report success).
+
+**Pins** (`r1494-guiflags.test.js`): the flag matrix through OR/XOR/NAND with the `Game` field as the store,
+`aiPress(0)` reading it and `aiPress(1)` toggling it (with the `AI` variable mirroring), and
+`minimizePortraits` setting `GS_PORTRAITPANE` and a refresh-only press leaving the flags untouched. Both
+pins fail when the two service keys are removed.
+
+Gates: unit 4464, EE 4553, demo 4678, `npm run check` clean, web build ok.

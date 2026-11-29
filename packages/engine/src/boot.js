@@ -4225,6 +4225,14 @@ export async function bootEngine({
 			/** GemRB.GameGetReputation (GUIScript.cpp:4797–4802) — `game->Reputation`,
 			 * the party value scaled by ten (TextScreen.py:24). */
 			gameGetReputation: () => (game ? Math.trunc(game.reputation ?? 0) : null),
+			/** GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) — `game->ControlStatus`, the
+			 * GS_ screen bits MenuWindow's AI toggle and CommonWindow's pane probes read
+			 * (MenuWindow.py:290, CommonWindow.py:14,36). */
+			getGUIFlags: () => (game ? game.controlStatus : null),
+			/** GemRB.GameSetScreenFlags (GUIScript.cpp:3136–3143) — `Game::SetControlStatus`
+			 * (Game.cpp:1405–1412: set the bits, signal EF_CONTROL, report success). The
+			 * port's scripts call the binding by this name. */
+			setGUIFlags: (bits, op) => (game ? game.setControlStatus(bits, op) : false),
 			setFeature,
 			quit: () => setQuitFlag(getQuitFlag() | QuitFlags.EXITGAME),
 			getSaveGames: () => saveGames.getSaveGames(),
