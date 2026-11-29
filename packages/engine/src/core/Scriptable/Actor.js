@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 99% (partial) / 68% (partial)
+// Readiness: 100% (verified) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -34,9 +34,9 @@ import {
 } from "../Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION, FX_RESIST, FX_TARGET } from "../Effect.js";
+import { FX_DURATION, FX_RESIST, FX_TARGET, SF } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
-import { WS, WSB } from "../GameData.js";
+import { SevenEyes, WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
@@ -2827,7 +2827,6 @@ export class Actor extends Movable {
 			difficultySaveMod: CFGCache.difficultySaveMod,
 			difficultyLuckMod: CFGCache.difficultyLuckMod,
 			noExtraDifficultyDmg: !!CFGCache.noExtraDifficultyDmg,
-			damageModActor: () => null, // core->GetGame()->GetActorByGlobalID(damageMod)
 			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
@@ -3690,16 +3689,16 @@ export class Actor extends Movable {
 	}
 
 	/**
-	 * Damage (Actor.cpp:4296–4581) — the damage entry point. This slice covers
-	 * the BG2-relevant core: the already-dead / untargetable guards, the
-	 * difficulty damage modifier, the stoneskin/resistance pass, instant chunky
-	 * death for frozen/petrified actors, the chunky-death threshold flag, and the
-	 * HP reduction (which rides pcf_hitpoint → Die).
-	 *
-	 * Not yet modeled (feature-gated off or host/presentation law): the PST
-	 * crits / specialFlags, Tortoise Shell, cleave, drain/cap-to-source bits,
-	 * the stunning "sleep instead of die" path (needs ApplyEffectCopy), combat
-	 * feedback strings, and reputation/autopause side effects.
+	 * Damage (Actor.cpp:4296–4581) — the full damage entry point: the
+	 * already-dead / untargetable guards, the modtype switch, Eye of the Mage
+	 * and Mirror Image absorption, the difficulty modifier (keyed on the
+	 * hitter's EA), Tortoise Shell, the resistance pass (ModifyDamage) +
+	 * combat feedback, chunky-death marking + LastHitter, the stunning
+	 * sleep-instead-of-death path, the cap/drain special-flag branches,
+	 * innocent-reputation damage, morale threshold drops, GetHit (stance/VB/
+	 * sleep-cure/spell-disruption), TookDamage/HitBy triggers, the HP write
+	 * (pcf_hitpoint does the clamp + death routing), cleave on the killer,
+	 * the damage-animation dispatch and the party autopause.
 	 */
 	damage(
 		dmgIn,
@@ -3707,26 +3706,26 @@ export class Actor extends Movable {
 		hitter,
 		modType = 0,
 		criticalIn = 0,
-		_saveflags = 0,
+		saveflags = 0,
 		specialFlagsIn = 0,
 	) {
 		const s = this.svc();
 		let dmg = dmgIn;
-		let _critical = criticalIn;
-		let _specialFlags = specialFlagsIn;
+		let critical = criticalIn;
+		let specialFlags = specialFlagsIn;
 		// won't get any more hurt
 		if (this.InternalFlags & IF.REALLYDIED) return 0;
 		// hidden creatures + non-jumpers (seagulls) are immune
 		if (this.Modified[IE.IE_AVATARREMOVAL] || this.Modified[IE.IE_DONOTJUMP] === DNJ.BIRD) return 0;
 
 		// only pst has special crits; specialFlags needs EE effects
-		if (!s.pstflags) _critical = 0;
-		if (!s.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) _specialFlags = 0;
+		if (!s.pstflags) critical = 0;
+		if (!s.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) specialFlags = 0;
 
-		// Actor.cpp:4316–4336: LastDamageType |= damagetype, then the modtype
-		// switch (r1398 — the port previously ignored modType entirely)
-		this.lastDamageType = damagetype;
-		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null;
+		// Actor.cpp:4319 — LastDamageType |= damagetype ("FIXME: what does original do?"),
+		// then the modtype switch :4321–4336 (r1398 — the port previously ignored modType)
+		this.lastDamageType = (this.lastDamageType | damagetype) >>> 0;
+		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null; // Scriptable::As<Actor>
 		switch (modType) {
 			case MOD_TYPE.ADDITIVE:
 				// bonus vs creature applies to additive damage only (Actor.cpp:4323–4326)
@@ -3752,44 +3751,220 @@ export class Actor extends Movable {
 				return 0;
 		}
 
-		// difficulty damage modifier vs non-good targets
-		if (s.damageModActor?.() && this.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF) {
+		// Eye of the Mage (Actor.cpp:4341–4349): elemental damage pops the eye
+		if (this.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MAGE) {
+			if (
+				damagetype &
+				(DAMAGE.DAMAGE_FIRE | DAMAGE.DAMAGE_COLD | DAMAGE.DAMAGE_ACID | DAMAGE.DAMAGE_ELECTRICITY)
+			) {
+				this.fxqueue?.removeAllEffects({ name: "EyeOfTheMage", opcode: -1 });
+				this.spellbook?.removeSpell(SevenEyes[OpcodeParams.EYE_MAGE]);
+				this.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MAGE, false);
+				dmg = 0;
+			}
+		}
+
+		// Mirror Image (Actor.cpp:4352–4362): non-poison damage can hit an image instead
+		if (dmg && (damagetype === DAMAGE.DAMAGE_POISON || !(saveflags & SF.BYPASS_MIRROR_IMAGE))) {
+			const mirrorimages = this.Modified[IE.IE_MIRRORIMAGES];
+			if (mirrorimages && this.luckyRoll(1, mirrorimages + 1, 0) !== 1) {
+				this.fxqueue?.decreaseParam1OfEffect({ name: "MirrorImageModifier", opcode: -1 }, 1);
+				this.Modified[IE.IE_MIRRORIMAGES] = (mirrorimages - 1) >>> 0;
+				dmg = 0;
+			}
+		}
+
+		// difficulty damage modifier — keyed on the HITTER's EA, not the target's
+		// (Actor.cpp:4364–4372; the port previously tested this.EA behind a dead
+		// damageModActor seam, so the modifier never applied)
+		if (
+			damager &&
+			!(saveflags & SF.IGNORE_DIFFICULTY) &&
+			damager.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF
+		) {
 			const adjustmentPercent = s.difficultyDamageMod ?? 0;
 			if (!s.noExtraDifficultyDmg || adjustmentPercent < 0) {
-				// Actor.cpp:4363 — int*int wraps as signed int32 (Math.imul), then /100 truncates toward zero
+				// Actor.cpp:4368 — int*int wraps as signed int32 (Math.imul), then /100 truncates toward zero
 				dmg += Math.trunc(Math.imul(dmg, adjustmentPercent) / 100);
 			}
 		}
 
-		// iwd2: an invulnerable target takes nothing
-		if (s.third && this.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) return 0;
+		// Tortoise Shell (Actor.cpp:4375–4415, IWD2): the shell pool absorbs damage first
+		if (this.hasSpellState(OpcodeParams.SS_TORTOISE) && dmg > 0) {
+			const fx = this.fxqueue?.hasEffect({ name: "TortoiseShell", opcode: -1 });
+			if (fx) {
+				const shell = fx.Parameter1;
+				if (shell >= dmg) {
+					setTokenAsString(this, "AMOUNT", dmg);
+					fx.Parameter1 -= dmg;
+				} else {
+					setTokenAsString(this, "AMOUNT", shell);
+					fx.Parameter1 = 0;
+					dmg -= shell;
+				}
+				if (hitter) {
+					setTokenAsString(this, "DAMAGER", hitter.getName());
+					this.services.displaymsg?.displayStringName(
+						this.services.getString?.(ieStrRef.SHELL1) ?? "",
+						GUIColors.WHITE,
+						this,
+					);
+				} else {
+					this.services.displaymsg?.displayStringName(
+						this.services.getString?.(ieStrRef.SHELL2) ?? "",
+						GUIColors.WHITE,
+						this,
+					);
+				}
+				if (fx.Parameter1 === 0) {
+					// Tortoise Shell breaks; the effect cleans up itself and remaining damage continues
+					this.services.displaymsg?.displayStringName(
+						this.services.getString?.(ieStrRef.SHELLB) ?? "",
+						GUIColors.WHITE,
+						this,
+					);
+				} else {
+					return 0; // :4413 — fully absorbed by the shell
+				}
+			}
+		}
 
-		const res = this.modifyDamage(hitter, dmg, damagetype);
-		let damage = res.damage;
-		const _resisted = res.resisted;
+		// resistance pass (:4417–4420) + combat feedback (:4422–4424)
+		let resisted = 0;
+		let damage = dmg;
+		if (damage) {
+			const res = this.modifyDamage(hitter, damage, damagetype);
+			damage = res.damage;
+			resisted = res.resisted;
+		}
+		if (!(specialFlags & DamageFlags.NoFeedback)) {
+			this.displayCombatFeedback(damage, resisted, damagetype, hitter);
+		}
 
 		if (damage > 0) {
-			// instant chunky death if petrified or frozen
+			// instant chunky death if petrified or frozen (Actor.cpp:4428–4434)
 			let allowChunking = this.canGetChunked();
 			if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_FROZEN | IE.STATE_PETRIFIED) && allowChunking) {
 				damage = 123456; // arbitrarily high; won't be displayed
-				this.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+				this.lastDamageType = (this.lastDamageType | DAMAGE.DAMAGE_CHUNKING) >>> 0;
 			}
-			// chunky death below -19 hp (PC) or a type-dependent threshold
+			// chunky death below -19 hp (PC) or a type-dependent threshold (:4436–4443)
 			let chunkyLimit = 1;
 			const info = s.damageInfo?.()?.get(damagetype);
 			if (info) chunkyLimit = info.chunking + 1;
 			if (chunkyLimit === 1) allowChunking = false;
 			chunkyLimit = this.BaseStats[IE.IE_EA] === IE.EA_PC ? 20 : chunkyLimit;
-			if (damage >>> 0 >= this.Modified[IE.IE_HITPOINTS] + chunkyLimit && allowChunking) {
-				this.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+			if (damage >>> 0 >= (this.Modified[IE.IE_HITPOINTS] + chunkyLimit) >>> 0 && allowChunking) {
+				this.lastDamageType = (this.lastDamageType | DAMAGE.DAMAGE_CHUNKING) >>> 0;
+			}
+			// mark LastHitter for repeating damage effects, e.g. melfing trolls (:4455–4458)
+			if (damager && this.objects.LastHitter === 0) {
+				this.objects.LastHitter = damager.getGlobalID();
 			}
 		}
 
-		// the HP write (Actor.cpp:4517) — a single SetBase; SetBase re-runs
+		// stunning damage on a zero-min-hp target sleeps instead of killing
+		// (Actor.cpp:4461–4476; Modified[] is ieDword, so `<= 0` means == 0)
+		if (this.BaseStats[IE.IE_HITPOINTS] >>> 0 <= damage >>> 0) {
+			if (this.Modified[IE.IE_MINHITPOINTS] === 0 && damagetype & DAMAGE.DAMAGE_STUNNING) {
+				const below1hp = (damage - this.BaseStats[IE.IE_HITPOINTS] + 1) >>> 0;
+				const sleepRef = { name: "State:Helpless", opcode: -1 };
+				const sleep = this.fxqueue?.hasEffectWithParamPair(sleepRef, 0, 0) ?? null;
+				if (sleep) {
+					sleep.Duration = (sleep.Duration + ((below1hp * 15) >>> 0)) >>> 0;
+				} else {
+					const fx = this.fxqueue?.createEffect?.(sleepRef, 0, 0, FX_DURATION.INSTANT_LIMITED);
+					if (fx) {
+						// 2 rounds + 15s per hp below 1 (:4471)
+						fx.Duration = (2 * coreTime(this).round_sec + ((below1hp * 15) >>> 0)) >>> 0;
+						this.services.applyEffect?.(fx, this, this); // core->ApplyEffect
+					}
+				}
+				damage = (this.Modified[IE.IE_HITPOINTS] - 1) | 0; // keep 1 hp
+			}
+		}
+
+		// cap/drain limits (Actor.cpp:4479–4490) — EE effect special flags
+		const cap2Source = specialFlags & DamageFlags.CapToSource;
+		const cap2Target = specialFlags & DamageFlags.CapToTarget;
+		const invertTarget =
+			specialFlags & (DamageFlags.DrainFromSource | DamageFlags.DrainFromSourceNC);
+		const chp = this.BaseStats[IE.IE_HITPOINTS] | 0; // (signed) BaseStats[IE_HITPOINTS]
+		let casterHP = 0;
+		if (damager) {
+			casterHP = damager.getBase(IE.IE_HITPOINTS) | 0;
+			if ((cap2Source && !invertTarget) || (cap2Target && invertTarget)) {
+				// damage limited to what the target has above its (signed) min hp
+				const minHP = this.getSafeStat(IE.IE_MINHITPOINTS) | 0;
+				if (minHP && chp - damage < minHP) {
+					damage = chp - minHP;
+				}
+			} else if ((cap2Target && !invertTarget) || (cap2Source && invertTarget)) {
+				// damage limited to the caster's missing hp
+				const maxHP = damager.getSafeStat(IE.IE_MAXHITPOINTS) | 0;
+				if (damage > maxHP - casterHP) {
+					damage = maxHP - casterHP;
+				}
+			}
+		}
+
+		// reputation damage for hurting (but not killing) an innocent
+		// (Actor.cpp:4492–4497 — DAMAGE_INNOCENT_REP feature, not BG2)
+		if (
+			s.hasFeature?.(GFFlags.DAMAGE_INNOCENT_REP) &&
+			this.Modified[IE.IE_CLASS] === 155 && // CLASS_INNOCENT (Actor.cpp:57)
+			!s.inCutSceneMode?.() &&
+			damager &&
+			damager.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE
+		) {
+			const game = this.services.game;
+			const mod = this.services.gameData?.getReputationMod?.(1) ?? 0;
+			game?.setReputation?.((game.reputation ?? 0) + mod);
+		}
+
+		const killed = damage > chp && this.Modified[IE.IE_MINHITPOINTS] === 0; // :4488
+		if (damage > 0) {
+			// NoAwake: suppress waking on damage for this hit (:4493–4495)
+			if (specialFlags & DamageFlags.NoAwake) {
+				this.Modified[IE.IE_EXTSTATE_ID] =
+					(this.Modified[IE.IE_EXTSTATE_ID] | IE.EXTSTATE_NO_WAKEUP) >>> 0;
+			}
+			this.getHit(damage, killed); // :4496 — stance, VB damage, sleep cure, spell disruption
+			this.LastDamage = damage; // :4499 — DamageTaken triggers read it
+			this.addTrigger(new TriggerEntry(TRIGGER.tookdamage, damage)); // :4500
+			this.addTrigger(new TriggerEntry(TRIGGER.hitby, this.objects.LastHitter, damagetype)); // :4502
+			// morale impact when the 50 % / 25 % hp thresholds are crossed (:4506–4515)
+			if (this.shouldModifyMorale()) {
+				const maxhp = this.BaseStats[IE.IE_MAXHITPOINTS] | 0;
+				if (maxhp) {
+					const currentRatio = Math.trunc(Math.imul(100, chp) / maxhp);
+					const newRatio = Math.trunc(Math.imul(100, (chp + damage) | 0) / maxhp);
+					if (currentRatio > 50 && newRatio < 25) {
+						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 4);
+					} else if (currentRatio > 50 && newRatio < 50) {
+						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 2);
+					} else if (currentRatio > 25 && newRatio < 25) {
+						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 2);
+					}
+				}
+			}
+			// drains (:4519–4525)
+			if (
+				damager &&
+				specialFlags & (DamageFlags.DrainFromTarget | DamageFlags.DrainFromTargetNC) &&
+				!invertTarget
+			) {
+				damager.setBase(IE.IE_HITPOINTS, casterHP + damage);
+			} else if (damager && invertTarget) {
+				this.BaseStats[IE.IE_HITPOINTS] = (this.BaseStats[IE.IE_HITPOINTS] + damage) >>> 0;
+				damager.setBase(IE.IE_HITPOINTS, casterHP - damage);
+			}
+		}
+
+		// the HP write (Actor.cpp:4528) — a single SetBase; SetBase re-runs
 		// SetStat with the PCF bit when initialized, so pcf_hitpoint (r328) does
 		// the clamp and the death routing. Negative damage heals through the
-		// same line (the drain/cap branches that produce it are not ported).
+		// same line.
 		const previousHP = this.getBase(IE.IE_HITPOINTS);
 		if (damage !== 0) {
 			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
@@ -3802,11 +3977,48 @@ export class Actor extends Movable {
 				previousHP,
 				hp: this.getBase(IE.IE_HITPOINTS),
 			});
+			// awake targets shake off stun (:4531)
+			if (this.hasSpellState(OpcodeParams.SS_AWAKE)) {
+				this.fxqueue?.removeAllEffectsWithParam({ name: "State:Stun", opcode: -1 }, 1);
+			}
+			// a killing blow may let the attacker cleave (:4534–4536)
+			if (damager && killed) damager.checkCleave();
 		}
-		this.LastDamage = damage; // Actor.cpp:4499 — DamageTaken triggers read it
-		// Actor.cpp:4460,4571–4578 uses the base HP captured before the hit.
+
+		this.InternalFlags = (this.InternalFlags | IF.ACTIVE) >>> 0; // :4538
+
+		// damage animation dispatch (:4540–4569) — damagelevel guesses the blood bam
+		let damagelevel;
+		if (damage < 10) {
+			damagelevel = 0;
+		} else if (damage < 20) {
+			damagelevel = 1;
+		} else {
+			damagelevel = 2;
+		}
+		if (damagetype & DAMAGE.DAMAGE_FIRE) {
+			this.playDamageAnimation(DAMAGE.DL_FIRE + damagelevel);
+		} else if (!s.third && damagetype & DAMAGE.DAMAGE_MAGICFIRE) {
+			this.playDamageAnimation(DAMAGE.DL_FIRE + damagelevel);
+		} else if (damagetype & DAMAGE.DAMAGE_COLD) {
+			this.playDamageAnimation(DAMAGE.DL_COLD + damagelevel);
+		} else if (!s.third && damagetype & DAMAGE.DAMAGE_MAGICCOLD) {
+			this.playDamageAnimation(DAMAGE.DL_COLD + damagelevel);
+		} else if (damagetype & DAMAGE.DAMAGE_ELECTRICITY) {
+			this.playDamageAnimation(DAMAGE.DL_ELECTRICITY + damagelevel);
+		} else if (damagetype & DAMAGE.DAMAGE_ACID) {
+			this.playDamageAnimation(DAMAGE.DL_ACID + damagelevel);
+		} else if (damagetype & (DAMAGE.DAMAGE_MAGIC | DAMAGE.DAMAGE_DISINTEGRATE)) {
+			this.playDamageAnimation(DAMAGE.DL_DISINTEGRATE + damagelevel);
+		} else if (chp < -10) {
+			this.playDamageAnimation(critical << 8);
+		} else {
+			this.playDamageAnimation(DAMAGE.DL_BLOOD + damagelevel);
+		}
+
+		// Actor.cpp:4571–4578 — party autopause, using the base HP before the hit
 		if (this.InParty) {
-			if (previousHP < Math.trunc(this.getStat(IE.IE_MAXHITPOINTS) / 10)) {
+			if (chp < Math.trunc((this.Modified[IE.IE_MAXHITPOINTS] | 0) / 10)) {
 				s.autopause?.(AUTOPAUSE.WOUNDED, this);
 			}
 			if (damage > 0) {

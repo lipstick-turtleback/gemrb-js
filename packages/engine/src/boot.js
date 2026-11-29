@@ -3370,6 +3370,10 @@ export async function bootEngine({
 		},
 		// core->GetDictionary() — Heal Party on Rest, Bored Timeout, infravision, PlayMode
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
+		// Game::CastOnRest's delivery (Game.cpp:2027–2134 → Rest.js): upstream calls
+		// caster->DirectlyCastSpell(target, resref, 0, true, true) (Game.cpp:2057/2107/2122).
+		castRestSpell: (caster, target, ref, level, keepStance, deplete) =>
+			caster.directlyCastSpell(target, ref, level, keepStance, deplete),
 		// core->GetTokenDictionary(): the script runtime's map (SetToken, <TOKEN> strings)
 		getTokenDictionary: () => tokenDictionary,
 		onDebugEvent: emitDebugEvent,

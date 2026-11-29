@@ -20,10 +20,13 @@ import {
 	GameData,
 	GFFlags,
 	IE,
+	IE_ANI,
 	IF,
 	MOD_TYPE,
 	OpcodeRegistry,
+	SF,
 	Table,
+	TRIGGER,
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
@@ -245,16 +248,26 @@ test("Damage — petrified/frozen chunking (Actor.cpp:4410) sets the chunk bit",
 	assert.equal(summon.getStat(IE.IE_HITPOINTS), 29, "30 - 1 (MINHITPOINTS only floors below 1)");
 });
 
-test("Damage — difficulty modifier applies to non-good targets only (Actor.cpp:4360)", () => {
+test("Damage — difficulty modifier keys on the HITTER's EA (Actor.cpp:4364–4372)", () => {
 	const gd = gameDataWithDmginfo();
-	const modActor = { isActor: () => true, getStat: () => 0 };
 	const services = {
 		damageInfo: () => gd.readDamageTypeTable(),
-		damageModActor: () => modActor,
 		difficultyDamageMod: 50,
 		noExtraDifficultyDmg: false,
 	};
-	// hostile EA (> EA_GOODCUTOFF=30) takes +50%
+	// an evil hitter (EA > EA_GOODCUTOFF=30) deals +50%, regardless of the target
+	const evilHitter = mkActor(services, { [IE.IE_EA]: 100 });
+	const pc = mkActor(services, {
+		[IE.IE_HITPOINTS]: 100,
+		[IE.IE_MAXHITPOINTS]: 100,
+		[IE.IE_EA]: 2,
+		[IE.IE_RESISTFIRE]: 0,
+	});
+	pc.BaseStats[IE.IE_EA] = 2;
+	pc.Modified[IE.IE_EA] = 2;
+	assert.equal(pc.damage(20, DAMAGE.DAMAGE_FIRE, evilHitter), 30, "20 + 50% from an evil hitter");
+	// a good hitter (EA=2) gets no modifier even against a hostile target
+	const goodHitter = mkActor(services, { [IE.IE_EA]: 2 });
 	const hostile = mkActor(services, {
 		[IE.IE_HITPOINTS]: 100,
 		[IE.IE_MAXHITPOINTS]: 100,
@@ -263,22 +276,31 @@ test("Damage — difficulty modifier applies to non-good targets only (Actor.cpp
 	});
 	hostile.BaseStats[IE.IE_EA] = 100;
 	hostile.Modified[IE.IE_EA] = 100;
-	const dealt = hostile.damage(20, DAMAGE.DAMAGE_FIRE, modActor);
-	assert.equal(dealt, 30, "20 + 50% difficulty");
-	// a PC (EA=2) is unaffected
-	const pc = mkActor(services, {
-		[IE.IE_HITPOINTS]: 100,
-		[IE.IE_MAXHITPOINTS]: 100,
-		[IE.IE_RESISTFIRE]: 0,
-	});
-	pc.BaseStats[IE.IE_EA] = 2;
-	pc.Modified[IE.IE_EA] = 2;
-	assert.equal(pc.damage(20, DAMAGE.DAMAGE_FIRE, modActor), 20, "no bonus vs PC");
+	assert.equal(
+		hostile.damage(20, DAMAGE.DAMAGE_FIRE, goodHitter),
+		20,
+		"no bonus from a good hitter",
+	);
+	// SF.IGNORE_DIFFICULTY (EE effect flag) suppresses the modifier
+	assert.equal(
+		hostile.damage(20, DAMAGE.DAMAGE_FIRE, evilHitter, 0, 0, SF.IGNORE_DIFFICULTY, 0),
+		20,
+		"saveflags IGNORE_DIFFICULTY suppresses",
+	);
+	// no hitter (e.g. a trap) → no modifier
+	assert.equal(hostile.damage(20, DAMAGE.DAMAGE_FIRE, null), 20, "no hitter, no modifier");
 });
 
 // --- fx_damage opcode end-to-end through the registry/dispatch pipeline ---
 
-const BG2_EFFECTS_IDS = { 12: "Damage", 17: "CurrentHPModifier", 30: "FireResistanceModifier" };
+const BG2_EFFECTS_IDS = {
+	12: "Damage",
+	17: "CurrentHPModifier",
+	30: "FireResistanceModifier",
+	100: "MirrorImageModifier",
+	101: "State:Helpless",
+	102: "State:Stun",
+};
 
 function wired() {
 	const reg = new OpcodeRegistry();
@@ -360,4 +382,226 @@ test("DamageFlags + DR_IMMUNE constants (Actor.h)", () => {
 	assert.equal(DR_IMMUNE, 999999, "Actor.h:220");
 	assert.equal(DamageFlags.SaveForHalf, 0x100);
 	assert.equal(DamageFlags.FistOnly, 4);
+});
+
+// --- Actor::Damage full-branch pins (Actor.cpp:4296–4581) ---
+
+test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4352–4362)", () => {
+	const reg = wired();
+	const gd = gameDataWithDmginfo();
+	const services = {
+		rand: (lo) => lo,
+		resolveEffect: (ref) => reg.resolveEffect(ref),
+		damageInfo: () => gd.readDamageTypeTable(),
+	};
+	const a = mkActor(services, {
+		[IE.IE_HITPOINTS]: 50,
+		[IE.IE_MAXHITPOINTS]: 50,
+		[IE.IE_MIRRORIMAGES]: 3,
+		[IE.IE_RESISTFIRE]: 0,
+	});
+	const miOp = reg.resolveEffect({ name: "MirrorImageModifier", opcode: -1 });
+	assert.ok(miOp >= 0, "MirrorImageModifier registered");
+	const miFx = fx({ Opcode: miOp, Parameter1: 3, TimingMode: FX_DURATION.INSTANT_PERMANENT });
+	a.fxqueue.addEffect(miFx);
+	// LuckyRoll(1, mirrorimages+1, 0) != 1 → the hit lands on an image
+	a.luckyRoll = () => 2;
+	assert.equal(a.damage(10, DAMAGE.DAMAGE_FIRE, null), 0, "image absorbed the hit");
+	assert.equal(a.Modified[IE.IE_MIRRORIMAGES], 2, "mirror count decremented");
+	assert.equal(miFx.Parameter1, 2, "effect param1 decreased");
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 50, "no HP lost");
+	// roll == 1 hits the real target
+	a.luckyRoll = () => 1;
+	assert.equal(a.damage(10, DAMAGE.DAMAGE_FIRE, null), 10, "roll 1 hits the actor");
+	// poison still rolls against images upstream (Actor.cpp:4352: poison OR !bypass);
+	// only SF_BYPASS_MIRROR_IMAGE on non-poison damage skips the roll
+	a.Modified[IE.IE_MIRRORIMAGES] = 3;
+	a.luckyRoll = () => 2;
+	assert.equal(a.damage(10, DAMAGE.DAMAGE_POISON, null), 0, "poison can hit an image too");
+	assert.equal(
+		a.damage(10, DAMAGE.DAMAGE_FIRE, null, 0, 0, SF.BYPASS_MIRROR_IMAGE, 0),
+		10,
+		"bypass saveflag hits the actor",
+	);
+});
+
+test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE (Actor.cpp:4455–4538)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
+	const hitter = mkActor(services, { [IE.IE_EA]: 100 });
+	const a = mkActor(services, {
+		[IE.IE_HITPOINTS]: 50,
+		[IE.IE_MAXHITPOINTS]: 50,
+		[IE.IE_RESISTFIRE]: 0,
+	});
+	a.objects.LastHitter = 0;
+	assert.equal(a.damage(7, DAMAGE.DAMAGE_FIRE, hitter), 7);
+	assert.equal(a.objects.LastHitter, hitter.getGlobalID(), "LastHitter marked");
+	assert.equal(a.LastDamage, 7, "LastDamage set");
+	const took = a.triggers.find((t) => t.triggerID === TRIGGER.tookdamage);
+	assert.ok(took, "TookDamage trigger queued");
+	assert.equal(took.param1, 7);
+	assert.ok(
+		a.triggers.some((t) => t.triggerID === TRIGGER.hitby && t.param1 === hitter.getGlobalID()),
+		"HitBy trigger queued with LastHitter",
+	);
+	assert.ok(a.InternalFlags & IF.ACTIVE, "IF_ACTIVE set");
+	assert.equal(a.getStance(), IE_ANI.DAMAGE, "GetHit set the damage stance");
+	// LastHitter is only marked once (repeating damage keeps the first)
+	const other = mkActor(services, { [IE.IE_EA]: 100 });
+	a.damage(3, DAMAGE.DAMAGE_FIRE, other);
+	assert.equal(a.objects.LastHitter, hitter.getGlobalID(), "LastHitter not overwritten");
+});
+
+test("Damage — morale threshold block is verbatim upstream, incl. the chp+damage quirk (Actor.cpp:4504–4515)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
+	// Upstream computes newRatio = 100 * (chp + damage) / maxhp (Actor.cpp:4505) —
+	// with positive damage that can never drop below currentRatio, so the 50%/25%
+	// drops never fire for a damaging hit. Ported verbatim per the parity law;
+	// recorded in decisions.md.
+	const a = mkActor(services, {
+		[IE.IE_HITPOINTS]: 60,
+		[IE.IE_MAXHITPOINTS]: 100,
+		[IE.IE_MORALE]: 10,
+		[IE.IE_EA]: 200,
+		[IE.IE_RESISTFIRE]: 0,
+	});
+	a.damage(40, DAMAGE.DAMAGE_FIRE, null); // 60/100 → 20/100 would cross both thresholds
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 20, "the hit landed");
+	assert.equal(a.getStat(IE.IE_MORALE), 10, "morale unchanged: verbatim chp+damage quirk");
+});
+
+test("Damage — stunning damage sleeps a zero-min-hp target instead of killing (Actor.cpp:4461–4476)", () => {
+	const reg = wired();
+	const gd = gameDataWithDmginfo();
+	const applied = [];
+	const services = {
+		rand: (lo) => lo,
+		resolveEffect: (ref) => reg.resolveEffect(ref),
+		damageInfo: () => gd.readDamageTypeTable(),
+		applyEffect: (f) => applied.push(f),
+	};
+	const a = mkActor(services, {
+		[IE.IE_HITPOINTS]: 5,
+		[IE.IE_MAXHITPOINTS]: 10,
+		[IE.IE_MINHITPOINTS]: 0,
+	});
+	a.damage(8, DAMAGE.DAMAGE_STUNNING, null);
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 1, "damage reduced to keep 1 hp");
+	assert.equal(applied.length, 1, "sleep effect applied via core->ApplyEffect");
+	assert.equal(applied[0].Opcode, reg.resolveEffect({ name: "State:Helpless", opcode: -1 }));
+	// an existing sleep effect stacks duration instead
+	const b = mkActor(services, {
+		[IE.IE_HITPOINTS]: 5,
+		[IE.IE_MAXHITPOINTS]: 10,
+		[IE.IE_MINHITPOINTS]: 0,
+	});
+	const sleepOp = reg.resolveEffect({ name: "State:Helpless", opcode: -1 });
+	const sleepFx = fx({
+		Opcode: sleepOp,
+		Parameter1: 0,
+		Parameter2: 0,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		Duration: 100,
+	});
+	b.fxqueue.addEffect(sleepFx);
+	b.damage(8, DAMAGE.DAMAGE_STUNNING, null);
+	assert.equal(applied.length, 1, "no new effect when one exists");
+	assert.equal(sleepFx.Duration, (100 + (8 - 5 + 1) * 15) >>> 0, "duration += 15s per hp below 1");
+});
+
+test("Damage — EE special flags: drain to caster, cap to caster's missing hp (Actor.cpp:4479–4525)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = {
+		rand: (lo) => lo,
+		damageInfo: () => gd.readDamageTypeTable(),
+		hasFeature: (f) => f === GFFlags.HAS_EE_EFFECTS,
+	};
+	const caster = mkActor(services, { [IE.IE_HITPOINTS]: 10, [IE.IE_MAXHITPOINTS]: 20 });
+	const target = mkActor(services, {
+		[IE.IE_HITPOINTS]: 50,
+		[IE.IE_MAXHITPOINTS]: 50,
+		[IE.IE_RESISTFIRE]: 0,
+	});
+	// DrainFromTarget: the caster heals by the damage dealt
+	target.damage(6, DAMAGE.DAMAGE_FIRE, caster, 0, 0, 0, DamageFlags.DrainFromTarget);
+	assert.equal(caster.getStat(IE.IE_HITPOINTS), 16, "caster drained +6");
+	assert.equal(target.getStat(IE.IE_HITPOINTS), 44, "target lost 6");
+	// CapToTarget: damage limited to the caster's missing hp (20-16=4)
+	target.damage(10, DAMAGE.DAMAGE_FIRE, caster, 0, 0, 0, DamageFlags.CapToTarget);
+	assert.equal(target.getStat(IE.IE_HITPOINTS), 40, "only 4 damage through the cap");
+	assert.equal(caster.getStat(IE.IE_HITPOINTS), 16, "no drain without the drain flag");
+});
+
+test("Damage — Eye of the Mage pops on elemental damage (Actor.cpp:4341–4349)", () => {
+	const reg = wired();
+	const gd = gameDataWithDmginfo();
+	const eyeOp = 777; // EyeOfTheMage lives in IWDOpcodes; map the ref here
+	const removed = [];
+	const services = {
+		rand: (lo) => lo,
+		resolveEffect: (ref) => (ref.name === "EyeOfTheMage" ? eyeOp : reg.resolveEffect(ref)),
+		damageInfo: () => gd.readDamageTypeTable(),
+	};
+	const a = mkActor(services, {
+		[IE.IE_HITPOINTS]: 50,
+		[IE.IE_MAXHITPOINTS]: 50,
+		[IE.IE_RESISTFIRE]: 0,
+	});
+	a.Modified[IE.IE_EXTSTATE_ID] = IE.EXTSTATE_EYE_MAGE;
+	a.fxqueue.addEffect(fx({ Opcode: eyeOp, TimingMode: FX_DURATION.INSTANT_PERMANENT }));
+	a.spellbook = { removeSpell: (r) => removed.push(r) };
+	assert.equal(a.damage(5, DAMAGE.DAMAGE_FIRE, null), 0, "elemental damage popped the eye");
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 50, "no damage through");
+	assert.equal(a.Modified[IE.IE_EXTSTATE_ID] & IE.EXTSTATE_EYE_MAGE, 0, "extstate cleared");
+	assert.deepEqual(removed, ["spin128"], "SevenEyes[EYE_MAGE] spell removed");
+	assert.equal(a.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "eye effect expired");
+	// non-elemental damage leaves the eye up
+	const b = mkActor(services, {
+		[IE.IE_HITPOINTS]: 50,
+		[IE.IE_MAXHITPOINTS]: 50,
+		[IE.IE_RESISTCRUSHING]: 0,
+	});
+	b.Modified[IE.IE_EXTSTATE_ID] = IE.EXTSTATE_EYE_MAGE;
+	b.damage(5, DAMAGE.DAMAGE_CRUSHING, null);
+	assert.ok(b.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MAGE, "crushing keeps the eye");
+});
+
+test("Damage — damage animation dispatch by type and amount (Actor.cpp:4540–4569)", () => {
+	const gd = gameDataWithDmginfo();
+	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
+	const mk = (hp) => {
+		const a = mkActor(services, {
+			[IE.IE_HITPOINTS]: hp,
+			[IE.IE_MAXHITPOINTS]: 100,
+			[IE.IE_RESISTFIRE]: 0,
+			[IE.IE_RESISTCOLD]: 0,
+		});
+		a.animsCalls = [];
+		a.playDamageAnimation = (t) => a.animsCalls.push(t);
+		return a;
+	};
+	const fire = mk(100);
+	fire.damage(25, DAMAGE.DAMAGE_FIRE, null);
+	assert.deepEqual(fire.animsCalls, [DAMAGE.DL_FIRE + 2], "fire, 25 dmg → DL_FIRE+2");
+	const cold = mk(100);
+	cold.damage(5, DAMAGE.DAMAGE_COLD, null);
+	assert.deepEqual(cold.animsCalls, [DAMAGE.DL_COLD + 0], "cold, 5 dmg → DL_COLD+0");
+	const phys = mk(100);
+	phys.damage(15, DAMAGE.DAMAGE_SLASHING, null);
+	assert.deepEqual(phys.animsCalls, [DAMAGE.DL_BLOOD + 1], "slashing, 15 dmg → DL_BLOOD+1");
+	// chp < -10 → personal critical animation (critical survives only on PST: `if (!pstflags) critical = 0`)
+	const doomed = mkActor(
+		{ ...services, pstflags: 1 },
+		{
+			[IE.IE_HITPOINTS]: -12,
+			[IE.IE_MAXHITPOINTS]: 100,
+			[IE.IE_RESISTSLASHING]: 0,
+		},
+	);
+	doomed.animsCalls = [];
+	doomed.playDamageAnimation = (t) => doomed.animsCalls.push(t);
+	doomed.damage(1, DAMAGE.DAMAGE_SLASHING, null, 0, 1, 0, 0);
+	assert.deepEqual(doomed.animsCalls, [1 << 8], "critical flag shifted by 8");
 });

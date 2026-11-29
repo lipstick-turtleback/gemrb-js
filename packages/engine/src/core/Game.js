@@ -802,12 +802,14 @@ export class Game extends Scriptable {
 		return table?.queryField(row, 0) ?? "********";
 	}
 
-	/** Day/night transition movie (Game.cpp:86–97,1496–1513) — restmov cols 1/2. */
+	/** Day/night transition movie (Game.cpp:86–97,1504–1511) — restmov cols 1/2.
+	 * Upstream picks nightmovies (col 2) when it IS day and daymovies (col 1) at
+	 * night (Game.cpp:1508–1510) — kept verbatim, inversion included. */
 	getDayNightMovie(map, day) {
 		const areatype = ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3;
 		const table =
 			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
-		return table?.queryField(areatype, day ? 1 : 2) ?? "********";
+		return table?.queryField(areatype, day ? 2 : 1) ?? "********";
 	}
 
 	/** The dream block of RestParty (Game.cpp:1969–1988): a player1d.bcs cutscene

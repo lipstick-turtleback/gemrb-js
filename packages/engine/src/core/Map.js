@@ -919,12 +919,24 @@ export class AreaMap extends Scriptable {
 			actor.resetPathTries();
 			return;
 		}
-		this.services.walkToFromNewPath?.(
-			actor,
-			new Point(actor.Destination.x, actor.Destination.y),
-			actor.getInternalFlag(),
-			actor.pathfindingDistance,
-		);
+		if (this.services.walkToFromNewPath) {
+			this.services.walkToFromNewPath(
+				actor,
+				new Point(actor.Destination.x, actor.Destination.y),
+				actor.getInternalFlag(),
+				actor.pathfindingDistance,
+			);
+		} else {
+			// no searchmap and no host seam: upstream still runs Actor::NewPath
+			// (Actor.cpp:8293–8311) — fall back to it, logged (rule 12)
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"No searchmap or walkToFromNewPath seam for {}; falling back to Actor::NewPath",
+				actor.getScriptRef?.() ?? "?",
+			);
+			actor.newPath();
+		}
 	}
 
 	/** DoStepForActor (Map.cpp:678–689). */
@@ -939,7 +951,17 @@ export class AreaMap extends Scriptable {
 		)
 			return;
 		if (this.tileProps) actor.doStep(speed, time, game);
-		else this.services.doStep?.(actor, speed, time);
+		else if (this.services.doStep) this.services.doStep(actor, speed, time);
+		else {
+			// no searchmap and no host seam: upstream still steps (rule-12 logged fallback)
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"No searchmap or doStep seam for {}; falling back to Actor::DoStep",
+				actor.getScriptRef?.() ?? "?",
+			);
+			actor.doStep(speed, time, game);
+		}
 	}
 
 	/** InfoPoint script phase (Map.cpp:586–642). */

@@ -5849,3 +5849,55 @@ Tooling added this round (permanent, in `apps/cli`): `grb ids <game> <name...>
 `grb grep <game> <regex> [--ext LIST] [--max N]`, `grb 2da <game> <name> [--grep R]
 [--row N] [--col NAME]` — read-only probes over a real install's chitin.key/BIFs;
 `parseIds`/`IdsTable` now exported from `@grb/engine` for them.
+
+## Full Actor::Damage port + difficulty-modifier fix + rest-cast wiring (2026-11-29, r1451)
+
+Method: method-presence census across all 55 partial files (case-insensitive `name(`
+match) came back clean — every upstream `Class::method` has a JS counterpart — so the
+remaining gaps are _inside_ method bodies. A body-size diff (cpp braces vs JS method
+lines per function) plus dead-code grep (defined-but-never-called methods) found the
+biggest live gap: `Actor::Damage` (Actor.cpp:4296–4581) had the ported helpers
+`getHit`/`playDamageFeedback`→`displayCombatFeedback`/`playDamageAnimation`/`checkCleave`
+defined but **never called**, and skipped the Eye-of-the-Mage pop (:4341–4349), Mirror
+Image absorb (:4352–4362), Tortoise Shell pool (:4375–4415), combat-feedback call
+(:4422–4424), LastHitter marking (:4455–4458), stun-sleep-instead-of-death (:4461–4476),
+cap/drain special flags (:4479–4525), innocent-reputation (:4492–4497), morale
+thresholds (:4504–4515), TookDamage/HitBy triggers (:4500–4502), the `IF_ACTIVE` set
+(:4538) and the damage-animation dispatch (:4540–4569). All are now ported verbatim into
+`Actor.js damage()` and pinned by 7 new tests in `actor-damage.test.js` (mirror absorb +
+poison/bypass semantics, LastHitter/triggers/stance/IF_ACTIVE, stun-sleep with the
+stacked-duration arm, drain + cap-to-caster, eye-mage pop incl. `SevenEyes[EYE_MAGE]`
+removal, animation dispatch incl. the PST-only `critical << 8`).
+
+Bugs fixed in the same pass:
+
+- **Difficulty damage modifier was dead and mis-keyed.** The port gated on
+  `services.damageModActor?.()` (default `() => null` → branch never ran) and tested the
+  _target's_ EA; upstream gates on the _hitter_ (`act`) plus
+  `!(saveflags & SF_IGNORE_DIFFICULTY)` and tests `act->GetStat(IE_EA) > EA_GOODCUTOFF`
+  (Actor.cpp:4364–4372). Now faithful; the old test that pinned the buggy law was
+  rewritten to pin the upstream one (plus the saveflag and no-hitter arms).
+- `LastDamageType` is `|=` upstream (:4319), not `=`.
+- The IWD2 `MC_INVULNERABLE` early-return was removed from `damage()` — upstream keeps
+  it in the attack path (Actor.cpp:7647) and fx_damage (FXOpcodes.cpp:1408), both of
+  which the port already has.
+- `Game::getDayNightMovie` had the restmov columns inverted: upstream plays
+  `nightmovies` (col 2) when it _is_ day (Game.cpp:1508–1510) — fixed to the verbatim
+  pick.
+- `Game::castOnRest`'s delivery (`castRestSpell` service) was never wired, so rest-time
+  healing spells silently never cast; boot now wires it to
+  `Scriptable::DirectlyCastSpell` (Game.cpp:2057/2107/2122 → `castRestSpell` in boot.js).
+- `Map::#newPath`/`doStepForActor` silently did nothing when the area had no searchmap
+  and no host seam; both now fall back to `Actor::NewPath`/`DoStep` with a rule-12
+  warning.
+
+Recorded quirks (ported verbatim, parity over plausibility): the morale block computes
+`newRatio = 100 * (chp + damage) / maxhp` (Actor.cpp:4505) — with positive damage that
+can never fall below `currentRatio`, so the 50%/25% morale drops are dead code upstream;
+pinned as-is in the morale test. Poison damage still rolls against Mirror Images upstream
+(:4352 — only `SF_BYPASS_MIRROR_IMAGE` on non-poison skips the roll). `Modified[]` is
+ieDword, so upstream's `MINHITPOINTS <= 0` / `!MINHITPOINTS` both mean `== 0`.
+
+Unsupplied-services triage (19 names): all legit host seams (audio/movie/save-path/
+tooltip/config) except the Map movement pair fixed above; `honourCoverAnims` stays as the
+recorded owner deviation (2026-11-18).
