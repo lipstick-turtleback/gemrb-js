@@ -14,6 +14,8 @@
 
 import { BinaryFormatError } from "./../../core/errors.js";
 import { ieStrRef } from "../../core/ie_types.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { STRING_FLAGS as SF, StringBlock } from "../../core/StringMgr.js";
@@ -128,6 +130,10 @@ export function parseTlkSync(file, { encoding = "windows-1252" } = {}) {
 	const language = head.readWord();
 	const count = head.readDword();
 	const stringsOffset = head.readDword();
+	// TLKImporter.cpp:88–89 — custom strings start at OVERRIDE_START
+	if (count >= ieStrRef.OVERRIDE_START) {
+		Log(LogLevel.ERROR, "TLKImporter", "Too many strings ({}), increase OVERRIDE_START.", count);
+	}
 	if (TLK_HEADER_SIZE + count * TLK_ENTRY_SIZE > file.size) {
 		throw new BinaryFormatError(`TLK entry table (${count} entries) exceeds file size`, {
 			file: file.name,
@@ -204,7 +210,11 @@ export class TLKImporter {
 	updateString(ref, text) {
 		if (!this.overrideTlk && this.services.auxOptions)
 			this.overrideTlk = new TlkOverride(null, null, this.services.auxOptions);
-		return this.overrideTlk?.updateString(ref, text) ?? ieStrRef.INVALID;
+		if (!this.overrideTlk) {
+			Log(LogLevel.ERROR, "TLKImporter", "Custom string is not supported by this game format."); // TLKImporter.cpp:349
+			return ieStrRef.INVALID;
+		}
+		return this.overrideTlk.updateString(ref, text);
 	}
 
 	/** Open's trailing-newline probe (:93–95), run once the TLK is readable. */

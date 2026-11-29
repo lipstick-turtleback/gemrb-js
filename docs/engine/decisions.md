@@ -6506,3 +6506,18 @@ Pinned in r1403-misc-rule12-logs.test.js (4 tests).
 Pinned in r1404-fxdamage-hitter-logs.test.js (3 tests: fallback ERROR + self-ID for
 non-actor and null casters, silent actor-caster path, invulnerable DEBUG skip via the
 opcode registry).
+
+## r1405: rule-12 — TLKImporter's remaining two upstream logs (TLKImporter.cpp) (2026-11-28)
+
+- Open: "Too many strings ({}), increase OVERRIDE_START." (:88–89) now logs when the
+  strref count reaches ieStrRef.OVERRIDE_START (checked before the size guard, like
+  upstream).
+- UpdateString: "Custom string is not supported by this game format." (:349) now logs
+  when no override TOH can be formed, returning INVALID as before.
+The TOH/TOT side was already rule-12-clean (TlkOverride logs + throws caught by the aux
+loader; "Not a valid TLK File" throws and is logged by boot's resource memo). SDLAudio
+plugin files are documented "replaced" stubs (audio rides the platform seam); the
+SDL20Video icon/shader logs are host-window/GL-boundary paths (webgl renderer throws
+loudly on shader failure). GUIScript's remaining scanner hits are Python-binding-only
+("No Sender!" in GemRB_GetVar/SetGlobal frames). Pinned in r1405-tlk-rule12-logs.test.js
+(2 tests).
