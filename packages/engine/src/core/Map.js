@@ -655,16 +655,18 @@ export class AreaMap extends Scriptable {
 		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
 	}
 
-	/** GetLightLevel (Map.cpp:477–486) — perceived brightness (0-100). */
+	/** GetLightLevel (Map.cpp:477–486) — perceived brightness (0-100). Upstream returns
+	 * unsigned int with C++ truncating division: Math.trunc + >>> 0, not Math.floor. */
 	getLightLevel(p) {
 		const c = this.getLighting(p);
 		const tint = this.services.game?.getGlobalTint?.();
 		if (tint) {
-			return Math.floor(
-				((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550,
+			return (
+				Math.trunc(((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550) >>>
+				0
 			);
 		}
-		return Math.floor((c.r * 114 + c.g * 587 + c.b * 299) / 2550);
+		return Math.trunc((c.r * 114 + c.g * 587 + c.b * 299) / 2550) >>> 0;
 	}
 
 	getStepTime(actor, game = this.game) {

@@ -5778,3 +5778,14 @@ the shopper via `services.game.getSelectedPCSingle(false)` first, with the GUISc
 `packages/engine/test/r1350-store-shopper.test.js` (trigger receives the selected PC;
 GetItem/FindItem/GetRealStockSize filter accordingly). Unsupplied-services count 19 → 18;
 the rest are legit host seams (audio, filesystem, movie, save paths, tooltip sounds).
+## Map::GetLightLevel unsigned-return fix (2026-11-28, r1351)
+
+Same C++-numeric-semantics family as r1348/r1339: `Map::GetLightLevel` (Map.cpp:477–486)
+returns `unsigned int` and computes the luma with C++ truncating division; the port
+used `Math.floor` without the unsigned wrap, so a negative numerator (bright global
+tint over dark lighting) wrapped one lower than upstream. Fixed to `Math.trunc(...) >>> 0`
+on both the tinted and plain branches; pinned by
+`packages/engine/test/r1351-lightlevel.test.js` (white=100, tinted 78, and the
+(10,10,10)-vs-tint(200,200,200) boundary: trunc(−74.5)=−74 → 4294967222, where floor
+would give 4294967221). The hide-in-shadows consumer (Actor.cpp:11143) already handled
+the unsigned `lightness` wrap correctly.
