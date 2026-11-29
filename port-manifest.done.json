@@ -6717,6 +6717,15 @@
 			"tests": [
 				"packages/engine/test/r1465-ctor-clock-tooltip.test.js"
 			]
+		},
+		{
+			"source": "core/DisplayMessage.cpp:207–231 (DisplayString(text, color, target): Label → TextArea(1) → TextArea(0) → target->overHead) + :133–138 (DisplayMarkupString → GetMessageTextArea()) + :25 (DisplayFormat `[p][color={:08X}]{}[/color][/p]`) + core/Interface.cpp:3024–3031 (GetMessageLabel / GetMessageTextArea) + core/GUI/GUIScriptInterface.h:134–137 (GetControl<T> is a dynamic_cast) + GUIScripts/MessageWindow.py:34 (the TMessageTA `MsgSys` alias)",
+			"target": "packages/engine/src/core/DisplayMessage.js (displayString now runs the four-branch sink routing) + packages/engine/src/boot.js (`asControl` cast + the getMessageLabel / getMessageTextArea seams on the boot DisplayMessage)",
+			"status": "verified",
+			"notes": "Dead-law sweep: `Interface::GetMessageLabel` (Interface.cpp:3024–3027) had no caller anywhere and `DisplayMessage::DisplayString` short-circuited to a host sink (`services.displayMessage`), so the engine's own message-window routing was never exercised — on BG2:EE every plain line (roll strings, rest messages, constant strings) bypassed MsgSys, while the markup paths (DisplayMarkupString) already appended into it. Now the routing is upstream's: a visible Label at ('MsgSys',1) takes the raw text with SetColors(color, ColorBlack); else a visible TextArea at ('MsgSys',1) takes `[p][color=XXXXXXXX]text[/color][/p]` via SetText; else TextArea('MsgSys',0) — no visibility test upstream — appends that markup through DisplayMarkupString; only then does the line become overhead text. The two lookups are `GetControl<Label|TextArea>` dynamic_casts, so boot resolves them through a new `asControl(group, id, Class)` (instanceof) and a control of the other class resolves to null — the test pins both directions (a TextArea at id 1 is not a Label, a Label is not a TextArea). Host projection kept as the documented interim deviation: while no MsgSys window is loaded (authored message window not up yet, early boot) the line goes through the host sink, and only that fallback; the sink is never the first branch (rule 13 port order).",
+			"tests": [
+				"packages/engine/test/r1466-displaystring-routing.test.js"
+			]
 		}
 	]
 }

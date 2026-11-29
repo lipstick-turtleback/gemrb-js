@@ -61,6 +61,8 @@ import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { getScriptingView, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
+import { Label } from "./core/GUI/Label.js";
+import { TextArea } from "./core/GUI/TextArea.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
 import { View } from "./core/GUI/View.js";
 import { BitOp, GFFlags } from "./core/globals.js";
@@ -2630,6 +2632,12 @@ export async function bootEngine({
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.
 	gameData.preloadColors();
+	// Interface::GetControl<T> (core/GUI/GUIScriptInterface.h:134–137) is a
+	// dynamic_cast off the scripting alias, so a view of another class is null.
+	const asControl = (group, id, Class) => {
+		const view = getScriptingView(group, id);
+		return view instanceof Class ? view : null;
+	};
 	const displaymsg = new DisplayMessage({
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		getColor: (name) => gameData.getColor(name),
@@ -2637,6 +2645,12 @@ export async function bootEngine({
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
 		getString: (strref, flags) => getString(strref, flags),
 		displayMessage: (text, color, target) => emitString(text, target ?? null, { color }),
+		// Interface::GetMessageLabel (Interface.cpp:3024–3027) and GetMessageTextArea
+		// (:3029–3031) are `GetControl<Label|TextArea>("MsgSys", id)` — a dynamic_cast,
+		// so a control of the other class resolves to null. DisplayString's routing
+		// (DisplayMessage.cpp:207–231) needs both.
+		getMessageLabel: () => asControl("MsgSys", 1, Label),
+		getMessageTextArea: (which = 0) => asControl("MsgSys", which, TextArea),
 		// DisplayMarkupString (DisplayMessage.cpp:133–138) appends into the MsgSys
 		// TextArea (Interface::GetMessageTextArea, Interface.cpp:3029–3031); only when
 		// no message area exists yet (boot narration) does the host seam project it.

@@ -244,15 +244,47 @@ export class DisplayMessage {
 		this.displayMarkupString(formatSimple(text));
 	}
 
-	/** DisplayString(text, color, target) (DisplayMessage.cpp:199–221). The
-	 * label/textarea selection is the host's; the sink handles it, with the
-	 * overhead-text fallback. */
+	/**
+	 * DisplayString(text, color, target) (DisplayMessage.cpp:207–231): the line goes
+	 * to the inline-console Label `("MsgSys", 1)` while it is visible, else to the
+	 * inventory TextArea `("MsgSys", 1)` while it is visible, else it is appended to
+	 * the message TextArea `("MsgSys", 0)`, and only when there is none does it
+	 * become overhead text on the target. The two views come through the
+	 * Interface::GetMessageLabel / GetMessageTextArea seams (`Interface.cpp:3024–3031`,
+	 * both `GetControl<T>` casts, so a control of the other class resolves to null).
+	 *
+	 * Deviation (rule 12/13, interim host): while no MsgSys window is loaded — i.e.
+	 * before the authored message window exists — the line is projected through the
+	 * host sink so early-boot narration stays visible. The sink is the last resort
+	 * here, never the first: as soon as the CHU message window is up, upstream's
+	 * routing takes over.
+	 */
 	displayString(text, color, target = null) {
+		const label = this.services.getMessageLabel?.() ?? null;
+		if (label?.isVisible?.()) {
+			label.setColors(color, ColorBlack);
+			label.setText(text);
+			return;
+		}
+
+		// ees use a textarea in the inventory instead of a label (:218–222)
+		let ta = this.services.getMessageTextArea?.(1) ?? null;
+		if (ta?.isVisible?.()) {
+			ta.setText(format(color, text));
+			return;
+		}
+
+		ta = this.services.getMessageTextArea?.(0) ?? null;
+		if (ta) {
+			this.displayMarkupString(format(color, text)); // :225–228
+			return;
+		}
+
 		if (this.services.displayMessage) {
 			this.services.displayMessage(text, color, target);
 			return;
 		}
-		if (target?.overHead) target.overHead.setText(text);
+		if (target?.overHead) target.overHead.setText(text); // :229–231
 	}
 
 	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:350–372): the GUIColors

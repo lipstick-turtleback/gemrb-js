@@ -6336,3 +6336,40 @@ help pane still shows 18017 and the other sliders leave the delay alone; and a r
 BG2:EE + demo boot asserting `game.time.ticksPerSec` and a live
 `WindowManager.ToolTipDelay` of 1250 from `defaults.ini`. Gates: unit 4383, EE 4470,
 demo 4580, `npm run check` clean, web build ok.
+
+## Round 1466 — `DisplayMessage::DisplayString`'s sink routing (`MsgSys` label/textareas)
+
+**How it surfaced.** The dead-law sweep again: `Interface::GetMessageLabel`
+(`Interface.cpp:3024–3027`) had **no caller anywhere**, and `DisplayMessage.displayString`
+short-circuited to a host sink (`services.displayMessage`). Upstream's
+`DisplayMessage::DisplayString(text, color, target)` (`DisplayMessage.cpp:207–231`) is a
+four-branch router: a visible `Label` at `("MsgSys", 1)` (the inline console) takes the
+raw text with `SetColors(color, ColorBlack)`; else a visible `TextArea` at
+`("MsgSys", 1)` (the EEs' inventory feedback area, `GUICommonWindows.py:158`) takes
+`[p][color=XXXXXXXX]text[/color][/p]`; else `TextArea("MsgSys", 0)` — with **no**
+visibility test (`:224–228`) — appends that markup through `DisplayMarkupString`; only
+then does the line become `target->overHead` text. Because the port skipped to the host
+sink, plain lines (roll strings, rest/constant messages) bypassed MsgSys entirely while
+the markup paths (`DisplayMarkupString`) already appended into it — two different
+message paths for the same window.
+
+**Ported.** The routing now is upstream's, and the two lookups are `GetControl<Label|TextArea>`
+_casts_ (`GUIScriptInterface.h:134–137`), so boot resolves them through a new
+`asControl(group, id, Class)` and a control of the other class resolves to `null` —
+exactly why `GetMessageLabel` and `GetMessageTextArea(1)` can share id 1
+(`MessageWindow.py:34` only aliases `MsgSys:0`, so on stock BG2:EE the third branch runs).
+
+**Deviation (interim host, rule 13 order).** While no `MsgSys` window is loaded — early
+boot, before the authored message window exists — the line still goes through the host
+sink so narration stays visible. The sink is now the _last_ resort before the overhead
+fallback, not the first branch; the moment the CHU message window is aliased, upstream's
+routing takes over (pinned both ways).
+
+Pinned by `r1466-displaystring-routing.test.js`: all four branches in order (label colors
+
+- raw text, `TextArea(1)` visibility gate, the message textarea's missing visibility gate,
+  the sink and the overhead tail), and on both real installs a booted engine whose
+  `core->GetDisplayMessage()` seams resolve `null` before the alias, then route through an
+  aliased `TextArea` at `MsgSys:0`, through the visible inventory textarea at `MsgSys:1`,
+  and through a `Label` at `MsgSys:1` — with the cast refusing the wrong class each way.
+  Gates: unit 4384, EE 4472, demo 4582, `npm run check` clean, web build ok.
