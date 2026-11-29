@@ -339,8 +339,9 @@ Reachability therefore has to be measured on the _registered name set_, not on t
 
 `test/r1514-iwdopcodes-registration.test.js` pins the FX/IWD side by binding through
 `OpcodeRegistry.init` — the real path, which `error()`s on an unregistered name — so deleting a
-registration fails the test. Still open: PST `Overlay` (`PSTOpcodes.cpp:745`, opcode 0xc9) and
-`TintScreen` (`PSTOpcodes.cpp:447`, 0xc3) have no handler yet; both are PST-only screen fades.
+registration fails the test. `TintScreen` (0xc3) landed in r1516 (`PSTOpcodes.cpp:447–597`, pinned by
+`test/r1516-pst-tint-screen.test.js`). Still open: PST `Overlay` (`PSTOpcodes.cpp:745`, opcode 0xc9),
+which is ~150 lines of PST spell-specific cases and needs live PST data to validate.
 
 ### Opening effects on the BG2 demo disc
 

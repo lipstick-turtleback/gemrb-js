@@ -19,12 +19,13 @@
 import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { BASE_ADD, FX_RESULT, STAT_ADD, STAT_SET, STAT_SUB } from "../../core/EffectQueue.js";
+import { GFFlags } from "../../core/globals.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
+import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
-import { Color } from "../../core/RGBAColor.js";
+import { Color, ColorBlack } from "../../core/RGBAColor.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { IE } from "../../includes/ie_stats.js";
@@ -170,6 +171,160 @@ function fx_flash_screen(_owner, _target, fx, ctx) {
 	ctx.setFadeColor?.(c);
 	ctx.setFadeFromColor?.(2); // needs to be at least 2 for any effect
 	return FX_RESULT.NOT_APPLIED;
+}
+
+/**
+ * ColorBoundInfringed (PSTOpcodes.cpp:431–445) — which bound the current screen tint has left.
+ * Upstream's own note: not the usual luminance (ITU-R BT.601) but r*77 + b*154 + g*25, so the
+ * b/g terms are swapped. 0 = inside the bounds, 1 = below the minimum, 2 = above the maximum.
+ */
+function colorBoundInfringed(cur, tintMin, tintMax) {
+	const zip = (c) => c.r * 77 + c.b * 154 + c.g * 25;
+	if (zip(cur) >= zip(tintMin)) return zip(cur) <= zip(tintMax) ? 0 : 2;
+	return 1;
+}
+
+/**
+ * fx_tint_screen (PSTOpcodes.cpp:447–597, opcode 0xc3 "TintScreen", EFFECT_NO_ACTOR) — PST's
+ * screen-fade machine. It never tints actors despite the name: it walks the window manager's
+ * FadeColor toward Parameter1 in constant steps, then drives GlobalTimer's two fade counters per
+ * Parameter2 mode. Upstream only ever used modes 1 and 5 (the c3 user list at :390–428).
+ *
+ * All the reachable state is injected, because none of it lives in an actor: `getFadeColor` /
+ * `setFadeColor` / `addFadeColor` are WindowManager::FadeColor, the two `setFade*Color` seams are
+ * GlobalTimer, `playScreenAction` is AudioPlayback::Play(ref, ScreenAction, Hits), and
+ * `hasFeature` answers GFFlags.HAS_EE_EFFECTS. A missing seam logs (rule 12) instead of silently
+ * doing nothing.
+ */
+function fx_tint_screen(_owner, _target, fx, ctx) {
+	if (!ctx.getFadeColor || !ctx.setFadeColor || !ctx.addFadeColor) {
+		Log(LogLevel.ERROR, "PSTOpcodes", "fx_tint_screen: missing WindowManager FadeColor seams");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	let fadeColor = Color.fromABGR((fx.Parameter1 >>> 0) & 0xffffffff); // usually gray
+	const type = fx.Parameter2 >>> 0;
+	if (!ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+		// Upstream keeps this on purpose: the game fades to a darker tint than the light gray most
+		// spells pass, so the colour is forced black with a half alpha until real tinting arrives.
+		fadeColor = new Color(ColorBlack.r, ColorBlack.g, ColorBlack.b, 0x80);
+	}
+
+	let tintMin = new Color(0, 0, 0, 0);
+	let tintMax = new Color(0, 0, 0, 0);
+	const tintNone = new Color(0, 0, 0, 0);
+	let step = new Color(0, 0, 0, 0);
+	if (type & 8) {
+		tintMin = ColorBlack;
+		tintMax = tintNone;
+		step = fadeColor;
+		if (type & 1) {
+			// step becomes the negated Parameter1 components, i.e. it walks the other way
+			step = new Color(step.r, step.g, step.b, step.a);
+			step.imul(-1);
+		}
+	} else {
+		// ensure the step stays constant
+		let initialTint;
+		if (fx.FirstApply) {
+			initialTint = ctx.getFadeColor(); // current global lighting
+			fx.Parameter4 = (fx.Duration - ctx.getGameTime()) >>> 0; // estimate the amount of steps
+			fx.Parameter5 = initialTint.packed();
+			fx.Parameter3 = fx.Parameter4;
+		} else {
+			initialTint = new Color(fx.Parameter5 >>> 0);
+		}
+		tintMin = initialTint;
+		tintMax = fadeColor;
+		const div = fx.IsVariable === 0 ? fx.Parameter4 : fx.IsVariable;
+		// Upstream divides by `div` with no guard; a zero divisor is avoided here because JS would
+		// yield Infinity/NaN instead of the C++ division-by-zero the caller never intended.
+		step = div === 0 ? tintNone : fadeColor.sub(initialTint).div(div);
+	}
+
+	// Only update the colour during the initial fade-in; the fade code overwrites alpha anyway.
+	if (fx.Parameter3 && colorBoundInfringed(ctx.getFadeColor().add(step), tintMin, tintMax) === 0) {
+		ctx.addFadeColor(step);
+		fx.Parameter3 = (fx.Parameter3 - 1) >>> 0;
+	}
+	if (fx.FirstApply) ctx.playScreenAction?.(fx.Resource);
+
+	// Only some types actually use the duration, the rest are permanent.
+	const fromTime = ctx.defaultTicksPerSec();
+	const toTime = fromTime;
+	const fadeTo = (count, factor = 1) => ctx.setFadeToColor?.(count, factor);
+	const fadeFrom = (count, factor = 1) => ctx.setFadeFromColor?.(count, factor);
+
+	// NOTE: upstream does not really treat type as a bit field; the original only used 1 and 5.
+	switch (type) {
+		case 0:
+		case 1: // quick fade light→dark, then quick fade back to light
+			// order matters: SetFadeToColor resets fadeFromCounter
+			fadeTo(toTime, 2);
+			fadeFrom(fromTime, 2);
+			return FX_RESULT.NOT_APPLIED;
+		case 2:
+		case 3: // quick fade light→dark, then instant light
+			fadeTo(toTime, 2);
+			fadeFrom(1, 2);
+			return FX_RESULT.NOT_APPLIED;
+		case 4:
+		case 5:
+		case 6:
+		case 7: // fade light→target over the duration, then back to light
+			if (fx.FirstApply) {
+				fadeTo(toTime, 2);
+				fx.Parameter6 = (toTime + 1) >>> 0;
+				fx.Duration = (fx.Duration + toTime) >>> 0;
+			} else if (fx.Parameter6 !== 0) {
+				fx.Parameter6 = (fx.Parameter6 - 1) >>> 0;
+				fx.Duration = (fx.Duration + 1) >>> 0;
+			}
+			// hold the colour once the fade-in is done
+			if (!fx.Parameter6) {
+				ctx.setFadeColor(fadeColor);
+				if (fx.Duration === ctx.getGameTime()) fadeFrom(fromTime, 2);
+			}
+			break;
+		case 8: // no effect
+			return FX_RESULT.NOT_APPLIED;
+		case 9: // very fast light→black→light: instant inverted RGB for the effect's duration
+			ctx.setFadeColor(ColorBlack);
+			fadeTo(Math.trunc(ctx.defaultTicksPerSec() / 2));
+			fadeFrom(Math.trunc(ctx.defaultTicksPerSec() / 2));
+			return FX_RESULT.NOT_APPLIED;
+		case 10: // instant black for the effect's duration, then instant light
+			ctx.setFadeColor(ColorBlack);
+			if (fx.FirstApply) fadeTo(1);
+			fadeFrom(1);
+			break;
+		case 100: // keep the starting global lighting for the given duration
+			ctx.setFadeColor(tintNone);
+			break;
+		case 101: // jump to Parameter1, fade back to the starting lighting on expiry
+			fadeTo(1);
+			// a permanent duration never terminates on its own unless Parameter1 IS the starting lighting
+			if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT && !tintMax.equals(tintNone)) {
+				return FX_RESULT.NOT_APPLIED;
+			}
+			// about to expire
+			if (fx.Duration === ctx.getGameTime()) fadeFrom(ctx.defaultTicksPerSec());
+			break;
+		case 200: // meant to fade back to the starting lighting, but just kills it
+			fadeTo(1);
+			fadeFrom(1);
+			return FX_RESULT.NOT_APPLIED;
+		default:
+			Log(
+				LogLevel.ERROR,
+				"PSTOpcodes",
+				"fx_tint_screen: Unknown type passed: {} through {} by {}!",
+				type,
+				fx.SourceRef,
+				fx.CasterID,
+			);
+			return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
 }
 
 /** fx_special_effect (PSTOpcodes.cpp:602–625) — cast a special projectile spell. */
@@ -420,6 +575,15 @@ export function buildPstOpcodes(ctx = {}) {
 		getScriptedAnimation: () => null,
 		randWord: () => 0,
 		getVEFObject: () => null,
+		// fx_tint_screen's screen-fade seams (WindowManager/GlobalTimer/audio, wired by the host).
+		hasFeature: () => false,
+		getFadeColor: () => null,
+		setFadeColor: () => {},
+		addFadeColor: () => {},
+		setFadeToColor: () => {},
+		setFadeFromColor: () => {},
+		defaultTicksPerSec: () => 15,
+		playScreenAction: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -433,6 +597,7 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("StopAllAction", wrap(fx_stop_all_action), 0, 0xcf),
 		makeEffectDesc("RetreatFrom", wrap(fx_retreat_from), 0, 0x6e),
 		makeEffectDesc("TransferHP", wrap(fx_transfer_hp), 0, 0xc0),
+		makeEffectDesc("TintScreen", wrap(fx_tint_screen), EFFECT_FLAGS.NO_ACTOR, 0xc3), // PSTOpcodes.cpp:77
 		makeEffectDesc("FlashScreen", wrap(fx_flash_screen), 0, 0xc2),
 		makeEffectDesc("SpecialEffect", wrap(fx_special_effect), 0, 0xc4),
 		makeEffectDesc("Prayer", wrap(fx_prayer), 0, 0xcc),

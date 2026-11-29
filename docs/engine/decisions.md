@@ -8195,3 +8195,46 @@ cites, and the stale-ledger claims above retired. No engine behavior changed —
 find a defect to fix, which is itself the result.
 
 Gates: unit 4552/0/308, EE 4645/0/215, demo 4767/0/93.
+
+## Round 1516 — PST's screen-fade opcode, and why its seams are all that is left
+
+`TintScreen` (`PSTOpcodes.cpp:447–597`, opcode 0xc3, `EFFECT_NO_ACTOR`) was one of the two names
+upstream declares that the port had no handler for. It is now ported as `fx_tint_screen` and
+registered in `buildPstOpcodes` with upstream's flag; only `Overlay` (0xc9) remains, which is a
+150-line table of PST spell-specific cases that needs live PST data to validate against.
+
+What makes this opcode worth a note is that it touches **nothing on an actor**. Despite the name it
+never tints creatures: it walks `WindowManager::FadeColor` toward `Parameter1` in constant steps,
+holding the target once the fade-in counter runs out, and then drives `GlobalTimer`'s two fade
+counters per `Parameter2` mode. So the port reaches it entirely through injected seams —
+`getFadeColor`/`setFadeColor`/`addFadeColor` (the window manager's colour, mutated with
+`operator+=` semantics so the uchar wrap and the g/b swap quirks stay), `setFadeToColor` /
+`setFadeFromColor` (the timer), `playScreenAction` (`Play(ref, ScreenAction, Hits)`),
+`defaultTicksPerSec`, and `hasFeature(HAS_EE_EFFECTS)`. A bare ctx logs rather than silently
+no-op'ing (rule 12). This is the same shape `fx_flash_screen` already had, which is why the handler
+needed no new engine plumbing — `buildPstOpcodes` is not boot-wired (PST is not the target game), so
+the seams are supplied per build, exactly as its tests have always done.
+
+Two upstream quirks are kept verbatim and called out in the code:
+
+- without `GFFlags::HAS_EE_EFFECTS` the spell's colour is **discarded** and replaced by
+  `ColorBlack` at alpha `0x80` (:454–460) — upstream says the game fades darker than the light grey
+  most PST spells pass, and to remove the block when real tinting arrives;
+- `ColorBoundInfringed` (:431–445) does not compute luminance but `r*77 + b*154 + g*25` — the blue
+  and green terms are swapped, as in the original. The step is only applied while that function
+  returns 0.
+
+One deliberate deviation, logged in place: upstream divides the step by `fx->Parameter4` with no
+guard; a zero divisor is treated as a zero step here, because JS would otherwise produce
+`Infinity`/`NaN` where the original would have divided by zero.
+
+Pins: `test/r1516-pst-tint-screen.test.js` (12 tests) covers registration, the To-before-From
+ordering law of mode 1, modes 2/9/10/100/101/200/8, the unknown-mode log, `FirstApply`-only arming,
+the EE/non-EE colour divergence, the bounds stop, and mode 5's hold branch. Three mutations were
+used to prove the pins bite, and two of them initially did **not**: the To/From order was invisible
+because the two seams have separate state (fixed by recording one ordered call log), and the bounds
+check was never exercised (fixed by starting the tint at white, where `zip()` is already past
+`tmax`). Removing the bound check, swapping the mode-1 order, and dropping the forced-black block
+each now fail a test.
+
+Gates: unit 4564/0/308, EE 4657/0/215, demo 4779/0/93.

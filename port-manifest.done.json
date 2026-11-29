@@ -7303,6 +7303,17 @@
 			],
 			"spec": "docs/engine/decisions.md",
 			"round": 1515
+		},
+		{
+			"source": "plugins/PSTOpcodes/PSTOpcodes.cpp",
+			"target": "packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js",
+			"status": "verified",
+			"notes": "r1516 — fx_tint_screen (0xc3, EFFECT_NO_ACTOR) ported and registered. PST's screen fade never tints actors: it walks the window manager's FadeColor in constant steps and drives GlobalTimer's fade counters per mode, so it runs entirely on injected seams. Kept verbatim: the non-EE forced-black-at-0x80 block (:454–460) and ColorBoundInfringed's b/g-swapped weighting (:431–445). Pinned by 12 tests; three mutations (bounds check, mode-1 fade order, forced colour) each fail a pin.",
+			"tests": [
+				"packages/engine/test/r1516-pst-tint-screen.test.js"
+			],
+			"spec": "docs/engine/specs/effects.md",
+			"round": 1516
 		}
 	]
 }

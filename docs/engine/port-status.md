@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Round **1515** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
+Round **1516** · 2026-11-29 · [roadmap](./full-port-roadmap.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -253,15 +253,15 @@ The 44-byte VAR codec and GLOBAL and area initial-value fallbacks are wired. Imp
 
 **Oracle cites:** `PathFinderScheduler.cpp`
 
-### P3 · PST-only effect opcodes (Overlay, TintScreen)
+### P3 · PST effect opcode Overlay
 
-**Focus:** Audited from the retail disc in r1514 — the earlier 'IWD/PST residue' framing over-counted. Measured facts: all 297 opcodes used by the BG2:EE SPL/ITM/CRE corpus bind to a handler (0 unbound); all 375 names the FX builder registers carry…
+**Focus:** One name left. FX and IWD2 are at exact upstream EffectDesc parity and PST has only Overlay (PSTOpcodes.cpp:745, opcode 0xc9) unimplemented since TintScreen landed in r1516. Overlay is ~150 lines of PST spell-specific cases (:745–860):…
 
 **Source:** [port-manifest.json meta.census.opcodes (r863)](../../port-manifest.json)
 
 <details><summary>Full detail and 4 oracle cites</summary>
 
-Audited from the retail disc in r1514 — the earlier 'IWD/PST residue' framing over-counted. Measured facts: all 297 opcodes used by the BG2:EE SPL/ITM/CRE corpus bind to a handler (0 unbound); all 375 names the FX builder registers carry upstream's exact EFFECT_* bitmask; and the port's registered name set is a strict subset of upstream's for all three plugins (nothing invented). Genuine remaining names: PST Overlay (PSTOpcodes.cpp:745, opcode 0xc9) and TintScreen (:447, 0xc3) have no handler. TintScreen is a long stateful screen-fade machine (window-manager FadeColor + GlobalTimer setFadeTo/FromColor, types 0-10/100/101/200); Overlay is ~150 lines of PST spell-specific cases. Both are PST-only; BG2:EE needs neither. The two names upstream itself comments out (Cure:ImprovedInvisible FXOpcodes.cpp:496, PreventAISlowDown IWDOpcodes.cpp:260) are correctly absent.
+One name left. FX and IWD2 are at exact upstream EffectDesc parity and PST has only Overlay (PSTOpcodes.cpp:745, opcode 0xc9) unimplemented since TintScreen landed in r1516. Overlay is ~150 lines of PST spell-specific cases (:745–860): each Parameter2 selects a spell and applies a copied effect (armor/save/death/poly/spell/wands for the Shield, a RemoveAllEffectsWithProjectile round trip for Black Barbed Shield, color-pulse for Pain Mirror, …), so it needs live PST data to validate each case rather than a mechanical transcription. BG2:EE resolves neither name.
 
 **Oracle cites:** `PSTOpcodes.cpp:447`, `PSTOpcodes.cpp:745`, `EffectQueue.h:146-156`, `EffectQueue.cpp:65-123`
 
@@ -308,7 +308,7 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ## Curated behavioral ledger (entries)
 
-300 source→target mappings: 175 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1515); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+301 source→target mappings: 176 verified, 114 ported, 11 in-progress. These record the behavioral port milestones (rounds 1–1516); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 > 89 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
 
