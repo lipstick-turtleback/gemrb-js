@@ -6482,3 +6482,50 @@ first entry, `i` uses `point_select_var % count`) with the `Orientation2` →
 `Roll(1, 16, -1)` facing fallbacks. `specs/area-spawns.md` gained a section documenting
 the `spawn.ini` pipeline, which the spec previously omitted entirely.
 Gates: unit 4395, EE 4484, demo 4597, `npm run check` clean, web build ok.
+
+## Round 1471 — the ledger's test links were partly fictional (124 dead pointers, 17 unlinked entries)
+
+**How it surfaced.** Re-pointing four archived `packages/sim` targets (r1468 follow-up), I
+wrote the entries' `tests` arrays from memory and then checked them — two of the paths did
+not exist. So I checked _all_ of them.
+
+**What the check found.** Of the test references in the ledger, 124 could not serve as
+evidence at all: `packages/sim/test/*` (archived with `@grb/sim`), `e2e/viewer.spec.js`
+(e2e archived, and e2e is not part of the gate), `_archive_/web-ui/*` and
+`_archive_/e2e/*` (archived suites), and the deleted host probes
+`scripts/probe-boot-combat.mjs`, `scripts/probe-areas.mjs`,
+`scripts/capture-warnings.mjs` (rule 16 moved probes to `grb-tmp/`). 97 entries were
+affected and 82 of them were left with **no** evidence link at all — the generated report
+had been printing `verified` entries whose "pinned by" pointers could not be opened, or
+opened a suite that never runs.
+
+**Landed.**
+
+- Every one of those 124 references is gone from `port-manifest*.json`; each touched entry
+  records what was dropped and why. 16 `verified` entries whose sole evidence was a deleted
+  probe script are now re-linked to the real unit tests that pin their law
+  (`boot-combat`, `boot-dialog`, `boot-spells`, `boot-equipping`, `map-drawables`,
+  `boot-fog`, …) — the probe found the bug, the test now holds the line.
+- 92 entries were re-linked: four by hand (Actor reset/newStat, the `PerformAttack` hit
+  chain, Container locks/traps, the FX damage/haste/resistances handlers), the rest by
+  symbol search over `packages/engine/test/*.test.js`. Every symbol-based link is marked as
+  such in the notes — a pointer, not proof — and the catch-all
+  `truthfulness-sweep.test.js` is excluded so a broad suite cannot stand in for a specific
+  law.
+- 17 entries still have no test link. They are the next rounds' queue, and the honest state
+  now shows them instead of a dead path: `RNG.cpp`, the authored encounter-area loader,
+  `GAMImporter`/`CREImporter` actor-block round-trip, the dev log labels, `DLGImporter`,
+  `CREImporter` APR, `fx_protection_spelllevel`, `fx_lore_modifier`,
+  `fx_magic_resistance_modifier`, `fx_identify`, the `attackedby` charm snap-out,
+  `MoveFamiliars`/`AdvanceTime` day-night, `fx_maximum_hp_modifier`, `pcf_morale`,
+  `pcf_xp` level-up feedback, `fx_change_weather` and `fx_casting_glow`.
+- Also re-pointed this round: four entries now name their engine homes
+  (`core/Scriptable/Actor.js`, `core/Scriptable/Container.js`,
+  `plugins/FXOpcodes/handlers.js`, `core/EffectQueue.js`). Entries still naming
+  `packages/sim`/`apps/web`: 116 → 109 (each needs its behaviour re-verified before its
+  target is rewritten — never a mechanical string replace).
+
+Verified after the sweep: 262 entries, **0** references to a missing path, **0** references
+to an archived suite or a deleted probe, 17 entries honestly unlinked. No engine code
+changed; the round makes the project's single source of truth true, which is what the branch
+exists for. Gates: unit 4395, EE 4484, demo 4597, `npm run check` clean, web build ok.
