@@ -6875,6 +6875,17 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/r1485-beasts-ini.test.js"
 			]
+		},
+		{
+			"id": "r1486-tooltip-sound-storehasitem",
+			"source": "core/GUI/WindowManager.cpp:555–568 (DrawTooltip sound) + core/GameScript/GameScript.cpp:1064 (storehasitem link triple)",
+			"target": "packages/engine/src/core/GUI/WindowManager.js + packages/engine/src/core/GameScript/StatTriggerLinks.js",
+			"status": "verified",
+			"round": 1486,
+			"notes": "Two leftovers from the seam/table audits. (1) WindowManager::DrawTooltip (WindowManager.cpp:555–568) stops the previous tooltip SoundHandle and then plays core->GetAudioPlayback().PlayDefaultSound(DS_TOOLTIP, SFXChannel::GUI) when the text is non-empty; the port asked services.stopTooltipSound/playTooltipSound, which no boot object ever supplied (scripts/report-unsupplied-services.mjs listed both), so the tooltip was silent and the old handle was never stopped. It now goes through the engine's own AudioPlayback (r1480's path) with a rule-12 debug log when a host runs without audio. (2) storehasitem was the only link triple in the whole trigger table missing its flags slot (upstream GameScript.cpp:1064 declares flags 0), so createOpcodeTable stored undefined; the audit that found it compares every triggernames[]/actionnames[] flag against the engine's links (action tables: 0 real diffs; trigger tables: this one). Links and tables are now flag-clean.",
+			"tests": [
+				"packages/engine/test/r1486-tooltip-sound.test.js"
+			]
 		}
 	]
 }

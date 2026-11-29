@@ -7,8 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DS } from "../../includes/defsounds.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import { BitOp, GFFlags } from "../globals.js";
-import { EventFlags, getDictionary } from "../Interface.js";
+import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
@@ -600,12 +602,24 @@ export class WindowManager {
 				// reset the tooltip and restart the sound
 				const text = this.hoverWin.tooltipText();
 				tt.setText(text);
-				// Audio seam: upstream (re)plays DS_TOOLTIP (WindowManager.cpp:562–568);
-				// the port exposes it as a service until the sound slicer lands.
-				this.services.stopTooltipSound?.();
-				this.tooltip.tooltipSound = text.length
-					? (this.services.playTooltipSound?.() ?? null)
-					: null;
+				// core->GetAudioPlayback().PlayDefaultSound(DS_TOOLTIP, SFXChannel::GUI)
+				// (WindowManager.cpp:562–568): the previous handle is stopped and
+				// reset first. r1486: the port asked two services nothing ever
+				// supplied, so no tooltip sound played at all.
+				if (this.tooltip.tooltipSound) {
+					this.tooltip.tooltipSound.stop?.();
+					this.tooltip.tooltipSound = null;
+				}
+				if (text.length) {
+					const playback = getAudioPlayback();
+					if (playback) {
+						this.tooltip.tooltipSound =
+							playback.playDefaultSound(DS.DS_TOOLTIP, SFXChannel.GUI) ?? null;
+					} else {
+						// sounds skipped on this host (boot plan): upstream would play
+						Log(LogLevel.DEBUG, "WindowManager", "DrawTooltip: no audio playback for DS_TOOLTIP");
+					}
+				}
 				this.tooltip.reset = false;
 			}
 			if (tt.getText().length === 0) {

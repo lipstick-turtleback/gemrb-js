@@ -1253,6 +1253,7 @@ export const statTriggerLinks = [
 			)
 				? 1
 				: 0,
+		0,
 	],
 	// HasItem / HasItemType (Triggers.cpp:1045–1082).
 	["hasitem", hasItemTrigger, 0],

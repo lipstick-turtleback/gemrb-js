@@ -7209,3 +7209,36 @@ runtime carries `beastsINI` as a function returning `null` on BG2 (no `beast.ini
 follows the Interface store live.
 
 Gates: unit 4442, EE 4531, demo 4655, `npm run check` clean, web build ok.
+
+## Round 1486 — the tooltip never made a sound
+
+The r1485 sweep left two items: the only action/trigger table entry that disagreed with the oracle, and
+a GUI mechanism still expressed as a service seam nothing supplies.
+
+**Tooltip sound.** `WindowManager::DrawTooltip` (`WindowManager.cpp:555–568`) stops the previous
+`tooltip_sound` holder and plays
+`core->GetAudioPlayback().PlayDefaultSound(DS_TOOLTIP, SFXChannel::GUI)` whenever the hovered text is
+non-empty. The port had translated that into `services.stopTooltipSound?.()` /
+`services.playTooltipSound?.()` — two names no boot object ever carried
+(`scripts/report-unsupplied-services.mjs` listed both), so hovering was silent and the previous
+handle was never stopped. It now runs upstream's mechanism: stop the stored `PlaybackHandle`, clear
+it, then `getAudioPlayback().playDefaultSound(DS.DS_TOOLTIP, SFXChannel.GUI)`, keeping the returned
+handle in `tooltip.tooltipSound`. A host without audio (movies/sounds skipped per the boot plan) gets
+a rule-12 debug log instead of a silent skip. The unsupplied-service count drops 19 → 17.
+
+This is the r1480/r1481 shape again: audio in engine code belongs on `AudioPlayback`, never on an
+invented service.
+
+**`storehasitem` flags.** Comparing every `actionnames[]` and `triggernames[]` entry against the
+engine's link tables (name + numeric flags, `AF_*`/`TF_*` evaluated from the oracle headers) found
+exactly one real difference: `storehasitem` (`GameScript.cpp:1064`) was the only triple in the trigger
+table with two elements instead of three, so `createOpcodeTable` stored `undefined` flags. Behaviour
+was already harmless (`undefined | flag` coerces), but the shape is part of the port's contract now
+that the tables are audited; the audit also confirms 623 action names and 421 trigger names carry
+oracle-identical flags.
+
+**Pins** (`r1486-tooltip-sound.test.js`): `DrawTooltip` plays `DS_TOOLTIP` on `SFXChannel.GUI`, stops
+and replaces the handle when the text changes, plays nothing and clears the handle for empty text, and
+stays a quiet no-op without audio playback; plus the `storehasitem` triple shape.
+
+Gates: unit 4445, EE 4534, demo 4658, `npm run check` clean, web build ok.
