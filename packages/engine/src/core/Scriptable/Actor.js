@@ -2579,17 +2579,36 @@ export class Actor extends Movable {
 				this.setStat(StatIndex, ModifierValue, 1);
 				break;
 			case MOD_TYPE.PERCENT:
-				this.setStat(StatIndex, Math.trunc((base * ModifierValue) / 100), 1);
+				// Actor.cpp:3418 — BaseStats*ModifierValue is ieDword*ieDword: wraps mod 2^32 before the unsigned /100
+				this.setStat(StatIndex, Math.trunc(((base * ModifierValue) >>> 0) / 100), 1);
 				break;
 			case MOD_TYPE.MULTIPLICATIVE:
 				this.setStat(StatIndex, base * ModifierValue, 1);
 				break;
 			case MOD_TYPE.DIVISIVE:
-				if (ModifierValue === 0) break;
+				if (ModifierValue === 0) {
+					Log(
+						LogLevel.ERROR,
+						"Actor",
+						"Invalid modifier value (0) passed to NewStat: {} ({})!",
+						ModifierType,
+						this.Name ?? "",
+					); // Actor.cpp:3425
+					break;
+				}
 				this.setStat(StatIndex, Math.trunc(base / ModifierValue), 1);
 				break;
 			case MOD_TYPE.MODULUS:
-				if (ModifierValue === 0) break;
+				if (ModifierValue === 0) {
+					Log(
+						LogLevel.ERROR,
+						"Actor",
+						"Invalid modifier value (0) passed to NewStat: {} ({})!",
+						ModifierType,
+						this.Name ?? "",
+					); // Actor.cpp:3433
+					break;
+				}
 				this.setStat(StatIndex, base % ModifierValue, 1);
 				break;
 			case MOD_TYPE.LOGAND:
@@ -2625,17 +2644,36 @@ export class Actor extends Movable {
 				this.setBase(StatIndex, ModifierValue);
 				break;
 			case MOD_TYPE.PERCENT:
-				this.setBase(StatIndex, Math.trunc((base * ModifierValue) / 100));
+				// Actor.cpp:3474 — product wraps mod 2^32 before the unsigned /100
+				this.setBase(StatIndex, Math.trunc(((base * ModifierValue) >>> 0) / 100));
 				break;
 			case MOD_TYPE.MULTIPLICATIVE:
 				this.setBase(StatIndex, base * ModifierValue);
 				break;
 			case MOD_TYPE.DIVISIVE:
-				if (ModifierValue === 0) break;
+				if (ModifierValue === 0) {
+					Log(
+						LogLevel.ERROR,
+						"Actor",
+						"Invalid modifier value (0) passed to NewBase: {} ({})!",
+						ModifierType,
+						this.Name ?? "",
+					); // Actor.cpp:3481
+					break;
+				}
 				this.setBase(StatIndex, Math.trunc(base / ModifierValue));
 				break;
 			case MOD_TYPE.MODULUS:
-				if (ModifierValue === 0) break;
+				if (ModifierValue === 0) {
+					Log(
+						LogLevel.ERROR,
+						"Actor",
+						"Invalid modifier value (0) passed to NewBase: {} ({})!",
+						ModifierType,
+						this.Name ?? "",
+					); // Actor.cpp:3489
+					break;
+				}
 				this.setBase(StatIndex, base % ModifierValue);
 				break;
 			case MOD_TYPE.LOGAND:

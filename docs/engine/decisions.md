@@ -6205,3 +6205,15 @@ Spellbook.cpp:543–544 (SlotCount++/SlotCountWithBonus++, ieWord). Pinned in
 r1382-ieword-charges-wrap.test.js (0xffff+100 → 99, merge cap 65535/remainder,
 buy decrement). Guarded decrements (AmountInStock behind `if (!x) break`,
 Parameter1 behind `if (fx->Parameter1)`) verified unreachable at the wrap point.
+
+## r1383: NewStat/NewBase MOD_PERCENT product wrap + zero-modifier ERROR logs (2026-11-28)
+
+`BaseStats[stat] * ModifierValue / 100` in Actor.cpp:3418/:3474 is ieDword*ieDword:
+the product wraps mod 2^32 BEFORE the unsigned /100 — both JS sites now `>>> 0`
+the product first (r1377 law). Also restored the upstream ERROR logs on zero
+DIVISIVE/MODULUS modifiers (Actor.cpp:3425/:3433/:3481/:3489 — upstream logs, the
+port had gone silent there, a rule-12 gap). MOD_MULTIPLICATIVE/DIVISIVE/MODULUS
+need no product wrap: setStat/setBase narrow via clampStat's `>>> 0`, and the
+divisions are unsigned on non-negative operands. Pinned in
+r1383-newstat-percent-wrap.test.js (0xffffffff*100 → 42949671 not 4294967295;
+normal 200*50% → 100; four zero-modifier ERROR logs fire, stat untouched).
