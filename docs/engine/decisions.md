@@ -6461,3 +6461,20 @@ sidetracked" check (:178/:350) is a char-scan artifact of upstream's loop shape 
 stays covered by the generic malformed log. Pinned in r1401-parsetext-param-logs.test.js
 (4 tests: action/trigger invalid type at the right levels, object count, mergestrings,
 plus the well-formed control).
+
+## r1402: rule-12 — WorldMap + TypeExt ERROR logs restored (WorldMap.cpp / ResourceManager.cpp:66) (2026-11-28)
+
+- WMPAreaEntry::GetMapIcon frame-load failure: "GetMapIcon failed for frame {}, seq {}"
+  (:70–72) — was a silent null return.
+- WorldMap::CalculateDistances link-table overflow: "The worldmap file is corrupted...
+  and it would crash right now! Entry #: {} Direction: {}" (:284–286) — was a silent
+  break. (UpdateAreaVisibility :492–511 has no guard upstream either; the port's BFS
+  check mirrors upstream's exactly.)
+- WorldMap::SetEncounterArea: "Could not add encounter area" (:416–418) and "Could not
+  find link from {} to {}" (:437–440) — were silent returns.
+- ResourceSource::TypeExt unknown class ID: "No extension associated to class ID: {}"
+  (ResourceManager.cpp:66) now logs and returns "" as upstream.
+SaveGameIterator's "Couldn't create the BMPWriter!" (:423–425) is statically dead in
+the port (`new BMPWriter()` cannot fail — the writer is compiled in), same class as
+the r1390 EFF guard; left documented rather than dead code. Pinned in
+r1402-worldmap-resource-logs.test.js (4 tests).

@@ -19,6 +19,8 @@
 // upstream; here that feature flag is injected as the hasBiographyRes boolean.
 
 import { SClassID } from "../includes/SClassID.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Plugin } from "./Plugin.js";
 
 /** TypeExt (ResourceManager.cpp:17–70) — class ID → file extension. */
@@ -69,7 +71,12 @@ export function typeExt(type, hasBiographyRes = false) {
 		[SClassID.IE_BIO_CLASS_ID, hasBiographyRes ? "res" : "bio"],
 	]);
 	// ResourceManager.cpp:64–68 — unknown class ID logs ERROR and returns "".
-	return extensions.get(type) ?? "";
+	const ext = extensions.get(type);
+	if (ext === undefined) {
+		Log(LogLevel.ERROR, "Interface", "No extension associated to class ID: {}", type); // ResourceManager.cpp:66
+		return "";
+	}
+	return ext;
 }
 
 /** ResourceSource (ResourceSource.h:22–34). */
