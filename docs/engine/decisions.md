@@ -5789,3 +5789,17 @@ on both the tinted and plain branches; pinned by
 (10,10,10)-vs-tint(200,200,200) boundary: trunc(−74.5)=−74 → 4294967222, where floor
 would give 4294967221). The hide-in-shadows consumer (Actor.cpp:11143) already handled
 the unsigned `lightness` wrap correctly.
+## Render-fidelity + rule-12 audit sweep (2026-11-28, r1352)
+
+Audited the remaining boot-plan §6 render slices against the oracle — all faithful, no changes:
+PRO orientation cycles (`CreateOrientedAnimations`, Projectile.cpp:98–140, verified r1332), ARE
+area-animation flags (`AreaAnimation` flags union + Sync/NoWall handling, Map.cpp:987–1019),
+fog borders (r1321), wall occlusion (`DrawWallPolygons` + `BehindWall`, Map.cpp:1203–1235/2389–2393),
+the zoom law (`SetScalePercent` clamps [25,160], `zoomLevel=(value−20)/5`, GameControl.cpp:2902–2908),
+VVC layering in the painter queue (Map.cpp:1024–1143), and day/night lighting. One fix from the
+same C++-numeric family landed as r1351 (`GetLightLevel` unsigned return). Additional sweeps this
+round, all clean: Math.floor/Math.round division sites (TraversabilityCache's `Math.floor` matches
+upstream's true-floor `FloorDiv`, TraversabilityCache.cpp:23–27; fatigue math operands are
+non-negative; GUIScript files match Python `//`), Math.round on negative values (none), and
+catch-blocks (upstream-silent PosixFile/ZLibManager paths are logged at the VFS layer). Frame pacing
+is host-side rAF; game time advances on real time, so host fps does not affect game speed.
