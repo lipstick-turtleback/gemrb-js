@@ -6449,3 +6449,15 @@ Inventory.cpp scanner hits were verified covered or rephrased ("Invalid entrance
 "EntryPoint … does not exist", "_visited" globals, "Invalid item", "Invalid item to
 deplete", "Invalid item equipped", "Missing or invalid weapon item" → "Invalid weapon
 item", "no area and the inventory is full").
+
+## r1401: rule-12 — ParseText parameter-parser diagnostics restored (ParseText.cpp) (2026-11-28)
+
+The port's #parameters collapsed every malformed parameter into the caller's generic
+"Malformed scripting" log. Restored the upstream per-parameter diagnostics at the
+corresponding sites: "Invalid type: x" (WARNING for actions :181–184, ERROR for
+triggers :353–355 — the source is lowercased like upstream's), "Invalid object
+count!" (:244–246) and "Invalid mergestrings: …" (:297–299). The "parser was
+sidetracked" check (:178/:350) is a char-scan artifact of upstream's loop shape and
+stays covered by the generic malformed log. Pinned in r1401-parsetext-param-logs.test.js
+(4 tests: action/trigger invalid type at the right levels, object count, mergestrings,
+plus the well-formed control).

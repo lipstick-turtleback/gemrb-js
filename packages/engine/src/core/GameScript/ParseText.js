@@ -252,7 +252,11 @@ export class ParseText {
 						const object = this.#object(cursor);
 						if (!object) return null;
 						if (action) {
-							if (objectIndex === 3) return null;
+							if (objectIndex === 3) {
+								// ParseText.cpp:244–246
+								this.log("error", "Invalid object count!");
+								return null;
+							}
 							record.objects[objectIndex++] = object;
 						} else {
 							record.objectParameter = object;
@@ -261,7 +265,11 @@ export class ParseText {
 					}
 					case "s": {
 						if (action && i === args.length - 1) merge = false;
-						if (merge && args[++i]?.[0] !== "s") return null;
+						if (merge && args[++i]?.[0] !== "s") {
+							// ParseText.cpp:297–299
+							this.log("error", `Invalid mergestrings: ${args[i] ?? ""}`);
+							return null;
+						}
 						const value = this.#string(cursor, action, merge);
 						if (value === null) return null;
 						record[strings++ === 0 ? "string0Parameter" : "string1Parameter"] = value;
@@ -276,6 +284,8 @@ export class ParseText {
 						break;
 					}
 					default:
+						// ParseText.cpp:181–184 (action, WARNING) / :353–355 (trigger, ERROR)
+						this.log(action ? "warning" : "error", `Invalid type: ${arg[0] ?? ""}`);
 						return null;
 				}
 				if (cursor.peek() === "," || cursor.peek() === ")") cursor.pos++;
