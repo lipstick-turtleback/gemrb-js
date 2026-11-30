@@ -9205,3 +9205,12 @@ Gates: unit 4737/0/312, EE 4834/0/215, demo 4952/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1559-actor-updateactorstate.test.js` (6 tests; mutation-verified: InTrap−1, projectile frame 8, footstepSnds gate).
 
 Gates: unit 4743/0/312, EE 4840/0/215, demo 4958/0/97, biome + build:web clean.
+
+## Round 1560 — Actor UseItem + UseItemPoint verified; invalid-item WARNINGs restored
+
+- Verified `UseItem` (Actor.cpp:9819–9922) and `UseItemPoint` (:9488–9537) against upstream — logic faithful except two dropped logs.
+- Rule 12 fixes: both now emit upstream's `Log(WARNING, "Actor", "Invalid quick slot item: {}!", itemRef)` (:9842, :9507).
+- Pinned by `packages/engine/test/r1560-actor-useitem-cluster.test.js` (9 tests; mutation-verified: dropped WARNING, damage-type `<<16` shift, monk-fists melee param2 4, UI_NOAURA aura bypass).
+- Law pinned: UseItemPoint delegation, Immobile/AuraPolluted guards, UMD-fail charge + unconditional AuraCooldown, CHG_DAY, weapon-attack effect (FX_TARGET_PRESET, SourceRef/CasterID/VariableName, IsVariable = UI_CRITICAL / PST critical type), ranged vs melee weapon effects + PTF_TIMELESS, attackProjectile arming, Shake=10, UI_FAKE, immediate launch at target global id / point.
+
+Gates: unit 4752/0/312, EE 4849/0/215, demo 4967/0/97, biome + build:web clean.

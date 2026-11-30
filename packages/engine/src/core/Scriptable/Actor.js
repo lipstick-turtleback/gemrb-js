@@ -10003,7 +10003,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UseItem (Actor.cpp:9819–9922) — reviewed against upstream (use quick item on a target). */
+	/** UseItem (Actor.cpp:9819–9922) — verified, unit-tested (r1560-actor-useitem-cluster.test.js; invalid-item WARNING logs restored per rule 12 (:9842, :9507)). */
 	useItem(slot, header, target, flags, damage = 0) {
 		const tar = target?.Type === 0 /* ST_ACTOR */ ? target : null;
 		if (!tar) return this.useItemPoint(slot, header, target.Pos, flags);
@@ -10015,7 +10015,10 @@ export class Actor extends Movable {
 		if (!item) return false;
 		const itemRef = item.ItemResRef;
 		const itm = this.services.gameData?.getItem(itemRef);
-		if (!itm) return false; // quick item slot contains invalid item resref
+		if (!itm) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9842
+			return false; // quick item slot contains invalid item resref
+		}
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
@@ -10102,7 +10105,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UseItemPoint (Actor.cpp:9488–9537) — reviewed against upstream (use quick item at a point). */
+	/** UseItemPoint (Actor.cpp:9488–9537) — verified, unit-tested (r1560-actor-useitem-cluster.test.js). */
 	useItemPoint(slot, header, target, flags) {
 		const item = this.inventory.getSlotItem(slot);
 		if (!item) return false;
@@ -10112,7 +10115,10 @@ export class Actor extends Movable {
 		if (!(flags & UI_NOAURA) && this.auraPolluted?.()) return false;
 		const itemRef = item.ItemResRef;
 		const itm = this.services.gameData?.getItem(itemRef, true);
-		if (!itm) return false; // quick item slot contains invalid item resref
+		if (!itm) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9507
+			return false; // quick item slot contains invalid item resref
+		}
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
