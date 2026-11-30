@@ -5285,7 +5285,7 @@ export class Actor extends Movable {
 		this.currentStance.shadow = [];
 	}
 
-	/** CommandActor (Actor.cpp:3808–3840) — reviewed against upstream (GUI command + command sound). */
+	/** CommandActor (Actor.cpp:3808–3840) — verified, unit-tested (r1583-actor-command-idle.test.js). */
 	commandActor(action, clearPath) {
 		this.clearActions(); // stop what you were doing
 		if (clearPath) this.clearPath(true);
@@ -7028,7 +7028,7 @@ export class Actor extends Movable {
 		return qslot;
 	}
 
-	/** IdleActions (Actor.cpp:3842–3879) — reviewed against upstream (idle fidget / existence sounds). */
+	/** IdleActions (Actor.cpp:3842–3879) — verified, unit-tested (r1583-actor-command-idle.test.js). */
 	idleActions(nonidle) {
 		// do we have an area
 		const map = this.getCurrentArea();

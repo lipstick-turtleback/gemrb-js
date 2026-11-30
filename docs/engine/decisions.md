@@ -9415,3 +9415,16 @@ constants. Pinned in `packages/engine/test/r1582-actor-interact-cluster.test.js`
 No behavior gaps.
 
 Gates: unit 4860/0/312, EE 4957/0/215, demo 5075/0/97, check clean, build:web ok.
+
+## Round 1583 — CommandActor / IdleActions verified (no gaps)
+
+Verified `commandActor` (Actor.cpp:3808–3840) and `idleActions` (:3842–3879) in
+`core/Scriptable/Actor.js` against upstream — the port already matches, including the
+intentional case-2→case-3 fallthrough for PST (playedCommandSound gate + RAND>50 gate),
+freq = commandSndFreq + pstflags, first-selected-PC Command VB with COMMAND_COUNT and
+DS_CIRCLE; idle: area/panic/combat/current-area/cutscene gates with ResetCommentTime,
+non-PC → PlayExistenceSounds, PC fidget RAND(0,24)==0 && AWAKE → HEAD_TURN. Pinned in
+`packages/engine/test/r1583-actor-command-idle.test.js` (seeded RNG); 5 mutants all
+caught. No behavior gaps.
+
+Gates: unit 4864/0/312, EE 4961/0/215, demo 5079/0/97, check clean, build:web ok.
