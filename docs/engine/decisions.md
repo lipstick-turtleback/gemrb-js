@@ -9144,3 +9144,23 @@ Mutation dropping the CHG_BREAK break fails the pin (2/1 → 3/0 restored).
 Pins: `test/r1554-actor-chargeitem-cluster.test.js` (3 tests).
 
 Gates: unit 4717/0/312, EE 4814/0/215, demo 4932/0/97.
+
+## Round 1555 — verify ApplyModal / SetModal / SetModalSpell
+
+`ApplyModal` (`Actor.cpp:8062–8078`) pinned: `aoe_spell` 1 → `ApplySpellPoint(spell, area,
+Pos, this, 0)`; 2 → all actors in radius `GetVisualRange()/2` with
+`GA_NO_LOS|GA_NO_DEAD|GA_NO_UNSCHEDULED` each `ApplySpell(spell, n, this, 0)` (no area →
+return); else `ApplySpell(spell, this, this, 0)`. `SetModal` (`:6557–6614`): state
+whitelist (None/BattleSong/DetectTraps/Stealth/TurnUndead/ShamanDance, default → return);
+state change → FirstApply + removal of the ModalStateCheck effect and its source spell when
+switching to None (:6576–6583); leaving BattleSong with LingeringSong → capture spell +
+count 2 (:6584–6587); when selected: leaving-message strref with SOUND|SPEECH (:6592–6598),
+EF_ACTION on change (:6602–6604), and `!force && same state` toggles to None
+(:6609–6611); not selected → straight assignment. `SetModalSpell` (`:6616–6632`): explicit
+spell wins; empty → BattleSong falls back to BardSong, else `ModalStates[state].spell`;
+state ≥ count → reset. Mutation dropping the toggle-off fails the pin (2/1 → 3/0 restored).
+
+Pins: `test/r1555-actor-modal-cluster.test.js` (3 tests). (Also re-applied the r1552
+backstab marker flips that a file restore had reverted.)
+
+Gates: unit 4720/0/312, EE 4817/0/215, demo 4935/0/97.

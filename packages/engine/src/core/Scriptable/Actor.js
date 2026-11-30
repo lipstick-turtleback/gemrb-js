@@ -4802,7 +4802,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ApplyModal (Actor.cpp:8062–8078) — reviewed against upstream (aoe point / neighbours / self). */
+	/** ApplyModal (Actor.cpp:8062–8078) — verified, unit-tested (r1555-actor-modal-cluster.test.js). */
 	applyModal(modalSpell) {
 		const aoe = this.services.modalStates?.[this.Modal.State]?.aoe_spell ?? 0;
 		if (aoe === 1) {
@@ -5937,7 +5937,7 @@ export class Actor extends Movable {
 		return `ARM_0${armorCode}${randomASCII}`;
 	}
 
-	/** GetBackstabDamage (Actor.cpp:9770–9818) — reviewed against upstream (ToBEx ALWAYSBACKSTAB). */
+	/** GetBackstabDamage (Actor.cpp:9770–9818) — verified, unit-tested (r1552-actor-backstab-cluster.test.js). */
 	getBackstabDamage(target, wi, multiplier, damage) {
 		const always = this.Modified[IE.IE_ALWAYSBACKSTAB];
 		const invisible = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
@@ -6576,7 +6576,7 @@ export class Actor extends Movable {
 		return bonus;
 	}
 
-	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — reviewed against upstream (returns {damage, multiplier}). */
+	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — verified, unit-tested (r1552-actor-backstab-cluster.test.js). */
 	getSneakAttackDamage(target, wi, multiplier, weaponImmunity) {
 		// out-param multiplier returned alongside damage
 		let mult = multiplier;
@@ -8980,7 +8980,7 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
 
-	/** SetModal (Actor.cpp:6557–6614) — reviewed against upstream (modal state toggle + lingering song).
+	/** SetModal (Actor.cpp:6557–6614) — verified, unit-tested (r1555-actor-modal-cluster.test.js) (modal state toggle + lingering song).
 	 * `force` defaults to true (Actor.h:826); only the callers that pass false let a repeated
 	 * call toggle the state off. */
 	setModal(newstate, force = true) {
@@ -9043,7 +9043,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetModalSpell (Actor.cpp:6616–6632) — reviewed against upstream (bardsong fallback). */
+	/** SetModalSpell (Actor.cpp:6616–6632) — verified, unit-tested (r1555-actor-modal-cluster.test.js). */
 	setModalSpell(state, spell) {
 		if (spell) {
 			this.Modal.Spell = spell;
