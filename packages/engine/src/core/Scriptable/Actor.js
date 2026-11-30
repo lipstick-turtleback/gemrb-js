@@ -26,6 +26,7 @@ import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
 import { SFXChannel } from "../Audio/AudioSettings.js";
+import { ArmorType } from "../CharAnimations.js";
 import {
 	bg2TimeStruct,
 	ScriptableType,
@@ -7956,7 +7957,7 @@ export class Actor extends Movable {
 		this.Timers.nextComment = nextDelay();
 	}
 
-	/** PlayHitSound (Actor.cpp:4790–4903) — reviewed against upstream (hit sound by damage/armor type). */
+	/** PlayHitSound (Actor.cpp:4790–4903) — verified, unit-tested (r1579-actor-hitswing-sounds.test.js). */
 	playHitSound(resdata, damagetype, suffix) {
 		let type;
 		let levels = true;
@@ -8028,16 +8029,16 @@ export class Actor extends Movable {
 			if (type > 5) type = 5;
 			armor = this.Modified[IE.IE_ARMOR_TYPE];
 			switch (armor) {
-				case 0: // IE_ANI_NO_ARMOR
+				case ArmorType.NO_ARMOR:
 					armor = 5;
 					break;
-				case 1: // IE_ANI_LIGHT_ARMOR
+				case ArmorType.LIGHT_ARMOR:
 					armor = (this.services.roll ?? coreRoll)(1, 2, 1);
 					break;
-				case 2: // IE_ANI_MEDIUM_ARMOR
+				case ArmorType.MEDIUM_ARMOR:
 					armor = 1;
 					break;
-				case 3: // IE_ANI_HEAVY_ARMOR
+				case ArmorType.HEAVY_ARMOR:
 					armor = 7;
 					break;
 				default:
@@ -8046,9 +8047,11 @@ export class Actor extends Movable {
 			}
 			Sound = `H_${dmgTypes[type - 1]}_${armorTypes[armor]}${RAND(1, 3)}`; // Actor.cpp:4785–4786 statics
 		} else if (levels) {
-			Sound = `HIT_0${type}${String.fromCharCode(armor + 65)}${suffix ? "1" : "0"}`;
+			// Actor.cpp:4899 — third arg is `suffix ? '1' : 0` as {:c}: int 0 writes a NUL byte,
+			// which truncates the FixedSizeString<8> C-string, so no suffix char at all
+			Sound = `HIT_0${type}${String.fromCharCode(armor + 65)}${suffix ? "1" : ""}`;
 		} else {
-			Sound = `HIT_0${type}${suffix ? "1" : "0"}`;
+			Sound = `HIT_0${type}${suffix ? "1" : ""}`; // same NUL-truncation, Actor.cpp:4901
 		}
 		this.services.playSound?.(Sound, this.Pos);
 	}
@@ -8094,7 +8097,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlaySwingSound (Actor.cpp:4931–4975) — reviewed against upstream (attack VB by stance). */
+	/** PlaySwingSound (Actor.cpp:4931–4987) — verified, unit-tested (r1579-actor-hitswing-sounds.test.js). */
 	playSwingSound(wi) {
 		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
 		const sound = { ref: "" };
@@ -8102,18 +8105,18 @@ export class Actor extends Movable {
 		this.services.playSound?.(sound.ref, this.Pos);
 		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
 		const stance = this.getStance?.();
-		let vb = -1; // Verbal::count
+		let vb = Verbal.count;
 		switch (stance) {
-			case 11: // IE_ANI_ATTACK_SLASH
+			case IE_ANI.ATTACK_SLASH:
 				vb = Verbal.Attack1;
 				break;
-			case 12: // IE_ANI_ATTACK_BACKSLASH
+			case IE_ANI.ATTACK_BACKSLASH:
 				vb = Verbal.Attack2;
 				break;
-			case 13: // IE_ANI_ATTACK_JAB
+			case IE_ANI.ATTACK_JAB:
 				vb = Verbal.Attack3;
 				break;
-			case 8: // IE_ANI_SHOOT
+			case IE_ANI.SHOOT:
 				vb = Verbal.Attack4;
 				break;
 			default:
@@ -8126,7 +8129,7 @@ export class Actor extends Movable {
 				); // Actor.cpp:4958
 				break;
 		}
-		if (vb !== -1 && vb != null) {
+		if (vb !== Verbal.count) {
 			// limit to once per round so high APR actors don't spam
 			if (!this.InParty || this.attackcount === this.attacksperround) {
 				this.verbalConstant(vb);
@@ -8136,6 +8139,18 @@ export class Actor extends Movable {
 			this.getSoundFromFile(sound2, vb);
 			if (sound.ref !== sound2.ref) this.services.playSound?.(sound2.ref, this.Pos);
 		}
+		// finally actual swing sounds (Actor.cpp:4978–4986)
+		const itemType = wi.itemtype;
+		const isCount = this.services.gameData?.getSwingCount?.(itemType) ?? -2;
+		if (isCount !== -2) {
+			// swing sounds start at column 3 (index 2); AnimRef() is an empty temporary,
+			// so the PST 'xA' remap in GetItemSound is skipped (GameData.cpp:440)
+			const isChoice = (this.services.roll ?? coreRoll)(1, isCount, -1) + 2;
+			const r = this.services.gameData?.getItemSound?.(itemType, "", isChoice);
+			if (!r?.ok) return;
+			sound.ref = r.sound;
+		}
+		this.services.playSound?.(sound.ref, this.Pos); // Actor.cpp:4986 — also replays Attack0 when isCount == -2
 	}
 
 	/** PlayWalkSound (Actor.cpp:4682–4716) — verified, unit-tested (r1578-actor-playsounds.test.js). */

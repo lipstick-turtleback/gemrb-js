@@ -9354,3 +9354,19 @@ the suffix appended). Also fixed 6 pre-existing biome errors on HEAD (dup keys /
 concat in GUIScripts/ImportFile.js:71) so `npm run check` is green again.
 
 Gates: unit 4845/0/312, EE 4942/0/215, demo 5060/0/97, biome+prettier+purity clean, build:web ok.
+
+## Round 1579 — PlayHitSound / PlaySwingSound: suffix NUL-truncation fix + missing swing tail
+
+Verified `playHitSound` (Actor.cpp:4790–4903) and `playSwingSound` (:4931–4987) in
+`core/Scriptable/Actor.js` against upstream, pinned in
+`packages/engine/test/r1579-actor-hitswing-sounds.test.js` (5 mutants caught: suffix "0",
+swing tail removed, VB gate removed, FIRE sound renamed, NO_ARMOR remap 5→6). Two real fixes:
+(1) the `HIT_0<type><armor>` suffix arg is C++ `suffix ? '1' : 0` formatted as `{:c}` — int 0
+writes a NUL that truncates the FixedSizeString<8> (CString.h:156–165), so suffix=false means
+NO trailing char, not "0" (real BG2 data has only HIT_01A / HIT_01A1 — confirmed in the demo
+chitin.key); (2) `playSwingSound` was missing the item-swing tail (:4978–4986: GetSwingCount,
+Roll+2 column, GetItemSound with empty AnimRef() temporary, final play — which also replays
+the Attack0 2da sound when isCount == -2). Also canonicalized the stance/armor constants
+(IE_ANI.ATTACK__, ArmorType._).
+
+Gates: unit 4850/0/312, EE 4947/0/215, demo 5065/0/97, check clean, build:web ok.
