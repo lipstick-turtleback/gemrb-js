@@ -9316,3 +9316,10 @@ Gates: unit 4826/0/312, EE 4923/0/215, demo 5041/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1574-actor-circle-color.test.js` (4 tests; mutation-verified: unselectable color, EA default, gradient shift-16, index>6 guard).
 
 Gates: unit 4830/0/312, EE 4927/0/215, demo 5045/0/97, biome + build:web clean.
+
+## Round 1575 — Actor UpdateAnimationID verified (Actor.cpp:11514–11543)
+
+- Verified `UpdateAnimationID` line-for-line against upstream — no drift. Pinned: no-change guards (avBase 0 / curAnimID outside [avBase, avBase+0x1000] — only reachable when derived, since non-derived reads curAnimID = avBase; !InParty), avPrefix additive table modifiers (missing table → −3), derived reads GetSafeStat else GetBase, SetBase when changed, and !derived → SetAnimationID + SetStance(avStance) when avStance != −1.
+- Pinned by `packages/engine/test/r1575-actor-updanimationid.test.js` (3 tests; mutation-verified: range guard, −3, derived/base stat selection, avStance).
+
+Gates: unit 4833/0/312, EE 4930/0/215, demo 5048/0/97, biome + build:web clean.

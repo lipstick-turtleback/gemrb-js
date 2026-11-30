@@ -9703,7 +9703,7 @@ export class Actor extends Movable {
 		this.updateModalState(game.gameTime);
 	}
 
-	/** UpdateAnimationID (Actor.cpp:11514–11543) — reviewed against upstream (avatar prefix modifiers). */
+	/** UpdateAnimationID (Actor.cpp:11514–11543) — verified, unit-tested (r1575-actor-updanimationid.test.js). */
 	updateAnimationID(derived) {
 		// the base animation id
 		let newAnimID = this.avBase ?? 0;
