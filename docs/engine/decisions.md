@@ -10527,3 +10527,17 @@ Gates: unit 5111/0; GRB_TEST_EE=1 5208/0; GRB_TEST_DATA=1 5326/0; check clean
   engine index; the host clock seam (apps/game/gui-window.js) calls it after
   setCurrentDateTokens so game-time tokens win (F7).
 - Gates: unit (1 GB) 5305/0; EE 5305/0; DATA 5305/0; check clean; build:web ok.
+
+## 2026-11-30T23:20Z — r1627: GUIMG sequencer/contingency half (G1) ported
+
+- GUIMG.js now ports GUIMG.py:420-839 + the EE contingencies button (:61-78):
+  the EF_SEQUENCER editor (openSequencerWindow, window 6), its pick/delete/ok
+  flow (contingencyOk applies CastSpellOnCondition/Sequencer:Store with
+  Resource1-3 + SourceRef and learns Source+"d", LS_MEMO), and the list window
+  (openContingenciesWindow, window 7, :818 dispel quirk preserved verbatim).
+- New GUIScript wrappers: applyNamedEffect gained resref2/resref3/source
+  (cpp:11815-11818); added getEffects (:11932-11990), dispelEffect (:8547-8560),
+  getSpellCastOn (:12334-12347), controlSetFont (:2537-2545).
+- GUIScripts/Spellbook.js gained getMemorizedSpells (Spellbook.py:127-148).
+- Pins: r1627-guimg-sequencer.test.js (6) with synthetic contcond/conttarg/contingx.
+- Gates: unit (1 GB) 5311/0; EE 5311/0; DATA 5311/0; check clean; build:web ok.

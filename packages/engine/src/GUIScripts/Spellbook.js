@@ -381,3 +381,36 @@ export function removeKnownSpells(pc, type, first = 1, last = 1, noSlots = false
 	}
 	return true;
 }
+
+/** GetMemorizedSpells (Spellbook.py:127–148) — the memorized spells of one book type
+ * and level, aggregated by resref: each entry is the spell plus KnownCount (how many
+ * memorized copies exist), MemoCount (flags sum) and SpellIndex (first slot index).
+ * Used by the GUIMG sequencer/contingency editor's pickable list (w6-guimg G1). */
+export function getMemorizedSpells(pc, bookType, level, svc) {
+	const book = pc?.spellbook;
+	const memoSpells = [];
+	const spellResRefs = [];
+	if (!book) return memoSpells;
+	const count = book.getMemorizedSpellsCount(bookType, level, false);
+	for (let i = 0; i < count; i++) {
+		const ms = book.getMemorizedSpell(bookType, level, i);
+		if (!ms) continue;
+		const pos = spellResRefs.indexOf(ms.SpellResRef);
+		if (pos !== -1) {
+			memoSpells[pos].KnownCount += 1;
+			memoSpells[pos].MemoCount += ms.Flags;
+			continue;
+		}
+		spellResRefs.push(ms.SpellResRef);
+		const spell = svc?.gameData?.getSpell?.(ms.SpellResRef, true);
+		if (!spell) {
+			Log(LogLevel.WARNING, "Spellbook", "GetMemorizedSpells: {} unavailable", ms.SpellResRef);
+			continue;
+		}
+		spell.KnownCount = 1;
+		spell.MemoCount = ms.Flags;
+		spell.SpellIndex = i;
+		memoSpells.push(spell);
+	}
+	return memoSpells;
+}

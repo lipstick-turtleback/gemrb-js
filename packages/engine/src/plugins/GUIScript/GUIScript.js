@@ -60,7 +60,7 @@ import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
-
+import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
@@ -213,8 +213,19 @@ export function setCreatureStat(actor, statID, statValue, pcf = true, hasFeature
 	return 1;
 }
 
-/** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults. */
-export function applyNamedEffect(actor, name, param1, param2, resource = "") {
+/** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults.
+ * resref2/resref3/source map to Resource2/Resource3/SourceRef (:11815–11818) —
+ * needed by the contingency/sequencer commit (GUIMG.ContingencyOk). */
+export function applyNamedEffect(
+	actor,
+	name,
+	param1,
+	param2,
+	resource = "",
+	resref2 = "",
+	resref3 = "",
+	source = "",
+) {
 	const effect = actor.fxqueue?.createEffect(
 		{ name, opcode: -1 },
 		param1,
@@ -227,7 +238,73 @@ export function applyNamedEffect(actor, name, param1, param2, resource = "") {
 	}
 	effect.Parameter3 = 1;
 	effect.Resource = resource;
+	effect.Resource2 = resref2;
+	effect.Resource3 = resref3;
+	effect.SourceRef = source;
 	actor.services.applyEffect(effect, actor, actor);
+	return true;
+}
+
+/** GemRB.GetEffects (GUIScript.cpp:11932–11990) — the matching effects as dicts:
+ * Param1/Param2, Resource1–3, and Spell1Icon–3 (the spells' SpellbookIcon). */
+export function getEffects(gs, globalID, name) {
+	const game = gs.getGame();
+	if (!game) return scriptError("GetEffects", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("GetEffects", "Actor not found", String(globalID));
+	if (!actor.fxqueue)
+		return scriptError("GetEffects", "Actor has no effect queue", String(globalID));
+	const opcode = actor.fxqueue.resolveEffect({ name, opcode: -1 });
+	if (opcode < 0) {
+		Log(LogLevel.WARNING, "GUIScript", "GetEffects: unknown effect {}", name);
+		return [];
+	}
+	const iconOf = (ref) => gs.gameData?.getSpell(ref, true)?.SpellbookIcon ?? "";
+	const out = [];
+	for (const fx of actor.fxqueue.effects) {
+		if (fx.Opcode >>> 0 !== opcode >>> 0) continue;
+		out.push({
+			Param1: fx.Parameter1,
+			Param2: fx.Parameter2,
+			Resource1: fx.Resource ?? "",
+			Resource2: fx.Resource2 ?? "",
+			Resource3: fx.Resource3 ?? "",
+			Spell1Icon: iconOf(fx.Resource),
+			Spell2Icon: iconOf(fx.Resource2),
+			Spell3Icon: iconOf(fx.Resource3),
+		});
+	}
+	return out;
+}
+
+/** GemRB.DispelEffect (GUIScript.cpp:8547–8560) — RemoveAllEffectsWithParam. */
+export function dispelEffect(gs, globalID, name, param2) {
+	const game = gs.getGame();
+	if (!game) return scriptError("DispelEffect", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("DispelEffect", "Actor not found", String(globalID));
+	if (!actor.fxqueue) return false;
+	actor.fxqueue.removeAllEffectsWithParam({ name, opcode: -1 }, param2);
+	return true;
+}
+
+/** GemRB.GetSpellCastOn (GUIScript.cpp:12334–12347) — objects.LastSpellOnMe resolved
+ * to a resref (0xffffffff → ""). */
+export function getSpellCastOn(gs, globalID) {
+	const game = gs.getGame();
+	if (!game) return scriptError("GetSpellCastOn", "No game loaded");
+	const actor = globalID > 1000 ? game.getActorByGlobalID(globalID) : game.findPC(globalID);
+	if (!actor) return scriptError("GetSpellCastOn", "Actor not found", String(globalID));
+	const id = actor.objects?.LastSpellOnMe ?? 0xffffffff;
+	if (id === 0xffffffff || id === -1) return "";
+	return resolveSpellNameFromNumber(id) ?? "";
+}
+
+/** Control_SetFont (GUIScript.cpp:2537–2545) — Button.font setter (Button.cpp:391),
+ * e.g. "NUMBER" for the sequencer's stack counts. */
+export function controlSetFont(control, fontResref) {
+	if (!control) return scriptError("SetFont", "no control");
+	control.font = fontResref;
 	return true;
 }
 
