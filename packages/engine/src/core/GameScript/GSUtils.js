@@ -1846,7 +1846,7 @@ export function spellCore(sender, action, flags, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** SpellPointCore (GSUtils.cpp:2407–2517) — reviewed against upstream (line-by-line, every branch matches).
+/** SpellPointCore (GSUtils.cpp:2407–2517) — verified, unit-tested (r1571-gsutils-spellpointcore.test.js; line-by-line match).
  * Deviation: a missing spell resource is tolerated (C++ would dereference null). */
 export function spellPointCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;

@@ -9285,3 +9285,9 @@ Gates: unit 4800/0/312, EE 4897/0/215, demo 5015/0/97, biome + build:web clean.
 - Verified `SpellCore` in `GSUtils.js` line-by-line against upstream — every branch matches (marked-spell for 3ed, SETLEVEL int0/int1 selection, Immobile, NO_DEAD seeflag, target visibility/LOS/range approach, AURA_CHECK, duration arming, interrupt checks, CastSpellEnd/PointEnd dispatch, lost-spell/lost-target logs). Pinned by `packages/engine/test/r1570-gsutils-spellcore.test.js` (8 tests; mutation-verified: int2 arming, SETLEVEL swap, AURA_CHECK guard, duration −1 path).
 
 Gates: unit 4808/0/312, EE 4905/0/215, demo 5023/0/97, biome + build:web clean.
+
+## Round 1571 — GSUtils SpellPointCore verified (GSUtils.cpp:2407–2517)
+
+- Verified `SpellPointCore` line-by-line against upstream — every branch matches, including the freeSpell in BOTH arms of the LOS check (:2446–2458) and the −1 error path NOT resetting int2Parameter (unlike SpellCore :2374). Pinned by `packages/engine/test/r1571-gsutils-spellpointcore.test.js` (8 tests; mutation-verified: duration −1 path, NO_LOS arm, range threshold).
+
+Gates: unit 4816/0/312, EE 4913/0/215, demo 5031/0/97, biome + build:web clean.
