@@ -306,15 +306,20 @@ export function bindItemSlotActions(svc, button, slot, location) {
 		ControlAction.ShiftClick,
 		slot ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
+	if (ground) {
+		// GUIINV.py:219 — Button.OnDoublePress(OpenGroundItemAmountWindow)
+		button.setAction(ControlAction.DoubleClick, () => openItemAmountWindow(svc, button, true));
+	}
 	if (slot && !ground) {
-		// "characters should auto-identify any item they receive" (:795–804)
+		// "characters should auto-identify any item they receive" (:795–804);
+		// TryAutoIdentification gets the 1-based slot (slot+1, InventoryCommon.py:800)
 		const pc = svc.getPC();
-		const entry = getSlotItem(svc.gs, pc, slot);
+		const entry = getSlotItem(svc.gs, pc, slot + 1);
 		if (!entry) return;
 		const item = svc.gs.gameData.getItem(entry.ItemResRef, true);
 		if (!item) return;
 		const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
-		const nativeSlot = svc.gs.getGame().slotTable.querySlot(slot);
+		const nativeSlot = svc.gs.getGame().slotTable.querySlot(slot + 1);
 		tryAutoIdentification(
 			svc,
 			pc,
@@ -766,7 +771,7 @@ export function updateSlot(svc, pc, slot) {
 	const button = window.getControl(controlId);
 	// It is important to check for a control - some games use CID 0 for slots with no control
 	if (!button) return slotType;
-	bindItemSlotActions(svc, button, slotItem, "inventory");
+	bindItemSlotActions(svc, button, slot, "inventory"); // numeric slot (UpdateInventorySlot(pc, Button, Slot, ...) — GUIINV.py:221)
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 	// TryAutoIdentification (GE_TRY_IDENTIFY_ON_TRANSFER) is a GemRB GUI enhancement, off by default
 	updateInventorySlot(

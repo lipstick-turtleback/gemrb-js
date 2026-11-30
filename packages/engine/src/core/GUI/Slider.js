@@ -98,7 +98,9 @@ export class Slider extends Control {
 
 	/** OnMouseDown / OnMouseUp / OnMouseDrag (Slider.cpp:111–156). */
 	onMouseDown(point, event) {
-		if (event.button !== GEM_MB.ACTION) return true;
+		// Slider::OnMouseDown (Slider.cpp:112–127) has NO button check — any button
+		// grabs/moves the knob — and MarkDirty()s first
+		this.markDirty();
 		const knob = this.knobImages[SliderImage.Knob]?.Frame;
 		const x = this.knobPos.x + this.position * this.knobStep - (knob?.x ?? 0);
 		const y = this.knobPos.y - (knob?.y ?? 0);
@@ -112,7 +114,8 @@ export class Slider extends Control {
 	}
 
 	onMouseDrag(point, event) {
-		if (!(event.buttonStates & GEM_MB.ACTION)) return true;
+		// Slider::OnMouseDrag (Slider.cpp:144–156) — no button-state check either
+		this.markDirty();
 		this.setState(SliderImage.GrabbedKnob);
 		this.setPositionFromPoint(point);
 		this.markDirty();

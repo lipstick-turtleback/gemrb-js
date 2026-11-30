@@ -13,6 +13,8 @@
 // transitionally.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { EXT_BY_TYPE } from "../../core/Resources/resource-types.js";
 import { SaveGameAREExtractor } from "../../core/SaveGameAREExtractor.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
@@ -64,6 +66,8 @@ export function parseSav({ name, bytes }) {
 		const nameLength = reader.readDword();
 		const filename = __readText(reader, nameLength).slice(0, -1);
 		if (!nameLength || bytes[reader.Pos - 1] !== 0 || !isEntryName(filename)) {
+			// SAVImporter.cpp:32 — rule 12 log at the corrupt-save refusal
+			Log(LogLevel.ERROR, "SAVImporter", "Corrupt Save Detected");
 			throw new BinaryFormatError("Invalid SAV entry filename", { file: name, offset });
 		}
 		const key = filename.toLowerCase();

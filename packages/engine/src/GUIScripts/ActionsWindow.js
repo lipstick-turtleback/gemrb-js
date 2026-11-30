@@ -252,6 +252,8 @@ export function bindActionsWindow(win, svc) {
 		if (bookType > 0) bookType = unshiftBookType(bookType);
 		const memorizedCount = usableMemoCount(pc, bookType, poi);
 		setItemText(btn, memorizedCount, -1); // always display memo count like the EEs
+		// SetQSpellBtn (ActionsWindow.py:1369) — border 1 on exactly when not memorized
+		btn.enableBorder(1, !memorizedCount);
 		return memorizedCount ? ButtonState.UNPRESSED : ButtonState.LOCKED;
 	}
 
@@ -443,7 +445,10 @@ export function bindActionsWindow(win, svc) {
 				if (bookType === IE_SPELL_TYPE_WIZARD) state = ButtonState.DISABLED;
 			}
 			btn.setState(state);
-			btn.enableBorder(1, state === ButtonState.DISABLED);
+			// ActionsWindow.py:1310–1311 — border 1 is written only for NON-quick-spell
+			// actions (SetQSpellBtn owns it for QSPELL1–3)
+			if (!(action >= ACT.QSPELL1 && action <= ACT.QSPELL3))
+				btn.enableBorder(1, state === ButtonState.DISABLED);
 		}
 		if (summons) {
 			// UAW_BG2SUMMONS (ActionsWindow.py:487–503): group attack, no second

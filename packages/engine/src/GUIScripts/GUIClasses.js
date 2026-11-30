@@ -253,9 +253,12 @@ export function replaceSubview(window, id, makeView) {
 	const frame = new Region(f.x, f.y, f.w, f.h);
 	const parent = subview.superView;
 	const view = makeView(newId, frame);
-	parent.addSubviewInFrontOfView(view, subview);
+	// GUIClasses.py:150–152 — RemoveView(subview, True) FIRST, then CreateSubview →
+	// AddSubview with no sibling = back of subViews (the replacement loses the old
+	// view's z-index)
 	subview.removeFromSuperview();
 	subview.clearScriptingRefs?.();
+	parent.addSubview(view);
 	registerScriptableControl(view, newId);
 	return view;
 }

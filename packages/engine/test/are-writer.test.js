@@ -239,6 +239,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 			{ name: "MYVAR", value: 42 },
 			{ name: "ANOTHER", value: 987 },
 		],
+		tiles: [], // GetTile section round-trips (AREImporter.cpp:1616–1619, PutTiles :2492–2506)
 		songs: {
 			songList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
 			dayAmbients: { ambient1: "DAYAMB01", ambient2: "", volume: 0 },

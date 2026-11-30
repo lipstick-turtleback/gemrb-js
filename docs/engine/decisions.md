@@ -10045,3 +10045,60 @@ and the ragdoll/paperdoll slot stayed blank.
   SDL20VideoDriver headless: the portrait blits into the record window both with a
   real portrait (`MAN2L`, scaled 210x330 → 105x165 by `Button::SetPicture`) and
   with the NOPORTMD fallback (169x261) when the portrait is missing.
+
+## Round 1619 — wave-2 truthfulness sweep fixes (high/med rows; lows V5–V7 + ~20 CHU lows deferred)
+
+All high/med wave-2 audit rows (A1–A8, I1–I9, L1–L5, B1–B10, V1–V4, CHU meds) were
+re-verified against the oracle and fixed; pins live in `packages/engine/test/r1619-wave2-fixes.test.js` plus
+updated pins (are-writer, itm-decode, r1519, r1364, r1547, gui-cursor, gui-control-window,
+gui-windowmanager, time-input, gamecontrol-input). Highlights:
+
+- **ARE layout**: song block is 144 B with the reverb dword at SongHeader+80 and is always
+  written; rest header carries the 32-byte name label (228 B block); empty sections write
+  offset 0; tile objects round-trip at the writer's 0x6c stride (upstream's own reader
+  strides 104 — recorded quirk, the disc format is 108).
+- **ITM ext-header**: arrow/xbow/bullet words read at 0x2c–0x30, ProjectileQualifier derived
+  (+BOW→BOLT/PROJECTILE hacks), finesse XOR for dagger/shortsword, melee→78 projectile anim.
+- **SPL effects** stamped SourceRef/SourceType=2/Primary/Secondary (SPLImporter.cpp:226–230).
+- **Game feedback namespace**: `hasFeedback(FT.MISC)` (not GFFlags) gates shareXP and the
+  restored LostRep/GotRep displays (Game.cpp:1250, 1394–1398).
+- **Audio law**: playSound seam now carries (pos, preset, channel) per AudioPlayback::Play;
+  Button ctor sets IE_GUI_BUTTON_SOUND and plays DS_BUTTON_PRESSED/GUI; WindowManager plays
+  numeric DS_WINDOW_OPEN/CLOSE; MUS "end" wraps −1→0 via the unsigned cast; anisndex row
+  key space-pads ("0x C8"); BufferCache Lookup is const, SetAt evicts once + duplicate no-op.
+- **Input**: GameControl cursor +1 frame reads live EventMgr::MouseDown; Window mouse
+  dispatch honors eventProxy and the Disabled|IgnoreEvents gate; outside-frame screen events
+  are absorbed (Window.cpp:541–545); disabled target absorbs before the drop test (:585–588);
+  TextContainer starts/stops native text input on focus/key/text (TextContainer.cpp:818/824/
+  848/924); SDL ProcessAxisMotion ported and called from pollEvents; hosts wire
+  captureMouse/stopTextInput and reuse the engine's one clock; DOM keycodes derive from the
+  unshifted layout key (event.code).
+- **GUI windows**: WindowManager empty-stack bail, no modal exception, isScreen routing via
+  ScreenPosFromEvent; closeWindow dirties the window that shifted into the erased slot;
+  destroyClosedWindows keeps InActionHandler windows; Window flagsChanged Invisible focus
+  laws; View isVisible/setFlags laws; CHU label 0x04 center branch, signed Point reads,
+  TextEdit Editing/Over backgrounds; Control drag timer keeps its handle; Slider any-button
+  law; GUIClasses replace-then-append z-order; ANIMS/Pdolls lookups corrected; GUISTORE
+  identify toggle + full close on steal failure; InventoryCommon numeric slot + ground
+  double-click; ActionsWindow QSpell border law.
+- **Logging (rule 12)**: worldmap/XEquip error()s, store-helper "Store cannot be opened!",
+  CharGen table FATALs (logged FATAL without abort in synthetic harnesses — marked
+  deviation), stats.ids FATAL, quicksave rename ERROR, GAM/WMP/SAV bad-signature ERRORs,
+  PosixFile openRO marked log.
+- **Misc**: dialog options reversed once for both sinks; DisplayConstant* SOUND/SPEECH/
+  RESOLVE_TAGS flags; armor-level −49 edge; STO stock 0→1 + PST V1.1 tail; case-insensitive
+  splspec resref; ieWord/ieByte narrowing casts; IniSpawn hold_selected_point_key.
+
+Deferred (still open in the archive, low severity): V5 GAM PST-dictionary/version-coverage
+misc, V6 SaveGameIterator BG1 branch + prune order + numberedSlot first-match, V7 SAV
+strictness marking / UseAsLibrary / CRE portrait raw-byte compare / null-extractor GEM_OK,
+and the ~20 CHU lows (ScrollBar clamp law, TextArea DIALOGUE_SCROLLS gates, TextContainer
+begin/end placement, MessageWindow/MenuWindow/TextScreen/PortraitWindow/GUIOPT/
+GUIRECCommon small laws, GUIPortraitCommon rstrip regex, GUICommon date tokens, GUIMG/
+GUIPR codepoint sort, GUISTORE placement/steppers/bag teardown, ActionsWindow extras,
+StoreSession price-0 floor, CHUImporter guards/case-insensitive winpack compare,
+AreaCensus catch logs, Logging INTERNAL messages).
+
+Pre-existing at HEAD (not from this round, verified via stash): two GRB_TEST_DATA=1 demo
+failures (boot-scripts thieving self-click, save-pipeline-real INN2616 infiniteSupply
+round-trip).

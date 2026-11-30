@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { EventMgr, mouseDown } from "../src/core/GUI/EventMgr.js";
 import {
 	GameControl,
 	GEM_KEY,
@@ -16,7 +16,6 @@ import {
 	SK,
 	TargetMode,
 } from "../src/core/GUI/GameControl.js";
-import { EventMgr, mouseDown } from "../src/core/GUI/EventMgr.js";
 import { Point, Region } from "../src/core/Region.js";
 import { DOOR_LOCKED, Door } from "../src/core/Scriptable/Door.js";
 import { InfoPoint } from "../src/core/Scriptable/InfoPoint.js";

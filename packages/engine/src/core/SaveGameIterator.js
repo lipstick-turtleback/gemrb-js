@@ -271,7 +271,18 @@ export class SaveGameIterator {
 		let result = GEM_ERROR;
 		try {
 			for (const [from, to] of moves) {
-				if (!renameDirectory(from, to)) return this.#saveFailed();
+				if (!renameDirectory(from, to)) {
+					// SaveGameIterator.cpp:381 — upstream error() (FATAL); the port keeps
+					// the save-failed path (no abort) and logs ERROR here (rule 12)
+					Log(
+						LogLevel.ERROR,
+						"SaveGameIterator",
+						"Rename error when pruning quicksaves: {} -> {}",
+						from,
+						to,
+					);
+					return this.#saveFailed();
+				}
 				complete++;
 			}
 			if (dirExists(destination) || fileExists(destination)) return this.#saveFailed();

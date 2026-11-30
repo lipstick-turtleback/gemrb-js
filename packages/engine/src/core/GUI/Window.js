@@ -195,6 +195,13 @@ export class Window extends ScrollView {
 		super.flagsChanged(oldFlags);
 		if ((this.flags & WindowFlags.AlphaChannel) !== (oldFlags & WindowFlags.AlphaChannel))
 			this.recreateBuffer();
+		// Window.cpp:132–136 — hiding a window unfocuses its focused control;
+		// showing it refocuses
+		if (this.flags & ViewFlags.Invisible && this.focused) {
+			this.focused.didUnFocus?.();
+		} else if (oldFlags & ViewFlags.Invisible && this.focused) {
+			this.focused.didFocus?.();
+		}
 	}
 
 	/** WillDraw (Window.cpp:170–179): the back buffer takes the window's screen
@@ -570,8 +577,12 @@ export class Window extends ScrollView {
 		if (!pos) return false;
 		if (this.trackingView && !this.containsView(this.trackingView)) this.cancelPointerTracking();
 		const inside = this.frame.pointInside(pos);
-		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
 		const tracking = this.trackingView;
+		// Window.cpp:541–545 — an outside-frame screen event with no tracking view is
+		// ABSORBED (return true), for every mouse/touch type ("this can happen if the
+		// window is modal since it will absorb all events")
+		if (!inside && !tracking) return true;
+		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
 		switch (type) {
 			case EventType.TouchDown:
 			case EventType.TouchUp: {
@@ -586,7 +597,6 @@ export class Window extends ScrollView {
 				return true;
 			}
 			case EventType.MouseDown: {
-				if (!inside) return false;
 				// DispatchEvent (Window.cpp:580–592): a press with the MENU (right)
 				// button resets the action bar wherever it lands that is not a live
 				// control — on empty window space (the press retargets to the window
@@ -652,6 +662,14 @@ export class Window extends ScrollView {
 				this.hoverView = target;
 				return inside || Boolean(tracking);
 			case EventType.MouseUp: {
+				// DispatchEvent's first switch (Window.cpp:585–588) absorbs a disabled
+				// target BEFORE DispatchMouseUp's drag test (:404–407) — the release
+				// over a disabled target can complete no drop. A tracked control that
+				// became disabled is still reset (port-side cancel unwind).
+				if (target?.isDisabled()) {
+					if (tracking?.isDisabled()) this.cancelPointerTracking();
+					return true;
+				}
 				// DispatchMouseUp (Window.cpp:404–419): an accepted drop comes first and
 				// swallows the release — the mouse-up reaches nobody, not even the source.
 				// `target` is the window itself when the release is outside every control
@@ -672,11 +690,6 @@ export class Window extends ScrollView {
 					// Upstream dispatches nothing here either (Window.cpp:410–412); the
 					// port-side cancel unwinds the pressed state the control is left with.
 					this.cancelPointerTracking();
-				} else if (target?.isDisabled()) {
-					// DispatchEvent (Window.cpp:585–588): a disabled target absorbs the
-					// release; DispatchMouseUp is never reached, so upstream leaves the
-					// drag and the tracking alive — kept as it is.
-					return true;
 				} else {
 					// DispatchMouseUp (Window.cpp:404–419): the dispatch runs while the
 					// tracking bookkeeping is still in place; `drag` and `trackingView`
@@ -693,7 +706,6 @@ export class Window extends ScrollView {
 				return inside || Boolean(tracking);
 			}
 			case EventType.MouseScroll:
-				if (!inside) return false;
 				// Window.cpp:557–567 retargets a missing or disabled target to the window.
 				// `Point delta = event.mouse.Delta()` = Point(deltaX, deltaY) (EventMgr.h:103)
 				(target && !target.isDisabled() ? target : this).mouseWheelScroll(

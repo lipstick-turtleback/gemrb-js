@@ -7,9 +7,9 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DS } from "../../includes/defsounds.js";
 import { AnimationFlags } from "../Animation.js";
 import { SFXChannel } from "../Audio/AudioSettings.js";
-import { DS } from "../../includes/defsounds.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";

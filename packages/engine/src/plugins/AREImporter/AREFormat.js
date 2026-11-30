@@ -796,6 +796,20 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	}
 
+	// Tiled objects (GetTile, AREImporter.cpp:1406–1428) — 0x6c-byte records as written
+	// by PutTiles (:2492–2506): name 32, tileset 8, flags, openCount, openIndex(0),
+	// closedCount, closedIndex(0), 48 fill. (Upstream's reader strides 104 with the
+	// "disputed" word/dword split; the writer's 108-byte layout is the disc format.)
+	const tiles = section(are.tileOffset, are.tileCount, 0x6c, (rd) => ({
+		name: rd.readRTrimString(32),
+		tileset: rd.readResRef(),
+		flags: rd.readDword(),
+		openCount: rd.readDword(),
+		openIndex: rd.readDword(),
+		closedCount: rd.readDword(),
+		closedIndex: rd.readDword(),
+	}));
+
 	return {
 		vertices,
 		actors,
@@ -810,6 +824,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		notes,
 		traps,
 		variables,
+		tiles,
 		// AREImporter.cpp:1621–1624. AreaMap clips these bytes to its fog dimensions.
 		exploredBitmap: bytes.slice(
 			are.exploredBitmapOffset,
@@ -937,7 +952,7 @@ export function serializeAre(input) {
 	off.trap = place(traps.length * ARE_TRAP_SIZE);
 	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
-	off.tiles = p;
+	off.tiles = place((e.tiles?.length ?? 0) * 0x6c);
 	// SongHeader is ALWAYS the header size (AREImporter.cpp:1689); the block is
 	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2520–2536: ambients + reverb + 60 fill)
 	off.song = place(144);
@@ -973,7 +988,8 @@ export function serializeAre(input) {
 	w.u32(exploredBitmap.length).u32(off.explored); // AREImporter.cpp:1858–1859
 	w.u32(e.doors.length).u32(e.doors.length ? off.doors : 0); // doors
 	w.u32(e.animations.length).u32(e.animations.length ? off.anim : 0);
-	w.u32(0).u32(0); // tiles (TileCount 0 → TileOffset 0, PutHeader :1866)
+	// TileCount/TileOffset — Count ? Offset : 0 (PutHeader :1865–1866)
+	w.u32(e.tiles?.length ?? 0).u32(e.tiles?.length ? off.tiles : 0);
 	w.u32(off.song).u32(e.restHeader ? off.rest : 0); // SongHeader/RestHeader always written (:1867–1868)
 	w.u32(e.notes.length ? off.note : 0).u32(e.notes.length);
 	w.u32(traps.length ? off.trap : 0).u32(traps.length);
@@ -1188,6 +1204,17 @@ export function serializeAre(input) {
 			.u16(an.startFrameRange ?? 0);
 		w.u8(an.startChance ?? 0).u8(an.skipCycle ?? 0);
 		w.resRef(an.paletteRef ?? "").u32(an.unknown48 ?? 0);
+	}
+	at("tiles", off.tiles);
+	for (const t of e.tiles ?? []) {
+		// PutTiles (AREImporter.cpp:2492–2506) — 0x6c-byte tile object
+		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
+		w.resRef(t.tileset ?? "");
+		w.u32(t.flags ?? 0)
+			.u32(t.openCount ?? 0)
+			.u32(t.openIndex ?? 0);
+		w.u32(t.closedCount ?? 0).u32(t.closedIndex ?? 0);
+		w.pad(48);
 	}
 	at("songs", off.song);
 	// PutMapAmbients (AREImporter.cpp:2520–2536): song list, day/night ambients,

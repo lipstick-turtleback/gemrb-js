@@ -7977,7 +7977,8 @@ export class Actor extends Movable {
 		if (game.combatCounter) return;
 		const armorSound = this.getArmorSound();
 		// Play(armorSound, Spatial, Armor, Pos) (Actor.cpp:11816)
-		if (armorSound) this.services.playSound?.(armorSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.ARMOR);
+		if (armorSound)
+			this.services.playSound?.(armorSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.ARMOR);
 	}
 
 	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — verified r1332 (PST PC melee crit). */
@@ -8088,7 +8089,12 @@ export class Actor extends Movable {
 				return;
 			}
 			// Play(sb.Sound, SpatialVoice, Char0, Pos) (Actor.cpp:3917)
-			const handle = this.services.playSound?.(sb.Sound, this.Pos, AudioPreset.SPATIAL_VOICE, SFXChannel.CHAR0);
+			const handle = this.services.playSound?.(
+				sb.Sound,
+				this.Pos,
+				AudioPreset.SPATIAL_VOICE,
+				SFXChannel.CHAR0,
+			);
 			const length = handle?.getLengthMs?.() ?? 0;
 			if (length > 0) this.setAnimatedTalking(length);
 		}
@@ -8281,7 +8287,8 @@ export class Actor extends Movable {
 			// retry with 2da for soundsets, since they only checked one thing
 			const sound2 = { ref: "" };
 			this.getSoundFromFile(sound2, vb);
-			if (sound.ref !== sound2.ref) this.services.playSound?.(sound2.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS); // :4972
+			if (sound.ref !== sound2.ref)
+				this.services.playSound?.(sound2.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS); // :4972
 		}
 		// finally actual swing sounds (Actor.cpp:4978–4986)
 		const itemType = wi.itemtype;

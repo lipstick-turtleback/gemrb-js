@@ -27,6 +27,7 @@ import {
 	GEM_KEY,
 	GEM_MOD,
 	mouseDown,
+	mousePos,
 } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { View, ViewFlags } from "./View.js";
@@ -254,16 +255,26 @@ export class WindowManager {
 			yield modal;
 			return;
 		}
-		if (!event.pos) {
+		// WindowManager.cpp:368–394 — key on event.isScreen; controller-mask events
+		// hit-test at EventMgr::MousePos() (ScreenPosFromEvent :352–360), other screen
+		// events at their own pos; non-screen events go to the focus window
+		const eventMask = eventMaskFromType(event.type);
+		const isScreen = event.isScreen ?? Boolean(event.pos);
+		if (!isScreen) {
 			const focus = this.getFocusWindow();
 			if (focus) yield focus;
 			return;
 		}
+		const pos =
+			eventMask &
+			(ControllerButtonDownMask | ControllerButtonUpMask | (1 << EventType.ControllerAxis))
+				? mousePos()
+				: event.pos;
 		let hitGameWindow = false;
 		for (const win of this.windows) {
 			// Event positions stay in screen space; Window.hitTest converts once
 			// (the Window.cpp:515 ConvertPointFromScreen step lives inside Window).
-			if (win.isVisible() && win.hitTest(event.pos)) {
+			if (win.isVisible() && win.hitTest(pos)) {
 				if (win === this.gameWin) hitGameWindow = true;
 				yield win;
 			}
@@ -678,6 +689,11 @@ export class WindowManager {
 			return true;
 		}
 
+		// WindowManager.cpp:437 — empty stack: no tooltip/hover bookkeeping, no dispatch.
+		// Upstream's `windows` always contains gameWin; the port keeps gameWin separate,
+		// so "empty" means no windows AND no game window.
+		if (this.windows.length === 0 && !this.gameWin) return false;
+
 		// Mouse events restart the tooltip clock and re-evaluate hoverWin
 		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.
 		if (eventMask & AllMouseMask) {
@@ -703,7 +719,9 @@ export class WindowManager {
 		const isScreenEvent = event.isScreen ?? Boolean(event.pos);
 		for (const target of this.nextEventWindows(event)) {
 			const handled = target.isDisabled() || this.#dispatchTo(target, event);
-			if (!handled && !(isScreenEvent && target === modal)) continue;
+			// WindowManager.cpp:458–467 — no modal exception: an unhandled event on any
+			// target ends the loop (falls through to `return false`)
+			if (!handled) continue;
 			// WindowManager.cpp:458–467 — a visible screen-event target becomes the
 			// hover window and, on a press, the tracking window.
 			if (isScreenEvent && target.isVisible()) {
@@ -757,7 +775,9 @@ export class WindowManager {
 		if (win === this.hoverWin) this.hoverWin = null;
 		const isFront = idx === 0;
 		this.windows.splice(idx, 1);
-		const newFrontWin = this.windows[0] ?? null;
+		// WindowManager.cpp:286–290 — the window that shifted into the erased slot,
+		// not always the new front
+		const newFrontWin = this.windows[idx] ?? null;
 		if (newFrontWin) {
 			newFrontWin.markDirty();
 			if (isFront && newFrontWin.isVisible()) {
@@ -856,12 +876,17 @@ export class WindowManager {
 	 * already happened in CloseWindow. Called from MakeWindow (WindowManager.cpp:246)
 	 * like upstream. */
 	destroyClosedWindows() {
-		const doomed = this.closedWindows;
-		this.closedWindows = [];
-		for (const win of doomed) {
-			win.dispose?.();
-			win.manager = null;
+		// WindowManager.cpp:117 — a window still running a control callback
+		// (InActionHandler) stays queued; the rest are disposed
+		const kept = [];
+		for (const win of this.closedWindows) {
+			if (win.inActionHandler?.() === true) kept.push(win);
+			else {
+				win.dispose?.();
+				win.manager = null;
+			}
 		}
+		this.closedWindows = kept;
 	}
 
 	/** CloseAllWindows (WindowManager.cpp:304–310): force every window to close

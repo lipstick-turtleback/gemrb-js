@@ -2860,7 +2860,9 @@ export async function bootEngine({
 	const featreq = gameData.loadTable("featreq", true);
 	if (featreq) {
 		for (let i = 0; i < Feat.count; i++) {
-			const stat = translateStat(featreq.queryField(i, 0));
+			const stat = translateStat(featreq.queryField(i, 0), {
+				loadSymbol: (n) => idsAdapter(cache.peekIds(n)),
+			});
 			if (stat >= MAX_STATS) {
 				// Actor.cpp:1883 — upstream logs the translated stat index, not the raw field
 				logTo(logger, LOG_LEVEL.WARNING, "Actor", "Invalid stat value ({}) in featreq.2da", stat);
@@ -2907,7 +2909,9 @@ export async function bootEngine({
 			for (let j = 0; j < colcount; j++) {
 				let val;
 				if (j < 2) {
-					val = translateStat(skillsta.queryField(i, j));
+					val = translateStat(skillsta.queryField(i, j), {
+						loadSymbol: (n) => idsAdapter(cache.peekIds(n)),
+					});
 					if (j === 0) stat2SkillMap[val] = i;
 				} else {
 					val = skillsta.queryFieldSigned(i, j);

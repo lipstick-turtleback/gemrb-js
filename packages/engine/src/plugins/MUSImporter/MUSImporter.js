@@ -257,7 +257,7 @@ export class MUSImporter extends MusicMgr {
 				// the playlist at 0 (upstream quirk, preserved)
 				if (this.playlist[this.plNext].PLEnd === "end") this.plNext = -1;
 				else this.plNext = this.plPos + 1;
-				if ((this.plNext >>> 0) >= this.playlist.length) this.plNext = 0; // :225–227
+				if (this.plNext >>> 0 >= this.playlist.length) this.plNext = 0; // :225–227
 			}
 		} else {
 			this.playing = false; // :226

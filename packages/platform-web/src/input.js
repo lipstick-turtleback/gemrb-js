@@ -45,7 +45,8 @@ function layoutKeycode(code) {
 export function keyEventFromDom(event) {
 	const special = SPECIAL_KEYS[event.key];
 	if (!special && event.key.length !== 1) return null;
-	const keycode = special ?? layoutKeycode(event.code ?? "") ?? event.key.toLowerCase().charCodeAt(0);
+	const keycode =
+		special ?? layoutKeycode(event.code ?? "") ?? event.key.toLowerCase().charCodeAt(0);
 	// createKeyEvent derives `character` from the unshifted keycode (+SHIFT → upper,
 	// EventMgr.cpp:437–444), exactly like upstream's scancode-derived character
 	const e = EventMgr.createKeyEvent(keycode, event.type === "keydown", modifiersFromDom(event));

@@ -83,6 +83,13 @@ function tableInt(table, row, col) {
 	return c < 0 ? 0 : table.queryFieldUnsigned(row, c);
 }
 
+/** GTV_INT signed read (2DAImporter GetValue, GTV_INT) — for ANIMS lookups. */
+function tableIntSigned(table, row, col) {
+	if (!table || row == null || row < 0) return 0;
+	const c = table.getColumnIndex(col);
+	return c < 0 ? 0 : (table.queryFieldSigned(row, c) ?? 0);
+}
+
 /** GetActorPortrait (GUICommonWindows.py:21–29) — PST only: the Pdolls column. */
 export function getActorPortrait(actor, which, svc) {
 	// only the lowest byte is meaningful here (OneByteAnimID)
@@ -90,7 +97,10 @@ export function getActorPortrait(actor, which, svc) {
 	const row = `0x${animId.toString(16).toUpperCase().padStart(2, "0")}`;
 	const pdolls = svc.gameData?.loadTable?.("Pdolls") ?? null;
 	const index = pdolls?.getRowIndex?.(row) ?? -1;
-	return tableInt(pdolls, index, which);
+	// GUICommonWindows.py:29 — GetValue(row, which) returns the resref STRING cell
+	if (!pdolls || index < 0) return "";
+	const c = pdolls.getColumnIndex(which);
+	return c < 0 ? "" : (pdolls.queryField(index, c) ?? "");
 }
 
 /** UpdateAnimation (GUICommonWindows.py:31–65) — the EF_UPDATEANIM callback (PST):
@@ -126,7 +136,9 @@ export function updateAnimation(svc) {
 	const anims = svc.gameData?.loadTable?.("ANIMS") ?? null;
 	if (!anims || !avatarName) return;
 	const row = animId === "" ? "*" : animId;
-	const value = tableInt(anims, anims.getRowIndex?.(avatarName) ?? -1, row);
+	// GUICommonWindows.py:60 — GetValue(animid, AvatarName, GTV_INT): row=animid,
+	// col=AvatarName, SIGNED (the <0 refusal is real upstream)
+	const value = tableIntSigned(anims, anims.getRowIndex?.(row) ?? -1, avatarName);
 	if (value < 0) return;
 	svc.setPlayerStat?.(pc, IE.IE_ANIMATION_ID, value);
 }

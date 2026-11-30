@@ -1753,7 +1753,8 @@ export class GameControl extends View {
 			case GEM_MB.ACTION:
 				// PST uses alt + left click for formation rotation (true in all games)
 				// EventMgr::ModState(GEM_MOD_ALT) — live state (GameControl.cpp:2184)
-				if (me.repeats !== 2 && modState(GEM_MOD.ALT)) this.initFormation(this.gameClickPoint, true);
+				if (me.repeats !== 2 && modState(GEM_MOD.ALT))
+					this.initFormation(this.gameClickPoint, true);
 				break;
 		}
 		return true;

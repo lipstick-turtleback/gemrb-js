@@ -160,6 +160,11 @@ export function importArea(record, deps = {}) {
 	// polygons. Mount before doors so Door::UpdateDoor can link its region.
 	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
 
+	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices)
+	for (const t of entities.tiles ?? []) {
+		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
+	}
+
 	// AREImporter.cpp:703–800: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
 	for (const e of entities.containers ?? []) {

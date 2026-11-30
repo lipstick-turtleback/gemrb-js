@@ -256,9 +256,15 @@ export class SDLVideoDriver extends Video {
 		if (xAxisLSign !== 0 || yAxisLSign !== 0) {
 			const dtSeconds = deltaTime / 1000;
 			const xDelta =
-				Math.pow(Math.abs(gp.xAxisLValue), gp.joyPointerAccel) * xAxisLSign * dtSeconds * gp.getPointerSpeed();
+				Math.abs(gp.xAxisLValue) ** gp.joyPointerAccel *
+				xAxisLSign *
+				dtSeconds *
+				gp.getPointerSpeed();
 			const yDelta =
-				Math.pow(Math.abs(gp.yAxisLValue), gp.joyPointerAccel) * yAxisLSign * dtSeconds * gp.getPointerSpeed();
+				Math.abs(gp.yAxisLValue) ** gp.joyPointerAccel *
+				yAxisLSign *
+				dtSeconds *
+				gp.getPointerSpeed();
 			gp.xAxisFloatPos += xDelta;
 			gp.yAxisFloatPos += yDelta;
 			const size = this.getScreenSize();

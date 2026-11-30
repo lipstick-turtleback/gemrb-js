@@ -217,12 +217,34 @@ let xpBonusIgnore = false;
  * getSafeStat) then report it as an invalid stat, as upstream does.
  * Exported for boot.js's InitActorTables passes (featreq/skillsta, Actor.cpp:1874/2168).
  */
-export function translateStat(raw) {
+// Interface.cpp:4160–4164 loads the "stats" IDS once and error()s (FATAL) when the
+// symbol file itself is missing. Port deviation: log FATAL once (no throw — synthetic
+// harnesses boot without stats.ids) and fall back to the IE enum, which covers the
+// same names for every supported game.
+let statsSymbolWarned = false;
+function statsSymbol(svc) {
+	try {
+		return svc?.loadSymbol?.("stats") ?? null;
+	} catch {
+		return null;
+	}
+}
+
+export function translateStat(raw, svc = null) {
 	const name = String(raw).trim();
 	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
 	const upper = name.toUpperCase();
 	const v = IE[upper] ?? IE[`IE_${upper}`];
 	if (typeof v === "number") return v;
+	const sym = statsSymbol(svc);
+	if (!sym && !statsSymbolWarned) {
+		statsSymbolWarned = true;
+		// Interface.cpp:4163 error("Core","Cannot load statistic name mappings.") —
+		// marked deviation: FATAL log without the abort (see above)
+		Log(LogLevel.FATAL, "Core", "Cannot load statistic name mappings.");
+	}
+	const fromSymbol = sym?.getValue?.(upper) ?? sym?.getValue?.(name);
+	if (typeof fromSymbol === "number" && fromSymbol !== 0xffffffff) return fromSymbol;
 	Log(LogLevel.WARNING, "Core", "Cannot translate symbol: {}", name); // Interface.cpp:4168
 	return 0xffffffff; // ieDword ~0 on miss (Interface.cpp:4169)
 }

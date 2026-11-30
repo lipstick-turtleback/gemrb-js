@@ -195,7 +195,11 @@ export function bindStoreStealWindow(win, footer, svc) {
 	const steal = press(win, 1, getString(14179), () => {
 		const result = session.steal(svc.getPC(), store.items.indexOf(selected));
 		if (result.closed) {
-			win.close();
+			// GUISTORE.py:1598–1599 — StealFailed closes the WHOLE store, not just the
+			// top window: the module teardown plus this window (a no-op when they're
+			// the same, guarded by closeWindow's is-open check)
+			closeStoreWindow(svc);
+			win.close?.();
 			return;
 		}
 		// StealPressed (GUISTORE.py:1593–1596): a passed skill check plays DEF_STOLEN even
@@ -726,8 +730,8 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		const pc = svcInner.getPC();
 		const index = slots[Number(btn.value) + Number(svcInner.getVar?.("TopIndex") ?? 0)];
 		const item = pc?.inventory.getSlotItem(index);
-		// ChangeStoreItem SHOP_ID|SHOP_SELECT (GUIScript.cpp:7496 ff.): mark selected.
-		if (item) item.Flags |= IE_INV_ITEM.SELECTED;
+		// ChangeStoreItem SHOP_ID|SHOP_SELECT (GUIScript.cpp:7471): TOGGLE selected
+		if (item) item.Flags ^= IE_INV_ITEM.SELECTED;
 		redraw();
 		void window;
 	}

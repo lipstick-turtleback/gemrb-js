@@ -133,7 +133,12 @@ export class View {
 			// View.cpp:643–648 — a focused view that can no longer lock focus
 			// (e.g. disabled/hidden) drops the window's focus
 			const win = this.window;
-			if (win && typeof win.focusedView === "function" && win.focusedView() === this && this.canLockFocus() === false) {
+			if (
+				win &&
+				typeof win.focusedView === "function" &&
+				win.focusedView() === this &&
+				this.canLockFocus() === false
+			) {
 				win.setFocused(null);
 			}
 		}

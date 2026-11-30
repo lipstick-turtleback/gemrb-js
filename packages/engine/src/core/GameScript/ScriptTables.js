@@ -343,7 +343,10 @@ export function initializeIEScript({
 	loadActionFlags("chase", AF_CHASE);
 	const saved = loadSymbol("svtriobj");
 	if (saved) applyFlags(triggers, saved, "svtriobj", TF_SAVED, log);
-	else log("warning", "Couldn't find saved trigger symbols!");
+	else log("warning", "Couldn't find saved trigger symbols!"); // GameScript.cpp:1642 WARNING;
+	// upstream's second limb (:1645–1646 error() when the symbol index exists but
+	// GetSymbol returns null) is merged into loadSymbol's single null — same recorded
+	// merge as the 1754/1762 pair above (r1455)
 
 	const parser = new ParseBCS({
 		...layout,

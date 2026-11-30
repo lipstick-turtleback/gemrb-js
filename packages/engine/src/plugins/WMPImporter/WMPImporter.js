@@ -19,6 +19,8 @@
 
 import { UnsupportedFormatError } from "./../../core/errors.js";
 import { BitOp } from "../../core/globals.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { ByteWriter } from "../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -51,6 +53,8 @@ export function parseWmp({ bytes, name = "wmp" }) {
 	const ms = new MemoryStream(name, bytes);
 	const version = readFixed(ms, 8);
 	if (version !== WMP_V1) {
+		// WMPImporter.cpp:31–33 — rule 12 log at the refusal site
+		Log(LogLevel.ERROR, "WMPImporter", "'{}' is not a valid WMP File", name);
 		throw new UnsupportedFormatError(`Unsupported WMP version ${JSON.stringify(version)}`, {
 			file: name,
 		});

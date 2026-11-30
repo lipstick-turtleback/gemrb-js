@@ -83,8 +83,11 @@ const readResRef = (s) => s.readResRef().toUpperCase();
 function readControlCommon(s) {
 	return {
 		controlId: s.readDword(),
-		x: s.readWord(),
-		y: s.readWord(),
+		// ReadRegion origin is a ReadPoint — ieWordSigned (DataStream.cpp:76–84, CHUImporter.cpp:405)
+		...(() => {
+			const pt = s.readPoint();
+			return { x: pt.x, y: pt.y };
+		})(),
 		width: s.readWord(),
 		height: s.readWord(),
 		type: s.readByte(),
@@ -117,10 +120,15 @@ function readControlBody(s, type) {
 				bamFile: readResRef(s), // 0x1e
 				knobStepsCount: s.readWord(), // 0x26
 				cycle: s.readWord(), // 0x28
-				knobX: s.readWord(), // 0x2a
-				knobY: s.readWord(), // 0x2c
-				capX: s.readWord(), // 0x2e
-				capY: s.readWord(), // 0x30
+				// knob/cap origins are ReadPoints — ieWordSigned (CHUImporter.cpp:225–230)
+				...(() => {
+					const pt = s.readPoint();
+					return { knobX: pt.x, knobY: pt.y };
+				})(), // 0x2a
+				...(() => {
+					const pt = s.readPoint();
+					return { capX: pt.x, capY: pt.y };
+				})(), // 0x2e
 			};
 		case CHU_CONTROL.SLIDER:
 			return {
@@ -142,10 +150,15 @@ function readControlBody(s, type) {
 				cursor: readResRef(s), // 0x26
 				carotCycle: s.readWord(), // 0x2e
 				carotFrame: s.readWord(), // 0x30
-				carotX: s.readWord(), // 0x32
-				carotY: s.readWord(), // 0x34
-				caretOffsetX: s.readWord(), // 0x36
-				caretOffsetY: s.readWord(), // 0x38
+				// carot pos and caret offset are ReadPoints — ieWordSigned (:227–230)
+				...(() => {
+					const pt = s.readPoint();
+					return { carotX: pt.x, carotY: pt.y };
+				})(), // 0x32
+				...(() => {
+					const pt = s.readPoint();
+					return { caretOffsetX: pt.x, caretOffsetY: pt.y };
+				})(), // 0x36
 				font: readResRef(s), // 0x3a
 				sequenceText: s.readWord(), // 0x42 (CHUImporter.cpp:232–233)
 				initialText: readAscii(s, 32), // 0x44
@@ -247,8 +260,11 @@ export function parseChu(input, name = "<memory>") {
 			windowName,
 			windowId: s.readWord(),
 			unknown2: s.readWord(),
-			x: s.readWord(),
-			y: s.readWord(),
+			// window record origin is a ReadPoint too (CHUImporter.cpp:134–135)
+			...(() => {
+				const pt = s.readPoint();
+				return { x: pt.x, y: pt.y };
+			})(),
 			width: s.readWord(),
 			height: s.readWord(),
 			backgroundFlag: s.readWord(),
@@ -483,7 +499,9 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			const j = c.justification ?? 0;
 			let align = IE_FONT_ALIGN_CENTER;
 			if (j & 0x10) align = IE_FONT_ALIGN_RIGHT;
-			else if (j & 0x08) align = IE_FONT_ALIGN_LEFT;
+			else if (j & 0x04) {
+				// center — nothing to do (CHUImporter.cpp:319–320)
+			} else if (j & 0x08) align = IE_FONT_ALIGN_LEFT;
 			if (j & 0x20) align |= IE_FONT_ALIGN_TOP;
 			else if (j & 0x80) align |= IE_FONT_ALIGN_BOTTOM;
 			else align |= IE_FONT_ALIGN_MIDDLE;
@@ -518,12 +536,15 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			}
 			const cursor = cursorAnim?.getFrame(c.carotCycle ?? 0, c.carotFrame ?? 0) ?? null;
 			ctrl.setCursor(cursor ?? null);
+			// CHUImporter.cpp:252–255 wires all three background slots
 			ctrl.setBackgroundRef(c.background1 ?? null, TextEditBG.Normal);
+			ctrl.setBackgroundRef(c.background2 ?? null, TextEditBG.Editing);
+			ctrl.setBackgroundRef(c.background3 ?? null, TextEditBG.Over);
 			// TextEdit.cpp:133 gamedata->GetResourceHolder seam for SetBackground(type)
 			ctrl.services = services;
 			// CHUImporter.cpp:234–258 ignores DefaultString and shows the normal MOS;
 			// the ref→sprite resolution is the loader's gamedata seam.
-			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);
+			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null, TextEditBG.Normal);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			ctrl = new TextArea(
 				frame,

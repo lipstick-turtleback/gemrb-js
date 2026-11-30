@@ -9,13 +9,13 @@
 
 // Map.cpp area script pass and actor/scriptable registries.
 
-import { AudioPreset, SFXChannel } from "./Audio/AudioSettings.js";
 import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { buildPolygonTable, readWallGroups } from "./../plugins/WEDImporter/WEDImporter.js";
 import { AreaAnimation, AreaAnimationFlags } from "./AreaAnimation.js";
+import { AudioPreset, SFXChannel } from "./Audio/AudioSettings.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,
@@ -999,7 +999,13 @@ export class AreaMap extends Scriptable {
 				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
 				// a no-op until positional playback lands (boot plan: sounds skipped)
 				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Highlightable.cpp:638)
-				if (enteredTrap) this.services.playSound?.(info.EnterWav, info.TrapLaunch, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
+				if (enteredTrap)
+					this.services.playSound?.(
+						info.EnterWav,
+						info.TrapLaunch,
+						AudioPreset.SPATIAL,
+						SFXChannel.ACTIONS,
+					);
 			}
 			info.update();
 		}

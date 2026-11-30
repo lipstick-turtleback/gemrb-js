@@ -708,10 +708,18 @@ export function parseGam(
 ) {
 	const { reader, signature } = gamReader(source);
 	const gamVersion = resolveGamVersion(signature, hasFeature);
-	if (gamVersion === null)
+	if (gamVersion === null) {
+		// GAMImporter.cpp:62 — rule 12: the refusal must reach the log, not just the throw
+		Log(
+			LogLevel.ERROR,
+			"GAMImporter",
+			"This file is not a valid GAM File! Actual signature: {}",
+			signature,
+		);
 		throw new BinaryFormatError(`Not a valid GAM signature: ${signature}`, {
 			file: reader.filename,
 		});
+	}
 	const gameTimeSeconds = reader.readDword();
 	let whichFormation = reader.readWord();
 	const formations = Array.from({ length: 5 }, () => reader.readWord());
