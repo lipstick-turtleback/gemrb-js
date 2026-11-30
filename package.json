@@ -1,7 +1,7 @@
 {
 	"name": "grb-js",
 	"version": "0.0.1",
-	"description": "GemRB.js — a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
+	"description": "GemRB.js \u2014 a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
 	"private": true,
 	"type": "module",
 	"license": "GPL-2.0-or-later",
@@ -10,8 +10,8 @@
 		"apps/*"
 	],
 	"scripts": {
-		"test": "node --max-old-space-size=1024 --test --test-concurrency=4 --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
-		"test:verbose": "node --max-old-space-size=1024 --test --test-concurrency=4 --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"test": "node --max-old-space-size=1024 --test --test-concurrency=1 --import ./scripts/test-env.mjs --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"test:verbose": "node --max-old-space-size=1024 --test --test-concurrency=1 --import ./scripts/test-env.mjs --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
 		"check": "biome check . && prettier --check \"**/*.md\" && node --max-old-space-size=1024 scripts/engine-purity.mjs && node --max-old-space-size=1024 scripts/check-annotated-literals.mjs",
 		"check:purity": "node --max-old-space-size=1024 scripts/engine-purity.mjs",
 		"check:fix": "biome check --write . && prettier --write \"**/*.md\"",
@@ -25,7 +25,8 @@
 		"verify:status": "node --max-old-space-size=1024 scripts/verify-status.mjs",
 		"dev": "node --max-old-space-size=1024 scripts/server.mjs",
 		"watch:web": "node --max-old-space-size=1024 scripts/build-web.mjs --watch",
-		"port:methods": "node --max-old-space-size=1024 scripts/port-methods.mjs"
+		"port:methods": "node --max-old-space-size=1024 scripts/port-methods.mjs",
+		"test:data": "GRB_TEST_DATA=1 npm test"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

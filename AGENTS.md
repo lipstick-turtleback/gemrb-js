@@ -113,9 +113,14 @@ exists".)
 8. **Verify before every commit** (all green, from repo root):
 
    ```sh
-   npm test                          # unit tests (node --test)
-   GRB_TEST_EE=1 npm test            # + real BG2:EE checks (default real-data target)
-   GRB_TEST_DATA=1 npm test          # + classic BG2 demo compatibility checks
+   npm test                          # unit + real BG2:EE checks (EE is the DEFAULT
+                                     # real-data target: scripts/test-env.mjs sets
+                                     # GRB_TEST_EE=1 unless overridden; GRB_TEST_EE=0
+                                     # runs unit-only). One test process at a time
+                                     # (--test-concurrency=1 — never parallel; rule 19).
+   npm run test:data                 # + classic BG2 demo checks (GRB_TEST_DATA=1) —
+                                     # NOT default: run only when EE data is confirmed
+                                     # working and before a final commit
    npm run check:fix && npm run check # biome lint+format
    npm run build:web                 # web bundle builds
    ```
