@@ -9046,3 +9046,17 @@ cls = baseclass, :772–774). Mutation swapping the remove-mode guards fails the
 Pins: `test/r1549-actor-kit-cluster.test.js` (2 tests).
 
 Gates: unit 4702/0/312, EE 4799/0/215, demo 4917/0/97.
+
+## Round 1550 — verify the VVC/overlay cluster
+
+`HasVVCCell` (`Actor.cpp:9241–9244`) = `GetVVCCells(resource).first != end`;
+`GetVVCCells` (`:9252–9256`) = the `vfxDict` equal_range (port: the matching array).
+`RemoveVVCells` (`:9258–9268`) sets `SetPhase(P_RELEASE)` on EVERY cell of the
+`OverrideVVC(this, vvcIdx)` range (:9262–9266). `FindOverlay` (`:9272–9278`): index ≥
+OVERLAY_COUNT (32) → null; else the first cell of the override range (the multimap's
+lower bound — the port's insertion-at-upper-bound keeps arr[0] the earliest). Mutation
+P_RELEASE→P_HOLD fails the pin (2/1 → 3/0 restored).
+
+Pins: `test/r1550-actor-vvc-cluster.test.js` (3 tests).
+
+Gates: unit 4705/0/312, EE 4802/0/215, demo 4920/0/97.

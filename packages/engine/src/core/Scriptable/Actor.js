@@ -5819,7 +5819,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** FindOverlay (Actor.cpp:9272–9278) — reviewed against upstream (seven eyes overlay). */
+	/** FindOverlay (Actor.cpp:9272–9278) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	findOverlay(index) {
 		if (index >= OVERLAY_COUNT) return null;
 		// faster than hasvvccell: knows where to look; returns the vvc for manipulation
@@ -6798,7 +6798,7 @@ export class Actor extends Movable {
 		return { apr, isEligible: eligible };
 	}
 
-	/** GetVVCCells (Actor.cpp:9252–9256) — reviewed against upstream (vfxDict multimap range). */
+	/** GetVVCCells (Actor.cpp:9252–9256) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	getVVCCells(resource) {
 		// vfxDict is a multimap resource → ScriptedAnimation; return the matching range
 		const dict = this.vfxDict ?? new Map();
@@ -6959,7 +6959,7 @@ export class Actor extends Movable {
 		return Boolean(this.BaseStats[pos] & bit);
 	}
 
-	/** HasVVCCell (Actor.cpp:9241–9244) — reviewed against upstream. */
+	/** HasVVCCell (Actor.cpp:9241–9244) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	hasVVCCell(resource) {
 		return this.getVVCCells(resource).length > 0;
 	}
@@ -8497,7 +8497,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** RemoveVVCells (Actor.cpp:9258–9268) — reviewed against upstream. */
+	/** RemoveVVCells (Actor.cpp:9258–9268) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	removeVVCells(vvcIdx) {
 		for (const vvc of this.getVVCCells(overrideVVC(this, vvcIdx))) {
 			vvc.setPhase?.(2 /* P_RELEASE */);
