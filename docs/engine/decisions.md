@@ -9123,3 +9123,24 @@ MC_REMOVE_CORPSE fails the pin (2/1 → 3/0 restored).
 Pins: `test/r1553-actor-checkondeath.test.js` (3 tests).
 
 Gates: unit 4714/0/312, EE 4811/0/215, demo 4929/0/97.
+
+## Round 1554 — verify ChargeItem + SetUsedWeapon/Shield/Helmet; restore invalid-item WARNING (rule 12)
+
+`ChargeItem` (`Actor.cpp:9924–9971`) pinned: missing `itm` → slot lookup, and if the
+resource still can't be loaded, **WARNING "Invalid quick slot item: {}!" + return**
+(:9931–9933 — dropped in the port, restored as a marked rule-12 addition); selected →
+`SetEventFlag(EF_ACTION)` (:9935); silent=false → stance from `GetItemAnimation(resref)`
+else AttackStance, skipped at 0xff, one-cycle anim flags (`nextStanceID=READY`,
+`autoSwitchOnEnd`) (:9940–9950); `UseCharge(Usages, header, expend)` switch: CHG_DAY →
+nothing, CHG_BREAK → DS_ITEM_GONE on GUI unless silent then falls through, CHG_NOSOUND →
+`BreakItemSlot` (:9957–9967). `SetUsedWeapon` (`:10039–10068`): WeaponRef + anims
+SetWeaponRef/SetWeaponType + AdvanceAnimations + SetAttackMoveChances + EF_UPDATEANIM
+when InParty; then the attack-stance law — unqualified projectile → ATTACK_SLASH ("throw
+it"), ranged with ammo → SHOOT + SetRangedType(qualifier-1) + 1H, ranged without ammo →
+return unchanged, else IE_ANI_ATTACK (:10056–10069). `SetUsedShield`/`SetUsedHelmet`
+(`:10070–10095`): ref + anims + ClearCurrentStanceAnims + EF_UPDATEANIM when InParty.
+Mutation dropping the CHG_BREAK break fails the pin (2/1 → 3/0 restored).
+
+Pins: `test/r1554-actor-chargeitem-cluster.test.js` (3 tests).
+
+Gates: unit 4717/0/312, EE 4814/0/215, demo 4932/0/97.

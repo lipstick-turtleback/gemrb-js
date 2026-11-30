@@ -4921,7 +4921,7 @@ export class Actor extends Movable {
 		book?.setBookType?.(sorcerer);
 	}
 
-	/** ChargeItem (Actor.cpp:9924–9971) — reviewed against upstream (item charge use + break). */
+	/** ChargeItem (Actor.cpp:9924–9971) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js; invalid-item WARNING restored per rule 12). */
 	chargeItem(slot, header, item, itm, silent, expend = true) {
 		let creItem = item;
 		let itemObj = itm;
@@ -4930,7 +4930,10 @@ export class Actor extends Movable {
 			if (!creItem) return;
 			itemObj = this.services.gameData?.getItem(creItem.ItemResRef, true);
 		}
-		if (!itemObj) return; // quick item slot contains invalid item resref
+		if (!itemObj) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", creItem.ItemResRef); // Actor.cpp:9931–9933 (rule 12)
+			return; // quick item slot contains invalid item resref
+		}
 		if (this.isSelected?.()) this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 		if (!silent) {
 			let stance = this.services.gameData?.getItemAnimation?.(creItem.ItemResRef) ?? 0;
@@ -9118,7 +9121,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetUsedHelmet (Actor.cpp:10084–10095) — reviewed against upstream. */
+	/** SetUsedHelmet (Actor.cpp:10084–10095) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js). */
 	setUsedHelmet(animationType) {
 		this.HelmetRef = animationType;
 		const anims = this.getAnims?.();
@@ -9128,7 +9131,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedShield (Actor.cpp:10070–10082) — reviewed against upstream. */
+	/** SetUsedShield (Actor.cpp:10070–10082) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js). */
 	setUsedShield(animationType, wt = 100 /* IE_ANI_WEAPON_INVALID */) {
 		this.ShieldRef = animationType;
 		const anims = this.getAnims?.();
@@ -9139,7 +9142,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedWeapon (Actor.cpp:10039–10068) — reviewed against upstream. */
+	/** SetUsedWeapon (Actor.cpp:10039–10068) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js). */
 	setUsedWeapon(animationType, meleeAnimation, wt = 100 /* IE_ANI_WEAPON_INVALID */) {
 		this.WeaponRef = animationType;
 		const anims = this.getAnims?.();
