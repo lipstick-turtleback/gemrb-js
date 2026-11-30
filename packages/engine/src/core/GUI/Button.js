@@ -99,7 +99,7 @@ export class Button extends Control {
 		this.picture = null;
 		this.pictureList = [];
 		this.font = null; // SetFont (Button.cpp:391), e.g. NUMBER for stack counts
-	// Button::SetFont (Button.cpp:391) — assigned a resolved Font, never a resref.
+		// Button::SetFont (Button.cpp:391) — assigned a resolved Font, never a resref.
 		// ButtonBorder[MAX_NUM_BORDERS=3] (Button.h:55–63,176): selection/disabled overlays.
 		this.borders = Array(3).fill(null);
 		// hasText (Button.h:154) — set by SetText (Button.cpp:549–557); DrawLabel skips when false.

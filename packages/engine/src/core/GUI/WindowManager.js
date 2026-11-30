@@ -874,18 +874,18 @@ export class WindowManager {
 		// WindowManager.cpp:222–240 — only reachable when the reorder actually
 		// changed the front window (w7 V2: frontWin must be read after the splice).
 		if (oldFront !== frontWin) {
-				if (front) {
-					if (this.trackingWin === win2) this.trackingWin = null;
-				} else if (this.trackingWin === win) {
-					this.trackingWin = null;
-				}
-				const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
-				for (const target of this.nextEventWindows(motion)) {
-					this.hoverWin = target;
-					break;
-				}
-				oldFront?.focusLost();
-				frontWin?.focusGained();
+			if (front) {
+				if (this.trackingWin === win2) this.trackingWin = null;
+			} else if (this.trackingWin === win) {
+				this.trackingWin = null;
+			}
+			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+			for (const target of this.nextEventWindows(motion)) {
+				this.hoverWin = target;
+				break;
+			}
+			oldFront?.focusLost();
+			frontWin?.focusGained();
 		}
 		return true;
 	}

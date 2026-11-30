@@ -2414,7 +2414,7 @@
 			"wave": 1,
 			"status": "verified",
 			"round": 924,
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js. · r1629 (w7 V6): removed the non-oracle parseWfx/WFX_SIZE/WFX_FLAGS decoder — the oracle only maps IE_WFX_CLASS_ID → \"wfx\" (ResourceManager.cpp:59) and has no WFX reader; WFX files are never opened, as upstream",
 			"target": "packages/engine/src/core/ResourceManager.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js"

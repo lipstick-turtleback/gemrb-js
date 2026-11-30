@@ -1185,6 +1185,14 @@
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			]
+		},
+		{
+			"source": "no upstream equivalent — GemRB has no area picker (it loads whatever the game asks for and the importer throws, Map.cpp LoadMap); the census law is composeAreaView's own throw chain (world/area.js). Audit P10, documented host convenience",
+			"target": "REMOVED r1629 (w7 V6, rules 11/14): packages/engine/src/core/Video/AreaCensus.js deleted — dead host residue with no live consumer (the active host's picker is apps/game/area-list.js; only the archived _archive_/web-ui boot awaited loadableAreas). Tests areas-loadable*.test.js deleted with it",
+			"status": "removed",
+			"tests": [],
+			"discEvidence": "BG2 demo: KEY names 358 ARE rows; the byte probe resolved 8 floors (AR0601–AR0607 + cave AR0714), 350 missing-archive, 0 runtime gaps (historical, pre-removal)",
+			"notes": "Deviation (rule 1) acknowledged at audit P10: filtering a picker is host UX, not engine behavior. r1629: file + barrel export removed from the engine per rule 11 (no home-grown mechanisms in packages/engine); the load-time composeAreaView throw remains the law."
 		}
 	],
 	"splitTargets": {

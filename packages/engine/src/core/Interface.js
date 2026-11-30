@@ -1365,7 +1365,11 @@ export function setMasterScript(
  */
 export function writeWorldMap(folder, services) {
 	const { worldmap, worldMapName } = services;
-	if (!worldmap) return -1;
+	// rule-12 marked addition: upstream returns -1 silently here (Interface.cpp:3850–3853)
+	if (!worldmap) {
+		services.log?.("WARNING", "Core", `WriteWorldMap: no worldmap loaded, cannot save ${folder}`);
+		return -1;
+	}
 	if (worldMapName[1]) worldmap.setSingle(false);
 	let files;
 	try {
@@ -1381,7 +1385,15 @@ export function writeWorldMap(folder, services) {
 	for (const [i, bytes] of files.entries()) {
 		if (!bytes) continue;
 		const str = createOutput(folder, worldMapName[i], "wmp");
-		if (!str) return -1;
+		// rule-12 marked addition: upstream returns -1 silently (Interface.cpp:3878–3880)
+		if (!str) {
+			services.log?.(
+				"WARNING",
+				"Core",
+				`WriteWorldMap: cannot create ${worldMapName[i]}.wmp in ${folder}`,
+			);
+			return -1;
+		}
 		str.write(bytes);
 		str.close();
 	}

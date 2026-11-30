@@ -191,6 +191,21 @@ function inflateMosPayload(src, options) {
 	return merged;
 }
 
+// Rule-21 hardening (w7 V8): the oracle's `malloc(size.Area()*4)` is unguarded
+// (MOSImporter.cpp:29–34,88), but in JS a 20-byte corrupt header can request
+// ~17 GB (two uint16 dims). Cap the RGBA buffer at 1 GiB (268 Mpx — far above any
+// real IE area MOS, ~4096×4096) and refuse loudly instead of OOMing.
+const MAX_MOS_RGBA_BYTES = 1 << 30;
+
+function checkMosDimensions(name, width, height) {
+	if (width <= 0 || height <= 0 || width * height * 4 > MAX_MOS_RGBA_BYTES) {
+		throw new BinaryFormatError(
+			`MOS ${name}: dimensions ${width}x${height} exceed the ${MAX_MOS_RGBA_BYTES}-byte RGBA cap`,
+			{ file: name, width, height },
+		);
+	}
+}
+
 function readMos(name, data, options) {
 	const reader = new MemoryStream(name, data);
 	const isV1 = __checkSig(reader, 0, MOS_V1);
@@ -202,6 +217,7 @@ function readMos(name, data, options) {
 		reader.seek(8, GEM_STREAM_START);
 		const width = reader.readWord();
 		const height = reader.readWord();
+		checkMosDimensions(name, width, height); // rule 21 (w7 V8)
 		const cols = reader.readWord();
 		const rows = reader.readWord();
 		reader.readDword(); // BlockSize (always 64 in shipped data)
@@ -225,6 +241,7 @@ function readMos(name, data, options) {
 		if (width <= 0 || height <= 0 || !Number.isSafeInteger(width * height * 4)) {
 			throw new BinaryFormatError("Invalid MOS V2 dimensions", { file: name });
 		}
+		checkMosDimensions(name, width, height); // rule 21 (w7 V8) — same RGBA cap as V1
 		if (
 			(blockCount && blockOffset < HEADER_SIZE) ||
 			blockOffset + blockCount * PVRZ_BLOCK_SIZE > data.length

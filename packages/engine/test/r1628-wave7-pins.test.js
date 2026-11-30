@@ -9,11 +9,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { Actor, IE } from "../src/index.js";
-import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Window } from "../src/core/GUI/Window.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { CREKnownSpell } from "../src/core/Spellbook.js";
+import { Actor, IE } from "../src/index.js";
+import { parseMosSync } from "../src/plugins/MOSImporter/MOSImporter.js";
 
 // --- V2 ------------------------------------------------------------------------
 
@@ -95,4 +95,35 @@ test("r1628 V4: partial rest carries the oracle loop verbatim — no spell recha
 	assert.equal(a.getBase(IE.IE_FATIGUE), 0);
 	assert.equal(book.getMemorizedSpell(1, 0, 0).Flags, 1, "full rest charges all spells");
 	assert.equal(book.getMemorizedSpell(1, 0, 1).Flags, 1);
+});
+
+// --- V8 ------------------------------------------------------------------------
+
+test("r1628 V8: MOS dimension cap refuses ~17 GB RGBA allocations (rule 21; w7 V8, MOSImporter.cpp:29–34,88)", () => {
+	// V1: two uint16 dims — 65535x65535 would allocate ~17 GB without the cap
+	const v1 = new Uint8Array(24);
+	v1.set(Buffer.from("MOS V1  "), 0);
+	const dv1 = new DataView(v1.buffer);
+	dv1.setUint16(8, 0xffff, true);
+	dv1.setUint16(10, 0xffff, true);
+	assert.throws(() => parseMosSync({ name: "evil1.mos", bytes: v1 }), /RGBA cap/);
+	// V2: two int32 dims pass the old isSafeInteger guard but hit the same cap
+	const v2 = new Uint8Array(24);
+	v2.set(Buffer.from("MOS V2  "), 0);
+	const dv2 = new DataView(v2.buffer);
+	dv2.setInt32(8, 0xffff, true);
+	dv2.setInt32(12, 0xffff, true);
+	assert.throws(() => parseMosSync({ name: "evil2.mos", bytes: v2 }), /RGBA cap/);
+	// a sane header still parses (full decode covered by mos.test.js)
+	const ok = new Uint8Array(24 + 1024 + 4 + 3);
+	ok.set(Buffer.from("MOS V1  "), 0);
+	const dvo = new DataView(ok.buffer);
+	dvo.setUint16(8, 3, true);
+	dvo.setUint16(10, 1, true);
+	dvo.setUint16(12, 1, true);
+	dvo.setUint16(14, 1, true);
+	dvo.setUint32(16, 64, true);
+	dvo.setUint32(20, 24, true);
+	const mos = parseMosSync({ name: "ok.mos", bytes: ok });
+	assert.equal(mos.width, 3);
 });
