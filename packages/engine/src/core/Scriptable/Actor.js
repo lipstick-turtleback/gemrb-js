@@ -6775,7 +6775,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — reviewed against upstream (returns {apr, isEligible}). */
+	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — verified, unit-tested (r1563-actor-style-wildmod.test.js). */
 	getStyleExtraAPR(isEligible) {
 		// out-param isEligible returned alongside apr
 		let eligible = false;
@@ -6874,7 +6874,7 @@ export class Actor extends Movable {
 		return Math.min(this.weaponInfo[leftOrRight ? 1 : 0].range, this.getVisualRange());
 	}
 
-	/** GetWildMod (Actor.cpp:5249–5274) — reviewed against upstream (wild magic caster-level mod). */
+	/** GetWildMod (Actor.cpp:5249–5274) — verified, unit-tested (r1563-actor-style-wildmod.test.js). */
 	getWildMod(level) {
 		if (this.getStat(IE.IE_KIT) !== KIT_WILDMAGE) return 0;
 		// avoid rerolling the mod, since we get called multiple times per cast

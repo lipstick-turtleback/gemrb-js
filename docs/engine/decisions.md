@@ -9230,3 +9230,10 @@ Gates: unit 4757/0/312, EE 4854/0/215, demo 4972/0/97, biome + build:web clean.
 - Law pinned: !third / non-wand-scroll / no thief-bard → no UMD; per-class bit coverage vs UsabilityBitmask; skill + d20 >= level + 20 (inclusive), fx.Power overrides Parameter1, ROLL14 roll string, MD_SUCCESS/MD_FAIL feedback, fail → Roll(level,6) DAMAGE_MAGIC.
 
 Gates: unit 4762/0/312, EE 4859/0/215, demo 4977/0/97, biome + build:web clean.
+
+## Round 1563 — Actor GetStyleExtraAPR + GetWildMod verified
+
+- Verified `GetStyleExtraAPR` (Actor.cpp:3000–3029) and `GetWildMod` (:5249–5274) line-for-line against upstream — no drift. Pinned: 3ed/ranged → 0; stars & PROFS_MASK with SS_TENSER granting 1; prof 254 monk-fists exclusion; clswpbon GETS_PROF_APR eligibility (class OR kit, kit only when != KIT_BASECLASS); APR bonus at (stars, highestLevel−1) if eligible else (stars, 0). WildMod: KIT_WILDMAGE only, WMLevelMod cache short-circuit, level clamp 1..MAX_LEVEL, wmLevelMods[Roll(1,size,−1)][level−1], LEVELDIF token = |mod|, FT_STATES CasterLvlInc/Dec feedback.
+- Pinned by `packages/engine/test/r1563-actor-style-wildmod.test.js` (5 tests; mutation-verified: prof-254 exclusion, eligible level index, LEVELDIF abs()).
+
+Gates: unit 4767/0/312, EE 4864/0/215, demo 4982/0/97, biome + build:web clean.
