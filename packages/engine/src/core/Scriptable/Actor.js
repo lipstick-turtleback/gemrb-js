@@ -4983,7 +4983,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckOnDeath (Actor.cpp:5788–5922) — reviewed against upstream (loot drop + death vars + corpse). */
+	/** CheckOnDeath (Actor.cpp:5788–5922) — verified, unit-tested (r1553-actor-checkondeath.test.js). */
 	checkOnDeath() {
 		if (this.InternalFlags & IF.CLEANUP) return true;
 		// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up

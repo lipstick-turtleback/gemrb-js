@@ -9100,3 +9100,26 @@ target DISABLEBACKSTAB → BackstabFail, unmodified (:9785–9788); else
 Pins: `test/r1552-actor-backstab-cluster.test.js` (2 tests).
 
 Gates: unit 4711/0/312, EE 4808/0/215, demo 4926/0/97.
+
+## Round 1553 — verify Actor.CheckOnDeath
+
+`CheckOnDeath` (`Actor.cpp:5788–5922`) pinned end-to-end on a real `Actor` with stub
+seams: `IF_CLEANUP` → true (:5789); JUSTDIED&&!DUMPED loot drop — disintegrate destroys
+DESTRUCTIBLE items when difficulty > Core (:5795), TNO protagonist keeps his gear
+(:5799–5803), DUMPED set + stance anims cleared (:5804–5805); dying guard
+JUSTDIED/CurrentAction/next-action/stance-DIE → false (:5808–5812); !REALLYDIED → false;
+already STATE_DEAD → true only for chunked corpses past removalTime (:5818–5823); in-dialog
+→ false before ClearActions (:5825–5827). Full death: ClearActions, JUSTDIED cleared,
+STATE_DEAD set, death vars — HAS_KAPUTZ uses game.kaputz with `KILL_{}`/`{}` format by
+APP_ADDKILL and DEATHTYPE/FACTION/TEAM/DEATHVAR (:5836–5868), else locals with KillVar=1 +
+GetDeathVarFormat (:5876–5878); IncKillVar `{}`, SetDeathVar → `<script>_DEAD`=1 +
+`<script>_KILL_CNT`, IncKillCount → race `KILL_{}_CNT`, PST GOOD/LAW/LADY/MURDER counters
+doubling from APP_GOOD=0x400 (:5880–5891); disintegrated → true (:5894); persistent →
+deadArea + false; `!pstflags && MC_REMOVE_CORPSE` → removalTime=now + true (:5906–5908);
+MC_KEEP_CORPSE → false; else removalTime = now + day_size, chunking overrides to
+now + 2×ticksPerSec, both false (:5911–5919). Mutation dropping the pst gate on
+MC_REMOVE_CORPSE fails the pin (2/1 → 3/0 restored).
+
+Pins: `test/r1553-actor-checkondeath.test.js` (3 tests).
+
+Gates: unit 4714/0/312, EE 4811/0/215, demo 4929/0/97.
