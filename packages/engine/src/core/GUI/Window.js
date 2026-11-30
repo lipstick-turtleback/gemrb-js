@@ -418,11 +418,12 @@ export class Window extends ScrollView {
 	}
 
 	#trackControls(view, added) {
+		// Window.cpp:80–84/:93–96 — only the single added/removed view is
+		// inserted/erased, and only if it is itself a Control.
 		if (view instanceof Control) {
 			if (added) this.controls.add(view);
 			else this.controls.delete(view);
 		}
-		for (const child of view.subViews) this.#trackControls(child, added);
 	}
 
 	/** RedrawControls (Window.cpp:284–291) — a variable changed: every control
@@ -483,9 +484,9 @@ export class Window extends ScrollView {
 		const focus = this.focused;
 		const down = event.type === EventType.KeyDown;
 		if (focus && focus !== this) {
-			if (!this.containsView(focus) || !focus.isReceivingEvents() || !focus.canLockFocus()) {
-				this.setFocused(null);
-			} else if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
+			// Window.cpp:463–483 — the key goes to keyView unconditionally; focus
+			// is cleared only via SubviewRemoved/SetFlags upstream.
+			if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
 				return true;
 			}
 		}
@@ -527,9 +528,16 @@ export class Window extends ScrollView {
 	onMouseLeave(event) {
 		if (this.hoverView) this.hoverView.mouseLeave(event, this.drag);
 		const tracking = this.trackingView;
-		const pos = this.convertPointFromScreen(event.pos ?? new Point(0, 0));
-		if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS && event.buttonStates) {
-			this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+		// Window.cpp:372 — the drag-radius test is screen-space (dragOrigin is
+		// raw screen pos); :668–671 delivers DispatchMouseMotion(NULL, me).
+		const pos = event.pos ?? new Point(0, 0);
+		if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS) {
+			if (!event.buttonStates) {
+				// Window.cpp:379–381 — a motion with no button held drops tracking
+				this.cancelPointerTracking();
+			} else {
+				this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+			}
 		}
 		this.hoverView = null;
 	}
@@ -723,11 +731,11 @@ export class Window extends ScrollView {
 				);
 				return true;
 			default:
-				// Window.cpp:608–611 — logged unless gamepad support is on (the
-				// unhandled types are controller events)
+				// Window.cpp:608–615 — logged unless gamepad support is on, then
+				// break → return true: "absorb other screen events i guess".
 				if (!this.manager?.services?.config?.GamepadSupport)
 					Log(LogLevel.ERROR, "Window", "Unhandled event type generated: {}", event?.type);
-				return false;
+				return true;
 		}
 	}
 

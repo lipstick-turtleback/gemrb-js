@@ -417,7 +417,9 @@ function readFlt(reader, data, fltOffset, cycles) {
 	if (fltOffset === 0) return null;
 	let count = 0;
 	for (const cycle of cycles) {
-		const end = cycle.firstFrame + cycle.framesCount;
+		// BAMImporter.cpp:228–247 — the FLT count is index_t (uint16_t); the
+		// firstFrame+framesCount sum wraps mod 65536.
+		const end = (cycle.firstFrame + cycle.framesCount) & 0xffff;
 		if (end > count) count = end;
 	}
 	if (count === 0) return null;

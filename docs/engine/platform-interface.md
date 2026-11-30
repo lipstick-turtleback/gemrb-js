@@ -140,9 +140,15 @@ implement `UiService` with its own widget toolkit.
 
 `AudioService` (GemRB `Audio`/`SoundMgr`/`MusicMgr`):
 
-- `playSound(resrefOrBytes, { volume, pan, loop }) → handle`
+- `playSound(resrefOrBytes, { volume, pan, loop }) → handle` (handle reserved
+  synchronously; a `stopSound(handle)` issued before the async decode resolves
+  still kills the node once it starts — H-3)
 - `playMusic(resrefOrBytes, { loop })`, `stopMusic()`
-- `stopSound(handle)`, `setMasterVolume(v)`, `setMuted(bool)`
+- `stopSound(handle)`, `setVolume(handle, v)`, `setPlaybackRate(handle, rate)`
+- `setMasterVolume(v)`, `setMuted(bool)`, `resume()` (context unlock after a gesture)
+- `createMusicStream(volume) → MusicStream` — chunked music feed with
+  `hasProcessed()` (false while paused) so `MusicLoop.tick` parks, matching the
+  upstream synchronous-reader law
 - `decode(bytes) → PcmBuffer` (ACM/WAV/OGG decode may live in core; playback here)
 
 ### input
@@ -153,6 +159,8 @@ implement `UiService` with its own widget toolkit.
 - `mouseState() → { x, y, buttons }`
 - `setCursor(kind)` — the cursor-shape law (attack/talk/door/…)
 - `keyState(code) → bool`
+- video-side input seams live on the video service: `captureMouse(bool)`,
+  `startTextInput()`/`stopTextInput()` (CHU text fields, H-2)
   The engine translates events into GemRB `GameControl` actions; the host only
   reports raw events.
 

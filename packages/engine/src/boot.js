@@ -217,6 +217,7 @@ import {
 	writeCharacter,
 	writeGame,
 	writeWorldMap,
+	EventFlags,
 } from "./core/Interface.js";
 import {
 	ASI,
@@ -1552,9 +1553,9 @@ export async function bootEngine({
 	// AudioBackend contract seam (core/Audio/AudioBackend.h): the host proxy gains
 	// loadSound/createPlaybackSource so AudioPlayback (Playback.cpp:94–209) has a
 	// driver. Volume mixing mirrors SDLAudio.cpp:108 (chunk = channelVolume) and
-	// :156 (channel = masterVolume) as one WebAudio gain.
+	// :156 (channel = masterVolume) as one host gain node.
 	let listenerPosition = { x: 0, y: 0, z: 0 }; // AudioBackend.h listener (GameControl.cpp:1723)
-	// Int16 PCM → Float32 for WebAudio chunks (MusicLoop.cpp:121 feed law).
+	// Int16 PCM → Float32 for the host's audio chunks (MusicLoop.cpp:121 feed law).
 	const pcmToFloat = (pcm) => {
 		const out = new Float32Array(pcm.length);
 		for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
@@ -1628,12 +1629,12 @@ export async function bootEngine({
 							audio.setVolume?.(handle, occluded ? 0 : (volume ?? 0) / 100);
 						},
 						setPitch(pitch) {
-							// WebAudio playbackRate mirrors OpenAL pitch percent (:276-278)
+							// the host's playback-rate mirrors the OpenAL pitch percent (:276-278)
 							if (pitch) audio.setPlaybackRate?.(handle, pitch / 100);
 						},
 						setOccluded(state) {
 							occluded = Boolean(state);
-							// WebAudio substitute for OpenAL's occlusion pause: mute
+							// host substitute for OpenAL's occlusion pause: mute
 							// (deviation recorded r1187 — the gain is restored on reveal).
 							audio.setVolume?.(handle, occluded ? 0 : baseVolume());
 						},
@@ -1673,7 +1674,7 @@ export async function bootEngine({
 						setVolume: (v) => stream.setVolume((v ?? 0) / 100),
 					};
 				},
-				// AudioBackend.h:95 StreamMode — WebAudio schedules ahead: POLLING
+				// AudioBackend.h:95 StreamMode — the host schedules ahead: POLLING
 				getStreamMode: () => AudioBackend.StreamMode.POLLING,
 			}
 		: null;
@@ -1978,6 +1979,9 @@ export async function bootEngine({
 
 	// EffectQueue dispatch services shared by every actor/projectile queue.
 	const fxServices = {
+		// rule-12 seam for handler-side warnings (e.g. the iwd2-only
+		// powerWordStunIwd2 delegate drop in fxSetStun).
+		log: (level, category, message) => logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), category, message),
 		resolveEffect: (ref) => registry.resolveEffect(ref),
 		getOpcodeDesc: (op) => registry.getOpcodeDesc(op),
 		opcodeFlags: (op) => registry.getOpcodeFlags(op),
@@ -1986,6 +1990,8 @@ export async function bootEngine({
 		roll: interfaceRoll, // dice semantics (checkLevel DICED, RandomValue, MR rolls)
 		hasFeature: hf,
 		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
+		// core->GetGameControl() (Interface.h) — fx_reveal_tracks' SetTracker call (FXOpcodes.cpp:7917–7922)
+		getGameControl: () => coreGameControl,
 		getActors: (party) => {
 			const map = gameRef.game?.getCurrentArea();
 			if (!map) return [];
@@ -1999,6 +2005,8 @@ export async function bootEngine({
 		displayConstantStringName: (ref, color, actor) =>
 			displaymsg.displayConstantStringName(ref, color, actor),
 		getSpell: (ref) => gameData.getSpell(ref, true),
+		// core->GetString for the RESOURCE token (FXOpcodes.cpp:8253)
+		getString: (strref) => getString(strref),
 		// core->GetEffect (Interface.cpp:3721–3736) — AddWeaponEffects (EffectQueue.cpp:2034)
 		getEffect: (ref, level, p) =>
 			interfaceGetEffect(String(ref), level, p ?? new Point(), { gamedata: gameData }),
@@ -2654,7 +2662,7 @@ export async function bootEngine({
 				gamePath: config.GamePath ?? "",
 				services: {
 					musicLoop,
-					audioDriverName: config.AudioDriverName ?? "webaudio",
+					audioDriverName: config.AudioDriverName ?? "openal",
 					openPlaylist: (name) => {
 						const path = `music/${name}`;
 						try {
@@ -4012,7 +4020,16 @@ export async function bootEngine({
 					gameControl: coreGameControl,
 					runGUI: (m, f) => runGUIScript(m, f),
 				}), // Interface.cpp:2435–2448
-			setEventFlag: () => {},
+			// DialogHandler.cpp:173 — EndDialog raises EF_PORTRAIT via
+			// core->SetEventFlag; the host refreshes the portrait off the "ended"
+			// emit, so log the drop here (rule 12) instead of a silent no-op.
+			setEventFlag: (flag) => {
+				if (flag === EventFlags.EF_PORTRAIT) {
+					logTo(logger, LOG_LEVEL.DEBUG, "Dialog", "EF_PORTRAIT dropped (host portrait refresh rides the ended emit)");
+				}
+			},
+			// displaymsg->GetSpeakerColor for DialogHandler.cpp:435
+			getSpeakerColor: (speaker) => displaymsg.getSpeakerColor(speaker)?.color ?? null,
 			hasMessageArea: () => true,
 			// Interface::GetMessageTextArea (Interface.cpp:3029–3031): the MsgSys alias
 			// registered by MessageWindow.OnLoad (MessageWindow.py:34).
@@ -6107,6 +6124,11 @@ export async function bootEngine({
 			return diagnostics.onEvent;
 		},
 		platform: { video, audio, input, time, ui },
+		// H-2 (r1622): top-level handles the host's UI layer needs — the video driver
+		// for captureMouse/startTextInput (gui-window.js, chargen-screen.js) and the
+		// audio service — without reaching into platform.*.
+		video,
+		audio,
 		config,
 	};
 }

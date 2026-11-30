@@ -54,7 +54,8 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 		for (let frame = 0; frame < factory.getCycleSize(cycle); frame++) {
 			const sprite = factory.getFrame(frame, cycle);
 			if (!sprite) continue;
-			const chr = isNumeric ? frame + 48 : ((frame << 8) | (cycle & 0xff)) + 1;
+			// BAMFontManager.cpp:84–88 — chr is an ieWord, wraps at 0x10000 → 0.
+			const chr = isNumeric ? frame + 48 : (((frame << 8) | (cycle & 0xff)) + 1) & 0xffff;
 			if (seen.has(sprite)) {
 				fnt.createAliasForChar(seen.get(sprite), chr);
 			} else {

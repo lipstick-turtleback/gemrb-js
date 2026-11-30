@@ -110,7 +110,7 @@ export const TargetMode = Object.freeze({
 });
 
 const EF_RESETTARGET = 2048; // Interface.h:165
-const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
+const DNJ_BIRD = 3; // Actor.h:75–78 — DNJ_BIRD = DNJ_FIT(1) | DNJ_UNHINDERED(2)
 const DEBUG_SHOW_CONTAINERS = 0x02; // Map.h:230
 const DEBUG_SHOW_DOORS = 0x04; // Map.h:231
 const DEBUG_SHOW_DOORS_SECRET = 0x08; // Map.h:232
@@ -245,7 +245,8 @@ export class GameControl extends View {
 		this.spellSlot = 0;
 		this.spellIndex = 0;
 		this.spellCount = 0;
-		this.targetTypes = 0;
+		// GameControl.cpp:105 — the ctor calls ResetTargetMode (:2661–2664)
+		this.resetTargetMode();
 		this.edgeScrollOffset = services.edgeScrollOffset ?? 0; // core->config.EdgeScrollOffset
 	}
 
@@ -314,9 +315,10 @@ export class GameControl extends View {
 	setScreenFlags(value, mode) {
 		const updated = setBits(this.screenFlags, 1 << value, mode);
 		if (updated === null) return false;
-		const toggled = updated !== this.screenFlags;
 		this.screenFlags = updated;
-		return toggled;
+		// GameControl.cpp:2775–2781 — SetBits returns true for any valid mode,
+		// even when the bit was already in the requested state.
+		return true;
 	}
 
 	/** GetDialogueFlags (GameControl.h:162). */

@@ -455,8 +455,10 @@ export class TextArea extends Control {
 	/** UpdateTextFrame (TextArea.cpp:288–309) — the container gets the scroll
 	 * view's content width and h=0 (auto grow); a speaker picture shrinks it. */
 	updateTextFrame() {
-		this.scrollview.update();
+		// TextArea.cpp:290 — the content region is read at ENTRY (pre-update);
+		// the scrollview update happens at the END (:305).
 		const cr = this.scrollview.contentRegion();
+		this.scrollview.update();
 		// TextArea.cpp:292–302 — a speaker picture shrinks and shifts the
 		// container to make room for the image.
 		let w = cr.w + cr.x;
@@ -529,7 +531,7 @@ export class TextArea extends Control {
 		// layout region intersects the top band is dropped, then everything
 		// relayouts — the container shrinks back through RESIZE_* flags.
 		this.textContainer.deleteContentsInRect(new Region(0, 0, this.frame.w, height));
-		this.updateTextFrame();
+		this.scrollview.update(); // TextArea.cpp:441 — no UpdateTextFrame here
 		this.clearHistoryTimer(); // :443
 	}
 
@@ -593,9 +595,9 @@ export class TextArea extends Control {
 	}
 
 	setFrame(frame) {
-		const resized = frame.w !== this.frame.w || frame.h !== this.frame.h;
+		// View::SetFrame (View.cpp:604–631) = origin + ResizeSubviews + SizeChanged;
+		// TextArea has no SetFrame override upstream, so no UpdateTextFrame here.
 		super.setFrame(frame);
-		if (resized) this.updateTextFrame();
 	}
 
 	/** SetColor (TextArea.cpp:391–397) — recolor one palette slot, then refresh
@@ -613,7 +615,9 @@ export class TextArea extends Control {
 			);
 			return;
 		}
-		this.colors[key] = color;
+		// TextArea.cpp:399–404 — the pointer overload substitutes
+		// colors[COLOR_NORMAL] when null is passed.
+		this.colors[key] = color ?? this.colors.normal;
 		// TextArea.cpp:395 ResetAttributes(ftext, {normal,bg}, finit, {initials,bg});
 		this.resetMarkupAttributes();
 		// TextArea.cpp:396 textContainer->SetColors(normal, background)
@@ -776,8 +780,7 @@ export class TextArea extends Control {
 		sb.setFrameOrigin(barOrigin.sub(combined.origin));
 		sb.setTextarea(this);
 		sb.stepIncrement = this.font?.LineHeight ?? 1;
-		this.scrollview.setVScroll(sb);
-		this.updateTextFrame();
+		this.scrollview.setVScroll(sb); // TextArea.cpp:678 — end of SetScrollbar
 	}
 
 	/** ScrollDelta / ScrollTo / ScrollToY (TextArea.cpp:525–545). */

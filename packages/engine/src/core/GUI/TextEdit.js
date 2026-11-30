@@ -150,9 +150,11 @@ export class TextEdit extends Control {
 	 * flag pair (ispunct admits ASCII punctuation, isdigit digits; with both flags
 	 * set every other character passes the filter unchanged). */
 	onTextInput(te) {
-		const allowed = Math.max(
-			0,
-			Math.min(this.max - this.textContainer.text().length, te.text.length),
+		// TextEdit.cpp:76 — size_t underflow: when the text is already longer
+		// than max, (max - len) wraps huge and the insert is unlimited.
+		const allowed = Math.min(
+			(this.max - this.textContainer.text().length) >>> 0,
+			te.text.length,
 		);
 		const flags = this.flags & (TextEditFlags.Alpha | TextEditFlags.Numeric);
 		let i = flags ? 0 : allowed;

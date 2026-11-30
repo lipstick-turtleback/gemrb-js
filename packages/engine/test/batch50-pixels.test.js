@@ -186,7 +186,8 @@ test("SrcRGBA blender + masked alpha (Pixels.h:194–202)", () => {
 	assert.equal(dst.r, 10);
 	assert.equal(dst.a, 200);
 	srcRGBA(new Color(10, 20, 30, 200), dst, 128, true);
-	assert.equal(dst.a, 255 - 128 + 200 * 128);
+	// Pixels.h:198 — assigned to uint8_t, so the masked alpha wraps mod 256
+	assert.equal(dst.a, (255 - 128 + 200 * 128) & 0xff);
 });
 
 test("RGBBlendingPipeline tint + greyscale (Pixels.h:215–285)", () => {

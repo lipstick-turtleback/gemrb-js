@@ -209,7 +209,10 @@ export class MapReverb {
 			this.properties = makeProperties(EFX_REVERB.FOREST, false);
 		else if (efxProfileName === "ROOM") this.properties = makeProperties(EFX_REVERB.ROOM, false);
 
-		const decay = Number.parseFloat(reverbs.queryField(reverbIdx, 2));
+		// MapReverb.cpp:62–65 — strtof returns 0.0 on garbage, and 0.0 is a
+		// valid in-range value that upstream DOES set.
+		const parsed = Number.parseFloat(reverbs.queryField(reverbIdx, 2));
+		const decay = Number.isNaN(parsed) ? 0 : parsed;
 		if (decay >= 0.0 && decay <= 20.0) this.properties.reverbData.flDecayTime = decay;
 		return reverbIdx;
 	}
@@ -222,7 +225,8 @@ export class MapReverb {
 		let configValue = 0;
 		for (let i = 0; i < rows; i++) {
 			const mapName = reverbMapping.getRowName(i);
-			if (mapName === mapref) {
+			// MapReverb.cpp:85–90 — ResRef == is case-insensitive
+			if (mapName.toLowerCase() === String(mapref).toLowerCase()) {
 				const profile = reverbMapping.queryFieldUnsigned(i, 0, 8);
 				if (profile < EFX_MAX_REVERB_PROFILE_INDEX) configValue = profile;
 				break;

@@ -90,10 +90,14 @@ export class KeyMap {
 			// KeyMap.cpp:42–46 — Explode(line, '=', 1): split on the first '='.
 			const eq = line.indexOf("=");
 			const parts = eq === -1 ? [line, ""] : [line.slice(0, eq), line.slice(eq + 1)];
-			let key = parts[0].trimEnd(); // RTrim
+			// KeyMap.cpp:52–54 — RTrim/LTrim trim only "\n\t\r " upstream (not
+			// JS trim's Unicode set), and the empty check runs on the RAW value
+			// BEFORE LTrim (a spaces-only value registers under '\0').
+			let key = parts[0].replace(/[ \n\t\r]+$/, ""); // RTrim
 			if (key.startsWith("unmappable")) continue; // KeyMap.cpp:49–51
-			const val = parts[1].trimStart(); // LTrim
-			if (val.length === 0) continue; // KeyMap.cpp:53
+			const rawVal = parts[1];
+			if (rawVal.length === 0) continue; // KeyMap.cpp:53
+			const val = rawVal.replace(/^[ \n\t\r]+/, ""); // LTrim
 			if (RESERVED_KEY_NAMES.has(val)) continue; // KeyMap.cpp:55
 			// KeyMap.cpp:56–59 — "win1", "win2", "menu": multi-char or already set.
 			if (val.length > 1 || this.keymap.get(val) !== null) {
@@ -103,7 +107,7 @@ export class KeyMap {
 
 			key = key.split(" ").join("_"); // KeyMap.cpp:61 — spaces → underscores
 			const func = new KeyMapFunction();
-			func.key = val.charCodeAt(0); // KeyMap.cpp:63
+			func.key = val.charCodeAt(0) || 0; // KeyMap.cpp:63 — empty val ⇒ '\0'
 			if (kmtable.getRowIndex(key) !== TABLE_NPOS) {
 				func.moduleName = kmtable.queryField(key, "MODULE");
 				func.function = kmtable.queryField(key, "FUNCTION");

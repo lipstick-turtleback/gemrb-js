@@ -71,9 +71,11 @@ export function parsePvrz(data, opts = {}) {
 	}
 	const u32 = () => (bigEndian ? readU32BE(r) : r.readDword());
 	r.seek(r.Pos + 4, GEM_STREAM_START); // flags
-	// rawFormat is a u64; upper 4 bytes non-zero means a customization (ignored).
+	// rawFormat is one BE u64 read (PVRZImporter.cpp:37–47): in big-endian mode the
+	// low 32 bits are bytes 4–7, so hi comes first.
+	const fmtHi = bigEndian ? u32() : 0;
 	const fmtLo = u32();
-	const fmtHi = u32();
+	if (!bigEndian) r.seek(r.Pos + 4, GEM_STREAM_START); // skip the LE u64 high half
 	let format = PVRZFormat.UNSUPPORTED;
 	if (fmtHi === 0) {
 		if (fmtLo === 7) format = PVRZFormat.DXT1;

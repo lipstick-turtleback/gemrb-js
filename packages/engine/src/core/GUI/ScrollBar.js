@@ -84,11 +84,12 @@ export class ScrollBar extends Control {
 		return this.frame.h - buttonHeight - this.getFrameHeight(Thumb);
 	}
 
-	/** ScrollTo (ScrollBar.cpp:61–69) — unguarded divide: with a negative pxRange
-	 * Clamp returns pxRange itself, so percent becomes 1 and the bar jumps to max. */
+	/** ScrollTo (ScrollBar.cpp:61–69) — Clamp<double>(p.y, 0, pxRange) =
+	 * max(0, min(p.y, pxRange)) (globals.h:265); a degenerate pxRange < 0
+	 * clamps to 0, not to pxRange. */
 	scrollTo(point) {
 		const pixels = this.sliderPxRange();
-		const clamped = point.y < 0 ? 0 : pixels < point.y ? pixels : point.y;
+		const clamped = Math.max(0, Math.min(point.y, pixels));
 		const fraction = clamped / pixels;
 		this.setValue(Math.round(fraction * (this.max - this.min) + this.min));
 	}

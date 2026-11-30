@@ -410,3 +410,46 @@ port there.
     so the open file stays short. Verified-clean areas are recorded too (one line each)
     so later rounds do not re-audit them blindly. The ledger is committed with the
     round that produced the findings.
+
+19. **Cap Node memory at 1 GB by default — hunt leaks before raising the cap.**
+    (owner directive, 2026-11-30) Porting 20-year-old C++ into Node invites OOMs and
+    leaks, so every Node invocation that starts a server, test run, parser, build or
+    probe runs with a hard heap cap of 1 GB by default:
+    `node --max-old-space-size=1024 …` (or `NODE_OPTIONS=--max-old-space-size=1024 npm test`,
+    `npm run dev`, the `grb` CLI, scripts under `scripts/` and throwaway probes under
+    `grb-tmp/` alike). The root `package.json` scripts already carry the flag on every
+    `node` invocation, so plain `npm test` / `npm run dev` / `npm run inspect` are capped
+    out of the box (`node --test` children inherit it); to raise the cap for one run,
+    invoke the underlying command directly with a bigger `--max-old-space-size`.
+    The cap may be raised to 2–3 GB only for a genuinely expensive,
+    one-off operation (a full-data audit, a huge single parse) that demonstrably needs
+    it — and the reason is recorded in `docs/engine/decisions.md` in the same session.
+    When an OOM or growing RSS appears, **assume a memory leak first**: find and fix
+    the retention (unbounded caches/arrays, missing eviction, event-listener or
+    callback accumulation, retained closures) instead of bumping the limit. A raised
+    cap that hides a leak is a bug, not a fix.
+
+20. **Always review generated/ported code for infinite loops and OOM leaks.**
+    (owner directive, 2026-11-30) Every piece of code we write or port — engine,
+    plugins, hosts, scripts, `grb-tmp/` probes — gets a self-review pass before it
+    lands for two failure classes the 20-year-old C++ never had to worry about in
+    JS form:
+    - **Unbounded loops:** a `while`/`for` whose exit condition is not guaranteed to
+      become true (index never advances, counter wraps, condition variable unchanged),
+      recursion without a depth/termination bound, iterating a collection that grows
+      inside the loop, `do…while` on a condition that can't flip. Each loop must have
+      a provable progress argument; where upstream GemRB has its own bound (queue
+      sizes, retry counts, path lengths), port that bound and cite it
+      (`File.cpp:NNNN`), never invent a larger one.
+    - **Memory leaks / OOM:** unbounded `Map`/`Array`/cache growth without eviction
+      or a size cap, listeners/callbacks registered repeatedly without removal,
+      closures retaining whole actors/maps, per-tick allocations kept alive across
+      frames, giant strings built by concatenation in a hot loop. The C++ original
+      managed memory by hand; the JS port must make every retention explicit and
+      bounded.
+
+    Fix both at the source, and pin them headlessly per rule 8: any loop over
+    unbounded or adversarial input gets a unit test proving termination (edge-case
+    inputs included), and anything that caches gets a test proving the bound holds.
+    Run everything under the rule-19 1 GB cap so a leak fails loudly instead of
+    growing silently.

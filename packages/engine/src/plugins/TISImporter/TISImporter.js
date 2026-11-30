@@ -138,17 +138,20 @@ export class Tis {
 
 		// AR1700 workaround: detect the green-screen entry, replace it with
 		// pure green, and key it out.
+		// TISImporter.cpp:168–176 — `if (ck == 0 && ckTest(c))`: a first match at
+		// index 0 leaves ck == 0, so a later green entry re-triggers and wins; the
+		// keyed entry is set to ColorGreen with alpha 255.
 		let colorKey = 0;
 		let keyed = false;
 		for (let c = 0; c < 256; c++) {
 			const col = palette.colors[c];
-			if (looksLikeGreenScreen(col.r, col.g, col.b)) {
+			if (colorKey === 0 && looksLikeGreenScreen(col.r, col.g, col.b)) {
 				col.r = 0;
 				col.g = 255;
 				col.b = 0;
+				col.a = 255;
 				colorKey = c;
 				keyed = true;
-				break;
 			}
 		}
 		if (keyed) {

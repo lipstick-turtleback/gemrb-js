@@ -117,16 +117,10 @@ export function importEffect(record, { hasFeature = () => false, useAsLibrary = 
 export const importFeature = (record) => importEffect(record);
 export const importFeatures = (records) => (records ?? []).map(importFeature);
 
-/** @returns {string} 8-char ResRef read from the stream, NUL-trimmed, upper-cased
- * (no rtrim — matches the original feature-block reader exactly). */
+/** ReadResRef (DataStream.h:36 = ReadRTrimString(8)): NUL-terminate at the
+ * first NUL, rtrim "\n\t\r ", and never change case (String.h:21–22,89–98). */
 function readResRef(ms) {
-	const b = ms.read(8);
-	let out = "";
-	for (let i = 0; i < 8; i++) {
-		if (b[i] === 0) break;
-		out += String.fromCharCode(b[i]);
-	}
-	return out.toUpperCase();
+	return ms.readRTrimString(8);
 }
 
 /**
@@ -415,5 +409,10 @@ export function putEffectV2(fx, { hasFeature = () => false } = {}) {
 }
 
 function decodeFixed(raw) {
-	return new TextDecoder("windows-1252").decode(raw).split("\0", 1)[0];
+	// ReadRTrimString law (DataStream.h:142–147): NUL-terminate, then rtrim
+	// "\n\t\r " — no case change.
+	return new TextDecoder("windows-1252")
+		.decode(raw)
+		.split("\0", 1)[0]
+		.replace(/[\n\t\r ]+$/, "");
 }

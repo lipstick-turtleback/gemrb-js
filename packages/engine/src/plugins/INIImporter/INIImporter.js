@@ -130,8 +130,10 @@ export class IniFile {
 		this.name = name;
 		let lastTag = null;
 		let startedSection = false;
-		for (const raw of text.split(/\r?\n/)) {
-			const line = raw;
+		// ReadLine law (DataStream.cpp:107–145) on the text path: lone \r also ends
+		// a line, and every \t becomes a space before AddLine's space-trim.
+		for (const raw of text.split(/\r\n|\r|\n/)) {
+			const line = raw.replace(/\t/g, " ");
 			if (line.length === 0 || line[0] === ";") continue;
 			if (line[0] === "[") {
 				const pos = line.indexOf("]");

@@ -146,9 +146,10 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 		return ref === "BUTTON" ? factory : null;
 	};
 	const chu = { name: "synthetic", windows, controls };
-	// A button whose BAM the loader cannot serve is skipped, not created blind:
-	// GetButton ERROR-logs and returns null, and the caller's `if (ctrl)` gate
-	// drops the control (CHUImporter.cpp:88–93, :463).
+	// A button whose BAM the loader cannot serve is STILL created and added:
+	// GetButton sets `ctrl = btn` before the BAM lookup (CHUImporter.cpp:44) and
+	// only ERROR-logs on failure (:88–93) — the image-less button keeps its
+	// scripting registration (IWD2 fake-BAM buttons; r1622 fix).
 	const errors = [];
 	const window = withLogCapture(
 		() => createWindowFromChu(chu, 0, { hasFeature, getAnimationFactory }),
@@ -156,8 +157,8 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	);
 	// CHUImporter.cpp:465 AddSubviewInFrontOfView(ctrl) with no sibling inserts
 	// at subViews.begin() (View.cpp:398–404): the file's first control ends last.
-	const [textOnly, invalid, three, four] = window.contentView.subViews;
-	assert.equal(window.contentView.subViews.length, 4, "the unloadable button is not a subview");
+	const [invalid, textOnly, , three, four] = window.contentView.subViews; // reverse insertion order
+	assert.equal(window.contentView.subViews.length, 5, "the unloadable button IS a subview (image-less)");
 	assert.deepEqual(four.buttonImages, [frames[3], frames[1], frames[0], frames[2]]);
 	assert.deepEqual(three.buttonImages, [frames[3], frames[1], frames[0], frames[1]]);
 	assert.equal(four.getStateImage(ButtonState.SELECTED), frames[0]);

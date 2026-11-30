@@ -205,6 +205,9 @@ export class Explore {
 // GetXPBonus's static ignore flag (GameData.cpp:1021): once xpbonus is missing,
 // never try to load it again.
 let xpBonusIgnore = false;
+// GameData.cpp:1003–1017 — the ignore-latch is a function-local static (process
+// lifetime); mirror it module-level like xpBonusIgnore.
+let difficultyIgnore = false;
 
 /**
  * TranslateStat (Interface.cpp:4154–4170) — resolve a 2DA stat cell. A numeric
@@ -340,7 +343,7 @@ export class GameData {
 		this._ignoreBonus = false;
 		this._ignoreItemAnim = false;
 		this._ignoreRacialTHAC0 = false;
-		this._ignoreDifficulty = false;
+		// difficultyIgnore is a module-level latch (GameData.cpp:1003–1017 static)
 		this._ignoreFist = false;
 		this._ignoreMonkBonus = false;
 		this._ignoreAreaAlias = false;
@@ -898,7 +901,11 @@ export class GameData {
 	/** GetReputationMod (GameData.cpp:672–686). */
 	getReputationMod(column) {
 		const reputationMod = this.loadTable("reputati", true);
-		if (!reputationMod) return 0;
+		if (!reputationMod) {
+			// rule-12 marked port addition: GameData.cpp:672–686 returns false silently
+			Log(LogLevel.DEBUG, "GameData", "reputati.2da missing; reputation modifier 0");
+			return 0;
+		}
 		let reputation = Math.trunc(this.svc().getReputation() / 10) - 1;
 		if (reputation > 19) reputation = 19;
 		else if (reputation < 0) reputation = 0;
@@ -989,10 +996,10 @@ export class GameData {
 
 	/** GetDifficultyMod (GameData.cpp:1003–1017) — difflvls.2da, optional. */
 	getDifficultyMod(mod, difficulty) {
-		if (this._ignoreDifficulty) return 0;
+		if (difficultyIgnore) return 0;
 		const difficultyLevels = this.loadTable("difflvls");
 		if (!difficultyLevels) {
-			this._ignoreDifficulty = true;
+			difficultyIgnore = true;
 			return 0;
 		}
 		return difficultyLevels.queryFieldSigned(mod, difficulty);

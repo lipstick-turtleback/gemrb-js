@@ -330,10 +330,10 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
 		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
-		// AREImporter.cpp:607–612 — the four PST-adopted fields exist when the game has
-		// INFOPOINT_DIALOGS (PST and, as its gemrb.ini records, BG2:EE). They occupy the first 24 of
-		// the 36 reserved bytes, so the record stride is the same either way; skipping them only
-		// loses the travel-region talk position InfoPoint::Entered falls back to (:175–178).
+		// AREImporter.cpp:603–612 — bg2 seeks the 36 reserved bytes FIRST, then reads the
+		// four INFOPOINT_DIALOGS fields (PST and, per its gemrb.ini, BG2:EE) at 0xAC–0xC4,
+		// the LAST 24 bytes of the 60-byte tail. The record stride is 0xC4 either way.
+		rd.seek(rd.Pos + 36, GEM_STREAM_START);
 		let enterWav;
 		let talkPos;
 		let dialogName;
@@ -344,7 +344,6 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			dialogName = rd.readDword(); // ieStrRef
 			dialog = rd.readResRef(); // SetDialog when IsASCII (AREImporter.cpp:689–695)
 		}
-		rd.seek(rd.Pos + 36, GEM_STREAM_START); // bg2 reserved (stride-padded to 0xC4)
 		// Port of the vertex/bbox handling at AREImporter.cpp:615-644.
 		const bbox = {
 			x: bboxOrigin.x,
@@ -463,10 +462,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 
 	// Doors (GetDoor, AREImporter.cpp:802–993) — stride 0xC8 (200 B).
 	// Disc-confirmed on BG2-demo AR0700: doorsOffset 30708 + 8*200 ==
-	// verticesOffset 32308. The record layout is the AUTOMAP_INI variant
-	// (GemRB's feature flag is on for all BG games: 24 B linkedInfo + an
-	// 8 B tail seek; the non-automap variant's 32 B ieVariable sums to the
-	// same 0xC8 stride, AREImporter.cpp:879–890).
+	// verticesOffset 32308. The linkedInfo variant is gated per-record below:
+	// AUTOMAP_INI || V9_1 → 24 B + 8 B tail; otherwise 32 B ieVariable, no tail
+	// (both sum to the same 0xC8 stride, AREImporter.cpp:874–890).
 	const doors = section(are.doorsOffset, are.doorsCount, 0xc8, (rd) => {
 		const longName = rd.readRTrimString(32); // ieVariable (scripting name)
 		const shortName = rd.readResRef(); // "ID" (display name)
@@ -513,13 +511,17 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		// ieStrRef(-1) is unsigned, so the rewrite is 0xffffffff (keeps the
 		// writer's u32 re-encode a stable fixed point; cf. ar0100's one door).
 		if (openFailureText === 0) openFailureText = 0xffffffff;
-		const linkedInfo = rd.readRTrimString(24); // linkedInfo (automap 24 B variant):
-		// an InfoPoint NAME (24 chars, NUL-terminated at [24], AREImporter.cpp:874–877)
-		// paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
+		// AREImporter.cpp:874–890 — the 24 B linkedInfo variant applies when
+		// AUTOMAP_INI || version == V9_1; otherwise linkedInfo is a 32 B ieVariable
+		// (ReadVariable) and there is NO 8 B tail (the tail seek is AUTOMAP_INI-only).
+		// BG2:EE has AutomapINI = 0, so its V1.0 doors use the 32 B layout.
+		const automapIni = hasFeature(GFFlags.AUTOMAP_INI);
+		const linkedInfo = rd.readRTrimString(automapIni || are.version === ARE_V9_1 ? 24 : 32);
+		// an InfoPoint NAME paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
 		// (Door.cpp:91–98, TileMap.cpp:307–315).
 		const nameStrRef = rd.readDword(); // trigger name
 		const dialog = rd.readResRef();
-		rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, AREImporter.cpp:888
+		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :888
 		// Open/closed polygons are world-coordinate vertices of the shared
 		// pool (Gem_Polygon, :900–920); the impeded blocks index the same
 		// pool but hold SearchmapPoint CELL coordinates stamped onto the
@@ -784,7 +786,8 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		restHeader = {
 			strrefs,
 			creatureRefs,
-			creatureNum: r.readWord(),
+			// AREImporter.cpp:535–537 — CreatureNum is clamped to MAX_RESCOUNT.
+			creatureNum: Math.min(r.readWord(), MAX_RESCOUNT),
 			difficulty: r.readWord(),
 			duration: r.readDword(),
 			randomWalkDistance: r.readWord(),
@@ -796,19 +799,22 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	}
 
-	// Tiled objects (GetTile, AREImporter.cpp:1406–1428) — 0x6c-byte records as written
-	// by PutTiles (:2492–2506): name 32, tileset 8, flags, openCount, openIndex(0),
-	// closedCount, closedIndex(0), 48 fill. (Upstream's reader strides 104 with the
-	// "disputed" word/dword split; the writer's 108-byte layout is the disc format.)
-	const tiles = section(are.tileOffset, are.tileCount, 0x6c, (rd) => ({
-		name: rd.readRTrimString(32),
-		tileset: rd.readResRef(),
-		flags: rd.readDword(),
-		openCount: rd.readDword(),
-		openIndex: rd.readDword(),
-		closedCount: rd.readDword(),
-		closedIndex: rd.readDword(),
-	}));
+	// Tiled objects (GetTile, AREImporter.cpp:1406–1428) — 104-byte (0x68) disc records:
+	// name 32, tileset 8, flags dword, openIndex dword, openCount word, closedCount word,
+	// closedIndex dword, 48 reserved (NI TiledObject.java:120–128 agrees). GemRB's own
+	// PutTiles writer emits 108-byte records (all-dword split) — an upstream writer/reader
+	// asymmetry; the writer side keeps PutTiles' 0x6c layout below.
+	const tiles = section(are.tileOffset, are.tileCount, 0x68, (rd) => {
+		const name = rd.readRTrimString(32);
+		const tileset = rd.readResRef();
+		const flags = rd.readDword();
+		const openIndex = rd.readDword(); // :1416 dword ("PrimarySearchSquareStart")
+		const openCount = rd.readWord(); // :1417 word
+		const closedCount = rd.readWord(); // :1418 word
+		const closedIndex = rd.readDword(); // :1419 dword
+		rd.seek(rd.Pos + 48, GEM_STREAM_START); // 12 reserved dwords, :1422
+		return { name, tileset, flags, openIndex, openCount, closedCount, closedIndex };
+	});
 
 	return {
 		vertices,
@@ -889,8 +895,13 @@ const region = (w, bbox) => {
 export function serializeAre(input) {
 	const e = input.entities;
 	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
-	// set the feature (PST, BG2:EE); the caller passes it in.
-	const writeInfopointDialogs = input.hasInfopointDialogs === true;
+	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
+	const writeInfopointDialogs =
+		input.hasInfopointDialogs === true || e.hasInfopointDialogs === true;
+	// PutDoors' linkedInfo variant is AUTOMAP_INI-only on the writer side
+	// (AREImporter.cpp:885–891 — the reader also admits V9_1, the writer does not).
+	const writeAutomapIni = input.hasAutomapIni === true;
+	const areVersion = input.version === ARE_V9_1 ? ARE_V9_1 : ARE_V1_0;
 	const traps = e.traps ?? [];
 	for (const [k, arr] of Object.entries({
 		actors: e.actors,
@@ -961,7 +972,7 @@ export function serializeAre(input) {
 	off.note = place(e.notes.length * 52);
 
 	const w = new ByteWriter();
-	w.bytes(new TextEncoder().encode(ARE_V1_0));
+	w.bytes(new TextEncoder().encode(areVersion));
 	fixed(w, input.wedResRef ?? "", 8);
 	w.u32(input.lastSave ?? 0);
 	w.u32(input.areaFlags ?? 0);
@@ -1050,17 +1061,17 @@ export function serializeAre(input) {
 		w.i16(ip.infoLaunchPoint?.x ?? 0).i16(ip.infoLaunchPoint?.y ?? 0);
 		w.resRef(ip.keyResRef ?? "").resRef(ip.script ?? "");
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
-		// AREImporter.cpp:2149–2160 — with INFOPOINT_DIALOGS the first 24 bytes of the tail are the
-		// PST-adopted wav/talk-position/dialog fields; the rest stays reserved.
+		// PutInfoPoint (AREImporter.cpp:2149–2160): WriteFilling(36) FIRST, then with
+		// INFOPOINT_DIALOGS the wav/talkPos/dialogName/dialog fields, else WriteFilling(24).
+		w.pad(36);
 		if (writeInfopointDialogs) {
 			w.resRef(ip.enterWav ?? "")
 				.i16(ip.talkPos?.x ?? 0)
 				.i16(ip.talkPos?.y ?? 0)
 				.u32(ip.dialogName ?? 0xffffffff) // ieStrRef(-1)
 				.resRef(ip.dialog ?? "");
-			w.pad(36);
 		} else {
-			w.pad(60); // 0xc4 stride tail, unread by the decoder
+			w.pad(24);
 		}
 	}
 	at("spawns", off.spawn);
@@ -1185,10 +1196,16 @@ export function serializeAre(input) {
 			.i16(d.toOpen?.[1]?.x ?? 0)
 			.i16(d.toOpen?.[1]?.y ?? 0);
 		w.u32(d.openFailureText ?? 0);
-		fixed(w, d.linkedInfo ?? "", 24); // linkedInfo (automap 24 B variant)
-		w.u32(d.nameStrRef ?? 0);
-		w.resRef(d.dialog ?? "");
-		w.pad(8); // AUTOMAP_INI tail seek
+		if (writeAutomapIni) {
+			fixed(w, d.linkedInfo ?? "", 24); // WriteString(_, 24), PutDoors :886
+			w.u32(d.nameStrRef ?? 0);
+			w.resRef(d.dialog ?? "");
+			w.pad(8); // AUTOMAP_INI tail, PutDoors :892
+		} else {
+			fixed(w, d.linkedInfo ?? "", 32); // WriteVariable, PutDoors :887–888
+			w.u32(d.nameStrRef ?? 0);
+			w.resRef(d.dialog ?? "");
+		}
 	}
 	at("animations", off.anim);
 	for (const an of e.animations) {
@@ -1207,7 +1224,8 @@ export function serializeAre(input) {
 	}
 	at("tiles", off.tiles);
 	for (const t of e.tiles ?? []) {
-		// PutTiles (AREImporter.cpp:2492–2506) — 0x6c-byte tile object
+		// PutTiles (AREImporter.cpp:2492–2506) — 0x6c/108-byte tile object (upstream's
+		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
 		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
 		w.resRef(t.tileset ?? "");
 		w.u32(t.flags ?? 0)

@@ -150,7 +150,8 @@ export function parsePro(input, name = "<memory>") {
 	};
 	const ref = (o) => {
 		s.seek(o, GEM_STREAM_START);
-		return s.readResRef().toUpperCase();
+		// DataStream.h:36 — ReadResRef keeps the file's case (rtrim law only).
+		return s.readResRef();
 	};
 	const raw = (o, n) => {
 		s.seek(o, GEM_STREAM_START);

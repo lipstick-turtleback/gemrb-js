@@ -34,7 +34,7 @@ import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region, SearchmapPoint } from "../../core/Region.js";
 import { roll as coreRoll } from "../../core/RNG.js";
-import { Door, DoorTrigger } from "../../core/Scriptable/Door.js";
+import { DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
@@ -241,8 +241,13 @@ export function importArea(record, deps = {}) {
 		door.LinkedInfo = e.linkedInfo?.replace(/\s/g, "") ?? "";
 		door.LockedStrRef = e.openFailureText;
 		door.NameStrRef = e.nameStrRef;
-		door.OpenSound = e.openSound;
-		door.CloseSound = e.closeSound;
+		// AREImporter.cpp:970–983 — empty open/close sounds fall back to the
+		// defsound.2da defaults (DEF_HOPEN/DEF_HCLOSE for DOOR_SECRET doors).
+		const defaults = map.services.gameData?.defaultSounds ?? [];
+		const secret = (e.flags & DOOR_SECRET) !== 0;
+		door.OpenSound = e.openSound || (secret ? defaults[2] : defaults[0]) || ""; // DEF_HOPEN=2, DEF_OPEN=0
+		door.CloseSound = e.closeSound || (secret ? defaults[3] : defaults[1]) || ""; // DEF_HCLOSE=3, DEF_CLOSE=1
+
 		door.Cursor = e.cursor;
 		door.hp = e.hp;
 		door.ac = e.ac;
@@ -693,6 +698,11 @@ export function exportArea(map, services = {}) {
 
 	return {
 		name: map.getScriptName(),
+		// serializeAre writes the signature from this (PutHeader) and gates PutDoors'
+		// linkedInfo variant on AUTOMAP_INI (:885–891).
+		version: header.version ?? "AREAV1.0",
+		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
+		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
 		lastSave: (services.game ?? map.services.game)?.gameTime >>> 0,
 		areaFlags: map.AreaFlags >>> 0,

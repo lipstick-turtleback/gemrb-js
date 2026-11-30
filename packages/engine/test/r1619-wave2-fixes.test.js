@@ -262,7 +262,7 @@ test("r1619 I1: cursor() reads live mouseDown() — no caller-supplied flag", as
 
 // ---------- V3: ARE tile objects round-trip (AREImporter.cpp:1616–1619, PutTiles :2492–2506) ----------
 
-test("r1619 V3: tile objects serialize at 0x6c stride and parse back", () => {
+test("r1619 V3/r1622: tile writer keeps PutTiles' 0x6c layout; the READER strides the 0x68 disc format", () => {
 	const area = {
 		wedResRef: "AR9000",
 		entities: {
@@ -293,18 +293,56 @@ test("r1619 V3: tile objects serialize at 0x6c stride and parse back", () => {
 		},
 	};
 	const bytes = serializeAre(area);
-	const { are, entities } = (() => {
-		const a = parseAre({ name: "AR9000", bytes });
-		return { are: a, entities: parseAreEntities(bytes, a, {}) };
-	})();
-	assert.equal(are.tileCount, 1);
-	assert.notEqual(are.tileOffset, 0);
-	assert.equal(entities.tiles.length, 1);
-	assert.equal(entities.tiles[0].name, "TILEOBJ1");
-	assert.equal(entities.tiles[0].tileset, "TILSET01");
-	assert.equal(entities.tiles[0].flags, 5);
-	assert.equal(entities.tiles[0].openCount, 3);
-	// record stride is 0x6c
+	const a = parseAre({ name: "AR9000", bytes });
+	assert.equal(a.tileCount, 1);
+	assert.notEqual(a.tileOffset, 0);
+	// Writer keeps PutTiles' 0x6c/108-byte all-dword layout (AREImporter.cpp:2492–2506) —
+	// an upstream writer/reader asymmetry: GetTile (:1406–1428) and NI's TiledObject
+	// (:120–128) stride the 104-byte (0x68) disc format with the word/dword split.
 	const dv = new DataView(bytes.buffer, bytes.byteOffset);
-	assert.equal(are.songHeader - are.tileOffset, 0x6c, "one tile record = 0x6c bytes");
+	assert.equal(a.songHeader - a.tileOffset, 0x6c, "one written tile record = 0x6c bytes");
+
+	// Hand-build a 2-record 0x68 disc section into a copy of the file and re-parse:
+	// the second record must align (with the old 0x6c stride it would not).
+	const two = { ...area, entities: { ...area.entities, tiles: [
+		...area.entities.tiles,
+		{ name: "TILEOBJ2", tileset: "TILSET02", flags: 7, openIndex: 4, openCount: 2, closedCount: 0, closedIndex: 9 },
+	] } };
+	const twoBytes = serializeAre(two);
+	const a2 = parseAre({ name: "AR9000", bytes: twoBytes });
+	const rec = 0x68;
+	const out = new Uint8Array(twoBytes.length - 2 * 0x6c + 2 * rec);
+	out.set(twoBytes.subarray(0, a2.tileOffset));
+	out.set(twoBytes.subarray(a2.tileOffset + 2 * 0x6c), a2.tileOffset + 2 * rec);
+	const w = new DataView(out.buffer);
+	const ascii = (off, text, len) => { for (let i = 0; i < len; i++) w.setUint8(off + i, i < text.length ? text.charCodeAt(i) : 0); };
+	const tileRecs = [
+		{ name: "TILEOBJ1", tileset: "TILSET01", flags: 5, openIndex: 0, openCount: 3, closedCount: 1, closedIndex: 0 },
+		{ name: "TILEOBJ2", tileset: "TILSET02", flags: 7, openIndex: 4, openCount: 2, closedCount: 0, closedIndex: 9 },
+	];
+	for (let t = 0; t < 2; t++) {
+		const o = a2.tileOffset + t * rec;
+		const r = tileRecs[t];
+		ascii(o, r.name, 32);
+		ascii(o + 32, r.tileset, 8);
+		w.setUint32(o + 40, r.flags, true);
+		w.setUint32(o + 44, r.openIndex, true);
+		w.setUint16(o + 48, r.openCount, true);
+		w.setUint16(o + 50, r.closedCount, true);
+		w.setUint32(o + 52, r.closedIndex, true);
+		// 48 reserved stay zero
+	}
+	// shift every section offset after the tile section by the -8 bytes
+	for (let off = 0x54; off < 0xe4; off += 4) {
+		const v = w.getUint32(off, true);
+		if (v > a2.tileOffset) w.setUint32(off, v - 8, true);
+	}
+	const a3 = parseAre({ name: "AR9000", bytes: out });
+	const e3 = parseAreEntities(out, a3, {});
+	assert.equal(e3.tiles.length, 2, "reader strides 0x68: both tile records found");
+	assert.equal(e3.tiles[0].name, "TILEOBJ1");
+	assert.equal(e3.tiles[1].name, "TILEOBJ2", "second 104-byte record aligned");
+	assert.equal(e3.tiles[1].openIndex, 4);
+	assert.equal(e3.tiles[1].openCount, 2);
+	assert.equal(e3.tiles[1].closedIndex, 9);
 });

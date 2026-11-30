@@ -37,8 +37,8 @@ export function parseWavHeader(data) {
 		const b = r.read(4);
 		return b === StreamError ? "" : String.fromCharCode(...b);
 	};
-	// RIFF signature (WAVReader.cpp:113–117).
-	if (readFourcc() !== "RIFF") throw new BinaryFormatError("wav: not RIFF");
+	// RIFF signature (WAVReader.cpp:113–117) — strnicmp, case-insensitive.
+	if (readFourcc().toUpperCase() !== "RIFF") throw new BinaryFormatError("wav: not RIFF");
 	r.seek(0, GEM_STREAM_START);
 	readFourcc(); // r_hdr.fourcc ("RIFF")
 	r.readDword(); // r_hdr.length

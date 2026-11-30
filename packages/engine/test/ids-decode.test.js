@@ -5,7 +5,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { BinaryFormatError } from "../src/core/errors.js";
 
 import { IdsTable, parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
@@ -47,28 +46,29 @@ test("parses 0x-prefixed hex ids from GemRB-style tables", () => {
 	assert.equal(ids.size, 5);
 });
 
-test("wildcard suffixes match by prefix like IDSImporter", () => {
-	const ids = parseIds("20 SPELL_ANY*", "SPELL.ids");
-	assert.equal(ids.valueOf("SPELL_ANYWORD"), 20);
-	assert.equal(ids.valueOf("EQUIP_ANY"), undefined);
-});
-
-test("valueOf finds the bare name of a stored prototype-suffixed symbol", () => {
-	// TRIGGER.ids stores keys WITH the prototype suffix; the text compiler
-	// looks them up by bare name ("NumTimesTalkedTo"). Before the scan loop,
-	// every prototype-bearing symbol resolved as undefined → script-text
-	// silently compiled to id 0 (0xffffffff & 0x3fff style collision).
+test("valueOf is an exact case-insensitive scan — no wildcard or bare-name fallbacks", () => {
+	// IDSImporter::GetValue (IDSImporter.cpp:36–43): plain stricmp forward scan,
+	// first match wins, -1 on miss. Stored keys carry their prototype suffix,
+	// so a bare name misses (the text compiler resolves via symbolToValue
+	// directly), and trailing-'*' symbols are literal, not prefix wildcards.
 	const ids = parseIds(
-		"0x4039 NUMTIMESTALKEDTO(I:NUM*)\r\n0x400F GLOBAL(S:NAME*,S:AREA*,I:VALUE*)",
+		"20 SPELL_ANY*\r\n0x4039 NUMTIMESTALKEDTO(I:NUM*)\r\n0x400F GLOBAL(S:NAME*,S:AREA*,I:VALUE*)",
 		"TRIGGER.ids",
 	);
-	assert.equal(ids.valueOf("NUMTIMESTALKEDTO"), 0x4039);
-	assert.equal(ids.valueOf("NumTimesTalkedTo"), 0x4039);
-	assert.equal(ids.valueOf("GLOBAL"), 0x400f);
-	assert.equal(ids.valueOf("Global(S:Name*,S:Area*,I:Value*)"), 0x400f); // full key too
+	assert.equal(ids.valueOf("SPELL_ANY*"), 20);
+	assert.equal(ids.valueOf("SPELL_ANYWORD"), undefined, "no prefix-wildcard fallback upstream");
+	assert.equal(ids.valueOf("NUMTIMESTALKEDTO"), undefined, "no bare-name fallback upstream");
+	assert.equal(ids.valueOf("NumTimesTalkedTo(I:Num*)"), 0x4039);
+	assert.equal(ids.valueOf("Global(S:Name*,S:Area*,I:Value*)"), 0x400f);
 	assert.equal(ids.valueOf("NOSUCHTRIGGER"), undefined);
 });
 
-test("rejects malformed value tokens", () => {
-	assert.throws(() => parseIds("notanumber SYMBOL", "bad.ids"), BinaryFormatError);
+test("value tokens parse as base-0 strtol and garbage yields 0, never throws", () => {
+	// IDSImporter.cpp:41 — strtosigned<int>(parts[0], nullptr, 0): "010" is
+	// octal 8, "-0x10" is -16, non-numeric is 0 without failing.
+	const ids = parseIds("010 OCTAL\n-0x10 NEGHEX\nnotanumber GARBAGE\n42 DEC", "mixed.ids");
+	assert.equal(ids.valueOf("OCTAL"), 8);
+	assert.equal(ids.valueOf("NEGHEX"), -16);
+	assert.equal(ids.valueOf("GARBAGE"), 0);
+	assert.equal(ids.valueOf("DEC"), 42);
 });

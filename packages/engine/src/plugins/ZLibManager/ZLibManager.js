@@ -17,9 +17,9 @@ import { Compressor } from "../../core/Compressor.js";
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
-import { StreamError } from "../../core/Streams/DataStream.js";
+import { GEM_CURRENT_POS, StreamError } from "../../core/Streams/DataStream.js";
 
-/** @type {{inflateSync: (b: Uint8Array) => Uint8Array, deflateSync?: (b: Uint8Array) => Uint8Array}|null} */
+/** @type {{inflateSync: (b: Uint8Array) => Uint8Array, inflateSyncInfo?: (b: Uint8Array) => {out: Uint8Array, consumed: number}, deflateSync?: (b: Uint8Array) => Uint8Array}|null} */
 let codec = null;
 
 /** Install the platform zlib codec (boot). */
@@ -47,13 +47,25 @@ export class ZLibManager extends Compressor {
 			return GEM_ERROR;
 		}
 		let out;
+		let consumed = input.length;
 		try {
-			out = codec.inflateSync(input);
+			if (codec.inflateSyncInfo) {
+				const info = codec.inflateSyncInfo(input);
+				out = info.out;
+				consumed = info.consumed;
+			} else {
+				out = codec.inflateSync(input);
+			}
 		} catch (err) {
 			// rule-12 marked port addition: upstream ZLibManager.cpp is silent on inflate failure
 			Log(LogLevel.ERROR, "ZLibManager", `inflate failed: ${err?.message ?? err}`);
 			return GEM_ERROR;
 		}
+		// ZLibManager.cpp: at Z_STREAM_END with avail_in > 0, upstream seeks the
+		// unconsumed tail back onto the source stream (`Seek(-avail_in,
+		// GEM_CURRENT_POS)`) — padded chunks must not desync the next block.
+		const unconsumed = input.length - consumed;
+		if (unconsumed > 0) source.seek(-unconsumed, GEM_CURRENT_POS);
 		if (dest.write(out) !== out.length) {
 			Log(
 				LogLevel.ERROR,

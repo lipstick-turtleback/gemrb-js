@@ -820,8 +820,9 @@ export class Button extends Control {
 
 	/** ButtonText (Button.cpp) — CAPS/LOWERCASE text transform. */
 	buttonText() {
-		if (this.flags & ButtonFlags.CAPS) return this.text.toUpperCase();
+		// Button.cpp:553–556 — LOWERCASE is tested before CAPS
 		if (this.flags & ButtonFlags.LOWERCASE) return this.text.toLowerCase();
+		if (this.flags & ButtonFlags.CAPS) return this.text.toUpperCase();
 		return this.text;
 	}
 

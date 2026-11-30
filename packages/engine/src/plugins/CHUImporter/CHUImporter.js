@@ -333,11 +333,12 @@ function getButton(c, frame, noImage, services) {
 	if (c.image === "GUICTRL" && c.frameUnpressed === 0) return button;
 	const bam = services.getAnimationFactory?.(c.image);
 	if (!bam) {
-		// CHUImporter.cpp:88–93 — a button whose BAM is missing is skipped entirely
-		// (IWD2 carries fake ResRefs): the control never enters the window, so a
-		// script's GetControl(id) gets None instead of an image-less button.
+		// CHUImporter.cpp:44 sets `ctrl = btn` BEFORE the BAM lookup and :88–93 only
+		// logs on failure — the image-less button is still returned, added and
+		// registered (IWD2 carries fake BAM ResRefs for some buttons; their scripts
+		// must still resolve GetControl(id)).
 		Log(LogLevel.ERROR, "CHUImporter", "Cannot Load Button Images, skipping control");
-		return null;
+		return button;
 	}
 	const cycle = c.cycle;
 	const cycleSize = bam.getCycleSize(cycle);
@@ -576,8 +577,11 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			Log(LogLevel.ERROR, "CHUImporter", "Control Not Supported");
 		}
 		if (ctrl) {
-			// Attach before linking so both views can convert their window-local positions.
-			win.addSubviewInFrontOfView(ctrl);
+			// CHUImporter.cpp:359–372 — a linked scrollbar leaves ctrl null in
+			// upstream's GetControl switch, so it is NOT added to the window's
+			// subview/draw list (the textarea's scrollview owns it); it is only
+			// registered as a scripting alias (:372, :464–466).
+			if (!(linked && c.type !== CHU_CONTROL.TEXTAREA)) win.addSubviewInFrontOfView(ctrl);
 			if (linked) {
 				if (c.type === CHU_CONTROL.TEXTAREA) ctrl.setScrollbar(linked);
 				else linked.setScrollbar(ctrl);

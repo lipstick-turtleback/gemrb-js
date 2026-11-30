@@ -14,7 +14,8 @@ import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { Color, ColorBlack, ColorGray } from "../RGBAColor.js";
+import { Color, ColorBlack, ColorGray, ColorRed, ColorWhite } from "../RGBAColor.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
@@ -326,7 +327,9 @@ export class WindowManager {
 		// overlay buffer for the modal window and the tooltip.
 		if (!this.hudBuf || this.hudBuf.rect.w !== screen.w || this.hudBuf.rect.h !== screen.h) {
 			if (this.hudBuf) video.destroyBuffer?.(this.hudBuf);
-			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY);
+			// WindowManager.cpp:61 — DISPLAY_ALPHA forces an alpha channel so the modal
+			// HALFTRANS shadow, tooltip and cursor composite translucently (Video.h:63).
+			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY_ALPHA);
 		}
 		if (!this.hudBuf) {
 			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);
@@ -413,6 +416,19 @@ export class WindowManager {
 		}
 		if (drawFrame) {
 			this.drawWindowFrame(video, frameFlags);
+		}
+
+		// WindowManager.cpp:712–725 — InDebugMode(DebugMode::WINDOWS) draws the
+		// tracking window inset +5 in red and the hover window inset +10 in white.
+		if (inDebugMode(DebugMode.WINDOWS)) {
+			if (this.trackingWin) {
+				const f = this.trackingWin.frame;
+				video.drawRect(new Region(f.x + 5, f.y + 5, f.w - 10, f.h - 10), ColorRed, false);
+			}
+			if (this.hoverWin) {
+				const f = this.hoverWin.frame;
+				video.drawRect(new Region(f.x + 10, f.y + 10, f.w - 20, f.h - 20), ColorWhite, false);
+			}
 		}
 
 		this.drawMouse(video);
@@ -702,9 +718,10 @@ export class WindowManager {
 			return true;
 		}
 
-		// WindowManager.cpp:437 — empty stack: no tooltip/hover bookkeeping, no dispatch.
-		// Upstream's `windows` always contains gameWin; the port keeps gameWin separate,
-		// so "empty" means no windows AND no game window.
+		// WindowManager.cpp:439 bails on windows.empty() alone (gameWin is
+		// standalone upstream). Recorded deviation: the port also requires a
+		// gameWin, because the headless host dispatches to gameWin with an empty
+		// CHU stack (upstream always has the message window open in-game).
 		if (this.windows.length === 0 && !this.gameWin) return false;
 
 		// Mouse events restart the tooltip clock and re-evaluate hoverWin
@@ -823,9 +840,15 @@ export class WindowManager {
 	 * moved window in that direction), hoverWin is recomputed at the current
 	 * pointer position, and the old/new front windows see FocusLost/FocusGained. */
 	orderRelativeTo(win, win2, front) {
+		// WindowManager.cpp:198–200 — win == nullptr || win == win2 → false
+		if (win == null || win === win2) return false;
 		// WindowManager.cpp:204–214 — membership is checked only inside the
 		// `size() > 1 && win != win2` branch; a single window (or win === win2)
 		// is an automatic success and falls through to `return true`.
+		const frontWin = this.windows[0];
+		// WindowManager.cpp:219 — the tooltip clock resets on a front change even
+		// for a single window (outside the size()>1 && win != win2 guard).
+		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
 		if (this.windows.length > 1 && win !== win2) {
 			const idx = this.windows.indexOf(win);
 			if (idx < 0 || !this.isOpenWindow(win2)) {
@@ -843,8 +866,6 @@ export class WindowManager {
 			this.windows.splice(idx, 1);
 			const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
 			this.windows.splice(targetIndex, 0, win);
-			const frontWin = this.windows[0];
-			if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
 			if (oldFront !== frontWin) {
 				if (front) {
 					if (this.trackingWin === win2) this.trackingWin = null;

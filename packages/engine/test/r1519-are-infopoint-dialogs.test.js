@@ -70,7 +70,7 @@ const reparse = (bytes, options) => {
 	return { are, entities: parseAreEntities(bytes, are, options) };
 };
 
-test("r1519: INFOPOINT_DIALOGS fields are read at the head of the record's tail", () => {
+test("r1519/r1622 IA-1: INFOPOINT_DIALOGS fields are read after the 36 reserved bytes", () => {
 	const bytes = serializeAre({ ...minimalArea(), hasInfopointDialogs: true });
 	const { are, entities } = reparse(bytes, { hasFeature: DIALOGS });
 	const [ip] = entities.infoPoints;
@@ -107,10 +107,12 @@ test("r1519: without the feature the tail stays unread and the stride is unchang
 	assert.deepEqual(asFeature.usePoint, { x: 120, y: 210 }, "the tail read must not shift UsePoint");
 });
 
-test("r1519: the tail is exactly at the documented offset inside the record", () => {
+test("r1519/r1622 IA-1: the dialog fields sit AFTER the 36 reserved bytes (record offset 0xAC)", () => {
 	// 32 name + 2 type + 8 bbox + 2 count + 4 first + 4 trigger + 4 cursor + 8 destination +
 	// 32 entrance + 4 flags + 4 overhead + 8 trap words + 4 launch + 8 key + 8 script + 4 usePoint
-	const TAIL = 136;
+	// + 36 reserved = 0xAC (AREImporter.cpp:603–612 seeks 36 BEFORE the reads; the
+	// r1519 pin had the fields at 0x88, i.e. inside the reserved area)
+	const TAIL = 0xac;
 	const bytes = serializeAre({ ...minimalArea(), hasInfopointDialogs: true });
 	const { are } = reparse(bytes, { hasFeature: DIALOGS });
 	const at = are.infoPointsOffset + TAIL;
@@ -124,7 +126,9 @@ test("r1519: the tail is exactly at the documented offset inside the record", ()
 	assert.equal(view.getInt16(at + 10, true), 222, "talk position y");
 	assert.equal(view.getUint32(at + 12, true), 12345, "dialog strref");
 	assert.equal(text(at + 16, 8), "SPAWNPT", "dialog resref");
-	// 24 bytes of tail, then the reserved remainder up to the 0xC4 stride.
-	assert.equal(view.getUint32(at + 24, true), 0);
-	assert.equal(view.getUint32(are.infoPointsOffset + 0xc0, true), 0);
+	// the 36 reserved bytes BEFORE the fields stay zero; the 24 field bytes end
+	// exactly at the 0xC4 record stride (0xAC + 24 = 0xC4).
+	assert.equal(view.getUint32(are.infoPointsOffset + 0x88, true), 0, "reserved starts at 0x88");
+	assert.equal(view.getUint32(are.infoPointsOffset + 0xa8, true), 0, "reserved ends at 0xAC");
+	assert.equal(are.infoPointsOffset + 0xc4, at + 24, "fields end at the record stride");
 });

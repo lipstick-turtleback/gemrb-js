@@ -17,7 +17,7 @@
 // prototype stash for the text compiler. BinaryFormatError is a shared core
 // primitive (absorbed in P2.3).
 
-import { BinaryFormatError } from "./../../core/errors.js";
+import { strtosigned } from "../../core/globals.js";
 
 export class IdsTable {
 	/**
@@ -53,24 +53,10 @@ export class IdsTable {
 	 * @returns {number|undefined}
 	 */
 	valueOf(symbol) {
-		const key = symbol.toUpperCase();
-		const direct = this.symbolToValue.get(key);
-		if (direct !== undefined) return direct;
-		// Bare name without the prototype suffix (the text compiler and most
-		// callers use plain names like "See" / "Opened").
-		const base = this.symbolToValue.get(key.split("(")[0]);
-		if (base !== undefined) return base;
-		// Stored keys may themselves carry the prototype suffix (TRIGGER.ids
-		// "See(O:Object*)"); match on their bare part, like GemRB's
-		// GetSymbolByName loop over the whole table.
-		for (const [stored, value] of this.symbolToValue) {
-			if (stored.split("(")[0] === key) return value;
-		}
-		// GemRB fallback: trailing wildcards, e.g. "SPELL_" prefixes ending in *
-		for (const [name, value] of this.symbolToValue) {
-			if (name.endsWith("*") && key.startsWith(name.slice(0, -1))) return value;
-		}
-		return undefined;
+		// IDSImporter::GetValue (IDSImporter.cpp:36–43): a plain case-insensitive
+		// forward scan over the stored symbols, first match wins, -1 on miss.
+		// No bare-name or trailing-'*' wildcard fallbacks exist upstream.
+		return this.symbolToValue.get(symbol.toUpperCase());
 	}
 
 	/**
@@ -213,14 +199,10 @@ export function parseIds(text, name = "<memory>") {
 			continue;
 		}
 		const token = line.slice(0, sep);
-		// Original-game IDS are decimal; GemRB's bundled ones (demo ships a
-		// TRIGGER.ids in that style) use 0x-prefixed hex.
-		const value = token.toLowerCase().startsWith("0x")
-			? Number.parseInt(token, 16)
-			: Number.parseInt(token, 10);
-		if (Number.isNaN(value)) {
-			throw new BinaryFormatError(`Malformed IDS line ${i + 1}: ${line}`, { file: name });
-		}
+		// IDSImporter.cpp:41 — strtosigned<int>(parts[0], nullptr, 0): base-0
+		// strtol semantics (leading 0 = octal, 0x = hex, sign handled) and
+		// garbage parses as 0 without failing.
+		const value = strtosigned(token, 32, 0).val;
 		// StringToLower (IDSImporter.cpp:32): the *stored* symbol is lower-case, which is
 		// what GetValue(int)/GetStringIndex return; every lookup below is case-insensitive.
 		const symbol = line

@@ -85,7 +85,12 @@ export function getScriptingView(group, id = 0) {
  * view aliased into a scripting group, in registration order. */
 export function getViews(group) {
 	const views = [];
-	for (const def of ScriptEngine.getScriptingGroup(group).values()) {
+	// GUIScriptInterface.cpp:45–57 iterates ScriptingDefinitions, a
+	// std::map<ScriptingId, …> — ascending scripting-id order, not
+	// registration order.
+	for (const def of [...ScriptEngine.getScriptingGroup(group).entries()]
+		.sort((a, b) => a[0] - b[0])
+		.map(([, d]) => d)) {
 		views.push(def.getObject());
 	}
 	return views;

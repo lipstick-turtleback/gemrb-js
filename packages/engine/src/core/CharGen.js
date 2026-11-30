@@ -576,8 +576,10 @@ export function getLevelFromExp(gameData, className, xp) {
 	}
 	const row = table.getRowIndex(className);
 	if (row < 0) {
-		Log(LogLevel.ERROR, "CharGen", "Cannot derive level for unknown class {}.", className);
-		throw new Error(`Unknown class in xplevel: ${className}`);
+		// LUCommon.py:250–260 — unknown row falls through to the table cap
+		// (row 0's column count); the ERROR log is a rule-12 port addition.
+		Log(LogLevel.ERROR, "CharGen", "Unknown class {} in xplevel; using table cap.", className);
+		return table.getColumnCount(0);
 	}
 	const columns = table.getColumnCount(row);
 	for (let level = 1; level < columns; level++) {

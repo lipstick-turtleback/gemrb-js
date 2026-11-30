@@ -19,6 +19,31 @@ export const nodeCompression = {
 		const out = inflateSync(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 		return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
 	},
+	/** Inflate plus the number of input bytes actually consumed (zlib avail_in at
+	 * Z_STREAM_END), so ZLibManager can seek unconsumed padding back — the
+	 * minimal prefix length whose inflate succeeds, found by binary search
+	 * (a truncated zlib stream throws, trailing bytes are ignored). */
+	inflateSyncInfo(bytes) {
+		const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const out = inflateSync(buf);
+		let lo = 0;
+		let hi = buf.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			let ok = true;
+			try {
+				inflateSync(buf.subarray(0, mid));
+			} catch {
+				ok = false;
+			}
+			if (ok) hi = mid;
+			else lo = mid + 1;
+		}
+		return {
+			out: new Uint8Array(out.buffer, out.byteOffset, out.byteLength),
+			consumed: lo,
+		};
+	},
 	deflateSync(bytes) {
 		const out = deflateSync(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 		return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);

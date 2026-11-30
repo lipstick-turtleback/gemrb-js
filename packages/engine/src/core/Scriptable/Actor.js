@@ -1194,7 +1194,8 @@ export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — verified, unit-tested (r1603-actor-misc-laws.test.js). Weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
 		// only on the currently hitting weapon?
-		if (fx.Parameter2 === 1 && fx.SourceRef !== wi?.item?.Name) return false;
+		// Actor.cpp:7323 — ResRef compare is case-insensitive (strnicmp)
+		if (fx.Parameter2 === 1 && !resRefEquals(fx.SourceRef, wi?.item?.Name)) return false;
 		// only on the hitting weapon's category?
 		if (fx.Parameter3 && fx.Parameter3 !== wi?.item?.ItemType) return false;
 		// does the attack type match?
@@ -1687,7 +1688,9 @@ export class Actor extends Movable {
 
 	/** GetStat (Actor.cpp:441–448). */
 	getStat(StatIndex) {
-		if (StatIndex >= MAX_STATS) {
+		// Actor.cpp:441–448 — StatIndex is unsigned int; a negative wraps huge
+		// and fails the same bound check.
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) {
 			Log(LogLevel.ERROR, "Actor", "Invalid creature stat queried ({}), using 0!", StatIndex); // Actor.cpp:444
 			return 0;
 		}
@@ -1696,7 +1699,7 @@ export class Actor extends Movable {
 
 	/** GetSafeStat (Actor.cpp:451–460) — final value, not partial. */
 	getSafeStat(StatIndex) {
-		if (StatIndex >= MAX_STATS) {
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) {
 			Log(
 				LogLevel.ERROR,
 				"Actor",
@@ -2497,7 +2500,7 @@ export class Actor extends Movable {
 
 	/** SetStat (Actor.cpp:2524–2543) — clamp + PCF dispatch. */
 	setStat(StatIndex, Value, pcf = 0) {
-		if (StatIndex >= MAX_STATS) return false;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return false;
 		const v = this.clampStat(StatIndex, Value);
 		const previous = this.getSafeStat(StatIndex);
 		if (this.Modified[StatIndex] !== v) this.Modified[StatIndex] = v;
@@ -2510,13 +2513,13 @@ export class Actor extends Movable {
 
 	/** GetBase (Actor.cpp:2545–2552). */
 	getBase(StatIndex) {
-		if (StatIndex >= MAX_STATS) return 0xffff;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return 0xffff;
 		return this.BaseStats[StatIndex];
 	}
 
 	/** SetBase (Actor.cpp:2555–2571) — preserve the modified diff, PCF if init. */
 	setBase(StatIndex, Value) {
-		if (StatIndex >= MAX_STATS) return false;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return false;
 		const diff = (this.Modified[StatIndex] - this.BaseStats[StatIndex]) >>> 0;
 		const v = this.clampStat(StatIndex, Value);
 		this.BaseStats[StatIndex] = v;
@@ -2536,9 +2539,11 @@ export class Actor extends Movable {
 
 	/** SetBaseBit (Actor.cpp:2587–2607). */
 	setBaseBit(StatIndex, Value, setreset) {
-		if (StatIndex >= MAX_STATS) return false;
-		if (setreset) this.BaseStats[StatIndex] |= Value;
-		else this.BaseStats[StatIndex] &= ~Value;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return false;
+		// Actor.cpp:2587–2607 — BaseStats is ieDword (unsigned); |= keeps the
+		// 32-bit wrap, so store the unsigned result.
+		if (setreset) this.BaseStats[StatIndex] = (this.BaseStats[StatIndex] | Value) >>> 0;
+		else this.BaseStats[StatIndex] = (this.BaseStats[StatIndex] & ~Value) >>> 0;
 		if (setreset)
 			this.setStat(
 				StatIndex,
@@ -6023,7 +6028,15 @@ export class Actor extends Movable {
 		for (let newclass = 1, mask = 1; mask <= newclassmask; newclass++, mask <<= 1) {
 			if (newclassmask === mask) return newclass;
 		}
-		// can be hit when starting a dual class; fall back to old class
+		// Actor.cpp:11657–11688 — fall-through logs ERROR (and error()-fatals
+		// when !oldclass); fall back to old class.
+		Log(
+			LogLevel.ERROR,
+			"Actor",
+			"wrong multiclass bits: {} (oldclass {})!",
+			this.multiclass ?? 0,
+			oldclass,
+		);
 		return oldclass;
 	}
 

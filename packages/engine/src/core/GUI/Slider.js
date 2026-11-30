@@ -59,7 +59,8 @@ export class Slider extends Control {
 			this.position = pos;
 		}
 		if (this.isDictBound()) {
-			getGuiDictionary().set(this.dictVariable(), position * this.getValue());
+			// Slider.cpp:47–51 — the dict write uses the unsigned pos, not the raw one
+			getGuiDictionary().set(this.dictVariable(), pos * this.getValue());
 		}
 		this.markDirty();
 	}
@@ -72,7 +73,7 @@ export class Slider extends Control {
 			Log(LogLevel.ERROR, "GUI", "Slider {}: zero base value in UpdateState", this.controlId);
 			return;
 		}
-		const step = Math.trunc(sum / base);
+		const step = Math.trunc(sum / base) >>> 0; // Control.h:117 — value_t is unsigned
 		if (step <= this.knobStepsCount) this.position = step;
 	}
 
@@ -139,9 +140,13 @@ export class Slider extends Control {
 		return true;
 	}
 
-	onKeyPress({ keycode, mod }) {
+	onKeyPress(key) {
 		// Keyboard access for a host's focusable slider. Use the pointer's step range.
-		if (mod || (keycode !== GEM_KEY.LEFT && keycode !== GEM_KEY.RIGHT)) return false;
+		// Slider.cpp has no OnKeyPress override: non-arrow keys (incl. GEM_RETURN →
+		// PerformAction) delegate to Control::OnKeyPress (Control.cpp:326–333).
+		const { keycode, mod } = key;
+		if (mod || (keycode !== GEM_KEY.LEFT && keycode !== GEM_KEY.RIGHT))
+			return super.onKeyPress(key);
 		const last = Math.max(0, this.knobStepsCount - 1);
 		const position = Math.max(
 			0,
@@ -162,6 +167,6 @@ export class Slider extends Control {
 			frame.x + this.knobPos.x + this.position * this.knobStep,
 			frame.y + this.knobPos.y,
 		);
-		video.blitSprite(sprite, p, frame);
+		video.blitSprite(sprite, p, null); // Slider.cpp:29 — no clip
 	}
 }

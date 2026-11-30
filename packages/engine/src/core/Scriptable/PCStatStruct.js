@@ -283,11 +283,14 @@ export class PCStatsStruct {
 
 	/** GetHeaderForSlot (PCStatStruct.cpp:167–178). */
 	getHeaderForSlot(slot) {
+		// PCStatStruct.cpp:167–178 — the header is ieWordSigned, so a stored
+		// 0xffff sign-extends to -1 (not 65535).
+		const se16 = (x) => (x << 16) >> 16;
 		for (let i = 0; i < MAX_QUICKITEMSLOT; i++) {
-			if (this.QuickItemSlots[i] === slot) return this.QuickItemHeaders[i] | 0;
+			if (this.QuickItemSlots[i] === slot) return se16(this.QuickItemHeaders[i]);
 		}
 		for (let i = 0; i < MAX_QUICKWEAPONSLOT; i++) {
-			if (this.QuickWeaponSlots[i] === slot) return this.QuickWeaponHeaders[i] | 0;
+			if (this.QuickWeaponSlots[i] === slot) return se16(this.QuickWeaponHeaders[i]);
 		}
 		return -1;
 	}

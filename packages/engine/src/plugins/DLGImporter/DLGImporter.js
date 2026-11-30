@@ -342,11 +342,14 @@ function readTextTable(bytes, offset, count, name, kind) {
 	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	for (let i = 0; i < count; i++) {
 		const entry = offset + i * ENTRY_SIZE;
-		checkRange(bytes, entry, ENTRY_SIZE, name, `${kind} table entry`);
+		// DLGImporter.cpp:145–219 reads text-table entries lazily per referenced
+		// index and tolerates out-of-range seeks (nullptr); an OOB entry here
+		// degrades to null instead of failing the whole dialog.
+		if (entry < 0 || entry + ENTRY_SIZE > bytes.byteLength) continue;
 		const textOffset = dv.getUint32(entry, true);
 		const length = dv.getUint32(entry + 4, true);
 		if (length === 0) continue;
-		checkRange(bytes, textOffset, length, name, kind);
+		if (textOffset < 0 || textOffset + length > bytes.byteLength) continue;
 		// latin1 keeps the bytes byte-for-byte; script text is ASCII in
 		// practice, strlow is applied by the compiler like GemRB does.
 		out[i] = latin1(bytes.subarray(textOffset, textOffset + length));
@@ -379,11 +382,15 @@ function latin1(bytes) {
 }
 
 function readResRef(bytes, offset) {
+	// ReadResRef (DataStream.h:36 = ReadRTrimString(8)): NUL-terminate at the
+	// first NUL, rtrim "\n\t\r " only, no case change, no left trim.
+	let end = offset + 8;
+	const nul = bytes.indexOf(0, offset);
+	if (nul !== -1 && nul < end) end = nul;
 	let out = "";
-	for (let i = 0; i < 8; i++) {
-		const c = bytes[offset + i];
-		if (c === 0) break;
-		out += String.fromCharCode(c);
+	for (let i = offset; i < end; i++) out += String.fromCharCode(bytes[i]);
+	while (out.length > 0 && (out.endsWith(" ") || out.endsWith("\t") || out.endsWith("\n") || out.endsWith("\r"))) {
+		out = out.slice(0, -1);
 	}
-	return out.trim();
+	return out;
 }

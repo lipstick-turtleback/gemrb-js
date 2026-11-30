@@ -305,8 +305,9 @@ export function shaderAdditive(src, dst) {
 export const SHADER = Object.freeze({ NONE: 0, BLEND: 1, TINT: 2, GREYSCALE: 3, SEPIA: 4 });
 
 // The masked-alpha adjustment shared by the blenders (Pixels.h:176,187,198).
+// Assigned to a uint8_t upstream, so the result wraps mod 256.
 const maskedAlpha = (c, dst, mask) => {
-	dst.a = mask ? 255 - mask + c.a * mask : c.a;
+	dst.a = (mask ? 255 - mask + c.a * mask : c.a) & 0xff;
 };
 
 /** OneMinusSrcA (Pixels.h:172–181). */
@@ -345,7 +346,7 @@ export class RGBBlendingPipeline {
 	blend(src, dst, mask) {
 		if (this.srcalpha && src.a === 0) return;
 		const c = new Color(src.r, src.g, src.b, src.a);
-		c.a = mask ? 255 - mask + c.a * mask : c.a;
+		c.a = (mask ? 255 - mask + c.a * mask : c.a) & 0xff;
 		if (
 			this.shade === SHADER.TINT ||
 			this.shade === SHADER.GREYSCALE ||

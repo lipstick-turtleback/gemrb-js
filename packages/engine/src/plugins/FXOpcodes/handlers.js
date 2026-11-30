@@ -84,7 +84,7 @@ import {
 import { RGBModifier } from "../../core/Palette.js";
 import { ProHeights, Projectile } from "../../core/Projectile.js";
 import { Point } from "../../core/Region.js";
-import { Color } from "../../core/RGBAColor.js";
+import { Color, ColorBlack, ColorBlue, ColorGreen, ColorMagenta, ColorRed, ColorWhite } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
@@ -93,6 +93,7 @@ import {
 	TEF_PROCESSED_EFFECTS,
 	TRIGGER,
 	TriggerEntry,
+	SCR,
 } from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
@@ -115,6 +116,7 @@ import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { HCStrings } from "../../includes/strrefs.js";
@@ -269,7 +271,7 @@ const AC_TYPE_BITS = [
 	[4, IE.IE_ACPIERCINGMOD],
 	[8, IE.IE_ACSLASHINGMOD],
 ];
-function fxAcVsDamageTypePerType(_owner, target, fx, _ctx) {
+function fxAcVsDamageTypePerType(_owner, target, fx, ctx) {
 	// fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:980–1035)
 	if (fx.IsVariable) {
 		// has a second weapon or shield — cannot deflect arrows
@@ -300,11 +302,9 @@ function fxAcVsDamageTypePerType(_owner, target, fx, _ctx) {
 	}
 	for (const [bit, stat] of AC_TYPE_BITS) {
 		if (type & bit) {
-			// HandleBonus ReverseToHit (BG2) → subtract p1
-			const mod = -fx.Parameter1;
-			if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT)
-				target.newBase(stat, mod, MOD_TYPE.ADDITIVE);
-			else target.newStat(stat, mod, MOD_TYPE.ADDITIVE);
+			// HandleBonus (FXOpcodes.cpp:877–892): ReverseToHit games subtract,
+			// others add — not a hardcoded BG2 negation.
+			handleBonus(target, stat, fx.Parameter1, fx.TimingMode, ctx);
 		}
 	}
 	return FX_RESULT.PERMANENT;
@@ -682,7 +682,9 @@ function fxAttacksPerRound(_o, target, fx) {
 // fx_cure_sleep_state (op 0x02 "Cure:Sleep"/Awaken, FXOpcodes.cpp:1064).
 function fxCureSleep(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_SLEEP);
-	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Sleep"));
+	// FXOpcodes.cpp:794 — upstream's fx_set_sleep_state_ref is "State:Helpless" (0x27
+	// in bg2/bg2ee effects.ids; "State:Sleep" only exists as 0x11d in iwd/how/iwd2).
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Helpless"));
 	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.SLEEP);
 	target.setStance(IE_ANI.GET_UP);
 	return FX_RESULT.NOT_APPLIED;
@@ -1031,7 +1033,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	// iwd2: x hp per 1 round
 	if (fx.Parameter2 === OpcodeParams.RPD_ROUNDS && ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		damage = fx.Parameter1;
-		fx.Parameter5 = gameTime + roundSec * timeStep;
+		fx.Parameter5 = (gameTime + roundSec * timeStep) >>> 0; // FXOpcodes.cpp:3525 — ieDword wrap
 	}
 	// no heal on first apply (cheat-heal guard) or for just-created actors
 	if (fx.FirstApply || target.Timers.checkHP === 2) return FX_RESULT.APPLIED;
@@ -1251,7 +1253,7 @@ function fxProtectionSecondaryType(_o, target) {
 // fx_resist_spell (op 0xce "Protection:Spell", FXOpcodes.cpp:5890) — only the
 // first apply (Resource == SourceRef) aborts the incoming spell.
 function fxResistSpell(_o, target, fx) {
-	if (fx.Resource !== fx.SourceRef) {
+	if (!resRefEquals(fx.Resource, fx.SourceRef)) {
 		STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.RESOURCE);
 		return FX_RESULT.APPLIED;
 	}
@@ -1456,9 +1458,11 @@ function fxMovementRate(_o, target, fx, ctx) {
 	const value = target.getStat(IE.IE_MOVEMENTRATE);
 	// EE mode 5: multiplicative stacking percentage (not base, so it stacks)
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) && fx.Parameter2 === 5) {
+		// FXOpcodes.cpp:4119 — Parameter1 * stat is an ieDword product (wraps
+		// mod 2^32) before the /100.
 		target.newStat(
 			IE.IE_MOVEMENTRATE,
-			Math.trunc((fx.Parameter1 * target.getStat(IE.IE_MOVEMENTRATE)) / 100),
+			Math.trunc((Math.imul(fx.Parameter1, target.getStat(IE.IE_MOVEMENTRATE)) >>> 0) / 100),
 			MOD_TYPE.ABSOLUTE,
 		);
 	} else {
@@ -1490,7 +1494,7 @@ function fxSetTraps(_o, target, fx) {
 // fx_to_hit_bonus_modifier (op 0x116 "ToHitBonusModifier", FXOpcodes.cpp:7570).
 function fxToHitBonus(_o, target, fx) {
 	STAT_MOD(target, IE.IE_HITBONUS, fx);
-	return FX_RESULT.APPLIED;
+	return FX_RESULT.PERMANENT; // FXOpcodes.cpp:7574 — INSTANT_PERMANENT expires after one apply
 }
 
 // fx_remove_curse (op 0x1a, FXOpcodes.cpp:2029) — unequip + drop cursed items
@@ -1665,7 +1669,9 @@ function fxPowerWordSleep(owner, target, fx, ctx) {
 	const roundSize = ctx.time?.round_size ?? 0;
 	fx.Duration = gameTime + x * roundSize;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
-	fx.Opcode = ctx.resolveEffect("State:Sleep");
+	// FXOpcodes.cpp:6261 resolves fx_set_sleep_state_ref = "State:Helpless" (:794),
+	// NOT "State:Sleep" — on bg2/bg2ee that name is unbound (resolve → -2).
+	fx.Opcode = ctx.resolveEffect("State:Helpless");
 	if (!ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) fx.Parameter2 = 0;
 	return fxSetUnconscious(owner, target, fx, ctx);
 }
@@ -1940,7 +1946,7 @@ function fxSetAid(_o, target, fx, ctx) {
 	STAT_ADD(target, IE.IE_DAMAGEBONUS, fx.Parameter1);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.AID);
-		target.setColorMod?.(0xff, "ADD", 30, [50, 50, 50, 0]);
+		target.setColorMod?.(0xff, RGBModifier.ADD, 30, new Color(50, 50, 50, 0));
 	}
 	return FX_RESULT.APPLIED;
 }
@@ -1957,7 +1963,7 @@ function fxSetBless(_o, target, fx, ctx) {
 	if (target.shouldModifyMorale()) STAT_ADD(target, IE.IE_MORALE, fx.Parameter1);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.BLESS);
-		target.setColorMod?.(0xff, "ADD", 30, [0xc0, 0x80, 0, 0]);
+		target.setColorMod?.(0xff, RGBModifier.ADD, 30, new Color(0xc0, 0x80, 0, 0));
 	}
 	return FX_RESULT.APPLIED;
 }
@@ -1983,7 +1989,7 @@ function fxSetHoly(_o, target, fx, ctx) {
 	STAT_ADD(target, IE.IE_DEX, fx.Parameter1);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.HOLY);
-		target.setColorMod?.(0xff, "ADD", 30, [0x80, 0x80, 0x80, 0]);
+		target.setColorMod?.(0xff, RGBModifier.ADD, 30, new Color(0x80, 0x80, 0x80, 0));
 	}
 	return FX_RESULT.APPLIED;
 }
@@ -2142,7 +2148,9 @@ function fxLevel(_o, target, fx) {
 
 // fx_force_surge_modifier (op 0x118, FXOpcodes.cpp:7587) — absolute set.
 function fxForceSurge(_o, target, fx) {
-	target.newStat(IE.IE_FORCESURGE, fx.Parameter1, MOD_TYPE.ABSOLUTE);
+	// FXOpcodes.cpp:7590 + EffectQueue.h:102 — STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE):
+	// value is the MOD_ABSOLUTE constant (1), the mode is Parameter2.
+	target.newStat(IE.IE_FORCESURGE, MOD_TYPE.ABSOLUTE, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
@@ -2219,7 +2227,8 @@ function fxBonusWizardSpells(_o, target, fx) {
 		return FX_RESULT.APPLIED;
 	}
 	if (fx.Parameter2 === 0x200) {
-		const j = fx.Parameter1 - 1;
+		// FXOpcodes.cpp:2305–2309 — unsigned j = P1-1 wraps at P1=0 and skips.
+		const j = (fx.Parameter1 - 1) >>> 0;
 		if (j < MAX_SPELL_LEVEL) book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, j, true);
 	}
 	let i = 1;
@@ -2242,7 +2251,9 @@ function fxBonusPriestSpells(_o, target, fx) {
 		return FX_RESULT.APPLIED;
 	}
 	if (fx.Parameter2 === 0x200) {
-		const j = fx.Parameter1 - 1;
+		// FXOpcodes.cpp:2755+ — the 0x200 branch has no bounds check upstream
+		// either, but P1=0 wraps to 0xffffffff as unsigned and would index -1.
+		const j = (fx.Parameter1 - 1) >>> 0;
 		book.setMemorizableSpellsCount(fx.Parameter1, IE_SPELL_TYPE_PRIEST, j, true);
 		return FX_RESULT.APPLIED;
 	}
@@ -2426,37 +2437,37 @@ function fxSetColorGradient(_o, target, fx) {
 }
 function fxSetColorRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
-	target.setColorMod?.(fx.Parameter2 & 0xff, "ADD", -1, fx.Parameter1);
+	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.ADD, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
 function fxSetColorRGBGlobal(_o, target, fx) {
-	target.setColorMod?.(0xff, "ADD", -1, fx.Parameter1);
+	target.setColorMod?.(0xff, RGBModifier.ADD, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
 function fxSetColorPulseRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	target.setColorMod?.(fx.Parameter2 & 0xff, "ADD", speed, fx.Parameter1);
+	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
 function fxSetColorPulseRGBGlobal(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	target.setColorMod?.(0xff, "ADD", speed, fx.Parameter1);
+	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	target.setColorMod?.(0xff, "ADD", speed, fx.Parameter1, 0);
+	target.setColorMod?.(0xff, RGBModifier.ADD, speed, fx.Parameter1, 0);
 	return FX_RESULT.NOT_APPLIED;
 }
 function fxDarkenRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
-	target.setColorMod?.(fx.Parameter2 & 0xff, "TINT", -1, fx.Parameter1);
+	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.TINT, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
 function fxGlowRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
-	target.setColorMod?.(fx.Parameter2 & 0xff, "BRIGHTEN", -1, fx.Parameter1);
+	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.BRIGHTEN, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
 
@@ -2678,7 +2689,9 @@ function fxLearnSpell(_o, target, fx) {
 // fx_playsound (op 0xac, FXOpcodes.cpp:5299) — spatial sound; instant.
 function fxPlaySound(_o, target, fx, ctx) {
 	if (target && target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
-	ctx.playSound?.(fx.Resource, target);
+	// FXOpcodes.cpp:5306–5311 — target ⇒ Spatial preset on the Hits channel at
+	// the target's position; no target ⇒ ScreenAction preset.
+	ctx.playSound?.(fx.Resource, target?.Pos, target ? "spatial" : "screenaction", "hits");
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -2720,8 +2733,10 @@ function fxDisplayString(_o, target, fx, ctx) {
 // fx_screenshake (op 0x10d, FXOpcodes.cpp:7351) — the shake vector by mode.
 function fxScreenShake(_o, target, fx, ctx) {
 	const game = ctx.game ?? target?.services?.game;
+	// FXOpcodes.cpp:7356 — `fx->TimingMode != FX_PERMANENT` where FX_PERMANENT is the
+	// return-code constant 2 (EffectQueue.h:34), i.e. timing mode 2, not 1.
 	const count =
-		fx.TimingMode !== FX_DURATION.INSTANT_PERMANENT
+		fx.TimingMode !== 2
 			? fx.Duration - (game?.gameTime ?? 0)
 			: (ctx.time?.round_size ?? 0);
 	let x;
@@ -2751,7 +2766,7 @@ function fxSparkle(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
 	ctx.sparkle?.(map, fx.Duration, fx.Parameter1, fx.Parameter2, fx.Pos, fx.Parameter3);
-	return FX_RESULT.APPLIED;
+	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:2287 — the effect must not stick
 }
 
 // fx_play_visual_effect (op 0xd6, FXOpcodes.cpp:6123) — VVC playback; dead
@@ -3010,7 +3025,7 @@ function fxSetBerserk(_o, target, fx, ctx) {
 			target.setSpellState(OpcodeParams.SS_BERSERK);
 			target.setSpellState(OpcodeParams.SS_BLOODRAGE);
 			target.setSpellState(OpcodeParams.SS_NOHPINFO);
-			target.setColorMod?.(0xff, "ADD", 15, [128, 0, 0, 0]);
+			target.setColorMod?.(0xff, RGBModifier.ADD, 15, new Color(128, 0, 0, 0));
 			target.addPortraitIcon(PI.BLOODRAGE);
 			break;
 		default:
@@ -3039,7 +3054,7 @@ function fxSetPetrified(_o, target, _fx, ctx) {
 	game?.setProtagonistMode?.(2 /* ProtagonistMode.Team */);
 	if (game?.everyoneDead()) ctx.onEveryoneDead?.();
 	game?.setProtagonistMode?.(oldPM);
-	return FX_RESULT.PERMANENT;
+	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:4354 — always expires
 }
 
 // fx_see_invisible_modifier (op 0xc1 "InvisibleDetection", FXOpcodes.cpp:5718).
@@ -3078,19 +3093,23 @@ function fxRevealMagic(_o, target, fx) {
 		if (!fx.Parameter1) fx.Parameter1 = 0xff00; // blue
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
-		target.setColorMod?.(0xff, "ADD", speed, fx.Parameter1, 0);
+		target.setColorMod?.(0xff, RGBModifier.ADD, speed, fx.Parameter1, 0);
 	}
 	return FX_RESULT.APPLIED;
 }
 
 // fx_reveal_tracks (op 0x133, FXOpcodes.cpp:7900) — write a tracks.2da entry.
-function fxRevealTracks(_o, target, fx) {
+function fxRevealTracks(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
 	if (!fx.Parameter2) {
 		fx.Parameter2 = 1;
 		if (map.displayTrackString?.(target)) return FX_RESULT.NOT_APPLIED;
 	}
+	// FXOpcodes.cpp:7913–7922 — iwd tracking is just the area description; otherwise
+	// GameControl::SetTracker highlights living creatures in range.
+	if (ctx.hasFeature?.(GFFlags.IWD2_SCRIPTNAME)) return FX_RESULT.NOT_APPLIED;
+	ctx.getGameControl?.()?.setTracker?.(target, fx.Parameter1);
 	return FX_RESULT.APPLIED;
 }
 
@@ -3111,18 +3130,22 @@ function fxDetectAlignment(_o, target, fx, ctx) {
 			? target.getStat(IE.IE_ALIGNMENT) & IE.AL_GE_MASK
 			: target.getStat(IE.IE_ALIGNMENT) & IE.AL_LC_MASK;
 	if (stat !== msk) return FX_RESULT.NOT_APPLIED;
-	// the message colour (Parameter1, black → the alignment's own) and a 30-tick glow
+	// FXOpcodes.cpp:3806–3843 — message colour = Color(Parameter1) with
+	// a=0xff, black → the alignment's own colour; plus a 30-tick glow.
+	const msgColor = new Color(fx.Parameter1 >>> 0);
+	msgColor.a = 0xff;
 	const glow = {
-		[IE.AL_EVIL]: ["Evil", [0xff, 0, 0]],
-		[IE.AL_GOOD]: ["Good", [0, 0xff, 0]],
-		[IE.AL_GE_NEUTRAL]: ["GENeutral", [0, 0, 0xff]],
-		[IE.AL_CHAOTIC]: ["Chaotic", [0xff, 0, 0xff]],
-		[IE.AL_LAWFUL]: ["Lawful", [0xff, 0xff, 0xff]],
-		[IE.AL_LC_NEUTRAL]: ["LCNeutral", [0, 0, 0xff]],
+		[IE.AL_EVIL]: ["Evil", ColorRed, [0xff, 0, 0]],
+		[IE.AL_GOOD]: ["Good", ColorGreen, [0, 0xff, 0]],
+		[IE.AL_GE_NEUTRAL]: ["GENeutral", ColorBlue, [0, 0, 0xff]],
+		[IE.AL_CHAOTIC]: ["Chaotic", ColorMagenta, [0xff, 0, 0xff]],
+		[IE.AL_LAWFUL]: ["Lawful", ColorWhite, [0xff, 0xff, 0xff]],
+		[IE.AL_LC_NEUTRAL]: ["LCNeutral", ColorBlue, [0, 0, 0xff]],
 	}[msk];
 	if (glow) {
-		ctx.displayConstantStringName?.(HCStrings[glow[0]], GUIColors.WHITE, target);
-		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(...glow[1], 0), 0);
+		const color = msgColor.equals(ColorBlack) ? glow[1] : msgColor;
+		ctx.displayConstantStringName?.(HCStrings[glow[0]], color, target);
+		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(...glow[2], 0), 0);
 	}
 	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:3845
 }
@@ -3420,7 +3443,7 @@ function fxResistSpell2(owner, target, fx, ctx) {
 	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
 		return FX_RESULT.NOT_APPLIED;
 	}
-	if (fx.Resource !== fx.SourceRef || ctx.useAsLibrary) return FX_RESULT.APPLIED;
+	if (!resRefEquals(fx.Resource, fx.SourceRef) || ctx.useAsLibrary) return FX_RESULT.APPLIED;
 	return FX_RESULT.ABORT;
 }
 
@@ -3431,7 +3454,7 @@ function fxResistSpellDec(_o, target, fx, ctx) {
 		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
-	if (fx.Resource !== fx.SourceRef) {
+	if (!resRefEquals(fx.Resource, fx.SourceRef)) {
 		STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.RESOURCE_DEC);
 		return FX_RESULT.APPLIED;
 	}
@@ -3548,8 +3571,11 @@ function fxApplyEffect(owner, target, fx, ctx) {
 	let bypass = true; // bg1/iwd1 default
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) bypass = fx.Parameter5;
 	else if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) bypass = fx.Parameter3;
-	const myfx = ctx.gameData?.getEffect(fx.Resource);
+	// Interface.cpp:3732 — core->GetEffect(fx->Resource, -1, fx->Pos): the sub-effect
+	// inherits the parent's Pos (level -1 leaves Power untouched).
+	const myfx = ctx.getEffect?.(fx.Resource, -1, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 	if (!myfx) return FX_RESULT.NOT_APPLIED;
+	myfx.Pos = new Point(fx.Pos.x, fx.Pos.y);
 	myfx.RandomValue = ctx.roll(1, 100, -1);
 	myfx.Target = FX_TARGET.PRESET;
 	myfx.TimingMode = fx.TimingMode;
@@ -3599,7 +3625,7 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	let ret = FX_RESULT.NOT_APPLIED;
 	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
-		const myfx = ctx.gameData?.getEffect(fx.Resource);
+		const myfx = ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 		if (myfx) {
 			myfx.RandomValue = fx.RandomValue;
 			myfx.TimingMode = fx.TimingMode;
@@ -3617,7 +3643,7 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	const oldfx = target.fxqueue.hasEffect("ApplyEffectRepeat");
 	if (oldfx && oldfx.Duration < fx.Duration) return FX_RESULT.NOT_APPLIED;
-	const newfx = ctx.gameData?.getEffect(fx.Resource);
+	const newfx = ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 	if (!newfx) return FX_RESULT.NOT_APPLIED;
 	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * (ctx.time?.defaultTicksPerSec ?? 0);
 	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
@@ -3797,8 +3823,27 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	}
 	fx.Opcode = ctx.resolveEffect("Protection:Spell2");
-	if (fx.Resource !== fx.SourceRef) return FX_RESULT.APPLIED;
-	ctx.displayConstantStringName?.(HCStrings.ResResisted, GUIColors.WHITE, target);
+	if (!resRefEquals(fx.Resource, fx.SourceRef)) return FX_RESULT.APPLIED;
+	// FXOpcodes.cpp:8233–8254 — resolve Resource to an item / spell / 7-char-truncated
+	// spell, set the RESOURCE token to its name, and only then show ResResisted.
+	let sourceNameRef = 0xffffffff; // ieStrRef::INVALID
+	const res = fx.Resource;
+	const gd = ctx.gameData ?? target.services?.gameData;
+	if (res && gd?.exists?.(res, SClassID.IE_ITM_CLASS_ID, true)) {
+		sourceNameRef = gd.getItem(res, true)?.ItemName ?? 0xffffffff;
+	} else if (res && gd?.exists?.(res, SClassID.IE_SPL_CLASS_ID, true)) {
+		sourceNameRef = gd.getSpell(res, true)?.SpellName ?? 0xffffffff;
+	} else if (res) {
+		const tmp = String(res).slice(0, 7); // "{:.7}" — ees one-char-shorter lookup
+		if (gd?.exists?.(tmp, SClassID.IE_SPL_CLASS_ID, true))
+			sourceNameRef = gd.getSpell(tmp, true)?.SpellName ?? 0xffffffff;
+	}
+	if (sourceNameRef !== 0xffffffff) {
+		const name = ctx.getString?.(sourceNameRef) ?? "";
+		if (name) ctx.setDictionaryValue?.("RESOURCE", name);
+		ctx.displayConstantStringName?.(HCStrings.ResResisted, GUIColors.WHITE, target);
+	}
+	// this has effect only on first apply; it stops applying the spell
 	return FX_RESULT.ABORT;
 }
 
@@ -4052,7 +4097,7 @@ function fxRemoveCreature(_o, target, fx, ctx) {
 
 // fx_familiar_constitution_loss (op 0xc3 "FamiliarBond", FXOpcodes.cpp:5735) —
 // when the familiar dies (STATE_NOSAVE), the protagonist loses 1 CON.
-function fxFamiliarBond(_o, target, _fx, ctx) {
+function fxFamiliarBond(_o, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_NOSAVE)) return FX_RESULT.APPLIED;
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	const master = game?.findPC(1);
@@ -4064,6 +4109,22 @@ function fxFamiliarBond(_o, target, _fx, ctx) {
 		FX_DURATION.INSTANT_PERMANENT,
 	);
 	ctx.applyEffect?.(newfx, master, master);
+	// FXOpcodes.cpp:5750–5756 — also remove the maximum-HP bonus (multiplicative,
+	// negated Parameter1) and deal crushing damage for the familiar's half HP.
+	const hpRemoval = target.fxqueue.createEffect(
+		ctx.resolveEffect("MaximumHPModifier"),
+		(-(fx.Parameter1 | 0)) >>> 0, // (ieDword)(-(signed)fx->Parameter1)
+		MOD_TYPE.MULTIPLICATIVE, // :5751 literal 3
+		FX_DURATION.INSTANT_PERMANENT,
+	);
+	ctx.applyEffect?.(hpRemoval, master, master);
+	const crush = target.fxqueue.createEffect(
+		ctx.resolveEffect("Damage"),
+		fx.Parameter1,
+		DAMAGE.DAMAGE_CRUSHING << 16, // :5755
+		FX_DURATION.INSTANT_PERMANENT,
+	);
+	ctx.applyEffect?.(crush, master, master);
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -4158,7 +4219,10 @@ function fxSelectSpell(_o, target, fx, ctx) {
 		book.setCustomSpellInfo(data, fx.SourceRef, 0);
 		ctx.setDictionary?.({ ActionLevel: 11 }); // UAW_2DASPELLS
 	}
-	return FX_RESULT.APPLIED;
+	// FXOpcodes.cpp:6111–6115 — force an action-bar redraw; the effect must not stick
+	ctx.setDictionary?.({ Type: -1 });
+	ctx.setEventFlag?.(8); // EF_ACTION
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_cast_spell_on_condition (op 0xe8, FXOpcodes.cpp:6448–6704) — Fire Shield /
@@ -4313,7 +4377,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			if (fx.Parameter2 === P.COND_GOTHIT) {
 				const dist = getSpellDistance(ref, target, actor.Pos, ctx.gameData);
 				if (!dist || !withinPersonalRange(target, actor, dist)) {
-					ctx.displayConstantStringName?.(HCStrings.ContingencyFail, GUIColors.WHITE, target);
+					ctx.displayConstantStringName?.(HCStrings.ContingencyFail, GUIColors.RED, target);
 					continue;
 				}
 			}
@@ -4452,7 +4516,7 @@ function fxDisableSpellcasting(_o, target, fx, ctx) {
 	}
 	if (fx.FirstApply && target.getStat(IE.IE_EA) < IE.EA_CONTROLLABLE) {
 		if (displayWarning)
-			ctx.displayConstantStringName?.(HCStrings.DisabledMageSpells, GUIColors.WHITE, target);
+			ctx.displayConstantStringName?.(HCStrings.DisabledMageSpells, GUIColors.RED, target);
 		ctx.setEventFlag?.(8 /* EF_ACTION */);
 	}
 	return FX_RESULT.APPLIED;
@@ -4561,12 +4625,12 @@ function fxFindFamiliar(owner, target, fx, ctx) {
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED; // delay until area
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	if (game?.familiarBlock) {
-		ctx.displayConstantStringName?.(HCStrings.FamiliarBlock, GUIColors.WHITE, target);
+		ctx.displayConstantStringName?.(HCStrings.FamiliarBlock, GUIColors.RED, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	// the protagonist is ALWAYS in the first slot
 	if (game?.protagonistMode !== 2 /* Team */ && game?.getPC(0, false) !== target) {
-		ctx.displayConstantStringName?.(HCStrings.FamiliarProtagonistOnly, GUIColors.WHITE, target);
+		ctx.displayConstantStringName?.(HCStrings.FamiliarProtagonistOnly, GUIColors.RED, target);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (fx.Parameter2 !== 2) {
@@ -5039,6 +5103,11 @@ function fxProjectImage(_o, target, fx, ctx) {
 			puppetRef = "mislead";
 			copy.setBase(IE.IE_SEX, IE.SEX_ILLUSION);
 			copy.setBase(IE.IE_MAXHITPOINTS, Math.trunc(copy.getBase(IE.IE_MAXHITPOINTS) / 2));
+			// :6848–6852 — a mislead copy of a non-ally gets the "{:.7}m" class script
+			if (copy.getBase(IE.IE_EA) !== IE.EA_ALLY) {
+				const classScript = String(target.getScript(SCR.CLASS) ?? "").slice(0, 7) + "m";
+				copy.setScript(classScript, SCR.CLASS, !target.InParty);
+			}
 			break;
 		case 2: // project image
 			puppetRef = "projimg";
@@ -5187,7 +5256,11 @@ function fxSetStun(_o, target, fx, ctx) {
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
 	if (fx.Parameter2 === 2 && fx.FirstApply) {
 		// power word stun (iwd2) — don't reroll the duration next time
-		return ctx.powerWordStunIwd2 ? ctx.powerWordStunIwd2(target, fx) : FX_RESULT.APPLIED;
+		if (ctx.powerWordStunIwd2) return ctx.powerWordStunIwd2(target, fx);
+		// rule-12 marked port addition: the delegate is not injected on BG2:EE
+		// (the branch is iwd2-only), so log the silent drop instead of hiding it.
+		ctx.log?.("warning", "FXOpcodes", "power_word_stun_iwd2 delegate missing; stun dropped (iwd2 only)");
+		return FX_RESULT.APPLIED;
 	}
 	target.stateSet(IE.STATE_STUNNED);
 	target.addPortraitIcon(ctx.hasFeature(GFFlags.IWD2_SCRIPTNAME) ? PI.STUN_IWD : PI.STUN);

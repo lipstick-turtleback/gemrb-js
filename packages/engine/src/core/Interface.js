@@ -1803,21 +1803,23 @@ const symbols = [];
 export function getSymbolIndex(ref) {
 	for (let i = 0; i < symbols.length; i++) {
 		if (!symbols[i]?.sm) continue;
-		if (symbols[i].symbolName === ref) return i;
+		// Interface.cpp:2075–2082 — ResRef == is case-insensitive (strnicmp)
+		if (symbols[i].symbolName.toLowerCase() === String(ref).toLowerCase()) return i;
 	}
 	return -1;
 }
 
 /** GetSymbol (Interface.cpp:2084–2093) — table by index, null on error. */
 export function getSymbol(index) {
-	if (index >= symbols.length) return null;
+	// Interface.h:444 — unsigned index; a negative wraps huge and fails the bound
+	if ((index >>> 0) >= symbols.length) return null;
 	if (!symbols[index].sm) return null;
 	return symbols[index].sm;
 }
 
 /** DelSymbol (Interface.cpp:2095–2103) — free a loaded table; false on error. */
 export function delSymbol(index) {
-	if (index >= symbols.length) return false;
+	if ((index >>> 0) >= symbols.length) return false;
 	if (!symbols[index].sm) return false;
 	symbols[index].sm = null;
 	return true;

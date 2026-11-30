@@ -135,7 +135,8 @@ test("r1620: savedSBSize is recorded for template copies (ScrollView.cpp:129)", 
 test("r1620: orderRelativeTo with a single window is an automatic success (WindowManager.cpp:204–214)", () => {
 	const wm = new WindowManager();
 	const win = wm.createWindow(1, new Region(0, 0, 10, 10));
-	assert.equal(wm.orderRelativeTo(win, win, true), true); // win === win2 → true upstream
+	// r1622 G-5: win == win2 → false (WindowManager.cpp:198–200 — the r1620 pin was wrong)
+	assert.equal(wm.orderRelativeTo(win, win, true), false);
 });
 
 // ---------- WindowManager.cpp:629–631 — empty-stack bail on the engine-drawn path ----------

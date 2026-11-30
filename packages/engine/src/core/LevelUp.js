@@ -23,7 +23,9 @@ import {
 export function getNextLevelFromExp(gameData, className, xp) {
 	const t = gameData.loadTable("xplevel", true);
 	const row = t?.getRowIndex(className) ?? -1;
-	if (row < 0) return 0;
+	// LUCommon.py:250–260 — an unknown class row reads GetValue(npos, i) =
+	// defVal (0), falls through and returns the table cap (row 0's columns).
+	if (row < 0) return t ? t.getColumnCount(0) : 0;
 	const cols = t.getColumnCount(row);
 	for (let i = 1; i <= cols; i++) {
 		if (i >= cols || xp < t.queryFieldSigned(row, i)) return i;

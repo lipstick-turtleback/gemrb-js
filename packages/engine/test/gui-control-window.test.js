@@ -477,7 +477,11 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	const button = new Control(new Region(65, 0, 15, 16));
 	button.controlId = 57;
 	win.addSubview(button);
-	assert.equal(win.getControl(78), bar);
+	// Window.cpp:80–84 — SubviewAdded registers only the individually added view,
+	// and only if it is a Control; a control nested in a plain View is NOT in the
+	// window's Controls (CHUImporter adds every control directly to the window).
+	assert.equal(win.getControl(78), null, "nested control is not registered");
+	assert.equal(win.getControl(57), button, "directly added control is registered");
 	assert.equal(bar.window, win);
 	assert.equal(group.containsView(group), true);
 	win.dispatchEvent({ type: EventType.MouseDown, pos: new Point(42, 15), buttonStates: 1 });
@@ -487,7 +491,8 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	assert.equal(win.trackingView, null);
 	assert.equal(win.focusedView(), button);
 	assert.equal(win.getControl(78), null);
-	assert.equal(other.getControl(78), bar);
+	// the nested bar followed the group but was never in either window's Controls
+	assert.equal(other.getControl(78), null);
 	assert.equal(bar.state, 0);
 	assert.equal(bar.window, other);
 	other.removeSubview(group);

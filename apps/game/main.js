@@ -32,6 +32,7 @@ import {
 	LOG_LEVEL,
 	MAX_ORIENT,
 	MapDebugFlags,
+	logTo,
 	mainLogger,
 	markupToPlainText,
 	Point,
@@ -293,12 +294,8 @@ window.addEventListener(
 	{ once: true },
 );
 
-/** Every decoded ImageBitmap, so a reboot/area-change can close() them (free GPU memory). */
-const liveBitmaps = new Set();
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
 function cleanupSprites() {
-	for (const bmp of liveBitmaps) bmp.close();
-	liveBitmaps.clear();
 	warnedResources.clear(); // re-diagnose missing resources for the new area
 }
 
@@ -350,11 +347,19 @@ async function readSaveSlot(filesystem, directory, worldMap) {
 }
 
 let activeKeyboard = null;
+// Per-boot teardown for resources that outlive the listeners' AbortSignal:
+// the rAF frame loop and the ResizeObserver are stopped/disconnected on re-boot
+// (the toolbar "Open" button re-runs boot()), otherwise the previous engine
+// keeps ticking and double-drawing on the same canvas (audit H-1).
+let activeTeardown = null;
 
 async function boot(gameFilesystem, label, source = {}) {
 	activeKeyboard?.abort();
+	activeTeardown?.(); // stop the previous boot's frame loop + observers (H-1)
+	activeTeardown = null;
 	const keyboard = new AbortController();
 	activeKeyboard = keyboard;
+	let loopCtl = null; // assigned when the frame loop is armed; teardown reads it
 	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
 	// A GL driver (SDL or Pixi) must exist before anything grabs a 2d context on
@@ -526,7 +531,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		].map((s) => eng.prefetchString(s).catch(() => "")),
 	);
 	const gameLog = createGameLog(document.getElementById("combatlog"));
-	window.addEventListener("grb-toggle-log", () => gameLog.toggle());
+	window.addEventListener("grb-toggle-log", () => gameLog.toggle(), { signal: keyboard.signal });
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
@@ -2095,6 +2100,14 @@ async function boot(gameFilesystem, label, source = {}) {
 		clampView();
 	});
 	viewportObserver.observe(stage);
+	// Register this boot's teardown once the frame loop is armed below.
+	const teardown = () => {
+		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
+		viewportObserver.disconnect();
+		gameLog.dispose(); // drop the resize listener so re-boots don't accumulate it (H-12)
+		perfEl.remove();
+	};
+	activeTeardown = teardown;
 
 	// Area swap: the engine's per-tick ChangeMap (GameControl.cpp:2726) already
 	// entered the destination map (Game.currentArea changed); the host projects it
@@ -2156,7 +2169,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	// `.resume()` / `.stop()` / `.step()` drive it from the dev console, and
 	// `.stats()` reports the video driver's live counters.
 	let stopAfter = Number(params.get("stopAfter")) || 0;
-	const loopCtl = { paused: false, stopped: false, steps: 0, start: 0 };
+	loopCtl = { paused: false, stopped: false, steps: 0, start: 0 };
 	const dbgLog = (what, data = null) =>
 		mainLogger.event(LOG_LEVEL.MESSAGE, "Debug", { stats: data }, "frame loop {}", what);
 	globalThis.grbDebug = {
@@ -2313,7 +2326,10 @@ function withCache(fs, namespace) {
 		!navigator.storage?.getDirectory
 	)
 		return fs;
-	const cached = new CachedFilesystem(fs, { namespace });
+	const cached = new CachedFilesystem(fs, {
+		namespace,
+		log: (level, msg, data) => logTo(mainLogger, level, "FileCache", msg, data),
+	});
 	window.__grbFileCache = cached;
 	return cached;
 }

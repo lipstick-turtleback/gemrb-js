@@ -29,34 +29,37 @@ const gameState = () => ({
 });
 const setup = (game = gameState(), hasFeature = () => false) => {
 	const tables = {
+		// IDSImporter::GetValue is an exact case-insensitive scan (no bare-name
+		// fallback against prototype-suffixed keys), so these synthetic tables
+		// store bare names.
 		trigger: parseIds(`IDS
-1 Global()
-2 GlobalGT()
-3 GlobalLTGlobal()
-4 GlobalsGT()
-5 GlobalTimerExact()
-6 GlobalTimerExpired()
-7 GlobalTimerNotExpired()
-8 GlobalTimerStarted()
-9 RealGlobalTimerExact()
-10 RealGlobalTimerExpired()
-11 RealGlobalTimerNotExpired()
-12 Switch()
-13 TimerActive()
-14 TimerExpired()`),
+1 Global
+2 GlobalGT
+3 GlobalLTGlobal
+4 GlobalsGT
+5 GlobalTimerExact
+6 GlobalTimerExpired
+7 GlobalTimerNotExpired
+8 GlobalTimerStarted
+9 RealGlobalTimerExact
+10 RealGlobalTimerExpired
+11 RealGlobalTimerNotExpired
+12 Switch
+13 TimerActive
+14 TimerExpired`),
 		action: parseIds(`IDS
-1 SetGlobal()
-2 IncrementGlobal()
-3 IncrementGlobalOnce()
-4 GlobalSetGlobal()
-5 SetGlobalTimer()
-6 SetGlobalTimerOnce()
-7 SetGlobalTimerRandom()
-8 RealSetGlobalTimer()
-9 StartTimer()
-10 SetGlobalRandom()
-11 SetGlobalRandomPlus()
-12 SetGlobalTint()`),
+1 SetGlobal
+2 IncrementGlobal
+3 IncrementGlobalOnce
+4 GlobalSetGlobal
+5 SetGlobalTimer
+6 SetGlobalTimerOnce
+7 SetGlobalTimerRandom
+8 RealSetGlobalTimer
+9 StartTimer
+10 SetGlobalRandom
+11 SetGlobalRandomPlus
+12 SetGlobalTint`),
 		object: parseIds("IDS"),
 		instant: parseIds("IDS"),
 	};

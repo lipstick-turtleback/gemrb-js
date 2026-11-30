@@ -195,11 +195,16 @@ export function createGameLog(root) {
 		apply();
 		persist();
 	};
-	addEventListener("resize", apply);
+	const onResize = () => apply();
+	addEventListener("resize", onResize);
 	root.dataset.unread = "0";
 	rebuild();
 
 	return {
+		/** Remove host listeners (call on reboot so listeners don't accumulate). */
+		dispose() {
+			removeEventListener("resize", onResize);
+		},
 		/** Append one line {text, name, color, kind}. */
 		add(line) {
 			lines.push(line);

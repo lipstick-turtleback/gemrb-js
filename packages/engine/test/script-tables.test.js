@@ -161,7 +161,10 @@ test("override tables replace handlers, append symbols only for empty slots and 
 			"IDS\n0x40e0 NextTriggerObject(O:Object*)\n0x4100 NextTriggerObject(O:Object*)\n0x4011 False()\n0x4013 True(O:Target*)",
 	});
 	assert.equal(symbols.actions.symbolOf(9), "noaction()"); // stored lower-case (IDSImporter.cpp:32)
-	assert.equal(symbols.actions.valueOf("SmallWait"), 10);
+	// GetValue is an exact case-insensitive scan (IDSImporter.cpp:36–43): the
+	// full prototype-suffixed key resolves, the bare name does not.
+	assert.equal(symbols.actions.valueOf("SmallWait(I:Ticks*)"), 10);
+	assert.equal(symbols.actions.valueOf("SmallWait"), undefined);
 	assert.equal(symbols.actions.prototypeOf("SmallWait"), "i:ticks*");
 	assert.equal(symbols.triggers.symbolOf(0x4011), "true()");
 	assert.equal(symbols.triggers.valueOf("True(O:Target*)"), 0x4013);

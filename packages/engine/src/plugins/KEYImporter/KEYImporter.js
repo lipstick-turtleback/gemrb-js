@@ -246,10 +246,12 @@ export async function parseChitinKey(file) {
 
 // --- KEYImporter (KEYImporter.cpp/.h) — the synchronous ResourceSource plugin -----------------
 
-/** AddCBF (KEYImporter.cpp:13–25) — `.bif` → `.cbf`, else append `.cbf`. */
+/** AddCBF (KEYImporter.cpp:13–25) — replaces whatever follows the LAST dot
+ * with "cbf" (any extension, not just .bif: foo.txt → foo.cbf); no dot →
+ * append. */
 function addCBF(file) {
-	const pos = file.toLowerCase().indexOf(".bif");
-	return pos !== -1 ? `${file.slice(0, pos)}.cbf${file.slice(pos + 4)}` : `${file}.cbf`;
+	const dot = file.lastIndexOf(".");
+	return dot !== -1 ? `${file.slice(0, dot)}.cbf` : `${file}.cbf`;
 }
 
 /** PathExists (KEYImporter.cpp:27–38). */
@@ -362,6 +364,10 @@ export class KEYImporter extends ResourceSource {
 				if (!b) break;
 				ref += String.fromCharCode(b);
 			}
+			// KEYImporter.cpp:157–160 reads via ReadResRef = ReadRTrimString(8):
+			// NUL-terminate, then rtrim "\n\t\r " (no case change here; the
+			// lookup key normalizes case in keyMapKey).
+			ref = ref.replace(/[\n\t\r ]+$/, "");
 			const type = dv.getUint16(o + 8, true);
 			const resLocator = dv.getUint32(o + 10, true);
 			// KEYImporter.cpp:157–160 — resources is unordered_map and emplace keeps

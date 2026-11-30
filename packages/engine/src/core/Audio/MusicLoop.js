@@ -97,7 +97,7 @@ export class MusicLoop {
 
 		if (!this.currentMusic) return; // :92–94
 
-		// Platform deviation: hosts decode music asynchronously (WebAudio); the
+		// Platform deviation: hosts decode music asynchronously (the host's audio graph); the
 		// reader's `ready` flag parks the loop until samples exist. Upstream's
 		// readers are synchronous (SoundMgr.cpp).
 		if (this.currentMusic.ready === false) return;

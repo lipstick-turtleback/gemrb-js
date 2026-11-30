@@ -105,9 +105,13 @@ export async function createSDLVideo(canvas, opts = {}) {
 		screenSize: { ...video.screenSize },
 		textures: video.renderer.textures.size,
 	});
-	canvas.addEventListener?.("webglcontextlost", (e) => {
-		// SDL_RENDER_DEVICE_RESET upstream (SDL20Video.cpp:865–870) — rule 12: visible
+	// H-14: named + replaceable, so a re-boot on the same canvas doesn't stack listeners.
+	const onCtxLost = (e) => {
+		e.preventDefault?.(); // allow the context to be restored (SDL_RENDER_DEVICE_RESET upstream)
 		console.error("sdl-video: WebGL context lost", e);
-	});
+	};
+	canvas.removeEventListener?.("webglcontextlost", canvas.__grbCtxLost);
+	canvas.__grbCtxLost = onCtxLost;
+	canvas.addEventListener?.("webglcontextlost", onCtxLost);
 	return video;
 }

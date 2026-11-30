@@ -60,9 +60,10 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 	slider.drawImage(video);
 	slider.setState(SliderImage.Background);
 	slider.drawImage(video);
+	// Slider.cpp:29 — BlitSprite(Knob, p) with the default null clip
 	assert.deepEqual(blits, [
-		[knob, new Point(18, 23), slider.frame],
-		[grabbed, new Point(18, 23), slider.frame],
+		[knob, new Point(18, 23), null],
+		[grabbed, new Point(18, 23), null],
 	]);
 	slider.setPositionFromPoint({ x: 0 });
 	assert.deepEqual(selections, [7, 1, 0]);
@@ -108,6 +109,9 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	bar.scrollDown();
 	assert.deepEqual(area.scrollview.scrollOffset(), new Point(0, -10));
 	area.setFrameSize({ w: 60, h: 60 });
+	// View::SetFrame does not reframe the text container upstream
+	// (View.cpp:604–631); the per-frame UpdateScrollview does (TextArea.cpp:316).
+	area.updateTextFrame();
 	assert.equal(area.textContainer.layout.flatMap((l) => l.regions).length, 3);
 	assert.equal(bar.isVisible(), false);
 	area.setText("AA BB");

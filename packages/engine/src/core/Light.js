@@ -76,7 +76,7 @@ export function createLight(size, intensity, options = {}) {
 	r.x = radii.x; // :62 r.origin = radii
 	r.y = radii.y;
 	// :63 — a real PixelFormat: the old `{ paletted: true }` stand-in had no Bpp, so the
-	// web driver read this 1-byte buffer as RGBA and ImageData threw on its length
+	// host driver read this 1-byte buffer as RGBA and its texture upload rejected the length
 	const fmt = PixelFormat.paletted8Bit(getLightPalette(), true, 0);
 	return videoDriver?.createSprite(r, px, fmt) ?? null; // :64
 }

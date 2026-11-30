@@ -975,9 +975,11 @@ export class Game extends Scriptable {
 		return this.combatCounter !== 0;
 	}
 
-	/** SetReputation (Game.cpp:1391–1407). */
-	setReputation(r, min = 0) {
-		const clamped = Math.min(Math.max(r, min), 200) >>> 0;
+	/** SetReputation (Game.cpp:1391–1407) — r is ieDword (negative wraps unsigned)
+	 * and the default min is 10 (Game.h:426), so a negative r wraps to ~4G and
+	 * clamps to 200 upstream. */
+	setReputation(r, min = 10) {
+		const clamped = Math.min(Math.max(r >>> 0, min >>> 0), 200) >>> 0;
 		// LostRep/GotRep feedback under HasFeedback(FT_MISC) — Game.cpp:1394–1398,
 		// value is (delta)/10 with C++ trunc division
 		if (this.svc().hasFeedback?.(FT.MISC)) {
@@ -1405,19 +1407,23 @@ export class Game extends Scriptable {
 
 	/** IsBeastKnown (Game.h:386–392) — bestiary flag, bounds-checked. */
 	isBeastKnown(index) {
-		if (index >= BESTIARY_SIZE) return false;
+		// Game.h:386–392 — the parameter is unsigned int; a negative index
+		// wraps huge and fails the bound check.
+		if ((index >>> 0) >= BESTIARY_SIZE) return false;
 		return this.beasts[index] !== 0;
 	}
 
 	/** SetBeastKnown (Game.h:393–399) — mark a bestiary entry known. */
 	setBeastKnown(index) {
-		if (index >= BESTIARY_SIZE) return;
+		if ((index >>> 0) >= BESTIARY_SIZE) return;
 		this.beasts[index] = 1;
 	}
 
 	/** GetFormation (Game.h:400–406) — the selected formation's value. */
 	getFormation() {
-		if (this.whichFormation > 4) return 0;
+		// Game.h:400–406 — WhichFormation is ieWord (unsigned); a negative
+		// index becomes 65535 and fails the > 4 check.
+		if ((this.whichFormation >>> 0) > 4) return 0;
 		return this.formations[this.whichFormation];
 	}
 

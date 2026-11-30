@@ -24,8 +24,22 @@ export function canDualClass(actor, gameData, tables) {
 	if (actor.isDualClassed?.()) return { can: false, reason: "already-dual" };
 	const row = tables.id2ClassName[actor.getStat(IE.IE_CLASS)];
 	if (!row || row.includes("_")) return { can: false, reason: "not-single-class" };
+	// GUICommon.py:560–565 — the dualclas row is looked up by the KIT title first
+	// (GetKitRowName), falling back to the base class name when a kit is set.
+	const kitList = gameData.loadTable("kitlist", true);
+	const kit = actor.getStat(IE.IE_KIT) >>> 0;
+	let kitIndex = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
+	if (kitIndex === 0 && kit !== 0x4000 && kitList) {
+		// the barbarian kit id clashes with the no-kit value (GUICommon.py:160)
+		kitIndex = Math.max(0, kitList.findTableValue("UNUSABLE", kit) ?? -1);
+	}
+	const classTitle =
+		kitIndex > 0 && kitList
+			? (kitList.queryField(kitList.getRowName(kitIndex), "ROWNAME") ?? row)
+			: row;
 	const dual = gameData.loadTable("dualclas", true);
-	const r = dual?.getRowIndex(row) ?? -1;
+	let r = dual?.getRowIndex(classTitle) ?? -1;
+	if (r < 0 && kitIndex > 0) r = dual?.getRowIndex(row) ?? -1; // wildmage-style fallback
 	if (r < 0) return { can: false, reason: "starting-class" };
 	const matches = [];
 	for (let c = 0; c < dual.getColumnCount(); c++)
@@ -42,20 +56,27 @@ export function canDualClass(actor, gameData, tables) {
 	const allowed = matches.filter((m) => alignTable?.queryFieldSigned(m, colName) > 0);
 	if (!allowed.length) return { can: false, reason: "alignment" };
 	// current class' minimums, then at least one candidate's minimums
+	// GUICommon.py:583–597 — minimums are checked against the MODIFIED stat
+	// (GetPlayerStat(..., 1)), and the abdcscrq row is the kit title with the
+	// base-class fallback, same as the dualclas row above.
 	const meets = (table, name) => {
 		const i = table?.getRowIndex(name) ?? -1;
 		if (i < 0) return true;
 		for (let s = 0; s < 6; s++)
-			if (actor.getBase(statOf(table.getColumnName(s))) < table.queryFieldSigned(i, s))
+			if (actor.getStat(statOf(table.getColumnName(s))) < table.queryFieldSigned(i, s))
 				return false;
 		return true;
 	};
-	if (!meets(gameData.loadTable("abdcscrq", true), row))
+	const currentStats = gameData.loadTable("abdcscrq", true);
+	let curRow = currentStats?.getRowIndex(classTitle) ?? -1;
+	if (curRow < 0 && kitIndex > 0) curRow = currentStats?.getRowIndex(row) ?? -1;
+	if (!meets(currentStats, curRow >= 0 ? currentStats.getRowName(curRow) : row))
 		return { can: false, reason: "current-stats" };
 	const target = gameData.loadTable("abdcdsrq", true);
 	const choices = allowed.filter((m) => meets(target, m));
 	if (!choices.length) return { can: false, reason: "new-stats" };
-	if (actor.getBase(IE.IE_LEVEL) <= 1) return { can: false, reason: "level-1" };
+	// GUICommon.py:635 — "must be at least level 2": the gate is == 1 (base stat)
+	if (actor.getBase(IE.IE_LEVEL) === 1) return { can: false, reason: "level-1" };
 	return { can: true, choices };
 }
 
