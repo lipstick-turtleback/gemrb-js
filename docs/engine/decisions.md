@@ -9560,3 +9560,18 @@ click outside the map region → ReleaseCurrentAction; else SetMoveViewPort(mp, 
   caught. No behavior gaps.
 
 Gates: unit 4890/0/312, EE 4987/0/215, demo 5105/0/97, check clean, build:web ok.
+
+## Round 1593 — PulseRGBModifiers verified; ALL "reviewed against upstream" markers now flipped (0 remain)
+
+Verified `pulseRGBModifiers` (CharAnimations.cpp:2723–2772) in `core/CharAnimations.js`
+against upstream — the port already matches: the 40ms gate, the >400 clamp
+(lastModUpdate = time−40), inc = floor(diff/40), the global ColorMod pulse (all change[]
+set, reset past 2×speed), the per-slot ColorMods[MAX*8] pulse with change[i>>3], the
+SetupColors pass consuming change[], and lastModUpdate += inc*40. Pinned in
+`packages/engine/test/r1593-charanimations-pulse-rgb.test.js`; 4 mutants all caught
+(40ms gate, global reset, 400 clamp, change flag). Also confirmed the ScriptFlags
+NUMERIC=256 comment against GameScript.h:288 / Actions.cpp:2238 and re-marked it verified.
+**`grep "reviewed against upstream" packages/engine/src` now returns 0 — every reviewed
+marker in the engine is flipped to verified with a pinning unit test.**
+
+Gates: unit 4891/0/312, EE 4988/0/215, demo 5106/0/97, check clean, build:web ok.

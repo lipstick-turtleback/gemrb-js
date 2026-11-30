@@ -2503,7 +2503,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — reviewed against upstream (40ms RGB pulse step). */
+	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — verified, unit-tested (r1593-charanimations-pulse-rgb.test.js). */
 	pulseRGBModifiers() {
 		const time = this.services.getMilliseconds?.() ?? 0;
 		this.lastModUpdate ??= 0;
