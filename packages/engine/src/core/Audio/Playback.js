@@ -196,8 +196,10 @@ export class AudioPlayback {
 		return new PlaybackHandle(source, cacheEntry.length, config?.position?.z ?? 0); // :151
 	}
 
-	/** PlaySpeech (Playback.cpp:154–178) — the single persistent speech source. */
-	playSpeech(resource, config, interrupt) {
+	/** PlaySpeech (Playback.cpp:154–178) — the single persistent speech source.
+	 * r1626 EA-D1: upstream default `interrupt = true` (Playback.h:50) — the
+	 * PlaySound(isSpeech) action path (Actions.cpp:1939) relies on it. */
+	playSpeech(resource, config, interrupt = true) {
 		this.housekeeping(); // :156
 		if (!this.speech) {
 			this.speech = getAudioDrv()?.createPlaybackSource?.(config ?? {}, true); // :159

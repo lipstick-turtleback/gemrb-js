@@ -182,19 +182,21 @@ test("r1625 A2: loadSound disposable law — busy while enqueued, free after sto
 	assert.equal(buf.disposable(), true, "freed on natural end");
 });
 
-test("r1625 A5: 24-channel pool with steal-oldest; 1 reserved channel refuses a second priority source", () => {
+test("r1625 A5 / r1626 D4: 24-allocated pool with 1 reserved within it → 23 stealable; second priority refused", () => {
 	const { backend, calls, logs } = makeBackend();
 	const buf = backend.loadSound(snd(1000));
 	const sources = [];
-	for (let i = 0; i < 24; i++) {
+	// Mix_AllocateChannels(24) + Mix_ReserveChannels(1) (ChannelManager.cpp:25–33):
+	// the reserved channel is WITHIN the 24, so 23 non-reserved play before a steal.
+	for (let i = 0; i < 23; i++) {
 		const s = backend.createPlaybackSource({ loop: false });
 		s.enqueue(buf);
 		sources.push(s);
 	}
-	assert.equal(calls.playSound.length, 24);
-	// 25th non-reserved source: all 24 busy → the oldest is stolen (Mix_PlayChannel)
-	const s25 = backend.createPlaybackSource({ loop: false });
-	s25.enqueue(buf);
+	assert.equal(calls.playSound.length, 23);
+	// 24th non-reserved source: all 23 busy → the oldest is stolen (Mix_PlayChannel)
+	const s24 = backend.createPlaybackSource({ loop: false });
+	s24.enqueue(buf);
 	assert.equal(calls.stopSound.length, 1, "oldest source stopped to free a channel");
 	assert.equal(calls.stopSound[0], 100, "victim is the first-allocated handle");
 	assert.ok(
@@ -212,18 +214,25 @@ test("r1625 A5: 24-channel pool with steal-oldest; 1 reserved channel refuses a 
 	);
 });
 
-test("r1625 A3: stopLooping fades over 1000 ms, not a hard stop (SDLAudio.cpp:172–179)", () => {
+test("r1625 A3 / r1626 D1: stopLooping fades 1000 ms; non-reserved reports finished at once, reserved after the fade", () => {
 	const { backend, calls, setNow } = makeBackend();
+	// non-reserved source: channel = -1 immediately → HasFinishedPlaying true now
+	// (SDLAudio.cpp:130–143, :172–179), the host still fades audibly for 1 s.
 	const src = backend.createPlaybackSource({ loop: true });
 	src.enqueue(backend.loadSound(snd(60000)));
 	src.stopLooping();
 	assert.deepEqual(calls.fadeOut, [[100, 1000]], "Mix_FadeOutChannel(channel, 1000)");
 	assert.equal(calls.stopSound.length, 0, "not halted immediately");
-	assert.equal(src.hasFinishedPlaying(), false, "still playing during the fade");
+	assert.equal(src.hasFinishedPlaying(), true, "non-reserved: channel released → finished now");
+	// reserved (speech) source keeps the channel: finished only after the fade
+	const p = backend.createPlaybackSource({ loop: true }, true);
+	p.enqueue(backend.loadSound(snd(60000)));
+	p.stopLooping();
+	assert.equal(p.hasFinishedPlaying(), false, "reserved: still playing during the fade");
 	setNow(999);
-	assert.equal(src.hasFinishedPlaying(), false);
+	assert.equal(p.hasFinishedPlaying(), false);
 	setNow(1000);
-	assert.equal(src.hasFinishedPlaying(), true, "fade done → channel finished");
+	assert.equal(p.hasFinishedPlaying(), true, "reserved: fade done → channel finished");
 });
 
 test("r1625 A3: without host fadeOut support, stopLooping falls back to a hard stop", () => {

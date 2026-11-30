@@ -1,34 +1,13 @@
-// WFX / VAR codecs: synthetic records pinned to IESDP and Interface.cpp:1869–1883.
-// VEF decode is covered by the engine's faithful VEFObject.loadVEF (batch17).
+// VAR codec: synthetic records pinned to Interface.cpp:1855–1885 (LoadInitialValues
+// reads 40-byte text + dword records from var.var, PST only).
+// r1629 (w7 V6): the WFX half of this file was removed together with parseWfx —
+// the oracle has no WFX reader (ResourceManager.cpp:59 only maps the extension).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseVar, parseWfx, VAR_RECORD_SIZE, WFX_SIZE } from "@grb/engine";
-
-function buildWfx() {
-	const buf = new Uint8Array(WFX_SIZE);
-	const d = new DataView(buf.buffer);
-	const text = (off, s) => {
-		for (let i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i);
-	};
-	text(0, "WFX V1.0");
-	d.setUint32(8, 100, true); // srCurveRadius
-	d.setUint32(12, 0x0c, true); // flags: random freq + volume
-	d.setUint32(16, 5, true); // randomFrequencyVariation
-	d.setUint32(20, 20, true); // randomVolumeVariation
-	return buf;
-}
-
-test("WFX: header fields read at IESDP offsets", () => {
-	const w = parseWfx(buildWfx(), "SND");
-	assert.equal(w.signature, "WFX ");
-	assert.equal(w.srCurveRadius, 100);
-	assert.equal(w.flags, 0x0c);
-	assert.equal(w.randomFrequencyVariation, 5);
-	assert.equal(w.randomVolumeVariation, 20);
-});
+import { parseVar, VAR_RECORD_SIZE } from "@grb/engine";
 
 function buildVar() {
 	const buf = new Uint8Array(2 * VAR_RECORD_SIZE);

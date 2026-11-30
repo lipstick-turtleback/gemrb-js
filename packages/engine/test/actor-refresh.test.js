@@ -243,9 +243,13 @@ test("RefreshEffects: no charm snap when the attacker is not good-aligned", () =
 	assert.equal(charm.TimingMode, FX_DURATION.INSTANT_LIMITED, "charm effect kept");
 });
 
-test("RefreshEffects: AC wisdom/dexterity bonuses recomputed (Actor.cpp:2815)", () => {
-	// real ArmorClass owned by the actor (round 336) — the totals mirror into it
-	const [a] = fxActor({ getWisdomAC: () => 2, getDexterityAC: () => 1 }, {});
+test("RefreshEffects: AC wisdom/dexterity bonuses recomputed from the actor's own methods (Actor.cpp:2803–2806)", () => {
+	// real ArmorClass owned by the actor (round 336) — the totals mirror into it.
+	// w7 V3: upstream calls GetWisdomAC()/GetDexterityAC() on the actor itself, not a
+	// svc seam, so the test overrides the actor methods directly.
+	const [a] = fxActor({}, {});
+	a.getWisdomAC = () => 2;
+	a.getDexterityAC = () => 1;
 	a.refreshEffects(false, [...a.BaseStats]);
 	assert.equal(a.AC.GetWisdomBonus(), 2, "wisdom AC bonus set");
 	assert.equal(a.AC.GetDexterityBonus(), 1, "dexterity AC bonus set");

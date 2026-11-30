@@ -14,10 +14,21 @@
 // Mutexes are dropped: the JS engine is single-threaded.
 
 import { getAudioDrv, getAudioSettings, getMusicMgr } from "../Interface.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { AudioBufferFormat, STREAM_QUEUE_MIN_SIZE } from "./AudioBackend.js";
 
 // "balance between memory, number of calls and slow I/O" (MusicLoop.cpp:13)
 const CHUNK_BUFFER_SIZE_MS = 125;
+
+// rule 12 port additions on upstream-silent steady-state returns: log once per
+// kind, not per frame (r1626 EA-D2).
+const loggedOnce = new Set();
+function logOnce(level, owner, msg) {
+	if (loggedOnce.has(msg)) return;
+	loggedOnce.add(msg);
+	Log(level, owner, msg);
+}
 
 /** MusicLoop (MusicLoop.h:16–43). */
 export class MusicLoop {
@@ -33,6 +44,8 @@ export class MusicLoop {
 		this.currentFormat = new AudioBufferFormat(); // :33
 		this.loadBuffer = new Int16Array(0); // :31 loadBuffer
 		this.lastLoopAt = -Infinity; // JS pacing stand-in for sleep_for (:87)
+		this.lastFeedRefused = false; // r1626 MP-D5: set by #fillBuffers on ring-full
+		this.rateApplied = 0; // r1626 MP-D9: sample rate the chunk buffer was sized with
 	}
 
 	/** ~MusicLoop (MusicLoop.cpp:25–30). */
@@ -43,29 +56,46 @@ export class MusicLoop {
 
 	/** Load (MusicLoop.cpp:32–54). */
 	load(music) {
-		// :36–38 — "Enqueue remaining music to avoid hard cuts"
+		// :36–38 — "Enqueue remaining music to avoid hard cuts". Upstream's SDL Feed
+		// blocks until the ring has room (SDLAudio.cpp:247–252); the host's feed
+		// returns false when full, so r1626 MP-D5 bounds the drain: stop at the
+		// first refused feed (queue full) and at a hard iteration cap (rule 21).
 		if (this.currentMusic) {
+			let guard = 0;
 			while (this.#fillBuffers(1)) {
-				/* drain the old track */
+				if (this.lastFeedRefused) break; // queue full — remainder stays queued
+				if (++guard > 100000) {
+					Log(
+						LogLevel.WARNING,
+						"MusicLoop",
+						"load: drain exceeded 100000 chunks — dropping the rest of the old track (rule 21 bound)",
+					);
+					break;
+				}
 			}
 		}
 		this.currentFormat.bits = 16; // :40
 		this.currentFormat.channels = 2; // :41 "GetChannels may report garbage"
 		this.currentFormat.sampleRate = music?.getSampleRate?.() ?? 0; // :42
-
-		// :44–49 — chunk buffer: half the ms-sized byte count, even (OGGReader)
-		let loadBufferSize = Math.trunc(this.currentFormat.getNumBytesForMs(CHUNK_BUFFER_SIZE_MS) / 2);
-		if (loadBufferSize % 2 === 1) loadBufferSize -= 1; // :45–48
-		this.loadBuffer = new Int16Array(loadBufferSize); // :49
+		this.#applySampleRate(); // :44–49 chunk buffer
+		this.rateApplied = this.currentFormat.sampleRate;
 
 		this.currentMusic = music; // :51
 		this.rampUp = true; // :52
 		this.streamHandle?.reclaim?.(); // :54
 	}
 
+	/** :44–49 — chunk buffer: half the ms-sized byte count, even (OGGReader). */
+	#applySampleRate() {
+		let loadBufferSize = Math.trunc(this.currentFormat.getNumBytesForMs(CHUNK_BUFFER_SIZE_MS) / 2);
+		if (loadBufferSize % 2 === 1) loadBufferSize -= 1; // :45–48
+		this.loadBuffer = new Int16Array(loadBufferSize); // :49
+	}
+
 	/** UpdateVolume (MusicLoop.cpp:56–59). */
 	updateVolume() {
-		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 0); // :57–58
+		// EA-D4 r1626: upstream default is 100 (AudioSettings.cpp:87 Get(name, 100))
+		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 100); // :57–58
 	}
 
 	/** Pause (MusicLoop.cpp:61–64). */
@@ -100,9 +130,20 @@ export class MusicLoop {
 		// Platform deviation: hosts decode music asynchronously (the host's audio graph); the
 		// reader's `ready` flag parks the loop until samples exist. Upstream's
 		// readers are synchronous (SoundMgr.cpp).
-		if (this.currentMusic.ready === false) return;
+		if (this.currentMusic.ready === false) {
+			logOnce(LogLevel.DEBUG, "MusicLoop", "tick: parked until the host decode lands (async-decode deviation)");
+			return;
+		}
+		// r1626 MP-D9: the seam reports a placeholder rate pre-decode; once ready,
+		// re-derive the chunk buffer from the real sample rate (MusicLoop.cpp:42).
+		const realRate = this.currentMusic.getSampleRate?.() ?? 0;
+		if (realRate && realRate !== this.rateApplied) {
+			this.currentFormat.sampleRate = realRate;
+			this.#applySampleRate();
+			this.rateApplied = realRate;
+		}
 
-		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 0); // :96
+		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 100); // :96 (EA-D4 r1626: default 100)
 
 		if (this.rampUp) {
 			// :98–101 — prime eight eighth-second buffers
@@ -117,6 +158,8 @@ export class MusicLoop {
 			if (this.currentMusic) {
 				this.#fillBuffers(1); // :105–107
 			}
+		} else if (this.lastFeedRefused) {
+			logOnce(LogLevel.DEBUG, "MusicLoop", "tick: stream queue full — refill deferred (ring backpressure)");
 		}
 	}
 
@@ -129,14 +172,19 @@ export class MusicLoop {
 		for (let i = 0; i < numBuffers8thSec; i++) {
 			const samples =
 				this.currentMusic?.readSamples?.(this.loadBuffer, this.loadBuffer.length) ?? 0; // :115
-			if (samples === 0) return false; // :117–119
+			if (samples === 0) {
+				this.lastFeedRefused = false;
+				return false; // :117–119 — source exhausted
+			}
 
 			// :121 — short samples × 2 bytes
 			const bytesToFeed = samples * 2;
 			const view = this.loadBuffer.subarray(0, samples);
 			if (!this.streamHandle?.feed?.(this.currentFormat, view, bytesToFeed)) {
-				return true; // :122–126
+				this.lastFeedRefused = true;
+				return true; // :122–126 — queue full, not exhausted
 			}
+			this.lastFeedRefused = false;
 			if (samples < this.loadBuffer.length) return false; // :128–130
 		}
 		return true; // :133

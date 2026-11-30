@@ -297,6 +297,7 @@ import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
+import { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
@@ -1531,25 +1532,18 @@ export function soundDurationMs(bytes) {
 				? Math.trunc((Math.trunc(sampleCount / channels) * 1000) / sampleRate)
 				: 0;
 		}
-		// WAV (RIFF): sampleRate at byte 24, data chunk size for the byte count.
+		// WAV (RIFF): walk the chunks via parseWavHeader (WAVReader.cpp:131–168) —
+		// r1626 SD-3: no fixed offsets. samples = dataLength (>>1 iff 16-bit)
+		// (WAVReader.cpp:170–172); the GetLengthMs law divides by channels exactly
+		// once and guards channels==0 || rate==0 → 0 (SoundMgr.h:31–35) — r1626
+		// SD-1/SD-2: the old code divided by channels twice on the 8-bit path and
+		// could return Infinity (bits=0 short fmt) into setWait.
 		if (sig4 === "RIFF") {
-			const rate = bytes[24] | (bytes[25] << 8) | (bytes[26] << 16) | (bytes[27] << 24);
-			const channels = bytes[22] | (bytes[23] << 8);
-			const bits = bytes[34] | (bytes[35] << 8);
-			let dataSize = 0;
-			for (let i = 12; i + 8 <= bytes.length; ) {
-				const id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
-				const sz = bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
-				if (id === "data") {
-					dataSize = sz;
-					break;
-				}
-				i += 8 + sz + (sz & 1);
-			}
-			// WAVReader.cpp:172–176 — samples = data length (>>1 iff 16-bit), then the
-			// same truncating GetLengthMs law
-			const samples = bits === 16 ? dataSize >> 1 : dataSize / channels / (bits / 8);
-			return rate ? Math.trunc((Math.trunc(samples / channels) * 1000) / rate) : 0;
+			const h = parseWavHeader(bytes);
+			const { channels, sampleRate } = h;
+			return sampleRate && channels
+				? Math.trunc((Math.trunc(h.samples / channels) * 1000) / sampleRate)
+				: 0;
 		}
 	} catch (err) {
 		// undeterminable: the line plays without a voice-length wait
@@ -1635,6 +1629,7 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 		let finishedAt = 0;
 		let stopped = false;
 		let fadeEndsAt = 0; // StopLooping fade deadline (SDLAudio.cpp:172–179)
+		let releasedOnStopLooping = false; // r1626 D1: channel = -1 for non-reserved StopLooping
 		let lastBuffer = null;
 		// The simulated end-of-buffer is measured on the injected engine clock
 		// (r1488): a host-side Date.now() would be a second clock, so
@@ -1655,15 +1650,23 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 				// free channel, stealing the oldest when all 24 are busy.
 				if (!persistent) {
 					const active = activeNonReserved();
-					if (active.length >= SDL_MAX_CHANNELS) {
+					// r1626 D4: Mix_AllocateChannels(24) then Mix_ReserveChannels(1)
+					// (ChannelManager.cpp:25–33) — the reserved channel is WITHIN the
+					// 24, so only 23 are available to Mix_PlayChannel(-1).
+					if (active.length >= SDL_MAX_CHANNELS - SDL_RESERVED_CHANNELS) {
 						const victim = active[0]; // oldest — Mix_PlayChannel steals it
 						log(
 							LOG_LEVEL.WARNING,
-							`AudioBackend: all ${SDL_MAX_CHANNELS} channels busy — stealing the oldest source (ChannelManager.cpp:38–52)`,
+							`AudioBackend: all ${SDL_MAX_CHANNELS - SDL_RESERVED_CHANNELS} non-reserved channels busy — stealing the oldest source (ChannelManager.cpp:38–52)`,
 						);
 						victim.stop();
 					}
 				}
+				// r1626 D3: re-enqueue on a live source halts the previous host node
+				// (Mix_PlayChannel on an owned channel halts the old chunk,
+				// SDLAudio.cpp:101–128) and frees its buffer for LRU eviction.
+				if (handle) audio.stopSound?.(handle);
+				if (lastBuffer) buffersInUse.delete(lastBuffer);
 				lastBuffer = buffer.bytes;
 				buffersInUse.add(buffer.bytes);
 				handle =
@@ -1672,9 +1675,17 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 						loop: Boolean(cfg.loop),
 						name: buffer.name ?? "",
 					}) ?? 0;
+				if (!handle) {
+					// r1626 D9: rule 12 — name the refused buffer (SDLAudio.cpp:114).
+					log(
+						LOG_LEVEL.ERROR,
+						`AudioBackend: host refused to play "${buffer.name ?? ""}" (SDLAudio.cpp:113–116)`,
+					);
+				}
 				finishedAt = getMilliseconds() + (buffer.length ?? 0);
 				stopped = false;
 				fadeEndsAt = 0;
+				releasedOnStopLooping = false;
 			},
 			reconfigure(next) {
 				cfg = { ...cfg, ...next };
@@ -1699,9 +1710,12 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 					audio.setPosition?.(handle, angle, dist);
 				}
 			},
-			// AudioBackend.h SetVolume: percent (SDLAudio.cpp:193–196)
+			// AudioBackend.h SetVolume: percent (SDLAudio.cpp:193–196). r1626 D5:
+			// the chunk-level channelVolume from Enqueue (:108) keeps multiplying,
+			// so compose it here instead of replacing the gain (OpenALAudio.cpp:329–336).
 			setVolume(volume) {
-				audio.setVolume?.(handle, occluded ? 0 : (volume ?? 0) / 100);
+				const channelVol = (cfg.channelVolume ?? 100) / 100;
+				audio.setVolume?.(handle, occluded ? 0 : ((volume ?? 0) / 100) * channelVol);
 			},
 			setPitch(pitch) {
 				// the host's playback-rate mirrors the OpenAL pitch percent (:276-278)
@@ -1722,15 +1736,22 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 				if (lastBuffer) buffersInUse.delete(lastBuffer);
 			},
 			stopLooping() {
-				// SDLAudio.cpp:172–179 (r1625, audit A3): Mix_FadeOutChannel(channel,
+				// SDLAudio.cpp:172–179 (r1625 A3, r1626 D1): Mix_FadeOutChannel(channel,
 				// 1000) — the loop keeps playing while fading over 1 s, then the
-				// channel halts; the channel is released only if not reserved.
+				// channel halts. `if (!reserved) channel = -1;` releases the channel
+				// IMMEDIATELY, and HasFinishedPlaying (CanOperateOnChannel is false
+				// with channel == -1, :130–143) reports true at once for non-reserved
+				// sources; reserved sources keep the channel, so for them
+				// Mix_Playing stays 1 until the fade ends.
 				if (!handle) return;
 				if (audio.fadeOut) {
 					audio.fadeOut(handle, SDL_LOOP_FADE_MS);
-					fadeEndsAt = getMilliseconds() + SDL_LOOP_FADE_MS;
-					// non-reserved sources release their channel here (channel = -1);
-					// the sound stays audible until the fade ends (Mix_Playing != 0)
+					if (persistent) {
+						fadeEndsAt = getMilliseconds() + SDL_LOOP_FADE_MS;
+					} else {
+						releasedOnStopLooping = true;
+						fadeEndsAt = 0;
+					}
 				} else {
 					this.stop();
 				}
@@ -1741,6 +1762,7 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 				// until halted); only a stop or a non-looping buffer end does.
 				const done =
 					stopped ||
+					releasedOnStopLooping || // r1626 D1: channel released → finished now
 					(fadeEndsAt !== 0 && getMilliseconds() >= fadeEndsAt) ||
 					(!cfg.loop && getMilliseconds() >= finishedAt);
 				if (done && lastBuffer) buffersInUse.delete(lastBuffer); // A2: free on natural end
@@ -1775,6 +1797,9 @@ export function createHostAudioBackend({ audio, getMilliseconds, log }) {
 		// AudioBackend.h:86–88 CreateStreamable — MusicLoop's sink; the host caps
 		// the queue at minQueueSize (ring-buffer backpressure, SDLAudio.cpp:247–252).
 		createStreamable: (config = {}, minQueueSize = STREAM_QUEUE_MIN_SIZE) => {
+			// r1626 D5: the initial gain carries channelVolume (Enqueue law
+			// SDLAudio.cpp:108); the host keeps it as the base and composes
+			// SetVolume on top (OpenALAudio.cpp:415–419: 0.0001*volume*channelVolume).
 			const stream = audio.createMusicStream?.((config.channelVolume ?? 100) / 100, minQueueSize);
 			if (!stream) {
 				log(LOG_LEVEL.WARNING, "AudioBackend: music stream unavailable"); // rule 12
@@ -2338,7 +2363,7 @@ export async function bootEngine({
 		if (!bytes) return;
 		const ms = soundDurationMs(bytes);
 		if (ms > 0 && target?.setWait) {
-			const ticks = Math.round((timeStruct.defaultTicksPerSec * ms) / 1000);
+			const ticks = Math.trunc((timeStruct.defaultTicksPerSec * ms) / 1000); // GSUtils.cpp:549 integer math truncs (r1626 SD-5)
 			if (flags & DSF.WAIT) target.setWait(ticks);
 			if (flags & DSF.CIRCLE) target.setAnimatedTalking?.(ms);
 		}
@@ -2852,10 +2877,12 @@ export async function bootEngine({
 						try {
 							const file = filesystem.openSync(path);
 							const bytes = file.readSync(0, file.size);
-							const lines = new TextDecoder("latin1").decode(bytes).split("\n");
+							// r1626 MP-D7: DataStream::ReadLine breaks on \n, \r\n AND a lone
+							// \r (DataStream.cpp:120–139) — split on all three.
+							const lines = new TextDecoder("latin1").decode(bytes).split(/\r\n|\r|\n/);
 							let i = 0;
 							return {
-								readLine: () => (i < lines.length ? lines[i++].replace(/\r$/, "") : null),
+								readLine: () => (i < lines.length ? lines[i++] : null),
 							};
 						} catch (err) {
 							logTo(
@@ -2886,21 +2913,22 @@ export async function bootEngine({
 								getSampleRate: () => sound.sampleRate,
 								getLengthMs: () =>
 									sound.data ? Math.trunc(((sound.data.length / 2) * 1000) / sound.sampleRate) : 0,
+								// r1626 MP-D1: `count` is in flat interleaved SHORTS, not frames
+								// (SoundMgr.h:29 read_samples(short*, cnt); MusicLoop.cpp:115
+								// passes loadBuffer.size() in shorts). sound.data is interleaved
+								// stereo Float32, so consume `count` floats, not count/2 frames.
 								readSamples: (dst, count) => {
 									if (!sound.data) return 0;
-									const frames = Math.min(
-										count,
-										Math.trunc((sound.data.length - sound.offset) / 2),
-									);
-									if (frames <= 0) return 0;
-									for (let i = 0; i < frames * 2; i++) {
+									const n = Math.min(count, sound.data.length - sound.offset);
+									if (n <= 0) return 0;
+									for (let i = 0; i < n; i++) {
 										dst[i] = Math.max(
 											-32768,
 											Math.min(32767, Math.trunc(sound.data[sound.offset + i] * 32768)),
 										);
 									}
-									sound.offset += frames * 2;
-									return frames;
+									sound.offset += n;
+									return n;
 								},
 							};
 							audio
@@ -2910,15 +2938,20 @@ export async function bootEngine({
 									sound.sampleRate = decoded.sampleRate;
 									sound.ready = true;
 								})
-								.catch(
-									(err) =>
-										logTo(
-											logger,
-											LOG_LEVEL.ERROR,
-											"MUSImporter",
-											`decode music ${p}: ${err?.message ?? err}`,
-										), // rule 12
-								);
+								.catch((err) => {
+									logTo(
+										logger,
+										LOG_LEVEL.ERROR,
+										"MUSImporter",
+										`decode music ${p}: ${err?.message ?? err}`,
+									); // rule 12
+									// r1626 MP-D8: mark the sound failed-but-ready so MusicLoop's
+									// tick is not parked forever — readSamples returns 0 →
+									// FillBuffers false → playNext advances past the bad file
+									// (oracle: GetResourceHolder fails synchronously → Stop()).
+									sound.failed = true;
+									sound.ready = true;
+								});
 							return sound;
 						}
 						logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
@@ -2947,7 +2980,15 @@ export async function bootEngine({
 			}
 		};
 		setMusicMgr({
+			// r1626 MP-D4: complete the MusicMgr.h:14–33 interface so hardEndPL
+			// (GUIScript.cpp:3862–3867) doesn't throw TypeError in no-audio boots.
 			end: warnNoAudio,
+			hardEnd: warnNoAudio,
+			start: warnNoAudio,
+			init: () => {
+				warnNoAudio();
+				return true;
+			},
 			switchPlayList: () => {
 				warnNoAudio();
 				// 0 = success, exactly like an absent musicMgr (ret falsy) — returning

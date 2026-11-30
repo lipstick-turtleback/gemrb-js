@@ -845,13 +845,11 @@ export class WindowManager {
 	orderRelativeTo(win, win2, front) {
 		// WindowManager.cpp:198–200 — win == nullptr || win == win2 → false
 		if (win == null || win === win2) return false;
-		// WindowManager.cpp:204–214 — membership is checked only inside the
+		// WindowManager.cpp:206 — oldFront is captured BEFORE the reorder
+		const oldFront = this.windows[0];
+		// WindowManager.cpp:209–216 — membership is checked only inside the
 		// `size() > 1 && win != win2` branch; a single window (or win === win2)
 		// is an automatic success and falls through to `return true`.
-		const frontWin = this.windows[0];
-		// WindowManager.cpp:219 — the tooltip clock resets on a front change even
-		// for a single window (outside the size()>1 && win != win2 guard).
-		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
 		if (this.windows.length > 1 && win !== win2) {
 			const idx = this.windows.indexOf(win);
 			if (idx < 0 || !this.isOpenWindow(win2)) {
@@ -865,11 +863,17 @@ export class WindowManager {
 				);
 				return false;
 			}
-			const oldFront = this.windows[0];
 			this.windows.splice(idx, 1);
 			const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
 			this.windows.splice(targetIndex, 0, win);
-			if (oldFront !== frontWin) {
+		}
+		// WindowManager.cpp:218–219 — frontWin is taken AFTER the reorder; the
+		// tooltip clock resets on a front change even for a single window.
+		const frontWin = this.windows[0];
+		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
+		// WindowManager.cpp:222–240 — only reachable when the reorder actually
+		// changed the front window (w7 V2: frontWin must be read after the splice).
+		if (oldFront !== frontWin) {
 				if (front) {
 					if (this.trackingWin === win2) this.trackingWin = null;
 				} else if (this.trackingWin === win) {
@@ -882,7 +886,6 @@ export class WindowManager {
 				}
 				oldFront?.focusLost();
 				frontWin?.focusGained();
-			}
 		}
 		return true;
 	}

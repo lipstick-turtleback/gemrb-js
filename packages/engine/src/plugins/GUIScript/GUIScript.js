@@ -300,11 +300,23 @@ export function getSpellCastOn(gs, globalID) {
 	return resolveSpellNameFromNumber(id) ?? "";
 }
 
-/** Control_SetFont (GUIScript.cpp:2537–2545) — Button.font setter (Button.cpp:391),
- * e.g. "NUMBER" for the sequencer's stack counts. */
-export function controlSetFont(control, fontResref) {
+/** Control_SetFont (GUIScript.cpp:2552–2572) — resolve the resref through the font
+ * cache and dispatch on ControlType: Button/Label get SetFont(font), TextArea gets
+ * SetFont(font, which). Never stores the raw resref string (Button.font is a Font). */
+export function controlSetFont(gs, control, fontResref, which = 0) {
 	if (!control) return scriptError("SetFont", "no control");
-	control.font = fontResref;
+	const font = gs?.getFont?.(fontResref) ?? gs?.cache?.peekBamFont?.(fontResref) ?? null;
+	if (!font) {
+		Log(LogLevel.ERROR, "GUIScript", "SetFont: font {} not found", fontResref);
+		return false;
+	}
+	if (control.ControlType === ControlType.BUTTON) control.setFont?.(font);
+	else if (control.ControlType === ControlType.LABEL) control.setFont?.(font);
+	else if (control.ControlType === ControlType.TEXTAREA) control.setFont?.(font, which);
+	else {
+		Log(LogLevel.ERROR, "GUIScript", "SetFont: unsupported control type {}", control.ControlType);
+		return false;
+	}
 	return true;
 }
 

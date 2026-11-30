@@ -99,6 +99,7 @@ export class Button extends Control {
 		this.picture = null;
 		this.pictureList = [];
 		this.font = null; // SetFont (Button.cpp:391), e.g. NUMBER for stack counts
+	// Button::SetFont (Button.cpp:391) — assigned a resolved Font, never a resref.
 		// ButtonBorder[MAX_NUM_BORDERS=3] (Button.h:55–63,176): selection/disabled overlays.
 		this.borders = Array(3).fill(null);
 		// hasText (Button.h:154) — set by SetText (Button.cpp:549–557); DrawLabel skips when false.
@@ -128,6 +129,12 @@ export class Button extends Control {
 
 	/** SetBorder (Button.cpp:369–378; GUIScript.cpp Button_SetBorder): the Python
 	 * order is (index, color, enabled, filled, rect); rect defaults to the full button. */
+	/** SetFont (Button.cpp:391) — takes a resolved Font object (Control_SetFont
+	 * resolves the resref via core->GetFont first, GUIScript.cpp:2556–2560). */
+	setFont(newFont) {
+		this.font = newFont;
+	}
+
 	setBorder(index, color, enabled = false, filled = false, rect = null) {
 		if (index < 0 || index >= this.borders.length) return;
 		this.borders[index] = {

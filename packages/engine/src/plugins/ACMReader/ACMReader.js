@@ -189,6 +189,12 @@ export function decodeAcm({ name = "ACM", bytes }) {
 	) {
 		throw new BinaryFormatError("Invalid ACM stream geometry", { file: name });
 	}
+	// r1626 SD-7 (rule 21): upstream mallocs numSamples*2 unchecked too, but a
+	// corrupt header could ask for gigabytes here — cap the allocation well past
+	// any real sound (2^28 samples = 512 MB int16) and fail loudly instead.
+	if (sampleCount > 2 ** 28) {
+		throw new BinaryFormatError("ACM sample count beyond the 2^28 rule-21 cap", { file: name });
+	}
 	const samples = new Int16Array(sampleCount);
 	if (!sampleCount) return { samples, channels, sampleRate };
 	const block = new Int32Array(blockSize);

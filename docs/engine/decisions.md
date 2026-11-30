@@ -10541,3 +10541,41 @@ Gates: unit 5111/0; GRB_TEST_EE=1 5208/0; GRB_TEST_DATA=1 5326/0; check clean
 - GUIScripts/Spellbook.js gained getMemorizedSpells (Spellbook.py:127-148).
 - Pins: r1627-guimg-sequencer.test.js (6) with synthetic contcond/conttarg/contingx.
 - Gates: unit (1 GB) 5311/0; EE 5311/0; DATA 5311/0; check clean; build:web ok.
+
+## 2026-11-30T21:16Z — wave-7 full-engine code-quality + parity sanity audit (report only, nothing fixed)
+
+- Six parallel read-only audit subagents over `packages/engine/src` (428 files,
+  ~166k lines) vs the oracle, plus a lead verification pass; **118 findings**
+  (4 high / 28 medium / 54 low / 32 info) + 67 disproven suspects, each audit
+  keeping its own verified-clean list so later rounds skip that surface.
+- Report: [`audit-wave7-report.md`](audit-wave7-report.md) (written to disk
+  before any fix, rule 20); raw per-audit files in `grb-tmp/audit-w7-*.md`;
+  open rows added to [`found-issues.md`](found-issues.md) § Wave 7.
+- Highest-value finds (all lead-verified, all still open): `controlSetFont`
+  stores the ResRef string where a `Font` object is required (r1627 regression,
+  TypeError on the first sequencer spell-button draw); `orderRelativeTo`
+  captures the front window before its own reorder, so the whole front-change
+  block is dead; `refreshEffects` zeroes the AC DEX/WIS bonus because
+  `getDexterityAC`/`getWisdomAC` are default seams nothing supplies; partial
+  rest never recharges spells (a `typemask = ~0` comment inverted upstream's own
+  "allow any, including innates").
+- Cross-cutting results worth keeping: rule-14/browser+node purity holds
+  tree-wide (0 hits, `console.*` only in the injected logging sinks) and the
+  file-level GemRB mirror is complete (63/63 core modules, 0 missing files in
+  every core/ subdir, 46/47 plugin dirs, only `Tracy` absent). The weak spot is
+  the ledger, not the code: 76 header-only stub files claim `Readiness: 100%`.
+- No engine code touched this round, so the gates were not re-run (docs-only
+  change).
+
+## 2026-11-30T23:40Z — r1628: EE is the default test target; DATA pre-final-commit only
+
+- Owner directive: real-data tests target BG2:EE by default. `scripts/test-env.mjs`
+  (wired via `--import` into `npm test` / `test:verbose`) sets `GRB_TEST_EE=1`
+  unless already set (`GRB_TEST_EE=0` runs unit-only). Classic-BG2 demo checks are
+  opt-in only: `npm run test:data` (GRB_TEST_DATA=1), run when EE data is confirmed
+  working and before a final commit.
+- The test scripts also dropped `--test-concurrency=4` to `--test-concurrency=1`:
+  one node test process at a time (rule 19) — parallel 1 GB-capped children were the
+  14 GB RSS spike.
+- Gates: `npm test` (EE default) 5223/0, 215 DATA-skipped; `npm run test:data`
+  5438/0; check clean; build:web ok.

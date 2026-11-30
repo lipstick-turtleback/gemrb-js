@@ -771,7 +771,7 @@ function updateSpellList(svc) {
 	for (let i = 11; i < 22; i++) {
 		const button = win.getControl(i);
 		if (!button) continue;
-		controlSetFont(button, "NUMBER");
+		controlSetFont(gs, button, "NUMBER");
 		button.setFlags(ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM, BitOp.OR);
 		if (j < cnt) {
 			setSpellIcon(gs, button, names[j], 1);

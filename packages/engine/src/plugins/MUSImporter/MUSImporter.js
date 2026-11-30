@@ -97,14 +97,23 @@ export class MUSImporter extends MusicMgr {
 			c--;
 		}
 
-		// :88–89 — entry count
+		// :88–89 — entry count. r1626 MP-D2: upstream reads with ReadLine(line, 5)
+		// (DataStream.cpp:120 reads at most maxlen-1 = 4 chars), so atoi caps the
+		// count at 9999 — mirror that instead of parsing the whole line, and stop
+		// at EOF (rule 21: bounded loop, bounded playlist).
 		const countLine = str.readLine() ?? "";
-		let count = parseInt(countLine, 10);
+		let count = parseInt(countLine.slice(0, 4), 10);
 		if (!Number.isFinite(count)) count = 0; // atoi (:89)
 
 		while (count !== 0) {
 			// :91–137 — one entry: PLFile [PLTag [@PLLoop]] PLEnd
-			const line = str.readLine() ?? "";
+			const line = str.readLine();
+			if (line === null) {
+				// r1626 MP-D2: EOF mid-playlist — upstream caps the count at 4 chars so
+				// this only happens on a truncated file; stop with a rule-12 log.
+				Log(LogLevel.WARNING, "MUSImporter", `playlist '${path}': EOF after ${this.playlist.length} of ${count} remaining entries`);
+				break;
+			}
 			let i = 0;
 			const len = line.length;
 			const pls = new PLString();
@@ -124,16 +133,16 @@ export class MUSImporter extends MusicMgr {
 			if (i < len && line[i] !== "@") {
 				// :105–114 — tag token; a following '@' aliases the loop to the tag
 				const tag = this.#fillVar(line, i);
-				i += tag.length; // fillVar advances i (:55–63)
-				pls.PLTag = tag;
+				i += tag.consumed; // r1626 MP-D6: advance by the raw token length (:55–63)
+				pls.PLTag = tag.value;
 				while (i < len && isblank(line[i])) i++; // SKIP_BLANKS (:107)
 				if (line[i] === "@") {
 					pls.PLLoop = tag; // :108–110
 					// cpp leaves the pointer at '@'; the token-skip below absorbs it
 				} else {
 					const loop = this.#fillVar(line, i); // :112
-					i += loop.length;
-					pls.PLLoop = loop;
+					i += loop.consumed; // r1626 MP-D6
+					pls.PLLoop = loop.value;
 				}
 				while (i < len && isblank(line[i])) i++; // SKIP_BLANKS (:114)
 			} else {
@@ -148,7 +157,9 @@ export class MUSImporter extends MusicMgr {
 					break;
 				}
 			}
-			pls.PLEnd = this.#fillVar(line, i); // :128
+			const ple = this.#fillVar(line, i); // :128
+			i += ple.consumed; // r1626 MP-D6
+			pls.PLEnd = ple.value;
 			pls.PLFile = pls.PLFile.slice(0, MUS_SIZE); // MUSString cap (:53–60)
 			pls.PLTag = pls.PLTag.slice(0, MUS_SIZE);
 			pls.PLLoop = pls.PLLoop.slice(0, MUS_SIZE);
@@ -160,7 +171,10 @@ export class MUSImporter extends MusicMgr {
 	}
 
 	// fillVar (:55–63): copy non-blank chars into a fixed slot, terminate.
-	// (JS deviation: the caller advances its own index by the returned length.)
+	// r1626 MP-D6: returns { value, consumed } — value is capped at MUS_SIZE
+	// (var[var.Size-1] = 0, :60) but `consumed` is the RAW token length, because
+	// upstream advances its read pointer past every non-blank char of the token
+	// regardless of the write index (:55–63).
 	#fillVar(line, from) {
 		let out = "";
 		let i = from;
@@ -168,7 +182,7 @@ export class MUSImporter extends MusicMgr {
 			if (line[i] === " " || line[i] === "\t") break; // !isblank (:57)
 			out += line[i++]; // :58
 		}
-		return out.slice(0, MUS_SIZE); // var[var.Size-1] = 0 (:60)
+		return { value: out.slice(0, MUS_SIZE), consumed: i - from }; // :60
 	}
 
 	/** Start (MUSImporter.cpp:141–157). */
@@ -293,7 +307,10 @@ export class MUSImporter extends MusicMgr {
 			this.#musicLoop()?.load?.(sound); // :259–261
 			Log(LogLevel.MESSAGE, "MUSImporter", `Playing ${fName}...`); // :260
 		} else {
-			this.#musicLoop()?.stop?.(); // :262–263 (rule 12: refusal logged by MusicLoop.stop)
+			// :262–263 — r1626 MP-D3: rule-12 port addition (upstream is silent here):
+			// name the refusal instead of dropping it.
+			Log(LogLevel.WARNING, "MUSImporter", `Cannot play '${name}': sound missing or audio driver 'none' (:262–263)`);
+			this.#musicLoop()?.stop?.(); // :262–263
 		}
 	}
 

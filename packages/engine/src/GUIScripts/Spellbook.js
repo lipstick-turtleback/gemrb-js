@@ -402,14 +402,20 @@ export function getMemorizedSpells(pc, bookType, level, svc) {
 			continue;
 		}
 		spellResRefs.push(ms.SpellResRef);
-		const spell = svc?.gameData?.getSpell?.(ms.SpellResRef, true);
-		if (!spell) {
+		const cached = svc?.gameData?.getSpell?.(ms.SpellResRef, true);
+		if (!cached) {
 			Log(LogLevel.WARNING, "Spellbook", "GetMemorizedSpells: {} unavailable", ms.SpellResRef);
 			continue;
 		}
-		spell.KnownCount = 1;
-		spell.MemoCount = ms.Flags;
-		spell.SpellIndex = i;
+		// GemRB.GetSpell builds a fresh dict per call and FreeSpell releases it
+		// (GUIScript.cpp:8349–8375) — never annotate the shared SpellCache entry
+		// (rule 5; w7 V5): hand out a per-call shallow copy carrying the counters.
+		const spell = {
+			...cached,
+			KnownCount: 1,
+			MemoCount: ms.Flags,
+			SpellIndex: i,
+		};
 		memoSpells.push(spell);
 	}
 	return memoSpells;

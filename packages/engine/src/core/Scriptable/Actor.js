@@ -1502,9 +1502,20 @@ export class Actor extends Movable {
 			const detox =
 				rate > 0 ? Math.trunc((hours * game.time.hour_sec) / Math.min(100, rate)) : hours * 25;
 			this.newBase(IE.IE_INTOXICATION, -detox, MOD_TYPE.ADDITIVE);
-			inventory?.chargeAllItems(hours * 10);
-			// RestoreSpellLevel(..., -1) passes ~0 to FindUnchargedSpell, excluding every book.
-			// Actor.cpp:9290–9308, Spellbook.cpp:815–835.
+			// Actor.cpp:9319–9333 — partial rest restores hours*10 spell levels:
+			// RestoreSpellLevel(level, -1) → default typemask ~0. NOTE: FindUnchargedSpell
+			// treats SET bits as EXCLUSIONS (Spellbook.cpp:813 "bitfield disabling type"),
+			// so ~0 excludes EVERY book and the recharge is a verbatim upstream no-op —
+			// the loop still walks levels 1..15 with remaining unchanged. Ported as-is
+			// per rule 1 (w7 V4; the wave-7 report's "recharges" premise was misread).
+			let remaining = hours * 10;
+			inventory?.chargeAllItems(remaining);
+			let level = 1;
+			while (remaining > 0 && level < 16) {
+				const memorizedSpell = this.restoreSpellLevel(level, -1);
+				remaining -= memorizedSpell;
+				if (memorizedSpell === 0) level += 1;
+			}
 		} else {
 			this.Timers.lastRested = this.Timers.lastFatigueCheck = game.gameTime;
 			this.setBase(IE.IE_FATIGUE, 0);
@@ -2880,8 +2891,6 @@ export class Actor extends Movable {
 			ticks: 0, // game->Ticks (Immobile step reset)
 			getPaladinLevel: () => 0,
 			getBarbarianLevel: () => 0,
-			getWisdomAC: () => 0,
-			getDexterityAC: () => 0,
 			hasPlayerClass: () => false,
 			refreshPCStats: null,
 			updateAnimationID: null,
@@ -3572,10 +3581,13 @@ export class Actor extends Movable {
 			}
 		}
 
-		// 7. AC wisdom / dexterity bonuses (recomputed: stats or gear may change)
+		// 7. AC wisdom / dexterity bonuses (recomputed: stats or gear may change).
+		// Actor.cpp:2803–2806 calls the actor's OWN GetWisdomAC/GetDexterityAC —
+		// the svc seams defaulted to () => 0 and zeroed the bonus on every refresh
+		// (w7 V3); the real methods are getWisdomAC/getDexterityAC above.
 		if (this.AC) {
-			this.AC.SetWisdomBonus(s.getWisdomAC(this));
-			this.AC.SetDexterityBonus(s.getDexterityAC(this));
+			this.AC.SetWisdomBonus(this.getWisdomAC());
+			this.AC.SetDexterityBonus(this.getDexterityAC());
 		}
 
 		// 8. player-class stat recalc + animation id bump on a sex change

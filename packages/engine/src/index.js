@@ -674,13 +674,10 @@ export {
 export { Resource } from "./core/Resource.js";
 export { ResourceDesc } from "./core/ResourceDesc.js";
 export {
-	parseWfx,
 	ResourceManager,
 	RM_REPLACE_SAME_SOURCE,
 	RM_SILENT,
 	RM_USE_EMPTY_SOURCE,
-	WFX_FLAGS,
-	WFX_SIZE,
 } from "./core/ResourceManager.js";
 export {
 	ActorMgr,
@@ -987,7 +984,6 @@ export {
 export { TypeID } from "./core/TypeID.js";
 export { parseVar, VAR_RECORD_SIZE } from "./core/VarFile.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
-export { keyAreaNames, loadableAreas } from "./core/Video/AreaCensus.js";
 export { composeAreaView } from "./core/Video/AreaView.js";
 export {
 	oneMinusSrcA,

@@ -35,9 +35,12 @@ export class Ambient {
 		this.flags = 0; // :53
 	}
 
-	/** operator== (Ambient.h:22) — identity by origin + name. */
+	/** operator== (Ambient.h:26) — identity by origin VALUE + name (Point::operator==
+	 * compares x,y; r1626 EA-D3: the old reference compare was wrong, latent). */
 	isEqualTo(b) {
-		return this.origin === b.origin && this.name === b.name; // :22
+		return (
+			this.origin.x === b.origin.x && this.origin.y === b.origin.y && this.name === b.name
+		); // :26
 	}
 
 	getName() {

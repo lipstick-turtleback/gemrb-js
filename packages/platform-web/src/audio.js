@@ -43,12 +43,27 @@ export function createAudioService(deps = {}) {
 	const panners = new Map(); // handle → StereoPannerNode (angle, SDLAudio SetChannelPosition)
 	const spatials = new Map(); // handle → distance gain node (SetChannelPosition distance)
 	// handles reserved by playSound/playMusic whose async decode has not resolved
-	// yet but that were already stopped — the decode must not resurrect them (H-3)
+	// yet but that were already stopped — the decode must not resurrect them (H-3).
+	// r1626 D8 (rule 21): bounded — stale entries are dropped oldest-first past the cap.
 	const cancelled = new Set();
+	const CANCELLED_CAP = 1024;
+	function markCancelled(handle) {
+		if (cancelled.has(handle)) return;
+		if (cancelled.size >= CANCELLED_CAP) {
+			cancelled.delete(cancelled.values().next().value); // oldest
+		}
+		cancelled.add(handle);
+	}
 	let musicCancelled = false;
 	let muted = false;
 	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
 	let noCtxWarned = false;
+	const warnedKinds = new Set(); // r1626 D7/SD-9: warn once per refusal kind (rule 12)
+	function warnOnceKind(kind, msg) {
+		if (warnedKinds.has(kind)) return;
+		warnedKinds.add(kind);
+		warn(`[audio] ${msg}`);
+	}
 	const warn = deps.warn ?? ((msg) => console.warn(`[audio] ${msg}`));
 	if (master) master.gain.value = volume;
 
@@ -141,7 +156,10 @@ export function createAudioService(deps = {}) {
 			} catch {
 				/* already stopped */
 			}
+			cancelled.delete(handle); // live node stopped — reservation resolved (r1626 D8)
 		}
+		// a pending (decode-in-flight) handle keeps its cancelled marker until the
+		// decode resolves and playBuffer sees it (H-3) — do NOT delete it here.
 		releaseHandle(handle);
 	}
 
@@ -154,7 +172,11 @@ export function createAudioService(deps = {}) {
 				warnNoCtxOnce();
 				return 0;
 			}
-			if (!(src instanceof Uint8Array)) return 0;
+			if (!(src instanceof Uint8Array)) {
+				// r1626 D7: the contract says string|Uint8Array — refuse loudly once
+				warnOnceKind("playSound-type", `playSound: expected Uint8Array bytes, got ${typeof src} (string src must be resolved by the engine first)`);
+				return 0;
+			}
 			// SDL angle law (SDLAudio.cpp:24–37): 90 = center → pan = (angle-90)/90
 			const pan = opts.pan ?? (opts.angle != null ? opts.angle - 90 : 0) / 90;
 			const handle = handleSeq++;
@@ -174,7 +196,10 @@ export function createAudioService(deps = {}) {
 				warnNoCtxOnce();
 				return;
 			}
-			if (!(src instanceof Uint8Array)) return;
+			if (!(src instanceof Uint8Array)) {
+				warnOnceKind("playMusic-type", `playMusic: expected Uint8Array bytes, got ${typeof src}`);
+				return;
+			}
 			this.stopMusic();
 			musicCancelled = false;
 			const handle = handleSeq++;
@@ -197,8 +222,8 @@ export function createAudioService(deps = {}) {
 			musicSource = null;
 		},
 		stopSound(handle) {
-			if (!live.has(handle)) cancelled.add(handle); // reserved, decode pending
-			svcStop(handle);
+			if (!live.has(handle)) markCancelled(handle); // reserved, decode pending
+			svcStop(handle); // also drops a stale cancelled entry
 		},
 		/**
 		 * SDLAudio StopLooping law (SDLAudio.cpp:172–179, r1625 A3): fade the source
@@ -208,7 +233,7 @@ export function createAudioService(deps = {}) {
 			const gain = gains.get(handle);
 			const node = live.get(handle);
 			if (!gain || !node) {
-				if (!live.has(handle)) cancelled.add(handle);
+				if (!live.has(handle)) markCancelled(handle);
 				return;
 			}
 			const t = ctx.currentTime;
@@ -281,8 +306,12 @@ export function createAudioService(deps = {}) {
 				warnNoCtxOnce();
 				return null;
 			}
+			// r1626 D5: `volume` is the channelVolume base (boot passes
+			// config.channelVolume/100, SDLAudio.cpp:108); setVolume composes
+			// volume*channelVolume like OpenAL (OpenALAudio.cpp:415–419).
+			const baseVolume = volume;
 			const gain = ctx.createGain();
-			gain.gain.value = volume;
+			gain.gain.value = baseVolume;
 			gain.connect(master);
 			let nextStart = 0;
 			let processed = 0; // finished chunks not yet reused — OpenAL AL_BUFFERS_PROCESSED
@@ -355,18 +384,12 @@ export function createAudioService(deps = {}) {
 					// battle-music bug). A paused stream also has nothing processed.
 					return !paused && processed > 0;
 				},
-				/** SDLAudio Reclaim: drop the queued future buffers (:64). */
+				/** SDLAudio Reclaim (:264–279) — r1626 D2: on the SAME stream the ring is
+				 * kept (reset only happens on a handle switch, :271–276), so the
+				 * remaining queued music plays out before the new track ("enqueue
+				 * remaining music to avoid hard cuts", MusicLoop.cpp:36–38). */
 				reclaim() {
-					for (const n of nodes) {
-						try {
-							n.stop();
-						} catch {
-							/* already stopped */
-						}
-					}
-					nodes.length = 0;
-					processed = 0;
-					nextStart = 0;
+					// same-handle case: keep the queue; nothing to reset
 				},
 				pause() {
 					if (paused) return;
@@ -388,11 +411,21 @@ export function createAudioService(deps = {}) {
 					nextStart += ctx.currentTime - pausedAt;
 				},
 				stop() {
-					this.reclaim();
+					// Mix_HaltMusic — hard stop drops the queue (SDLAudio.cpp:285–292)
+					for (const n of nodes) {
+						try {
+							n.stop();
+						} catch {
+							/* already stopped */
+						}
+					}
+					nodes.length = 0;
+					processed = 0;
+					nextStart = 0;
 					paused = false;
 				},
 				setVolume(v) {
-					gain.gain.value = v;
+					gain.gain.value = v * baseVolume; // r1626 D5: compose, don't replace
 				},
 			};
 		},

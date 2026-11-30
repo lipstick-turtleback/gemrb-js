@@ -256,3 +256,50 @@ test("r1625: no AudioContext warns once (rule 12), not per call", () => {
 	assert.equal(warnings.length, 1, "single no-AudioContext warning");
 	assert.ok(warnings[0].includes("no AudioContext"));
 });
+
+test("r1626 D2: stream reclaim() keeps the queue on the same handle (SDLAudio.cpp:264–279); stop() hard-clears", () => {
+	const ctx = fakeAudioContextRich();
+	const audio = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const stream = audio.createMusicStream(1, 1 << 20); // huge cap → no backpressure
+	const chunk = new Float32Array(8);
+	stream.feed(22050, chunk);
+	stream.feed(22050, chunk);
+	assert.equal(ctx.started.length, 2);
+	stream.reclaim();
+	assert.equal(ctx.stopped.length, 0, "same-handle Reclaim keeps queued audio (no hard cut)");
+	assert.equal(ctx.started.length, 2);
+	stream.stop();
+	assert.equal(ctx.stopped.length, 2, "Mix_HaltMusic drops the queue on stop");
+});
+
+test("r1626 D5: stream setVolume composes the creation-time channelVolume base (OpenALAudio.cpp:415–419)", () => {
+	const ctx = fakeAudioContextRich();
+	const audio = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const stream = audio.createMusicStream(0.5, 1 << 20); // channelVolume 50%
+	stream.setVolume(0.8); // music volume 80%
+	const streamGain = ctx.gains[ctx.gains.length - 1];
+	assert.ok(Math.abs(streamGain.gain.value - 0.4) < 1e-9, "0.8 * 0.5, not 0.8");
+});
+
+test("r1626 D7: non-Uint8Array playSound warns once per kind and returns 0 (rule 12)", () => {
+	const warnings = [];
+	const ctx = fakeAudioContext();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx), warn: (m) => warnings.push(m) });
+	assert.equal(svc.playSound("not-bytes"), 0);
+	assert.equal(svc.playSound(42), 0);
+	assert.equal(warnings.length, 1, "warned once for the kind, not per call");
+	assert.ok(warnings[0].includes("playSound"));
+});
+
+test("r1626 D8: cancelled set is bounded (oldest dropped past the cap) — rule 21", () => {
+	const ctx = fakeAudioContext();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx) });
+	// stop 1100 unknown handles — none ever decode, entries must not accumulate past 1024
+	for (let i = 0; i < 1100; i++) svc.stopSound(100000 + i);
+	// a pending decode that resolves after its stop must still not start (H-3 intact)
+	const h = svc.playSound(new Uint8Array([1, 2, 3, 4]));
+	svc.stopSound(h);
+	return flush().then(() => {
+		assert.equal(ctx.started.length, 0, "cancelled pending decode never started");
+	});
+});

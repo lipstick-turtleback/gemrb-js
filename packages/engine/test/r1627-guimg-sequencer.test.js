@@ -51,6 +51,7 @@ const SPELLS = {
 function mkControl(id) {
 	const c = {
 		id,
+		ControlType: 0, // ControlType.BUTTON
 		handler: null,
 		text: "",
 		state: null,
@@ -71,6 +72,10 @@ function mkControl(id) {
 			return c;
 		},
 		setFlags() {
+			return c;
+		},
+		setFont(f) {
+			c.font = f;
 			return c;
 		},
 		setAction(a, fn) {
@@ -151,7 +156,9 @@ function scene({ target = 0, count = 2, memorized = ["spwi101", "spwi102"] } = {
 		},
 		getStat: () => 0,
 	};
+	const fakeFont = { stringSize: () => ({ w: 4, h: 8 }), print() {} };
 	const gs = {
+		getFont: () => fakeFont,
 		getGame: () => ({
 			findPC: (id) => (id === 1 ? pc : null),
 			getActorByGlobalID: (id) => (id === 10001 ? pc : null),
@@ -211,7 +218,9 @@ test("r1627 G1: sequencer editor opens window 6, lists memorized spells, OK arms
 		targSelect.options?.map((o) => o.text),
 		["#30990"],
 	);
-	// spell list buttons 11..21: two memorized spells, sorted
+	// spell list buttons 11..21: two memorized spells, sorted; NUMBER font resolved
+	// to a Font object via gs.getFont, not stored as a resref string (w7 V1)
+	assert.equal(controls.get(11).font != null && typeof controls.get(11).font === "object", true);
 	assert.equal(controls.get(11).handler != null, true);
 	assert.equal(controls.get(12).handler != null, true);
 	assert.equal(controls.get(13).state, 3, "DISABLED beyond the list"); // ButtonState.DISABLED
@@ -270,6 +279,21 @@ test("r1627 G1: getMemorizedSpells aggregates duplicates (Spellbook.py:127–148
 	assert.equal(list[0].MemoCount, 2);
 	assert.equal(list[0].SpellIndex, 0);
 	assert.equal(list[1].SpellResRef, "spwi102");
+});
+
+test("r1628 V5: getMemorizedSpells never annotates the shared SpellCache entry (rule 5; GUIScript.cpp:8349–8375)", () => {
+	const { pc, svc } = scene({ memorized: ["spwi101", "spwi101"] });
+	const cached = svc.gameData.getSpell("spwi101", true);
+	assert.ok(cached, "fixture spell cached");
+	const list = getMemorizedSpells(pc, 1, 0, svc);
+	assert.equal(list[0].KnownCount, 2, "counters live on the per-call copy");
+	assert.notEqual(list[0], cached, "a fresh object is handed out per call, like upstream's PyDict");
+	for (const k of ["KnownCount", "MemoCount", "SpellIndex"]) {
+		assert.equal(k in cached, false, `cached spell must not gain ${k}`);
+	}
+	// and GUIMG's decrement pass mutates only the copies
+	list[0].MemoCount -= 1;
+	assert.equal("MemoCount" in cached, false);
 });
 
 test("r1627 G1: contingencies window lists effects and the hand button dispels (GUIMG.py:768–839)", () => {
