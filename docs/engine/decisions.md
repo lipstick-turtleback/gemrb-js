@@ -9832,3 +9832,16 @@ killed their test, source restored and re-run green. Also fixed one lint error
 (assignment-in-expression) in the new test.
 
 Gates: unit 4963/0/312, EE 5060/0/215, demo 5178/0/97, check 0, build 0.
+
+## Round 1606 — TrimStaleLeadingSteps pinned via OnPathCalculated (Movable.cpp:765–778)
+
+Audited 1:1 and pinned the stale-path-trim law through the public
+`onPathCalculated` entry in `packages/engine/src/core/Scriptable/Movable.js`
+(docblock marker extended): when the request source differs from Pos, leading
+nodes behind the actor (dot(towardFirst, onward) < 0) with a walkable successor
+are dropped (loop guard `Size - dropped >= 2`), and the new first leg's
+orientation is recomputed from Pos; source == Pos or no stale nodes → untouched.
+Pinned in `packages/engine/test/r1606-movable-stale-trim.test.js` (3 tests);
+5 mutants each killed their test, source restored and re-run green.
+
+Gates: unit 4966/0/312, EE 5063/0/215, demo 5181/0/97, check 0, build 0.
