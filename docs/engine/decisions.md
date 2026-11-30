@@ -9531,3 +9531,19 @@ never decremented). Pinned in `packages/engine/test/r1590-iwdopcodes-turnundead.
 5 mutants all caught. No behavior gaps.
 
 Gates: unit 4886/0/312, EE 4983/0/215, demo 5101/0/97, check clean, build:web ok.
+
+## Round 1591 — IWDOpcodes fx_area_effect / fx_projectile_use_effect_list verified (no gaps)
+
+Verified `fx_area_effect` (IWDOpcodes.cpp:2424–2476) and `fx_projectile_use_effect_list`
+(:2666–2695) in `plugins/IWDOpcodes/IWDOpcodes.js` against upstream — the port already
+matches: dead-target gate, map from target else game, no-map REPEAT semantics, FirstApply
+Parameter3 scaling by defaultTicksPerSec + Parameter4=0, the Parameter4>=gameTime timing
+gate, spell copy → GetEffectBlock(Owner, Pos, 0, CasterLevel) → SetOwner →
+AffectAllInRange(map, Pos, 0, 0, P1/16, TARGETEXCL?target:null), REPEAT?APPLIED:NOT_APPLIED;
+PUL: owner/map gates, projectile by index, SetEffects(GetEffectBlock(...,Parameter2)) +
+SetCaster(CasterID, CasterLevel) + AddProjectile(pro, Pos, target?globalID:Pos, false),
+always NOT_APPLIED. Pinned in
+`packages/engine/test/r1591-iwdopcodes-areaeffect-projectile.test.js`; 5 mutants all caught.
+No behavior gaps.
+
+Gates: unit 4888/0/312, EE 4985/0/215, demo 5103/0/97, check clean, build:web ok.

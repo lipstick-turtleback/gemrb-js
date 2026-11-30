@@ -735,7 +735,7 @@ function fx_turn_undead3(_owner, target, _fx, ctx) {
 const AE_REPEAT = 1;
 const AE_TARGETEXCL = 2;
 
-/** fx_area_effect (IWDOpcodes.cpp:2424–2476) — reviewed against upstream r1455 (branch diff clean; queue seams wired in boot). */
+/** fx_area_effect (IWDOpcodes.cpp:2424–2476) — verified, unit-tested (r1591-iwdopcodes-areaeffect-projectile.test.js). */
 function fx_area_effect(owner, target, fx, ctx) {
 	const game = ctx.getGame();
 	if (target?.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -785,7 +785,7 @@ function fx_area_effect(owner, target, fx, ctx) {
 	return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_projectile_use_effect_list (IWDOpcodes.cpp:2666–2695) — reviewed against upstream r1455 (queue seams wired in boot). */
+/** fx_projectile_use_effect_list (IWDOpcodes.cpp:2666–2695) — verified, unit-tested (r1591-iwdopcodes-areaeffect-projectile.test.js). */
 function fx_projectile_use_effect_list(owner, target, fx, ctx) {
 	if (!owner) return FX_RESULT.NOT_APPLIED;
 	const map = owner.getCurrentArea();
