@@ -9898,3 +9898,16 @@ entry (upstream :128). Pinned in `packages/engine/test/r1610-container-groundico
 (3 tests); 4 mutants each killed their test, source restored and re-run green.
 
 Gates: unit 4979/0/312, EE 5076/0/215, demo 5194/0/97, check 0, build 0.
+
+## Round 1611 — TextContainer cursor laws pinned (TextContainer.cpp:882–924)
+
+Audited 1:1 and pinned the ported-but-untested text cursor methods in
+`packages/engine/src/core/GUI/TextSystem/TextContainer.js` (docblocks now marked
+verified): `cursorHome`/`cursorEnd` set cursorPos to 0/textLen + MarkDirty;
+`advanceCursor` applies delta clamped via CursorHome/CursorEnd with MarkDirty only
+in range; `findContentForChar` breaks on `charCount + len >= idx` (the boundary
+char belongs to the earlier span). Pinned in
+`packages/engine/test/r1611-textcontainer-cursor.test.js` (3 tests); 6 mutants
+each killed their test, source restored and re-run green.
+
+Gates: unit 4982/0/312, EE 5079/0/215, demo 5197/0/97, check 0, build 0.

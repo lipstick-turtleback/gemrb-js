@@ -1386,16 +1386,17 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "verified",
-			"notes": "r1208: full content model port — Content/TextSpan/ImageSpan/TextLayoutRegion, wrap loop :75–147 (goto newline, npos :161–164, emptyPrints cap :199–202), LayoutInFrameAtPoint :45–73 incl. the frame.h=-1 quirk :67, LayoutContentsFrom :512–586, DeleteContentsInRect :588–610 (metrics-less wipe = marked port addition), LayoutAtPoint :433–467, cursor laws :689–907, Insert/DeleteText :909–967, margin clip WillDraw/DidDraw :293–313 · r1262: the caret is core->GetCursorSprite (TextCursorBAM) through the WindowManager service seam, not a CHU view-cursor stand-in; missing art logs and unfocused edits draw no caret.",
+			"notes": "r1208: full content model port — Content/TextSpan/ImageSpan/TextLayoutRegion, wrap loop :75–147 (goto newline, npos :161–164, emptyPrints cap :199–202), LayoutInFrameAtPoint :45–73 incl. the frame.h=-1 quirk :67, LayoutContentsFrom :512–586, DeleteContentsInRect :588–610 (metrics-less wipe = marked port addition), LayoutAtPoint :433–467, cursor laws :689–907, Insert/DeleteText :909–967, margin clip WillDraw/DidDraw :293–313 · r1262: the caret is core->GetCursorSprite (TextCursorBAM) through the WindowManager service seam, not a CHU view-cursor stand-in; missing art logs and unfocused edits draw no caret. · r1611 (CursorHome/CursorEnd/AdvanceCursor clamp+dirty laws, FindContentForChar >= boundary; 6 mutants killed)",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js",
 				"packages/engine/test/gui-hud.test.js",
 				"packages/engine/test/gui-markup.test.js",
 				"packages/engine/test/gui-spanselector.test.js",
-				"packages/engine/test/gui-textedit.test.js"
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/r1611-textcontainer-cursor.test.js"
 			],
-			"round": 1208,
+			"round": 1611,
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.h": {

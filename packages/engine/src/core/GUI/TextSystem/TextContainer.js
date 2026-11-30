@@ -984,7 +984,7 @@ export class TextContainer extends ContentContainer {
 		this.insertText(te.text);
 	}
 
-	/** CursorHome (TextContainer.cpp:882–887). */
+	/** CursorHome (TextContainer.cpp:882–887) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	cursorHome() {
 		this.cursorPos = 0;
 		this.markDirty();
@@ -997,6 +997,7 @@ export class TextContainer extends ContentContainer {
 	}
 
 	/** AdvanceCursor (TextContainer.cpp:897–907). */
+	/** AdvanceCursor (TextContainer.cpp:897–906) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	advanceCursor(delta) {
 		this.cursorPos += delta;
 		if (this.cursorPos < 0) this.cursorHome();
@@ -1006,6 +1007,7 @@ export class TextContainer extends ContentContainer {
 
 	/** FindContentForChar (TextContainer.cpp:909–924) — the span holding char
 	 * idx plus the char count at its start. */
+	/** FindContentForChar (TextContainer.cpp:909–924) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	findContentForChar(idx) {
 		let charCount = 0;
 		let i = 0;
