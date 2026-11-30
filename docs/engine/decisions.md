@@ -9191,3 +9191,10 @@ Gates: unit 4723/0/312, EE 4820/0/215, demo 4938/0/97.
 - Markers flipped to `verified, unit-tested` for both methods.
 
 Gates: unit 4730/0/312, EE 4827/0/215, demo 4945/0/97, biome + build:web clean.
+
+## Round 1558 — Actor RefreshPCStats verified (Actor.cpp:3031–3174)
+
+- Verified `RefreshPCStats` in `Actor.js` line-for-line against upstream — no drift found; pinned the whole law headlessly: intoxication recovery (intoxcon rate, DRUNK icon at inclusive >= 50), morale recovery toward 10 + intoxMorale (mrec 0 → forced 10), wspattack proficiency APR block (eligible keeps effect diff / launcher effect adds bonus / unproficient forced to default), INT/WIS lore, difficulty+intox luck, CON regen with the "Heal 1" overhead text, thieving GetSkillBonus columns + hardcoded tiefling +20 (only when !third, as are TRAPS/DETECTILLUSIONS/SETTRAPS), and 3ed lay-on-hands = paladin level × CHA mod when mod > 1.
+- Pinned by `packages/engine/test/r1558-actor-refreshpcstats.test.js` (7 tests; mutation-verified: DRUNK threshold >= vs > at the exact 50 boundary, tiefling +20, launcher APR branch).
+
+Gates: unit 4737/0/312, EE 4834/0/215, demo 4952/0/97, biome + build:web clean.

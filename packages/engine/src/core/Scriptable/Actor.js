@@ -8322,7 +8322,7 @@ export class Actor extends Movable {
 		this.Timers.lastConBonus = bonus;
 	}
 
-	/** RefreshPCStats (Actor.cpp:3031–3174) — reviewed against upstream (intox/morale/APR/lore/regen/thieving). */
+	/** RefreshPCStats (Actor.cpp:3031–3174) — verified, unit-tested (r1558-actor-refreshpcstats.test.js). */
 	refreshPCStats() {
 		this.refreshHP();
 		// handle intoxication
