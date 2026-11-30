@@ -7365,7 +7365,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — reviewed against upstream (returns {damage, critical}). */
+	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — verified, unit-tested (r1565-actor-modifyweapondamage.test.js). */
 	modifyWeaponDamage(wi, target, damage, critical) {
 		// out-params damage/critical returned as an object
 		let dmg = damage;

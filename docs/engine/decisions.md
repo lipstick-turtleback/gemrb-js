@@ -9244,3 +9244,10 @@ Gates: unit 4767/0/312, EE 4864/0/215, demo 4982/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1564-actor-trytohide.test.js` (7 tests; mutation-verified: crit-1, shadowdancer mask, roll+1, strict > at the 64==64 boundary).
 
 Gates: unit 4774/0/312, EE 4871/0/215, demo 4989/0/97, biome + build:web clean.
+
+## Round 1565 — Actor ModifyWeaponDamage verified (Actor.cpp:9617–9704)
+
+- Verified `ModifyWeaponDamage` line-for-line against upstream — no drift. Pinned: AdjustEnchantment → target WeaponImmunity → damage 0 + crit false + InParty WeaponIneffective & Autopause(UNUSABLE); damage += WeaponDamageBonus; PST STATE_CRIT_PROT clears crit; crit × wi.critmulti unless helmet aversion (NoCritical on target); DirtyFighting → ApplySpell("dirty", target, this, multiplier); non-3ed multiplier > 1: preferSneak → sneakatt.2da class-row dice (fallback (level/4)+1 d6) into extraDamage, else aDnD GetBackstabDamage; crippling strike via BackstabResRef (crippstr power + 1) or two malus effects (−(level−1)/4, turn_sec duration); 3ed sneak via GetSneakAttackDamage; extraDamage added after the crit multiplier.
+- Pinned by `packages/engine/test/r1565-actor-modifyweapondamage.test.js` (8 tests; mutation-verified: crit multiplication, extraDamage addition, immunity zeroing, crippling malus).
+
+Gates: unit 4782/0/312, EE 4879/0/215, demo 4997/0/97, biome + build:web clean.
