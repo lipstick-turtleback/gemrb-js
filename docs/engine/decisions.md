@@ -9010,3 +9010,21 @@ Mutation making the sleep guard unconditional fails the pin (3/1 → 4/0 restore
 Pins: `test/r1547-actor-gethit-cluster.test.js` (4 tests).
 
 Gates: unit 4698/0/312, EE 4795/0/215, demo 4913/0/97.
+
+## Round 1548 — verify AddExperience / AddEffects
+
+`AddExperience` (`Actor.cpp:8172–8208`) pinned: bonus = `GetWisdomBonus(0, IE_WIS)` +
+difficulty % (only when combat AND (!noExtraDifficultyDmg || adjustment < 0) — a negative
+adjustment applies even when suppressed, :8186) + `GetFavoredPenalties()`; TNO protagonist
+(class 4 → IE_XP_THIEF, class 1 → IE_XP_MAGE, else IE_XP, :8191–8199); `e = trunc((exp *
+(100+bonus))/100) + BaseStats[xpStat]` — C++ truncation toward zero, observable on negative
+XP (-7.35 → -7, not floor's -8), stored unsigned in the ieDword stat (:8201); per-class
+`xpCap` clamp only when `classID < classcount && xpCap[classID] > 0 && e > cap`
+(:8203–8205). `AddEffects` (`:2702–2718`): `first = !INITIALIZED`, `resetStats(first)` →
+`fx.setOwner(this)` → `fx.addAllEffects(this, Pos)` → spellStates rebuilt to
+spellStatesSize zeros → `book->clearBonus()` → `refreshEffects(first, prev)` (:2703–2717).
+Mutation dropping the `adjustment < 0` arm fails the pin (1/1 → 2/0 restored).
+
+Pins: `test/r1548-actor-xp-effects-cluster.test.js` (2 tests).
+
+Gates: unit 4700/0/312, EE 4797/0/215, demo 4915/0/97.

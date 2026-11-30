@@ -4573,7 +4573,7 @@ export class Actor extends Movable {
 		this.addVVCell(sca);
 	}
 
-	/** AddEffects (Actor.cpp:2702–2718) — reviewed against upstream (apply a moved effect queue). */
+	/** AddEffects (Actor.cpp:2702–2718) — verified, unit-tested (r1548-actor-xp-effects-cluster.test.js). */
 	addEffects(fx) {
 		const first = !(this.InternalFlags & IF.INITIALIZED); // initialize base stats
 		const prev = this.resetStats(first);
@@ -4586,7 +4586,7 @@ export class Actor extends Movable {
 		this.refreshEffects(first, prev);
 	}
 
-	/** AddExperience (Actor.cpp:8172–8208) — reviewed against upstream (WIS/difficulty/favored bonus + XP cap). */
+	/** AddExperience (Actor.cpp:8172–8208) — verified, unit-tested (r1548-actor-xp-effects-cluster.test.js). */
 	addExperience(exp, combat) {
 		let bonus = this.services.getWisdomBonus?.(0, this.Modified[IE.IE_WIS]) ?? 0;
 		const adjustmentPercent =
