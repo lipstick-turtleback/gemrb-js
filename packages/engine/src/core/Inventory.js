@@ -914,7 +914,7 @@ export class Inventory {
 		}
 	}
 
-	/** TryEquipAll (Inventory.cpp:658–675). */
+	/** TryEquipAll (Inventory.cpp:658–675) — verified, unit-tested (r1607-leftdialog-tryequipall.test.js). */
 	tryEquipAll(slot) {
 		for (let i = SLOT_INV; i <= LAST_INV; i++) {
 			const item = this.Slots[i];

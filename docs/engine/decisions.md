@@ -9845,3 +9845,16 @@ Pinned in `packages/engine/test/r1606-movable-stale-trim.test.js` (3 tests);
 5 mutants each killed their test, source restored and re-run green.
 
 Gates: unit 4966/0/312, EE 5063/0/215, demo 5181/0/97, check 0, build 0.
+
+## Round 1607 — LeftDialog + TryEquipAll pinned (Scriptable.cpp:1338–1341, Inventory.cpp:658–675)
+
+Audited 1:1 and pinned two small ported-but-untested laws: `Scriptable::leftDialog`
+adds the `trigger_wasindialog` (0xa5) TriggerEntry; `Inventory::tryEquipAll` walks
+SLOT_INV..LAST_INV, clears each occupied slot, moves the first item that fits the
+target slot (ASI_SUCCESS → early return), and re-stuffs failures into their own
+slot. Pinned in `packages/engine/test/r1607-leftdialog-tryequipall.test.js`
+(3 tests; the slot-range statics are seeded the way InitItemTypes does,
+Interface.js:122); 5 mutants each killed their tests, sources restored and re-run
+green.
+
+Gates: unit 4969/0/312, EE 5066/0/215, demo 5184/0/97, check 0, build 0.
