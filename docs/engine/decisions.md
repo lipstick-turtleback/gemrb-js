@@ -10728,3 +10728,34 @@ audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
   upstream preserves the original value in the customizing branch. Pins:
   r1629-wave8-pins.test.js (w8-V3, 2 tests). Gates: unit+EE 5248/0/214, check
   clean (purity 0/0), build:web ok.
+
+## 2026-12-01T01:30Z — wave-9 full-coverage parity + quality audit (read-only, no fixes)
+
+- **Scope decision (owner request):** re-verify *every* project file containing code — 521 source
+  files / 186 183 lines plus 826 test files — with **8 parallel verifier subagents** and one
+  file-list per verifier (`grb-tmp/w9-files-*.txt`), so coverage is provable instead of sampled.
+  Each verifier had to emit a one-row-per-file coverage table; the rubric (method, severity scale,
+  output shape, read-only constraints) is `grb-tmp/audit-w9-rubric.md`.
+- **Report:** [`audit-wave9-report.md`](audit-wave9-report.md) (written before any fix, rule 20).
+  Raw per-area reports: `grb-tmp/audit-w9-w9-{world,scriptable,gamescript,effects,ui,services,
+  plugins,guisc}.md`. Findings ledger rows: [`found-issues.md`](found-issues.md) § "Wave 9".
+- **Totals:** 13 HIGH rows (11 distinct defects), 45 MED, 87 LOW, ~89 disproven. Five of eight areas
+  have **zero** HIGH; the HIGH set is concentrated in one seam — **the engine ↔ ported-GUI-script
+  boundary** (registry/keymap/alias layer + three unpublished service seams).
+- **Standing decision recorded here (rule 1/11, structural):** the ported GUIScripts use a folded
+  `bindXWindow(win, svc)` architecture instead of upstream's per-function module surface —
+  `ActionsWindow.js` has 3 exports against 93 upstream defs. This is why upstream's *string dispatch*
+  (`GUIScript::RunFunction`, `KeyMap` rows, `SetNextScript`) cannot reach most of the ported UI. It is
+  accepted **as an interim host** but is not a 1:1 port, so every engine-side string call must either
+  (a) resolve through the registry with a real name alias layer, or (b) be converted to a direct call
+  with a marked deviation comment. The wave-9 report's fix order makes (a) the first job.
+- **Three "dead seam" findings share one root cause worth remembering:** `isInvisibleTo`,
+  `playDirectional` and `journalOptions` were each *pinned by a test that injected the seam itself*,
+  so the suite stayed green while boot supplied nothing. New pins for service seams must exercise the
+  **boot-supplied** default (`svc()` / `services()` from `boot.js`), not an injected stub.
+- **Ledger integrity is part of the gate from now on:** 25 dangling `target` paths (10 pointing at the
+  deleted `packages/core/src/formats/*`), 101/407 `done` rows with no test, 38 `notes` still citing
+  `@grb/core`/`@grb/sim`, 61 `done` rows with `portPercent < 100`, 161 rows with no `target`
+  (ledger L-6). A "done" row is not evidence until it names a target and a pin.
+- Note for the owner: this log is ~10.7 k lines; the rule-7 archiving threshold (~500–700) has been
+  exceeded for many rounds — archiving is still pending.
