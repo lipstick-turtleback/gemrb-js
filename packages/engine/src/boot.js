@@ -1119,6 +1119,8 @@ export function createResourceCache(
 			["stancesText", "STANCES"],
 			["bloodclrText", "BLOODCLR"],
 			["walksndText", "WALKSND"],
+			["shadowsText", "SHADOWS"],
+			["wingbuffText", "WINGBUFF"],
 		]) {
 			const text = scheduler.getTextSync(ref, type2da);
 			if (text) texts[prop] = text;
@@ -1358,6 +1360,8 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		s.StanceOverride = Array.from(row.stanceOverride);
 		s.WalkSound = row.walkSound;
 		s.WalkSoundCount = row.walkSoundCount;
+		s.ShadowAnimation = row.shadowAnimation; // shadows.2da (:181-197, r1601)
+		s.Flags = row.flags; // wingbuff.2da (:199-216, r1601)
 		return s;
 	});
 	const factory = (animID, armorType = 0) => {

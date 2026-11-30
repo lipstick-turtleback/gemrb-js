@@ -39,7 +39,7 @@ export { IE_ANI, MAX_ANIMS };
  *   - sort by AnimID ascending    :124-126
  *   - bloodclr range merge        :127-157
  *   - stances.2da override        :158-180
- *   - wingbuff/shadows            :181-216 (NOT ported — wings/shadows deferred)
+ *   - shadows + wingbuff merges   :181-216 (r1601)
  *   - floor lookup                :615-641 (`while (AvatarsRowNum--) { if
  *     (AvatarTable[AvatarsRowNum].AnimID <= AnimID) ... }`)
  *   - ONE_BYTE_ANIMID quirk       :628-633 — a *PST* feature
@@ -99,14 +99,16 @@ function num(str, fallback = 0) {
  * @property {number} bloodFlags bloodclr merge result
  * @property {string} walkSound walksnd merge result (:148-153)
  * @property {number} walkSoundCount walksnd merge result (ieByte range)
+ * @property {string} shadowAnimation shadows.2da merge result (:181-197)
+ * @property {number} flags wingbuff.2da merge result, OR-ed in (:199-216)
  */
 
 /**
- * Parse `avatars.2da` text (required) plus optional `stances.2da` and
- * `bloodclr.2da` (both vendored; absence is tolerated like GemRB's
- * `LoadTable()` null checks).
+ * Parse `avatars.2da` text (required) plus optional `stances.2da`,
+ * `bloodclr.2da`, `walksnd.2da`, `shadows.2da` and `wingbuff.2da` (all
+ * vendored; absence is tolerated like GemRB's `LoadTable()` null checks).
  *
- * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null }} input
+ * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null }} input
  * @returns {AvatarRow[]} rows sorted by animId ascending (:124-126)
  */
 export function parseAvatarTables({
@@ -114,6 +116,8 @@ export function parseAvatarTables({
 	stancesText = null,
 	bloodclrText = null,
 	walksndText = null,
+	shadowsText = null,
+	wingbuffText = null,
 }) {
 	// CharAnimations.cpp:58–60 — upstream error() on a missing avatars table is
 	// FATAL+abort; the JS error() logs FATAL and throws (r1455).
@@ -143,6 +147,8 @@ export function parseAvatarTables({
 			bloodFlags: 0,
 			walkSound: "",
 			walkSoundCount: 0,
+			shadowAnimation: "",
+			flags: 0,
 		};
 		rows.push(row);
 	}
@@ -151,6 +157,8 @@ export function parseAvatarTables({
 	if (bloodclrText) mergeBloodColors(rows, parse2da(bloodclrText));
 	if (walksndText) mergeWalkSounds(rows, parse2da(walksndText));
 	if (stancesText) mergeStanceOverrides(rows, parse2da(stancesText));
+	if (shadowsText) mergeShadowAnimations(rows, parse2da(shadowsText));
+	if (wingbuffText) mergeWingBuff(rows, parse2da(wingbuffText));
 	return rows;
 }
 
@@ -179,6 +187,40 @@ function mergeStanceOverrides(rows, stances) {
 			if (id < row.animId) break; // rows sorted
 			if (id === row.animId) {
 				row.stanceOverride[s1] = s2;
+				break;
+			}
+		}
+	}
+}
+
+/** `shadows.2da`: row name = animId, col0 = shadow BAM resref (:181–197). */
+function mergeShadowAnimations(rows, shadows) {
+	for (const name of shadows.rowNames) {
+		const f = shadows.getRow(name);
+		if (!f) continue;
+		// valid_unsignednumber leaves id = 0 on a junk row name (:186)
+		const id = num(name, 0);
+		for (const row of rows) {
+			if (id < row.animId) break; // rows sorted (:124-126)
+			if (id === row.animId) {
+				row.shadowAnimation = f[0] ?? "";
+				break;
+			}
+		}
+	}
+}
+
+/** `wingbuff.2da`: row name = animId, col0 = flags OR-ed into the row (:199–216). */
+function mergeWingBuff(rows, wingbuff) {
+	for (const name of wingbuff.rowNames) {
+		const f = wingbuff.getRow(name);
+		if (!f) continue;
+		const flags = num(f[0], 0);
+		const id = num(name, 0); // valid_unsignednumber leaves id = 0 on junk (:204)
+		for (const row of rows) {
+			if (id < row.animId) break; // rows sorted
+			if (id === row.animId) {
+				row.flags |= flags;
 				break;
 			}
 		}
@@ -501,13 +543,14 @@ export function stanceAnimRef(row, stance, facing) {
 
 /**
  * The full avatar table for this build straight from the vendored engine
- * data — `avatars.2da` + `stances.2da` + `bloodclr.2da`, each resolved
- * `bg2ee` first then `shared` (the same order GemRB's LoadTable walks its
- * sources in). Hosts holding a `ResourceScheduler` should prefer fetching
- * "AVATARS"/"STANCES"/"BLOODCLR" through it (a game override legitimately
+ * data — `avatars.2da` + `stances.2da` + `bloodclr.2da` + `walksnd.2da` +
+ * `shadows.2da` + `wingbuff.2da`, each resolved `bg2ee` first then `shared`
+ * (the same order GemRB's LoadTable walks its sources in). Hosts holding a
+ * `ResourceScheduler` should prefer fetching "AVATARS"/"STANCES"/"BLOODCLR"
+ * /"WALKSND"/"SHADOWS"/"WINGBUFF" through it (a game override legitimately
  * wins over the engine default) and pass the decoded text as `avatarsText`.
  *
- * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null }} [overrides]
+ * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null }} [overrides]
  * @returns {AvatarRow[]}
  */
 export function avatarTablesFromUnhardcoded(overrides = {}) {
@@ -520,5 +563,7 @@ export function avatarTablesFromUnhardcoded(overrides = {}) {
 		stancesText: overrides.stancesText ?? vendored("stances.2da"),
 		bloodclrText: overrides.bloodclrText ?? vendored("bloodclr.2da"),
 		walksndText: overrides.walksndText ?? vendored("walksnd.2da"),
+		shadowsText: overrides.shadowsText ?? vendored("shadows.2da"),
+		wingbuffText: overrides.wingbuffText ?? vendored("wingbuff.2da"),
 	});
 }

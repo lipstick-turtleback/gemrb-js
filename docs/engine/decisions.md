@@ -9750,3 +9750,21 @@ source restored and re-run green. Harness notes: real `SCR` slots are
 DEFAULT=7/CLASS=4/RACE=5/GENERAL=6, EF_PORTRAIT=4 (Interface.h:156), SELECT_NORMAL=0.
 
 Gates: unit 4941/0/312, EE 5038/0/215, demo 5156/0/97, check 0, build 0.
+
+## Round 1601 — AvatarTableLoader shadows.2da + wingbuff.2da merges ported (CharAnimations.cpp:181–216)
+
+Closed the gap recorded as "NOT ported" in `packages/engine/src/core/Avatars.js`:
+`parseAvatarTables` now merges the vendored `shadows.2da` (row name = animId →
+`shadowAnimation`, :181–197) and `wingbuff.2da` (FLAGS column OR-ed into the row's
+`flags`, :199–216), both walking the sorted avatar table with the `id < AnimID →
+break` early-out, and `avatarTablesFromUnhardcoded` resolves both tables (bg2ee
+first, then shared). `boot.js` now fetches SHADOWS/WINGBUFF through the scheduler
+and `createCharAnimationsFactory` copies `shadowAnimation`/`flags` into
+`AvatarStruct`, so `CharAnimations::getShadowAnimation` (r1332) finally sees real
+data (e.g. 0x0100/0x0200 → SPSHADOW; 0x1100/0x1300/0x7300 → wingbuff 0x1000).
+Pinned in `packages/engine/test/r1601-avatars-shadows-wingbuff.test.js` (5 tests:
+synthetic merges incl. junk-row and no-exact-match laws, missing-table tolerance,
+vendored-table values, factory mapping); 6 mutants each killed their tests,
+sources restored and re-run green.
+
+Gates: unit 4946/0/312, EE 5043/0/215, demo 5161/0/97, check 0, build 0.
