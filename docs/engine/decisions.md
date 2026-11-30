@@ -9656,3 +9656,31 @@ Gates: unit 4891/0/312, EE 4988/0/215, demo 5106/0/97, check clean, build:web ok
   stock loop" encoded the buggy guard; re-pinned to the upstream law (void cast
   ignored, loop repeats while injured → 2 casts, returns false).
 - Gates: unit 4924/0/312, EE 5021/0/215, demo 5139/0/97, check 0, build 0.
+
+## Round 1597 — Pin GetFormationPoint + EffectQueue timing tables (verified 1:1)
+
+- Audited `GameControl::GetFormationPoint` (`GameControl.cpp:137–229`) against the port:
+  formation-table rotation with the +π/2 orientation correction, the line-formation
+  overflow branch (last table point, alternating ±direction stepVec), isometric
+  `y *= 0.75f` truncation, the exclude-radius (`IsWithinRadius(radius=18)`) and
+  blocked/unpassable (`IsExplored && !(GetBlocked & (PASSABLE|ACTOR))`, PASSABLE=1,
+  ACTOR=192) arc sweep (`stepAngle += π/4/(step+1) * direction`, radius growth per
+  sweep), and the `maxStep=4` fallback to origin. Port matches branch-for-branch.
+- Audited the EffectQueue timing tables against `EffectQueue.cpp:246–296` and `:1299`:
+  `fx_prepared`, `fx_removable`, `fx_live`, `fx_triggered`, `fx_relative`, `fx_equipped`
+  all match entry-for-entry (12 modes), including the out-of-range law
+  (≥MAX_TIMING_MODE → Invalid / removable=true / not-live / no-trigger / no-prepare /
+  not-equipped) and the low-byte masking in `isLive`/`triggeredEffect` only.
+  (`fx_instant` at :243 is commented out upstream — `fx_live` at :1299 is the live one.)
+- Pinned with `packages/engine/test/r1597-formation-timing-tables.test.js` (5 tests:
+  full 12-entry table equality + out-of-range, rotation/isometric, overflow line,
+  blocked-sweep/maxStep-origin fallback, exclude-radius sweep). Mutation-verified:
+  5/5 mutants caught (isometric factor, maxStep fallback, exclude check, fx_live[11],
+  fx_removable[2]).
+- Also this round's audits confirmed 1:1 with no changes: Inventory
+  `WhyCantEquip`/`GetEquipmentInfo`/`EquipItem` (already pinned r1568/r1588/batch291),
+  Store `AcceptableItemType`/`FindItem`/`FindItem(CREItem)` (pinned in store.test.js),
+  `Game::DelMap`/`AdvanceTime`/`EveryoneNearPoint`, Spellbook learn/memorize cluster,
+  DialogHandler choose-transition, and the full-engine method-name census (every
+  upstream `Class::method` resolves to a port home).
+- Gates: unit 4929/0/312, EE 5026/0/215, demo 5144/0/97, check 0, build 0.

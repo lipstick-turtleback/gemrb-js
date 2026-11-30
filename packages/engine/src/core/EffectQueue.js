@@ -158,7 +158,7 @@ export const EFFECT_FLAGS = Object.freeze({
 	TAMING: 64,
 });
 
-// --- timing classification (EffectQueue.cpp:267–305) ---
+// --- timing classification (EffectQueue.cpp:267–305) — tables verified, unit-tested (r1597-formation-timing-tables.test.js) ---
 export const TimingType = Object.freeze({ Invalid: -1, Permanent: 0, Delayed: 1, Duration: 2 });
 
 // MAX_TIMING_MODE (Effect.h:45) lives in Effect.js.

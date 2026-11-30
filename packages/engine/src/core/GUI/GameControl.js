@@ -903,7 +903,7 @@ export class GameControl extends View {
 		return table[p] ?? new Point(0, 0);
 	}
 
-	/** GetFormationPoint (GameControl.cpp:137–229): integer Points, as upstream (RotatePoint truncates). */
+	/** GetFormationPoint (GameControl.cpp:137–229) — verified, unit-tested (r1597-formation-timing-tables.test.js): integer Points, as upstream (RotatePoint truncates). */
 	getFormationPoint(origin, pos, angle, exclude) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
