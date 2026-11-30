@@ -3203,7 +3203,7 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** UpdateProjectiles (Map.cpp:1610–1621) — reviewed against upstream. */
+	/** UpdateProjectiles (Map.cpp:1610–1621) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
 	updateProjectiles() {
 		for (let i = 0; i < this.projectiles.length; ) {
 			const pro = this.projectiles[i];

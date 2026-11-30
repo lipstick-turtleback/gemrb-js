@@ -986,7 +986,7 @@ export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
 
 const DELIMITER = "/"; // PathDelimiter (System/Paths.h), kept platform-neutral here
 
-/** ClickCore (GSUtils.cpp:263–292) — reviewed against upstream (matches; timer/gameControl are optional host seams). */
+/** ClickCore (GSUtils.cpp:263–292) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
 export function clickCore(sender, me, speed, runtime) {
 	const mp = me.Pos;
 	const map = sender.getCurrentArea();

@@ -9547,3 +9547,16 @@ always NOT_APPLIED. Pinned in
 No behavior gaps.
 
 Gates: unit 4888/0/312, EE 4985/0/215, demo 5103/0/97, check clean, build:web ok.
+
+## Round 1592 — Map::UpdateProjectiles / GSUtils::ClickCore verified (no gaps)
+
+Verified `updateProjectiles` (Map.cpp:1610–1621 — Update each projectile, keep while
+IsStillIntact, erase in place otherwise) and `clickCore` (GSUtils.cpp:263–292 — no map or
+click outside the map region → ReleaseCurrentAction; else SetMoveViewPort(mp, speed, true)
+
+- DoStep(0); viewport moving → AddActionInFront(current) + SetWait(1) + release; else
+  GameControl MouseDown+MouseUp(me, 0) + release) in `core/Map.js` / `core/GameScript/GSUtils.js`.
+  Pinned in `packages/engine/test/r1592-map-projectiles-clickcore.test.js`; 4 mutants all
+  caught. No behavior gaps.
+
+Gates: unit 4890/0/312, EE 4987/0/215, demo 5105/0/97, check clean, build:web ok.
