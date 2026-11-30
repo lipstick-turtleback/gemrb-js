@@ -5190,7 +5190,7 @@ export class Actor extends Movable {
 		return roll + concentration + bonus <= 10 + damage + spellLevel;
 	}
 
-	/** CheckUsability (Actor.cpp:10167–10246) — reviewed against upstream (itemuse table + kit/class masks). */
+	/** CheckUsability (Actor.cpp:10167–10246) — verified, unit-tested (r1561-actor-checkusability.test.js). */
 	checkUsability(item) {
 		const itembits = [item.UsabilityBitmask, item.KitUsability];
 		let kitignore = 0;

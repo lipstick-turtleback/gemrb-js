@@ -9214,3 +9214,10 @@ Gates: unit 4743/0/312, EE 4840/0/215, demo 4958/0/97, biome + build:web clean.
 - Law pinned: UseItemPoint delegation, Immobile/AuraPolluted guards, UMD-fail charge + unconditional AuraCooldown, CHG_DAY, weapon-attack effect (FX_TARGET_PRESET, SourceRef/CasterID/VariableName, IsVariable = UI_CRITICAL / PST critical type), ranged vs melee weapon effects + PTF_TIMELESS, attackProjectile arming, Shake=10, UI_FAKE, immediate launch at target global id / point.
 
 Gates: unit 4752/0/312, EE 4849/0/215, demo 4967/0/97, biome + build:web clean.
+
+## Round 1561 — Actor CheckUsability verified (Actor.cpp:10167–10246)
+
+- Verified `CheckUsability` in `Actor.js` line-for-line against upstream — no drift. Pinned: itemuse.2da rows (which 0 = UsabilityBitmask, 1 = KitUsability), `stat & itemvalue → CantUseItem`, IE_KIT handling (inactive kit skip, GetKitIndex + mcol 0xff non-IWD2; raw kit value masked by kitignore without resolve in IWD2), IE_CLASS handling (GetActiveClass for inactive duals; IWD2 GetClassMask with UMD wand/scroll skip, unclassed continue, full-coverage CantUseItem, and class2kits kitignore accumulation feeding the kit row).
+- Pinned by `packages/engine/test/r1561-actor-checkusability.test.js` (5 tests; mutation-verified: final bitmask check, mcol 0xff, kitignore mask, UMD continue).
+
+Gates: unit 4757/0/312, EE 4854/0/215, demo 4972/0/97, biome + build:web clean.
