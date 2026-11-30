@@ -429,7 +429,7 @@ export class EffectQueue {
 		return fx;
 	}
 
-	/** ModifyAllEffectSources (EffectQueue.cpp:349–354). */
+	/** ModifyAllEffectSources (EffectQueue.cpp:349–354) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
 	modifyAllEffectSources(source) {
 		for (const fx of this.effects) fx.Source = new Point(source.x, source.y);
 	}
@@ -490,6 +490,7 @@ export class EffectQueue {
 	}
 
 	/** HasEffectWithResource (EffectQueue.cpp:2081). */
+	/** HasOpcodeWithResource (EffectQueue.cpp:2296–2307) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
 	hasOpcodeWithResource(opcode, resource) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -1441,6 +1442,7 @@ export class EffectQueue {
 	}
 
 	/** MaxParam1 (EffectQueue.cpp:1964–1978) — extreme signed Parameter1 of matching live effects. */
+	/** MaxParam1 (EffectQueue.cpp:1936–1952) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
 	maxParam1(opcode, positive) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return 0;

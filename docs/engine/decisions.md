@@ -9858,3 +9858,16 @@ Interface.js:122); 5 mutants each killed their tests, sources restored and re-ru
 green.
 
 Gates: unit 4969/0/312, EE 5066/0/215, demo 5184/0/97, check 0, build 0.
+
+## Round 1608 — EffectQueue query laws pinned (EffectQueue.cpp:1936–1952, 2296–2307, 2324–2329)
+
+Audited 1:1 and pinned three ported-but-untested `EffectQueue` methods in
+`packages/engine/src/core/EffectQueue.js` (docblocks now marked verified):
+`maxParam1` (live-effects-only, signed Parameter1, max for positive / min for
+negative, unresolved ref → 0); `hasOpcodeWithResource` (first live effect matching
+opcode AND resource, case-insensitive resref); `modifyAllEffectSources` (Source
+copied by value onto every effect, no liveness filter). Pinned in
+`packages/engine/test/r1608-effectqueue-queries.test.js` (3 tests); 6 mutants
+each killed their test, source restored and re-run green.
+
+Gates: unit 4972/0/312, EE 5069/0/215, demo 5187/0/97, check 0, build 0.
