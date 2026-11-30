@@ -10714,3 +10714,17 @@ audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
   per-boot teardown in apps/game/main.js. Pin: r1629-wave8-pins.test.js.
 - Gates: unit+EE 5246/0/214, check clean (purity 0/0), build:web ok. DATA gate not
   re-run this round (not a final commit); last full DATA run 5453/0 at r1629.
+
+## 2026-12-01T00:40Z — wave-8 V3: action/spell/item icon hotkeys + dict bindings (r1629)
+
+- `setActionIcon` (plugins/GUIScript/GUIScript.js) now mirrors
+  `Button_SetActionIcon` fully: `BindDictVariable("QuickSlotButton", Function-1)`
+  when SettingButtons is unset, `BindDictVariable("SecondLevelActionButton",
+  <current value>)` while customizing (GUIScript.cpp:10515–10521), and
+  `SetHotKey(GEM_FUNCTIONX(Function), 0, true)` = 0x8F+Function global
+  (EventMgr.h:48–49, :10563). `setSpellIcon`/`setItemIcon` set the hotkey only
+  with a tooltip (:6439/:6579). Dropped the unconditional `btn.value =
+  functionKey-1` — BindDictVariable already SetValues (Control.cpp:188) and
+  upstream preserves the original value in the customizing branch. Pins:
+  r1629-wave8-pins.test.js (w8-V3, 2 tests). Gates: unit+EE 5248/0/214, check
+  clean (purity 0/0), build:web ok.

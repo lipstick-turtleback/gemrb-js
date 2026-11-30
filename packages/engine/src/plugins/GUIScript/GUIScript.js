@@ -1297,7 +1297,12 @@ export function setItemIcon(
 		Log(LogLevel.WARNING, "GUIScript", "SetItemIcon: icon type {} not ported", which);
 	}
 	if (setpicture) btn.setPicture(picture);
-	if (tooltip) btn.setTooltip(item.getItemName(tooltip === 2));
+	if (tooltip) {
+		btn.setTooltip(item.getItemName(tooltip === 2));
+		// GUIScript.cpp:6579 — SetHotKey(GEM_FUNCTIONX(Function), 0, true), only
+		// with a tooltip (w8 V3).
+		btn.setHotKey?.(0x8f + functionKey, 0, true);
+	}
 	return item;
 }
 
@@ -1376,15 +1381,21 @@ export function readActionButtons(gs) {
 
 /** Button_SetActionIcon (GUIScript.cpp:10508–10560) — image, tooltip and the
  * Click/RightClick handlers from the guibtact row. `handlers` maps
- * `${event}Pressed` / `${event}RightPressed` (the Python dict lookup).
- * Hotkeys (GEM_FUNCTIONX) stay with the host keymap: Control has no registry. */
+ * `${event}Pressed` / `${event}RightPressed` (the Python dict lookup). */
 export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	if (!btn) return scriptError("SetActionIcon", "no button");
 	const rows = readActionButtons(gs);
 	if (!rows || index >= rows.length)
 		return scriptError("SetActionIcon", `bad action index ${index}`);
-	// preserve the button's place for the quickslot handlers
-	btn.value = functionKey - 1;
+	// GUIScript.cpp:10515–10521 — BindDictVariable runs first: with SettingButtons
+	// unset the quickslot slot is Function-1; while customizing, the button's
+	// current place moves to SecondLevelActionButton (w8 V3).
+	const settingButtons = gs.getVar?.("SettingButtons") ?? 0;
+	if (settingButtons === 0) btn.bindDictVariable?.("QuickSlotButton", functionKey - 1);
+	else btn.bindDictVariable?.("SecondLevelActionButton", btn.value ?? btn.getValue?.() ?? 0);
+	// No explicit SetValue here: BindDictVariable already does SetValue(val)
+	// (Control.cpp:188), and in the customizing branch upstream keeps the
+	// button's original value — overwriting it would diverge (w8 V3).
 	if (index < 0) {
 		btn.setImage(ButtonImage.None, null);
 		btn.setAction(ControlAction.Click, null);
@@ -1418,6 +1429,9 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(row.tooltip));
 		else scriptError("SetActionIcon", "gs.getString missing for tooltip StrRef");
 	}
+	// SetHotKey (GUIScript.cpp:10563) — GEM_FUNCTIONX(Function) = 0x8F + Function
+	// (EventMgr.h:48–49), a global EventMgr binding (w8 V3: was never installed).
+	btn.setHotKey?.(0x8f + functionKey, 0, true);
 	return null;
 }
 
@@ -1730,10 +1744,12 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 		btn.setPicture(af.getFrame(0, 0));
 	}
 	// SetViewTooltipFromRef (GUIScript.cpp:1399–1405, called at :6438): resolve
-	// the spell-name StrRef to text.
+	// the spell-name StrRef to text. The hotkey rides along only with a tooltip
+	// (:6439 SetHotKey(GEM_FUNCTIONX(Function), 0, true) — w8 V3).
 	if (tooltip) {
 		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(spell.SpellName));
 		else scriptError("SetSpellIcon", "gs.getString missing for tooltip StrRef");
+		btn.setHotKey?.(0x8f + functionKey, 0, true);
 	}
 	return null;
 }

@@ -153,3 +153,82 @@ test("r1629 w8-V7: WindowManager.dispose runs ~WindowManager — closeAll + dest
 		"w2 was force-closed and disposed via closeAll+destroyClosedWindows",
 	);
 });
+
+// --- w8 V3 ---------------------------------------------------------------------
+
+import { setActionIcon, setSpellIcon } from "../src/plugins/GUIScript/GUIScript.js";
+
+test("r1629 w8-V3: setActionIcon installs QuickSlotButton binding + GEM_FUNCTIONX hotkey (GUIScript.cpp:10515–10521,10563)", () => {
+	const guibtact = {
+		getRowCount: () => 1,
+		getRowName: () => "ATTACK",
+		queryFieldUnsigned: (r, c) => [0, 1, 2, 3][c] ?? 8,
+		queryFieldAsStrRef: () => 0xffffffff,
+		queryField: (r, c) => (c === 5 ? "GUIBT01" : ""),
+	};
+	const frame = { fake: true };
+	const bam = { getFrame: (c, f) => ({ cycle: c, frame: f }) };
+	const calls = { bind: [], hotkey: [] };
+	const btn = {
+		value: 7,
+		setImage() {},
+		setFlags() {},
+		setAction() {},
+		setTooltip() {},
+		bindDictVariable: (name, val) => calls.bind.push([name, val]),
+		setHotKey: (key, mod, global) => calls.hotkey.push([key, mod, global]),
+	};
+	const gs = {
+		getVar: () => null, // SettingButtons unset
+		getString: (r) => `#${r}`,
+		gameData: {
+			loadTable: (n) => (n === "guibtact" ? guibtact : null),
+			getFactoryResource: () => bam,
+		},
+	};
+	const handlers = { attackPressed: () => "atk", attackRightPressed: () => "menu" };
+	setActionIcon(gs, btn, 0, 5, handlers);
+	assert.deepEqual(calls.bind, [["QuickSlotButton", 4]], "Function-1 bound (cpp:10517)");
+	assert.deepEqual(
+		calls.hotkey,
+		[[0x8f + 5, 0, true]],
+		"GEM_FUNCTIONX(5)=0x94 global hotkey (cpp:10563)",
+	);
+	// customizing: the button's current place moves to SecondLevelActionButton
+	calls.bind.length = 0;
+	calls.hotkey.length = 0;
+	gs.getVar = (n) => (n === "SettingButtons" ? 1 : null);
+	setActionIcon(gs, btn, 0, 5, handlers);
+	assert.deepEqual(
+		calls.bind,
+		[["SecondLevelActionButton", 7]],
+		"original value preserved (cpp:10519)",
+	);
+	// Index < 0 clears and returns before the hotkey (cpp:10528–10535)
+	calls.bind.length = 0;
+	calls.hotkey.length = 0;
+	setActionIcon(gs, btn, -1, 5, handlers);
+	assert.deepEqual(calls.hotkey, [], "no hotkey on the cleared path");
+});
+
+test("r1629 w8-V3: setSpellIcon sets the hotkey only with a tooltip (GUIScript.cpp:6437–6440)", () => {
+	const calls = { hotkey: [] };
+	const btn = {
+		setImage() {},
+		setPicture() {},
+		setTooltip() {},
+		setHotKey: (key, mod, global) => calls.hotkey.push([key, mod, global]),
+	};
+	const gs = {
+		getString: (r) => `#${r}`,
+		gameData: {
+			getSpell: () => ({ SpellName: 100, SpellbookIcon: "ISPWI101" }),
+			getFactoryResource: () => ({ cycles: [{ FramesCount: 1 }], getFrame: () => ({}) }),
+		},
+	};
+	setSpellIcon(gs, btn, "spwi101", 0, 1, 3);
+	assert.deepEqual(calls.hotkey, [[0x8f + 3, 0, true]]);
+	calls.hotkey.length = 0;
+	setSpellIcon(gs, btn, "spwi101", 0, 0, 3);
+	assert.deepEqual(calls.hotkey, [], "tooltip=0 → no hotkey (cpp:6437)");
+});
