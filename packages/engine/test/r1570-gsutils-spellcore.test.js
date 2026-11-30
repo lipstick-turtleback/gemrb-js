@@ -70,7 +70,6 @@ function mkWorld({
 		services: { gameData: gd },
 		immobile: () => false,
 		auraPolluted: () => aura,
-		inMove: () => false,
 		releaseCurrentAction: () => calls.release++,
 		setSpellResRef: (r) => {
 			calls.setSpell.push(r);
@@ -209,7 +208,7 @@ test("r1570: SETLEVEL — resref set → int0Parameter, else int1Parameter (:226
 			getStat: () => 0,
 			isInvisibleTo: () => false,
 			circleSize2Radius: () => 10,
-			getCurrentArea: () => area,
+			getCurrentArea: () => w.sender.getCurrentArea(),
 		};
 	}
 	spellCore(w.sender, mkAction({ int0Parameter: 3 }), SC.SETLEVEL, w.runtime);
@@ -252,7 +251,7 @@ test("r1570: target not seeable → release + targetunreachable + NoSeeNoCast + 
 		getStat: () => 0,
 		isInvisibleTo: () => true,
 		circleSize2Radius: () => 10,
-		getCurrentArea: () => area,
+		getCurrentArea: () => w.sender.getCurrentArea(),
 	};
 	w.runtime.matching.getStoredActorFromObject = () => tar;
 	spellCore(w.sender, mkAction(), 0, w.runtime);
@@ -270,7 +269,6 @@ test("r1570: RANGE_CHECK out of range → MoveNearerTo + freeSpell + return, no 
 		Type: ST,
 		Pos: new Point(200, 0),
 		SMPos: new Point(200, 0),
-		getCurrentArea: () => w.sender.getCurrentArea(),
 		getGlobalID: () => "T",
 		getInternalFlag: () => IF.ACTIVE | IF.VISIBLE,
 		getStat: () => 0,

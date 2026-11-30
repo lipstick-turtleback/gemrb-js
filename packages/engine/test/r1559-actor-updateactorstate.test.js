@@ -76,11 +76,7 @@ test("r1559: remainingTalkSoundTime counts down on the ms clock and resizes the 
 	const { a, circles } = baseActor({ ms: 100 });
 	a.Timers.remainingTalkSoundTime = 50;
 	a.updateActorState();
-	assert.equal(
-		a.Timers.remainingTalkSoundTime,
-		50 - 100 < 0 ? 0 : 50 - 100,
-		"diff >= remaining → 0",
-	);
+	assert.equal(a.Timers.remainingTalkSoundTime, Math.max(0, 50 - 100), "diff >= remaining → 0");
 	assert.equal(a.Timers.remainingTalkSoundTime, 0);
 	assert.equal(a.Timers.lastTalkTimeCheckAt, 100);
 	assert.equal(circles.length, 1, "SetCircleSize() after the countdown (:7900)");

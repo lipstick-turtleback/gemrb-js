@@ -233,7 +233,10 @@ test("r1577: GetSoundFromINI — section = animid, key per index, EE/iwd gates, 
 	oneByte.BaseStats[IE.IE_ANIMATION_ID] = 0xe123;
 	let sec = null;
 	oneByte.services.getResDataINI = () => ({
-		getKeyAsString: (s2, k) => ((sec = s2), k === "dfbsound" ? "D" : ""),
+		getKeyAsString: (s2, k) => {
+			sec = s2;
+			return k === "dfbsound" ? "D" : "";
+		},
 	});
 	const s6 = { ref: "" };
 	oneByte.getSoundFromINI(s6, V.Die);

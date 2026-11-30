@@ -9340,3 +9340,17 @@ Gates: unit 4838/0/312, EE 4935/0/215, demo 5053/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1577-actor-sound-cluster.test.js` (4 tests; mutation-verified all three fixes plus the CANTLISTEN/Die guard and row mapping).
 
 Gates: unit 4842/0/312, EE 4939/0/215, demo 5057/0/97, biome + build:web clean.
+
+## Round 1578 — Actor play-sound cluster: PlayWalkSound/PlayWarCry/PlayArmorSound
+
+Verified `playWalkSound` (Actor.cpp:4682–4716), `playWarCry` (:3794–3804) and
+`playArmorSound` (:11800–11818) in `core/Scriptable/Actor.js` against upstream and pinned
+them in `packages/engine/test/r1578-actor-playsounds.test.js` (mutation-checked: 5 mutants —
+drop `& 0xff`, drop suffix append, drop nextWalkSound gate, drop warCries gate, drop
+combatCounter gate — all caught). One real fix: `Sound.length` is a C++ `uint8_t`
+(:4696), so the port now masks with `& 0xff` (a 256-char name wraps to l=0 and still gets
+the suffix appended). Also fixed 6 pre-existing biome errors on HEAD (dup keys / undeclared
+`area` in r1570 tests, constant condition in r1559, assign-in-expression in r1577, string
+concat in GUIScripts/ImportFile.js:71) so `npm run check` is green again.
+
+Gates: unit 4845/0/312, EE 4942/0/215, demo 5060/0/97, biome+prettier+purity clean, build:web ok.

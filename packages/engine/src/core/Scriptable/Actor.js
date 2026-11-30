@@ -7826,7 +7826,7 @@ export class Actor extends Movable {
 		this.resetState();
 	}
 
-	/** PlayArmorSound (Actor.cpp:11800–11818) — reviewed against upstream. */
+	/** PlayArmorSound (Actor.cpp:11800–11818) — verified, unit-tested (r1578-actor-playsounds.test.js). */
 	playArmorSound() {
 		// don't try immediately upon loading
 		if (!this.Ticks) return;
@@ -8138,7 +8138,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayWalkSound (Actor.cpp:4682–4716) — reviewed against upstream (terrain sound + suffix). */
+	/** PlayWalkSound (Actor.cpp:4682–4716) — verified, unit-tested (r1578-actor-playsounds.test.js). */
 	playWalkSound() {
 		const thisTime = this.services.getMilliseconds?.() ?? 0;
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
@@ -8151,7 +8151,7 @@ export class Actor extends Movable {
 		if (!Sound || isStar(Sound)) return;
 		const soundBase = Sound;
 		let suffix = "";
-		const l = Sound.length;
+		const l = Sound.length & 0xff; // Actor.cpp:4696 — uint8_t length (wraps mod 256)
 		// IWD1, HOW, IWD2 sometimes append numbers here, not letters
 		if (this.services.hasFeature?.(GFFlags.SOUNDFOLDERS) && Sound.startsWith("FS_")) {
 			suffix = String.fromCharCode(chosenWalkSnd + 0x31);
@@ -8166,7 +8166,7 @@ export class Actor extends Movable {
 		this.Timers.nextWalkSound = (thisTime + length) >>> 0; // Actor.cpp:4714 ieDword(thisTime + length)
 	}
 
-	/** PlayWarCry (Actor.cpp:3794–3804) — reviewed against upstream. */
+	/** PlayWarCry (Actor.cpp:3794–3804) — verified, unit-tested (r1578-actor-playsounds.test.js). */
 	playWarCry(range) {
 		if (!this.svc().warCries) return;
 		const found = this.verbalConstant(Verbal.BattleCry, range, DSF.CIRCLE);
