@@ -1300,7 +1300,7 @@ export class Inventory {
 		return SLOT_FIST;
 	}
 
-	/** AddSlotEffects (Inventory.cpp:173–200) — reviewed against upstream. */
+	/** AddSlotEffects (Inventory.cpp:173–200) — verified, unit-tested (r1589-inventory-sloteffects-weaponanim.test.js). */
 	addSlotEffects(index) {
 		const ptr = this.#getItemPointer(index);
 		if (!ptr) {
@@ -1362,7 +1362,7 @@ export class Inventory {
 		if (!replaced) this.cacheAllWeaponInfo();
 	}
 
-	/** CacheAllWeaponInfo (Inventory.cpp:1406–1417) — reviewed against upstream. */
+	/** CacheAllWeaponInfo (Inventory.cpp:1406–1417) — verified, unit-tested (r1589-inventory-sloteffects-weaponanim.test.js). */
 	cacheAllWeaponInfo() {
 		if (!this.Owner) return; // port concession: headless mock inventories have no owner
 		this.cacheWeaponInfo(false);
@@ -1932,7 +1932,7 @@ export class Inventory {
 		return false;
 	}
 
-	/** UpdateWeaponAnimation (Inventory.cpp:1936–1988) — reviewed against upstream. */
+	/** UpdateWeaponAnimation (Inventory.cpp:1936–1988) — verified, unit-tested (r1589-inventory-sloteffects-weaponanim.test.js). */
 	updateWeaponAnimation() {
 		let slot = this.getEquippedSlot();
 		const effect = this.svc().querySlotEffects(slot);

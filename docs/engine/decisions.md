@@ -9501,3 +9501,17 @@ branch, equip flag + AddSlotEffects (+launcher for missiles, noFX skip). Pinned 
 `packages/engine/test/r1588-inventory-equipitem.test.js`; 5 mutants all caught.
 
 Gates: unit 4880/0/312, EE 4977/0/215, demo 5095/0/97, check clean, build:web ok.
+
+## Round 1589 — Inventory.cpp fully verified: AddSlotEffects / CacheAllWeaponInfo / UpdateWeaponAnimation
+
+Verified the last three reviewed markers in `core/Inventory.js`: `addSlotEffects`
+(:173–200 — ERROR log on missing item, ItemExcl |=, ItemTypes bit when pos<8, wielded
+gradient → SetBase(IE_COLORS) unless 0xffff, always AddEffects(GetEffectBlock(...)),
+InParty → EF_UPDATEANIM), `cacheAllWeaponInfo` (:1406–1417 — main hand always, offhand
+only when dual-wielding else cleared), and `updateWeaponAnimation` (:1936–1988 — missile
+→ FindRangedWeapon launcher, TWOHANDED flag → 2H, shield-slot weapon → 2W else 1H,
+melee animation from GetWeaponHeader(false) (what GetDamagePotential assigns), SetUsedWeapon).
+Pinned in `packages/engine/test/r1589-inventory-sloteffects-weaponanim.test.js`;
+5 mutants all caught. **Inventory.cpp now has 0 "reviewed" markers — 100% verified.**
+
+Gates: unit 4883/0/312, EE 4980/0/215, demo 5098/0/97, check clean, build:web ok.
