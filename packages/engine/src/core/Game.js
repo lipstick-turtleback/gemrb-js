@@ -674,7 +674,7 @@ export class Game extends Scriptable {
 		return daynight >= 6 && daynight <= 20;
 	}
 
-	/** CanPartyRest (Game.cpp:1743–1846). The optional error records the string key or strref. */
+	/** CanPartyRest (Game.cpp:1743–1846) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
 	canPartyRest(checks, error = {}) {
 		if (!checks) return true;
 		const deny = (reason) => {
@@ -725,7 +725,7 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** RestPartyInternal (Game.cpp:1849–1911). */
+	/** RestPartyInternal (Game.cpp:1849–1911) — verified, unit-tested (r1594-game-rest-cluster.test.js). */
 	#restPartyInternal(checks, hp) {
 		const hours = 8;
 		const leader = this.getPC(0, true);
@@ -849,7 +849,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** RestParty (Game.cpp:1920–2010). Returns whether presentation started a dream cutscene. */
+	/** RestParty (Game.cpp:1920–2010) — verified, unit-tested (r1594-game-rest-cluster.test.js). Returns whether presentation started a dream cutscene. */
 	restParty(checks = RestChecks.NoCheck, dream = 0, hp = 0) {
 		if (!this.canPartyRest(checks)) return false;
 		const first = this.#restPartyInternal(checks, hp);

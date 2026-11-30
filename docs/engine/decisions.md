@@ -9575,3 +9575,26 @@ NUMERIC=256 comment against GameScript.h:288 / Actions.cpp:2238 and re-marked it
 marker in the engine is flipped to verified with a pinning unit test.**
 
 Gates: unit 4891/0/312, EE 4988/0/215, demo 5106/0/97, check clean, build:web ok.
+
+## Round 1594 — Game rest cluster verified 1:1 (CanPartyRest/RestPartyInternal/RestParty)
+
+- Audited the full rest cluster in `packages/engine/src/core/Game.js` against upstream
+  `core/Game.cpp:1743–2010` (`CanPartyRest` :1744–1848, `RestPartyInternal` :1849–1911,
+  `RestParty` :1920–2010, dream block :1969–1988). Port matches upstream branch-for-branch:
+  NoCheck→true, DisableRest fx (Parameter2!=1 → err=Parameter1), InControl
+  MINDLESS/CHECKFORBERSERK, Scattered, Enemies via `combatCounter` ≡ `AnyPCInCombat`
+  (:1533) + `anyEnemyNearPoint`, AF_NOSAVE, PST `AREA_OVERRIDE` flag repurposing
+  (PST_REST_PERM=38587 / PST_REST_NOT_HERE=34601), area-type gate with the
+  OUTDOOR&&!AREA_VISITED_VAR escape, familiar-in-bad-area check; internal pass-time
+  (hour 7..20 day gate, `Triggers.cpp:3965`), partial-rest hp scaling with the signed
+  int32 wrap (`Math.imul(hp, slept)/8`, :1865), `ClearPath(true)`, `SetModal(None,false)`,
+  Heal, `castOnRest()` exactly once at index==count-1, `Rest(slept)`, `PartyRested` only
+  when not interrupted, familiars; outer loop bails when `slept !== 8`, repeat loop with
+  the "Heal Party on Rest" dict + hp + !NoRepeats, 8-tick time replay, HealingRest/
+  HealingRestFull messages, suppressHealedMessages, game+map PartyRested, EF_ACTION,
+  HOUR/DURATION tokens, dream movie. **No gaps found — verification round, no code change.**
+- Pinned with `packages/engine/test/r1594-game-rest-cluster.test.js` (5 tests, real `Game`
+  with stubbed services/actors). Mutation-verified: 6/6 mutants caught (DisableRest check,
+  enemies gate, outdoor escape, castOnRest-once, partyRested-on-interrupt, slept!==8 bail).
+- Markers on the four docblocks flipped to `verified, unit-tested (r1594-game-rest-cluster.test.js)`.
+- Gates: unit 4896/0/312, EE 4993/0/215, demo 5111/0/97, check 0, build 0.
