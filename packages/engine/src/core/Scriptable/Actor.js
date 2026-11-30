@@ -4825,7 +4825,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.ATTACKED, this);
 	}
 
-	/** BAB2APR (Actor.cpp:6786–6808) — reviewed against upstream (IWD2 BAB to attacks/round). */
+	/** BAB2APR (Actor.cpp:6786–6808) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	bAB2APR(pBAB, pBABDecrement, checkRapidShot) {
 		let bab = pBAB;
 		if (
@@ -6098,7 +6098,7 @@ export class Actor extends Movable {
 		return { ok: true, toHit: th, damageBonus: dmg, speed: spd, criticalBonus: crit, style: st };
 	}
 
-	/** GetCriticalType (Actor.cpp:2409–2417) — reviewed against upstream (crits.2da by specifics). */
+	/** GetCriticalType (Actor.cpp:2409–2417) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	getCriticalType() {
 		const tm = this.services.gameData?.loadTable?.("crits", true);
 		if (!tm) return 0;
@@ -6108,7 +6108,7 @@ export class Actor extends Movable {
 		return tm.queryFieldUnsigned(row, 1);
 	}
 
-	/** GetDamageReduction (Actor.cpp:7694–7722) — reviewed against upstream (enchantment breach). */
+	/** GetDamageReduction (Actor.cpp:7694–7722) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js; enchantment breach logs added per rule 12). */
 	getDamageReduction(resistStat, weaponEnchantment) {
 		// this is from non-reduction effects, so it ignores enchantment
 		const resisted = this.getSafeStat(resistStat);
@@ -6116,9 +6116,25 @@ export class Actor extends Movable {
 			resistStat === IE.IE_RESISTMISSILE
 				? FX_MISSILE_DAMAGE_REDUCTION_REF
 				: FX_DAMAGE_REDUCTION_REF;
-		const { remaining } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
+		const { remaining, total } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
 		// no reduction effects were found, so only use resistance
 		if (remaining === -1) return resisted;
+		// port addition (rule 12): upstream logs both branches, Actor.cpp:7716–7720
+		if (remaining === total) {
+			Log(
+				LogLevel.COMBAT,
+				"DamageReduction",
+				"No weapon enchantment breach — full damage reduction and resistance used.",
+			);
+		} else {
+			Log(
+				LogLevel.COMBAT,
+				"DamageReduction",
+				"Ignoring {} of {} damage reduction due to weapon enchantment breach.",
+				total - remaining,
+				total,
+			);
+		}
 		return resisted + remaining;
 	}
 
@@ -6328,7 +6344,7 @@ export class Actor extends Movable {
 		this.setStance(this._debugStance);
 	}
 
-	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — reviewed against upstream. */
+	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	getNonProficiencyPenalty(stars) {
 		let prof = 0;
 		// iwd2 mode, but everyone is proficient with fists
@@ -6842,7 +6858,7 @@ export class Actor extends Movable {
 		return this.weaponInfo[lr ? 1 : 0].extHeader;
 	}
 
-	/** GetWeaponRange (Actor.cpp:7670–7673) — reviewed against upstream. */
+	/** GetWeaponRange (Actor.cpp:7670–7673) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	getWeaponRange(leftOrRight) {
 		return Math.min(this.weaponInfo[leftOrRight ? 1 : 0].range, this.getVisualRange());
 	}

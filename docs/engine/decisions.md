@@ -8970,3 +8970,23 @@ fails the pin (2/1 → 3/0 restored).
 Pins: `test/r1545-actor-getcombatdetails.test.js` (3 tests).
 
 Gates: unit 4689/0/312, EE 4786/0/215, demo 4904/0/97.
+
+## Round 1546 — verify the combat-bonus cluster; restore DamageReduction logs (rule 12)
+
+Five combat accessors pinned on a real `Actor`. `BAB2APR` (`Actor.cpp:6786–6808`): rapid
+shot with a bow/projectile extHeader adds `BaseAttackBonusDecrement` to BAB first
+(:6791–6796); `APR = trunc((pBAB-1)/decrement) + 1` — C++ truncation toward zero (BAB 0,
+decrement 5 → APR 1, not floor's 0), capped at 4, doubled (:6800–6807).
+`GetNonProficiencyPenalty` (`:6860–6886`): wspecial col 0 unless fists; at stars==0 and
+non-3ed, PC classes get `noProfPenalty[clss]` (also skipped for fists), non-PC classes
+get -4. `GetWeaponRange` (`:7670–7673`): `min(weaponInfo[leftOrRight].range, visualRange)`.
+`GetDamageReduction` (`:7694–7722`): resistance stat + `SumDamageReduction` (missile ref
+for IE_RESISTMISSILE); remaining -1 → resistance only, else resisted+remaining.
+**Rule-12 fix:** upstream logs both breach branches (`Actor.cpp:7716–7720`) — restored the
+two COMBAT log lines as a marked port addition. `GetCriticalType` (`:2409–2417`): crits.2da
+row `IE_SPECIFIC`, col 1, 0 when the table is missing. Mutation switching trunc→floor
+fails the pin (4/1 → 5/0 restored).
+
+Pins: `test/r1546-actor-combat-bonus-cluster.test.js` (5 tests).
+
+Gates: unit 4694/0/312, EE 4791/0/215, demo 4909/0/97.
