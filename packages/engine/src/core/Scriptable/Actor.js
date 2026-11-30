@@ -4695,7 +4695,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ApplyClab (Actor.cpp:814–826) — reviewed against upstream (clab apply/remove). */
+	/** ApplyClab (Actor.cpp:814–826) — verified, unit-tested (r1549-actor-kit-cluster.test.js). */
 	applyClab(clab, max, remove, diff = 0) {
 		if (clab && !isStar(clab) && max) {
 			// ApplyKit passes a bool to the C++ int parameter: true is remove-only.
@@ -4754,7 +4754,7 @@ export class Actor extends Movable {
 		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
 	}
 
-	/** ApplyKit (Actor.cpp:762–812) — reviewed against upstream (kit clab application). */
+	/** ApplyKit (Actor.cpp:762–812) — verified, unit-tested (r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored per rule 12). */
 	applyKit(remove, baseclass = 0, diff = 0) {
 		const kit = this.getStat(IE.IE_KIT);
 		let kitclass = 0;
@@ -4773,7 +4773,15 @@ export class Actor extends Movable {
 			const r = this.services.getClab?.(row, kitclass) ?? { clab: "", kitclass: 0 };
 			clab = r.clab;
 			kitclass = r.kitclass;
-			if (!clab) return false;
+			if (!clab) {
+				Log(
+					LogLevel.ERROR,
+					"Actor",
+					"ApplyKit: could not look up the requested kit ({}), skipping!",
+					this.getStat(IE.IE_KIT),
+				); // Actor.cpp:789–791 (rule 12)
+				return false;
+			}
 		}
 		// a negative level diff happens when dualclassing due to three level stats being used
 		let d = diff;

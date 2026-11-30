@@ -9028,3 +9028,21 @@ Mutation dropping the `adjustment < 0` arm fails the pin (1/1 → 2/0 restored).
 Pins: `test/r1548-actor-xp-effects-cluster.test.js` (2 tests).
 
 Gates: unit 4700/0/312, EE 4797/0/215, demo 4915/0/97.
+
+## Round 1549 — verify ApplyKit/ApplyClab; restore empty-clab ERROR log (rule 12)
+
+`ApplyClab` (`Actor.cpp:814–826`) pinned via the table-load cell pattern: empty/star clab
+or max==0 → nothing (:815); remove=0 → both internal passes — remove=true with
+`maxLevel = max - diff` and remove=false over full max with diff 0; remove=1 → only the
+remove=true pass; remove=2 → only the apply pass (:817–821). `ApplyKit` (`:762–812`):
+BG path row → `GetClab(row, kitclass)`; empty clab → **ERROR log "ApplyKit: could not
+look up the requested kit…" + return false** (:789–791 — the log was dropped in the port,
+restored as a marked rule-12 addition); diff < 0 → 0 (:794); multiclass → `ApplyClab2MC`
+(:797); cls ≥ classcount → false (:804); kitclass == cls → kit clab else
+`class2kits[cls].clab` (:809–812); V2_2 → `GetClabIWD2` (clabs[indices.indexOf(match)],
+cls = baseclass, :772–774). Mutation swapping the remove-mode guards fails the pin
+(1/1 → 2/0 restored).
+
+Pins: `test/r1549-actor-kit-cluster.test.js` (2 tests).
+
+Gates: unit 4702/0/312, EE 4799/0/215, demo 4917/0/97.
