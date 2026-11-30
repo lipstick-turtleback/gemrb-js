@@ -7,15 +7,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { createHostAudioBackend, soundDurationMs } from "../src/boot.js";
 import { Ambient } from "../src/core/Audio/Ambient.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
 import { setAudioDriver, setAudioSettings, setAudioSpatialMonitor } from "../src/core/Interface.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
-import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 import { MUSImporter } from "../src/plugins/MUSImporter/MUSImporter.js";
-import { createHostAudioBackend, soundDurationMs } from "../src/boot.js";
+import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // ---------- EA-D1: PlaySpeech default interrupt = true (Playback.h:50) ----------
 
@@ -29,7 +28,12 @@ test("r1626 EA-D1: playSpeech defaults interrupt=true — the playing speech is 
 	};
 	setAudioDriver({
 		createPlaybackSource: (config, persistent) => (persistent ? speechSource : {}),
-		loadSound: (sound) => ({ bytes: sound.bytes, length: 10, name: sound.name, disposable: () => true }),
+		loadSound: (sound) => ({
+			bytes: sound.bytes,
+			length: 10,
+			name: sound.name,
+			disposable: () => true,
+		}),
 	});
 	setAudioSettings(null);
 	const playback = new AudioPlayback([], {
@@ -86,11 +90,15 @@ test("r1626 SD-2: channels=0 / rate=0 → 0, never Infinity (SoundMgr.h:31–33)
 	assert.equal(soundDurationMs(head), 0, "guarded, not Infinity/NaN");
 });
 
-test("r1626 SD-6: parseWavHeader RIFF check is case-sensitive like memcmp (WAVReader.cpp:125–128)", () => {
-	const bad = wavFile({});
-	bad[0] = "r".charCodeAt(0); // lowercase riff
-	assert.throws(() => parseWavHeader(bad), /not RIFF/);
-	assert.equal(parseWavHeader(wavFile({})).sampleRate, 8000, "valid RIFF still parses");
+test("r1626 SD-6 disproven: RIFF check stays case-INsensitive — oracle uses strnicmp (WAVReader.cpp:120)", () => {
+	const lower = wavFile({});
+	lower[0] = "r".charCodeAt(0); // lowercase riff
+	assert.equal(
+		parseWavHeader(lower).sampleRate,
+		8000,
+		"strnicmp is case-insensitive; the :134 memcmp re-reads identical bytes",
+	);
+	assert.equal(parseWavHeader(wavFile({})).sampleRate, 8000);
 });
 
 // ---------- EA-D3: Ambient operator== compares origin by value (Ambient.h:26) ----------
@@ -152,13 +160,21 @@ function fakeHost({ refuse = false } = {}) {
 test("r1626 D3: re-enqueue on a live source halts the previous host node (SDLAudio.cpp:101–128)", () => {
 	const { audio, calls } = fakeHost();
 	const logs = [];
-	const backend = createHostAudioBackend({ audio, getMilliseconds: () => 0, log: (l, m) => logs.push([l, m]) });
+	const backend = createHostAudioBackend({
+		audio,
+		getMilliseconds: () => 0,
+		log: (l, m) => logs.push([l, m]),
+	});
 	const buf = backend.loadSound({ bytes: new Uint8Array([9]), getLengthMs: () => 5000, name: "a" });
 	const src = backend.createPlaybackSource({ loop: true });
 	src.enqueue(buf);
 	assert.equal(calls.playSound.length, 1);
 	src.enqueue(buf); // re-enqueue without stop — speech path (Playback.cpp:170–175)
-	assert.deepEqual(calls.stopSound, [100], "previous host node halted (Mix_PlayChannel on owned channel)");
+	assert.deepEqual(
+		calls.stopSound,
+		[100],
+		"previous host node halted (Mix_PlayChannel on owned channel)",
+	);
 	assert.equal(calls.playSound.length, 2);
 	assert.equal(buf.disposable(), false, "new buffer in use");
 });
@@ -166,9 +182,15 @@ test("r1626 D3: re-enqueue on a live source halts the previous host node (SDLAud
 test("r1626 D9: host play refusal (handle 0) logs an ERROR naming the buffer (SDLAudio.cpp:113–116)", () => {
 	const { audio } = fakeHost({ refuse: true });
 	const logs = [];
-	const backend = createHostAudioBackend({ audio, getMilliseconds: () => 0, log: (l, m) => logs.push([l, m]) });
+	const backend = createHostAudioBackend({
+		audio,
+		getMilliseconds: () => 0,
+		log: (l, m) => logs.push([l, m]),
+	});
 	const src = backend.createPlaybackSource({ loop: false });
-	src.enqueue(backend.loadSound({ bytes: new Uint8Array([1]), getLengthMs: () => 10, name: "mysnd" }));
+	src.enqueue(
+		backend.loadSound({ bytes: new Uint8Array([1]), getLengthMs: () => 10, name: "mysnd" }),
+	);
 	assert.ok(
 		logs.some(([l, m]) => l === LogLevel.ERROR && m.includes("mysnd")),
 		"refusal logged with the buffer name",
@@ -179,10 +201,15 @@ test("r1626 D5: setVolume composes the enqueue-time channelVolume (SDLAudio.cpp:
 	const { audio, calls } = fakeHost();
 	const backend = createHostAudioBackend({ audio, getMilliseconds: () => 0, log: () => {} });
 	const src = backend.createPlaybackSource({ loop: false, channelVolume: 50, masterVolume: 100 });
-	src.enqueue(backend.loadSound({ bytes: new Uint8Array([1]), getLengthMs: () => 1000, name: "v" }));
+	src.enqueue(
+		backend.loadSound({ bytes: new Uint8Array([1]), getLengthMs: () => 1000, name: "v" }),
+	);
 	assert.equal(calls.playSound[0].opts.volume, 0.5, "enqueue gain = master*channel");
 	src.setVolume(80); // SetVolume percent applies to the channel; chunk factor persists
-	assert.ok(Math.abs(calls.setVolume.at(-1)[1] - 0.4) < 1e-9, "0.8 * 0.5 channelVolume, not 0.8 alone");
+	assert.ok(
+		Math.abs(calls.setVolume.at(-1)[1] - 0.4) < 1e-9,
+		"0.8 * 0.5 channelVolume, not 0.8 alone",
+	);
 });
 
 // ---------- MP-D2 / MP-D6: MUSImporter count cap, EOF break, fillVar consumed ----------
@@ -203,7 +230,11 @@ test("r1626 MP-D2: count line capped at 4 chars (ReadLine(line,5), DataStream.cp
 	});
 	mus.plName = "zzz"; // isCurrentPlayList matches empty plName (MUSImporter.cpp:267–268 quirk)
 	assert.equal(mus.openPlaylist("test"), true);
-	assert.equal(mus.playlist.length, 2, "EOF after 2 entries stops despite count=2000 (capped from 2000000000)");
+	assert.equal(
+		mus.playlist.length,
+		2,
+		"EOF after 2 entries stops despite count=2000 (capped from 2000000000)",
+	);
 	assert.equal(mus.playlist[0].PLFile, "song1");
 	assert.equal(mus.playlist[1].PLFile, "song2");
 });

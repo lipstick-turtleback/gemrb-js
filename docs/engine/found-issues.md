@@ -9,6 +9,23 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## r1626 (2026-12-01, post-r1625 audio parity re-audit — report [`audit-r1625-audio-report.md`](audit-r1625-audio-report.md); raw subagent reports in grb-tmp/audit-r1625-*.md)
+
+All fixed r1626, pinned in `packages/engine/test/r1626-audio-parity.test.js` (11 pins), updated `r1625-audio-polish.test.js` / `audio-music.test.js` / `packages/platform-web/test/audio.test.js`:
+
+- MP-D1 (HIGH): boot `getSound` `readSamples` counted frames, oracle counts flat interleaved shorts (SoundMgr.h:29, MusicLoop.cpp:115) → music played 2× fast with half the track dropped. Fixed to the shorts law.
+- MP-D2 (rule 21): `.mus` count line now capped at 4 chars like `ReadLine(line,5)` (DataStream.cpp:120 → max 9999) + EOF break with rule-12 log (MUSImporter.js).
+- MP-D3 (rule 12): the silent `MusicLoop.stop()` refusal branch now logs a WARNING (MUSImporter.cpp:258–263 is silent upstream; marked port addition).
+- MP-D4: headless no-op musicMgr proxy completed with `hardEnd`/`start`/`init` (MusicMgr.h:14–33) — `hardEndPL` no longer throws TypeError.
+- MP-D5/D2 (rule 21+parity): `MusicLoop.load` drain bounded (stops at first ring-full feed + hard 100000-chunk cap with WARNING); web `reclaim()` keeps the queue on the same handle (SDLAudio.cpp:264–279), `stop()` hard-clears (Mix_HaltMusic) — the "enqueue remaining music" no-hard-cut law is restored.
+- D1: `stopLooping` on non-reserved sources releases the channel immediately → `hasFinishedPlaying` true at once (SDLAudio.cpp:130–143, :168–179); reserved (speech) keeps it through the 1 s fade.
+- D3: re-`enqueue` on a live source halts the previous host node and frees its buffer (SDLAudio.cpp:101–128). D9: host play refusal (handle 0) logs ERROR naming the buffer (:113–116).
+- D4: steal threshold is 23 non-reserved (the reserved channel is within the 24 allocated — ChannelManager.cpp:25–33). D5: `setVolume`/stream volume compose the enqueue-time channelVolume (SDLAudio.cpp:108, :193–196; OpenALAudio.cpp:329–336, :415–419).
+- EA-D1: `playSpeech` regained the upstream `interrupt = true` default (Playback.h:50; Actions.cpp:1939). EA-D2: rule-12 once-per-kind DEBUG logs added to the silent steady-state returns in AmbientMgr/MusicLoop/SpatialMonitor (false header claim fixed). EA-D3: `Ambient.isEqualTo` compares origin by value (Ambient.h:26). EA-D4: MusicLoop volume fallback `?? 100` (AudioSettings.cpp:87). EA-D5: `SpatialMonitor.addHandleToSource` housekeeps locally (port-side hardening).
+- SD-1/SD-2/SD-3: `soundDurationMs` WAV branch now walks chunks via `parseWavHeader`, divides by channels exactly once, guards channels/rate == 0 (SoundMgr.h:31–35, WAVReader.cpp:170–172) — 8-bit stereo wait was 2× short, bits=0 gave Infinity into setWait. SD-5: `resolveSpeech` truncs ticks (GSUtils.cpp:549). SD-7: ACM `sampleCount` capped at 2^28 (rule-21 guard beyond upstream's unchecked malloc). SD-8: stub headers no longer overclaim. SD-9/D7: non-Uint8Array playSound/playMusic warn once per kind. D8: `cancelled` set capped at 1024 (rule 21); H-3 pending-decode cancel law preserved (pinned).
+- MP-D6: `#fillVar` advances the parse index by the raw token length, value still capped at 9 (MUSImporter.cpp:55–63). MP-D7: `openPlaylist` splits `\r\n`/`\r`/`\n` (DataStream.cpp:120–139). MP-D8: music decode failure marks the sound failed+ready so the playlist advances. MP-D9: MusicLoop re-derives the chunk buffer from the real sample rate once the async decode lands.
+- SD-6 DISPROVEN: the RIFF check is case-insensitive upstream too (`strnicmp`, WAVReader.cpp:120 — the `:134` memcmp re-reads identical bytes); the original port behavior is correct and restored.
+
 ## Ad-hoc (2026-12-01, audio-seam Q&A session)
 
 - 2026-12-01T00:00Z · low · audio buffer cache · oracle-internal inconsistency, not a
@@ -21,6 +38,18 @@ thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
   polarity would evict in-use buffers first. **disproven** as a port bug: our adapter
   follows the OpenAL/intended law (`disposable() = !buffersInUse.has(...)`, boot.js;
   pinned as A7 in `packages/engine/test/r1619-wave2-fixes.test.js`, fixed r1623).
+
+## Wave 8 (2026-11-30T22:5xZ CHU-UI audit: CHU construction, window/event runtime, all 79 GUIScripts, binding census) — **open**; report [`audit-wave8-report.md`](audit-wave8-report.md)
+
+Six parallel read-only audit subagents over the CHU UI surface (143 findings: 18 high / 42 medium / 61 low / 22 info; 58 disproven), plus a lead verification pass. Raw reports `grb-tmp/audit-w8-{chu-build,chu-runtime,hud,panels,screens,progression}.md`. Nothing fixed yet.
+
+- 2026-11-30T22:50Z · **high** · GUI script dispatch · `GUI_SCRIPT_MODULES` (`boot.js:370–429`, 46 entries for 79 modules) lacks modules the **engine itself** dispatches to by name, and `runGUIScript` only warns on a miss (`boot.js:3406`): `EF_PORTRAIT`→`PortraitWindow.UpdatePortraitWindow` (Interface.js:4079), `EF_ACTION`→`ActionsWindow` (:4083), `EF_SHOWMAP`→`GUIMA.ShowMap` (:4094), `EF_OPENSTORE`→`GUISTORE.OpenStoreWindow` (:4109), `EF_TEXTSCREEN`→`TextScreen.StartTextScreen` (:4139), `partyOverflow`→`PartyReform` (Game.js:613), weather→`Clock.UpdateClock` (Game.js:902), gamepad Y/X→`GUIINV`/`GUIMA` (GameControl.js:1564–1566), NIDSpecial2→`GUIMA.OpenTravelWindow` (boot.js:4058), credits→`GUISONGS` (GUIMOVIE.js:121), feats→`LUCommon.ApplyFeats` (Actor.js:4912). Two host bypasses (`apps/game/gui-window.js:769–819`, `boot.js:5145–5157`) hide it — rule 13 stand-ins to delete once registration lands · **open**
+- 2026-11-30T22:50Z · **high** · missing GUIScripts · `GUIScripts/bg2/StartOpt.py` (63 lines) is unported **and** the only unregistered `SetNextScript` target in the tree (30 distinct targets, 29 registered) → main-menu Options dead-ends (`Start.js:72`, `Start2.js:74`); also unported: `bg2/QuitGame.py` (so `TextScreen.py:185`'s `25ecred → SetNextScript("QuitGame")` was dropped from `TextScreen.js`), `bg2/DemoEnd.py`, `bg2/Autodetect.py` · **open**
+- 2026-11-30T22:50Z · **medium** · action bar · `setActionIcon` installs no quickslot hotkey: the oracle calls `SetHotKey(GEM_FUNCTIONX(Function), 0, true)` + `BindDictVariable("QuickSlotButton", Function-1)` (`GUIScript.cpp:10515,10563`), the port only sets `btn.value`, so F1–F12 never reach the bar. The mechanism exists (`Button.setHotKey`, `Button.js:264–267`), so the port comment "Control has no registry" (`GUIScript.js:1381`) is stale · **open**
+- 2026-11-30T22:50Z · **medium** · GUIMG · `selectMageSpells` writes `CurrentIndex` onto the shared cached `Spell` (`GUIMG.js:315–316`, `GameData.getSpell` → `SpellCache` entry) — the same rule-5 defect fixed in wave 7 V5, not applied here — and dereferences `getSpell("")`'s `null` when a book entry is missing → `TypeError` during page build · **open**
+- 2026-11-30T22:50Z · **medium** · window lifetime · no `~WindowManager` equivalent: `closeAllWindows()` only queues into `closedWindows` and `destroyClosedWindows()` is reachable only from `makeWindow()`, so teardown/restart never frees queued windows or their video buffers (`core/GUI/WindowManager.js`, report #2) · **open**
+- 2026-11-30T22:50Z · disproven · GUICommon · "`setGamedaysAndHourToken` treats gameTime ticks as seconds (15× too large)": the port divides by 7200/300/60 exactly as `GUICommon.py:118–131`; inputs are ticks on both sides (`GUICommon.js:401–418`) · **disproven**
+- 2026-11-30T22:50Z · adjusted · level-up · "`maximumHP: true` makes the HP-roll branch unreachable": `LUCommon.js:294–300` does read `GetVar("Maximum HP")` + difficulty, so rolling is reachable; only the boot seam hardcodes `maximumHP: true` (`boot.js:6247,6252`) → the two level-up paths disagree (high→medium) · **open**
 
 ## Wave 7 (2026-11-30T21:16Z full-engine code-quality + parity sanity audit: quality/purity, core/GUI, Scriptable+animation, core game/map/interface, effects/audio-video, plugins) — **open**; report [`audit-wave7-report.md`](audit-wave7-report.md)
 
@@ -43,7 +72,7 @@ Six parallel read-only audit subagents (118 findings: 4 high / 28 medium / 54 lo
 
 Six parallel read-only audit subagents; raw reports `grb-tmp/audit-w6-{sto,guiopt,guimg,fonts,core2,gamescript2}.md`. 77 findings + verified-clean/disproven lists. Fixed this round (pinned in `packages/engine/test/r1626-wave6-pins.test.js`, 6 pins):
 
-- guiopt F1/F2/F5/F12 + guimg G1 step 1: GUIOPT/GUIMOVIE/GUISAVE/MenuWindow/GUICommon/GUIMG registered in `GUI_SCRIPT_MODULES` (boot.js); `GUIOPT.openQuitMsgWindow` exported (Interface.cpp:1102 RunFunction target). Note: bg2's `SetNextScript("StartOpt")` has no oracle file in this revision — the port's logged refusal is faithful, recorded disproven.
+- guiopt F1/F2/F5/F12 + guimg G1 step 1: GUIOPT/GUIMOVIE/GUISAVE/MenuWindow/GUICommon/GUIMG registered in `GUI_SCRIPT_MODULES` (boot.js); `GUIOPT.openQuitMsgWindow` exported (Interface.cpp:1102 RunFunction target). Note: bg2's `SetNextScript("StartOpt")` has no oracle file in this revision — the port's logged refusal is faithful, recorded disproven. **CORRECTED 2026-11-30 by wave 8: this was wrong** — `_blobs_/gemrb-master/gemrb/GUIScripts/bg2/StartOpt.py` exists (63 lines); the check had looked only at the shared `GUIScripts/` dir. Now open, see § Wave 8.
 - core2 W6-1: `badSpellProtEntry.stat` = 0xffff (USHRT_MAX, GameData.h:43); stale pin in batch283 updated.
 - core2 W6-2: `explodeStar` drops the trailing empty token (String.h:121–157); exported for the pin.
 - gamescript2 W6-A1: `givepartygoldglobal` passes gold to `AddGold` as signed (`gold | 0`, Game.cpp:1414), same as `givepartygold`.

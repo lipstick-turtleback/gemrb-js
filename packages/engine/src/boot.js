@@ -297,7 +297,6 @@ import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
-import { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 import { STRING_FLAGS } from "./core/StringMgr.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
@@ -363,6 +362,7 @@ import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
 import { Feat } from "./includes/ie_feats.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+import { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 
 const { GS } = MessageWindowGui;
 // GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the

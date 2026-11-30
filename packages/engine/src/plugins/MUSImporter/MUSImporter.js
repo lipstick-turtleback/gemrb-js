@@ -111,7 +111,11 @@ export class MUSImporter extends MusicMgr {
 			if (line === null) {
 				// r1626 MP-D2: EOF mid-playlist — upstream caps the count at 4 chars so
 				// this only happens on a truncated file; stop with a rule-12 log.
-				Log(LogLevel.WARNING, "MUSImporter", `playlist '${path}': EOF after ${this.playlist.length} of ${count} remaining entries`);
+				Log(
+					LogLevel.WARNING,
+					"MUSImporter",
+					`playlist '${path}': EOF after ${this.playlist.length} of ${count} remaining entries`,
+				);
 				break;
 			}
 			let i = 0;
@@ -309,7 +313,11 @@ export class MUSImporter extends MusicMgr {
 		} else {
 			// :262–263 — r1626 MP-D3: rule-12 port addition (upstream is silent here):
 			// name the refusal instead of dropping it.
-			Log(LogLevel.WARNING, "MUSImporter", `Cannot play '${name}': sound missing or audio driver 'none' (:262–263)`);
+			Log(
+				LogLevel.WARNING,
+				"MUSImporter",
+				`Cannot play '${name}': sound missing or audio driver 'none' (:262–263)`,
+			);
 			this.#musicLoop()?.stop?.(); // :262–263
 		}
 	}

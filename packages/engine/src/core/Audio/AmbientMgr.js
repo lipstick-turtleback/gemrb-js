@@ -34,6 +34,7 @@ function logOnce(owner, msg) {
 	loggedOnce.add(msg);
 	Log(LogLevel.DEBUG, owner, msg);
 }
+
 import { AudioBufferCache } from "./BufferCache.js";
 
 const TICK_MAX = Number.MAX_SAFE_INTEGER; // std::numeric_limits<tick_t>::max (:201)
@@ -66,7 +67,10 @@ export class AmbientSource {
 		) {
 			// disabled (:204–211)
 			if (this.source && !this.source.hasFinishedPlaying()) this.source.stop(); // :207–208
-			logOnce("AmbientMgr", `ambient "${this.ambient.getName()}" disabled/out of appearance slice (:204–211)`);
+			logOnce(
+				"AmbientMgr",
+				`ambient "${this.ambient.getName()}" disabled/out of appearance slice (:204–211)`,
+			);
 			return TICK_MAX;
 		}
 
@@ -98,7 +102,10 @@ export class AmbientSource {
 		if (!(this.ambient.getFlags() & IE_AMBI_MAIN) && !this.isHeard(listener)) {
 			// out of range (:241–247)
 			if (this.source && !this.source.hasFinishedPlaying()) this.source.stop(); // :243–244
-			logOnce("AmbientMgr", `ambient "${this.ambient.getName()}" out of range of the listener (:241–247)`);
+			logOnce(
+				"AmbientMgr",
+				`ambient "${this.ambient.getName()}" out of range of the listener (:241–247)`,
+			);
 			return this.nextdelay;
 		}
 
@@ -171,7 +178,10 @@ export class AmbientSource {
 	enqueue(config) {
 		const cacheEntry = this.getBuffer(this.ambient.sounds[this.nextref], config); // :315
 		if (!cacheEntry?.handle) {
-			logOnce("AmbientMgr", `enqueue: no buffer for ambient "${this.ambient.getName()}" sound ${this.nextref} (:316–318)`);
+			logOnce(
+				"AmbientMgr",
+				`enqueue: no buffer for ambient "${this.ambient.getName()}" sound ${this.nextref} (:316–318)`,
+			);
 			return -1; // :316–318
 		}
 		this.source.enqueue(cacheEntry.handle); // :320

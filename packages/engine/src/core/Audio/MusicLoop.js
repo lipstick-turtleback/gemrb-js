@@ -131,7 +131,11 @@ export class MusicLoop {
 		// reader's `ready` flag parks the loop until samples exist. Upstream's
 		// readers are synchronous (SoundMgr.cpp).
 		if (this.currentMusic.ready === false) {
-			logOnce(LogLevel.DEBUG, "MusicLoop", "tick: parked until the host decode lands (async-decode deviation)");
+			logOnce(
+				LogLevel.DEBUG,
+				"MusicLoop",
+				"tick: parked until the host decode lands (async-decode deviation)",
+			);
 			return;
 		}
 		// r1626 MP-D9: the seam reports a placeholder rate pre-decode; once ready,
@@ -159,7 +163,11 @@ export class MusicLoop {
 				this.#fillBuffers(1); // :105–107
 			}
 		} else if (this.lastFeedRefused) {
-			logOnce(LogLevel.DEBUG, "MusicLoop", "tick: stream queue full — refill deferred (ring backpressure)");
+			logOnce(
+				LogLevel.DEBUG,
+				"MusicLoop",
+				"tick: stream queue full — refill deferred (ring backpressure)",
+			);
 		}
 	}
 

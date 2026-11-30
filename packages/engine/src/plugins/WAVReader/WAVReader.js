@@ -37,9 +37,9 @@ export function parseWavHeader(data) {
 		const b = r.read(4);
 		return b === StreamError ? "" : String.fromCharCode(...b);
 	};
-	// RIFF signature (WAVReader.cpp:125–128) — memcmp, case-SENSITIVE
-	// (r1626 SD-6: the old case-insensitive check was more lenient than the oracle).
-	if (readFourcc() !== "RIFF") throw new BinaryFormatError("wav: not RIFF");
+	// RIFF signature (WAVReader.cpp:120) — strnicmp, case-INSENSITIVE
+	// (the memcmp at :134–135 re-reads the same bytes, so it is always equal).
+	if (readFourcc().toUpperCase() !== "RIFF") throw new BinaryFormatError("wav: not RIFF");
 	r.seek(0, GEM_STREAM_START);
 	readFourcc(); // r_hdr.fourcc ("RIFF")
 	r.readDword(); // r_hdr.length

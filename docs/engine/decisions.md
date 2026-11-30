@@ -10579,3 +10579,36 @@ Gates: unit 5111/0; GRB_TEST_EE=1 5208/0; GRB_TEST_DATA=1 5326/0; check clean
   14 GB RSS spike.
 - Gates: `npm test` (EE default) 5223/0, 215 DATA-skipped; `npm run test:data`
   5438/0; check clean; build:web ok.
+
+## 2026-12-01 — r1626: post-r1625 audio parity re-audit fixes
+
+Four read-only subagent audits of the whole audio path (engine core/Audio + SoundMgr/
+MusicMgr, decoder plugins, MUSImporter/MusicLoop, boot seam + web adapter); raw
+reports `grb-tmp/audit-r1625-{engine-core-audio,host-audio-seam,music-playlist,sound-decoders}.md`,
+consolidated FIRST in [`audit-r1625-audio-report.md`](audit-r1625-audio-report.md) per
+rule 20. 1 HIGH + ~10 medium/low divergences found and fixed; SD-6 disproven (RIFF
+check is case-insensitive upstream — strnicmp at WAVReader.cpp:120). Highlights:
+
+- MP-D1 (HIGH): boot music `readSamples` now follows the shorts law (SoundMgr.h:29) —
+  music no longer plays 2× fast; `audio-music.test.js` stub fixed to match.
+- Seam laws corrected to the oracle: stopLooping releases non-reserved channels
+  immediately (SDLAudio.cpp:130–143, :168–179); re-enqueue halts the previous node;
+  steal threshold 23 (reserved is within the 24, ChannelManager.cpp:25–33); setVolume
+  composes channelVolume; host play refusals log; stream reclaim keeps the queue on
+  the same handle (:264–279) while stop() hard-clears — no more hard cuts on track
+  change; MusicLoop.load drain bounded (rule 21) and re-derives the real sample rate
+  after async decode.
+- Rule 12: once-per-kind DEBUG logs on the silent steady-state returns of
+  AmbientMgr/MusicLoop/SpatialMonitor; MUSImporter refusal branch logs; host
+  non-Uint8Array refusals warn once per kind; no-AudioContext warns once.
+- Rule 21: `.mus` count capped at 4 chars + EOF break (DataStream.cpp:120); ACM
+  sampleCount capped at 2^28; web `cancelled` set capped at 1024 (H-3 cancel law
+  preserved and pinned).
+- Engine: playSpeech regained `interrupt = true` default (Playback.h:50);
+  Ambient operator== by value (Ambient.h:26); MusicLoop volume default 100;
+  soundDurationMs WAV branch walks chunks via parseWavHeader with the single-
+  division + zero guards (SoundMgr.h:31–35); resolveSpeech truncs (GSUtils.cpp:549).
+
+Pins: `r1626-audio-parity.test.js` (11) + updated r1625/audio-music/platform-web
+audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
+5453/0; check clean (purity 0 errors); build:web ok.

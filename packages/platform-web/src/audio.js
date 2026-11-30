@@ -174,7 +174,10 @@ export function createAudioService(deps = {}) {
 			}
 			if (!(src instanceof Uint8Array)) {
 				// r1626 D7: the contract says string|Uint8Array — refuse loudly once
-				warnOnceKind("playSound-type", `playSound: expected Uint8Array bytes, got ${typeof src} (string src must be resolved by the engine first)`);
+				warnOnceKind(
+					"playSound-type",
+					`playSound: expected Uint8Array bytes, got ${typeof src} (string src must be resolved by the engine first)`,
+				);
 				return 0;
 			}
 			// SDL angle law (SDLAudio.cpp:24–37): 90 = center → pan = (angle-90)/90
