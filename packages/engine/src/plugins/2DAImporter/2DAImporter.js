@@ -297,11 +297,11 @@ export function parse2da(text, name = "<memory>") {
 
 	// :38–43 — NextLine tests the RAW first char for '#' / '/' comments.
 	const nextLine = () => {
-		let l;
-		while ((l = readLine()) !== null) {
+		for (;;) {
+			const l = readLine();
+			if (l === null) return null;
 			if (l[0] !== "#" && l[0] !== "/") return l;
 		}
-		return null;
 	};
 
 	const line = nextLine() ?? "";

@@ -4465,7 +4465,8 @@ test("Reveal:Magic/DetectAlignment (FXOpcodes.cpp:6364,3789)", () => {
 	a.setColorMod = (...args) => colors.push(args);
 	D("Reveal:Magic").fn(a, a, fx({ Parameter1: 0, Parameter2: 0 }));
 	assert.equal(colors.length, 1);
-	assert.equal(colors[0][3], 0xff00, "default blue");
+	// FA-1: the color is Color::FromBGRA(Parameter1) (FXOpcodes.cpp:6369), not a raw dword
+	assert.deepEqual(colors[0][3], Color.fromBGRA(0xff00), "default blue");
 	// Reveal:Magic: no dispellable → no color
 	const b = wiredActor(reg);
 	b.fxqueue = { hasAnyDispellableEffect: () => false };

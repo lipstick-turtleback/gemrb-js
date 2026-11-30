@@ -23,7 +23,17 @@ first). Deferred per owner decision: PST/IWD2-only rows (IA-5/7/8/9/10), dormant
 IniSpawn INI ctor (GC-10), latent-on-BG2:EE rows (ST-3/ST-6/ST-10), iwd2 stun
 (FA-6, logged), PST src-list (FB-17), PNG decode (V-12), H-13 doc-only, and the
 host-side WebAudio-seam memory items L1–L8/F2–F4 — engine-side caches verified
-bounded; base commit OOMs at the 1 GB heap cap too, so not pursued further.
+bounded. Follow-up (same round): per-test-file RSS scan
+([`test-memory-report.md`](test-memory-report.md), runner `grb-tmp/scan-test-mem.sh`)
+showed 13 multi-boot real-disc files peaking 2–5 GB in one process; root cause was
+each in-process `bootEngine` retaining the previous boot's memoized resource bytes —
+fixed centrally: `createResourceCache` gained `dispose()` and `bootEngine` disposes the
+previous boot's cache on re-boot (boot.js, `activeResourceCache`). With
+`--test-concurrency=1` the full `GRB_TEST_DATA=1` gate now passes at the 2 GB heap cap
+(5275/0). Further wave-4 deferrals fixed: ST-3 (InitActorTables clamp mutation via
+`applyMaximumValues`), ST-6 (full LUProfsSelection prof-points law), GC-10 (IniSpawn INI
+constructor), FA-1 remaining raw-dword color sites. Pins: `r1622-wave4-lows.test.js`
+(16) + fxopcodes color pin.
 
 ## Wave 3 (2026-11-30 game-logic truthfulness sweep: combat, trading, thieving, scripts/party-AI, music/audio leaks, inventory, magic, progression, world/exploration) — fixed r1621
 

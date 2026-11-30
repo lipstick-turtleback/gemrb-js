@@ -102,16 +102,49 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 	setupSavingThrows(actor, gameData, tables, classes);
 	setupThaco(actor, gameData, tables, classes);
 	setupLore(actor, gameData, tables, classes);
-	// Proficiency points gained (LUProfsSelection.py:184–218): floor(newLevel/rate)
-	// - floor(oldLevel/rate) for the primary class (profs.2da RATE). Multi-class
-	// best-rate selection is pending; the primary class covers the common case.
+	// Proficiency points gained — the full LUProfsSelection.py:184–218 law:
+	// FIRST_LEVEL grant when chargen/dual start (sum(level1)==0), multiclass
+	// best-rate class selection, and the dual IsDualSwap index.
 	let profPoints = 0;
 	const profsTable = gameData.loadTable("profs");
-	const primary = check.classes[0];
-	if (profsTable && primary) {
+	if (profsTable && check.classes.length) {
 		const rateCol = profsTable.getColumnIndex("RATE");
-		const rate = profsTable.queryFieldUnsigned(profsTable.getRowIndex(primary.name), rateCol) || 1;
-		profPoints = Math.floor(primary.newLevel / rate) - Math.floor(primary.level / rate);
+		const firstCol = profsTable.getColumnIndex("FIRST_LEVEL");
+		const rateOf = (name) =>
+			profsTable.queryFieldUnsigned(profsTable.getRowIndex(name), rateCol) || 1;
+		const firstOf = (name) =>
+			firstCol >= 0
+				? profsTable.queryFieldUnsigned(profsTable.getRowIndex(name), firstCol) || 0
+				: 0;
+		const className = check.classes[0].name; // active class row name
+		const rate = rateOf(className);
+		// level1/level2 over the IE_LEVEL* slots, like the Python's slot arrays
+		const level1 = LEVEL_STATS.map((st) => actor.getBase(st));
+		const level2 = [...level1];
+		for (const c of check.classes) if (c.idx >= 0 && c.idx < 3) level2[c.idx] = c.newLevel;
+		const sum1 = level1.reduce((a, b) => a + b, 0);
+		if (sum1 === 0) profPoints = firstOf(className); // :190–191 chargen/dual start
+		if (check.classes.length > 1) {
+			// multiclass (LUProfsSelection.py:193–210)
+			if (sum1 === 0) {
+				profPoints += Math.floor(level2.reduce((a, b) => a + b, 0) / check.classes.length / rate);
+			} else {
+				let bestRate = 100;
+				let profIndex = 0;
+				for (let i = 0; i < check.classes.length; i++) {
+					const r = rateOf(check.classes[i].name);
+					if (r < bestRate) {
+						bestRate = r;
+						profIndex = i;
+					}
+				}
+				profPoints += Math.floor(level2[profIndex] / rate) - Math.floor(level1[profIndex] / rate);
+			}
+		} else {
+			// single class or dual: ProfIndex = 1 on a dual swap (new class in IE_LEVEL2)
+			const profIndex = check.dual && check.dual.newIdx === 1 ? 1 : 0; // :212–218
+			profPoints += Math.floor(level2[profIndex] / rate) - Math.floor(level1[profIndex] / rate);
+		}
 	}
 	let committed = false;
 	return {

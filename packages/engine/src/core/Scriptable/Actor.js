@@ -624,6 +624,17 @@ export const damageGradients = [
 	19, 19, 19, 19, 19, 19, 19, -1, -1, -1, 71, 71, 71, -1, -1, -1, -1, -1, -1,
 ];
 
+/** InitActorTables clamp mutation (Actor.cpp:1772–1781): maximum_values[ability] =
+ * GetMaximumAbility(), and the AC cap is 20 with ReverseToHit, 199 for iwd2.
+ * Applied once per game at boot (upstream mutates the global table in
+ * InitActorTables, which runs once per process). */
+export function applyMaximumValues({ maximumAbility, reverseToHit }) {
+	for (const stat of [IE.IE_STR, IE.IE_INT, IE.IE_DEX, IE.IE_CON, IE.IE_CHR, IE.IE_WIS]) {
+		MAXIMUM_VALUES[stat] = maximumAbility;
+	}
+	MAXIMUM_VALUES[IE.IE_ARMORCLASS] = reverseToHit ? 20 : 199;
+}
+
 /** damage.2da pass of InitActorTables (Actor.cpp:1785–1803): MAIN/SPARKS/GRADIENT/BLEND per row. */
 export function applyDamageTable(tm) {
 	if (!tm) return;

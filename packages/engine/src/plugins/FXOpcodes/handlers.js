@@ -2465,7 +2465,8 @@ function fxSetColorPulseRGBGlobal(_o, target, fx) {
 }
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	target.setColorMod?.(0xff, RGBModifier.ADD, speed, fx.Parameter1, 0);
+	// FXOpcodes.cpp:2497 — Color::FromBGRA(Parameter1), not a raw dword (FA-1)
+	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.NOT_APPLIED;
 }
 function fxDarkenRGB(_o, target, fx) {
@@ -3104,7 +3105,8 @@ function fxRevealMagic(_o, target, fx) {
 		if (!fx.Parameter1) fx.Parameter1 = 0xff00; // blue
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
-		target.setColorMod?.(0xff, RGBModifier.ADD, speed, fx.Parameter1, 0);
+		// FXOpcodes.cpp:6369 — Color::FromBGRA(Parameter1) (FA-1)
+		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	}
 	return FX_RESULT.APPLIED;
 }

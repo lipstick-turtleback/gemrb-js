@@ -10308,15 +10308,15 @@ was wrong; heap snapshots (`grb-tmp/retainers.mjs`, shortest GC-root path) found
    static (`ScriptEngine.cpp:9`); upstream empties it when the old Interface's views die
    (`~View` → `ClearScriptingRefs`, `View.cpp:920–932`). The port never tore views down, so the
    previous boot's `GameControl` stayed registered (`ViewScriptingRef → GameControl → services
-   closure → Game`), retaining the whole Game/Map/Actor graph (~120 MB heap per boot with an
-   area loaded), and the new boot's GameControl registration was *refused* (correctness bug
+closure → Game`), retaining the whole Game/Map/Actor graph (~120 MB heap per boot with an
+   area loaded), and the new boot's GameControl registration was _refused_ (correctness bug
    too). `bootEngine` now clears `GUIDict` alongside `resetDictionaries()` — the same
    fresh-Interface harness seam. Repeated boots are now flat (~155 MB heap).
 2. **`nodeCompression.inflateSyncInfo` binary search.** To learn the consumed input
    (ZLibManager seek-back at `Z_STREAM_END`) it re-inflated every chunk ~log2(n) times, each
    allocating a full output buffer — the dominant RSS/CPU cost of a boot (1 boot: 11.5 s /
    2 GB peak). Node's zlib reports consumed input directly (`inflateSync(buf, {info:true})
-   .engine.bytesWritten`, stops at stream end); one inflate per chunk now (3 boots: 3.2 s /
+.engine.bytesWritten`, stops at stream end); one inflate per chunk now (3 boots: 3.2 s /
    1.1 GB peak).
 3. **BIFC cache stream doubling + copy.** `CacheFileStream` grew by doubling and `close()`
    sliced a copy, so a ~300 MB decompressed BIF held up to ~2.5× its size transiently.
@@ -10331,3 +10331,40 @@ children at once); `GRB_TEST_DATA=1 npm test` peaks at ~3.8 GB total tree RSS in
 Pins: `packages/engine/test/r1623-test-memory.test.js`. Also fixed the stale
 `platform-web/test/audio.test.js` pin that still expected r1622's removed
 `hasProcessed() === true` before the first feed.
+
+## Round 1622b — memory hunt result + deferred wave-4 fixes (ST-3, ST-6, GC-10, FA-1 rest)
+
+Memory hunt (owner: "find out where the leak is", 2 GB cap directive): instrumented
+`node --test` with `grb-tmp/test-memory-guard.mjs` (per-test heap/RSS diagnostics +
+2 GiB RSS guard with heap snapshot) and scanned every test file in its own process
+(`grb-tmp/scan-test-mem.sh`, report `docs/engine/test-memory-report.md`). 13 multi-boot
+real-disc files peaked 2–5 GB in one process; heap-snapshot retainer analysis showed
+~2.1 GB of ArrayBuffers retained across boots (decoded TIS/PVRZ pages + raw resource
+bytes in the per-boot resource cache). Fix: `createResourceCache` gained `dispose()` and
+`bootEngine` now disposes the previous boot's cache when a new boot starts in the same
+process (`activeResourceCache` in boot.js — upstream's one-Interface-per-process law).
+Result: full `GRB_TEST_DATA=1` gate passes with `--test-concurrency=1` at
+`--max-old-space-size=2048` (5275 tests, 0 fail). All gate runs now use one test process
+at a time per the owner's 2026-11-30 directive (parallel 4 GB children were the 14 GB
+sighting). The remaining ~1 GB node-internal WritableState buffering is console-output
+backpressure in the runner, not an engine leak; engine-side caches (FileCache 1 GiB
+budget, RCCache, resource cache) are bounded and now also released on re-boot.
+
+Deferred wave-4 rows fixed this round:
+
+- ST-3: `applyMaximumValues({maximumAbility, reverseToHit})` in Actor.js applies the
+  InitActorTables clamp mutation (Actor.cpp:1772–1781), called from boot.js with the
+  `MaximumAbility` config and `GFFlags.REVERSE_TOHIT`.
+- ST-6: `prepareLevelUpActor` profPoints now implements the full LUProfsSelection.py:184–218
+  law — FIRST_LEVEL grant when sum(level1)==0 (chargen/dual), multiclass best-rate class,
+  dual IsDualSwap ProfIndex=1.
+- GC-10: IniSpawn constructor ports the INI load (IniSpawn.cpp:52–120): `openIni` seam,
+  nameless destare/point/partyarea/partypoint/state (default 36), namelessvar/locals,
+  spawn_main enter/exit/events via readSpawnEntry, `initialSpawn()` behind a service flag;
+  `detail_level` from the dictionary default 0.
+- FA-1 remaining sites: fxBriefRGB (0x32) and fxRevealMagic (0x78) now pass
+  `Color.fromBGRA(fx.Parameter1)` like the oracle (FXOpcodes.cpp:2497,6369); the fxopcodes
+  "default blue" pin updated to the Color law.
+
+Gates: unit (1 GB, concurrency 1) 5275/0; GRB_TEST_EE=1 (2 GB) 5275/0; GRB_TEST_DATA=1
+(2 GB) 5275/0; `npm run check` clean; `npm run build:web` ok.

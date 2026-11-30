@@ -243,17 +243,63 @@ export class IniSpawn {
 		this.services = services;
 		this.game = services.game ?? null;
 		this.timeStruct = services.timeStruct ?? bg2TimeStruct();
-		this.NamelessSpawnArea = defaultArea;
+		// IniSpawn.cpp:48 — "Detail Level" from the dictionary, default 0
+		this.detail_level = services.getDictionary?.()?.Get?.("Detail Level", 0) ?? 0;
 		this.NamelessVar = [];
 		this.Locals = [];
 		this.NamelessSpawnPoint = new Point(0, 0);
 		this.PartySpawnPoint = new Point(0, 0);
-		this.PartySpawnArea = "";
-		this.NamelessState = 35;
 		this.enterspawn = new SpawnEntry();
 		this.exitspawn = new SpawnEntry();
 		this.eventspawns = [];
-		this.detail_level = 2;
+		// IniSpawn.cpp:52–120 — the INI load; services.openIni is the DataFileMgr
+		// seam (GetIniFile: `<defaultArea>.ini`), null when the area has no INI.
+		const inifile = services.openIni?.(defaultArea) ?? null;
+		if (!inifile) {
+			this.NamelessSpawnArea = defaultArea;
+			this.NamelessState = 36;
+			this.PartySpawnArea = "";
+			return;
+		}
+		this.NamelessSpawnArea =
+			inifile.getKeyAsString("nameless", "destare", defaultArea) || defaultArea;
+		const np = parsePointDef(inifile.getKeyAsString("nameless", "point", "[0.0]"));
+		if (np && np.point.x !== 0 && np.point.y !== 0) this.NamelessSpawnPoint = np.point;
+		else this.NamelessSpawnPoint = new Point(0, 0); // sscanf != 2 → reset()
+		this.PartySpawnArea =
+			inifile.getKeyAsString("nameless", "partyarea", defaultArea) || defaultArea;
+		const pp = parsePointDef(inifile.getKeyAsString("nameless", "partypoint", "[0.0]"));
+		if (pp && pp.point.x !== 0 && pp.point.y !== 0) this.PartySpawnPoint = pp.point;
+		else this.PartySpawnPoint = this.NamelessSpawnPoint; // sscanf != 2 → NamelessSpawnPoint
+		// :75 — animstat.ids state, default 36 (getting up)
+		this.NamelessState = inifile.getKeyAsInt("nameless", "state", 36);
+		const namelessVarGroup = inifile.find("namelessvar");
+		if (namelessVarGroup) {
+			for (const key of namelessVarGroup.kvMap.keys()) {
+				this.NamelessVar.push(new VariableSpec(key, namelessVarGroup.getAsInt(key, 0)));
+			}
+		}
+		const localsGroup = inifile.find("locals");
+		if (localsGroup) {
+			for (const key of localsGroup.kvMap.keys()) {
+				this.Locals.push(new VariableSpec(key, localsGroup.getAsInt(key, 0)));
+			}
+		}
+		const enter = inifile.getKeyAsString("spawn_main", "enter");
+		if (enter) this.readSpawnEntry(inifile, enter, this.enterspawn);
+		const exit = inifile.getKeyAsString("spawn_main", "exit");
+		if (exit) this.readSpawnEntry(inifile, exit, this.exitspawn);
+		const events = inifile.getKeyAsString("spawn_main", "events");
+		if (events) {
+			const list = explodeCsv(events);
+			for (const ev of list) {
+				const entry = new SpawnEntry();
+				this.readSpawnEntry(inifile, ev, entry);
+				this.eventspawns.push(entry);
+			}
+		}
+		// :119 — InitialSpawn() at the end of the constructor
+		if (services.callInitialSpawn) this.initialSpawn();
 	}
 
 	/** GetDiffMode (IniSpawn.cpp:123). */

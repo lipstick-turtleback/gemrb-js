@@ -91,6 +91,7 @@ import {
 	getFont,
 	getGlobalScript,
 	getINIConfig,
+	getMaximumAbility,
 	getMusicLoop,
 	getMusicMgr,
 	getMusicPlaylist,
@@ -265,6 +266,7 @@ import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.j
 import {
 	Actor,
 	applyDamageTable,
+	applyMaximumValues,
 	babClassMap,
 	CFGCache,
 	csound,
@@ -2987,6 +2989,12 @@ export async function bootEngine({
 	}
 	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1785–1803)
 	applyDamageTable(gameData.loadTable("damage"));
+	// InitActorTables clamp mutation (Actor.cpp:1772–1781): ability max from the
+	// MaximumAbility config, AC cap 20 (ReverseToHit) / 199 (iwd2)
+	applyMaximumValues({
+		maximumAbility: getMaximumAbility(),
+		reverseToHit: hf(GFFlags.REVERSE_TOHIT),
+	});
 	// IWD2 (LEVELSLOT_PER_CLASS) classes.2da TOHIT tables → BABClassMap/IWD2HitTable
 	// (Actor.cpp:1905–1960), feeding SetLevelBAB (Actor.cpp:6717–6728)
 	if (hf(GFFlags.LEVELSLOT_PER_CLASS)) {
