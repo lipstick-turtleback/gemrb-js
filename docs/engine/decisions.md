@@ -9786,3 +9786,20 @@ seeded RNG for a deterministic scan order); 9 mutants each killed their test,
 source restored and re-run green.
 
 Gates: unit 4950/0/312, EE 5047/0/215, demo 5165/0/97, check 0, build 0.
+
+## Round 1603 — Actor misc laws pinned (Actor.cpp:7320, 10263, 10537, 11745, 11986)
+
+Audited 1:1 and pinned five ported-but-untested `Actor` methods in
+`packages/engine/src/core/Scriptable/Actor.js` (docblocks now marked verified):
+`immuneToProjectile`/`addProjectileImmunity` (out-of-range → false, bit set →
+true); static `isCriticalEffectEligible` (Parameter2=1 restricts to the hitting
+weapon resref, Parameter3 to its item type, IsVariable 1/2/3 gate on
+melee / bow-or-projectile / magic attack type); `updatePosCounter`
+(increment/reset of `Timers.lastPosTicks`); `getArmorCode` (mage-animation XOR
+robes → '1', else the item's AnimationType[0], no armor → '1'); `wasClass`
+(levelslotsbg[class] → mcwasflags vs MC_WAS_ANY, out-of-range → false).
+Pinned in `packages/engine/test/r1603-actor-misc-laws.test.js` (5 tests);
+8 of 9 mutants killed their test — the out-of-range class-id guard mutant is a
+no-op under JS semantics (OOR index → undefined ≠ mcWas, same verdict).
+
+Gates: unit 4955/0/312, EE 5052/0/215, demo 5170/0/97, check 0, build 0.

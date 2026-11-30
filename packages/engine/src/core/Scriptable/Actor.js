@@ -1186,7 +1186,7 @@ function partyAttackRecord(attacker, time, target = null) {
 }
 
 export class Actor extends Movable {
-	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
+	/** IsCriticalEffectEligible (Actor.cpp:7320) — verified, unit-tested (r1603-actor-misc-laws.test.js). Weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
 		// only on the currently hitting weapon?
 		if (fx.Parameter2 === 1 && fx.SourceRef !== wi?.item?.Name) return false;
@@ -1548,7 +1548,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10453–10465). */
+	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10453–10465) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	immuneToProjectile(projectile) {
 		return this.projectileImmunity[projectile] === true;
 	}
@@ -1615,6 +1615,7 @@ export class Actor extends Movable {
 	}
 
 	/** UpdatePosCounter (Actor.cpp:11844–11851). */
+	/** UpdatePosCounter (Actor.cpp:10537–10544) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	updatePosCounter(increase) {
 		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
 	}
@@ -5903,6 +5904,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332. */
+	/** GetArmorCode (Actor.cpp:11745–11762) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
@@ -10230,6 +10232,7 @@ export class Actor extends Movable {
 	}
 
 	/** WasClass (Actor.cpp:11640–11652) — verified, unit-tested. */
+	/** WasClass (Actor.cpp:11986–11998) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	wasClass(oldClassID) {
 		const levelslotsbg = this.services.levelslotsbg ?? bgClassSlots;
 		const classID = oldClassID >>> 0;
