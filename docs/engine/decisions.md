@@ -9470,3 +9470,19 @@ in `packages/engine/test/r1586-actor-hibernate-modal.test.js` (log capture); 5 m
 caught (GetWait excuse, IF_IDLE, the restored else-log, LastApplyTime, LingeringCount--).
 
 Gates: unit 4872/0/312, EE 4969/0/215, demo 5087/0/97, check clean, build:web ok.
+
+## Round 1587 — Actor.cpp fully verified: last 3 markers (ClearCurrentStanceAnims / CopySelf / ModalSpellSkillCheck)
+
+Verified the final three reviewed markers in `core/Scriptable/Actor.js`:
+`clearCurrentStanceAnims` (:10033–10037), `copySelf` (:10664–10720 — names, ScriptName
+"COPY", creVersion, BaseStats copy with XPVALUE/EXPLORE zeroed, MC_EXPORTABLE NAND, EA
+remap ALLY/NEUTRAL/ENEMY at GOODCUTOFF/EA_EVILCUTOFF=200, Modified=BaseStats, mislead →
+SetSlotCount only vs full inventory+PCStats+spellbook copy, AddActor/SetPosition/orientation/
+READY stance/AddEffects), and `modalSpellSkillCheck` (:11009–11033 — BattleSong bard-level
+
+- silence check with BardSongSilenced msg, DetectTraps IE_TRAPS>0, TurnUndead level>0,
+  Stealth → TryToHide, ShamanDance → true, None → false). Canonicalized the EA_EVILCUTOFF
+  literal. Pinned in `packages/engine/test/r1587-actor-copyself-modalcheck.test.js`;
+  5 mutants all caught. **Actor.cpp now has 0 "reviewed" markers left — 100% verified.**
+
+Gates: unit 4875/0/312, EE 4972/0/215, demo 5090/0/97, check clean, build:web ok.

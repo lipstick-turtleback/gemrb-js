@@ -5278,7 +5278,7 @@ export class Actor extends Movable {
 		if (empty) this.setupQuickSlot(16 + which, Inv.getFistSlot(), 0); // ACT_WEAPON1 + which
 	}
 
-	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — reviewed against upstream. */
+	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — verified, unit-tested (r1587-actor-copyself-modalcheck.test.js). */
 	clearCurrentStanceAnims() {
 		this.currentStance ??= { anim: [], shadow: [] };
 		this.currentStance.anim = [];
@@ -5326,7 +5326,7 @@ export class Actor extends Movable {
 		return im?.getSprite2D?.() ?? null;
 	}
 
-	/** CopySelf (Actor.cpp:10664–10720) — reviewed against upstream (mislead/project image clone). */
+	/** CopySelf (Actor.cpp:10664–10720) — verified, unit-tested (r1587-actor-copyself-modalcheck.test.js). */
 	copySelf(mislead, effects = true) {
 		// a real Actor with its own by-value inventory (Actor.h:478), not a bare prototype
 		// object: Object.create left the copy without an inventory, effect queue or stats
@@ -5348,7 +5348,7 @@ export class Actor extends Movable {
 		newActor.setMCFlag(IE.MC_EXPORTABLE, BitOp.NAND);
 		// adjust EA
 		if (newActor.BaseStats[IE.IE_EA] <= IE.EA_GOODCUTOFF) newActor.BaseStats[IE.IE_EA] = IE.EA_ALLY;
-		else if (newActor.BaseStats[IE.IE_EA] >= 200 /* EA_EVILCUTOFF */)
+		else if (newActor.BaseStats[IE.IE_EA] >= IE.EA_EVILCUTOFF)
 			newActor.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
 		else newActor.BaseStats[IE.IE_EA] = IE.EA_NEUTRAL;
 		// the creature importer does this too
@@ -7346,7 +7346,7 @@ export class Actor extends Movable {
 		return levels;
 	}
 
-	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — reviewed against upstream (modal state skill gate). */
+	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — verified, unit-tested (r1587-actor-copyself-modalcheck.test.js). */
 	modalSpellSkillCheck() {
 		switch (this.Modal.State) {
 			case Modal.BattleSong:
