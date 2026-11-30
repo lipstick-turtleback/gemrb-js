@@ -258,14 +258,13 @@ export function bindMessageWindow(win, svc) {
 	}
 
 	// OnLoad wires the side-pane minimize buttons (MessageWindow.py:66–78).
+	// MessageWindow.py:75–78 wires only OnPress; the CHU-authored state is kept.
 	const optMin = svc.optionsWin?.getControl(10);
 	if (optMin) {
-		optMin.setState(ButtonState.UNPRESSED);
 		optMin.setAction(ControlAction.Click, () => toggleMinimize(svc.optionsWin, GS.OPTIONPANE));
 	}
 	const portMin = svc.portraitWin?.getControl(8);
 	if (portMin) {
-		portMin.setState(ButtonState.UNPRESSED);
 		portMin.setAction(ControlAction.Click, () => toggleMinimize(svc.portraitWin, GS.PORTRAITPANE));
 	}
 	// MessageWindow.py:65–69 binds restore controls where the CHU has them.

@@ -53,8 +53,12 @@ export class TlkOverride {
 			return false;
 		}
 		const header = new MemoryStream("default.toh", toh);
-		if (header.size < HEADER_SIZE || header.readDword() !== SIGNATURE)
+		if (header.size < HEADER_SIZE || header.readDword() !== SIGNATURE) {
+			// TlkOverride.cpp:37 — verbatim upstream log (port addition: the port throws
+			// BinaryFormatError instead of upstream's false, and boot's loader logs it)
+			Log(LogLevel.ERROR, "TLKImporter", "Not a valid TOH file.");
 			throw new BinaryFormatError("Invalid TOH header", { file: "default.toh" });
+		}
 
 		// GemRB reads the original TOH/TOT pair. EE's V2 combines the table
 		// and string data in one file (NearInfinity: src/org/infinity/resource/to/TohResource.java:60–104,168–186).

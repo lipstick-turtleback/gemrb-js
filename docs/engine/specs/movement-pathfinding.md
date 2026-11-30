@@ -13,11 +13,19 @@ synchronous route implementation.
 - **Searchmap cells** — the nav grid: `SEARCHMAP_TILE_WIDTH=16`,
   `SEARCHMAP_TILE_HEIGHT=12`, `SEARCHMAP_DIAGONAL=20` (`core/Region.h`);
   1 cell ≈ 1 BGT foot. Anisotropic: a cell is 16 px wide, 12 px tall.
-- Flags per cell (`Region.h`): `WALKABLE 0`, `IMPASSABLE 1`, `WATER 2`,
-  `WOOD 3`, `UNREACHABLE 128`, `DOOR 5`, plus the `DOOR_IMPASSABLE 4`,
-  `DOOR_OPAQUE 8`, `DOOR_VISIBLE 16` dynamic bits; the searchmap stores
-  `mask<<8 | cost` — 16 bits/cell, owned by `TileMap` (from WED + ARE
-  door state).
+- Flags per cell (`core/TileProps.h:25–42`, `enum class PathMapFlags : uint8_t`
+  — corrected r1503; the old "`WALKABLE`/`UNREACHABLE`/`mask<<8 | cost`" note
+  described a vocabulary upstream no longer has): `IMPASSABLE 0` == `UNMARKED 0`
+  (impassability is the _absence_ of `PASSABLE`), `PASSABLE 1`, `TRAVEL 2`,
+  `NO_SEE 4`, `SIDEWALL 8`, `AREAMASK 15`, `DOOR_OPAQUE 16`,
+  `DOOR_IMPASSABLE 32`, `PC 64`, `NPC 128`, `ACTOR 192`, `DOOR 48`,
+  `NOTAREA 240`, `NOTDOOR 207`, `NOTACTOR 63`. The byte is stored in the top
+  8 bits of the packed tile prop (`searchMapMask 0xff000000`, `searchMapShift
+24`, `TileProps.h:52–60`), owned by `TileProps` (from WED + ARE door state).
+- Two one-byte lookup tables turn a raw cell into a query answer
+  (`PathFinder.h:164–218`): `SearchMapFixupEntry` (TRAVEL implies PASSABLE;
+  `DOOR_IMPASSABLE`/`ACTOR` clear PASSABLE; `DOOR_OPAQUE` becomes `SIDEWALL`)
+  and `RadiusFixupEntry`, composed on top of it.
 - **Actor's own overlay** (`Map::BlockSearchMapFor`, Map.cpp:1236): each
   actor stamps its collision footprint on top of the shared map:
   `searchMapCell[i] = (searchMapCell[i] & ~impedeMask) | circledata[i]`
@@ -566,3 +574,89 @@ matches with `toLowerCase`) (:133–136); `ai` is honored **only** at
 the holder overload; JS logs seam failures (rule 12).
 
 Pinned in `packages/engine/test/movable-verify.test.js` (8 tests).
+
+## Upstream's own test suite as the oracle (round 1503)
+
+`_blobs_/gemrb-master/gemrb/tests/core/` holds GemRB's C++ test suite — an
+**independent oracle** we had never mined. Its searchmap tests draw an area as
+ASCII art (`tests/core/SearchMapBuilder.h`) and therefore need no game data:
+every case is a pure `TileProps` → `PathFinder` query we can replay on the JS
+port as-is. Glyph law (`SearchMapBuilder.h:104–110`): `#` = `SIDEWALL`,
+`X` = `IMPASSABLE`, `.` = `PASSABLE`, `/` = `PASSABLE|TRAVEL`,
+`D` = `PASSABLE|DOOR_IMPASSABLE`, `O` = `+DOOR_OPAQUE`.
+
+Ported and pinned in `packages/engine/test/upstream-pathfinder-pins.test.js`
+(11 tests, 31 assertions, all green; proved to bite by mutating
+`isVisibleLOS`'s SIDEWALL test and `findPath`'s `getBlockedTile` size argument):
+
+| Upstream case (`tests/core/Test_PathFinder.cpp`)                                                  | Law it pins                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:1435` LineQueriesFollowTheRealSegment                                                           | the walk follows the real segment (a `NormalizeDeltas` staircase misses the one gap) — for pixels and cells alike                                                                                                                   |
+| `:1457` NavmapPixelLOSUsesTheSameTileWalk                                                         | the pixel overload walks the same tiles as the cell one                                                                                                                                                                             |
+| `:1486` ShallowLineSeesPastAWallBesideTheSegment / `:1511` …WallUnderTheStaircase                 | a shallow segment never enters the 45° staircase tiles (and does enter the ones on the line)                                                                                                                                        |
+| `:1533` TheCornerRegionBetweenEndpointsIsThreeTiles                                               | a y,x,y crossing visits three cells; Bresenham's chain skips the middle one and so reports the wall there                                                                                                                           |
+| `:1254` APlainDoorIsSeenThroughWhereverItStands / `:1266` AnOpaqueDoorBlocksSightWhereverItStands | `DOOR_IMPASSABLE` alone never blocks sight; `DOOR_OPAQUE` always does (via the fixup's SIDEWALL rewrite)                                                                                                                            |
+| `:1230` ShutDoorBlocksTheOnlyCorridorUntilItOpens                                                 | a shut door (either kind) seals a one-tile corridor; opening it is a searchmap write, not a pathfinder flag                                                                                                                         |
+| `:658` WalksAnOpenCorridor                                                                        | an unobstructed route is a single waypoint on the goal                                                                                                                                                                              |
+| `:684` RoutesAroundABarrier                                                                       | a barrier is walked around (route dips to the open row), never through                                                                                                                                                              |
+| `:710` WillNotEnterASealedRoom                                                                    | an unreachable goal yields an empty path                                                                                                                                                                                            |
+| `:731` RespectsActorSize                                                                          | `circleSize > 2` routes through `GetBlockedInRadiusTile`, so a size-3 actor cannot use a one-tile slit a size-1 actor fits                                                                                                          |
+| `:860` MinDistanceEndsTheRouteShortOfTheGoal                                                      | `minDistance` is in **navmap pixels** (`Tiles(n) = n * SEARCHMAP_TILE_DIAGONAL`, `SearchMapBuilder.h:529`), the early stop needs `PF_SIGHT` to see the _original_ goal cell, and the route then ends strictly closer than the order |
+
+Remaining unmined (deliberately): `Test_Movement.cpp` and `Test_PathFinder`'s
+`DRAW`/fixture cases need `TestGameMap`'s live-game scaffolding (game loop,
+drawn actors, traversability cache tokens), and `Test_SaveGame.cpp` /
+`LiveGameFixture.h` need real game data; those are future increments, not
+current gaps. `Test_Orient.cpp`, `Test_MurmurHash.cpp`, `Test_Palette.cpp`,
+`Test_BucketPriorityQueue.cpp` and `Test_DataStream.cpp` are small enough to
+port as pins the same way.
+
+The `packages/sim` paths in §7–§8 above are historical: the live implementation
+is `packages/engine/src/core/PathFinder.js` (`gridRayCast` /
+`accumulateAlongTheLine` / `getBlockedInLine{,Tile}` / `isVisibleLOS` /
+`isLineWalkable` / `isWalkableTo` / `findPath`).
+
+## Upstream suite, part 2: value semantics and the open-set laws (round 1504)
+
+Continuing the oracle above with the cheap modules. Two of these caught real defects, so
+the "read it against upstream" method is what to keep doing:
+
+- **`core/MurmurHash`** — exact: `feed(0x34333231)` → `0x721C5DC3`, then `0x38373635` →
+  `0x91B313CE` (`tests/core/Test_MurmurHash.cpp`). That matters beyond the hash: the
+  palette _version_ is a MurmurHash of all 256 `Color::Packed()` words
+  (`Palette.cpp:93–104`), so it is the cache key every palette consumer trusts.
+- **`core/Palette` — a real divergence, fixed (r1504).** Upstream's
+  `void SetColor(size_t index, const Color& c) { colors[index] = c; … }` (`Palette.cpp:58–62`)
+  assigns the `Color` _struct_: the palette owns its entries. The port stored the caller's
+  object, so `pal.setColor(1, c); c.a = 123;` changed an entry **without** bumping the
+  version — a cache key that lies. `setColor`/`copyColors` now copy the values into the
+  existing slot (the slot identity is kept, which matches upstream's `const_reference`
+  observation semantics). `tests/core/Test_Palette.cpp:SetColorVersion` is the case that
+  catches it: an identical re-write must not bump the version, and a mutated caller
+  `Color` must not change an entry.
+- **Two latent live-reference snapshots, exposed by that fix** — both had only worked
+  because the alias store _replaced_ the slot object, so the "saved" reference kept the old
+  values:
+  - `Container::Draw` (`Container.cpp:56–58`): `Color tmpc = p->GetColorAt(1)`, hide index 1
+    for the blit, restore it. With a live reference the transparent write overwrites the
+    saved entry and the ground icon loses its outline colour.
+  - `SDLVideo::BlitSpriteClipped` (`SDLVideo.cpp:466–481`): `Color ck = pal->GetColorAt(0)`,
+    force index 0 black for `ONE_MINUS_DST|DST|SRC` blits, then restore only
+    `if (ck != ColorBlack)`. With a live reference `ck` is the slot, the black write makes
+    `ck` black, and the restore is skipped — the sprite's transparency colour is destroyed
+    for every later blit of that palette.
+    Both now copy the entry, as upstream does. Pinned in `batch65-container.test.js` and
+    `sdl20-video.test.js` (both bite when reverted).
+- **`core/Orientation`** — all 16 segment centres map back to their own direction
+  (`tests/core/Test_Orient.cpp`), self is `S`.
+- **`core/BucketPriorityQueue`** — the eight invariants of
+  `tests/core/Test_BucketPriorityQueue.cpp` hold: 300/3000 same-cost pushes all return;
+  an overfull bucket does not corrupt its neighbour; `Pop()` is exactly cheapest-first over
+  20 000 random costs and under 2000-per-bucket collision; a re-push _moves_ the entry
+  (`[3,1,2]`); 4000 decrease-key rounds stay bounded by the cell count; `Clear()` returns
+  every chunk so one queue survives five searches. The port uses a small deterministic PRNG
+  instead of reproducing `std::mt19937` — the property is the ordering law, not the stream.
+
+Still unmined: `Test_Movement.cpp` / `Test_GameMap` (live-game fixture),
+`Test_SaveGame.cpp` (real data), and `Test_DataStream.cpp` / `Test_2DAImporter.cpp`
+need their `tests/resources/` fixtures.

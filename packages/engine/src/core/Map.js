@@ -15,6 +15,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { buildPolygonTable, readWallGroups } from "./../plugins/WEDImporter/WEDImporter.js";
 import { AreaAnimation, AreaAnimationFlags } from "./AreaAnimation.js";
+import { AudioPreset, SFXChannel } from "./Audio/AudioSettings.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,
@@ -530,7 +531,7 @@ export class AreaMap extends Scriptable {
 		return list;
 	}
 
-	/** GetAllActorsInRadius (Map.cpp:339–358). */
+	/** GetAllActorsInRadius (Map.cpp:339–358) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	getAllActorsInRadius(p, flags, radius, see = null) {
 		const neighbours = [];
 		for (const actor of this.actors) {
@@ -567,7 +568,10 @@ export class AreaMap extends Scriptable {
 
 	/** WhichEdge (Map.cpp:2722–2744) — the world-map edge of a travel region. */
 	whichEdge(s) {
-		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) return WMPDirection.NONE;
+		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) {
+			log(LogLevel.DEBUG, "Map", "Not a travel region {}?", s); // Map.cpp:2725
+			return WMPDirection.NONE;
+		}
 		const mapSize = this.tileProps.size;
 		const tileP = new SearchmapPoint(s);
 		tileP.x *= mapSize.h;
@@ -919,12 +923,24 @@ export class AreaMap extends Scriptable {
 			actor.resetPathTries();
 			return;
 		}
-		this.services.walkToFromNewPath?.(
-			actor,
-			new Point(actor.Destination.x, actor.Destination.y),
-			actor.getInternalFlag(),
-			actor.pathfindingDistance,
-		);
+		if (this.services.walkToFromNewPath) {
+			this.services.walkToFromNewPath(
+				actor,
+				new Point(actor.Destination.x, actor.Destination.y),
+				actor.getInternalFlag(),
+				actor.pathfindingDistance,
+			);
+		} else {
+			// no searchmap and no host seam: upstream still runs Actor::NewPath
+			// (Actor.cpp:8293–8311) — fall back to it, logged (rule 12)
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"No searchmap or walkToFromNewPath seam for {}; falling back to Actor::NewPath",
+				actor.getScriptRef?.() ?? "?",
+			);
+			actor.newPath();
+		}
 	}
 
 	/** DoStepForActor (Map.cpp:678–689). */
@@ -939,7 +955,17 @@ export class AreaMap extends Scriptable {
 		)
 			return;
 		if (this.tileProps) actor.doStep(speed, time, game);
-		else this.services.doStep?.(actor, speed, time);
+		else if (this.services.doStep) this.services.doStep(actor, speed, time);
+		else {
+			// no searchmap and no host seam: upstream still steps (rule-12 logged fallback)
+			log(
+				LogLevel.WARNING,
+				"Map",
+				"No searchmap or doStep seam for {}; falling back to Actor::DoStep",
+				actor.getScriptRef?.() ?? "?",
+			);
+			actor.doStep(speed, time, game);
+		}
 	}
 
 	/** InfoPoint script phase (Map.cpp:586–642). */
@@ -972,7 +998,14 @@ export class AreaMap extends Scriptable {
 				}
 				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
 				// a no-op until positional playback lands (boot plan: sounds skipped)
-				if (enteredTrap) this.services.playSound?.(info.EnterWav, info.TrapLaunch);
+				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Highlightable.cpp:638)
+				if (enteredTrap)
+					this.services.playSound?.(
+						info.EnterWav,
+						info.TrapLaunch,
+						AudioPreset.SPATIAL,
+						SFXChannel.ACTIONS,
+					);
 			}
 			info.update();
 		}
@@ -1128,7 +1161,10 @@ export class AreaMap extends Scriptable {
 		if (!this.actors.includes(actor)) this.actors.push(actor);
 		if (init) {
 			// SetMap owns the searchmap stamping (Actor.cpp:5135) and the
-			// first-area equipping init; setSpeed re-derives the movement rate.
+			// first-area equipping init. Upstream never calls SetSpeed in AddActor —
+			// speed is derived in SetAnimationID (Actor.cpp:432); the port keeps the
+			// call here as the headless stand-in for animation-less actors (recorded
+			// deviation in docs/engine/decisions.md).
 			actor.setMap(this);
 			if (this.tileProps) actor.setSpeed(false);
 			this.markVisited(actor); // Map.cpp:1751 (AREA_VISITED_VAR globals)
@@ -1276,7 +1312,7 @@ export class AreaMap extends Scriptable {
 		return id ? (this.actors.find((actor) => actor.getGlobalID() === id) ?? null) : null;
 	}
 
-	/** GetActorInRadius (Map.cpp:1935–1947). */
+	/** GetActorInRadius (Map.cpp:1935–1947) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	getActorInRadius(pos, flags, radius, checker, game) {
 		return (
 			this.actors.find(
@@ -1388,6 +1424,7 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
+	/** ExploreTile (Map.cpp:3019–3030) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	exploreTile(point, fogOnly) {
 		if (!this.exploredBitmap?.size.pointInside(point)) return false;
 		this.exploredBitmap.setPoint(point, true);
@@ -1798,11 +1835,15 @@ export class AreaMap extends Scriptable {
 			if (noteOrColor.text != null) note.text = noteOrColor.text;
 			if (noteOrColor.unknowns != null) note.unknowns = noteOrColor.unknowns;
 		} else if (typeof textOrStrref === "string") {
-			// MapNote(txt, c, readonly, garbage) also runs core->UpdateString (Map.cpp:149);
-			// the dynamic-string table is not ported, so the text is held inline instead.
-			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly);
+			// MapNote(txt, c, readonly, garbage) (Map.cpp:149–153): color clamped in the
+			// ctor, and the text is allocated a dynamic strref via core->UpdateString
+			// (Interface.cpp:1344–1351 → TLK override). The text stays inline as well so
+			// hosts without a writable TLK override still render (r1457 wiring).
+			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly, this.services);
 			note.text = textOrStrref;
 			note.unknowns = unknowns;
+			const ref = this.services?.updateString?.(ieStrRef.INVALID, textOrStrref);
+			if (typeof ref === "number" && ref !== ieStrRef.INVALID) note.strref = ref >>> 0;
 		} else {
 			note = new MapNote(textOrStrref, noteOrColor, readonly, this.services);
 			note.unknowns = unknowns;
@@ -3174,7 +3215,7 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** UpdateProjectiles (Map.cpp:1610–1621) — reviewed against upstream. */
+	/** UpdateProjectiles (Map.cpp:1610–1621) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
 	updateProjectiles() {
 		for (let i = 0; i < this.projectiles.length; ) {
 			const pro = this.projectiles[i];

@@ -72,12 +72,26 @@ class HttpSyncFile {
  */
 export class HttpFilesystem {
 	/** @param {string} baseUrl e.g. "/game" (same-origin) or an absolute URL */
-	constructor(baseUrl) {
+	constructor(baseUrl, { maxCacheBytes = 256 * 1024 * 1024, log = null } = {}) {
 		this.base = baseUrl.replace(/\/+$/, "");
-		/** @type {Map<string, Promise<Uint8Array>>} lower path → bytes */
+		/** @type {Map<string, {promise: Promise<Uint8Array>, bytes: number}>} lower path → bytes (insertion-ordered for LRU eviction) */
 		this.fileCache = new Map();
+		this.maxCacheBytes = maxCacheBytes;
+		this.cacheBytes = 0;
+		this.log = log;
 		/** @type {Map<string, Map<string, {name: string, dir: boolean, size: number, mtimeMs?: number}>>} */
 		this.syncListings = new Map();
+	}
+
+	/** Evict oldest cached fetches until the byte budget holds (H-8: was unbounded). */
+	#evictCache() {
+		while (this.cacheBytes > this.maxCacheBytes && this.fileCache.size > 0) {
+			const oldest = this.fileCache.keys().next();
+			if (oldest.done) break;
+			const entry = this.fileCache.get(oldest.value);
+			this.cacheBytes -= entry?.bytes ?? 0;
+			this.fileCache.delete(oldest.value);
+		}
 	}
 
 	#url(relPosix) {
@@ -91,19 +105,24 @@ export class HttpFilesystem {
 
 	/** @param {string} relPosix */
 	async #bytes(relPosix) {
-		const cached = this.fileCache.get(this.#key(relPosix));
-		if (cached) return cached;
+		const key = this.#key(relPosix);
+		const cached = this.fileCache.get(key);
+		if (cached) return cached.promise;
 		const promise = fetch(this.#url(relPosix)).then(async (res) => {
 			if (!res.ok) throw new Error(`HTTP ${res.status} for ${relPosix}`);
 			return new Uint8Array(await res.arrayBuffer());
 		});
-		this.fileCache.set(this.#key(relPosix), promise);
-		try {
-			return await promise;
-		} catch (err) {
-			this.fileCache.delete(this.#key(relPosix));
-			throw err;
-		}
+		const entry = { promise, bytes: 0 };
+		this.fileCache.set(key, entry);
+		promise.then(
+			(bytes) => {
+				entry.bytes = bytes.length;
+				this.cacheBytes += bytes.length;
+				this.#evictCache();
+			},
+			() => this.fileCache.delete(key),
+		);
+		return promise;
 	}
 
 	/**
@@ -222,10 +241,12 @@ export class HttpFilesystem {
 
 	/** @param {string} relPosix */
 	async exists(relPosix) {
+		// HEAD, not a full GET: exists() must not pull whole BIFs into the cache (H-8).
 		try {
-			await this.#bytes(relPosix);
-			return true;
-		} catch {
+			const res = await fetch(this.#url(relPosix), { method: "HEAD" });
+			return res.ok;
+		} catch (err) {
+			this.log?.("warning", `http-filesystem: HEAD ${relPosix} failed: ${err?.message ?? err}`);
 			return false;
 		}
 	}

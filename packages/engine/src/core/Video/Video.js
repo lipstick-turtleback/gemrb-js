@@ -602,6 +602,11 @@ export class Video extends Plugin {
 	}
 
 	/** GetVirtualRefreshCap (Video.h:138) — verified, unit-tested. */
+	/** GetMilliseconds (globals.h:160–165) — truncates the host clock to integer ms. */
+	getMilliseconds() {
+		return Math.trunc(this.#host("getMilliseconds") ?? 0);
+	}
+
 	getVirtualRefreshCap() {
 		return this.#host("getVirtualRefreshCap") ?? 0;
 	}

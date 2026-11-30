@@ -266,7 +266,7 @@ export class Movable extends Selectable {
 		return this.Destination;
 	}
 
-	/** WalkTo (Movable.cpp:781–847). */
+	/** WalkTo (Movable.cpp:781–847) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	walkTo(destination, minDistance = 0, repath = false) {
 		if (this.movementState === MovementState.FindPathScheduled) return;
 		if (
@@ -386,7 +386,7 @@ export class Movable extends Selectable {
 		return remaining;
 	}
 
-	/** OnPathCalculated (Movable.cpp:699–779). */
+	/** OnPathCalculated (Movable.cpp:699–779) — verified, unit-tested (r1595-movable-movement-cluster.test.js, r1606-movable-stale-trim.test.js). */
 	onPathCalculated(next, request) {
 		// Movable.cpp:707 — the scheduler entry is dropped once consumed
 		this.pathRequestMap?.getPathFinderScheduler?.()?.removeFoundPath?.(this.pathRequestId);
@@ -442,7 +442,7 @@ export class Movable extends Selectable {
 		this.setMovementState(MovementState.Moving);
 	}
 
-	/** RandomWalk (Movable.cpp:855–928). */
+	/** RandomWalk (Movable.cpp:855–928) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	randomWalk(canStop, run, runtime) {
 		const area = this.getCurrentArea();
 		if (!area || this.hasMovementInProgress()) return;
@@ -494,7 +494,7 @@ export class Movable extends Selectable {
 		Movable.prototype.walkTo.call(this, this.HomeLocation);
 	}
 
-	/** DoStep (Movable.cpp:319–546). */
+	/** DoStep (Movable.cpp:319–546) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	doStep(walkScale, tick, game) {
 		if (!this.hasMovementInProgress()) {
 			if (this.bumped) this.bumpBack(game);
@@ -540,11 +540,14 @@ export class Movable extends Selectable {
 		this.stepFractionY = f(exactY - y);
 		if (!dx && !dy) {
 			this.clearPath(true);
+			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm exactly at the goal"); // Movable.cpp:410
 			this.pathAbandoned = true;
 			return;
 		}
-		if (this.fxqueue?.hasEffect({ name: "ModalStateCheck", opcode: -1 }))
-			this.services.setModal?.(this, 0);
+		// Movable.cpp:414–419: "trying to move should break the current modal action if a special
+		// effect is in place" — Scriptable::As<Actor>(this) then SetModal(Modal::None).
+		if (this.fxqueue?.hasEffect?.({ name: "ModalStateCheck", opcode: -1 }))
+			if (typeof this.setModal === "function") this.setModal(0 /* Modal::None */);
 
 		const blocks = this.blocksSearchMap();
 		const blocker = this.#findCollision(area, dx, dy, remainingX, remainingY, game);
@@ -557,6 +560,7 @@ export class Movable extends Selectable {
 			if (this.path.length === 1 && inRange && nearStep) {
 				this.clearPath(true);
 				this.NewOrientation = this.Orientation;
+				Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm close to the goal"); // Movable.cpp:478
 				this.pathAbandoned = true;
 				return;
 			}
@@ -580,8 +584,9 @@ export class Movable extends Selectable {
 			wall(x, y + 1) &&
 			wall(x + 1, y + 1)
 		) {
+			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm in front of a wall"); // Movable.cpp:520
 			this.clearPath(true);
-			this.releaseCurrentAction();
+			this.releaseCurrentAction(); // otherwise MoveToPoint and others that keep retrying will loop
 			this.NewOrientation = this.Orientation;
 			return;
 		}
@@ -650,7 +655,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** BumpAway and candidate scoring (Movable.cpp:189–268). */
+	/** BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:189–268) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
 	bumpAway(bumper, dx, dy) {
 		const area = this.getCurrentArea();
 		area.clearSearchMapFor(this);

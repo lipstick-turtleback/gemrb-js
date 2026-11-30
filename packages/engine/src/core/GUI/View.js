@@ -130,6 +130,17 @@ export class View {
 		if (this.flags !== old) {
 			this.flagsChanged(old);
 			this.markDirty();
+			// View.cpp:643–648 — a focused view that can no longer lock focus
+			// (e.g. disabled/hidden) drops the window's focus
+			const win = this.window;
+			if (
+				win &&
+				typeof win.focusedView === "function" &&
+				win.focusedView() === this &&
+				this.canLockFocus() === false
+			) {
+				win.setFocused(null);
+			}
 		}
 		return this.flags !== old;
 	}
@@ -141,8 +152,12 @@ export class View {
 	setVisible(vis) {
 		this.setFlags(ViewFlags.Invisible, vis ? BitOp.NAND : BitOp.OR);
 	}
+	/** IsVisible (View.cpp:136–144) — invalid (non-positive) size OR the Invisible
+	 * flag hides; a visible view still defers to its superView's visibility. */
 	isVisible() {
-		return !(this.flags & ViewFlags.Invisible);
+		const visible = !(this.frame.size.isInvalid() || this.flags & ViewFlags.Invisible);
+		if (this.superView && visible) return this.superView.isVisible();
+		return visible;
 	}
 	setDisabled(disable) {
 		this.setFlags(ViewFlags.Disabled, disable ? BitOp.OR : BitOp.NAND);
@@ -183,9 +198,10 @@ export class View {
 
 	/** SetEventProxy (View.cpp:67–74) resolves to the last proxy. */
 	setEventProxy(proxy) {
+		// View.cpp:67–74 assigns even a self-proxy (no guard upstream)
 		let target = proxy;
 		while (target?.eventProxy) target = target.eventProxy;
-		if (target !== this) this.eventProxy = target;
+		this.eventProxy = target;
 	}
 
 	/** KeyPress and KeyRelease (View.cpp:686–699) dispatch straight to the proxy or view. */
@@ -635,7 +651,8 @@ export class View {
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
 	setFrame(r) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
-		this.frame = new Region(r);
+		// View.cpp:626–627 — frame.w/h are clamped with std::max(0, …)
+		this.frame = new Region(r.x, r.y, Math.max(0, r.w), Math.max(0, r.h));
 		if (!oldSize.equals(this.frame.size)) {
 			this.resizeSubviews(oldSize);
 			// View::SetFrameSize (View.cpp:621–632): ResizeSubviews then the

@@ -39,7 +39,7 @@ import { Point } from "./Region.js";
 import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
-import { MAX_LEVEL } from "./Scriptable/Actor.js";
+import { MAX_LEVEL, Verbal } from "./Scriptable/Actor.js";
 import {
 	IF,
 	MAX_TRAVELING_DISTANCE,
@@ -340,7 +340,13 @@ export class Game extends Scriptable {
 			)
 				return false;
 			const map = actor.getCurrentArea();
-			return !map || (map === area && distance(point, actor) <= MAX_TRAVELING_DISTANCE);
+			if (!map) return true; // ok for familiars
+			if (map !== area) return false;
+			if (distance(point, actor) > MAX_TRAVELING_DISTANCE) {
+				Log(LogLevel.MESSAGE, "Game", "Actor {} is not near!", actor.getName?.() ?? "?"); // Game.cpp:1314
+				return false;
+			}
+			return true;
 		};
 		if (!this.pcs.every(nearPoint)) return false;
 		return (
@@ -500,7 +506,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** EveryoneDead (Game.cpp:1543–1573). */
+	/** EveryoneDead (Game.cpp:1543–1573) — verified, unit-tested (r1602-game-death-cluster.test.js). */
 	everyoneDead() {
 		const pc = this.pcs[0];
 		if (!pc) return true;
@@ -515,7 +521,7 @@ export class Game extends Scriptable {
 		return this.pcs.every(noSave);
 	}
 
-	/** ShouldChangeSong (Game.cpp:1576–1596). The silence counter belongs to this Game. */
+	/** ShouldChangeSong (Game.cpp:1576–1596) — verified, unit-tested (r1602-game-death-cluster.test.js). The silence counter belongs to this Game. */
 	shouldChangeSong(combatChange) {
 		if (combatChange) return true;
 		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1581)
@@ -668,7 +674,7 @@ export class Game extends Scriptable {
 		return daynight >= 6 && daynight <= 20;
 	}
 
-	/** CanPartyRest (Game.cpp:1743–1846). The optional error records the string key or strref. */
+	/** CanPartyRest (Game.cpp:1743–1846) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
 	canPartyRest(checks, error = {}) {
 		if (!checks) return true;
 		const deny = (reason) => {
@@ -719,7 +725,7 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** RestPartyInternal (Game.cpp:1849–1911). */
+	/** RestPartyInternal (Game.cpp:1849–1911) — verified, unit-tested (r1594-game-rest-cluster.test.js). */
 	#restPartyInternal(checks, hp) {
 		const hours = 8;
 		const leader = this.getPC(0, true);
@@ -739,7 +745,7 @@ export class Game extends Scriptable {
 		let repeat = false;
 		const prepare = (actor) => {
 			actor.clearPath(true);
-			actor.services.setModal?.(actor, 0, false);
+			actor.setModal(0 /* Modal::None */, false); // Game.cpp:1882 — force == false
 			actor.heal(amount);
 		};
 		const recover = (actor) => {
@@ -802,12 +808,14 @@ export class Game extends Scriptable {
 		return table?.queryField(row, 0) ?? "********";
 	}
 
-	/** Day/night transition movie (Game.cpp:86–97,1496–1513) — restmov cols 1/2. */
+	/** Day/night transition movie (Game.cpp:86–97,1504–1511) — restmov cols 1/2.
+	 * Upstream picks nightmovies (col 2) when it IS day and daymovies (col 1) at
+	 * night (Game.cpp:1508–1510) — kept verbatim, inversion included. */
 	getDayNightMovie(map, day) {
 		const areatype = ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3;
 		const table =
 			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
-		return table?.queryField(areatype, day ? 1 : 2) ?? "********";
+		return table?.queryField(areatype, day ? 2 : 1) ?? "********";
 	}
 
 	/** The dream block of RestParty (Game.cpp:1969–1988): a player1d.bcs cutscene
@@ -841,7 +849,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** RestParty (Game.cpp:1920–2010). Returns whether presentation started a dream cutscene. */
+	/** RestParty (Game.cpp:1920–2010) — verified, unit-tested (r1594-game-rest-cluster.test.js). Returns whether presentation started a dream cutscene. */
 	restParty(checks = RestChecks.NoCheck, dream = 0, hp = 0) {
 		if (!this.canPartyRest(checks)) return false;
 		const first = this.#restPartyInternal(checks, hp);
@@ -967,10 +975,29 @@ export class Game extends Scriptable {
 		return this.combatCounter !== 0;
 	}
 
-	/** SetReputation (Game.cpp:1536–1551). */
-	setReputation(r, min = 0) {
-		const clamped = Math.min(Math.max(r, min), 200);
-		// feedback messages are a host seam (displaymsg).
+	/** SetReputation (Game.cpp:1391–1407) — r is ieDword (negative wraps unsigned)
+	 * and the default min is 10 (Game.h:426), so a negative r wraps to ~4G and
+	 * clamps to 200 upstream. */
+	setReputation(r, min = 10) {
+		const clamped = Math.min(Math.max(r >>> 0, min >>> 0), 200) >>> 0;
+		// LostRep/GotRep feedback under HasFeedback(FT_MISC) — Game.cpp:1394–1398,
+		// value is (delta)/10 with C++ trunc division
+		if (this.svc().hasFeedback?.(FT.MISC)) {
+			const displaymsg = this.services.displaymsg;
+			if (this.reputation > clamped) {
+				displaymsg?.displayConstantStringValue?.(
+					HCStrings.LostRep,
+					GUIColors.GOLD,
+					Math.trunc((this.reputation - clamped) / 10),
+				);
+			} else if (this.reputation < clamped) {
+				displaymsg?.displayConstantStringValue?.(
+					HCStrings.GotRep,
+					GUIColors.GOLD,
+					Math.trunc((clamped - this.reputation) / 10),
+				);
+			}
+		}
 		this.reputation = clamped;
 		for (const pc of this.pcs) pc.setBase(IE.IE_REPUTATION, this.reputation);
 	}
@@ -985,6 +1012,7 @@ export class Game extends Scriptable {
 		if (!size) return 0;
 		const level = Math.floor(this.getTotalPartyLevel(true) / size);
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
+		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
 		// average of averages; the original halved as a rebalancing tweak.
 		return Math.floor(this.crtable[level - 1][c - 1] / 2);
 	}
@@ -1005,7 +1033,10 @@ export class Game extends Scriptable {
 		}
 		if (!individual) return;
 		// FT_MISC feedback (Game.cpp:1250–1261), skipped entirely when the share is 0
-		if (this.svc().hasFeature?.(FT.MISC)) {
+		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not GFFlags (Game.cpp:1250;
+		// Interface.h:243–253: FT_MISC=32 is a bit of FeedbackLevel, while GFFlags bit 32
+		// is DEATH_ON_ZERO_STAT — a different concept)
+		if (this.svc().hasFeedback?.(FT.MISC)) {
 			let shown = amount;
 			let strIdx = HCStrings.GotXP;
 			if (amount < 0) {
@@ -1038,14 +1069,17 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** ReversePCs (Game.cpp:1626–1632) — invert the party order. */
+	/** ReversePCs (Game.cpp:153–160) — invert the party order. */
 	reversePCs() {
 		for (const pc of this.pcs) {
-			pc.InParty = this.pcs.length - pc.InParty + 1;
+			// static_cast<ieByte>(PCs.size()) - InParty + 1 (Game.cpp:156) — ieByte store
+			pc.InParty = (this.pcs.length - pc.InParty + 1) & 0xff;
 		}
+		// Game.cpp:159 — signal a change of the portrait window
+		this.services.setEventFlag?.(EventFlags.PORTRAIT | EF_SELECTION);
 	}
 
-	/** SwapPCs (Game.cpp:1634–1652) — swap two members' party slots. */
+	/** SwapPCs (Game.cpp:989–1007) — swap two members' party slots. */
 	swapPCs(pc1, pc2) {
 		const idx1 = this.findPlayer(pc1);
 		const idx2 = this.findPlayer(pc2);
@@ -1053,6 +1087,15 @@ export class Game extends Scriptable {
 		const tmp = this.pcs[idx1].InParty;
 		this.pcs[idx1].InParty = this.pcs[idx2].InParty;
 		this.pcs[idx2].InParty = tmp;
+		// Game.cpp:1000 — signal a change of the portrait window
+		this.services.setEventFlag?.(EventFlags.PORTRAIT | EF_SELECTION);
+		if (idx1 === 0 || idx2 === 0) {
+			// Game.cpp:1002–1005 — leader changed
+			this.findPC(1)?.verbalConstant?.(
+				Verbal.Leader,
+				this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+			);
+		}
 	}
 
 	/** SelectPCSingle (Game.cpp:535–545). */
@@ -1131,7 +1174,7 @@ export class Game extends Scriptable {
 		return size;
 	}
 
-	/** LeaveParty (Game.cpp:335–388) — move a party member to the NPC roster. */
+	/** LeaveParty (Game.cpp:335–388) — verified, unit-tested (r1600-game-leaveparty-deep.test.js). Move a party member to the NPC roster. */
 	leaveParty(actor, returnCriticalItems = true) {
 		this.services.setEventFlag?.(EventFlags.PORTRAIT);
 		actor.createStats(); // create or update stats for leaving
@@ -1364,19 +1407,23 @@ export class Game extends Scriptable {
 
 	/** IsBeastKnown (Game.h:386–392) — bestiary flag, bounds-checked. */
 	isBeastKnown(index) {
-		if (index >= BESTIARY_SIZE) return false;
+		// Game.h:386–392 — the parameter is unsigned int; a negative index
+		// wraps huge and fails the bound check.
+		if ((index >>> 0) >= BESTIARY_SIZE) return false;
 		return this.beasts[index] !== 0;
 	}
 
 	/** SetBeastKnown (Game.h:393–399) — mark a bestiary entry known. */
 	setBeastKnown(index) {
-		if (index >= BESTIARY_SIZE) return;
+		if ((index >>> 0) >= BESTIARY_SIZE) return;
 		this.beasts[index] = 1;
 	}
 
 	/** GetFormation (Game.h:400–406) — the selected formation's value. */
 	getFormation() {
-		if (this.whichFormation > 4) return 0;
+		// Game.h:400–406 — WhichFormation is ieWord (unsigned); a negative
+		// index becomes 65535 and fails the > 4 check.
+		if ((this.whichFormation >>> 0) > 4) return 0;
 		return this.formations[this.whichFormation];
 	}
 
@@ -1451,7 +1498,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckAreaComment (Game.cpp:2546–2576) — reviewed against upstream (area-entry banter). */
+	/** CheckAreaComment (Game.cpp:2546–2576) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkAreaComment() {
 		const rand = this.services.rand ?? RAND;
 		if (this.combatCounter) return;
@@ -1479,7 +1526,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckBored (Game.cpp:2465–2493) — reviewed against upstream (bored banter timer). */
+	/** CheckBored (Game.cpp:2465–2493) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkBored() {
 		const rand = this.services.rand ?? RAND;
 		const boredTimeout = this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
@@ -1561,7 +1608,7 @@ export class Game extends Scriptable {
 		return false;
 	}
 
-	/** CheckPartyBanter (Game.cpp:2496–2543) — reviewed against upstream (party banter). */
+	/** CheckPartyBanter (Game.cpp:2496–2543) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkPartyBanter() {
 		const rand = this.services.rand ?? RAND;
 		const size = this.pcs.length;
@@ -1795,7 +1842,12 @@ export class Game extends Scriptable {
 			newMap.updateFog?.();
 			newMap.loadIniSpawn?.();
 		}
-		this.services.audioDrv?.setReverbProperties?.(newMap.getReverbProperties?.());
+		// Game.cpp:899 — core->GetAudioDrv()->SetReverbProperties(newMap
+		// ->GetReverbProperties()). The driver is Interface's canonical store
+		// (Interface.cpp:1145 SetAudioDriver), reached through the same getter seam
+		// as the music manager; a `services.audioDrv` object was never supplied, so
+		// the area's EFX reverb profile never reached the mixer (r1497).
+		this.services.getAudioDrv?.()?.setReverbProperties?.(newMap.getReverbProperties?.());
 		this.services.loadProgress?.(100);
 		return ret;
 	}
@@ -1812,7 +1864,7 @@ export class Game extends Scriptable {
 
 	/** PartyMemberDied (Game.cpp:1339–1374) — from a random start, the first living,
 	 * non-exportable PC in the same area reacts, a death.2da special reaction
-	 * winning; the reaction length becomes its wait. Verified. */
+	 * winning; the reaction length becomes its wait. — verified, unit-tested (r1602-game-death-cluster.test.js). */
 	partyMemberDied(actor) {
 		const area = actor.getCurrentArea(); // may be null in extreme cases
 		const size = this.pcs.length;

@@ -117,16 +117,10 @@ export function importEffect(record, { hasFeature = () => false, useAsLibrary = 
 export const importFeature = (record) => importEffect(record);
 export const importFeatures = (records) => (records ?? []).map(importFeature);
 
-/** @returns {string} 8-char ResRef read from the stream, NUL-trimmed, upper-cased
- * (no rtrim — matches the original feature-block reader exactly). */
+/** ReadResRef (DataStream.h:36 = ReadRTrimString(8)): NUL-terminate at the
+ * first NUL, rtrim "\n\t\r ", and never change case (String.h:21–22,89–98). */
 function readResRef(ms) {
-	const b = ms.read(8);
-	let out = "";
-	for (let i = 0; i < 8; i++) {
-		if (b[i] === 0) break;
-		out += String.fromCharCode(b[i]);
-	}
-	return out.toUpperCase();
+	return ms.readRTrimString(8);
 }
 
 /**
@@ -183,7 +177,8 @@ export function readEffectV1(ms, offset) {
 		// DiceThrown @28, DiceSides @32 (:99–100)
 		diceThrown: ms.readDword(),
 		diceSides: ms.readDword(),
-		// SavingThrowType @36 (FixSaveFlags may rewrite it; not ported),
+		// SavingThrowType @36 (raw here; importEffect applies FixSaveFlags,
+		// EFFImporter.cpp:54–66,105 — rewrites only on non-EE games),
 		// SavingThrowBonus @40, IsVariable @44, IsSaveForHalfDamage @46
 		savingThrowType: ms.readDword(),
 		savingThrowBonus: ms.readDwordSigned(),
@@ -414,5 +409,10 @@ export function putEffectV2(fx, { hasFeature = () => false } = {}) {
 }
 
 function decodeFixed(raw) {
-	return new TextDecoder("windows-1252").decode(raw).split("\0", 1)[0];
+	// ReadRTrimString law (DataStream.h:142–147): NUL-terminate, then rtrim
+	// "\n\t\r " — no case change.
+	return new TextDecoder("windows-1252")
+		.decode(raw)
+		.split("\0", 1)[0]
+		.replace(/[\n\t\r ]+$/, "");
 }

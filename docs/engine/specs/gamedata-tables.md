@@ -88,3 +88,30 @@ Pinned by `batch294-gamedata-colors.test.js`:
 - `ModifyColor(idx, newColor)` (`GameData.cpp:1019–1022`) overrides a GUI color by
   index; the name comes from `DisplayMessage.GetColorName` (injected as the
   `getColorName` service).
+
+## INI files: `KeyValueGroup` keys are case-insensitive (round 1506)
+
+INI parsing is `plugins/INIImporter/INIImporter.cpp` over `KeyValueGroup`
+(`core/DataFileMgr.h:31–146`). The laws upstream's own suite
+(`tests/INIImporter/Test_INIImporter.cpp`) pins, all replayed in
+`packages/engine/test/upstream-ini-pins.test.js`:
+
+- **Sections** (`INIImporter.cpp:24–48`): a `[name]` line starts a section; when the next
+  section starts and the previous one got no key/value line, the previous is popped and a
+  WARNING logged ("ignore empty sections" — pst `ar0502.ini` garbage). So a keyless section
+  never appears, `[]` (empty name) never appears, but a _repeated_ name does — `find()` takes
+  the first (`:60–65`, `stricmp`), so a later same-named section is unreachable by name.
+- **Lines** (`KeyValueGroup::AddLine`, DataFileMgr.h:66–95): no `=` → bad line, ERROR logged;
+  the key is left-trimmed and right-trimmed, the value is trimmed on both sides; a key whose
+  value is empty (`noValue=`) is _consumed but stores nothing_; blank and `;` lines are
+  skipped.
+- **Keys are case-insensitive** (`StringMap<std::string>` with `CstrHashCI`/`CstrEqCI`,
+  `core/Strings/StringMap.h:47–49`): `GetKeyAsString("SectionA", "Stringvalue")` finds
+  `stringValue`, and two keys differing only in case are ONE entry. `StringMap::Set`
+  (`:54–66`) updates the value in place and **keeps the first spelling**, which is what
+  `Interface`'s SaveConfig writes back. The port used a plain `Map` (exact match), so such
+  reads silently returned the default — fixed in r1506 with an upper-cased index.
+- **A repeated key keeps the last value** (same `Set` path).
+- **`GetAs<T>`** (`DataFileMgr.h:98–146`): `StringView` returns the stored text or the
+  default; `int` is `atoi` (`"abc"` → 0, not the default; `"2.5"` → 2); `float` is `atof`;
+  `bool` compares `stricmp(str,"true")` / `"false"` first, else `atoi != 0`.

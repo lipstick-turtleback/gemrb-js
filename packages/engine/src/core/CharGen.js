@@ -374,6 +374,11 @@ export function buildClass2Kits(gameData) {
 	}
 	// slurp up kitlist.2da; only iwd2 has both class and kit info in the same table
 	const kitlist = gameData.loadTable("kitlist", true);
+	if (!kitlist) {
+		// Actor.cpp:2117 is error() (FATAL/exit). Port deviation: log FATAL without
+		// throwing, so synthetic boot harnesses without a game root still boot.
+		Log(LogLevel.FATAL, "Actor", "Missing kitlist.2da!");
+	}
 	for (let i = 0; i < (kitlist?.getRowCount() ?? 0); i++) {
 		const rowName = String(i);
 		// kit usability is in hex and is sometimes used as the kit ID
@@ -389,19 +394,36 @@ export function buildClass2Kits(gameData) {
 }
 
 /** GetIWD2KitIndex (Actor.cpp:623–652) — kit usability bits → kitlist row. */
-export function getIWD2KitIndex(class2kits, kit, baseclass = 0, strict = false) {
+export function getIWD2KitIndex(
+	class2kits,
+	kit,
+	baseclass = 0,
+	strict = false,
+	hasFeature = () => false,
+) {
 	if (!kit) return -1; // TableMgr::npos
 	if (baseclass !== 0) {
 		const e = class2kits[baseclass];
 		const idx = (e?.ids ?? []).findIndex((aKit) => kit & aKit);
 		if (idx >= 0) return e.indices[idx];
 		if (strict) return -1;
+		// Actor.cpp:638–641 (LEVELSLOT_PER_CLASS-gated DEBUG)
+		if (hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+			Log(
+				LogLevel.DEBUG,
+				"Actor",
+				"GetIWD2KitIndex: didn't find kit {} at expected class {}, recalculating!",
+				kit,
+				baseclass,
+			);
+		}
 	}
 	// no class info passed or dc/mc, so infer the kit's parent single class
 	for (const e of Object.values(class2kits)) {
 		const idx = e.ids.findIndex((aKit) => kit & aKit);
 		if (idx >= 0) return e.indices[idx];
 	}
+	Log(LogLevel.ERROR, "Actor", "GetIWD2KitIndex: didn't find kit {} for any class, ignoring!", kit); // :652
 	return -1;
 }
 
@@ -422,6 +444,10 @@ export function getClabForKitRow(class2kits, row) {
  */
 export function initActorTables(gameData) {
 	const classes = gameData.loadTable("classes", true);
+	if (!classes) {
+		// Actor.cpp:1900 is error() (FATAL/exit) — same marked deviation as kitlist
+		Log(LogLevel.FATAL, "Actor", "Missing classes.2da!");
+	}
 	const clasText = gameData.loadTable("clastext", true);
 	const xpcap = gameData.loadTable("xpcap", true);
 	const classcount = classes?.getRowCount() ?? 0;
@@ -550,8 +576,10 @@ export function getLevelFromExp(gameData, className, xp) {
 	}
 	const row = table.getRowIndex(className);
 	if (row < 0) {
-		Log(LogLevel.ERROR, "CharGen", "Cannot derive level for unknown class {}.", className);
-		throw new Error(`Unknown class in xplevel: ${className}`);
+		// LUCommon.py:250–260 — unknown row falls through to the table cap
+		// (row 0's column count); the ERROR log is a rule-12 port addition.
+		Log(LogLevel.ERROR, "CharGen", "Unknown class {} in xplevel; using table cap.", className);
+		return table.getColumnCount(0);
 	}
 	const columns = table.getColumnCount(row);
 	for (let level = 1; level < columns; level++) {
@@ -811,8 +839,10 @@ export function setupHP(
 			);
 			continue;
 		}
+		// LUCommon.py:410–425 — MaxLevel = rowCount-1; both level bounds clamp to it
+		// (HiLevel included, and range(Low, Hi) is exclusive of Hi)
 		const maxLevel = hpTable.getRowCount() - 1;
-		const hi = Math.min(c.level, maxLevel + 1);
+		const hi = Math.min(c.level, maxLevel);
 		const low = Math.max(0, Math.min(c.level - c.diff, maxLevel));
 		for (let level = low; level < hi; level++) {
 			const sides = hpTable.queryFieldSigned(level, 0);

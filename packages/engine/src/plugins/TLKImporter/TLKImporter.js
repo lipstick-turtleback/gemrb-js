@@ -130,9 +130,11 @@ export function parseTlkSync(file, { encoding = "windows-1252" } = {}) {
 	const language = head.readWord();
 	const count = head.readDword();
 	const stringsOffset = head.readDword();
-	// TLKImporter.cpp:88–89 — custom strings start at OVERRIDE_START
+	// TLKImporter.cpp:86–93 — custom strings start at OVERRIDE_START; upstream
+	// logs and returns false (refuses to open the TLK).
 	if (count >= ieStrRef.OVERRIDE_START) {
 		Log(LogLevel.ERROR, "TLKImporter", "Too many strings ({}), increase OVERRIDE_START.", count);
+		throw new BinaryFormatError(`TLK has too many strings (${count})`, { file: file.name });
 	}
 	if (TLK_HEADER_SIZE + count * TLK_ENTRY_SIZE > file.size) {
 		throw new BinaryFormatError(`TLK entry table (${count} entries) exceeds file size`, {

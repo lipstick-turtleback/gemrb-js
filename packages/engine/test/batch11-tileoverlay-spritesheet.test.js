@@ -31,7 +31,11 @@ const captureDriver = () => {
 	const blits = [];
 	return {
 		blits,
-		videoDriver: { blitGameSprite: (...a) => blits.push(a), blitSprite: (...a) => blits.push(a) },
+		videoDriver: {
+			blitGameSprite: (...a) => blits.push(a),
+			blitSprite: (...a) => blits.push(a),
+			blitSpriteRegion: (...a) => blits.push(a),
+		},
 	};
 };
 
@@ -131,6 +135,11 @@ test("SpriteSheet Draw blits a cached segment only (SpriteSheet.h:53–60)", () 
 	s.draw("missing", new Region(0, 0, 10, 10), BlitFlags.NONE, new Color());
 	assert.equal(blits.length, 0, "uncached key → no blit");
 	s.mapSheetSegment("seg", new Region(0, 0, 20, 20));
-	s.draw("seg", new Region(0, 0, 20, 20), BlitFlags.NONE, new Color());
+	const tint = new Color(1, 2, 3, 255);
+	s.draw("seg", new Region(5, 6, 20, 20), BlitFlags.NONE, tint);
 	assert.equal(blits.length, 1);
+	// the Region,Region overload: (Sheet, srcRegion, dest, flags, tint)
+	assert.equal(blits[0][1], s.RegionMap.get("seg"));
+	assert.deepEqual([blits[0][2].x, blits[0][2].y], [5, 6]);
+	assert.equal(blits[0][4], tint);
 });

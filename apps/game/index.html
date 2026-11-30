@@ -22,6 +22,20 @@
 						<option value="200">200%</option>
 					</select></label>
 					<label class="areapick" title="GLSL post-processing shader over the rendered game canvas (libretro-style shaders, cheapest first; works with the default SDL driver and ?video=canvas, not Pixi; remembered across reloads)"><span>Shader</span><select id="shader"><option value="off">Off</option></select></label>
+					<label class="areapick" title="Music volume — GUIOPT 'Volume Music' dictionary entry (GUIOPT.py:286–338); the engine re-applies it live on every MusicLoop tick (MusicLoop.cpp:96)"><span>Music</span><select id="vol-music">
+						<option value="0">0%</option>
+						<option value="25">25%</option>
+						<option value="50">50%</option>
+						<option value="75">75%</option>
+						<option value="100" selected>100%</option>
+					</select></label>
+					<label class="areapick" title="Sound-effects volume — GUIOPT 'Volume SFX' dictionary entry (GUIOPT.py:286–338); AudioSettings applies it to each newly played sound (AudioSettings.cpp:181–198)"><span>SFX</span><select id="vol-sfx">
+						<option value="0">0%</option>
+						<option value="25">25%</option>
+						<option value="50">50%</option>
+						<option value="75">75%</option>
+						<option value="100" selected>100%</option>
+					</select></label>
 				</div>
 				<div class="tb-sep" aria-hidden="true"></div>
 				<div class="tb-group">

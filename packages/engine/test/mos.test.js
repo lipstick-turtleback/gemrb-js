@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { parseMos } from "../src/plugins/MOSImporter/MOSImporter.js";
+import { parseMos, parseMosSync } from "../src/plugins/MOSImporter/MOSImporter.js";
 
 const compression = { inflate: async (bytes) => inflateSync(bytes), inflateSync };
 
@@ -156,4 +156,44 @@ test("edge blocks use the remainder dimensions (150 % 64 = 22)", async () => {
 	const { rgba } = mos.decode();
 	const o = (107 * 150 + 149) * 4;
 	assert.equal(rgba[o + 3], 255);
+});
+
+// MOSImporter.cpp:15–23 inflates a MOSCV1 container through DecompressStream (Plugin.h:46–57 →
+// CacheCompressedStream → ZLibManager): the compressor is an engine plugin, so no caller has to
+// pass one. Before round 1512 parseMosSync threw "needs a CompressionService" and every one of
+// the retail install's 617 compressed GUI backgrounds refused to open.
+test("a compressed MOSCV1 opens through the installed zlib codec, with no service passed", async () => {
+	const { setZLibCodec } = await import("../src/plugins/ZLibManager/ZLibManager.js");
+	const plain = new Uint8Array(24 + 1024 + 4 + 3);
+	plain.set(Buffer.from("MOS V1  "));
+	const header = new DataView(plain.buffer);
+	header.setUint16(8, 3, true); // w
+	header.setUint16(10, 1, true); // h
+	header.setUint16(12, 1, true); // cols
+	header.setUint16(14, 1, true); // rows
+	header.setUint32(16, 64, true); // block size
+	header.setUint32(20, 24, true); // palette offset
+	plain.set([0, 255, 0, 255, 0, 254, 0, 0, 107, 41, 20, 0], 24);
+	plain.set([0, 1, 2], plain.length - 3);
+
+	// MOSCV1 = signature + 4-byte length word + zlib(MOS V1)
+	const deflated = new Uint8Array(deflateSync(plain));
+	const container = new Uint8Array(12 + deflated.length);
+	container.set(Buffer.from("MOSCV1  "));
+	new DataView(container.buffer).setUint32(8, plain.length, true);
+	container.set(deflated, 12);
+
+	// boot installs the platform codec (game-sources.js:125 setZLibCodec)
+	setZLibCodec({ inflateSync: (b) => new Uint8Array(inflateSync(b)) });
+	const mos = await parseMos({ name: "mos-cv1", bytes: container });
+	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 254, 0, 255, 20, 41, 107, 255]);
+
+	// an explicit CompressionService still wins
+	const withService = await parseMos({ name: "mos-cv1", bytes: container }, { compression });
+	assert.equal(withService.width, 3);
+
+	// and with no codec installed the decode reports the failure instead of guessing
+	setZLibCodec(null);
+	assert.throws(() => parseMosSync({ name: "mos-cv1", bytes: container }), /needs a zlib codec/);
+	setZLibCodec({ inflateSync: (b) => new Uint8Array(inflateSync(b)) });
 });

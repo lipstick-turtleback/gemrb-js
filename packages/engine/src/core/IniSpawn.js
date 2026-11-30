@@ -190,10 +190,40 @@ export function varHasContext(str) {
 	return str.length > 9 && str[6] === ":" && str[7] === ":";
 }
 
+
+/** Explode(s, ',') (String.h:122–156) — splits on ',', skips leading
+ * whitespace per token, keeps empty tokens (consecutive/trailing delimiters). */
+function explodeCsv(s) {
+	return s.split(",").map((tok) => tok.replace(/^[ \n\t\r]+/, ""));
+}
+
+/** sscanf("[%hhu%*[,.]…]") partial-match semantics (IniSpawn.cpp:505–520):
+ * returns the matched %hhu bytes (& 0xff each), or null when none matched. */
+function parseSpecList(s) {
+	if (!s.startsWith("[")) return null;
+	let i = 1;
+	const bytes = [];
+	for (;;) {
+		while (i < s.length && (s[i] === " " || s[i] === "\t" || s[i] === "\n" || s[i] === "\r")) i++;
+		const m = /^\d+/.exec(s.slice(i));
+		if (!m) break;
+		bytes.push(Number(m[0]) & 0xff);
+		i += m[0].length;
+		if (i < s.length && (s[i] === "," || s[i] === ".")) {
+			i++;
+			continue;
+		}
+		break;
+	}
+	return bytes.length > 0 ? bytes : null;
+}
+
 /** ParsePointDef (IniSpawn.cpp:141–150) — "[x,y:orient]" or "[x,y]".
  * Returns { point, orient } (orient -1 when absent) or null on malformed. */
 export function parsePointDef(pointString) {
-	const m = /^\[\s*(-?\d+)\s*[,.]\s*(-?\d+)\s*(?::\s*(-?\d+))?\s*\]/.exec(pointString);
+	// IniSpawn.cpp:141–150 — sscanf("[%d%*[,.]%d:%d]"): %d skips whitespace, the
+	// [,.] and ':' literals do not. A 2-field match leaves orient absent.
+	const m = /^\[\s*(-?\d+)[,.]\s*(-?\d+)\s*(?::\s*(-?\d+))?/.exec(pointString);
 	if (!m) {
 		Log(LogLevel.ERROR, "IniSpawn", "Malformed spawn point definition: {}", pointString); // IniSpawn.cpp:145
 		return null;
@@ -201,6 +231,7 @@ export function parsePointDef(pointString) {
 	return {
 		point: new Point(Number.parseInt(m[1], 10), Number.parseInt(m[2], 10)),
 		orient: m[3] !== undefined ? Number.parseInt(m[3], 10) : -1,
+		hasOrient: m[3] !== undefined,
 	};
 }
 
@@ -235,9 +266,7 @@ export class IniSpawn {
 	 * game variable helpers are injected via services. */
 	selectSpawnPoint(critter) {
 		if (critter.SpawnMode === 101 /* 'e' */) return; // point stored in the var on read
-		const spawnPointStrings = critter.SpawnPointsDef.split(",")
-			.map((s) => s.trim())
-			.filter((s) => s.length > 0);
+		const spawnPointStrings = explodeCsv(critter.SpawnPointsDef);
 		const spawnCount = spawnPointStrings.length;
 		let chosenPoint = new Point(0, 0);
 		let orient = -1;
@@ -246,7 +275,7 @@ export class IniSpawn {
 			for (const point of spawnPointStrings) {
 				const parsed = parsePointDef(point);
 				if (!parsed) continue;
-				orient = parsed.orient;
+				if (parsed.hasOrient) orient = parsed.orient; // sscanf 3-field success only
 				if (this.map?.isVisible?.(parsed.point)) continue;
 				chosenPoint = parsed.point;
 			}
@@ -338,6 +367,10 @@ export class IniSpawn {
 				spawnFacingGlobal,
 			);
 		}
+		// should all create_qty spawns use the same spawn point?
+		if (inifile.getKeyAsBool(critterName, "hold_selected_point_key", false)) {
+			critter.Flags |= CF.HOLD_POINT; // IniSpawn.cpp:274–277, IniSpawn.h:39 (128)
+		}
 	}
 
 	/** ReadCreature (IniSpawn.cpp:357–524) — parse one critter's INI section. */
@@ -398,10 +431,7 @@ export class IniSpawn {
 		critter.SpawnCount = inifile.getKeyAsInt(crittername, "create_qty", critter.TotalQuantity);
 		s = inifile.getKeyAsString(crittername, "cre_file");
 		if (s) {
-			critter.CreFile = s
-				.split(",")
-				.map((x) => x.trim())
-				.filter((x) => x.length > 0);
+			critter.CreFile = explodeCsv(s);
 		} else {
 			Log(LogLevel.ERROR, "IniSpawn", "Invalid spawn entry: {}", crittername); // IniSpawn.cpp:451
 			return critter;
@@ -439,18 +469,20 @@ export class IniSpawn {
 		];
 		for (let i = 0; i < 9; i++) {
 			const ps = inifile.getKeyAsInt(crittername, aiStats[i], -1);
-			if (ps !== -1) critter.SetSpec[i] = ps;
+			if (ps !== -1) critter.SetSpec[i] = ps & 0xff; // ieByte (IniSpawn.cpp:497)
 		}
 		s = inifile.getKeyAsString(crittername, "spec");
 		if (s) {
-			const m = /^\[(\d+(?:\.\d+)*)\]/.exec(s);
-			if (!m) {
+			// IniSpawn.cpp:505–520 — sscanf("[%hhu.%hhu.…]") partial-match count:
+			// "[1,2]" matches one %hhu (ps=1) and takes the numeric path with
+			// Spec[0]=1; only zero matches fall to the script-name branch.
+			const bytes = parseSpecList(s);
+			if (!bytes) {
 				critter.ScriptName = s;
 				critter.Flags |= CF.CHECK_NAME;
 				critter.Spec.fill(255);
 			} else {
-				const bytes = m[1].split(".").map(Number);
-				for (let i = 0; i < bytes.length && i < 9; i++) critter.Spec[i] = bytes[i];
+				for (let i = 0; i < bytes.length && i < 9; i++) critter.Spec[i] = bytes[i]; // ieByte (IniSpawn.cpp:520)
 			}
 		}
 		assignScripts(inifile, critter, crittername);
@@ -476,7 +508,7 @@ export class IniSpawn {
 			const ps = inifile.getKeyAsInt(crittername, deathCounters[i], 0);
 			if (ps) {
 				critter.Flags |= CF.GOOD << i;
-				critter.DeathCounters[i] = ps;
+				critter.DeathCounters[i] = ps & 0xff; // ieByte (IniSpawn.cpp:527)
 			}
 		}
 		return critter;
@@ -488,12 +520,7 @@ export class IniSpawn {
 		entry.interval = inifile.getKeyAsInt(entryname, "interval", 0);
 		if (entry.interval < 15) entry.interval = 15; // lower bound from the original
 		const s = inifile.getKeyAsString(entryname, "critters");
-		const critters = s
-			? s
-					.split(",")
-					.map((x) => x.trim())
-					.filter((x) => x.length > 0)
-			: [];
+		const critters = s ? explodeCsv(s) : [];
 		let crittercount = critters.length;
 		while (crittercount--) {
 			const critter = this.readCreature(inifile, critters[crittercount]);
@@ -508,13 +535,15 @@ export class IniSpawn {
 		const interval = event.interval;
 		const gameTime = this.game?.gameTime ?? 0; // Game::GameTime is our Game.gameTime
 		// gameTime can be 0 for the first area; don't exit prematurely.
-		if (interval && gameTime && event.lastSpawndate + interval >= gameTime) return;
+		if (interval && gameTime && (event.lastSpawndate + interval) >>> 0 >= gameTime) return; // IniSpawn.cpp:787–797 — unsigned sum
 		for (const critter of event.critters) {
 			if (!schedule(critter.TimeOfDay, event.lastSpawndate, this.timeStruct)) continue;
 			for (let j = 0; j < critter.SpawnCount; j++) {
 				// try a potentially different location unless specified.
 				if (j === 0 || !(critter.Flags & CF.HOLD_POINT)) this.selectSpawnPoint(critter);
-				this.services.spawnCreature?.(critter);
+				// IniSpawn.cpp:810 calls the object's own SpawnCreature (a method, not a seam);
+				// the injected seam nothing ever set made every spawn group a silent no-op.
+				this.spawnCreature(critter);
 			}
 			event.lastSpawndate = gameTime;
 		}

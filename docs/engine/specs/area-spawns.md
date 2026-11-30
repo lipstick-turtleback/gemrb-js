@@ -49,3 +49,26 @@ spawn anywhere in the area blocks re-arming. The script actions
 `SpawnPtSpawn` enables and immediately calls the same gated trigger
 (`Map.cpp:643–646,1935–1946,2210–2219,2915–2932`,
 `Actions.cpp:6451–6483`, `GameScript.cpp:1022–1024`).
+
+## The `spawn.ini` pipeline (`IniSpawn`)
+
+Separate from the ARE spawn points above, `IniSpawn` drives the `spawn.ini`
+creature groups (`IniSpawn.cpp`, pinned by
+`r1470-inispawn-spawngroup.test.js`):
+
+- **Interval gate** (`:787–799`): a group is skipped while
+  `lastSpawndate + interval >= gameTime`; `gameTime == 0` (the first area)
+  never trips it, so the opening spawn always fires.
+- **Hour mask** (`:802`, `Core.cpp:255–262` `Schedule`): the critter's
+  `TimeOfDay` bits are tested against the **`lastSpawndate`**, not the current
+  game time — the mask asks "did the previous spawn fall in an allowed hour?".
+  Bit _n_ covers `n:30`–`n+1:29`
+  (`1 << GetHour(time - hour_size/2)`).
+- **Point selection** (`SelectSpawnPoint`, `:152–208`): `point_select = e`
+  keeps the point stored in the variable and returns; `s` takes the first
+  `spawn_point` entry; `r` rolls one; `i` uses `point_select_var % count`.
+  `CF_HOLD_POINT` keeps one point for the whole `SpawnCount` group, otherwise
+  every creature re-rolls. An unset orientation falls back to the authored
+  second orientation, then to `Roll(1, 16, -1)`.
+- **Bookkeeping** (`:807–814`): `lastSpawndate` is re-armed **inside** the
+  critter loop, so each scheduled critter in a group stamps its own spawn time.

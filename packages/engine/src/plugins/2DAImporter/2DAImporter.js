@@ -22,30 +22,71 @@ import { log as Log } from "../../core/Logging/Logging.js";
  *   line 1:    "2DA V2.0" (original engine / demo tables use "2DA V1.0";
  *              GemRB warns on anything else but still parses the table)
  *   line 2:    the table's default value token (e.g. "****", "0", "BADVAL")
- *   next:      column names (whitespace separated) — data columns only; the
+ *   next:      column names (space separated) — data columns only; the
  *              row name is the leading token of each data row
- *   rest:      row name + values, whitespace separated; `#` and `/` lines
- *              are comments; quoted cells ("some text") keep their spaces
+ *   rest:      row name + values, space separated; `#` and `/` lines
+ *              are comments (tested on the RAW first char)
  *
- * Missing trailing fields read as "" (GemRB returns empty fields rather than
- * failing). Fields are always returned as strings; conversions happen in
- * callers, matching the C++ QueryField* helpers.
+ * The token law is `Explode(line, ' ')` (String.h:122–156) fed by
+ * `DataStream::ReadLine` (DataStream.cpp:107–145): lines split at `\n` or a
+ * lone `\r`, tabs become spaces, there is NO quote handling, and a row's
+ * values are capped at `max(1, colNames.size()-1)` tokens with the last token
+ * absorbing the line remainder verbatim. Missing trailing fields read as ""
+ * (GemRB returns empty fields rather than failing). Fields are always
+ * returned as strings; conversions happen in callers, matching the C++
+ * QueryField* helpers.
  */
 
-/** @param {string} cell */
-function unquote(cell) {
-	if (cell.length >= 2 && cell.startsWith('"') && cell.endsWith('"')) return cell.slice(1, -1);
-	return cell;
+const WS_CHAR = (ch) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+
+/**
+ * Explode(str, ' ') — String.h:122–156 with delim ' '. `lim` caps the token
+ * count; the token at the cap then absorbs the rest of the line (inner spaces
+ * included, trailing whitespace trimmed). Consecutive delimiters yield empty
+ * tokens; a trailing delimiter yields one final empty token.
+ * @param {string} str
+ * @param {number} [lim]
+ * @returns {string[]}
+ */
+function explodeSpace(str, lim = 0) {
+	const n = str.length;
+	let beg = 0;
+	while (beg < n && WS_CHAR(str[beg])) beg++;
+	const elements = [];
+	if (beg >= n) return elements;
+	let cur = beg;
+	while (cur < n) {
+		if (str[cur] === " ") {
+			elements.push(str.slice(beg, cur));
+			beg = cur + 1;
+			while (beg < n && WS_CHAR(str[beg])) beg++;
+			if (lim && elements.length === lim) break;
+			if (beg >= n) {
+				elements.push("");
+				beg = -1;
+				break;
+			}
+			cur = beg;
+		} else {
+			cur++;
+		}
+	}
+	if (beg !== -1 && beg < n && beg !== cur) {
+		let last = n - 1;
+		while (last >= beg && WS_CHAR(str[last])) last--;
+		if (last >= beg) elements.push(str.slice(beg, last + 1));
+	}
+	return elements;
 }
 
 /**
+ * DataStream::ReadLine law (DataStream.cpp:107–145) applied to the whole text:
+ * split at `\n` or a lone `\r`; tabs become spaces.
  * @param {string} text
- * @returns {string[]|null} tokens of a line, or null for blank/comment
+ * @returns {string[]}
  */
-function tokenize(text) {
-	const line = text.trim();
-	if (line === "" || line.startsWith("#") || line.startsWith("/")) return null;
-	return line.split(/\s+/).map(unquote);
+function readLines(text) {
+	return text.split(/\r\n|\r|\n/).map((l) => l.replace(/\t/g, " "));
 }
 
 export class Table2da {
@@ -164,7 +205,10 @@ export class Table2da {
 	 * @param {string} name
 	 */
 	rowIndex(name) {
-		return this.rowNames.indexOf(name.toUpperCase());
+		// 2DAImporter.cpp:123–124 — StringCompKey: compare upper-cased, but the
+		// stored names keep the authored case.
+		const needle = String(name).toUpperCase();
+		return this.rowNames.findIndex((rowName) => rowName.toUpperCase() === needle);
 	}
 
 	/**
@@ -226,14 +270,17 @@ export class Table2da {
  * @returns {Table2da}
  */
 export function parse2da(text, name = "<memory>") {
-	const lines = text.split(/\r?\n/);
+	const lines = readLines(text);
 	let i = 0;
-	// Signature and default-value lines are consumed unconditionally, exactly
-	// like 2DAImporter::Open — a bad signature warns but does not fail.
-	const version = (lines[i] ?? "").trim();
-	// 2DAImporter.cpp:25–30: anything but "2DA V1.0" only warns; the parse
+	const readLine = () => (i < lines.length ? lines[i++] : null); // null = DataStream::Error
+	// 2DAImporter.cpp:24–30 — the signature line is LTrim'd (WHITESPACE only)
+	// before the compare; anything but "2DA V1.0" only warns, the parse
 	// continues (upstream's `return false` is commented out), so eg. iwd2's
 	// exptable.2da or signature-less 2DAs still load.
+	const sigLine = readLine() ?? "";
+	let sigBeg = 0;
+	while (sigBeg < sigLine.length && WS_CHAR(sigLine[sigBeg])) sigBeg++;
+	const version = sigLine.slice(sigBeg);
 	if (version.slice(0, 8) !== "2DA V1.0") {
 		Log(
 			LogLevel.WARNING,
@@ -242,30 +289,55 @@ export function parse2da(text, name = "<memory>") {
 			name,
 		);
 	}
-	i++;
-	const defaultValue = (lines[i] ?? "").trim().split(/\s+/)[0] ?? "";
-	i++;
+	// :32–37 — the default-value line is taken RAW up to the first space
+	// (no ltrim: a leading space yields an empty defVal).
+	const defLine = readLine() ?? "";
+	const defPos = defLine.indexOf(" ");
+	const defaultValue = defPos === -1 ? defLine : defLine.slice(0, defPos);
 
-	let columns = null;
+	// :38–43 — NextLine tests the RAW first char for '#' / '/' comments.
+	const nextLine = () => {
+		let l;
+		while ((l = readLine()) !== null) {
+			if (l[0] !== "#" && l[0] !== "/") return l;
+		}
+		return null;
+	};
+
+	let line = nextLine() ?? "";
+	// :44–46 — column names: leading whitespace skipped, Explode on ' '.
+	let end = 0;
+	while (end < line.length && WS_CHAR(line[end])) end++;
+	const columns = end >= line.length ? [] : explodeSpace(line.slice(end)).map((c) => c.toUpperCase());
+
 	/** @type {Map<string, string[]>} */
 	const rows = new Map();
 	/** @type {[string, string[]][]} */
 	const orderedRows = [];
-	for (; i < lines.length; i++) {
-		const tokens = tokenize(lines[i]);
-		if (!tokens) continue;
-		if (columns === null) {
-			// The header lists the data columns only — the row name is the
-			// first token of each data row, not a header column.
-			columns = tokens.map((c) => c.toUpperCase());
-			continue;
+	for (;;) {
+		const l = nextLine();
+		if (l === null) break;
+		// :55–73 — row name is the raw line up to the first space; values are
+		// Explode(rest, ' ', max(1, colNames-1)) with one trailing empty popped.
+		const pos = l.indexOf(" ");
+		let rowName;
+		let values;
+		if (pos === -1) {
+			if (l === "") continue;
+			rowName = l;
+			values = [];
+		} else {
+			rowName = l.slice(0, pos);
+			values = explodeSpace(l.slice(pos + 1), Math.max(1, columns.length - 1));
+			if (values.length > 0 && values[values.length - 1] === "") values.pop();
 		}
-		const [rowName, ...values] = tokens;
-		const key = rowName.toUpperCase();
-		orderedRows.push([key, values]);
-		rows.set(key, values); // Keep last-wins behavior for callers using the named map.
+		// 2DAImporter.cpp:61,66 keeps the authored row name verbatim (only the
+		// lookup is case-insensitive, :123–124 StringCompKey), so GetRowName
+		// reports the file's own case; the named map stays keyed uppercased.
+		orderedRows.push([rowName, values]);
+		rows.set(rowName.toUpperCase(), values); // last-wins for named lookups
 	}
-	return new Table2da(name, version, defaultValue, columns ?? [], rows, orderedRows);
+	return new Table2da(name, version, defaultValue, columns, rows, orderedRows);
 }
 
 /**

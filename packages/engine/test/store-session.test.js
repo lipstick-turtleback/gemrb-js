@@ -19,7 +19,7 @@ const rec = (over = {}) => ({
 	roomFlags: 0,
 	roomPrices: [5, 10, 20, 40],
 	saleItems: [
-		{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 2, infinite: false },
+		{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 2, infiniteSupply: 0 },
 	],
 	drinks: [{ rumour: "R", nameStrRef: 2, price: 7, strength: 1 }],
 	cures: [{ resref: "SPPR504", price: 50 }],
@@ -120,7 +120,8 @@ test("a partial purchase keeps earlier copies but charges no gold; batch sales u
 	stack.Flags |= IE_INV_ITEM.IDENTIFIED;
 	t.slots.push({ ...stack, Usages: [...stack.Usages] });
 	const gain = t.sess.salePrice(stack);
-	assert.deepEqual(t.sess.sellSelected(t.pc, [1, 0]), { ok: true });
+	// SellPressed credits SellSum once for ALL selected rows (GUISTORE.py:1131)
+	assert.deepEqual(t.sess.sellSelected(t.pc, [1, 0]), { ok: true, gain: 2 * gain });
 	assert.equal(t.game.partyGold, 1000 + 2 * gain);
 	assert.equal(t.slots.length, 0);
 });
@@ -131,7 +132,7 @@ test("SellSum counts an unidentified (SHOP_ID) item as 1 gold (GUISTORE.py:1226�
 	t.slots.push(unknown);
 	assert.ok(t.sess.salePrice(unknown) > 1, "the row label still shows the full price");
 	assert.equal(t.sess.saleQuote(t.pc, unknown), 1);
-	assert.deepEqual(t.sess.sellSelected(t.pc, [0]), { ok: true });
+	assert.deepEqual(t.sess.sellSelected(t.pc, [0]), { ok: true, gain: 1 });
 	assert.equal(t.game.partyGold, 1001);
 });
 
@@ -333,9 +334,30 @@ test("r1357 FEAT_MERCANTILE_BACKGROUND shifts the markup ±5 in both modes (GUIS
 test("r1358 FindStoreItem semantics: infinite stock counts 0, duplicate entries count only the first (GUIScript.cpp:7301–7329)", () => {
 	const t = make({
 		saleItems: [
-			{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 2, infinite: false },
-			{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 5, infinite: false },
-			{ resref: "POTN08", expiration: 0, charges: [1, 0, 0], flags: 1, stock: 0, infinite: true },
+			{
+				resref: "SW1H01",
+				expiration: 0,
+				charges: [0, 0, 0],
+				flags: 1,
+				stock: 2,
+				infiniteSupply: 0,
+			},
+			{
+				resref: "SW1H01",
+				expiration: 0,
+				charges: [0, 0, 0],
+				flags: 1,
+				stock: 5,
+				infiniteSupply: 0,
+			},
+			{
+				resref: "POTN08",
+				expiration: 0,
+				charges: [1, 0, 0],
+				flags: 1,
+				stock: 0,
+				infiniteSupply: -1,
+			},
 		],
 	});
 	assert.equal(t.sess.stock("SW1H01"), 2, "first matching entry only, not the sum 7");

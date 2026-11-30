@@ -27,7 +27,7 @@ import {
 } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
-import { GUIColors } from "../DisplayMessage.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { GAME_TOB } from "../Game.js";
@@ -200,10 +200,16 @@ export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
+/** Upstream logs `Log(ERROR, "GameScript", "Store cannot be opened!")` at every
+ * store-open failure (GSUtils.cpp:209,221,238,401); default the injected logger to
+ * the engine Log so unwired call sites still emit it (rule 12). */
+const storeOpenLog = (level, message) =>
+	Log(level === "error" ? LogLevel.ERROR : LogLevel.WARNING, "GameScript", message);
+
 /** StoreHasItemCore (GSUtils.cpp:217–232). Triggers are deliberately not used
  * (pst style) — they could create infinite loops. The store stays cached: no
  * SaveStore since nothing changed. */
-export function storeHasItemCore(storename, itemname, gameData, log = () => {}) {
+export function storeHasItemCore(storename, itemname, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storename);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -242,7 +248,7 @@ export function hasItemCore(
 }
 
 /** RemoveStoreItem (GSUtils.cpp:401–408) — the store changed, so save it. */
-export function removeStoreItem(storeName, itemName, gameData, count = 0, log = () => {}) {
+export function removeStoreItem(storeName, itemName, gameData, count = 0, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -580,7 +586,7 @@ export function handleBitMod(value1, value2, opcode) {
 }
 
 /** StoreCountItems (GSUtils.cpp:205–215) — verified, unit-tested. */
-export function storeCountItems(storeName, itemName, gameData, log = () => {}) {
+export function storeCountItems(storeName, itemName, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -818,7 +824,7 @@ export function createVisualEffectCorePoint(sender, position, effect, iterations
 }
 
 /** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested. */
-export function storeGetItemCore(item, storename, itemname, count, gameData, log = () => {}) {
+export function storeGetItemCore(item, storename, itemname, count, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storename);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -986,7 +992,7 @@ export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
 
 const DELIMITER = "/"; // PathDelimiter (System/Paths.h), kept platform-neutral here
 
-/** ClickCore (GSUtils.cpp:263–292) — reviewed against upstream (matches; timer/gameControl are optional host seams). */
+/** ClickCore (GSUtils.cpp:263–292) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
 export function clickCore(sender, me, speed, runtime) {
 	const mp = me.Pos;
 	const map = sender.getCurrentArea();
@@ -1125,17 +1131,23 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 	} else {
 		myinv = null;
 	}
-	if (lostitem && !gotitem) runtime.displayMsgCentered?.(HCStrings.LostItem);
+	if (lostitem && !gotitem)
+		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:708
 	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
 	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 		map?.addItemToLocation(target.Pos, item); // drop at feet
 		if (gotitem && targetActor?.InParty) {
 			targetActor.verbalConstant?.(Verbal.InventoryFull, 1, 0);
-			runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+			runtime.displaymsg?.displayMsgCentered(
+				HCStrings.InventoryFullItemDrop,
+				FT.ANY,
+				GUIColors.XPCHANGE,
+			); // GSUtils.cpp:722
 		}
 		return -1; // MIC.Full
 	}
-	if (gotitem && !lostitem) runtime.displayMsgCentered?.(HCStrings.GotItem);
+	if (gotitem && !lostitem)
+		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:727
 	return 1; // MIC.GotItem
 }
 
@@ -1371,7 +1383,9 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 		y: target.Pos.y + action.pointParameter.y,
 	}; // MoveToObjectOffset adds an offset
 	if (target.Type === ST_TRIGGER && target.getUsePoint()) dest = target.UsePoint;
-	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature)) {
+	// GSUtils.cpp:1448 — untilsee passes halveRange=true (5th arg upstream); the
+	// port's canSee takes hasFeature in that slot, so halveRange is the 6th arg here
+	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature, true)) {
 		sender.objects.LastSeen = target.getGlobalID();
 		sender.releaseCurrentAction();
 		actor.clearPath(true);
@@ -1474,7 +1488,12 @@ export function attackCore(sender, target, flags, runtime) {
 	if (!(flags & AC.NO_SOUND) && !sender.CurrentActionTicks && !runtime.gameControl?.inDialog?.()) {
 		// if the target changed, scream and display the attack message
 		if (target.getGlobalID() !== sender.objects.LastTargetPersistent) {
-			runtime.displayConstantStringAction?.(HCStrings.ActionAttack, sender, target);
+			runtime.displaymsg?.displayConstantStringAction(
+				HCStrings.ActionAttack,
+				GUIColors.WHITE,
+				sender,
+				target,
+			); // GSUtils.cpp:1576
 			attacker.playWarCry(5);
 		}
 	}
@@ -1651,8 +1670,10 @@ export function interruptSpellcasting(sender, runtime) {
 	if (!caster) return false;
 	// ouch, we got hit
 	if (sender.InterruptCasting) {
-		if (caster.InParty) runtime.displayConstantString?.(HCStrings.SpellDisrupted);
-		else runtime.displayConstantStringName?.(HCStrings.SpellFailed, sender);
+		if (caster.InParty)
+			runtime.displaymsg?.displayConstantString(HCStrings.SpellDisrupted, GUIColors.WHITE, sender); // GSUtils.cpp:2199
+		else
+			runtime.displaymsg?.displayConstantStringName(HCStrings.SpellFailed, GUIColors.WHITE, sender); // GSUtils.cpp:2201
 		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, DSF.CONSOLE); // GSUtils.cpp:2203
 		return true;
 	}
@@ -1661,7 +1682,12 @@ export function interruptSpellcasting(sender, runtime) {
 		const target = runtime.matching.game?.getActorByGlobalID(sender.objects.LastSpellTarget);
 		if (!target) return false;
 		const state = target.getStat(IE.IE_STATE_ID);
-		if (!(state & IE.STATE_DEAD) || (state & ~(IE.STATE_PETRIFIED | IE.STATE_FROZEN)) !== state) {
+		// GSUtils.cpp:2213–2215 compares ieDword (unsigned): with bit 31 set (STATE_CONFUSED)
+		// the JS signed & would otherwise misfire — compare both sides >>> 0
+		if (
+			!(state & IE.STATE_DEAD) ||
+			(state & ~(IE.STATE_PETRIFIED | IE.STATE_FROZEN)) >>> 0 !== state >>> 0
+		) {
 			return false;
 		}
 		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
@@ -1680,7 +1706,7 @@ export function interruptSpellcasting(sender, runtime) {
 	return false;
 }
 
-/** SpellCore (GSUtils.cpp:2236–2404) — reviewed against upstream (line-by-line, every branch matches).
+/** SpellCore (GSUtils.cpp:2236–2404) — verified, unit-tested (r1570-gsutils-spellcore.test.js; line-by-line match).
  * Deviations: the red colour argument of the NoSeeNoCast message is a host concern; a missing spell
  * resource is tolerated (C++ would dereference null). FreeSpell calls and the lost-spell/lost-target
  * logs mirror upstream (:2263, :2313–2345, :2398). */
@@ -1758,7 +1784,7 @@ export function spellCore(sender, action, flags, runtime) {
 		) {
 			sender.releaseCurrentAction();
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
-			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+			runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // GSUtils.cpp:2314
 			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
 			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
 			return;
@@ -1833,7 +1859,7 @@ export function spellCore(sender, action, flags, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** SpellPointCore (GSUtils.cpp:2407–2517) — reviewed against upstream (line-by-line, every branch matches).
+/** SpellPointCore (GSUtils.cpp:2407–2517) — verified, unit-tested (r1571-gsutils-spellpointcore.test.js; line-by-line match).
  * Deviation: a missing spell resource is tolerated (C++ would dereference null). */
 export function spellPointCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
@@ -1957,7 +1983,7 @@ export function addXPCore(action, runtime, divide) {
 	if (divide) game?.shareXP(atoi(xpvalue), 1 /* SX_DIVIDE */);
 	else if (xpvalue.startsWith("P_")) game?.shareXP(atoi(xpvalue.slice(2)), 1 /* SX_DIVIDE */);
 	else game?.shareXP(atoi(xpvalue), 0);
-	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */);
+	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */, SFXChannel.ACTIONS); // GSUtils.cpp:2548
 }
 
 /** RunAwayFromCore (GSUtils.cpp:2617–2679) — verified: dead/STOPATTACK release,
@@ -2131,7 +2157,9 @@ export class ScriptVariables {
 
 	checkPointVariable(sender, name, context) {
 		const value = this.checkVariable(sender, name, context);
-		return value === null ? null : new Point(value & 0xffff, value >>> 16);
+		// GSUtils.cpp:1856–1860 — an invalid scope yields val 0, i.e. Point(0,0),
+		// never null (CheckVariable's valid out-param is ignored here upstream)
+		return value === null ? new Point(0, 0) : new Point(value & 0xffff, value >>> 16);
 	}
 
 	/** VariableExists (GSUtils.cpp:1862–1888). Uses the literal name in every scope. */

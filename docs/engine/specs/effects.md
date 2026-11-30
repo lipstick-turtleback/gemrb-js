@@ -310,21 +310,43 @@ implementation or is explicitly whitelisted-stubbed.
 
 ## 5. Port mapping
 
-| GemRB                       | grb-js (status)                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `fx V2` record              | decoded by the owners: `spl.js` (SPL), `itm.js` (ITM), `cre.js` (CRE); shared `fx.js` module still open                            |
-| opcode table                | `OPCODE_HANDLERS` map in `packages/sim/src/spells.js` (replaces the FXOpcodes plugin; grows per opcode)                            |
-| `EffectQueue`               | `packages/sim/src/effects.js` — **ported round 19**: tables, PrepareDuration, ApplyEffect state machine, Cleanup, per-tick refresh |
-| `RefreshEffects`            | `refresh()` in `effects.js` is the fx pass; the full stats pipeline (stat array, pcf_* hooks) pending — needs the stat system      |
-| spellbook/cast              | `packages/sim/src/spells.js` (spellCoreAction + ApplyEffectQueue-equivalent attach; spellbook depletion pending)                   |
-| `Projectile::Update/Impact` | `packages/sim/src/projectile.js` pending (the `map.updateProjectiles` driver hook is already wired in `game.js`)                   |
+| GemRB                                        | grb-js (status)                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `fx V2` record                               | `core/Effect.js`; decoded by `plugins/SPLImporter` (SPL), `plugins/ITMImporter` (ITM), `plugins/CREImporter` (CRE)  |
+| opcode table (`Opcodes[]` + `effectnames[]`) | `core/OpcodeRegistry.js`; handlers from `plugins/FXOpcodes/handlers.js`, `plugins/IWDOpcodes`, `plugins/PSTOpcodes` |
+| `EffectQueue`                                | `core/EffectQueue.js` — tables, PrepareDuration, ApplyEffect state machine, Cleanup, per-tick refresh               |
+| `Actor::RefreshEffects`                      | `refreshEffects()` in `core/Scriptable/Actor.js`, driving the stat array and the `pcf_*` hooks                      |
+| spellbook / casting                          | `core/Spell.js` (GetEffectBlock, ability selection) + `core/Spellbook.js` (pages, memorisation, depletion)          |
+| `Projectile` / `ProjectileServer`            | `core/Projectile.js` (`update`/`impact`) + `core/ProjectileServer.js` (data table, `getProjectileByIndex`)          |
 
-The planned `packages/sim/src/effects/` directory was flattened into the
-single `effects.js` module (one file for the queue + law tables is enough
-until the opcode set grows past one screen).
+### Opcode registration law — a handler is not ported until it is _named_
 
-Pure-data `fx` decode lives in core (no state); application logic in sim
-(needs world + RNG).
+Upstream binds opcodes by name: `Globals::Init` walks the game's `effects.ids` and looks each
+symbol up in the sorted `effectnames[]` table built from the `EffectDesc(name, fn, flags, -1)`
+rows of the three opcode plugins (`core/EffectQueue.cpp:65–123`). A function that exists in C++ but
+has no `EffectDesc` row is **unreachable**, and the port inherits that exactly: a JS handler that
+`buildFxOpcodes`/`buildIwdOpcodes`/`buildPstOpcodes` never names can never be bound, so the effect
+silently does nothing.
+
+Reachability therefore has to be measured on the _registered name set_, not on the handler list:
+
+- every `EffectDesc` name in `FXOpcodes.cpp` / `IWDOpcodes.cpp` / `PSTOpcodes.cpp` must appear in
+  the matching builder, with the same `EFFECT_*` flags;
+- names upstream _comments out_ are correct to omit — currently `Cure:ImprovedInvisible`
+  (`FXOpcodes.cpp:496`) and `PreventAISlowDown` (`IWDOpcodes.cpp:260`);
+- the port must not invent names upstream never declares (verified: the port's name set is a
+  strict subset of upstream's for all three plugins).
+
+`test/r1514-iwdopcodes-registration.test.js` pins the FX/IWD side by binding through
+`OpcodeRegistry.init` — the real path, which `error()`s on an unregistered name — so deleting a
+registration fails the test. The last two PST names landed in r1516/r1517: `TintScreen` (0xc3,
+`PSTOpcodes.cpp:447–597`) and `Overlay` (0xc9, `:745–1018`), pinned by
+`test/r1516-pst-tint-screen.test.js` and `test/r1517-pst-overlay.test.js`.
+
+**Name parity is therefore complete for all three plugins**: the only upstream `EffectDesc` rows the
+port does not register are the two upstream itself comments out (`Cure:ImprovedInvisible`,
+`FXOpcodes.cpp:496`; `PreventAISlowDown`, `IWDOpcodes.cpp:260`). What remains in the effect system is
+behavioral — each handler's _depth_ against its C++ body — not reachability.
 
 ### Opening effects on the BG2 demo disc
 
@@ -438,30 +460,72 @@ subband decoder. Chromium verifies that Dimension Door starts a
 stereo Web Audio source for the original cue.
 The demo census decoded all 4,112 WAVC/ACM resources.
 
-## ChangeWeather — op 320 (ported round 306)
+## ChangeWeather — op 320 (re-verified r1472)
 
-`fxChangeWeather` (spells.js) ports `fx_change_weather` (FXOpcodes.cpp:8057,
-effects.ids 0x140): `Game::StartRainOrSnow(false, Parameter1 & WB_TYPEMASK)`.
-Weather types (Game.h:78–82): 0 normal / 1 rain / 2 snow / 3 fog; `WB_TYPEMASK=3`.
+`fxChangeWeather` (`plugins/FXOpcodes/handlers.js`) ports `fx_change_weather`
+(FXOpcodes.cpp:8057, effects.ids 0x140): `Game::StartRainOrSnow(false, Parameter1 &
+WB_TYPEMASK)`. Weather types (Game.h:78–82): 0 normal / 1 rain / 2 snow / 3 fog;
+`WB_TYPEMASK = 3` is named beside the handler the way the EAM_* allegiance modes are,
+because the rest of the word is not a type (rain/wind/lightning intensity lives in bits
+2–8).
 
-`Game.startRainOrSnow(conditional, w)` (game.js) ports `Game::StartRainOrSnow`:
+`Game.startRainOrSnow(conditional, w)` (`core/Game.js`) ports `Game::StartRainOrSnow`:
 
 - the conditional arm skips a rain/snow request when `WeatherBits` already has
   rain/snow. Note `WB_FOG=3` carries both rain/snow bits, so a conditional fog
   request is skipped too (GemRB parity).
 - `WeatherBits = w | WB_HASWEATHER(0x200)`.
-- the lightning/audio playback is presentation — the `onWeatherChange` host seam
-  carries `{weather, weatherBits}` (rule 5).
+- the lightning/snow/rain default sounds go through `getAudioPlayback()` (the audio
+  contract), and the particle type/phase/colour go through `Particles`; there is no
+  host seam for the weather itself — the engine owns both.
 
-EFFECT_NO_ACTOR (no target needed); FX_NOT_APPLIED (:8063). 6 pins in weather.test.js.
+EFFECT_NO_ACTOR (no target needed); FX_NOT_APPLIED (:8063). Pinned by
+`fxopcodes.test.js` (the handler's mask) and `game-weather.test.js` (the game side).
 
-## CastingGlow — op 140 (ported round 307)
+## CastingGlow — op 140 (re-verified r1472)
 
-`fxCastingGlow` (spells.js) ports `fx_casting_glow` (FXOpcodes.cpp:4561, effects.ids
-0x8c) as a **presentation seam** (rule 5). The casting-glow VVC uses
-`castingGlows[Parameter2]` (or `castingHits[Parameter2]` in the Parameter4
-SpellCastEffect mode); an out-of-range Parameter2 falls back to a sparkle glow. The
-termination sound plays when `Duration − GameTime == 1 && Resource` (:4601). The sim
-notifies via `game.onCastingGlow({actor, glowIndex, spellCastEffect, resource,
-duration})`; the VVC rendering / sparkle / audio are the host's. FX_NOT_APPLIED
-(:4606) — the VVC is not a queue effect. 4 pins in casting-glow.test.js.
+`fxCastingGlow` (`plugins/FXOpcodes/handlers.js`) ports `fx_casting_glow`
+(FXOpcodes.cpp:4561, effects.ids 0x8c). The casting-glow VVC uses
+`gamedata.castingGlows[Parameter2]` (or `castingHits[Parameter2]` in the Parameter4
+SpellCastEffect mode); an out-of-table Parameter2 falls back to a Sparkle copy
+(`ApplyEffectCopy(fx_sparkle_ref, …)`, :4590). The animation is offset by
+`Projectile::GetStartOffset(target)` and its Z by `ProHeights` (dragon when the target is
+`GA_BIGBAD`, `None` for PST), blended, given `Duration − GameTime` (or 10000), flagged
+`IE_VVC_STATIC` and attached to the target. The termination sound plays when
+`Duration − GameTime == 1 && Resource` (:4601). FX_NOT_APPLIED (:4606) — the VVC is not a
+queue effect.
+
+`gamedata.castingGlows/castingHits/castingSounds` come from
+`GameData.initCastingGraphics()` (`core/GameData.js`), the port of the SPLImporter
+`Initializer` (SPLImporter.cpp:16–40: cgtable.2da columns glow/sound/hit, `*` = empty).
+Upstream runs it at plugin init only because the table manager is not alive earlier; the
+port runs it on first use, which is the same table read. Pinned by `fxopcodes.test.js`.
+
+## Effect ownership: AddEffect copies (round 1505)
+
+`EffectQueue::AddEffect(std::unique_ptr<Effect> fx, bool insert)` takes a **unique_ptr** and
+then copies the pointee into the deque (`EffectQueue.cpp:407–415`):
+
+```cpp
+if (insert) effects.push_front(*fx);
+else        effects.push_back(*fx);
+```
+
+The unique_ptr is the part that matters: a caller cannot hand over an `Effect` it still holds,
+so the queue is the only owner and the in-place mutations the queue performs on a queued effect
+(`TimingMode` on every ApplyEffect branch, `Duration` in the absolute/secondary-delay arms,
+`Parameter1..3` in the modifier and decrease-key opcodes) can never reach the resource the effect
+came from.
+
+The port stored the caller's object. That is invisible for effects built by `CreateEffect`, but
+`Spell`/`Item` keep their decoded `effects` array on the cached resource
+(`GameData` caches by resref), so a queued effect that pointed into it rewrote the spell or item
+for **every later cast**: a second cast inherited the first cast's expired timing, decremented
+parameters and rewritten points. `addEffect` now copies (`Effect#clone`, the port of
+`Effect.cpp:26–88`) and keeps a non-`Effect` stand-in by reference with a logged WARNING (rule 12
+— only an `Effect` knows how to copy itself, and a host/test seam value must not crash a cast).
+
+Pinned in `packages/engine/test/r1505-addeffect-copies.test.js`. Consequence for tests: a pin
+that drives a queued effect (expiry, parameter decrease, `ModifyEffectPoint`, say) must assert on
+`queue.effects[i]`, never on the object it passed in — 19 older pins did the latter and were
+updated in the same round.

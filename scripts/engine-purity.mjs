@@ -73,6 +73,8 @@ const PROSE = [
 	[/\bDOM\b/g, "the DOM"],
 	[/\bbrowser\b/gi, "a browser"],
 	[/\bWebGL\b/g, "WebGL"],
+	[/\bWebAudio\b/gi, "WebAudio"],
+	[/\bImageData\b/g, "ImageData"],
 	[/\bCanvas2D\b/g, "Canvas2D"],
 	[/\bElectron\b/g, "Electron"],
 	[/\bIndexedDB\b/g, "Web storage"],

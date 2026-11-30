@@ -5,8 +5,12 @@
 // actually applies effects.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { RGBModifier } from "../src/core/Palette.js";
+import { Color } from "../src/core/RGBAColor.js";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GUIColors } from "../src/core/DisplayMessage.js";
+import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
 	addLogWriter,
@@ -433,7 +437,8 @@ test("END-TO-END: Protection:Opcode sets the IE_IMMUNITY bit", () => {
 });
 
 test("END-TO-END: StealthModifier STAT_MOD + AC per-type ReverseToHit sign", () => {
-	const reg = buildRegistry();
+	// HandleBonus reads the game's ReverseToHit feature (FXOpcodes.cpp:877–892)
+	const reg = buildRegistry({ hasFeature: (f) => f === GFFlags.REVERSE_TOHIT });
 	const a = wiredActor(reg, {}, { [IE.IE_STEALTH]: 20 });
 	const q = spellQueue(reg);
 	q.applyEffect(
@@ -2745,7 +2750,8 @@ test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD (FXOpcodes.
 		const res = buildFxOpcodes(ctx)
 			.find((d) => d.name === name)
 			.fn(a, a, fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
-		assert.equal(res, FX_RESULT.APPLIED, name);
+		// r1622: ToHitBonusModifier returns FX_PERMANENT (:7574), the others APPLIED
+		assert.equal(res, name === "ToHitBonusModifier" ? FX_RESULT.PERMANENT : FX_RESULT.APPLIED, name);
 		assert.equal(a.getStat(stat), 13, `${name} +3`);
 	}
 });
@@ -3745,14 +3751,15 @@ test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () =
 	a.setColorMod = (...args) => calls.push(args);
 	a.fxqueue = { hackColorEffects: () => {} };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// r1622: numeric RGBModifier type + Color.fromBGRA(Parameter1) (FXOpcodes.cpp:1309–1338)
 	D("Color:SetRGB").fn(a, a, fx({ Parameter1: 0xff0000, Parameter2: 2 }));
-	assert.deepEqual(calls.at(-1), [2, "ADD", -1, 0xff0000]);
+	assert.deepEqual(calls.at(-1), [2, RGBModifier.ADD, -1, Color.fromBGRA(0xff0000)]);
 	D("Color:GlowRGB").fn(a, a, fx({ Parameter1: 0x00ff00, Parameter2: 3 }));
-	assert.deepEqual(calls.at(-1), [3, "BRIGHTEN", -1, 0x00ff00]);
+	assert.deepEqual(calls.at(-1), [3, RGBModifier.BRIGHTEN, -1, Color.fromBGRA(0x00ff00)]);
 	D("Color:DarkenRGB").fn(a, a, fx({ Parameter1: 0x0000ff, Parameter2: 4 }));
-	assert.deepEqual(calls.at(-1), [4, "TINT", -1, 0x0000ff]);
+	assert.deepEqual(calls.at(-1), [4, RGBModifier.TINT, -1, Color.fromBGRA(0x0000ff)]);
 	D("Color:PulseRGB").fn(a, a, fx({ Parameter1: 0xffffff, Parameter2: 5 | (30 << 16) }));
-	assert.deepEqual(calls.at(-1), [5, "ADD", 30, 0xffffff]);
+	assert.deepEqual(calls.at(-1), [5, RGBModifier.ADD, 30, Color.fromBGRA(0xffffff)]);
 	// BriefRGB returns NOT_APPLIED
 	assert.equal(
 		D("Color:BriefRGB").fn(a, a, fx({ Parameter1: 1, Parameter2: 0 })),
@@ -3774,14 +3781,14 @@ test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (Effe
 			TimingMode: FX_DURATION.INSTANT_LIMITED,
 			Opcode: 1,
 		});
-	const e1 = mk(3, 1, FX_RESIST.CAN_DISPEL, "SPWI1");
-	const e2 = mk(5, 1, FX_RESIST.CAN_DISPEL, "SPWI2"); // power too high
-	const e3 = mk(2, 2, FX_RESIST.CAN_DISPEL, "SPWI3"); // wrong school
-	const e4 = mk(1, 1, 0, "SPWI4"); // not dispellable
-	q.addEffect(e1);
-	q.addEffect(e2);
-	q.addEffect(e3);
-	q.addEffect(e4);
+	const add = (queue, effect) => {
+		queue.addEffect(effect);
+		return queue.effects.at(-1); // AddEffect copies (EffectQueue.cpp:407–415)
+	};
+	const e1 = add(q, mk(3, 1, FX_RESIST.CAN_DISPEL, "SPWI1"));
+	const e2 = add(q, mk(5, 1, FX_RESIST.CAN_DISPEL, "SPWI2")); // power too high
+	const e3 = add(q, mk(2, 2, FX_RESIST.CAN_DISPEL, "SPWI3")); // wrong school
+	const e4 = add(q, mk(1, 1, 0, "SPWI4")); // not dispellable
 	q.removeLevelEffects(3, RL.MATCHSCHOOL | RL.DISPELLABLE, 1, null);
 	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "e1 dispelled");
 	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "e2 power too high");
@@ -3789,10 +3796,8 @@ test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (Effe
 	assert.equal(e4.TimingMode, FX_DURATION.INSTANT_LIMITED, "e4 not dispellable");
 	// remove-first: only the first matching resource
 	const q2 = new EffectQueue({ resolveEffect: () => -1 });
-	const a1 = mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME");
-	const a2 = mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME");
-	q2.addEffect(a1);
-	q2.addEffect(a2);
+	const a1 = add(q2, mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME"));
+	const a2 = add(q2, mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME"));
 	q2.removeLevelEffects(3, RL.MATCHSCHOOL | RL.REMOVEFIRST, 1, null);
 	assert.equal(a1.TimingMode, FX_DURATION.JUST_EXPIRED, "first removed");
 	assert.equal(a2.TimingMode, FX_DURATION.JUST_EXPIRED, "same resource also removed");
@@ -4107,12 +4112,15 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 		a,
 		fx({ Parameter1: 5, Parameter2: 0, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
 	);
-	assert.deepEqual(shakes.at(-1), [5, 5, 60]);
-	// ScreenShake mode 2: split x/y
+	// r1622: FXOpcodes.cpp:7356 compares against FX_PERMANENT(2), so timing mode 1
+	// (INSTANT_PERMANENT) takes the Duration-gameTime branch: fx.Duration=0-0=0
+	assert.deepEqual(shakes.at(-1), [5, 5, 0]);
+	// ScreenShake mode 2: split x/y — the round_size branch needs timing mode 2
+	// (r1622: the oracle compares TimingMode != FX_PERMANENT == 2, :7356)
 	D("ScreenShake").fn(
 		a,
 		a,
-		fx({ Parameter1: (3 << 16) | 7, Parameter2: 2, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+		fx({ Parameter1: (3 << 16) | 7, Parameter2: 2, TimingMode: 2 }),
 	);
 	assert.deepEqual(shakes.at(-1), [7, 3, 60]);
 	// Sparkle: no map → APPLIED, no sparkle
@@ -4405,7 +4413,8 @@ test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () =>
 	const a = wiredActor(reg);
 	let died = 0;
 	a.sendDiedTrigger = () => died++;
-	assert.equal(D.fn(a, a, fx({})), FX_RESULT.PERMANENT);
+	// FXOpcodes.cpp:4354 — petrification always returns FX_NOT_APPLIED
+	assert.equal(D.fn(a, a, fx({})), FX_RESULT.NOT_APPLIED);
 	assert.ok(a.stateGet(IE.STATE_PETRIFIED));
 	assert.equal(died, 1);
 });
@@ -4804,9 +4813,11 @@ test("TurnUndead/Protection:Spell2/SpellDec/RemoveEffectsByResource (FXOpcodes.c
 	});
 	eq.addEffect(e1);
 	eq.addEffect(e2);
+	// AddEffect copies (EffectQueue.cpp:407–415), so inspect the queue's own entries
+	const [stored1, stored2] = eq.effects;
 	eq.removeAllEffectsByResource("SPWI1", 12 /* MAX_TIMING_MODE, mode 0 = all */);
-	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "matching source removed");
-	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "other source kept");
+	assert.equal(stored1.TimingMode, FX_DURATION.JUST_EXPIRED, "matching source removed");
+	assert.equal(stored2.TimingMode, FX_DURATION.INSTANT_LIMITED, "other source kept");
 });
 
 // ── slow-poison/swap-hp/apply-effect-item (round 631) ───────────────────────
@@ -5522,14 +5533,22 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	D("ChangeBardSong").fn(a, a, fx({ Resource: "SONG1", Parameter2: 1 }));
 	assert.deepEqual(removed, [0, 2], "removes songs except Parameter2");
 	assert.equal(a.BardSong, "SONG1");
-	// CastFromList: Parameter2 → ActionLevel 5
+	// CastFromList: Parameter2 → ActionLevel 5, then Type=-1 + EF_ACTION (cpp:6111–6115)
 	const dict = [];
-	const cctx = { ...ctx, setDictionary: (d) => dict.push(d) };
+	const flags = [];
+	const cctx = {
+		...ctx,
+		setDictionary: (d) => dict.push(d),
+		setEventFlag: (f) => flags.push(f),
+	};
 	const b = wiredActor(reg);
-	buildFxOpcodes(cctx)
+	const castRes = buildFxOpcodes(cctx)
 		.find((d) => d.name === "CastFromList")
 		.fn(b, b, fx({ Parameter2: 1 }));
-	assert.deepEqual(dict.at(-1), { ActionLevel: 5 });
+	assert.deepEqual(dict.at(-2), { ActionLevel: 5 });
+	assert.deepEqual(dict.at(-1), { Type: -1 }, "r1622: Type=-1 written after ActionLevel (cpp:6113)");
+	assert.deepEqual(flags, [8], "EF_ACTION set");
+	assert.equal(castRes, FX_RESULT.NOT_APPLIED, "r1622: CastFromList returns NOT_APPLIED (cpp:6115)");
 	// CastFromList: else → setCustomSpellInfo + ActionLevel 11
 	const custom = [];
 	const c = wiredActor(reg);
@@ -5548,7 +5567,8 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 		.find((d) => d.name === "CastFromList")
 		.fn(c, c, fx({ Parameter2: 0, Resource: "LIST", SourceRef: "SRC" }));
 	assert.deepEqual(custom.at(-1), [["S1", "S2"], "SRC"]);
-	assert.deepEqual(dict.at(-1), { ActionLevel: 11 });
+	assert.deepEqual(dict.at(-2), { ActionLevel: 11 });
+	assert.deepEqual(dict.at(-1), { Type: -1 }, "r1622: Type=-1 also on the 2da branch");
 	// CastSpellOnCondition: no map → APPLIED
 	const d = wiredActor(reg);
 	assert.equal(D("CastSpellOnCondition").fn(d, d, fx({})), FX_RESULT.APPLIED);
@@ -5803,7 +5823,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	const gctx = {
 		...ctx,
 		gameData: { getTrapLimit: () => 5 },
-		displayConstantStringName: (_t, name) => said.push(name),
+		displayConstantStringName: (ref, color, target) => said.push([ref, color, target]),
 	};
 	assert.equal(
 		buildFxOpcodes(gctx)
@@ -5811,7 +5831,12 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 			.fn(g, g, fx({})),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.deepEqual(said, ["NoMoreTraps"], "Map::GetTrapCount + 1 > GetTrapLimit");
+	// displaymsg->DisplayConstantStringName(HCStrings, GUIColors, speaker) — upstream's args
+	assert.deepEqual(
+		said,
+		[[HCStrings.NoMoreTraps, GUIColors.WHITE, g]],
+		"Map::GetTrapCount + 1 > GetTrapLimit",
+	);
 	// SetTrap success (FXOpcodes.cpp:7097–7113): a skilled thief with no enemy in sight casts the
 	// trap at the point and keeps the snare spell's own resref
 	const thief = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC, [IE.IE_SETTRAPS]: 100 });
@@ -5825,13 +5850,13 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	const tctx = {
 		...ctx,
 		gameData: { getTrapLimit: () => 7 },
-		displayConstantStringName: (_t, name) => said.push(name),
+		displayConstantStringName: (ref, color, target) => said.push([ref, color, target]),
 	};
 	buildFxOpcodes(tctx)
 		.find((x) => x.name === "SetTrap")
 		.fn(thief, thief, fx({ Resource: "SPCL412A", Pos: new Point(30, 40) }));
 	assert.deepEqual(traps, [[30, 40, "SPCL412A", 9]]);
-	assert.equal(said.at(-1), "SnareSucceed");
+	assert.deepEqual(said.at(-1), [HCStrings.SnareSucceed, GUIColors.WHITE, thief]);
 	assert.equal(thief.SpellResRef, "SPCL412", "the old spell ref is restored");
 	// AlterAnimation: no map → NOT_APPLIED
 	assert.equal(D("AlterAnimation").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);
@@ -6004,7 +6029,7 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	const e = wiredActor(reg);
 	e.inventory = { setEquippedSlot: (...args) => equipped.push(args), equipItem: () => {} };
 	e.reinitQuickSlots = () => {};
-	const ectx = { ...ctx, querySlotEffects: () => 1 };
+	const ectx = { ...ctx, querySlotEffects: () => 4 }; // SLOT_EFFECT.MELEE (Interface.h:224)
 	buildFxOpcodes(ectx)
 		.find((x) => x.name === "Item:Equip")
 		.fn(e, e, fx({ Parameter2: 2, Parameter1: 0 }));
@@ -6063,14 +6088,19 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	const copies = [];
 	const c = wiredActor(reg);
 	c.fxqueue = { createUnsummonEffect: () => null, createEffect: () => null };
-	const copy = wiredActor(reg);
+	const copy = wiredActor(reg, {
+		scriptRuntime: { isSavedTrigger: () => false, createScript: (name) => ({ getName: () => name, running: false, dispose() {} }) },
+	});
 	copy.applyEffectCopy = () => {};
+	c.Scripts[4] = { getName: () => "FIGHTER4", running: false, dispose() {} }; // SCR_CLASS script
 	const cctx = { ...ctx, copySelf: () => copy, applySpell: (res) => copies.push(res) };
 	buildFxOpcodes(cctx)
 		.find((d) => d.name === "ProjectImage")
 		.fn(c, c, fx({ Parameter2: 1 }));
 	assert.deepEqual(copies, ["mislead"]);
 	assert.equal(copy.getBase(IE.IE_SEX), IE.SEX_ILLUSION);
+	// r1622 FB-5: mislead copy of a non-ally gets the "{:.7}m" class script (cpp:6848–6852)
+	assert.equal(copy.Scripts[4]?.getName?.(), "FIGHTERm", "class script truncated to 7 + m");
 	// StaticCharge: dead veto
 	const dead = wiredActor(reg);
 	dead.stateSet(IE.STATE_DEAD);

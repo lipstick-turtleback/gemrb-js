@@ -10,6 +10,7 @@
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { distance } from "../Geometry.js";
 import { BitOp } from "../globals.js";
+import { getGame, hasCurrentArea } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
@@ -22,7 +23,10 @@ import {
 	mousePos as eventMgrMousePos,
 	GEM_KEY,
 	GEM_MB,
+	GEM_MOD,
 	MOUSE_DRAG_RADIUS,
+	modState,
+	mouseButtonState,
 } from "./EventMgr.js";
 import { getControlRef, getGuiDictionary, WindowScriptingRef } from "./GUIScriptInterface.js";
 import { ScrollView } from "./ScrollView.js";
@@ -82,7 +86,7 @@ export class Window extends ScrollView {
 		this.hotKeys = new Map();
 		this.trackingView = null;
 		this.hoverView = null; // Window.h hoverView — the view under the pointer
-		this.dragOrigin = null; // Window.h dragOrigin — where the press happened
+		this.dragOrigin = new Point(0, 0); // Window.h:158 — dragOrigin is a default Point(0,0), never null
 		/** Window.h `drag` (UniqueDragOp drag) — the live drag operation that
 		 * DispatchMouseMotion started, or null. Releasing it (`endDrag`) is the JS
 		 * stand-in for `drag = NULL`, which in C++ runs ~DragOp/~ControlDragOp: the
@@ -94,6 +98,9 @@ export class Window extends ScrollView {
 		this.scaleBuffer = null;
 		this.video = null; // port seam: the Video that owns backBuffer (no global driver)
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
+		// Window.cpp:24–27 — default ingame windows to frameless: anything created
+		// while a current area exists (the authored in-game GUI) skips its frame.
+		if (hasCurrentArea(getGame())) this.setFlags(WindowFlags.Borderless, BitOp.OR);
 		this.addedToWindow(this);
 		// The base ctor skips SetVScroll for subclasses (C++ base-ctor dispatch);
 		// run the SBGLOB lookup now that the Window fields exist.
@@ -188,6 +195,13 @@ export class Window extends ScrollView {
 		super.flagsChanged(oldFlags);
 		if ((this.flags & WindowFlags.AlphaChannel) !== (oldFlags & WindowFlags.AlphaChannel))
 			this.recreateBuffer();
+		// Window.cpp:132–136 — hiding a window unfocuses its focused control;
+		// showing it refocuses
+		if (this.flags & ViewFlags.Invisible && this.focused) {
+			this.focused.didUnFocus?.();
+		} else if (oldFlags & ViewFlags.Invisible && this.focused) {
+			this.focused.didFocus?.();
+		}
 	}
 
 	/** WillDraw (Window.cpp:170–179): the back buffer takes the window's screen
@@ -384,7 +398,9 @@ export class Window extends ScrollView {
 		// ScrollView attaches its private content view during base construction.
 		if (view === this.contentView) return;
 		this.#trackControls(view, true);
-		if (!this.focused && view.isVisible()) this.setFocused(view);
+		// Window.cpp:88–89 — `if (focusView == NULL) TrySetFocus(view);` — no
+		// visibility gate (TrySetFocus checks CanLockFocus itself)
+		if (!this.focused) this.setFocused(view);
 	}
 
 	subviewRemoved(view, parent = null) {
@@ -395,17 +411,19 @@ export class Window extends ScrollView {
 		if (this.focused && view.containsView(this.focused)) {
 			this.#changeFocus(null);
 			for (const control of this.controls) {
-				if (control.isVisible() && this.setFocused(control) === control) break;
+				// Window.cpp:113–115 — unconditional TrySetFocus per control
+				if (this.setFocused(control) === control) break;
 			}
 		}
 	}
 
 	#trackControls(view, added) {
+		// Window.cpp:80–84/:93–96 — only the single added/removed view is
+		// inserted/erased, and only if it is itself a Control.
 		if (view instanceof Control) {
 			if (added) this.controls.add(view);
 			else this.controls.delete(view);
 		}
-		for (const child of view.subViews) this.#trackControls(child, added);
 	}
 
 	/** RedrawControls (Window.cpp:284–291) — a variable changed: every control
@@ -466,9 +484,9 @@ export class Window extends ScrollView {
 		const focus = this.focused;
 		const down = event.type === EventType.KeyDown;
 		if (focus && focus !== this) {
-			if (!this.containsView(focus) || !focus.isReceivingEvents() || !focus.canLockFocus()) {
-				this.setFocused(null);
-			} else if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
+			// Window.cpp:463–483 — the key goes to keyView unconditionally; focus
+			// is cleared only via SubviewRemoved/SetFlags upstream.
+			if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
 				return true;
 			}
 		}
@@ -504,9 +522,23 @@ export class Window extends ScrollView {
 		return super.tooltipText();
 	}
 
-	/** Window::OnMouseLeave (Window.cpp:668–671) — DispatchMouseMotion(NULL). */
+	/** Window::OnMouseLeave (Window.cpp:668–671) — DispatchMouseMotion(NULL, me):
+	 * the hover leave fires, and a tracked drag beyond the radius still receives
+	 * its MouseDrag before hoverView is cleared. */
 	onMouseLeave(event) {
-		if (this.hoverView) this.hoverView.mouseLeave(event);
+		if (this.hoverView) this.hoverView.mouseLeave(event, this.drag);
+		const tracking = this.trackingView;
+		// Window.cpp:372 — the drag-radius test is screen-space (dragOrigin is
+		// raw screen pos); :668–671 delivers DispatchMouseMotion(NULL, me).
+		const pos = event.pos ?? new Point(0, 0);
+		if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS) {
+			if (!event.buttonStates) {
+				// Window.cpp:379–381 — a motion with no button held drops tracking
+				this.cancelPointerTracking();
+			} else {
+				this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+			}
+		}
 		this.hoverView = null;
 	}
 
@@ -555,7 +587,7 @@ export class Window extends ScrollView {
 				if (this.trackingView) this.trackingView.controllerButtonUp(event);
 				else target.controllerButtonUp(event);
 				this.trackingView = null;
-				this.dragOrigin = null;
+				this.dragOrigin = new Point(0, 0);
 			}
 			return true;
 		}
@@ -563,8 +595,12 @@ export class Window extends ScrollView {
 		if (!pos) return false;
 		if (this.trackingView && !this.containsView(this.trackingView)) this.cancelPointerTracking();
 		const inside = this.frame.pointInside(pos);
-		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
 		const tracking = this.trackingView;
+		// Window.cpp:541–545 — an outside-frame screen event with no tracking view is
+		// ABSORBED (return true), for every mouse/touch type ("this can happen if the
+		// window is modal since it will absorb all events")
+		if (!inside && !tracking) return true;
+		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
 		switch (type) {
 			case EventType.TouchDown:
 			case EventType.TouchUp: {
@@ -579,7 +615,6 @@ export class Window extends ScrollView {
 				return true;
 			}
 			case EventType.MouseDown: {
-				if (!inside) return false;
 				// DispatchEvent (Window.cpp:580–592): a press with the MENU (right)
 				// button resets the action bar wherever it lands that is not a live
 				// control — on empty window space (the press retargets to the window
@@ -603,9 +638,8 @@ export class Window extends ScrollView {
 				if (event.button === GEM_MB.ACTION && (this.flags & ViewFlags.IgnoreEvents) === 0)
 					this.manager?.focusWindow?.(this);
 				// DispatchMouseDown (Window.cpp:395–398): focus the target, pass it the
-				// press, and track it — tracking the window is what makes the following
-				// moves a window drag (IsDraggable, Window.cpp:316–325; moving windows
-				// with OnMouseDrag is not ported, the host owns window move).
+				// press, and track it — tracking the window itself is what makes the
+				// following moves a window drag (IsDraggable, Window.cpp:316–325).
 				this.setFocused(hit);
 				this.#dispatchMouse(hit, "onMouseDown", pos, event);
 				this.trackingView = hit;
@@ -613,6 +647,14 @@ export class Window extends ScrollView {
 				return true;
 			}
 			case EventType.MouseMove:
+				// Window.cpp:551–553: a draggable window retargets a point that hits
+				// no subview to itself, and :571–577 then runs the drag instead of
+				// DispatchMouseMotion — that is how windows which ignore events can
+				// still be moved. Hover bookkeeping is skipped exactly like upstream.
+				if (!target && this.isDraggable()) {
+					this.onMouseDrag(event);
+					return true;
+				}
 				// DispatchMouseMotion (Window.cpp:350–384): leave/enter fire around
 				// the move, carrying the live drag; hoverView follows the target.
 				if (this.hoverView && target !== this.hoverView)
@@ -638,6 +680,14 @@ export class Window extends ScrollView {
 				this.hoverView = target;
 				return inside || Boolean(tracking);
 			case EventType.MouseUp: {
+				// DispatchEvent's first switch (Window.cpp:585–588) absorbs a disabled
+				// target BEFORE DispatchMouseUp's drag test (:404–407) — the release
+				// over a disabled target can complete no drop. A tracked control that
+				// became disabled is still reset (port-side cancel unwind).
+				if (target?.isDisabled()) {
+					if (tracking?.isDisabled()) this.cancelPointerTracking();
+					return true;
+				}
 				// DispatchMouseUp (Window.cpp:404–419): an accepted drop comes first and
 				// swallows the release — the mouse-up reaches nobody, not even the source.
 				// `target` is the window itself when the release is outside every control
@@ -658,11 +708,6 @@ export class Window extends ScrollView {
 					// Upstream dispatches nothing here either (Window.cpp:410–412); the
 					// port-side cancel unwinds the pressed state the control is left with.
 					this.cancelPointerTracking();
-				} else if (target?.isDisabled()) {
-					// DispatchEvent (Window.cpp:585–588): a disabled target absorbs the
-					// release; DispatchMouseUp is never reached, so upstream leaves the
-					// drag and the tracking alive — kept as it is.
-					return true;
 				} else {
 					// DispatchMouseUp (Window.cpp:404–419): the dispatch runs while the
 					// tracking bookkeeping is still in place; `drag` and `trackingView`
@@ -675,11 +720,10 @@ export class Window extends ScrollView {
 				// CompleteDragOperation) before the tracking is dropped.
 				this.#endDrag();
 				this.trackingView = null;
-				this.dragOrigin = null;
+				this.dragOrigin = new Point(0, 0);
 				return inside || Boolean(tracking);
 			}
 			case EventType.MouseScroll:
-				if (!inside) return false;
 				// Window.cpp:557–567 retargets a missing or disabled target to the window.
 				// `Point delta = event.mouse.Delta()` = Point(deltaX, deltaY) (EventMgr.h:103)
 				(target && !target.isDisabled() ? target : this).mouseWheelScroll(
@@ -687,11 +731,11 @@ export class Window extends ScrollView {
 				);
 				return true;
 			default:
-				// Window.cpp:608–611 — logged unless gamepad support is on (the
-				// unhandled types are controller events)
+				// Window.cpp:608–615 — logged unless gamepad support is on, then
+				// break → return true: "absorb other screen events i guess".
 				if (!this.manager?.services?.config?.GamepadSupport)
 					Log(LogLevel.ERROR, "Window", "Unhandled event type generated: {}", event?.type);
-				return false;
+				return true;
 		}
 	}
 
@@ -752,30 +796,32 @@ export class Window extends ScrollView {
 		const origin = this.dragOrigin;
 		this.#endDrag();
 		this.trackingView = null;
-		this.dragOrigin = null;
+		this.dragOrigin = new Point(0, 0);
 		// Reset a pressed control even if it became hidden or disabled after mouse down.
 		if (tracking?.onMouseCancel) tracking.onMouseCancel();
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
 	}
 
-	/** HandleEvent (View.cpp:673–684) lets unhandled events propagate to the parent. */
+	/** HandleEvent (View.cpp:673–684): a proxied view forwards to its eventProxy and
+	 * never bubbles; otherwise the Disabled|IgnoreEvents gate applies and an
+	 * unhandled event propagates to the superView. (Invisible is NOT part of the
+	 * upstream gate here.) */
 	#dispatchMouse(target, handler, point, event) {
 		for (let view = target; view; view = view.superView) {
-			if (!view.isReceivingEvents() || view.isDisabled()) return;
+			if (view.eventProxy) {
+				view.eventProxy[handler]?.(view.eventProxy.convertPointFromWindow(point), event);
+				return;
+			}
+			if ((view.flags & (ViewFlags.Disabled | ViewFlags.IgnoreEvents)) !== 0) return;
 			if (view[handler]?.(view.convertPointFromWindow(point), event)) return;
 		}
 	}
 
 	/** Cursor (Window.cpp:231–242) — the drag operation's cursor wins, else the
-	 * window's own override, else the hovered view's override.
-	 * Deviation (documented, thin seam): the interface-level item drag
-	 * (Interface.h:334 `DraggedItem`, whose cursor upstream installs with
-	 * `GetGameWindow()->SetCursor`, Interface.cpp:3155) is not ported yet, so a
-	 * host-provided `getDraggedItem()` stands in for it below the control drag. */
+	 * window's own override (`View::cursor`, where Interface::DragItem installs the
+	 * dragged item, Interface.cpp:3155), else the hovered view's override. */
 	cursor() {
 		if (this.drag?.cursor) return this.drag.cursor;
-		const dragged = this.manager?.services?.getDraggedItem?.();
-		if (dragged?.cursor) return dragged.cursor;
 		const own = super.cursor();
 		if (own) return own;
 		return this.hoverView?.cursor?.() ?? null;
@@ -786,9 +832,35 @@ export class Window extends ScrollView {
 		return super.isDisabledCursor() || (this.hoverView?.isDisabledCursor?.() ?? false);
 	}
 
-	/** IsDraggable (Window.cpp) — modal windows are not draggable. */
+	/**
+	 * IsDraggable (Window.cpp:316–325): only a press that tracked the **window
+	 * itself** (not a control) drags it — and then either the CHU `Draggable`
+	 * flag or Ctrl held with the action button down, which is how the originals
+	 * let you reposition any window. The old port stand-in ("not modal ⇒
+	 * draggable") had the wrong gate in both directions.
+	 */
 	isDraggable() {
-		return !(this.flags & WindowFlags.Modal);
+		if (this.trackingView !== this) return false;
+		return Boolean(
+			this.flags & WindowFlags.Draggable ||
+				(modState(GEM_MOD.CTRL) && mouseButtonState(GEM_MB.ACTION)),
+		);
+	}
+
+	/**
+	 * OnMouseDrag (Window.cpp:658–669): dragging the window to a new position —
+	 * "only happens with left mouse" — otherwise the base ScrollView scroll.
+	 */
+	onMouseDrag(me) {
+		if (this.isDraggable()) {
+			// frame.origin - me.Delta() (:662–664)
+			this.setFrameOrigin(
+				new Point(this.frame.x - (me.deltaX ?? 0), this.frame.y - (me.deltaY ?? 0)),
+			);
+		} else {
+			super.onMouseDrag(me);
+		}
+		return true;
 	}
 
 	/** DisplayModal (Window.cpp:73–77). */

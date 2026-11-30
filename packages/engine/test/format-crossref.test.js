@@ -152,7 +152,7 @@ const SPL_EXT_FIELDS = [
 	[32, 2, 0, "featureOffset"],
 	[34, 2, 1, "charges"],
 	[36, 2, 0, "chargeDepletion"],
-	[38, 2, 9, "projectileAnimation"], // 9 ⇒ 8 (0/1 same, :218)
+	[38, 2, 9, "projectileAnimation"], // raw at parse; importExtHeader applies 0/1-same −1 (:218)
 ];
 
 function buildSpl() {
@@ -180,7 +180,7 @@ test("SPL: spellLevel + extended header read at NearInfinity/IESDP offsets", () 
 	for (const [, , val, key] of SPL_EXT_FIELDS) {
 		let expected = val;
 		if (key === "targetNumber") expected = 1; // 0 ⇒ 1
-		if (key === "projectileAnimation") expected = val - 1; // 9 ⇒ 8
+		// projectileAnimation: parseSpl keeps the raw word (the −1 lives in importExtHeader)
 		assert.equal(eh[key], expected, `SPL ext field ${key}`);
 	}
 });

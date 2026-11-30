@@ -20,6 +20,7 @@ import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js"
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
 import { PVRZ_BLOCK_SIZE, PvrzBlockReader } from "../PVRZImporter/PVRZImporter.js";
+import { ZLibManager } from "../ZLibManager/ZLibManager.js";
 
 // Check the signature without moving the stream cursor.
 const __checkSig = (ms, offset, sig) => {
@@ -151,13 +152,43 @@ export async function parseMos(resource, options = {}) {
  */
 export function parseMosSync({ name, bytes }, options = {}) {
 	if (!__checkSig(new MemoryStream(name, bytes), 0, MOS_C1)) return readMos(name, bytes, options);
-	if (!options.compression?.inflateSync) {
-		throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a CompressionService", {
-			file: name,
-		});
+	// MOSCV1: signature and length word followed by zlib data. A caller's CompressionService is
+	// an override; when it is absent the inflate goes through the engine's own ZLibManager —
+	// upstream's MOSImporter.cpp:15–23 calls DecompressStream (Plugin.h:46–57 →
+	// CacheCompressedStream → ZLibManager), an always-loaded plugin, so no caller has to hand
+	// the importer a compressor. Without that fallback every compressed GUI background in the
+	// retail install (617 MOS files) refused to open (round 1512).
+	const inflated = inflateMosPayload(bytes.subarray(12), options);
+	if (!inflated) {
+		throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a zlib codec", { file: name });
 	}
-	// MOSCV1: signature and length word followed by zlib data.
-	return readMos(name, options.compression.inflateSync(bytes.subarray(12)), options);
+	return readMos(name, inflated, options);
+}
+
+/**
+ * The `DecompressStream` half of MOSImporter::Import (Plugin.h:46–57): inflate the zlib payload
+ * after the signature + length word. Returns null when nothing can inflate.
+ */
+function inflateMosPayload(src, options) {
+	const inflateSync = options.compression?.inflateSync;
+	if (inflateSync) return inflateSync(src);
+	const chunks = [];
+	const out = {
+		write(b) {
+			chunks.push(b);
+			return b.length;
+		},
+	};
+	if (new ZLibManager().decompress(out, new MemoryStream("mos", src), 0) !== 0) return null;
+	let total = 0;
+	for (const c of chunks) total += c.length;
+	const merged = new Uint8Array(total);
+	let at = 0;
+	for (const c of chunks) {
+		merged.set(c, at);
+		at += c.length;
+	}
+	return merged;
 }
 
 function readMos(name, data, options) {

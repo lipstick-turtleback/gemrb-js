@@ -15,13 +15,15 @@
 import { FX_TARGET } from "../../core/Effect.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { SpecialSpell } from "../../core/GameData.js";
+import { GFFlags } from "../../core/globals.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
 /** GetExtHeader (SPLImporter.cpp:171–220) — one spell ability header. */
-function importExtHeader(h, spellName, gameData) {
+function importExtHeader(h, spell, gameData) {
+	const spellName = spell.Name;
 	const eh = new SPLExtHeader();
 	eh.SpellForm = h.form;
 	eh.Hostile = h.hostile; // PST uses this byte
@@ -49,13 +51,56 @@ function importExtHeader(h, spellName, gameData) {
 	// "for some odd reasons 0 and 1 are the same" (:210–212)
 	eh.ProjectileAnimation = h.projectileAnimation ? h.projectileAnimation - 1 : 0;
 	eh.features = importFeatures(h.effects);
+	// GetFeature (SPLImporter.cpp:226–230) stamps every SPL effect with the spell's
+	// name, SourceType=2 and the spell's Primary/SecondaryType (school) — V1 records
+	// carry no such fields, so PrimaryType-keyed logic (e.g. spell focus) reads them here.
+	for (const fx of eh.features) {
+		fx.SourceRef = spellName;
+		fx.SourceType = 2;
+		fx.PrimaryType = spell.PrimaryType;
+		fx.SecondaryType = spell.SecondaryType;
+	}
 	return eh;
 }
 
-/** GetSpell (SPLImporter.cpp:90–168) — build an engine Spell from a parsed SPL. */
-export function importSpell(parsed, gameData = null) {
+/**
+ * GetCGSound (SPLImporter.cpp:43–62) — the casting-sound index for a spell's casting graphics,
+ * from cgtable.2da, with the two sound features selecting the flavour:
+ *   CASTING_SOUNDS and CASTING_SOUNDS2 → sound | 0x100 (BG2/BG2:EE set both; Spell::AddCastingGlow
+ *     reads that bit to pick the "bg2 style" background-sound naming),
+ *   CASTING_SOUNDS only → sound,
+ *   CASTING_SOUNDS2 only → -1 (the enhanced sounds are the core's, the glow is silent),
+ *   neither → sound (BG1's CAS_ naming).
+ * An index past the table is -1, as upstream returns before touching the array.
+ */
+function getCastingSound(castingGraphics, gameData, hasFeature) {
+	if (!gameData) return -1; // no table source: nothing to index
+	if (!gameData.castingGlows?.length) gameData.initCastingGraphics?.();
+	const sounds = gameData.castingSounds ?? [];
+	if (castingGraphics >= sounds.length) return -1;
+	let ret = -1;
+	if (hasFeature(GFFlags.CASTING_SOUNDS)) {
+		ret = sounds[castingGraphics];
+		if (hasFeature(GFFlags.CASTING_SOUNDS2)) ret |= 0x100;
+	} else if (!hasFeature(GFFlags.CASTING_SOUNDS2)) {
+		ret = sounds[castingGraphics];
+	}
+	return ret;
+}
+
+/**
+ * GetSpell (SPLImporter.cpp:90–168) — build an engine Spell from a parsed SPL.
+ * @param {object} parsed decoded SPL record
+ * @param {object} [gameData] cgtable.2da owner (casting sounds); its `hasFeature` is used unless
+ *   `options.hasFeature` overrides it
+ * @param {{ hasFeature?: (flag: number) => boolean }} [options]
+ */
+export function importSpell(parsed, gameData = null, options = {}) {
 	if (!parsed) return null;
 	const spl = new Spell();
+	const hasFeature =
+		options.hasFeature ??
+		(typeof gameData?.hasFeature === "function" ? gameData.hasFeature.bind(gameData) : () => false);
 	spl.Name = parsed.name ?? "";
 	spl.SpellName = parsed.spellName;
 	spl.SpellNameIdentified = parsed.spellNameIdentified;
@@ -67,18 +112,37 @@ export function importSpell(parsed, gameData = null) {
 	spl.ExclusionSchool = parsed.exclusionSchool;
 	spl.PriestType = parsed.priestType;
 	spl.CastingGraphics = parsed.castingGraphics;
+	// GetCGSound (:100) — the sound index the casting glow plays; 0x100 marks the bg2 flavour.
+	spl.CastingSound = getCastingSound(parsed.castingGraphics ?? 0, gameData, hasFeature);
 	spl.unknown1 = parsed.unknown1;
 	spl.PrimaryType = parsed.primaryType;
 	spl.SecondaryType = parsed.secondaryType;
+	// SPLImporter.cpp:142–146 — V1 spells with SF_SIMPLIFIED_DURATION (0x40, Spell.js:45)
+	// reuse unknown2/unknown3's low bytes for GemRB's simplified duration (PST projectiles)
+	if (parsed.flags & 0x40) {
+		spl.TimePerLevel = (parsed.unknown2 ?? 0) & 255;
+		spl.TimeConstant = (parsed.unknown3 ?? 0) & 255;
+	}
 	spl.SpellLevel = parsed.spellLevel;
-	spl.SpellbookIcon = parsed.spellbookIcon;
+	// SPLImporter.cpp:109–114 — "this hack is needed in ToB at least": the spellbook icon resref's
+	// last character becomes 'c'. BG2 and BG2:EE both set SpellBookIconHack, and their data does
+	// carry the pre-hack letter (the demo's SPWI101 spells SPWI101B), so skipping it points the
+	// spellbook at a resource that does not exist.
+	let spellbookIcon = parsed.spellbookIcon ?? "";
+	if (spellbookIcon.length && hasFeature(GFFlags.SPELLBOOKICONHACK))
+		spellbookIcon = `${spellbookIcon.slice(0, -1)}c`;
+	spl.SpellbookIcon = spellbookIcon;
 	spl.ExtHeaderOffset = parsed.extHeaderOffset;
 	spl.FeatureBlockOffset = parsed.featureBlockOffset;
 	spl.CastingFeatureOffset = parsed.castingFeatureOffset;
 	spl.CastingFeatureCount = parsed.castingFeatureCount;
-	spl.ext_headers = (parsed.extHeaders ?? []).map((h) => importExtHeader(h, spl.Name, gameData));
-	// casting features: preset targets become self (SPLImporter.cpp:160–163)
+	spl.ext_headers = (parsed.extHeaders ?? []).map((h) => importExtHeader(h, spl, gameData));
+	// casting features: GetFeature stamp (:226–230) + preset targets become self (:160–163)
 	spl.casting_features = importFeatures(parsed.castingFeatures).map((fx) => {
+		fx.SourceRef = spl.Name;
+		fx.SourceType = 2;
+		fx.PrimaryType = spl.PrimaryType;
+		fx.SecondaryType = spl.SecondaryType;
 		if (fx.Target === FX_TARGET.PRESET) fx.Target = FX_TARGET.SELF;
 		return fx;
 	});
@@ -249,6 +313,10 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		unknown1: u8(36),
 		primaryType: u16(37),
 		secondaryType: u8(39),
+		// :104–105 — unknown2/unknown3 dwords; their low bytes feed the V1
+		// SF_SIMPLIFIED_DURATION hack (:142–146)
+		unknown2: u32(40),
+		unknown3: u32(44),
 		spellLevel: u32(52),
 		spellbookIcon: ref(58),
 		extHeaderOffset: u32(100),
@@ -289,8 +357,9 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 			featureOffset: u16(base + 32),
 			charges: u16(base + 34),
 			chargeDepletion: u16(base + 36),
-			// :218–223: "for some odd reasons 0 and 1 are the same"
-			projectileAnimation: u16(base + 38) === 0 ? 0 : u16(base + 38) - 1,
+			// raw word — the single decrement lives in importExtHeader (GetExtHeader
+			// :218–223 "0 and 1 are the same"); decrementing here too would double it
+			projectileAnimation: u16(base + 38),
 			effects: [],
 		};
 		const blockBase = spell.featureBlockOffset + SPL_EFFECT_V1_SIZE * eh.featureOffset;

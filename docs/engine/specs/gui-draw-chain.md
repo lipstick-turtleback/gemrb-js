@@ -144,3 +144,25 @@ call (the Font.cpp:654 carry-over law).
 3. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
    upstream's `LayoutRegion` canvas; TextEdit and the editable caret/cursor path
    are ported (r1024).
+
+## Window-pack layout: the 28-byte record and the 36-byte name variant
+
+A `CHUI V1` pack is a 20-byte header (signature `CHUIV1  `, panel count, control-table
+offset, panel offset), then the panel records, then the control table of
+`(recordOffset, recordLength)` pairs, then the control records
+(`IESDP: file_formats/ie_formats/chu_v1.htm`). GemRB reads each panel at
+`WEOffset + 0x1c * c` (`CHUImporter.cpp:392–412`) and then, per requested window, walks its
+`controlsCount` entries from `CTOffset + (firstControl + i) * 8` (`:422–436`).
+
+That 28-byte stride is not the only one in shipped data. A record may begin with an **8-byte
+window name** and grow to 36 bytes, and the size is recoverable from the file itself:
+`|controlsOffset − panelOffset| / panelCount`, clamped ≥36 → 36 else 28 (NearInfinity
+`ChuResource.initData`), with `Window.read` skipping the name exactly when the panel size is 36.
+The retail BG2:EE install carries one such pack — `WORLD.CHU` (panels 20 → controls 272 over 7
+panels = 36), whose windows are named `Left`, `Right`, `Top`, `Mage`, `Priest`, `Fighter`,
+`Default`; the other 34 packs in the install are the 28-byte form.
+
+The port derives the stride this way instead of hardcoding 0x1c: reading `WORLD` as 28 bytes
+garbles all seven windows and walks the control table off the end of the file (round 1511). For
+a 28-byte pack the result is byte-identical to GemRB, so this is a documented structure-level
+deviation rather than a behavioural one — recorded in `docs/engine/decisions.md`.

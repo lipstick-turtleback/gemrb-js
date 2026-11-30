@@ -68,7 +68,7 @@ export function onLoad(svc) {
 		window.close();
 		const small = getPlayerPortrait(svc.gs, slot, 1).ResRef;
 		svc.setToken("SmallPortrait", small);
-		svc.setToken("LargePortrait", small.slice(0, -1) + "M");
+		svc.setToken("LargePortrait", `${small.slice(0, -1)}M`);
 		svc.setNextScript("CharGen7");
 		svc.setVar("ImportedChar", 1);
 	});

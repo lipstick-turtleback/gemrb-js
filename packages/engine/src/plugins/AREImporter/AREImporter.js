@@ -28,11 +28,13 @@ import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { AreaMap } from "../../core/Map.js";
+import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region, SearchmapPoint } from "../../core/Region.js";
-import { Door, DoorTrigger } from "../../core/Scriptable/Door.js";
+import { roll as coreRoll } from "../../core/RNG.js";
+import { DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
@@ -55,7 +57,7 @@ function setupMainAmbients(mainAmbients) {
 
 	const ambi = new Ambient(); // :472
 	ambi.flags = IE_AMBI_ENABLED | IE_AMBI_LOOPING | IE_AMBI_MAIN | IE_AMBI_NOSAVE; // :473
-	ambi.gain = mainAmbients.volume ?? 0; // :474
+	ambi.gain = (mainAmbients.volume ?? 0) & 0xffff; // :474 — static_cast<ieWord>(AmbientVol)
 	ambi.sounds.push(mainAmbient); // :476
 	ambi.name = mainAmbient; // :477
 	ambi.appearance = (1 << 25) - 1; // :478 all 24 hour bits
@@ -65,6 +67,24 @@ function setupMainAmbients(mainAmbients) {
 
 /** GetSongs main-ambient schedule (AREImporter.cpp:483–520). The song indices
  * themselves are already on the loaded record (AREFormat.js:729–739). */
+/** GetAmbient (AREImporter.cpp:1225–1262) — one ARE ambient record → Ambient.
+ * The record is already ms-normalised in AREFormat.js (interval×1000, sounds trimmed). */
+function toAmbient(a) {
+	const amb = new Ambient();
+	amb.name = a.name ?? "";
+	amb.origin = new Point(a.origin?.x ?? 0, a.origin?.y ?? 0); // ReadPoint — ieWordSigned
+	amb.radius = a.radius ?? 0;
+	amb.pitchVariance = a.pitchVariance ?? 0;
+	amb.gainVariance = a.gainVariance ?? 0;
+	amb.gain = a.gain ?? 0;
+	amb.sounds = [...(a.sounds ?? [])];
+	amb.interval = a.interval ?? 0;
+	amb.intervalVariance = a.intervalVariance ?? 0;
+	amb.appearance = a.appearance ?? 0;
+	amb.flags = a.flags ?? 0;
+	return amb;
+}
+
 function getSongs(songs) {
 	const ambients = [];
 	if (!songs) return ambients;
@@ -89,8 +109,14 @@ function getSongs(songs) {
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
-	const { gameData, game, tileMap = null, searchMap = null, hasFeature } = deps;
+	const { gameData, game, tileMap = null, searchMap = null, hasFeature, roll = null } = deps;
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
+	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
+	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
+	// record; expose it on the area header the Map reads (Map.js:295/:315–322) —
+	// without this every area fell back to a zero SongList, i.e. songlist row 0
+	// (G3Blank, a silent track) instead of the area's real playlist.
+	if (!header.songs && entities?.songs) header.songs = entities.songs;
 	const services = {
 		area: header,
 		areaEntities: entities,
@@ -99,8 +125,9 @@ export function importArea(record, deps = {}) {
 		game,
 		hasFeature,
 		AreaType: header.areaType ?? 0,
-		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list
-		ambients: getSongs(header.songs),
+		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list; the ARE
+		// ambient records (GetAmbient :1225–1262) are appended after them (:1598–1601)
+		ambients: [...getSongs(header.songs), ...(entities?.ambients ?? []).map(toAmbient)],
 	};
 	// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime). Copied by
 	// descriptor, not spread, so live accessors (core->DitherSprites) stay live
@@ -111,6 +138,12 @@ export function importArea(record, deps = {}) {
 		Log(LogLevel.ERROR, "AREImporter", "No tile map available.");
 	}
 	const map = new AreaMap(name, tileMap, services);
+
+	// AREImporter.cpp:1518–1523,1601 — reverb id read after the song block; 0 → invalid
+	// (area-type heuristic); then map->SetAmbients(ambients, reverbID)
+	let reverbID = header.songs?.reverbID ?? 0;
+	if (reverbID === 0) reverbID = EFX_PROFILE_REVERB_INVALID;
+	map.setAmbients?.(map.ambients, reverbID);
 
 	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
 	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)
@@ -126,6 +159,11 @@ export function importArea(record, deps = {}) {
 	// AREImporter.cpp:615–699: regions are live scriptables, not just host
 	// polygons. Mount before doors so Door::UpdateDoor can link its region.
 	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
+
+	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices)
+	for (const t of entities.tiles ?? []) {
+		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
+	}
 
 	// AREImporter.cpp:703–800: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
@@ -203,8 +241,13 @@ export function importArea(record, deps = {}) {
 		door.LinkedInfo = e.linkedInfo?.replace(/\s/g, "") ?? "";
 		door.LockedStrRef = e.openFailureText;
 		door.NameStrRef = e.nameStrRef;
-		door.OpenSound = e.openSound;
-		door.CloseSound = e.closeSound;
+		// AREImporter.cpp:970–983 — empty open/close sounds fall back to the
+		// defsound.2da defaults (DEF_HOPEN/DEF_HCLOSE for DOOR_SECRET doors).
+		const defaults = map.services.gameData?.defaultSounds ?? [];
+		const secret = (e.flags & DOOR_SECRET) !== 0;
+		door.OpenSound = e.openSound || (secret ? defaults[2] : defaults[0]) || ""; // DEF_HOPEN=2, DEF_OPEN=0
+		door.CloseSound = e.closeSound || (secret ? defaults[3] : defaults[1]) || ""; // DEF_HCLOSE=3, DEF_CLOSE=1
+
 		door.Cursor = e.cursor;
 		door.hp = e.hp;
 		door.ac = e.ac;
@@ -273,7 +316,13 @@ export function importArea(record, deps = {}) {
 		anim.originalFlags = a.flags;
 		anim.height = a.height;
 		anim.transparency = a.transparency;
-		anim.startFrameRange = a.startFrameRange;
+		// AREImporter.cpp:1205–1209 — RandStart: frame = RAND(0, startFrameRange-1)
+		// (engine RNG via the roll seam); startFrameRange is then cleared unconditionally
+		// (never resaved). r1457: was deferred to a Math.random helper.
+		if (a.startFrameRange > 0 && a.flags & AreaAnimationFlags.RandStart) {
+			anim.frame = (roll ?? coreRoll)(1, a.startFrameRange, -1); // RAND(0, range-1)
+		}
+		anim.startFrameRange = 0;
 		anim.skipcycle = a.skipCycle;
 		anim.startchance = a.startChance;
 		anim.unknown48 = a.unknown48 ?? 0; // seems utterly unused, but saved (:2311)
@@ -506,6 +555,11 @@ export function exportArea(map, services = {}) {
 		keyResRef: ip.KeyResRef ?? "",
 		script: scriptName(ip, 0),
 		usePoint: point(ip.UsePoint),
+		// PutArea's INFOPOINT_DIALOGS tail (:2149–2160).
+		talkPos: point(ip.TalkPos),
+		dialogName: ip.DialogName >>> 0,
+		dialog: ip.getDialog?.() ?? "",
+		enterWav: ip.EnterWav ?? "",
 	}));
 
 	// PutActors (:2208–2280): only saved actors; party, familiars and globals live in the GAM
@@ -644,6 +698,11 @@ export function exportArea(map, services = {}) {
 
 	return {
 		name: map.getScriptName(),
+		// serializeAre writes the signature from this (PutHeader) and gates PutDoors'
+		// linkedInfo variant on AUTOMAP_INI (:885–891).
+		version: header.version ?? "AREAV1.0",
+		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
+		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
 		lastSave: (services.game ?? map.services.game)?.gameTime >>> 0,
 		areaFlags: map.AreaFlags >>> 0,
@@ -659,6 +718,8 @@ export function exportArea(map, services = {}) {
 		entities: {
 			actors,
 			infoPoints: infoRecords,
+			// PutArea's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160).
+			hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 			spawns,
 			entrances,
 			containers: containerRecords,

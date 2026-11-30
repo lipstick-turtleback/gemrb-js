@@ -4,12 +4,18 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
+import { deflateSync as zlibDeflate, inflateSync as zlibInflate } from "node:zlib";
+
 import {
 	decodePvrz,
 	getBlockPixelMask,
 	PVRZFormat,
 	parsePvrz,
 } from "../src/plugins/PVRZImporter/PVRZImporter.js";
+import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
+
+const nodeInflate = (b) => new Uint8Array(zlibInflate(b));
+const nodeDeflate = (b) => new Uint8Array(zlibDeflate(b));
 
 /** Build a PVRv3 header + one or more DXT blocks. */
 function mkPvrz({ format = 7, width = 4, height = 4, blocks }) {
@@ -102,4 +108,72 @@ test("sub-region decode respects block margins", () => {
 	assert.equal(width, 4);
 	assert.equal(height, 4);
 	assert.equal(pixels[0], 0xfff80000);
+});
+
+// The five cases of GemRB's own `tests/PVRZImporter/Test_PVRZImporter.cpp`
+// (GPL-2.0-or-later, ported). Each diagram is the test's comment: the in-region
+// pixels of the block, `1` = inside the request.
+test("GetBlockPixelMask matches upstream's Test_PVRZImporter.cpp masks (PVRZImporter.cpp:141–205)", () => {
+	// region {1,1,2,13} over a 1×4 grid of blocks: the request's left column and
+	// its top/bottom rows clip the inner 2 pixels of each block.
+	const grid1 = { x: 0, y: 0, w: 1, h: 4 };
+	const region1 = { x: 1, y: 1, w: 2, h: 13 };
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 0), 26208);
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 1), 26214);
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 2), 26214);
+	assert.equal(getBlockPixelMask(region1, grid1, 0, 3), 102);
+
+	// region {1,1,6,2} over a 2×1 grid: a single horizontal band, still clipped at
+	// both ends of each block.
+	const grid2 = { x: 0, y: 0, w: 2, h: 1 };
+	const region2 = { x: 1, y: 1, w: 6, h: 2 };
+	assert.equal(getBlockPixelMask(region2, grid2, 0, 0), 3808);
+	assert.equal(getBlockPixelMask(region2, grid2, 1, 0), 1904);
+
+	// region {1,1,2,2}: the inner square only.
+	assert.equal(
+		getBlockPixelMask({ x: 1, y: 1, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0),
+		1632,
+	);
+	// region {0,0,2,2}: a corner square anchored at the block origin.
+	assert.equal(getBlockPixelMask({ x: 0, y: 0, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0), 51);
+	// region {2,2,2,2}: the opposite corner.
+	assert.equal(
+		getBlockPixelMask({ x: 2, y: 2, w: 2, h: 2 }, { x: 0, y: 0, w: 1, h: 1 }, 0, 0),
+		52224,
+	);
+});
+
+// A game PVRZ resource arrives zlib-deflated behind a 4-byte uncompressed-length dword, and
+// PVRZImporter::Import decompresses it through DecompressStream → ZLibManager (Plugin.h:46–57,
+// FileCache.cpp:20–43) — no injected service: the compressor plugin is always present. The
+// installed zlib codec (`setZLibCodec`, as boot wires it) is that plugin in this port.
+test("a deflated PVRZ page decodes through the installed zlib codec (Plugin.h:46–57)", () => {
+	const pvr = mkPvrz({ blocks: redDXT1Block() });
+	const deflated = nodeDeflate(pvr);
+	const sized = new Uint8Array(4 + deflated.length); // the leading size dword the signature read eats
+	new DataView(sized.buffer).setUint32(0, pvr.length, true);
+	sized.set(deflated, 4);
+
+	// boot installs the platform codec (game-sources.js:125 setZLibCodec); with no
+	// `compression` / `inflate` option at all the engine's own ZLibManager must handle the page
+	setZLibCodec({ inflateSync: nodeInflate });
+	const parsed = parsePvrz(sized);
+	assert.equal(parsed.format, PVRZFormat.DXT1);
+	assert.equal(parsed.width, 4);
+	assert.equal(parsed.height, 4);
+	assert.deepEqual(
+		Array.from(parsed.data),
+		Array.from(pvr.subarray(52)),
+		"payload after the header",
+	);
+
+	// and the explicit CompressionService path still wins when a caller passes one
+	const viaService = parsePvrz(sized, { compression: { inflateSync: nodeInflate } });
+	assert.equal(viaService.width, 4);
+
+	// with no codec installed and no service the decode cannot happen: upstream's failed
+	// DecompressStream logs and returns false (PVRZImporter.cpp:24–27 → "Unsupported file format")
+	setZLibCodec(null);
+	assert.throws(() => parsePvrz(sized), /unsupported file format/);
 });

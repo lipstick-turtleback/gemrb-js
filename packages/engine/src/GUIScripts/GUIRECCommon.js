@@ -458,7 +458,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 	const strNone = isBG2OrEE(svc)
 		? getString(61560)
 		: isBG1(svc)
-			? null
+			? -1 // GUIRECCommon.py:604 — str_None = -1 (the fake -1 string)
 			: isPST(svc)
 				? getString(41275)
 				: getString(17093);

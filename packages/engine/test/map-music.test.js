@@ -98,3 +98,49 @@ test("restart=false keeps the current playlist (:2267–2268)", () => {
 	map.playAreaSong(1, true);
 	assert.deepEqual(music.switched, [["same.mus", false]]);
 });
+
+test("importArea wires the ARE song block into Map.SongList (GetSongs :483–488)", async () => {
+	// AREFormat decodes the song header onto the entities record; importArea must expose
+	// it on the area header the Map reads, else every area falls back to a zero SongList
+	// (songlist row 0 = G3Blank, a silent track) — the "Playing Blank/BlankA..." bug.
+	const { readFileSync } = await import("node:fs");
+	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
+	const { importArea } = await import("../src/plugins/AREImporter/AREImporter.js");
+	const { TileMap } = await import("../src/core/TileMap.js");
+	const bytes = new Uint8Array(
+		readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+	);
+	const header = parseAre({ name: "AR0100", bytes });
+	const entities = parseAreEntities(bytes, header);
+	assert.ok(
+		entities.songs?.songList?.some((v) => v !== 0),
+		"fixture has a real song list",
+	);
+	const music = {
+		switched: [],
+		switchPlayList(name, hard) {
+			this.switched.push([name, hard]);
+			return 0;
+		},
+		end() {},
+		isCurrentPlayList: () => false,
+	};
+	const map = importArea(
+		{ name: "AR0100", header, entities },
+		{
+			tileMap: new TileMap({}),
+			hasFeature: () => false,
+			mapServices: {
+				musicMgr: music,
+				getMusicPlaylist: (idx) => `song${idx}.mus`,
+				disableMusicPlaylist: () => {},
+				timeOfDay: () => 1, // day → SongList[0]
+				game: { getMap: () => null, combatCounter: 0, lastMasterArea: "", masterArea: () => false },
+			},
+		},
+	);
+	assert.deepEqual(map.SongList, entities.songs.songList, "Map.SongList is the ARE song block");
+	map.playAreaSong(0xffff);
+	const dayIdx = entities.songs.songList[0];
+	assert.deepEqual(music.switched, [[`song${dayIdx}.mus`, false]]);
+});

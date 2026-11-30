@@ -257,9 +257,11 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		assert.equal(bar.frames.length, 6);
 		assert.ok(bar.frames.every((frame) => frame?.Frame.w > 0));
 	}
+	// ScrollBar.cpp:37–40 — SliderPxRange is raw: bar 89's frame is 2 px short of
+	// buttons+thumb, so the travel is -2, not clamped to 0
 	for (const [barId, textId, travel] of [
 		[81, 77, 14],
-		[89, 64, 0],
+		[89, 64, -2],
 	]) {
 		const bar = bars.find((c) => c.controlId === barId);
 		const area = bar.textarea;
@@ -460,12 +462,18 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		logger,
 		getMilliseconds: () => 0,
 	});
-	// The headless harness has no video driver and has not installed a world map;
-	// gemprjtl.ids may additionally name SPCONEFI without providing a .PRO.
+	// The headless harness has no video driver; gemprjtl.ids may additionally name
+	// SPCONEFI without providing a .PRO.
 	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
-	assert.deepEqual(seen, [
+	// Which of the accepted lines appear depends on how much of the game a previous test
+	// already loaded (the cache and the 2DA store are shared), so this asserts the *set*:
+	// every line must be one of the audited ones (docs/engine/known-issues.md), and the
+	// unconditional ones must all be there. A line coming back from the dead — e.g. the
+	// GUIScript-only `UpdateMasterScript: worldmap pair …` warning boot used to emit (r1473)
+	// — is not in the set and fails here.
+	const KNOWN = new Set([
 		"WARN [Core] No Video Driver Available (headless harness).",
-		...(hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]),
+		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
 		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
 		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).
 		"WARN [2DAImporter] Bad signature (CLASTEXT)! Complaining, but not ignoring...",
@@ -474,10 +482,22 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (CLSWPBON)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (SKILLDEX)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (NPCLEVEL)! Complaining, but not ignoring...",
-		"WARN [Core] UpdateMasterScript: worldmap pair 'worldmap' + ''",
+		"WARN [2DAImporter] Bad signature (WEAPPROF)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
+		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
+		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1116)
+		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
 	]);
+	assert.deepEqual(
+		[...new Set(seen)].filter((line) => !KNOWN.has(line)),
+		[],
+		"no startup diagnostic outside docs/engine/known-issues.md",
+	);
+	assert.ok(seen.includes("WARN [Core] No Video Driver Available (headless harness)."));
+	assert.ok(seen.includes("WARN [KeyMap] Ignoring key a"));
+	if (!hasCone) assert.ok(seen.some((line) => line.includes("Couldn't find PRO 'SPCONEFI'")));
 	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {
 		const view = await composeAreaView({
@@ -492,9 +512,12 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	}
 	// Game::LoadMap opens the load screen and LoadProgress draws it (Game.cpp:869–901);
 	// the headless harness has no window manager or video, so each load logs exactly
-	// those two refusals and nothing else.
+	// those refusals and nothing else. r1522: GemRB.LoadWindow is now a real binding
+	// (GUIScript.cpp:520–529) that refuses with its own log when no manager is
+	// attached, and LoadScreen then reports the missing window (rule 12, twice).
 	const headless = [
-		"ERROR [LoadScreen] StartLoadScreen: GemRB.LoadWindow is not available",
+		"ERROR [GUIScript] LoadWindow(0, guils): no window manager attached",
+		"ERROR [LoadScreen] StartLoadScreen: window 0 of pack guils not found",
 		"ERROR [Interface] LoadProgress: window manager or video seam unavailable",
 	];
 	// Lazy table loads during area boot add the same upstream 2DA V2.0 signature
@@ -735,20 +758,29 @@ test("script runtime message seams are wired by boot (DisplayMsgCentered, Displa
 		getMilliseconds: () => 0,
 	});
 	const rt = eng.scriptRuntime ?? eng.game.services.scriptRuntime;
+	// The actions call displaymsg directly (displaymsg->DisplayConstantString…, r1475); the
+	// runtime only has to expose the object, plus the seams that are not DisplayMessage's.
+	assert.ok(rt.displaymsg, "displaymsg reachable from the script runtime");
 	for (const name of [
 		"displayMsgCentered",
-		"displayStringCore",
-		"displayConstantStringValue",
-		"displayConstantStringAction",
-		"setTokenAsString",
 		"displayConstantString",
 		"displayConstantStringName",
+		"displayConstantStringValue",
+		"displayConstantStringAction",
 		"hasStringReference",
+	])
+		assert.equal(typeof rt.displaymsg[name], "function", `displaymsg.${name}`);
+	for (const name of [
+		"displayStringCore",
+		"setTokenAsString",
 		"hasFeedback",
 		"playDefaultSound",
 		"displayStringCoreVC",
 	])
 		assert.equal(typeof rt[name], "function", name);
+	// no transposed stand-ins left behind
+	for (const gone of ["displayMsgCentered", "displayConstantStringName", "hasStringReference"])
+		assert.equal(rt[gone], undefined, `${gone} belongs to displaymsg`);
 	const lines = [];
 	eng.onDisplayString = (text) => lines.push(text);
 	rt.setTokenAsString("KILLCOUNT", 7);
@@ -938,4 +970,155 @@ test("AR0602 prefetches the 2DA named by TakeItemListPartyNum (IMPORT01–03) so
 		assert.ok(t, `${ref}.2da cached`);
 		assert.ok(t.getRowCount() > 0, `${ref}.2da has item rows`);
 	}
+});
+
+test("an EE area floor composes with no compression service passed (PVRZ pages via ZLibManager)", {
+	skip,
+}, async () => {
+	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
+	// them through DecompressStream → ZLibManager (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
+	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
+	// (game-sources.js:125), so composeAreaView must paint the authored floor with `compression`
+	// left out; before r1510 every page failed with "unsupported file format" and the floor
+	// composed completely blank.
+	const { bootEngine, composeAreaView } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const seen = [];
+	const logger = {
+		warning: (owner, fmt, ...args) => seen.push(`WARN [${owner}] ${logFormat(fmt, ...args)}`),
+		error() {},
+		once: (_k, _lvl, owner, fmt, ...args) =>
+			seen.push(`ONCE [${owner}] ${logFormat(fmt, ...args)}`),
+		debug() {},
+		message() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+	});
+	const view = await composeAreaView({ scheduler: eng.scheduler, name: "AR0600", logger });
+	assert.equal(
+		seen.filter((line) => line.includes("PVRZ page")).length,
+		0,
+		`no PVRZ page may fail to decode: ${seen.filter((l) => l.includes("PVRZ")).join(" | ")}`,
+	);
+	const px = view.canvas.data;
+	let nonBlack = 0;
+	for (let i = 0; i < px.length; i += 4) if (px[i] || px[i + 1] || px[i + 2]) nonBlack++;
+	assert.ok(
+		nonBlack > px.length / 8,
+		`the authored floor is painted (${nonBlack} non-black pixels)`,
+	);
+});
+
+test("WORLD.CHU decodes: the one 36-byte name-prefixed window pack in the install", {
+	skip,
+}, async () => {
+	// Every other CHU in the install (34 packs) is the 28-byte layout IESDP documents; WORLD is
+	// written with 8-byte window names in front of each record (panels 20 → controls 272 over
+	// 7 panels = 36). Reading it as 28 bytes garbles all seven windows and sends the control
+	// table seek past EOF (18 error lines), which is exactly what happened before round 1511.
+	const { bootEngine } = await import("../src/index.js");
+	const { parseChu } = await import("../src/plugins/CHUImporter/CHUImporter.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 },
+	});
+	const bytes = eng.scheduler.getBytesSync("WORLD", 0x03ea);
+	assert.ok(bytes?.length, "WORLD.CHU present");
+	const chu = parseChu(bytes, "WORLD");
+	assert.deepEqual(
+		chu.windows.map((w) => w.windowName),
+		["Left", "Right", "Top", "Mage", "Priest", "Fighter", "Default"],
+		"the authored window names come back in order",
+	);
+	assert.deepEqual(
+		chu.windows.map((w) => w.windowId),
+		[0, 1, 2, 3, 4, 5, 6],
+	);
+	assert.equal(chu.windows[0].backgroundMos, "GUILEFT");
+	assert.equal(chu.windows[1].backgroundMos, "GUIRIGHT");
+	assert.equal(chu.windows[0].width, 64);
+	assert.equal(chu.windows[0].height, 480);
+	assert.equal(
+		chu.controls.length,
+		54,
+		"the control table (7 + 6 + 0 + 12 + 12 + 12 + 5) resolves inside the file",
+	);
+});
+
+test("compressed MOS backgrounds open with no CompressionService passed (MOSImporter.cpp:15–23)", {
+	skip,
+}, async () => {
+	// All 617 MOS files in the retail install are MOSCV1 containers, and upstream inflates them
+	// through DecompressStream → ZLibManager (an always-loaded plugin). Before round 1512 our
+	// parseMosSync threw "needs a CompressionService" for every caller that did not thread one,
+	// so no authored GUI background could be read that way.
+	const { bootEngine } = await import("../src/index.js");
+	const { parseMos } = await import("../src/plugins/MOSImporter/MOSImporter.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 },
+	});
+	// 455 of the 617 are self-contained MOS V1; the other 162 are MOS V2, whose blocks live in
+	// `mos%04d` PVRZ pages resolved through the source boot installs (setPvrzPageSource) — GemRB
+	// reaches the same pages through its global gamedata, so neither form needs a per-call source.
+	for (const name of ["BAR-FINL", "GMPMAPWB", "GMPNIPXE", "CH01AJON"]) {
+		const bytes = eng.scheduler.getBytesSync(name, 0x03ec);
+		assert.ok(bytes?.length, `${name}.MOS present`);
+		const mos = await parseMos({ name, bytes }); // no compression option
+		const { width, height, rgba } = mos.decode();
+		assert.ok(width > 0 && height > 0, `${name} decodes to ${width}×${height}`);
+		let opaque = 0;
+		for (let i = 3; i < rgba.length; i += 4) if (rgba[i]) opaque++;
+		assert.ok(opaque > 0, `${name} has painted pixels (${opaque})`);
+	}
+});
+
+test("a shipped BAM with FLT holes decodes its real frames and reports the holes as empty", {
+	skip,
+}, async () => {
+	// The WPLA*/WPLB* water BAMs carry an FLT whose unused slots are 0xffff
+	// (AnimationFactory::InvalidIndex, AnimationFactory.h:19). GemRB indexes frames[0xffff]
+	// (AnimationFactory.cpp:36,54) — past the end; the port reports an empty slot so a cycle
+	// with holes can still be built and drawn (round 1513).
+	const { bootEngine } = await import("../src/index.js");
+	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 },
+	});
+	const bytes = eng.scheduler.getBytesSync("WPLBWSAE", 0x03e8);
+	assert.ok(bytes?.length, "WPLBWSAE present");
+	const bam = await parseBam({ name: "WPLBWSAE", bytes }); // no compression option
+	assert.equal(bam.version, "V1");
+	assert.equal(bam.frames.length, 12);
+	assert.equal(bam.logicalFrameCount, 51);
+	const holes = Array.from(bam.flt).filter((v) => v === 0xffff).length;
+	assert.ok(holes > 0, `the authored FLT has ${holes} invalid slots`);
+	assert.equal(bam.decodeFrame(0), null, "slot 0 is a hole");
+	const first = Array.from(bam.flt).findIndex((v) => v !== 0xffff);
+	assert.ok(first > 0, "the leading slots are holes");
+	const real = bam.decodeFrame(first);
+	assert.ok(real && real.w > 0 && real.h > 0, `slot ${first} decodes (${real?.w}×${real?.h})`);
+	assert.equal(real.rgba.length, real.w * real.h * 4);
+	const factory = bam.getAnimationFactory({ getMilliseconds: () => 0 });
+	assert.equal(factory.getCycleCount(), 8);
+	assert.ok(factory.getCycle(5), "a cycle with real frames still builds");
 });

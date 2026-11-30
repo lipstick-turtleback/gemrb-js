@@ -161,10 +161,8 @@ test("starting XP and level derivation report and refuse missing required tables
 		() => getStartingXP(startingLevelGameData(), "UNKNOWN"),
 		/Unknown class in clskills/,
 	);
-	assert.throws(
-		() => getLevelFromExp(startingLevelGameData(), "UNKNOWN", 0),
-		/Unknown class in xplevel/,
-	);
+	// LUCommon.py:250–260 — an unknown class row falls through to the table cap
+	assert.equal(getLevelFromExp(startingLevelGameData(), "UNKNOWN", 0), 5);
 });
 
 test("CalcLimits combines race and class bounds before racial and class modifiers", () => {

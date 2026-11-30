@@ -376,11 +376,20 @@ for (const [edition, install, env, packs] of [
 
 		// clicking assigns the spell to the quick slot and returns to standard
 		spellButton.performAction(ControlAction.Click);
-		assert.equal(
-			pc.PCStats.QuickSpells[0],
-			known[0].SpellResRef.toUpperCase(),
-			"quick spell assigned",
-		);
+		// r1457: on EE, AddKnownSpell keeps known spells in descending name order
+		// (ORDERED_KNOWN_SPELLS, Spellbook.cpp:527–541), so known[0] is no longer
+		// necessarily the first memorized/shown spell. The assigned quick spell is the
+		// first usable memorized one in level order (GetUsableMemorizedSpells).
+		let firstUsable = null;
+		for (let level = 0; level < 20 && !firstUsable; level++) {
+			for (const ms of book.spells[1]?.[level]?.memorizedSpells ?? []) {
+				if (!ms.Flags) continue; // depleted
+				firstUsable = ms.SpellResRef.toUpperCase();
+				break;
+			}
+		}
+		assert.ok(firstUsable, "a usable memorized spell exists");
+		assert.equal(pc.PCStats.QuickSpells[0], firstUsable, "quick spell assigned");
 		assert.equal(pc.PCStats.QuickSpellBookType[0], 1 << 1, "mage book type stored");
 		assert.equal(win.getControl(0).tooltip, eng.getString(4933), "back to the standard Talk row");
 	});

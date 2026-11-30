@@ -215,6 +215,9 @@ export class AmbientMgr {
 
 	/** AmbientsSet (AmbientMgr.cpp:52–61). */
 	#ambientsSet(a) {
+		// upstream clear() destroys the AmbientSource objects, and ~AmbientSource calls
+		// HardStop (:138) — the dropped sources' driver handles are stopped, not leaked
+		for (const source of this.ambientSources) source.hardStop();
 		this.ambientSources = []; // :55
 		for (const ambient of a) {
 			this.ambientSources.push(new AmbientSource(ambient, this.bufferCache, this.services)); // :58–60
@@ -224,6 +227,10 @@ export class AmbientMgr {
 	/** RemoveAmbients (AmbientMgr.cpp:63–91). */
 	removeAmbients(oldAmbients) {
 		// "manually deleting ambientSources as regenerating them causes a several second pause" (:66)
+		// — erasing destroys each AmbientSource, whose dtor HardStops the driver source
+		for (const source of this.ambientSources) {
+			if (oldAmbients.some((ambient) => source.getAmbient() === ambient)) source.hardStop();
+		}
 		this.ambientSources = this.ambientSources.filter(
 			(source) => !oldAmbients.some((ambient) => source.getAmbient() === ambient), // :67–77
 		);

@@ -280,7 +280,8 @@ export class Effect {
 			default:
 				break;
 		}
-		if (this.TimingMode === FX_DURATION.ABSOLUTE && this.Duration === gameTime + 1) return false;
+		// Effect.cpp:181 — the gameTime+1 sum is ieDword and wraps at 2^32
+		if (this.TimingMode === FX_DURATION.ABSOLUTE && this.Duration === (gameTime + 1) >>> 0) return false;
 		return true;
 	}
 

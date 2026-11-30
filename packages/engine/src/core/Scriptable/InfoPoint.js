@@ -88,6 +88,15 @@ export class InfoPoint extends Highlightable {
 		info.OriginalName = record.name;
 		const { x, y, w, h } = record.bbox;
 		const bbox = new Region(x, y, w, h);
+		// AREImporter.cpp:619–627 — degenerate polygon (vertexCount <= 1) with an invalid
+		// ARE bbox: approximate a small bounding box around the use point
+		if (!record.polygon && bbox.size.isInvalid?.()) {
+			const up = toPoint(record.usePoint);
+			bbox.x = up.x - 7;
+			bbox.y = up.y - 5;
+			bbox.w = 16;
+			bbox.h = 12;
+		}
 		if (record.polygon)
 			info.outline = new GemPolygon(record.polygon, bbox.size.isInvalid() ? null : bbox);
 		info.BBox = info.outline?.BBox ?? bbox;
@@ -112,8 +121,8 @@ export class InfoPoint extends Highlightable {
 		if (record.enterWav && /^[\x20-\x7e]+$/.test(record.enterWav)) info.setEnter(record.enterWav);
 		// AREImporter.cpp:615–699: missing/empty script means no script slot.
 		// A standalone importer may not have the runtime installed yet.
-		if (record.script && record.script.toUpperCase() !== "NONE" && services.scriptRuntime)
-			info.setScript(record.script, 0);
+		// AREImporter.cpp:695–698 tests only IsEmpty() — no "NONE" special case
+		if (record.script && services.scriptRuntime) info.setScript(record.script, 0);
 		return info;
 	}
 

@@ -132,7 +132,9 @@ export class SaveFilesystem {
 			await writable.write(data);
 			await writable.close();
 		} catch (error) {
-			await writable.abort().catch(() => {});
+			await writable.abort().catch((abortErr) => {
+				this.log?.("warning", `save-filesystem: abort after failed write of ${name}: ${abortErr?.message ?? abortErr}`);
+			});
 			throw error;
 		}
 	}
@@ -194,7 +196,9 @@ export class SaveFilesystem {
 			await this.prepareSync();
 			return this.#withLock(task);
 		});
-		this.queue = work.catch(() => {});
+		this.queue = work.catch((err) => {
+			this.log?.("error", `save-filesystem: queued storage task failed: ${err?.message ?? err}`);
+		});
 		return work;
 	}
 

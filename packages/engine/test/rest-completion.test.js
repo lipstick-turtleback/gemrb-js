@@ -67,7 +67,7 @@ test("rest casts group healing first, then strongest healing, then round-robin u
 	]);
 });
 
-test("a failed group cast stops that stock loop and leaves recovery pending", () => {
+test("a group cast repeats while anyone is injured — the void cast result is ignored (Scriptable.cpp:1241, Game.cpp:2057–2062; fixed r1596)", () => {
 	let calls = 0;
 	const game = new Game({
 		gameData: new GameData({
@@ -75,13 +75,14 @@ test("a failed group cast stops that stock loop and leaves recovery pending", ()
 		}),
 		castRestSpell: () => {
 			calls++;
-			return false;
+			return false; // void upstream — the return value must not gate the loop
 		},
 	});
 	const [actor] = party(game, [10]);
 	actor.spellbook = { haveSpell: () => true };
-	assert.equal(game.castOnRest(), true);
-	assert.equal(calls, 1);
+	// 10 needed, 8 per cast: cast #1 → 2 still needed → cast #2 → -6 → nobody injured → stop
+	assert.equal(game.castOnRest(), false);
+	assert.equal(calls, 2);
 });
 
 test("player cutscene takes priority over the text dream and ARE movies override restmov rows", () => {
@@ -118,6 +119,17 @@ test("player cutscene takes priority over the text dream and ARE movies override
 	);
 	assert.equal(game.playRestDream(-1, map), false);
 	assert.equal(calls.length, 3);
+	// Day/night transition movie: upstream picks nightmovies (col 2) when it IS day
+	// and daymovies (col 1) at night (Game.cpp:1508–1510) — verbatim, inversion included
+	const daynight = new Table(
+		"2DA V1.0\n*\nREST DAY NIGHT\nDEFAULT camp daymv0 nightmv0\nCITY inn daymv nightmv\n",
+	);
+	const game2 = new Game({
+		gameData: new GameData({ loadTable: (name) => (name === "restmov" ? daynight : null) }),
+	});
+	const cityMap = new AreaMap("city", null, { AreaType: AREA_TYPE.CITY });
+	assert.equal(game2.getDayNightMovie(cityMap, true), "nightmv", "day → col 2 (nightmovies)");
+	assert.equal(game2.getDayNightMovie(cityMap, false), "daymv", "night → col 1 (daymovies)");
 });
 
 test("text dream advances only after its chapter and chance gates and grants the reputation power", () => {

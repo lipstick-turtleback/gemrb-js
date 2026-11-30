@@ -465,28 +465,6 @@ export async function createPixiVideo(canvas, opts = {}) {
 			}
 			if (!this.dirty) return;
 			video.stats.buffersFlushed++;
-			// TEMP probe: find the feedback loop (a source texture === the render target)
-			const findLoop = (node, path) => {
-				for (const child of node.children) {
-					if (child.texture?.source === this.rt.source)
-						console.warn(
-							"pixi-video FEEDBACK LOOP",
-							JSON.stringify({
-								buf: this.isDisplay
-									? "display"
-									: `${this.rect.x},${this.rect.y} ${this.rect.w}x${this.rect.h}`,
-								path,
-								cls: child.constructor.name,
-								composite: Boolean(child.isBufferComposite),
-								pos: [child.x, child.y],
-								srcId: child.texture.source.uid,
-								rtId: this.rt.source.uid,
-							}),
-						);
-					findLoop(child, `${path}/${child.constructor.name}`);
-				}
-			};
-			findLoop(this.content, "content");
 			renderer.render({ container: this.content, target: this.rt, clear: true });
 			this.dirty = false;
 		}
@@ -917,9 +895,14 @@ export async function createPixiVideo(canvas, opts = {}) {
 		screenSize: { ...video.screenSize },
 	});
 	// rule 12: a lost GL context must be visible; Pixi restores via its own systems.
-	canvas.addEventListener?.("webglcontextlost", (e) => {
+	// H-14: named + replaceable, so a re-boot on the same canvas doesn't stack listeners.
+	const onCtxLost = (e) => {
+		e.preventDefault?.(); // allow the context to be restored
 		console.error("pixi-video: WebGL context lost", e);
-	});
+	};
+	canvas.removeEventListener?.("webglcontextlost", canvas.__grbCtxLost);
+	canvas.__grbCtxLost = onCtxLost;
+	canvas.addEventListener?.("webglcontextlost", onCtxLost);
 
 	video.createDisplay({ w: canvas.width, h: canvas.height }, 32, false, "", false);
 	return video;

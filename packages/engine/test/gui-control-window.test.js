@@ -202,7 +202,8 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	assert.equal(bar.value, 10);
 	assert.equal(wheel(67, 25), true);
 	assert.equal(bar.value, 20);
-	assert.equal(wheel(110, 25), false);
+	// Window.cpp:541–545 — outside-frame screen events are ABSORBED (return true)
+	assert.equal(wheel(110, 25), true);
 	const thumbCenter = 10 + 4 + bar.axisPosFromValue() + 2;
 	assert.equal(mouse(EventType.MouseDown, 67, thumbCenter), true);
 	assert.equal(win.focusedView(), bar);
@@ -433,12 +434,18 @@ test("Window scrolls its root content without moving its template bar or window 
 	assert.notEqual(bar, template);
 	assert.equal(bar.frames, template.frames);
 	assert.equal(bar.isVisible(), false);
+	// Window.cpp:88–89 `if (focusView == NULL) TrySetFocus(view);` has no
+	// visibility gate: the template bar attached during construction holds
+	// the initial focus even while invisible.
+	assert.equal(win.focusedView(), bar);
 	const body = new View(new Region(0, 0, 80, 105));
 	win.addSubview(body);
+	assert.equal(win.focusedView(), bar);
 	assert.equal(bar.isVisible(), true);
 	assert.equal(bar.max, 55);
 	assert.deepEqual(win.contentRegion(), new Region(0, 0, 72, 50));
 	assert.equal(win.subviewAt(new Point(75, 5), false, true), bar);
+	win.setFocused(body); // root content gets the keys, not the template bar
 	assert.equal(win.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true)), true);
 	// ToWindow/FromWindow terminate at the null superView, i.e. window-local
 	// (View.cpp:320–336); the window origin rides on its back buffer at
@@ -470,7 +477,11 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	const button = new Control(new Region(65, 0, 15, 16));
 	button.controlId = 57;
 	win.addSubview(button);
-	assert.equal(win.getControl(78), bar);
+	// Window.cpp:80–84 — SubviewAdded registers only the individually added view,
+	// and only if it is a Control; a control nested in a plain View is NOT in the
+	// window's Controls (CHUImporter adds every control directly to the window).
+	assert.equal(win.getControl(78), null, "nested control is not registered");
+	assert.equal(win.getControl(57), button, "directly added control is registered");
 	assert.equal(bar.window, win);
 	assert.equal(group.containsView(group), true);
 	win.dispatchEvent({ type: EventType.MouseDown, pos: new Point(42, 15), buttonStates: 1 });
@@ -480,7 +491,8 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	assert.equal(win.trackingView, null);
 	assert.equal(win.focusedView(), button);
 	assert.equal(win.getControl(78), null);
-	assert.equal(other.getControl(78), bar);
+	// the nested bar followed the group but was never in either window's Controls
+	assert.equal(other.getControl(78), null);
 	assert.equal(bar.state, 0);
 	assert.equal(bar.window, other);
 	other.removeSubview(group);

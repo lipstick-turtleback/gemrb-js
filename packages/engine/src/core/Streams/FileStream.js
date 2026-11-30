@@ -130,7 +130,9 @@ export class FileStream extends DataStream {
 			default:
 				return StreamError;
 		}
-		if (this.Pos > this.size) {
+		// FileStream.cpp:148–176 — Pos is size_t upstream, so a negative result
+		// wraps to a huge value and fails the same `Pos > size` check.
+		if (this.Pos < 0 || this.Pos > this.size) {
 			Log(
 				LogLevel.ERROR,
 				"Streams",

@@ -54,14 +54,14 @@ import {
 	openStoreWindow,
 	Point,
 	parseChu,
+	quickLoadPressed,
 	Region,
 	restPress,
 	SClassID,
 	ScrollView,
 	SearchmapPoint,
 	STRING_FLAGS,
-	SV_HEIGHT,
-	SV_WIDTH,
+	StartLoadScreen,
 	selectionChanged,
 	setCurrentDateTokens,
 	setWindowManager,
@@ -178,7 +178,8 @@ export function prepareHudWindowManager(eng, services = {}) {
 		resetActionBar: () => eng.resetActionBar(),
 		// DI seams for the ported Button/ScrollBar draw chain (GetMilliseconds /
 		// HasFeature — Button.cpp:100, 113): the engine has no global core.
-		getMilliseconds: () => Date.now(),
+		// one clock: reuse the engine's injected GetMilliseconds (I6)
+		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
 		hasFeature,
 		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
 		// hint lift — the DI seam for that core global (rule 14).
@@ -197,10 +198,18 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// the fullscreen and input-grab toggles (Video.js:270,308).
 		toggleFullscreenMode: () => eng.video?.toggleFullscreenMode?.() ?? false,
 		toggleGrabInput: () => eng.video?.toggleGrabInput?.() ?? false,
+		// EventMgr.cpp:247–249/263–265 (CaptureMouse on press/release) and
+		// TextContainer.cpp:818/824/848/924 (Start/StopTextInput) — the video driver owns them
+		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		startTextInput: () => eng.video?.startTextInput?.(),
+		stopTextInput: () => eng.video?.stopTextInput?.(),
 	});
 	const events = new EventMgr({
 		windowManager: manager,
-		getMilliseconds: () => Date.now(),
+		// one clock: reuse the engine's injected GetMilliseconds (I6)
+		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
+		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		stopTextInput: () => eng.video?.stopTextInput?.(),
 	});
 	// WindowManager::eventMgr (WindowManager.h:76) — Button::SetHotKey(..., global)
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
@@ -444,15 +453,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const hasTopWindow = () => Boolean(getTopWindow() || getSaveWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
-	/** GetSystemVariable (GUIScript.cpp:7481–7494) — the screen dimensions the GUI
-	 * scripts ask for; anything else is reported and answered with 0 (rule 12). */
-	const getSystemVariable = (id) => {
-		const size = services.getScreenSize?.() ?? { w: 0, h: 0 };
-		if (id === SV_WIDTH) return size.w ?? 0;
-		if (id === SV_HEIGHT) return size.h ?? 0;
-		mainLogger.warning("GUI", "GetSystemVariable({}) unsupported by the host", id);
-		return 0;
-	};
+	/** GetSystemVariable is the engine binding (GUIScript.cpp:9657–9697, owned by
+	 * boot's GUI-script service since r1491); the host's former re-implementation
+	 * is retired (rule 13). */
+	const getSystemVariable = (id) => eng.guiScriptSvc().getSystemVariable(id);
 	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
 	// GameCheck functions over svc.gameType (Container.js) and plain fields
 	// (svc.isIWD2 in Clock.js) — so both are derived from the same GameCheck law
@@ -534,7 +538,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		onLoad: () => services.onLoad?.(),
 		onSave: () => services.onSave?.(),
 		onQuit: () => services.onQuit?.(),
-		saveConfig: () => services.saveConfig?.(),
+		// GUIOPTExtra.py:71,88 — Interface::SaveConfig. The host's own writer (browser
+		// storage of the gameplay options) wins; the engine's ini writer is the fallback.
+		saveConfig: () => services.saveConfig?.() ?? eng.saveConfig?.() ?? false,
 		// GUIOPTControls.js reads/writes the gameplay dictionary variables; boot
 		// already restored persisted values into eng.dictionary.
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
@@ -571,6 +577,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
 		getSaveGames: () => eng.getSaveGames(),
+		// GUIOPTExtra.py:110–113 — the gem-<ini> text the "Hidden options" window lists.
+		getIniText: (name) => eng.getIniText?.(name) ?? null,
 		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
 		loadGame: (slot) => {
 			if (!services.onLoadGame) {
@@ -649,6 +657,17 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// or hand the dragged item to the PC under the pointer.
 		swapPortraits: (from, to) => eng.game.swapPCs?.(from, to),
 		dropItemToPC: (pcID) => {
+			const pc = eng.game.findPC(pcID);
+			if (!pc) {
+				mainLogger.warning("PortraitWindow", "OnDropItemToPC: no party member {}", pcID);
+				return;
+			}
+			hud.giveItem?.(pc);
+		},
+		// GUICommonWindows.js ButtonDrag*Handler read these names (the shared
+		// module-level DragButton store, GUICommonWindows.py:303–329)
+		gameSwapPCs: (from, to) => eng.game.swapPCs?.(from, to),
+		onDropItemToPC: (pcID) => {
 			const pc = eng.game.findPC(pcID);
 			if (!pc) {
 				mainLogger.warning("PortraitWindow", "OnDropItemToPC: no party member {}", pcID);
@@ -762,6 +781,20 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		"GUIREC.ToggleRecordsWindow": (btn) => toggleRecordsWindow(windowServices, btn ?? null),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
 		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
+		// GUILOAD.py:169–175 — the keymap.2da Quick_Load row. The engine's GUILOAD
+		// law picks the slot; the host supplies the load boundary it already uses for
+		// LoadGamePress (a reload bound to the slot, GUILOAD.py:135–150) plus the
+		// authored load screen, so no part of the law is re-implemented here.
+		"GUILOAD.QuickLoadPressed": () =>
+			quickLoadPressed({
+				getSaveGames: () => eng.getSaveGames(),
+				startLoadScreen: () => StartLoadScreen(windowServices),
+				loadGame: (slot) => windowServices.loadGame(slot),
+				// GemRB.EnterGame (GUIScript.cpp:355–358) is the reloaded page's own
+				// boot with the save bound, so the host seam is the navigation already
+				// queued by loadGame; nothing further is deferred here.
+				enterGame: () => true,
+			}),
 		"GUIMG.ToggleSpellWindow": (btn) => {
 			loadCommonTables({
 				gameType: eng.gameType,

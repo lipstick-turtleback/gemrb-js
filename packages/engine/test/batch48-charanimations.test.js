@@ -240,10 +240,13 @@ test("GetAnimation cycle sequencing autoSwitch (CharAnimations.cpp:846–884)", 
 	assert.equal(ca3.autoSwitchOnEnd, false, "looping stance");
 });
 
-test("GetAnimation invalid stance/type returns null (CharAnimations.cpp:815–824)", () => {
+test("GetAnimation invalid stance is fatal, invalid anim type returns null (CharAnimations.cpp:815–824)", () => {
 	const ca = mkCA();
-	assert.equal(ca.getAnimation(99, 0), null, "illegal stance");
+	// :815–817 — upstream error("CharAnimation", "Illegal stance ID") is FATAL+abort;
+	// the JS port's error() logs FATAL and throws (r1455 pinned the upstream law; the
+	// old assertion pinned the silent-null drift).
+	assert.throws(() => ca.getAnimation(99, 0), /Illegal stance ID/);
 	const ca2 = mkCA();
 	ca2.AvatarTable[0].AnimationType = -1;
-	assert.equal(ca2.getAnimation(Stance.AWAKE, 0), null, "invalid anim type");
+	assert.equal(ca2.getAnimation(Stance.AWAKE, 0), null, "invalid anim type (:820–821)");
 });

@@ -60,5 +60,6 @@ test("getNextLevelFromExp returns the level the XP qualifies for (LUCommon.py:25
 	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 2000), 2, "reached the level-2 threshold");
 	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 4000), 3);
 	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 99999), 4, "capped at the table width");
-	assert.equal(getNextLevelFromExp(gd, "NOPE", 5), 0);
+	// LUCommon.py:250–260 — an unknown class row falls through to the table cap
+	assert.equal(getNextLevelFromExp(gd, "NOPE", 5), 4, "unknown class → table cap (row 0 columns)");
 });

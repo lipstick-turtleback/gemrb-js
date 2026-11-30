@@ -703,3 +703,24 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Error class (log context args):** upstream logs often name the stream/file
   (`str->filename`) — thread a name into the port (`IniFile.name`,
   `parseIni(text, name)`, r1409) instead of logging an empty `{}`.
+
+## Lesson 42 — upstream's own test suite is an oracle; C++ value types ported as JS references break every save/mutate/restore (r1503–r1504)
+
+- **Method:** `_blobs_/gemrb-master/gemrb/tests/` had never been mined. `tests/core/SearchMapBuilder.h`
+  draws an area as ASCII art (`#` wall, `.` floor, `D`/`O` doors, digit/letter actors), so its
+  cases need **no game data** and replay verbatim on the port as pure `TileProps` → `PathFinder`
+  queries; `Test_MurmurHash.cpp` gives literal expected values. Start a round here when no
+  missing function is left to port: the oracle is independent, exact, and free. Cite the case
+  (`Test_PathFinder.cpp:1435`), and prove each pin bites before trusting it.
+- **Error class (value vs reference):** a C++ struct assigned into a container (`colors[i] = c`,
+  `Palette.cpp:58–62`) is a COPY. Porting that as `this.colors[i] = c` makes the container share
+  the caller's object, so any later caller mutation changes stored state **without** bumping the
+  derived cache key (here the MurmurHash `version`). Rule: when porting a value type, audit its
+  store methods (`set*`, `copy*`, `add*`) _and_ every `const Foo f = get…()` snapshot of it in the
+  same round — the reference version of a snapshot usually "works" only because the aliasing store
+  swapped the container's object, so making the store faithful silently breaks the restore
+  (`Container::Draw` outline colour, `BlitSpriteClipped` colorkey → index 0 permanently black).
+  Snapshot with `new Color(c.r, c.g, c.b, c.a)` (or the type's explicit copy idiom) and pin the
+  save/restore pair.
+- **Probe corollary:** a test probe that reads engine state inside a callback must snapshot values
+  too — a live reference asserts the _post-restore_ state, not what the blit saw.

@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GUIColors } from "../src/core/DisplayMessage.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
@@ -148,7 +149,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 	const a = mkActor({}, { [IE.IE_RESISTMAGIC]: 50 });
 	const messages = [];
 	const q = new EffectQueue({
-		displayConstantStringName: (actor, index) => messages.push([actor, index]),
+		displayConstantStringName: (ref, color, actor) => messages.push([ref, color, actor]),
 	});
 	// RandomValue 30 < 50 → resisted
 	assert.equal(
@@ -159,7 +160,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 		),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.deepEqual(messages, [[a, HCStrings.MagicResisted]]);
+	assert.deepEqual(messages, [[HCStrings.MagicResisted, GUIColors.WHITE, a]]);
 	// RandomValue 60 >= 50 → not resisted
 	assert.equal(
 		q.checkMagicResistance(
@@ -225,7 +226,7 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	const q = new EffectQueue({
 		iwd2fx: true,
 		resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1),
-		displayConstantStringName: (actor, index) => messages.push([actor, index]),
+		displayConstantStringName: (ref, color, actor) => messages.push([ref, color, actor]),
 		getSpell: (ref, cached) => {
 			spellCalls.push([ref, cached]);
 			return { SpellName: 1234 };
@@ -246,7 +247,7 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	});
 	assert.equal(q.checkSaves(saver, sourced), FX_RESULT.NOT_APPLIED);
 	assert.equal(sourced.Parameter1, 0);
-	assert.deepEqual(messages, [[saver, HCStrings.Evaded1]]);
+	assert.deepEqual(messages, [[HCStrings.Evaded1, GUIColors.WHITE, saver]]);
 	assert.deepEqual(dictionaries, [["RESOURCE", "Named Spell"]]);
 	assert.deepEqual(spellCalls, [["SPWI999", true]]);
 
@@ -271,9 +272,9 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	assert.equal(q.checkSaves(saver, wrongSourceType), FX_RESULT.NOT_APPLIED);
 	assert.equal(wrongSourceType.Parameter1, 0);
 	assert.deepEqual(messages, [
-		[saver, HCStrings.Evaded1],
-		[saver, HCStrings.Evaded2],
-		[saver, HCStrings.Evaded2],
+		[HCStrings.Evaded1, GUIColors.WHITE, saver],
+		[HCStrings.Evaded2, GUIColors.WHITE, saver],
+		[HCStrings.Evaded2, GUIColors.WHITE, saver],
 	]);
 
 	const lowThief = mkActor(

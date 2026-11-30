@@ -26,6 +26,10 @@ export function createAudioService(deps = {}) {
 	let handleSeq = 1;
 	const live = new Map(); // handle → source node
 	const gains = new Map(); // handle → gain node (setVolume / spatial occlusion)
+	// handles reserved by playSound/playMusic whose async decode has not resolved
+	// yet but that were already stopped — the .then must not resurrect them (H-3)
+	const cancelled = new Set();
+	let musicCancelled = false;
 	let muted = false;
 	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
 	const warn = deps.warn ?? ((msg) => console.warn(`[audio] ${msg}`));
@@ -79,6 +83,19 @@ export function createAudioService(deps = {}) {
 			const handle = handleSeq++;
 			playBuffer(src, opts)
 				.then((real) => {
+					if (cancelled.has(handle)) {
+						// stopped before the decode resolved: kill the node, never register
+						cancelled.delete(handle);
+						const node = live.get(real);
+						if (node) {
+							try {
+								node.stop();
+							} catch {
+								/* already stopped */
+							}
+						}
+						return;
+					}
 					const node = live.get(real);
 					if (node) {
 						live.delete(real);
@@ -99,8 +116,21 @@ export function createAudioService(deps = {}) {
 		playMusic(src, opts = {}) {
 			if (!ctx || !(src instanceof Uint8Array)) return;
 			this.stopMusic();
+			musicCancelled = false;
 			playBuffer(src, { ...opts, loop: opts.loop ?? true })
 				.then((h) => {
+					if (musicCancelled) {
+						// stopMusic ran during the decode: kill the node, keep null
+						const node = live.get(h);
+						if (node) {
+							try {
+								node.stop();
+							} catch {
+								/* already stopped */
+							}
+						}
+						return;
+					}
 					musicSource = live.get(h) ?? null;
 				})
 				.catch((err) =>
@@ -108,6 +138,7 @@ export function createAudioService(deps = {}) {
 				);
 		},
 		stopMusic() {
+			musicCancelled = true; // a pending decode must not resurrect the source
 			if (musicSource) {
 				try {
 					musicSource.stop();
@@ -118,6 +149,7 @@ export function createAudioService(deps = {}) {
 			}
 		},
 		stopSound(handle) {
+			if (!live.has(handle)) cancelled.add(handle); // reserved, decode pending
 			const node = live.get(handle);
 			if (node) {
 				try {
@@ -216,7 +248,12 @@ export function createAudioService(deps = {}) {
 				 * ~1 s deep instead of draining to silence before each refill.
 				 */
 				hasProcessed() {
-					return fedFrames === 0 || processed > 0;
+					// OpenALAudio.cpp:383–389 HasProcessed = AL_BUFFERS_PROCESSED > 0.
+					// Before the first feed (or right after reclaim) that is 0 → false;
+					// the old `fedFrames === 0 ||` clause made MusicLoop treat a fresh
+					// track as already exhausted and race the whole playlist (AR0601
+					// battle-music bug). A paused stream also has nothing processed.
+					return !paused && processed > 0;
 				},
 				/** SDLAudio Reclaim: drop the queued future buffers (:64). */
 				reclaim() {
@@ -269,7 +306,8 @@ export function createAudioService(deps = {}) {
 			applyVolume();
 		},
 		resume() {
-			if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+			if (ctx && ctx.state === "suspended")
+				ctx.resume().catch((err) => warn(`AudioContext resume failed: ${err?.message ?? err}`));
 		},
 	};
 }

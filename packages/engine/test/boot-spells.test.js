@@ -55,8 +55,10 @@ test("importSpell maps the SPL record onto the engine Spell (real disc)", {
 	assert.notEqual(spl.SpellDesc, 0xffffffff, "description strref imported");
 	assert.ok(eng.getString(spl.SpellDesc).length > 0, "description resolves to text");
 	assert.equal(spl.ext_headers.length, 5, "one header per caster-level band");
-	// "for some odd reasons 0 and 1 are the same" (SPLImporter.cpp:210–212)
-	assert.equal(spl.ext_headers[0].ProjectileAnimation, 66, "disk 67 → engine 66");
+	// "for some odd reasons 0 and 1 are the same" — the single decrement happens once
+	// in GetExtHeader (SPLImporter.cpp:218–223): disk raw 68 → engine 67 (r1621: the
+	// parse-level decrement was removed; decrementing in both places gave 66)
+	assert.equal(spl.ext_headers[0].ProjectileAnimation, 67, "disk 68 → engine 67, decremented once");
 	const fx = spl.ext_headers[0].features[0];
 	assert.equal(fx.Opcode, 12, "damage feature mapped");
 	assert.equal(fx.DiceThrown, 2);

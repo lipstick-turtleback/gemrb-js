@@ -13,6 +13,8 @@
 // buffers, and fclose hands it to the platform's writeFileSync; hosts without that seam are
 // read-only and fail to open for writing like a read-only mount.
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { getPlatformFilesystem } from "../System/VFS.js";
 
 export class PosixFile {
@@ -36,7 +38,10 @@ export class PosixFile {
 		if (!fs) return false;
 		try {
 			this.file = fs.openSync(name);
-		} catch {
+		} catch (e) {
+			// rule 12 port addition (upstream VFS.cpp:744/771 leaves this silent):
+			// a refused open must name the file in the log
+			Log(LogLevel.WARNING, "VFS", "Cannot open {}: {}", name, e?.message ?? e);
 			this.file = null;
 			return false;
 		}

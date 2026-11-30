@@ -310,7 +310,7 @@ test("A CHU window built through the factory matches the direct path", () => {
 	assert.ok(getWindow(8, nameA));
 });
 
-test("A button whose BAM the loader cannot serve is skipped, not created blind", () => {
+test("A button whose BAM the loader cannot serve is still added image-less (r1622: CHUImporter.cpp:44 sets ctrl=btn first)", () => {
 	const { nameA, bytes } = freshPacks();
 	// The same single-button window, but authored with a BAM the services refuse.
 	bytes.set(
@@ -326,10 +326,12 @@ test("A button whose BAM the loader cannot serve is skipped, not created blind",
 		win = manager.loadWindow(8, nameA, WindowPosition.Bottom);
 	});
 	assert.ok(win, "the window itself still loads");
-	// CHUImporter.cpp:88–93 — the control is dropped before it reaches the window,
-	// so a script's GetControl(0) gets None instead of an image-less button.
-	assert.equal(win.contentView.subViews.length, 0);
-	assert.equal(win.getControl(0), null);
+	// CHUImporter.cpp:44/88–93/:464–466 — the button is created before the BAM
+	// lookup, the failure only logs, and the image-less control IS added and
+	// registered, so a script's GetControl(0) resolves it.
+	assert.equal(win.contentView.subViews.length, 1);
+	assert.ok(win.getControl(0), "image-less button still registered");
+	assert.equal(win.getControl(0).getStateImage(), null);
 	// Rule 12: upstream logs the refusal, so we log it too.
 	assert.ok(
 		lines.some(

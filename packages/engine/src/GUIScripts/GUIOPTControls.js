@@ -33,7 +33,7 @@ function bindHelp(window, svc, control, label, help, copyTooltip = true) {
 export function optSlider(
 	window,
 	svc,
-	{ id, label, name, help, variable, factor = 1, offset = 0, enabled = true },
+	{ id, label, name, help, variable, factor = 1, offset = 0, enabled = true, onChange = null },
 ) {
 	const slider = window.getControl(id);
 	slider.setTooltip(svc.getString(name));
@@ -43,9 +43,14 @@ export function optSlider(
 	slider.setPosition(
 		Math.max(0, Math.min(slider.knobStepsCount - 1, Math.trunc((value - offset) / factor))),
 	);
+	// GUIOPTControls.py:40–45 — OnChange runs the caller's action when one is
+	// given (DisplayHelpTooltipDelay, DisplayHelpMouseScrollingSpeed), otherwise
+	// the anonymous help-text lambda. `show` is that lambda, so a handler that
+	// only adds side effects can still refresh the help pane.
 	slider.setAction(ControlAction.ValueChange, () => {
 		svc.setOption(variable, slider.getPosition() * factor + offset);
-		show();
+		if (onChange) onChange(show);
+		else show();
 	});
 	slider.setDisabled(!enabled);
 }
@@ -98,7 +103,9 @@ export function showOptionsDialog(window, svc, { done, cancel, help, onClose = n
 		onClose?.();
 	};
 	const doneButton = optButton(window, svc, done, 11973, close);
-	optButton(window, svc, cancel, 13727, close);
+	const cancelButton = optButton(window, svc, cancel, 13727, close);
+	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // GUIOPTControls.py:113 MakeDefault
+	cancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // :127 MakeEscape
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(doneButton);
 }

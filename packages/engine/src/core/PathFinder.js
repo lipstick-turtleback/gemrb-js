@@ -14,7 +14,7 @@ import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { distance, withinRange } from "./Core.js";
 import { area2, squaredDistance } from "./Geometry.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
+import { log, logData } from "./Logging/Logging.js";
 import {
 	getOrient,
 	nextOrientation,
@@ -33,6 +33,12 @@ import {
 import { RAND, RandomFlip } from "./RNG.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
+
+/** Interface.h:194 — `#define MAX_CIRCLE_SIZE 3` (ground-circle slots), NOT
+ * TileProps.h's MAX_CIRCLESIZE (8, the searchmap paint radius cap). ClearSearchMapFor
+ * measures its neighbour-restore radius in MAX_CIRCLE_SIZE feet (PathFinder.cpp:660, 686). */
+const MAX_CIRCLE_SIZE = 3;
+
 import {
 	ACTOR_TOKEN,
 	computeActorFootprint,
@@ -390,11 +396,21 @@ export function findPath(
 	let iterations = 0;
 
 	while (!open.isEmpty()) {
-		if (getMilliseconds && ++iterations % 25 === 0 && getMilliseconds() - startTime > 15000) {
-			log(LogLevel.WARNING, "PathFinder", "Path search timed out", {
-				source: { x: source.x, y: source.y },
-				destination: { x: destination.x, y: destination.y },
-			});
+		// PathFinder.cpp:432–442 — every 25 iterations, abandon past the 15s threshold
+		const elapsed = getMilliseconds && ++iterations % 25 === 0 ? getMilliseconds() - startTime : -1;
+		if (elapsed > 15000) {
+			// verbatim message/level/owner; scriptName + elapsed ms
+			logData(
+				LogLevel.DEBUG,
+				"FindPath",
+				{
+					source: { x: source.x, y: source.y },
+					destination: { x: destination.x, y: destination.y },
+				},
+				"Abandoning path of {}, it was executing for {}ms which exceeds the threshold.",
+				actorContext.scriptName,
+				elapsed,
+			);
 			return [];
 		}
 		const current = open.pop(); // Pop returns the SearchmapPoint (:110–139)
@@ -650,7 +666,7 @@ export function clearSearchMapFor(
 		const actor = actorOrIdentity;
 		const game = gameOrActorPos;
 		const flags = GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED;
-		const radiusFeet = MAX_CIRCLESIZE * 3; // Interface.h:194 × 3.
+		const radiusFeet = MAX_CIRCLE_SIZE * 3; // PathFinder.cpp:660 — MAX_CIRCLE_SIZE (3) × 3 feet
 		const nearby = actors.filter(
 			(other) => withinRange(other, actor.Pos, radiusFeet) && other.validTarget(flags, null, game),
 		);
@@ -662,7 +678,7 @@ export function clearSearchMapFor(
 	}
 
 	const actorPos = gameOrActorPos;
-	const radius = MAX_CIRCLESIZE * 3 * SEARCHMAP_TILE_WIDTH;
+	const radius = MAX_CIRCLE_SIZE * 3 * SEARCHMAP_TILE_WIDTH; // PathFinder.cpp:686
 	const radiusSquared = radius * radius;
 	tileProps.paintSearchMap(actorSMPos, actorCircleSize, UNMARKED);
 	for (const other of actors) {

@@ -51,8 +51,12 @@ test("SetReputation clamps and syncs PCs (Game.cpp:1536–1551)", () => {
 	g.setReputation(250);
 	assert.equal(g.reputation, 200, "clamped to 200");
 	assert.equal(pc.getStat(IE.IE_REPUTATION), 200);
+	// r1622 GC-1: r is ieDword — -5 wraps to 0xFFFFFFFB, so Clamp(min,200) lands on 200
+	// (Game.cpp:1393, Game.h:426 default min=10)
 	g.setReputation(-5, 10);
-	assert.equal(g.reputation, 10, "clamped to min");
+	assert.equal(g.reputation, 200, "negative r wraps unsigned, clamps to 200");
+	g.setReputation(5);
+	assert.equal(g.reputation, 10, "default min is 10 (Game.h:426), not 0");
 });
 
 test("GetXPFromCR moncrate lookup (Game.cpp:1553–1571)", () => {

@@ -886,10 +886,15 @@ test("idAlignment: both nibbles must match (Objects.cpp:1204–1216)", () => {
 });
 
 test("idClass: specific class + *_ALL groups (Objects.cpp:1251–1319)", () => {
-	// specific class compares against the active class
-	const a = mkActor({}, { getActiveClass: () => 2 });
+	// specific class compares against the actor's active class (GetActiveClass),
+	// not a service seam (r1485).
+	const a = mkActor({ [IE.IE_CLASS]: 2 });
 	assert.equal(idClass(a, 2), true);
 	assert.equal(idClass(a, 3), false);
+	// a service object claiming another class is not consulted any more
+	const lie = mkActor({ [IE.IE_CLASS]: 2 }, { getActiveClass: () => 9 });
+	assert.equal(idClass(lie, 2), true, "actor's own active class wins");
+	assert.equal(idClass(lie, 9), false, "phantom services.getActiveClass ignored");
 	// BG2 MAGE_ALL = 202 → mage + sorcerer
 	const mage = mkActor({}, { getMageLevel: () => 3, getSorcererLevel: () => 0 });
 	assert.equal(idClass(mage, 202), true);
@@ -979,7 +984,7 @@ test("Happiness family: GetHappiness at party reputation (Triggers.cpp:91–109)
 });
 
 test("Alignment/Class/ClassEx triggers (Triggers.cpp:141–196)", () => {
-	const target = mkActor({ [IE.IE_ALIGNMENT]: 0x11 }, { getActiveClass: () => 2 });
+	const target = mkActor({ [IE.IE_ALIGNMENT]: 0x11, [IE.IE_CLASS]: 2 });
 	const sender = mkSender();
 	const runtime = rt({ target });
 	assert.equal(handlers.alignment(sender, trig({ int0Parameter: 0x11 }), runtime), 1);
@@ -2167,12 +2172,31 @@ test("ChargeCount/InWeaponRange/Sequence (Triggers.cpp:3795,3625,4037)", () => {
 		0,
 		"no item",
 	);
-	// InWeaponRange via the getWeapon/getWeaponRange seams
-	const wr = mkActor({}, { getWeapon: () => ({}), getWeaponRange: () => 5 });
-	wr.setPos(new Point(0, 0));
-	const tar = mkActor({});
-	tar.setPos(new Point(10, 0));
-	assert.equal(handlers.inweaponrange(wr, trig({}), rt({ target: tar })), 1);
+	// InWeaponRange reads the actor's own GetWeapon/GetWeaponRange (r1485): a
+	// ranged weapon reaches a target 10 feet off, and a phantom services seam
+	// (which the boot never provides) is not consulted.
+	const ranged = mkActor({ [IE.IE_VISUALRANGE]: 30 });
+	ranged.weaponInfo[0].extHeader = new ITMExtHeader({ AttackType: ITEM_AT.BOW });
+	ranged.weaponInfo[0].range = 10;
+	ranged.setPos(new Point(0, 0));
+	const far = mkActor({});
+	far.setPos(new Point(160, 0)); // feet2Pixels(10, 0) === 160
+	assert.equal(handlers.inweaponrange(ranged, trig({}), rt({ target: far })), 1);
+	// no equipped weapon (fist) → range 0 → the same target is out of reach
+	const bare = mkActor({ [IE.IE_VISUALRANGE]: 30 });
+	bare.setPos(new Point(0, 0));
+	assert.equal(handlers.inweaponrange(bare, trig({}), rt({ target: far })), 0);
+	// a services.getWeapon stub used to fake a weapon; it must not be read
+	const faked = mkActor(
+		{ [IE.IE_VISUALRANGE]: 30 },
+		{ getWeapon: () => ({}), getWeaponRange: () => 10 },
+	);
+	faked.setPos(new Point(0, 0));
+	assert.equal(
+		handlers.inweaponrange(faked, trig({}), rt({ target: far })),
+		0,
+		"phantom services.getWeapon/getWeaponRange ignored",
+	);
 	// Sequence: actor stance
 	const st = mkActor({});
 	st.StanceID = 7;

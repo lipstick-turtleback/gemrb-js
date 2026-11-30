@@ -14,6 +14,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js"
 import { TYPE_BY_EXT } from "../../core/Resources/resource-types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { ZLibManager } from "../ZLibManager/ZLibManager.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -54,24 +55,27 @@ export function parsePvrz(data, opts = {}) {
 		if (signature === 0x50565203) {
 			bigEndian = true;
 		} else if (signature !== 0x03525650) {
-			if (!decompressed && (opts.compression?.inflateSync || opts.inflate)) {
-				// PVRZImporter.cpp:18–25 consumes the length word before inflating a game resource.
-				bytes = opts.compression?.inflateSync
-					? opts.compression.inflateSync(bytes.subarray(4))
-					: opts.inflate(bytes);
-				r = new MemoryStream("pvrz", bytes);
-				decompressed = true;
-				continue;
-			}
-			throw new BinaryFormatError("pvrz: unsupported file format");
+			// PVRZImporter.cpp:18–28: a game resource is zlib-deflated with a leading
+			// uncompressed-length dword, which the signature read above has consumed, and
+			// upstream decompresses through DecompressStream (Plugin.h:46–57 →
+			// CacheCompressedStream → ZLibManager) — no injected service, the compressor
+			// plugin is always there. So the installed zlib codec is the fallback.
+			const inflated = decompressed ? null : inflatePayload(bytes.subarray(4), opts);
+			if (!inflated) throw new BinaryFormatError("pvrz: unsupported file format");
+			bytes = inflated;
+			r = new MemoryStream("pvrz", bytes);
+			decompressed = true;
+			continue;
 		}
 		break;
 	}
 	const u32 = () => (bigEndian ? readU32BE(r) : r.readDword());
 	r.seek(r.Pos + 4, GEM_STREAM_START); // flags
-	// rawFormat is a u64; upper 4 bytes non-zero means a customization (ignored).
+	// rawFormat is one BE u64 read (PVRZImporter.cpp:37–47): in big-endian mode the
+	// low 32 bits are bytes 4–7, so hi comes first.
+	const fmtHi = bigEndian ? u32() : 0;
 	const fmtLo = u32();
-	const fmtHi = u32();
+	if (!bigEndian) r.seek(r.Pos + 4, GEM_STREAM_START); // skip the LE u64 high half
 	let format = PVRZFormat.UNSUPPORTED;
 	if (fmtHi === 0) {
 		if (fmtLo === 7) format = PVRZFormat.DXT1;
@@ -90,6 +94,35 @@ export function parsePvrz(data, opts = {}) {
 	const metaDataSize = u32();
 	if (metaDataSize > 0) r.seek(r.Pos + metaDataSize, GEM_STREAM_START);
 	return { format, width, height, data: bytes.subarray(r.Pos) };
+}
+
+/**
+ * The `DecompressStream` half of PVRZImporter::Import (Plugin.h:46–57): inflate the payload that
+ * follows the consumed signature dword. A caller may hand us a CompressionService (or a raw
+ * `inflate`), but the engine also owns the compressor plugin, installed once at boot
+ * (`setZLibCodec`), exactly like `parseBamSync`. Returns null when nothing can inflate.
+ */
+function inflatePayload(src, opts) {
+	const inflateSync = opts.compression?.inflateSync;
+	if (inflateSync) return inflateSync(src);
+	if (opts.inflate) return opts.inflate(src);
+	const chunks = [];
+	const out = {
+		write(b) {
+			chunks.push(b);
+			return b.length;
+		},
+	};
+	if (new ZLibManager().decompress(out, new MemoryStream("pvrz", src), 0) !== 0) return null;
+	let total = 0;
+	for (const c of chunks) total += c.length;
+	const merged = new Uint8Array(total);
+	let at = 0;
+	for (const c of chunks) {
+		merged.set(c, at);
+		at += c.length;
+	}
+	return merged;
 }
 
 function readU32BE(r) {
@@ -243,6 +276,21 @@ export function decodePvrzRgba(pvrz, region) {
 export const PVRZ_BLOCK_SIZE = 28;
 
 /**
+ * The resource source a PVRZ page is fetched through (`mos%04d`). In GemRB the importer asks the
+ * global gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`), which always exists; in
+ * this port a host may hand one per call, and boot installs the game's own source here once
+ * (`core/Resources/game-sources.js`), the same way `setZLibCodec` installs the compressor. The
+ * per-call option still wins.
+ * @type {{getBytesSync: (ref: string, type: number) => Uint8Array|null}|null}
+ */
+let pvrzPageSource = null;
+
+/** Install the game resource source used to resolve PVRZ pages (boot). */
+export function setPvrzPageSource(source) {
+	pvrzPageSource = source;
+}
+
+/**
  * BAMImporter.cpp:177–231 and MOSImporter.cpp:47–110 store and copy the same
  * block records. The last page stays loaded across successive frames.
  */
@@ -256,7 +304,8 @@ export class PvrzBlockReader {
 	}
 
 	decode(reader, width, height, count) {
-		if (count && !this.scheduler) {
+		const source = this.scheduler ?? pvrzPageSource;
+		if (count && !source) {
 			throw new UnsupportedFormatError("Decoding PVRZ blocks needs a resource source", {
 				file: reader.originalfile,
 			});
@@ -277,7 +326,7 @@ export class PvrzBlockReader {
 			}
 			if (page !== this.lastPage) {
 				const ref = `mos${String(page).padStart(4, "0")}`;
-				const bytes = this.scheduler.getBytesSync(ref, TYPE_BY_EXT.pvrz);
+				const bytes = source.getBytesSync(ref, TYPE_BY_EXT.pvrz);
 				// Both C++ importers assume the page exists. Surface a failed lookup as an import error.
 				if (!bytes) throw new BinaryFormatError(`Missing PVRZ page ${ref}`, context);
 				this.pvrz = parsePvrz(bytes, { compression: this.compression });

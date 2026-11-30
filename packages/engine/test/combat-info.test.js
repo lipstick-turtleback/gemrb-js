@@ -80,7 +80,9 @@ test("setBonusInternal mod 1 flat / mod 2 percent / bad mod throws", () => {
 	assert.equal(st.v, 4, "flat replaces");
 	setBonusInternal(st, "v", 50, 2, false);
 	assert.equal(st.v, 2, "4 * 50 / 100 (truncating)");
-	assert.throws(() => setBonusInternal({ v: 0 }, "v", 1, 9, false), /bad bonus mod/);
+	// CombatInfo.cpp:56 — error("CombatInfo", "Bad bonus mod type: {}", mod): a FATAL
+	// log and a throw here (Logging.h:39–43); pinned fully in r1499.
+	assert.throws(() => setBonusInternal({ v: 0 }, "v", 1, 9, false), /Bad bonus mod type: 9/);
 });
 
 // ---------------------------------------------------------------------------

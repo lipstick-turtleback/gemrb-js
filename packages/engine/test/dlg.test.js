@@ -243,7 +243,9 @@ test("rejects bad signature and undersized input", () => {
 	assert.throws(() => parseDlg({ name: "X", bytes: "nope" }), BinaryFormatError);
 });
 
-test("truncated trigger table entry is a hard error, not a silent null", () => {
+test("out-of-range text-table entries degrade to null, they do not fail the dialog", () => {
+	// DLGImporter.cpp:145–219 reads text-table entries lazily per referenced
+	// index and tolerates OOB seeks (nullptr).
 	const bytes = buildDlg({
 		states: [{ strRef: 0, triggerIndex: 0 }],
 		stateTriggers: ["x"],
@@ -252,5 +254,6 @@ test("truncated trigger table entry is a hard error, not a silent null", () => {
 	const dv = new DataView(bytes.buffer);
 	const tableOff = dv.getUint32(24, true);
 	dv.setUint32(tableOff + 4, 0xffff, true);
-	assert.throws(() => parseDlg({ name: "TRUNC", bytes }), BinaryFormatError);
+	const dlg = parseDlg({ name: "TRUNC", bytes });
+	assert.equal(dlg.stateTriggers[0], null);
 });

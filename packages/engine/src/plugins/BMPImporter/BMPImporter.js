@@ -60,9 +60,12 @@ export function decodeBmp(resource) {
 	const compression = reader.readDword();
 	const isV3or5 = headerSize === 56 || headerSize === 124;
 	let alpha = false;
-	let rShift = 16;
+	// BMPImporter.cpp:87–93 — the default masks for plain BI_RGB are rMask=0xFF,
+	// gMask=0xFF<<8, bMask=0xFF<<16, aMask=0xFF<<24 (dest packs as (A)BGR, so R is
+	// disk byte 0); only V3/V5 with compression 3 overrides them from the header.
+	let rShift = 0;
 	let gShift = 8;
-	let bShift = 0;
+	let bShift = 16;
 	let aShift = 24;
 	if (isV3or5) {
 		alpha = true;
@@ -98,6 +101,12 @@ export function decodeBmp(resource) {
 			break;
 		case 4:
 			rowBytes = width >> 1;
+			break;
+		case 16:
+			// BMPImporter.cpp:128–131,175–180 — 16-bit headers are accepted
+			// (PaddedRowLength = w*2) but leave `pixels` null upstream, i.e. an
+			// empty sprite; the port yields a fully transparent buffer.
+			rowBytes = width * 2;
 			break;
 		default:
 			throw new UnsupportedFormatError(`BMP bit depth ${bitCount} is not supported`);
@@ -148,7 +157,10 @@ export function decodeBmp(resource) {
 					out[d] = (pixel >>> rShift) & 0xff;
 					out[d + 1] = (pixel >>> gShift) & 0xff;
 					out[d + 2] = (pixel >>> bShift) & 0xff;
-					out[d + 3] = alpha ? (pixel >>> aShift) & 0xff || 255 : 255;
+					// BMPImporter.cpp:148 — V3/V5 without BI_BITFIELDS uses the X
+					// byte as alpha verbatim (0 stays transparent); other headers
+					// force 0xFF.
+					out[d + 3] = alpha ? (pixel >>> aShift) & 0xff : 255;
 				}
 			}
 		}
@@ -157,6 +169,15 @@ export function decodeBmp(resource) {
 	if (indices) {
 		// Color-key alpha in BMP palettes is stored as 0 and treated as opaque
 		// (BMPImporter.cpp); everything is opaque after that fix-up.
+		// BMPImporter.cpp:226–236 — the 8-bit sprite gets HasColorKey =
+		// (pal[0] == ColorGreen), key index 0; the convenience RGBA output
+		// applies the same key.
+		const c0 = palette.colors[0];
+		const keyed =
+			c0.r === ColorGreen.r &&
+			c0.g === ColorGreen.g &&
+			c0.b === ColorGreen.b &&
+			c0.a === ColorGreen.a;
 		return {
 			width,
 			height,
@@ -164,7 +185,7 @@ export function decodeBmp(resource) {
 			palette,
 			colorCount,
 			bitCount,
-			rgba: applyPalette(indices, palette, -1),
+			rgba: applyPalette(indices, palette, keyed ? 0 : -1),
 		};
 	}
 	return { width, height, rgba: out, bitCount, hasAlpha: alpha };

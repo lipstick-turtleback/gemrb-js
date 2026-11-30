@@ -311,7 +311,11 @@ function attackCtx({ modifyResult }) {
 			getTokenDictionary: () => new Map(),
 			hasFeedback: () => true,
 			displayConstantStringName: (s) => displayed.push(s),
-			displayMsgAtLocation: (s) => displayed.push(s),
+			// Actor.cpp:7657 calls displaymsg->DisplayMsgAtLocation (r1477)
+			displaymsg: {
+				displayMsgAtLocation: (s) => displayed.push(s),
+				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7601)
+			},
 		},
 	};
 	return { ctx, used, displayed, target };

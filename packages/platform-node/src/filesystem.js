@@ -80,7 +80,13 @@ class NodeRandomAccessFile {
 /** @implements {import("@grb/engine").GameFilesystem} */
 export class NodeFilesystem {
 	/** @param {string} root absolute or relative installation directory */
-	constructor(root) {
+	/**
+	 * @param {string} root
+	 * @param {{ log?: (level: string, msg: string) => void }} [opts] — rule-12 hook:
+	 * the write seams return false on failure, so they log code+message first.
+	 */
+	constructor(root, opts = {}) {
+		this.log = opts.log ?? null;
 		this.root = path.resolve(root);
 		/** @type {Map<string, Map<string, string>>} dir → (lower-cased name → actual name) */
 		this.listingCache = new Map();
@@ -200,7 +206,10 @@ export class NodeFilesystem {
 		try {
 			fsSync.mkdirSync(target.abs);
 		} catch (err) {
-			if (err.code !== "EEXIST") return false;
+			if (err.code !== "EEXIST") {
+				this.log?.("ERROR", `makeDirectorySync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+				return false;
+			}
 			return fsSync.statSync(target.abs).isDirectory();
 		}
 		this.#touched(target.parent, target.abs);
@@ -213,7 +222,8 @@ export class NodeFilesystem {
 		if (!target) return false;
 		try {
 			fsSync.writeFileSync(target.abs, bytes);
-		} catch {
+		} catch (err) {
+			this.log?.("ERROR", `writeFileSync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
 			return false;
 		}
 		this.#touched(target.parent, target.abs);
@@ -227,7 +237,10 @@ export class NodeFilesystem {
 		try {
 			fsSync.unlinkSync(target.abs);
 		} catch (err) {
-			if (err.code !== "ENOENT") return false;
+			if (err.code !== "ENOENT") {
+				this.log?.("ERROR", `unlinkSync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+				return false;
+			}
 		}
 		this.#touched(target.parent, target.abs);
 		return true;
@@ -240,7 +253,10 @@ export class NodeFilesystem {
 		try {
 			fsSync.rmdirSync(target.abs);
 		} catch (err) {
-			if (err.code !== "ENOENT") return false;
+			if (err.code !== "ENOENT") {
+				this.log?.("ERROR", `removeDirectorySync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+				return false;
+			}
 		}
 		this.#touched(target.parent, target.abs);
 		return true;
@@ -254,7 +270,8 @@ export class NodeFilesystem {
 		if (!source || !target) return false;
 		try {
 			fsSync.renameSync(source.abs, target.abs);
-		} catch {
+		} catch (err) {
+			this.log?.("ERROR", `renameDirectorySync ${from} → ${to}: ${err?.code ?? ""} ${err?.message ?? err}`);
 			return false;
 		}
 		// Listings below the old prefix must also be dropped. Aging immediately

@@ -13,7 +13,7 @@
 
 import { ieStrRef } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
+import { error, log as Log } from "../Logging/Logging.js";
 
 export const MAX_QUICKITEMSLOT = 5; // pst has 5
 export const MAX_QUICKWEAPONSLOT = 8; // iwd2 has 4x2
@@ -273,18 +273,24 @@ export class PCStatsStruct {
 				idx = which - ACT.IWDQITEM;
 				break;
 			default:
-				throw new Error(`Unknown Quickslot accessed '${which}'.`);
+				// PCStatStruct.cpp:164 — error("Core", "Unknown Quickslot accessed '{}'.",
+				// which): a FATAL log and a [[noreturn]] exit(1) (Logging.h:39–43). The
+				// port threw a bare Error, so the refusal never reached the console (r1500).
+				error("Core", "Unknown Quickslot accessed '{}'.", which);
 		}
 		return { slot: this.QuickItemSlots[idx], headerindex: this.QuickItemHeaders[idx] };
 	}
 
 	/** GetHeaderForSlot (PCStatStruct.cpp:167–178). */
 	getHeaderForSlot(slot) {
+		// PCStatStruct.cpp:167–178 — the header is ieWordSigned, so a stored
+		// 0xffff sign-extends to -1 (not 65535).
+		const se16 = (x) => (x << 16) >> 16;
 		for (let i = 0; i < MAX_QUICKITEMSLOT; i++) {
-			if (this.QuickItemSlots[i] === slot) return this.QuickItemHeaders[i] | 0;
+			if (this.QuickItemSlots[i] === slot) return se16(this.QuickItemHeaders[i]);
 		}
 		for (let i = 0; i < MAX_QUICKWEAPONSLOT; i++) {
-			if (this.QuickWeaponSlots[i] === slot) return this.QuickWeaponHeaders[i] | 0;
+			if (this.QuickWeaponSlots[i] === slot) return se16(this.QuickWeaponHeaders[i]);
 		}
 		return -1;
 	}
@@ -341,7 +347,7 @@ export class PCStatsStruct {
 /** RegisterFavorite (PCStatStruct.cpp:186–216) — the least-favourite swap logic. */
 function registerFavorite(favorites, fav) {
 	let minpos = 0;
-	let mincnt = favorites[0].second;
+	const mincnt = favorites[0].second;
 	for (let i = 0; i < favorites.length; i++) {
 		const pair = favorites[i];
 		if (fav === pair.first) {
@@ -355,9 +361,10 @@ function registerFavorite(favorites, fav) {
 			}
 			return;
 		}
+		// PCStatStruct.cpp:196–213 — mincnt is never reassigned (fixed at
+		// favorites[0].second), so minpos is the LAST slot below that bound.
 		if (pair.second < mincnt) {
 			minpos = i;
-			mincnt = pair.second;
 		}
 	}
 	if (fav !== favorites[favorites.length - 1].first) {

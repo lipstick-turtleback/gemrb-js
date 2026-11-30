@@ -237,6 +237,7 @@ export class TimeStruct {
 	}
 
 	/** GetHour (Interface.h:115). */
+	/** GetHour (Interface.h:115) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
 	getHour(time) {
 		return Math.trunc((Math.trunc(time / this.defaultTicksPerSec) % this.day_sec) / this.hour_sec);
 	}
@@ -247,8 +248,8 @@ export class TimeStruct {
 	}
 
 	/**
-	 * ReadGameTimeTable (Interface.cpp:895–914) — `query(row, col)` reads the
-	 * gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
+	 * ReadGameTimeTable (Interface.cpp:895–914) — verified, unit-tested (r1615-timestruct-schedule.test.js).
+	 * `query(row, col)` reads the gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
 	 */
 	readGameTimeTable(query) {
 		this.round_sec = query("ROUND_SECONDS", "DURATION");
@@ -288,6 +289,7 @@ export function bg2TimeStruct() {
  * Schedule (Core.cpp:257–260) + SCHEDULE_MASK (globals.h:150) — hours are
  * offset by half an hour: bit 0 covers 00:30–01:29, bit 1 01:30–02:29, etc.
  */
+/** Schedule (Core.cpp:257–260) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
 export function schedule(scheduleBits, time, timeStruct) {
 	// GetHour takes unsigned int (Interface.h:115), including at game start.
 	const hour = timeStruct.getHour((time - Math.trunc(timeStruct.hour_size / 2)) >>> 0);

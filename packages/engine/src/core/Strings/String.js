@@ -16,8 +16,8 @@
 // mutating. npos becomes -1. The StringToLower/ToUpper iterator bodies are the
 // locale-independent ASCII fold.
 
-// WHITESPACE_STRING (String.h:18).
-export const WHITESPACE = " \t\n\r\f\v";
+// WHITESPACE_STRING (String.h:21–22) — exactly "\n\t\r "; no \f\v upstream.
+export const WHITESPACE = " \t\n\r";
 const NPOS = -1;
 
 /** FindFirstOf (String.h:30–39). */

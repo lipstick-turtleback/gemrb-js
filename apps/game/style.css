@@ -161,7 +161,9 @@ input:focus-visible {
 	background: #20252d;
 }
 .areapick select#zoom,
-.areapick select#shader {
+.areapick select#shader,
+.areapick select#vol-music,
+.areapick select#vol-sfx {
 	width: auto;
 	max-width: 180px;
 }

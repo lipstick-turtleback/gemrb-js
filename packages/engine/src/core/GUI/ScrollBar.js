@@ -76,18 +76,21 @@ export class ScrollBar extends Control {
 		return this.frames[image]?.Frame.h ?? 0;
 	}
 
-	/** SliderPxRange (ScrollBar.cpp:37–40). Short bars have no usable thumb travel. */
+	/** SliderPxRange (ScrollBar.cpp:37–40) — raw result; a degenerate short bar
+	 * yields a negative (or zero) travel, exactly as upstream. */
 	sliderPxRange() {
 		const { Thumb, DownUnpressed, UpUnpressed } = ScrollBarImage;
 		const buttonHeight = this.getFrameHeight(UpUnpressed) + this.getFrameHeight(DownUnpressed);
-		return Math.max(0, this.frame.h - buttonHeight - this.getFrameHeight(Thumb));
+		return this.frame.h - buttonHeight - this.getFrameHeight(Thumb);
 	}
 
-	/** ScrollTo (ScrollBar.cpp:61–69), with a guard for zero travel. */
+	/** ScrollTo (ScrollBar.cpp:61–69) — Clamp<double>(p.y, 0, pxRange) =
+	 * max(0, min(p.y, pxRange)) (globals.h:265); a degenerate pxRange < 0
+	 * clamps to 0, not to pxRange. */
 	scrollTo(point) {
 		const pixels = this.sliderPxRange();
-		if (pixels === 0) return;
-		const fraction = Math.max(0, Math.min(pixels, point.y)) / pixels;
+		const clamped = Math.max(0, Math.min(point.y, pixels));
+		const fraction = clamped / pixels;
 		this.setValue(Math.round(fraction * (this.max - this.min) + this.min));
 	}
 
@@ -105,7 +108,7 @@ export class ScrollBar extends Control {
 		this.scrollTo({ y: y + this.axisPosFromValue() });
 	}
 
-	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102). */
+	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102) — verified, unit-tested (r1614-scrollbar-steps.test.js). */
 	scrollBySteps(steps) {
 		this.setValue(this.value + steps * this.stepIncrement);
 	}

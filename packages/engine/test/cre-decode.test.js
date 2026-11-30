@@ -319,7 +319,7 @@ test("fixed-block fields decode with correct semantics", () => {
 	assert.equal(cre.shortStrRef, UNSET); // the -1 → long fallback stays engine-side
 	assert.equal(cre.hp, -1); // signed
 	assert.equal(cre.maxHp, 10);
-	assert.equal(cre.reputation, -2); // signed byte
+	assert.equal(cre.reputation, 254); // ieByte, unsigned (CREImporter.cpp:1288)
 	assert.equal(cre.animId, 0x6400);
 	assert.equal(cre.level, 9);
 	assert.deepEqual(cre.proficiencies.slice(0, 4), [0, 1, 2, 3]);
@@ -390,21 +390,22 @@ test("editing decoded fields survives a re-parse", () => {
 	assertIdentical(serializeCre(again), out);
 });
 
-test("rejects non-V1.0 signatures and broken layouts", () => {
+test("rejects non-V1.0 signatures but tolerates broken layouts (upstream seeks per section)", () => {
 	assert.throws(
 		() => parseCre({ name: "chr.cre", bytes: new Uint8Array(1028).fill(0) }),
 		UnsupportedFormatError,
 	);
 	const src = syntheticCre();
-	// corrupt the item-slots offset (never empty) → a gap in the section chain. (An EMPTY section's
-	// offset is deliberately ignored: GemRB never dereferences it — see cre-empty-section.test.js.)
+	// corrupt the item-slots offset (never empty) → a gap in the section chain.
+	// CREImporter.cpp never validates layout: it seeks to each stored offset, so the
+	// file still loads (an EMPTY section's offset is ignored too — cre-empty-section.test.js).
 	const bad = bytesOf(src);
 	bad[0x2b8] = 0x00;
 	bad[0x2b9] = 0x03;
-	assert.throws(() => parseCre({ name: "gap.cre", bytes: bad }), BinaryFormatError);
-	// corrupt the last section offset → sections no longer reach EOF
+	assert.doesNotThrow(() => parseCre({ name: "gap.cre", bytes: bad }));
+	// trailing bytes past the last section are fine upstream as well
 	const bad2 = bytesOf(src);
 	bad2[0x2b8] = 0x10;
 	bad2[0x2b9] = 0x04;
-	assert.throws(() => parseCre({ name: "eof.cre", bytes: bad2 }), BinaryFormatError);
+	assert.doesNotThrow(() => parseCre({ name: "eof.cre", bytes: bad2 }));
 });

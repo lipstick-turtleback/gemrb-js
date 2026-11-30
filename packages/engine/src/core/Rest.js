@@ -16,7 +16,7 @@ function estimateHealing(caster, spell) {
 	return spell.amount + (spell.bonus_limit > 0 ? Math.min(level, spell.bonus_limit) : 0);
 }
 
-/** CastOnRest (Game.cpp:2027–2134). Cast delivery is injected until the direct casting pipeline lands. */
+/** CastOnRest (Game.cpp:2027–2134) — verified, unit-tested (r1596-rest-castonrest.test.js). Cast delivery is injected until the direct casting pipeline lands. */
 export function castOnRest(game, data, cast) {
 	const spells = data?.getSpecialSpells?.() ?? [];
 	if (!spells.length) return false;
@@ -47,7 +47,9 @@ export function castOnRest(game, data, cast) {
 			const ref = spell.resref;
 			if (spell.flags & SpecialSpell.HealAll) {
 				while (injured() && book.haveSpell(ref, 0)) {
-					if (!cast(caster, caster, ref, 0, true, true)) break;
+					// DirectlyCastSpell is void upstream (Scriptable.cpp:1241) and CastOnRest
+					// never checks a result — the estimate is applied unconditionally (:2057–2062)
+					cast(caster, caster, ref, 0, true, true);
 					for (const target of targets) target.needed -= amount;
 				}
 				sortTargets();
@@ -65,7 +67,9 @@ export function castOnRest(game, data, cast) {
 	while (healing.length && injured()) {
 		const spell = healing.at(-1);
 		const target = targets.at(-1);
-		if (cast(spell.caster, target.actor, spell.ref, 0, true, true)) target.needed -= spell.amount;
+		// Game.cpp:2107–2109 — void cast, then amount-- and hpneeded -= amounthealed unconditionally
+		cast(spell.caster, target.actor, spell.ref, 0, true, true);
+		target.needed -= spell.amount;
 		if (!--spell.count) healing.pop();
 		sortTargets();
 	}

@@ -911,13 +911,22 @@ test("boot installs BALDUR as the global script and the game loop executes its a
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const warnings = [];
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
 		config: { gamePath: GAME },
-		logger: quiet,
+		logger: { ...quiet, warning: (...args) => warnings.push(args) },
 	});
 	assert.equal(eng.game.Scripts[0]?.name.toUpperCase(), "BALDUR");
+	// Game::Game arms the master script itself (:69–72); the world-map reload belongs to
+	// Interface::UpdateMasterScript, whose only upstream caller is GemRB_SetMasterScript
+	// (GUIScript.cpp:1515). Booting must therefore not run — or warn about — that reload.
+	assert.equal(
+		warnings.some(([owner, format]) => owner === "Core" && format.includes("world map")),
+		false,
+		"boot does not run the GUIScript-only world-map reload",
+	);
 	assert.ok(eng.game.Scripts[0].script?.responseBlocks.length > 0);
 	const masterAreas = eng.gameData.loadTable("mastarea", true);
 	assert.ok(masterAreas?.getRowCount() > 0);

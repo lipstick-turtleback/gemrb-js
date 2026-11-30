@@ -112,6 +112,14 @@ function itmBytes({
 		d.setUint16(o + 0x24, h.chargeDepletion ?? 0, true);
 		d.setUint32(o + 0x26, h.rechargeFlags ?? 0, true);
 		d.setUint16(o + 0x2a, h.projectileAnimation ?? 0, true);
+		// ITMImporter.cpp:314–325 — MeleeAnimation[3] at 0x2c–0x30, then the
+		// projectile-qualifier words arrow/xbow/bullet at 0x32/0x34/0x36
+		d.setUint16(o + 0x2c, h.meleeAnimation?.[0] ?? 0, true);
+		d.setUint16(o + 0x2e, h.meleeAnimation?.[1] ?? 0, true);
+		d.setUint16(o + 0x30, h.meleeAnimation?.[2] ?? 0, true);
+		d.setUint16(o + 0x32, h.arrow ?? 0, true);
+		d.setUint16(o + 0x34, h.xbow ?? 0, true);
+		d.setUint16(o + 0x36, h.bullet ?? 0, true);
 	});
 	equipping.forEach((fx, i) => {
 		writeEffect(d, fxOff + (equippingOffset + i) * 48, fx);
@@ -183,7 +191,36 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 		chargeDepletion: 1,
 		rechargeFlags: 1,
 		projectileAnimation: 78,
+		meleeAnimation: [0, 0, 0],
+		arrow: 0,
+		xbow: 0,
+		bullet: 0,
 	});
+});
+
+test("ITM ext-header qualifier words land at 0x32/0x34/0x36, not the melee-animation slots", () => {
+	const itm = parseItm({
+		bytes: itmBytes({
+			extHeaders: [
+				{
+					attackType: ITEM_AT.PROJECTILE,
+					location: ITEM_LOC.WEAPON,
+					meleeAnimation: [0x1111, 0x2222, 0x3333],
+					arrow: 1,
+					xbow: 0,
+					bullet: 1,
+				},
+			],
+		}),
+	});
+	const eh = itm.extHeaders[0];
+	assert.deepEqual(eh.meleeAnimation, [0x1111, 0x2222, 0x3333], "0x2c–0x30 are MeleeAnimation");
+	assert.equal(eh.arrow, 1, "arrow @0x32");
+	assert.equal(eh.xbow, 0, "xbow @0x34");
+	assert.equal(eh.bullet, 1, "bullet @0x36");
+	// and the derived ProjectileQualifier uses them (importExtHeader, :316–333)
+	const item = importItem(itm, {});
+	assert.equal(item.extHeaders[0].ProjectileQualifier, 0b101, "PROJ_ARROW | PROJ_BULLET");
 });
 
 test("ITM item-data fields survive fixed-width decode and Item mapping", () => {
@@ -368,7 +405,7 @@ test("parseItm decodes the equipping feature block (ITMImporter.cpp:245–252)",
 					duration: 0,
 					probabilityRangeMax: 100,
 					probabilityRangeMin: 0,
-					resource: "lowerc", // normalized upper-case like every ResRef here
+					resource: "lowerc", // ReadResRef keeps the file's case (DataStream.h:36)
 					diceThrown: 0,
 					diceSides: 0,
 					savingThrowType: 0,
@@ -393,7 +430,7 @@ test("parseItm decodes the equipping feature block (ITMImporter.cpp:245–252)",
 		duration: 0,
 		probabilityRangeMax: 100,
 		probabilityRangeMin: 0,
-		resource: "LOWERC",
+		resource: "lowerc",
 		diceThrown: 0,
 		diceSides: 0,
 		savingThrowType: 0,

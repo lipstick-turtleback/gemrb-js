@@ -83,8 +83,9 @@ export class Selectable extends Scriptable {
 	/**
 	 * DrawCircle (Selectable.cpp:32–59): the ground circle at `Pos - p`, the selected BAM
 	 * when one is loaded, else an ellipse of CircleSize2Radius × sizeFactor × (8, 6). Hovered
-	 * circles blend the over and selected colours (GlobalColorCycle.Blend — a fixed midpoint
-	 * here, the colour cycle is not ported); PCs dim their base EA colour.
+	 * circles blend the over and selected colours via GlobalColorCycle.Blend, whose step the
+	 * game loop advances each frame (Interface.cpp:1061 → GUIAnimation.js); PCs dim their base
+	 * EA colour.
 	 */
 	drawCircle(p) {
 		if (this.circleSize <= 0) return;

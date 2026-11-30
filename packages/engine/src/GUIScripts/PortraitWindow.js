@@ -22,6 +22,8 @@ import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import {
+	buttonDragDestHandler,
+	buttonDragSourceHandler,
 	openInventoryWindowClick,
 	portraitButtonOnPress,
 	portraitButtonOnShiftPress,
@@ -129,6 +131,20 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 	return label;
 }
 
+/** AddHPLabel (PortraitWindow.py:231–237) — the IWD-only HP text label created
+ * on the portrait button (control 99 + pcID, NUMFONT, 10 px tall, blackish
+ * background). Label's ctor already sets IgnoreEvents (Label.cpp:21). */
+function addHPLabel(button, pcID, svc) {
+	const iwd1 = svc.isIWD1;
+	const f = button.getInsetFrame(3 + iwd1 * 3, 2, 2, 1 + iwd1);
+	const label = createButtonLabel(button, 99 + pcID, svc.getFont("NUMFONT"), "", 0);
+	label.frame = new Region(f.x, f.y, f.w, 10); // CreateTextArea(99+i, x, y, w, 10, "NUMFONT")
+	// GUIDefines.py:74 ColorBlackish = (33, 44, 44, 205)
+	label.setColors(null, new Color(33, 44, 44, 205)); // SetColor(ColorBlackish, TA_COLOR_BACKGROUND)
+	registerScriptableControl(label, 99 + pcID);
+	return label;
+}
+
 /**
  * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
  * (154) / shopping (155) icon, then the level-up icon (255) with padding.
@@ -222,18 +238,12 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	// :73–75 the tooltip carries the name and the HP ratio
 	button.setTooltip(`${actor.getName()}\n${hp}/${maxHP}`);
 
-	// :77–81 the IWD HP label recolours with the severity band
+	// :77–81 the IWD HP label recolours with the severity band and shows "hp/max"
 	if (svc.isIWD1 || isIWD2) {
-		const hpLabel = button.window?.getControl(99 + button.value);
-		if (hpLabel) hpLabel.setTextColor(color);
-		else
-			Log(
-				LogLevel.WARNING,
-				"GUI",
-				"SetupDamageInfo: no HP label (control {}) for pc {}",
-				99 + button.value,
-				button.value,
-			);
+		let hpLabel = button.window?.getControl(99 + button.value);
+		if (!hpLabel) hpLabel = addHPLabel(button, button.value, svc);
+		hpLabel.setColors(color, hpLabel.bgColor); // SetColor(color, TA_COLOR_NORMAL)
+		hpLabel.setText(`${hp}/${maxHP}`); // SetText(ratio_str) — hp is numeric here
 	}
 
 	// `band` is consumed by the GUIHITPT frame above; unused on the BG2 path.
@@ -274,36 +284,17 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 	button.setAction(ControlAction.ControlClick, () => portraitButtonOnShiftPress(button, svc));
 
 	// :206–211 drag source/destination (GUICommonWindows.ButtonDrag*Handler) and
-	// the hover locate (GameControlLocateActor). Bindings are per window instance;
-	// upstream keeps one module-level DragButton.
-	button.setAction(ControlAction.DragDropSource, () => {
-		svc._dragButton = button;
-	});
-	button.setAction(ControlAction.DragDropDest, () => {
-		const drag = svc._dragButton;
-		if (drag) {
-			// :304–309 — only portrait-to-portrait drags swap party slots.
-			if (drag.varName === "portrait" && button.varName === "portrait") {
-				svc.swapPortraits?.(drag.value, pcID);
-			}
-		} else if (button.varName === "portrait") {
-			// :310–313 — DragButton is null for an inventory item drag; a portrait
-			// under the pointer receives it via InventoryCommon.OnDropItemToPC.
-			if (svc.dropItemToPC) svc.dropItemToPC(pcID);
-			else
-				Log(
-					LogLevel.WARNING,
-					"PortraitWindow",
-					"ButtonDragDestHandler: no dropItemToPC seam, item-to-portrait drop refused",
-				);
-		}
-		svc._dragButton = null;
-	});
+	// the hover locate (GameControlLocateActor). Upstream keeps ONE module-level
+	// DragButton in GUICommonWindows.py:303 — bind the shared handlers so
+	// cross-module drags (e.g. inventory item → portrait) see the same store.
+	button.setAction(ControlAction.DragDropSource, () => buttonDragSourceHandler(button));
+	button.setAction(ControlAction.DragDropDest, () => buttonDragDestHandler(button, svc));
 	button.setAction(ControlAction.HoverBegin, () => locateActor?.(pcID));
 	button.setAction(ControlAction.HoverEnd, () => locateActor?.(-1));
 
-	// :212–215 — AddStatusFlagLabel (the HP label is IWD-only, :214–215).
+	// :212–215 — AddStatusFlagLabel, and AddHPLabel for IWD (:214–215).
 	addStatusFlagLabel(button, pcID, svc, statesFont);
+	if (svc.isIWD1 || svc.isIWD2) addHPLabel(button, pcID, svc);
 	setupButtonBorders(button, svc.isIWD2);
 
 	// :218–220 — per-PC hotkeys ('0' selects the tenth slot).
@@ -498,7 +489,8 @@ export function snapPortraitWindow(snap, svc) {
 		if (originalH === undefined) return; // somehow we unsnapped without first snapping
 		win.setFrame(new Region(0, 0, port.w, originalH));
 		win.setFrame(
-			new Region(screenW - port.w, Math.trunc((screenH - originalH) / 2), port.w, originalH),
+			// PortraitWindow.py:441 — Python `//` floors, so negative halves round down
+			new Region(screenW - port.w, Math.floor((screenH - originalH) / 2), port.w, originalH),
 		);
 	}
 }

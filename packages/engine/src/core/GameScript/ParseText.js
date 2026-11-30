@@ -121,7 +121,13 @@ export class ParseText {
 			case '"': {
 				const start = ++cursor.pos;
 				const end = cursor.text.indexOf('"', start);
-				if (end < 0) return null;
+				// ParseText.cpp:107–116 — an unterminated quote still stores the partial
+				// name (the loop runs to NUL) and returns a valid object
+				if (end < 0) {
+					object.objectName = cursor.text.slice(start).slice(0, STRING_PARAM_SIZE);
+					cursor.pos = cursor.text.length;
+					return object;
+				}
 				object.objectName = cursor.text.slice(start, end).slice(0, STRING_PARAM_SIZE);
 				cursor.pos = end + 1;
 				return object;

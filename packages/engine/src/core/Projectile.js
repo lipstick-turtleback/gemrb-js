@@ -27,6 +27,7 @@ import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
+import { GUIColors } from "./DisplayMessage.js";
 import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { angleFromPoints } from "./Geometry.js";
@@ -54,6 +55,7 @@ import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, RandomFlip } from "./RNG.js";
 import { P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 import { VideoDriver } from "./Video/Video.js";
 
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
@@ -140,6 +142,13 @@ export function getCastingOffset(actor) {
 }
 
 /** GetEllipseOffset (Projectile.cpp:2171–2178) — 2·sqrt(a·b/(a+b)) with int math. */
+// EffectQueue.h:239–242 — operator bool is !empty(); tolerate bare test mocks
+// that carry no hasEffects() by treating them as non-empty (upstream value queue
+// is always truthy unless empty)
+function queueNonEmpty(q) {
+	return !q || (typeof q.hasEffects === "function" ? q.hasEffects() : true);
+}
+
 function getEllipseOffset(ellipse) {
 	const a = ellipse.w * ellipse.w;
 	const b = ellipse.h * ellipse.h;
@@ -814,9 +823,16 @@ export class Projectile {
 			s.setScreenShake?.({ x: this.Shake, y: this.Shake }, this.Shake);
 			this.Shake = 0;
 		}
-		// allow area affecting projectile with a spell (upstream `effects` is a
-		// Holder — the bool is queue existence, not emptiness; JS always has one)
-		if (!(this.effects || this.successSpell !== "" || (!this.Target && this.failureSpell !== ""))) {
+		// Projectile.cpp:419 — upstream's `effects` is a value EffectQueue whose
+		// operator bool is !empty() (EffectQueue.h:239–242), so the early return fires
+		// when the queue is empty AND no success/failure spell is set
+		if (
+			!(
+				queueNonEmpty(this.effects) ||
+				this.successSpell !== "" ||
+				(!this.Target && this.failureSpell !== "")
+			)
+		) {
 			return;
 		}
 		// PEF_CONTINUE never has a Target (LightningBolt): all effects are applied
@@ -863,7 +879,7 @@ export class Projectile {
 			if (this.ExtFlags & PEF.RGB) {
 				target.setColorMod?.(0xff, 1 /* RGBModifier::ADD */, this.ColorSpeed, this.RGB);
 			}
-			if (this.effects) {
+			if (queueNonEmpty(this.effects)) {
 				this.effects.setOwner(owner);
 				const projQueue = new EffectQueue(this.effects.services);
 				this.processEffects(projQueue, owner, target, true);
@@ -921,7 +937,8 @@ export class Projectile {
 		}
 		if (this.ExtFlags & PEF.FADE) {
 			this.travelData.flags &= ~PTF.TINT; // turn off area tint
-			this.tint.a--;
+			// Projectile.cpp:605 — tint.a is ieByte: the decrement wraps 0→255
+			this.tint.a = (this.tint.a - 1) & 0xff;
 			if (this.tint.a > 0) return this.state;
 		}
 		return this.endTravel();
@@ -1104,7 +1121,9 @@ export class Projectile {
 		this.timeStartStep = s.getMilliseconds?.() ?? 0;
 		const act = this.area?.getActorByGlobalID?.(this.Caster);
 		if (act && this.ExtFlags & PEF.TEXT) {
-			s.displayStringName?.(this.StrRef, act);
+			// Projectile.cpp:222 — displaymsg->DisplayStringName(StrRef, LIGHTGREY, act, STRING_FLAGS::NONE):
+			// the ieStrRef overload, not the text one.
+			s.displaymsg?.displayStringNameRef(this.StrRef, GUIColors.LIGHTGREY, act, STRING_FLAGS.NONE);
 		}
 		this.setupZPos();
 		// falling = vertical, incoming = right side, both = left side

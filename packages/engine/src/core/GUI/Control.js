@@ -191,7 +191,7 @@ export class Control extends View {
 		return this.value;
 	}
 
-	/** SetValue (Control.cpp:119–132). */
+	/** SetValue (Control.cpp:119–132) — verified, unit-tested (r1614-scrollbar-steps.test.js). */
 	setValue(v) {
 		const value = Math.max(this.min, Math.min(this.max, v));
 		if (value !== this.value) {
@@ -234,7 +234,11 @@ export class Control extends View {
 	 */
 	bindDictVariable(varName, val, valRange = null) {
 		this.varName = null;
-		if (valRange) this.setValueRange(valRange[0], valRange[1]);
+		// Control.cpp:179–183 — the range is reset to MaxValueRange on every
+		// re-bind unless the caller explicitly passes first == INVALID_VALUE
+		// (Control.h:169 default). A null valRange means the default.
+		const range = valRange ?? Control.MaxValueRange;
+		if (range[0] !== INVALID_VALUE) this.setValueRange(range[0], range[1]);
 		this.setValue(val);
 		this.varName = varName || null;
 		if (this.getDictOp() === BitOp.SET) {
@@ -362,7 +366,7 @@ export class Control extends View {
 				"DragOperation: scheduling DragDropCreate on {}",
 				this.varName ?? this.controlId,
 			);
-			setTimer(() => handler(this), 0, 0);
+			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:246 — keep the handle so the guard at :354 can see it
 		}
 		return new ControlDragOp(this);
 	}

@@ -24,6 +24,7 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 export const STO_V1 = "STORV1.0";
 export const STO_V1_1 = "STORV1.1";
+export const STO_V0 = "STORV0.0"; // GemRB internal layout (STOImporter.cpp:38 — version 0)
 
 /** Store type (iesdp sto_v1 0x08; GemRB Store::STO_*). */
 export const STORE_TYPE = Object.freeze({
@@ -58,7 +59,10 @@ export const STORE_FLAGS = Object.freeze({
 export function parseSto({ bytes, name = "sto" }) {
 	const s = new MemoryStream(name, bytes);
 	const version = s.readRTrimString(8);
-	if (version !== STO_V1 && version !== STO_V1_1) {
+	// STOImporter.cpp:31–41 accepts STORV1.0 (10), STORV1.1 (11) and STORV0.0 (0, GemRB
+	// internal — what PutStore writes when SaveAsOriginal is off). STORV9.0 (IWD) has a
+	// different header and stays rejected until the IWD wave.
+	if (version !== STO_V1 && version !== STO_V1_1 && version !== STO_V0) {
 		throw new Error(`Unsupported STO version ${JSON.stringify(version)} (${name})`);
 	}
 	/** @type {Store} */
@@ -97,14 +101,28 @@ export function parseSto({ bytes, name = "sto" }) {
 	store.saleItems = [];
 	s.seek(saleOffset, GEM_STREAM_START);
 	for (let i = 0; i < saleCount; i++) {
-		store.saleItems.push({
+		const it = {
 			resref: s.readResRef(),
 			expiration: s.readWord(),
 			charges: [s.readWord(), s.readWord(), s.readWord()],
 			flags: s.readDword(),
-			stock: s.readDword(),
-			infinite: s.readDword() !== 0,
-		});
+			// STOImporter.cpp:164–166 — "if there was no item on stock, how could this
+			// be 0": 0 is hack-fixed to 1
+			stock: s.readDword() || 1,
+			// ieDwordSigned InfiniteSupply (STOImporter.cpp:168–176)
+			infiniteSupply: s.readDword() | 0,
+		};
+		// STOImporter.cpp:177–194 — the version switch on InfiniteSupply, per item:
+		// version 0 (GemRB internal) keeps the raw value; the default branch (V1.0,
+		// V9.0, …) maps any nonzero to -1; case 11 (PST) does the same and then reads
+		// the trigger strref (tmp), which overrides when > 0, plus 56 B unknown2.
+		if (version !== STO_V0 && it.infiniteSupply !== 0) it.infiniteSupply = -1;
+		if (version === STO_V1_1) {
+			const tmp = s.readDword() | 0;
+			if (tmp > 0) it.infiniteSupply = tmp;
+			it.unknown2 = new Uint8Array(s.read(56));
+		}
+		store.saleItems.push(it);
 	}
 	store.drinks = [];
 	s.seek(drinksOffset, GEM_STREAM_START);
@@ -131,12 +149,13 @@ export function parseSto({ bytes, name = "sto" }) {
 
 /**
  * CalculateStoredFileSize + PutStore (STOImporter.cpp:219–370): the live store as STO
- * bytes. Only the BG1/BG2 (10) and GemRB (0) layouts are written.
+ * bytes. The original (10/11) and GemRB (0) layouts are written.
  * @param {import("../../core/Store.js").Store} store
  */
 export function putStore(store) {
 	const version = store.version;
-	if (version !== 10 && version !== 0) throw new Error(`Cannot write STO version ${version}`);
+	if (version !== 10 && version !== 11 && version !== 0)
+		throw new Error(`Cannot write STO version ${version}`);
 	// CalculateStoredFileSize: header, drinks, cures, purchased categories, then items
 	const headerSize = 156;
 	store.DrinksOffset = headerSize;
@@ -179,9 +198,15 @@ export function putStore(store) {
 	for (const it of store.items) {
 		w.resRef(it.ItemResRef).u16(it.PurchasedAmount);
 		for (let i = 0; i < 3; i++) w.u16(it.Usages[i] ?? 0);
-		w.u32(it.Flags >>> 0)
-			.u32(it.AmountInStock)
-			.u32(it.InfiniteSupply >>> 0);
+		w.u32(it.Flags >>> 0).u32(it.AmountInStock);
+		// PutItems (STOImporter.cpp:340–353): version 11 writes InfiniteSupply twice
+		// (upstream's own double-write) plus the 56 B unknown2 tail; others write it once
+		if (version === 11) {
+			w.u32(it.InfiniteSupply >>> 0).u32(it.InfiniteSupply >>> 0);
+			w.bytes((it.unknown2 ?? new Uint8Array(56)).subarray(0, 56));
+		} else {
+			w.u32(it.InfiniteSupply >>> 0);
+		}
 	}
 	return w.build();
 }

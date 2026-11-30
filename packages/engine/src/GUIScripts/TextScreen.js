@@ -90,7 +90,8 @@ export function findTextRow(svc, table) {
 	}
 	row = table.getRowIndex("DEFAULT");
 	if (tableValue(table, row, 1) === -1) {
-		const reputation = svc.gameGetReputation?.() ?? svc.game?.reputation ?? 0;
+		// GUIScript.cpp:4797–4802 — GameGetReputation is the binding (party value ×10).
+		const reputation = svc.gameGetReputation?.() ?? 0;
 		row = table.getRowIndex(reputation >= 100 ? "GOOD_REPUTATION" : "BAD_REPUTATION");
 	}
 	return row;
@@ -208,21 +209,28 @@ export function startTextScreen(svc) {
 		findTextRow(svc, table);
 	} else if (svc.isBG2OrEE) {
 		findTextRow(svc, table);
+		// TextScreen.py:110–112 — LoadPic = None, and `None != ""` is true, so the
+		// block still runs and clears the authored background/picture.
+		let loadPicNone = false;
 		if (loadPic === "NONE") {
 			// (at least) tutu tries to load a nonexisting image
+			loadPicNone = true;
 			loadPic = "";
 		}
-		if (loadPic !== "") {
+		if (loadPic !== "" || loadPicNone) {
 			if (id === 63) {
 				// only for BG2 epilogue windows
 				const picButton = textScreen.getControl(4);
-				const sprite = svc.getBackgroundSprite?.(loadPic) ?? null;
-				if (picButton && sprite) {
+				const sprite = loadPicNone ? null : (svc.getBackgroundSprite?.(loadPic) ?? null);
+				if (picButton) {
 					picButton.setPicture(sprite);
 					picButton.setState(ButtonState.LOCKED);
-				} else {
+				}
+				if (!loadPicNone && !sprite) {
 					Log(LogLevel.ERROR, "TextScreen", "epilogue picture {} failed", loadPic);
 				}
+			} else if (loadPicNone) {
+				textScreen.setBackground(null);
 			} else {
 				const sprite = svc.getBackgroundSprite?.(loadPic) ?? null;
 				if (sprite) textScreen.setBackground(sprite);

@@ -90,7 +90,7 @@ export class Door extends Highlightable {
 		this.ClosedBBox = new Region(0, 0, 0, 0);
 		this.open_ib = [];
 		this.closed_ib = [];
-		this.toOpen = [new Point(-1, -1), new Point(-1, -1)];
+		this.toOpen = [new Point(0, 0), new Point(0, 0)]; // Door.h:74 — (0,0) default, ARE overwrites
 		this.OpenSound = "";
 		this.CloseSound = "";
 		this.LockSound = "";
@@ -302,9 +302,10 @@ export class Door extends Highlightable {
 			const t = this.overlay?.tiles?.[tile];
 			if (t) t.tileIndex = state;
 		}
-		// set door_open as state
+		// set door_open as state — Door.cpp:123 compares the raw int State against
+		// `!REVERSE_DOOR` (0/1), so any State ∉ {0,1} (ChangeTileState) is not "open"
 		const reverse = this.svc().hasFeature(GFFlags.REVERSE_DOOR);
-		this.Flags = (this.Flags & ~DOOR_OPEN) | (Boolean(State) === !reverse ? DOOR_OPEN : 0);
+		this.Flags = (this.Flags & ~DOOR_OPEN) | (State === (reverse ? 0 : 1) ? DOOR_OPEN : 0);
 	}
 
 	/** UpdateDoor (Door.cpp:65–101) — trigger state + outline, Pos = outline BBox center, searchmap repaint (transparent door = DOOR_IMPASSABLE only), linked InfoPoint INFO_DOOR toggle. — verified, unit-tested. */

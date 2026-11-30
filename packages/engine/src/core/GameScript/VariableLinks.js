@@ -245,8 +245,9 @@ export const variableTriggerLinks = [
 		(sender, trigger, { variables }) => {
 			const value = variables.checkVariable(sender, trigger.string0Parameter, "");
 			if (value === null) return 0;
+			// Triggers.cpp — ieDword unsigned compare; bit 31 must match under >>> 0
 			const tmp = trigger.int0Parameter >>> 0;
-			return (value & tmp) === tmp ? 1 : 0;
+			return (value & tmp) >>> 0 === tmp ? 1 : 0;
 		},
 		TF_MERGESTRINGS,
 	],
@@ -298,7 +299,8 @@ export const variableTriggerLinks = [
 			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
 			if (v1 === null) return 0;
 			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
-			return v2 !== null && (v1 & v2) === v2 ? 1 : 0;
+			// unsigned ieDword compare — bit 31 must match under >>> 0
+			return v2 !== null && (v1 & v2) >>> 0 === v2 >>> 0 ? 1 : 0;
 		},
 		TF_MERGESTRINGS,
 	],

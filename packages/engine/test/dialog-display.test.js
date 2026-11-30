@@ -170,7 +170,8 @@ test("a player reply appends a newline and DisplayStringName(DIALOGPARTY, ALLOW_
 	assert.ok(s.handler.initDialog(s.speaker, s.target, "talk"));
 	s.handler.dialogChoose(); // the NPC state first (DialogChoose with no choice)
 	s.handler.dialogChoose(0); // then the player's reply transition
-	assert.deepEqual(s.appended, ["\n", "\n"], "reply is preceded by a newline too");
+	// DialogHandler.cpp:365–367 — the final transition appends "\n" after EndDialog
+	assert.deepEqual(s.appended, ["\n", "\n", "\n"], "reply is preceded by a newline too");
 	assert.deepEqual(s.displayed, [
 		{
 			strRef: 777,

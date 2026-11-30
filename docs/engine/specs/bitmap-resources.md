@@ -18,10 +18,32 @@ window's background flag is set
   blocks replace earlier pixels, including their alpha. Uncovered pixels
   stay transparent
   (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`).
+- The same plugin rule covers the importers' two resource-side dependencies, and neither is a
+  per-call service in GemRB:
+  - **decompression** — `MOSCV1` (and `BAMCV1`) go through `DecompressStream`
+    (`MOSImporter.cpp:13–21`, `BAMImporter.cpp:24–33`, `Plugin.h:46–57`) → `ZLibManager`; the
+    port falls back to the installed zlib codec (`setZLibCodec`, wired at boot) and treats a
+    caller's `compression` option as an override. Before round 1512 `parseMosSync` threw
+    "needs a CompressionService" for callers that did not thread one — every one of the retail
+    install's 617 MOS files is a `MOSCV1` container.
+  - **PVRZ pages** — a MOS V2 / BAM V2 block record names a `mos%04d` page that the importer
+    opens through gamedata (`MOSImporter.cpp:47–110`, `BAMImporter.cpp:177–231`). The page
+    source is installed at boot (`setPvrzPageSource`) and the per-call `scheduler` option wins;
+    without it a V2 decode refused with "needs a resource source".
 - A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
   data. The importer also accepts raw PVRv3. PVRZ rectangles use the
   DXT1/DXT5 decoder shared with TIS
   (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`).
+- Decompression is **not a caller service**. On a non-PVR first word the importer
+  calls `DecompressStream` (`PVRZImporter.cpp:18–28` → `Plugin.h:46–57`), which
+  inflates the rest of the stream through `CacheCompressedStream` →
+  `ZLibManager` (`core/Streams/FileCache.cpp:20–43`). The compressor is an engine
+  plugin, always present; the port therefore falls back to the installed zlib
+  codec (`setZLibCodec`, wired at boot) exactly like `parseBamSync`, and a
+  `compression`/`inflate` option is only an override. Requiring every caller to
+  thread the service left retail EE tilesets decoding to nothing: `AR0600`'s nine
+  PVRZ pages failed with "unsupported file format" and the whole floor composed
+  blank until round 1510.
 
 The JavaScript importer returns RGBA bytes to its caller. It reports a missing
 page or an out-of-bounds rectangle as an import error so the host can log the
@@ -29,6 +51,18 @@ failure. GemRB assumes the page loaded and writes destination rows directly.
 Its PVRZ importer logs an out-of-bounds source and returns an empty sprite
 (`plugins/MOSImporter/MOSImporter.cpp:50–71`,
 `plugins/PVRZImporter/PVRZImporter.cpp:105–114`).
+
+### BAM frame lookup slots and 0xffff
+
+A BAM V1 carries a frame-lookup table (FLT) whose slots each name a physical frame; a cycle's
+`FirstFrame + FramesCount` index the FLT, not the frame array (`CacheFLT`,
+`BAMImporter.cpp:233–247`). Shipped water/animation BAMs (`WPLA*`, `WPLB*`) fill unused slots with
+`0xffff`, which `AnimationFactory.h:19` names `index_t(-1)` — an intentional "no frame here".
+GemRB indexes `frames[FLTable[i]]` with no bounds check (`AnimationFactory.cpp:36,54`), i.e. past
+the end of the vector. The port reports such a slot as an empty frame instead: `Bam.decodeFrame`/
+`decodeFrameIndices` return `null`, and `AnimationFactory.getFrameWithoutCycle` already yielded
+`null`. A slot that names a frame outside the table without being `0xffff` is still an error (a
+corrupt file). All 17,188 BAMs of the retail install decode cleanly under that law (5.86 M frames).
 
 ## BAM V2 sprite frames
 

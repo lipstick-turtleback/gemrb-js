@@ -248,10 +248,12 @@ export function readPolygon(wed, index) {
 	const countVertex = reader.readDword();
 	const flags = reader.readByte();
 	const height = reader.readByte();
-	const minX = reader.readWordSigned();
-	const maxX = reader.readWordSigned();
-	const minY = reader.readWordSigned();
-	const maxY = reader.readWordSigned();
+	// WEDImporter.cpp:289–296 — the bounding-rect words are ReadScalar<int, ieWord>
+	// (unsigned word into int); only the vertices use ReadPoint (signed).
+	const minX = reader.readWord();
+	const maxX = reader.readWord();
+	const minY = reader.readWord();
+	const maxY = reader.readWord();
 
 	if (countVertex < 3) return null; // GemRB: null table slot
 

@@ -22,7 +22,7 @@ import { LogLevel } from "./Logging/Logger.js";
 import { log as Log, logData } from "./Logging/Logging.js";
 import { ResourceManager } from "./ResourceManager.js";
 import { SaveGame } from "./SaveGame.js";
-import { StreamError } from "./Streams/DataStream.js";
+import { GEM_STREAM_START, StreamError } from "./Streams/DataStream.js";
 import { FileStream } from "./Streams/FileStream.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 import {
@@ -56,8 +56,10 @@ export function formatSaveDate(time) {
 	return `${WEEKDAYS[time.tm_wday]} ${pad2(time.tm_mday)} ${MONTHS[time.tm_mon]} ${pad2(time.tm_hour)}:${pad2(time.tm_min)}:${pad2(time.tm_sec)} ${String(year).padStart(4, "0")}`;
 }
 
-/** ParseGameDate (SaveGameIterator.cpp:42–50,74–110), BG2 and BG2EE. */
-export function parseGameDate(stream, { time, tokens, getString, getStringReference }) {
+/** ParseGameDate (SaveGameIterator.cpp:42–50,74–110), BG2 and BG2EE, plus the
+ * BG1 BREAKABLE_WEAPONS branch (:56–73): GameTime -= 2100 and CHAPTER0 from the
+ * last journal entry's chapter byte. */
+export function parseGameDate(stream, { time, tokens, getString, getStringReference, hasFeature }) {
 	if (!stream) return "";
 	let seconds;
 	try {
@@ -69,6 +71,20 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 			seconds === null
 		)
 			return "ERROR";
+		// SaveGameIterator.cpp:56–73 — BG1 branch (BREAKABLE_WEAPONS = BG1)
+		if (hasFeature?.("BREAKABLE_WEAPONS")) {
+			seconds -= 2100;
+			let chapter = 0;
+			stream.seek(0x4c, GEM_STREAM_START);
+			const journalCount = stream.readDword();
+			if (journalCount) {
+				const journalOffset = stream.readDword();
+				// last 12-byte journal entry, skip text+time fields
+				stream.seek(journalOffset + (journalCount - 1) * 12 + 8, GEM_STREAM_START);
+				chapter = stream.readByte?.() ?? stream.read(1)?.[0] ?? 0;
+			}
+			tokens.set("CHAPTER0", String(chapter));
+		}
 	} finally {
 		stream.close?.();
 	}
@@ -232,7 +248,7 @@ export class SaveGameIterator {
 		Log(LogLevel.MESSAGE, "SaveGameIterator", "Saving {} into slot {}", slotname, index);
 		const feedback = displaySuccess && (quickSave ? HCStrings.QSaveSuccess : HCStrings.SaveSuccess);
 		if (multipleQuickSaves) return this.#pruneQuickSave(saves, index, slotname, preview, feedback);
-		const previous = numberedSlot(saves, index, slotname, table);
+		const previous = numberedSlot(saves, index);
 		const overrideRunning = this.#replaceSave(previous);
 		if (overrideRunning === GEM_ERROR) return GEM_ERROR;
 		return this.#writeSlot(index, slotname, preview, overrideRunning, feedback);
@@ -271,7 +287,18 @@ export class SaveGameIterator {
 		let result = GEM_ERROR;
 		try {
 			for (const [from, to] of moves) {
-				if (!renameDirectory(from, to)) return this.#saveFailed();
+				if (!renameDirectory(from, to)) {
+					// SaveGameIterator.cpp:381 — upstream error() (FATAL); the port keeps
+					// the save-failed path (no abort) and logs ERROR here (rule 12)
+					Log(
+						LogLevel.ERROR,
+						"SaveGameIterator",
+						"Rename error when pruning quicksaves: {} -> {}",
+						from,
+						to,
+					);
+					return this.#saveFailed();
+				}
 				complete++;
 			}
 			if (dirExists(destination) || fileExists(destination)) return this.#saveFailed();
@@ -533,19 +560,10 @@ function isQuickSaveSlot(match, slotname) {
 const asciiLower = (value) => value.replace(/[A-Z]/g, (char) => char.toLowerCase());
 const sameSlotName = (a, b) => asciiLower(a) === asciiLower(b); // strnicmp, C locale
 
-function numberedSlot(saves, index, slotname, table) {
-	const candidates = saves.filter((save) => save.getSaveID() === index);
-	if (!candidates.length) return null;
-	const match = candidates.find((save) => sameSlotName(save.getName(), slotname));
-	if (match) return match;
-	// A quicksave's age can also be another numbered slot's index (e.g. Final-Save).
-	// Keep that different series while replacing a stale title at the reserved index.
-	const quickNames = new Set();
-	for (let row = 0; row < (table.getRowCount?.() ?? 0); row++) {
-		if (strtosigned(table.queryField(row, 1)).val)
-			quickNames.add(asciiLower(table.queryField(row, 0)));
-	}
-	return candidates.find((save) => !quickNames.has(asciiLower(save.getName())));
+function numberedSlot(saves, index) {
+	// SaveGameIterator.cpp:592–604 — the FIRST slot with GetSaveID() == index is
+	// deleted (`break` right after), no name-based preference.
+	return saves.find((save) => save.getSaveID() === index) ?? null;
 }
 
 /** GetHole (SaveGameIterator.cpp:181–193) returns the first zero bit. */

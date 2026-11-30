@@ -34,7 +34,9 @@ const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathnam
 function dialogWindowStack(eng) {
 	const manager = new WindowManager();
 	manager.setGUIFactory({
-		loadWindowPack: () => true,
+		// r1522: the stub stands in for one pack only — a LoadWindow for any other
+		// pack (e.g. guils) must refuse, like a real CHUImporter with no such pack.
+		loadWindowPack: (ref) => ref === "GUIW13",
 		getWindow: () => {
 			const win = manager.createWindow(9, new Region(37, 798, 846, 58));
 			const button = new Button(new Region(0, 0, 846, 58));
@@ -476,7 +478,9 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 			(event) =>
 				event.type === "script-action" &&
 				event.sender === imoen &&
-				event.name.startsWith("JOINPARTY("),
+				// IDS symbols are stored lower-case upstream (IDSImporter.cpp:32), so the
+				// debug name renders as `joinparty(o:object*)`.
+				event.name.toUpperCase().startsWith("JOINPARTY("),
 		),
 		"the final transition executes JoinParty",
 	);
@@ -824,8 +828,10 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("EFF_M20")'), eng.scriptRuntime);
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("NOSUCHSD")'), eng.scriptRuntime);
 	for (let i = 0; i < 5; i++) eng.game.updateScripts();
+	// the platform sink reports the caller's resref (AudioPlayback::GetBuffer keeps it); the
+	// engine resource lookup above it is case-insensitive like ResourceManager
 	assert.deepEqual(
-		played.map((p) => p.name),
+		played.map((p) => String(p.name).toUpperCase()),
 		["EFF_M20"],
 		"the existing sound is handed to the host",
 	);

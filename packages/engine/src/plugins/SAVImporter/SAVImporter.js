@@ -13,6 +13,8 @@
 // transitionally.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { EXT_BY_TYPE } from "../../core/Resources/resource-types.js";
 import { SaveGameAREExtractor } from "../../core/SaveGameAREExtractor.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
@@ -40,6 +42,9 @@ const SIGNATURE = "SAV V1.0";
 function isEntryName(name) {
 	// IESDP sav_v1: ASCIIZ. The writer and loader use flat cache filenames
 	// (Interface.cpp:3904–3925, SAVImporter.cpp:44–55).
+	// Port deviation (marked): upstream only checks fnlen==0 and lowercases the
+	// name (SAVImporter.cpp:30–55); the printable/":"/duplicate rejection here is
+	// stricter than upstream, which loads such archives.
 	return name.length > 0 && !/[^ -~]|[/:\\]/.test(name) && name !== "." && name !== "..";
 }
 
@@ -64,22 +69,28 @@ export function parseSav({ name, bytes }) {
 		const nameLength = reader.readDword();
 		const filename = __readText(reader, nameLength).slice(0, -1);
 		if (!nameLength || bytes[reader.Pos - 1] !== 0 || !isEntryName(filename)) {
+			// SAVImporter.cpp:32 — rule 12 log at the corrupt-save refusal
+			Log(LogLevel.ERROR, "SAVImporter", "Corrupt Save Detected");
 			throw new BinaryFormatError("Invalid SAV entry filename", { file: name, offset });
 		}
 		const key = filename.toLowerCase();
 		if (entries.has(key)) {
+			// Port deviation (marked): upstream never verifies duplicate names
 			throw new BinaryFormatError(`Duplicate SAV entry ${filename}`, { file: name, offset });
 		}
 		const position = reader.Pos;
 		const size = reader.readDword();
 		const compressedSize = reader.readDword();
 		if (!compressedSize) {
+			// Port deviation (marked): upstream never checks complen==0
 			throw new BinaryFormatError(`Missing zlib stream for ${filename}`, { file: name, offset });
 		}
 		const compressed = reader.read(compressedSize);
 		entries.set(key, { position, size, compressed });
 	}
 	const checkedBytes = (filename, entry, data) => {
+		// Port deviation (marked): upstream never verifies declen against the
+		// inflated size (SAVImporter.cpp:66–74)
 		if (data.length !== entry.size) {
 			throw new BinaryFormatError(
 				`SAV entry ${filename} inflated to ${data.length} bytes, expected ${entry.size}`,

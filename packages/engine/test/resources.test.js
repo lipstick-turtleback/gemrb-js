@@ -85,7 +85,8 @@ test("action.ids and boolean.ids parse into symbol tables", async () => {
 		"boolean",
 	);
 	assert.equal(typeof boolean.valueOf("TRUE"), "number");
-	assert.ok(boolean.symbolOf(boolean.valueOf("TRUE")).startsWith("TRUE"));
+	// stored symbols are lower-case (IDSImporter.cpp:32)
+	assert.ok(boolean.symbolOf(boolean.valueOf("TRUE")).toUpperCase().startsWith("TRUE"));
 });
 
 test("extension <-> class ID round-trips match GemRB tables", () => {

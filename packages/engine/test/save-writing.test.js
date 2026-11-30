@@ -332,7 +332,7 @@ test("numbered saves use the table, preserve rejected slots and replace by index
 	]);
 });
 
-test("multiple quicksaves age by the first zero bit and preserve other numbered slots", (t) => {
+test("multiple quicksaves age by the first zero bit; a numbered slot replaces the FIRST slot with that index", (t) => {
 	const fs = mount(t);
 	const table = new Table(
 		"2DA V1.0\nAuto-Save\nNAME QSAVE\n0 Auto-Save 0\n1 Quick-Save 1\n2 Final-Save 0",
@@ -362,11 +362,8 @@ test("multiple quicksaves age by the first zero bit and preserve other numbered 
 	assert.equal(save(), GEM_OK);
 	payload = 2;
 	assert.equal(save(), GEM_OK);
-	payload = 9;
-	assert.equal(iterator.createSaveGameAtIndex(2, null), GEM_OK);
 	const twoSaves = [
 		[1, "Quick-Save", 2],
-		[2, "Final-Save", 9],
 		[2, "Quick-Save", 1],
 	];
 	assert.deepEqual(history(), twoSaves);
@@ -384,17 +381,27 @@ test("multiple quicksaves age by the first zero bit and preserve other numbered 
 	);
 	failWrite = false;
 	for (payload = 3; payload <= 6; payload++) assert.equal(save(), GEM_OK);
+	const aged = [
+		[1, "Quick-Save", 6],
+		[2, "Quick-Save", 5],
+		[6, "Quick-Save", 1],
+	];
+	assert.deepEqual(history(), aged);
+	// SaveGameIterator.cpp:592–604 — the FIRST slot with GetSaveID() == index is
+	// replaced (`break` right after DeleteSaveGame): the Quick-Save at index 2
+	// goes, not a name-matched one.
+	payload = 9;
+	assert.equal(iterator.createSaveGameAtIndex(2, null), GEM_OK);
 	assert.deepEqual(history(), [
 		[1, "Quick-Save", 6],
 		[2, "Final-Save", 9],
-		[2, "Quick-Save", 5],
 		[6, "Quick-Save", 1],
 	]);
+	payload = 7;
 	assert.equal(iterator.createSaveGameAtIndex(1, null), GEM_OK);
 	assert.deepEqual(history(), [
 		[1, "Quick-Save", 7],
 		[2, "Final-Save", 9],
-		[2, "Quick-Save", 5],
 		[6, "Quick-Save", 1],
 	]);
 });

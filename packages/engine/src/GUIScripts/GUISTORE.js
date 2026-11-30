@@ -31,7 +31,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isBG2OrEE, isIWD1, isPST } from "./GameCheck.js";
+import { isBG2OrEE, isIWD1, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -96,9 +96,11 @@ function openItemAmountWindow(svc, entry, amount, select) {
 		[3, 1],
 		[4, -1],
 	]) {
-		win.getControl(id).setAction(ControlAction.Click, () => {
+		const stepper = win.getControl(id);
+		stepper.setAction(ControlAction.Click, () => {
 			edit.setText(String(constrain(read() + step)));
 		});
+		stepper.setActionInterval(200); // GUISTORE.py:1345, :1350
 	}
 	const confirm = () => {
 		select(constrain(read()));
@@ -195,7 +197,11 @@ export function bindStoreStealWindow(win, footer, svc) {
 	const steal = press(win, 1, getString(14179), () => {
 		const result = session.steal(svc.getPC(), store.items.indexOf(selected));
 		if (result.closed) {
-			win.close();
+			// GUISTORE.py:1598–1599 — StealFailed closes the WHOLE store, not just the
+			// top window: the module teardown plus this window (a no-op when they're
+			// the same, guarded by closeWindow's is-open check)
+			closeStoreWindow(svc);
+			win.close?.();
 			return;
 		}
 		// StealPressed (GUISTORE.py:1593–1596): a passed skill check plays DEF_STOLEN even
@@ -231,8 +237,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 				const name = item
 					? getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)))
 					: "";
-				const eligible =
-					!side && item && session.canSteal(entry) && pc.getBase(IE.IE_PICKPOCKET) > 0;
+				const eligible = !side && item && session.canSteal(entry, pc);
 				button.setState(
 					!item
 						? ButtonState.DISABLED
@@ -360,8 +365,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		const pc = svc.getPC();
 		return svc.getBackpack().filter((index) => !pc.inventory.getSlotItem(index)).length;
 	};
+	// Stock (left side) buttons enable on SHOP_BUY — store flag Buy(1) gates the party
+	// buying FROM the store (GUISTORE.py:1679); Sell(2) gates the right-side sell.
 	const stockAvailable = (entry) =>
-		(bag || Boolean(session.store.Flags & F.Sell)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
+		(bag || Boolean(session.store.Flags & F.Buy)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
 	// BuyPressed's only player-facing refusal is ErrorWindow(itemstoocostly) (GUISTORE.py:1067–
 	// 1069); failed ChangeStoreItem calls just log upstream (GUIScript.cpp:7493–7603, e.g.
 	// "Store is full."), so the other refusals are logged here too (rule 12).
@@ -396,6 +403,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				chosen.map(({ index }) => index),
 			);
 			if (!result.ok) failure = result.reason;
+			else svc.playDefaultSound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
 		}
 		selected[side].clear();
 		refresh();
@@ -490,7 +498,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				index,
 				allowed:
 					session.store.Type !== StoreType.Temple &&
-					Boolean(session.actionsFor(pc, entry) & F.Sell),
+					Boolean(session.actionsFor(pc, entry) & F.Sell) &&
+					// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
+					// real price; the row is enabled only when `Price > 0`
+					(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
 				price: session.salePrice(entry),
 				quote: session.saleQuote(pc, entry),
 			}));
@@ -537,12 +548,14 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	};
 }
 
-/** GUISTORE.py:97–102 — StoreWindowPlacement: BG2/BG2EE centers the store bar;
- * IWD2 puts it at the top. */
+/** GUISTORE.py:97–102 — StoreWindowPlacement: centered by default; top-aligned
+ * when the screen is short (<600) or, on IWD2, below 934 px. */
 function storeWindowPlacement(svc) {
-	return svc?.isIWD2
-		? WindowPosition.Hmid | WindowPosition.Top
-		: WindowPosition.Hmid | WindowPosition.Vmid;
+	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
+	if (h < 600 || (svc?.isIWD2 && h < 934)) {
+		return WindowPosition.Hmid | WindowPosition.Top;
+	}
+	return WindowPosition.Hmid | WindowPosition.Vmid;
 }
 
 /** PositionStoreWinRelativeTo (GUISTORE.py:146–162) — the service window sits
@@ -725,8 +738,8 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 		const pc = svcInner.getPC();
 		const index = slots[Number(btn.value) + Number(svcInner.getVar?.("TopIndex") ?? 0)];
 		const item = pc?.inventory.getSlotItem(index);
-		// ChangeStoreItem SHOP_ID|SHOP_SELECT (GUIScript.cpp:7496 ff.): mark selected.
-		if (item) item.Flags |= IE_INV_ITEM.SELECTED;
+		// ChangeStoreItem SHOP_ID|SHOP_SELECT (GUIScript.cpp:7471): TOGGLE selected
+		if (item) item.Flags ^= IE_INV_ITEM.SELECTED;
 		redraw();
 		void window;
 	}
@@ -1393,9 +1406,9 @@ export function openStoreStealWindow(svc, button = null) {
  * session (`svc.session`), getPC, getBackpack, loadWindow, getView, setVar,
  * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
  * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
- * :146–162) lands; footer tabs re-run the service law through openService.
- * Deviation (rule 12): the heal/donate/rumour/rent windows are not ported yet —
- * those footer tabs log and leave the current service open. */
+ * :146–162) lands; footer tabs re-run the service law through openService, which
+ * routes buy/identify/steal/cures/donate/drinks/rooms to their ported windows and
+ * logs (rule 12) only for an unknown tab. */
 export function openStoreWindow(svc) {
 	const store = svc.session?.store ?? null;
 	if (!store) {

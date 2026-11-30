@@ -90,6 +90,15 @@ test("StartLoadScreen aliases the window and bar and shows a random hint (LoadSc
 	assert.match(svc.pictures[0], /^GTRSK00[2-6]$/, "no STR_LOADMOS: Roll(1,5,1)");
 });
 
+test("the authored LoadMos wins over the random GTRSK fallback (LoadScreen.py:53)", () => {
+	const { win } = guils();
+	// GemRB.GetGameString(STR_LOADMOS) is the Game::LoadMos LeaveAreaLUA's second
+	// resref wrote (Actions.cpp:3204) — the loading picture is authored, not rolled.
+	const svc = svcFor(win, { getGameString: (index) => (index === 0 ? "gtrsk004" : "") });
+	StartLoadScreen(svc);
+	assert.deepEqual(svc.pictures, ["gtrsk004"]);
+});
+
 test("BGEE keeps its own simple screen: no hint label or modal (LoadScreen.py:46–48)", () => {
 	const { win, controls } = guils();
 	StartLoadScreen(svcFor(win, { gameType: "bgee" }));

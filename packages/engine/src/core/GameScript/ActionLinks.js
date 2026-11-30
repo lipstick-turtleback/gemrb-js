@@ -20,6 +20,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
+import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import {
 	distance,
 	feet2Pixels,
@@ -28,7 +29,7 @@ import {
 	ScriptableType,
 	withinPersonalRange,
 } from "../Core.js";
-import { GUIColors } from "../DisplayMessage.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
@@ -54,9 +55,9 @@ import {
 	sanitizeItem,
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
-import { ieStrRef, resRefEquals } from "../ie_types.js";
+import { ieStrRef, isStar, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log, logData } from "../Logging/Logging.js";
+import { error, log as Log, logData } from "../Logging/Logging.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -320,8 +321,8 @@ function restActor(sender, restoreSpells) {
  * guards then AttackCore. */
 /**
  * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1485–1512): ResolveRandomItem,
- * GetItem (default charges) and SanitizeItem. No caller passed it, so random treasure was never
- * resolved, CreateItem(…, -1) kept zero charges and created items were never sanitized.
+ * GetItem (default charges) and SanitizeItem. Wired into every CreateItem* call site since r1455;
+ * random treasure resolves, CreateItem(…, -1) gets default charges, items are sanitized.
  */
 function itemCoreSvc(runtime) {
 	const gameData = runtime?.gameData ?? runtime?.matching?.game?.services?.gameData ?? null;
@@ -466,11 +467,15 @@ function toggleDoor(sender, action, runtime) {
 				// window, not overhead text
 				runtime.displaymsg?.displayStringRef(door.LockedStrRef, GUIColors.LIGHTGREY, 2 | 4);
 			} else {
-				runtime.displayMsgAtLocation?.(HCStrings.DoorLocked, door, actor);
+				runtime.displaymsg?.displayMsgAtLocation(HCStrings.DoorLocked, FT.MISC, door, actor); // Actions.cpp:2634
 			}
 			door.addTrigger(new TriggerEntry(TRIGGER.failedtoopen, actor.getGlobalID()));
-			// playsound unsuccessful opening of door
-			runtime.playDefaultSound?.(door.isOpen() ? DS.DS_CLOSE_FAIL : DS.DS_OPEN_FAIL);
+			// playsound unsuccessful opening of door (Actions.cpp:2639–2641): the config overload,
+			// with the preset spatialised at the door's closest-approach point.
+			const failSound = door.isOpen() ? DS.DS_CLOSE_FAIL : DS.DS_OPEN_FAIL;
+			const failConfig = runtime.audioSettings?.configPresetByChannel(SFXChannel.ACTIONS, p);
+			if (failConfig) runtime.audioPlayback?.playDefaultSoundConfig?.(failSound, failConfig);
+			else runtime.playDefaultSound?.(failSound, SFXChannel.ACTIONS);
 			sender.releaseCurrentAction();
 			return; // don't open door
 		}
@@ -778,11 +783,23 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySound (Actions.cpp:1933–1944) — int0 selects speech vs spatial sound.
+	// PlaySound (Actions.cpp:1933–1943) — int0 selects the speech source vs a spatial sound
+	// on the character channel; both go through AudioPlayback, never straight to the driver.
 	[
 		"playsound",
 		(sender, action, runtime) => {
-			runtime.playSound(sender, action.string0Parameter, action.int0Parameter);
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`); // :1935
+			if (action.int0Parameter) {
+				const config = runtime.audioSettings?.configPresetByChannel(SFXChannel.CHAR0, sender.Pos); // :1938
+				runtime.audioPlayback?.playSpeech(action.string0Parameter, config); // :1939
+			} else {
+				runtime.audioPlayback?.playAt(
+					action.string0Parameter,
+					AudioPreset.SPATIAL,
+					SFXChannel.CHAR0,
+					sender.Pos,
+				); // :1941
+			}
 		},
 		0,
 	],
@@ -798,10 +815,14 @@ export const actionLinksBatch = [
 	// No voice channel is modelled (audio is a host seam): the channel is always ready.
 	["waitforvoicechannel", () => {}, 0],
 	// PlaySoundThroughVoice(S:Sound*) — through the speaker's voice channel = speech playback.
+	// GemRB leaves action 471 unbound (Actions.cpp:7951, only a comment), so this is our own
+	// binding; it takes PlaySound's speech limb (:1937–1939).
 	[
 		"playsoundthroughvoice",
 		(sender, action, runtime) => {
-			runtime.playSound(sender, action.string0Parameter, 1);
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`);
+			const config = runtime.audioSettings?.configPresetByChannel(SFXChannel.CHAR0, sender.Pos);
+			runtime.audioPlayback?.playSpeech(action.string0Parameter, config);
 		},
 		0,
 	],
@@ -876,16 +897,17 @@ export const actionLinksBatch = [
 	[
 		"givepartygold",
 		(sender, action, runtime) => {
-			let gold = action.int0Parameter >>> 0;
+			let gold = action.int0Parameter >>> 0; // ieDword gold (Actions.cpp:2885)
 			const act = asActor(sender);
 			if (act) {
 				const mygold = act.getStat(IE.IE_GOLD);
-				gold >>>= 0; // ieDword gold: a negative variable caps at the actor's gold
 				if (mygold >>> 0 < gold) gold = mygold;
-				// will get saved, not adjusted
-				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold);
+				// will get saved, not adjusted; IE_GOLD is ieDword → wraps on store
+				act.setBase(IE.IE_GOLD, (act.getBase(IE.IE_GOLD) - gold) >>> 0);
 			}
-			runtime.matching.game?.addGold(gold);
+			// AddGold takes a SIGNED int (Game.cpp:1414) — the ieDword wraps to signed
+			// here, so GivePartyGold(-5) subtracts 5 (Actions.cpp:2897)
+			runtime.matching.game?.addGold(gold | 0);
 		},
 		0,
 	],
@@ -907,12 +929,15 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (!game) return;
-			let gold = game.partyGold;
-			if (gold > action.int0Parameter) gold = action.int0Parameter;
+			let gold = game.partyGold >>> 0; // ieDword (Actions.cpp:2911)
+			// unsigned clamp compare: `gold > (ieDword) int0Parameter` (Actions.cpp:2912)
+			const want = action.int0Parameter >>> 0;
+			if (gold > want) gold = want;
+			// AddGold((ieDword)-(int)gold) — signed negation into the signed int param
 			game.addGold(-(gold | 0));
 			const act = asActor(sender);
 			// fixes PST limlim shop: party members don't receive the taken gold
-			if (act && !act.InParty) act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) + gold);
+			if (act && !act.InParty) act.setBase(IE.IE_GOLD, (act.getBase(IE.IE_GOLD) + gold) >>> 0);
 		},
 		0,
 	],
@@ -1115,7 +1140,7 @@ export const actionLinksBatch = [
 	["battlesong", (sender) => asActor(sender)?.setModal(Modal.BattleSong), AF_ALIVE],
 	// FindTraps (Actions.cpp:6024–6031) — verified (2026-11-20 sweep):
 	["findtraps", (sender) => asActor(sender)?.setModal(Modal.DetectTraps), 0],
-	// Hide (Actions.cpp:6033–6043) — reviewed against upstream (body matches).
+	// Hide (Actions.cpp:6033–6043) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"hide",
 		(sender) => {
@@ -1201,7 +1226,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// ApplyDamage (Actions.cpp:4943–4958) — reviewed against upstream (body matches).
+	// ApplyDamage (Actions.cpp:4943–4958) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"applydamage",
 		(sender, action, runtime) => {
@@ -1237,7 +1262,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// DayNight (Actions.cpp:5505–5513) — reviewed against upstream (body matches).
+	// DayNight (Actions.cpp:5505–5513) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"daynight",
 		(sender, action, runtime) => {
@@ -1263,16 +1288,16 @@ export const actionLinksBatch = [
 			const xp = actor.getStat(IE.IE_XPVALUE);
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
-	// AddExperienceParty (Actions.cpp:2988–2992) — reviewed against upstream (body matches).
+	// AddExperienceParty (Actions.cpp:2988–2992) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"addexperienceparty",
 		(sender, action, runtime) => {
 			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1292,7 +1317,7 @@ export const actionLinksBatch = [
 				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
 				0;
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1412,7 +1437,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// ApplySpell (Actions.cpp:6485–6505) — reviewed against upstream (point branch uses tar.Pos, not GetPositionFromScriptable's door TrapLaunch).
+	// ApplySpell (Actions.cpp:6485–6505) — verified, unit-tested (r1532-action-spellbook-cluster.test.js); point branch uses tar.Pos because GetPositionFromScriptable(tar,d,false) is Pos when dest=false (GSUtils.cpp:2080–2084).
 	[
 		"applyspell",
 		(sender, action, runtime) => {
@@ -1486,7 +1511,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AttackOneRound (Actions.cpp:5197–5227) — reviewed against upstream (body matches).
+	// AttackOneRound (Actions.cpp:5197–5227) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"attackoneround",
 		(sender, action, runtime) => {
@@ -1512,7 +1537,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AttackReevaluate (Actions.cpp:5340–5388) — reviewed against upstream (body matches).
+	// AttackReevaluate (Actions.cpp:5340–5388) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"attackreevaluate",
 		(sender, action, runtime) => {
@@ -1665,7 +1690,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddStoreItem (Actions.cpp:7816–7838) — reviewed against upstream (body matches).
+	// AddStoreItem (Actions.cpp:7816–7838) — verified, unit-tested (r1538-action-addstoreitem.test.js).
 	[
 		"addstoreitem",
 		(sender, action, runtime) => {
@@ -1745,7 +1770,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearActions (Actions.cpp:3641–3659) — reviewed against upstream (body matches).
+	// ClearActions (Actions.cpp:3641–3659) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
 	[
 		"clearactions",
 		(sender, action, runtime) => {
@@ -1763,7 +1788,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearAllActions (Actions.cpp:3618–3639) — reviewed against upstream (body matches).
+	// ClearAllActions (Actions.cpp:3618–3639) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
 	[
 		"clearallactions",
 		(sender, action, runtime) => {
@@ -1789,7 +1814,7 @@ export const actionLinksBatch = [
 		"addpartyexperience",
 		(sender, action, runtime) => {
 			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1805,7 +1830,7 @@ export const actionLinksBatch = [
 			const xp = actor.getStat(IE.IE_XPVALUE);
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
@@ -1813,7 +1838,7 @@ export const actionLinksBatch = [
 	["addxp2da", (sender, action, runtime) => addXPCore(action, runtime, false), 0],
 	// AddXPVar (Actions.cpp:2971–2974) — verified (2026-11-20 sweep) with AddXPCore:
 	["addxpvar", (sender, action, runtime) => addXPCore(action, runtime, true), AF_INSTANT],
-	// AddXPObject (Actions.cpp:2944–2964) — reviewed against upstream (body matches).
+	// AddXPObject (Actions.cpp:2944–2964) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"addxpobject",
 		(sender, action, runtime) => {
@@ -1824,17 +1849,25 @@ export const actionLinksBatch = [
 			}
 			const xp = action.int0Parameter;
 			runtime.setTokenAsString?.("EXPERIENCEAMOUNT", xp);
-			if (runtime.hasStringReference?.(HCStrings.GotQuestXP)) {
-				runtime.displayConstantStringName?.(HCStrings.GotQuestXP, actor);
-			} else {
-				runtime.displayConstantStringValue?.(HCStrings.GotXP, xp);
+			// Actions.cpp:2953 — the XP message is gated on HasFeedback(FT_MISC)
+			// (r1529: the port had dropped this gate; addXPCore keeps it)
+			if (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true) {
+				if (runtime.displaymsg?.hasStringReference(HCStrings.GotQuestXP)) {
+					runtime.displaymsg?.displayConstantStringName(
+						HCStrings.GotQuestXP,
+						GUIColors.XPCHANGE,
+						actor,
+					); // :2955
+				} else {
+					runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2957
+				}
 			}
 			actor.addExperience(xp, action.int1Parameter);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
 		},
 		0,
 	],
-	// ChangeAIScript (Actions.cpp:897–904) — reviewed against upstream (body matches).
+	// ChangeAIScript (Actions.cpp:897–904) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"changeaiscript",
 		(sender, action) => {
@@ -1843,7 +1876,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroySelf (Actions.cpp:1991–2002) — reviewed against upstream (body matches).
+	// DestroySelf (Actions.cpp:1991–2002) — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"destroyself",
 		(sender, action, runtime) => {
@@ -1877,7 +1910,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ScreenShake (Actions.cpp:2004–2012) — reviewed against upstream (body matches).
+	// ScreenShake (Actions.cpp:2004–2012) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"screenshake",
 		(sender, action, runtime) => {
@@ -1888,7 +1921,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyItem (Actions.cpp:3921–3927) — reviewed against upstream (body matches).
+	// DestroyItem (Actions.cpp:3921–3927) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"destroyitem",
 		(sender, action) => {
@@ -1902,7 +1935,7 @@ export const actionLinksBatch = [
 		},
 		AF_DLG_INSTANT,
 	],
-	// CreateItem (Actions.cpp:4209–4259) — reviewed against upstream (body matches).
+	// CreateItem (Actions.cpp:4209–4259) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"createitem",
 		(sender, action, runtime) => {
@@ -1945,10 +1978,14 @@ export const actionLinksBatch = [
 				tar.getCurrentArea()?.addItemToLocation(tar.Pos, item); // drop at feet
 				if (act?.InParty) {
 					act.verbalConstant(Verbal.InventoryFull, 1);
-					runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+					runtime.displaymsg?.displayMsgCentered(
+						HCStrings.InventoryFullItemDrop,
+						FT.MISC,
+						GUIColors.XPCHANGE,
+					); // :4254
 				}
 			} else if (act?.InParty) {
-				runtime.displayMsgCentered?.(HCStrings.GotItem);
+				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
 			}
 		},
 		0,
@@ -1978,15 +2015,19 @@ export const actionLinksBatch = [
 				// party feedback (Actions.cpp:4283–4290) was missing
 				if (act?.InParty) {
 					act.verbalConstant(Verbal.InventoryFull);
-					runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+					runtime.displaymsg?.displayMsgCentered(
+						HCStrings.InventoryFullItemDrop,
+						FT.MISC,
+						GUIColors.XPCHANGE,
+					); // :4254
 				}
 			} else if (act?.InParty) {
-				runtime.displayMsgCentered?.(HCStrings.GotItem);
+				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
 			}
 		},
 		0,
 	],
-	// FadeToColor (Actions.cpp:562–566) — reviewed against upstream (body matches).
+	// FadeToColor (Actions.cpp:562–566) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"fadetocolor",
 		(sender, action, runtime) => {
@@ -1995,7 +2036,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FadeFromColor (Actions.cpp:568–572) — reviewed against upstream (body matches).
+	// FadeFromColor (Actions.cpp:568–572) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"fadefromcolor",
 		(sender, action, runtime) => {
@@ -2049,16 +2090,20 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureDoor (Actions.cpp:765–768) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureDoor (Actions.cpp:765–768) — "we hack this to death":
+	// resref1Parameter is forced to "SPDIMNDR" so the PLAY_ANIM branch always plays the
+	// dimension-door VVC regardless of the script-supplied string1
 	[
 		"createcreaturedoor",
-		(sender, action, runtime) =>
-			createCreatureCore(
+		(sender, action, runtime) => {
+			action.resref1Parameter = "SPDIMNDR"; // Actions.cpp:766
+			return createCreatureCore(
 				sender,
 				action,
 				CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
 				runtime,
-			),
+			);
+		},
 		0,
 	],
 	// CreateCreatureObject → CreateCreatureObjectOffset synonym (Actions.cpp) — verified against the actionnames table (2026-11-20 sweep):
@@ -2074,16 +2119,18 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObjectDoor (Actions.cpp:773–776) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureObjectDoor (Actions.cpp:773–776) — same SPDIMNDR hack (:774)
 	[
 		"createcreatureobjectdoor",
-		(sender, action, runtime) =>
-			createCreatureCore(
+		(sender, action, runtime) => {
+			action.resref1Parameter = "SPDIMNDR"; // Actions.cpp:774
+			return createCreatureCore(
 				sender,
 				action,
 				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
 				runtime,
-			),
+			);
+		},
 		0,
 	],
 	// CreateCreatureImpassable (Actions.cpp:779–782) — verified (2026-11-20 sweep, flags checked against upstream):
@@ -2170,7 +2217,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CloseDoor (Actions.cpp:2593–2609) — reviewed against upstream (body matches).
+	// CloseDoor (Actions.cpp:2593–2609) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"closedoor",
 		(sender, action, runtime) => {
@@ -2252,7 +2299,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartMovie (Actions.cpp:3670–3674) — reviewed against upstream (body matches).
+	// StartMovie (Actions.cpp:3670–3674) — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"startmovie",
 		(sender, action, runtime) => {
@@ -2276,14 +2323,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Spell (Actions.cpp:2687–2690) — reviewed against upstream (SC_* flags match).
+	// Spell (Actions.cpp:2687–2690) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"spell",
 		(sender, action, runtime) =>
 			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellPoint (Actions.cpp:2693–2696) — reviewed against upstream (SC_* flags match).
+	// SpellPoint (Actions.cpp:2693–2696) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"spellpoint",
 		(sender, action, runtime) =>
@@ -2399,6 +2446,7 @@ export const actionLinksBatch = [
 	[
 		"addworldmapareaflag",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5096
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.OR);
@@ -2409,6 +2457,7 @@ export const actionLinksBatch = [
 	[
 		"removeworldmapareaflag",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5126
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.NAND);
@@ -2585,7 +2634,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Shout (Actions.cpp:5140–5152) — reviewed against upstream (body matches).
+	// Shout (Actions.cpp:5140–5152) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"shout",
 		(sender, action) => {
@@ -2595,7 +2644,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalShout (Actions.cpp:5154–5162) — reviewed against upstream (body matches).
+	// GlobalShout (Actions.cpp:5154–5162) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"globalshout",
 		(sender, action) => {
@@ -2605,7 +2654,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Help (Actions.cpp:5164–5172) — shout 0 — reviewed against upstream (body matches).
+	// Help (Actions.cpp:5164–5172) — shout 0, and NO STATE_DEAD guard upstream — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"help",
 		(sender) => {
@@ -2651,7 +2700,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MakeUnselectable (Actions.cpp:3802–3812) — reviewed against upstream (body matches).
+	// MakeUnselectable (Actions.cpp:3802–3812) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"makeunselectable",
 		(sender, action, runtime) => {
@@ -2666,7 +2715,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Lock (Actions.cpp:2351–2367) — reviewed against upstream (body matches).
+	// Lock (Actions.cpp:2351–2367) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"lock",
 		(sender, action, runtime) => {
@@ -2676,7 +2725,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Unlock (Actions.cpp:2369–2385) — reviewed against upstream (body matches).
+	// Unlock (Actions.cpp:2369–2385) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"unlock",
 		(sender, action, runtime) => {
@@ -2686,7 +2735,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// OpenDoor (Actions.cpp:2572–2591) — reviewed against upstream (body matches).
+	// OpenDoor (Actions.cpp:2572–2591) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"opendoor",
 		(sender, action, runtime) => {
@@ -2797,7 +2846,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — reviewed against upstream (body matches).
+	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"equipmostdamagingmelee",
 		(sender) => {
@@ -2806,7 +2855,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipRanged (Actions.cpp:6727–6734) — reviewed against upstream (body matches).
+	// EquipRanged (Actions.cpp:6727–6734) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"equipranged",
 		(sender) => {
@@ -2916,7 +2965,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnhideGUI (Actions.cpp:2014–2018) — reviewed against upstream (body matches).
+	// UnhideGUI (Actions.cpp:2014–2018) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"unhidegui",
 		(sender, action, runtime) => {
@@ -3015,7 +3064,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToPoint (Actions.cpp:581–596) — reviewed against upstream (body matches).
+	// JumpToPoint (Actions.cpp:581–596) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"jumptopoint",
 		(sender, action, runtime) => {
@@ -3030,7 +3079,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToPointInstant (Actions.cpp:598–606) — reviewed against upstream (body matches).
+	// JumpToPointInstant (Actions.cpp:598–606) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"jumptopointinstant",
 		(sender, action, runtime) => {
@@ -3125,7 +3174,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Activate (Actions.cpp:2764–2788) — reviewed against upstream (body matches).
+	// Activate (Actions.cpp:2764–2788) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"activate",
 		(sender, action, runtime) => {
@@ -3149,7 +3198,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Deactivate (Actions.cpp:2790–2815) — reviewed against upstream (body matches).
+	// Deactivate (Actions.cpp:2790–2815) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"deactivate",
 		(sender, action, runtime) => {
@@ -3174,7 +3223,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffect (Actions.cpp:1986–1989) — reviewed against upstream (VEF branch deferred, see createVisualEffectCorePoint).
+	// CreateVisualEffect (Actions.cpp:1986–1989) — verified, unit-tested (r1539-action-createvisualeffect-cluster.test.js).
 	[
 		"createvisualeffect",
 		(sender, action, runtime) => {
@@ -3188,7 +3237,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffectObject (Actions.cpp:1962–1969) — reviewed against upstream (VEF branch deferred).
+	// CreateVisualEffectObject (Actions.cpp:1962–1969) — verified, unit-tested (r1539-action-createvisualeffect-cluster.test.js).
 	[
 		"createvisualeffectobject",
 		(sender, action, runtime) => {
@@ -3218,7 +3267,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayDead (Actions.cpp:3304–3324) — reviewed against upstream (body matches).
+	// PlayDead (Actions.cpp:3304–3324) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"playdead",
 		(sender, action) => {
@@ -3385,7 +3434,11 @@ export const actionLinksBatch = [
 				false,
 			);
 			if (act.InParty && (runtime.hasFeedback?.(8 /* FT_STATES */) ?? true))
-				runtime.displayConstantStringName?.(HCStrings.PaladinFall, act);
+				runtime.displaymsg?.displayConstantStringName(
+					HCStrings.PaladinFall,
+					GUIColors.XPCHANGE,
+					act,
+				); // :4088
 		},
 		0,
 	],
@@ -3428,7 +3481,11 @@ export const actionLinksBatch = [
 				false,
 			);
 			if (act.InParty && (runtime.hasFeedback?.(8 /* FT_STATES */) ?? true))
-				runtime.displayConstantStringName?.(HCStrings.RangerFall, act);
+				runtime.displaymsg?.displayConstantStringName(
+					HCStrings.RangerFall,
+					GUIColors.XPCHANGE,
+					act,
+				); // :4103
 		},
 		0,
 	],
@@ -3448,7 +3505,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// LeaveParty (Actions.cpp:3142–3149) — reviewed against upstream (body matches).
+	// LeaveParty (Actions.cpp:3142–3149) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"leaveparty",
 		(sender, action, runtime) => {
@@ -3468,7 +3525,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// SwingOnce (Actions.cpp:3359–3367) — reviewed against upstream (body matches).
+	// SwingOnce (Actions.cpp:3359–3367) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"swingonce",
 		(sender, action, runtime) => {
@@ -3725,7 +3782,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetPlayerSound (Actions.cpp:944–957) — reviewed against upstream (body matches).
+	// SetPlayerSound (Actions.cpp:944–957) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"setplayersound",
 		(sender, action, runtime) => {
@@ -3782,7 +3839,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item — reviewed against upstream (body matches).
+	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item — verified, unit-tested (r1540-action-displaystringheadowner.test.js).
 	[
 		"displaystringheadowner",
 		(sender, action, runtime) => {
@@ -3812,7 +3869,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Enemy (Actions.cpp:874–883) — reviewed against upstream (body matches).
+	// Enemy (Actions.cpp:874–883) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"enemy",
 		(sender) => {
@@ -3929,7 +3986,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DropInventory (Actions.cpp:4543–4551) — reviewed against upstream (body matches).
+	// DropInventory (Actions.cpp:4543–4551) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"dropinventory",
 		(sender) => {
@@ -4216,25 +4273,25 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToObject (Actions.cpp:1494–1497) — reviewed against upstream (body matches).
+	// MoveToObject (Actions.cpp:1494–1497) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobject",
 		(sender, action, runtime) => moveToObjectCore(sender, action, 0, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — reviewed against upstream (body matches).
+	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobjectnointerrupt",
 		(sender, action, runtime) => moveToObjectCore(sender, action, IF.NOINT, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — reviewed against upstream (body matches).
+	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobjectuntilsee",
 		(sender, action, runtime) => moveToObjectCore(sender, action, 0, true, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectFollow (Actions.cpp:1504–1523) — follow leader from distance 5 — reviewed against upstream (body matches).
+	// MoveToObjectFollow (Actions.cpp:1504–1523) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetoobjectfollow",
 		(sender, action, runtime) => {
@@ -4272,7 +4329,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewPoint (Actions.cpp:1152–1158) — reviewed against upstream (body matches).
+	// MoveViewPoint (Actions.cpp:1152–1158) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"moveviewpoint",
 		(sender, action, runtime) => {
@@ -4282,7 +4339,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewObject (Actions.cpp:1160–1168) — reviewed against upstream (body matches).
+	// MoveViewObject (Actions.cpp:1160–1168) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"moveviewobject",
 		(sender, action, runtime) => {
@@ -4449,7 +4506,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObject (Actions.cpp:6302–6326) — reviewed against upstream (body matches).
+	// EscapeAreaObject (Actions.cpp:6302–6326) — verified, unit-tested (r1535-action-escapeareaobject.test.js).
 	[
 		"escapeareaobject",
 		(sender, action, runtime) => {
@@ -4520,7 +4577,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// TakePartyItem (Actions.cpp:4151–4161) — reviewed against upstream (body matches).
+	// TakePartyItem (Actions.cpp:4151–4161) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takepartyitem",
 		(sender, action, runtime) => {
@@ -4597,7 +4654,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemAll (Actions.cpp:4190–4198) — reviewed against upstream (body matches).
+	// TakePartyItemAll (Actions.cpp:4190–4198) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takepartyitemall",
 		(sender, action, runtime) => {
@@ -4658,7 +4715,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemReplace (Actions.cpp:4334–4355) — reviewed against upstream (body matches).
+	// TakeItemReplace (Actions.cpp:4334–4355) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takeitemreplace",
 		(sender, action, runtime) => {
@@ -4752,7 +4809,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformItem (Actions.cpp:7286–7293) — reviewed against upstream (body matches).
+	// TransformItem (Actions.cpp:7286–7293) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"transformitem",
 		(sender, action, runtime) => {
@@ -4928,7 +4985,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Kill (Actions.cpp:4023–4033) — reviewed against upstream (body matches).
+	// Kill (Actions.cpp:4023–4033) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"kill",
 		(sender, action, runtime) => {
@@ -4952,7 +5009,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToOffset (Actions.cpp:1580–1595) — reviewed against upstream (body matches).
+	// MoveToOffset (Actions.cpp:1580–1595) — verified, unit-tested (r1526-action-movement-cluster.test.js).
 	[
 		"movetooffset",
 		(sender, action) => {
@@ -5097,6 +5154,7 @@ export const actionLinksBatch = [
 	[
 		"hideareaonmap",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5107
 			// WMP_ENTRY.ADJACENT so revealed bg2 areas stay unreachable from city gates
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
@@ -5108,10 +5166,11 @@ export const actionLinksBatch = [
 	[
 		"revealareaonmap",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5096
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.OR);
-			runtime.displayConstantString?.(HCStrings.WorldmapChange);
+			runtime.displaymsg?.displayConstantString(HCStrings.WorldmapChange, GUIColors.XPCHANGE); // :5100
 		},
 		0,
 	],
@@ -5152,7 +5211,10 @@ export const actionLinksBatch = [
 					// swap them first, so we equip to the desired slot
 					const si = actor.inventory.removeItem(slot);
 					const si2 = actor.inventory.removeItem(slot2);
-					actor.inventory.addSlotItem(si, slot2);
+					if (actor.inventory.addSlotItem(si, slot2) !== ASI.SUCCESS) {
+						// should never happen, since we just made room (Actions.cpp:4413)
+						error("Actions", "XEquip: suddenly no slots left!");
+					}
 					if (si2) actor.inventory.addSlotItem(si2, slot);
 				}
 				actor.inventory.equipItem(slot2);
@@ -5167,7 +5229,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceSpell family (Actions.cpp:2719–2764) — Res variants are synonyms; reviewed against upstream (every SC_* flag set matches).
+	// ForceSpell family (Actions.cpp:2719–2764) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"forcespell",
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
@@ -5249,7 +5311,7 @@ export const actionLinksBatch = [
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// Polymorph (Actions.cpp:6143–6150) — reviewed against upstream (body matches).
+	// Polymorph (Actions.cpp:6143–6150) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
 	[
 		"polymorph",
 		(sender, action) => {
@@ -5355,7 +5417,7 @@ export const actionLinksBatch = [
 			const gc = runtime.gameControl;
 			if (gc) {
 				gc.setDialogueFlags(DF.FREEZE_SCRIPTS, BitOp.OR);
-				runtime.displayConstantString?.(HCStrings.ScriptPaused);
+				runtime.displaymsg?.displayConstantString(HCStrings.ScriptPaused, GUIColors.RED); // :6545
 			}
 			sender.setWait(1); // force a wait so actions don't continue
 			sender.releaseCurrentAction();
@@ -5507,7 +5569,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UseItem (Actions.cpp:6820–6921) — 4 signatures — reviewed against upstream (body matches).
+	// UseItem (Actions.cpp:6820–6921) — 4 signatures — verified, unit-tested (r1533-action-useitem-cluster.test.js).
 	[
 		"useitem",
 		(sender, action, runtime) => {
@@ -5562,7 +5624,8 @@ export const actionLinksBatch = [
 			) {
 				sender.releaseCurrentAction();
 				sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
-				runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+				runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // :6877
+				runtime.autopause?.(AUTOPAUSE.NOTARGET, sender); // :6878 (no InParty gate here, unlike GSUtils.cpp:2227)
 				return;
 			}
 			const hh = itm?.getExtHeader(header);
@@ -5835,7 +5898,7 @@ export const actionLinksBatch = [
 			}
 			if (distance <= needed) {
 				if (!container.tryUnlock(actor)) {
-					runtime.displayMsgAtLocation?.(HCStrings.ContLocked, container, actor);
+					runtime.displaymsg?.displayMsgAtLocation(HCStrings.ContLocked, FT.MISC, container, actor); // :5846
 					sender.releaseCurrentAction();
 					return;
 				}
@@ -5901,7 +5964,9 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			// the force play logic should be handled by SwitchPlayList
 			const poi = runtime.getMusicPlaylist?.(action.int0Parameter);
-			if (poi == null || poi === "*") return; // IsStar
+			// IsStar (ie_types.h) — `poi[0] == '*'`, not just a lone "*": songlist row 0 is
+			// "****", which the old equality check let through as a playlist name.
+			if (poi == null || isStar(poi)) return;
 			// if fade parameter is force, force the music, otherwise schedule for next
 			const force = action.int1Parameter === 1;
 			const ret = runtime.switchPlayList?.(poi, force);
@@ -5919,7 +5984,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveSpell (Actions.cpp:5455–5481) — reviewed against upstream (body matches).
+	// RemoveSpell (Actions.cpp:5455–5481) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
 	[
 		"removespell",
 		(sender, action, runtime) => {
@@ -5980,7 +6045,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16 — reviewed against upstream (body matches).
+	// SetCursorState (Actions.cpp:827–839) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	// r1145: cursor feedback goes through the canonical WindowManager instance
 	// (core->GetWindowManager) and core->config.MouseFeedback, not a host seam.
 	[
@@ -5997,7 +6062,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — reviewed against upstream (body matches).
+	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"textscreen",
 		(sender, action, runtime) => {
@@ -6030,7 +6095,7 @@ export const actionLinksBatch = [
 				// we abort the command, everyone should be here
 				// game->Ticks, the clock Map's own LastGoCloser check uses (was gameTime)
 				if (map.lastGoCloser < game.Ticks) {
-					runtime.displayMsgCentered?.(HCStrings.WholeParty, GUIColors.WHITE);
+					runtime.displaymsg?.displayMsgCentered(HCStrings.WholeParty, FT.ANY, GUIColors.WHITE); // :2259
 					map.lastGoCloser = game.Ticks + (game.time?.round_size ?? 0);
 				}
 				sender.releaseCurrentAction();
@@ -6166,19 +6231,31 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio; verified (2026-11-20 sweep):
+	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio on the Actions channel, at the
+	// action's own point (not the sender's position).
 	[
 		"playsoundpoint",
-		(sender, action, runtime) => {
-			runtime.playSound?.(sender, action.string0Parameter, action.pointParameter);
+		(_sender, action, runtime) => {
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`); // :1947
+			runtime.audioPlayback?.playAt(
+				action.string0Parameter,
+				AudioPreset.SPATIAL,
+				SFXChannel.ACTIONS,
+				action.pointParameter,
+			); // :1948
 		},
 		0,
 	],
-	// PlaySoundNotRanged (Actions.cpp:1951–1955) — screen action audio; verified (2026-11-20 sweep):
+	// PlaySoundNotRanged (Actions.cpp:1951–1955) — ScreenAction preset, no position.
 	[
 		"playsoundnotranged",
-		(sender, action, runtime) => {
-			runtime.playSound?.(sender, action.string0Parameter);
+		(_sender, action, runtime) => {
+			Log(LogLevel.MESSAGE, "Actions", `PlaySound(${action.string0Parameter})`); // :1953
+			runtime.audioPlayback?.playPreset(
+				action.string0Parameter,
+				AudioPreset.SCREEN_ACTION,
+				SFXChannel.ACTIONS,
+			); // :1954
 		},
 		0,
 	],
@@ -6383,7 +6460,14 @@ export const actionLinksBatch = [
 				);
 			if (scr.getStat(IE.IE_EA) > IE.EA_EVILCUTOFF) {
 				ppLog(LogLevel.MESSAGE, "hostile target");
-				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketEvil, sender, sender);
+				if (reportFailure)
+					runtime.displaymsg?.displayMsgAtLocation(
+						HCStrings.PickpocketEvil,
+						FT.ANY,
+						sender,
+						sender,
+						GUIColors.WHITE,
+					); // :4684
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -6430,7 +6514,14 @@ export const actionLinksBatch = [
 			if (check) {
 				// noticed attempt
 				ppLog(LogLevel.MESSAGE, "noticed", { skill, checkDC });
-				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketFail, sender, sender);
+				if (reportFailure)
+					runtime.displaymsg?.displayMsgAtLocation(
+						HCStrings.PickpocketFail,
+						FT.ANY,
+						sender,
+						sender,
+						GUIColors.WHITE,
+					); // :4729
 				if (breakInvisibility) {
 					snd.setModal(Modal.None);
 					snd.cureInvisibility();
@@ -6462,7 +6553,13 @@ export const actionLinksBatch = [
 					// no stuff to steal
 					ppLog(LogLevel.MESSAGE, "nothing to steal");
 					if (reportFailure)
-						runtime.displayMsgAtLocation?.(HCStrings.PickpocketNone, sender, sender);
+						runtime.displaymsg?.displayMsgAtLocation(
+							HCStrings.PickpocketNone,
+							FT.ANY,
+							sender,
+							sender,
+							GUIColors.WHITE,
+						); // :4762
 					sender.releaseCurrentAction();
 					return;
 				}
@@ -6490,7 +6587,13 @@ export const actionLinksBatch = [
 				}
 			}
 			if (runtime.hasFeedback?.(32 /* FT_MISC */)) {
-				runtime.displayMsgAtLocation?.(HCStrings.PickpocketDone, sender, sender);
+				runtime.displaymsg?.displayMsgAtLocation(
+					HCStrings.PickpocketDone,
+					FT.ANY,
+					sender,
+					sender,
+					GUIColors.WHITE,
+				); // :4778
 			}
 			ppLog(LogLevel.MESSAGE, ret === -1 ? "stolen (dropped: inventory full)" : "stolen", { slot });
 			runtime.displayStringCoreVC?.(snd, 69 /* Verbal.PickedPocket */, DSF.CONSOLE);
@@ -6500,7 +6603,13 @@ export const actionLinksBatch = [
 				if (!runtime.hasFeature(GFFlags.PST_STATE_FLAGS))
 					snd.verbalConstant(Verbal.InventoryFull /* was 110; Actor.h: 68 */, 1);
 				if (reportFailure)
-					runtime.displayMsgAtLocation?.(HCStrings.PickpocketInventoryFull, sender, sender);
+					runtime.displaymsg?.displayMsgAtLocation(
+						HCStrings.PickpocketInventoryFull,
+						FT.ANY,
+						sender,
+						sender,
+						GUIColors.WHITE,
+					); // :4786
 			}
 			sender.releaseCurrentAction();
 		},
@@ -6734,7 +6843,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — reviewed against upstream (body matches).
+	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — verified, unit-tested (r1534-action-selectweaponability.test.js).
 	[
 		"selectweaponability",
 		(sender, action, runtime) => {
@@ -6761,7 +6870,7 @@ export const actionLinksBatch = [
 				slot -= Inventory.getQuickSlot();
 				if (slot < 0 || slot >= 5 /* MAX_QUICKITEMSLOT */) return;
 				if (scr.PCStats) {
-					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter;
+					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter & 0xffff; // (ieWord) cast, Actions.cpp:6814
 				}
 			}
 		},
@@ -7216,7 +7325,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutScene (Actions.cpp:851–855) — evaluate a fresh script — reviewed against upstream (body matches).
+	// StartCutScene (Actions.cpp:851–855) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"startcutscene",
 		(sender, action, runtime) => {
@@ -7369,7 +7478,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CutSceneID (Actions.cpp:857–861) — shouldn't get called — reviewed against upstream (body matches).
+	// CutSceneID (Actions.cpp:857–861) — shouldn't get called — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"cutsceneid",
 		(sender, action, runtime) => {
@@ -7381,7 +7490,7 @@ export const actionLinksBatch = [
 	["deathmatchpositionarea", () => {}, 0],
 	["deathmatchpositionglobal", () => {}, 0],
 	["deathmatchpositionlocal", () => {}, 0],
-	// SoundActivate (Actions.cpp:2056–2064) — reviewed against upstream (body matches).
+	// SoundActivate (Actions.cpp:2056–2064) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"soundactivate",
 		(sender, action, runtime) => {
@@ -7444,7 +7553,7 @@ export const actionLinksBatch = [
 				const fname = `${action.string0Parameter}${i + 1}`;
 				runtime.writeCharacter?.(fname, actor);
 			}
-			runtime.displayConstantString?.(HCStrings.Exported, GUIColors.XPCHANGE);
+			runtime.displaymsg?.displayConstantString(HCStrings.Exported, GUIColors.XPCHANGE); // :6191
 		},
 		0,
 	],
@@ -7497,7 +7606,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TriggerActivation (Actions.cpp:535–559) — reviewed against upstream (body matches).
+	// TriggerActivation (Actions.cpp:535–559) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"triggeractivation",
 		(sender, action, runtime) => {
@@ -7779,8 +7888,17 @@ export const actionLinksBatch = [
 			const opcode = actor.fxqueue.svc().resolveEffect({ name: "CastingGlow2", opcode: -1 });
 			const fx = actor.fxqueue.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
 			if (!fx) return;
-			// voice (SFXChannel by party/EA); string1 is the starting sound on the Casting channel
-			runtime.playSound?.(sender, action.string0Parameter, sender.Pos);
+			// voice (Actions.cpp:7437–7444): Dialog for non-party, Char0+party-1 for party members,
+			// Monster for evil creatures; SpatialVoice preset at the sender's position.
+			let channel = SFXChannel.DIALOG;
+			if (actor.InParty > 0) channel = SFXChannel.CHAR0 + actor.InParty - 1;
+			else if (actor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) channel = SFXChannel.MONSTER;
+			runtime.audioPlayback?.playAt(
+				action.string0Parameter,
+				AudioPreset.SPATIAL_VOICE,
+				channel,
+				sender.Pos,
+			); // :7444
 			const caster = asActor(sender);
 			let adjustedDuration = 0;
 			if (caster) {

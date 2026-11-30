@@ -7,12 +7,15 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DS } from "../../includes/defsounds.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import { BitOp, GFFlags } from "../globals.js";
-import { EventFlags, getDictionary } from "../Interface.js";
+import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { Color, ColorBlack, ColorGray } from "../RGBAColor.js";
+import { Color, ColorBlack, ColorGray, ColorRed, ColorWhite } from "../RGBAColor.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
@@ -25,6 +28,7 @@ import {
 	GEM_KEY,
 	GEM_MOD,
 	mouseDown,
+	mousePos,
 } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { View, ViewFlags } from "./View.js";
@@ -216,6 +220,13 @@ export class WindowManager {
 		return win;
 	}
 
+	/** GetGameWindow (WindowManager.h:145) — the borderless root window. Its
+	 * `View::Cursor` trumps every other cursor (WindowManager.cpp:503–510) and is
+	 * where Interface::DragItem installs the dragged item (Interface.cpp:3155). */
+	getGameWindow() {
+		return this.gameWin ?? null;
+	}
+
 	/** IsOpenWindow (WindowManager.cpp). */
 	isOpenWindow(win) {
 		return this.windows.includes(win);
@@ -245,16 +256,26 @@ export class WindowManager {
 			yield modal;
 			return;
 		}
-		if (!event.pos) {
+		// WindowManager.cpp:368–394 — key on event.isScreen; controller-mask events
+		// hit-test at EventMgr::MousePos() (ScreenPosFromEvent :352–360), other screen
+		// events at their own pos; non-screen events go to the focus window
+		const eventMask = eventMaskFromType(event.type);
+		const isScreen = event.isScreen ?? Boolean(event.pos);
+		if (!isScreen) {
 			const focus = this.getFocusWindow();
 			if (focus) yield focus;
 			return;
 		}
+		const pos =
+			eventMask &
+			(ControllerButtonDownMask | ControllerButtonUpMask | (1 << EventType.ControllerAxis))
+				? mousePos()
+				: event.pos;
 		let hitGameWindow = false;
 		for (const win of this.windows) {
 			// Event positions stay in screen space; Window.hitTest converts once
 			// (the Window.cpp:515 ConvertPointFromScreen step lives inside Window).
-			if (win.isVisible() && win.hitTest(event.pos)) {
+			if (win.isVisible() && win.hitTest(pos)) {
 				if (win === this.gameWin) hitGameWindow = true;
 				yield win;
 			}
@@ -306,7 +327,9 @@ export class WindowManager {
 		// overlay buffer for the modal window and the tooltip.
 		if (!this.hudBuf || this.hudBuf.rect.w !== screen.w || this.hudBuf.rect.h !== screen.h) {
 			if (this.hudBuf) video.destroyBuffer?.(this.hudBuf);
-			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY);
+			// WindowManager.cpp:61 — DISPLAY_ALPHA forces an alpha channel so the modal
+			// HALFTRANS shadow, tooltip and cursor composite translucently (Video.h:63).
+			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY_ALPHA);
 		}
 		if (!this.hudBuf) {
 			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);
@@ -314,11 +337,22 @@ export class WindowManager {
 		}
 		this.hudBuf.clear();
 
+		// WindowManager.cpp:629–631 — upstream bails before anything (game window
+		// included) when the window stack is empty. The interim host composites its
+		// own world raster and still needs the HUD/cursor pass, so the bail applies
+		// only to the engine-drawn path (gameWindowDrawnExternally seam).
+		if (this.windows.length === 0 && !this.services.gameWindowDrawnExternally) return;
+
 		// Draw the game window beneath everything else; it is not in the windows collection.
 		// A host that already pushed its world raster keeps this as an input/cursor View
 		// without compositing a second, empty game-window buffer over that raster.
 		if (!this.services.gameWindowDrawnExternally) {
 			if (this.gameWin?.isVisible()) {
+				// WindowManager.cpp:635–643 — zoom scale buffer around the game draw
+				const gc = this.services.getGameControl?.() ?? null;
+				const scale = gc?.getScalePercent?.() ?? 100;
+				if (scale !== 100) this.gameWin.useScaleBuffer(scale);
+				else this.gameWin.dropScaleBuffer();
 				this.gameWin.draw(video);
 			} else if (this.gameWin) {
 				// something must get drawn or else we get smearing (:649–655)
@@ -382,6 +416,19 @@ export class WindowManager {
 		}
 		if (drawFrame) {
 			this.drawWindowFrame(video, frameFlags);
+		}
+
+		// WindowManager.cpp:712–725 — InDebugMode(DebugMode::WINDOWS) draws the
+		// tracking window inset +5 in red and the hover window inset +10 in white.
+		if (inDebugMode(DebugMode.WINDOWS)) {
+			if (this.trackingWin) {
+				const f = this.trackingWin.frame;
+				video.drawRect(new Region(f.x + 5, f.y + 5, f.w - 10, f.h - 10), ColorRed, false);
+			}
+			if (this.hoverWin) {
+				const f = this.hoverWin.frame;
+				video.drawRect(new Region(f.x + 10, f.y + 10, f.w - 20, f.h - 20), ColorWhite, false);
+			}
 		}
 
 		this.drawMouse(video);
@@ -593,12 +640,24 @@ export class WindowManager {
 				// reset the tooltip and restart the sound
 				const text = this.hoverWin.tooltipText();
 				tt.setText(text);
-				// Audio seam: upstream (re)plays DS_TOOLTIP (WindowManager.cpp:562–568);
-				// the port exposes it as a service until the sound slicer lands.
-				this.services.stopTooltipSound?.();
-				this.tooltip.tooltipSound = text.length
-					? (this.services.playTooltipSound?.() ?? null)
-					: null;
+				// core->GetAudioPlayback().PlayDefaultSound(DS_TOOLTIP, SFXChannel::GUI)
+				// (WindowManager.cpp:562–568): the previous handle is stopped and
+				// reset first. r1486: the port asked two services nothing ever
+				// supplied, so no tooltip sound played at all.
+				if (this.tooltip.tooltipSound) {
+					this.tooltip.tooltipSound.stop?.();
+					this.tooltip.tooltipSound = null;
+				}
+				if (text.length) {
+					const playback = getAudioPlayback();
+					if (playback) {
+						this.tooltip.tooltipSound =
+							playback.playDefaultSound(DS.DS_TOOLTIP, SFXChannel.GUI) ?? null;
+					} else {
+						// sounds skipped on this host (boot plan): upstream would play
+						Log(LogLevel.DEBUG, "WindowManager", "DrawTooltip: no audio playback for DS_TOOLTIP");
+					}
+				}
 				this.tooltip.reset = false;
 			}
 			if (tt.getText().length === 0) {
@@ -637,9 +696,11 @@ export class WindowManager {
 				// we don't deliver mouse up events if there isn't a corresponding
 				// mouse down (no trackingWin) (WindowManager.cpp:407–417)
 				if (!this.trackingWin) return false;
+				// WindowManager.cpp:413–417 — dispatch first, then clear, so
+				// reentrant handlers still see the tracking window.
 				const tracking = this.trackingWin;
-				this.trackingWin = null;
 				if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+				this.trackingWin = null;
 				return false; // the final release stays unconsumed
 			}
 			if (event.type !== EventType.TouchGesture) this.trackingWin = null;
@@ -656,6 +717,12 @@ export class WindowManager {
 			if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
 			return true;
 		}
+
+		// WindowManager.cpp:439 bails on windows.empty() alone (gameWin is
+		// standalone upstream). Recorded deviation: the port also requires a
+		// gameWin, because the headless host dispatches to gameWin with an empty
+		// CHU stack (upstream always has the message window open in-game).
+		if (this.windows.length === 0 && !this.gameWin) return false;
 
 		// Mouse events restart the tooltip clock and re-evaluate hoverWin
 		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.
@@ -682,7 +749,9 @@ export class WindowManager {
 		const isScreenEvent = event.isScreen ?? Boolean(event.pos);
 		for (const target of this.nextEventWindows(event)) {
 			const handled = target.isDisabled() || this.#dispatchTo(target, event);
-			if (!handled && !(isScreenEvent && target === modal)) continue;
+			// WindowManager.cpp:458–467 — no modal exception: an unhandled event on any
+			// target ends the loop (falls through to `return false`)
+			if (!handled) continue;
 			// WindowManager.cpp:458–467 — a visible screen-event target becomes the
 			// hover window and, on a press, the tracking window.
 			if (isScreenEvent && target.isVisible()) {
@@ -723,20 +792,29 @@ export class WindowManager {
 	 * think the closed window is still in front). Borderless modal closes play
 	 * DS_WINDOW_CLOSE through the audio seam. */
 	closeWindow(win) {
-		if (!win || win === this.gameWin) return;
+		// Port addition (rule 12): upstream is silent on these refusals.
+		if (!win || win === this.gameWin) {
+			Log(LogLevel.WARNING, "GUI", "CloseWindow refused: {}", !win ? "null window" : "game window");
+			return;
+		}
 		const idx = this.windows.indexOf(win);
-		if (idx < 0) return;
+		if (idx < 0) {
+			Log(LogLevel.WARNING, "GUI", "CloseWindow refused: window {} is not open", win.windowId);
+			return;
+		}
 		if (win === this.trackingWin) this.cancelPointerTracking();
 		if (win === this.modalWindow()) {
 			if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
-				this.services.playDefaultSound?.("DS_WINDOW_CLOSE", "GUI");
+				this.services.playDefaultSound?.(DS.DS_WINDOW_CLOSE, SFXChannel.GUI); // WindowManager.cpp:148
 			}
 			win.setFlags(WindowFlags.Modal, BitOp.NAND);
 		}
 		if (win === this.hoverWin) this.hoverWin = null;
 		const isFront = idx === 0;
 		this.windows.splice(idx, 1);
-		const newFrontWin = this.windows[0] ?? null;
+		// WindowManager.cpp:286–290 — the window that shifted into the erased slot,
+		// not always the new front
+		const newFrontWin = this.windows[idx] ?? null;
 		if (newFrontWin) {
 			newFrontWin.markDirty();
 			if (isFront && newFrontWin.isVisible()) {
@@ -762,28 +840,46 @@ export class WindowManager {
 	 * moved window in that direction), hoverWin is recomputed at the current
 	 * pointer position, and the old/new front windows see FocusLost/FocusGained. */
 	orderRelativeTo(win, win2, front) {
-		if (!win || win === win2) return false;
-		const idx = this.windows.indexOf(win);
-		if (idx < 0 || !this.isOpenWindow(win2)) return false;
-		const oldFront = this.windows[0];
-		this.windows.splice(idx, 1);
-		const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
-		this.windows.splice(targetIndex, 0, win);
+		// WindowManager.cpp:198–200 — win == nullptr || win == win2 → false
+		if (win == null || win === win2) return false;
+		// WindowManager.cpp:204–214 — membership is checked only inside the
+		// `size() > 1 && win != win2` branch; a single window (or win === win2)
+		// is an automatic success and falls through to `return true`.
 		const frontWin = this.windows[0];
+		// WindowManager.cpp:219 — the tooltip clock resets on a front change even
+		// for a single window (outside the size()>1 && win != win2 guard).
 		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
-		if (oldFront !== frontWin) {
-			if (front) {
-				if (this.trackingWin === win2) this.trackingWin = null;
-			} else if (this.trackingWin === win) {
-				this.trackingWin = null;
+		if (this.windows.length > 1 && win !== win2) {
+			const idx = this.windows.indexOf(win);
+			if (idx < 0 || !this.isOpenWindow(win2)) {
+				// Port addition (rule 12): upstream returns false silently
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"OrderRelativeTo refused: {} or {} not an open window",
+					win?.windowId,
+					win2?.windowId,
+				);
+				return false;
 			}
-			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
-			for (const target of this.nextEventWindows(motion)) {
-				this.hoverWin = target;
-				break;
+			const oldFront = this.windows[0];
+			this.windows.splice(idx, 1);
+			const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
+			this.windows.splice(targetIndex, 0, win);
+			if (oldFront !== frontWin) {
+				if (front) {
+					if (this.trackingWin === win2) this.trackingWin = null;
+				} else if (this.trackingWin === win) {
+					this.trackingWin = null;
+				}
+				const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+				for (const target of this.nextEventWindows(motion)) {
+					this.hoverWin = target;
+					break;
+				}
+				oldFront?.focusLost();
+				frontWin?.focusGained();
 			}
-			oldFront?.focusLost();
-			frontWin?.focusGained();
 		}
 		return true;
 	}
@@ -806,7 +902,16 @@ export class WindowManager {
 		if (modal && win !== modal) {
 			const mi = this.windows.indexOf(modal);
 			const wi = this.windows.indexOf(win);
-			if (wi === -1 || wi < mi) return false; // behind the modal window
+			if (wi === -1 || wi < mi) {
+				// Port addition (rule 12): upstream returns false silently
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"FocusWindow refused: window {} is behind the modal window",
+					win?.windowId,
+				);
+				return false; // behind the modal window
+			}
 		}
 		if (this.orderFront(win)) {
 			if (win === this.gameWin) this.services.setEventFlag?.(EventFlags.CONTROL);
@@ -817,12 +922,21 @@ export class WindowManager {
 
 	/** PresentModalWindow (WindowManager.cpp:132–148). */
 	presentModalWindow(win) {
-		if (!this.isOpenWindow(win)) return false;
+		if (!this.isOpenWindow(win)) {
+			// Port addition (rule 12): upstream returns false silently
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"PresentModalWindow refused: window {} is not open",
+				win?.windowId,
+			);
+			return false;
+		}
 		this.orderFront(win);
 		win.setDisabled(false);
 		win.setFlags(WindowFlags.Modal, BitOp.OR);
 		if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
-			this.services.playDefaultSound?.("DS_WINDOW_OPEN", "GUI");
+			this.services.playDefaultSound?.(DS.DS_WINDOW_OPEN, SFXChannel.GUI); // WindowManager.cpp:271
 		}
 		return true;
 	}
@@ -835,12 +949,17 @@ export class WindowManager {
 	 * already happened in CloseWindow. Called from MakeWindow (WindowManager.cpp:246)
 	 * like upstream. */
 	destroyClosedWindows() {
-		const doomed = this.closedWindows;
-		this.closedWindows = [];
-		for (const win of doomed) {
-			win.dispose?.();
-			win.manager = null;
+		// WindowManager.cpp:117 — a window still running a control callback
+		// (InActionHandler) stays queued; the rest are disposed
+		const kept = [];
+		for (const win of this.closedWindows) {
+			if (win.inActionHandler?.() === true) kept.push(win);
+			else {
+				win.dispose?.();
+				win.manager = null;
+			}
 		}
+		this.closedWindows = kept;
 	}
 
 	/** CloseAllWindows (WindowManager.cpp:304–310): force every window to close

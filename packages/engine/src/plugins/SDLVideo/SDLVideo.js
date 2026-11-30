@@ -17,9 +17,9 @@
 // The Interface functions themselves (InCutSceneMode, PlayingMovie, DisableGameControl,
 // GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
 //
-// Deviation: the SDL 1.2 joystick block is not ported — the platform reports
-// SDL_NumJoysticks() == 0. GamepadControl (SDLVideo.h:73) is ported (r1337) and
-// SDL20VideoDriver::ProcessControllerEvent drives it (SDL20Video.cpp:777–860).
+// GamepadControl (SDLVideo.h:73) is ported and driven by ProcessControllerEvent
+// (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:273–341), called
+// from pollEvents when SDL_NumJoysticks() > 0 (:45–47).
 
 import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
 import { plotCircle, plotEllipse } from "../../core/Geometry.js";
@@ -35,7 +35,7 @@ import {
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
-import { ColorBlack } from "../../core/RGBAColor.js";
+import { Color, ColorBlack } from "../../core/RGBAColor.js";
 import { BlitFlags } from "../../core/Sprite2D.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
 import { BufferFormat, Video } from "../../core/Video/Video.js";
@@ -231,11 +231,88 @@ export class SDLVideoDriver extends Video {
 	/** PollEvents (SDLVideo.cpp:41–55). */
 	pollEvents() {
 		let ret = GEM_OK;
+		if (SDL.SDL_NumJoysticks() > 0) {
+			this.processAxisMotion(); // SDLVideo.cpp:45–47
+		}
 		const currentEvent = {};
 		while (ret !== GEM_ERROR && SDL.SDL_PollEvent(currentEvent)) {
+			this.gamepadControl.lastAxisMovementTime = this.getMilliseconds(); // :52
 			ret = this.processEvent(currentEvent);
 		}
 		return ret;
+	}
+
+	/** ProcessAxisMotion (SDLVideo.cpp:273–341) — held stick axes become cursor
+	 * motion (left stick) and scroll key press/release transitions (right stick). */
+	processAxisMotion() {
+		const gp = this.gamepadControl;
+		const currentTime = this.getMilliseconds(); // :276
+		const deltaTime = currentTime - gp.lastAxisMovementTime; // :277 (uint32 wrap)
+		gp.lastAxisMovementTime = currentTime; // :278
+
+		// 1) cursor movement (:280–302)
+		const xAxisLSign = (gp.xAxisLValue > gp.deadZoneL) - (gp.xAxisLValue < gp.deadZoneL);
+		const yAxisLSign = (gp.yAxisLValue > gp.deadZoneL) - (gp.yAxisLValue < gp.deadZoneL);
+		if (xAxisLSign !== 0 || yAxisLSign !== 0) {
+			const dtSeconds = deltaTime / 1000;
+			const xDelta =
+				Math.abs(gp.xAxisLValue) ** gp.joyPointerAccel *
+				xAxisLSign *
+				dtSeconds *
+				gp.getPointerSpeed();
+			const yDelta =
+				Math.abs(gp.yAxisLValue) ** gp.joyPointerAccel *
+				yAxisLSign *
+				dtSeconds *
+				gp.getPointerSpeed();
+			gp.xAxisFloatPos += xDelta;
+			gp.yAxisFloatPos += yDelta;
+			const size = this.getScreenSize();
+			gp.xAxisFloatPos = Math.min(Math.max(gp.xAxisFloatPos, 0), size.w); // Clamp :293–294
+			gp.yAxisFloatPos = Math.min(Math.max(gp.yAxisFloatPos, 0), size.h);
+			const e = EventMgr.createMouseMotionEvent(
+				new Point(Math.trunc(gp.xAxisFloatPos), Math.trunc(gp.yAxisFloatPos)),
+			);
+			this.EvntManager?.dispatchEvent(e); // :301–302
+		}
+
+		// 2) map scroll — key down/up on axis-value transitions (:304–340)
+		const wantRight = gp.xAxisRValue > 0;
+		const wantLeft = gp.xAxisRValue < 0;
+		const wantDown = gp.yAxisRValue > 0;
+		const wantUp = gp.yAxisRValue < 0;
+		if (gp.gamepadScrollRightKeyPressed && !wantRight) {
+			gp.gamepadScrollRightKeyPressed = false;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RIGHT, false, 0));
+		}
+		if (gp.gamepadScrollLeftKeyPressed && !wantLeft) {
+			gp.gamepadScrollLeftKeyPressed = false;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, false, 0));
+		}
+		if (gp.gamepadScrollDownKeyPressed && !wantDown) {
+			gp.gamepadScrollDownKeyPressed = false;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, false, 0));
+		}
+		if (gp.gamepadScrollUpKeyPressed && !wantUp) {
+			gp.gamepadScrollUpKeyPressed = false;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.UP, false, 0));
+		}
+		if (wantRight && !gp.gamepadScrollRightKeyPressed) {
+			gp.gamepadScrollRightKeyPressed = true;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RIGHT, true, 0));
+		}
+		if (wantLeft && !gp.gamepadScrollLeftKeyPressed) {
+			gp.gamepadScrollLeftKeyPressed = true;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true, 0));
+		}
+		if (wantDown && !gp.gamepadScrollDownKeyPressed) {
+			gp.gamepadScrollDownKeyPressed = true;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true, 0));
+		}
+		if (wantUp && !gp.gamepadScrollUpKeyPressed) {
+			gp.gamepadScrollUpKeyPressed = true;
+			this.EvntManager?.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.UP, true, 0));
+		}
 	}
 
 	/** ProcessEvent (SDLVideo.cpp:149–258), SDL 2 branch. */
@@ -453,7 +530,11 @@ export class SDLVideoDriver extends Video {
 		if (flags & (BlitFlags.ONE_MINUS_DST | BlitFlags.DST | BlitFlags.SRC)) {
 			// FIXME: this is a hack. the video driver just needs to be able to ignore the color key during any blending
 			if (pal) {
-				ck = pal.getColorAt(0);
+				// SDLVideo.cpp:466 copies (`Color ck = pal->GetColorAt(0)`): the palette
+				// stores values, so the snapshot must be a copy or the transparent write
+				// below would overwrite it and the restore would be skipped (r1504).
+				const saved = pal.getColorAt(0);
+				ck = new Color(saved.r, saved.g, saved.b, saved.a);
 				if (!ck.equals(ColorBlack)) {
 					pal.setColor(0, ColorBlack);
 				}

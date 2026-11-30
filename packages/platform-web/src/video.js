@@ -28,6 +28,7 @@ export function createVideoService(canvas) {
 	const ctx = canvas.getContext("2d");
 	let tint = null;
 	let clip = null;
+	let clipDepth = 0; // H-9: save/restore pairing across repeated setClip calls
 
 	function makeSurface(w, h) {
 		return { width: w, height: h, data: new Uint8Array(w * h * 4) };
@@ -83,11 +84,13 @@ export function createVideoService(canvas) {
 			clip = rect;
 			if (rect) {
 				ctx.save();
+				clipDepth++;
 				ctx.beginPath();
 				ctx.rect(rect.x, rect.y, rect.w, rect.h);
 				ctx.clip();
-			} else {
+			} else if (clipDepth > 0) {
 				ctx.restore();
+				clipDepth--;
 			}
 		},
 		present() {

@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { EventMgr, mouseDown } from "../src/core/GUI/EventMgr.js";
 import {
 	GameControl,
 	GEM_KEY,
@@ -168,7 +168,16 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_DOOR);
 	gc.services.cursorAt = (index) => index;
 	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
-	assert.equal(gc.cursor(true), IE_CURSOR.IE_CURSOR_DOOR + 1);
+	// the pressed frame (+1) comes from the LIVE EventMgr::MouseDown (GameControl.cpp:1288)
+	const mgr = new EventMgr();
+	mgr.services.windowManager = { dispatchEvent: () => false };
+	assert.equal(mouseDown(), false);
+	mgr.dispatchEvent({ ...EventMgr.createMouseBtnEvent({ x: 0, y: 0 }, 1, true), buttonStates: 1 });
+	assert.equal(mouseDown(), true);
+	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR + 1);
+	mgr.dispatchEvent(EventMgr.createMouseBtnEvent({ x: 0, y: 0 }, 1, false));
+	assert.equal(mouseDown(), false);
+	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
 	gc.setTargetMode(TargetMode.Pick);
 	gc.updateCursor();
 	// Door::GetCursor: Pick + DOOR_LOCKED returns IE_CURSOR_LOCK (the door cursor),

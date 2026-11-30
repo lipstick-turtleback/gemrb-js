@@ -29,9 +29,9 @@ import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
-import { ieStrRef, isStar } from "./ie_types.js";
+import { ieStrRef, isStar, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { error, log as Log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
 import { Palette } from "./Palette.js";
 import { SearchmapPoint } from "./Region.js";
@@ -205,23 +205,51 @@ export class Explore {
 // GetXPBonus's static ignore flag (GameData.cpp:1021): once xpbonus is missing,
 // never try to load it again.
 let xpBonusIgnore = false;
+// GameData.cpp:1003–1017 — the ignore-latch is a function-local static (process
+// lifetime); mirror it module-level like xpBonusIgnore.
+let difficultyIgnore = false;
 
 /**
  * TranslateStat (Interface.cpp:4154–4170) — resolve a 2DA stat cell. A numeric
  * cell is the index; a name resolves against the transcribed IE registry (bare
  * then IE_-prefixed key). The compiled `stats` symbol is not shipped as a table,
  * so this is the documented deviation shared by readDamageTypeTable /
- * readSpellProtTable / getItemUse. Upstream returns ~0 (0xFFFFFFFF) with a
- * warning for an unknown name; this port returns 0 — valid stat cells always
- * resolve, so the unknown-name path is inert on real data.
+ * readSpellProtTable / getItemUse. An unknown name now logs the verbatim
+ * upstream warning and returns ~0 (0xFFFFFFFF) exactly like upstream
+ * (Interface.cpp:4167–4169); callers' `>= MAX_STATS` guards (Actor.cpp:1883,
+ * getSafeStat) then report it as an invalid stat, as upstream does.
  * Exported for boot.js's InitActorTables passes (featreq/skillsta, Actor.cpp:1874/2168).
  */
-export function translateStat(raw) {
+// Interface.cpp:4160–4164 loads the "stats" IDS once and error()s (FATAL) when the
+// symbol file itself is missing. Port deviation: log FATAL once (no throw — synthetic
+// harnesses boot without stats.ids) and fall back to the IE enum, which covers the
+// same names for every supported game.
+let statsSymbolWarned = false;
+function statsSymbol(svc) {
+	try {
+		return svc?.loadSymbol?.("stats") ?? null;
+	} catch {
+		return null;
+	}
+}
+
+export function translateStat(raw, svc = null) {
 	const name = String(raw).trim();
 	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
 	const upper = name.toUpperCase();
 	const v = IE[upper] ?? IE[`IE_${upper}`];
-	return typeof v === "number" ? v : 0;
+	if (typeof v === "number") return v;
+	const sym = statsSymbol(svc);
+	if (!sym && !statsSymbolWarned) {
+		statsSymbolWarned = true;
+		// Interface.cpp:4163 error("Core","Cannot load statistic name mappings.") —
+		// marked deviation: FATAL log without the abort (see above)
+		Log(LogLevel.FATAL, "Core", "Cannot load statistic name mappings.");
+	}
+	const fromSymbol = sym?.getValue?.(upper) ?? sym?.getValue?.(name);
+	if (typeof fromSymbol === "number" && fromSymbol !== 0xffffffff) return fromSymbol;
+	Log(LogLevel.WARNING, "Core", "Cannot translate symbol: {}", name); // Interface.cpp:4168
+	return 0xffffffff; // ieDword ~0 on miss (Interface.cpp:4169)
 }
 
 /**
@@ -315,7 +343,7 @@ export class GameData {
 		this._ignoreBonus = false;
 		this._ignoreItemAnim = false;
 		this._ignoreRacialTHAC0 = false;
-		this._ignoreDifficulty = false;
+		// difficultyIgnore is a module-level latch (GameData.cpp:1003–1017 static)
 		this._ignoreFist = false;
 		this._ignoreMonkBonus = false;
 		this._ignoreAreaAlias = false;
@@ -821,10 +849,22 @@ export class GameData {
 	 */
 	saveStore(store) {
 		if (!store) return;
-		if (!this.stores.has(store.Name))
-			throw new Error("GameData: Saving a store that wasn't cached.");
-		const str = new CacheFileStream(pathJoinExt(CachePath, store.Name, "sto"));
-		str.write(putStore(store));
+		// GameData.cpp:382–400 — each failure limb is upstream error() (FATAL+abort;
+		// JS throws). The "Can't save store to cache." plugin-holder limb (:388–390)
+		// is dead in the port: putStore is a direct function, always available.
+		if (!this.stores.has(store.Name)) error("GameData", "Saving a store that wasn't cached.");
+		let str;
+		try {
+			str = new CacheFileStream(pathJoinExt(CachePath, store.Name, "sto"));
+		} catch {
+			error("GameData", "Can't create file while saving store."); // :394–396
+		}
+		try {
+			str.write(putStore(store));
+		} catch {
+			str.close();
+			error("GameData", "Error saving store."); // :397–399
+		}
 		str.close();
 		this.svc().forgetStore?.(store.Name);
 		this.stores.delete(store.Name);
@@ -861,7 +901,11 @@ export class GameData {
 	/** GetReputationMod (GameData.cpp:672–686). */
 	getReputationMod(column) {
 		const reputationMod = this.loadTable("reputati", true);
-		if (!reputationMod) return 0;
+		if (!reputationMod) {
+			// rule-12 marked port addition: GameData.cpp:672–686 returns false silently
+			Log(LogLevel.DEBUG, "GameData", "reputati.2da missing; reputation modifier 0");
+			return 0;
+		}
 		let reputation = Math.trunc(this.svc().getReputation() / 10) - 1;
 		if (reputation > 19) reputation = 19;
 		else if (reputation < 0) reputation = 0;
@@ -952,10 +996,10 @@ export class GameData {
 
 	/** GetDifficultyMod (GameData.cpp:1003–1017) — difflvls.2da, optional. */
 	getDifficultyMod(mod, difficulty) {
-		if (this._ignoreDifficulty) return 0;
+		if (difficultyIgnore) return 0;
 		const difficultyLevels = this.loadTable("difflvls");
 		if (!difficultyLevels) {
-			this._ignoreDifficulty = true;
+			difficultyIgnore = true;
 			return 0;
 		}
 		return difficultyLevels.queryFieldSigned(mod, difficulty);
@@ -1073,7 +1117,8 @@ export class GameData {
 	/** GetSpecialSpell (GameData.cpp:717–748). */
 	getSpecialSpell(resref) {
 		if (this._ignoreSpecial) return -1;
-		return this.getSpecialSpells().find((spell) => spell.resref === resref)?.flags ?? 0;
+		// ResRef operator== is case-insensitive (strnicmp, GameData.cpp:741)
+		return this.getSpecialSpells().find((spell) => resRefEquals(spell.resref, resref))?.flags ?? 0;
 	}
 
 	/** CheckSpecialSpell (GameData.cpp:750–770). */
@@ -1710,9 +1755,10 @@ export class GameData {
 		this.spellProt = [];
 		for (let i = 0; i < rowCount; i++) {
 			this.spellProt.push({
-				stat: translateStat(tab.queryField(i, 0)),
+				// GameData.cpp:643–658 — stat and relation are cast to ieWord (16-bit)
+				stat: translateStat(tab.queryField(i, 0)) & 0xffff,
 				value: tab.queryFieldUnsigned(i, 1),
-				relation: tab.queryFieldUnsigned(i, 2),
+				relation: tab.queryFieldUnsigned(i, 2, 16),
 			});
 		}
 	}

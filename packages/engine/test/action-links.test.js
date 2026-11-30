@@ -57,7 +57,15 @@ function rt({ target = null, game = {}, features = [], time = 0, vars } = {}) {
 		hasFeature: (f) => features.includes(f),
 		timeStruct: bg2TimeStruct(),
 		displayString: (t, s, f) => displayed.push([t, s, f]),
-		playSound: (snd, s, sp) => sounds.push([snd, s, sp]),
+		// core->GetAudioPlayback() / GetAudioSettings() (Actions.cpp:1933–1955)
+		audioSettings: {
+			configPresetByChannel: (channel, p) => ({ channel, position: p }),
+		},
+		audioPlayback: {
+			playSpeech: (ref, config) => sounds.push(["speech", ref, config]),
+			playAt: (ref, preset, channel, p) => sounds.push(["at", ref, preset, channel, p]),
+			playPreset: (ref, preset, channel) => sounds.push(["preset", ref, preset, channel]),
+		},
 		_displayed: displayed,
 		_sounds: sounds,
 	};
@@ -260,13 +268,19 @@ test("setvisualrange: sets the stat, 0 resets to voodoo, explore for non-evil", 
 	handlers.setvisualrange({ Type: ST_AREA }, act({ int0Parameter: 5 }), rt());
 });
 
-test("playsound hands the sound + speech flag to the host seam", () => {
+test("playsound takes the speech limb for int0, else a spatial Char0 sound (Actions.cpp:1933–1943)", () => {
 	const sender = mkActor();
 	const r = rt();
+	// int0 → PlaySpeech with ConfigPresetByChannel(SFXChannel::Char0, Sender->Pos)
 	handlers.playsound(sender, act({ string0Parameter: "HELLO", int0Parameter: 1 }), r);
-	assert.deepEqual(r._sounds, [[sender, "HELLO", 1]]);
+	assert.equal(r._sounds.length, 1);
+	assert.equal(r._sounds[0][0], "speech");
+	assert.equal(r._sounds[0][1], "HELLO");
+	assert.equal(r._sounds[0][2].channel, 7, "SFXChannel::Char0 (:1938)");
+	// int0 == 0 → Play(ref, AudioPreset::Spatial, SFXChannel::Char0, Sender->Pos) (:1941)
 	handlers.playsound(sender, act({ string0Parameter: "AMB", int0Parameter: 0 }), r);
-	assert.deepEqual(r._sounds[1], [sender, "AMB", 0]);
+	assert.deepEqual(r._sounds[1].slice(0, 4), ["at", "AMB", 3, 7]);
+	assert.equal(r._sounds[1][4], sender.Pos, "the sender's position, not the point overload");
 });
 
 // --- integration through the runtime dispatch ---

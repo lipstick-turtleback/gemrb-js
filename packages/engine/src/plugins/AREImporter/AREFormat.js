@@ -13,8 +13,10 @@
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
 import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -226,8 +228,10 @@ export const AF_CRE_NOT_LOADED = 1;
 /**
  * @param {Uint8Array} bytes whole ARE file
  * @param {Are} are parsed header
+ * @param {{ hasFeature?: (flag: number) => boolean }} [options] `hasFeature` selects the
+ *   INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612)
  */
-export function parseAreEntities(bytes, are) {
+export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) {
 	const r = new MemoryStream(are.name, bytes);
 	/** Shared vertex pool: polygons reference VerticesOffset + i*4. */
 	const vertices = [];
@@ -326,7 +330,20 @@ export function parseAreEntities(bytes, are) {
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
 		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
-		rd.seek(rd.Pos + 36, GEM_STREAM_START); // bg2 reserved (stride-padded to 0xC4)
+		// AREImporter.cpp:603–612 — bg2 seeks the 36 reserved bytes FIRST, then reads the
+		// four INFOPOINT_DIALOGS fields (PST and, per its gemrb.ini, BG2:EE) at 0xAC–0xC4,
+		// the LAST 24 bytes of the 60-byte tail. The record stride is 0xC4 either way.
+		rd.seek(rd.Pos + 36, GEM_STREAM_START);
+		let enterWav;
+		let talkPos;
+		let dialogName;
+		let dialog;
+		if (hasFeature(GFFlags.INFOPOINT_DIALOGS)) {
+			enterWav = rd.readResRef(); // wavResRef
+			talkPos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+			dialogName = rd.readDword(); // ieStrRef
+			dialog = rd.readResRef(); // SetDialog when IsASCII (AREImporter.cpp:689–695)
+		}
 		// Port of the vertex/bbox handling at AREImporter.cpp:615-644.
 		const bbox = {
 			x: bboxOrigin.x,
@@ -371,6 +388,8 @@ export function parseAreEntities(bytes, are) {
 			keyResRef,
 			script,
 			usePoint,
+			// Present only with INFOPOINT_DIALOGS (AREImporter.cpp:607–612, 686–695).
+			...(talkPos ? { enterWav, talkPos, dialogName, dialog } : {}),
 		};
 	});
 
@@ -443,10 +462,9 @@ export function parseAreEntities(bytes, are) {
 
 	// Doors (GetDoor, AREImporter.cpp:802–993) — stride 0xC8 (200 B).
 	// Disc-confirmed on BG2-demo AR0700: doorsOffset 30708 + 8*200 ==
-	// verticesOffset 32308. The record layout is the AUTOMAP_INI variant
-	// (GemRB's feature flag is on for all BG games: 24 B linkedInfo + an
-	// 8 B tail seek; the non-automap variant's 32 B ieVariable sums to the
-	// same 0xC8 stride, AREImporter.cpp:879–890).
+	// verticesOffset 32308. The linkedInfo variant is gated per-record below:
+	// AUTOMAP_INI || V9_1 → 24 B + 8 B tail; otherwise 32 B ieVariable, no tail
+	// (both sum to the same 0xC8 stride, AREImporter.cpp:874–890).
 	const doors = section(are.doorsOffset, are.doorsCount, 0xc8, (rd) => {
 		const longName = rd.readRTrimString(32); // ieVariable (scripting name)
 		const shortName = rd.readResRef(); // "ID" (display name)
@@ -493,13 +511,17 @@ export function parseAreEntities(bytes, are) {
 		// ieStrRef(-1) is unsigned, so the rewrite is 0xffffffff (keeps the
 		// writer's u32 re-encode a stable fixed point; cf. ar0100's one door).
 		if (openFailureText === 0) openFailureText = 0xffffffff;
-		const linkedInfo = rd.readRTrimString(24); // linkedInfo (automap 24 B variant):
-		// an InfoPoint NAME (24 chars, NUL-terminated at [24], AREImporter.cpp:874–877)
-		// paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
+		// AREImporter.cpp:874–890 — the 24 B linkedInfo variant applies when
+		// AUTOMAP_INI || version == V9_1; otherwise linkedInfo is a 32 B ieVariable
+		// (ReadVariable) and there is NO 8 B tail (the tail seek is AUTOMAP_INI-only).
+		// BG2:EE has AutomapINI = 0, so its V1.0 doors use the 32 B layout.
+		const automapIni = hasFeature(GFFlags.AUTOMAP_INI);
+		const linkedInfo = rd.readRTrimString(automapIni || are.version === ARE_V9_1 ? 24 : 32);
+		// an InfoPoint NAME paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
 		// (Door.cpp:91–98, TileMap.cpp:307–315).
 		const nameStrRef = rd.readDword(); // trigger name
 		const dialog = rd.readResRef();
-		rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, AREImporter.cpp:888
+		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :888
 		// Open/closed polygons are world-coordinate vertices of the shared
 		// pool (Gem_Polygon, :900–920); the impeded blocks index the same
 		// pool but hold SearchmapPoint CELL coordinates stamped onto the
@@ -749,13 +771,14 @@ export function parseAreEntities(bytes, are) {
 			songList,
 			dayAmbients: mainAmbients(),
 			nightAmbients: mainAmbients(),
+			reverbID: r.readDword(), // :1518–1521 — at SongHeader+80; 0 = NO_REVERB
 		};
 	}
 
 	// Rest encounter header at RestHeader (GetRestHeader, AREImporter.cpp:522).
 	let restHeader = null;
 	if (are.restHeader !== 0) {
-		r.seek(are.restHeader, GEM_STREAM_START);
+		r.seek(are.restHeader + 32, GEM_STREAM_START); // skip the name (:1525)
 		const strrefs = [];
 		for (let s = 0; s < MAX_RESCOUNT; s++) strrefs.push(r.readDword());
 		const creatureRefs = [];
@@ -763,7 +786,8 @@ export function parseAreEntities(bytes, are) {
 		restHeader = {
 			strrefs,
 			creatureRefs,
-			creatureNum: r.readWord(),
+			// AREImporter.cpp:535–537 — CreatureNum is clamped to MAX_RESCOUNT.
+			creatureNum: Math.min(r.readWord(), MAX_RESCOUNT),
 			difficulty: r.readWord(),
 			duration: r.readDword(),
 			randomWalkDistance: r.readWord(),
@@ -774,6 +798,23 @@ export function parseAreEntities(bytes, are) {
 			nightChance: r.readWord(),
 		};
 	}
+
+	// Tiled objects (GetTile, AREImporter.cpp:1406–1428) — 104-byte (0x68) disc records:
+	// name 32, tileset 8, flags dword, openIndex dword, openCount word, closedCount word,
+	// closedIndex dword, 48 reserved (NI TiledObject.java:120–128 agrees). GemRB's own
+	// PutTiles writer emits 108-byte records (all-dword split) — an upstream writer/reader
+	// asymmetry; the writer side keeps PutTiles' 0x6c layout below.
+	const tiles = section(are.tileOffset, are.tileCount, 0x68, (rd) => {
+		const name = rd.readRTrimString(32);
+		const tileset = rd.readResRef();
+		const flags = rd.readDword();
+		const openIndex = rd.readDword(); // :1416 dword ("PrimarySearchSquareStart")
+		const openCount = rd.readWord(); // :1417 word
+		const closedCount = rd.readWord(); // :1418 word
+		const closedIndex = rd.readDword(); // :1419 dword
+		rd.seek(rd.Pos + 48, GEM_STREAM_START); // 12 reserved dwords, :1422
+		return { name, tileset, flags, openIndex, openCount, closedCount, closedIndex };
+	});
 
 	return {
 		vertices,
@@ -789,6 +830,7 @@ export function parseAreEntities(bytes, are) {
 		notes,
 		traps,
 		variables,
+		tiles,
 		// AREImporter.cpp:1621–1624. AreaMap clips these bytes to its fog dimensions.
 		exploredBitmap: bytes.slice(
 			are.exploredBitmapOffset,
@@ -852,6 +894,14 @@ const region = (w, bbox) => {
  */
 export function serializeAre(input) {
 	const e = input.entities;
+	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
+	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
+	const writeInfopointDialogs =
+		input.hasInfopointDialogs === true || e.hasInfopointDialogs === true;
+	// PutDoors' linkedInfo variant is AUTOMAP_INI-only on the writer side
+	// (AREImporter.cpp:885–891 — the reader also admits V9_1, the writer does not).
+	const writeAutomapIni = input.hasAutomapIni === true;
+	const areVersion = input.version === ARE_V9_1 ? ARE_V9_1 : ARE_V1_0;
 	const traps = e.traps ?? [];
 	for (const [k, arr] of Object.entries({
 		actors: e.actors,
@@ -913,13 +963,16 @@ export function serializeAre(input) {
 	off.trap = place(traps.length * ARE_TRAP_SIZE);
 	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
-	off.tiles = p;
-	off.song = place(e.songs ? 80 : 0);
-	off.rest = place(e.restHeader ? 196 : 0);
+	off.tiles = place((e.tiles?.length ?? 0) * 0x6c);
+	// SongHeader is ALWAYS the header size (AREImporter.cpp:1689); the block is
+	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2520–2536: ambients + reverb + 60 fill)
+	off.song = place(144);
+	// RestHeader block is 0xe4 = 228 B: 32-byte label + 196 (:1692, PutRestHeader :2538–2566)
+	off.rest = place(e.restHeader ? 228 : 0);
 	off.note = place(e.notes.length * 52);
 
 	const w = new ByteWriter();
-	w.bytes(new TextEncoder().encode(ARE_V1_0));
+	w.bytes(new TextEncoder().encode(areVersion));
 	fixed(w, input.wedResRef ?? "", 8);
 	w.u32(input.lastSave ?? 0);
 	w.u32(input.areaFlags ?? 0);
@@ -931,23 +984,25 @@ export function serializeAre(input) {
 	w.u16(input.lightningProbability ?? 0);
 	w.u16(0); // wind speed
 	if (w.size !== 0x54) throw new Error(`header cursor drift at ${w.size}`);
-	w.u32(off.actor).u16(e.actors.length);
-	w.u16(e.infoPoints.length).u32(off.infoPoint);
-	w.u32(off.spawn).u32(e.spawns.length);
-	w.u32(off.entrance).u32(e.entrances.length);
-	w.u32(off.container).u16(e.containers.length);
-	w.u16(e.items.length).u32(off.item);
-	w.u32(off.vertex).u16(e.vertices.length);
-	w.u16(e.ambients.length).u32(off.ambient);
-	w.u32(off.variable).u32(e.variables.length);
+	// empty sections write offset 0 (PutHeader: `Count ? Offset : 0`)
+	w.u32(e.actors.length ? off.actor : 0).u16(e.actors.length);
+	w.u16(e.infoPoints.length).u32(e.infoPoints.length ? off.infoPoint : 0);
+	w.u32(e.spawns.length ? off.spawn : 0).u32(e.spawns.length);
+	w.u32(e.entrances.length ? off.entrance : 0).u32(e.entrances.length);
+	w.u32(e.containers.length ? off.container : 0).u16(e.containers.length);
+	w.u16(e.items.length).u32(e.items.length ? off.item : 0);
+	w.u32(e.vertices.length ? off.vertex : 0).u16(e.vertices.length);
+	w.u16(e.ambients.length).u32(e.ambients.length ? off.ambient : 0);
+	w.u32(e.variables.length ? off.variable : 0).u32(e.variables.length);
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
 	fixed(w, input.scriptName ?? "", 8);
 	w.u32(exploredBitmap.length).u32(off.explored); // AREImporter.cpp:1858–1859
-	w.u32(e.doors.length).u32(off.doors); // doors
-	w.u32(e.animations.length).u32(off.anim);
-	w.u32(0).u32(off.tiles); // tiles (count 0, offset kept for tidiness)
-	w.u32(e.songs ? off.song : 0).u32(e.restHeader ? off.rest : 0);
-	w.u32(off.note).u32(e.notes.length);
+	w.u32(e.doors.length).u32(e.doors.length ? off.doors : 0); // doors
+	w.u32(e.animations.length).u32(e.animations.length ? off.anim : 0);
+	// TileCount/TileOffset — Count ? Offset : 0 (PutHeader :1865–1866)
+	w.u32(e.tiles?.length ?? 0).u32(e.tiles?.length ? off.tiles : 0);
+	w.u32(off.song).u32(e.restHeader ? off.rest : 0); // SongHeader/RestHeader always written (:1867–1868)
+	w.u32(e.notes.length ? off.note : 0).u32(e.notes.length);
 	w.u32(traps.length ? off.trap : 0).u32(traps.length);
 	fixed(w, input.dream1 ?? "", 8);
 	fixed(w, input.dream2 ?? "", 8);
@@ -1006,7 +1061,18 @@ export function serializeAre(input) {
 		w.i16(ip.infoLaunchPoint?.x ?? 0).i16(ip.infoLaunchPoint?.y ?? 0);
 		w.resRef(ip.keyResRef ?? "").resRef(ip.script ?? "");
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
-		w.pad(60); // 0xc4 stride tail, unread by the decoder
+		// PutInfoPoint (AREImporter.cpp:2149–2160): WriteFilling(36) FIRST, then with
+		// INFOPOINT_DIALOGS the wav/talkPos/dialogName/dialog fields, else WriteFilling(24).
+		w.pad(36);
+		if (writeInfopointDialogs) {
+			w.resRef(ip.enterWav ?? "")
+				.i16(ip.talkPos?.x ?? 0)
+				.i16(ip.talkPos?.y ?? 0)
+				.u32(ip.dialogName ?? 0xffffffff) // ieStrRef(-1)
+				.resRef(ip.dialog ?? "");
+		} else {
+			w.pad(24);
+		}
 	}
 	at("spawns", off.spawn);
 	for (const s of e.spawns) {
@@ -1130,10 +1196,16 @@ export function serializeAre(input) {
 			.i16(d.toOpen?.[1]?.x ?? 0)
 			.i16(d.toOpen?.[1]?.y ?? 0);
 		w.u32(d.openFailureText ?? 0);
-		fixed(w, d.linkedInfo ?? "", 24); // linkedInfo (automap 24 B variant)
-		w.u32(d.nameStrRef ?? 0);
-		w.resRef(d.dialog ?? "");
-		w.pad(8); // AUTOMAP_INI tail seek
+		if (writeAutomapIni) {
+			fixed(w, d.linkedInfo ?? "", 24); // WriteString(_, 24), PutDoors :886
+			w.u32(d.nameStrRef ?? 0);
+			w.resRef(d.dialog ?? "");
+			w.pad(8); // AUTOMAP_INI tail, PutDoors :892
+		} else {
+			fixed(w, d.linkedInfo ?? "", 32); // WriteVariable, PutDoors :887–888
+			w.u32(d.nameStrRef ?? 0);
+			w.resRef(d.dialog ?? "");
+		}
 	}
 	at("animations", off.anim);
 	for (const an of e.animations) {
@@ -1150,17 +1222,35 @@ export function serializeAre(input) {
 		w.u8(an.startChance ?? 0).u8(an.skipCycle ?? 0);
 		w.resRef(an.paletteRef ?? "").u32(an.unknown48 ?? 0);
 	}
+	at("tiles", off.tiles);
+	for (const t of e.tiles ?? []) {
+		// PutTiles (AREImporter.cpp:2492–2506) — 0x6c/108-byte tile object (upstream's
+		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
+		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
+		w.resRef(t.tileset ?? "");
+		w.u32(t.flags ?? 0)
+			.u32(t.openCount ?? 0)
+			.u32(t.openIndex ?? 0);
+		w.u32(t.closedCount ?? 0).u32(t.closedIndex ?? 0);
+		w.pad(48);
+	}
 	at("songs", off.song);
-	if (e.songs) {
-		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.songs.songList[i] ?? 0xffffffff);
-		for (const amb of [e.songs.dayAmbients, e.songs.nightAmbients]) {
-			w.resRef(amb.ambient1 ?? "")
-				.resRef(amb.ambient2 ?? "")
-				.u32(amb.volume ?? 0);
+	// PutMapAmbients (AREImporter.cpp:2520–2536): song list, day/night ambients,
+	// reverb dword (0 when invalid), 60 B fill — always written (SongHeader != 0)
+	{
+		const songs = e.songs ?? {};
+		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0xffffffff);
+		for (const amb of [songs.dayAmbients, songs.nightAmbients]) {
+			w.resRef(amb?.ambient1 ?? "")
+				.resRef(amb?.ambient2 ?? "")
+				.u32(amb?.volume ?? 0);
 		}
+		w.u32(songs.reverbID && songs.reverbID !== EFX_PROFILE_REVERB_INVALID ? songs.reverbID : 0);
+		w.pad(60); // "lots of empty crap (15x4)"
 	}
 	at("restHeader", off.rest);
 	if (e.restHeader) {
+		w.pad(32); // empty label — "skip the name" on load (:1525, :2540)
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.restHeader.strrefs[i] ?? 0xffffffff);
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.resRef(e.restHeader.creatureRefs[i] ?? "");
 		w.u16(e.restHeader.creatureNum ?? 0).u16(e.restHeader.difficulty ?? 0);

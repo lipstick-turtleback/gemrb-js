@@ -26,7 +26,11 @@ import {
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
-import { bindRecordsWindow, getStatOverview } from "../src/GUIScripts/GUIREC.js";
+import {
+	bindRecordsWindow,
+	getStatOverview,
+	updateRecordsWindow,
+} from "../src/GUIScripts/GUIREC.js";
 import {
 	getValidSkill,
 	openCustomizeWindow,
@@ -763,6 +767,26 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	// UpdateRecordsWindow labels (GUIREC.py:98–193).
 	assert.equal(page.getControl(0x1000000e)?.text, fighter.getName(), "name label");
 	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
+	// GUIREC.py:112–127 + GemRB_Button_SetPicture (GUIScript.cpp:3371–3401): the
+	// createPartyMember harness PC has no portrait ("None"), so the slot falls
+	// back to the NOPORTMD default sprite on BG2/EE.
+	assert.equal(fighter.LargePortrait, "None", "harness PC has no portrait");
+	const anySprite = eng.gameData.getAnySprite.bind(eng.gameData);
+	let fallbackAsked = null;
+	eng.gameData.getAnySprite = (ref, ...rest) => {
+		if (ref === "NOPORTMD") fallbackAsked = ref;
+		return anySprite(ref, ...rest);
+	};
+	try {
+		updateRecordsWindow(page, svc);
+	} finally {
+		eng.gameData.getAnySprite = anySprite;
+	}
+	assert.equal(fallbackAsked, "NOPORTMD", "missing portrait falls back to NOPORTMD (BG2/EE)");
+	assert.ok(
+		page.getControl(2).flags & 0x1,
+		"NO_IMAGE flag keeps the authored BIGBUTT frame hidden behind the picture",
+	);
 	assert.match(page.getControl(0x10000028)?.text ?? "", /^\d+$/, "AC label numeric");
 	assert.equal(page.getControl(0x10000029)?.text, String(fighter.getStat(IE.IE_HITPOINTS)));
 	assert.equal(page.getControl(0x1000002a)?.text, String(fighter.getStat(IE.IE_MAXHITPOINTS)));

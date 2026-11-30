@@ -339,8 +339,10 @@ export {
 	applyEffect,
 	applyEffectQueue,
 	applyEffectQueueAt,
+	applyMaximumFrameRate,
 	applySpell,
 	applySpellPoint,
+	applyTooltipDelay,
 	askAndExit,
 	autopause,
 	ControlStatus,
@@ -420,6 +422,7 @@ export {
 	handleEvents,
 	handleFlags,
 	handleGUIBehaviour,
+	hasCurrentArea,
 	hasFeature,
 	hasFeedback,
 	initAudio,
@@ -1112,9 +1115,14 @@ export { openRaceWindow } from "./GUIScripts/GUICG8.js";
 export { openProfsWindow } from "./GUIScripts/GUICG9.js";
 export { openRacialEnemyWindow } from "./GUIScripts/GUICG15.js";
 export {
+	createButton,
 	createScrollbarTemplate,
+	createTextArea,
 	createView,
+	deleteControl,
+	reparentSubview,
 	replaceSubview,
+	setPos,
 	ViewType,
 } from "./GUIScripts/GUIClasses.js";
 export {
@@ -1168,7 +1176,12 @@ export {
 	toggleOrderWindow,
 	updateLogWindow,
 } from "./GUIScripts/GUIJRNL.js";
-export { bindLoadWindow, openLoadWindow } from "./GUIScripts/GUILOAD.js";
+export {
+	bindLoadWindow,
+	getQuickLoadSlot,
+	openLoadWindow,
+	quickLoadPressed,
+} from "./GUIScripts/GUILOAD.js";
 export {
 	addNoteWindow,
 	changeTooltip,
@@ -1209,6 +1222,20 @@ export {
 	openOptionsWindow,
 	toggleOptionsWindow,
 } from "./GUIScripts/GUIOPT.js";
+export {
+	addGemRBOptionsButton,
+	addKeyControls,
+	closeConfigWindow,
+	guessControlType,
+	openGemRBOptionsWindow,
+	openGUIEnhancementsWindow,
+	openINIConfigWindow,
+	parseIniSections,
+	prepareBlankWindow,
+	prepareINIKeyList,
+	SV_GAMEPATH,
+	SV_INICONF,
+} from "./GUIScripts/GUIOPTExtra.js";
 export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
 export {
 	bindRecordsWindow,
@@ -1253,9 +1280,10 @@ export {
 	OpenDialogButton,
 	OpenEndMessageWindow,
 } from "./GUIScripts/GUIWORLD.js";
-export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+export { GUI_ENHANCEMENTS, onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
+export { StartLoadScreen } from "./GUIScripts/LoadScreen.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
@@ -1330,9 +1358,12 @@ export {
 } from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 export {
+	installMazeData,
+	mazeFromData,
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,
+	resolveSavedGameArea,
 	serializeGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
 export {
@@ -1367,6 +1398,7 @@ export {
 	getBlockPixelMask,
 	PVRZFormat,
 	parsePvrz,
+	setPvrzPageSource,
 } from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
 export {

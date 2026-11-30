@@ -6,7 +6,7 @@ import { ControlAction } from "../src/core/GUI/Control.js";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Region } from "../src/core/Region.js";
-import { openPaperDollWindow } from "../src/GUIScripts/PaperDoll.js";
+import { openPaperDollWindow, updatePaperDoll } from "../src/GUIScripts/PaperDoll.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 test("the paperdoll window picks a colour band and Done saves the stats (PaperDoll.py:143–327)", () => {
@@ -105,4 +105,57 @@ test("the paperdoll window picks a colour band and Done saves the stats (PaperDo
 	windows.get(21).getControl(12).performAction(ControlAction.Click);
 	assert.equal(stats[IE.IE_HAIR_COLOR], 9);
 	assert.equal(stats[IE.IE_METAL_COLOR], 0);
+});
+
+test("updatePaperDoll probes RES_BAM (0x3E8, ie_restype.py:12) and sets the doll animation", () => {
+	// regression: the probe used 0x1 (RES_BMP), so no paperdoll BAM ever matched
+	// and the inventory ragdoll stayed blank.
+	const doll = "CHMT2INV";
+	const asked = [];
+	const sprite = { Frame: { w: 10 }, copy: () => sprite };
+	const cycle = {
+		getFrame: () => sprite,
+		currentFrame: () => sprite,
+		next: () => {},
+		getFrameCount: () => 2,
+	};
+	const factory = {
+		fps: 12,
+		getFrame: (frame) => sprite,
+		getCycleSize: () => 2,
+		getCycle: () => cycle,
+	};
+	const actor = {
+		getStat: () => 0x6402,
+		services: { getAvatarStruct: () => ({ getArmourLevel: () => "CHMT2" }) },
+	};
+	const svc = {
+		isIWD2: false,
+		hasResource: (ref, type) => {
+			asked.push([ref, type]);
+			return ref === doll && type === 0x3e8;
+		},
+		gs: {
+			gameData: {
+				loadTable: (name) =>
+					name === "pdolls"
+						? {
+								getRowIndex: () => 0,
+								getColumnIndex: () => 0,
+								queryField: () => doll,
+							}
+						: null,
+				getFactoryResource: (ref) => (ref === doll ? factory : null),
+			},
+			getPalette16: () => Array.from({ length: 16 }, (_u, i) => ({ r: i, g: i, b: i })),
+			getTranslucentShadows: () => false,
+		},
+	};
+	const button = new Button(new Region(0, 0, 100, 100));
+	updatePaperDoll(svc, actor, button);
+	assert.ok(
+		asked.some(([ref, type]) => ref === doll && type === 0x3e8),
+		`hasResource must be probed with RES_BAM (0x3E8), got ${JSON.stringify(asked)}`,
+	);
+	assert.ok(button.animation, "the doll BAM animation is set when the resource exists");
 });

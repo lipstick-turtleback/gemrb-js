@@ -66,9 +66,11 @@ const mkFx = (p1 = 2, p2 = 0) => ({
 
 test("PST opcode registration (PSTOpcodes.cpp:53–)", () => {
 	const descs = buildPstOpcodes();
-	assert.equal(descs.find((d) => d.name === "Bless").opcode, 0x82);
-	assert.equal(descs.find((d) => d.name === "Curse").opcode, 0xcb);
-	assert.equal(descs.find((d) => d.name === "Embalm").opcode, 0xce);
+	// EffectDesc seeds the opcode field with -1 (PSTOpcodes.cpp:53–, `//0x82` is a
+	// comment); OpcodeRegistry.init re-binds it from effects.ids (EffectQueue.cpp:103–106)
+	assert.equal(descs.find((d) => d.name === "Bless").opcode, -1);
+	assert.equal(descs.find((d) => d.name === "Curse").opcode, -1);
+	assert.equal(descs.find((d) => d.name === "Embalm").opcode, -1);
 });
 
 test("fx_bless sets state + subtracts saves (PSTOpcodes.cpp:1027–1048)", () => {

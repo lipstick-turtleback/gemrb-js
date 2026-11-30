@@ -19,7 +19,7 @@
 // collapses to JS references.
 
 import { SClassID } from "../includes/SClassID.js";
-import { isStar } from "./ie_types.js";
+import { isStar, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 
@@ -118,12 +118,18 @@ export class ProjectileServer {
 		return pro;
 	}
 
-	/** GetProjectileByName (ProjectileServer.cpp:94–106). */
+	/** GetProjectileByName (ProjectileServer.cpp:94–106).
+	 *
+	 * `resname` is a ResRef (a `FixedSizeString<8, strnicmp>` per ie_types.h:104), so the
+	 * `resname == projectiles[idx].resname` test at :101 is case-insensitive over the first
+	 * 8 characters. The stored name comes from `projectl.ids` via `GetStringIndex`
+	 * (:220–223), and `IDSImporter::Open` lower-cases every symbol (IDSImporter.cpp:32),
+	 * so a plain `===` would miss a caller's upper-case resref. */
 	getProjectileByName(resname) {
 		if (!this.services.isAvailable?.(SClassID.IE_PRO_CLASS_ID)) return null;
 		let idx = this.getHighestProjectileNumber();
 		while (idx--) {
-			if (resname === this.projectiles[idx].resname) return this.getProjectile(idx);
+			if (resRefEquals(resname, this.projectiles[idx].resname)) return this.getProjectile(idx);
 		}
 		return null;
 	}

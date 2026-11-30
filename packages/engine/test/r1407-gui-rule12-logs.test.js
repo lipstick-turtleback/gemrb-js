@@ -53,7 +53,8 @@ test("r1407 ScrollView without a template logs the missing-scrollbar ERROR (Scro
 test("r1407 Window dispatch of an unknown event type logs ERROR when gamepad support is off (Window.cpp:611)", () => {
 	const win = new Window(new Region(0, 0, 100, 100), null); // no manager -> no config -> off
 	const { lines, result } = capture(() => win.dispatchEvent({ pos: new Point(5, 5), type: 9999 }));
-	assert.equal(result, false);
+	// Window.cpp:608–615 — logged, then break → return true ("absorb other screen events")
+	assert.equal(result, true);
 	assert.ok(
 		lines.some(
 			(l) => l.startsWith("ERROR [Window]") && l.includes("Unhandled event type generated: 9999"),
@@ -64,7 +65,7 @@ test("r1407 Window dispatch of an unknown event type logs ERROR when gamepad sup
 	const mgr = { services: { config: { GamepadSupport: true } } };
 	const win2 = new Window(new Region(0, 0, 100, 100), mgr);
 	const ok = capture(() => win2.dispatchEvent({ pos: new Point(5, 5), type: 9999 }));
-	assert.equal(ok.result, false);
+	assert.equal(ok.result, true); // still absorbed, just not logged
 	assert.ok(
 		!ok.lines.some((l) => l.includes("Unhandled event type")),
 		`got: ${JSON.stringify(ok.lines)}`,

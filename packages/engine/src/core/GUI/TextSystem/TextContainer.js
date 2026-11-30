@@ -150,10 +150,13 @@ export class TextSpan extends Content {
 			let numPrinted = 0;
 			let emptyPrints = 0;
 			let newline = true;
-			let begin = 0;
-			let end = 0;
 
 			do {
+				// TextContainer.cpp:114–115 — `size_t begin = 0, end = 0;` are
+				// declared inside the outer do-loop, so a `goto newline` line
+				// does not carry the previous line's values into cursor math.
+				let begin = 0;
+				let end = 0;
 				if (newline || lineSegment.x + lineSegment.w >= lineRgn.x + lineRgn.w) {
 					// start the next line (:90–98)
 					newline = false;
@@ -890,12 +893,15 @@ export class TextContainer extends ContentContainer {
 		}
 	}
 
-	/** DidFocus / DidUnFocus (TextContainer.cpp:779–787) — the host text-input
-	 * seam is a no-op; focus state is the engine truth. */
+	/** DidFocus / DidUnFocus (TextContainer.cpp:816–826) — focus starts/stops the
+	 * host's native text input (VideoDriver->StartTextInput/StopTextInput) via the
+	 * manager service seam (same one View.js:340 uses). */
 	didFocus() {
+		this.window?.manager?.services?.startTextInput?.(); // :818
 		this.focused = true;
 	}
 	didUnFocus() {
+		this.window?.manager?.services?.stopTextInput?.(); // :824
 		this.focused = false;
 	}
 
@@ -918,6 +924,7 @@ export class TextContainer extends ContentContainer {
 	/** OnKeyPress (TextContainer.cpp:804–873). */
 	onKeyPress(key) {
 		if (!this.editable()) return false;
+		this.window?.manager?.services?.startTextInput?.(); // TextContainer.cpp:848
 		switch (key.keycode) {
 			case GEM_KEY.HOME:
 				this.cursorHome();
@@ -979,12 +986,13 @@ export class TextContainer extends ContentContainer {
 		}
 	}
 
-	/** OnTextInput (TextContainer.cpp:875–879). */
+	/** OnTextInput (TextContainer.cpp:921–925). */
 	onTextInput(te) {
 		this.insertText(te.text);
+		this.window?.manager?.services?.startTextInput?.(); // :924
 	}
 
-	/** CursorHome (TextContainer.cpp:882–887). */
+	/** CursorHome (TextContainer.cpp:882–887) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	cursorHome() {
 		this.cursorPos = 0;
 		this.markDirty();
@@ -997,6 +1005,7 @@ export class TextContainer extends ContentContainer {
 	}
 
 	/** AdvanceCursor (TextContainer.cpp:897–907). */
+	/** AdvanceCursor (TextContainer.cpp:897–906) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	advanceCursor(delta) {
 		this.cursorPos += delta;
 		if (this.cursorPos < 0) this.cursorHome();
@@ -1006,6 +1015,7 @@ export class TextContainer extends ContentContainer {
 
 	/** FindContentForChar (TextContainer.cpp:909–924) — the span holding char
 	 * idx plus the char count at its start. */
+	/** FindContentForChar (TextContainer.cpp:909–924) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */
 	findContentForChar(idx) {
 		let charCount = 0;
 		let i = 0;

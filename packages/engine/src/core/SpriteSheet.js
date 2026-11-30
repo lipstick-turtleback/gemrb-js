@@ -59,11 +59,11 @@ export class SpriteSheet {
 		return NULL_REGION;
 	}
 
-	/** Draw (SpriteSheet.h:53–60). */
+	/** Draw (SpriteSheet.h:53–60) — the Region,Region BlitSprite overload. */
 	draw(key, dest, flags, tint) {
 		const i = this.RegionMap.get(key);
 		if (i !== undefined) {
-			this.videoDriver?.blitSprite(this.Sheet, i, dest, flags, tint);
+			this.videoDriver?.blitSpriteRegion(this.Sheet, i, dest, flags, tint);
 		}
 	}
 }

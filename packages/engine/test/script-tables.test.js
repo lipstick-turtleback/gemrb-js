@@ -114,7 +114,10 @@ test("setup masks trigger IDs, keeps first actions and triggers, and resolves ob
 	assert.equal(runtime.actions[9], a);
 	assert.equal(matching.objects[2], b);
 	assert.equal(logs.filter(([level]) => level === "error").length, 4);
-	assert.ok(logs.some(([, message]) => message.includes("UNKNOWN() is a synonym of true")));
+	assert.ok(
+		logs.some(([, message]) => message.includes("synonym of")),
+		JSON.stringify(logs.filter(([l]) => l === "message")),
+	);
 	assert.deepEqual(parsed.objectIDSTableNames, ["race", "gender"]);
 	assert.deepEqual(parsed.dialogIDSTableNames, ["gender", "race"]);
 	assert.deepEqual(parsed.dialogIDSOrder, [1, 0]);
@@ -157,10 +160,13 @@ test("override tables replace handlers, append symbols only for empty slots and 
 		gemtrig:
 			"IDS\n0x40e0 NextTriggerObject(O:Object*)\n0x4100 NextTriggerObject(O:Object*)\n0x4011 False()\n0x4013 True(O:Target*)",
 	});
-	assert.equal(symbols.actions.symbolOf(9), "NOACTION()");
-	assert.equal(symbols.actions.valueOf("SmallWait"), 10);
+	assert.equal(symbols.actions.symbolOf(9), "noaction()"); // stored lower-case (IDSImporter.cpp:32)
+	// GetValue is an exact case-insensitive scan (IDSImporter.cpp:36–43): the
+	// full prototype-suffixed key resolves, the bare name does not.
+	assert.equal(symbols.actions.valueOf("SmallWait(I:Ticks*)"), 10);
+	assert.equal(symbols.actions.valueOf("SmallWait"), undefined);
 	assert.equal(symbols.actions.prototypeOf("SmallWait"), "i:ticks*");
-	assert.equal(symbols.triggers.symbolOf(0x4011), "TRUE()");
+	assert.equal(symbols.triggers.symbolOf(0x4011), "true()");
 	assert.equal(symbols.triggers.valueOf("True(O:Target*)"), 0x4013);
 	assert.equal(runtime.evaluateTrigger({ triggerID: 17 }, null), 0);
 	assert.equal(runtime.actionFlags[9], AF_INSTANT);

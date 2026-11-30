@@ -87,6 +87,7 @@ export class Container extends Highlightable {
 	}
 
 	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested. */
+	/** RefreshGroundIcons (Container.cpp:117–134) — verified, unit-tested (r1610-container-groundicons.test.js). */
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
 		if (!gd) {
@@ -197,7 +198,12 @@ export class Container extends Highlightable {
 			} else {
 				// hide palette index 1 (the outline color) while blitting
 				const pal = icon.getPalette?.();
-				const tmpc = pal?.getColorAt?.(1);
+				// Container.cpp:56–58 copies the entry (`Color tmpc = p->GetColorAt(1)`)
+				// before hiding it: the palette stores values (Palette.cpp:58–62), so a
+				// live reference here would be overwritten by the transparent write and
+				// never restore the outline colour (r1504).
+				const saved = pal?.getColorAt?.(1);
+				const tmpc = saved && new Color(saved.r, saved.g, saved.b, saved.a);
 				pal?.setColor?.(1, new Color(0, 0, 0, 0));
 				try {
 					(this.services?.videoDriver ?? VideoDriver)?.blitGameSprite(icon, p, flags, tint);

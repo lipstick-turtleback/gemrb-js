@@ -40,20 +40,20 @@ test("r1448 oversized action/trigger/object/gemact/gemtrig ids log upstream 'too
 	const logs = fixture();
 	const errors = logs.filter(([lvl]) => lvl === "error").map(([, msg]) => String(msg));
 	assert.ok(
-		errors.includes("action 9998 (WEIRDA(I:INT*)) is too high, ignoring"),
+		errors.includes("action 9998 (weirda(i:int*)) is too high, ignoring"),
 		JSON.stringify(errors),
 	);
 	assert.ok(
-		errors.includes("Trigger 9999 (WEIRDT()) is too high, ignoring"),
+		errors.includes("Trigger 9999 (weirdt()) is too high, ignoring"),
 		JSON.stringify(errors),
 	);
-	assert.ok(errors.includes("object 9997 (WEIRDO) is too high, ignoring"), JSON.stringify(errors));
+	assert.ok(errors.includes("object 9997 (weirdo) is too high, ignoring"), JSON.stringify(errors));
 	assert.ok(
-		errors.includes("action 9996 (WEIRDG()) is too high, ignoring"),
+		errors.includes("action 9996 (weirdg()) is too high, ignoring"),
 		JSON.stringify(errors),
 	);
 	assert.ok(
-		errors.includes("Trigger 9995 (WEIRDGT()) is too high, ignoring"),
+		errors.includes("Trigger 9995 (weirdgt()) is too high, ignoring"),
 		JSON.stringify(errors),
 	);
 	assert.ok(!errors.some((m) => m.includes("out of range")), "old rephrased text is gone");

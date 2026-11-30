@@ -489,18 +489,19 @@ export function updateMasterScript({ game = null, loadWorldMap = null } = {}) {
 		Log(LogLevel.DEBUG, "Core", "UpdateMasterScript: no worldmap loader injected");
 		return;
 	}
+	// Interface.cpp:2662–2668 — on a failed Open upstream still assigns
+	// worldmap = wmp_mgr->GetWorldMapArray() (null/empty), it does NOT keep the old map.
 	const wmp = loadWorldMap(worldMapNames);
 	if (!wmp) {
 		Log(
 			LogLevel.WARNING,
 			"Core",
-			"UpdateMasterScript: worldmap pair '{}' + '{}'",
+			"UpdateMasterScript: could not load world map '{}' (companion '{}'); the live map is dropped (Interface.cpp:2668)",
 			worldMapNames[0],
-			worldMapNames[1],
+			worldMapNames[1] || "<none>",
 		);
-		return;
 	}
-	worldMapInstance = wmp;
+	worldMapInstance = wmp ?? null;
 }
 
 let worldMapInstance = null;
@@ -1418,7 +1419,10 @@ export function compressSave(folder, overrideRunning, services) {
 			return GEM_ERROR;
 		}
 		if (!overrideRunning) {
-			if (!saveGameAREExtractor || saveGameAREExtractor.copyRetainedAREs(str) === GEM_ERROR) {
+			// Interface.cpp:3910–3912 + SaveGameAREExtractor.cpp:18–20 — a null
+			// extractor means "no retained AREs" (copyRetainedAREs returns GEM_OK
+			// when saveGame == nullptr), so the save proceeds.
+			if (saveGameAREExtractor && saveGameAREExtractor.copyRetainedAREs(str) === GEM_ERROR) {
 				Log(LogLevel.ERROR, "Interface", "Failed to copy ARE files into new save game.");
 				return GEM_ERROR;
 			}
@@ -1447,8 +1451,10 @@ export function compressSave(folder, overrideRunning, services) {
 				if (savedExtension(file.name) !== priority) continue;
 				const bytes = file.bytes();
 				if (!bytes) {
+					// Interface.cpp:3925–3926 — upstream logs and still calls
+					// AddToSaveGame (return ignored); the save completes GEM_OK.
 					Log(LogLevel.ERROR, "Interface", "Failed to open save entry {}", file.name);
-					return GEM_ERROR;
+					continue;
 				}
 				const lower = file.name.toLowerCase();
 				const isBlob = lower.indexOf(".blb") === lower.length - 4;
@@ -1511,7 +1517,16 @@ export function swapoutArea(map, services = {}) {
 		removeFromCache();
 		return 0;
 	}
-	if (bytes === null) return -1; // importer unavailable (:3754–3757, silent upstream)
+	if (bytes === null) {
+		// Port addition (rule 12): upstream returns -1 silently (Interface.cpp:3754–3757)
+		Log(
+			LogLevel.WARNING,
+			"Core",
+			"SwapoutArea: no ARE importer available for {}",
+			map.getScriptName(),
+		);
+		return -1;
+	}
 
 	if (bytes.length > 0) {
 		// created streams are always autofree (close on return, :3759–3761)
@@ -1536,6 +1551,12 @@ export function writeGame(folder, game, services) {
 	const str = new FileStream();
 	str.create(pathJoinExt(folder, services.gameNameResRef, "gam"));
 	try {
+		// Interface.cpp:3821–3827 — a zero/negative stored size is an internal error
+		const storedSize = services.getStoredFileSize?.(game) ?? 1;
+		if (storedSize <= 0) {
+			Log(LogLevel.ERROR, "Interface", "Internal error: no GAM data for {}", folder);
+			return -1;
+		}
 		if (putGame(str, game, services) < 0) {
 			services.log?.("WARNING", "Core", `Game cannot be saved: ${folder}`);
 			return -1;
@@ -1782,21 +1803,23 @@ const symbols = [];
 export function getSymbolIndex(ref) {
 	for (let i = 0; i < symbols.length; i++) {
 		if (!symbols[i]?.sm) continue;
-		if (symbols[i].symbolName === ref) return i;
+		// Interface.cpp:2075–2082 — ResRef == is case-insensitive (strnicmp)
+		if (symbols[i].symbolName.toLowerCase() === String(ref).toLowerCase()) return i;
 	}
 	return -1;
 }
 
 /** GetSymbol (Interface.cpp:2084–2093) — table by index, null on error. */
 export function getSymbol(index) {
-	if (index >= symbols.length) return null;
+	// Interface.h:444 — unsigned index; a negative wraps huge and fails the bound
+	if ((index >>> 0) >= symbols.length) return null;
 	if (!symbols[index].sm) return null;
 	return symbols[index].sm;
 }
 
 /** DelSymbol (Interface.cpp:2095–2103) — free a loaded table; false on error. */
 export function delSymbol(index) {
-	if (index >= symbols.length) return false;
+	if ((index >>> 0) >= symbols.length) return false;
 	if (!symbols[index].sm) return false;
 	symbols[index].sm = null;
 	return true;
@@ -1851,7 +1874,8 @@ export function loadSymbol(ref, gamedata) {
 /** Interface::EventFlag member and the inline accessors (Interface.h:714–720).
  * Module-level canonical store: the boot loop delegates through these instead of
  * owning a duplicate copy (rule: one canonical home). */
-let eventFlagValue = 0;
+// Interface.h:366 — `int EventFlag = EF_CONTROL;` (EventFlags is defined below; EF_CONTROL = 1)
+let eventFlagValue = 1;
 
 export function getEventFlag() {
 	return eventFlagValue;
@@ -2100,6 +2124,41 @@ export function startGameControl(factory, width, height) {
 	gameControlInstance = gc;
 	viewAddAlias(gc, "GC", 0, true); // :707 — AssignScriptingRef(0, "GC")
 	return gc;
+}
+
+/**
+ * The GameControl teardown half of HandleFlags (Interface.cpp:832–836):
+ *
+ * ```
+ * delete winmgr->GetGameWindow()->RemoveSubview(gamectrl);
+ * gamectrl = nullptr;
+ * winmgr->GetGameWindow()->SetVisible(false);
+ * ```
+ *
+ * `delete` runs ~GameControl → ~View (View.cpp:35–47: ClearScriptingRefs, then the
+ * superView unlink and the subview cascade), so the "GC" scripting alias dies with
+ * it — otherwise a later StartGameControl (:867) would find the stale instance and
+ * refuse to create the game control for the next game. Canonical here because the
+ * GameControl store and the WindowManager are both Interface members, exactly as
+ * upstream; the host supplies neither.
+ */
+export function detachGameControl() {
+	const win = getWindowManager()?.getGameWindow?.() ?? null;
+	const gc = gameControlInstance;
+	if (!gc && !win) return; // pregame / headless: nothing bound yet (no failure)
+	if (!win) {
+		// rule-12 port addition: upstream would dereference a null winmgr
+		Log(
+			LogLevel.ERROR,
+			"Core",
+			"detachGameControl: no game window to remove the game control from",
+		);
+	} else {
+		win.removeSubview(gc); // :832 — RemoveSubview(gamectrl)
+	}
+	gc?.clearScriptingRefs?.(); // ~View → ClearScriptingRefs (View.cpp:37)
+	gameControlInstance = null; // :833 — gamectrl = nullptr
+	win?.setVisible(false); // :835 — gamewin->SetVisible(false)
 }
 
 // Global `displaymsg` (Interface.cpp:554: displaymsg = make_unique<DisplayMessage>()).
@@ -2436,6 +2495,17 @@ export function loadGemRBINIScalars(ini, { gameData, features, config = null }) 
 /** GetMaximumAbility (Interface.cpp:3950–3953) — verified, unit-tested. */
 export function getMaximumAbility() {
 	return maximumAbility;
+}
+
+/** Interface::INIConfig (Interface.h:350) — the ini file name SaveConfig writes
+ * (`gem-<name>`, Interface.cpp:2384–2425) and GUIScript's SV_INICONF reports. */
+export function getINIConfig() {
+	return iniConfig;
+}
+
+/** Interface::SetINIConfig (Interface.h:350, set by Interface::LoadConfig). */
+export function setINIConfig(name) {
+	iniConfig = String(name ?? "");
 }
 
 /**
@@ -3152,8 +3222,8 @@ function getItemDragDummy() {
  * DragDropSource/DragDropDest action; its ~DragOp tail, telling the source view that
  * the drag is over, runs unchanged below.
  * Interface::DragItem also installs `cursor` as the game window's cursor
- * (Interface.cpp:3154–3155); the JS host projects it at the pointer instead (rule 5,
- * Window.cursor over services.getDraggedItem).
+ * (Interface.cpp:3154–3155), which is where WindowManager::DrawCursor looks first
+ * (WindowManager.cpp:503–510) — `dragItem` below does exactly that.
  */
 export class ItemDragOp extends DragOp {
 	constructor(item, gameData) {
@@ -3209,13 +3279,15 @@ export function getDraggedItem(gameData) {
 
 /**
  * ReleaseDraggedItem (Interface.cpp:3135–3139): `DraggedItem = nullptr` runs
- * ~ItemDragOp (the WIN_INV refocus above). The trailing
- * `GetGameWindow()->SetCursor(nullptr)` is the documented host deviation: the view
- * projects `getDraggedItem()?.cursor` at the pointer, so nothing has to be undone.
+ * ~ItemDragOp (the WIN_INV refocus above), then
+ * `GetGameWindow()->SetCursor(nullptr)` clears the cursor the drop installed. The
+ * game window's `View::cursor` is the first source WindowManager::DrawCursor reads
+ * (WindowManager.cpp:510), so clearing it is all that upstream does.
  */
 export function releaseDraggedItem(gameData) {
 	draggedItems.get(gameData)?.dispose();
 	draggedItems.delete(gameData);
+	getWindowManager()?.getGameWindow?.()?.setCursor?.(null); // :3138
 }
 
 /** DragItem (Interface.cpp:3141–3156); the picture argument is unused upstream too. */
@@ -3236,7 +3308,12 @@ export function dragItem(item, gameData) {
 		releaseDraggedItem(gameData);
 	}
 	if (!item) return;
-	draggedItems.set(gameData, new ItemDragOp(item, gameData));
+	const op = new ItemDragOp(item, gameData);
+	draggedItems.set(gameData, op);
+	// Interface.cpp:3155 — the game window carries the item icon as its cursor:
+	// `GetGameWindow()->SetCursor(DraggedItem->cursor)`. WindowManager::DrawCursor
+	// reads that before any window/view cursor (WindowManager.cpp:503–510).
+	getWindowManager()?.getGameWindow?.()?.setCursor?.(op.cursor);
 }
 
 /** ControlStatus (Interface.h:68–75) — the CS_* game window status bits.
@@ -3351,7 +3428,7 @@ export function handleFlags({
 	quitGame = null,
 	loadGame = null,
 	closeAllWindows = null,
-	detachGameControl = null,
+	detachGameControl: detachSeam = null,
 	resetTimer = null,
 	enterGame = null,
 	guiscript = null,
@@ -3367,8 +3444,10 @@ export function handleFlags({
 		quitFlag &
 		(QuitFlags.QUITGAME | QuitFlags.EXITGAME | QuitFlags.LOADGAME | QuitFlags.ENTERGAME)
 	) {
-		detachGameControl?.(); // :832–835 — RemoveSubview(gamectrl), gamewin hidden
-		resetTimer?.(); // :836–837 — new GlobalTimer clears cutscene/fade state
+		(detachSeam ?? detachGameControl)(); // :832–836 — game control + gamewin
+		if (resetTimer) resetTimer();
+		else
+			Log(LogLevel.ERROR, "Core", "HandleFlags: no GlobalTimer seam to reset (Interface.cpp:837)");
 		quitFlag &= ~QuitFlags.QUITGAME; // :838
 	}
 
@@ -3505,14 +3584,47 @@ export function setNextScript(script) {
 	quitFlag |= QuitFlags.CHANGESCRIPT;
 }
 
+/**
+ * Interface::Interface's ctor clock setup (Interface.cpp:473–477): `Maximum Frame
+ * Rate` is the game's own tick source, and `Time.ticksPerSec` is **half** of it
+ * because the originals used double ticks for haste handling (:475–476).
+ * Upstream reads the variable inline in the constructor (:473); the port has to
+ * wait for InitializeVarsWithINI (:2308–2377) to seed defaults.ini, so the same
+ * two lines live here as a named step boot calls once.
+ * A zero result is what upstream's `ieDword / 2` produces for an unusable value;
+ * GlobalTimer::UpdateViewport then divides by it (1000 / ticksPerSec), so the port
+ * logs the misconfiguration instead of freezing silently (rule 12).
+ * @param {{ticksPerSec:number}|null} time Interface::Time (core/Core.js TimeStruct)
+ * @param {{get(key:string): any}|null} dictionary Interface::vars
+ * @returns {boolean} false when the seams are unavailable
+ */
+export function applyMaximumFrameRate(time, dictionary = getDictionary()) {
+	if (!time || typeof dictionary?.get !== "function") {
+		Log(LogLevel.ERROR, "Interface", "ApplyMaximumFrameRate: clock or dictionary seam unavailable");
+		return false;
+	}
+	// vars.Get("Maximum Frame Rate", 30) is an ieDword: atoi semantics, so a
+	// missing/unparsable entry is 0 rather than a thrown error.
+	const maxRefreshRate = Math.trunc(Number(dictionary.get("Maximum Frame Rate") ?? 30) || 0);
+	time.ticksPerSec = Math.trunc(maxRefreshRate / 2); // :476
+	if (time.ticksPerSec <= 0) {
+		Log(
+			LogLevel.ERROR,
+			"Interface",
+			`ApplyMaximumFrameRate: 'Maximum Frame Rate' = ${maxRefreshRate} gives ticksPerSec ${time.ticksPerSec}; the game clock cannot tick`,
+		);
+	}
+	return true;
+}
+
 /** ApplyTooltipDelay (Interface.cpp:4259–4276) — verified, unit-tested. */
-export function applyTooltipDelay(hasFeature, dictionary = getGuiDictionary()) {
-	if (typeof hasFeature !== "function" || typeof dictionary?.get !== "function") {
+export function applyTooltipDelay(hasFeatureFn = hasFeature, dictionary = getGuiDictionary()) {
+	if (typeof hasFeatureFn !== "function" || typeof dictionary?.get !== "function") {
 		Log(LogLevel.ERROR, "Interface", "ApplyTooltipDelay: feature or dictionary seam unavailable");
 		return;
 	}
 	const tooltipDelay = Number(dictionary.get("Tooltips") ?? 0);
-	const delay = hasFeature(GFFlags.PST_STATE_FLAGS)
+	const delay = hasFeatureFn(GFFlags.PST_STATE_FLAGS)
 		? tooltipDelay >= 119
 			? 0x7fffffff
 			: tooltipDelay * 21
@@ -3774,7 +3886,8 @@ export function loadInitialValues(name, map, { config } = {}) {
 				return;
 			}
 			const record = decode(bytes);
-			if (!String(name).startsWith(record.slice(0, 6))) continue;
+			// Interface.cpp:1874 — ResRef::BeginsWith is a strnicmp (ie_types.h:104)
+			if (!String(name).toLowerCase().startsWith(record.slice(0, 6).toLowerCase())) continue;
 			const variable = stringToUpper(makeVariable(record.slice(8, 40)));
 			map.set(variable, value);
 		}
@@ -4019,7 +4132,10 @@ export function handleEvents(seams = {}) {
 	}
 	if (eventFlagValue & EventFlags.TEXTSCREEN) {
 		eventFlagValue &= ~EventFlags.TEXTSCREEN; // :802–805
-		seams.cursorFeedback?.(getConfig()?.MouseFeedback ?? 3);
+		// Interface.cpp:803 — `winmgr->SetCursorFeedback(config.MouseFeedback)`.
+		// config.MouseFeedback defaults to 0 = MOUSE_ALL (InterfaceConfig.h:78), so an
+		// unset config must NOT fall back to MOUSE_NONE (3), which hid the cursor.
+		seams.cursorFeedback?.(getConfig()?.MouseFeedback ?? CursorFeedback.MOUSE_ALL);
 		runGUI?.("TextScreen", "StartTextScreen");
 		return;
 	}

@@ -157,7 +157,9 @@ export function redrawContainerWindow(svc = boundSvc) {
 		let callback = null;
 		if (slot) {
 			button.bindDictVariable("LeftIndex", leftTopIndex + i);
-			callback = takeItemContainer;
+			// Python OnPress stores the bare function and invokes it with no args;
+			// the port's performAction calls h(control), so wrap (Container.py:291)
+			callback = () => takeItemContainer();
 		} else {
 			button.bindDictVariable("LeftIndex", INVALID_VALUE);
 		}
@@ -175,7 +177,7 @@ export function redrawContainerWindow(svc = boundSvc) {
 		let callback = null;
 		if (slot) {
 			button.bindDictVariable("RightIndex", rightTopIndex + i);
-			callback = dropItemContainer;
+			callback = () => dropItemContainer();
 		} else {
 			button.bindDictVariable("RightIndex", INVALID_VALUE);
 		}

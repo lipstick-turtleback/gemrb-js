@@ -3,6 +3,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { objectLinks } from "../src/core/GameScript/ScriptLinks.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
 import {
 	Actor,
 	EffectQueue,
@@ -26,6 +33,24 @@ import {
 	xthNearestMyGroupOfType,
 	xthNearestOf,
 } from "../src/index.js";
+
+function captureLogs(fn) {
+	const lines = [];
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		return { lines, result: fn() };
+	} finally {
+		setMainLogLevel(previous);
+	}
+}
 
 // A stub area must point to itself like GemRB's real Map (Map.cpp:197);
 // SetMap guards on GetCurrentArea (Scriptable.cpp:110).
@@ -244,15 +269,39 @@ test("IDS targeting applies invisibility, range, searchmap LOS and Protection:Cr
 		resolveEffect: ({ name }) => (name === "Protection:Creature" ? 100 : -1),
 	});
 	protectedActor.fxqueue = queue;
-	sender.setBase(IE.IE_CLASS, 3);
+	// Matching.cpp:126–135 — the CLASS slot of the protection loop asks the sender
+	// itself (source->GetActiveClass()), not an injected seam (r1487).
 	queue.addEffect(queue.createEffect(100, 9, 5, FX_DURATION.INSTANT_LIMITED));
-	const m = new Matching({ game, idTargets: [() => true], getActiveClass: () => 9 });
+	const m = new Matching({ game, idTargets: [() => true] });
+	// a sender of another class is not protected from: the protected actor stays
+	sender.setBase(IE.IE_CLASS, 3);
+	assert.deepEqual(
+		m
+			.getAllObjects(map, sender, ids(1))
+			.objects.map((e) => e.actor.getScriptName())
+			.sort(),
+		["protected", "seen"],
+	);
+	// the sender's own active class matches the effect pair → the target is vetoed
+	sender.setBase(IE.IE_CLASS, 9);
 	assert.deepEqual(m.getAllObjects(map, sender, ids(1)).objects, [entry(seen, 1024)]);
-	assert.deepEqual(visited, [protectedActor.SMPos, blocked.SMPos, seen.SMPos]);
+	assert.deepEqual(visited.slice(-3), [protectedActor.SMPos, blocked.SMPos, seen.SMPos]);
 	assert.deepEqual(m.getAllObjects(map, sender, ids(1), GA.DETECT).objects, [
 		entry(hidden, 256),
 		entry(seen, 1024),
 	]);
+
+	// a leftover `getActiveClass` option is not consulted (r1487 removed the seam)
+	sender.setBase(IE.IE_CLASS, 3);
+	const leftover = new Matching({ game, idTargets: [() => true], getActiveClass: () => 9 });
+	assert.equal(
+		leftover
+			.getAllObjects(map, sender, ids(1))
+			.objects.map((e) => e.actor.getScriptName())
+			.sort()
+			.join(","),
+		"protected,seen",
+	);
 
 	const nonActor = scriptable(ST_TRIGGER, "trigger");
 	nonActor.setMap(map);
@@ -358,7 +407,15 @@ test("MatchActor seeds only an IDS or name match and searches a filter's whole o
 	assert.equal(m.matchActor(sender, id, { ...ids(IE.EA_ENEMY), ...filter(1) }), true);
 	assert.equal(m.matchActor(sender, id, ids(IE.EA_PC)), false);
 	assert.equal(m.matchActor(sender, id, filter(2)), true);
-	assert.throws(() => m.matchActor(sender, id, filter(-1)), /Global ID/);
+	// Matching.cpp:428 asserts the -1 slot never reaches here; NDEBUG builds fall
+	// through to DoObjectFiltering, which skips negative filters (:76). The port
+	// logs the assert instead of aborting (r1499).
+	const negative = captureLogs(() => m.matchActor(sender, id, filter(-1)));
+	assert.equal(negative.result, false);
+	assert.ok(
+		negative.lines.some((line) => line.includes("global-ID object filter")),
+		"the debug assert is logged",
+	);
 });
 
 test("blocking actions retain filtered actors and refuse invalid or gone targets without reacquiring", () => {

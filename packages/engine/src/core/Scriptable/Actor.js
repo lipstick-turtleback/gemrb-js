@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 99% (partial) / 68% (partial)
+// Readiness: 100% (verified) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,6 +25,8 @@ import { OV } from "../../includes/overlays.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
+import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
+import { ArmorType } from "../CharAnimations.js";
 import {
 	bg2TimeStruct,
 	ScriptableType,
@@ -34,9 +36,9 @@ import {
 } from "../Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION, FX_RESIST, FX_TARGET } from "../Effect.js";
+import { FX_DURATION, FX_RESIST, FX_TARGET, SF } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
-import { WS, WSB } from "../GameData.js";
+import { SevenEyes, WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
@@ -106,6 +108,7 @@ import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
 import {
 	ACT,
+	Favourite,
 	GUIBT_COUNT,
 	MAX_PORTRAIT_ICONS,
 	MAX_QSLOTS,
@@ -167,6 +170,10 @@ export const CFGCache = {
 };
 
 let projectileCountWarningShown = false;
+
+// Actor.cpp:6397 — GetNextStance's `static int Stance` is function-local, i.e. one
+// process-global counter shared by all actors (debug stance-cycling hotkey)
+let debugStanceCounter = 1; // IE_ANI_AWAKE
 
 /** RollSaves' function-local static (Actor.cpp:3235) — cached once per process. */
 let savingThrowDiceSides;
@@ -1184,10 +1191,11 @@ function partyAttackRecord(attacker, time, target = null) {
 }
 
 export class Actor extends Movable {
-	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
+	/** IsCriticalEffectEligible (Actor.cpp:7320) — verified, unit-tested (r1603-actor-misc-laws.test.js). Weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
 		// only on the currently hitting weapon?
-		if (fx.Parameter2 === 1 && fx.SourceRef !== wi?.item?.Name) return false;
+		// Actor.cpp:7323 — ResRef compare is case-insensitive (strnicmp)
+		if (fx.Parameter2 === 1 && !resRefEquals(fx.SourceRef, wi?.item?.Name)) return false;
 		// only on the hitting weapon's category?
 		if (fx.Parameter3 && fx.Parameter3 !== wi?.item?.ItemType) return false;
 		// does the attack type match?
@@ -1361,6 +1369,9 @@ export class Actor extends Movable {
 		this.previousStates = "";
 		this.weapSlotCount = 4;
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: -1 };
+		// Actor.cpp:6716 — `static const int BaseAttackBonusDecrement = 5;` (iwd2:
+		// tohit points per extra attack per round); used by SetBaseAPRandAB/BAB2APR.
+		this.BaseAttackBonusDecrement = 5;
 		// Actor.cpp:287 — roll the initial saving throws before constructing AC/ToHit.
 		this.rollSaves();
 		this.AC = services.AC ?? new ArmorClass(services);
@@ -1410,6 +1421,7 @@ export class Actor extends Movable {
 	}
 
 	/** ForceScriptCheck (Actor.cpp:8390–8400). Counts queue checks against the actor's ticks. */
+	/** ForceScriptCheck (Actor.cpp:10626–10636) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js). */
 	forceScriptCheck() {
 		if (!this.Timers.lastScriptCheck) this.Timers.lastScriptCheck = this.Ticks;
 		this.Timers.lastScriptCheck = (this.Timers.lastScriptCheck + 1) >>> 0;
@@ -1546,7 +1558,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10453–10465). */
+	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10453–10465) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	immuneToProjectile(projectile) {
 		return this.projectileImmunity[projectile] === true;
 	}
@@ -1613,6 +1625,7 @@ export class Actor extends Movable {
 	}
 
 	/** UpdatePosCounter (Actor.cpp:11844–11851). */
+	/** UpdatePosCounter (Actor.cpp:10537–10544) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	updatePosCounter(increase) {
 		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
 	}
@@ -1675,7 +1688,9 @@ export class Actor extends Movable {
 
 	/** GetStat (Actor.cpp:441–448). */
 	getStat(StatIndex) {
-		if (StatIndex >= MAX_STATS) {
+		// Actor.cpp:441–448 — StatIndex is unsigned int; a negative wraps huge
+		// and fails the same bound check.
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) {
 			Log(LogLevel.ERROR, "Actor", "Invalid creature stat queried ({}), using 0!", StatIndex); // Actor.cpp:444
 			return 0;
 		}
@@ -1684,7 +1699,7 @@ export class Actor extends Movable {
 
 	/** GetSafeStat (Actor.cpp:451–460) — final value, not partial. */
 	getSafeStat(StatIndex) {
-		if (StatIndex >= MAX_STATS) {
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) {
 			Log(
 				LogLevel.ERROR,
 				"Actor",
@@ -2094,7 +2109,7 @@ export class Actor extends Movable {
 	getScript(scriptIndex, empty = false, skipNone = false) {
 		if (this.Scripts[scriptIndex]) {
 			const scriptRef = this.Scripts[scriptIndex].getName();
-			if (skipNone && scriptRef === "none") return "";
+			if (skipNone && resRefEquals(scriptRef, "none")) return "";
 			return scriptRef;
 		}
 		return empty ? "" : "None";
@@ -2370,12 +2385,20 @@ export class Actor extends Movable {
 			return 1;
 		if (encumbrance <= maxWeight * 2) {
 			if (feedback && this.services.hasFeedback?.(FT.STATES)) {
-				this.services.displayConstantStringName?.(HCStrings.HalfSpeed, this);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.HalfSpeed,
+					GUIColors.WHITE,
+					this,
+				); // Actor.cpp:5323
 			}
 			return 2; // half speed
 		}
 		if (feedback && this.services.hasFeedback?.(FT.STATES)) {
-			this.services.displayConstantStringName?.(HCStrings.CantMove, this);
+			this.services.displaymsg?.displayConstantStringName(
+				HCStrings.CantMove,
+				GUIColors.WHITE,
+				this,
+			); // Actor.cpp:5328
 		}
 		return 123456789; // large enough to round to 0 as a divisor
 	}
@@ -2438,12 +2461,14 @@ export class Actor extends Movable {
 			return this.StrRefs[index] ?? -1;
 		}
 		// find the first INVALID in [index, index+count), then pick at random.
+		// Actor.cpp:3575 — upstream picks with RAND(0, count-1) (the engine RNG),
+		// not Math.random; the port rolls through the injected core->Roll seam.
 		let n = 0;
 		for (let i = 0; i < count; i++) {
 			if (this.getVerbalConstant(index + i) === -1) break;
 			n++;
 		}
-		if (n > 0) return this.getVerbalConstant(index + Math.floor(Math.random() * n));
+		if (n > 0) return this.getVerbalConstant(index + (this.services.roll ?? coreRoll)(1, n, -1));
 		return -1;
 	}
 
@@ -2475,7 +2500,7 @@ export class Actor extends Movable {
 
 	/** SetStat (Actor.cpp:2524–2543) — clamp + PCF dispatch. */
 	setStat(StatIndex, Value, pcf = 0) {
-		if (StatIndex >= MAX_STATS) return false;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return false;
 		const v = this.clampStat(StatIndex, Value);
 		const previous = this.getSafeStat(StatIndex);
 		if (this.Modified[StatIndex] !== v) this.Modified[StatIndex] = v;
@@ -2488,13 +2513,13 @@ export class Actor extends Movable {
 
 	/** GetBase (Actor.cpp:2545–2552). */
 	getBase(StatIndex) {
-		if (StatIndex >= MAX_STATS) return 0xffff;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return 0xffff;
 		return this.BaseStats[StatIndex];
 	}
 
 	/** SetBase (Actor.cpp:2555–2571) — preserve the modified diff, PCF if init. */
 	setBase(StatIndex, Value) {
-		if (StatIndex >= MAX_STATS) return false;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return false;
 		const diff = (this.Modified[StatIndex] - this.BaseStats[StatIndex]) >>> 0;
 		const v = this.clampStat(StatIndex, Value);
 		this.BaseStats[StatIndex] = v;
@@ -2514,9 +2539,11 @@ export class Actor extends Movable {
 
 	/** SetBaseBit (Actor.cpp:2587–2607). */
 	setBaseBit(StatIndex, Value, setreset) {
-		if (StatIndex >= MAX_STATS) return false;
-		if (setreset) this.BaseStats[StatIndex] |= Value;
-		else this.BaseStats[StatIndex] &= ~Value;
+		if (StatIndex < 0 || StatIndex >= MAX_STATS) return false;
+		// Actor.cpp:2587–2607 — BaseStats is ieDword (unsigned); |= keeps the
+		// 32-bit wrap, so store the unsigned result.
+		if (setreset) this.BaseStats[StatIndex] = (this.BaseStats[StatIndex] | Value) >>> 0;
+		else this.BaseStats[StatIndex] = (this.BaseStats[StatIndex] & ~Value) >>> 0;
 		if (setreset)
 			this.setStat(
 				StatIndex,
@@ -2611,10 +2638,12 @@ export class Actor extends Movable {
 				break;
 			case MOD_TYPE.PERCENT:
 				// Actor.cpp:3418 — BaseStats*ModifierValue is ieDword*ieDword: wraps mod 2^32 before the unsigned /100
-				this.setStat(StatIndex, Math.trunc(((base * ModifierValue) >>> 0) / 100), 1);
+				// stat_t = ieDword (Actor.h:448): the product wraps UNSIGNED mod 2^32
+				// (Math.imul + >>>0 — exact even for products >= 2^53), then /100.
+				this.setStat(StatIndex, Math.trunc((Math.imul(base, ModifierValue) >>> 0) / 100), 1);
 				break;
 			case MOD_TYPE.MULTIPLICATIVE:
-				this.setStat(StatIndex, base * ModifierValue, 1);
+				this.setStat(StatIndex, Math.imul(base, ModifierValue) >>> 0, 1);
 				break;
 			case MOD_TYPE.DIVISIVE:
 				if (ModifierValue === 0) {
@@ -2683,10 +2712,10 @@ export class Actor extends Movable {
 				break;
 			case MOD_TYPE.PERCENT:
 				// Actor.cpp:3474 — product wraps mod 2^32 before the unsigned /100
-				this.setBase(StatIndex, Math.trunc(((base * ModifierValue) >>> 0) / 100));
+				this.setBase(StatIndex, Math.trunc((Math.imul(base, ModifierValue) >>> 0) / 100));
 				break;
 			case MOD_TYPE.MULTIPLICATIVE:
-				this.setBase(StatIndex, base * ModifierValue);
+				this.setBase(StatIndex, Math.imul(base, ModifierValue) >>> 0);
 				break;
 			case MOD_TYPE.DIVISIVE:
 				if (ModifierValue === 0) {
@@ -2772,7 +2801,7 @@ export class Actor extends Movable {
 	luckyRoll(dice, size, add, flags = LR.CRITICAL, opponent = null) {
 		let luck = this.getSafeStat(IE.IE_LUCK) | 0;
 		// damageluck is additive with regular luck (maximized damage, righteous magic)
-		if (flags & LR.DAMAGELUCK) luck += this.getSafeStat(IE.IE_DAMAGELUCK) | 0;
+		if (flags & LR.DAMAGELUCK) luck = (luck + (this.getSafeStat(IE.IE_DAMAGELUCK) | 0)) | 0; // int wrap, Actor.cpp:10874
 		// it is always the opponent's luck that decreases the roll
 		if (opponent) luck = (luck - opponent.getSafeStat(IE.IE_LUCK)) | 0;
 		if (flags & LR.NEGATIVE) luck = -luck;
@@ -2827,7 +2856,6 @@ export class Actor extends Movable {
 			difficultySaveMod: CFGCache.difficultySaveMod,
 			difficultyLuckMod: CFGCache.difficultyLuckMod,
 			noExtraDifficultyDmg: !!CFGCache.noExtraDifficultyDmg,
-			damageModActor: () => null, // core->GetGame()->GetActorByGlobalID(damageMod)
 			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
 			// presentation (host view, rule 5): locked palette + overlay VVCs
@@ -2957,12 +2985,22 @@ export class Actor extends Movable {
 
 		if (!this.third) {
 			// 2ed path (BG2)
-			ret += modifier + this.getStat(IE.IE_LUCK);
+			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3290
 			if (fx && sfx) ret = adjustSaveVsSchool(ret, fx.PrimaryType, sfx);
-			if (this.pst_flags && fx && fx.SourceRef === "spin101" && fx.Opcode !== 45) {
+			if (this.pst_flags && fx && resRefEquals(fx.SourceRef, "spin101") && fx.Opcode !== 45) {
 				ret -= s.checkVariable ? s.checkVariable("Morte_Taunt", "GLOBAL") : 0;
 			}
 			const success = ret >= (this.getStat(SAVING_THROWS[type]) | 0);
+			// Actor.cpp:3301–3308 — rate-limited FT_COMBAT feedback on successful
+			// saves: "Save Vs <type>: <ret>" only for a new (type, roll) pair
+			if (
+				s.hasFeedback?.(FT.COMBAT) &&
+				success &&
+				(this.lastSave.prevType !== type || this.lastSave.prevRoll !== ret)
+			) {
+				const msg = `${s.getString?.(HCStrings.SaveSpell + type) ?? ""} ${ret}`;
+				s.displaymsg?.displayStringName?.(msg, GUIColors.WHITE, this);
+			}
 			this.lastSave.prevType = type;
 			this.lastSave.prevRoll = ret;
 			return success;
@@ -2991,7 +3029,7 @@ export class Actor extends Movable {
 		if (stat === IE.IE_SAVEWILL) {
 			if (
 				this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF &&
-				fx?.SourceRef !== "SPWI420" &&
+				!resRefEquals(fx?.SourceRef, "SPWI420") &&
 				s.getAuraOfCourageBonus
 			) {
 				ret += s.getAuraOfCourageBonus(this);
@@ -2999,7 +3037,8 @@ export class Actor extends Movable {
 			if (fx && fx.Opcode === 24 && this.BaseStats[IE.IE_RACE] === 5) ret += 2; // HALFLING vs fear
 			if (s.getSubRace && s.getSubRace(this) === 0x20001) ret += 2; // DROW
 			const cleric = caster && caster.Type === ScriptableType.ST_ACTOR ? caster : null;
-			if (cleric?.getClericLevel() && cleric.BaseStats[IE.IE_KIT] & 0x200000) saveDC += 1;
+			// Actor.cpp:3360–3362 — unqualified BaseStats is the SAVING actor's kit
+			if (cleric?.getClericLevel() && this.BaseStats[IE.IE_KIT] & 0x200000) saveDC += 1;
 		}
 		// general bonuses
 		if (this.Modified[IE.IE_EA] !== IE.EA_PC) ret += s.difficultySaveMod ?? 0;
@@ -3011,11 +3050,35 @@ export class Actor extends Movable {
 		if (this.getMageLevel() && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
 			ret += 2;
 		// animal taming
-		if (fx && fx.SourceRef !== "SPIN108" && fx.Opcode === 5) {
+		if (fx && !resRefEquals(fx.SourceRef, "SPIN108") && fx.Opcode === 5) {
 			saveDC = 5 + (s.getAnimalTamingDC ? s.getAnimalTamingDC(this, fx) : 0);
 		}
 		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
-		return ret >= saveDC;
+		// Actor.cpp:3396–3402 — 3ed always shows the roll: ROLL22 on success, ROLL23 on fail
+		if (ret >= saveDC) {
+			s.displaymsg?.displayRollStringName?.(
+				ieStrRef.ROLL22,
+				GUIColors.LIGHTGREY,
+				this,
+				roll,
+				save,
+				modifier,
+				spellLevel,
+				saveBonus,
+			);
+			return true;
+		}
+		s.displaymsg?.displayRollStringName?.(
+			ieStrRef.ROLL23,
+			GUIColors.LIGHTGREY,
+			this,
+			roll,
+			save,
+			modifier,
+			spellLevel,
+			saveBonus,
+		);
+		return false;
 	}
 
 	/**
@@ -3597,24 +3660,62 @@ export class Actor extends Movable {
 		if (s.hasFeature?.(GFFlags.SPECIFIC_DMG_BONUS) && attacker?.fxqueue) {
 			const bonusRef = s.resolveEffect?.({ name: "DamageBonusModifier", opcode: -1 });
 			const bonus = bonusRef >= 0 ? attacker.fxqueue.bonusForParam2(bonusRef, info.iwdModType) : 0;
-			if (bonus) resisted -= Math.trunc((damage * bonus) / 100);
+			if (bonus) {
+				// Actor.cpp:7833–7835 — int*int wraps signed, then /100.0 trunc cast
+				const neto = Math.trunc(Math.imul(damage, bonus) / 100);
+				resisted -= neto;
+				Log(
+					LogLevel.COMBAT,
+					"ModifyDamage",
+					"Bonus damage of {}({}{}%), neto: {}",
+					neto,
+					bonus >= 0 ? "+" : "",
+					bonus,
+					-resisted,
+				);
+			}
 		}
 
-		let resistance = this.getSafeStat(info.resistStat);
+		// Actor.cpp:7853 — resistance is read as a SIGNED int before the buggy-data guard
+		let resistance = this.getSafeStat(info.resistStat) | 0;
 		if (s.third) {
-			// 3ed flat resistance / damage reduction (later slice)
+			// 3ed flat resistance / damage reduction
 			if (attacker && info.reduction) {
-				resisted += this.getDamageReduction?.(info.resistStat, weaponEnchantment) ?? 0;
+				resisted = this.getDamageReduction?.(info.resistStat, weaponEnchantment) ?? 0;
+				// special missile types add their flat resists (Actor.cpp:7837–7842)
+				if (dmgType === DAMAGE.DAMAGE_PIERCINGMISSILE)
+					resisted += this.getSafeStat(IE.IE_RESISTPIERCING) | 0;
+				else if (dmgType === DAMAGE.DAMAGE_CRUSHINGMISSILE)
+					resisted += this.getSafeStat(IE.IE_RESISTCRUSHING) | 0;
 			} else {
 				resisted += resistance;
 			}
 		} else {
-			// avoid buggy data (Actor.cpp:7858–7861)
+			// avoid buggy data (Actor.cpp:7858–7861) — (unsigned)abs(resistance) compare;
+			// upstream zeroes BEFORE the log, so the log prints 0 (quirk kept)
 			const max = MAXIMUM_VALUES[info.resistStat] ?? 0;
-			if (Math.abs(resistance) > max) resistance = 0;
-			resisted += Math.trunc((damage * resistance) / 100);
+			if (Math.abs(resistance) >>> 0 > max) {
+				resistance = 0;
+				Log(
+					LogLevel.DEBUG,
+					"ModifyDamage",
+					"Ignoring bad damage resistance value ({}).",
+					resistance,
+				);
+			}
+			resisted += Math.trunc(Math.imul(damage, resistance) / 100);
 		}
+		const before = damage;
 		damage -= resisted;
+		Log(
+			LogLevel.COMBAT,
+			"ModifyDamage",
+			"Resisted {} of {} at {}% resistance to {}",
+			resisted,
+			before,
+			this.getSafeStat(info.resistStat),
+			dmgType,
+		);
 
 		// PST / BG1 may heal on negative damage; BG2 has no HEAL_ON_100PLUS
 		// behaviour change here beyond the flag below
@@ -3634,7 +3735,16 @@ export class Actor extends Movable {
 		const s = this.svc();
 		if (this.getStat(IE.IE_MINHITPOINTS)) return false;
 		if (this.getStat(IE.IE_DISABLECHUNKING)) return false;
-		if (s.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return false;
+		if (s.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return false; // pst lacks the animations
+		// ee: MC_IGNORE_RETURN (0x100000, ie_stats.h:199) prevents chunking death
+		if (
+			s.hasFeature?.(GFFlags.HAS_EE_EFFECTS) &&
+			this.getStat(IE.IE_MC_FLAGS) & IE.MC_IGNORE_RETURN
+		)
+			return false;
+		if (!this.InParty) return true;
+		// PCs never chunk on Easy/Normal/Core (Difficulty::Normal = 2, Actor.h:101–109)
+		if ((s.gameDifficulty ?? 3) <= 2 /* Difficulty::Normal */) return false;
 		return true;
 	}
 
@@ -3669,13 +3779,32 @@ export class Actor extends Movable {
 		if (!(damagetype & ~stoneskinTypes)) {
 			let stoneskins = this.Modified[IE.IE_STONESKINS];
 			if (stoneskins) {
-				this.Modified[IE.IE_STONESKINS] = stoneskins - 1;
+				// pst-style cloak of warding soaks the hit first (Actor.cpp:7768–7771,
+				// fx_cloak_ref = {"Overlay", -1}); if it absorbs everything, return early
+				damage = this.fxqueue.decreaseParam3OfEffect({ name: "Overlay", opcode: -1 }, damage, 0);
+				if (!damage) return { damage, resisted };
+				// Actor.cpp:7725–7729 — the effect refs, then both charge stacks decrement
+				this.fxqueue.decreaseParam1OfEffect({ name: "StoneSkinModifier", opcode: -1 }, 1);
+				this.fxqueue.decreaseParam1OfEffect({ name: "Aegis", opcode: -1 }, 1);
+				this.Modified[IE.IE_STONESKINS] = (stoneskins - 1) >>> 0;
+				damage = 0;
 				return { damage: 0, resisted: 0 };
 			}
 			stoneskins = this.getSafeStat(IE.IE_STONESKINSGOLEM);
 			if (stoneskins) {
-				this.Modified[IE.IE_STONESKINSGOLEM] = stoneskins - 1;
+				this.fxqueue.decreaseParam1OfEffect({ name: "StoneSkin2Modifier", opcode: -1 }, 1);
+				this.Modified[IE.IE_STONESKINSGOLEM] = (stoneskins - 1) >>> 0;
+				damage = 0;
 				return { damage: 0, resisted: 0 };
+			}
+			// iwd-style ironskins with damage reduction handled below (Actor.cpp:7789–7796)
+			if (s.third && this.hasSpellState(OpcodeParams.SS_STONESKIN) && weaponEnchantment < 5) {
+				const soak = Math.min(damage, 10);
+				this.fxqueue.decreaseParam3OfEffect({ name: "IronSkins", opcode: -1 }, soak, 0);
+				this.Modified[IE.IE_RESISTCRUSHING] = 10;
+				this.Modified[IE.IE_RESISTPIERCING] = 10;
+				this.Modified[IE.IE_RESISTSLASHING] = 10;
+				this.Modified[IE.IE_RESISTMISSILE] = 10;
 			}
 		}
 
@@ -3686,20 +3815,29 @@ export class Actor extends Movable {
 			damage = out.damage;
 			resisted = out.resisted;
 		}
+		// Actor.cpp:7799–7806 — don't complain when sarevok is 100% resistant in the
+		// slayer-form cutscene
+		if (damage <= 0 && !s.inCutSceneMode?.()) {
+			if (attacker && attacker.InParty) {
+				if (s.hasFeedback?.(FT.COMBAT))
+					this.displayStringOrVerbalConstant(HCStrings.WeaponIneffective, Verbal.WeaponIneffective);
+				s.autopause?.(AUTOPAUSE.UNUSABLE, this);
+			}
+		}
 		return { damage, resisted };
 	}
 
 	/**
-	 * Damage (Actor.cpp:4296–4581) — the damage entry point. This slice covers
-	 * the BG2-relevant core: the already-dead / untargetable guards, the
-	 * difficulty damage modifier, the stoneskin/resistance pass, instant chunky
-	 * death for frozen/petrified actors, the chunky-death threshold flag, and the
-	 * HP reduction (which rides pcf_hitpoint → Die).
-	 *
-	 * Not yet modeled (feature-gated off or host/presentation law): the PST
-	 * crits / specialFlags, Tortoise Shell, cleave, drain/cap-to-source bits,
-	 * the stunning "sleep instead of die" path (needs ApplyEffectCopy), combat
-	 * feedback strings, and reputation/autopause side effects.
+	 * Damage (Actor.cpp:4296–4581) — the full damage entry point: the
+	 * already-dead / untargetable guards, the modtype switch, Eye of the Mage
+	 * and Mirror Image absorption, the difficulty modifier (keyed on the
+	 * hitter's EA), Tortoise Shell, the resistance pass (ModifyDamage) +
+	 * combat feedback, chunky-death marking + LastHitter, the stunning
+	 * sleep-instead-of-death path, the cap/drain special-flag branches,
+	 * innocent-reputation damage, morale threshold drops, GetHit (stance/VB/
+	 * sleep-cure/spell-disruption), TookDamage/HitBy triggers, the HP write
+	 * (pcf_hitpoint does the clamp + death routing), cleave on the killer,
+	 * the damage-animation dispatch and the party autopause.
 	 */
 	damage(
 		dmgIn,
@@ -3707,26 +3845,26 @@ export class Actor extends Movable {
 		hitter,
 		modType = 0,
 		criticalIn = 0,
-		_saveflags = 0,
+		saveflags = 0,
 		specialFlagsIn = 0,
 	) {
 		const s = this.svc();
 		let dmg = dmgIn;
-		let _critical = criticalIn;
-		let _specialFlags = specialFlagsIn;
+		let critical = criticalIn;
+		let specialFlags = specialFlagsIn;
 		// won't get any more hurt
 		if (this.InternalFlags & IF.REALLYDIED) return 0;
 		// hidden creatures + non-jumpers (seagulls) are immune
 		if (this.Modified[IE.IE_AVATARREMOVAL] || this.Modified[IE.IE_DONOTJUMP] === DNJ.BIRD) return 0;
 
 		// only pst has special crits; specialFlags needs EE effects
-		if (!s.pstflags) _critical = 0;
-		if (!s.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) _specialFlags = 0;
+		if (!s.pstflags) critical = 0;
+		if (!s.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) specialFlags = 0;
 
-		// Actor.cpp:4316–4336: LastDamageType |= damagetype, then the modtype
-		// switch (r1398 — the port previously ignored modType entirely)
-		this.lastDamageType = damagetype;
-		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null;
+		// Actor.cpp:4319 — LastDamageType |= damagetype ("FIXME: what does original do?"),
+		// then the modtype switch :4321–4336 (r1398 — the port previously ignored modType)
+		this.lastDamageType = (this.lastDamageType | damagetype) >>> 0;
+		const damager = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null; // Scriptable::As<Actor>
 		switch (modType) {
 			case MOD_TYPE.ADDITIVE:
 				// bonus vs creature applies to additive damage only (Actor.cpp:4323–4326)
@@ -3752,44 +3890,220 @@ export class Actor extends Movable {
 				return 0;
 		}
 
-		// difficulty damage modifier vs non-good targets
-		if (s.damageModActor?.() && this.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF) {
+		// Eye of the Mage (Actor.cpp:4341–4349): elemental damage pops the eye
+		if (this.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MAGE) {
+			if (
+				damagetype &
+				(DAMAGE.DAMAGE_FIRE | DAMAGE.DAMAGE_COLD | DAMAGE.DAMAGE_ACID | DAMAGE.DAMAGE_ELECTRICITY)
+			) {
+				this.fxqueue?.removeAllEffects({ name: "EyeOfTheMage", opcode: -1 });
+				this.spellbook?.removeSpell(SevenEyes[OpcodeParams.EYE_MAGE]);
+				this.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MAGE, false);
+				dmg = 0;
+			}
+		}
+
+		// Mirror Image (Actor.cpp:4352–4362): non-poison damage can hit an image instead
+		if (dmg && (damagetype === DAMAGE.DAMAGE_POISON || !(saveflags & SF.BYPASS_MIRROR_IMAGE))) {
+			const mirrorimages = this.Modified[IE.IE_MIRRORIMAGES];
+			if (mirrorimages && this.luckyRoll(1, mirrorimages + 1, 0) !== 1) {
+				this.fxqueue?.decreaseParam1OfEffect({ name: "MirrorImageModifier", opcode: -1 }, 1);
+				this.Modified[IE.IE_MIRRORIMAGES] = (mirrorimages - 1) >>> 0;
+				dmg = 0;
+			}
+		}
+
+		// difficulty damage modifier — keyed on the HITTER's EA, not the target's
+		// (Actor.cpp:4364–4372; the port previously tested this.EA behind a dead
+		// damageModActor seam, so the modifier never applied)
+		if (
+			damager &&
+			!(saveflags & SF.IGNORE_DIFFICULTY) &&
+			damager.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF
+		) {
 			const adjustmentPercent = s.difficultyDamageMod ?? 0;
 			if (!s.noExtraDifficultyDmg || adjustmentPercent < 0) {
-				// Actor.cpp:4363 — int*int wraps as signed int32 (Math.imul), then /100 truncates toward zero
+				// Actor.cpp:4368 — int*int wraps as signed int32 (Math.imul), then /100 truncates toward zero
 				dmg += Math.trunc(Math.imul(dmg, adjustmentPercent) / 100);
 			}
 		}
 
-		// iwd2: an invulnerable target takes nothing
-		if (s.third && this.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) return 0;
+		// Tortoise Shell (Actor.cpp:4375–4415, IWD2): the shell pool absorbs damage first
+		if (this.hasSpellState(OpcodeParams.SS_TORTOISE) && dmg > 0) {
+			const fx = this.fxqueue?.hasEffect({ name: "TortoiseShell", opcode: -1 });
+			if (fx) {
+				const shell = fx.Parameter1;
+				if (shell >= dmg) {
+					setTokenAsString(this, "AMOUNT", dmg);
+					fx.Parameter1 -= dmg;
+				} else {
+					setTokenAsString(this, "AMOUNT", shell);
+					fx.Parameter1 = 0;
+					dmg -= shell;
+				}
+				if (hitter) {
+					setTokenAsString(this, "DAMAGER", hitter.getName());
+					this.services.displaymsg?.displayStringName(
+						this.services.getString?.(ieStrRef.SHELL1) ?? "",
+						GUIColors.WHITE,
+						this,
+					);
+				} else {
+					this.services.displaymsg?.displayStringName(
+						this.services.getString?.(ieStrRef.SHELL2) ?? "",
+						GUIColors.WHITE,
+						this,
+					);
+				}
+				if (fx.Parameter1 === 0) {
+					// Tortoise Shell breaks; the effect cleans up itself and remaining damage continues
+					this.services.displaymsg?.displayStringName(
+						this.services.getString?.(ieStrRef.SHELLB) ?? "",
+						GUIColors.WHITE,
+						this,
+					);
+				} else {
+					return 0; // :4413 — fully absorbed by the shell
+				}
+			}
+		}
 
-		const res = this.modifyDamage(hitter, dmg, damagetype);
-		let damage = res.damage;
-		const _resisted = res.resisted;
+		// resistance pass (:4417–4420) + combat feedback (:4422–4424)
+		let resisted = 0;
+		let damage = dmg;
+		if (damage) {
+			const res = this.modifyDamage(hitter, damage, damagetype);
+			damage = res.damage;
+			resisted = res.resisted;
+		}
+		if (!(specialFlags & DamageFlags.NoFeedback)) {
+			this.displayCombatFeedback(damage, resisted, damagetype, hitter);
+		}
 
 		if (damage > 0) {
-			// instant chunky death if petrified or frozen
+			// instant chunky death if petrified or frozen (Actor.cpp:4428–4434)
 			let allowChunking = this.canGetChunked();
 			if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_FROZEN | IE.STATE_PETRIFIED) && allowChunking) {
 				damage = 123456; // arbitrarily high; won't be displayed
-				this.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+				this.lastDamageType = (this.lastDamageType | DAMAGE.DAMAGE_CHUNKING) >>> 0;
 			}
-			// chunky death below -19 hp (PC) or a type-dependent threshold
+			// chunky death below -19 hp (PC) or a type-dependent threshold (:4436–4443)
 			let chunkyLimit = 1;
 			const info = s.damageInfo?.()?.get(damagetype);
 			if (info) chunkyLimit = info.chunking + 1;
 			if (chunkyLimit === 1) allowChunking = false;
 			chunkyLimit = this.BaseStats[IE.IE_EA] === IE.EA_PC ? 20 : chunkyLimit;
-			if (damage >>> 0 >= this.Modified[IE.IE_HITPOINTS] + chunkyLimit && allowChunking) {
-				this.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+			if (damage >>> 0 >= (this.Modified[IE.IE_HITPOINTS] + chunkyLimit) >>> 0 && allowChunking) {
+				this.lastDamageType = (this.lastDamageType | DAMAGE.DAMAGE_CHUNKING) >>> 0;
+			}
+			// mark LastHitter for repeating damage effects, e.g. melfing trolls (:4455–4458)
+			if (damager && this.objects.LastHitter === 0) {
+				this.objects.LastHitter = damager.getGlobalID();
 			}
 		}
 
-		// the HP write (Actor.cpp:4517) — a single SetBase; SetBase re-runs
+		// stunning damage on a zero-min-hp target sleeps instead of killing
+		// (Actor.cpp:4461–4476; Modified[] is ieDword, so `<= 0` means == 0)
+		if (this.BaseStats[IE.IE_HITPOINTS] >>> 0 <= damage >>> 0) {
+			if (this.Modified[IE.IE_MINHITPOINTS] === 0 && damagetype & DAMAGE.DAMAGE_STUNNING) {
+				const below1hp = (damage - this.BaseStats[IE.IE_HITPOINTS] + 1) >>> 0;
+				const sleepRef = { name: "State:Helpless", opcode: -1 };
+				const sleep = this.fxqueue?.hasEffectWithParamPair(sleepRef, 0, 0) ?? null;
+				if (sleep) {
+					sleep.Duration = (sleep.Duration + ((below1hp * 15) >>> 0)) >>> 0;
+				} else {
+					const fx = this.fxqueue?.createEffect?.(sleepRef, 0, 0, FX_DURATION.INSTANT_LIMITED);
+					if (fx) {
+						// 2 rounds + 15s per hp below 1 (:4471)
+						fx.Duration = (2 * coreTime(this).round_sec + ((below1hp * 15) >>> 0)) >>> 0;
+						this.services.applyEffect?.(fx, this, this); // core->ApplyEffect
+					}
+				}
+				damage = (this.Modified[IE.IE_HITPOINTS] - 1) | 0; // keep 1 hp
+			}
+		}
+
+		// cap/drain limits (Actor.cpp:4479–4490) — EE effect special flags
+		const cap2Source = specialFlags & DamageFlags.CapToSource;
+		const cap2Target = specialFlags & DamageFlags.CapToTarget;
+		const invertTarget =
+			specialFlags & (DamageFlags.DrainFromSource | DamageFlags.DrainFromSourceNC);
+		const chp = this.BaseStats[IE.IE_HITPOINTS] | 0; // (signed) BaseStats[IE_HITPOINTS]
+		let casterHP = 0;
+		if (damager) {
+			casterHP = damager.getBase(IE.IE_HITPOINTS) | 0;
+			if ((cap2Source && !invertTarget) || (cap2Target && invertTarget)) {
+				// damage limited to what the target has above its (signed) min hp
+				const minHP = this.getSafeStat(IE.IE_MINHITPOINTS) | 0;
+				if (minHP && chp - damage < minHP) {
+					damage = chp - minHP;
+				}
+			} else if ((cap2Target && !invertTarget) || (cap2Source && invertTarget)) {
+				// damage limited to the caster's missing hp
+				const maxHP = damager.getSafeStat(IE.IE_MAXHITPOINTS) | 0;
+				if (damage > maxHP - casterHP) {
+					damage = maxHP - casterHP;
+				}
+			}
+		}
+
+		// reputation damage for hurting (but not killing) an innocent
+		// (Actor.cpp:4492–4497 — DAMAGE_INNOCENT_REP feature, not BG2)
+		if (
+			s.hasFeature?.(GFFlags.DAMAGE_INNOCENT_REP) &&
+			this.Modified[IE.IE_CLASS] === 155 && // CLASS_INNOCENT (Actor.cpp:57)
+			!s.inCutSceneMode?.() &&
+			damager &&
+			damager.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE
+		) {
+			const game = this.services.game;
+			const mod = this.services.gameData?.getReputationMod?.(1) ?? 0;
+			game?.setReputation?.((game.reputation ?? 0) + mod);
+		}
+
+		const killed = damage > chp && this.Modified[IE.IE_MINHITPOINTS] === 0; // :4488
+		if (damage > 0) {
+			// NoAwake: suppress waking on damage for this hit (:4493–4495)
+			if (specialFlags & DamageFlags.NoAwake) {
+				this.Modified[IE.IE_EXTSTATE_ID] =
+					(this.Modified[IE.IE_EXTSTATE_ID] | IE.EXTSTATE_NO_WAKEUP) >>> 0;
+			}
+			this.getHit(damage, killed); // :4496 — stance, VB damage, sleep cure, spell disruption
+			this.LastDamage = damage; // :4499 — DamageTaken triggers read it
+			this.addTrigger(new TriggerEntry(TRIGGER.tookdamage, damage)); // :4500
+			this.addTrigger(new TriggerEntry(TRIGGER.hitby, this.objects.LastHitter, damagetype)); // :4502
+			// morale impact when the 50 % / 25 % hp thresholds are crossed (:4506–4515)
+			if (this.shouldModifyMorale()) {
+				const maxhp = this.BaseStats[IE.IE_MAXHITPOINTS] | 0;
+				if (maxhp) {
+					const currentRatio = Math.trunc(Math.imul(100, chp) / maxhp);
+					const newRatio = Math.trunc(Math.imul(100, (chp + damage) | 0) / maxhp);
+					if (currentRatio > 50 && newRatio < 25) {
+						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 4);
+					} else if (currentRatio > 50 && newRatio < 50) {
+						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 2);
+					} else if (currentRatio > 25 && newRatio < 25) {
+						this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 2);
+					}
+				}
+			}
+			// drains (:4519–4525)
+			if (
+				damager &&
+				specialFlags & (DamageFlags.DrainFromTarget | DamageFlags.DrainFromTargetNC) &&
+				!invertTarget
+			) {
+				damager.setBase(IE.IE_HITPOINTS, casterHP + damage);
+			} else if (damager && invertTarget) {
+				this.BaseStats[IE.IE_HITPOINTS] = (this.BaseStats[IE.IE_HITPOINTS] + damage) >>> 0;
+				damager.setBase(IE.IE_HITPOINTS, casterHP - damage);
+			}
+		}
+
+		// the HP write (Actor.cpp:4528) — a single SetBase; SetBase re-runs
 		// SetStat with the PCF bit when initialized, so pcf_hitpoint (r328) does
 		// the clamp and the death routing. Negative damage heals through the
-		// same line (the drain/cap branches that produce it are not ported).
+		// same line.
 		const previousHP = this.getBase(IE.IE_HITPOINTS);
 		if (damage !== 0) {
 			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
@@ -3802,11 +4116,48 @@ export class Actor extends Movable {
 				previousHP,
 				hp: this.getBase(IE.IE_HITPOINTS),
 			});
+			// awake targets shake off stun (:4531)
+			if (this.hasSpellState(OpcodeParams.SS_AWAKE)) {
+				this.fxqueue?.removeAllEffectsWithParam({ name: "State:Stun", opcode: -1 }, 1);
+			}
+			// a killing blow may let the attacker cleave (:4534–4536)
+			if (damager && killed) damager.checkCleave();
 		}
-		this.LastDamage = damage; // Actor.cpp:4499 — DamageTaken triggers read it
-		// Actor.cpp:4460,4571–4578 uses the base HP captured before the hit.
+
+		this.InternalFlags = (this.InternalFlags | IF.ACTIVE) >>> 0; // :4538
+
+		// damage animation dispatch (:4540–4569) — damagelevel guesses the blood bam
+		let damagelevel;
+		if (damage < 10) {
+			damagelevel = 0;
+		} else if (damage < 20) {
+			damagelevel = 1;
+		} else {
+			damagelevel = 2;
+		}
+		if (damagetype & DAMAGE.DAMAGE_FIRE) {
+			this.playDamageAnimation(DAMAGE.DL_FIRE + damagelevel);
+		} else if (!s.third && damagetype & DAMAGE.DAMAGE_MAGICFIRE) {
+			this.playDamageAnimation(DAMAGE.DL_FIRE + damagelevel);
+		} else if (damagetype & DAMAGE.DAMAGE_COLD) {
+			this.playDamageAnimation(DAMAGE.DL_COLD + damagelevel);
+		} else if (!s.third && damagetype & DAMAGE.DAMAGE_MAGICCOLD) {
+			this.playDamageAnimation(DAMAGE.DL_COLD + damagelevel);
+		} else if (damagetype & DAMAGE.DAMAGE_ELECTRICITY) {
+			this.playDamageAnimation(DAMAGE.DL_ELECTRICITY + damagelevel);
+		} else if (damagetype & DAMAGE.DAMAGE_ACID) {
+			this.playDamageAnimation(DAMAGE.DL_ACID + damagelevel);
+		} else if (damagetype & (DAMAGE.DAMAGE_MAGIC | DAMAGE.DAMAGE_DISINTEGRATE)) {
+			this.playDamageAnimation(DAMAGE.DL_DISINTEGRATE + damagelevel);
+		} else if (chp < -10) {
+			this.playDamageAnimation(critical << 8);
+		} else {
+			this.playDamageAnimation(DAMAGE.DL_BLOOD + damagelevel);
+		}
+
+		// Actor.cpp:4571–4578 — party autopause, using the base HP before the hit
 		if (this.InParty) {
-			if (previousHP < Math.trunc(this.getStat(IE.IE_MAXHITPOINTS) / 10)) {
+			if (chp < Math.trunc((this.Modified[IE.IE_MAXHITPOINTS] | 0) / 10)) {
 				s.autopause?.(AUTOPAUSE.WOUNDED, this);
 			}
 			if (damage > 0) {
@@ -4083,8 +4434,10 @@ export class Actor extends Movable {
 	 * The STATE_DEAD bit itself lands later in CheckOnDeath (Actor.cpp:5839),
 	 * once the dying animation/action clears. services.die stays as the sim override. */
 	die(killer, giveXP = true) {
-		if (this.services.die) return this.services.die(this, killer, giveXP);
+		// Actor.cpp:5615–5617 — the once-only guard comes FIRST, before anything else
+		// (the sim `services.die` override must not bypass it)
 		if (this.InternalFlags & IF.REALLYDIED) return; // can die only once
+		if (this.services.die) return this.services.die(this, killer, giveXP);
 		// Port addition (specs/logging.md): the death, for the combat category.
 		logData(
 			LogLevel.COMBAT,
@@ -4102,7 +4455,7 @@ export class Actor extends Movable {
 		const s = this.svc();
 		// can't simply set Selected to false, game has its own little list
 		game?.selectActor?.(this, false, 0 /* SELECT_NORMAL */);
-		this.services.displayConstantStringName?.(HCStrings.Death, this);
+		this.services.displaymsg?.displayConstantStringName(HCStrings.Death, GUIColors.WHITE, this); // Actor.cpp:5623
 		const found = this.verbalConstant(
 			Verbal.Die,
 			this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -4110,7 +4463,8 @@ export class Actor extends Movable {
 		if (found) {
 			const sound = { ref: "" };
 			this.getSoundFromFile(sound, Verbal.Die);
-			this.services.playSound?.(sound.ref, this.Pos);
+			// Play(sound, Spatial, Monster, Pos) (Actor.cpp:5628)
+			this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.MONSTER);
 		}
 		// remove poison, hold, casterhold, stun and its icon
 		const cure = (name, p1, p2) => {
@@ -4131,6 +4485,11 @@ export class Actor extends Movable {
 		this.area?.clearSearchMapFor?.(this);
 		// JUSTDIED will be removed after the first script check
 		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
+		// Actor.cpp:5748–5749 — 3ed plot-critical death ends the game
+		if (this.third && this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_PLOT_CRITICAL) {
+			const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
+			gui?.runFunction?.("GUIWORLD", "DeathWindowPlot", false);
+		}
 		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
 		// core->GetDictionary().Get("Gore", 0) (Actor.cpp:5664)
 		const gore = interfaceGetDictionary().get("Gore") ?? 0;
@@ -4350,7 +4709,7 @@ export class Actor extends Movable {
 		this.addVVCell(sca);
 	}
 
-	/** AddEffects (Actor.cpp:2702–2718) — reviewed against upstream (apply a moved effect queue). */
+	/** AddEffects (Actor.cpp:2702–2718) — verified, unit-tested (r1548-actor-xp-effects-cluster.test.js). */
 	addEffects(fx) {
 		const first = !(this.InternalFlags & IF.INITIALIZED); // initialize base stats
 		const prev = this.resetStats(first);
@@ -4363,7 +4722,7 @@ export class Actor extends Movable {
 		this.refreshEffects(first, prev);
 	}
 
-	/** AddExperience (Actor.cpp:8172–8208) — reviewed against upstream (WIS/difficulty/favored bonus + XP cap). */
+	/** AddExperience (Actor.cpp:8172–8208) — verified, unit-tested (r1548-actor-xp-effects-cluster.test.js). */
 	addExperience(exp, combat) {
 		let bonus = this.services.getWisdomBonus?.(0, this.Modified[IE.IE_WIS]) ?? 0;
 		const adjustmentPercent =
@@ -4421,7 +4780,7 @@ export class Actor extends Movable {
 		this.vfxQueue.splice(lo, 0, vvc);
 	}
 
-	/** AdvanceAnimations (Actor.cpp:8402–8473) — reviewed against upstream (stance anim parts in z-order). */
+	/** AdvanceAnimations (Actor.cpp:8402–8473) — verified, unit-tested (r1572-actor-advanceanimations.test.js). */
 	advanceAnimations() {
 		const anims = this.getAnims?.();
 		if (!anims) return false;
@@ -4472,7 +4831,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ApplyClab (Actor.cpp:814–826) — reviewed against upstream (clab apply/remove). */
+	/** ApplyClab (Actor.cpp:814–826) — verified, unit-tested (r1549-actor-kit-cluster.test.js). */
 	applyClab(clab, max, remove, diff = 0) {
 		if (clab && !isStar(clab) && max) {
 			// ApplyKit passes a bool to the C++ int parameter: true is remove-only.
@@ -4531,7 +4890,7 @@ export class Actor extends Movable {
 		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
 	}
 
-	/** ApplyKit (Actor.cpp:762–812) — reviewed against upstream (kit clab application). */
+	/** ApplyKit (Actor.cpp:762–812) — verified, unit-tested (r1549-actor-kit-cluster.test.js; empty-clab ERROR log restored per rule 12). */
 	applyKit(remove, baseclass = 0, diff = 0) {
 		const kit = this.getStat(IE.IE_KIT);
 		let kitclass = 0;
@@ -4550,7 +4909,15 @@ export class Actor extends Movable {
 			const r = this.services.getClab?.(row, kitclass) ?? { clab: "", kitclass: 0 };
 			clab = r.clab;
 			kitclass = r.kitclass;
-			if (!clab) return false;
+			if (!clab) {
+				Log(
+					LogLevel.ERROR,
+					"Actor",
+					"ApplyKit: could not look up the requested kit ({}), skipping!",
+					this.getStat(IE.IE_KIT),
+				); // Actor.cpp:789–791 (rule 12)
+				return false;
+			}
 		}
 		// a negative level diff happens when dualclassing due to three level stats being used
 		let d = diff;
@@ -4571,7 +4938,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ApplyModal (Actor.cpp:8062–8078) — reviewed against upstream (aoe point / neighbours / self). */
+	/** ApplyModal (Actor.cpp:8062–8078) — verified, unit-tested (r1555-actor-modal-cluster.test.js). */
 	applyModal(modalSpell) {
 		const aoe = this.services.modalStates?.[this.Modal.State]?.aoe_spell ?? 0;
 		if (aoe === 1) {
@@ -4583,7 +4950,7 @@ export class Actor extends Movable {
 				this.area.getAllActorsInRadius?.(
 					this.Pos,
 					GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED,
-					this.getVisualRange() / 2,
+					Math.trunc(this.getVisualRange() / 2),
 				) ?? [];
 			for (const neighbour of neighbours) {
 				this.services.applySpell?.(modalSpell, neighbour, this, 0);
@@ -4593,7 +4960,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** AttackedBy (Actor.cpp:6633–6642) — reviewed against upstream (attackedby trigger + autopause). */
+	/** AttackedBy (Actor.cpp:6633–6642) — verified, unit-tested (r1556-actor-visibility-cluster.test.js). */
 	attackedBy(attacker) {
 		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID()));
 		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
@@ -4602,7 +4969,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.ATTACKED, this);
 	}
 
-	/** BAB2APR (Actor.cpp:6786–6808) — reviewed against upstream (IWD2 BAB to attacks/round). */
+	/** BAB2APR (Actor.cpp:6786–6808) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	bAB2APR(pBAB, pBABDecrement, checkRapidShot) {
 		let bab = pBAB;
 		if (
@@ -4613,7 +4980,7 @@ export class Actor extends Movable {
 			const attackTypeLowBits = this.weaponInfo[0].extHeader.AttackType & 0xff;
 			if (attackTypeLowBits === ITEM_AT.BOW || attackTypeLowBits === ITEM_AT.PROJECTILE) {
 				// rapid shot gives another attack; monk speedy handy work only for fists
-				bab += this.BaseAttackBonusDecrement ?? 0;
+				bab += this.BaseAttackBonusDecrement; // Actor.cpp:6793 = 5
 			}
 		}
 		// C++ int division truncates toward zero (Actor.cpp:6800): with BAB 0 and a
@@ -4634,7 +5001,7 @@ export class Actor extends Movable {
 		return this.calculateSpeedFromRate(feedback);
 	}
 
-	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — reviewed against upstream (avatar walk/run scale). */
+	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — verified, unit-tested (r1584-actor-calculatespeed.test.js). */
 	calculateSpeedFromINI(feedback) {
 		const encumbranceFactor = this.getEncumbranceFactor(feedback);
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
@@ -4650,7 +5017,7 @@ export class Actor extends Movable {
 		return newSpeed;
 	}
 
-	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — reviewed against upstream (movement rate / encumbrance). */
+	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — verified, unit-tested (r1584-actor-calculatespeed.test.js). */
 	calculateSpeedFromRate(feedback) {
 		let movementRate = this.getStat(IE.IE_MOVEMENTRATE);
 		const encumbranceFactor = this.getEncumbranceFactor(feedback);
@@ -4690,7 +5057,7 @@ export class Actor extends Movable {
 		book?.setBookType?.(sorcerer);
 	}
 
-	/** ChargeItem (Actor.cpp:9924–9971) — reviewed against upstream (item charge use + break). */
+	/** ChargeItem (Actor.cpp:9924–9971) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js; invalid-item WARNING restored per rule 12). */
 	chargeItem(slot, header, item, itm, silent, expend = true) {
 		let creItem = item;
 		let itemObj = itm;
@@ -4699,7 +5066,10 @@ export class Actor extends Movable {
 			if (!creItem) return;
 			itemObj = this.services.gameData?.getItem(creItem.ItemResRef, true);
 		}
-		if (!itemObj) return; // quick item slot contains invalid item resref
+		if (!itemObj) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", creItem.ItemResRef); // Actor.cpp:9931–9933 (rule 12)
+			return; // quick item slot contains invalid item resref
+		}
 		if (this.isSelected?.()) this.services.setEventFlag?.(8 /* EventFlags.ACTION */);
 		if (!silent) {
 			let stance = this.services.gameData?.getItemAnimation?.(creItem.ItemResRef) ?? 0;
@@ -4721,7 +5091,8 @@ export class Actor extends Movable {
 			case CHG.DAY:
 				break;
 			case CHG.BREAK:
-				if (!silent) this.services.playDefaultSound?.(9 /* DS_ITEM_GONE (defsounds.h:26) */);
+				if (!silent)
+					this.services.playDefaultSound?.(9 /* DS_ITEM_GONE (defsounds.h:26) */, SFXChannel.GUI); // Actor.cpp:9962
 				this.inventory.breakItemSlot?.(slot);
 				break;
 			case CHG.NOSOUND: // remove item
@@ -4732,7 +5103,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckCleave (Actor.cpp:4223–4238) — reviewed against upstream (IWD2 cleave feat). */
+	/** CheckCleave (Actor.cpp:4223–4238) — verified, unit-tested (r1585-actor-cleave-stance.test.js). */
 	checkCleave() {
 		let cleave = this.getFeat(Feat.Cleave);
 		// feat level 1 only enables one cleave per round
@@ -4751,7 +5122,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckOnDeath (Actor.cpp:5788–5922) — reviewed against upstream (loot drop + death vars + corpse). */
+	/** CheckOnDeath (Actor.cpp:5788–5922) — verified, unit-tested (r1553-actor-checkondeath.test.js). */
 	checkOnDeath() {
 		if (this.InternalFlags & IF.CLEANUP) return true;
 		// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up
@@ -4759,7 +5130,9 @@ export class Actor extends Movable {
 		const disintegrated = this.LastDamageType & DAMAGE.DAMAGE_DISINTEGRATE;
 		if (this.InternalFlags & IF.JUSTDIED && !(this.InternalFlags & IF.DUMPED)) {
 			// disintegration destroys normal items if difficulty level is high enough
-			if (disintegrated && (this.svc().gameDifficulty ?? 0) > 1 /* Difficulty::Core */) {
+			// Difficulty::Core = 3 (Actor.h:101–109: Default/Easy/Normal/Core/Hard/…);
+			// default gameDifficulty = Difficulty::Core (Actor.cpp:103)
+			if (disintegrated && (this.svc().gameDifficulty ?? 3) > 3 /* Difficulty::Core */) {
 				// Inventory.h:80 — DESTRUCTIBLE is 0x20; 0x40 (until r1325) was EQUIPPED
 				this.inventory.destroyItem?.("", IE_INV_ITEM.DESTRUCTIBLE, ~0);
 			}
@@ -4871,7 +5244,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** CheckPuppet (Actor.cpp:2638–2668) — reviewed against upstream (projected image / simulacrum). */
+	/** CheckPuppet (Actor.cpp:2638–2668) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	checkPuppet(puppet, type) {
 		if (!puppet) return;
 		if (puppet.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return;
@@ -4899,7 +5272,7 @@ export class Actor extends Movable {
 		this.Modified[IE.IE_PUPPETID] = puppet.getGlobalID();
 	}
 
-	/** CheckSpellDisruption (Actor.cpp:4144–4200) — reviewed against upstream (concentration check). */
+	/** CheckSpellDisruption (Actor.cpp:4144–4200) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	checkSpellDisruption(damage) {
 		if (!this.objects.LastSpellTarget && this.objects.LastTargetPos.isInvalid()) {
 			// not casting, nothing to do
@@ -4955,7 +5328,7 @@ export class Actor extends Movable {
 		return roll + concentration + bonus <= 10 + damage + spellLevel;
 	}
 
-	/** CheckUsability (Actor.cpp:10167–10246) — reviewed against upstream (itemuse table + kit/class masks). */
+	/** CheckUsability (Actor.cpp:10167–10246) — verified, unit-tested (r1561-actor-checkusability.test.js). */
 	checkUsability(item) {
 		const itembits = [item.UsabilityBitmask, item.KitUsability];
 		let kitignore = 0;
@@ -5015,7 +5388,7 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — reviewed against upstream (quiver-dry fallback to fist). */
+	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	checkWeaponQuickSlot(which) {
 		if (!this.PCStats) return;
 		const Inv = this.inventory.constructor;
@@ -5042,14 +5415,14 @@ export class Actor extends Movable {
 		if (empty) this.setupQuickSlot(16 + which, Inv.getFistSlot(), 0); // ACT_WEAPON1 + which
 	}
 
-	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — reviewed against upstream. */
+	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — verified, unit-tested (r1587-actor-copyself-modalcheck.test.js). */
 	clearCurrentStanceAnims() {
 		this.currentStance ??= { anim: [], shadow: [] };
 		this.currentStance.anim = [];
 		this.currentStance.shadow = [];
 	}
 
-	/** CommandActor (Actor.cpp:3808–3840) — reviewed against upstream (GUI command + command sound). */
+	/** CommandActor (Actor.cpp:3808–3840) — verified, unit-tested (r1583-actor-command-idle.test.js). */
 	commandActor(action, clearPath) {
 		this.clearActions(); // stop what you were doing
 		if (clearPath) this.clearPath(true);
@@ -5090,7 +5463,7 @@ export class Actor extends Movable {
 		return im?.getSprite2D?.() ?? null;
 	}
 
-	/** CopySelf (Actor.cpp:10664–10720) — reviewed against upstream (mislead/project image clone). */
+	/** CopySelf (Actor.cpp:10664–10720) — verified, unit-tested (r1587-actor-copyself-modalcheck.test.js). */
 	copySelf(mislead, effects = true) {
 		// a real Actor with its own by-value inventory (Actor.h:478), not a bare prototype
 		// object: Object.create left the copy without an inventory, effect queue or stats
@@ -5112,7 +5485,7 @@ export class Actor extends Movable {
 		newActor.setMCFlag(IE.MC_EXPORTABLE, BitOp.NAND);
 		// adjust EA
 		if (newActor.BaseStats[IE.IE_EA] <= IE.EA_GOODCUTOFF) newActor.BaseStats[IE.IE_EA] = IE.EA_ALLY;
-		else if (newActor.BaseStats[IE.IE_EA] >= 200 /* EA_EVILCUTOFF */)
+		else if (newActor.BaseStats[IE.IE_EA] >= IE.EA_EVILCUTOFF)
 			newActor.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
 		else newActor.BaseStats[IE.IE_EA] = IE.EA_NEUTRAL;
 		// the creature importer does this too
@@ -5296,7 +5669,7 @@ export class Actor extends Movable {
 		return -1; // ieStrRef::INVALID
 	}
 
-	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified r1332; ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; damageInfoMap wired from dmginfo.2da. */
+	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js; r1332 audit). ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; damageInfoMap wired from dmginfo.2da. */
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;
@@ -5347,7 +5720,7 @@ export class Actor extends Movable {
 					}
 					if (damager) tokens.set("DAMAGER", damager.getName?.() ?? "");
 					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
-					this.services.displayConstantStringName?.(strref, this);
+					this.services.displaymsg?.displayConstantStringName(strref, GUIColors.WHITE, this); // Actor.cpp:4633
 				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 					// eeeh, no token (Damage: x) — party members get red overhead text (Actor.cpp:4635–4641)
 					const color = this.InParty ? GUIColors.RED : GUIColors.WHITE;
@@ -5361,13 +5734,18 @@ export class Actor extends Movable {
 				} else if (!this.services.hasStringReference?.(HCStrings.Damage2) || !damager) {
 					// bg1 and iwd, or any traps or self-infliction
 					const msg = this.services.getHCString?.(HCStrings.Damage1) ?? "";
-					this.services.displayStringName?.(`${msg} (${damage})`, this);
+					// Actor.cpp:4648 — displaymsg->DisplayStringName(msg + dmg, WHITE, this)
+					this.services.displaymsg?.displayStringName(`${msg} (${damage})`, GUIColors.WHITE, this);
 				} else {
 					// bg2: <DAMAGER> did <AMOUNT> damage to <DAMAGEE>
 					tokens.set("DAMAGEE", this.getName?.() ?? "");
 					tokens.set("DAMAGER", ""); // wipe so we can color it
 					setTokenAsString(this, "AMOUNT", damage);
-					this.services.displayConstantStringName?.(HCStrings.Damage2, hitter);
+					this.services.displaymsg?.displayConstantStringName(
+						HCStrings.Damage2,
+						GUIColors.WHITE,
+						hitter,
+					); // Actor.cpp:4655
 				}
 			}
 		} else if (resisted === DR_IMMUNE && damager) {
@@ -5383,14 +5761,22 @@ export class Actor extends Movable {
 				// <DAMAGEE> was immune to my <TYPE> damage
 				tokens.set("DAMAGEE", this.getName?.() ?? "");
 				tokens.set("TYPE", type_name);
-				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.DamageImmunity,
+					GUIColors.WHITE,
+					hitter,
+				); // Actor.cpp:4663,4668
 			} else if (
 				this.services.hasStringReference?.(HCStrings.DamageImmunity) &&
 				this.services.hasStringReference?.(HCStrings.Damage1)
 			) {
 				// bg2: <DAMAGEE> was immune to my damage
 				tokens.set("DAMAGEE", this.getName?.() ?? "");
-				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.DamageImmunity,
+					GUIColors.WHITE,
+					hitter,
+				); // Actor.cpp:4663,4668
 			}
 		} else if (resisted === DR_IMMUNE) {
 			Log(LogLevel.COMBAT, "Actor", "is immune to damage type: {}.", type_name); // Actor.cpp:4671
@@ -5574,7 +5960,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** FindOverlay (Actor.cpp:9272–9278) — reviewed against upstream (seven eyes overlay). */
+	/** FindOverlay (Actor.cpp:9272–9278) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	findOverlay(index) {
 		if (index >= OVERLAY_COUNT) return null;
 		// faster than hasvvccell: knows where to look; returns the vvc for manipulation
@@ -5622,7 +6008,7 @@ export class Actor extends Movable {
 		return ar;
 	}
 
-	/** GetActiveClass (Actor.cpp:11655–11682) — reviewed against upstream (effective class, inactive dual). */
+	/** GetActiveClass (Actor.cpp:11655–11682) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getActiveClass() {
 		if (!this.isDualInactive()) {
 			// on load, Modified is not populated yet
@@ -5642,7 +6028,15 @@ export class Actor extends Movable {
 		for (let newclass = 1, mask = 1; mask <= newclassmask; newclass++, mask <<= 1) {
 			if (newclassmask === mask) return newclass;
 		}
-		// can be hit when starting a dual class; fall back to old class
+		// Actor.cpp:11657–11688 — fall-through logs ERROR (and error()-fatals
+		// when !oldclass); fall back to old class.
+		Log(
+			LogLevel.ERROR,
+			"Actor",
+			"wrong multiclass bits: {} (oldclass {})!",
+			this.multiclass ?? 0,
+			oldclass,
+		);
 		return oldclass;
 	}
 
@@ -5654,6 +6048,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetArmorCode (Actor.cpp:11751–11763) — verified r1332. */
+	/** GetArmorCode (Actor.cpp:11745–11762) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	getArmorCode() {
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
@@ -5689,7 +6084,7 @@ export class Actor extends Movable {
 		return `ARM_0${armorCode}${randomASCII}`;
 	}
 
-	/** GetBackstabDamage (Actor.cpp:9770–9818) — reviewed against upstream (ToBEx ALWAYSBACKSTAB). */
+	/** GetBackstabDamage (Actor.cpp:9770–9818) — verified, unit-tested (r1552-actor-backstab-cluster.test.js). */
 	getBackstabDamage(target, wi, multiplier, damage) {
 		const always = this.Modified[IE.IE_ALWAYSBACKSTAB];
 		const invisible = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
@@ -5737,7 +6132,7 @@ export class Actor extends Movable {
 		return backstabDamage;
 	}
 
-	/** GetBookMask (Actor.cpp:11293–11303) — reviewed against upstream. */
+	/** GetBookMask (Actor.cpp:11293–11303) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getBookMask() {
 		let bookmask = 0;
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -5753,7 +6148,7 @@ export class Actor extends Movable {
 		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
 
-	/** GetClassLevel (Actor.cpp:10743–10780) — reviewed against upstream (isClass is an internal index). */
+	/** GetClassLevel (Actor.cpp:10743–10780) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getClassLevel(isClass) {
 		if (isClass >= 13 /* ISCLASSES */) return 0;
 		// return iwd2 value if appropriate
@@ -5790,7 +6185,7 @@ export class Actor extends Movable {
 		return this.BaseStats[levelStat];
 	}
 
-	/** GetClassMask (Actor.cpp:11281–11291) — reviewed against upstream. */
+	/** GetClassMask (Actor.cpp:11281–11291) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getClassMask() {
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		let classmask = 0;
@@ -5802,7 +6197,7 @@ export class Actor extends Movable {
 		return classmask;
 	}
 
-	/** GetCombatDetails (Actor.cpp:6985–7058) — reviewed against upstream (returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
+	/** GetCombatDetails (Actor.cpp:6985–7058) — verified, unit-tested (r1545-actor-getcombatdetails.test.js; returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
 	getCombatDetails(toHit, leftOrRight, damageBonus, speed, criticalBonus, style, target) {
 		// out-params returned as an object
 		this.setBaseAPRandAB(true);
@@ -5861,7 +6256,7 @@ export class Actor extends Movable {
 		return { ok: true, toHit: th, damageBonus: dmg, speed: spd, criticalBonus: crit, style: st };
 	}
 
-	/** GetCriticalType (Actor.cpp:2409–2417) — reviewed against upstream (crits.2da by specifics). */
+	/** GetCriticalType (Actor.cpp:2409–2417) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	getCriticalType() {
 		const tm = this.services.gameData?.loadTable?.("crits", true);
 		if (!tm) return 0;
@@ -5871,7 +6266,7 @@ export class Actor extends Movable {
 		return tm.queryFieldUnsigned(row, 1);
 	}
 
-	/** GetDamageReduction (Actor.cpp:7694–7722) — reviewed against upstream (enchantment breach). */
+	/** GetDamageReduction (Actor.cpp:7694–7722) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js; enchantment breach logs added per rule 12). */
 	getDamageReduction(resistStat, weaponEnchantment) {
 		// this is from non-reduction effects, so it ignores enchantment
 		const resisted = this.getSafeStat(resistStat);
@@ -5879,9 +6274,25 @@ export class Actor extends Movable {
 			resistStat === IE.IE_RESISTMISSILE
 				? FX_MISSILE_DAMAGE_REDUCTION_REF
 				: FX_DAMAGE_REDUCTION_REF;
-		const { remaining } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
+		const { remaining, total } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
 		// no reduction effects were found, so only use resistance
 		if (remaining === -1) return resisted;
+		// port addition (rule 12): upstream logs both branches, Actor.cpp:7716–7720
+		if (remaining === total) {
+			Log(
+				LogLevel.COMBAT,
+				"DamageReduction",
+				"No weapon enchantment breach — full damage reduction and resistance used.",
+			);
+		} else {
+			Log(
+				LogLevel.COMBAT,
+				"DamageReduction",
+				"Ignoring {} of {} damage reduction due to weapon enchantment breach.",
+				total - remaining,
+				total,
+			);
+		}
 		return resisted + remaining;
 	}
 
@@ -5926,7 +6337,7 @@ export class Actor extends Movable {
 		return -20 * penalty;
 	}
 
-	/** GetFeat (Actor.cpp:10423–10440) — reviewed against upstream (numeric feat value). */
+	/** GetFeat (Actor.cpp:10423–10440) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getFeat(idx) {
 		if (idx >= Feat.count) return -1;
 		const feat = idx;
@@ -5939,7 +6350,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetHit (Actor.cpp:4116–4139) — reviewed against upstream (damage stance + wake + disruption). */
+	/** GetHit (Actor.cpp:4116–4139) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	getHit(damage = 0, killingBlow = false) {
 		if (!this.immobile() && !(this.InternalFlags & IF.REALLYDIED) && !killingBlow) {
 			this.setStance(IE_ANI.DAMAGE);
@@ -5947,7 +6358,8 @@ export class Actor extends Movable {
 			if (!this.verbalConstant(Verbal.Damage, beingHitCount)) {
 				const sound = { ref: "" };
 				this.getSoundFromFile(sound, Verbal.Damage);
-				this.services.playSound?.(sound.ref, this.Pos);
+				// Play(sound, Spatial, Monster, Pos) (Actor.cpp:4124)
+				this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.MONSTER);
 			}
 		}
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_SLEEP) {
@@ -5969,7 +6381,7 @@ export class Actor extends Movable {
 		if (this.checkSpellDisruption(damage)) this.InterruptCasting = true;
 	}
 
-	/** GetHpAdjustment (Actor.cpp:6137–6173) — reviewed against upstream (CON HP bonus per level). */
+	/** GetHpAdjustment (Actor.cpp:6137–6173) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	getHpAdjustment(multiplier, modified = true) {
 		// only player classes get this bonus; skip dead actors on load so we don't screw their hp
 		if (
@@ -6039,7 +6451,7 @@ export class Actor extends Movable {
 		item.Charges = headerindex >= (slot.Usages?.length ?? 0) ? 0 : slot.Usages[headerindex];
 	}
 
-	/** GetKitIndex (Actor.cpp:656–677) — reviewed against upstream. */
+	/** GetKitIndex (Actor.cpp:656–677) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getKitIndex(kit, baseclass) {
 		let kitindex = 0;
 		if (this.creVersion === CREVersion.V2_2) {
@@ -6056,7 +6468,7 @@ export class Actor extends Movable {
 		return kitindex;
 	}
 
-	/** GetLevelInClass (Actor.cpp:10723–10741) — reviewed against upstream. */
+	/** GetLevelInClass (Actor.cpp:10723–10741) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getLevelInClass(classid) {
 		let cid = classid >>> 0;
 		if (this.creVersion === CREVersion.V2_2) {
@@ -6083,15 +6495,13 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetNextStance (Actor.cpp:6396–6402) — reviewed against upstream (debug stance cycle). */
+	/** GetNextStance (Actor.cpp:6396–6402) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	getNextStance() {
-		this._debugStance ??= 1; // IE_ANI_AWAKE
-		this._debugStance--;
-		if (this._debugStance < 0) this._debugStance = 18; // MAX_ANIMS - 1
-		this.setStance(this._debugStance);
+		if (--debugStanceCounter < 0) debugStanceCounter = 18; // MAX_ANIMS - 1
+		this.setStance(debugStanceCounter);
 	}
 
-	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — reviewed against upstream. */
+	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	getNonProficiencyPenalty(stars) {
 		let prof = 0;
 		// iwd2 mode, but everyone is proficient with fists
@@ -6116,7 +6526,7 @@ export class Actor extends Movable {
 		return prof;
 	}
 
-	/** GetPartyComment (Actor.cpp:3710–3732) — reviewed against upstream (V1/V2 banter interact). */
+	/** GetPartyComment (Actor.cpp:3710–3741) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */
 	getPartyComment(target) {
 		// V1 interact
 		if (this.services.hasFeature?.(GFFlags.RANDOM_BANTER_DIALOGS)) {
@@ -6156,7 +6566,7 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetProficiencyBonus (Actor.cpp:6890–6983) — reviewed against upstream (returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
+	/** GetProficiencyBonus (Actor.cpp:6890–6983) — verified, unit-tested (r1541-actor-getproficiencybonus.test.js; returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
 	getProficiencyBonus(style, leftOrRight, damageBonus, speedBonus, criticalBonus) {
 		// out-params style/damageBonus/speedBonus/criticalBonus returned alongside prof
 		let st = style;
@@ -6260,7 +6670,7 @@ export class Actor extends Movable {
 		return this.PCStats.QuickWeaponSlots[slot];
 	}
 
-	/** GetSkill (Actor.cpp:10391–10420) — reviewed against upstream. */
+	/** GetSkill (Actor.cpp:10391–10420) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkill(skill, ids = false) {
 		// skillstats/stat2skill are the Actor.cpp:72–73 statics (skillsta.2da pass)
 		const skillstats = skillStatsTable;
@@ -6282,7 +6692,7 @@ export class Actor extends Movable {
 		return ret;
 	}
 
-	/** GetSkillBonus (Actor.cpp:11320–11352) — reviewed against upstream (race + DEX thieving bonus). */
+	/** GetSkillBonus (Actor.cpp:11320–11352) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	getSkillBonus(col) {
 		const skilldex = this.services.skilldex ?? [];
 		const skillrac = this.services.skillrac ?? [];
@@ -6312,7 +6722,7 @@ export class Actor extends Movable {
 		return bonus;
 	}
 
-	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — reviewed against upstream (returns {damage, multiplier}). */
+	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — verified, unit-tested (r1552-actor-backstab-cluster.test.js). */
 	getSneakAttackDamage(target, wi, multiplier, weaponImmunity) {
 		// out-param multiplier returned alongside damage
 		let mult = multiplier;
@@ -6377,16 +6787,20 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
-	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — reviewed against upstream (animation sound 2da). */
+	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFrom2DA(sound, index) {
 		const anims = this.getAnims?.();
 		if (!anims) return false;
 		// check if there is an override (ToBExAL), otherwise use the base animation prefix
 		let prefix = anims.ResRefBase;
 		const aniSndOverride = this.services.gameData?.loadTable?.("anisndex", true);
-		const row = `0x${this.Modified[IE.IE_ANIMATION_ID].toString(16).toUpperCase().padStart(4, "0")}`;
-		const file = aniSndOverride?.queryField?.(row, "File");
-		if (file && !isStar(file)) prefix = file;
+		// fmt::format("0x{:4X}", id) (Actor.cpp:8907) — {:4X} is width 4 SPACE-padded,
+		// so 0xC8 → "0x  C8" and GetRowIndex's space-sensitive compare needs the spaces
+		const row = `0x${this.Modified[IE.IE_ANIMATION_ID].toString(16).toUpperCase().padStart(4, " ")}`;
+		// Actor.cpp:8908–8911 — only !IsStar gates the override; an empty/missing cell overrides to "".
+		// (A missing anisndex table itself is UB upstream (assert); keep the base prefix there.)
+		const file = aniSndOverride ? (aniSndOverride.queryField?.(row, "File") ?? "") : "*";
+		if (!isStar(file)) prefix = file;
 		const tab = this.services.gameData?.loadTable?.(prefix);
 		if (!tab) return false;
 		let idx = 0;
@@ -6436,6 +6850,13 @@ export class Actor extends Movable {
 				); // Actor.cpp:8954
 				return false;
 		}
+		Log(
+			LogLevel.MESSAGE,
+			"Actor",
+			"Getting sound 2da {} entry: {}",
+			prefix,
+			tab.getRowName?.(idx) ?? "",
+		); // Actor.cpp:8955
 		const col = RAND(0, (tab.getColumnCount?.(idx) ?? 1) - 1);
 		let s = tab.queryField(idx, col);
 		if (isStar(s) || s === "nosound") s = "";
@@ -6443,7 +6864,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetSoundFromFile (Actor.cpp:8883–8895) — reviewed against upstream (INI vs 2DA soundset). */
+	/** GetSoundFromFile (Actor.cpp:8883–8895) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFromFile(sound, index) {
 		// only dying ignores the incapacity to vocalize
 		if (index !== Verbal.Die) {
@@ -6455,7 +6876,7 @@ export class Actor extends Movable {
 		return this.getSoundFrom2DA(sound, index);
 	}
 
-	/** GetSoundFromINI (Actor.cpp:8966–9035) — reviewed against upstream (monster sound ini). */
+	/** GetSoundFromINI (Actor.cpp:8966–9035) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFromINI(sound, index) {
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
@@ -6511,7 +6932,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — reviewed against upstream (returns {apr, isEligible}). */
+	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — verified, unit-tested (r1563-actor-style-wildmod.test.js). */
 	getStyleExtraAPR(isEligible) {
 		// out-param isEligible returned alongside apr
 		let eligible = false;
@@ -6537,14 +6958,14 @@ export class Actor extends Movable {
 		return { apr, isEligible: eligible };
 	}
 
-	/** GetVVCCells (Actor.cpp:9252–9256) — reviewed against upstream (vfxDict multimap range). */
+	/** GetVVCCells (Actor.cpp:9252–9256) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	getVVCCells(resource) {
 		// vfxDict is a multimap resource → ScriptedAnimation; return the matching range
 		const dict = this.vfxDict ?? new Map();
 		return dict.get(resource) ?? [];
 	}
 
-	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — reviewed against upstream (soundset resolution). */
+	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — verified, unit-tested (r1581-actor-verbalconstant-sound.test.js) (soundset resolution). */
 	getVerbalConstantSound(sound, index, resolved) {
 		let idx = index;
 		if (this.PCStats?.SoundSet) {
@@ -6598,19 +7019,19 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetWeapon (Actor.cpp:6389–6394) — reviewed against upstream (weapon header, arrow for bow+arrow). */
+	/** GetWeapon (Actor.cpp:6389–6394) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	getWeapon(leftOrRight) {
 		// only use the shield slot if we are dual wielding
 		const lr = leftOrRight && this.isDualWielding();
 		return this.weaponInfo[lr ? 1 : 0].extHeader;
 	}
 
-	/** GetWeaponRange (Actor.cpp:7670–7673) — reviewed against upstream. */
+	/** GetWeaponRange (Actor.cpp:7670–7673) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
 	getWeaponRange(leftOrRight) {
 		return Math.min(this.weaponInfo[leftOrRight ? 1 : 0].range, this.getVisualRange());
 	}
 
-	/** GetWildMod (Actor.cpp:5249–5274) — reviewed against upstream (wild magic caster-level mod). */
+	/** GetWildMod (Actor.cpp:5249–5274) — verified, unit-tested (r1563-actor-style-wildmod.test.js). */
 	getWildMod(level) {
 		if (this.getStat(IE.IE_KIT) !== KIT_WILDMAGE) return 0;
 		// avoid rerolling the mod, since we get called multiple times per cast
@@ -6624,14 +7045,22 @@ export class Actor extends Movable {
 		setTokenAsString(this, "LEVELDIF", Math.abs(this.WMLevelMod));
 		if (this.services.hasFeedback?.(FT.STATES)) {
 			if (this.WMLevelMod > 0)
-				this.services.displayConstantStringName?.(HCStrings.CasterLvlInc, this);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.CasterLvlInc,
+					GUIColors.WHITE,
+					this,
+				); // Actor.cpp:5268
 			else if (this.WMLevelMod < 0)
-				this.services.displayConstantStringName?.(HCStrings.CasterLvlDec, this);
+				this.services.displaymsg?.displayConstantStringName(
+					HCStrings.CasterLvlDec,
+					GUIColors.WHITE,
+					this,
+				); // Actor.cpp:5270
 		}
 		return this.WMLevelMod;
 	}
 
-	/** HandleActorStance (Actor.cpp:8853–8880) — reviewed against upstream (stance auto-switch). */
+	/** HandleActorStance (Actor.cpp:8853–8880) — verified, unit-tested (r1585-actor-cleave-stance.test.js). */
 	handleActorStance() {
 		const ca = this.getAnims?.();
 		const stanceID = this.getStance?.();
@@ -6663,7 +7092,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** HandleInteractV1 (Actor.cpp:3703–3708) — reviewed against upstream (PST random banter). */
+	/** HandleInteractV1 (Actor.cpp:3703–3708) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */
 	handleInteractV1(target) {
 		this.objects.LastTalker = target.getGlobalID();
 		const interAction = `Interact("${target.getScriptName()}")`;
@@ -6671,7 +7100,7 @@ export class Actor extends Movable {
 		this.addAction(runtime?.generateAction(interAction), runtime);
 	}
 
-	/** HasBodyHeat (Actor.cpp:8554–8560) — reviewed against upstream. */
+	/** HasBodyHeat (Actor.cpp:8554–8560) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	hasBodyHeat() {
 		const fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 1);
 		if (fx) return Boolean(fx.Parameter1);
@@ -6681,7 +7110,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** HasFeat (Actor.cpp:10442–10450) — reviewed against upstream. */
+	/** HasFeat (Actor.cpp:10442–10450) — verified, unit-tested (r1543-actor-skill-feat-cluster.test.js). */
 	hasFeat(feat) {
 		if (feat >= Feat.count) return false;
 		const idx = feat;
@@ -6690,12 +7119,12 @@ export class Actor extends Movable {
 		return Boolean(this.BaseStats[pos] & bit);
 	}
 
-	/** HasVVCCell (Actor.cpp:9241–9244) — reviewed against upstream. */
+	/** HasVVCCell (Actor.cpp:9241–9244) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	hasVVCCell(resource) {
 		return this.getVVCCells(resource).length > 0;
 	}
 
-	/** HibernateIfAble (Actor.cpp:8360–8386) — reviewed against upstream (offscreen AI inhibit). */
+	/** HibernateIfAble (Actor.cpp:8360–8386) — verified, unit-tested (r1586-actor-hibernate-modal.test.js). */
 	hibernateIfAble() {
 		// finding an excuse why we don't hibernate the actor
 		if (this.Modified[IE.IE_ENABLEOFFSCREENAI]) return false;
@@ -6746,7 +7175,7 @@ export class Actor extends Movable {
 		return qslot;
 	}
 
-	/** IdleActions (Actor.cpp:3842–3879) — reviewed against upstream (idle fidget / existence sounds). */
+	/** IdleActions (Actor.cpp:3842–3879) — verified, unit-tested (r1583-actor-command-idle.test.js). */
 	idleActions(nonidle) {
 		// do we have an area
 		const map = this.getCurrentArea();
@@ -6841,7 +7270,7 @@ export class Actor extends Movable {
 		this.setActionButtonRow(myrow);
 	}
 
-	/** InitRound (Actor.cpp:6814–6850) — reviewed against upstream (APR reset for the round). */
+	/** InitRound (Actor.cpp:6814–6850) — verified, unit-tested (r1557-actor-round-cluster.test.js; COMBAT round log restored per rule 12, Actor.cpp:6843). */
 	initRound(gameTime) {
 		this.secondround = !this.secondround;
 		// reset variables used in PerformAttack
@@ -6859,6 +7288,15 @@ export class Actor extends Movable {
 		// set our apr and starting round time
 		this.attacksperround = this.attackcount;
 		this.Timers.roundStart = gameTime;
+		// print a little message :)
+		Log(
+			LogLevel.COMBAT,
+			"InitRound",
+			"Name: {} | Attacks: {} | Start: {}",
+			this.getShortName(),
+			this.attacksperround,
+			gameTime,
+		); // Actor.cpp:6843
 		// this might not be the right place, but let's give it a go
 		if (this.attacksperround && this.InParty) this.svc().autopause?.(AUTOPAUSE.ENDROUND, this);
 	}
@@ -6892,25 +7330,25 @@ export class Actor extends Movable {
 		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:6209)
 	}
 
-	/** Interact (Actor.cpp:3514–3551) — reviewed against upstream (insult/compliment banter). */
+	/** Interact (Actor.cpp:3514–3551) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */
 	interact(type) {
 		let start;
 		let queue = false;
 		switch (type & 0xff) {
-			case 1: // I_INSULT
+			case I.INSULT:
 				start = Verbal.Insult;
 				break;
-			case 2: // I_COMPLIMENT
+			case I.COMPLIMENT:
 				start = Verbal.Compliment;
 				break;
-			case 3: // I_SPECIAL
+			case I.SPECIAL:
 				start = Verbal.Special;
 				break;
-			case 4: // I_INSULT_RESP
+			case I.INSULT_RESP:
 				start = Verbal.Resp2Insult;
 				queue = true;
 				break;
-			case 5: // I_COMPL_RESP
+			case I.COMPL_RESP:
 				start = Verbal.Resp2Compliment;
 				queue = true;
 				break;
@@ -6947,7 +7385,7 @@ export class Actor extends Movable {
 		return srange < range;
 	}
 
-	/** IsBehind (Actor.cpp:10970–10980) — reviewed against upstream (backstab positioning). */
+	/** IsBehind (Actor.cpp:10970–10980) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	isBehind(target) {
 		const tarOrient = target.getOrientation();
 		// computed, since we don't care where we face
@@ -6959,7 +7397,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsDualInactive (Actor.cpp:10782–10792) — reviewed against upstream. */
+	/** IsDualInactive (Actor.cpp:10782–10792) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	isDualInactive() {
 		if (!this.isDualClassed()) return false;
 		// we assume the old class is in IE_LEVEL2, unless swapped
@@ -6968,7 +7406,7 @@ export class Actor extends Movable {
 		return oldlevel >= this.getXPLevel(false);
 	}
 
-	/** IsDualSwap (Actor.cpp:10794–10801) — reviewed against upstream. */
+	/** IsDualSwap (Actor.cpp:10794–10801) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	isDualSwap() {
 		// the dualswap[class-1] holds the info
 		if (!this.isDualClassed()) return false;
@@ -6978,7 +7416,7 @@ export class Actor extends Movable {
 		return dualSwap[tmpclass] === (this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY);
 	}
 
-	/** IsDualWielding (Actor.cpp:6363–6387) — reviewed against upstream (shield slot is a weapon). */
+	/** IsDualWielding (Actor.cpp:6363–6387) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	isDualWielding() {
 		const Inv = this.inventory.constructor;
 		// if the shield slot is a weapon, we're dual wielding
@@ -7001,7 +7439,7 @@ export class Actor extends Movable {
 		return weapon > 0 ? 1 : 0;
 	}
 
-	/** IsInvisibleTo (Actor.cpp:11482–11512) — reviewed against upstream. */
+	/** IsInvisibleTo (Actor.cpp:11482–11512) — verified, unit-tested (r1556-actor-visibility-cluster.test.js; SEEINVISIBLE now Actor-checker-only per :11494–11497). */
 	isInvisibleTo(checker, flags = 5) {
 		if (this.third) {
 			if (this.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_SEENPARTY) return false;
@@ -7016,7 +7454,9 @@ export class Actor extends Movable {
 			return true;
 		}
 		let canSeeInvisibles = false;
-		if (checker?.getSafeStat) canSeeInvisibles = checker.getSafeStat(IE.IE_SEEINVISIBLE);
+		// upstream: only Scriptable::As<Actor>(checker) gets the SEEINVISIBLE check (:11494–11497)
+		if (checker?.Type === 0 /* ST_ACTOR */)
+			canSeeInvisibles = checker.getSafeStat(IE.IE_SEEINVISIBLE);
 		if (canSeeInvisibles) return false;
 		if (flags & 1 && this.getSafeStat(IE.IE_STATE_ID) & this.svc().stateInvisible) return true;
 		if (flags & 2 && this.getSafeStat(IE.IE_STATE_ID) & IE.STATE_INVIS2) return true;
@@ -7024,7 +7464,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsKitInactive (Actor.cpp:11684–11695) — reviewed against upstream (active class kitted). */
+	/** IsKitInactive (Actor.cpp:11684–11695) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	isKitInactive() {
 		if (this.third) return false;
 		if (!this.isDualInactive()) return false;
@@ -7037,7 +7477,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** IsReverseToHit (Actor.cpp:9973–9976) — reviewed against upstream. */
+	/** IsReverseToHit (Actor.cpp:9973–9976) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	isReverseToHit() {
 		return this.ReverseToHit ?? 0;
 	}
@@ -7053,13 +7493,18 @@ export class Actor extends Movable {
 		return levels;
 	}
 
-	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — reviewed against upstream (modal state skill gate). */
+	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — verified, unit-tested (r1587-actor-copyself-modalcheck.test.js). */
 	modalSpellSkillCheck() {
 		switch (this.Modal.State) {
 			case Modal.BattleSong:
 				if (this.getBardLevel()) {
 					const silenced = this.checkSilenced();
-					if (silenced) this.services.displayConstantStringName?.(HCStrings.BardSongSilenced, this);
+					if (silenced)
+						this.services.displaymsg?.displayConstantStringName(
+							HCStrings.BardSongSilenced,
+							GUIColors.WHITE,
+							this,
+						); // Actor.cpp:11015
 					return !silenced;
 				}
 				return false;
@@ -7077,7 +7522,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — reviewed against upstream (returns {damage, critical}). */
+	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — verified, unit-tested (r1565-actor-modifyweapondamage.test.js). */
 	modifyWeaponDamage(wi, target, damage, critical) {
 		// out-params damage/critical returned as an object
 		let dmg = damage;
@@ -7087,7 +7532,10 @@ export class Actor extends Movable {
 		// former unwired adjustEnchantment seam)
 		const adjustedEnchantment = adjustEnchantment(this, target, wi);
 		const weaponImmunity = target.fxqueue.weaponImmunity?.(adjustedEnchantment, wi.itemflags);
-		const multiplier = this.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER];
+		// GetSneakAttackDamage takes `int& multiplier` (Actor.cpp:9686) and mutates it
+		// (hamstring −2 / arterial −1, Actor.cpp:9736–9743); the crit branch below
+		// casts "dirty" with that MUTATED multiplier
+		let multiplier = this.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER];
 		let extraDamage = 0; // damage unaffected by the critical multiplier
 		const level = this.getXPLevel(false);
 		if (this.third) {
@@ -7095,6 +7543,7 @@ export class Actor extends Movable {
 			if (multiplier > 0) {
 				const r = this.getSneakAttackDamage(target, wi, multiplier, weaponImmunity);
 				extraDamage = r?.damage ?? r ?? 0;
+				if (r && typeof r === "object" && "multiplier" in r) multiplier = r.multiplier;
 			}
 		} else if (multiplier > 1) {
 			if (this.svc().preferSneakAttack) {
@@ -7124,7 +7573,8 @@ export class Actor extends Movable {
 				this.services.applySpell?.(this.BackstabResRef, target, this, spellPower);
 			} else if (this.svc().preferSneakAttack) {
 				// Crippling Strike: -1 to hit and damage rolls, expires one turn later
-				const malus = -Math.floor((level - 1) / 4);
+				// Actor.cpp:9655 — `-int((level-1)/4)` truncates toward zero
+				const malus = -Math.trunc((level - 1) / 4);
 				let fx = this.fxqueue.createEffect?.(
 					FX_TO_HIT_MODIFIER_REF,
 					malus,
@@ -7166,7 +7616,11 @@ export class Actor extends Movable {
 			if (target.inventory.providesCriticalAversion?.()) {
 				// critical hit is averted by helmet
 				if (this.services.hasFeedback?.(FT.COMBAT))
-					this.services.displayConstantStringName?.(HCStrings.NoCritical, target);
+					this.services.displaymsg?.displayConstantStringName(
+						HCStrings.NoCritical,
+						GUIColors.WHITE,
+						target,
+					); // Actor.cpp:9690
 				crit = false;
 			} else {
 				// multiply the damage with the critical multiplier
@@ -7261,7 +7715,9 @@ export class Actor extends Movable {
 		const cd = this.getCombatDetails(0, this.usedLeftHand, 0, 0, 0, 0, target);
 		if (!cd.ok) return;
 		const { toHit, damageBonus, speed, criticalBonus } = cd;
-		if (this.PCStats) this.PCStats.registerFavourite(wi.item?.Name, 0 /* Favourite::Weapon */);
+		// Actor.cpp:7452 — RegisterFavourite(weapon->Name, Favourite::Weapon);
+		// Favourite::Weapon = 1 (PCStatStruct.h:101–104), not Spell (0)
+		if (this.PCStats) this.PCStats.registerFavourite(wi.item?.Name, Favourite.Weapon);
 		// if this is the first call of the round, we need to update next attack
 		if (this.Timers.nextAttack === 0) {
 			// initiative calculation (lucky 1d6-1 + item speed + speed stat + constant)
@@ -7337,7 +7793,11 @@ export class Actor extends Movable {
 				const tokens = this.services.getTokenDictionary?.() ?? new Map(); // core->GetTokenDictionary()
 				tokens.set("TARGETNAME", target.getDefaultName?.() ?? "");
 				if (this.services.hasFeedback?.(FT.COMBAT))
-					this.services.displayConstantStringName?.(HCStrings.ConcealedMiss, this);
+					this.services.displaymsg?.displayConstantStringName(
+						HCStrings.ConcealedMiss,
+						GUIColors.WHITE,
+						this,
+					); // Actor.cpp:7519
 				attackLog("[Concealment Miss]"); // Actor.cpp:7521
 				this.resetState();
 				return;
@@ -7425,7 +7885,8 @@ export class Actor extends Movable {
 			const hitMiss = this.services.getHCString?.(success ? HCStrings.Hit : HCStrings.Miss) ?? "";
 			const sign = rollMod >= 0 ? "+" : "-";
 			const rollLog = `${leftRight} ${roll} ${sign} ${Math.abs(rollMod)} = ${roll + rollMod} : ${hitMiss}`;
-			this.services.displayStringName?.(rollLog, this, { kind: "attack-roll" });
+			// Actor.cpp:7601 — displaymsg->DisplayStringName(rollLog, WHITE, this)
+			this.services.displaymsg?.displayStringName(rollLog, GUIColors.WHITE, this);
 		}
 		let critMissThreshold = 1;
 		const cmfx = this.fxqueue?.hasEffect?.(
@@ -7450,7 +7911,13 @@ export class Actor extends Movable {
 			// critical failure
 			attackLog("[Critical Miss]", rollData); // Actor.cpp:7613
 			if (!inDialog) {
-				this.services.displayMsgAtLocation?.(HCStrings.CriticalMiss, FT.COMBAT, this, this);
+				this.services.displaymsg?.displayMsgAtLocation(
+					HCStrings.CriticalMiss,
+					FT.COMBAT,
+					this,
+					this,
+					GUIColors.WHITE,
+				); // Actor.cpp:7615
 				this.verbalConstant(Verbal.CritMiss);
 			}
 			Actor.applyCriticalEffect(this, target, wi, false);
@@ -7488,7 +7955,13 @@ export class Actor extends Movable {
 			// critical success
 			attackLog("[Critical Hit]", { ...rollData, damage }); // Actor.cpp:7655
 			if (!inDialog) {
-				this.services.displayMsgAtLocation?.(HCStrings.CriticalHit, FT.COMBAT, this, this);
+				this.services.displaymsg?.displayMsgAtLocation(
+					HCStrings.CriticalHit,
+					FT.COMBAT,
+					this,
+					this,
+					GUIColors.WHITE,
+				); // Actor.cpp:7657
 				this.verbalConstant(
 					Verbal.CritHit,
 					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -7508,7 +7981,7 @@ export class Actor extends Movable {
 		this.resetState();
 	}
 
-	/** PlayArmorSound (Actor.cpp:11800–11818) — reviewed against upstream. */
+	/** PlayArmorSound (Actor.cpp:11800–11818) — verified, unit-tested (r1578-actor-playsounds.test.js). */
 	playArmorSound() {
 		// don't try immediately upon loading
 		if (!this.Ticks) return;
@@ -7521,7 +7994,9 @@ export class Actor extends Movable {
 		if (!game) return;
 		if (game.combatCounter) return;
 		const armorSound = this.getArmorSound();
-		if (armorSound) this.services.playSound?.(armorSound, this.Pos);
+		// Play(armorSound, Spatial, Armor, Pos) (Actor.cpp:11816)
+		if (armorSound)
+			this.services.playSound?.(armorSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.ARMOR);
 	}
 
 	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — verified r1332 (PST PC melee crit). */
@@ -7598,7 +8073,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayExistenceSounds (Actor.cpp:3881–3928) — reviewed against upstream (ambient existence comments). */
+	/** PlayExistenceSounds (Actor.cpp:3881–3928) — verified, unit-tested (r1580-actor-selection-existence-sounds.test.js). */
 	playExistenceSounds() {
 		// only non-joinable chars can have existence sounds
 		if (this.persistent()) return;
@@ -7631,14 +8106,20 @@ export class Actor extends Movable {
 				this.Timers.nextComment = nextDelay();
 				return;
 			}
-			const handle = this.services.playSound?.(sb.Sound, this.Pos);
+			// Play(sb.Sound, SpatialVoice, Char0, Pos) (Actor.cpp:3917)
+			const handle = this.services.playSound?.(
+				sb.Sound,
+				this.Pos,
+				AudioPreset.SPATIAL_VOICE,
+				SFXChannel.CHAR0,
+			);
 			const length = handle?.getLengthMs?.() ?? 0;
 			if (length > 0) this.setAnimatedTalking(length);
 		}
 		this.Timers.nextComment = nextDelay();
 	}
 
-	/** PlayHitSound (Actor.cpp:4790–4903) — reviewed against upstream (hit sound by damage/armor type). */
+	/** PlayHitSound (Actor.cpp:4790–4903) — verified, unit-tested (r1579-actor-hitswing-sounds.test.js). */
 	playHitSound(resdata, damagetype, suffix) {
 		let type;
 		let levels = true;
@@ -7679,12 +8160,14 @@ export class Actor extends Movable {
 				type = -3;
 				break;
 			case DAMAGE.DAMAGE_FIRE: // the only odd one out
-				this.services.playSound?.("FIRE", this.Pos);
+				// Play("FIRE", Spatial, Hits, Pos) (Actor.cpp:4833)
+				this.services.playSound?.("FIRE", this.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 				return;
 			case DAMAGE.DAMAGE_MAGICFIRE: // and DAMAGE_PIERCINGMISSILE
 				if (this.third) type = 4;
 				else {
-					this.services.playSound?.("FIRE", this.Pos);
+					// Play("FIRE", Spatial, Hits, Pos) (Actor.cpp:4839)
+					this.services.playSound?.("FIRE", this.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 					return;
 				}
 				break;
@@ -7710,16 +8193,16 @@ export class Actor extends Movable {
 			if (type > 5) type = 5;
 			armor = this.Modified[IE.IE_ARMOR_TYPE];
 			switch (armor) {
-				case 0: // IE_ANI_NO_ARMOR
+				case ArmorType.NO_ARMOR:
 					armor = 5;
 					break;
-				case 1: // IE_ANI_LIGHT_ARMOR
+				case ArmorType.LIGHT_ARMOR:
 					armor = (this.services.roll ?? coreRoll)(1, 2, 1);
 					break;
-				case 2: // IE_ANI_MEDIUM_ARMOR
+				case ArmorType.MEDIUM_ARMOR:
 					armor = 1;
 					break;
-				case 3: // IE_ANI_HEAVY_ARMOR
+				case ArmorType.HEAVY_ARMOR:
 					armor = 7;
 					break;
 				default:
@@ -7728,14 +8211,17 @@ export class Actor extends Movable {
 			}
 			Sound = `H_${dmgTypes[type - 1]}_${armorTypes[armor]}${RAND(1, 3)}`; // Actor.cpp:4785–4786 statics
 		} else if (levels) {
-			Sound = `HIT_0${type}${String.fromCharCode(armor + 65)}${suffix ? "1" : "0"}`;
+			// Actor.cpp:4899 — third arg is `suffix ? '1' : 0` as {:c}: int 0 writes a NUL byte,
+			// which truncates the FixedSizeString<8> C-string, so no suffix char at all
+			Sound = `HIT_0${type}${String.fromCharCode(armor + 65)}${suffix ? "1" : ""}`;
 		} else {
-			Sound = `HIT_0${type}${suffix ? "1" : "0"}`;
+			Sound = `HIT_0${type}${suffix ? "1" : ""}`; // same NUL-truncation, Actor.cpp:4901
 		}
-		this.services.playSound?.(Sound, this.Pos);
+		// Play(Sound, Spatial, Hits, Pos) (Actor.cpp:4904)
+		this.services.playSound?.(Sound, this.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
 	}
 
-	/** PlaySelectionSound (Actor.cpp:3745–3792) — reviewed against upstream (rare-select + soundset fallback). */
+	/** PlaySelectionSound (Actor.cpp:3745–3792) — verified, unit-tested (r1580-actor-selection-existence-sounds.test.js). */
 	playSelectionSound(force = false) {
 		this.playedCommandSound = false;
 		// pst uses a slider in lieu of buttons, so the frequency value is off by 1
@@ -7772,30 +8258,33 @@ export class Actor extends Movable {
 		if (!found) {
 			const sound = { ref: "" };
 			this.getSoundFromFile(sound, Verbal.Select);
-			this.services.playSound?.(sound.ref, this.Pos);
+			// Play(sound, EnvVoice, Char0+InParty-1) — no Pos (Actor.cpp:3789–3790)
+			const selChannel = (SFXChannel.CHAR0 + (this.InParty ?? 0) - 1) & 0xff;
+			this.services.playSound?.(sound.ref, null, AudioPreset.ENV_VOICE, selChannel);
 		}
 	}
 
-	/** PlaySwingSound (Actor.cpp:4931–4975) — reviewed against upstream (attack VB by stance). */
+	/** PlaySwingSound (Actor.cpp:4931–4987) — verified, unit-tested (r1579-actor-hitswing-sounds.test.js). */
 	playSwingSound(wi) {
 		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
 		const sound = { ref: "" };
 		this.getSoundFrom2DA(sound, Verbal.Attack0);
-		this.services.playSound?.(sound.ref, this.Pos);
+		// Play(sound, Spatial, Swings, Pos) (Actor.cpp:4937)
+		this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS);
 		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
 		const stance = this.getStance?.();
-		let vb = -1; // Verbal::count
+		let vb = Verbal.count;
 		switch (stance) {
-			case 11: // IE_ANI_ATTACK_SLASH
+			case IE_ANI.ATTACK_SLASH:
 				vb = Verbal.Attack1;
 				break;
-			case 12: // IE_ANI_ATTACK_BACKSLASH
+			case IE_ANI.ATTACK_BACKSLASH:
 				vb = Verbal.Attack2;
 				break;
-			case 13: // IE_ANI_ATTACK_JAB
+			case IE_ANI.ATTACK_JAB:
 				vb = Verbal.Attack3;
 				break;
-			case 8: // IE_ANI_SHOOT
+			case IE_ANI.SHOOT:
 				vb = Verbal.Attack4;
 				break;
 			default:
@@ -7808,7 +8297,7 @@ export class Actor extends Movable {
 				); // Actor.cpp:4958
 				break;
 		}
-		if (vb !== -1 && vb != null) {
+		if (vb !== Verbal.count) {
 			// limit to once per round so high APR actors don't spam
 			if (!this.InParty || this.attackcount === this.attacksperround) {
 				this.verbalConstant(vb);
@@ -7816,11 +8305,25 @@ export class Actor extends Movable {
 			// retry with 2da for soundsets, since they only checked one thing
 			const sound2 = { ref: "" };
 			this.getSoundFromFile(sound2, vb);
-			if (sound.ref !== sound2.ref) this.services.playSound?.(sound2.ref, this.Pos);
+			if (sound.ref !== sound2.ref)
+				this.services.playSound?.(sound2.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS); // :4972
 		}
+		// finally actual swing sounds (Actor.cpp:4978–4986)
+		const itemType = wi.itemtype;
+		const isCount = this.services.gameData?.getSwingCount?.(itemType) ?? -2;
+		if (isCount !== -2) {
+			// swing sounds start at column 3 (index 2); AnimRef() is an empty temporary,
+			// so the PST 'xA' remap in GetItemSound is skipped (GameData.cpp:440)
+			const isChoice = (this.services.roll ?? coreRoll)(1, isCount, -1) + 2;
+			const r = this.services.gameData?.getItemSound?.(itemType, "", isChoice);
+			if (!r?.ok) return;
+			sound.ref = r.sound;
+		}
+		// Actor.cpp:4986 — also replays Attack0 when isCount == -2; Play(sound, Spatial, Swings, Pos)
+		this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.SWINGS);
 	}
 
-	/** PlayWalkSound (Actor.cpp:4682–4716) — reviewed against upstream (terrain sound + suffix). */
+	/** PlayWalkSound (Actor.cpp:4682–4716) — verified, unit-tested (r1578-actor-playsounds.test.js). */
 	playWalkSound() {
 		const thisTime = this.services.getMilliseconds?.() ?? 0;
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
@@ -7833,7 +8336,7 @@ export class Actor extends Movable {
 		if (!Sound || isStar(Sound)) return;
 		const soundBase = Sound;
 		let suffix = "";
-		const l = Sound.length;
+		const l = Sound.length & 0xff; // Actor.cpp:4696 — uint8_t length (wraps mod 256)
 		// IWD1, HOW, IWD2 sometimes append numbers here, not letters
 		if (this.services.hasFeature?.(GFFlags.SOUNDFOLDERS) && Sound.startsWith("FS_")) {
 			suffix = String.fromCharCode(chosenWalkSnd + 0x31);
@@ -7843,12 +8346,14 @@ export class Actor extends Movable {
 		if (l < 8 && suffix) {
 			Sound = `${soundBase.slice(0, 8)}${suffix}`;
 		}
-		const handle = this.services.playSound?.(Sound, this.Pos);
+		// Play(Sound, Spatial, InParty ? WalkChar : WalkMonster, Pos) (Actor.cpp:4708–4709)
+		const walkChannel = this.InParty ? SFXChannel.WALK_CHAR : SFXChannel.WALK_MONSTER;
+		const handle = this.services.playSound?.(Sound, this.Pos, AudioPreset.SPATIAL, walkChannel);
 		const length = handle?.getLengthMs?.() ?? 0;
 		this.Timers.nextWalkSound = (thisTime + length) >>> 0; // Actor.cpp:4714 ieDword(thisTime + length)
 	}
 
-	/** PlayWarCry (Actor.cpp:3794–3804) — reviewed against upstream. */
+	/** PlayWarCry (Actor.cpp:3794–3804) — verified, unit-tested (r1578-actor-playsounds.test.js). */
 	playWarCry(range) {
 		if (!this.svc().warCries) return;
 		const found = this.verbalConstant(Verbal.BattleCry, range, DSF.CIRCLE);
@@ -7856,7 +8361,8 @@ export class Actor extends Movable {
 		if (!found && !this.InParty) {
 			const sound = { ref: "" };
 			this.getSoundFromFile(sound, Verbal.BattleCry);
-			this.services.playSound?.(sound.ref, this.Pos);
+			// Play(sound, Spatial, Monster, Pos) (Actor.cpp:3803)
+			this.services.playSound?.(sound.ref, this.Pos, AudioPreset.SPATIAL, SFXChannel.MONSTER);
 		}
 	}
 
@@ -7931,12 +8437,14 @@ export class Actor extends Movable {
 		if (count <= 0) return 0;
 		const choice = (this.services.roll ?? coreRoll)(1, count, -1);
 		const resRef = elements[choice];
-		const handle = this.services.playSound?.(resRef, this.Pos);
+		// Play(resRef, Dialog, Char0+InParty-1) — no Pos (Actor.cpp:3652–3653)
+		const channel = (SFXChannel.CHAR0 + (this.InParty ?? 0) - 1) & 0xff;
+		const handle = this.services.playSound?.(resRef, null, AudioPreset.DIALOG, channel);
 		if (!handle) return 0;
 		return handle.getLengthMs?.() ?? 0;
 	}
 
-	/** RefreshHP (Actor.cpp:2921–2998) — reviewed against upstream (CON HP bonus per level, dual-class). */
+	/** RefreshHP (Actor.cpp:2921–2998) — verified, unit-tested (r1566-actor-refreshhp.test.js). */
 	refreshHP() {
 		// calculate the hp bonus for each level (single/dual/multi class rules per upstream)
 		let bonus;
@@ -8013,7 +8521,7 @@ export class Actor extends Movable {
 		this.Timers.lastConBonus = bonus;
 	}
 
-	/** RefreshPCStats (Actor.cpp:3031–3174) — reviewed against upstream (intox/morale/APR/lore/regen/thieving). */
+	/** RefreshPCStats (Actor.cpp:3031–3174) — verified, unit-tested (r1558-actor-refreshpcstats.test.js). */
 	refreshPCStats() {
 		this.refreshHP();
 		// handle intoxication
@@ -8097,8 +8605,8 @@ export class Actor extends Movable {
 			}
 		}
 		// adjust thieving skills with dex and race (Actor.cpp:3151–3173). Upstream
-		// does this inline; the former adjustThievingSkills seam was never wired, so
-		// the bonuses were silently dropped. GetSkillBonus reads skilldex/skillrac
+		// does this inline, and so does the port now (the former adjustThievingSkills
+		// seam is gone). GetSkillBonus reads skilldex/skillrac
 		// (absent on the demo disc → 0 there, faithful for full installs).
 		this.Modified[IE.IE_PICKPOCKET] += this.getSkillBonus(1);
 		if (this.Modified[IE.IE_RACE] === 153 && !this.third) {
@@ -8202,14 +8710,14 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** RemoveVVCells (Actor.cpp:9258–9268) — reviewed against upstream. */
+	/** RemoveVVCells (Actor.cpp:9258–9268) — verified, unit-tested (r1550-actor-vvc-cluster.test.js). */
 	removeVVCells(vvcIdx) {
 		for (const vvc of this.getVVCCells(overrideVVC(this, vvcIdx))) {
 			vvc.setPhase?.(2 /* P_RELEASE */);
 		}
 	}
 
-	/** RequiresUMD (Actor.cpp:9405–9439) — reviewed against upstream (IWD2 use-magic-device check). */
+	/** RequiresUMD (Actor.cpp:9405–9439) — verified, unit-tested (r1562-actor-umd-cluster.test.js). */
 	requiresUMD(item) {
 		if (!this.third) return false;
 		if (item.ItemType !== IT_WAND && item.ItemType !== IT_SCROLL) return false;
@@ -8293,13 +8801,14 @@ export class Actor extends Movable {
 		}
 		const range = seenby
 			? Scriptable.VOODOO_VISUAL_RANGE / 2 // Scriptable.cpp:34
-			: this.getVisualRange() / 2;
+			: Math.trunc(this.getVisualRange() / 2);
 		const visActors = this.area.getAllActorsInRadius?.(this.Pos, flag, range, this) ?? [];
 		let seeEnemy = false;
 		// we need to look harder if we look for seenby anyone
 		for (const toCheck of visActors) {
 			if (seenby) {
-				if (withinRange(toCheck, this.Pos, toCheck.getVisualRange() / 2)) seeEnemy = true;
+				if (withinRange(toCheck, this.Pos, Math.trunc(toCheck.getVisualRange() / 2)))
+					seeEnemy = true;
 			} else {
 				seeEnemy = true;
 			}
@@ -8320,7 +8829,7 @@ export class Actor extends Movable {
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
 	}
 
-	/** SetAnimationID (Actor.cpp:347–433) — reviewed against upstream (avatar swap + palette + speed). */
+	/** SetAnimationID (Actor.cpp:347–433) — verified, unit-tested (r1573-actor-setanimationid.test.js; fixes: PST warning COLORCOUNT guard :367, {:#04x} moverate key :410, restored no-moverate MESSAGE :413). */
 	setAnimationID(animID) {
 		// if the palette is locked, then it will be transferred to the new animation
 		let recover = null;
@@ -8337,13 +8846,15 @@ export class Actor extends Movable {
 		}
 		// hacking PST no palette
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID) && (animID & 0xf000) === 0xe000) {
-			Log(
-				LogLevel.WARNING,
-				"Actor",
-				// Actor.cpp:369 — upstream's {:#x} hex format, pre-rendered
-				"Animation ID 0x{} is supposed to be real colored (no recoloring), patched creature",
-				animID.toString(16),
-			);
+			if (this.BaseStats[IE.IE_COLORCOUNT]) {
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					// Actor.cpp:369 — upstream's {:#x} hex format, pre-rendered
+					"Animation ID 0x{} is supposed to be real colored (no recoloring), patched creature",
+					animID.toString(16),
+				);
+			}
 			this.BaseStats[IE.IE_COLORCOUNT] = 0;
 		}
 		const anims = this.services.createCharAnimations?.(
@@ -8382,12 +8893,19 @@ export class Actor extends Movable {
 		let row = -1;
 		const extspeed = this.services.gameData?.loadTable?.("moverate", true);
 		if (extspeed) {
-			const animHex = `0x${animID.toString(16).padStart(4, "0")}`;
+			const animHex = `0x${animID.toString(16).padStart(2, "0")}`; // {:#04x}: width 4 incl. "0x" → hex digits min 2 (Actor.cpp:410)
 			row = extspeed.findTableValue?.(0, animHex) ?? -1;
 			if (row !== -1) {
 				const rate = extspeed.queryFieldSigned(row, 1);
 				this.setBase(IE.IE_MOVEMENTRATE, rate);
 			}
+		} else {
+			Log(
+				LogLevel.MESSAGE,
+				"Actor",
+				"No moverate.2da found, using animation (0x{}) for speed fallback!",
+				animID.toString(16),
+			); // Actor.cpp:413–415
 		}
 		if (row === -1) {
 			const anim = anims.getAnimation?.(IE_ANI.WALK, 0 /* S */);
@@ -8405,10 +8923,10 @@ export class Actor extends Movable {
 		this.setSpeed(false);
 	}
 
-	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — reviewed against upstream (IWD2 BAB/APR from classes). */
+	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — verified, unit-tested (r1557-actor-round-cluster.test.js). */
 	setBaseAPRandAB(checkRapidShot) {
 		let pBAB = 0;
-		let pBABDecrement = this.BaseAttackBonusDecrement ?? 0;
+		let pBABDecrement = this.BaseAttackBonusDecrement; // Actor.cpp:6716 = 5
 		let monkLevel = 0;
 		let levelSum = 0;
 		if (!this.third) {
@@ -8447,7 +8965,7 @@ export class Actor extends Movable {
 		return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 	}
 
-	/** SetCircleSize (Actor.cpp:470–528) — reviewed against upstream (ground circle color by EA/state). */
+	/** SetCircleSize (Actor.cpp:470–528) — verified, unit-tested (r1574-actor-circle-color.test.js). */
 	setCircleSize() {
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -8518,7 +9036,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** SetColor (Actor.cpp:8083–8118) — reviewed against upstream (gradient byte packing). */
+	/** SetColor (Actor.cpp:8083–8118) — verified, unit-tested (r1574-actor-circle-color.test.js). */
 	setColor(idx, grd) {
 		const gradient = grd & 255;
 		let index = idx & 15;
@@ -8682,8 +9200,10 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
 
-	/** SetModal (Actor.cpp:6557–6614) — reviewed against upstream (modal state toggle + lingering song). */
-	setModal(newstate, force) {
+	/** SetModal (Actor.cpp:6557–6614) — verified, unit-tested (r1555-actor-modal-cluster.test.js) (modal state toggle + lingering song).
+	 * `force` defaults to true (Actor.h:826); only the callers that pass false let a repeated
+	 * call toggle the state off. */
+	setModal(newstate, force = true) {
 		switch (newstate) {
 			case Modal.None:
 			case Modal.BattleSong:
@@ -8719,7 +9239,14 @@ export class Actor extends Movable {
 					this.services.modalStates?.[this.Modal.State]?.leaving_str,
 					this,
 				);
-				this.services.displayStringName?.(leaving, this);
+				// Actor.cpp:6597 — `leaving` is a strref (PersonalizePSTString), so this is the
+				// ieStrRef overload with SOUND | SPEECH, not the text one.
+				this.services.displaymsg?.displayStringNameRef(
+					leaving,
+					GUIColors.WHITE,
+					this,
+					STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+				);
 			}
 			// update the action bar
 			if (this.Modal.State !== newstate || newstate !== Modal.None) {
@@ -8736,7 +9263,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetModalSpell (Actor.cpp:6616–6632) — reviewed against upstream (bardsong fallback). */
+	/** SetModalSpell (Actor.cpp:6616–6632) — verified, unit-tested (r1555-actor-modal-cluster.test.js). */
 	setModalSpell(state, spell) {
 		if (spell) {
 			this.Modal.Spell = spell;
@@ -8795,7 +9322,7 @@ export class Actor extends Movable {
 		this.InternalFlags |= flags & IF.RUNFLAGS;
 	}
 
-	/** SetSoundFolder (Actor.cpp:9190–9216) — reviewed against upstream (IWD soundset folder scan). */
+	/** SetSoundFolder (Actor.cpp:9190–9216) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	setSoundFolder(soundset) {
 		if (!this.services.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
 			this.PCStats.SoundSet = soundset;
@@ -8805,6 +9332,7 @@ export class Actor extends Movable {
 		// scan the sounds folder for a "*01" file to derive the soundset prefix
 		const names = this.services.listSoundFolder?.(soundset) ?? [];
 		for (const name of names) {
+			if (!name.endsWith("01")) continue; // EndsWithFilter("01"), Directories flag (Actor.cpp:9200–9201)
 			const end = name.indexOf(".");
 			if (end !== -1) {
 				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT
@@ -8814,7 +9342,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetUsedHelmet (Actor.cpp:10084–10095) — reviewed against upstream. */
+	/** SetUsedHelmet (Actor.cpp:10084–10095) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js). */
 	setUsedHelmet(animationType) {
 		this.HelmetRef = animationType;
 		const anims = this.getAnims?.();
@@ -8824,7 +9352,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedShield (Actor.cpp:10070–10082) — reviewed against upstream. */
+	/** SetUsedShield (Actor.cpp:10070–10082) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js). */
 	setUsedShield(animationType, wt = 100 /* IE_ANI_WEAPON_INVALID */) {
 		this.ShieldRef = animationType;
 		const anims = this.getAnims?.();
@@ -8835,7 +9363,7 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedWeapon (Actor.cpp:10039–10068) — reviewed against upstream. */
+	/** SetUsedWeapon (Actor.cpp:10039–10068) — verified, unit-tested (r1554-actor-chargeitem-cluster.test.js). */
 	setUsedWeapon(animationType, meleeAnimation, wt = 100 /* IE_ANI_WEAPON_INVALID */) {
 		this.WeaponRef = animationType;
 		const anims = this.getAnims?.();
@@ -8952,7 +9480,7 @@ export class Actor extends Movable {
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
 
-	/** StopAttack (Actor.cpp:6651–6659) — reviewed against upstream. */
+	/** StopAttack (Actor.cpp:6651–6659) — verified, unit-tested (r1556-actor-visibility-cluster.test.js). */
 	stopAttack() {
 		this.setStance(IE_ANI.READY);
 		this.Timers.lastAttack = 0;
@@ -8986,7 +9514,7 @@ export class Actor extends Movable {
 		return !fail;
 	}
 
-	/** TryToHide (Actor.cpp:11099–11169) — reviewed against upstream (hide in shadows skill check). */
+	/** TryToHide (Actor.cpp:11099–11169) — verified, unit-tested (r1564-actor-trytohide.test.js). */
 	tryToHide() {
 		// ACT_STEALTH is 0 (PCStatStruct.h:29); this tested bit 3, the QSPELL1 button
 		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 0) /* ACT_STEALTH */) {
@@ -9064,7 +9592,12 @@ export class Actor extends Movable {
 		if (ea >= 200 /* EA_EVILCUTOFF */) flags |= GA.NO_ENEMY;
 		else if (ea <= IE.EA_GOODCUTOFF) flags |= GA.NO_ALLY;
 		const neighbours =
-			this.area?.getAllActorsInRadius?.(this.Pos, flags, this.getVisualRange() / 2, this) ?? [];
+			this.area?.getAllActorsInRadius?.(
+				this.Pos,
+				flags,
+				Math.trunc(this.getVisualRange() / 2),
+				this,
+			) ?? [];
 		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
 		let targetDC = 0;
 		// visibility check, you can try hiding while enemies are nearby
@@ -9072,7 +9605,7 @@ export class Actor extends Movable {
 		for (const toCheck of neighbours) {
 			if (toCheck.getStat(IE.IE_STATE_ID) & IE.STATE_CANTSEE) continue;
 			// additional visual range check from the perspective of the observer
-			if (!withinRange(toCheck, this.Pos, toCheck.getVisualRange() / 2)) continue;
+			if (!withinRange(toCheck, this.Pos, Math.trunc(toCheck.getVisualRange() / 2))) continue;
 			// racial bonus (crehidemd.2da) — we use their search skill directly
 			targetDC =
 				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
@@ -9124,7 +9657,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** TryUsingMagicDevice (Actor.cpp:9441–9481) — verified r1332 (UMD skill check). */
+	/** TryUsingMagicDevice (Actor.cpp:9441–9486) — verified, unit-tested (r1562-actor-umd-cluster.test.js; DAMAGE.MAGIC→DAMAGE_MAGIC fix :9482). */
 	tryUsingMagicDevice(item, header) {
 		if (!this.requiresUMD(item)) return true;
 		// single class thief/bard (or useless mixin); must have positive skill to get this far
@@ -9147,15 +9680,15 @@ export class Actor extends Movable {
 		);
 		if (success) {
 			if (this.services.hasFeedback?.(FT.CASTING)) {
-				this.services.displayStringName?.(ieStrRef.MD_SUCCESS, this); // 24198
+				this.services.displaymsg?.displayStringNameRef(ieStrRef.MD_SUCCESS, GUIColors.WHITE, this); // 24198 (Actor.cpp:9472 resolves the strref first)
 			}
 			return true;
 		}
 		// don't play with powers you don't comprehend!
 		if (this.services.hasFeedback?.(FT.CASTING)) {
-			this.services.displayStringName?.(ieStrRef.MD_FAIL, this); // 24197
+			this.services.displaymsg?.displayStringNameRef(ieStrRef.MD_FAIL, GUIColors.WHITE, this); // 24197
 		}
-		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.MAGIC, null);
+		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.DAMAGE_MAGIC, null); // Actor.cpp:9482 DAMAGE_MAGIC (was DAMAGE.MAGIC — undefined)
 		return false;
 	}
 
@@ -9278,7 +9811,7 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** UpdateActorState (Actor.cpp:7877–7973) — reviewed against upstream (selection/talk/projectile/stance). */
+	/** UpdateActorState (Actor.cpp:7877–7973) — verified, unit-tested (r1559-actor-updateactorstate.test.js). */
 	updateActorState() {
 		if (this.InTrap) this.area?.clearTrap?.(this, this.InTrap - 1);
 		const game = this.services.game;
@@ -9376,7 +9909,7 @@ export class Actor extends Movable {
 		this.updateModalState(game.gameTime);
 	}
 
-	/** UpdateAnimationID (Actor.cpp:11514–11543) — reviewed against upstream (avatar prefix modifiers). */
+	/** UpdateAnimationID (Actor.cpp:11514–11543) — verified, unit-tested (r1575-actor-updanimationid.test.js). */
 	updateAnimationID(derived) {
 		// the base animation id
 		let newAnimID = this.avBase ?? 0;
@@ -9400,7 +9933,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — reviewed against upstream (BBox + mirror/blur/VVC). */
+	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — verified, unit-tested (r1576-actor-drawingregion.test.js). */
 	updateDrawingRegion() {
 		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
 		const box = { x: this.Pos.x, y: this.Pos.y, w: 0, h: 0 };
@@ -9510,7 +10043,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UpdateFatigue (Actor.cpp:3174–3229) — reviewed against upstream (fatigue accrual + luck + complaint). */
+	/** UpdateFatigue (Actor.cpp:3174–3229) — verified, unit-tested (r1567-actor-updatefatigue.test.js). */
 	updateFatigue() {
 		const game = this.services.game;
 		const gc = this.services.gameControl;
@@ -9531,9 +10064,13 @@ export class Actor extends Movable {
 			updated = true;
 		} else if (this.Timers.lastFatigueCheck) {
 			// Actor.cpp:3188 — quotients are tick_t (uint64) division, the difference narrows to ieDword
+			// Actor.cpp:3188 — GameTime arithmetic is ieDword: each difference wraps
+			// mod 2^32 before the (unsigned) division; the result narrows to ieDword.
 			const fatigueDiff =
-				(Math.trunc((game.gameTime - this.Timers.lastRested) / (4 * hourSize)) -
-					Math.trunc((this.Timers.lastFatigueCheck - this.Timers.lastRested) / (4 * hourSize))) >>>
+				(Math.trunc(((game.gameTime - this.Timers.lastRested) >>> 0) / (4 * hourSize)) -
+					Math.trunc(
+						((this.Timers.lastFatigueCheck - this.Timers.lastRested) >>> 0) / (4 * hourSize),
+					)) >>>
 				0;
 			if (fatigueDiff) {
 				this.newBase(IE.IE_FATIGUE, fatigueDiff, MOD_TYPE.ADDITIVE);
@@ -9580,7 +10117,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UpdateModalState (Actor.cpp:7975–8060) — reviewed against upstream (modal spell per round). */
+	/** UpdateModalState (Actor.cpp:7975–8060) — verified, unit-tested (r1586-actor-hibernate-modal.test.js). */
 	updateModalState(gameTime) {
 		if (this.Modal.LastApplyTime === gameTime) return;
 		// use the combat round size as the original; also skald song duration matches it
@@ -9610,6 +10147,8 @@ export class Actor extends Movable {
 					target.getAnims?.()?.getAnimType?.() === 17) /* IE_ANI_TWO_PIECE */
 			) {
 				this.stopAttack();
+			} else {
+				Log(LogLevel.COMBAT, "Attack", "(Leaving attack)"); // Actor.cpp:8001–8003
 			}
 			this.Timers.lastAttack = 0;
 		}
@@ -9655,7 +10194,13 @@ export class Actor extends Movable {
 							(this.services.modalStates ?? [])[this.Modal.State]?.entering_str,
 							this,
 						);
-						this.services.displayStringName?.(entering, this);
+						// Actor.cpp:8046 — strref + SOUND | SPEECH
+						this.services.displaymsg?.displayStringNameRef(
+							entering,
+							GUIColors.WHITE,
+							this,
+							STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+						);
 					}
 				} else {
 					if (this.isInExtendedParty() && this.services.hasFeedback?.(FT.MISC)) {
@@ -9663,7 +10208,13 @@ export class Actor extends Movable {
 							(this.services.modalStates ?? [])[this.Modal.State]?.failed_str,
 							this,
 						);
-						this.services.displayStringName?.(failed, this);
+						// Actor.cpp:8051 — strref + SOUND | SPEECH
+						this.services.displaymsg?.displayStringNameRef(
+							failed,
+							GUIColors.WHITE,
+							this,
+							STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+						);
 					}
 					this.Modal.State = Modal.None;
 				}
@@ -9673,7 +10224,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UseItem (Actor.cpp:9819–9922) — reviewed against upstream (use quick item on a target). */
+	/** UseItem (Actor.cpp:9819–9922) — verified, unit-tested (r1560-actor-useitem-cluster.test.js; invalid-item WARNING logs restored per rule 12 (:9842, :9507)). */
 	useItem(slot, header, target, flags, damage = 0) {
 		const tar = target?.Type === 0 /* ST_ACTOR */ ? target : null;
 		if (!tar) return this.useItemPoint(slot, header, target.Pos, flags);
@@ -9685,7 +10236,10 @@ export class Actor extends Movable {
 		if (!item) return false;
 		const itemRef = item.ItemResRef;
 		const itm = this.services.gameData?.getItem(itemRef);
-		if (!itm) return false; // quick item slot contains invalid item resref
+		if (!itm) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9842
+			return false; // quick item slot contains invalid item resref
+		}
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
@@ -9772,7 +10326,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UseItemPoint (Actor.cpp:9488–9537) — reviewed against upstream (use quick item at a point). */
+	/** UseItemPoint (Actor.cpp:9488–9537) — verified, unit-tested (r1560-actor-useitem-cluster.test.js). */
 	useItemPoint(slot, header, target, flags) {
 		const item = this.inventory.getSlotItem(slot);
 		if (!item) return false;
@@ -9782,7 +10336,10 @@ export class Actor extends Movable {
 		if (!(flags & UI_NOAURA) && this.auraPolluted?.()) return false;
 		const itemRef = item.ItemResRef;
 		const itm = this.services.gameData?.getItem(itemRef, true);
-		if (!itm) return false; // quick item slot contains invalid item resref
+		if (!itm) {
+			Log(LogLevel.WARNING, "Actor", "Invalid quick slot item: {}!", itemRef); // Actor.cpp:9507
+			return false; // quick item slot contains invalid item resref
+		}
 		if (!this.tryUsingMagicDevice(itm, header)) {
 			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
@@ -9813,7 +10370,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** VerbalConstant (Actor.cpp:3577–3611) — reviewed against upstream (soundset wav vs strref). */
+	/** VerbalConstant (Actor.cpp:3577–3611) — verified, unit-tested (r1581-actor-verbalconstant-sound.test.js) (soundset wav vs strref). */
 	verbalConstant(start, count = 1, flags = 0) {
 		const vb = vcMap[start] ?? start; // Actor.cpp:93 static, VCMap[start] at :3580
 		if (vb !== Verbal.Die) {
@@ -9858,6 +10415,7 @@ export class Actor extends Movable {
 	}
 
 	/** WasClass (Actor.cpp:11640–11652) — verified, unit-tested. */
+	/** WasClass (Actor.cpp:11986–11998) — verified, unit-tested (r1603-actor-misc-laws.test.js). */
 	wasClass(oldClassID) {
 		const levelslotsbg = this.services.levelslotsbg ?? bgClassSlots;
 		const classID = oldClassID >>> 0;
@@ -9961,8 +10519,9 @@ export function pcf_hitpoint(actor, oldValue, hp) {
 	if (minhp && h < minhp) h = minhp;
 	if (h <= 0) {
 		actor.die(null);
-	} else if (3 * (oldValue | 0) > maxhp && 3 * h < maxhp) {
-		// :1161–1166 — the hurt cry when HP crosses below a third (testing put it at 25–39%)
+	} else if (Math.imul(3, oldValue | 0) > maxhp && Math.imul(3, h) < maxhp) {
+		// :1161–1166 — the hurt cry when HP crosses below a third (testing put it at 25–39%).
+		// Actor.cpp:1161–1163 uses signed ieDword multiply (wraps mod 2^32) — Math.imul keeps it.
 		actor.verbalConstant(
 			Verbal.Hurt,
 			actor.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -9971,6 +10530,10 @@ export function pcf_hitpoint(actor, oldValue, hp) {
 	}
 	actor.setBaseHP(h);
 	actor.Modified[IE.IE_HITPOINTS] = h;
+	// Actor.cpp:1171–1174 — HP change on a party member raises EF_PORTRAIT
+	if (oldValue !== h && actor.InParty) {
+		actor.services.setEventFlag?.(EventFlags.PORTRAIT);
+	}
 }
 
 /** pcf_maxhitpoint (Actor.cpp:1177–1184) — arm the delayed-HP timer. */

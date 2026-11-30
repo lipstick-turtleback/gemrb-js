@@ -85,7 +85,7 @@ export class BifArchive {
 		this.tileEntries = [];
 		/** @type {Map<number, BifFileEntry>} keyed by `locator & 0x3fff` */
 		this.fileIndex = new Map();
-		/** @type {Map<number, BifTileEntry>} keyed by `locator & 0x3fff` */
+		/** @type {Map<number, BifTileEntry>} keyed by `locator & 0xfc000` (BIFImporter.cpp:137–147 tile match mask) */
 		this.tileIndex = new Map();
 		this.#readTables(reader);
 		/** Underlying byte source for lazy slices: uncompressed readers wrap the whole file. */
@@ -157,7 +157,7 @@ export class BifArchive {
 				flags: reader.readWord(),
 			};
 			this.tileEntries.push(entry);
-			this.tileIndex.set(entry.locator & BIF_ENTRY_INDEX_MASK, entry);
+			this.tileIndex.set(entry.locator & 0xfc000, entry);
 		}
 	}
 

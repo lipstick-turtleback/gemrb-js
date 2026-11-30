@@ -322,9 +322,10 @@ export class EventMgr {
 				if (Math.abs(f.deltaY ?? 0) > Math.abs(e.deltaY)) e.deltaY = f.deltaY;
 				e.fingers[i] = f;
 			}
-			// the event position is the average of the fingers (EventMgr.cpp:482–483)
-			e.pos.x /= numFingers;
-			e.pos.y /= numFingers;
+			// the event position is the average of the fingers (EventMgr.cpp:461–462);
+			// ScreenEvent::x/y are int, so the division truncates toward zero
+			e.pos.x = Math.trunc(e.pos.x / numFingers);
+			e.pos.y = Math.trunc(e.pos.y / numFingers);
 		}
 		return e;
 	}

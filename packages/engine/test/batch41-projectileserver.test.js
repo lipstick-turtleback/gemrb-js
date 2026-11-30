@@ -120,3 +120,22 @@ test("CreateDefaultProjectile (ProjectileServer.cpp:78–92)", () => {
 	assert.equal(def.name, "PRO1");
 	assert.equal(def.idx, 1);
 });
+
+test("GetProjectileByName compares ResRefs case-insensitively (ProjectileServer.cpp:94–106)", () => {
+	// IDSImporter::Open lower-cases every symbol (IDSImporter.cpp:32), so the stored
+	// resname is lower-case; `resname == projectiles[idx].resname` at :101 is a ResRef
+	// comparison (FixedSizeString<8, strnicmp>, ie_types.h:104) and must still match a
+	// caller's upper-case resref — Spell::Cast / projectile spawns pass them that way.
+	const ps = new ProjectileServer({
+		loadSymbol: () => mkSymbol([[1, "fireball"]]),
+		isAvailable: () => true,
+		getResourceStream: () => ({}),
+		makeProjectileMgr: () => null, // no .pro → CreateDefaultProjectile (:133)
+		makeProjectile: mkProjectile,
+		copyProjectile: (p) => ({ ...p }),
+	});
+	assert.equal(ps.getProjectileByName("FIREBALL").name, "fireball", "upper-case query matches");
+	assert.equal(ps.getProjectileByName("Fireball").name, "fireball", "mixed case matches");
+	assert.equal(ps.getProjectileByName("fireball").name, "fireball", "exact case matches");
+	assert.equal(ps.getProjectileByName("MAGICMIS"), null, "an unlisted resref finds nothing");
+});

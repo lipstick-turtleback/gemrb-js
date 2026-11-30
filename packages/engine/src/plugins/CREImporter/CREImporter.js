@@ -207,8 +207,8 @@ export function importCreature(
 		base[IE.IE_COLORS + i] = t;
 	}
 
-	// Combat stats (GetActorBG, CREImporter.cpp:1286–1335). The effective-AC word
-	// is skipped upstream ("last computed value"); the natural AC feeds AC.SetNatural.
+	// Combat stats (GetActorBG, CREImporter.cpp:1286–1335). The 0x46 word is
+	// skipped upstream ("last computed value"); the 0x48 word feeds AC.SetNatural.
 	base[IE.IE_REPUTATION] = parsed.reputation ?? 0;
 	base[IE.IE_HIDEINSHADOWS] = parsed.hideInShadows ?? 0;
 	actor.AC.SetNatural(parsed.naturalAc ?? 0);
@@ -285,8 +285,19 @@ export function importCreature(
 	actor.LongStrRef = parsed.longStrRef === 0xffffffff ? -1 : parsed.longStrRef;
 	actor.ShortStrRef = actor.LongStrRef;
 	if (parsed.shortStrRef !== 0xffffffff) actor.ShortStrRef = parsed.shortStrRef;
-	actor.SmallPortrait = parsed.smallPortrait;
-	actor.LargePortrait = parsed.largePortrait;
+	// GetActor portrait transforms (CREImporter.cpp:872–885): EE rewrites the small
+	// portrait's last byte to 'S'; non-EE defaults empty portraits to "NONE".
+	const ee = services.hasFeature?.(GFFlags.HAS_EE_EFFECTS) ?? false;
+	actor.SmallPortrait = parsed.smallPortrait ?? "";
+	actor.LargePortrait = parsed.largePortrait ?? "";
+	if (ee) {
+		if (actor.SmallPortrait !== "" && actor.SmallPortrait.toUpperCase() !== "NONE") {
+			actor.SmallPortrait = actor.SmallPortrait.slice(0, -1) + "S";
+		}
+	} else {
+		if (actor.SmallPortrait === "") actor.SmallPortrait = "NONE";
+		if (actor.LargePortrait === "") actor.LargePortrait = "NONE";
+	}
 	// Warm the TLK name cache so the sync getName seam resolves the display name
 	// (e.g. "Irenicus") rather than falling back to the script name ("CSJon").
 	// Fire-and-forget: dynamically created creatures (CreateCreature) resolve next frame.
@@ -487,11 +498,13 @@ export function exportCreature(actor, services = {}) {
 	// see the read: this just ensures save compatibility
 	let smallPortrait = actor.SmallPortrait ?? "";
 	const largePortrait = actor.LargePortrait ?? "";
+	// CREImporter.cpp:2053 — `*LargePortrait.rbegin() != 'M'` is a raw byte
+	// compare (case-sensitive); `SmallPortrait != "NONE"` is a ResRef strnicmp.
 	if (
 		hasFeature(GFFlags.HAS_EE_EFFECTS) &&
-		!largePortrait.toUpperCase().endsWith("M") &&
+		!largePortrait.endsWith("M") &&
 		smallPortrait.toUpperCase() !== "NONE" &&
-		smallPortrait
+		smallPortrait // guards upstream's UB on an empty SmallPortrait
 	)
 		smallPortrait = `${smallPortrait.slice(0, -1)}M`;
 	cre.smallPortrait = smallPortrait;
@@ -784,9 +797,21 @@ export function swapKitWords(kit) {
  * @param {Uint8Array} raw
  */
 function decodeFixed(raw) {
+	// ReadResRef = ReadRTrimString (DataStream.h:36): NUL-cut then rtrim " \t\r\n"
+	// (String.h:89–98 RTRIM set), so "NONE    " compares equal to "NONE".
 	const text = new TextDecoder("windows-1252", { fatal: false }).decode(raw);
 	const nul = text.indexOf("\0");
-	return nul === -1 ? text : text.slice(0, nul);
+	const str = nul === -1 ? text : text.slice(0, nul);
+	let end = str.length;
+	while (
+		end > 0 &&
+		(str[end - 1] === " " ||
+			str[end - 1] === "\t" ||
+			str[end - 1] === "\r" ||
+			str[end - 1] === "\n")
+	)
+		end--;
+	return str.slice(0, end);
 }
 
 /**
@@ -994,10 +1019,12 @@ export function parseCre({ name, bytes }) {
 	cre.totSceff = ms.readByte() ? 1 : 0;
 	cre.smallPortrait = decodeFixed(ms.read(8));
 	cre.largePortrait = decodeFixed(ms.read(8));
-	cre.reputation = ms.readByteSigned();
+	cre.reputation = ms.readByte(); // ieByte, unsigned (CREImporter.cpp:1288)
 	cre.hideInShadows = ms.readByte();
-	cre.naturalAc = ms.readWordSigned();
-	cre.effectiveAc = ms.readWordSigned();
+	// CREImporter.cpp:1291–1294 — the FIRST word (0x46) is discarded ("last computed
+	// value"); SetNatural gets the SECOND word (0x48).
+	cre.effectiveAc = ms.readWordSigned(); // 0x46, discarded upstream
+	cre.naturalAc = ms.readWordSigned(); // 0x48 → AC.SetNatural
 	for (let i = 0; i < 4; i++) cre.acMods[i] = ms.readWordSigned();
 	// ToHit and APR are SIGNED upstream (`ieByteSigned tmpByte` reads,
 	// CREImporter.cpp:1299–1305 GetActorBG): the ToHit byte feeds
@@ -1075,8 +1102,9 @@ export function parseCre({ name, bytes }) {
 	counts.effects = ms.readDword();
 	cre.dialogResRef = decodeFixed(ms.read(8));
 
-	// Sections are strictly contiguous from CRE_FIXED_SIZE to EOF, laid out
-	// in offset order; empty sections may share the next section's offset.
+	// Upstream never validates the layout: it seeks to each section's stored offset
+	// and reads only non-zero counts (CREImporter.cpp seeks per section). Gaps,
+	// reordering or trailing bytes load fine upstream, so no contiguity/EOF throws.
 	const effStride = cre.totSceff === 1 ? CRE_EFFECT_V2_SIZE : CRE_EFFECT_V1_SIZE;
 	const sizes = {
 		known: counts.known * 12,
@@ -1093,29 +1121,14 @@ export function parseCre({ name, bytes }) {
 			size: sizes[kind],
 		}))
 		.sort((a, b) => a.offset - b.offset || a.size - b.size);
-	let cursor = CRE_FIXED_SIZE;
 	for (const s of layout) {
-		if (s.size === 0 && s.offset !== cursor) {
+		if (s.size === 0) {
 			// GemRB reads a section only when its count is non-zero, so the offset of an empty one is
 			// never dereferenced (a few EE CREs, e.g. OHHGHST1, carry garbage there). Keep the raw
 			// value so serializeCre stays byte-identical.
 			cre.emptyOffsets ??= {};
 			cre.emptyOffsets[s.kind] = s.offset;
-			continue;
 		}
-		if (s.offset !== cursor) {
-			throw new BinaryFormatError(
-				`CRE section ${s.kind} expected at 0x${cursor.toString(16)}, found 0x${s.offset.toString(16)}`,
-				{ file: name, offset: s.offset },
-			);
-		}
-		cursor = s.offset + s.size;
-	}
-	if (cursor !== bytes.length) {
-		throw new BinaryFormatError(
-			`CRE sections end at 0x${cursor.toString(16)}, file is 0x${bytes.length.toString(16)}`,
-			{ file: name, offset: cursor },
-		);
 	}
 	cre.layout = layout.map((s) => s.kind);
 
@@ -1209,8 +1222,10 @@ export function serializeCre(cre) {
 	w.resRef(cre.largePortrait);
 	w.u8(cre.reputation);
 	w.u8(cre.hideInShadows);
-	w.i16(cre.naturalAc);
+	// byte order 0x46 then 0x48 (labels follow the swapped parse: effectiveAc@0x46,
+	// naturalAc@0x48); export sets both to AC.GetNatural() (:503–504) as upstream
 	w.i16(cre.effectiveAc);
+	w.i16(cre.naturalAc);
 	for (const m of cre.acMods) w.i16(m);
 	w.i8(cre.thac0); // signed symmetric read, see decoder @0x52 comment
 	w.i8(cre.numAttacks); // raw pre-fold byte (fold lives in sim/area-boot)

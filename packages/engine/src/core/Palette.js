@@ -15,6 +15,8 @@
 // back→color lerp clamped at 255 with alpha forced opaque (the SDL2 FIXME,
 // Palette.cpp:14–29).
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { MurmurHash3_32 } from "./MurmurHash.js";
 import { Color } from "./RGBAColor.js";
 
@@ -93,8 +95,15 @@ export class Palette {
 	}
 
 	/** SetColor (Palette.cpp:58–62). */
+	/**
+	 * SetColor (Palette.cpp:58–62). Upstream's `colors[index] = c` copies the
+	 * Color *struct*: the palette owns its entries, so a caller that mutates the
+	 * Color it passed can never change an entry behind the version's back. The
+	 * port stores the values into the existing slot for the same reason (r1504 —
+	 * a stored reference let such a mutation bypass the version cache key).
+	 */
 	setColor(index, c) {
-		this.colors[index] = c;
+		if (!this.#store(index, c)) return;
 		this.updateVersion();
 	}
 
@@ -102,12 +111,30 @@ export class Palette {
 	copyColors(offsetOrColors, items) {
 		if (items === undefined) {
 			const src = offsetOrColors;
-			for (let i = 0; i < PALETTE_SIZE; i++) this.colors[i] = src[i];
+			for (let i = 0; i < PALETTE_SIZE; i++) this.#store(i, src[i]);
 		} else {
 			let i = offsetOrColors;
-			for (const c of items) this.colors[i++] = c;
+			for (const c of items) {
+				// std::copy into colors.begin()+offset would run past the array;
+				// refuse loudly instead (rule 12).
+				if (!this.#store(i++, c)) break;
+			}
 		}
 		this.updateVersion();
+	}
+
+	/** Value-copy `c` into `colors[index]` (Palette.cpp:58–62 struct assignment). */
+	#store(index, c) {
+		const slot = this.colors[index];
+		if (!slot || !c) {
+			Log(LogLevel.WARNING, "Palette", `colour write out of range at index ${index}`);
+			return false;
+		}
+		slot.r = c.r ?? 0;
+		slot.g = c.g ?? 0;
+		slot.b = c.b ?? 0;
+		slot.a = c.a ?? 0;
+		return true;
 	}
 
 	/** ColorData (Palette.cpp:69–72) — the raw array (host raster seam). */
@@ -125,9 +152,9 @@ export class Palette {
 
 	/** TranslucentShadowColor (Palette.cpp:81–86) — index 1 alpha 128/255. */
 	translucentShadowColor(enable) {
+		// Palette.cpp:81–86 copies the entry to a local before SetColor.
 		const shadowColor = this.colors[1];
-		shadowColor.a = enable ? 128 : 255;
-		this.setColor(1, shadowColor);
+		this.setColor(1, new Color(shadowColor.r, shadowColor.g, shadowColor.b, enable ? 128 : 255));
 	}
 
 	/** updateVersion (Palette.cpp:93–104) — Murmur over every Packed() word. */

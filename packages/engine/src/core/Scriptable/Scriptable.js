@@ -22,6 +22,7 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
+import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ScriptableType } from "../Core.js";
 import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
@@ -280,6 +281,10 @@ export class Scriptable {
 
 		globalActorCounter = (globalActorCounter + 1) >>> 0;
 		this.globalID = globalActorCounter;
+		// Scriptable.cpp:46–48 — upstream error() is FATAL+abort; JS throws (r1455)
+		if (globalActorCounter === 0) {
+			error("Scriptable", "GlobalID overflowed, quitting due to too many actors.");
+		}
 
 		this.Type = type;
 		this.WaitCounter = 0;
@@ -539,7 +544,10 @@ export class Scriptable {
 		const busy = this.CurrentAction || this.getNextAction();
 		if (this.InternalFlags & IF.NOINT && busy) return;
 		if (!this.CurrentActionInterruptible) {
-			if (!busy) throw new Error("No current action and no next action.");
+			// Scriptable.cpp:296 — error("Scriptable", "No current action and no next
+			// action."): FATAL log + exit(1) (Logging.h:39–43), mirrored as the port's
+			// FATAL log + throw (r1500).
+			if (!busy) error("Scriptable", "No current action and no next action.");
 			return;
 		}
 		if (this.CurrentAction?.flags & ACF_OVERRIDE) return;
@@ -621,6 +629,7 @@ export class Scriptable {
 		return this.WaitCounter;
 	}
 
+	/** LeftDialog (Scriptable.cpp:1338–1341) — verified, unit-tested (r1607-leftdialog-tryequipall.test.js). */
 	leftDialog() {
 		this.addTrigger(new TriggerEntry(TRIGGER.wasindialog));
 	}
@@ -666,9 +675,12 @@ export class Scriptable {
 		this.triggers = [];
 	}
 	addTrigger(trigger) {
-		this.triggers.push(trigger);
+		// Scriptable.cpp:634–638 stores the TriggerEntry BY VALUE — clone so a
+		// caller-mutated entry can't retroactively change the queued trigger
+		const copy = cloneTrigger(trigger);
+		this.triggers.push(copy);
 		this.immediateEvent();
-		this.setLastTrigger(trigger.triggerID, trigger.param1);
+		this.setLastTrigger(copy.triggerID, copy.param1);
 	}
 	setLastTrigger(triggerID, scriptableID) {
 		const { triggerSaved } = this.svc();
@@ -1099,12 +1111,14 @@ export class Scriptable {
 	 * level/header, compute the casting time (mental speed, casting-speed
 	 * modifier cap), apply the casting glow and the casting feature block,
 	 * clear the one-shot force-surge, re-arm comments. Returns the duration
-	 * in ticks (0 when instant). Upstream copies the cached spell; this slice
-	 * only reads it — the copy matters for ModifyProjectile (a later slice).
+	 * in ticks (0 when instant). Upstream copies the cached spell (`Spell spl(*splBase)`,
+	 * Scriptable.cpp:1348) because GetEffectBlock/GetProjectile mutate the feature
+	 * records in place — clone so repeated casts don't compound on the cache.
 	 */
 	spellCast(instant, target = null, level = 0) {
 		const { getSpell, getTime } = this.svc();
-		const spl = getSpell(this.SpellResRef); // this was checked before we got here
+		const splBase = getSpell(this.SpellResRef); // this was checked before we got here
+		const spl = splBase?.clone?.() ?? splBase;
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		let casterLevel = level;
 		if (actor) {
@@ -1391,7 +1405,13 @@ export class Scriptable {
 		}
 		if (!keepStance) {
 			// yep, the original didn't use the casting channel for this!
-			this.services.playSound?.(spl.CompletionSound, this.Pos);
+			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
+			this.services.playSound?.(
+				spl.CompletionSound,
+				this.Pos,
+				AudioPreset.SPATIAL,
+				SFXChannel.MISSILE,
+			);
 		}
 		this.createProjectile(this.SpellResRef, 0, casterLevel, false);
 		this.#finishCast(nSpellType, () =>
@@ -1434,7 +1454,13 @@ export class Scriptable {
 			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
-			this.services.playSound?.(spl.CompletionSound, this.Pos);
+			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
+			this.services.playSound?.(
+				spl.CompletionSound,
+				this.Pos,
+				AudioPreset.SPATIAL,
+				SFXChannel.MISSILE,
+			);
 		}
 		// if the projectile doesn't need to follow the target, use its position
 		const fake =

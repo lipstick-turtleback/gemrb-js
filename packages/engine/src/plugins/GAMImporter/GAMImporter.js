@@ -8,7 +8,13 @@
 // End GemRB port metadata
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { JP_SELECT } from "../../core/Game.js";
+import {
+	JP_SELECT,
+	MAZE_DATA_SIZE,
+	MAZE_DATA_SIZE_HARDCODED,
+	MAZE_ENTRY_COUNT,
+	MAZE_ENTRY_SIZE,
+} from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
@@ -29,6 +35,25 @@ const SIGNATURE_VERSION = new Map([
 	["GAMEV2.2", GAMVersion.IWD2],
 ]);
 
+/**
+ * SyncVersion (GAMImporter.cpp:68–77) — "GAMEV1.1" is shared by IWD, PST and ToTSC and is told
+ * apart by game features: HAS_KAPUTZ means PST, SOUNDFOLDERS means IWD, otherwise plain BG.
+ * Returns null for a signature this importer does not know.
+ */
+function resolveGamVersion(signature, hasFeature = () => false) {
+	if (signature === "GAMEV0.0") return GAMVersion.GemRB;
+	if (signature === "GAMEV2.0") return GAMVersion.BG2;
+	if (signature === "GAMEV2.1") return GAMVersion.TOB;
+	if (signature === "GAMEV2.2") return GAMVersion.IWD2;
+	if (signature === "GAMEV1.0") return GAMVersion.BG;
+	if (signature === "GAMEV1.1") {
+		if (hasFeature(GFFlags.HAS_KAPUTZ)) return GAMVersion.PST;
+		if (hasFeature(GFFlags.SOUNDFOLDERS)) return GAMVersion.IWD;
+		return GAMVersion.BG;
+	}
+	return null;
+}
+
 /** PutHeader signature (GAMImporter.cpp:767–773): "GAMEV" + major.minor of the version. */
 function signatureOf(version) {
 	const minor = version === GAMVersion.PST || version === GAMVersion.BG ? 1 : version % 10;
@@ -48,6 +73,49 @@ const __readText = (ms, n) => {
 	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
 };
 
+/**
+ * Load the PST maze into the in-memory buffer the GUI/script bindings index
+ * (GAMImporter.cpp:249–262 + Game.h:138–158). The packed GAM record is 26 bytes and the in-memory
+ * `maze_entry` is 28 (five ieDwords, an ieWord, two alignment bytes, the trailing ieDword), so this
+ * is a field-by-field copy into MAZE_ENTRY_SIZE strides, with the header after MAZE_ENTRY_COUNT.
+ */
+export function installMazeData(game, maze) {
+	const data = game.allocateMazeData();
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	maze.entries.forEach((entry, index) => {
+		const base = index * MAZE_ENTRY_SIZE;
+		view.setUint32(base, entry.me_override, true);
+		view.setUint32(base + 4, entry.valid, true);
+		view.setUint32(base + 8, entry.accessible, true);
+		view.setUint32(base + 12, entry.trapped, true);
+		view.setUint32(base + 16, entry.traptype, true);
+		view.setUint16(base + 20, entry.walls, true);
+		// bytes 22–23 are the struct's alignment padding (Game.h:138–146)
+		view.setUint32(base + 24, entry.visited, true);
+	});
+	const h = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE;
+	const header = maze.header;
+	[
+		header.mazeSizex,
+		header.mazeSizey,
+		header.pos1x,
+		header.pos1y,
+		header.pos2x,
+		header.pos2y,
+		header.pos3x,
+		header.pos3y,
+		header.pos4x,
+		header.pos4y,
+		header.trapcount,
+		header.initialized,
+		header.unknown2c,
+		header.unknown30,
+	].forEach((value, index) => {
+		view.setUint32(h + index * 4, value, true);
+	});
+	return data;
+}
+
 /** Apply the header, rosters, globals and journal (GAMImporter.cpp:76–225,242–301). */
 function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 	if (game.maps.length || game.pcs.length || game.npcs.length)
@@ -59,7 +127,8 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 		if (!party[index]) throw new Error(`Party creature ${record.creResRef} is missing`);
 	}
 	// LoadGame (GAMImporter.cpp:70–80): saving in the original version needs the loaded one.
-	if (saveAsOriginal) game.version = SIGNATURE_VERSION.get(gam.version) ?? game.version;
+	if (saveAsOriginal)
+		game.version = gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? game.version;
 	game.gameTime = (gam.gameTimeSeconds * game.time.defaultTicksPerSec) >>> 0;
 	game.whichFormation = gam.whichFormation;
 	game.formations = [...gam.formations];
@@ -70,7 +139,9 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 	game.currentLink = gam.currentLink;
 	game.reputation = gam.reputation;
 	game.lastMasterArea = gam.lastMasterArea;
-	game.anotherArea = gam.lastMasterArea;
+	game.anotherArea = gam.lastMasterArea ?? gam.anotherArea;
+	// GAMImporter.cpp:249–262 — the PST maze lands in the buffer the maze bindings index.
+	if (gam.maze) installMazeData(game, gam.maze);
 	game.controlStatus = gam.controlStatus;
 	game.expansion = gam.expansion;
 	game.realTime = gam.realTime;
@@ -106,6 +177,19 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 			Log(LogLevel.DEBUG, "GAMImporter", "Cannot load initial GLOBAL values: service unavailable");
 	}
 	for (const [name, value] of gam.globals) game.locals.set(name, value);
+	// GAMImporter.cpp:218–231 — the same "defaults only when the table is empty" rule for KAPUTZ.
+	if (gam.gamVersion === GAMVersion.PST) {
+		if (gam.kaputz.size === 0) {
+			if (game.services.loadInitialValues) game.services.loadInitialValues("KAPUTZ", game.kaputz);
+			else
+				Log(
+					LogLevel.DEBUG,
+					"GAMImporter",
+					"Cannot load initial KAPUTZ values: service unavailable",
+				);
+		}
+		for (const [name, value] of gam.kaputz) game.kaputz.set(name, value);
+	}
 	// GAMImporter.cpp:234–239 — BG1/IWD2 rely on an unset chapter starting at -1;
 	// PST's NO_NEW_VARIABLES feature suppresses creation. ieVarsMap stores ieDword.
 	if (!game.svc().hasFeature(GFFlags.NO_NEW_VARIABLES)) game.locals.createIfNew("CHAPTER", -1);
@@ -134,7 +218,9 @@ export function importCampaignTemplate(game, gam, actors) {
 
 /** Resolve the area before ARE loading (GAMImporter.cpp:158–182). */
 export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
-	const version = SIGNATURE_VERSION.get(gam.version) ?? gam.version;
+	// GAMImporter.cpp:176–180 — "GAMEV1.1" resolves to PST only through the feature table, which
+	// the importer already did, so use its answer rather than re-deriving from the signature.
+	const version = gam.gamVersion ?? SIGNATURE_VERSION.get(gam.version) ?? gam.version;
 	if (version !== GAMVersion.PST) {
 		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
 		if (viewed) return String(viewed.area ?? "").toUpperCase();
@@ -272,17 +358,30 @@ export function exportGame(game, services) {
 		},
 		savedLocations: locations(game.savedpositions),
 		planeLocations: locations(game.planepositions),
+		// PST-only blocks (GAMImporter.cpp:218–231, 813–822, 1146–1161). `currentArea` is what PST
+		// stores twice in place of LastMasterArea.
+		currentArea: (game.currentArea ?? "").toUpperCase(),
+		// ieVarsMap iterates {key, value} entries, not pairs, so read it through keys().
+		kaputz: new Map(
+			(game.kaputz?.keys?.() ?? []).map((key) => [key, game.kaputz.find(key)?.value ?? 0]),
+		),
+		maze: mazeFromData(game.mazedata),
 	};
 }
 
 /**
- * PutGame (GAMImporter.cpp:1186–1249). The BG2/ToB layouts are ported; other game
- * families (GemRB's own extended layout, PST, IWD, IWD2) are refused like a failed write.
+ * PutGame (GAMImporter.cpp:1186–1249). The BG2, ToB and PST layouts are ported; other game
+ * families (GemRB's own extended layout, IWD, IWD2) are refused like a failed write.
  * @returns {number} 0 on success, -1 on failure
  */
 export function putGame(stream, game, services) {
 	if (!stream || !game) return -1;
-	if (game.version !== GAMVersion.BG2 && game.version !== GAMVersion.TOB) return -1;
+	if (
+		game.version !== GAMVersion.BG2 &&
+		game.version !== GAMVersion.TOB &&
+		game.version !== GAMVersion.PST
+	)
+		return -1;
 	const bytes = serializeGam(exportGame(game, services));
 	return stream.write(bytes) === bytes.length ? 0 : -1;
 }
@@ -326,7 +425,8 @@ function readPCStats(record) {
 		};
 		readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4, "weapon");
 		for (let i = 0; i < 3; i++) stats.QuickSpells[i] = quick.readResRef();
-		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, 3, "item");
+		// PST keeps five quick-item slots and headers, everything else three (:425–433).
+		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, record.itemSlots ?? 3, "item");
 	}
 	if (record.statistics) {
 		const data = new MemoryStream("GAM actor statistics", record.statistics);
@@ -358,9 +458,15 @@ function readPCStats(record) {
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 const HEADER_SIZE = 0xb4; // GAMImporter.cpp:568–599
+const HEADER_SIZE_PST = 0xb8; // GAMImporter.cpp:596 — the PST header is 4 bytes longer
 const ACTOR_SIZE = 0x160; // GAMImporter.cpp:32–39
+const ACTOR_SIZE_PST = 0x168; // GAMImporter.cpp:51
+const ACTOR_SIZE_IWD = 0x180; // GAMImporter.cpp:56
+const ACTOR_SIZE_IWD2 = 0x340; // GAMImporter.cpp:47
 const ACTOR_NAME_OFFSET = 0xc0; // IESDP GAM V2.0, verified by GAMImporter.cpp:336–454
 const ACTOR_STATS_OFFSET = 0xe4; // immediately after TalkCount
+const ACTOR_NAME_OFFSET_PST = 0xc8; // five quick-item slots instead of three (:425–433)
+const ACTOR_STATS_OFFSET_PST = 0xec;
 const GLOBAL_SIZE = 84; // GAMImporter.cpp:208–217
 const JOURNAL_SIZE = 12; // GAMImporter.cpp:679–693
 const LOCATION_SIZE = 12; // GAMImporter.cpp:707–723
@@ -379,11 +485,24 @@ function checkVersion(version, name) {
 	}
 }
 
-function bg2GamReader({ name, bytes }) {
+/**
+ * Open a GAM and consume the signature (GAMImporter.cpp:28–64). The signature alone does not pick
+ * the version — "GAMEV1.1" is shared — so callers that need one resolve it themselves.
+ */
+function gamReader({ name, bytes }) {
 	const reader = new MemoryStream(name, bytes);
 	const verBytes = reader.read(8);
 	if (verBytes === StreamError) throw new BinaryFormatError("GAM header truncated", { file: name });
-	checkVersion(new TextDecoder("windows-1252").decode(verBytes), name);
+	return { reader, signature: new TextDecoder("windows-1252").decode(verBytes) };
+}
+
+/**
+ * Reader for the BG2-only field offsets (control status at 0x60, the roster pointers at 0x30):
+ * those constants are GAMEV2.x-specific, so this path still refuses anything else.
+ */
+function bg2GamReader(source) {
+	const { reader, signature } = gamReader(source);
+	checkVersion(signature, reader.filename);
 	return reader;
 }
 
@@ -416,9 +535,41 @@ function readTable(reader, offset, count, stride, label, decode) {
 	return records;
 }
 
-function readActors(reader, offset, count, encoding = "windows-1252") {
+/**
+ * The PCStats variant inside a GAM actor record (GAMImporter.cpp:335–455). The 0x2a-byte header
+ * through the modal state is shared; then come Interact[24] dwords and the quick slots, whose width
+ * is what moves the name and statistics offsets: BG/ToB/IWD keep 3 quick-item slots, PST keeps 5
+ * (`MAX_QUICKITEMSLOT`, PCStatStruct.h:19 — `:425–433`). The stride is the same difference, which is
+ * why PST packs 0x168 records (:51).
+ */
+function actorLayout(gamVersion) {
+	if (gamVersion === GAMVersion.PST)
+		return {
+			stride: ACTOR_SIZE_PST,
+			nameOffset: ACTOR_NAME_OFFSET_PST,
+			statsOffset: ACTOR_STATS_OFFSET_PST,
+			itemSlots: 5,
+		};
+	// IWD's extra 0x20 bytes are the SoundFolder variable inside the statistics block (:56), which
+	// this importer keeps opaque, so only the stride changes.
+	if (gamVersion === GAMVersion.IWD)
+		return {
+			stride: ACTOR_SIZE_IWD,
+			nameOffset: ACTOR_NAME_OFFSET,
+			statsOffset: ACTOR_STATS_OFFSET,
+			itemSlots: 3,
+		};
+	return {
+		stride: ACTOR_SIZE,
+		nameOffset: ACTOR_NAME_OFFSET,
+		statsOffset: ACTOR_STATS_OFFSET,
+		itemSlots: 3,
+	};
+}
+
+function readActors(reader, offset, count, encoding = "windows-1252", layout = actorLayout()) {
 	const nameDecoder = new TextDecoder(encoding);
-	return readTable(reader, offset, count, ACTOR_SIZE, "actor table", (table) => {
+	return readTable(reader, offset, count, layout.stride, "actor table", (table) => {
 		// GAMImporter.cpp:336–348/454–496. ReadPoint uses signed words
 		// (DataStream.cpp:76–82). Modal has a word-sized underlying type
 		// (Actor.h:50). Keep the remaining PCStats data in its native layout.
@@ -432,13 +583,13 @@ function readActors(reader, offset, count, encoding = "windows-1252") {
 		const pos = point(table);
 		const viewPos = point(table);
 		const modalState = table.readWord();
-		const quickData = table.read(ACTOR_NAME_OFFSET - 0x2a);
+		const quickData = table.read(layout.nameOffset - 0x2a);
 		// GetActor uses StringFromTLK for the saved display name (:470–472).
 		const nameBytes = table.read(32);
 		const nul = nameBytes.indexOf(0);
 		const name = nameDecoder.decode(nul < 0 ? nameBytes : nameBytes.subarray(0, nul)).trimEnd();
 		const talkCount = table.readDword();
-		const statistics = table.read(ACTOR_SIZE - ACTOR_STATS_OFFSET);
+		const statistics = table.read(layout.stride - layout.statsOffset);
 		if (creOffset && (creOffset < HEADER_SIZE || !creSize)) {
 			throw new BinaryFormatError("Invalid GAM embedded CRE", {
 				file: reader.filename,
@@ -466,6 +617,8 @@ function readActors(reader, offset, count, encoding = "windows-1252") {
 			viewPos,
 			modalState,
 			quickData,
+			// 3 for BG/ToB/IWD, 5 for PST (:425–433) — readPCStats needs it.
+			itemSlots: layout.itemSlots,
 			name,
 			talkCount,
 			statistics,
@@ -504,11 +657,78 @@ export function parseGamNpcRoster(source) {
  * @param {{ name: string, bytes: Uint8Array }} source
  * @param {{ encoding?: string, enhancedEdition?: boolean }} [options]
  */
-export function parseGam(source, { encoding = "windows-1252", enhancedEdition = false } = {}) {
-	const reader = bg2GamReader(source);
+/**
+ * The PST maze block (GAMImporter.cpp:1084–1114) — 64 packed `maze_entry` records followed by one
+ * `maze_header`. In memory a `maze_entry` is 28 bytes (five ieDwords, an ieWord, two alignment
+ * bytes, the trailing ieDword, Game.h:138–146) while the packed GAM record is 26, which is why the
+ * GAM writes MAZE_DATA_SIZE_HARDCODED (1720) rather than MAZE_DATA_SIZE.
+ */
+function readMaze(reader) {
+	const entries = [];
+	for (let i = 0; i < MAZE_ENTRY_COUNT; i++) {
+		const me_override = reader.readDword();
+		const valid = reader.readDword();
+		const accessible = reader.readDword();
+		const trapped = reader.readDword();
+		const traptype = reader.readDword();
+		const walls = reader.readWord();
+		const visited = reader.readDword();
+		entries.push({ me_override, valid, accessible, trapped, traptype, walls, visited });
+	}
+	const header = {
+		mazeSizex: reader.readDword(),
+		mazeSizey: reader.readDword(),
+		pos1x: reader.readDword(),
+		pos1y: reader.readDword(),
+		pos2x: reader.readDword(),
+		pos2y: reader.readDword(),
+		pos3x: reader.readDword(),
+		pos3y: reader.readDword(),
+		pos4x: reader.readDword(),
+		pos4y: reader.readDword(),
+		trapcount: reader.readDword(),
+		initialized: reader.readDword(),
+		unknown2c: reader.readDword(),
+		unknown30: reader.readDword(),
+	};
+	return { entries, header };
+}
+
+/**
+ * Import (GAMImporter.cpp:76–225).
+ * @param {object} options
+ * @param {string} [options.encoding]
+ * @param {boolean} [options.enhancedEdition] interpret the trailing EE header block
+ * @param {(flag: number) => boolean} [options.hasFeature] disambiguates the shared "GAMEV1.1"
+ *   signature (HAS_KAPUTZ → PST, SOUNDFOLDERS → IWD, else BG — GAMImporter.cpp:53–64)
+ */
+export function parseGam(
+	source,
+	{ encoding = "windows-1252", enhancedEdition = false, hasFeature = () => false } = {},
+) {
+	const { reader, signature } = gamReader(source);
+	const gamVersion = resolveGamVersion(signature, hasFeature);
+	if (gamVersion === null) {
+		// GAMImporter.cpp:62 — rule 12: the refusal must reach the log, not just the throw
+		Log(
+			LogLevel.ERROR,
+			"GAMImporter",
+			"This file is not a valid GAM File! Actual signature: {}",
+			signature,
+		);
+		throw new BinaryFormatError(`Not a valid GAM signature: ${signature}`, {
+			file: reader.filename,
+		});
+	}
 	const gameTimeSeconds = reader.readDword();
-	const whichFormation = reader.readWord();
+	let whichFormation = reader.readWord();
 	const formations = Array.from({ length: 5 }, () => reader.readWord());
+	// GAMImporter.cpp:96–99 — "hack for PST": the PST save keeps the party formation in Formations[0]
+	// and leaves WhichFormation zeroed, so upstream swaps them here.
+	if (gamVersion === GAMVersion.PST) {
+		formations[0] = whichFormation;
+		whichFormation = 0;
+	}
 	const partyGold = reader.readDword();
 	const npcAreaViewed = reader.readWord();
 	const weatherBits = reader.readWord();
@@ -523,35 +743,84 @@ export function parseGam(source, { encoding = "windows-1252", enhancedEdition = 
 	const currentLink = reader.readDword();
 	const journalCount = reader.readDword();
 	const journalOffset = reader.readDword();
-	const reputation = reader.readDword();
-	const lastMasterArea = reader.readResRef();
-	const controlStatus = reader.readDword();
-	const expansion = reader.readDword();
-	const familiarOffset = reader.readDword();
-	const savedOffset = reader.readDword();
-	const savedCount = reader.readDword();
-	const realTime = reader.readDword();
-	const planeOffset = reader.readDword();
-	const planeCount = reader.readDword();
-	const headerPadding = reader.read(52);
-	if (headerPadding === StreamError)
-		throw new BinaryFormatError("GAM header truncated", { file: reader.filename });
-	// Classic and EE saves share the V2.x signature. Only the EE feature
-	// interprets the last 52 bytes (GAMImporter.cpp:146–155).
+	// GAMImporter.cpp:111–157 — one function, two header layouts. PST has no LastMasterArea /
+	// ControlStatus / Expansion / RealTime; it stores the maze offset, the kill-variable table and
+	// the bestiary, a second area resref, and 64 bytes of padding instead.
+	let reputation;
+	let lastMasterArea;
+	let controlStatus = 0;
+	let expansion = 0;
+	let familiarOffset;
+	let savedOffset = 0;
+	let savedCount = 0;
+	let realTime = 0;
+	let planeOffset = 0;
+	let planeCount = 0;
+	let headerPadding = null;
 	let enhancedHeader;
-	if (enhancedEdition) {
-		const extra = new MemoryStream(reader.filename, headerPadding);
-		enhancedHeader = {
-			zoomLevel: extra.readDword(),
-			randomEncounterArea: extra.readResRef(),
-			currentWorldMap: extra.readResRef(),
-			currentCampaign: extra.readResRef(),
-			familiarOwner: extra.readDword(),
-			randomEncounterEntry: extra.readRTrimString(20),
-		};
+	let mazeOffset = 0;
+	let killVarsOffset = 0;
+	let killVarsCount = 0;
+	let anotherAreaByVersion = "";
+	if (gamVersion === GAMVersion.PST) {
+		mazeOffset = reader.readDword();
+		reputation = reader.readDword();
+		anotherAreaByVersion = reader.readResRef();
+		killVarsOffset = reader.readDword();
+		killVarsCount = reader.readDword();
+		familiarOffset = reader.readDword(); // bestiary
+		anotherAreaByVersion = reader.readResRef(); // "yet another area"
+		// upstream forces these to zero for PST (:120–123)
+		savedOffset = 0;
+		savedCount = 0;
+		planeOffset = 0;
+		planeCount = 0;
+		const padding = reader.read(64);
+		if (padding === StreamError)
+			throw new BinaryFormatError("GAM header truncated", { file: reader.filename });
+	} else {
+		reputation = reader.readDword();
+		lastMasterArea = reader.readResRef();
+		controlStatus = reader.readDword();
+		expansion = reader.readDword();
+		familiarOffset = reader.readDword();
+		savedOffset = reader.readDword();
+		savedCount = reader.readDword();
+		realTime = reader.readDword();
+		planeOffset = reader.readDword();
+		planeCount = reader.readDword();
+		headerPadding = reader.read(52);
+		if (headerPadding === StreamError)
+			throw new BinaryFormatError("GAM header truncated", { file: reader.filename });
+		// Classic and EE saves share the V2.x signature. Only the EE feature
+		// interprets the last 52 bytes (GAMImporter.cpp:146–155).
+		if (enhancedEdition) {
+			const extra = new MemoryStream(reader.filename, headerPadding);
+			enhancedHeader = {
+				zoomLevel: extra.readDword(),
+				randomEncounterArea: extra.readResRef(),
+				currentWorldMap: extra.readResRef(),
+				currentCampaign: extra.readResRef(),
+				familiarOwner: extra.readDword(),
+				randomEncounterEntry: extra.readRTrimString(20),
+			};
+		}
 	}
-	const party = readActors(reader, pcOffset, pcCount, encoding);
-	const npcs = readActors(reader, npcOffset, npcCount, encoding);
+	enhancedHeader ??= undefined;
+	// GAMImporter.cpp:32–60/175–193 — the actor record (stride and PCStats variant) is
+	// version-dependent.
+	const layout = actorLayout(gamVersion);
+	if (gamVersion === GAMVersion.IWD2 || gamVersion === GAMVersion.GemRB) {
+		// Marked port gap: the extended PCStats layout (:370–430: 8 weapon slots, 9 spells, quick
+		// spell book types, QSlots) is not ported, so name and statistics land on the wrong bytes.
+		Log(
+			LogLevel.WARNING,
+			"GAMImporter",
+			"Extended IWD2/GemRB PCStats layout is unported; actor names and statistics will be unreliable",
+		);
+	}
+	const party = readActors(reader, pcOffset, pcCount, encoding, layout);
+	const npcs = readActors(reader, npcOffset, npcCount, encoding, layout);
 	const globals = new Map(
 		readTable(reader, globalOffset, globalCount, GLOBAL_SIZE, "global table", (r) => {
 			const name = r.readRTrimString(32);
@@ -567,21 +836,60 @@ export function parseGam(source, { encoding = "windows-1252", enhancedEdition = 
 		section: r.readByte(),
 		group: r.readByte(),
 	}));
-	const [familiar] = readTable(
-		reader,
-		familiarOffset,
-		familiarOffset ? 1 : 0,
-		FAMILIAR_SIZE,
-		"familiar table",
-		(r) => {
-			const resRefs = Array.from({ length: FAMILIAR_COUNT }, () => r.readResRef());
-			r.seek(r.Pos + 4, GEM_STREAM_START);
-			return { resRefs, padding: r.read(FAMILIAR_PADDING_SIZE) };
-		},
-	);
+	// GAMImporter.cpp:218–231 — PST's kill-variable (KAPUTZ) table: the same 84-byte variable record
+	// as the global table, read into its own scope. Without it every dead creature's kill counter
+	// starts at zero, which is what the death-variable decrements in Actor.cpp operate on.
+	const kaputz =
+		gamVersion === GAMVersion.PST
+			? new Map(
+					readTable(
+						reader,
+						killVarsOffset,
+						killVarsCount,
+						GLOBAL_SIZE,
+						"kill-variable table",
+						(r) => {
+							const name = r.readRTrimString(32);
+							r.seek(r.Pos + 8, GEM_STREAM_START);
+							return /** @type {[string, number]} */ ([name, r.readDword()]);
+						},
+					),
+				)
+			: new Map();
+	// GAMImporter.cpp:249–262 — the PST maze is a table read like any other, but its packed record
+	// (26 bytes) differs from the in-memory struct (28), so it is read field by field.
+	let maze = null;
+	if (mazeOffset) {
+		reader.seek(mazeOffset, GEM_STREAM_START);
+		maze = readMaze(reader);
+	}
+	// GAMImporter.cpp:262–277 — PST reads no familiar table at all: its FamiliarsOffset points at
+	// the bestiary instead.
+	const [familiar] =
+		gamVersion === GAMVersion.PST
+			? []
+			: readTable(
+					reader,
+					familiarOffset,
+					familiarOffset ? 1 : 0,
+					FAMILIAR_SIZE,
+					"familiar table",
+					(r) => {
+						const resRefs = Array.from({ length: FAMILIAR_COUNT }, () => r.readResRef());
+						r.seek(r.Pos + 4, GEM_STREAM_START);
+						return { resRefs, padding: r.read(FAMILIAR_PADDING_SIZE) };
+					},
+				);
 	const readLocation = (r) => ({ area: r.readResRef(), pos: point(r) });
 	return {
-		version: __readText(new MemoryStream(reader.filename, reader.data.subarray(0, 8)), 8),
+		version: signature,
+		gamVersion,
+		mazeOffset,
+		killVarsOffset,
+		killVarsCount,
+		anotherArea: anotherAreaByVersion,
+		kaputz,
+		maze,
 		gameTimeSeconds,
 		whichFormation,
 		formations,
@@ -621,7 +929,102 @@ export function parseGam(source, { encoding = "windows-1252", enhancedEdition = 
 	};
 }
 
+/**
+ * PutMaze (GAMImporter.cpp:1146–1161) — the packed GAM maze: 64 `maze_entry` records of 26 bytes
+ * then the 56-byte `maze_header`, which is MAZE_DATA_SIZE_HARDCODED (1720) rather than the 28-byte
+ * in-memory stride's MAZE_DATA_SIZE. An absent maze is 1720 zero bytes.
+ */
+function writeMaze(w, maze) {
+	if (!maze) {
+		w.pad(MAZE_DATA_SIZE_HARDCODED);
+		return;
+	}
+	for (const entry of maze.entries) {
+		w.u32(entry.me_override ?? 0)
+			.u32(entry.valid ?? 0)
+			.u32(entry.accessible ?? 0)
+			.u32(entry.trapped ?? 0)
+			.u32(entry.traptype ?? 0)
+			.u16(entry.walls ?? 0)
+			.u32(entry.visited ?? 0);
+	}
+	const header = maze.header ?? {};
+	for (const value of [
+		header.mazeSizex,
+		header.mazeSizey,
+		header.pos1x,
+		header.pos1y,
+		header.pos2x,
+		header.pos2y,
+		header.pos3x,
+		header.pos3y,
+		header.pos4x,
+		header.pos4y,
+		header.trapcount,
+		header.initialized,
+		header.unknown2c,
+		header.unknown30,
+	])
+		w.u32(value ?? 0);
+}
+
+/**
+ * The inverse of `installMazeData`: unpack the 28-byte in-memory strides back into the record shape
+ * `writeMaze` expects (Game.h:138–165). Returns null for a buffer that is not a maze block.
+ */
+export function mazeFromData(data) {
+	if (!data || data.length !== MAZE_DATA_SIZE) return null;
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	const entries = [];
+	for (let i = 0; i < MAZE_ENTRY_COUNT; i++) {
+		const base = i * MAZE_ENTRY_SIZE;
+		entries.push({
+			me_override: view.getUint32(base, true),
+			valid: view.getUint32(base + 4, true),
+			accessible: view.getUint32(base + 8, true),
+			trapped: view.getUint32(base + 12, true),
+			traptype: view.getUint32(base + 16, true),
+			walls: view.getUint16(base + 20, true),
+			visited: view.getUint32(base + 24, true),
+		});
+	}
+	const h = MAZE_ENTRY_COUNT * MAZE_ENTRY_SIZE;
+	const [mazeSizex, mazeSizey, pos1x, pos1y, pos2x, pos2y, pos3x, pos3y, pos4x, pos4y] = Array.from(
+		{ length: 10 },
+		(_, i) => view.getUint32(h + i * 4, true),
+	);
+	const [trapcount, initialized, unknown2c, unknown30] = Array.from({ length: 4 }, (_, i) =>
+		view.getUint32(h + 40 + i * 4, true),
+	);
+	return {
+		entries,
+		header: {
+			mazeSizex,
+			mazeSizey,
+			pos1x,
+			pos1y,
+			pos2x,
+			pos2y,
+			pos3x,
+			pos3y,
+			pos4x,
+			pos4y,
+			trapcount,
+			initialized,
+			unknown2c,
+			unknown30,
+		},
+	};
+}
+
 /** Encode fixed text as the same Windows-1252 bytes read by BinaryReader. */
+/** MakeVariable + the PST anomaly (GAMImporter.cpp:748–756): the githzerai
+ * dictionary variable must keep its injected space ("PST crashes otherwise"). */
+function gamVariableName(name) {
+	const tmp = String(name).toUpperCase();
+	return tmp === "DICTIONARY_GITHZERAI_HJACKNIR" ? "DICTIONARY_GITHZERAI_ HJACKNIR" : tmp;
+}
+
 function writeVariable(w, value) {
 	let encoded = "";
 	for (const char of value) {
@@ -645,17 +1048,21 @@ function writeOpaque(w, bytes, length) {
 	else throw new BinaryFormatError(`Invalid GAM block length ${bytes.length}, expected ${length}`);
 }
 
-function actorSectionSize(actors) {
-	return actors.reduce((size, actor) => size + ACTOR_SIZE + (actor.embeddedCre?.length ?? 0), 0);
+function actorSectionSize(actors, layout = actorLayout()) {
+	return actors.reduce((size, actor) => size + layout.stride + (actor.embeddedCre?.length ?? 0), 0);
 }
 
 /** @typedef {ReturnType<typeof readActors>[number]} GamActor */
 /** @typedef {Partial<GamActor> & Pick<GamActor, "pos">} GamActorInput */
 
-/** @param {ByteWriter} w @param {GamActorInput[]} actors @param {boolean} isParty */
-function writeActors(w, actors, isParty) {
-	// GAMImporter.cpp:1026–1080. Each table is followed by its embedded CREs.
-	let creOffset = w.size + actors.length * ACTOR_SIZE;
+/**
+ * PutPCs/PutNPCs (GAMImporter.cpp:1026–1080 + PutActor :860–997). Each table is followed by its
+ * embedded CREs.
+ * @param {ByteWriter} w @param {GamActorInput[]} actors @param {boolean} isParty
+ * @param {ReturnType<typeof actorLayout>} layout
+ */
+function writeActors(w, actors, isParty, layout) {
+	let creOffset = w.size + actors.length * layout.stride;
 	for (const [index, actor] of actors.entries()) {
 		const creSize = actor.embeddedCre?.length ?? 0;
 		w.u16(actor.selected ?? 0).u16(actor.partyOrder ?? (isParty ? index : 0xffff));
@@ -667,17 +1074,18 @@ function writeActors(w, actors, isParty) {
 		writePoint(w, actor.viewPos ?? { x: 0, y: 0 });
 		w.u16(actor.modalState ?? 0);
 		if (actor.quickData) {
-			writeOpaque(w, actor.quickData, ACTOR_NAME_OFFSET - 0x2a);
+			writeOpaque(w, actor.quickData, layout.nameOffset - 0x2a);
 		} else {
-			// IESDP GAM V2.0: empty quick weapon/item slots and headers are -1.
+			// IESDP GAM V2.0: empty quick weapon/item slots and headers are -1. PST keeps five
+			// quick-item slots and headers (_:425–433), the others three.
 			w.pad(0x8c - 0x2a)
 				.pad(16, 0xff)
 				.pad(24)
-				.pad(12, 0xff);
+				.pad(layout.itemSlots * 4, 0xff);
 		}
 		writeVariable(w, actor.name ?? "");
 		w.u32(actor.talkCount ?? 0);
-		writeOpaque(w, actor.statistics, ACTOR_SIZE - ACTOR_STATS_OFFSET);
+		writeOpaque(w, actor.statistics, layout.stride - layout.statsOffset);
 		creOffset += creSize;
 	}
 	for (const actor of actors) {
@@ -702,20 +1110,47 @@ export function serializeGam(game) {
 		familiar = null,
 		savedLocations = [],
 		planeLocations = [],
+		kaputz = new Map(),
+		maze = null,
 	} = game;
-	checkVersion(version);
-	const pcOffset = HEADER_SIZE;
-	const npcOffset = pcOffset + actorSectionSize(party);
-	const globalOffset = npcOffset + actorSectionSize(npcs);
-	const journalOffset = globalOffset + globals.size * GLOBAL_SIZE;
-	const familiarOffset = journalOffset + journal.length * JOURNAL_SIZE;
-	const savedOffset = familiarOffset + FAMILIAR_SIZE;
-	const planeOffset = savedOffset + savedLocations.length * LOCATION_SIZE;
+	const pst = version === "GAMEV1.1";
+	if (!pst) checkVersion(version);
+	const layout = pst ? actorLayout(GAMVersion.PST) : actorLayout();
+	// GetStoredFileSize (GAMImporter.cpp:568–664). The PST header is 0xb8 and a PST file carries the
+	// packed 1720-byte maze between the actor tables and the globals.
+	const headerSize = pst ? HEADER_SIZE_PST : HEADER_SIZE;
+	const pcOffset = headerSize;
+	const npcOffset = pcOffset + actorSectionSize(party, layout);
+	let cursor = npcOffset + actorSectionSize(npcs, layout);
+	const mazeOffset = pst ? cursor : 0;
+	if (pst) cursor += MAZE_DATA_SIZE_HARDCODED;
+	const globalOffset = cursor;
+	cursor += globals.size * GLOBAL_SIZE;
+	const killVars = pst ? kaputz : new Map();
+	const killVarsOffset = killVars.size ? cursor : 0;
+	cursor += killVars.size * GLOBAL_SIZE;
+	const journalOffset = cursor;
+	cursor += journal.length * JOURNAL_SIZE;
+	const familiarOffset = cursor;
+	cursor += FAMILIAR_SIZE;
+	const savedOffset = pst ? 0 : cursor; // PST zeroes SavedLoc (:120–123)
+	if (!pst) cursor += savedLocations.length * LOCATION_SIZE;
+	const planeOffset = planeLocations.length && !pst ? cursor : 0;
+	// PST cannot address its plane locations at all: upstream writes PPLocOffset = 0 (:654–662)
+	// while still appending the entries, so they are unreachable — reproduced, and logged by
+	// callers that would lose data.
 
 	const w = new ByteWriter();
 	writeFixed(w, version, 8);
-	w.u32(game.gameTimeSeconds ?? 0).u16(game.whichFormation ?? 0);
-	for (let i = 0; i < 5; i++) w.u16(game.formations?.[i] ?? 0);
+	w.u32(game.gameTimeSeconds ?? 0);
+	if (pst) {
+		// GAMImporter.cpp:778–782 — "pst has a single preset of formations": Formations[0] goes into
+		// the WhichFormation slot and the five formation words are written as zero filling.
+		w.u16(game.formations?.[0] ?? 0).pad(10);
+	} else {
+		w.u16(game.whichFormation ?? 0);
+		for (let i = 0; i < 5; i++) w.u16(game.formations?.[i] ?? 0);
+	}
 	w.u32(game.partyGold ?? 0)
 		.u16(game.npcAreaViewed ?? 0)
 		.u16(game.weatherBits ?? 0);
@@ -723,11 +1158,24 @@ export function serializeGam(game) {
 	w.u32(npcOffset).u32(npcs.length).u32(globalOffset).u32(globals.size);
 	w.resRef(game.worldMapArea ?? "").u32(game.currentLink ?? 0xffffffff);
 	w.u32(journal.length).u32(journalOffset);
-	w.u32(game.reputation ?? 0).resRef(game.lastMasterArea ?? "");
-	w.u32(game.controlStatus ?? 0).u32(game.expansion ?? 0);
-	w.u32(familiarOffset).u32(savedOffset).u32(savedLocations.length);
+	if (pst) {
+		// GAMImporter.cpp:813–822 — PST's block: maze offset, reputation, the current area (written
+		// twice, the second time into what other layouts call "last master area").
+		const currentArea = (game.currentArea ?? "").toUpperCase();
+		w.u32(mazeOffset)
+			.u32(game.reputation ?? 0)
+			.resRef(currentArea)
+			.u32(killVarsOffset)
+			.u32(killVars.size)
+			.u32(familiarOffset)
+			.resRef(currentArea);
+	} else {
+		w.u32(game.reputation ?? 0).resRef(game.lastMasterArea ?? "");
+		w.u32(game.controlStatus ?? 0).u32(game.expansion ?? 0);
+		w.u32(familiarOffset).u32(savedOffset).u32(savedLocations.length);
+	}
 	w.u32(game.realTime ?? 0)
-		.u32(planeLocations.length ? planeOffset : 0)
+		.u32(planeOffset)
 		.u32(planeLocations.length);
 	if (game.enhancedHeader) {
 		// Layout of the EE header suffix in GAMImporter.cpp:838–844.
@@ -742,10 +1190,17 @@ export function serializeGam(game) {
 		writeOpaque(w, game.headerPadding, 52);
 	}
 
-	writeActors(w, party, true);
-	writeActors(w, npcs, false);
+	writeActors(w, party, true, layout);
+	writeActors(w, npcs, false, layout);
+	// PutGame (GAMImporter.cpp:1214–1226): the maze sits between the actor tables and the variables.
+	if (pst) writeMaze(w, maze);
 	for (const [name, value] of globals) {
-		writeVariable(w, name.toUpperCase()); // GAMImporter.cpp:742–760
+		writeVariable(w, gamVariableName(name)); // GAMImporter.cpp:742–760
+		w.pad(8).u32(value).pad(40);
+	}
+	// PutKillVars (:760–773) — the same record shape, read from the KAPUTZ scope.
+	for (const [name, value] of killVars) {
+		writeVariable(w, gamVariableName(name));
 		w.pad(8).u32(value).pad(40);
 	}
 	for (const entry of journal) {
@@ -756,7 +1211,8 @@ export function serializeGam(game) {
 			.u8(entry.group);
 	}
 	for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
-	w.u32(savedOffset); // GAMImporter.cpp:1177, FamiliarsOffset2
+	// GAMImporter.cpp:1186–1200, FamiliarsOffset2: PST leaves it zero (:651–661).
+	w.u32(pst ? 0 : savedOffset);
 	writeOpaque(w, familiar?.padding, FAMILIAR_PADDING_SIZE);
 	for (const location of savedLocations) writePoint(w.resRef(location.area), location.pos);
 	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);

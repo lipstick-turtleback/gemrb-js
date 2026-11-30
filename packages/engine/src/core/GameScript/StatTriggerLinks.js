@@ -33,7 +33,7 @@ import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
 import { GemPolygon } from "../Polygon.js";
-import { Point } from "../Region.js";
+import { Point, SearchmapPoint } from "../Region.js";
 import { Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { Highlightable } from "../Scriptable/Highlightable.js"; // Triggers.cpp:4901 As<Highlightable>
@@ -58,7 +58,8 @@ import {
 import { getActorObject } from "./Matching.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
-const { ST_ACTOR, ST_AREA, ST_DOOR } = ScriptableType;
+const { ST_ACTOR, ST_AREA, ST_DOOR, ST_PROXIMITY, ST_TRAVEL, ST_TRIGGER, ST_CONTAINER } =
+	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
 /** Resolve the trigger's object to an Actor (GetScriptableFromObject + As<Actor>). */
@@ -108,16 +109,18 @@ const allIwd2Classes = [202, 203, 204, 205, 209, 206, 207, 208];
 
 /**
  * idclass (Objects.cpp:1251–1310) — a specific class ID compares against the
- * active class; a *_ALL group (202–209) sums the member class levels. Class
- * levels arrive via the actor service seams until the class system lands.
+ * active class (`actor->GetActiveClass()`); a *_ALL group (202–209) sums the
+ * member class levels (`actor->Get<X>Level()`, which already fold disabled
+ * dual-classes through GetClassLevel). r1485: these read `actor.services.<name>`
+ * — names the actor carries itself and no service object ever provided, so
+ * every Class()/CLASS.* match was false.
  */
 function idclass(actor, parameter, iwd2) {
 	if (parameter < 202 || parameter > 209) {
-		const value = actor.services.getActiveClass?.(actor) ?? 0;
-		return parameter === value;
+		return parameter === actor.getActiveClass();
 	}
 	const classes = iwd2 ? allIwd2Classes : allBgClasses;
-	const lvl = (name) => actor.services[name]?.(actor) ?? 0;
+	const lvl = (name) => actor[name]?.() ?? 0;
 	let value = 0;
 	if (parameter === classes[4]) {
 		// MAGE_ALL (also sorcerers)
@@ -651,19 +654,31 @@ function combatCounterCompare(compare) {
 		Number(compare(runtime.matching.game?.combatCounter >>> 0, trigger.int0Parameter >>> 0));
 }
 
-/** Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1. */
+/** Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1.
+ * Both ends are SearchmapPoints (tile units): actors use SMPos and mark LastMarked;
+ * InfoPoints with UsePoint on use it; doors use GetClosestApproach (:1546–1572). */
 function rangeTrigger(sender, trigger, runtime) {
 	const scr = runtime.matching.getScriptableFromObject(sender, trigger);
 	if (!scr) return 0;
 	if (sender.getCurrentArea() !== scr.getCurrentArea()) return 0;
-	// Actors mark the target and use the searchmap position; other types use
-	// Pos (InfoPoint UsePoint / Door GetClosestApproach are pending seams).
-	let senderPos = sender.Pos;
-	if (sender.Type === ST_ACTOR) {
-		sender.objects.LastMarked = scr.getGlobalID();
-		senderPos = sender.SMPos ?? sender.Pos;
+	let senderPos;
+	switch (sender.Type) {
+		case ST_ACTOR:
+			sender.objects.LastMarked = scr.getGlobalID();
+			senderPos = sender.SMPos ?? new SearchmapPoint(sender.Pos);
+			break;
+		case ST_PROXIMITY:
+		case ST_TRAVEL:
+		case ST_TRIGGER:
+			senderPos = new SearchmapPoint(sender.getUsePoint?.() ? sender.UsePoint : sender.Pos);
+			break;
+		case ST_DOOR:
+			senderPos = new SearchmapPoint(sender.getClosestApproach?.(sender)?.point ?? sender.Pos);
+			break;
+		default:
+			senderPos = new SearchmapPoint(sender.Pos);
 	}
-	const distance = squaredDistance(senderPos, scr.Pos);
+	const distance = squaredDistance(senderPos, new SearchmapPoint(scr.Pos));
 	const bound = (trigger.int0Parameter + 1) * (trigger.int0Parameter + 1);
 	if (diffCore(distance, bound, trigger.int1Parameter)) {
 		sender.setLastTrigger(TRIGGER.range, scr.getGlobalID());
@@ -748,19 +763,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	[
-		"extendedstatecheck",
-		(sender, trigger, runtime) => {
-			const actor = resolveActor(sender, trigger, runtime);
-			if (!actor) return 0;
-			if (actor.getStat(IE.IE_EXTSTATE_ID) & trigger.int0Parameter) {
-				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
-				return 1;
-			}
-			return 0;
-		},
-		0,
-	],
+	// ExtendedStateCheck (Triggers.cpp:2580–2594) is registered further below —
+	// unlike StateCheck it must NOT SetLastTrigger; the duplicate entry that did
+	// was removed (it shadowed the correct one via findLink's first match).
 	// Race / Gender / General / Specifics (Triggers.cpp:1898–1927,471–505)
 	["race", idsStat(IE.IE_RACE, TRIGGER.race), 0],
 	["gender", idsStat(IE.IE_SEX, TRIGGER.gender), 0],
@@ -1186,10 +1191,13 @@ export const statTriggerLinks = [
 	// PartyItemCountLT (GameScript.cpp:383) — verified, unit-tested.
 	["partyitemcountlt", partyItemsLT, 0],
 	// TotalItemCnt / Exclude / GT / LT (Triggers.cpp:929–1018) — all items minus a resref.
+	// The oracle casts the target with As<Actor> and returns 0 for non-actors (containers
+	// included), unlike NumItemsCore which legitimately accepts containers.
 	...["", "exclude"].flatMap((variant) => {
 		const count = (s, t, r) => {
-			const inv = inventoryOf(r.matching.getScriptableFromObject(s, t));
-			if (!inv) return null;
+			const scr = r.matching.getScriptableFromObject(s, t);
+			if (scr?.Type !== ScriptableType.ST_ACTOR) return null; // Triggers.cpp:932–935
+			const inv = invOf(scr);
 			const total = inv.countItems("", true);
 			return variant === "" ? total : total - inv.countItems(t.resref0Parameter, true);
 		};
@@ -1251,6 +1259,7 @@ export const statTriggerLinks = [
 			)
 				? 1
 				: 0,
+		0,
 	],
 	// HasItem / HasItemType (Triggers.cpp:1045–1082).
 	["hasitem", hasItemTrigger, 0],
@@ -1653,12 +1662,16 @@ export const statTriggerLinks = [
 		0,
 	],
 	// IsActive (Triggers.cpp:377–406) — actor schedule / container enabled /
-	// infopoint active. The ambient-source fallback is a host seam (absent → 0).
+	// infopoint active; a name resolving to no scriptable falls back to the
+	// ambient manager (:380–384 — ambient sound sources are "active" too).
 	[
 		"isactive",
 		(sender, trigger, runtime) => {
 			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
-			if (!scr) return 0;
+			if (!scr) {
+				const name = trigger.objectParameter?.objectNameVar ?? trigger.objectParameter?.objectName;
+				return name && runtime.ambientManager?.isActive?.(name) ? 1 : 0;
+			}
 			switch (scr.Type) {
 				case ScriptableType.ST_ACTOR:
 					return scr.schedule(runtime.matching.game?.gameTime ?? 0, true) ? 1 : 0;
@@ -2248,10 +2261,12 @@ export const statTriggerLinks = [
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!tar) return 0;
 			let range = 0;
-			if (actor.services.getWeapon?.(actor, false))
-				range = actor.services.getWeaponRange?.(actor, false) ?? 0;
-			if (actor.services.getWeapon?.(actor, true)) {
-				range = Math.max(actor.services.getWeaponRange?.(actor, true) ?? 0, range);
+			// actor->GetWeapon(false) / GetWeaponRange(false) — the actor's own
+			// methods. r1485: these were read through `actor.services`, which never
+			// carried them, so the range stayed 0 and only touching targets matched.
+			if (actor.getWeapon(false)) range = actor.getWeaponRange(false);
+			if (actor.getWeapon(true)) {
+				range = Math.max(actor.getWeaponRange(true), range);
 			}
 			return withinPersonalRange(actor, tar, range) ? 1 : 0;
 		},

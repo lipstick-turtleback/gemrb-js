@@ -35,17 +35,21 @@ test("SetMasterScript stores the script and both worldmap refs (:1510–1515)", 
 	assert.equal(getWorldMap().tag, "wmp"); // the loader's array became the live map
 });
 
-test("a failed worldmap reload is logged, the live map stays (:2662–2668)", () => {
+test("a failed worldmap reload is logged and the live map is dropped (:2662–2668)", () => {
 	toggleLogging(true);
 	const logs = [];
 	addLogWriter({
 		writeLogMessage: (m) => logs.push(typeof m === "string" ? m : (m.message ?? "")),
 		flush: () => {},
 	});
-	const before = getWorldMap();
+	setMasterScript("BALDUR", "GOODWMP", "", { loadWorldMap: () => ({ tag: "wmp" }) });
+	assert.ok(getWorldMap(), "a live map is established first");
+	// Interface.cpp:2668 — upstream still assigns worldmap = wmp_mgr->GetWorldMapArray();
+	// a freshly made WorldMapMgr whose Open failed returns an EMPTY array (WMPImporter.h:21),
+	// so the old map is replaced, not kept.
 	setMasterScript("BALDUR", "WMX", "", { loadWorldMap: () => null });
-	assert.ok(logs.some((l) => l.includes("worldmap pair")));
-	assert.equal(getWorldMap(), before);
+	assert.ok(logs.some((l) => l.includes("could not load world map")));
+	assert.equal(getWorldMap(), null);
 });
 
 test("no loader injected logs a debug refusal (rule 12)", () => {

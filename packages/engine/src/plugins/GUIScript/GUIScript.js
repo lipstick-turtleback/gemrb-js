@@ -22,6 +22,7 @@ import {
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
+import { translateStat } from "../../core/GameData.js";
 import { createItemCore } from "../../core/GameScript/GSUtils.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
@@ -36,6 +37,7 @@ import {
 	canMoveItem,
 	dragItem as coreDragItem,
 	getDraggedItem,
+	getMessageLabel,
 	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
 } from "../../core/Interface.js";
@@ -49,7 +51,7 @@ import {
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "../../core/Inventory.js";
-import { ieStrRef } from "../../core/ie_types.js";
+import { ieStrRef, RESREF_SIZE } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point } from "../../core/Region.js";
@@ -124,7 +126,8 @@ export const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
  * indices; an unknown name reads the table default (:647). GTV_STR returns the
  * cell text, GTV_REF the TLK string of its number, GTV_INT the number (0 when
  * invalid), and the default type a number when the cell parses as one, else the
- * text. GTV_STAT needs core->TranslateStat, which is not ported: logged, -1.
+ * text. GTV_STAT resolves the cell through core->TranslateStat (Interface.cpp:4154–4170,
+ * ported in GameData.js since r1455; unknown names → -1 like PyLong_FromLong(~0)).
  */
 export function tableGetValue(table, row, col, type = -1, getString = null) {
 	if (!table) {
@@ -143,8 +146,9 @@ export function tableGetValue(table, row, col, type = -1, getString = null) {
 		case GTV.STR:
 			return ret;
 		case GTV.STAT:
-			Log(LogLevel.ERROR, "GUIScript", "Table_GetValue: GTV_STAT needs TranslateStat ({})", ret);
-			return -1;
+			// GUIScript.cpp:653 — PyLong_FromLong(core->TranslateStat(ret)); the | 0
+			// mirrors the long cast, so an unknown name's ~0 comes back as -1.
+			return translateStat(ret) | 0;
 		default: {
 			const { ok, val } = validSignedNumber(ret);
 			if (type === GTV.REF) return getString ? getString(val >>> 0) : "";
@@ -717,8 +721,10 @@ export function dropDraggedItem(gs, actor, slot) {
 		Log(LogLevel.DEBUG, "GUIScript", "DropDraggedItem: nothing is being dragged");
 		return ASI.FAILED;
 	}
-	// clear the temporary message-label contents, not the whole MSGWIN history
-	gs.clearMessageLabel?.();
+	// GUIScript.cpp:9454–9458 — Label* l = core->GetMessageLabel(); if (l) l->SetText("")
+	// clears the temporary contents, not the whole MSGWIN history. The port called an
+	// unsupplied `gs.clearMessageLabel` seam, so the label kept its text (r1499).
+	getMessageLabel()?.setText("");
 	const game = gs.getGame();
 	if (!actor) {
 		scriptError("DropDraggedItem", "Actor not found!");
@@ -1917,4 +1923,84 @@ export function textAreaListResources(gs, textArea, type, flags = 0) {
 		false,
 	);
 	return strings;
+}
+
+/**
+ * GetSystemVariable's index values (GUIScript.cpp:9634–9655 doc block; the
+ * `SV_*` constants GemRB.h defines for the binding). The GUIScript-side copies
+ * (GameCheck.js, GUIOPTExtra.js) mirror GUIDefines.py's own imports; this table
+ * is the binding's list, which is what the boot service needs.
+ */
+export const SV = Object.freeze({
+	Bpp: 0,
+	Width: 1,
+	Height: 2,
+	GamePath: 3,
+	Touch: 4,
+	SavePath: 5,
+	INIConfig: 6,
+	UnhardcodedPath: 7,
+});
+
+/**
+ * GemRB.GetSystemVariable (GUIScript.cpp:9657–9697): report `core->config`'s
+ * screen/path attributes, the static `EventMgr::TouchInputEnabled`, and
+ * `core->INIConfig`. Paths come back as strings, numbers as numbers, and an
+ * index outside the list as -1 (`:9691`).
+ * @param {number} index the SV_* index
+ * @param {{config: object, getINIConfig: () => string, touchInput: () => boolean}} services
+ *   the `core->` reads: InterfaceConfig (Width/Height/Bpp/GamePath/SavePath/
+ *   GemRBUnhardcodedPath), Interface::INIConfig, and the EventMgr static
+ * @returns {number|string} the value, or -1 when the index is unknown
+ */
+export function getSystemVariable(index, services) {
+	const config = services.config ?? {};
+	switch (index) {
+		case SV.Bpp:
+			return config.Bpp ?? 0;
+		case SV.Width:
+			return config.Width ?? 0;
+		case SV.Height:
+			return config.Height ?? 0;
+		case SV.GamePath:
+			return config.GamePath ?? "";
+		case SV.Touch:
+			return services.touchInput?.() ? 1 : 0;
+		case SV.SavePath:
+			return config.SavePath ?? "";
+		case SV.INIConfig:
+			return services.getINIConfig?.() ?? "";
+		case SV.UnhardcodedPath:
+			return config.GemRBUnhardcodedPath ?? "";
+		default:
+			return -1;
+	}
+}
+
+/**
+ * GemRB.GetGameString (GUIScript.cpp:275–297): the three Game resrefs the scripts
+ * ask for by index — `Index & 0xf0` selects the family (only 0 exists) and
+ * `Index & 15` the member: 0 = STR_LOADMOS (the authored loading picture set by
+ * LeaveAreaLUA's second resref), 1 = STR_AREANAME (CurrentArea), 2 =
+ * STR_TEXTSCREEN (the dream/end 2DA). A missing game answers "" (:284), an index
+ * outside the list answers None (:296) — `null` here, which the scripts' `?? ""`
+ * reads exactly as Python's falsy None.
+ * @param {number} index GUIDefines.py's STR_* value
+ * @param {object|null} game the Game whose LoadMos/CurrentArea/TextScreen is read
+ * @returns {string|null} a lowercase resref, "" without a game, or null
+ */
+export function getGameString(index, game) {
+	if ((index & 0xf0) !== 0) return null;
+	if (!game) return "";
+	const resref = (value = "") => String(value).slice(0, RESREF_SIZE).toLowerCase();
+	switch (index & 15) {
+		case 0:
+			return resref(game.loadMos);
+		case 1:
+			return resref(game.currentArea);
+		case 2:
+			return resref(game.textScreen);
+		default:
+			return null;
+	}
 }

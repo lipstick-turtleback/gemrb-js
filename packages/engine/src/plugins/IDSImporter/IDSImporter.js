@@ -17,7 +17,7 @@
 // prototype stash for the text compiler. BinaryFormatError is a shared core
 // primitive (absorbed in P2.3).
 
-import { BinaryFormatError } from "./../../core/errors.js";
+import { strtosigned } from "../../core/globals.js";
 
 export class IdsTable {
 	/**
@@ -53,24 +53,10 @@ export class IdsTable {
 	 * @returns {number|undefined}
 	 */
 	valueOf(symbol) {
-		const key = symbol.toUpperCase();
-		const direct = this.symbolToValue.get(key);
-		if (direct !== undefined) return direct;
-		// Bare name without the prototype suffix (the text compiler and most
-		// callers use plain names like "See" / "Opened").
-		const base = this.symbolToValue.get(key.split("(")[0]);
-		if (base !== undefined) return base;
-		// Stored keys may themselves carry the prototype suffix (TRIGGER.ids
-		// "See(O:Object*)"); match on their bare part, like GemRB's
-		// GetSymbolByName loop over the whole table.
-		for (const [stored, value] of this.symbolToValue) {
-			if (stored.split("(")[0] === key) return value;
-		}
-		// GemRB fallback: trailing wildcards, e.g. "SPELL_" prefixes ending in *
-		for (const [name, value] of this.symbolToValue) {
-			if (name.endsWith("*") && key.startsWith(name.slice(0, -1))) return value;
-		}
-		return undefined;
+		// IDSImporter::GetValue (IDSImporter.cpp:36–43): a plain case-insensitive
+		// forward scan over the stored symbols, first match wins, -1 on miss.
+		// No bare-name or trailing-'*' wildcard fallbacks exist upstream.
+		return this.symbolToValue.get(symbol.toUpperCase());
 	}
 
 	/**
@@ -141,9 +127,11 @@ export class IdsTable {
 	 * @returns {number} -1 when not found (GemRB `npos`)
 	 */
 	findString(str) {
+		// strnicmp against the stored symbol (lower-case since r1507), so the compare
+		// stays case-insensitive: IDSImporter.cpp:71–83.
 		const needle = str.toUpperCase();
 		for (let i = this.entries.length - 1; i >= 0; i--) {
-			if (this.entries[i].symbol.startsWith(needle)) return i;
+			if (this.entries[i].symbol.toUpperCase().startsWith(needle)) return i;
 		}
 		return -1;
 	}
@@ -162,14 +150,18 @@ export class IdsTable {
 	}
 	/** AddSymbol (IDSImporter.cpp:95–98) appends without replacing earlier pairs. */
 	addSymbol(symbol, value) {
-		const name = symbol.toUpperCase();
+		// AddSymbol (IDSImporter.cpp:95–98) appends the spelling it was given — it does
+		// NOT lower-case, unlike Open(). The indexes stay case-insensitive.
+		const name = symbol;
 		this.entries.push({ value, symbol: name });
-		if (!this.symbolToValue.has(name)) this.symbolToValue.set(name, value);
+		if (!this.symbolToValue.has(name.toUpperCase()))
+			this.symbolToValue.set(name.toUpperCase(), value);
 		if (!this.valueToSymbol.has(value)) this.valueToSymbol.set(value, name);
 		const paren = name.indexOf("(");
 		if (paren > 0) {
 			this.prototypes.set(
-				name.slice(0, paren).trim(),
+				// the index key stays upper-case regardless of the stored spelling
+				name.slice(0, paren).trim().toUpperCase(),
 				name
 					.slice(paren + 1)
 					.replace(/\)$/, "")
@@ -207,18 +199,16 @@ export function parseIds(text, name = "<memory>") {
 			continue;
 		}
 		const token = line.slice(0, sep);
-		// Original-game IDS are decimal; GemRB's bundled ones (demo ships a
-		// TRIGGER.ids in that style) use 0x-prefixed hex.
-		const value = token.toLowerCase().startsWith("0x")
-			? Number.parseInt(token, 16)
-			: Number.parseInt(token, 10);
-		if (Number.isNaN(value)) {
-			throw new BinaryFormatError(`Malformed IDS line ${i + 1}: ${line}`, { file: name });
-		}
+		// IDSImporter.cpp:41 — strtosigned<int>(parts[0], nullptr, 0): base-0
+		// strtol semantics (leading 0 = octal, 0x = hex, sign handled) and
+		// garbage parses as 0 without failing.
+		const value = strtosigned(token, 32, 0).val;
+		// StringToLower (IDSImporter.cpp:32): the *stored* symbol is lower-case, which is
+		// what GetValue(int)/GetStringIndex return; every lookup below is case-insensitive.
 		const symbol = line
 			.slice(sep + 1)
 			.trim()
-			.toUpperCase();
+			.toLowerCase();
 		if (symbol === "") continue;
 		entries.push({ value, symbol });
 		// GemRB's GetValue scans forward, so the **first** pair wins for both
@@ -228,13 +218,14 @@ export function parseIds(text, name = "<memory>") {
 		// duplicate-symbol pairs, 11 resolving differently first-vs-last
 		// (e.g. RACE.SHADOW 132 vs 149, PROJECTL.ARROW 1 vs 5) — first-wins
 		// is a real behavioral fix, not a corner case.
-		if (!symbolToValue.has(symbol)) symbolToValue.set(symbol, value);
+		const indexKey = symbol.toUpperCase();
+		if (!symbolToValue.has(indexKey)) symbolToValue.set(indexKey, value);
 		if (!valueToSymbol.has(value)) valueToSymbol.set(value, symbol);
 		// ACTION.ids / TRIGGER.ids carry "Name(i:int*,o:object*)" — stash the
 		// lower-case prototype for the text script compiler.
 		const paren = symbol.indexOf("(");
 		if (paren !== -1) {
-			const bare = symbol.slice(0, paren).trim();
+			const bare = symbol.slice(0, paren).trim().toUpperCase();
 			let proto = symbol.slice(paren + 1);
 			if (proto.endsWith(")")) proto = proto.slice(0, -1);
 			if (bare !== "") prototypes.set(bare, proto.toLowerCase());

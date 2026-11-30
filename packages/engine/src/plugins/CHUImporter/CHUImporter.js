@@ -47,7 +47,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { Point, Region } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
-import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { SClassID } from "../../includes/SClassID.js";
 
@@ -83,8 +83,11 @@ const readResRef = (s) => s.readResRef().toUpperCase();
 function readControlCommon(s) {
 	return {
 		controlId: s.readDword(),
-		x: s.readWord(),
-		y: s.readWord(),
+		// ReadRegion origin is a ReadPoint — ieWordSigned (DataStream.cpp:76–84, CHUImporter.cpp:405)
+		...(() => {
+			const pt = s.readPoint();
+			return { x: pt.x, y: pt.y };
+		})(),
 		width: s.readWord(),
 		height: s.readWord(),
 		type: s.readByte(),
@@ -117,10 +120,15 @@ function readControlBody(s, type) {
 				bamFile: readResRef(s), // 0x1e
 				knobStepsCount: s.readWord(), // 0x26
 				cycle: s.readWord(), // 0x28
-				knobX: s.readWord(), // 0x2a
-				knobY: s.readWord(), // 0x2c
-				capX: s.readWord(), // 0x2e
-				capY: s.readWord(), // 0x30
+				// knob/cap origins are ReadPoints — ieWordSigned (CHUImporter.cpp:225–230)
+				...(() => {
+					const pt = s.readPoint();
+					return { knobX: pt.x, knobY: pt.y };
+				})(), // 0x2a
+				...(() => {
+					const pt = s.readPoint();
+					return { capX: pt.x, capY: pt.y };
+				})(), // 0x2e
 			};
 		case CHU_CONTROL.SLIDER:
 			return {
@@ -142,10 +150,15 @@ function readControlBody(s, type) {
 				cursor: readResRef(s), // 0x26
 				carotCycle: s.readWord(), // 0x2e
 				carotFrame: s.readWord(), // 0x30
-				carotX: s.readWord(), // 0x32
-				carotY: s.readWord(), // 0x34
-				caretOffsetX: s.readWord(), // 0x36
-				caretOffsetY: s.readWord(), // 0x38
+				// carot pos and caret offset are ReadPoints — ieWordSigned (:227–230)
+				...(() => {
+					const pt = s.readPoint();
+					return { carotX: pt.x, carotY: pt.y };
+				})(), // 0x32
+				...(() => {
+					const pt = s.readPoint();
+					return { caretOffsetX: pt.x, caretOffsetY: pt.y };
+				})(), // 0x36
 				font: readResRef(s), // 0x3a
 				sequenceText: s.readWord(), // 0x42 (CHUImporter.cpp:232–233)
 				initialText: readAscii(s, 32), // 0x44
@@ -195,6 +208,9 @@ function readControlBody(s, type) {
 export function parseChu(input, name = "<memory>") {
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (bytes.length < CHU_HEADER_SIZE) {
+		// rule 12: upstream reads the signature regardless and logs the refusal
+		// (CHUImporter.cpp:29–33); a short stream can never match, so log too.
+		Log(LogLevel.ERROR, "CHUImporter", "Not a Valid CHU File");
 		throw new BinaryFormatError(`CHU ${name}: truncated header`, { name });
 	}
 	const s = new MemoryStream(name, bytes);
@@ -217,14 +233,41 @@ export function parseChu(input, name = "<memory>") {
 	const controlsOffset = s.readDword(); // 0x0c
 	const windowsOffset = s.readDword(); // 0x10
 
+	// Panel record size and the optional window-name prefix. IESDP's chu_v1 table documents
+	// the 28-byte record only, and GemRB hardcodes it (`WEOffset + 0x1c * c`,
+	// CHUImporter.cpp:393); the shipped data also carries a 36-byte variant whose record
+	// begins with an 8-byte window name, e.g. WORLD.CHU in the BG2:EE install (panels
+	// 20→272 over 7 windows = 36). NearInfinity derives the size from the header gaps
+	// (`ChuResource.initData`: |controlsOffset − panelsOffset| / panelCount, clamped to
+	// 36 else 28) and skips the name (`Window.read`: `getPanelSize() == 36` → 8 bytes).
+	// Read the same way: the number comes from the file itself, no game branch. Deviation
+	// from GemRB is recorded in docs/engine/decisions.md (round 1511) — for every 28-byte
+	// pack, which is all of BG2:EE's gameplay packs, this is byte-identical to it.
+	const panelSpan = Math.abs(controlsOffset - windowsOffset);
+	const derived = windowCount > 0 ? Math.round(panelSpan / windowCount) : CHU_WINDOW_SIZE;
+	const panelSize = derived >= 36 ? 36 : CHU_WINDOW_SIZE;
+	const namePrefix = panelSize === 36 ? 8 : 0;
+
 	const windows = [];
 	for (let i = 0; i < windowCount; i++) {
-		s.seek(windowsOffset + i * CHU_WINDOW_SIZE, GEM_STREAM_START);
+		s.seek(windowsOffset + i * panelSize, GEM_STREAM_START);
+		let windowName = "";
+		if (namePrefix) {
+			const raw = s.read(namePrefix);
+			if (raw === StreamError) break;
+			// a char[8] name: C-string semantics, so cut at the first NUL (the tail of
+			// WORLD's `Top\0.\0\0\0` field carries unrelated bytes)
+			windowName = new TextDecoder("windows-1252").decode(raw).split("\0")[0];
+		}
 		windows.push({
+			windowName,
 			windowId: s.readWord(),
 			unknown2: s.readWord(),
-			x: s.readWord(),
-			y: s.readWord(),
+			// window record origin is a ReadPoint too (CHUImporter.cpp:134–135)
+			...(() => {
+				const pt = s.readPoint();
+				return { x: pt.x, y: pt.y };
+			})(),
 			width: s.readWord(),
 			height: s.readWord(),
 			backgroundFlag: s.readWord(),
@@ -285,14 +328,17 @@ function getButton(c, frame, noImage, services) {
 	// CHUImporter.cpp:84–86 — a "guictrl" button authored with frame 0 is an empty
 	// slot: upstream returns before touching the resource store. (readResRef
 	// uppercases, so this comparison matches upstream's case-insensitive ResRef.)
-	if (!c.image || (c.image === "GUICTRL" && c.frameUnpressed === 0)) return button;
+	// An empty image does NOT early-return here: it falls through to the BAM
+	// lookup, which fails and logs "Cannot Load Button Images" (:88–93).
+	if (c.image === "GUICTRL" && c.frameUnpressed === 0) return button;
 	const bam = services.getAnimationFactory?.(c.image);
 	if (!bam) {
-		// CHUImporter.cpp:88–93 — a button whose BAM is missing is skipped entirely
-		// (IWD2 carries fake ResRefs): the control never enters the window, so a
-		// script's GetControl(id) gets None instead of an image-less button.
+		// CHUImporter.cpp:44 sets `ctrl = btn` BEFORE the BAM lookup and :88–93 only
+		// logs on failure — the image-less button is still returned, added and
+		// registered (IWD2 carries fake BAM ResRefs for some buttons; their scripts
+		// must still resolve GetControl(id)).
 		Log(LogLevel.ERROR, "CHUImporter", "Cannot Load Button Images, skipping control");
-		return null;
+		return button;
 	}
 	const cycle = c.cycle;
 	const cycleSize = bam.getCycleSize(cycle);
@@ -313,9 +359,10 @@ function getProgressbar(c, frame, services) {
 	const pbar = new Progressbar(frame, c.knobStepsCount ?? 0);
 	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));
 
-	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the bar.
-	pbar.setBackground(services.getBackgroundSprite?.(c.mosFile) ?? null);
-	const fill = services.getBackgroundSprite?.(c.mosFile2) ?? null;
+	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the
+	// bar; both lookups are skipped for empty ResRefs (CHUImporter.cpp:143, :147).
+	pbar.setBackground(c.mosFile ? (services.getBackgroundSprite?.(c.mosFile) ?? null) : null);
+	const fill = c.mosFile2 ? (services.getBackgroundSprite?.(c.mosFile2) ?? null) : null;
 	let cap = null;
 	if (c.knobStepsCount) {
 		const af = services.getAnimationFactory?.(c.bamFile);
@@ -346,10 +393,10 @@ function getSlider(c, frame, services) {
 		c.knobJumpWidth,
 		c.knobJumpCount,
 	);
-	if (c.background) {
-		slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
-	}
-	const bam = c.knobImage ? services.getAnimationFactory?.(c.knobImage) : null;
+	// CHUImporter.cpp:190 — the background MOS lookup is unconditional.
+	slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
+	// :193 — the knob BAM lookup is unconditional too (a miss just resets state).
+	const bam = services.getAnimationFactory?.(c.knobImage) ?? null;
 	if (bam) {
 		// CHUImporter.cpp:194–199 always selects cycle zero.
 		slider.setImage(SliderImage.Knob, bam.getFrame(c.frameUngrabbed, 0));
@@ -459,7 +506,9 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			const j = c.justification ?? 0;
 			let align = IE_FONT_ALIGN_CENTER;
 			if (j & 0x10) align = IE_FONT_ALIGN_RIGHT;
-			else if (j & 0x08) align = IE_FONT_ALIGN_LEFT;
+			else if (j & 0x04) {
+				// center — nothing to do (CHUImporter.cpp:319–320)
+			} else if (j & 0x08) align = IE_FONT_ALIGN_LEFT;
 			if (j & 0x20) align |= IE_FONT_ALIGN_TOP;
 			else if (j & 0x80) align |= IE_FONT_ALIGN_BOTTOM;
 			else align |= IE_FONT_ALIGN_MIDDLE;
@@ -494,12 +543,15 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			}
 			const cursor = cursorAnim?.getFrame(c.carotCycle ?? 0, c.carotFrame ?? 0) ?? null;
 			ctrl.setCursor(cursor ?? null);
+			// CHUImporter.cpp:252–255 wires all three background slots
 			ctrl.setBackgroundRef(c.background1 ?? null, TextEditBG.Normal);
+			ctrl.setBackgroundRef(c.background2 ?? null, TextEditBG.Editing);
+			ctrl.setBackgroundRef(c.background3 ?? null, TextEditBG.Over);
 			// TextEdit.cpp:133 gamedata->GetResourceHolder seam for SetBackground(type)
 			ctrl.services = services;
 			// CHUImporter.cpp:234–258 ignores DefaultString and shows the normal MOS;
 			// the ref→sprite resolution is the loader's gamedata seam.
-			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);
+			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null, TextEditBG.Normal);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			ctrl = new TextArea(
 				frame,
@@ -525,8 +577,11 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			Log(LogLevel.ERROR, "CHUImporter", "Control Not Supported");
 		}
 		if (ctrl) {
-			// Attach before linking so both views can convert their window-local positions.
-			win.addSubviewInFrontOfView(ctrl);
+			// CHUImporter.cpp:359–372 — a linked scrollbar leaves ctrl null in
+			// upstream's GetControl switch, so it is NOT added to the window's
+			// subview/draw list (the textarea's scrollview owns it); it is only
+			// registered as a scripting alias (:372, :464–466).
+			if (!(linked && c.type !== CHU_CONTROL.TEXTAREA)) win.addSubviewInFrontOfView(ctrl);
 			if (linked) {
 				if (c.type === CHU_CONTROL.TEXTAREA) ctrl.setScrollbar(linked);
 				else linked.setScrollbar(ctrl);
@@ -560,7 +615,8 @@ export class CHUImporter extends GUIFactory {
 	 * GameData stream (IE_CHU_CLASS_ID). A ref that is already loaded is a no-op;
 	 * a missing or undecodable pack is logged and refused (rule 12). */
 	loadWindowPack(ref) {
-		if (ref === this.winPack && this.chu) return true;
+		// CHUImporter.cpp:481 — ScriptingGroup_t compares with strnicmp.
+		if (ref?.toLowerCase() === this.winPack?.toLowerCase() && this.chu) return true;
 		const bytes = this.services.getBytes?.(ref, SClassID.IE_CHU_CLASS_ID) ?? null;
 		if (!bytes) {
 			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot find {}.chu!", ref);

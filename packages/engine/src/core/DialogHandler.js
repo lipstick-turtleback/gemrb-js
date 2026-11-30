@@ -33,6 +33,7 @@ import { GUIColors } from "./DisplayMessage.js";
 import { GAME_TOB } from "./Game.js";
 import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
 import { ControlAction } from "./GUI/Control.js";
+import { COLOR_TYPE } from "./GUI/TextArea.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { EventFlags } from "./Interface.js";
 import { ieStrRef } from "./ie_types.js";
@@ -66,6 +67,9 @@ export class DialogHandler {
 		// DialogHandler.cpp:264–269,420–431 append the dialogue lines through it;
 		// displaymsg->DisplayStringName carries the speaker markup (DisplayMessage.cpp:23–28).
 		getMessageTextArea = () => null,
+		// displaymsg->GetSpeakerColor (DisplayMessage.cpp) for the option-install
+		// SetColor(speakerColor, COLOR_SELECTED) at DialogHandler.cpp:435
+		getSpeakerColor = () => null,
 		displayStringNameRef = () => {},
 		getString = () => "",
 		// GUIWORLD callbacks the pump and EndDialog run (Interface.cpp:1924–1955,
@@ -87,6 +91,7 @@ export class DialogHandler {
 			setEventFlag,
 			hasMessageArea,
 			getMessageTextArea,
+			getSpeakerColor,
 			displayStringNameRef,
 			getString,
 			runGUIScript,
@@ -280,6 +285,8 @@ export class DialogHandler {
 		if (transition.Flags & DLG_TR_FINAL) {
 			if (actions.length) this.gameControl.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.OR);
 			this.endDialog();
+			// DialogHandler.cpp:365–367 — ta->AppendText("\n") after EndDialog
+			this.getMessageTextArea?.()?.appendText?.("\n");
 			this.emit({ type: "separator" });
 			return -1;
 		}
@@ -336,8 +343,15 @@ export class DialogHandler {
 		// area itself, numbered, with the Select action routing back into
 		// DialogChoose. (Deviation: the port resolves the strrefs through the
 		// getString seam instead of TextArea's own StringMgr reach.)
+		// DialogHandler.cpp:226 reverses the ascending list once; both the TextArea
+		// install (:436 SetSelectOptions) and the emit see the reversed order
+		options.reverse();
 		const ta = this.getMessageTextArea();
 		if (ta) {
+			// DialogHandler.cpp:435 — ta->SetColor(displaymsg->GetSpeakerColor(tmp,
+			// speaker), COLOR_SELECTED) before the options are installed.
+			const speakerColor = this.getSpeakerColor(this.getSpeaker?.());
+			if (speakerColor) ta.setColor?.(speakerColor, COLOR_TYPE.SELECTED);
 			ta.setSelectOptions(
 				options.map((opt) => ({
 					value: opt.index,
@@ -349,7 +363,7 @@ export class DialogHandler {
 		} else {
 			this.runtime.log("warning", "Dialog options have no message text area", "DialogHandler");
 		}
-		this.emit({ type: "options", options: options.reverse() });
+		this.emit({ type: "options", options });
 		if (!count) {
 			this.runtime.log("warning", "There were no valid dialog options!", "DialogHandler");
 			this.gameControl.setDialogueFlags(DF_OPENENDWINDOW, BitOp.OR);

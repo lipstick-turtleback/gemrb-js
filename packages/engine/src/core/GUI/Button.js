@@ -7,7 +7,9 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DS } from "../../includes/defsounds.js";
 import { AnimationFlags } from "../Animation.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -88,6 +90,7 @@ export class Button extends Control {
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.BUTTON;
+		this.flags |= ButtonFlags.SOUND; // SetFlags(IE_GUI_BUTTON_NORMAL=0x4, OR) (Button.cpp:25)
 		this.text = "";
 		this.state = ButtonState.UNPRESSED;
 		this.anchor = null;
@@ -694,9 +697,15 @@ export class Button extends Control {
 		)
 			return true;
 		if (event?.button === GEM_MB.ACTION) {
-			this.setState(
-				this.state === ButtonState.LOCKED ? ButtonState.LOCKED_PRESSED : ButtonState.PRESSED,
-			);
+			if (this.state === ButtonState.LOCKED) {
+				this.setState(ButtonState.LOCKED_PRESSED);
+				return true; // Button.cpp:468–470
+			}
+			this.setState(ButtonState.PRESSED);
+			if (this.flags & ButtonFlags.SOUND) {
+				// PlayDefaultSound(DS_BUTTON_PRESSED, SFXChannel::GUI) (Button.cpp:473–475)
+				this.window?.manager?.services?.playDefaultSound?.(DS.DS_BUTTON_PRESSED, SFXChannel.GUI);
+			}
 		}
 		return super.onMouseDown(point, event);
 	}
@@ -730,13 +739,8 @@ export class Button extends Control {
 		return super.onMouseUp(point, event);
 	}
 
-	onKeyPress(key) {
-		// The host exposes inventory slots as keyboard-focusable controls.
-		if (key.keycode === GEM_KEY.RETURN && this.window?.manager?.services?.getDraggedItem?.()) {
-			return this.performAction(ControlAction.DragDropDest);
-		}
-		return super.onKeyPress(key);
-	}
+	// No OnKeyPress override: Button.cpp has none, so RETURN falls through to
+	// Control::OnKeyPress (Control.cpp:326–332 → PerformAction()).
 
 	onMouseCancel() {
 		// A lost host pointer capture unwinds the press without dispatching a click.
@@ -816,8 +820,9 @@ export class Button extends Control {
 
 	/** ButtonText (Button.cpp) — CAPS/LOWERCASE text transform. */
 	buttonText() {
-		if (this.flags & ButtonFlags.CAPS) return this.text.toUpperCase();
+		// Button.cpp:553–556 — LOWERCASE is tested before CAPS
 		if (this.flags & ButtonFlags.LOWERCASE) return this.text.toLowerCase();
+		if (this.flags & ButtonFlags.CAPS) return this.text.toUpperCase();
 		return this.text;
 	}
 

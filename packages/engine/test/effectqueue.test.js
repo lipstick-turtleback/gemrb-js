@@ -24,6 +24,12 @@ import {
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
+// AddEffect copies into the queue (EffectQueue.cpp:407–415, r1505), so a test that
+// inspects or drives a queued effect must hold the queue's own copy.
+const add = (q, effect, insert = false) => {
+	q.addEffect(effect, insert);
+	return insert ? q.effects[0] : q.effects[q.effects.length - 1];
+};
 
 function wardQueue() {
 	const registry = new OpcodeRegistry();
@@ -57,7 +63,7 @@ test("add/remove/count + CreateEffect (EffectQueue.cpp:307–430)", () => {
 	q.addEffect(a);
 	q.addEffect(b, true); // insert front
 	assert.equal(q.getEffectsCount(), 2);
-	assert.equal(q.effects[0], b, "insert pushes front");
+	assert.deepEqual(q.effects[0], b, "insert pushes front");
 	assert.ok(q.hasEffects());
 	assert.ok(q.removeEffect(fx({ Opcode: 12, Parameter1: 1 })), "content match");
 	assert.equal(q.getEffectsCount(), 1);
@@ -114,10 +120,8 @@ test("HasEffectWithParamPair resolves a reference and returns the first live mat
 	const q = wardQueue();
 	q.addEffect(fx({ Opcode: 12, Parameter2: 7, TimingMode: FX_DURATION.JUST_EXPIRED }));
 	q.addEffect(fx({ Opcode: 12, Parameter1: 5, Parameter2: 8 }));
-	const first = fx({ Opcode: 12, Parameter1: 5, Parameter2: 7 });
-	const second = fx({ Opcode: 12, Parameter1: 6, Parameter2: 7 });
-	q.addEffect(first);
-	q.addEffect(second);
+	const first = add(q, fx({ Opcode: 12, Parameter1: 5, Parameter2: 7 }));
+	const second = add(q, fx({ Opcode: 12, Parameter1: 6, Parameter2: 7 }));
 	const ward = { name: "Ward", opcode: -1 };
 	assert.equal(q.hasEffectWithParamPair(ward, 0, 7), first);
 	assert.equal(ward.opcode, 12);
@@ -130,12 +134,11 @@ test("HasEffectWithParamPair resolves a reference and returns the first live mat
 
 test("RemoveAllEffectsWithParam1 expires live matches even when Parameter1 is zero", () => {
 	const q = wardQueue();
-	const first = fx({ Opcode: 12, Parameter1: 0, Parameter2: 7 });
-	const second = fx({ Opcode: 12, Parameter1: 0, Parameter2: 8 });
-	const otherParam = fx({ Opcode: 12, Parameter1: 9, Parameter2: 0 });
-	const otherOpcode = fx({ Opcode: 17, Parameter1: 0 });
-	const delayed = fx({ Opcode: 12, Parameter1: 0, TimingMode: FX_DURATION.DELAY_LIMITED });
-	for (const effect of [first, second, otherParam, otherOpcode, delayed]) q.addEffect(effect);
+	const first = add(q, fx({ Opcode: 12, Parameter1: 0, Parameter2: 7 }));
+	const second = add(q, fx({ Opcode: 12, Parameter1: 0, Parameter2: 8 }));
+	const otherParam = add(q, fx({ Opcode: 12, Parameter1: 9, Parameter2: 0 }));
+	const otherOpcode = add(q, fx({ Opcode: 17, Parameter1: 0 }));
+	const delayed = add(q, fx({ Opcode: 12, Parameter1: 0, TimingMode: FX_DURATION.DELAY_LIMITED }));
 
 	q.removeAllEffectsWithParam1({ name: "Unknown", opcode: -1 }, 0);
 	assert.equal(first.TimingMode, FX_DURATION.INSTANT_LIMITED);
@@ -150,16 +153,18 @@ test("RemoveAllEffectsWithParam1 expires live matches even when Parameter1 is ze
 
 test("DecreaseParam3OfEffect spends live ward charges in order and returns damage left", () => {
 	const q = wardQueue();
-	const expired = fx({
-		Opcode: 12,
-		Parameter2: 7,
-		Parameter3: 40,
-		TimingMode: FX_DURATION.JUST_EXPIRED,
-	});
-	const first = fx({ Opcode: 12, Parameter2: 7, Parameter3: 5 });
-	const wrongParam = fx({ Opcode: 12, Parameter2: 8, Parameter3: 40 });
-	const second = fx({ Opcode: 12, Parameter2: 7, Parameter3: 10 });
-	for (const effect of [expired, first, wrongParam, second]) q.addEffect(effect);
+	const expired = add(
+		q,
+		fx({
+			Opcode: 12,
+			Parameter2: 7,
+			Parameter3: 40,
+			TimingMode: FX_DURATION.JUST_EXPIRED,
+		}),
+	);
+	const first = add(q, fx({ Opcode: 12, Parameter2: 7, Parameter3: 5 }));
+	const wrongParam = add(q, fx({ Opcode: 12, Parameter2: 8, Parameter3: 40 }));
+	const second = add(q, fx({ Opcode: 12, Parameter2: 7, Parameter3: 10 }));
 
 	assert.equal(q.decreaseParam3OfEffect({ name: "Unknown", opcode: -1 }, 3, 7), 3);
 	assert.equal(q.decreaseParam3OfEffect(12, 2, 7), 0);

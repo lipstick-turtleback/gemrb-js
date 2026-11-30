@@ -17,6 +17,8 @@
 import { SClassID } from "../includes/SClassID.js";
 import { AnimationFlags } from "./Animation.js";
 import { isStar } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { error, log as Log } from "./Logging/Logging.js";
 import {
 	MAX_ORIENT,
 	nextOrientation,
@@ -507,14 +509,14 @@ export class CharAnimations {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].WalkSoundCount;
 	}
 
-	/** GetArmourLevel (CharAnimations.cpp:350–357). */
+	/** GetArmourLevel (CharAnimations.cpp:350–357) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	getArmourLevel(level) {
 		// ignore ArmourLevel for the static pst anims.
 		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
 		return this.AvatarTable[this.AvatarsRowNum].Prefixes[lvl];
 	}
 
-	/** SetArmourLevel (CharAnimations.cpp:359–369). */
+	/** SetArmourLevel (CharAnimations.cpp:359–369) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setArmourLevel(level) {
 		if (this.AvatarsRowNum === NO_ROW) return;
 		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
@@ -522,12 +524,12 @@ export class CharAnimations {
 		this.dropAnims();
 	}
 
-	/** SetRangedType (CharAnimations.cpp:371–374). */
+	/** SetRangedType (CharAnimations.cpp:371–374) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setRangedType(rt) {
 		this.RangedType = Math.min(Math.max(rt, 0), 2);
 	}
 
-	/** SetWeaponType (CharAnimations.cpp:388–405). */
+	/** SetWeaponType (CharAnimations.cpp:388–405) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setWeaponType(wt) {
 		if (wt === WeaponType.WEAPON_INVALID) return;
 		let w = wt;
@@ -616,7 +618,10 @@ export class CharAnimations {
 	/** GetAnimation (CharAnimations.cpp:813–905) — stance substitution + cycle
 	 * sequencing. The animation resource loading is the host raster seam. */
 	getAnimation(stance, orient) {
-		if (stance >= MAX_ANIMS) return null; // illegal stance ID
+		if (stance >= MAX_ANIMS) {
+			// CharAnimations.cpp:815–817 — upstream error() is FATAL + abort; JS throws
+			error("CharAnimation", "Illegal stance ID");
+		}
 		let face = orient;
 		this.stanceID = this.nextStanceID = stance;
 		const animType = this.getAnimType();
@@ -671,6 +676,7 @@ export class CharAnimations {
 				this.autoSwitchOnEnd = true;
 				break;
 			default:
+				Log(LogLevel.MESSAGE, "CharAnimation", "Invalid Stance: {}", this.stanceID); // CharAnimations.cpp:882
 				break;
 		}
 		// IE_ANI_RUN == IE_ANI_HIDE; limit to anim types where it matters.
@@ -1724,6 +1730,7 @@ export class CharAnimations {
 			default: // just in case
 				c = SixteenToFive[orient];
 				prefix = "stc";
+				Log(LogLevel.DEBUG, "CharAnimation", "Unhandled pst stance: {}", s); // CharAnimations.cpp:1484
 				break;
 		}
 		const d = `${this.ResRefBase[0]}${prefix}${this.ResRefBase.slice(1)}`;
@@ -2496,7 +2503,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — reviewed against upstream (40ms RGB pulse step). */
+	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — verified, unit-tested (r1593-charanimations-pulse-rgb.test.js). */
 	pulseRGBModifiers() {
 		const time = this.services.getMilliseconds?.() ?? 0;
 		this.lastModUpdate ??= 0;

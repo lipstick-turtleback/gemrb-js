@@ -233,9 +233,13 @@ projectiles like webs/cloudkills aren't broken — comments cite spwish30).
 timings, opcode dispatch) are the law already documented in
 `docs/engine/specs/effects.md`.
 
-## 7. This port (round 20) and its deviations
+## 7. This port and its deviations
 
-Landed (`packages/core/src/formats/pro.js`, `packages/sim/src/projectiles.js`):
+Landed (round 20 wanted `packages/core/src/formats/pro.js` +
+`packages/sim/src/projectiles.js`; both were absorbed into the engine as
+`plugins/PROImporter/PROImporter.js`, `core/Projectile.js`,
+`core/ProjectileServer.js` — this section was corrected in round 1468, when the
+"area extension unported" deviation below turned out to be dead):
 
 - `.PRO V1.0` decode incl. extension block; all flag tables exported.
 - Projectile server over `projectl.ids` (via core `parseIds`, hex-index rows)
@@ -254,29 +258,44 @@ Landed (`packages/core/src/formats/pro.js`, `packages/sim/src/projectiles.js`):
   probability roll law; `ProcessEffects`' immediate-apply branch for
   non-PRESET/ORIGINAL modes lands in the same call.
 
-Deviation (documented, deliberate):
+Area extensions are **ported** (r1219, verified r1468):
 
-- **Area extension unported.** `Extension != null` projectiles (fireball,
-  fog, walls: `AWAITING_TRIGGER`/`EXPLODING`/`BURNING_DOWN`,
-  `SpawnChildren`/`SpawnChild`/`InitExplodingPhase1`
-  `core/Projectile.cpp:1490–2044`, cone math `InCone` :1121) fall back to the
-  round-3 direct-apply path — the spell effects land at cast end as before,
-  and no explosion visuals/children exist. `areapro.2da` is absent from the
-  demo disc anyway (§2).
-- No sounds, BAM animations, trails, VVC lights, ZPos/`ProHeights`, screen
-  shake, palette gradients — display-side, deferred to the renderer.
-- `PEF_LINE`/`PEF_CONTINUE` continuous travel hits (scorchers, flame arrows'
-  `LineTarget` per-node application `:1034–1120`), `PEF_BOUNCE` rebound paths,
-  fragments (`SpawnFragments` :1476), `PEF_FALLING`/`PEF_CURVE` bends, timestop/
-  pause gating, IDSType `FailedIDS` checks + `TouchAttack` hit rolls, and
-  `projectl`-based `successSpell`/`failureSpell` are not modeled: BG2 demo
-  spells exercised by the sim carry PRESET/ORIGINAL payloads that apply on
-  arrival.
-- Projectile impact does not roll a to-hit and is not blocked by coverage or
-  LOS (matches the pre-round-20 spell path; combat to-hit law is separate).
+- `Extension != null` projectiles run the full area lifecycle —
+  `AWAITING_TRIGGER`/`EXPLODING`/`EXPLODING_AGAIN`/`BURNING_DOWN`,
+  `checkTrigger` + `getNextExplosionState` (`core/Projectile.cpp:1715–1805`),
+  `initExplodingPhase1` (`:1490–1557`), `spawnChildren`/`spawnFragments`
+  (`:1600–1660`, `:1476–1489`), `secondaryTarget` and the `SetScreenShake`
+  limb, plus `InCone` (`:1121`) for the cone shapes. `Update` keeps upstream's
+  frozen gate (`core->IsFreezed`, `:1315–1318`) and timestop gate
+  (`PTF_TIMELESS`, `:1320–1323`).
+- On the demo disc 103 of the 265 `projectl.ids` rows carry an extension block
+  (`FIREBALL`, `WEB`, `ARROWEX`, …); `SPWI304` happens to cast `PSPEART`, which
+  has none, so a spell-level check can look like the old "direct apply" path.
+- Pinned by `projectile-explosion.test.js`,
+  `projectile-secondarytarget.test.js` and
+  `r1468-fireball-explosion-lifecycle.test.js` (real `FIREBALL.pro`:
+  `NEW → TRAVELLING → EXPLODING → BURNING_DOWN → EXPIRED`, plus both gates).
+
+Known gaps (display-side, host seams per rule 5):
+
+- BAM/trail playback, VVC lights, `ProHeights`/ZPos offsets, palette gradients,
+  screen-shake rendering and the missile/arrival/explosion sound emission are
+  host raster/audio seams (rule 5) — the data and the calls exist
+  (`AddTrail`, `setupZPos`, `setGradient`, `SetScreenShake`), a renderer or
+  audio driver consumes them. The missile-sound law itself is ported
+  (`PSF.SOUND2`, §"Missile sound law" below).
+- Sub-pixel motion: the port steps whole ticks at `Speed/2` px instead of
+  GemRB's ms-interpolated lerp, which only moves drawn positions between ticks
+  and never changes impact timing at equal `ticksPerSec` (§5).
 - RNG stream shift: the effect-block probability roll happens at impact tick
   instead of cast end. GemRB does the same (the queue is applied at impact);
   this is a correction of the round-3 deviation, not a new one.
+
+Everything else in `Projectile.cpp` is ported and exercised: `PEF_LINE`/
+`PEF_CONTINUE` (`lineTarget`, `:1034–1120`), `PEF_BOUNCE` (`:672`), fragments
+(`spawnFragments`, `:1476–1489`), `PEF_CURVE`/`PEF_FALLING` (`:1617`, `:1111`),
+`FailedIDS` + `touchAttack` (`:388–410`, `:849`), `ApplyDefault` (`:518–526`)
+and the `successSpell`/`failureSpell` limbs (`:850–861`).
 
 ## Missile sound law — PSF.SOUND2 (round 1219, corrected)
 
