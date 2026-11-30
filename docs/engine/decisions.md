@@ -9442,3 +9442,16 @@ RunScale when set && IF_RUNNING else WalkScale else 0, encumbranceFactor <= 2 mu
 No behavior gaps.
 
 Gates: unit 4866/0/312, EE 4963/0/215, demo 5081/0/97, check clean, build:web ok.
+
+## Round 1585 — CheckCleave / HandleActorStance verified (no gaps)
+
+Verified `checkCleave` (Actor.cpp:4223–4238) and `handleActorStance` (:8853–8880) in
+`core/Scriptable/Actor.js` against upstream — the port already matches: Feat::Cleave
+level 1 is gated on no existing Cleave effect (one per round), then CreateEffect(
+{"Cleave",-1}, attackcount+1, 0, INSTANT_LIMITED) with Duration = Time.round_sec and
+ApplyEffect(fx, this, this); stance auto-switch (autoSwitchOnEnd → nextStanceID + clear),
+AWAKE && RAND(0,24)==0 → HEAD_TURN, READY && !CurrentAction && !GetNextAction() → AWAKE,
+attack stances → AttackStance. Pinned in `packages/engine/test/r1585-actor-cleave-stance.test.js`
+(seeded RNG); 5 mutants all caught. No behavior gaps.
+
+Gates: unit 4868/0/312, EE 4965/0/215, demo 5083/0/97, check clean, build:web ok.

@@ -4968,7 +4968,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckCleave (Actor.cpp:4223–4238) — reviewed against upstream (IWD2 cleave feat). */
+	/** CheckCleave (Actor.cpp:4223–4238) — verified, unit-tested (r1585-actor-cleave-stance.test.js). */
 	checkCleave() {
 		let cleave = this.getFeat(Feat.Cleave);
 		// feat level 1 only enables one cleave per round
@@ -6913,7 +6913,7 @@ export class Actor extends Movable {
 		return this.WMLevelMod;
 	}
 
-	/** HandleActorStance (Actor.cpp:8853–8880) — reviewed against upstream (stance auto-switch). */
+	/** HandleActorStance (Actor.cpp:8853–8880) — verified, unit-tested (r1585-actor-cleave-stance.test.js). */
 	handleActorStance() {
 		const ca = this.getAnims?.();
 		const stanceID = this.getStance?.();
