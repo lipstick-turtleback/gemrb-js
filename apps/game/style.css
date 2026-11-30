@@ -169,7 +169,7 @@ input:focus-visible {
 }
 /* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
    Pointer events pass through to the game canvas; sits above the world raster but
-   below the DOM UI layers (gameui z-index 5+, debug drawer 15+). */
+   below the debug drawer (15+). */
 .shader-post {
 	position: absolute;
 	pointer-events: none;
@@ -193,7 +193,7 @@ kbd {
 	color: var(--muted);
 }
 /* debug drawer (main.js mountDebugDrawer): docked right of the stage, left of the party
-   column (--party-w, gameui.css) so portraits stay clickable, above the action dock */
+   column (--party-w). */
 #debug-drawer {
 	position: absolute;
 	top: 0;
@@ -341,20 +341,8 @@ input[type="checkbox"] {
 
 /* The authored CHU HUD replaces the interim dock; the message pane replaces the
    game log drawer (still toggleable inline via Debug). */
-.has-chu-hud #gameui .dock,
-.has-chu-hud #combatlog {
-	display: none;
-}
 /* GUICommonWindows.py:215–218 hides the action bar and log behind top windows.
    The action bar lives on the engine canvas now, so only the DOM chrome hides. */
-.chu-top-window-open #gameui :is(.dock, .win),
-.chu-top-window-open #combatlog {
-	visibility: hidden;
-}
-#worldinfo {
-	pointer-events: none;
-	user-select: none;
-}
 #empty {
 	position: absolute;
 	inset: 0;

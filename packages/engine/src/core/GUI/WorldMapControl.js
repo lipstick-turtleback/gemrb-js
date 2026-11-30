@@ -189,7 +189,8 @@ export class WorldMapControl extends Control {
 			dict.Destination = tmpresref.value;
 			dict.Entrance = "";
 			dict.Distance =
-				worldmap.getDistance(linkdest.AreaResRef) - Math.trunc((link.DistanceScale * 4) / 2);
+				worldmap.getDistance(linkdest.AreaResRef) -
+				Math.trunc(((link.DistanceScale * 4) >>> 0) / 2); // unsigned wrap (GUIScript.cpp:2905/2920)
 			worldmap.setEncounterArea(tmpresref.value, link);
 		} else {
 			// regular random encounter: find a valid encounter area (GUIScript.cpp:2906–2925)
@@ -202,7 +203,8 @@ export class WorldMapControl extends Control {
 					dict.Entrance = "";
 					dict.Direction = ADIRF.CENTER;
 					dict.Distance =
-						worldmap.getDistance(linkdest.AreaResRef) - Math.trunc((link.DistanceScale * 4) / 2);
+						worldmap.getDistance(linkdest.AreaResRef) -
+						Math.trunc(((link.DistanceScale * 4) >>> 0) / 2); // unsigned wrap (GUIScript.cpp:2905/2920)
 					worldmap.setEncounterArea(areaRef, link);
 					break;
 				}

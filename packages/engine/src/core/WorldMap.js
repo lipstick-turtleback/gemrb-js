@@ -342,7 +342,7 @@ export class WorldMap {
 					if (seen_entry[al.AreaIndex] !== -1) continue;
 					seen_entry[al.AreaIndex] = 0;
 					if ((ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.WALKABLE) === WMP_ENTRY.WALKABLE) {
-						mydistance += al.DistanceScale * 4;
+						mydistance = (mydistance + al.DistanceScale * 4) >>> 0; // unsigned int wrap (WorldMap.cpp:296–297)
 						if (this.Distances[al.AreaIndex] >>> 0 > mydistance) {
 							this.Distances[al.AreaIndex] = mydistance;
 							this.GotHereFrom[al.AreaIndex] = j;
@@ -384,10 +384,21 @@ export class WorldMap {
 		return null;
 	}
 
+	/** Non-const GetArea with index out (WorldMap.cpp:171–203) — includes the
+	 * FLEXIBLE_WMAP rounded-name pass; used by GetEncounterLink (non-const upstream).
+	 * getAreaIndex (const overload law) intentionally excludes it for GetDistance. */
+	getAreaIndexFlexible(areaName) {
+		const hit = this.getAreaIndex(areaName);
+		if (hit.entry) return hit;
+		const entry = this.getArea(areaName); // flexible pass
+		if (!entry) return { entry: null, index: this.area_entries.length };
+		return { entry, index: this.area_entries.indexOf(entry) };
+	}
+
 	/** GetEncounterLink (WorldMap.cpp:361–399) — walk the path, roll encounters. */
 	getEncounterLink(areaName) {
 		const { rand } = this.svc();
-		let { index: i } = this.getAreaIndex(areaName);
+		let { index: i } = this.getAreaIndexFlexible(areaName); // WorldMap.cpp:361–366 non-const GetArea
 		if (!this.area_entries[i] || this.getArea(areaName) === null) {
 			Log(LogLevel.ERROR, "WorldMap", "No such area: {}", areaName); // WorldMap.cpp:366
 			return { link: null, encounter: false };

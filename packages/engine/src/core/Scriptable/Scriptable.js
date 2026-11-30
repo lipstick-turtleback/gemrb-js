@@ -924,6 +924,10 @@ export class Scriptable {
 		if (this.Type !== ScriptableType.ST_ACTOR || this.AuraCooldown === 0) return false;
 		if (this.getStat(IE.IE_AURACLEANSING)) {
 			this.AuraCooldown = 0;
+			// Scriptable.cpp:1634–1637 — feedback message on aura cleansing
+			const { hasFeedback, displaymsg } = this.svc();
+			if (hasFeedback?.(FT.STATES))
+				displaymsg?.displayConstantStringName?.(HCStrings.AuraCleansed, GUIColors.WHITE, this);
 			return false;
 		}
 		return true;

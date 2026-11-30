@@ -9,12 +9,12 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import {
+	BESTIARY_SIZE,
 	JP_SELECT,
 	MAZE_DATA_SIZE,
 	MAZE_DATA_SIZE_HARDCODED,
 	MAZE_ENTRY_COUNT,
 	MAZE_ENTRY_SIZE,
-	BESTIARY_SIZE,
 } from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
 import { getBeastsIni } from "../../core/Interface.js";

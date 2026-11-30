@@ -10394,3 +10394,26 @@ check clean; build:web ok.
 
 Gates: unit (1 GB) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_DATA=1 (2 GB) 5277/0;
 check clean; build:web ok.
+
+## Round 1623 — DOM removed from the game view (top debug bar only); wave-5 audit fixes (WorldMap D1/D2, Scriptable F1, GAM bestiary)
+
+Owner directive 2026-11-30: no DOM/CSS in game rendering — the game view is the engine's
+canvas (WindowManager/CHU), DOM stays only in the top debug bar. Removed the in-stage
+overlays: `#combatlog` (gamelog.js), `#worldinfo`, `#gameui` (gameui.jsx Preact loot/action
+bar) and gameui.css; deleted `apps/game/ui/gamelog.js` + `gameui.jsx` + `gameui.css`.
+Game log lines and world-travel info now go to the dev-console logger (debug bar Log tab;
+`grb-toggle-log` opens it). Loot/store/dialog are engine-drawn CHU windows as before.
+
+Wave-5 audit fixes (reports in grb-tmp/audit-{worldmap,missing-scriptable,cre,saveload,audio2,missing-map,missing-vvc-links,missing-guiscripts}.md):
+
+- WorldMap D1: getEncounterLink now starts from the flexible-aware (non-const) GetArea law
+  (WorldMap.cpp:361–366); getAreaIndex keeps the const law for GetDistance. D2: DistanceScale*4
+  sums wrap `>>> 0` (WorldMap.cpp:296–297, GUIScript.cpp:2905/2920).
+- Scriptable F1: AuraPolluted emits the AuraCleansed feedback under FT_STATES
+  (Scriptable.cpp:1634–1637).
+- GAM bestiary block (SL-2): parseGam reads BESTIARY_SIZE bytes after the familiar table
+  when GetBeastsINI (GAMImporter.cpp:281–288); serializeGam writes beasts inside the
+  familiar block (PST: bestiary only, :1164–1182); game.beasts persisted both ways.
+
+Gates: unit (1 GB, concurrency 1) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_DATA=1
+(2 GB) 5277/0; check clean; build:web ok.

@@ -157,8 +157,6 @@ import { createRandomHero } from "./random-hero.js";
 import { parseShaderParams } from "./shader-lib.js";
 import { createShaderPost } from "./shader-post.js";
 import { resolveShader, shaderRegistry } from "./shaders/index.js";
-import { createGameLog } from "./ui/gamelog.js";
-import { mountGameUI } from "./ui/gameui.jsx";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
@@ -530,8 +528,24 @@ async function boot(gameFilesystem, label, source = {}) {
 			HCStrings.ActionAttack,
 		].map((s) => eng.prefetchString(s).catch(() => "")),
 	);
-	const gameLog = createGameLog(document.getElementById("combatlog"));
-	window.addEventListener("grb-toggle-log", () => gameLog.toggle(), { signal: keyboard.signal });
+	// No DOM in the game view (owner directive): game log lines go to the dev-console
+	// logger, shown in the top debug bar's Log tab; grb-toggle-log opens that tab.
+	window.addEventListener(
+		"grb-toggle-log",
+		() => {
+			const drawer = document.getElementById("debug-drawer");
+			const toggle = document.getElementById("debug-toggle");
+			if (drawer && toggle) {
+				drawer.hidden = false;
+				toggle.classList.add("on");
+				for (const b of drawer.querySelectorAll("[data-dtab]"))
+					b.classList.toggle("on", b.dataset.dtab === "log");
+				for (const p2 of drawer.querySelectorAll("[data-dpane]"))
+					p2.hidden = p2.dataset.dpane !== "log";
+			}
+		},
+		{ signal: keyboard.signal },
+	);
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
@@ -605,7 +619,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const logLine = (text, actor = null, kind = "game") => {
 		const name = actor?.getName?.() || actor?.creResRef || actor?.getScriptName?.() || null;
-		gameLog.add({ text, name, color: speakerColor(actor), kind });
+		const color = speakerColor(actor);
+		mainLogger.event(
+			LOG_LEVEL.MESSAGE,
+			"GameLog",
+			{ name, color, kind },
+			"{}",
+			name ? `${name}: ${text}` : text,
+		);
 	};
 	// JSON-friendly actor reference for log payloads.
 	const debugActor = (actor) =>
@@ -636,16 +657,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			requestDestination?.(event.area);
 		}
 	};
-	const worldInfoEl = document.getElementById("worldinfo");
-	let worldInfoTimer = 0;
-	const showWorldInfo = (text) => {
-		worldInfoEl.textContent = text;
-		worldInfoEl.style.display = "block";
-		clearTimeout(worldInfoTimer);
-		worldInfoTimer = setTimeout(() => {
-			worldInfoEl.style.display = "none";
-		}, 12000);
-	};
+	// World-travel info goes to the dev-console log (no DOM overlay in the game view).
+	const showWorldInfo = (text) => mainLogger.message("WorldMap", "{}", text);
 
 	let bottomPane = null; // the engine-drawn GUIW message pane + action bar (MessageWindow.py)
 	let hudCanvas = null;
@@ -1159,35 +1172,17 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const highlightEl = document.getElementById("highlight");
 
-	// Container loot window (ui/gameui.jsx LootWin): click a container to view/take items.
-	// The host owns the take logic; the Preact window only projects `lootOpen`.
+	// Container loot is shown by the engine-drawn container window (Container.py's
+	// OpenContainerWindow on the canvas window stack); the host only tracks lootOpen
+	// for take-item legality. No DOM overlay in the game view (owner directive).
 	let lootOpen = null;
-	const renderLoot = (o) => {
-		gameUI.showLoot({
-			title: o.name,
-			actor: lootOpen?.actor?.getName?.(-1) || lootOpen?.actor?.getScriptName?.() || "party",
-			items: o.items,
-			canTake: () => Boolean(lootOpen && eng.canAccessContainer(lootOpen.actor, o.container)),
-			onTake: (idx) => takeItem(o, idx),
-			onTakeAll: () => {
-				while (lootOpen?.obj.items.length && takeItem(lootOpen.obj, 0)) {}
-			},
-			onClose: closeLoot,
-		});
-	};
 	const closeLoot = () => {
 		if (!lootOpen) return;
 		lootOpen = null;
-		gameUI.hideLoot();
 		eng.closeContainer();
 	};
-	// GameControl::OnMouseUp closes the open container (Interface::CloseCurrentContainer).
-	// Only the DOM LootWin needs this host bookkeeping; the authored window is
-	// closed by Container.py's CloseContainerWindow from the GUI-behaviour loop.
 	eng.onContainerClose = () => {
-		if (!lootOpen) return;
 		lootOpen = null;
-		gameUI.hideLoot();
 	};
 	eng.onContainerOpen = (actor, container) => {
 		registerPiles(); // Quick Loot can create the destination heap during this tick.
@@ -1212,10 +1207,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
-		mainLogger.debug("GUI", "loot: DOM LootWin fallback for {}", obj.name);
-		obj.items = pileItems(container);
+		// No DOM loot overlay (owner directive): the authored container window did not
+		// open, so just track the open container for take legality and log it (rule 12).
+		mainLogger.debug("GUI", "loot: no container window for {}; tracking only", obj.name);
 		lootOpen = { obj, actor };
-		renderLoot(obj);
 	};
 
 	// Ground piles (Map.GetPile): dying creatures drop loot into heap containers
@@ -1254,7 +1249,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		const result = item && target?.inventory?.addSlotItem(item, SLOT_ONLYINVENTORY);
 		if (item && result !== ASI.SUCCESS) o.container.addItem(item);
 		o.items = pileItems(o.container);
-		if (lootOpen?.obj === o) renderLoot(o);
 		setStatus(
 			result === ASI.SUCCESS
 				? `${target?.scriptName ?? "party"} took ${entry.resref}`
@@ -1265,28 +1259,6 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	const sprites = map.actors.length; // engine CharAnimations load on first draw
 
-	// Game UI (Preact, ui/gameui.jsx): left menu, party roster, inventory / character /
-	// spells / barter windows over the canvas. Pure projection of engine state.
-	const gameUI = mountGameUI(document.getElementById("gameui"), {
-		eng,
-		compression: webCompression,
-	});
-	// The Preact action bar plays the GUIScripts' part (ActionsWindow.py): a spell button
-	// calls GemRB.SpellCast with the spellbook type and its spell info index, an item
-	// button GemRB.UseItem with its slot and first ability. Self/no-target uses happen at
-	// once; the rest arm GameControl's cast target mode, and the next map click casts.
-	// The armed spell or item is GameControl's cast target mode (SetupCasting/SetupItemUse).
-	gameUI.getArmed = () => {
-		if (gc.getTargetMode() !== TargetMode.Cast) return null;
-		if (gc.spellOrItem >= 0) return gc.spellName || null;
-		const caster = gc.getMainSelectedActor();
-		return caster?.inventory.getSlotItem(gc.spellSlot)?.ItemResRef?.toUpperCase() ?? null;
-	};
-	gameUI.onCancel = () => gc.resetTargetMode();
-
-	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
-	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
-	// Game.cpp:575–640 owns selection; InParty is the stable one-based party slot.
 	const selected = eng.game.selected;
 	const setSelection = (actors) => {
 		eng.game.selectActor(null, false);
@@ -1335,21 +1307,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Engine-side CloseStoreWindow: the HUD top window owns the panes.
 		hudCanvas?.closeTop();
 	};
-	gameUI.onRequestStore = (ref) => openEngineStore(ref);
-	gameUI.getWindowPC = () =>
-		(hudTopPage() === "inventory" || hudTopPage() === "records") && eng.game.getSelectedPCSingle();
-	gameUI.onPickPC = (actor) => {
-		if (hudModal()) return true;
-		const page = hudTopPage();
-		if (!page) return false;
-		if (page === "inventory" || page === "records") {
-			// InventoryCommon.py:161–171 give-drop first, selection otherwise.
-			if (!hudCanvas?.giveItem?.(actor)) hudCanvas?.selectPC?.(actor);
-			syncGameWindowInput();
-			return true;
-		}
-		return true;
-	};
 	const isWorldInputBlocked = () => hudTopOpen() || hudModal();
 
 	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
@@ -1358,7 +1315,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const menuActions = {
 		game() {
 			hudCanvas?.closeTop();
-			gameUI.close?.("spells");
 			canvas.focus({ preventScroll: true });
 		},
 		inventory: () => hudCanvas?.toggleInventory() ?? warnNoHud("InventoryWindow"),
@@ -1403,7 +1359,16 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
-		if (gameUI.onPickPC(pc)) return;
+		if (hudModal()) return;
+		{
+			const page = hudTopPage();
+			if (page === "inventory" || page === "records") {
+				// InventoryCommon.py:161–171 give-drop first, selection otherwise.
+				if (!hudCanvas?.giveItem?.(pc)) hudCanvas?.selectPC?.(pc);
+				syncGameWindowInput?.();
+				return;
+			}
+		}
 		if (hudCanvas?.hasTopWindow()) {
 			eng.game.selectPCSingle(pc.InParty);
 			return;
@@ -1416,8 +1381,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
 		getActive: () => hudTopPage(),
-		getSingleSelection: () =>
-			hudCanvas?.hasTopWindow() ? eng.game.getSelectedPCSingle() : gameUI.getWindowPC(),
+		getSingleSelection: () => eng.game.getSelectedPCSingle(),
 		getTarget: () => gc.overMe,
 		locatePortrait: (actor) => gc.setLastActor(actor),
 		pick: usePortrait,
@@ -1551,7 +1515,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			for (const markup of messageBuffer) hudCanvas.appendMessage(markup);
 			messageBuffer.length = 0;
 			// The authored message pane is the game log now; close the interim drawer.
-			if (gameLog.isOpen()) gameLog.toggle();
 		} else {
 			mainLogger.warning("GUI", `Could not load authored bottom panel from ${pack}`);
 		}
@@ -2104,7 +2067,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const teardown = () => {
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
 		viewportObserver.disconnect();
-		gameLog.dispose(); // drop the resize listener so re-boots don't accumulate it (H-12)
 		perfEl.remove();
 	};
 	activeTeardown = teardown;
