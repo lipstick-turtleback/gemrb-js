@@ -9710,3 +9710,26 @@ false`; `TrapResets()` → `reset` trigger (own global ID) and the trap stays ar
   remaining division sites are non-negative operands — no r1348-class bug left) and
   a zero-test-reference file sweep (only host-seam stubs remain unreferenced).
 - Gates: unit 4933/0/312, EE 5030/0/215, demo 5148/0/97, check 0, build 0.
+
+## Round 1599 — FIX: GUICG19 SoundSequence had 5 letters upstream omits (n,o,p,q,r)
+
+- Found by auditing the zero-test-reference GUIScripts against the Python oracle
+  (`gemrb/GUIScripts/bg2/GUICG19.py`). The port's `SoundSequence` was the spread
+  `[..."abcdefghijklmstuv_xyz0123456789"]` — 36 chars. Upstream (GUICG19.py:16–21) is
+  exactly 31: `a–l, m,s,t,u,v, _, x,y,z, 0–9` — the letters n,o,p,q,r,w are NOT valid
+  voice-set suffixes. PlayPress probes `sound + SoundSequence[i]` in order, so the
+  extra letters shifted every probe after `m` and could play the wrong wav.
+  (GUIRECCommon.js's SOUND_SEQUENCE/SOUND_SEQUENCE2 were checked and are correct.)
+- Fix: `packages/engine/src/GUIScripts/GUICG19.js` now builds the exact 31-entry list,
+  cited to GUICG19.py:16–21.
+- Rest of GUICG19 audited 1:1: OnLoad wiring (window 19 "GUICG", control 45 list +
+  AddDefaultVoiceSet + SetValue(0) preselect, buttons 47/10/0 texts 17318/15416/11973,
+  MakeEscape/MakeDefault, texts 11315, Focus; IE_GUI_BUTTON_ENABLED = 0 =
+  ButtonState.UNPRESSED), PlayPress's 30-probe limit + play-anyway + NextSound-after-
+  play, CHAN_CHAR1 speech channel, ChangeVoice reset, NextPress → SetPlayerSound +
+  Close + SetNextScript("CharGen8"), BackPress → Close + "GUICG13".
+- Pinned with `packages/engine/test/r1599-guicg19-voiceset.test.js` (4 tests, real
+  WindowManager window + TextArea/Button controls, stub svc). Mutation-verified:
+  4/4 mutants caught (sequence content, probe limit, post-play NextSound, ChangeVoice
+  reset).
+- Gates: unit 4937/0/312, EE 5034/0/215, demo 5152/0/97, check 0, build 0.

@@ -19,8 +19,9 @@ import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { addDefaultVoiceSet, overrideDefaultVoiceSet } from "./GUICommon.js";
 
-// the available sounds (GUICG19.py:16–20)
-const SoundSequence = [..."abcdefghijklmstuv_xyz0123456789"];
+// the available sounds (GUICG19.py:16–21) — exactly the upstream 31 entries:
+// a-l, then m,s,t,u,v (n,o,p,q,r,w are NOT valid voice-set suffixes), _, x, y, z, 0-9
+const SoundSequence = [..."abcdefghijklm", ..."stuv", "_", ..."xyz", ..."0123456789"];
 let SoundIndex = 0;
 
 /** OnLoad (GUICG19.py:23–56). */
