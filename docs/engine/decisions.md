@@ -9060,3 +9060,22 @@ P_RELEASE→P_HOLD fails the pin (2/1 → 3/0 restored).
 Pins: `test/r1550-actor-vvc-cluster.test.js` (3 tests).
 
 Gates: unit 4705/0/312, EE 4802/0/215, demo 4920/0/97.
+
+## Round 1551 — verify CheckPuppet/HasBodyHeat/IsBehind/IsKitInactive
+
+`CheckPuppet` (`Actor.cpp:2638–2668`) pinned: null or dead puppet → return (:2641–2642);
+type 1 (simulacrum) → `STATE_ID |= stateInvisible` plus `STATE_INVIS2` when not pst
+(:2646–2650); type 2 (projected image) with InterruptCasting → `puppet->DestroySelf()`
+and early return (skips the tail), else `IE_HELD=1` + `AddPortraitIcon(PI::PROJIMAGE)` +
+`STATE_HELPLESS` (:2653–2661); unknown type → ERROR log; tail sets `IE_PUPPETTYPE`/`IE_PUPPETID`
+(:2666–2667). `HasBodyHeat` (`:8554–8560`): animation-override fx Parameter1 wins, then
+dead/frozen/petrified → false, then `AV_NO_BODY_HEAT` anim flag → false, else true.
+`IsBehind` (`:10970–10980`): true when the target's orientation is within ±2 orientations
+of `GetOrient(myPos, targetPos)` (computed, not stored). `IsKitInactive` (`:11684–11695`):
+third → false; not dual-inactive → false; else true when the kit matches none of the
+active class's `class2kits[baseclass].ids`. Mutation dropping the dispel fails the pin
+(3/1 → 4/0 restored).
+
+Pins: `test/r1551-actor-misc-cluster.test.js` (4 tests).
+
+Gates: unit 4709/0/312, EE 4806/0/215, demo 4924/0/97.

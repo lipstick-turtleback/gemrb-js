@@ -5103,7 +5103,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** CheckPuppet (Actor.cpp:2638–2668) — reviewed against upstream (projected image / simulacrum). */
+	/** CheckPuppet (Actor.cpp:2638–2668) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	checkPuppet(puppet, type) {
 		if (!puppet) return;
 		if (puppet.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return;
@@ -6940,7 +6940,7 @@ export class Actor extends Movable {
 		this.addAction(runtime?.generateAction(interAction), runtime);
 	}
 
-	/** HasBodyHeat (Actor.cpp:8554–8560) — reviewed against upstream. */
+	/** HasBodyHeat (Actor.cpp:8554–8560) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	hasBodyHeat() {
 		const fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 1);
 		if (fx) return Boolean(fx.Parameter1);
@@ -7216,7 +7216,7 @@ export class Actor extends Movable {
 		return srange < range;
 	}
 
-	/** IsBehind (Actor.cpp:10970–10980) — reviewed against upstream (backstab positioning). */
+	/** IsBehind (Actor.cpp:10970–10980) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	isBehind(target) {
 		const tarOrient = target.getOrientation();
 		// computed, since we don't care where we face
@@ -7293,7 +7293,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsKitInactive (Actor.cpp:11684–11695) — reviewed against upstream (active class kitted). */
+	/** IsKitInactive (Actor.cpp:11684–11695) — verified, unit-tested (r1551-actor-misc-cluster.test.js). */
 	isKitInactive() {
 		if (this.third) return false;
 		if (!this.isDualInactive()) return false;
