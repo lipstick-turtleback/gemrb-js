@@ -9251,3 +9251,10 @@ Gates: unit 4774/0/312, EE 4871/0/215, demo 4989/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1565-actor-modifyweapondamage.test.js` (8 tests; mutation-verified: crit multiplication, extraDamage addition, immunity zeroing, crippling malus).
 
 Gates: unit 4782/0/312, EE 4879/0/215, demo 4997/0/97, biome + build:web clean.
+
+## Round 1566 — Actor RefreshHP verified (Actor.cpp:2921–2998)
+
+- Verified `RefreshHP` line-for-line against upstream — no drift. Pinned: single-class GetHpAdjustment(bonlevel) with maxLevelForHpRoll[class−1] clamp (!third only); dual-class oldbonus (warrior table for MC_WAS_FIGHTER/RANGER else normal) × clamped old level, plus new-class bonus only when the dual is reactivated (warrior→normal inverted lookup); negative bonus floored at 1−MAXHP; MAXHP always += bonus (even dead), current HP adjusted by bonus − lastConBonus only when !STATE_DEAD && checkHP != 2 && bonus changed.
+- Pinned by `packages/engine/test/r1566-actor-refreshhp.test.js` (4 tests; mutation-verified: bonus floor, checkHP==2 guard, dual-inactive gate, bonlevel −= oldlevel).
+
+Gates: unit 4786/0/312, EE 4883/0/215, demo 5001/0/97, biome + build:web clean.

@@ -8245,7 +8245,7 @@ export class Actor extends Movable {
 		return handle.getLengthMs?.() ?? 0;
 	}
 
-	/** RefreshHP (Actor.cpp:2921–2998) — reviewed against upstream (CON HP bonus per level, dual-class). */
+	/** RefreshHP (Actor.cpp:2921–2998) — verified, unit-tested (r1566-actor-refreshhp.test.js). */
 	refreshHP() {
 		// calculate the hp bonus for each level (single/dual/multi class rules per upstream)
 		let bonus;
