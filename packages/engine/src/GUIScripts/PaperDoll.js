@@ -15,6 +15,7 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import { setAnimation, setBAM, setCreatureStat, setPlt } from "../plugins/GUIScript/GUIScript.js";
 import { getClassRowName } from "./GUICommon.js";
 
@@ -78,7 +79,7 @@ export function getActorPaperDoll(svc, pc) {
 		// guess a name (:134–139)
 		const prefix = pc.services?.getAvatarStruct?.(animId)?.getArmourLevel?.(level) ?? "";
 		doll = `${prefix}INV`;
-		if (!svc.hasResource?.(doll, 0x1 /* RES_BAM */)) {
+		if (!svc.hasResource?.(doll, SClassID.IE_BAM_CLASS_ID /* RES_BAM, ie_restype.py:12 */)) {
 			Log(
 				LogLevel.WARNING,
 				"PaperDoll",
@@ -247,7 +248,7 @@ export function updatePaperDoll(svc, pc, button) {
 	if (!button) return;
 	button.setFlags(ButtonFlags.CENTER_PICTURES, BitOp.OR);
 	const pdoll = getActorPaperDoll(svc, pc);
-	if (!svc.hasResource?.(pdoll, 0x1 /* RES_BAM */)) return;
+	if (!svc.hasResource?.(pdoll, SClassID.IE_BAM_CLASS_ID /* RES_BAM, ie_restype.py:12 */)) return;
 	const pal = COLOR_STATS.map((stat) => pc.getStat(stat));
 	setAnimation(svc.gs, button, pdoll, 0, AnimationFlags.Active, pal);
 }

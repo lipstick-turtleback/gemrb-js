@@ -14,7 +14,7 @@ import { IE } from "../includes/ie_stats.js";
 import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
-import { isBG1, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isBG1, isBG2Demo, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	displayAC,
 	getActorClassTitle,
@@ -260,15 +260,22 @@ export function updateRecordsWindow(window, svc) {
 
 	window.getControl(0x1000000e)?.setText(pc.getName());
 
-	// Portrait (GUIREC.py:112–121). The CHU control already carries its frame art;
-	// upstream's NOPORTMD/NOPORTLG background sprite is not ported (Button.cpp:598
-	// takes only the sprite), so the authored control background shows instead.
+	// Portrait (GUIREC.py:112–121). GemRB_Button_SetPicture (GUIScript.cpp:3371–3401)
+	// falls back to the default sprite when the portrait is missing, so the slot
+	// always shows NOPORTMD/NOPORTLG — the control's own image stays hidden by
+	// NO_IMAGE either way.
 	const portrait = window.getControl(2);
 	if (portrait) {
 		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 		portrait.setState(ButtonState.LOCKED);
 		const info = getPlayerPortrait(svc.gs, pc.InParty, 0);
-		portrait.setPicture(info?.Sprite ?? null);
+		let sprite = info?.Sprite ?? null;
+		if (!sprite) {
+			// GUIREC.py:125–127: NOPORTMD on BG2/EE (non-demo), NOPORTLG otherwise.
+			const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
+			sprite = svc.gameData?.getAnySprite?.(defPic, -1, 0, true) ?? null;
+		}
+		portrait.setPicture(sprite);
 	}
 
 	displayAC(pc, window, 0x10000028, svc);

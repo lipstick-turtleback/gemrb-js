@@ -10010,3 +10010,38 @@ before any music sounds (known-issues.md, browser autoplay policy) — click onc
 boot, then area music starts.
 
 Gates: unit 5003/0/312, EE 5100/0/215, check 0.
+
+## Round 1618 — Record window: EE's padded 2DA signatures warn (upstream-identical); paperdoll RES_BAM probe and NOPORT fallback fixed
+
+Symptom report: opening the Record (GUIREC) window on BG2:EE logged
+`Bad signature (DUALCLAS/ALIGNMNT/RACETHAC/STYLBONU/CLASTHAC/STATDESC/THIEFSCL)! Complaining, but not ignoring...`
+and the ragdoll/paperdoll slot stayed blank.
+
+- **Warnings are faithful, no code change.** Probed the real EE files: their first
+  line is `2DA` + spaces + `V1.0` (e.g. `"2DA                 V1.0\r\n"`). Upstream
+  `2DAImporter::Open` only LTrims and then does `line.compare(0, 8, "2DA V1.0")`
+  (`2DAImporter.cpp:25–27`), so the exact 8-byte compare fails on the padded form and
+  upstream warns and continues (the `return false` is commented out). Our
+  `parse2da` mirrors this byte-for-byte and keeps parsing. Recorded the record-window
+  resnames in `known-issues.md`'s accepted `Bad signature` row.
+- **Ragdoll blank — real bug fixed:** `PaperDoll.js` probed
+  `hasResource(doll, 0x1 /* RES_BAM */)`, but `RES_BAM = 0x3E8`
+  (`ie_restype.py:12`, `SClassID.IE_BAM_CLASS_ID`); `0x1` is RES_BMP. Paperdoll
+  resrefs (e.g. `CHMT2INV`, present as BAM 0x3E8 / PLT 6 in the EE key) therefore
+  never matched, so `updatePaperDoll` returned early and the doll never rendered
+  (and `getActorPaperDoll`'s fallback mis-logged). Fixed both call sites to
+  `SClassID.IE_BAM_CLASS_ID`; pinned in `gui-paperdoll.test.js` (probes 0x3E8 and
+  sets the animation). Verified on real EE data: `updatePaperDoll` now sets the
+  BAM animation for animId 0x6402 → `CHMT2INV`.
+- **Record portrait fallback ported:** upstream `GUIREC.py:125–127` calls
+  `Button.SetPicture(pic, "NOPORTMD"|"NOPORTLG")` and `GemRB_Button_SetPicture`
+  (`GUIScript.cpp:3371–3401`) substitutes the default sprite when the portrait is
+  missing (a null holder still fails `SpriteFromPy`, so the default wins). The port
+  passed only the sprite, leaving the slot blank whenever `CopyPortrait` returned
+  null (e.g. a quick-start PC with portrait `None`). `updateRecordsWindow` now
+  falls back to `NOPORTMD` (BG2/EE non-demo) / `NOPORTLG` via
+  `gameData.getAnySprite`, and the EE records test pins the fallback
+  (`gui-records.test.js`). Verified end-to-end on EE data with the real
+  SDL20VideoDriver headless: the portrait blits into the record window both with a
+  real portrait (`MAN2L`, scaled 210x330 → 105x165 by `Button::SetPicture`) and
+  with the NOPORTMD fallback (169x261) when the portrait is missing.
