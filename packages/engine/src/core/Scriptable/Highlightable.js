@@ -123,7 +123,7 @@ export class Highlightable extends Scriptable {
 		return this.canDetectTrap();
 	}
 
-	/** TriggerTrap (Highlightable.cpp:53–79). */
+	/** TriggerTrap (Highlightable.cpp:53–79) — verified, unit-tested (r1598-highlightable-triggertrap.test.js). */
 	triggerTrap(_skill, actorID) {
 		if (!this.Trapped || (!this.Scripts[0] && !this.EnterWav)) return false;
 		if (this.trapResets()) this.addTrigger(new TriggerEntry(TRIGGER.reset, this.getGlobalID()));

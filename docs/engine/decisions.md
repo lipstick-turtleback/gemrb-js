@@ -9684,3 +9684,29 @@ Gates: unit 4891/0/312, EE 4988/0/215, demo 5106/0/97, check clean, build:web ok
   DialogHandler choose-transition, and the full-engine method-name census (every
   upstream `Class::method` resolves to a port home).
 - Gates: unit 4929/0/312, EE 5026/0/215, demo 5144/0/97, check 0, build 0.
+
+## Round 1598 — Pin Highlightable::TriggerTrap + VisibleTrap (verified 1:1)
+
+- Audited `Highlightable::TriggerTrap` (`Highlightable.cpp:53–79`) and `VisibleTrap`
+  (`:248–252`) against the port — 1:1, no gaps. batch63 had pinned the
+  Detect/Bash/Pick/Unlock/Disarm limbs but not TriggerTrap's gates or the bg2 "muck"
+  hack, so this round pins them: `!Trapped → false`; `!Scripts[0] && EnterWav empty →
+false`; `TrapResets()` → `reset` trigger (own global ID) and the trap stays armed;
+  otherwise one-off disarm — except scriptName `muck` in non-RULES_3ED games
+  (ar1401 lava floor, `:68–71`); triggers are added `entered` then `traptriggered`
+  (actor ID) last so LastTrigger points at the trap triggerer; VisibleTrap =
+  `Trapped && possibleToSeeTrap && Scripts[0] && (seeAll || TrapDetected)`.
+- Pinned with `packages/engine/test/r1598-highlightable-triggertrap.test.js` (4 tests).
+  Mutation-verified: 5/5 mutants caught (muck guard, trapResets branch, trigger order,
+  script/wav gate, VisibleTrap detected clause).
+- Also audited this round, 1:1, no changes: `Game::JoinParty` (Game.cpp:433–509,
+  already pinned join-party.test.js), `PathFinder::FindPath` full branch compare
+  (PathFinder.cpp:293–610 vs findPath/buildPath — early exits, Theta* fallback with
+  the diagonal-corner rule, minDistance termination with LOS, timeout abandon at
+  25 iterations/15 s, waypoint straightening + PF_BACKAWAY orientation; pinned in
+  find-path.test.js/upstream-pathfinder-pins.test.js), CharAnimations method map
+  (AvatarTableLoader lives in Avatars.js), `Map::MoveToNewArea`/`UseExit` (pinned),
+  CHUImporter GetWindow decomposition, plus a Math.floor-vs-C++-trunc sweep (all
+  remaining division sites are non-negative operands — no r1348-class bug left) and
+  a zero-test-reference file sweep (only host-seam stubs remain unreferenced).
+- Gates: unit 4933/0/312, EE 5030/0/215, demo 5148/0/97, check 0, build 0.

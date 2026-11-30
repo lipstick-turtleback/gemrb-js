@@ -641,13 +641,14 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
-			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r949: member defaults (Highlightable.h:28–40) incl. outlineColor ColorBlack; DrawOutline crashed on undefined color. · r1225: remaining 6 unchecked methods + DrawOutline verified; five symbolic feedback names corrected to numeric HCStrings; unsigned 3ED bash roll and branch-local 3ED disarm ROLL6 ordering fixed; party/bag key lookup pinned.",
+			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r949: member defaults (Highlightable.h:28–40) incl. outlineColor ColorBlack; DrawOutline crashed on undefined color. · r1225: remaining 6 unchecked methods + DrawOutline verified; five symbolic feedback names corrected to numeric HCStrings; unsigned 3ED bash roll and branch-local 3ED disarm ROLL6 ordering fixed; party/bag key lookup pinned. · r1598 (verified, unit-tested r1598-highlightable-triggertrap.test.js, 5/5 mutants caught): TriggerTrap (Highlightable.cpp:53–79) audited 1:1 and pinned — Trapped/Script/EnterWav gates, TrapResets→reset trigger, the bg2 muck/RULES_3ED one-off hack, entered→traptriggered order; VisibleTrap (:248–252) pinned too.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/batch63-highlightable.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/r1598-highlightable-triggertrap.test.js"
 			],
-			"round": 1225,
+			"round": 1598,
 			"portPercent": 87
 		},
 		"core/Scriptable/Highlightable.h": {
@@ -1281,7 +1282,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-30",
-		"round": 1597,
+		"round": 1598,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
