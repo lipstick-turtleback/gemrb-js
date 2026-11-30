@@ -9401,3 +9401,17 @@ non-PC INI-vs-2DA by RESDATA_INI). Pinned in
 No code changes needed.
 
 Gates: unit 4857/0/312, EE 4954/0/215, demo 5072/0/97, check clean, build:web ok.
+
+## Round 1582 — Interact / HandleInteractV1 / GetPartyComment verified (no gaps)
+
+Verified `interact` (Actor.cpp:3514–3551), `handleInteractV1` (:3703–3708) and
+`getPartyComment` (:3710–3741) in `core/Scriptable/Actor.js` against upstream — the port
+already matches (type&0xff verbal-start switch with *_RESP → DS_QUEUE, PST fixed slot
+`start += slot-1, choices=1` vs BG1 `choices=3`; V1 random-banter → HandleInteractV1;
+V2 `*` cell → LastTalker + `Interact([-1])` via AddActionInFront; simplified interact
+with target answering I_COMPL_RESP/I_INSULT_RESP). Canonicalized the switch to `I.*`
+constants. Pinned in `packages/engine/test/r1582-actor-interact-cluster.test.js`;
+5 mutants all caught (queue flag, slot offset, choices, addActionInFront, response).
+No behavior gaps.
+
+Gates: unit 4860/0/312, EE 4957/0/215, demo 5075/0/97, check clean, build:web ok.

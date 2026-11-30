@@ -6381,7 +6381,7 @@ export class Actor extends Movable {
 		return prof;
 	}
 
-	/** GetPartyComment (Actor.cpp:3710–3732) — reviewed against upstream (V1/V2 banter interact). */
+	/** GetPartyComment (Actor.cpp:3710–3741) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */
 	getPartyComment(target) {
 		// V1 interact
 		if (this.services.hasFeature?.(GFFlags.RANDOM_BANTER_DIALOGS)) {
@@ -6945,7 +6945,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** HandleInteractV1 (Actor.cpp:3703–3708) — reviewed against upstream (PST random banter). */
+	/** HandleInteractV1 (Actor.cpp:3703–3708) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */
 	handleInteractV1(target) {
 		this.objects.LastTalker = target.getGlobalID();
 		const interAction = `Interact("${target.getScriptName()}")`;
@@ -7183,25 +7183,25 @@ export class Actor extends Movable {
 		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:6209)
 	}
 
-	/** Interact (Actor.cpp:3514–3551) — reviewed against upstream (insult/compliment banter). */
+	/** Interact (Actor.cpp:3514–3551) — verified, unit-tested (r1582-actor-interact-cluster.test.js). */
 	interact(type) {
 		let start;
 		let queue = false;
 		switch (type & 0xff) {
-			case 1: // I_INSULT
+			case I.INSULT:
 				start = Verbal.Insult;
 				break;
-			case 2: // I_COMPLIMENT
+			case I.COMPLIMENT:
 				start = Verbal.Compliment;
 				break;
-			case 3: // I_SPECIAL
+			case I.SPECIAL:
 				start = Verbal.Special;
 				break;
-			case 4: // I_INSULT_RESP
+			case I.INSULT_RESP:
 				start = Verbal.Resp2Insult;
 				queue = true;
 				break;
-			case 5: // I_COMPL_RESP
+			case I.COMPL_RESP:
 				start = Verbal.Resp2Compliment;
 				queue = true;
 				break;
