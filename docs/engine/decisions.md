@@ -9886,3 +9886,15 @@ PickLock([-1]). Pinned in `packages/engine/test/r1609-gamecontrol-door-defend.te
 (4 tests); 8 mutants each killed their test, source restored and re-run green.
 
 Gates: unit 4976/0/312, EE 5073/0/215, demo 5191/0/97, check 0, build 0.
+
+## Round 1610 — Container::RefreshGroundIcons pinned (Container.cpp:117–134)
+
+Audited 1:1 and pinned the ported-but-untested `refreshGroundIcons` in
+`packages/engine/src/core/Scriptable/Container.js` (docblock now marked
+verified): the icon array is trimmed to `min(slotCount, MAX_GROUND_ICON_DRAWN=3)`
+by nulling the tail, then `groundicons[i]` is filled from slot i's item via
+`GetBAMSprite(itm.GroundIcon, 0, 0)`; a failed GetItem `continue`s leaving the old
+entry (upstream :128). Pinned in `packages/engine/test/r1610-container-groundicons.test.js`
+(3 tests); 4 mutants each killed their test, source restored and re-run green.
+
+Gates: unit 4979/0/312, EE 5076/0/215, demo 5194/0/97, check 0, build 0.

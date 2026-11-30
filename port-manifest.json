@@ -586,11 +586,12 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Container.js",
-			"round": 1225,
-			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw and RefreshGroundIcons verified by unit pins in r1225. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): RefreshGroundIcons (:115–131) ported over GameData.getBAMSprite. Ground drops return ASI_SUCCESS. r1225: toOpen default corrected to (0,0) (Container.h:52, Region.h:31); dump Point formatting corrected (Container.cpp:153, Region.h:259–262); Draw palette hide/restore, frame-origin DrawingRegion, cursor precedence and non-consuming TryUnlock pinned.",
+			"round": 1610,
+			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw and RefreshGroundIcons verified by unit pins in r1225. CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): RefreshGroundIcons (:115–131) ported over GameData.getBAMSprite. Ground drops return ASI_SUCCESS. r1225: toOpen default corrected to (0,0) (Container.h:52, Region.h:31); dump Point formatting corrected (Container.cpp:153, Region.h:259–262); Draw palette hide/restore, frame-origin DrawingRegion, cursor precedence and non-consuming TryUnlock pinned. · r1610 (RefreshGroundIcons tail-trim, slot-indexed icon fill, GetBAMSprite(icon,0,0), failed-item continue; 4 mutants killed)",
 			"tests": [
 				"packages/engine/test/batch65-container.test.js",
-				"packages/engine/test/gui-inventory.test.js"
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/r1610-container-groundicons.test.js"
 			],
 			"portPercent": 82
 		},
@@ -1291,7 +1292,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-30",
-		"round": 1609,
+		"round": 1610,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

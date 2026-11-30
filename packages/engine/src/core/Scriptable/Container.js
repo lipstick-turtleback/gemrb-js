@@ -87,6 +87,7 @@ export class Container extends Highlightable {
 	}
 
 	/** RefreshGroundIcons (Container.cpp:115–131) — verified, unit-tested. */
+	/** RefreshGroundIcons (Container.cpp:117–134) — verified, unit-tested (r1610-container-groundicons.test.js). */
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
 		if (!gd) {
