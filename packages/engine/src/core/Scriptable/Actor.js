@@ -8765,7 +8765,7 @@ export class Actor extends Movable {
 		return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 	}
 
-	/** SetCircleSize (Actor.cpp:470–528) — reviewed against upstream (ground circle color by EA/state). */
+	/** SetCircleSize (Actor.cpp:470–528) — verified, unit-tested (r1574-actor-circle-color.test.js). */
 	setCircleSize() {
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -8836,7 +8836,7 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** SetColor (Actor.cpp:8083–8118) — reviewed against upstream (gradient byte packing). */
+	/** SetColor (Actor.cpp:8083–8118) — verified, unit-tested (r1574-actor-circle-color.test.js). */
 	setColor(idx, grd) {
 		const gradient = grd & 255;
 		let index = idx & 15;

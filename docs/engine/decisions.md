@@ -9309,3 +9309,10 @@ Gates: unit 4820/0/312, EE 4917/0/215, demo 5035/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1573-actor-setanimationid.test.js` (6 tests; all 4 mutations killed: key pad, warning guard, MESSAGE log, DNJ_BIRD).
 
 Gates: unit 4826/0/312, EE 4923/0/215, demo 5041/0/97, biome + build:web clean.
+
+## Round 1574 — Actor SetCircleSize + SetColor verified (Actor.cpp:470–528, :8083–8118)
+
+- Verified both line-for-line against upstream — no drift. Pinned: circle color priority (unselectable magenta 4 > panic/berserk-with-check yellow 5 > dialog/talk white 3 with the 2Hz oscillation formula > EA switch green/yellow/red/cyan), csize clamp + selectedIdx = (normalIdx==0 ? 3 : normalIdx); SetColor gradient packing (shift 15 → 4-byte replicate into all 7 colors; shift ≤ 3 → single byte preserved mask; index > 6 / shift > 3 → return; paletteLocked → return).
+- Pinned by `packages/engine/test/r1574-actor-circle-color.test.js` (4 tests; mutation-verified: unselectable color, EA default, gradient shift-16, index>6 guard).
+
+Gates: unit 4830/0/312, EE 4927/0/215, demo 5045/0/97, biome + build:web clean.
