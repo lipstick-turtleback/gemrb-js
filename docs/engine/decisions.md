@@ -9079,3 +9079,24 @@ active class's `class2kits[baseclass].ids`. Mutation dropping the dispel fails t
 Pins: `test/r1551-actor-misc-cluster.test.js` (4 tests).
 
 Gates: unit 4709/0/312, EE 4806/0/215, demo 4924/0/97.
+
+## Round 1552 — verify GetSneakAttackDamage / GetBackstabDamage
+
+`GetSneakAttackDamage` (`Actor.cpp:9706–9768`) pinned with the literal upstream law: gate
+fails (0) unless invisible / ALWAYSBACKSTAB / target immobile / behind (:9718–9721); the
+fail gate at :9728 is `!DISABLEBACKSTAB && !weaponImmunity && !dodgy` (BackstabFail with
+FT_COMBAT feedback); uncanny dodge `0x200` is CLEARED when attacker level ≥ target+4
+(:9726–9727) — which then routes into the fail gate, pinned both directions; weapon
+unsuitable → BackstabBad → 0; hamstring mult-2 / arterial mult-1 with the roll strings,
+then BackstabResRef + cripstr applied with the reduced mult and BackstabResRef reset
+(:9743–9756); tail `LuckyRoll(mult, 6, 0, 0, target)` (:9763). `GetBackstabDamage`
+(`:9770–9818`): gate1 `!invisible && !(always & 3)` → unmodified; gate2
+`(!PROPER_BACKSTAB || !IsBehind) && !(always & 5)` → unmodified; ToBEx bits pinned
+individually (1 = ignore both, 2 = invis gate only, 4 = position gate, 6 = both gates);
+target DISABLEBACKSTAB → BackstabFail, unmodified (:9785–9788); else
+`multiplier * damage` when wi.backstabbing (:9790). Mutation narrowing `always & 3` to
+`& 1` fails the pin (1/1 → 2/0 restored).
+
+Pins: `test/r1552-actor-backstab-cluster.test.js` (2 tests).
+
+Gates: unit 4711/0/312, EE 4808/0/215, demo 4926/0/97.
