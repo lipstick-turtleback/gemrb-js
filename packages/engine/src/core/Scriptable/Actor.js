@@ -8518,7 +8518,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** RequiresUMD (Actor.cpp:9405–9439) — reviewed against upstream (IWD2 use-magic-device check). */
+	/** RequiresUMD (Actor.cpp:9405–9439) — verified, unit-tested (r1562-actor-umd-cluster.test.js). */
 	requiresUMD(item) {
 		if (!this.third) return false;
 		if (item.ItemType !== IT_WAND && item.ItemType !== IT_SCROLL) return false;
@@ -9442,7 +9442,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** TryUsingMagicDevice (Actor.cpp:9441–9481) — verified r1332 (UMD skill check). */
+	/** TryUsingMagicDevice (Actor.cpp:9441–9486) — verified, unit-tested (r1562-actor-umd-cluster.test.js; DAMAGE.MAGIC→DAMAGE_MAGIC fix :9482). */
 	tryUsingMagicDevice(item, header) {
 		if (!this.requiresUMD(item)) return true;
 		// single class thief/bard (or useless mixin); must have positive skill to get this far
@@ -9473,7 +9473,7 @@ export class Actor extends Movable {
 		if (this.services.hasFeedback?.(FT.CASTING)) {
 			this.services.displaymsg?.displayStringNameRef(ieStrRef.MD_FAIL, GUIColors.WHITE, this); // 24197
 		}
-		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.MAGIC, null);
+		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.DAMAGE_MAGIC, null); // Actor.cpp:9482 DAMAGE_MAGIC (was DAMAGE.MAGIC — undefined)
 		return false;
 	}
 

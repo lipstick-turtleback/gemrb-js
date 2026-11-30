@@ -9221,3 +9221,12 @@ Gates: unit 4752/0/312, EE 4849/0/215, demo 4967/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1561-actor-checkusability.test.js` (5 tests; mutation-verified: final bitmask check, mcol 0xff, kitignore mask, UMD continue).
 
 Gates: unit 4757/0/312, EE 4854/0/215, demo 4972/0/97, biome + build:web clean.
+
+## Round 1562 — Actor RequiresUMD + TryUsingMagicDevice verified; DAMAGE.MAGIC bug fixed
+
+- Verified `RequiresUMD` (Actor.cpp:9405–9439) and `TryUsingMagicDevice` (:9441–9486) against upstream — logic faithful, but one real bug found:
+- **Fix:** the UMD failure path passed `DAMAGE.MAGIC` (no such key → `undefined`) as the damage type instead of upstream's `DAMAGE_MAGIC` (0x40) (Actor.cpp:9482). A failed UMD roll dealt damage with an undefined type. Now `DAMAGE.DAMAGE_MAGIC`.
+- Pinned by `packages/engine/test/r1562-actor-umd-cluster.test.js` (5 tests; mutation-verified: the DAMAGE.MAGIC revert, `>=`→`>` threshold at the exact 23==23 boundary, the classBit & ~itemvalue gate).
+- Law pinned: !third / non-wand-scroll / no thief-bard → no UMD; per-class bit coverage vs UsabilityBitmask; skill + d20 >= level + 20 (inclusive), fx.Power overrides Parameter1, ROLL14 roll string, MD_SUCCESS/MD_FAIL feedback, fail → Roll(level,6) DAMAGE_MAGIC.
+
+Gates: unit 4762/0/312, EE 4859/0/215, demo 4977/0/97, biome + build:web clean.
