@@ -1018,6 +1018,13 @@ export function mazeFromData(data) {
 }
 
 /** Encode fixed text as the same Windows-1252 bytes read by BinaryReader. */
+/** MakeVariable + the PST anomaly (GAMImporter.cpp:748–756): the githzerai
+ * dictionary variable must keep its injected space ("PST crashes otherwise"). */
+function gamVariableName(name) {
+	const tmp = String(name).toUpperCase();
+	return tmp === "DICTIONARY_GITHZERAI_HJACKNIR" ? "DICTIONARY_GITHZERAI_ HJACKNIR" : tmp;
+}
+
 function writeVariable(w, value) {
 	let encoded = "";
 	for (const char of value) {
@@ -1188,12 +1195,12 @@ export function serializeGam(game) {
 	// PutGame (GAMImporter.cpp:1214–1226): the maze sits between the actor tables and the variables.
 	if (pst) writeMaze(w, maze);
 	for (const [name, value] of globals) {
-		writeVariable(w, name.toUpperCase()); // GAMImporter.cpp:742–760
+		writeVariable(w, gamVariableName(name)); // GAMImporter.cpp:742–760
 		w.pad(8).u32(value).pad(40);
 	}
 	// PutKillVars (:760–773) — the same record shape, read from the KAPUTZ scope.
 	for (const [name, value] of killVars) {
-		writeVariable(w, name.toUpperCase());
+		writeVariable(w, gamVariableName(name));
 		w.pad(8).u32(value).pad(40);
 	}
 	for (const entry of journal) {

@@ -103,7 +103,9 @@ export function showOptionsDialog(window, svc, { done, cancel, help, onClose = n
 		onClose?.();
 	};
 	const doneButton = optButton(window, svc, done, 11973, close);
-	optButton(window, svc, cancel, 13727, close);
+	const cancelButton = optButton(window, svc, cancel, 13727, close);
+	doneButton?.setHotKey(GEM_KEY.RETURN, 0, false); // GUIOPTControls.py:113 MakeDefault
+	cancelButton?.setHotKey(GEM_KEY.ESCAPE, 0, false); // :127 MakeEscape
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(doneButton);
 }

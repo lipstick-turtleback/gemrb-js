@@ -208,6 +208,9 @@ function readControlBody(s, type) {
 export function parseChu(input, name = "<memory>") {
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (bytes.length < CHU_HEADER_SIZE) {
+		// rule 12: upstream reads the signature regardless and logs the refusal
+		// (CHUImporter.cpp:29–33); a short stream can never match, so log too.
+		Log(LogLevel.ERROR, "CHUImporter", "Not a Valid CHU File");
 		throw new BinaryFormatError(`CHU ${name}: truncated header`, { name });
 	}
 	const s = new MemoryStream(name, bytes);
@@ -325,7 +328,9 @@ function getButton(c, frame, noImage, services) {
 	// CHUImporter.cpp:84–86 — a "guictrl" button authored with frame 0 is an empty
 	// slot: upstream returns before touching the resource store. (readResRef
 	// uppercases, so this comparison matches upstream's case-insensitive ResRef.)
-	if (!c.image || (c.image === "GUICTRL" && c.frameUnpressed === 0)) return button;
+	// An empty image does NOT early-return here: it falls through to the BAM
+	// lookup, which fails and logs "Cannot Load Button Images" (:88–93).
+	if (c.image === "GUICTRL" && c.frameUnpressed === 0) return button;
 	const bam = services.getAnimationFactory?.(c.image);
 	if (!bam) {
 		// CHUImporter.cpp:88–93 — a button whose BAM is missing is skipped entirely
@@ -353,9 +358,10 @@ function getProgressbar(c, frame, services) {
 	const pbar = new Progressbar(frame, c.knobStepsCount ?? 0);
 	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));
 
-	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the bar.
-	pbar.setBackground(services.getBackgroundSprite?.(c.mosFile) ?? null);
-	const fill = services.getBackgroundSprite?.(c.mosFile2) ?? null;
+	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the
+	// bar; both lookups are skipped for empty ResRefs (CHUImporter.cpp:143, :147).
+	pbar.setBackground(c.mosFile ? (services.getBackgroundSprite?.(c.mosFile) ?? null) : null);
+	const fill = c.mosFile2 ? (services.getBackgroundSprite?.(c.mosFile2) ?? null) : null;
 	let cap = null;
 	if (c.knobStepsCount) {
 		const af = services.getAnimationFactory?.(c.bamFile);
@@ -386,10 +392,10 @@ function getSlider(c, frame, services) {
 		c.knobJumpWidth,
 		c.knobJumpCount,
 	);
-	if (c.background) {
-		slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
-	}
-	const bam = c.knobImage ? services.getAnimationFactory?.(c.knobImage) : null;
+	// CHUImporter.cpp:190 — the background MOS lookup is unconditional.
+	slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
+	// :193 — the knob BAM lookup is unconditional too (a miss just resets state).
+	const bam = services.getAnimationFactory?.(c.knobImage) ?? null;
 	if (bam) {
 		// CHUImporter.cpp:194–199 always selects cycle zero.
 		slider.setImage(SliderImage.Knob, bam.getFrame(c.frameUngrabbed, 0));
@@ -605,7 +611,8 @@ export class CHUImporter extends GUIFactory {
 	 * GameData stream (IE_CHU_CLASS_ID). A ref that is already loaded is a no-op;
 	 * a missing or undecodable pack is logged and refused (rule 12). */
 	loadWindowPack(ref) {
-		if (ref === this.winPack && this.chu) return true;
+		// CHUImporter.cpp:481 — ScriptingGroup_t compares with strnicmp.
+		if (ref?.toLowerCase() === this.winPack?.toLowerCase() && this.chu) return true;
 		const bytes = this.services.getBytes?.(ref, SClassID.IE_CHU_CLASS_ID) ?? null;
 		if (!bytes) {
 			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot find {}.chu!", ref);

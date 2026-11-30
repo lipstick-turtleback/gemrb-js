@@ -76,18 +76,20 @@ export class ScrollBar extends Control {
 		return this.frames[image]?.Frame.h ?? 0;
 	}
 
-	/** SliderPxRange (ScrollBar.cpp:37–40). Short bars have no usable thumb travel. */
+	/** SliderPxRange (ScrollBar.cpp:37–40) — raw result; a degenerate short bar
+	 * yields a negative (or zero) travel, exactly as upstream. */
 	sliderPxRange() {
 		const { Thumb, DownUnpressed, UpUnpressed } = ScrollBarImage;
 		const buttonHeight = this.getFrameHeight(UpUnpressed) + this.getFrameHeight(DownUnpressed);
-		return Math.max(0, this.frame.h - buttonHeight - this.getFrameHeight(Thumb));
+		return this.frame.h - buttonHeight - this.getFrameHeight(Thumb);
 	}
 
-	/** ScrollTo (ScrollBar.cpp:61–69), with a guard for zero travel. */
+	/** ScrollTo (ScrollBar.cpp:61–69) — unguarded divide: with a negative pxRange
+	 * Clamp returns pxRange itself, so percent becomes 1 and the bar jumps to max. */
 	scrollTo(point) {
 		const pixels = this.sliderPxRange();
-		if (pixels === 0) return;
-		const fraction = Math.max(0, Math.min(pixels, point.y)) / pixels;
+		const clamped = point.y < 0 ? 0 : pixels < point.y ? pixels : point.y;
+		const fraction = clamped / pixels;
 		this.setValue(Math.round(fraction * (this.max - this.min) + this.min));
 	}
 

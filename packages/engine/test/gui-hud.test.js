@@ -178,6 +178,10 @@ for (const [edition, install, env, packs] of [
 			openInventoryWindow: () => openedInv.push("window"),
 			swapPortraits: (from, to) => swaps.push([from, to]),
 			dropItemToPC: (pcID) => drops.push(pcID),
+			// the shared module-level DragButton handlers (GUICommonWindows.py:303–329)
+			// read these names
+			gameSwapPCs: (from, to) => swaps.push([from, to]),
+			onDropItemToPC: (pcID) => drops.push(pcID),
 			selectAll: () => selectAlls++,
 			setVar: () => {},
 			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
@@ -259,15 +263,14 @@ for (const [edition, install, env, packs] of [
 		const p2 = portraits.getControl(1);
 		const p3 = portraits.getControl(2);
 		assert.equal(p1.varName, "portrait"); // PortraitWindow.py:187 bindDictVariable
-		svc._dragButton = p1;
+		p1.performAction(ControlAction.DragDropSource); // sets the shared DragButton
 		p2.performAction(ControlAction.DragDropDest);
 		assert.deepEqual(
 			swaps,
 			[[p1.value, p2.value]],
 			"portrait drag swaps slots (GUICommonWindows.py:304–309)",
 		);
-		assert.equal(svc._dragButton, null, "the drag button is cleared after the drop");
-		p3.performAction(ControlAction.DragDropDest);
+		p3.performAction(ControlAction.DragDropDest); // DragButton was cleared by the p2 drop
 		assert.deepEqual(drops, [p3.value], "item drag drops onto the PC under the pointer (:310–313)");
 
 		// PortraitWindow.py:222–230 AddStatusFlagLabel + :325–351 SetIcons: the flag
@@ -617,7 +620,9 @@ for (const [edition, install, env, packs] of [
 		const thieving = win.getControl(thievingIdx);
 		assert.match(thieving.tooltip, new RegExp(`^F${thievingIdx + 1} .*Thieving`));
 		assert.ok(binding.pressButton(thievingIdx));
-		assert.equal(thieving.state, ButtonState.SELECTED);
+		// ActionsWindow.py:1514–1517 — ACT_THIEVING has no SELECTED arm; the pick mode
+		// is shown via the cursor, not the button state
+		assert.equal(thieving.state, ButtonState.UNPRESSED);
 		assert.equal(eng.control.getTargetMode(), TargetMode.Pick);
 		assert.equal(eng.control.targetTypes, GA.NO_DEAD | GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN);
 		eng.control.resetTargetMode();

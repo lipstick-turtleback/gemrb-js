@@ -434,12 +434,18 @@ test("Window scrolls its root content without moving its template bar or window 
 	assert.notEqual(bar, template);
 	assert.equal(bar.frames, template.frames);
 	assert.equal(bar.isVisible(), false);
+	// Window.cpp:88–89 `if (focusView == NULL) TrySetFocus(view);` has no
+	// visibility gate: the template bar attached during construction holds
+	// the initial focus even while invisible.
+	assert.equal(win.focusedView(), bar);
 	const body = new View(new Region(0, 0, 80, 105));
 	win.addSubview(body);
+	assert.equal(win.focusedView(), bar);
 	assert.equal(bar.isVisible(), true);
 	assert.equal(bar.max, 55);
 	assert.deepEqual(win.contentRegion(), new Region(0, 0, 72, 50));
 	assert.equal(win.subviewAt(new Point(75, 5), false, true), bar);
+	win.setFocused(body); // root content gets the keys, not the template bar
 	assert.equal(win.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true)), true);
 	// ToWindow/FromWindow terminate at the null superView, i.e. window-local
 	// (View.cpp:320–336); the window origin rides on its back buffer at

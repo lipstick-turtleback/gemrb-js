@@ -216,7 +216,8 @@ export function onLockViewPress(svc) {
 		button?.setState(ButtonState.SELECTED); // "dont ask"
 	} else {
 		setViewTooltip(svc.gs, button, 41647);
-		button?.setState(ButtonState.UNPRESSED);
+		// MenuWindow.py:270 — SetState(IE_GUI_BUTTON_NORMAL); 0x4 is the LOCKED state
+		button?.setState(ButtonState.LOCKED);
 	}
 	onLockViewPress.counter += 1;
 }
@@ -251,7 +252,8 @@ export function updateMenuWindowControls(svc) {
 	if (!svc.isPST) return;
 	const win = svc.getView?.("OPTWIN");
 	const table = optionTables(svc);
-	const pc = svc.getSingleSelection?.();
+	// MenuWindow.py:237 — GameGetFirstSelectedPC, not the single-selection helper
+	const pc = svc.gs?.getGame?.()?.getFirstSelectedPC(false) ?? null;
 	const mage = win?.getControl(table.control[table.mage]);
 	const priest = win?.getControl(table.control.Priest_Spells);
 	const shade = (button, cant) => {

@@ -130,24 +130,25 @@ export class StoreSession {
 	/** The price the party pays (`sell`) or receives (`buy`) for one entry (GUISTORE.GetRealPrice). */
 	price(mode, ref, usages0 = 1, flags = 0) {
 		const it = this.sv.getItem(ref);
-		return Math.max(
-			1,
-			getRealPrice({
-				mode,
-				price: it?.Price ?? 0,
-				maxStack: it?.MaxStackAmount ?? 0,
-				maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
-				usages0,
-				markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
-				mercantile: this.sv.mercantile?.() ?? false,
-				depreciation: this.store.DepreciationRate,
-				storeFlags: this.store.Flags,
-				chrBonus: mode === "sell" ? this.sv.chrBonus() : 0,
-				repMod: mode === "sell" ? this.sv.repMod() : null,
-				storeCount: this.stock(ref),
-				jewelry: it ? this.sv.isJewelry(it) : false,
-			}),
-		);
+		// GUISTORE.py GetRealPrice tail: `if effprice == 0 and Item['Price'] > 0:
+		// effprice = 1` — a zero-base-price item really sells for 0.
+		const base = it?.Price ?? 0;
+		const real = getRealPrice({
+			mode,
+			price: base,
+			maxStack: it?.MaxStackAmount ?? 0,
+			maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
+			usages0,
+			markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
+			mercantile: this.sv.mercantile?.() ?? false,
+			depreciation: this.store.DepreciationRate,
+			storeFlags: this.store.Flags,
+			chrBonus: mode === "sell" ? this.sv.chrBonus() : 0,
+			repMod: mode === "sell" ? this.sv.repMod() : null,
+			storeCount: this.stock(ref),
+			jewelry: it ? this.sv.isJewelry(it) : false,
+		});
+		return real === 0 && base > 0 ? 1 : real;
 	}
 
 	/** Store::AcceptableItemType flags for a pc inventory item (Buy|Sell|ID|Steal bits). */

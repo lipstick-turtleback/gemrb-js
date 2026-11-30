@@ -150,10 +150,13 @@ export class TextSpan extends Content {
 			let numPrinted = 0;
 			let emptyPrints = 0;
 			let newline = true;
-			let begin = 0;
-			let end = 0;
 
 			do {
+				// TextContainer.cpp:114–115 — `size_t begin = 0, end = 0;` are
+				// declared inside the outer do-loop, so a `goto newline` line
+				// does not carry the previous line's values into cursor math.
+				let begin = 0;
+				let end = 0;
 				if (newline || lineSegment.x + lineSegment.w >= lineRgn.x + lineRgn.w) {
 					// start the next line (:90–98)
 					newline = false;

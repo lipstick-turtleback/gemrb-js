@@ -257,9 +257,11 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		assert.equal(bar.frames.length, 6);
 		assert.ok(bar.frames.every((frame) => frame?.Frame.w > 0));
 	}
+	// ScrollBar.cpp:37–40 — SliderPxRange is raw: bar 89's frame is 2 px short of
+	// buttons+thumb, so the travel is -2, not clamped to 0
 	for (const [barId, textId, travel] of [
 		[81, 77, 14],
-		[89, 64, 0],
+		[89, 64, -2],
 	]) {
 		const bar = bars.find((c) => c.controlId === barId);
 		const area = bar.textarea;

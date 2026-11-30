@@ -487,11 +487,13 @@ export function exportCreature(actor, services = {}) {
 	// see the read: this just ensures save compatibility
 	let smallPortrait = actor.SmallPortrait ?? "";
 	const largePortrait = actor.LargePortrait ?? "";
+	// CREImporter.cpp:2053 — `*LargePortrait.rbegin() != 'M'` is a raw byte
+	// compare (case-sensitive); `SmallPortrait != "NONE"` is a ResRef strnicmp.
 	if (
 		hasFeature(GFFlags.HAS_EE_EFFECTS) &&
-		!largePortrait.toUpperCase().endsWith("M") &&
+		!largePortrait.endsWith("M") &&
 		smallPortrait.toUpperCase() !== "NONE" &&
-		smallPortrait
+		smallPortrait // guards upstream's UB on an empty SmallPortrait
 	)
 		smallPortrait = `${smallPortrait.slice(0, -1)}M`;
 	cre.smallPortrait = smallPortrait;

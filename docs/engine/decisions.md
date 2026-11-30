@@ -10102,3 +10102,73 @@ AreaCensus catch logs, Logging INTERNAL messages).
 Pre-existing at HEAD (not from this round, verified via stash): two GRB_TEST_DATA=1 demo
 failures (boot-scripts thieving self-click, save-pipeline-real INN2616 infiniteSupply
 round-trip).
+
+## Round 1620 — deferred wave-2 lows fixed (V5–V7 + CHU lows); residual deviations recorded
+
+The r1619-deferred low-severity rows from the CHU/persistence audits were re-verified
+against the oracle and fixed; pins live in `packages/engine/test/r1620-deferred-lows.test.js`
+plus updated pins in `gui-control-window.test.js`, `gui-controls.test.js`, and
+`save-writing.test.js`. Fixed laws include:
+
+- **GUI core**: `Window.cpp:88/113–115` unconditional `TrySetFocus` (no visibility gate —
+  the template scrollbar legitimately takes initial focus); `Window.h:158` dragOrigin is
+  `Point(0,0)`; `Window.cpp:668–671` OnMouseLeave routes through the motion path (drag
+  dispatch included); `Button` loses its host-only RETURN→DragDropDest override
+  (`Control.cpp:326–332` PerformAction is the law); `Slider.cpp:45–47` SetPosition truncates;
+  `View.cpp:626–627` negative frame sizes clamp to 0; `View.cpp:67–74` self-proxy allowed;
+  `TextArea.cpp:253/:648` DIALOGUE_SCROLLS gates wired to the `dialogueScrolls` seam;
+  `TextContainer.cpp:114–115` begin/end declared inside the wrap loop;
+  `ScrollBar.cpp:37–40/61–69` raw (possibly negative) pxRange + unguarded Clamp divide;
+  `ScrollView.cpp:129` savedSBSize only for template copies; `WindowManager.cpp:629–643`
+  empty-stack bail + gameWin zoom scale buffer, `:407–417` dispatch-before-clear of
+  trackingWin, `:204–214` orderRelativeTo single-window success, rule-12 logs on the
+  closeWindow/focusWindow/presentModalWindow/orderRelativeTo refusals.
+- **CHUImporter**: truncated header logs before throwing (rule 12, `CHUImporter.cpp:29–33`);
+  progressbar MOS lookups guarded on non-empty (:143/:147) while the slider's MOS/BAM
+  lookups are unconditional (:190/:193); only the GUICTRL+frame0 placeholder early-returns
+  (:84–86) — an empty image now falls through to the logged "Cannot Load Button Images"
+  refusal (:88–93); `LoadWindowPack` compares the pack ref case-insensitively (:481 strnicmp).
+- **GUIScripts**: MessageWindow keeps CHU-authored button states (MessageWindow.py:75–78);
+  MenuWindow uses GameGetFirstSelectedPC (:237) and SetState(IE_GUI_BUTTON_NORMAL=LOCKED)
+  (:270); TextScreen "NONE" loadPic still enters the block and clears the art
+  (TextScreen.py:110–112); PortraitWindow creates the IWD HP label (AddHPLabel :231–237),
+  shares the module-level DragButton store with GUICommonWindows (:303–329), and floors
+  the unsnap centering (Python `//`, :441); GUIPortraitCommon rstrip class excludes `]`
+  (:144–147 — the audit's suggested `/[[]ms]+$/` was itself wrong in JS; the correct class
+  is `/[[ms]+$/`); GUICommon SetCurrentDateTokens gains the `plural` param and GetRaceRowName
+  reads the base IE_RACE (GUICommon.py:256); GUISTORE StoreWindowPlacement resolution law
+  (:97–102), 200 ms amount steppers (:1345/:1350), DEF_SOLD on sell (:1132), and the
+  Price>0 sell gate (:1693); StoreSession price floors at 1 only when base Price>0
+  (GetRealPrice tail); ActionsWindow EnableBorder(0, usedSlot==slot) (:1631/:1637), no
+  Pick-mode SELECTED on thieving (:1514–1517), spell-bar arrows at icon indices 0/buttonCount
+  with GEM_LEFT/GEM_RIGHT hotkeys (Spellbook.py:255/:257/:351/:353); GUIMG/GUIPR codepoint
+  sort; GUIREC base race stat; GUIOPT quit-msg Save gated on the GC view (:492–495) with
+  AskAndExit reset on close (:517–525); GUIOPTControls MakeDefault/MakeEscape (:113/:127);
+  GUIRECCommon BG1 str_None = -1 (:604).
+- **Save/load**: GAMImporter PST `DICTIONARY_GITHZERAI_ HJACKNIR` anomaly
+  (GAMImporter.cpp:748–756); SaveGameIterator BG1 BREAKABLE_WEAPONS date/CHAPTER0 branch
+  (:56–73) and numberedSlot first-match-break (:592–604, pin updated in save-writing.test.js);
+  CREImporter portrait hack compares the raw last byte to 'M' (CREImporter.cpp:2053);
+  Interface null saveGameAREExtractor = GEM_OK (:3910–3912 + SaveGameAREExtractor.cpp:18–20)
+  and a marked rule-12 log on the -1 ARE-importer path (:3754–3757); SAV stricter-than-
+  upstream checks marked as deviations.
+
+Recorded deliberate deviations (kept, not fixed):
+
+- `Window.cpp:201–219` `Focus()` refire on an already-focused window is NOT applied at the
+  two press sites (kept `manager.focusWindow`): the refire's GainedFocus side effects break
+  the pinned container-interaction harness behavior; deviation recorded here.
+- Prune-before-CanSave order (`SaveGameIterator.cpp:588–596`): the port keeps its atomic
+  prune+write with rollback and checks CanSave first; observable difference is quicksave
+  aging when a save is refused. Pinned in save-writing.test.js.
+- `WindowManager::DrawWindows` empty-stack bail applies only to the engine-drawn path; the
+  interim host (`gameWindowDrawnExternally`) still needs the HUD/cursor pass with zero windows.
+- GAM IWD/BG/GemRB/IWD2 save layouts, the extended PCStats branch and the non-EE 52-B header
+  fill remain unported (BG2:EE-first scope); `UseAsLibrary` remains an unsupported seam
+  (equivalent under the default false).
+- GUISTORE identify-row `SetVarAssoc("Index")` and the bag-window teardown have no port
+  mechanism yet (no setVarAssoc, no Bag window); ActionsWindow `SpellRightPressed`
+  (spell info window) unbound.
+- TextArea ctor assert reads `autoResizeFlags & RESIZE_WIDTH`, which IS upstream's
+  `Flags() & RESIZE_WIDTH` (View.h stores autoresize bits in the same word) — verified
+  equivalent, no change.

@@ -86,7 +86,7 @@ export class Window extends ScrollView {
 		this.hotKeys = new Map();
 		this.trackingView = null;
 		this.hoverView = null; // Window.h hoverView — the view under the pointer
-		this.dragOrigin = null; // Window.h dragOrigin — where the press happened
+		this.dragOrigin = new Point(0, 0); // Window.h:158 — dragOrigin is a default Point(0,0), never null
 		/** Window.h `drag` (UniqueDragOp drag) — the live drag operation that
 		 * DispatchMouseMotion started, or null. Releasing it (`endDrag`) is the JS
 		 * stand-in for `drag = NULL`, which in C++ runs ~DragOp/~ControlDragOp: the
@@ -398,7 +398,9 @@ export class Window extends ScrollView {
 		// ScrollView attaches its private content view during base construction.
 		if (view === this.contentView) return;
 		this.#trackControls(view, true);
-		if (!this.focused && view.isVisible()) this.setFocused(view);
+		// Window.cpp:88–89 — `if (focusView == NULL) TrySetFocus(view);` — no
+		// visibility gate (TrySetFocus checks CanLockFocus itself)
+		if (!this.focused) this.setFocused(view);
 	}
 
 	subviewRemoved(view, parent = null) {
@@ -409,7 +411,8 @@ export class Window extends ScrollView {
 		if (this.focused && view.containsView(this.focused)) {
 			this.#changeFocus(null);
 			for (const control of this.controls) {
-				if (control.isVisible() && this.setFocused(control) === control) break;
+				// Window.cpp:113–115 — unconditional TrySetFocus per control
+				if (this.setFocused(control) === control) break;
 			}
 		}
 	}
@@ -518,9 +521,16 @@ export class Window extends ScrollView {
 		return super.tooltipText();
 	}
 
-	/** Window::OnMouseLeave (Window.cpp:668–671) — DispatchMouseMotion(NULL). */
+	/** Window::OnMouseLeave (Window.cpp:668–671) — DispatchMouseMotion(NULL, me):
+	 * the hover leave fires, and a tracked drag beyond the radius still receives
+	 * its MouseDrag before hoverView is cleared. */
 	onMouseLeave(event) {
-		if (this.hoverView) this.hoverView.mouseLeave(event);
+		if (this.hoverView) this.hoverView.mouseLeave(event, this.drag);
+		const tracking = this.trackingView;
+		const pos = this.convertPointFromScreen(event.pos ?? new Point(0, 0));
+		if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS && event.buttonStates) {
+			this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+		}
 		this.hoverView = null;
 	}
 
@@ -569,7 +579,7 @@ export class Window extends ScrollView {
 				if (this.trackingView) this.trackingView.controllerButtonUp(event);
 				else target.controllerButtonUp(event);
 				this.trackingView = null;
-				this.dragOrigin = null;
+				this.dragOrigin = new Point(0, 0);
 			}
 			return true;
 		}
@@ -702,7 +712,7 @@ export class Window extends ScrollView {
 				// CompleteDragOperation) before the tracking is dropped.
 				this.#endDrag();
 				this.trackingView = null;
-				this.dragOrigin = null;
+				this.dragOrigin = new Point(0, 0);
 				return inside || Boolean(tracking);
 			}
 			case EventType.MouseScroll:
@@ -778,7 +788,7 @@ export class Window extends ScrollView {
 		const origin = this.dragOrigin;
 		this.#endDrag();
 		this.trackingView = null;
-		this.dragOrigin = null;
+		this.dragOrigin = new Point(0, 0);
 		// Reset a pressed control even if it became hidden or disabled after mouse down.
 		if (tracking?.onMouseCancel) tracking.onMouseCancel();
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));

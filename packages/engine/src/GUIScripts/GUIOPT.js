@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { ButtonState } from "../core/GUI/Button.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -130,15 +131,25 @@ export function openOptionsWindow(svc, button = null) {
 function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
-	optButton(window, svc, 0, 15589, () => {
+	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the
+	// quit dialog closes, whatever the choice.
+	const closeQuitMsg = () => {
 		window.close();
+		svc.gs?.setVar?.("AskAndExit", 0);
+	};
+	optButton(window, svc, 0, 15589, () => {
+		closeQuitMsg();
 		svc.onSave?.();
 	});
 	optButton(window, svc, 1, 15417, () => {
-		window.close();
+		closeQuitMsg();
 		svc.onQuit?.();
 	});
-	optButton(window, svc, 2, 13727, () => window.close());
+	optButton(window, svc, 2, 13727, closeQuitMsg);
+	// GUIOPT.py:492–495 — Save is enabled only while a game (GC view) exists.
+	window
+		.getControl(0)
+		?.setState(svc.getView?.("GC") ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	window.getControl(3)?.setText(svc.getString(16456));
 	window.displayModal(ModalShadow.Gray);
 }

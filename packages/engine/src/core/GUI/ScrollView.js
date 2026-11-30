@@ -161,11 +161,11 @@ export class ScrollView extends View {
 				AutoresizeFlags.ResizeRight | AutoresizeFlags.ResizeVertical,
 				BitOp.SET,
 			);
+			this.savedSBSize.w = bar.frame.w; // ScrollView.cpp:129 — template copies only
 		}
 		// this update must be done before binding an action (ScrollView.cpp:133–135)
 		this.vscroll = bar;
 		if (bar) {
-			this.savedSBSize.w = bar.frame.w; // ScrollView.cpp:129
 			this.updateScrollbars();
 			// ensure scrollbars are on top (ScrollView.cpp:139)
 			super.addSubviewInFrontOfView(bar, this.contentView);

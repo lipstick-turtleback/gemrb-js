@@ -52,8 +52,11 @@ export class Slider extends Control {
 	}
 
 	setPosition(position) {
-		if (Number.isInteger(position) && position >= 0 && position <= this.knobStepsCount) {
-			this.position = position;
+		// Slider.cpp:45–47 — the parameter is `unsigned int`, so a fractional
+		// value truncates (and a negative one wraps huge and fails the bound).
+		const pos = Math.trunc(position);
+		if (pos >= 0 && pos <= this.knobStepsCount) {
+			this.position = pos;
 		}
 		if (this.isDictBound()) {
 			getGuiDictionary().set(this.dictVariable(), position * this.getValue());

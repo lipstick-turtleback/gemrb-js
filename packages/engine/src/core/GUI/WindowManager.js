@@ -334,11 +334,22 @@ export class WindowManager {
 		}
 		this.hudBuf.clear();
 
+		// WindowManager.cpp:629–631 — upstream bails before anything (game window
+		// included) when the window stack is empty. The interim host composites its
+		// own world raster and still needs the HUD/cursor pass, so the bail applies
+		// only to the engine-drawn path (gameWindowDrawnExternally seam).
+		if (this.windows.length === 0 && !this.services.gameWindowDrawnExternally) return;
+
 		// Draw the game window beneath everything else; it is not in the windows collection.
 		// A host that already pushed its world raster keeps this as an input/cursor View
 		// without compositing a second, empty game-window buffer over that raster.
 		if (!this.services.gameWindowDrawnExternally) {
 			if (this.gameWin?.isVisible()) {
+				// WindowManager.cpp:635–643 — zoom scale buffer around the game draw
+				const gc = this.services.getGameControl?.() ?? null;
+				const scale = gc?.getScalePercent?.() ?? 100;
+				if (scale !== 100) this.gameWin.useScaleBuffer(scale);
+				else this.gameWin.dropScaleBuffer();
 				this.gameWin.draw(video);
 			} else if (this.gameWin) {
 				// something must get drawn or else we get smearing (:649–655)
@@ -669,9 +680,11 @@ export class WindowManager {
 				// we don't deliver mouse up events if there isn't a corresponding
 				// mouse down (no trackingWin) (WindowManager.cpp:407–417)
 				if (!this.trackingWin) return false;
+				// WindowManager.cpp:413–417 — dispatch first, then clear, so
+				// reentrant handlers still see the tracking window.
 				const tracking = this.trackingWin;
-				this.trackingWin = null;
 				if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+				this.trackingWin = null;
 				return false; // the final release stays unconsumed
 			}
 			if (event.type !== EventType.TouchGesture) this.trackingWin = null;
@@ -762,9 +775,16 @@ export class WindowManager {
 	 * think the closed window is still in front). Borderless modal closes play
 	 * DS_WINDOW_CLOSE through the audio seam. */
 	closeWindow(win) {
-		if (!win || win === this.gameWin) return;
+		// Port addition (rule 12): upstream is silent on these refusals.
+		if (!win || win === this.gameWin) {
+			Log(LogLevel.WARNING, "GUI", "CloseWindow refused: {}", !win ? "null window" : "game window");
+			return;
+		}
 		const idx = this.windows.indexOf(win);
-		if (idx < 0) return;
+		if (idx < 0) {
+			Log(LogLevel.WARNING, "GUI", "CloseWindow refused: window {} is not open", win.windowId);
+			return;
+		}
 		if (win === this.trackingWin) this.cancelPointerTracking();
 		if (win === this.modalWindow()) {
 			if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
@@ -803,28 +823,42 @@ export class WindowManager {
 	 * moved window in that direction), hoverWin is recomputed at the current
 	 * pointer position, and the old/new front windows see FocusLost/FocusGained. */
 	orderRelativeTo(win, win2, front) {
-		if (!win || win === win2) return false;
-		const idx = this.windows.indexOf(win);
-		if (idx < 0 || !this.isOpenWindow(win2)) return false;
-		const oldFront = this.windows[0];
-		this.windows.splice(idx, 1);
-		const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
-		this.windows.splice(targetIndex, 0, win);
-		const frontWin = this.windows[0];
-		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
-		if (oldFront !== frontWin) {
-			if (front) {
-				if (this.trackingWin === win2) this.trackingWin = null;
-			} else if (this.trackingWin === win) {
-				this.trackingWin = null;
+		// WindowManager.cpp:204–214 — membership is checked only inside the
+		// `size() > 1 && win != win2` branch; a single window (or win === win2)
+		// is an automatic success and falls through to `return true`.
+		if (this.windows.length > 1 && win !== win2) {
+			const idx = this.windows.indexOf(win);
+			if (idx < 0 || !this.isOpenWindow(win2)) {
+				// Port addition (rule 12): upstream returns false silently
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"OrderRelativeTo refused: {} or {} not an open window",
+					win?.windowId,
+					win2?.windowId,
+				);
+				return false;
 			}
-			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
-			for (const target of this.nextEventWindows(motion)) {
-				this.hoverWin = target;
-				break;
+			const oldFront = this.windows[0];
+			this.windows.splice(idx, 1);
+			const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
+			this.windows.splice(targetIndex, 0, win);
+			const frontWin = this.windows[0];
+			if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
+			if (oldFront !== frontWin) {
+				if (front) {
+					if (this.trackingWin === win2) this.trackingWin = null;
+				} else if (this.trackingWin === win) {
+					this.trackingWin = null;
+				}
+				const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+				for (const target of this.nextEventWindows(motion)) {
+					this.hoverWin = target;
+					break;
+				}
+				oldFront?.focusLost();
+				frontWin?.focusGained();
 			}
-			oldFront?.focusLost();
-			frontWin?.focusGained();
 		}
 		return true;
 	}
@@ -847,7 +881,16 @@ export class WindowManager {
 		if (modal && win !== modal) {
 			const mi = this.windows.indexOf(modal);
 			const wi = this.windows.indexOf(win);
-			if (wi === -1 || wi < mi) return false; // behind the modal window
+			if (wi === -1 || wi < mi) {
+				// Port addition (rule 12): upstream returns false silently
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"FocusWindow refused: window {} is behind the modal window",
+					win?.windowId,
+				);
+				return false; // behind the modal window
+			}
 		}
 		if (this.orderFront(win)) {
 			if (win === this.gameWin) this.services.setEventFlag?.(EventFlags.CONTROL);
@@ -858,7 +901,16 @@ export class WindowManager {
 
 	/** PresentModalWindow (WindowManager.cpp:132–148). */
 	presentModalWindow(win) {
-		if (!this.isOpenWindow(win)) return false;
+		if (!this.isOpenWindow(win)) {
+			// Port addition (rule 12): upstream returns false silently
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"PresentModalWindow refused: window {} is not open",
+				win?.windowId,
+			);
+			return false;
+		}
 		this.orderFront(win);
 		win.setDisabled(false);
 		win.setFlags(WindowFlags.Modal, BitOp.OR);

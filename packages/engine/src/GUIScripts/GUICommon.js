@@ -76,7 +76,8 @@ export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = fal
 		Log(LogLevel.WARNING, "GUICommon", "IWD2 race lookup needs IDLUCommon (unported)");
 		return null;
 	}
-	const raceId = race !== -1 ? race : actor.getStat(IE.IE_RACE);
+	// GUICommon.py:256 — GetPlayerStat(actor, IE_RACE, 1): the BASE stat, not modified
+	const raceId = race !== -1 ? race : (actor.Base?.[IE.IE_RACE] ?? actor.getStat(IE.IE_RACE));
 	const raceIndex = t.Races.findTableValue("ID", raceId);
 	if (raceIndex < 0) return null;
 	return t.Races.getRowName(raceIndex);
@@ -373,7 +374,7 @@ export function getActorClassTitle(actor, gameData, getString, tables = null) {
 }
 
 /** SetCurrentDateTokens / SetFullDateTokens (GUICommon.py:682–722). */
-export function setCurrentDateTokens(stats, game, time, getString) {
+export function setCurrentDateTokens(stats, game, time, getString, plural = false) {
 	// GUIScript.cpp:4775–4781 converts the game clock to seconds.
 	const seconds = Math.floor(game.gameTime / time.defaultTicksPerSec);
 	const partyTime = seconds - Math.floor((stats.JoinDate - stats.AwayTime) / 15);
@@ -382,6 +383,7 @@ export function setCurrentDateTokens(stats, game, time, getString) {
 	const tokens = game.services.getTokenDictionary();
 	tokens.set("GAMEDAYS", String(days));
 	tokens.set("HOUR", String(hours));
+	if (plural) return undefined; // SetCurrentDateTokens(stat, plural=True) only sets tokens
 	const hourText = getString(hours === 1 ? 10701 : 10700);
 	if (!days) return hourText;
 	return [getString(days === 1 ? 10698 : 10697), getString(10699), hourText].join(" ");

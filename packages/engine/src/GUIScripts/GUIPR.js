@@ -200,13 +200,14 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 		knownSpells.push([getKnownSpell(gs, pc, SPELL_TYPE, level, i), i]);
 	}
 	if (isBG2OrEE(svc) || isBGEE(svc)) {
-		knownSpells.sort((a, b) =>
-			(
-				svc.getString?.(gs.gameData.getSpell(a[0]?.SpellResRef ?? "", true)?.SpellName) ?? ""
-			).localeCompare(
-				svc.getString?.(gs.gameData.getSpell(b[0]?.SpellResRef ?? "", true)?.SpellName) ?? "",
-			),
-		);
+		// GUIMG.py:203–206 / GUIPR.py:133–137 — Python sort is codepoint order, not locale
+		knownSpells.sort((a, b) => {
+			const an =
+				svc.getString?.(gs.gameData.getSpell(a[0]?.SpellResRef ?? "", true)?.SpellName) ?? "";
+			const bn =
+				svc.getString?.(gs.gameData.getSpell(b[0]?.SpellResRef ?? "", true)?.SpellName) ?? "";
+			return an < bn ? -1 : an > bn ? 1 : 0;
+		});
 	}
 
 	const btnCount = getGuiSpellButtonCount(svc);

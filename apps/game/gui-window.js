@@ -664,6 +664,17 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			}
 			hud.giveItem?.(pc);
 		},
+		// GUICommonWindows.js ButtonDrag*Handler read these names (the shared
+		// module-level DragButton store, GUICommonWindows.py:303–329)
+		gameSwapPCs: (from, to) => eng.game.swapPCs?.(from, to),
+		onDropItemToPC: (pcID) => {
+			const pc = eng.game.findPC(pcID);
+			if (!pc) {
+				mainLogger.warning("PortraitWindow", "OnDropItemToPC: no party member {}", pcID);
+				return;
+			}
+			hud.giveItem?.(pc);
+		},
 		// GUICommonWindows.py:331–359 (PortraitButtonOnPress / OnShiftPress) seams:
 		// Game::SelectActor by party slot, Game::IsPCSelected, GameControl target mode
 		// + PerformActionOn (GUIScript.cpp:6013–6027 GemRB_ActOnPC), and the single

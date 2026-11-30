@@ -484,9 +484,10 @@ export class TextArea extends Control {
 		return new Region(0, 0, cr.w + cr.x, 0);
 	}
 
-	/** SetSpeakerPicture (TextArea.cpp:252–261). Deviation: the upstream
-	 * DIALOGUE_SCROLLS gate is inert here (PST-only feature, absent on BG2). */
+	/** SetSpeakerPicture (TextArea.cpp:252–261) — PST's DIALOGUE_SCROLLS gate
+	 * returns early; wired to the `dialogueScrolls` seam. */
 	setSpeakerPicture(pic) {
+		if (this.dialogueScrolls) return; // TextArea.cpp:253–257
 		this.speakerPic = pic;
 		this.updateTextFrame();
 		this.markDirty();
@@ -682,7 +683,8 @@ export class TextArea extends Control {
 		this.selectOptions = null;
 		this.dialogBeginNode = null;
 		this.optionContext = { id: -1, idx: -1 };
-		this.updateScrollview(); // :648
+		// TextArea.cpp:648 — UpdateScrollview only when DIALOGUE_SCROLLS is off
+		if (!this.dialogueScrolls) this.updateScrollview();
 	}
 
 	/** SelectAvailableOption (TextArea.cpp:772–776) — -1 clears the selection. */

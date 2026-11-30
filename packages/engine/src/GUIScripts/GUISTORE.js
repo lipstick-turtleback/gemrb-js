@@ -31,7 +31,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { isBG2OrEE, isIWD1, isPST } from "./GameCheck.js";
+import { isBG2OrEE, isIWD1, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -96,9 +96,11 @@ function openItemAmountWindow(svc, entry, amount, select) {
 		[3, 1],
 		[4, -1],
 	]) {
-		win.getControl(id).setAction(ControlAction.Click, () => {
+		const stepper = win.getControl(id);
+		stepper.setAction(ControlAction.Click, () => {
 			edit.setText(String(constrain(read() + step)));
 		});
+		stepper.setActionInterval(200); // GUISTORE.py:1345, :1350
 	}
 	const confirm = () => {
 		select(constrain(read()));
@@ -401,6 +403,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				chosen.map(({ index }) => index),
 			);
 			if (!result.ok) failure = result.reason;
+			else svc.playDefaultSound?.(DS.DS_SOLD); // GUISTORE.py:1132 PlaySound(DEF_SOLD)
 		}
 		selected[side].clear();
 		refresh();
@@ -495,7 +498,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				index,
 				allowed:
 					session.store.Type !== StoreType.Temple &&
-					Boolean(session.actionsFor(pc, entry) & F.Sell),
+					Boolean(session.actionsFor(pc, entry) & F.Sell) &&
+					// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
+					// real price; the row is enabled only when `Price > 0`
+					(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
 				price: session.salePrice(entry),
 				quote: session.saleQuote(pc, entry),
 			}));
@@ -542,12 +548,14 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	};
 }
 
-/** GUISTORE.py:97–102 — StoreWindowPlacement: BG2/BG2EE centers the store bar;
- * IWD2 puts it at the top. */
+/** GUISTORE.py:97–102 — StoreWindowPlacement: centered by default; top-aligned
+ * when the screen is short (<600) or, on IWD2, below 934 px. */
 function storeWindowPlacement(svc) {
-	return svc?.isIWD2
-		? WindowPosition.Hmid | WindowPosition.Top
-		: WindowPosition.Hmid | WindowPosition.Vmid;
+	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
+	if (h < 600 || (svc?.isIWD2 && h < 934)) {
+		return WindowPosition.Hmid | WindowPosition.Top;
+	}
+	return WindowPosition.Hmid | WindowPosition.Vmid;
 }
 
 /** PositionStoreWinRelativeTo (GUISTORE.py:146–162) — the service window sits

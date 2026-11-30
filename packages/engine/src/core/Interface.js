@@ -1420,7 +1420,10 @@ export function compressSave(folder, overrideRunning, services) {
 			return GEM_ERROR;
 		}
 		if (!overrideRunning) {
-			if (!saveGameAREExtractor || saveGameAREExtractor.copyRetainedAREs(str) === GEM_ERROR) {
+			// Interface.cpp:3910–3912 + SaveGameAREExtractor.cpp:18–20 — a null
+			// extractor means "no retained AREs" (copyRetainedAREs returns GEM_OK
+			// when saveGame == nullptr), so the save proceeds.
+			if (saveGameAREExtractor && saveGameAREExtractor.copyRetainedAREs(str) === GEM_ERROR) {
 				Log(LogLevel.ERROR, "Interface", "Failed to copy ARE files into new save game.");
 				return GEM_ERROR;
 			}
@@ -1513,7 +1516,16 @@ export function swapoutArea(map, services = {}) {
 		removeFromCache();
 		return 0;
 	}
-	if (bytes === null) return -1; // importer unavailable (:3754–3757, silent upstream)
+	if (bytes === null) {
+		// Port addition (rule 12): upstream returns -1 silently (Interface.cpp:3754–3757)
+		Log(
+			LogLevel.WARNING,
+			"Core",
+			"SwapoutArea: no ARE importer available for {}",
+			map.getScriptName(),
+		);
+		return -1;
+	}
 
 	if (bytes.length > 0) {
 		// created streams are always autofree (close on return, :3759–3761)

@@ -739,13 +739,8 @@ export class Button extends Control {
 		return super.onMouseUp(point, event);
 	}
 
-	onKeyPress(key) {
-		// The host exposes inventory slots as keyboard-focusable controls.
-		if (key.keycode === GEM_KEY.RETURN && this.window?.manager?.services?.getDraggedItem?.()) {
-			return this.performAction(ControlAction.DragDropDest);
-		}
-		return super.onKeyPress(key);
-	}
+	// No OnKeyPress override: Button.cpp has none, so RETURN falls through to
+	// Control::OnKeyPress (Control.cpp:326–332 → PerformAction()).
 
 	onMouseCancel() {
 		// A lost host pointer capture unwinds the press without dispatching a click.

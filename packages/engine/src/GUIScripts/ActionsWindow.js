@@ -5,6 +5,7 @@
 import { SpecialSpell } from "../core/GameData.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
@@ -329,9 +330,11 @@ export function bindActionsWindow(win, svc) {
 			setItemText(btn, 0, true);
 		}
 		if (usedSlot === slot) {
-			// BG2 leaves border 0 unset (ActionsWindow.py:419–424,1630–1637).
+			btn.enableBorder(0, true); // ActionsWindow.py:1631
 			state =
 				gc.getTargetMode() === TargetMode.Attack ? ButtonState.SELECTED : ButtonState.FAKEDISABLED;
+		} else {
+			btn.enableBorder(0, false); // :1637
 		}
 		return { state, fistDrawn };
 	}
@@ -376,9 +379,8 @@ export function bindActionsWindow(win, svc) {
 			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
 			else if (modalState === Modal.DetectTraps) state = ButtonState.SELECTED;
 		} else if (action === ACT.THIEVING) {
+			// ActionsWindow.py:1514–1517 — only the disabled check; no Pick-mode SELECTED.
 			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
-			// Host feedback for the Pick mode armed by ActionsWindow.py:1245–1250.
-			else if (gc.getTargetMode() === TargetMode.Pick) state = ButtonState.SELECTED;
 		} else if (action === ACT.DANCE) {
 			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;
 		} else if (action === ACT.TAMING) {
@@ -799,8 +801,9 @@ export function bindActionsWindow(win, svc) {
 			const btn = buttons[0];
 			btn.setText("");
 			if (start) {
-				setActionIcon(gs, btn, ACT.LEFT, 1, handlers);
+				setActionIcon(gs, btn, ACT.LEFT, 0, handlers); // Spellbook.py:255 index 0
 				btn.setState(ButtonState.UNPRESSED);
+				btn.setHotKey(GEM_KEY.LEFT, 0, true); // :257 SetHotKey(GEM_LEFT, 0, True)
 			} else {
 				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 				btn.setState(ButtonState.DISABLED);
@@ -848,7 +851,8 @@ export function bindActionsWindow(win, svc) {
 		}
 		if (more) {
 			const btn = buttons[buttonCount + 1];
-			setActionIcon(gs, btn, ACT.RIGHT, GUIBT_COUNT, handlers);
+			setActionIcon(gs, btn, ACT.RIGHT, buttonCount, handlers); // Spellbook.py:351 index = buttonCount
+			btn.setHotKey(GEM_KEY.RIGHT, 0, true); // :353 SetHotKey(GEM_RIGHT, 0, True)
 			btn.setText("");
 			if (spells.length - start > 10) {
 				btn.setState(ButtonState.UNPRESSED);

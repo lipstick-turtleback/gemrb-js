@@ -319,7 +319,11 @@ export function updateRecordsWindow(window, svc) {
 	const tables = getCommonTables();
 	// Race (GUIREC.py:178–181): racetext row ID == race stat, NAME column.
 	if (tables?.Races) {
-		const row = tables.Races.findTableValue("ID", String(pc.getStat(IE.IE_RACE)));
+		// GUIREC.py:179 via GUICommon.py:256 — GetPlayerStat(actor, IE_RACE, 1) is the BASE stat
+		const row = tables.Races.findTableValue(
+			"ID",
+			String(pc.Base?.[IE.IE_RACE] ?? pc.getStat(IE.IE_RACE)),
+		);
 		if (row >= 0) {
 			const name = tables.Races.queryField(row, "NAME");
 			window.getControl(0x1000000f)?.setText(svc.getString(Number(name)));

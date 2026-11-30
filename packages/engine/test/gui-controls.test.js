@@ -166,10 +166,11 @@ test("ScrollBar draws both arrows and clips its tiled trough between them", () =
 		[down, new Point(0, 4), null, undefined],
 	]);
 	short.scrollTo({ y: 10 });
-	// Control.h:218 — an untouched ScrollBar keeps the INVALID_VALUE default; the
-	// zero-travel guard leaves it unset (upstream's negative range keeps it too).
-	assert.equal(short.value, INVALID_VALUE);
-	assert.equal(short.axisPosFromValue(), 0);
+	// ScrollBar.cpp:61–69 with a negative pxRange: Clamp(p.y, 0, pxRange) returns
+	// pxRange itself, so percent = 1 and SetValue(round(-pxRange)) is clamped by
+	// Control::SetValue (Control.cpp:119–124, Clamp(val, 0, pxRange) → lo = 0).
+	assert.equal(short.value, 0);
+	assert.equal(short.axisPosFromValue(), 0); // range.second <= range.first → Point()
 });
 
 test("ScrollBar steps, jumps and drags with independent state for shared sprites", () => {

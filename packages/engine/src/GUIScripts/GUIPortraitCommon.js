@@ -222,8 +222,9 @@ function characterPortrait(svc, pc) {
 
 /** FindPortraitRow (:144–154) — strip trailing size letters, match row names. */
 export function findPortraitRow(table, portraitName, svc) {
-	// Python rstrip("[ms]") strips any trailing run of those characters.
-	const strip = isBG2OrEE(svc) ? /[[\]ms]+$/ : /[[\]ls]+$/;
+	// Python rstrip("[ms]") strips a trailing run of '[', 'm', 's' — the class
+	// must not include ']' (GUIPortraitCommon.py:144–147).
+	const strip = isBG2OrEE(svc) ? /[[ms]+$/ : /[[ls]+$/;
 	const name = String(portraitName).replace(strip, "").toUpperCase();
 	for (let i = 0; i < table.getRowCount(); i++) {
 		if (name === table.getRowName(i).toUpperCase()) return i;

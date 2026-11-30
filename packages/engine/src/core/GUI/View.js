@@ -198,9 +198,10 @@ export class View {
 
 	/** SetEventProxy (View.cpp:67–74) resolves to the last proxy. */
 	setEventProxy(proxy) {
+		// View.cpp:67–74 assigns even a self-proxy (no guard upstream)
 		let target = proxy;
 		while (target?.eventProxy) target = target.eventProxy;
-		if (target !== this) this.eventProxy = target;
+		this.eventProxy = target;
 	}
 
 	/** KeyPress and KeyRelease (View.cpp:686–699) dispatch straight to the proxy or view. */
@@ -650,7 +651,8 @@ export class View {
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
 	setFrame(r) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
-		this.frame = new Region(r);
+		// View.cpp:626–627 — frame.w/h are clamped with std::max(0, …)
+		this.frame = new Region(r.x, r.y, Math.max(0, r.w), Math.max(0, r.h));
 		if (!oldSize.equals(this.frame.size)) {
 			this.resizeSubviews(oldSize);
 			// View::SetFrameSize (View.cpp:621–632): ResizeSubviews then the
