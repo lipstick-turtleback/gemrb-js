@@ -9598,3 +9598,33 @@ Gates: unit 4891/0/312, EE 4988/0/215, demo 5106/0/97, check clean, build:web ok
   enemies gate, outdoor escape, castOnRest-once, partyRested-on-interrupt, slept!==8 bail).
 - Markers on the four docblocks flipped to `verified, unit-tested (r1594-game-rest-cluster.test.js)`.
 - Gates: unit 4896/0/312, EE 4993/0/215, demo 5111/0/97, check 0, build 0.
+
+## Round 1595 — Movable movement cluster verified 1:1 (WalkTo/OnPathCalculated/DoStep/RandomWalk)
+
+- Audited `packages/engine/src/core/Scriptable/Movable.js` against upstream
+  `core/Scriptable/Movable.cpp:319–546` (DoStep), `:699–779` (OnPathCalculated),
+  `:783–845` (WalkTo), `:855–928` (RandomWalk), branch-for-branch. Port matches:
+  DoStep scheduler pickup (`IsPathCalculated` → take path+request → OnPathCalculated;
+  vanished request → resolve state by hand), sub-pixel fraction law
+  (`stepFraction = exact - floor(exact)`), zero-delta abandon, ModalStateCheck modal
+  break, collision lookahead with the final-leg clamp (`min(lookahead, legLeft/stepLength)`),
+  near-goal abandon (`lastNode && withinRequestedRange && nearStep`, 1-foot cutoff via
+  `Feet2Pixels(1, AngleFromPoints)`), bump (`GA_CAN_BUMP` + `GA_ONLY_BUMPABLE`, then
+  fall through to the move — no return), wall abandon with `ReleaseCurrentAction`,
+  search-map clear/repaint; WalkTo's in-flight guard, Moving rate-limit
+  (`Ticks < prevTicks+2`), PathSearchFailed one-shot for the same destination,
+  pathAbandoned and same-searchmap-cell (HEAD_TURN) early exits; OnPathCalculated's
+  four request types (WalkTo/WalkToFromNewPath with `TrimStaleLeadingSteps` +
+  `pathfindingDistance = max(circleSize, minDistance)` + try counting only for
+  repaths, AddWaypoint waypoint-marking/append, RunAway replace+range-0);
+  RandomWalk's offscreen wait (`defaultTicksPerSec * Roll(1,40,0)`), RandomTurn(3)
+  spin requeue, int0/int1 move-count law, `MAX_RAND_WALK` counter → walk home.
+  Step time resolves to `GameData::GetStepTime()` (`stepTime`, set from
+  `resources/StepTime` default 566 at Interface.cpp:1558 → Interface.js:2450) —
+  same value as upstream `gamedata->GetStepTime()`. **No gaps found — verification round.**
+- Pinned with `packages/engine/test/r1595-movable-movement-cluster.test.js` (21 tests,
+  real `Movable` with stubbed area/scheduler/services). Mutation-verified: 8/8 mutants
+  caught (rate-limit, failed-search one-shot, WalkTo goal-range, waypoint mark,
+  near-goal abandon, wall probe, random-walk counter, same-cell HEAD_TURN).
+- Docblock markers on the four functions flipped to `verified, unit-tested (r1595-...)`.
+- Gates: unit 4917/0/312, EE 5014/0/215, demo 5132/0/97, check 0, build 0.

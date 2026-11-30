@@ -266,7 +266,7 @@ export class Movable extends Selectable {
 		return this.Destination;
 	}
 
-	/** WalkTo (Movable.cpp:781–847). */
+	/** WalkTo (Movable.cpp:781–847) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	walkTo(destination, minDistance = 0, repath = false) {
 		if (this.movementState === MovementState.FindPathScheduled) return;
 		if (
@@ -386,7 +386,7 @@ export class Movable extends Selectable {
 		return remaining;
 	}
 
-	/** OnPathCalculated (Movable.cpp:699–779). */
+	/** OnPathCalculated (Movable.cpp:699–779) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	onPathCalculated(next, request) {
 		// Movable.cpp:707 — the scheduler entry is dropped once consumed
 		this.pathRequestMap?.getPathFinderScheduler?.()?.removeFoundPath?.(this.pathRequestId);
@@ -442,7 +442,7 @@ export class Movable extends Selectable {
 		this.setMovementState(MovementState.Moving);
 	}
 
-	/** RandomWalk (Movable.cpp:855–928). */
+	/** RandomWalk (Movable.cpp:855–928) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	randomWalk(canStop, run, runtime) {
 		const area = this.getCurrentArea();
 		if (!area || this.hasMovementInProgress()) return;
@@ -494,7 +494,7 @@ export class Movable extends Selectable {
 		Movable.prototype.walkTo.call(this, this.HomeLocation);
 	}
 
-	/** DoStep (Movable.cpp:319–546). */
+	/** DoStep (Movable.cpp:319–546) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	doStep(walkScale, tick, game) {
 		if (!this.hasMovementInProgress()) {
 			if (this.bumped) this.bumpBack(game);

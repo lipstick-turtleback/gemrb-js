@@ -704,10 +704,11 @@
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
-				"packages/engine/test/truthfulness-sweep.test.js"
+				"packages/engine/test/truthfulness-sweep.test.js",
+				"packages/engine/test/r1595-movable-movement-cluster.test.js"
 			],
-			"round": 1452,
-			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): GetRandomWalkCounter added. · r938: HandleAnkhegStance reads GetAnims()->GetAnimType(). · r1197: DoStep polling (:341-355) and OnPathCalculated RemoveFoundPath (:707) ported faithfully. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port.",
+			"round": 1595,
+			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): GetRandomWalkCounter added. · r938: HandleAnkhegStance reads GetAnims()->GetAnimType(). · r1197: DoStep polling (:341-355) and OnPathCalculated RemoveFoundPath (:707) ported faithfully. r1452: rule-12 — restored the upstream resist/bounce/abandon/CR/steal log lines dropped by the mechanical port. · r1595 (verified, unit-tested r1595-movable-movement-cluster.test.js, 8/8 mutants caught): WalkTo/OnPathCalculated/DoStep/RandomWalk movement cluster (Movable.cpp:319–546, 699–779, 783–845, 855–928) audited branch-for-branch — 1:1, no gaps; markers flipped.",
 			"purpose": "Actor route requests, movement steps, collision, and orientation.",
 			"portPercent": 95
 		},
@@ -1277,7 +1278,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-30",
-		"round": 1594,
+		"round": 1595,
 		"updated": "2026-11-29",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
