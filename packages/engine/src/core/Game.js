@@ -506,7 +506,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** EveryoneDead (Game.cpp:1543–1573). */
+	/** EveryoneDead (Game.cpp:1543–1573) — verified, unit-tested (r1602-game-death-cluster.test.js). */
 	everyoneDead() {
 		const pc = this.pcs[0];
 		if (!pc) return true;
@@ -521,7 +521,7 @@ export class Game extends Scriptable {
 		return this.pcs.every(noSave);
 	}
 
-	/** ShouldChangeSong (Game.cpp:1576–1596). The silence counter belongs to this Game. */
+	/** ShouldChangeSong (Game.cpp:1576–1596) — verified, unit-tested (r1602-game-death-cluster.test.js). The silence counter belongs to this Game. */
 	shouldChangeSong(combatChange) {
 		if (combatChange) return true;
 		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1581)
@@ -1826,7 +1826,7 @@ export class Game extends Scriptable {
 
 	/** PartyMemberDied (Game.cpp:1339–1374) — from a random start, the first living,
 	 * non-exportable PC in the same area reacts, a death.2da special reaction
-	 * winning; the reaction length becomes its wait. Verified. */
+	 * winning; the reaction length becomes its wait. — verified, unit-tested (r1602-game-death-cluster.test.js). */
 	partyMemberDied(actor) {
 		const area = actor.getCurrentArea(); // may be null in extreme cases
 		const size = this.pcs.length;

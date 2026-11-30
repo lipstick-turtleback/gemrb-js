@@ -9768,3 +9768,21 @@ vendored-table values, factory mapping); 6 mutants each killed their tests,
 sources restored and re-run green.
 
 Gates: unit 4946/0/312, EE 5043/0/215, demo 5161/0/97, check 0, build 0.
+
+## Round 1602 — Game death/game-over cluster pinned (Game.cpp:1543–1596, 1600–1637)
+
+Audited 1:1 and pinned three previously unpinned `Game` methods in
+`packages/engine/src/core/Game.js` (docblocks now marked verified):
+`everyoneDead` — empty PCs → true; `ProtagonistMode::No` returns false with the
+PST-only `RespawnNameless` side effect (STATE_NOSAVE + PST_STATE_FLAGS);
+`::Yes` checks PCs[0] STATE_NOSAVE or IF_JUSTDIED; `::Team` requires every PC
+STATE_NOSAVE. `partyMemberDied` — random-offset scan over PCs skipping
+self/dead/exportable/other-area candidates, a death.2da special reaction winning
+over the first fallback, and the ReactToDeath wait only raised when the new
+counter exceeds the current wait. `shouldChangeSong` — combat → true, music
+playing → false, else silent for `round_size` ticks then true with counter reset.
+Pinned in `packages/engine/test/r1602-game-death-cluster.test.js` (4 tests,
+seeded RNG for a deterministic scan order); 9 mutants each killed their test,
+source restored and re-run green.
+
+Gates: unit 4950/0/312, EE 5047/0/215, demo 5165/0/97, check 0, build 0.
