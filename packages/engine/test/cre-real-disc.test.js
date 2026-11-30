@@ -52,11 +52,32 @@ test("every BG2 demo CRE round-trips byte-identically", { skip }, async () => {
 	let ok = 0;
 	for (const { resRef, bytes } of cres) {
 		const out = serializeCre(parseCre({ name: resRef, bytes }));
-		if (out.length !== bytes.length || !out.every((v, i) => v === bytes[i])) {
+		// ReadResRef = ReadRTrimString (DataStream.h:36,142) rtrims and FixedSizeString::
+		// erase NUL-fills (CString.h:147–152), and WriteResRef writes all 8 bytes — so a
+		// space-padded resref field in the original file writes back NUL-padded, exactly
+		// like upstream. Allow only that space→NUL transformation; anything else fails.
+		let diff = -1;
+		if (out.length !== bytes.length) {
+			diff = -2;
+		} else {
+			for (let i = 0; i < bytes.length; i++) {
+				if (out[i] !== bytes[i] && !(bytes[i] === 0x20 && out[i] === 0x00)) {
+					diff = i;
+					break;
+				}
+			}
+		}
+		if (diff !== -1) {
 			assert.fail(
-				`${resRef}: round-trip differs at 0x${out.findIndex((v, i) => v !== bytes[i]).toString(16)}`,
+				`${resRef}: round-trip differs at ${diff === -2 ? `length ${bytes.length} vs ${out.length}` : `0x${diff.toString(16)}`}`,
 			);
 		}
+		// the round-trip must also be a fixpoint
+		const again = serializeCre(parseCre({ name: resRef, bytes: out }));
+		assert.ok(
+			again.length === out.length && again.every((v, i) => v === out[i]),
+			`${resRef}: serialize(parse(out)) is not a fixpoint`,
+		);
 		ok++;
 	}
 	assert.equal(ok, cres.length);

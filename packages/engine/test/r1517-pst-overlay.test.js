@@ -104,7 +104,7 @@ const withCell = (resource = "SPSHIELD") => [{ resource, active: false }];
 test("r1517: Overlay is registered like upstream (0xc9, no flags)", () => {
 	const d = desc();
 	assert.ok(d, "Overlay must be registered");
-	assert.equal(d.opcode, 0xc9);
+	assert.equal(d.opcode, -1); // seeded -1 upstream; 0xc9 from effects.ids at init
 	assert.equal(d.flags, 0); // EffectDesc("Overlay", fx_overlay, 0, -1)
 });
 

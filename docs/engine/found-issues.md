@@ -9,6 +9,19 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## Wave 3 (2026-11-30 game-logic truthfulness sweep: combat, trading, thieving, scripts/party-AI, music/audio leaks, inventory, magic, progression, world/exploration) — fixed r1621
+
+Eight parallel audit subagents verified the port function-by-function against the
+GemRB oracle; every confirmed divergence was fixed and pinned in r1621 (high: INV-01
+fxEquipItem slot-effect, INV-02 ITM qualifier offsets, M1 double ProjectileAnimation
+decrement, PF-1 ClearSearchMapFor circle size, L1/L2 looping-audio leaks). All rows
+moved to [`found-issues-archive.md`](found-issues-archive.md) (wave-3 section).
+Residual deliberate deviations (W-2 self-click checker, W-4 addActor setSpeed,
+FileCache 1 GiB budget vs disk spill, L4/L5 boot raw-cache retention, IniSpawn
+I-1..I-5 dormant on BG2, SPL V2.0, STORV9.0, GUIScript store exports) are recorded
+in `decisions.md` round 1621. Gates: `npm test` 5067/0, `GRB_TEST_DATA=1` 5282/0,
+`GRB_TEST_EE=1` 5164/0.
+
 ## Wave 2 (2026-11-30T06:33:48Z sweep: CHU UI, audio, save/load, input/cursors, logging, broad) — fixed r1619 (high/med) + r1620 (deferred lows)
 
 All high/med rows from the wave-2 sweep were fixed and pinned in

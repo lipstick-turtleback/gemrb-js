@@ -141,7 +141,11 @@ test("parseSpl reads header, extended header and effect fields at disc offsets",
 	assert.equal(eh.range, 9);
 	assert.equal(eh.castingTime, 1);
 	assert.equal(eh.featureCount, 1);
-	assert.equal(eh.projectileAnimation, 4, "SPLImporter.cpp:218-223 nonzero → −1");
+	assert.equal(
+		eh.projectileAnimation,
+		5,
+		"parseSpl keeps the raw word; the single 0/1-same decrement lives in importExtHeader (SPLImporter.cpp:218–223)",
+	);
 
 	assert.equal(eh.effects.length, 1);
 	const fx = eh.effects[0];
@@ -225,4 +229,33 @@ test("spellResRefToNumber is the inverse used by CastSpellEnd triggers", () => {
 	for (const n of [0, 1000, 2006, 3938, 4999]) {
 		assert.equal(spellResRefToNumber(spellNumberToResRef(n)), n);
 	}
+});
+
+test("importSpell applies the single 0/1-same ProjectileAnimation decrement exactly once (SPLImporter.cpp:218–223)", () => {
+	const two = importSpell(
+		parseSpl({
+			name: "SPIN938",
+			bytes: buildSpl({
+				extHeaders: [{ castingTime: 1, featureCount: 0, projectileAnimation: 2 }],
+			}),
+		}),
+	);
+	assert.equal(
+		two.ext_headers[0].ProjectileAnimation,
+		1,
+		"raw 2 → 1: decremented once at import, not at parse (no double decrement)",
+	);
+	const zero = importSpell(
+		parseSpl({
+			name: "SPWI101",
+			bytes: buildSpl({
+				extHeaders: [{ castingTime: 1, featureCount: 0, projectileAnimation: 0 }],
+			}),
+		}),
+	);
+	assert.equal(
+		zero.ext_headers[0].ProjectileAnimation,
+		0,
+		"raw 0 stays 0 ('0 and 1 are the same')",
+	);
 });

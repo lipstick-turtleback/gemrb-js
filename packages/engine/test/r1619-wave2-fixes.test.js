@@ -194,18 +194,29 @@ test('r1619 A6: the anisndex row key space-pads like fmt::format("0x{:4X}")', ()
 
 // ---------- A7: BufferCache Lookup is const (no touch); SetAt evicts once, duplicate no-op ----------
 
-test("r1619 A7: AudioBufferCache lookup does not refresh recency; setAt duplicate is a no-op", () => {
+test("r1619 A7: AudioBufferCache lookup does not refresh recency; setAt evicts once, duplicate no-op", () => {
+	// BufferInUse (BufferCache.h:23–27) = handle->Disposable(); OpenALAudio.cpp:144–150:
+	// Disposable() is true when alDeleteBuffers SUCCEEDS, i.e. the buffer is NOT
+	// attached to a playing source — so true = free = first eviction candidate.
+	const busy = { disposable: () => false }; // in use → protected
+	const free = { disposable: () => true }; // deletable → evictable
+	const h1 = busy;
 	const cache = new AudioBufferCache(2);
-	const h1 = { disposable: () => false };
-	const h2 = { disposable: () => false };
-	const h3 = { disposable: () => false };
 	cache.setAt("a", h1, 1);
-	cache.setAt("b", h2, 1);
+	cache.setAt("b", busy, 1);
 	cache.lookup("a"); // const upstream — must NOT move "a" to the back
-	cache.setAt("c", h3, 1); // size==capacity → one evict: "a" (front, disposable)
-	assert.equal(cache.lookup("a"), null, "a was evicted (lookup did not protect it)");
-	assert.ok(cache.lookup("b"));
+	cache.setAt("c", busy, 1); // full → one evict: none disposable → back ("b"), LRUCache.h:151
+	assert.ok(cache.lookup("a"), "front kept when none disposable");
+	assert.equal(cache.lookup("b"), null, "back evicted when none disposable");
 	assert.ok(cache.lookup("c"));
+	// first disposable entry from the front wins over the back
+	const c1 = new AudioBufferCache(2);
+	c1.setAt("x", free, 1);
+	c1.setAt("y", busy, 1);
+	c1.setAt("z", busy, 1); // evict scans front→back: "x" is disposable → evicted
+	assert.equal(c1.lookup("x"), null, "front disposable evicted first (LRUCache.h:147–153)");
+	assert.ok(c1.lookup("y"));
+	assert.ok(c1.lookup("z"));
 	// duplicate key while NOT full: emplace fails → no-op, keeps old value/position
 	const c3 = new AudioBufferCache(3);
 	c3.setAt("a", h1, 1);
@@ -217,14 +228,13 @@ test("r1619 A7: AudioBufferCache lookup does not refresh recency; setAt duplicat
 		"duplicate setAt is a no-op (emplace fails, LRUCache.h:80–82)",
 	);
 	assert.equal(c3.lookup("a").length, 1);
-	// all busy → evict the back (last)
-	const busy = { disposable: () => true };
+	// mixed: a disposable front entry is evicted even when the back is busy
 	const c2 = new AudioBufferCache(2);
-	c2.setAt("x", busy, 1);
+	c2.setAt("x", free, 1);
 	c2.setAt("y", busy, 1);
 	c2.setAt("z", busy, 1);
-	assert.ok(c2.lookup("x"), "front busy survivor kept");
-	assert.equal(c2.lookup("y"), null, "back evicted when all busy");
+	assert.equal(c2.lookup("x"), null, "disposable front evicted despite busy back");
+	assert.ok(c2.lookup("y"), "busy back survives when a front entry was disposable");
 	assert.ok(c2.lookup("z"));
 });
 

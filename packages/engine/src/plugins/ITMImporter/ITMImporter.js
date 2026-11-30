@@ -138,10 +138,17 @@ export function importItem(
 	item.ItemDesc = parsed.descUnidentified;
 	item.ItemDescIdentified = parsed.descIdentified;
 	item.Enchantment = parsed.enchantment; // :182
+	item.WieldColor = 0xffff; // ITMImporter.cpp:190 — unconditional; PST overwrites later
 	item.ExtHeaderOffset = parsed.extHeadersOffset;
 	item.FeatureBlockOffset = parsed.featuresOffset;
 	item.EquippingFeatureOffset = parsed.equippingOffset;
 	item.EquippingFeatureCount = parsed.equippingCount;
+	if (itemMgr?.dialogTable) {
+		// :208–213 — itemdial.2da, row by item resref: DialogName (strref, col 0), Dialog (col 1)
+		const row = itemMgr.dialogTable.getRowIndex(item.Name);
+		item.DialogName = itemMgr.dialogTable.queryFieldAsStrRef(row, 0);
+		item.Dialog = itemMgr.dialogTable.queryField(row, 1) ?? "";
+	}
 	if (itemMgr?.exclusionTable) {
 		// :217–222 — ItemMgr owns itemexcl.2da; GameData has already set Item.Name
 		const row = itemMgr.exclusionTable.getRowIndex(item.Name);
@@ -154,9 +161,15 @@ export function importItem(
 			name,
 		);
 	}
-	item.extHeaders = (parsed.extHeaders ?? []).map((h) =>
-		importExtHeader(h, item.ItemType, hasFeature),
-	); // :227–229 + :291–333 hacks
+	item.extHeaders = (parsed.extHeaders ?? []).map((h, i) => {
+		const eh = importExtHeader(h, item.ItemType, hasFeature); // :227–229 + :291–333 hacks
+		// :230–234 — tooltip.2da: row by resref, column = the header index → eh.Tooltip
+		if (itemMgr?.tooltipTable) {
+			const row = itemMgr.tooltipTable.getRowIndex(item.Name);
+			eh.Tooltip = itemMgr.tooltipTable.queryFieldAsStrRef(row, i);
+		}
+		return eh;
+	});
 	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
 	return item;
 }
@@ -331,9 +344,12 @@ export function parseItm({ bytes, name = "itm" }) {
 			chargeDepletion: ms.readWord(), // 0x24
 			rechargeFlags: ms.readDword(), // 0x26
 			projectileAnimation: ms.readWord(), // 0x2a
-			arrow: ms.readWord(), // 0x2c — feeds ProjectileQualifier (:316–319)
-			xbow: ms.readWord(), // 0x2e
-			bullet: ms.readWord(), // 0x30
+			// ITMImporter.cpp:314–315 — MeleeAnimation[3] words at 0x2c–0x30
+			meleeAnimation: [ms.readWord(), ms.readWord(), ms.readWord()], // 0x2c, 0x2e, 0x30
+			// :317–325 — arrow/xbow/bullet at 0x32/0x34/0x36 feed ProjectileQualifier
+			arrow: ms.readWord(), // 0x32
+			xbow: ms.readWord(), // 0x34
+			bullet: ms.readWord(), // 0x36
 		});
 	}
 	for (const h of itm.extHeaders) {

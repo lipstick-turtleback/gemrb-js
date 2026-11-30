@@ -675,9 +675,12 @@ export class Scriptable {
 		this.triggers = [];
 	}
 	addTrigger(trigger) {
-		this.triggers.push(trigger);
+		// Scriptable.cpp:634–638 stores the TriggerEntry BY VALUE — clone so a
+		// caller-mutated entry can't retroactively change the queued trigger
+		const copy = cloneTrigger(trigger);
+		this.triggers.push(copy);
 		this.immediateEvent();
-		this.setLastTrigger(trigger.triggerID, trigger.param1);
+		this.setLastTrigger(copy.triggerID, copy.param1);
 	}
 	setLastTrigger(triggerID, scriptableID) {
 		const { triggerSaved } = this.svc();
@@ -1108,12 +1111,14 @@ export class Scriptable {
 	 * level/header, compute the casting time (mental speed, casting-speed
 	 * modifier cap), apply the casting glow and the casting feature block,
 	 * clear the one-shot force-surge, re-arm comments. Returns the duration
-	 * in ticks (0 when instant). Upstream copies the cached spell; this slice
-	 * only reads it — the copy matters for ModifyProjectile (a later slice).
+	 * in ticks (0 when instant). Upstream copies the cached spell (`Spell spl(*splBase)`,
+	 * Scriptable.cpp:1348) because GetEffectBlock/GetProjectile mutate the feature
+	 * records in place — clone so repeated casts don't compound on the cache.
 	 */
 	spellCast(instant, target = null, level = 0) {
 		const { getSpell, getTime } = this.svc();
-		const spl = getSpell(this.SpellResRef); // this was checked before we got here
+		const splBase = getSpell(this.SpellResRef); // this was checked before we got here
+		const spl = splBase?.clone?.() ?? splBase;
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		let casterLevel = level;
 		if (actor) {

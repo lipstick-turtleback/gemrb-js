@@ -75,7 +75,7 @@ const run = (fx, opts) => {
 test("r1516: TintScreen is registered like upstream (0xc3, EFFECT_NO_ACTOR)", () => {
 	const d = desc();
 	assert.ok(d, "TintScreen must be registered");
-	assert.equal(d.opcode, 0xc3);
+	assert.equal(d.opcode, -1); // seeded -1 upstream; 0xc3 comes from effects.ids at init
 	assert.equal(d.flags, 4 /* EFFECT_NO_ACTOR */);
 });
 

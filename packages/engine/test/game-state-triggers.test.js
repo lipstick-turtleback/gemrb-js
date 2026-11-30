@@ -184,7 +184,9 @@ test("range: squared distance vs (int0+1)^2, marks LastMarked + LastTrigger", ()
 	sender.area = area;
 	target.area = area;
 	sender.setPos(new Point(0, 0));
-	target.setPos(new Point(3, 0)); // squared distance 9
+	// Range measures in searchmap tiles (Triggers.cpp:1572 — both ends are
+	// SearchmapPoints), so 3 px → 0 tiles; 48 px = 3 tiles → squared distance 9
+	target.setPos(new Point(48, 0));
 	const r = rt({ target });
 	// default mode LESS_OR_EQUALS: distance <= (int0+1)^2
 	assert.equal(handlers.range(sender, trig({ int0Parameter: 2 }), r), 1, "9 <= 9");

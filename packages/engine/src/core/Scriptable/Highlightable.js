@@ -182,7 +182,9 @@ export class Highlightable extends Scriptable {
 			}
 			check = sk * 7;
 		} else {
-			check = Math.floor(sk / 2) + (s.roll?.(1, Math.floor(sk / 2), 0) ?? 0);
+			// Highlightable.cpp:231 — C++ int division truncates toward zero; a negative
+			// modified IE_TRAPS (level drain) must not floor (floor(-3/2) = -2, upstream -1)
+			check = Math.trunc(sk / 2) + (s.roll?.(1, Math.trunc(sk / 2), 0) ?? 0);
 		}
 		if (check > this.TrapDetectionDiff) {
 			this.setTrapDetected(1);
@@ -364,8 +366,9 @@ export class Highlightable extends Scriptable {
 			trapDC = Math.floor(this.TrapRemovalDiff / 7) + 10; // original oddity
 			if (skill === 0) trapDC = 100; // trained skill
 		} else {
-			roll = s.roll?.(1, Math.floor(skill / 2), 0) ?? 0;
-			skill = Math.floor(skill / 2);
+			// Highlightable.cpp:287–288 — trunc toward zero, same negative-skill law as above
+			roll = s.roll?.(1, Math.trunc(skill / 2), 0) ?? 0;
+			skill = Math.trunc(skill / 2);
 		}
 		if (skill + roll + bonus > trapDC) {
 			this.addTrigger(new TriggerEntry(TRIGGER.disarmed, actor.getGlobalID()));

@@ -216,7 +216,8 @@ export function createAudioService(deps = {}) {
 				 * ~1 s deep instead of draining to silence before each refill.
 				 */
 				hasProcessed() {
-					return fedFrames === 0 || processed > 0;
+					// a paused stream has nothing processed (MusicLoop must not refill mid-pause)
+					return !paused && (fedFrames === 0 || processed > 0);
 				},
 				/** SDLAudio Reclaim: drop the queued future buffers (:64). */
 				reclaim() {

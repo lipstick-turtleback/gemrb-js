@@ -25,8 +25,31 @@ import {
 } from "./DataStream.js";
 import { MemoryStream } from "./MemoryStream.js";
 
-/** The in-memory CachePath directory: cache path → file bytes. */
+/** The in-memory CachePath directory: cache path → file bytes.
+ * Upstream spills each inflated archive to a real file under CachePath (FileCache.cpp:20–43),
+ * so RAM stays flat and the "disk" absorbs the bytes; the port has no disk cache, so the map
+ * is bounded by a byte budget instead — eviction is safe because every open MemoryStream
+ * keeps its own reference to the bytes (GC frees them when the stream closes). */
 export const cacheDirectory = new Map();
+
+/** Byte budget for the in-memory cache directory (deviation from upstream's disk spill,
+ * which has no limit). 1 GiB keeps a full-size inflated data BIF resident (the BG2 demo's
+ * alone is ~304 MB) while still bounding a full BG2:EE session. */
+export const CACHE_BYTE_BUDGET = 1024 * 1024 * 1024;
+let cacheBytes = 0;
+
+/** Evict oldest entries (Map insertion order) until under budget. The newest entry
+ * (the back) is never evicted: BIFImporter.decompressBIFC does `out.close()` then
+ * `openCacheFile(path)` (BIFImporter.cpp:49–61), so evicting the just-written archive
+ * would make the freshly decompressed BIF unreadable. A single entry larger than the
+ * budget is kept — the bytes were already materialized during decompression anyway. */
+function evictCacheBytes() {
+	while (cacheBytes > CACHE_BYTE_BUDGET && cacheDirectory.size > 1) {
+		const oldest = cacheDirectory.keys().next().value;
+		cacheBytes -= cacheDirectory.get(oldest)?.length ?? 0;
+		cacheDirectory.delete(oldest);
+	}
+}
 
 /** config.CachePath stand-in (Interface.cpp: CachePath defaults to "<home>/Cache"). */
 export const CachePath = "Cache";
@@ -111,8 +134,13 @@ export class CacheFileStream extends DataStream {
 		// a differently cased area name must replace the same cache file.
 		const folded = this.path.toLowerCase();
 		for (const key of cacheDirectory.keys())
-			if (key.toLowerCase() === folded) cacheDirectory.delete(key);
+			if (key.toLowerCase() === folded) {
+				cacheBytes -= cacheDirectory.get(key)?.length ?? 0;
+				cacheDirectory.delete(key);
+			}
 		cacheDirectory.set(this.path, all);
+		cacheBytes += all.length;
+		evictCacheBytes();
 		this.data = new Uint8Array(0);
 		return all;
 	}
@@ -125,7 +153,11 @@ export function openCacheFile(path) {
 		Log(LogLevel.DEBUG, "FileCache", "Cache file {} not found", path); // port addition: upstream probe is silent
 		return null;
 	}
-	return new MemoryStream(path, cacheDirectory.get(key));
+	// LRU refresh: re-insert so the hot entry is evicted last
+	const bytes = cacheDirectory.get(key);
+	cacheDirectory.delete(key);
+	cacheDirectory.set(key, bytes);
+	return new MemoryStream(path, bytes);
 }
 
 /**

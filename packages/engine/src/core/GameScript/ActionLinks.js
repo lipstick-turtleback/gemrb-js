@@ -2090,16 +2090,20 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureDoor (Actions.cpp:765–768) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureDoor (Actions.cpp:765–768) — "we hack this to death":
+	// resref1Parameter is forced to "SPDIMNDR" so the PLAY_ANIM branch always plays the
+	// dimension-door VVC regardless of the script-supplied string1
 	[
 		"createcreaturedoor",
-		(sender, action, runtime) =>
-			createCreatureCore(
+		(sender, action, runtime) => {
+			action.resref1Parameter = "SPDIMNDR"; // Actions.cpp:766
+			return createCreatureCore(
 				sender,
 				action,
 				CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
 				runtime,
-			),
+			);
+		},
 		0,
 	],
 	// CreateCreatureObject → CreateCreatureObjectOffset synonym (Actions.cpp) — verified against the actionnames table (2026-11-20 sweep):
@@ -2115,16 +2119,18 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObjectDoor (Actions.cpp:773–776) — verified (2026-11-20 sweep, flags checked against upstream):
+	// CreateCreatureObjectDoor (Actions.cpp:773–776) — same SPDIMNDR hack (:774)
 	[
 		"createcreatureobjectdoor",
-		(sender, action, runtime) =>
-			createCreatureCore(
+		(sender, action, runtime) => {
+			action.resref1Parameter = "SPDIMNDR"; // Actions.cpp:774
+			return createCreatureCore(
 				sender,
 				action,
 				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
 				runtime,
-			),
+			);
+		},
 		0,
 	],
 	// CreateCreatureImpassable (Actions.cpp:779–782) — verified (2026-11-20 sweep, flags checked against upstream):

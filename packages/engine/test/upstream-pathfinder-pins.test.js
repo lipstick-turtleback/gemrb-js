@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	clearSearchMapFor,
 	findPath,
 	getBlockedInLine,
 	getBlockedInLineTile,
@@ -363,4 +364,46 @@ test("Test_PathFinder.cpp:860 — minDistance ends the route short of the goal, 
 		Math.hypot(last.x - goal.x, last.y - goal.y) < keepAway,
 		"it stops closer than the ordered minDistance",
 	);
+});
+
+// ── r1621: ClearSearchMapFor's neighbour-restore radius is MAX_CIRCLE_SIZE
+// (Interface.h:194 = 3), NOT TileProps.h's MAX_CIRCLESIZE (8) — PathFinder.cpp:660/686 ──
+
+test("PathFinder.cpp:686 — pixel overload repaints only actors within 3*3*16 = 144 px", () => {
+	const paints = [];
+	const tileProps = { paintSearchMap: (p, size, v) => paints.push({ p, size, v }) };
+	const mk = (x, identity) => ({
+		identity,
+		pos: new Point(x, 0),
+		smPos: new SearchmapPoint(),
+		circleSize: 1,
+		isPC: false,
+		blocksSearchMap: () => true,
+	});
+	const near = mk(100, "near");
+	const far = mk(200, "far"); // 200 px: inside the old 8-circle radius (384), outside 144
+	clearSearchMapFor(tileProps, [near, far], "self", new Point(0, 0), new SearchmapPoint(), 1);
+	const repaints = paints.filter((p) => p.v === F.NPC);
+	assert.equal(repaints.length, 1, "only the 100 px neighbour is re-marked");
+	assert.equal(repaints[0].p, near.smPos);
+});
+
+test("PathFinder.cpp:660 — actor-list overload: 9 ft (≈144 px axis-aligned), not 24 ft", () => {
+	const paints = [];
+	const tileProps = { paintSearchMap: (p, size, v) => paints.push({ p, size, v }) };
+	const mk = (x, y) => ({
+		Pos: new Point(x, y),
+		SMPos: new SearchmapPoint(),
+		circleSize: 1,
+		isPC: () => false,
+		validTarget: () => true,
+		blocksSearchMap: () => true,
+	});
+	const self = mk(0, 0);
+	const near = mk(100, 0); // within 9 ft (feet2Pixels(9, π) = 144)
+	const far = mk(200, 0); // 200 px: beyond 9 ft, inside the old 24 ft (384 px)
+	clearSearchMapFor(tileProps, [self, near, far], self, {});
+	const repaints = paints.filter((p) => p.v === F.NPC);
+	assert.equal(repaints.length, 1, "only the 9-ft neighbour is re-marked");
+	assert.equal(repaints[0].p, near.SMPos);
 });

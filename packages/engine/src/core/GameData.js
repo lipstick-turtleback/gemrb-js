@@ -1748,9 +1748,10 @@ export class GameData {
 		this.spellProt = [];
 		for (let i = 0; i < rowCount; i++) {
 			this.spellProt.push({
-				stat: translateStat(tab.queryField(i, 0)),
+				// GameData.cpp:643–658 — stat and relation are cast to ieWord (16-bit)
+				stat: translateStat(tab.queryField(i, 0)) & 0xffff,
 				value: tab.queryFieldUnsigned(i, 1),
-				relation: tab.queryFieldUnsigned(i, 2),
+				relation: tab.queryFieldUnsigned(i, 2, 16),
 			});
 		}
 	}

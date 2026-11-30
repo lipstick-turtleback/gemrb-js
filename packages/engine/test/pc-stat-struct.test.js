@@ -98,7 +98,9 @@ test("RegisterFavourite bubbles favourites up by usage count", () => {
 	p.registerFavourite("B", Favourite.Spell);
 	assert.equal(p.FavouriteSpells[3].first, "B", "new candidate takes the weakest slot");
 	p.registerFavourite("B", Favourite.Spell);
-	assert.equal(p.FavouriteSpells[1].first, "B", "B bubbles past the empty slots");
+	// PCStatStruct.cpp:196–213 — mincnt stays favorites[0].second (=2, A's count):
+	// B's bumped count 2 is NOT > 2, so B keeps the last slot (no swap upstream either).
+	assert.equal(p.FavouriteSpells[3].first, "B", "B stays in the last slot (2 is not > mincnt 2)");
 	// weapons are a separate list
 	p.registerFavourite("SWORD", Favourite.Weapon);
 	assert.equal(p.FavouriteWeapons[3].first, "SWORD");

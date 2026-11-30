@@ -257,7 +257,8 @@ export class Item {
 		let ccount = charges[slot];
 		// if the item started from 0 charges, then it isn't depleting
 		if (ieh.Charges === 0) return CHG.NONE;
-		if (expend) charges[slot] = --ccount;
+		// Item.cpp:177–204 — the assignment lands in an ieWord, so 0 → 0xFFFF (wrap)
+		if (expend) charges[slot] = --ccount & 0xffff;
 		if (ccount > 0) return CHG.NONE;
 		if (type === CHG.NONE) charges[slot] = 0;
 		return type;

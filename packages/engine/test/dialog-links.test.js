@@ -248,7 +248,8 @@ test("NearbyDialog aliases and InView require their respective range and LOS che
 	const { pc, npc, runtime } = scene([], map);
 	pc.setBase(IE.IE_VISUALRANGE, 28);
 	pc.setPos(new Point(0, 0));
-	npc.setPos(new Point(10, 0));
+	// Range/LOS measure in searchmap tiles (Triggers.cpp:1546–1572): 64 px = 4 tiles
+	npc.setPos(new Point(64, 0));
 	const evaluate = (text) => runtime.evaluateString(pc, text);
 	for (const name of ["NearbyDialog", "NearbyDialogue"]) {
 		assert.equal(evaluate(`${name}("INTRO")`), 1);
@@ -262,7 +263,7 @@ test("NearbyDialog aliases and InView require their respective range and LOS che
 	clearLOS = true;
 	npc.setPos(new Point(4000, 0));
 	assert.equal(evaluate('NearbyDialogue("intro")'), 0);
-	npc.setPos(new Point(10, 0));
+	npc.setPos(new Point(64, 0));
 	npc.appearance = 0;
 	assert.equal(evaluate('NearbyDialog("intro")'), 0);
 	npc.appearance = 0xffffff;

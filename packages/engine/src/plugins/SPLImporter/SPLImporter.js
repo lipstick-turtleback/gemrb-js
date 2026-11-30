@@ -117,6 +117,12 @@ export function importSpell(parsed, gameData = null, options = {}) {
 	spl.unknown1 = parsed.unknown1;
 	spl.PrimaryType = parsed.primaryType;
 	spl.SecondaryType = parsed.secondaryType;
+	// SPLImporter.cpp:142–146 — V1 spells with SF_SIMPLIFIED_DURATION (0x40, Spell.js:45)
+	// reuse unknown2/unknown3's low bytes for GemRB's simplified duration (PST projectiles)
+	if (parsed.flags & 0x40) {
+		spl.TimePerLevel = (parsed.unknown2 ?? 0) & 255;
+		spl.TimeConstant = (parsed.unknown3 ?? 0) & 255;
+	}
 	spl.SpellLevel = parsed.spellLevel;
 	// SPLImporter.cpp:109–114 — "this hack is needed in ToB at least": the spellbook icon resref's
 	// last character becomes 'c'. BG2 and BG2:EE both set SpellBookIconHack, and their data does
@@ -307,6 +313,10 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		unknown1: u8(36),
 		primaryType: u16(37),
 		secondaryType: u8(39),
+		// :104–105 — unknown2/unknown3 dwords; their low bytes feed the V1
+		// SF_SIMPLIFIED_DURATION hack (:142–146)
+		unknown2: u32(40),
+		unknown3: u32(44),
 		spellLevel: u32(52),
 		spellbookIcon: ref(58),
 		extHeaderOffset: u32(100),
@@ -347,8 +357,9 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 			featureOffset: u16(base + 32),
 			charges: u16(base + 34),
 			chargeDepletion: u16(base + 36),
-			// :218–223: "for some odd reasons 0 and 1 are the same"
-			projectileAnimation: u16(base + 38) === 0 ? 0 : u16(base + 38) - 1,
+			// raw word — the single decrement lives in importExtHeader (GetExtHeader
+			// :218–223 "0 and 1 are the same"); decrementing here too would double it
+			projectileAnimation: u16(base + 38),
 			effects: [],
 		};
 		const blockBase = spell.featureBlockOffset + SPL_EFFECT_V1_SIZE * eh.featureOffset;

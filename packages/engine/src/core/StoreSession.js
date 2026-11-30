@@ -12,11 +12,20 @@ import { STOItem, Store, StoreActionFlags, StoreActionType, StoreType } from "./
 import { getRealPrice } from "./StorePricing.js";
 
 /** Build a `Store` from the parsed STO record (STOImporter) — field names mapped to Store.h's. */
-export function storeFromRecord(rec, name = "", itemServices = null) {
+export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) {
 	const s = new Store();
 	s.Name = name;
-	// GetStore (STOImporter.cpp:41–85): SaveAsOriginal keeps the file version
-	s.version = rec.version === "STORV1.1" ? 11 : 10;
+	// GetStore (STOImporter.cpp:54–57 + Store.h:181 `int version = 0`): the live Store
+	// defaults to version 0 (GemRB internal, written as STORV0.0); config.SaveAsOriginal
+	// (InterfaceConfig.h:99, default 1 = compatible mode) preserves the file version
+	const saveAsOriginal = opts.saveAsOriginal ?? true;
+	s.version = saveAsOriginal
+		? rec.version === "STORV1.1"
+			? 11
+			: rec.version === "STORV0.0"
+				? 0
+				: 10
+		: 0;
 	s.unknown = rec.unknown ? new Uint8Array(rec.unknown) : new Uint8Array(8);
 	s.RumoursTavern = rec.rumoursTavern ?? "";
 	s.RumoursTemple = rec.rumoursTemple ?? "";
@@ -43,6 +52,12 @@ export function storeFromRecord(rec, name = "", itemServices = null) {
 	s.DrinksCount = s.drinks.length;
 	s.CuresCount = s.cures.length;
 	for (const si of rec.saleItems) {
+		if (itemServices) {
+			// GetStore (STOImporter.cpp:108–121): "some iwd2 stores like 60sheemi contain
+			// crap" — an ITM whose signed ItemNameIdentified is -1 is dropped from the store
+			const itm = itemServices.getItem?.(si.resref);
+			if (itm && (itm.ItemNameIdentified | 0) === -1) continue;
+		}
 		const it = new STOItem();
 		if (itemServices) {
 			// STOImporter::GetItem (STOImporter.cpp:152–170): core->ReadItem into a temporary
@@ -64,30 +79,29 @@ export function storeFromRecord(rec, name = "", itemServices = null) {
 		// if there was no item on stock, how this could be 0 — hack-fixed to 1
 		it.AmountInStock = si.stock || 1;
 		it.Weight = -1; // make sure the inventory knows that it needs to update flags+weight
-		// ieDwordSigned InfiniteSupply (STOImporter.cpp:163–176): -1 = infinite,
-		// 0 = finite, > 0 = PST trigger strref
-		if (si.infiniteSupply === -1) it.InfiniteSupply = -1;
-		else {
-			it.InfiniteSupply = 0;
-			if (si.infiniteSupply > 0) {
-				// PST V1.1 conditional stock: the trigger is a Condition evaluated
-				// against the shopper. Not modeled (dead on BG2, which only uses
-				// 0/-1) — the item counts as available, marked port addition.
-				s.HasTriggers = true;
-				it.TriggerRef = si.infiniteSupply;
-				it.triggers = {
-					evaluate: () => {
-						Log(
-							LogLevel.WARNING,
-							"Store",
-							"PST trigger-ref stock item {} treated as available (conditions not modeled)",
-							it.ItemResRef,
-						);
-						return 1;
-					},
-				};
-			}
+		// ieDwordSigned InfiniteSupply (STOImporter.cpp:168–176, 118–140): -1 =
+		// infinite, 0 = finite, > 0 = trigger strref — GetStore keeps the signed value
+		// as read and, when positive, also builds the Condition trigger (HasTriggers)
+		it.InfiniteSupply = si.infiniteSupply | 0;
+		if (si.infiniteSupply > 0) {
+			// PST V1.1 / GemRB V0.0 conditional stock: the trigger is a Condition
+			// evaluated against the shopper. Not modeled (dead on BG2, which only uses
+			// 0/-1) — the item counts as available, marked port addition.
+			s.HasTriggers = true;
+			it.TriggerRef = si.infiniteSupply;
+			it.triggers = {
+				evaluate: () => {
+					Log(
+						LogLevel.WARNING,
+						"Store",
+						"PST trigger-ref stock item {} treated as available (conditions not modeled)",
+						it.ItemResRef,
+					);
+					return 1;
+				},
+			};
 		}
+		if (si.unknown2) it.unknown2 = new Uint8Array(si.unknown2); // PST V1.1 tail
 		s.items.push(it);
 	}
 	return s;
@@ -127,8 +141,10 @@ export class StoreSession {
 		return si.AmountInStock;
 	}
 
-	/** The price the party pays (`sell`) or receives (`buy`) for one entry (GUISTORE.GetRealPrice). */
-	price(mode, ref, usages0 = 1, flags = 0) {
+	/** The price the party pays (`sell`) or receives (`buy`) for one entry (GUISTORE.GetRealPrice).
+	 * `pc` is the bartering PC — GetRealPrice checks FEAT_MERCANTILE_BACKGROUND on it
+	 * (GUISTORE.py:1760–1766), not on the best-charisma PC used for the chr bonus. */
+	price(mode, ref, usages0 = 1, flags = 0, pc = null) {
 		const it = this.sv.getItem(ref);
 		// GUISTORE.py GetRealPrice tail: `if effprice == 0 and Item['Price'] > 0:
 		// effprice = 1` — a zero-base-price item really sells for 0.
@@ -140,7 +156,7 @@ export class StoreSession {
 			maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
 			usages0,
 			markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
-			mercantile: this.sv.mercantile?.() ?? false,
+			mercantile: this.sv.mercantile?.(pc ?? this.sv.getPC?.()) ?? false,
 			depreciation: this.store.DepreciationRate,
 			storeFlags: this.store.Flags,
 			chrBonus: mode === "sell" ? this.sv.chrBonus() : 0,
@@ -165,19 +181,20 @@ export class StoreSession {
 	}
 
 	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count. */
-	purchasePrice(entry) {
+	purchasePrice(entry, pc = null) {
 		return this.store.isBag()
 			? 0
-			: this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags);
+			: this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
 	}
 
 	/** Party buys `qty` of store entry `index`. */
-	buy(pc, index, qty = 1) {
+	buy(pc, index, amount = 1) {
 		const si = this.store.items[index];
 		if (!si) return { ok: false, reason: "missing" };
-		if (!Number.isSafeInteger(qty) || qty < 1) return { ok: false, reason: "stock" };
+		if (!Number.isSafeInteger(amount) || amount < 1) return { ok: false, reason: "stock" };
 		const infinite = si.InfiniteSupply === -1;
-		if (!infinite && si.AmountInStock < qty) return { ok: false, reason: "stock" };
+		// SetPurchasedAmount clamps the requested amount to the stock (GUIScript.cpp:7372–7375)
+		const qty = !infinite && si.AmountInStock < amount ? si.AmountInStock : amount;
 		if (this.store.isBag()) {
 			let result;
 			for (let i = 0; i < qty; i++) {
@@ -189,8 +206,11 @@ export class StoreSession {
 		// Store flag Buy(1) gates the party buying FROM the store (GUISTORE.py:1679
 		// `Flags & SHOP_BUY`, Store.cpp:98–99); Sell(2) gates the opposite direction.
 		if (!(this.store.Flags & StoreActionFlags.Buy)) return { ok: false, reason: "not-for-sale" };
-		const each = this.purchasePrice(si);
-		const cost = each * qty;
+		const each = this.purchasePrice(si, pc);
+		let cost = each * qty;
+		// BuyPressed (GUISTORE.py:1075–1077): `if Price <= 0: Price = Slot['Purchased']` —
+		// a zero-priced entry still costs the selected count
+		if (cost <= 0) cost = qty;
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		if (!this.#addStoreItem(pc, si, qty, StoreActionType.BuySell))
 			return { ok: false, reason: "space" };
@@ -316,8 +336,10 @@ export class StoreSession {
 		return failure ?? { ok: true, gain: sum };
 	}
 
-	salePrice(item) {
-		return this.store.isBag() ? 0 : this.price("buy", item.ItemResRef, item.Usages[0], item.Flags);
+	salePrice(item, pc = null) {
+		return this.store.isBag()
+			? 0
+			: this.price("buy", item.ItemResRef, item.Usages[0], item.Flags, pc);
 	}
 
 	/** One item's share of SellSum (RedrawStoreShoppingWindow, GUISTORE.py:1215–1228): the
@@ -327,7 +349,7 @@ export class StoreSession {
 	saleQuote(pc, item) {
 		if (this.store.isBag()) return 0;
 		if (this.actionsFor(pc, item) & StoreActionFlags.ID) return 1;
-		return this.salePrice(item);
+		return this.salePrice(item, pc);
 	}
 
 	#sell(pc, slotIndex, quote) {

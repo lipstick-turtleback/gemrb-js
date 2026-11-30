@@ -364,8 +364,10 @@ export class KEYImporter extends ResourceSource {
 			}
 			const type = dv.getUint16(o + 8, true);
 			const resLocator = dv.getUint32(o + 10, true);
-			// seems to be always the last entry?
-			if (ref !== "") this.resources.set(keyMapKey(ref, type), resLocator);
+			// KEYImporter.cpp:157–160 — resources is unordered_map and emplace keeps
+			// the FIRST entry for a duplicate (resref,type) key
+			const key = keyMapKey(ref, type);
+			if (ref !== "" && !this.resources.has(key)) this.resources.set(key, resLocator);
 		}
 		return true;
 	}

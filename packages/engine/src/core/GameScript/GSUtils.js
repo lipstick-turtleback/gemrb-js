@@ -1682,7 +1682,12 @@ export function interruptSpellcasting(sender, runtime) {
 		const target = runtime.matching.game?.getActorByGlobalID(sender.objects.LastSpellTarget);
 		if (!target) return false;
 		const state = target.getStat(IE.IE_STATE_ID);
-		if (!(state & IE.STATE_DEAD) || (state & ~(IE.STATE_PETRIFIED | IE.STATE_FROZEN)) !== state) {
+		// GSUtils.cpp:2213–2215 compares ieDword (unsigned): with bit 31 set (STATE_CONFUSED)
+		// the JS signed & would otherwise misfire — compare both sides >>> 0
+		if (
+			!(state & IE.STATE_DEAD) ||
+			(state & ~(IE.STATE_PETRIFIED | IE.STATE_FROZEN)) >>> 0 !== state >>> 0
+		) {
 			return false;
 		}
 		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;

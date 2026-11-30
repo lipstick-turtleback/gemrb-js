@@ -1315,6 +1315,7 @@ export function createGameDataServices(cache, opts = {}) {
 						rec,
 						String(ref).toUpperCase(),
 						readItemServices(opts.actorServices ?? {}),
+						{ saveAsOriginal: opts.config?.SaveAsOriginal },
 					)
 				: null;
 		},
@@ -1590,6 +1591,7 @@ export async function bootEngine({
 				createPlaybackSource: (config = {}, persistent = false) => {
 					let handle = 0;
 					let finishedAt = 0;
+					let stopped = false;
 					// The simulated end-of-buffer is measured on the injected engine
 					// clock (r1488): a host-side Date.now() would be a second clock, so
 					// PlaybackHandle.isPlaying / WaitForVoiceChannel would drift from the
@@ -1609,6 +1611,7 @@ export async function bootEngine({
 									name: buffer.name ?? "",
 								}) ?? 0;
 							finishedAt = getMilliseconds() + (buffer.length ?? 0);
+							stopped = false;
 						},
 						reconfigure(next) {
 							cfg = { ...cfg, ...next };
@@ -1635,15 +1638,19 @@ export async function bootEngine({
 							audio.setVolume?.(handle, occluded ? 0 : baseVolume());
 						},
 						stop() {
-							if (handle) audio.stopSound?.(handle);
+							if (handle) audio.stopSound?.(handle); // frees the host source node (leak fix)
 							handle = 0;
 							finishedAt = 0;
+							stopped = true;
 						},
 						stopLooping() {
 							this.stop();
 						},
 						hasFinishedPlaying() {
-							return getMilliseconds() >= finishedAt;
+							// SDLAudio.cpp:138–143 HasFinishedPlaying = Mix_Playing(channel)==0:
+							// a looping source never finishes on its own (Mix_Playing stays 1
+							// until halted); only a stop or a non-looping buffer end does.
+							return stopped || (!cfg.loop && getMilliseconds() >= finishedAt);
 						},
 					};
 				},
@@ -1867,7 +1874,8 @@ export async function bootEngine({
 		applySpell: (ref, target, caster, level) =>
 			actorServices.applySpell(ref, target, caster, level),
 		applySpellPoint: (ref, area, pos, caster, level) => {
-			const spell = gameData.getSpell(ref, true);
+			// Interface.cpp:3666 — same Spell-copy law as ApplySpell
+			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
 			if (!spell || !area) return;
 			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
 			const pro = spell.getProjectile(caster, header, level, pos, caster.services);
@@ -2089,9 +2097,12 @@ export async function bootEngine({
 			if (marker === 0x01032897) {
 				// ACM: sampleCount / channels / sampleRate
 				const sampleCount = r.readDword();
-				r.readWord(); // channels
+				// SoundMgr.h:29–35 — samples is the interleaved total: divide by channels too
+				const channels = r.readWord();
 				const sampleRate = r.readWord();
-				return sampleRate ? Math.round((sampleCount / sampleRate) * 1000) : 0;
+				return sampleRate && channels
+					? Math.round((sampleCount / channels / sampleRate) * 1000)
+					: 0;
 			}
 			// WAV (RIFF): sampleRate at byte 24, data chunk size for the byte count.
 			if (sig4 === "RIFF") {
@@ -2154,9 +2165,9 @@ export async function bootEngine({
 		// SecondaryTarget spawns child projectiles by index (Projectile.cpp:1246)
 		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		applySpell: (ref, target, owner, level) => {
-			// Interface.cpp:3648–3660 ApplySpell. The engine Spell importer is a later
-			// wiring step (loadSpell currently returns the parsed SPL); guard until then.
-			const spell = gameData.getSpell(ref, true);
+			// Interface.cpp:3648–3660 ApplySpell: `Spell spl(*splBase)` (3651) — clone the
+			// cached spell, GetEffectBlock mutates its feature records in place
+			const spell = gameData.getSpell(ref, true)?.clone?.() ?? gameData.getSpell(ref, true);
 			if (!spell?.getEffectBlock) return;
 			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
 			// Spell.getEffectBlock needs a real queue factory (its default is a bare array without
@@ -2522,7 +2533,13 @@ export async function bootEngine({
 	// core->GetDisplayMessage() (Projectile.cpp:222) — assigned once the message object exists.
 	projectileServices.displaymsg = null;
 	const gameData = new GameData(
-		createGameDataServices(cache, { hasFeature: hf, actorServices, logger, getMilliseconds }),
+		createGameDataServices(cache, {
+			hasFeature: hf,
+			actorServices,
+			logger,
+			getMilliseconds,
+			config,
+		}),
 	);
 	const characterConfig = {
 		...config,
@@ -5775,7 +5792,9 @@ export async function bootEngine({
 			);
 			// Interface::SetCurrentStore → gamedata->GetStore: the one cached Store that script
 			// actions (AddStoreItem, RemoveStoreItem…) change too, not a fresh copy
-			const store = gameData.getStore(ref) ?? storeFromRecord(rec, ref);
+			const store =
+				gameData.getStore(ref) ??
+				storeFromRecord(rec, ref, null, { saveAsOriginal: config.SaveAsOriginal });
 			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `store session ${ref}`, {
 				store: ref,
 				type: store.Type,
@@ -5800,24 +5819,21 @@ export async function bootEngine({
 								Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR))) - 1,
 								0,
 							),
-						// FEAT_MERCANTILE_BACKGROUND on the bartering pc (GUISTORE.py:1760–1766):
-						// same best-charisma pc the chr bonus uses
-						mercantile: () => {
-							const best = Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR)));
-							return game.pcs.some(
-								(p) =>
-									p.getStat(IE.IE_CHR) === best &&
-									(p.getFeat?.(Feat.MercantileBackground) ?? 0) > 0,
-							);
+						// FEAT_MERCANTILE_BACKGROUND is checked on the bartering pc — the
+						// pc GetRealPrice receives (the selected PC in Buy/SellPressed),
+						// NOT the best-charisma pc the chr bonus uses (GUISTORE.py:1760–1766)
+						mercantile: (pc) => {
+							const p = pc ?? game.getSelectedPCSingle?.(false) ?? game.pcs?.[0];
+							return (p?.getFeat?.(Feat.MercantileBackground) ?? 0) > 0;
 						},
 						repMod: () => {
+							// RepModTable is loaded only when not IWD2 (GUISTORE.py:206–208)
+							if (gameType === "iwd2") return null;
 							const rep = gameData.loadTable("repmodst", true);
 							if (!rep) return null;
-							const col = Math.max(
-								0,
-								Math.min(Math.floor(game.reputation / 10) - 1, rep.getColumnCount() - 1),
-							);
-							return rep.queryFieldSigned(0, col);
+							// raw column `reputation // 10 - 1` (GUISTORE.py:1795–1796); an
+							// out-of-range column reads the 2da default (2DAImporter.cpp:102–116)
+							return rep.queryFieldSigned(0, Math.trunc(game.reputation / 10) - 1);
 						},
 						isJewelry: (it) => jewel.includes(it.ItemType),
 						roll: interfaceRoll,
@@ -5825,13 +5841,22 @@ export async function bootEngine({
 						// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
 						// trigger and (bg2) an attack on the thief
 						stealFailed: (pc) => {
+							// GemRB.StealFailed (GUIScript.cpp:11996–12031)
+							const ownerId = script?.runtime.getCurrentStore?.()?.getOwnerID?.();
+							const owner = (ownerId && game.getActorByGlobalID?.(ownerId)) ?? null;
+							if (!owner) {
+								Log(LogLevel.WARNING, "GUIScript", "No owner found!"); // :12008–12010
+								return;
+							}
+							const thief = pc ?? game.findPC?.(game.getSelectedPCSingle?.());
+							if (!thief) {
+								Log(LogLevel.WARNING, "GUIScript", "No thief found!"); // :12012–12014
+								return;
+							}
 							const repmod = gameData.getReputationMod(2);
 							if (repmod) game.setReputation(game.reputation + repmod);
-							const ownerId = script?.runtime.getCurrentStore?.()?.getOwnerID?.();
-							const owner = ownerId && (game.getActorByGlobalID?.(ownerId) ?? null);
-							if (!owner) return;
-							if (hf(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(pc);
-							owner.addTrigger(new TriggerEntry(TRIGGER.stealfailed, pc.getGlobalID()));
+							if (hf(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(thief);
+							owner.addTrigger(new TriggerEntry(TRIGGER.stealfailed, thief.getGlobalID()));
 						},
 						hasFeature: hf,
 						applySpell: (r, target, owner, level) =>

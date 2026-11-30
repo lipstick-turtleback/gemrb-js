@@ -344,7 +344,7 @@ export class PCStatsStruct {
 /** RegisterFavorite (PCStatStruct.cpp:186–216) — the least-favourite swap logic. */
 function registerFavorite(favorites, fav) {
 	let minpos = 0;
-	let mincnt = favorites[0].second;
+	const mincnt = favorites[0].second;
 	for (let i = 0; i < favorites.length; i++) {
 		const pair = favorites[i];
 		if (fav === pair.first) {
@@ -358,9 +358,10 @@ function registerFavorite(favorites, fav) {
 			}
 			return;
 		}
+		// PCStatStruct.cpp:196–213 — mincnt is never reassigned (fixed at
+		// favorites[0].second), so minpos is the LAST slot below that bound.
 		if (pair.second < mincnt) {
 			minpos = i;
-			mincnt = pair.second;
 		}
 	}
 	if (fav !== favorites[favorites.length - 1].first) {

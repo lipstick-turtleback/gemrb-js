@@ -64,7 +64,13 @@ import {
 } from "../../core/GameScript/GSUtils.js";
 import { DSF } from "../../core/GameScript/ScriptFlags.js";
 import { GFFlags, setBits } from "../../core/globals.js";
-import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
+import {
+	ASI,
+	IE_INV_ITEM,
+	Inventory,
+	SLOT_EFFECT,
+	SLOT_ONLYINVENTORY,
+} from "../../core/Inventory.js";
 import { resRefEquals, variableEquals } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log } from "../../core/Logging/Logging.js";
@@ -4939,8 +4945,10 @@ function fxCreateInventoryItem(_o, target, fx, ctx) {
 // fx_equip_item (op 0x71, FXOpcodes.cpp:3763) — equip by slot effect type.
 function fxEquipItem(_o, target, fx, ctx) {
 	const eff = ctx.querySlotEffects?.(fx.Parameter2) ?? 0;
-	// SLOT_EFFECT_NONE (0) / SLOT_EFFECT_MELEE (1) → set the equipped header
-	if (eff === 0 || eff === 1) target.inventory.setEquippedSlot?.(fx.Parameter2, fx.Parameter1);
+	// SLOT_EFFECT_NONE (0) / SLOT_EFFECT_MELEE (4, Interface.h:224) → set the equipped
+	// header; every other slot effect goes through EquipItem
+	if (eff === SLOT_EFFECT.NONE || eff === SLOT_EFFECT.MELEE)
+		target.inventory.setEquippedSlot?.(fx.Parameter2, fx.Parameter1);
 	else target.inventory.equipItem?.(fx.Parameter2);
 	target.reinitQuickSlots?.();
 	return FX_RESULT.NOT_APPLIED;

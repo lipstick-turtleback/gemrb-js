@@ -56,12 +56,13 @@ export class AudioBufferCache {
 	}
 
 	/** evict (LRUCache.h:143–158) — ONE eviction: scan from the front for the
-	 * first disposable entry; if none is disposable, evict the back (last). */
+	 * first DISPOSABLE entry (BufferInUse predicate = handle->Disposable(), true when
+	 * free); if none is disposable, evict the back (last). */
 	#evict() {
 		const keys = [...this.entries.keys()];
 		for (let i = 0; i < keys.length; i++) {
 			const key = keys[i];
-			if (i === keys.length - 1 || !bufferInUse(this.entries.get(key))) {
+			if (i === keys.length - 1 || bufferInUse(this.entries.get(key))) {
 				this.entries.delete(key);
 				return;
 			}

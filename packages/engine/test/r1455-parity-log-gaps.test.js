@@ -116,7 +116,7 @@ test("r1455 FindPath timeout logs verbatim upstream message at DEBUG/FindPath (P
 
 test("r1455 fx_hostile_image logs the upstream ERROR and returns NOT_APPLIED (PSTOpcodes.cpp:1170–1174)", () => {
 	const desc = buildPstOpcodes().find((d) => d.name === "HostileImage");
-	assert.equal(desc.opcode, 0xd1);
+	assert.equal(desc.opcode, -1); // EffectDesc seeds -1; bound from effects.ids at init
 	const { lines, result } = capture(() => desc.fn(null, null, { Source: "SPWI905" }));
 	assert.equal(result, FX_RESULT.NOT_APPLIED);
 	assert.ok(

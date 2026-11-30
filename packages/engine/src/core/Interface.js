@@ -489,20 +489,19 @@ export function updateMasterScript({ game = null, loadWorldMap = null } = {}) {
 		Log(LogLevel.DEBUG, "Core", "UpdateMasterScript: no worldmap loader injected");
 		return;
 	}
+	// Interface.cpp:2662–2668 — on a failed Open upstream still assigns
+	// worldmap = wmp_mgr->GetWorldMapArray() (null/empty), it does NOT keep the old map.
 	const wmp = loadWorldMap(worldMapNames);
 	if (!wmp) {
-		// Interface.cpp:2662–2668: a failed WorldMapMgr::Open leaves the live map alone.
-		// Rule 12: name the failure — which resrefs were asked for, and that the map stayed.
 		Log(
 			LogLevel.WARNING,
 			"Core",
-			"UpdateMasterScript: could not load world map '{}' (companion '{}'); keeping the previous map",
+			"UpdateMasterScript: could not load world map '{}' (companion '{}'); the live map is dropped (Interface.cpp:2668)",
 			worldMapNames[0],
 			worldMapNames[1] || "<none>",
 		);
-		return;
 	}
-	worldMapInstance = wmp;
+	worldMapInstance = wmp ?? null;
 }
 
 let worldMapInstance = null;
@@ -1452,8 +1451,10 @@ export function compressSave(folder, overrideRunning, services) {
 				if (savedExtension(file.name) !== priority) continue;
 				const bytes = file.bytes();
 				if (!bytes) {
+					// Interface.cpp:3925–3926 — upstream logs and still calls
+					// AddToSaveGame (return ignored); the save completes GEM_OK.
 					Log(LogLevel.ERROR, "Interface", "Failed to open save entry {}", file.name);
-					return GEM_ERROR;
+					continue;
 				}
 				const lower = file.name.toLowerCase();
 				const isBlob = lower.indexOf(".blb") === lower.length - 4;
@@ -1550,6 +1551,12 @@ export function writeGame(folder, game, services) {
 	const str = new FileStream();
 	str.create(pathJoinExt(folder, services.gameNameResRef, "gam"));
 	try {
+		// Interface.cpp:3821–3827 — a zero/negative stored size is an internal error
+		const storedSize = services.getStoredFileSize?.(game) ?? 1;
+		if (storedSize <= 0) {
+			Log(LogLevel.ERROR, "Interface", "Internal error: no GAM data for {}", folder);
+			return -1;
+		}
 		if (putGame(str, game, services) < 0) {
 			services.log?.("WARNING", "Core", `Game cannot be saved: ${folder}`);
 			return -1;
@@ -1865,7 +1872,8 @@ export function loadSymbol(ref, gamedata) {
 /** Interface::EventFlag member and the inline accessors (Interface.h:714–720).
  * Module-level canonical store: the boot loop delegates through these instead of
  * owning a duplicate copy (rule: one canonical home). */
-let eventFlagValue = 0;
+// Interface.h:366 — `int EventFlag = EF_CONTROL;` (EventFlags is defined below; EF_CONTROL = 1)
+let eventFlagValue = 1;
 
 export function getEventFlag() {
 	return eventFlagValue;
@@ -3876,7 +3884,8 @@ export function loadInitialValues(name, map, { config } = {}) {
 				return;
 			}
 			const record = decode(bytes);
-			if (!String(name).startsWith(record.slice(0, 6))) continue;
+			// Interface.cpp:1874 — ResRef::BeginsWith is a strnicmp (ie_types.h:104)
+			if (!String(name).toLowerCase().startsWith(record.slice(0, 6).toLowerCase())) continue;
 			const variable = stringToUpper(makeVariable(record.slice(8, 40)));
 			map.set(variable, value);
 		}

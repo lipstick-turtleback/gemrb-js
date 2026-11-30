@@ -171,6 +171,10 @@ export const CFGCache = {
 
 let projectileCountWarningShown = false;
 
+// Actor.cpp:6397 — GetNextStance's `static int Stance` is function-local, i.e. one
+// process-global counter shared by all actors (debug stance-cycling hotkey)
+let debugStanceCounter = 1; // IE_ANI_AWAKE
+
 /** RollSaves' function-local static (Actor.cpp:3235) — cached once per process. */
 let savingThrowDiceSides;
 
@@ -2102,7 +2106,7 @@ export class Actor extends Movable {
 	getScript(scriptIndex, empty = false, skipNone = false) {
 		if (this.Scripts[scriptIndex]) {
 			const scriptRef = this.Scripts[scriptIndex].getName();
-			if (skipNone && scriptRef === "none") return "";
+			if (skipNone && resRefEquals(scriptRef, "none")) return "";
 			return scriptRef;
 		}
 		return empty ? "" : "None";
@@ -2629,10 +2633,12 @@ export class Actor extends Movable {
 				break;
 			case MOD_TYPE.PERCENT:
 				// Actor.cpp:3418 — BaseStats*ModifierValue is ieDword*ieDword: wraps mod 2^32 before the unsigned /100
-				this.setStat(StatIndex, Math.trunc(((base * ModifierValue) >>> 0) / 100), 1);
+				// stat_t = ieDword (Actor.h:448): the product wraps UNSIGNED mod 2^32
+				// (Math.imul + >>>0 — exact even for products >= 2^53), then /100.
+				this.setStat(StatIndex, Math.trunc((Math.imul(base, ModifierValue) >>> 0) / 100), 1);
 				break;
 			case MOD_TYPE.MULTIPLICATIVE:
-				this.setStat(StatIndex, base * ModifierValue, 1);
+				this.setStat(StatIndex, Math.imul(base, ModifierValue) >>> 0, 1);
 				break;
 			case MOD_TYPE.DIVISIVE:
 				if (ModifierValue === 0) {
@@ -2701,10 +2707,10 @@ export class Actor extends Movable {
 				break;
 			case MOD_TYPE.PERCENT:
 				// Actor.cpp:3474 — product wraps mod 2^32 before the unsigned /100
-				this.setBase(StatIndex, Math.trunc(((base * ModifierValue) >>> 0) / 100));
+				this.setBase(StatIndex, Math.trunc((Math.imul(base, ModifierValue) >>> 0) / 100));
 				break;
 			case MOD_TYPE.MULTIPLICATIVE:
-				this.setBase(StatIndex, base * ModifierValue);
+				this.setBase(StatIndex, Math.imul(base, ModifierValue) >>> 0);
 				break;
 			case MOD_TYPE.DIVISIVE:
 				if (ModifierValue === 0) {
@@ -2976,7 +2982,7 @@ export class Actor extends Movable {
 			// 2ed path (BG2)
 			ret = (ret + modifier + this.getStat(IE.IE_LUCK)) | 0; // int wrap, Actor.cpp:3290
 			if (fx && sfx) ret = adjustSaveVsSchool(ret, fx.PrimaryType, sfx);
-			if (this.pst_flags && fx && fx.SourceRef === "spin101" && fx.Opcode !== 45) {
+			if (this.pst_flags && fx && resRefEquals(fx.SourceRef, "spin101") && fx.Opcode !== 45) {
 				ret -= s.checkVariable ? s.checkVariable("Morte_Taunt", "GLOBAL") : 0;
 			}
 			const success = ret >= (this.getStat(SAVING_THROWS[type]) | 0);
@@ -3018,7 +3024,7 @@ export class Actor extends Movable {
 		if (stat === IE.IE_SAVEWILL) {
 			if (
 				this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF &&
-				fx?.SourceRef !== "SPWI420" &&
+				!resRefEquals(fx?.SourceRef, "SPWI420") &&
 				s.getAuraOfCourageBonus
 			) {
 				ret += s.getAuraOfCourageBonus(this);
@@ -3026,7 +3032,8 @@ export class Actor extends Movable {
 			if (fx && fx.Opcode === 24 && this.BaseStats[IE.IE_RACE] === 5) ret += 2; // HALFLING vs fear
 			if (s.getSubRace && s.getSubRace(this) === 0x20001) ret += 2; // DROW
 			const cleric = caster && caster.Type === ScriptableType.ST_ACTOR ? caster : null;
-			if (cleric?.getClericLevel() && cleric.BaseStats[IE.IE_KIT] & 0x200000) saveDC += 1;
+			// Actor.cpp:3360–3362 — unqualified BaseStats is the SAVING actor's kit
+			if (cleric?.getClericLevel() && this.BaseStats[IE.IE_KIT] & 0x200000) saveDC += 1;
 		}
 		// general bonuses
 		if (this.Modified[IE.IE_EA] !== IE.EA_PC) ret += s.difficultySaveMod ?? 0;
@@ -3038,7 +3045,7 @@ export class Actor extends Movable {
 		if (this.getMageLevel() && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
 			ret += 2;
 		// animal taming
-		if (fx && fx.SourceRef !== "SPIN108" && fx.Opcode === 5) {
+		if (fx && !resRefEquals(fx.SourceRef, "SPIN108") && fx.Opcode === 5) {
 			saveDC = 5 + (s.getAnimalTamingDC ? s.getAnimalTamingDC(this, fx) : 0);
 		}
 		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
@@ -4938,7 +4945,7 @@ export class Actor extends Movable {
 				this.area.getAllActorsInRadius?.(
 					this.Pos,
 					GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED,
-					this.getVisualRange() / 2,
+					Math.trunc(this.getVisualRange() / 2),
 				) ?? [];
 			for (const neighbour of neighbours) {
 				this.services.applySpell?.(modalSpell, neighbour, this, 0);
@@ -6477,10 +6484,8 @@ export class Actor extends Movable {
 
 	/** GetNextStance (Actor.cpp:6396–6402) — verified, unit-tested (r1544-actor-dualwield-cluster.test.js). */
 	getNextStance() {
-		this._debugStance ??= 1; // IE_ANI_AWAKE
-		this._debugStance--;
-		if (this._debugStance < 0) this._debugStance = 18; // MAX_ANIMS - 1
-		this.setStance(this._debugStance);
+		if (--debugStanceCounter < 0) debugStanceCounter = 18; // MAX_ANIMS - 1
+		this.setStance(debugStanceCounter);
 	}
 
 	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — verified, unit-tested (r1546-actor-combat-bonus-cluster.test.js). */
@@ -8783,13 +8788,14 @@ export class Actor extends Movable {
 		}
 		const range = seenby
 			? Scriptable.VOODOO_VISUAL_RANGE / 2 // Scriptable.cpp:34
-			: this.getVisualRange() / 2;
+			: Math.trunc(this.getVisualRange() / 2);
 		const visActors = this.area.getAllActorsInRadius?.(this.Pos, flag, range, this) ?? [];
 		let seeEnemy = false;
 		// we need to look harder if we look for seenby anyone
 		for (const toCheck of visActors) {
 			if (seenby) {
-				if (withinRange(toCheck, this.Pos, toCheck.getVisualRange() / 2)) seeEnemy = true;
+				if (withinRange(toCheck, this.Pos, Math.trunc(toCheck.getVisualRange() / 2)))
+					seeEnemy = true;
 			} else {
 				seeEnemy = true;
 			}
@@ -9573,7 +9579,12 @@ export class Actor extends Movable {
 		if (ea >= 200 /* EA_EVILCUTOFF */) flags |= GA.NO_ENEMY;
 		else if (ea <= IE.EA_GOODCUTOFF) flags |= GA.NO_ALLY;
 		const neighbours =
-			this.area?.getAllActorsInRadius?.(this.Pos, flags, this.getVisualRange() / 2, this) ?? [];
+			this.area?.getAllActorsInRadius?.(
+				this.Pos,
+				flags,
+				Math.trunc(this.getVisualRange() / 2),
+				this,
+			) ?? [];
 		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
 		let targetDC = 0;
 		// visibility check, you can try hiding while enemies are nearby
@@ -9581,7 +9592,7 @@ export class Actor extends Movable {
 		for (const toCheck of neighbours) {
 			if (toCheck.getStat(IE.IE_STATE_ID) & IE.STATE_CANTSEE) continue;
 			// additional visual range check from the perspective of the observer
-			if (!withinRange(toCheck, this.Pos, toCheck.getVisualRange() / 2)) continue;
+			if (!withinRange(toCheck, this.Pos, Math.trunc(toCheck.getVisualRange() / 2))) continue;
 			// racial bonus (crehidemd.2da) — we use their search skill directly
 			targetDC =
 				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
@@ -10040,9 +10051,13 @@ export class Actor extends Movable {
 			updated = true;
 		} else if (this.Timers.lastFatigueCheck) {
 			// Actor.cpp:3188 — quotients are tick_t (uint64) division, the difference narrows to ieDword
+			// Actor.cpp:3188 — GameTime arithmetic is ieDword: each difference wraps
+			// mod 2^32 before the (unsigned) division; the result narrows to ieDword.
 			const fatigueDiff =
-				(Math.trunc((game.gameTime - this.Timers.lastRested) / (4 * hourSize)) -
-					Math.trunc((this.Timers.lastFatigueCheck - this.Timers.lastRested) / (4 * hourSize))) >>>
+				(Math.trunc(((game.gameTime - this.Timers.lastRested) >>> 0) / (4 * hourSize)) -
+					Math.trunc(
+						((this.Timers.lastFatigueCheck - this.Timers.lastRested) >>> 0) / (4 * hourSize),
+					)) >>>
 				0;
 			if (fatigueDiff) {
 				this.newBase(IE.IE_FATIGUE, fatigueDiff, MOD_TYPE.ADDITIVE);
@@ -10491,8 +10506,9 @@ export function pcf_hitpoint(actor, oldValue, hp) {
 	if (minhp && h < minhp) h = minhp;
 	if (h <= 0) {
 		actor.die(null);
-	} else if (3 * (oldValue | 0) > maxhp && 3 * h < maxhp) {
-		// :1161–1166 — the hurt cry when HP crosses below a third (testing put it at 25–39%)
+	} else if (Math.imul(3, oldValue | 0) > maxhp && Math.imul(3, h) < maxhp) {
+		// :1161–1166 — the hurt cry when HP crosses below a third (testing put it at 25–39%).
+		// Actor.cpp:1161–1163 uses signed ieDword multiply (wraps mod 2^32) — Math.imul keeps it.
 		actor.verbalConstant(
 			Verbal.Hurt,
 			actor.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -10501,6 +10517,10 @@ export function pcf_hitpoint(actor, oldValue, hp) {
 	}
 	actor.setBaseHP(h);
 	actor.Modified[IE.IE_HITPOINTS] = h;
+	// Actor.cpp:1171–1174 — HP change on a party member raises EF_PORTRAIT
+	if (oldValue !== h && actor.InParty) {
+		actor.services.setEventFlag?.(EventFlags.PORTRAIT);
+	}
 }
 
 /** pcf_maxhitpoint (Actor.cpp:1177–1184) — arm the delayed-HP timer. */

@@ -837,8 +837,10 @@ export function setupHP(
 			);
 			continue;
 		}
+		// LUCommon.py:410–425 — MaxLevel = rowCount-1; both level bounds clamp to it
+		// (HiLevel included, and range(Low, Hi) is exclusive of Hi)
 		const maxLevel = hpTable.getRowCount() - 1;
-		const hi = Math.min(c.level, maxLevel + 1);
+		const hi = Math.min(c.level, maxLevel);
 		const low = Math.max(0, Math.min(c.level - c.diff, maxLevel));
 		for (let level = low; level < hi; level++) {
 			const sides = hpTable.queryFieldSigned(level, 0);

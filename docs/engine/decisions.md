@@ -10172,3 +10172,49 @@ Recorded deliberate deviations (kept, not fixed):
 - TextArea ctor assert reads `autoResizeFlags & RESIZE_WIDTH`, which IS upstream's
   `Flags() & RESIZE_WIDTH` (View.h stores autoresize bits in the same word) — verified
   equivalent, no change.
+
+## Round 1621 — wave-3 truthfulness sweep: all verified game-logic divergences fixed and pinned
+
+Eight parallel audit subagents (combat, trading, thieving, scripts/party-AI, music/audio
+leaks, inventory, magic, progression, world/exploration) compared the port against the
+GemRB oracle function-by-function. Every confirmed divergence was fixed in this round and
+pinned headlessly; the full ledger rows are in `found-issues-archive.md` (wave-3 section).
+High-severity fixes: `fxEquipItem` now branches on `SLOT_EFFECT_MELEE` (4) not 1
+(`FXOpcodes.cpp:3763`, `Interface.h:224`); the ITM ext-header reads arrow/xbow/bullet
+qualifiers at 0x32/0x34/0x36 with melee-animation words at 0x2C–0x30
+(`ITMImporter.cpp:314–325`); `ProjectileAnimation` is decremented exactly once (in
+`importExtHeader`, `SPLImporter.cpp:218–223` — real-disc SPWI112 raw 68 → 67, pinned);
+`clearSearchMapFor` uses `MAX_CIRCLE_SIZE` (3, `Interface.h:194`) not `MAX_CIRCLESIZE` (8)
+(`PathFinder.cpp:660/686`); looping audio sources are now stopped on drop/re-enqueue
+(`hasFinishedPlaying` = `stopped || (!cfg.loop && now >= finishedAt)`, `SDLAudio.cpp:138`;
+`AmbientMgr` calls `hardStop()`, `AmbientMgr.cpp:138`). Medium/low fixes span stores
+(STO V0.0/V1.1, crap items, buy clamp/floor, mercantile pc, bag refusals), doors/info
+points, script actions/triggers (SPDIMNDR, TotalItemCnt actor-only, Range UsePoint/
+getClosestApproach, unsigned state/bit compares), `Math.trunc` for negative skill halves,
+`Math.imul` wrap in `pcf_hitpoint`, spell cloning on cast (`Interface.cpp:3651/3666`),
+BufferCache eviction law (`LRUCache.h:143–158`), FileCache byte budget, and
+`Interface.updateMasterScript`/`eventFlagValue` init laws. Gates after the round:
+`npm test` 5067/0 · `GRB_TEST_DATA=1 npm test` 5282/0 · `GRB_TEST_EE=1 npm test` 5164/0.
+
+Deliberate deviations / not-ported-by-design, recorded here per rules 1/13:
+
+- **W-2 — self-click keeps Pick mode.** `GameControl.performSelectedAction` passes
+  `getMainSelectedActor()` as the checker to `getActorAt` instead of upstream's null
+  checker (`GameControl.cpp` travel-region click). Pinned by the boot-scripts real-data
+  PickPockets test: clicking the selected PC must not fall through to a move order.
+- **W-4 — `Map.addActor` keeps `actor.setSpeed(false)`.** Headless test actors have no
+  animation to derive `walkScale` from, so removing it made `walkTo` early-return; kept
+  as a stand-in for the animation-driven speed (`Map.cpp` AddActor).
+- **L3 — FileCache in-memory budget.** Upstream spills inflated archives to real files
+  under CachePath (`FileCache.cpp:20–43`) with no RAM limit; the port has no disk cache,
+  so `cacheDirectory` is bounded by a 1 GiB byte budget (FIFO eviction, newest entry
+  protected — `BIFImporter.cpp:49–61` does close→openCacheFile, so a single oversized
+  BIF, e.g. the demo's ~304 MB data BIF, must survive its own write). Evicted entries
+  are transparently re-inflated on next use.
+- **L4/L5 — boot resource caches retained.** `createResourceCache` memoizes raw
+  BCS/DLG/VVC/PRO bytes per resref and `MusicLoop` holds one fully decoded song
+  (~63 MB/track) instead of upstream's chunked streaming; retained for the boot host's
+  synchronous read seams, bounded by the session's resource set.
+- **IniSpawn I-1..I-5, SPL V2.0 (M5), STORV9.0 (T-01), GUIScript store-export surface
+  (T-14)** remain unported: dormant on BG2:EE or later-game milestones (IWD2/PST), where
+  they will be ported with their game's data path.

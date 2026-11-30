@@ -1020,8 +1020,8 @@ export class GameControl extends View {
 			case 3 /* ST_TRAVEL */:
 				trap.addTrigger?.(new TriggerEntry(TRIGGER.clicked, actor.getGlobalID()));
 				actor.objects.LastMarked = trap.getGlobalID();
-				// clear the go closer flag
-				trap.getCurrentArea().LastGoCloser = 0;
+				// clear the go closer flag (GameControl.cpp:2094 — Map's field is lastGoCloser)
+				trap.getCurrentArea().lastGoCloser = 0;
 				return false;
 			case 2 /* ST_TRIGGER */:
 				// pst, eg. ar1500
@@ -2200,11 +2200,19 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified r1332. */
+	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified r1332.
+	 * The hover self-filter (GameControl.cpp:1334–1336 — lastActor is nulled when the
+	 * hovered actor is the first selected and targetTypes has GA_NO_SELF) is applied to
+	 * the click lookup too: pass the main selected actor as the checker, so a self-click
+	 * is not a valid target and the armed mode (e.g. Pick) is not spent on it. */
 	performSelectedAction(p) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
-		const targetActor = area?.getActorAt?.(p, this.targetTypes & ~GA.NO_HIDDEN);
+		const targetActor = area?.getActorAt?.(
+			p,
+			this.targetTypes & ~GA.NO_HIDDEN,
+			this.getMainSelectedActor(),
+		);
 		if (targetActor && targetActor.getStat(IE.IE_NOCIRCLE) === 0) {
 			this.performActionOn(targetActor);
 			return;

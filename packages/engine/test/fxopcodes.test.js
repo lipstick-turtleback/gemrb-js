@@ -6011,7 +6011,7 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	const e = wiredActor(reg);
 	e.inventory = { setEquippedSlot: (...args) => equipped.push(args), equipItem: () => {} };
 	e.reinitQuickSlots = () => {};
-	const ectx = { ...ctx, querySlotEffects: () => 1 };
+	const ectx = { ...ctx, querySlotEffects: () => 4 }; // SLOT_EFFECT.MELEE (Interface.h:224)
 	buildFxOpcodes(ectx)
 		.find((x) => x.name === "Item:Equip")
 		.fn(e, e, fx({ Parameter2: 2, Parameter1: 0 }));

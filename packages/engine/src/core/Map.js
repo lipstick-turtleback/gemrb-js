@@ -1161,7 +1161,10 @@ export class AreaMap extends Scriptable {
 		if (!this.actors.includes(actor)) this.actors.push(actor);
 		if (init) {
 			// SetMap owns the searchmap stamping (Actor.cpp:5135) and the
-			// first-area equipping init; setSpeed re-derives the movement rate.
+			// first-area equipping init. Upstream never calls SetSpeed in AddActor —
+			// speed is derived in SetAnimationID (Actor.cpp:432); the port keeps the
+			// call here as the headless stand-in for animation-less actors (recorded
+			// deviation in docs/engine/decisions.md).
 			actor.setMap(this);
 			if (this.tileProps) actor.setSpeed(false);
 			this.markVisited(actor); // Map.cpp:1751 (AREA_VISITED_VAR globals)
