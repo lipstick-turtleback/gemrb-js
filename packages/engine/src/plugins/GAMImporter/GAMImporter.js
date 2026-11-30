@@ -14,8 +14,10 @@ import {
 	MAZE_DATA_SIZE_HARDCODED,
 	MAZE_ENTRY_COUNT,
 	MAZE_ENTRY_SIZE,
+	BESTIARY_SIZE,
 } from "../../core/Game.js";
 import { GFFlags } from "../../core/globals.js";
+import { getBeastsIni } from "../../core/Interface.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { clampToOrientation } from "../../core/Orientation.js";
@@ -204,6 +206,8 @@ function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 			for (let i = 0; i < FAMILIAR_COUNT; i++) game.setFamiliar(table.queryField(i, 0), i);
 		} else Log(LogLevel.DEBUG, "GAMImporter", "Cannot load familiar defaults: table unavailable");
 	}
+	// GAMImporter.cpp:281–288 — load the bestiary into Game.beasts
+	if (gam.beasts) game.beasts = gam.beasts;
 	// GAMImporter.cpp:290–301 — saved and planar locations follow the familiar data.
 	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
 	game.savedpositions = locations(gam.savedLocations);
@@ -880,6 +884,14 @@ export function parseGam(
 						return { resRefs, padding: r.read(FAMILIAR_PADDING_SIZE) };
 					},
 				);
+	// GAMImporter.cpp:281–288 — the bestiary (known-creatures flags) is read right
+	// after the familiar data when GetBeastsINI and a familiar offset exist (for PST
+	// FamiliarsOffset points at the bestiary instead and no familiar table is read).
+	let beasts = null;
+	if (getBeastsIni() && familiarOffset) {
+		const raw = reader.read(BESTIARY_SIZE);
+		beasts = raw instanceof Uint8Array ? Array.from(raw) : null;
+	}
 	const readLocation = (r) => ({ area: r.readResRef(), pos: point(r) });
 	return {
 		version: signature,
@@ -910,6 +922,7 @@ export function parseGam(
 		globals,
 		journal,
 		familiar: familiar ?? null,
+		beasts,
 		savedLocations: readTable(
 			reader,
 			savedOffset,
@@ -1108,6 +1121,7 @@ export function serializeGam(game) {
 		globals = new Map(),
 		journal = [],
 		familiar = null,
+		beasts = null,
 		savedLocations = [],
 		planeLocations = [],
 		kaputz = new Map(),
@@ -1132,7 +1146,7 @@ export function serializeGam(game) {
 	const journalOffset = cursor;
 	cursor += journal.length * JOURNAL_SIZE;
 	const familiarOffset = cursor;
-	cursor += FAMILIAR_SIZE;
+	cursor += FAMILIAR_SIZE + (getBeastsIni() ? BESTIARY_SIZE : 0); // :1164–1182 beasts live inside the familiar block
 	const savedOffset = pst ? 0 : cursor; // PST zeroes SavedLoc (:120–123)
 	if (!pst) cursor += savedLocations.length * LOCATION_SIZE;
 	const planeOffset = planeLocations.length && !pst ? cursor : 0;
@@ -1210,10 +1224,19 @@ export function serializeGam(game) {
 			.u8(entry.section)
 			.u8(entry.group);
 	}
-	for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
-	// GAMImporter.cpp:1186–1200, FamiliarsOffset2: PST leaves it zero (:651–661).
-	w.u32(pst ? 0 : savedOffset);
-	writeOpaque(w, familiar?.padding, FAMILIAR_PADDING_SIZE);
+	// GAMImporter.cpp:1164–1182 — PST with BeastsINI writes the bestiary at the
+	// familiar offset and nothing else; otherwise 9 familiar resrefs +
+	// FamiliarsOffset2, then the bestiary, then fill to 324 bytes.
+	const beastsLen = getBeastsIni() ? BESTIARY_SIZE : 0;
+	if (pst && beastsLen) {
+		w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
+	} else {
+		for (let i = 0; i < FAMILIAR_COUNT; i++) w.resRef(familiar?.resRefs[i] ?? "");
+		w.u32(pst ? 0 : savedOffset);
+		if (beastsLen) w.bytes(beasts ?? new Array(BESTIARY_SIZE).fill(0));
+		const rem = FAMILIAR_PADDING_SIZE - beastsLen;
+		writeOpaque(w, familiar?.padding?.slice(0, rem) ?? null, rem);
+	}
 	for (const location of savedLocations) writePoint(w.resRef(location.area), location.pos);
 	for (const location of planeLocations) writePoint(w.resRef(location.area), location.pos);
 	return w.build();
