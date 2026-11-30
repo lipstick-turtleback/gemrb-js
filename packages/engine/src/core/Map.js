@@ -530,7 +530,7 @@ export class AreaMap extends Scriptable {
 		return list;
 	}
 
-	/** GetAllActorsInRadius (Map.cpp:339–358). */
+	/** GetAllActorsInRadius (Map.cpp:339–358) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	getAllActorsInRadius(p, flags, radius, see = null) {
 		const neighbours = [];
 		for (const actor of this.actors) {
@@ -1301,7 +1301,7 @@ export class AreaMap extends Scriptable {
 		return id ? (this.actors.find((actor) => actor.getGlobalID() === id) ?? null) : null;
 	}
 
-	/** GetActorInRadius (Map.cpp:1935–1947). */
+	/** GetActorInRadius (Map.cpp:1935–1947) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	getActorInRadius(pos, flags, radius, checker, game) {
 		return (
 			this.actors.find(
@@ -1413,6 +1413,7 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
+	/** ExploreTile (Map.cpp:3019–3030) — verified, unit-tested (r1605-map-fog-radius.test.js). */
 	exploreTile(point, fogOnly) {
 		if (!this.exploredBitmap?.size.pointInside(point)) return false;
 		this.exploredBitmap.setPoint(point, true);

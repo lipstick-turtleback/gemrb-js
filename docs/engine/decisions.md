@@ -9818,3 +9818,17 @@ playing at the end. Pinned in
 8 mutants each killed their test, source restored and re-run green.
 
 Gates: unit 4960/0/312, EE 5057/0/215, demo 5175/0/97, check 0, build 0.
+
+## Round 1605 — Map fog-of-war + radius query laws pinned (Map.cpp:3019–3030, 1935–1972)
+
+Audited 1:1 and pinned three ported-but-untested `AreaMap` methods in
+`packages/engine/src/core/Map.js` (docblocks now marked verified): `exploreTile`
+(FogMapSize bounds check → false outside; ExploredBitmap always set, VisibleBitmap
+only when !fogOnly); `getActorInRadius` (first actor with PersonalDistance ≤ radius
+passing ValidTarget, checker passed through); `getAllActorsInRadius` (WithinRange
+feet→pixels, ValidTarget, GA_NO_LOS line-of-sight gate). Pinned in
+`packages/engine/test/r1605-map-fog-radius.test.js` (3 tests); 6 mutants each
+killed their test, source restored and re-run green. Also fixed one lint error
+(assignment-in-expression) in the new test.
+
+Gates: unit 4963/0/312, EE 5060/0/215, demo 5178/0/97, check 0, build 0.
