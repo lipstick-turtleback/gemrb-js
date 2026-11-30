@@ -10612,3 +10612,77 @@ check is case-insensitive upstream — strnicmp at WAVReader.cpp:120). Highlight
 Pins: `r1626-audio-parity.test.js` (11) + updated r1625/audio-music/platform-web
 audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
 5453/0; check clean (purity 0 errors); build:web ok.
+
+## 2026-11-30T22:21Z — wave-8 CHU-UI audit (report only, nothing fixed)
+
+- Six parallel read-only audit subagents over the CHU UI surface: the CHU
+  importer + control construction, the window/event runtime, and all 79
+  `packages/engine/src/GUIScripts/*.js` (21 697 lines), plus a lead verification
+  pass. **143 findings** (18 high / 42 medium / 61 low / 22 info) + 58 disproven;
+  each audit keeps its verified-clean list so later rounds can skip that ground.
+- Report: [`audit-wave8-report.md`](audit-wave8-report.md) (written before any
+  fix, rule 20); raw files `grb-tmp/audit-w8-*.md`; open rows in
+  [`found-issues.md`](found-issues.md) § Wave 8.
+- Wave-8 headline: `GUI_SCRIPT_MODULES` (`boot.js:370-429`, 46 entries for 79
+  modules) does not register modules the engine itself dispatches to by name, so
+  `EF_PORTRAIT`, `EF_ACTION`, `EF_SHOWMAP`, `EF_OPENSTORE`, `EF_TEXTSCREEN`,
+  PartyReform, `Clock.UpdateClock`, the gamepad window toggles, NIDSpecial2's
+  travel window and the credits jukebox are logged no-ops. Two host bypasses
+  (`apps/game/gui-window.js:769-819`, `boot.js:5145-5157`) carry the law instead
+  — the rule-13 stand-ins to delete once registration lands.
+- Correction to r1626 (wave 6): the recorded claim "bg2's SetNextScript
+  ('StartOpt') has no oracle file in this revision" is **wrong** —
+  `GUIScripts/bg2/StartOpt.py` exists (63 lines); that check looked only at the
+  shared GUIScripts dir. StartOpt is unported, and it is the only unregistered
+  `SetNextScript` target in the tree (30 targets, 29 registered), so the
+  main-menu Options button dead-ends. Also unported: `bg2/QuitGame.py`,
+  `bg2/DemoEnd.py`, `bg2/Autodetect.py`. The per-game GUIScripts flattening
+  (bg2/ -> GUIScripts/) is a rule-15 hazard to revisit before IWD2:EE.
+- Lead-disproven: "setGamedaysAndHourToken treats ticks as seconds" (the port
+  divides by 7200/300/60 exactly as GUICommon.py:118-131). Lead-adjusted:
+  "maximumHP keeps rolling unreachable" is only the boot seam; LUCommon.js
+  reads GetVar("Maximum HP") correctly, so the two level-up paths disagree.
+- No engine code touched this round, so the gates were not re-run (docs-only
+  change).
+
+## 2026-11-30T23:05Z — wave-7 high/medium fixes (r1629): V1–V6, V8, save-path logs
+
+- **V1 controlSetFont** (`plugins/GUIScript/GUIScript.js`, `GUIScripts/GUIMG.js`,
+  `core/GUI/Button.js`): resolves the ResRef through `gs.getFont` and dispatches on
+  ControlType (Button/Label/TextArea `setFont`) instead of storing the raw string in
+  `control.font` — `GUIScript.cpp:2552–2575`. New `Button.setFont`. Pin: r1627 test.
+- **V2 orderRelativeTo** (`core/GUI/WindowManager.js`): `oldFront` is captured before
+  the reorder and `frontWin` after it, so the front-change block (FocusLost/FocusGained,
+  `trackingWin` reset, `hoverWin` recompute) is live — `WindowManager.cpp:193–243`.
+  Pin: `r1628-wave7-pins.test.js`.
+- **V3 refreshEffects** (`core/Scriptable/Actor.js`): calls the real
+  `getWisdomAC()`/`getDexterityAC()` methods instead of dead `() => 0` seam defaults
+  (removed) — `Actor.cpp:2794–2798`. Pin: `actor-refresh.test.js`.
+- **V4 partial rest, premise corrected** (`core/Scriptable/Actor.js`): the oracle loop
+  `while (remaining > 0 && level < 16) RestoreSpellLevel(level, -1)` is now ported
+  verbatim (`Actor.cpp:9319–9333`). Re-reading the oracle shows the wave-7 report's
+  "recharges" premise was wrong: `FindUnchargedSpell` treats SET bits as exclusions
+  (`Spellbook.cpp:813` "bitfield disabling type"), so the default `typemask = ~0`
+  excludes EVERY book and the recharge is a verbatim upstream no-op (the
+  `//allow any` comment at `Actor.cpp:9301` is incorrect upstream). Ported as-is per
+  rule 1; pinned in `r1628-wave7-pins.test.js` (loop present, `-1` passed, nothing
+  charged, full rest still charges all).
+- **V5 getMemorizedSpells** (`GUIScripts/Spellbook.js`): hands out a per-call shallow
+  copy carrying KnownCount/MemoCount/SpellIndex instead of annotating the shared
+  SpellCache entry — mirrors upstream's fresh PyDict per `GemRB.GetSpell`
+  (`GUIScript.cpp:8349–8375`); rule 5. Pin: `r1627-guimg-sequencer.test.js`.
+- **V6 engine purity (rules 11/14)**: deleted `core/Video/AreaCensus.js` + its 2 tests
+  (dead host area-picker; the live host picker is `apps/game/area-list.js`) and the
+  non-oracle `parseWfx`/`WFX_SIZE`/`WFX_FLAGS` from `core/ResourceManager.js` + barrel
+  (oracle only maps `IE_WFX_CLASS_ID → "wfx"`, `ResourceManager.cpp:59`; no WFX reader
+  exists upstream). `wfx-var.test.js` kept VAR-only (VarFile.js is oracle-backed:
+  `Interface.cpp:1855–1885`). Manifest entries marked removed.
+- **V8 MOS OOM cap (rule 21)**: `checkMosDimensions` refuses width*height*4 > 1 GiB on
+  both V1 and V2 paths with a loud `BinaryFormatError` — the oracle's `malloc` is
+  unguarded (`MOSImporter.cpp:29–34,88`), so this is marked JS-safety hardening, not a
+  parity change. Pin: `r1628-wave7-pins.test.js`.
+- **Rule 12**: the two silent `-1` returns in `writeWorldMap` now log (marked
+  additions; upstream `Interface.cpp:3850–3853/:3878–3880` is silent). The ~120
+  optional-chained `services.log?.()` calls stay open (host always supplies the hook).
+- Gates: unit+EE 5239/0, DATA 5453/0 (re-run after these edits: pins 4/4, mos 6/6,
+  save 16/16), check clean (purity 0/0), build:web ok.
