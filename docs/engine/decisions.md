@@ -9386,3 +9386,18 @@ nextComment = time + RAND(delay/4, delay*7/4)). Pinned in
 DSF.CIRCLE arg, nextComment gate, delay -1 gate). No code changes needed.
 
 Gates: unit 4854/0/312, EE 4951/0/215, demo 5069/0/97, check clean, build:web ok.
+
+## Round 1581 — VerbalConstant / GetVerbalConstantSound verified (no gaps)
+
+Verified `verbalConstant` (Actor.cpp:3577–3611) and `getVerbalConstantSound`
+(:9037–9078) in `core/Scriptable/Actor.js` against upstream — the port already matches
+(VCMap remap, Die bypasses STATE_CANTLISTEN, `flags ^= DS_CONSOLE|DS_SPEECH|DS_CIRCLE`,
+SoundSet path walks count-1..0 with GetSoundFolder(1,ref) + wav/ogg Exists and displays
+`Verbal(firstVB + RAND(0,n))` with `flags|DS_CONST|DS_RESOLVED`; non-PC strref path;
+"main" soundset 13-entry VB2Suffix remap with `{:.5}{:.2}`, csound char override
+(boot.js stores the char as a string), icewind `{}{:02d}` of `resolved?idx:VCMap[idx]`,
+non-PC INI-vs-2DA by RESDATA_INI). Pinned in
+`packages/engine/test/r1581-actor-verbalconstant-sound.test.js`; 6 mutants all caught.
+No code changes needed.
+
+Gates: unit 4857/0/312, EE 4954/0/215, demo 5072/0/97, check clean, build:web ok.

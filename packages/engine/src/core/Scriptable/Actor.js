@@ -6818,7 +6818,7 @@ export class Actor extends Movable {
 		return dict.get(resource) ?? [];
 	}
 
-	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — reviewed against upstream (soundset resolution). */
+	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — verified, unit-tested (r1581-actor-verbalconstant-sound.test.js) (soundset resolution). */
 	getVerbalConstantSound(sound, index, resolved) {
 		let idx = index;
 		if (this.PCStats?.SoundSet) {
@@ -10183,7 +10183,7 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** VerbalConstant (Actor.cpp:3577–3611) — reviewed against upstream (soundset wav vs strref). */
+	/** VerbalConstant (Actor.cpp:3577–3611) — verified, unit-tested (r1581-actor-verbalconstant-sound.test.js) (soundset wav vs strref). */
 	verbalConstant(start, count = 1, flags = 0) {
 		const vb = vcMap[start] ?? start; // Actor.cpp:93 static, VCMap[start] at :3580
 		if (vb !== Verbal.Die) {
