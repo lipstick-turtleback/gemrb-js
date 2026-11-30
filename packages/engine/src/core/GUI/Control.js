@@ -191,7 +191,7 @@ export class Control extends View {
 		return this.value;
 	}
 
-	/** SetValue (Control.cpp:119–132). */
+	/** SetValue (Control.cpp:119–132) — verified, unit-tested (r1614-scrollbar-steps.test.js). */
 	setValue(v) {
 		const value = Math.max(this.min, Math.min(this.max, v));
 		if (value !== this.value) {

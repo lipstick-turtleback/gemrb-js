@@ -9939,3 +9939,16 @@ value (default 64); diagonals combine axes. Pinned in
 each killed their test, source restored and re-run green.
 
 Gates: unit 4990/0/312, EE 5087/0/215, demo 5205/0/97, check 0, build 0.
+
+## Round 1614 — ScrollBar steps + Control::SetValue pinned (ScrollBar.cpp:86–102, Control.cpp:119–132)
+
+Audited 1:1 and pinned two ported-but-untested laws: `ScrollBar::scrollBySteps`
+(value += steps * stepIncrement, clamped to the value range via SetValue;
+scrollUp/scrollDown are ±1) in `packages/engine/src/core/GUI/ScrollBar.js`, and
+`Control::setValue` (clamps to [min,max], fires the ValueChange action only when
+the clamped value actually changes) in `packages/engine/src/core/GUI/Control.js`
+— both docblocks now marked verified. Pinned in
+`packages/engine/test/r1614-scrollbar-steps.test.js` (3 tests); 5 mutants each
+killed their test, sources restored and re-run green.
+
+Gates: unit 4993/0/312, EE 5090/0/215, demo 5208/0/97, check 0, build 0.

@@ -105,7 +105,7 @@ export class ScrollBar extends Control {
 		this.scrollTo({ y: y + this.axisPosFromValue() });
 	}
 
-	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102). */
+	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102) — verified, unit-tested (r1614-scrollbar-steps.test.js). */
 	scrollBySteps(steps) {
 		this.setValue(this.value + steps * this.stepIncrement);
 	}
