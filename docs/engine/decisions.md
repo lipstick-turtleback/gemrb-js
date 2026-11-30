@@ -9323,3 +9323,10 @@ Gates: unit 4830/0/312, EE 4927/0/215, demo 5045/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1575-actor-updanimationid.test.js` (3 tests; mutation-verified: range guard, −3, derived/base stat selection, avStance).
 
 Gates: unit 4833/0/312, EE 4930/0/215, demo 5048/0/97, biome + build:web clean.
+
+## Round 1576 — Actor UpdateDrawingRegion verified (Actor.cpp:8606–8662)
+
+- Verified `UpdateDrawingRegion` line-for-line against upstream — no drift. Pinned: part box expansion re-based to Pos (both anim and shadow parts, frameless parts skipped), y −= elevation, SetBBox before mirrors, mirror-image expansion at 3·Orientd[MirrorImageLocation[i]], blur at −3·trunc(Orientd·rate/20) (trunc toward zero), VVC overlays with HEIGHT → r.y −= BBox.h, drawingRegion stored.
+- Pinned by `packages/engine/test/r1576-actor-drawingregion.test.js` (5 tests; mutation-verified: Pos re-base, elevation, mirror ×3, HEIGHT offset).
+
+Gates: unit 4838/0/312, EE 4935/0/215, demo 5053/0/97, biome + build:web clean.

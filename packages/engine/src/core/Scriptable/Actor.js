@@ -9727,7 +9727,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — reviewed against upstream (BBox + mirror/blur/VVC). */
+	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — verified, unit-tested (r1576-actor-drawingregion.test.js). */
 	updateDrawingRegion() {
 		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
 		const box = { x: this.Pos.x, y: this.Pos.y, w: 0, h: 0 };
