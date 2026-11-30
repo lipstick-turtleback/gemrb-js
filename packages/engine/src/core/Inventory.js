@@ -222,6 +222,7 @@ function sanitizeCharges(item, itm, useAsLibrary) {
 
 import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
+import { ArmorType } from "./CharAnimations.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
@@ -1635,7 +1636,7 @@ export class Inventory {
 		return this.equipItem(bestSlot);
 	}
 
-	/** EquipItem (Inventory.cpp:923–1064) — reviewed against upstream (goto-free equivalent). */
+	/** EquipItem (Inventory.cpp:923–1064) — verified, unit-tested (r1588-inventory-equipitem.test.js). */
 	equipItem(slot) {
 		if (!this.Owner) return false; // called on a pile
 		let s = slot;
@@ -1733,7 +1734,7 @@ export class Inventory {
 				break;
 			case SLOT_EFFECT.ITEM:
 				// adjusting armour level if needed
-				if (armorLevel >= 0 /* IE_ANI_NO_ARMOR */ && armorLevel <= 3 /* IE_ANI_HEAVY_ARMOR */) {
+				if (armorLevel >= ArmorType.NO_ARMOR && armorLevel <= ArmorType.HEAVY_ARMOR) {
 					if (this.Owner.getBase(IE.IE_ARMOR_TYPE) === armorLevel) {
 						ret = false;
 					} else {
@@ -1855,7 +1856,7 @@ export class Inventory {
 		return { item: ret ?? null, slot };
 	}
 
-	/** SetEquippedSlot (Inventory.cpp:1311–1375) — reviewed against upstream. */
+	/** SetEquippedSlot (Inventory.cpp:1311–1375) — verified, unit-tested (r1588-inventory-equipitem.test.js). */
 	setEquippedSlot(slotcode, header, noFX = false) {
 		this.EquippedHeader = header;
 		// doesn't work if the magic slot is used; refresh it just in case

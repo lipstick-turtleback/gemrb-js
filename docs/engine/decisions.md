@@ -9486,3 +9486,18 @@ READY stance/AddEffects), and `modalSpellSkillCheck` (:11009–11033 — BattleS
   5 mutants all caught. **Actor.cpp now has 0 "reviewed" markers left — 100% verified.**
 
 Gates: unit 4875/0/312, EE 4972/0/215, demo 5090/0/97, check clean, build:web ok.
+
+## Round 1588 — Inventory EquipItem / SetEquippedSlot verified (no gaps)
+
+Verified `equipItem` (Inventory.cpp:923–1064) and `setEquippedSlot` (:1311–1375) in
+`core/Inventory.js` against upstream — the port already matches: owner/empty/missing-item
+guards (with the ERROR log :940), FIST unequip-vs-false, LEFT shield animation, MELEE
+bow→FindRangedProjectile quiver logic + SetupQuickSlot(ACT_WEAPON1+ws) + same-equip
+short-circuit, MISSILE header/`FindTypedRangedWeapon`/IWD2 flag-only vs switch, HEAD
+HelmetRef compare, ITEM armor-level SetBase + ClearCurrentStanceAnims with
+ArmorType.NO_ARMOR..HEAVY_ARMOR bounds (canonicalized), trailing AddSlotEffects; the magic-
+slot guard, illegal-code→fist, old-effect removal (+missile launcher), unequip fist
+branch, equip flag + AddSlotEffects (+launcher for missiles, noFX skip). Pinned in
+`packages/engine/test/r1588-inventory-equipitem.test.js`; 5 mutants all caught.
+
+Gates: unit 4880/0/312, EE 4977/0/215, demo 5095/0/97, check clean, build:web ok.
