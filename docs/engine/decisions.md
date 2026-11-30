@@ -9291,3 +9291,10 @@ Gates: unit 4808/0/312, EE 4905/0/215, demo 5023/0/97, biome + build:web clean.
 - Verified `SpellPointCore` line-by-line against upstream — every branch matches, including the freeSpell in BOTH arms of the LOS check (:2446–2458) and the −1 error path NOT resetting int2Parameter (unlike SpellCore :2374). Pinned by `packages/engine/test/r1571-gsutils-spellpointcore.test.js` (8 tests; mutation-verified: duration −1 path, NO_LOS arm, range threshold).
 
 Gates: unit 4816/0/312, EE 4913/0/215, demo 5031/0/97, biome + build:web clean.
+
+## Round 1572 — Actor AdvanceAnimations verified (Actor.cpp:8402–8473)
+
+- Verified `AdvanceAnimations` line-for-line against upstream — no drift. Pinned: PulseRGBModifiers, ClearCurrentStanceAnims, stance/face animation lookup, zOrder part permutation with per-partnum palettes, shadow parts with the shadow palette, first-part NextFrame (LastFrame when Immobile) with all other parts syncing via GetSyncedNextFrame(first/firstShadow).
+- Pinned by `packages/engine/test/r1572-actor-advanceanimations.test.js` (4 tests; mutation-verified: zOrder mapping, immobile LastFrame, sync argument).
+
+Gates: unit 4820/0/312, EE 4917/0/215, demo 5035/0/97, biome + build:web clean.

@@ -4644,7 +4644,7 @@ export class Actor extends Movable {
 		this.vfxQueue.splice(lo, 0, vvc);
 	}
 
-	/** AdvanceAnimations (Actor.cpp:8402–8473) — reviewed against upstream (stance anim parts in z-order). */
+	/** AdvanceAnimations (Actor.cpp:8402–8473) — verified, unit-tested (r1572-actor-advanceanimations.test.js). */
 	advanceAnimations() {
 		const anims = this.getAnims?.();
 		if (!anims) return false;
