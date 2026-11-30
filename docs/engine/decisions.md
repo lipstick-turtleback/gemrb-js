@@ -9164,3 +9164,21 @@ Pins: `test/r1555-actor-modal-cluster.test.js` (3 tests). (Also re-applied the r
 backstab marker flips that a file restore had reverted.)
 
 Gates: unit 4720/0/312, EE 4817/0/215, demo 4935/0/97.
+
+## Round 1556 — verify AttackedBy/StopAttack/IsInvisibleTo; SEEINVISIBLE actor-only fix
+
+`AttackedBy` (`Actor.cpp:6633–6642`) pinned: `attackedby` trigger with the attacker's
+globalID; `LastAttacker` set only when NEITHER side is EA_PC (:6637–6639); InParty →
+`Autopause(ATTACKED, this)` (:6640–6641). `StopAttack` (`:6651–6659`): READY stance,
+`lastAttack = 0`, `secondround = false`, InParty → `Autopause(NOTARGET)`.
+`IsInvisibleTo` (`:11482–11512`): 3ed short-circuits (MC_SEENPARTY, InDialog), the
+underground-ankheg full invisibility (stance WALK + anim type TWO_PIECE), then the flag
+bits 1/2/4 = stateInvisible / STATE_INVIS2 / SS_SANCTUARY (default flags 5).
+**Real fix:** upstream reads SEEINVISIBLE only from an Actor checker
+(`Scriptable::As<Actor>(checker)`, :11494–11497) — the port honored it from any scriptable
+with `getSafeStat`; fixed to `checker.Type === ST_ACTOR`. Reverting the fix fails the pin
+(2/1 → 3/0 restored).
+
+Pins: `test/r1556-actor-visibility-cluster.test.js` (3 tests).
+
+Gates: unit 4723/0/312, EE 4820/0/215, demo 4938/0/97.

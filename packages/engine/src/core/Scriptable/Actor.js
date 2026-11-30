@@ -4824,7 +4824,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** AttackedBy (Actor.cpp:6633–6642) — reviewed against upstream (attackedby trigger + autopause). */
+	/** AttackedBy (Actor.cpp:6633–6642) — verified, unit-tested (r1556-actor-visibility-cluster.test.js). */
 	attackedBy(attacker) {
 		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID()));
 		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
@@ -7273,7 +7273,7 @@ export class Actor extends Movable {
 		return weapon > 0 ? 1 : 0;
 	}
 
-	/** IsInvisibleTo (Actor.cpp:11482–11512) — reviewed against upstream. */
+	/** IsInvisibleTo (Actor.cpp:11482–11512) — verified, unit-tested (r1556-actor-visibility-cluster.test.js; SEEINVISIBLE now Actor-checker-only per :11494–11497). */
 	isInvisibleTo(checker, flags = 5) {
 		if (this.third) {
 			if (this.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_SEENPARTY) return false;
@@ -7288,7 +7288,9 @@ export class Actor extends Movable {
 			return true;
 		}
 		let canSeeInvisibles = false;
-		if (checker?.getSafeStat) canSeeInvisibles = checker.getSafeStat(IE.IE_SEEINVISIBLE);
+		// upstream: only Scriptable::As<Actor>(checker) gets the SEEINVISIBLE check (:11494–11497)
+		if (checker?.Type === 0 /* ST_ACTOR */)
+			canSeeInvisibles = checker.getSafeStat(IE.IE_SEEINVISIBLE);
 		if (canSeeInvisibles) return false;
 		if (flags & 1 && this.getSafeStat(IE.IE_STATE_ID) & this.svc().stateInvisible) return true;
 		if (flags & 2 && this.getSafeStat(IE.IE_STATE_ID) & IE.STATE_INVIS2) return true;
@@ -9259,7 +9261,7 @@ export class Actor extends Movable {
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
 
-	/** StopAttack (Actor.cpp:6651–6659) — reviewed against upstream. */
+	/** StopAttack (Actor.cpp:6651–6659) — verified, unit-tested (r1556-actor-visibility-cluster.test.js). */
 	stopAttack() {
 		this.setStance(IE_ANI.READY);
 		this.Timers.lastAttack = 0;
