@@ -491,6 +491,24 @@ async function boot(gameFilesystem, label, source = {}) {
 			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
 		}
 	};
+	// Volume dropdowns — GUIOPT "Volume Music" / "Volume SFX" dictionary entries
+	// (GUIOPT.py:286–338): setGameplayOption writes the dictionary the engine's
+	// AudioSettings reads (AudioSettings.cpp:87–93,181–198). Music volume is
+	// re-applied live on every MusicLoop tick (MusicLoop.cpp:96); SFX volume is
+	// picked up by each newly played sound.
+	for (const [elId, optionName] of [
+		["vol-music", "Volume Music"],
+		["vol-sfx", "Volume SFX"],
+	]) {
+		const el = document.getElementById(elId);
+		el.value = String(getGameplayOption(optionName));
+		el.onchange = () => {
+			const value = Number(el.value);
+			if (!Number.isSafeInteger(value)) return;
+			eng.setGameplayOption(optionName, value);
+			saveGameplayConfig();
+		};
+	}
 	offerImport(label); // the browser-storage copy offer (CachedFilesystem sources only)
 	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
 	// entries the hit chain emits so the sync getString seam resolves them.
