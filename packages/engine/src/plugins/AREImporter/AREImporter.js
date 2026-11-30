@@ -315,6 +315,11 @@ export function importArea(record, deps = {}) {
 		anim.flags = a.flags;
 		anim.originalFlags = a.flags;
 		anim.height = a.height;
+		// AREImporter.cpp:1197–1200 — IMPLICIT_AREAANIM_BACKGROUND: height += ANI_PRI_BACKGROUND, NoWall (IA-10)
+		if (hasFeature(GFFlags.IMPLICIT_AREAANIM_BACKGROUND)) {
+			anim.height += ANI_PRI_BACKGROUND;
+			anim.flags |= AreaAnimationFlags.NoWall;
+		}
 		anim.transparency = a.transparency;
 		// AREImporter.cpp:1205–1209 — RandStart: frame = RAND(0, startFrameRange-1)
 		// (engine RNG via the roll seam); startFrameRange is then cleared unconditionally

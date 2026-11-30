@@ -10384,3 +10384,13 @@ Gates: unit (1 GB, concurrency 1) 5275/0; GRB_TEST_EE=1 (2 GB) 5275/0; GRB_TEST_
 
 Gates: unit (1 GB) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_DATA=1 (2 GB) 5277/0;
 check clean; build:web ok.
+
+## Round 1622d — IA-8 two-file world maps, IA-10 implicit area-anim background
+
+- IA-8: `parseWmp` accepts an optional second WMAPV1.0 source (`bytes2`/`name2`);
+  its maps merge after the first file's (WMPImporter.cpp:17–60,64–85).
+- IA-10: area animations apply the IMPLICIT_AREAANIM_BACKGROUND load adjustment
+  (`height += ANI_PRI_BACKGROUND`, `flags |= NoWall`, AREImporter.cpp:1197–1200).
+
+Gates: unit (1 GB) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_DATA=1 (2 GB) 5277/0;
+check clean; build:web ok.

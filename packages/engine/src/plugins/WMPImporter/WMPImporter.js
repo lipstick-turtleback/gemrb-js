@@ -48,8 +48,19 @@ function readFixed(ms, n) {
 	return nul === -1 ? text : text.slice(0, nul);
 }
 
-/** WMPImporter::Open + GetWorldMap (WMPImporter.cpp). @param {{ bytes: Uint8Array, name?: string }} source */
-export function parseWmp({ bytes, name = "wmp" }) {
+/** WMPImporter::Open + GetWorldMap (WMPImporter.cpp). IA-8: `bytes2`/`name2` carry the
+ * optional second WMAPV1.0 file (IWD/PST); its maps merge after the first file's
+ * (GetWorldMapArray concatenates both streams' entries, WMPImporter.cpp:17–60,64–85). */
+export function parseWmp({ bytes, name = "wmp", bytes2 = null, name2 = `${name}2` }) {
+	const all = parseWmpFile(bytes, name);
+	if (bytes2) {
+		const second = parseWmpFile(bytes2, name2);
+		all.maps.push(...second.maps);
+	}
+	return all;
+}
+
+function parseWmpFile(bytes, name) {
 	const ms = new MemoryStream(name, bytes);
 	const version = readFixed(ms, 8);
 	if (version !== WMP_V1) {
