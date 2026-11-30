@@ -1187,7 +1187,9 @@ export function bindStoreRumourWindow(win, footer, svc) {
 			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: no selected PC");
 			return;
 		}
-		const intox = pc.getStat(IE.IE_INTOXICATION) ?? 0;
+		// GUISTORE.py:1910 — GetPlayerStat(pc, IE_INTOXICATION, 1) reads the BASE stat
+		// (GUIScript.cpp:6122–6135); :1923 SetPlayerStat writes the base stat too (F3).
+		const intox = pc.getBase?.(IE.IE_INTOXICATION) ?? pc.getStat(IE.IE_INTOXICATION) ?? 0;
 		if (intox > 80) {
 			// Too drunk (:1913–1916): the drink is refused, no gold is spent.
 			if (textarea) {

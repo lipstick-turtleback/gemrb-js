@@ -4981,7 +4981,9 @@ export const actionLinksBatch = [
 				if (mygold >>> 0 < gold) gold = mygold;
 				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold); // will get saved, not adjusted
 			}
-			runtime.matching.game?.addGold(gold);
+			// AddGold takes a SIGNED int (Game.cpp:1414) — the ieDword wraps to signed
+			// here (W6-A1, same law as givepartygold at :898–910)
+			runtime.matching.game?.addGold(gold | 0);
 		},
 		0,
 	],

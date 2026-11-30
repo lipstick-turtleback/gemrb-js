@@ -127,8 +127,9 @@ export function openOptionsWindow(svc, button = null) {
 	)(button);
 }
 
-/** OpenQuitMsgWindow (GUIOPT.py:241–273): Save / Quit / Cancel confirmation. */
-function openQuitMsgWindow(svc) {
+/** OpenQuitMsgWindow (GUIOPT.py:241–273, called via RunFunction from
+ * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
+export function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
 	// CloseQuitMsgWindow (GUIOPT.py:517–525) — AskAndExit resets whenever the

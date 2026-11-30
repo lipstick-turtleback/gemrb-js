@@ -10499,3 +10499,18 @@ deliberate deviations). Work done against it:
 
 Gates: unit 5111/0; GRB_TEST_EE=1 5208/0; GRB_TEST_DATA=1 5326/0; check clean
 (biome+prettier+purity 0 errors); build:web ok.
+
+## 2026-11-30T22:25Z — r1626: wave-6 fixes (module registry, gold sign, splprot bad entry, explodeStar, SL-3, store lows)
+
+- boot.js GUI_SCRIPT_MODULES now registers GUIOPT, GUIMOVIE, GUISAVE, MenuWindow,
+  GUICommon, GUIMG (w6-guiopt F1/F2/F5/F12, w6-guimg G1 step 1); GUIOPT exports
+  openQuitMsgWindow so Interface::AskAndExit's RunFunction("GUIOPT","OpenQuitMsgWindow")
+  (Interface.cpp:1102) resolves. bg2 StartOpt has no oracle module in this revision —
+  the logged refusal is faithful, recorded as disproven.
+- givepartygoldglobal: AddGold receives the signed int (gold | 0) per Game.cpp:1414 (W6-A1).
+- GameData badSpellProtEntry.stat = 0xffff per GameData.h:43 (W6-1); old zeroed pin updated.
+- explodeStar: trailing-'*' yields one element (String.h:121–157, W6-2); exported for pin.
+- importSavedGame: AnotherArea only on NPCAreaViewed match, never PST (SL-3).
+- StoreSession.price uses last ext-header Charges (sto F1); putItemInBag vanish rule
+  (sto F2); gulpDrink base-stat intoxication (sto F3).
+- Gates: unit (1 GB) 5302/0; EE 5302/0; DATA 5302/0; check clean; build:web ok.

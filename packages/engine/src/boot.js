@@ -343,14 +343,20 @@ import * as GUICG22Gui from "./GUIScripts/GUICG22.js";
 import * as GUICG23Gui from "./GUIScripts/GUICG23.js";
 import * as GUICG24Gui from "./GUIScripts/GUICG24.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
+import * as GUICommonGui from "./GUIScripts/GUICommon.js";
 import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
 import * as GUILOADGui from "./GUIScripts/GUILOAD.js";
+import * as GUIMGGui from "./GUIScripts/GUIMG.js";
+import * as GUIMOVIEGui from "./GUIScripts/GUIMOVIE.js";
+import * as GUIOPTGui from "./GUIScripts/GUIOPT.js";
 import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
+import * as GUISAVEGui from "./GUIScripts/GUISAVE.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
+import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
@@ -408,6 +414,17 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUICG15: GUICG15Gui,
 	GUICG19: GUICG19Gui,
 	GUICG13: GUICG13Gui,
+	// RunFunction targets outside the chargen/loop set (audit w6-guiopt F1/F2/F5/F12
+	// + w6-guimg G1): the options/quit-message window (Interface.cpp:1102 calls
+	// GUIOPT.OpenQuitMsgWindow), the movie list, the save window, the start-menu
+	// options, and the mage/sequencer window (fxCreateContingency/fxCreateSpellSequencer
+	// call GUIMG.OpenSequencerWindow via Interface.js runGUI).
+	GUIOPT: GUIOPTGui,
+	GUIMOVIE: GUIMOVIEGui,
+	GUISAVE: GUISAVEGui,
+	MenuWindow: MenuWindowGui,
+	GUICommon: GUICommonGui,
+	GUIMG: GUIMGGui,
 });
 
 /**

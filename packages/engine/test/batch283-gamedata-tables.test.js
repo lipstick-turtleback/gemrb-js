@@ -76,12 +76,18 @@ test("ReadSpellProtTable / GetSpellProt: stat/value/relation, lazy load (GameDat
 	assert.equal(gd.spellProt.length, 2, "lazily loaded on first access");
 });
 
-test("GetSpellProt: out-of-range / negative → zeroed badEntry (GameData.cpp:663–666)", () => {
+test("GetSpellProt: out-of-range / negative → badEntry with stat=USHRT_MAX (GameData.h:43, :663–666)", () => {
+	// IWDIDSEntry value-initializes stat to USHRT_MAX (0xffff), not 0 — checkIWDTargeting's
+	// STI.INVALID guard relies on it (fixed r1626, w6-core2 W6-1).
 	const gd = gdWith({ splprot });
-	assert.deepEqual(gd.getSpellProt(2), { stat: 0, value: 0, relation: 0 });
-	assert.deepEqual(gd.getSpellProt(-1), { stat: 0, value: 0, relation: 0 }, "unsigned idx misses");
-	assert.deepEqual(gd.getSpellProt(999), { stat: 0, value: 0, relation: 0 });
+	assert.deepEqual(gd.getSpellProt(2), { stat: 0xffff, value: 0, relation: 0 });
+	assert.deepEqual(
+		gd.getSpellProt(-1),
+		{ stat: 0xffff, value: 0, relation: 0 },
+		"unsigned idx misses",
+	);
+	assert.deepEqual(gd.getSpellProt(999), { stat: 0xffff, value: 0, relation: 0 });
 	// missing table → empty spellProt, every index is the bad entry
 	const empty = gdWith({});
-	assert.deepEqual(empty.getSpellProt(0), { stat: 0, value: 0, relation: 0 });
+	assert.deepEqual(empty.getSpellProt(0), { stat: 0xffff, value: 0, relation: 0 });
 });

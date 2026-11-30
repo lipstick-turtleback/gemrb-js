@@ -103,7 +103,9 @@ const BONUS_NAMES = [
 	"CRITICALROLL",
 ];
 const NO_BONUS = new Array(9).fill(0);
-const badSpellProtEntry = Object.freeze({ value: 0, stat: 0, relation: 0 }); // GameData.cpp:659 badEntry = {}
+// GameData.h:43 — badEntry = {} value-initializes stat to USHRT_MAX (0xffff), not 0;
+// checkIWDTargeting's STI.INVALID guard relies on that (W6-1).
+const badSpellProtEntry = Object.freeze({ value: 0, stat: 0xffff, relation: 0 }); // GameData.cpp:659 badEntry = {}
 
 // Explore::MaxVisibility (GameData.h:103–104) — "iwds supported also much higher
 // values than 30, but there is no known need for that".
@@ -298,10 +300,14 @@ function upgradeRandomItem(pickedItem, workResRef) {
  * this port trims both parts fully — a robustness deviation that is inert on
  * real randitem cells (which carry no surrounding whitespace).
  */
-function explodeStar(s) {
+// Exported for the headless Explode trailing-'*' pin (r1626, String.h:121–157).
+export function explodeStar(s) {
 	const trimmed = s.trim();
 	const idx = trimmed.indexOf("*");
 	if (idx === -1) return [trimmed];
+	// String.h:121–157 Explode(s,'*',1): a trailing '*' yields ONE element (the empty
+	// tail is dropped), not two — otherwise callers roll RAND(1,0) (W6-2).
+	if (idx === trimmed.length - 1) return [trimmed.slice(0, idx).trim()];
 	return [trimmed.slice(0, idx).trim(), trimmed.slice(idx + 1).trim()];
 }
 

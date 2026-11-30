@@ -153,7 +153,9 @@ export class StoreSession {
 			mode,
 			price: base,
 			maxStack: it?.MaxStackAmount ?? 0,
-			maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
+			// GUIScript.cpp:9143–9150 — GetItem's MaxCharge is overwritten per ext-header
+			// (last write wins), so the price uses the LAST header's Charges (w6-sto F1)
+			maxCharge: it?.extHeaders?.at(-1)?.Charges ?? 0,
 			usages0,
 			markup: mode === "sell" ? this.store.SellMarkup : this.store.BuyMarkup,
 			mercantile: this.sv.mercantile?.(pc ?? this.sv.getPC?.()) ?? false,

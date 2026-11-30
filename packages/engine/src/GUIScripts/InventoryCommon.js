@@ -281,10 +281,14 @@ function putItemInBag(svc, pc, slot, bagItem) {
 	const nativeSlot = gs.getGame().slotTable.querySlot(slot);
 	const stored = pc.inventory.removeItem(nativeSlot);
 	stored.Flags &= ~IE_INV_ITEM.SELECTED;
-	bag.addItem(stored, {
-		getItem: (ref) => gs.gameData.getItem(ref, true),
-		hasFeature: gs.hasFeature,
-	});
+	// GUIScript.cpp:7580–7594 ChangeStoreItem pc→bag Sell branch: the vanish rule —
+	// expired / non-resellable items leave the inventory but never enter the bag (F2).
+	if (!stored.Expired && stored.Flags & IE_INV_ITEM.RESELLABLE) {
+		bag.addItem(stored, {
+			getItem: (ref) => gs.gameData.getItem(ref, true),
+			hasFeature: gs.hasFeature,
+		});
+	}
 	dropDraggedItem(gs, pc, slot); // return the bag itself to the slot
 	gs.gameData.saveStore(bag);
 	return true;
