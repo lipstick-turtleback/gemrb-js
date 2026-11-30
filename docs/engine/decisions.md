@@ -9279,3 +9279,9 @@ Gates: unit 4797/0/312, EE 4894/0/215, demo 5012/0/97, biome + build:web clean.
 - All three markers flipped to `verified, unit-tested`.
 
 Gates: unit 4800/0/312, EE 4897/0/215, demo 5015/0/97, biome + build:web clean.
+
+## Round 1570 — GSUtils SpellCore verified (GSUtils.cpp:2236–2404)
+
+- Verified `SpellCore` in `GSUtils.js` line-by-line against upstream — every branch matches (marked-spell for 3ed, SETLEVEL int0/int1 selection, Immobile, NO_DEAD seeflag, target visibility/LOS/range approach, AURA_CHECK, duration arming, interrupt checks, CastSpellEnd/PointEnd dispatch, lost-spell/lost-target logs). Pinned by `packages/engine/test/r1570-gsutils-spellcore.test.js` (8 tests; mutation-verified: int2 arming, SETLEVEL swap, AURA_CHECK guard, duration −1 path).
+
+Gates: unit 4808/0/312, EE 4905/0/215, demo 5023/0/97, biome + build:web clean.

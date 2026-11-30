@@ -1693,7 +1693,7 @@ export function interruptSpellcasting(sender, runtime) {
 	return false;
 }
 
-/** SpellCore (GSUtils.cpp:2236–2404) — reviewed against upstream (line-by-line, every branch matches).
+/** SpellCore (GSUtils.cpp:2236–2404) — verified, unit-tested (r1570-gsutils-spellcore.test.js; line-by-line match).
  * Deviations: the red colour argument of the NoSeeNoCast message is a host concern; a missing spell
  * resource is tolerated (C++ would dereference null). FreeSpell calls and the lost-spell/lost-target
  * logs mirror upstream (:2263, :2313–2345, :2398). */
