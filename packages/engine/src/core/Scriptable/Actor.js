@@ -4866,7 +4866,7 @@ export class Actor extends Movable {
 		return this.calculateSpeedFromRate(feedback);
 	}
 
-	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — reviewed against upstream (avatar walk/run scale). */
+	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — verified, unit-tested (r1584-actor-calculatespeed.test.js). */
 	calculateSpeedFromINI(feedback) {
 		const encumbranceFactor = this.getEncumbranceFactor(feedback);
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
@@ -4882,7 +4882,7 @@ export class Actor extends Movable {
 		return newSpeed;
 	}
 
-	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — reviewed against upstream (movement rate / encumbrance). */
+	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — verified, unit-tested (r1584-actor-calculatespeed.test.js). */
 	calculateSpeedFromRate(feedback) {
 		let movementRate = this.getStat(IE.IE_MOVEMENTRATE);
 		const encumbranceFactor = this.getEncumbranceFactor(feedback);

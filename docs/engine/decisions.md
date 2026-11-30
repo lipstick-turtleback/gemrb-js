@@ -9428,3 +9428,17 @@ non-PC → PlayExistenceSounds, PC fidget RAND(0,24)==0 && AWAKE → HEAD_TURN. 
 caught. No behavior gaps.
 
 Gates: unit 4864/0/312, EE 4961/0/215, demo 5079/0/97, check clean, build:web ok.
+
+## Round 1584 — CalculateSpeedFromRate / CalculateSpeedFromINI verified (no gaps)
+
+Verified `calculateSpeedFromRate` (Actor.cpp:5343–5358) and `calculateSpeedFromINI`
+(:5360–5385) in `core/Scriptable/Actor.js` against upstream — the port already matches:
+EA > EA_GOODCUTOFF(30) && !third skips the encumbrance divide (drow cheat), C++ int
+truncation on both `movementRate /= factor` and `1500 / movementRate` (Math.floor for
+positive ints), rate 0 → 0; INI path: ONE_BYTE_ANIMID masks animid & 0xff,
+RunScale when set && IF_RUNNING else WalkScale else 0, encumbranceFactor <= 2 multiplies
+(pre-inverted speeds) else 0. Pinned in `packages/engine/test/r1584-actor-calculatespeed.test.js`;
+4 mutants all caught (drow cheat, rounding vs truncation, encumbrance bound, RunScale gate).
+No behavior gaps.
+
+Gates: unit 4866/0/312, EE 4963/0/215, demo 5081/0/97, check clean, build:web ok.
