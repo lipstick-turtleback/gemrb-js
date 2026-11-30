@@ -9911,3 +9911,19 @@ char belongs to the earlier span). Pinned in
 each killed their test, source restored and re-run green.
 
 Gates: unit 4982/0/312, EE 5079/0/215, demo 5197/0/97, check 0, build 0.
+
+## Round 1612 — BumpAway/FindBumpSpot/IsOutOfTheWayOf pinned via bumpAway (Movable.cpp:189–268)
+
+Audited 1:1 and pinned the bump-aside machinery through the public `bumpAway` in
+`packages/engine/src/core/Scriptable/Movable.js` (docblock now marked verified):
+search-map clear + oldPos save on first bump; candidate scoring
+`hypot(x,y) + max(ahead,0)` with the +0.25 opposite-side penalty over the reach-2
+ring (skipping (0,0)); vetoes for non-passable cells, cells within
+`clearance = max(1, circleSize-1)` of any bumper path leg or the Destination, and
+unwalkable cells; zero-length heading → null → AdjustPosition(Size(1,1)) +
+current-tile navmap-center fallback. Pinned in
+`packages/engine/test/r1612-movable-bumpaway.test.js` (5 tests); 9 mutants each
+killed their test (the zero-heading guard mutant is unobservable through the
+identical fallback, noted), source restored and re-run green.
+
+Gates: unit 4987/0/312, EE 5084/0/215, demo 5202/0/97, check 0, build 0.

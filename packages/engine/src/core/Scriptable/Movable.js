@@ -655,7 +655,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** BumpAway and candidate scoring (Movable.cpp:189–268). */
+	/** BumpAway + FindBumpSpot + IsOutOfTheWayOf (Movable.cpp:189–268) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
 	bumpAway(bumper, dx, dy) {
 		const area = this.getCurrentArea();
 		area.clearSearchMapFor(this);
