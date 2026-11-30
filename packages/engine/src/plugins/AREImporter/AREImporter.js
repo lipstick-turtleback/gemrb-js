@@ -92,6 +92,12 @@ export function importArea(record, deps = {}) {
 	const { name, header, entities } = record;
 	const { gameData, game, tileMap = null, searchMap = null, hasFeature, roll = null } = deps;
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
+	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
+	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
+	// record; expose it on the area header the Map reads (Map.js:295/:315–322) —
+	// without this every area fell back to a zero SongList, i.e. songlist row 0
+	// (G3Blank, a silent track) instead of the area's real playlist.
+	if (!header.songs && entities?.songs) header.songs = entities.songs;
 	const services = {
 		area: header,
 		areaEntities: entities,

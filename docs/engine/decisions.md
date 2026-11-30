@@ -9980,3 +9980,33 @@ in `packages/engine/test/r1616-scrollview-laws.test.js` (3 tests); 7 mutants
 each killed their test, source restored and re-run green.
 
 Gates: unit 4999/0/312, EE 5096/0/215, demo 5214/0/97, check 0, build 0.
+
+## Round 1617 — ARE song block was read from the wrong record: every area played G3Blank (silence)
+
+Symptom: live boot logged `[MUSImporter] Playing Blank/BlankA...` and no music was
+heard. Dug the chain on BG2:EE data: `Map.playAreaSong` (Map.cpp:2222–2281) reads
+`SongList[idx]`; upstream `AREImporter::GetSongs` (AREImporter.cpp:483–520) reads the
+10 song dwords + day/night main ambients at SongHeader **into the Map**
+(`Map::SongList`, `dayAmbients`, `nightAmbients`, Map.h:361–362/:470). The port's
+`AREFormat.parseAreEntities` decodes that block onto the **entities** record
+(`entities.songs`), but both readers looked at the **header** record:
+`importArea` called `getSongs(header.songs)` and `Map` read
+`services.area?.songs?.songList` (Map.js:295/:315–322) — always undefined, so every
+area fell back to `new Array(10).fill(0)` → songlist.2da row 0 = `G3Blank.MUS` →
+`G3Blank.mus` (plName "Blank", single entry "A") → `Playing Blank/BlankA...` →
+`music/blank/blanka.acm`, which decodes to 62 s of pure digital silence (peak 0,
+verified with `decodeAcm`). So the engine was faithful end-to-end but fed index 0.
+
+Fix (AREImporter.js `importArea`): expose the parsed block on the area header the Map
+reads — `if (!header.songs && entities?.songs) header.songs = entities.songs;` — one
+line, covers every record shape (boot's `loadArea`, tests). Verified on real EE data:
+AR0602 SongList is now `[18,18,0,48,...]` → day/night `MX0602.MUS`, battle `BD1.MUS`
+(was all zeros → G3Blank). Pinned in `packages/engine/test/map-music.test.js`
+("importArea wires the ARE song block into Map.SongList", asserts `map.SongList` deep-
+equals the ARE block and `playAreaSong(0xffff)` switches to `song<dayIdx>.mus`).
+
+Note for live probing: in the browser the AudioContext still needs a user gesture
+before any music sounds (known-issues.md, browser autoplay policy) — click once after
+boot, then area music starts.
+
+Gates: unit 5003/0/312, EE 5100/0/215, check 0.
