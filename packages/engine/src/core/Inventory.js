@@ -1375,7 +1375,7 @@ export class Inventory {
 		}
 	}
 
-	/** CacheWeaponInfo (Inventory.cpp:1419–1548) — reviewed against upstream (launcher/ammo split). */
+	/** CacheWeaponInfo (Inventory.cpp:1419–1548) — verified, unit-tested (r1568-inventory-cacheweaponinfo.test.js). */
 	cacheWeaponInfo(leftOrRight) {
 		const wi = this.Owner.weaponInfo[leftOrRight ? 1 : 0];
 		wi.slot = this.getEquippedSlot();

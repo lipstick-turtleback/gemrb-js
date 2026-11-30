@@ -9265,3 +9265,10 @@ Gates: unit 4786/0/312, EE 4883/0/215, demo 5001/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1567-actor-updatefatigue.test.js` (5 tests; mutation-verified: FatigueDiff add, complaint ×5, AREA_OVERRIDE gate, luckMod<0 icon gate).
 
 Gates: unit 4791/0/312, EE 4888/0/215, demo 5006/0/97, biome + build:web clean.
+
+## Round 1568 — Inventory CacheWeaponInfo verified (Inventory.cpp:1419–1548)
+
+- Verified `CacheWeaponInfo` in `Inventory.js` line-for-line against upstream — no drift (the missing-item WARNING at :1439 was already restored). Pinned: ranged detection via SLOT_EFFECT_MISSILE on the equipped slot; melee GetUsedWeapon slot out-param; crit tables by ItemType; multi-header selection (PC quickslot GetHeaderForSlot with −1→0, NPC EquippedHeader with fallback); ITEM_AT_PROJECTILE flips ranged; launcher supplies range/prof/itemtype, launcher bonuses only when launcher≠ammo, enchantment = max(ammo, launcher); melee backstabbing = !usability 0x400000 || BACKSTAB flag (IWD2 always); recharge flags → USESTRENGTH/DMG/HIT/FINESSE/BREAKABLE/KEEN/BYPASS; KEEN → critrange−−; Location != WEAPON → extHeader null.
+- Pinned by `packages/engine/test/r1568-inventory-cacheweaponinfo.test.js` (6 tests; mutation-verified: launcher range +1, enchantment max, KEEN critrange, backstabbing mask).
+
+Gates: unit 4797/0/312, EE 4894/0/215, demo 5012/0/97, biome + build:web clean.
