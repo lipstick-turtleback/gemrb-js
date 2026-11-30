@@ -36,6 +36,7 @@ import {
 	setSpellIcon,
 	setSprites,
 	setupQuickItemSlot,
+	setupQuickSlot,
 	setupQuickSpell,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
@@ -235,6 +236,11 @@ export function bindActionsWindow(win, svc) {
 		QWeapon2RightPressed: () => selectAbility(1, UAW.QWEAPONS),
 		QWeapon3RightPressed: () => selectAbility(2, UAW.QWEAPONS),
 		QWeapon4RightPressed: () => selectAbility(3, UAW.QWEAPONS),
+		// ActionOffhandRightPressed (ActionsWindow.py:586–590) — opens the weapon-set row
+		OffhandRightPressed: () => {
+			setActionLevel(UAW.WEAPONSETS);
+			refresh();
+		},
 		BardSongPressed: () => modal(Modal.BattleSong, "act_01"),
 		StopPressed: stop,
 		SearchPressed: () => modal(Modal.DetectTraps),
@@ -242,6 +248,39 @@ export function bindActionsWindow(win, svc) {
 		RightPressed: () => actionRightPressed(),
 		DancePressed: () => modal(Modal.ShamanDance),
 	};
+
+	/** SaveActionButton (ActionsWindow.py:373–379) — configure-bar mode: assign the
+	 * pressed action to the quick-slot button being set up, then leave the row. */
+	function saveActionButton(actionIdx) {
+		const pc = firstSelected();
+		if (pc) setupQuickSlot(gs, pc, vars.get("QuickSlotButton") ?? 0, actionIdx);
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	// ActionsWindow.py checks GetVar("SettingButtons") inside each configurable
+	// Action*Pressed and saves the action instead of performing it (:756–1000).
+	// Central wrap of the handlers map keeps the port's dispatch table intact.
+	const savedActionByHandler = {
+		StealthPressed: ACT.STEALTH,
+		SearchPressed: ACT.SEARCH,
+		ThievingPressed: ACT.THIEVING,
+		TamingPressed: ACT.TAMING,
+		DancePressed: ACT.DANCE,
+		UseItemPressed: ACT.USE,
+		CastPressed: ACT.CAST,
+		InnatePressed: ACT.INNATE,
+		BardSongPressed: ACT.BARDSONG,
+		QSpell1Pressed: ACT.QSPELL1,
+		QSpell2Pressed: ACT.QSPELL2,
+		QSpell3Pressed: ACT.QSPELL3,
+	};
+	for (const [key, action] of Object.entries(savedActionByHandler)) {
+		const orig = handlers[key];
+		if (!orig) continue;
+		handlers[key] = (...args) =>
+			vars.get("SettingButtons") ? saveActionButton(action) : orig(...args);
+	}
 
 	/** SetQSpellBtn (ActionsWindow.py:247–299). */
 	function setQSpellBtn(btn, pc, tmp, i) {
@@ -411,9 +450,10 @@ export function bindActionsWindow(win, svc) {
 		return { state, fistDrawn };
 	}
 
-	/** SetupControls (ActionsWindow.py:1259–1321). */
-	function setupControls(pc, summons) {
-		const actionRow = pc.getActionButtonRow(new Array(GUIBT_COUNT));
+	/** SetupControls (ActionsWindow.py:1259–1321). `customBar` overrides the row
+	 * (SetupButtonChoices :370–376 passes the fixed customizationBar). */
+	function setupControls(pc, summons, customBar = null) {
+		const actionRow = customBar ?? pc.getActionButtonRow(new Array(GUIBT_COUNT));
 		const invInfo = getInventoryInfo(gs, pc);
 		let fistDrawn = true;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
@@ -462,6 +502,110 @@ export function bindActionsWindow(win, svc) {
 				buttons[3 + i].setState(ButtonState.DISABLED);
 			}
 		}
+	}
+
+	/** SetOffHandButton (ActionsWindow.py:1641–1669). */
+	function setOffHandButton(btn, pc, pcStats, magicSlot, usedSlot, fistSlot) {
+		const offhandSlot = magicSlot == null ? usedSlot + 1 : magicSlot;
+		const item = pc.inventory.getSlotItem(offhandSlot);
+		let state = ButtonState.LOCKED;
+		if (item && usedSlot !== fistSlot && item.LauncherSlot === 0) {
+			setItemIcon(gs, btn, item.ItemResRef, 4, item.Flags & IE_INV_ITEM.IDENTIFIED ? 2 : 1, 2);
+			if (pcStats && pcStats.QuickWeaponSlots.includes(offhandSlot)) {
+				const qwIdx = pcStats.QuickWeaponSlots.indexOf(offhandSlot);
+				setItemText(btn, item.Usages[pcStats.QuickWeaponHeaders[qwIdx]], true);
+			} else {
+				setItemText(btn, 0, true);
+			}
+			btn.enableBorder(0, true);
+			state =
+				gc.getTargetMode() === TargetMode.Attack ? ButtonState.SELECTED : ButtonState.FAKEDISABLED;
+		} else {
+			setBAM(gs, btn, "stonshil", 0, 0);
+		}
+		return state;
+	}
+
+	/** SelectWeaponSet (ActionsWindow.py:300–302). */
+	function selectWeaponSet(setIdx) {
+		setActionLevel(UAW.STANDARD);
+		const pc = firstSelected();
+		if (pc) svc.pressQuickWeapon?.(pc, setIdx); // ActionQWeaponPressed(setIdx, False)
+		refresh();
+	}
+
+	/** SelectWeaponSetAbility (ActionsWindow.py:304–309) — right-press on a set:
+	 * open the weapon ability row for the set's (possibly launcher) slot. */
+	function selectWeaponSetAbility(slot, fistSlot, pc) {
+		let effective = slot; // local: parameters stay readonly (biome noParameterAssign)
+		const item = pc.inventory.getSlotItem(gs.getGame().slotTable.querySlot(slot));
+		if (item) {
+			const launcherSlot = item.LauncherSlot;
+			if (launcherSlot && launcherSlot !== fistSlot) effective = launcherSlot;
+		}
+		vars.set("Slot", effective); // ActionQWeaponRightPressedDirect (:578–585)
+		setActionLevel(UAW.QWEAPONS);
+		refresh();
+	}
+
+	/** SetupWeaponSets (ActionsWindow.py:312–362) — the UAW_WEAPONSETS row: each of
+	 * the 4 weapon sets gets a weapon button, an offhand button, and a gap. */
+	function setupWeaponSets(pc) {
+		const pcStats = pc.PCStats;
+		if (!pcStats) return;
+		const invInfo = getInventoryInfo(gs, pc);
+		const magicSlot = invInfo.MagicSlot;
+		const usedSlot = invInfo.UsedSlot;
+		const fistSlot = invInfo.FistSlot;
+		if (usedSlot === magicSlot) return;
+		for (let setIdx = 0; setIdx < 4; setIdx++) {
+			const ctrlOffset = setIdx * 3;
+			const slot1 = pcStats.QuickWeaponSlots[setIdx];
+			const btn = buttons[ctrlOffset];
+			setActionIcon(gs, btn, ACT.WEAPON1 + setIdx, ctrlOffset + 1, handlers);
+			btn.setAction(ControlAction.Click, () => selectWeaponSet(setIdx));
+			setWeaponButton(btn, ACT.WEAPON1 + setIdx, pc, invInfo, true);
+			const btnOff = buttons[ctrlOffset + 1];
+			setActionIcon(gs, btnOff, ACT.OFFHAND, ctrlOffset + 2, handlers);
+			btnOff.setAction(ControlAction.Click, () => selectWeaponSet(setIdx));
+			setOffHandButton(btnOff, pc, pcStats, magicSlot, slot1, fistSlot);
+			if (usedSlot === slot1) {
+				btn.setState(ButtonState.SELECTED);
+				btn.setAction(ControlAction.RightClick, () => selectWeaponSetAbility(slot1, fistSlot, pc));
+				btnOff.setState(ButtonState.SELECTED);
+				btnOff.setAction(ControlAction.RightClick, () =>
+					selectWeaponSetAbility(slot1, fistSlot, pc),
+				);
+			} else {
+				btn.setState(ButtonState.UNPRESSED);
+				btnOff.setState(ButtonState.UNPRESSED);
+			}
+			const gap = buttons[ctrlOffset + 2];
+			setActionIcon(gs, gap, -1, ctrlOffset + 3, handlers);
+			gap.setState(ButtonState.DISABLED);
+		}
+	}
+
+	// customizationBar (ActionsWindow.py:367–369) — the UAW_CONFIGUREBAR row.
+	const customizationBar = [
+		ACT.SKILLS,
+		ACT.CAST,
+		ACT.USE,
+		ACT.IWDQITEM,
+		ACT.IWDQITEM + 1,
+		ACT.IWDQITEM + 2,
+		ACT.INNATE,
+		ACT.BARDSONG,
+		ACT.NONE,
+		ACT.NONE,
+		ACT.CLEAR,
+		ACT.RESTORE,
+	];
+
+	/** SetupButtonChoices (ActionsWindow.py:370–376) — the UAW_CONFIGUREBAR row. */
+	function setupButtonChoices(pc) {
+		vars.set("SettingButtons", 1);
+		setupControls(pc, false, customizationBar);
 	}
 
 	/** GroupControls (ActionsWindow.py:72–125) — talk/attack/stop + formations. */
@@ -995,6 +1139,10 @@ export function bindActionsWindow(win, svc) {
 				row = setupItemAbilities(pc, abilitySlot, abilityOnly);
 			} else if (actionLevel === UAW.EQUIPMENT) {
 				row = setupEquipmentIcons(pc, topIndex);
+			} else if (actionLevel === UAW.WEAPONSETS) {
+				setupWeaponSets(pc);
+			} else if (actionLevel === UAW.CONFIGUREBAR) {
+				setupButtonChoices(pc);
 			} else {
 				// BG2 summons use the group-style row (ActionsWindow.py:447–455)
 				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;

@@ -9,13 +9,27 @@ import { decodeAcm } from "@grb/engine";
  * touching AudioContext globals. The engine resolves resource bytes (core/sim are
  * platform-free); this service decodes + plays them. A non-browser host supplies
  * its own AudioService.
+ *
+ * Node graph per sound (r1625): source → panner (angle) → spatialGain (distance)
+ * → gain (volume/occlusion) → master. Keeping pan/distance on their own nodes
+ * makes `setPosition` idempotent like Mix_SetPosition (SDLAudio.cpp:24–37) —
+ * writing the volume gain repeatedly would compound the attenuation.
+ *
+ * Bounds (rule 21): the music stream queue is capped at `2 * minQueueSize` bytes
+ * of queued-ahead audio (the SDL ring capacity, SDLAudio.cpp:363–365) with a hard
+ * node-count guard; every source node is stopped/disconnected on end or stop so
+ * nothing accumulates.
  */
 
 /**
- * @param {{ AudioContext?: typeof AudioContext }} [deps] injectable for tests
+ * @param {{ AudioContext?: typeof AudioContext, volume?: number, warn?: (msg: string) => void }} [deps] injectable for tests
  * @returns {import("@grb/engine").AudioService}
  */
 export const DEFAULT_MASTER_VOLUME = 0.25; // owner: sounds default to 25% volume
+
+// Hard guard on queued stream nodes — the byte cap below is the real law
+// (ring-buffer backpressure); this is the leak tripwire (rule 21).
+const MAX_QUEUED_STREAM_NODES = 64;
 
 export function createAudioService(deps = {}) {
 	const Ctx = deps.AudioContext ?? globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -25,23 +39,39 @@ export function createAudioService(deps = {}) {
 	let musicSource = null;
 	let handleSeq = 1;
 	const live = new Map(); // handle → source node
-	const gains = new Map(); // handle → gain node (setVolume / spatial occlusion)
-	const panners = new Map(); // handle → StereoPannerNode (SDLAudio SetChannelPosition angle law)
+	const gains = new Map(); // handle → volume gain node (setVolume / occlusion)
+	const panners = new Map(); // handle → StereoPannerNode (angle, SDLAudio SetChannelPosition)
+	const spatials = new Map(); // handle → distance gain node (SetChannelPosition distance)
 	// handles reserved by playSound/playMusic whose async decode has not resolved
-	// yet but that were already stopped — the .then must not resurrect them (H-3)
+	// yet but that were already stopped — the decode must not resurrect them (H-3)
 	const cancelled = new Set();
 	let musicCancelled = false;
 	let muted = false;
 	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
+	let noCtxWarned = false;
 	const warn = deps.warn ?? ((msg) => console.warn(`[audio] ${msg}`));
 	if (master) master.gain.value = volume;
+
+	function warnNoCtxOnce() {
+		if (!noCtxWarned) {
+			noCtxWarned = true;
+			warn("no AudioContext — audio output disabled (rule 12)");
+		}
+	}
 
 	function applyVolume() {
 		if (master) master.gain.value = muted ? 0 : volume;
 	}
 
-	async function decodeBuffer(bytes) {
-		// BG2 sounds are ACM (raw or WAVC-wrapped); fall back to WAV for the rest.
+	function releaseHandle(handle) {
+		live.delete(handle);
+		gains.delete(handle);
+		panners.delete(handle);
+		spatials.delete(handle);
+	}
+
+	async function decodeBuffer(bytes, name) {
+		// BG2 sounds are ACM (raw or WAVC-wrapped); fall back to WAV/OGG for the rest.
 		try {
 			const { samples, channels, sampleRate } = decodeAcm({ bytes });
 			const buf = ctx.createBuffer(channels, samples.length / channels, sampleRate);
@@ -50,139 +80,153 @@ export function createAudioService(deps = {}) {
 				for (let i = 0; i < d.length; i++) d[i] = samples[i * channels + c] / 32768;
 			}
 			return buf;
-		} catch {
+		} catch (err) {
+			// not ACM (or undecodable) — let the browser decode WAV/OGG/MP3 natively
+			warn(
+				`ACM decode failed for ${name ?? "(unnamed)"}, trying native decode: ${err?.message ?? err}`,
+			); // rule 12
 			// decodeAudioData detaches the buffer; copy so callers keep their bytes.
 			return ctx.decodeAudioData(bytes.slice().buffer);
 		}
 	}
 
-	async function playBuffer(bytes, { volume = 1, loop = false, pan = 0 } = {}) {
-		if (!ctx) return 0;
-		const buf = await decodeBuffer(bytes);
+	/** Start a decoded buffer under an already-reserved handle. */
+	async function playBuffer(handle, bytes, { volume: vol = 1, loop = false, pan = 0, name } = {}) {
+		if (!ctx) return false;
+		const buf = await decodeBuffer(bytes, name);
+		if (cancelled.has(handle)) return false; // stopped before the decode resolved (H-3)
 		const src = ctx.createBufferSource();
 		src.buffer = buf;
 		src.loop = loop;
 		const gain = ctx.createGain();
-		gain.gain.value = volume;
+		gain.gain.value = vol;
+		// spatial distance gain — SDLAudio SetChannelPosition distance law
+		// (SDLAudio.cpp:24–37): distance 0..255 → factor (255-distance)/255
+		const spatial = ctx.createGain();
+		spatial.gain.value = 1;
 		// spatial pan: SDL angle 90 = center → StereoPanner pan (A4)
-		let out = gain;
+		let head = src;
 		if (ctx.createStereoPanner) {
 			const panner = ctx.createStereoPanner();
 			panner.pan.value = Math.max(-1, Math.min(1, pan));
-			gain.connect(panner);
-			panners.set(handleSeq + 1, panner); // remapped below once the handle exists
-			out = panner;
-		}
-		src.connect(out).connect(master);
-		src.start();
-		const handle = handleSeq++;
-		live.set(handle, src);
-		gains.set(handle, gain);
-		const panner = panners.get(handleSeq); // the tentative id
-		if (panner) {
-			panners.delete(handleSeq);
+			src.connect(panner);
+			head = panner;
 			panners.set(handle, panner);
 		}
+		head.connect(spatial);
+		spatial.connect(gain);
+		gain.connect(master);
+		src.start();
+		live.set(handle, src);
+		gains.set(handle, gain);
+		spatials.set(handle, spatial);
 		src.onended = () => {
-			live.delete(handle);
-			gains.delete(handle);
-			panners.delete(handle);
+			releaseHandle(handle);
+			try {
+				src.disconnect();
+				spatial.disconnect();
+			} catch {
+				/* already disconnected */
+			}
 		};
-		return handle;
+		return true;
+	}
+
+	/** Stop a live source node and drop all its nodes (idempotent). */
+	function svcStop(handle) {
+		const node = live.get(handle);
+		if (node) {
+			try {
+				node.stop();
+			} catch {
+				/* already stopped */
+			}
+		}
+		releaseHandle(handle);
 	}
 
 	return {
 		playSound(src, opts = {}) {
 			// Fire-and-forget: the contract returns a handle synchronously; decode
-			// is async, so we reserve a handle and map it once the source starts.
-			if (!ctx || !(src instanceof Uint8Array)) return 0;
+			// is async, so we reserve a handle up front and register the nodes once
+			// the source starts.
+			if (!ctx) {
+				warnNoCtxOnce();
+				return 0;
+			}
+			if (!(src instanceof Uint8Array)) return 0;
 			// SDL angle law (SDLAudio.cpp:24–37): 90 = center → pan = (angle-90)/90
 			const pan = opts.pan ?? (opts.angle != null ? opts.angle - 90 : 0) / 90;
 			const handle = handleSeq++;
-			playBuffer(src, { ...opts, pan })
-				.then((real) => {
-					if (cancelled.has(handle)) {
-						// stopped before the decode resolved: kill the node, never register
-						cancelled.delete(handle);
-						const node = live.get(real);
-						if (node) {
-							try {
-								node.stop();
-							} catch {
-								/* already stopped */
-							}
-						}
-						return;
-					}
-					const node = live.get(real);
-					if (node) {
-						live.delete(real);
-						live.set(handle, node);
-						const gain = gains.get(real);
-						if (gain) {
-							gains.delete(real);
-							gains.set(handle, gain);
-						}
-						const panner = panners.get(real);
-						if (panner) {
-							panners.delete(real);
-							panners.set(handle, panner);
-						}
-					}
+			playBuffer(handle, src, { ...opts, pan, name: opts.name })
+				.then((started) => {
+					if (!started) cancelled.delete(handle); // was stopped mid-decode
 				})
 				// a decode/playback failure must be visible, not an unhandled rejection
-				.catch((err) =>
-					warn(`cannot play sound ${opts.name ?? "(unnamed)"}: ${err?.message ?? err}`),
-				);
+				.catch((err) => {
+					cancelled.delete(handle);
+					warn(`cannot play sound ${opts.name ?? "(unnamed)"}: ${err?.message ?? err}`);
+				});
 			return handle;
 		},
 		playMusic(src, opts = {}) {
-			if (!ctx || !(src instanceof Uint8Array)) return;
+			if (!ctx) {
+				warnNoCtxOnce();
+				return;
+			}
+			if (!(src instanceof Uint8Array)) return;
 			this.stopMusic();
 			musicCancelled = false;
-			playBuffer(src, { ...opts, loop: opts.loop ?? true })
-				.then((h) => {
-					if (musicCancelled) {
+			const handle = handleSeq++;
+			playBuffer(handle, src, { ...opts, loop: opts.loop ?? true, name: opts.name })
+				.then((started) => {
+					if (!started || musicCancelled) {
 						// stopMusic ran during the decode: kill the node, keep null
-						const node = live.get(h);
-						if (node) {
-							try {
-								node.stop();
-							} catch {
-								/* already stopped */
-							}
-						}
+						if (started) svcStop(handle);
 						return;
 					}
-					musicSource = live.get(h) ?? null;
+					musicSource = handle;
 				})
-				.catch((err) =>
-					warn(`cannot play music ${opts.name ?? "(unnamed)"}: ${err?.message ?? err}`),
-				);
+				.catch((err) => {
+					warn(`cannot play music ${opts.name ?? "(unnamed)"}: ${err?.message ?? err}`);
+				});
 		},
 		stopMusic() {
 			musicCancelled = true; // a pending decode must not resurrect the source
-			if (musicSource) {
-				try {
-					musicSource.stop();
-				} catch {
-					/* already stopped */
-				}
-				musicSource = null;
-			}
+			if (musicSource) svcStop(musicSource);
+			musicSource = null;
 		},
 		stopSound(handle) {
 			if (!live.has(handle)) cancelled.add(handle); // reserved, decode pending
+			svcStop(handle);
+		},
+		/**
+		 * SDLAudio StopLooping law (SDLAudio.cpp:172–179, r1625 A3): fade the source
+		 * out over `ms` (Mix_FadeOutChannel 1000), then halt it.
+		 */
+		fadeOut(handle, ms = 1000) {
+			const gain = gains.get(handle);
 			const node = live.get(handle);
-			if (node) {
-				try {
-					node.stop();
-				} catch {
-					/* already stopped */
-				}
-				live.delete(handle);
-				gains.delete(handle);
+			if (!gain || !node) {
+				if (!live.has(handle)) cancelled.add(handle);
+				return;
 			}
+			const t = ctx.currentTime;
+			const param = gain.gain;
+			try {
+				if (param.linearRampToValueAtTime) {
+					param.cancelScheduledValues?.(t);
+					param.setValueAtTime?.(param.value, t);
+					param.linearRampToValueAtTime(0, t + ms / 1000);
+				} else if (param.setTargetAtTime) {
+					param.setTargetAtTime(0, t, ms / 3000);
+				} else {
+					param.value = 0;
+				}
+			} catch (err) {
+				warn(`fadeOut failed for handle ${handle}: ${err?.message ?? err}`);
+			}
+			setTimeout(() => svcStop(handle), ms);
 		},
 		/** Per-source gain — the AudioBackend occlusion hook (AudioBackend.h:55). */
 		setVolume(handle, volume) {
@@ -195,13 +239,14 @@ export function createAudioService(deps = {}) {
 			if (node) node.playbackRate.value = rate;
 		},
 		// SDLAudio SetChannelPosition (SDLAudio.cpp:24–37): angle 90 = center,
-		// distance 0..255 attenuates by (255-distance)/255.
+		// distance 0..255 attenuates by (255-distance)/255. Idempotent — pan and
+		// distance are written absolutely on their own nodes, never compounded.
 		setPosition(handle, angle, distance) {
 			const panner = panners.get(handle);
 			if (panner && angle != null) panner.pan.value = Math.max(-1, Math.min(1, (angle - 90) / 90));
-			const gain = gains.get(handle);
-			if (gain && distance != null) {
-				gain.gain.value = gain.gain.value * (1 - Math.min(255, distance) / 255);
+			const spatial = spatials.get(handle);
+			if (spatial && distance != null) {
+				spatial.gain.value = 1 - Math.min(255, Math.max(0, distance)) / 255;
 			}
 		},
 		/**
@@ -212,7 +257,7 @@ export function createAudioService(deps = {}) {
 		 */
 		async decodeMusic(bytes) {
 			if (!ctx) throw new Error("no audio context for music decode");
-			const buf = await decodeBuffer(bytes);
+			const buf = await decodeBuffer(bytes, "music");
 			const frames = buf.length;
 			const data = new Float32Array(frames * 2);
 			const ch0 = buf.getChannelData(0);
@@ -225,15 +270,21 @@ export function createAudioService(deps = {}) {
 		},
 		/**
 		 * Streaming music sink for MusicLoop (SDLAudio's queue law): chunks are
-		 * AudioBuffers scheduled back-to-back at `sampleRate`.
+		 * AudioBuffers scheduled back-to-back at `sampleRate`. The queue is capped
+		 * at `2 * minQueueSize` bytes of queued-ahead audio — the SDL ring capacity
+		 * (SDLAudio.cpp:363–365); when full, `feed` returns false instead of
+		 * blocking like SDL's SDL_Delay loop (:247–252) — MusicLoop refills on the
+		 * next poll once a chunk has been processed.
 		 */
-		createMusicStream(volume = 1) {
-			if (!ctx) return null;
+		createMusicStream(volume = 1, minQueueSize = 16384) {
+			if (!ctx) {
+				warnNoCtxOnce();
+				return null;
+			}
 			const gain = ctx.createGain();
 			gain.gain.value = volume;
 			gain.connect(master);
 			let nextStart = 0;
-			let fedFrames = 0;
 			let processed = 0; // finished chunks not yet reused — OpenAL AL_BUFFERS_PROCESSED
 			let paused = false;
 			let pausedAt = 0;
@@ -241,11 +292,24 @@ export function createAudioService(deps = {}) {
 			const nodes = [];
 
 			return {
-				/** Feed interleaved stereo frames; returns false if the context died. */
+				/** Feed interleaved stereo frames; returns false if the queue is full. */
 				feed(sampleRate, data) {
 					if (!ctx || paused) return false;
 					const frames = data.length / 2;
 					if (frames === 0) return true;
+					// ring capacity in seconds: audioChannels(2) * minQueueSize bytes,
+					// 2 bytes/sample (SDLAudio.cpp:363–365, AudioBackend.h:15)
+					const maxAheadSec = (2 * minQueueSize) / (sampleRate * 2 * 2);
+					const t = Math.max(ctx.currentTime, nextStart);
+					if (t - ctx.currentTime + frames / sampleRate > maxAheadSec) {
+						return false; // ring full — backpressure (SDLAudio.cpp:247–252)
+					}
+					if (nodes.length >= MAX_QUEUED_STREAM_NODES) {
+						warn(
+							`music stream queue over ${MAX_QUEUED_STREAM_NODES} nodes — dropping feed (leak guard)`,
+						); // rule 12/21
+						return false;
+					}
 					// MusicLoop feeds interleaved stereo (MusicLoop.cpp:40–45, 114–127 — what
 					// SDL's audio queue takes); Web Audio buffers are planar per channel.
 					const buf = ctx.createBuffer(2, frames, sampleRate);
@@ -260,17 +324,20 @@ export function createAudioService(deps = {}) {
 					src.connect(gain);
 					// after an underrun the queue restarts now, never in the past (an AL
 					// source that ran dry plays the next queued buffer when it arrives)
-					const t = Math.max(ctx.currentTime, nextStart);
 					// OpenAL Feed unqueues one processed buffer to refill it (OpenALAudio.cpp)
 					if (processed > 0) processed--;
 					src.start(t);
 					nextStart = t + frames / sampleRate;
-					fedFrames += frames;
 					nodes.push(src);
 					src.onended = () => {
 						processed++;
 						const idx = nodes.indexOf(src);
 						if (idx >= 0) nodes.splice(idx, 1);
+						try {
+							src.disconnect();
+						} catch {
+							/* already disconnected */
+						}
 					};
 					return true;
 				},
@@ -298,7 +365,6 @@ export function createAudioService(deps = {}) {
 						}
 					}
 					nodes.length = 0;
-					fedFrames = 0;
 					processed = 0;
 					nextStart = 0;
 				},

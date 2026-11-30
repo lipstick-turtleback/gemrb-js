@@ -10432,3 +10432,23 @@ Gates: unit (1 GB, concurrency 1) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_
   ACM+WAV duration, LUSpellSelection memo).
 - Gates: unit (1 GB, concurrency 1) 5284/0; EE/DATA (2 GB) green; check clean;
   build:web ok.
+
+## 2026-11-30T20:40Z — r1625: wave-5 follow-ups (G2 action-bar rows, SL-1, A3, F2)
+
+- ActionsWindow G2: UAW_WEAPONSETS row ported (SetupWeaponSets/SetOffHandButton/
+  SelectWeaponSet/SelectWeaponSetAbility, ActionsWindow.py:300–362,1641–1669) with
+  OffhandRightPressed opening it (:586–590); UAW_CONFIGUREBAR row ported
+  (SetupButtonChoices + customizationBar :367–376) with the SettingButtons
+  save-on-press wrap of the configurable handlers (:756–1000) via a new
+  `GemRB.SetupQuickSlot` export (GUIScript.cpp:10850–10870) and ACT.CLEAR/RESTORE
+  (ie_action.py:41–42) added to the port's ACT table.
+- SL-1: exportGame writes 5 quick-item slots/headers for PST/GemRB saves,
+  3 otherwise (GAMImporter.cpp:936–953).
+- A3: stopLooping now does the Mix_FadeOutChannel 1000 ms fade (SDLAudio.cpp:172–179)
+  via host `fadeOutSound` in platform-web/audio.js instead of a hard stop.
+- Movable F2: null-area randomWalk/moveTo log an ERROR (rule 12) instead of
+  returning silently; upstream dereferences unconditionally (UB).
+- A5 recorded as a documented host-seam deviation: SDL's 24+1 reserved-speech
+  channel pool (SDLAudio.cpp:340) has no WebAudio counterpart; no fake limiter.
+- Gates: unit (1 GB) 5285/0; EE 5296/0; DATA 5296/0; check clean; build:web ok.
+  (One EE diagnostic-test flake observed once, order-dependent; green on rerun and standalone.)

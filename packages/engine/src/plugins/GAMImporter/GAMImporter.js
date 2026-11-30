@@ -271,8 +271,11 @@ export function exportGame(game, services) {
 		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponSlots[i]);
 		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponHeaders[i]);
 		for (let i = 0; i < 3; i++) quick.resRef(stats.QuickSpells[i] ?? "");
-		for (let i = 0; i < 3; i++) quick.u16(stats.QuickItemSlots[i]);
-		for (let i = 0; i < 3; i++) quick.u16(stats.QuickItemHeaders[i]);
+		// quick items (GAMImporter.cpp:936–953): PST/GemRB write all MAX_QSLOTS slots
+		// and headers, every other version only three (SL-1).
+		const itemSlots = game.version === GAMVersion.PST || game.version === GAMVersion.GemRB ? 5 : 3;
+		for (let i = 0; i < itemSlots; i++) quick.u16(stats.QuickItemSlots[i]);
+		for (let i = 0; i < itemSlots; i++) quick.u16(stats.QuickItemHeaders[i]);
 		const data = new ByteWriter();
 		data.u32(stats.BestKilledName);
 		for (const key of [

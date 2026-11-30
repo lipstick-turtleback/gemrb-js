@@ -268,6 +268,31 @@ export function getQuickWeapon(actor, index) {
 	return { slot, item: inventory.isSlotEmpty(slot) ? null : inventory.getSlotItem(slot) };
 }
 
+/** GemRB.SetupQuickSlot (GUIScript.cpp:10850–10870) — assign an action-bar action
+ * id to a quick-slot button (0–11); -1 reverts the bar to class defaults.
+ * Upstream notes this is only used in IWD2; ported for the configure-bar row (G2). */
+export function setupQuickSlot(gs, actor, qslotID, actionIdx) {
+	if (!actor.PCStats) {
+		Log(
+			LogLevel.ERROR,
+			"GUIScript",
+			"SetupQuickSlot: {} has no custom action bar",
+			actor.getName?.() ?? actor.getGlobalID?.(),
+		);
+		return false;
+	}
+	if (qslotID === -1) {
+		actor.initButtons(actor.getActiveClass(), true);
+		return true;
+	}
+	if (qslotID < 0 || qslotID > 11) {
+		Log(LogLevel.ERROR, "GUIScript", "SetupQuickSlot: quick slot ID {} outside 0-11", qslotID);
+		return false;
+	}
+	actor.PCStats.QSlots[qslotID] = actor.gemrb2IWD2Qslot(actionIdx, qslotID);
+	return true;
+}
+
 /** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984). */
 export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 	const inventory = actor.inventory;

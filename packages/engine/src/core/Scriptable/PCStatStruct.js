@@ -58,6 +58,8 @@ export const ACT = Object.freeze({
 	OFFHAND: 28,
 	LEFT: 32,
 	RIGHT: 33,
+	CLEAR: 34, // ie_action.py:41
+	RESTORE: 35, // ie_action.py:42
 	BARD: 40,
 	CLERIC: 41,
 	DRUID: 42,

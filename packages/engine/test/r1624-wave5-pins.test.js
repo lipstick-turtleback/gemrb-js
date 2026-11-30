@@ -20,6 +20,7 @@ import test from "node:test";
 
 import { soundDurationMs } from "../src/boot.js";
 import { WindowScriptingRef } from "../src/core/GUI/GUIScriptInterface.js";
+import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { openSpellsWindow } from "../src/GUIScripts/LUSpellSelection.js";
 import {
@@ -41,6 +42,7 @@ import {
 	WorldMap,
 } from "../src/index.js";
 import { importSavedGame } from "../src/plugins/GAMImporter/GAMImporter.js";
+import { setupQuickSlot } from "../src/plugins/GUIScript/GUIScript.js";
 
 // --- WorldMap D1/D2 -------------------------------------------------------------
 
@@ -373,4 +375,30 @@ test("r1624 G3: chargen memo mode toggles MemoBook and Done memorizes picks firs
 	done.handler(); // SpellsDonePress — memorize the MemoBook picks first
 	assert.deepEqual(log.memorized, [["SPWI201", true]], "MemorizeSpell(pc, type, level, 0, 1)");
 	assert.equal(log.learned.length, 0, "memo mode does not learn via the select set");
+});
+
+// --- G2: GUIScript.SetupQuickSlot + ACT.CLEAR/RESTORE ---------------------------
+
+test("r1624 G2: SetupQuickSlot assigns via Gemrb2IWD2Qslot, -1 reverts, range guarded (GUIScript.cpp:10850–10870)", () => {
+	assert.equal(ACT.CLEAR, 34, "ie_action.py:41");
+	assert.equal(ACT.RESTORE, 35, "ie_action.py:42");
+	const calls = [];
+	const actor = {
+		PCStats: { QSlots: new Array(12).fill(0xff) },
+		gemrb2IWD2Qslot: (act, slot) => {
+			calls.push([act, slot]);
+			return act + 1000;
+		},
+		initButtons: (cls, forced) => calls.push(["init", cls, forced]),
+		getActiveClass: () => 7,
+		getName: () => "tester",
+		getGlobalID: () => 1,
+	};
+	assert.equal(setupQuickSlot({}, actor, 3, ACT.CAST), true);
+	assert.equal(actor.PCStats.QSlots[3], ACT.CAST + 1000);
+	assert.deepEqual(calls[0], [ACT.CAST, 3]);
+	assert.equal(setupQuickSlot({}, actor, -1, 0), true, "-1 reverts to class defaults");
+	assert.deepEqual(calls[1], ["init", 7, true]);
+	assert.equal(setupQuickSlot({}, actor, 12, 0), false, "out-of-range slot refused + logged");
+	assert.equal(setupQuickSlot({}, { PCStats: null }, 0, 0), false, "no PCStats refused + logged");
 });
