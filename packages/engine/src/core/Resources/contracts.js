@@ -93,12 +93,19 @@
 /**
  * @typedef {Object} AudioService
  * GemRB `Audio`/`SoundMgr`/`MusicMgr` seam.
- * @property {(src: string|Uint8Array, opts?: {volume?:number,pan?:number,loop?:boolean,name?:string}) => number} playSound
- * @property {(src: string|Uint8Array, opts?: {loop?:boolean}) => void} playMusic
+ * @property {(src: string|Uint8Array, opts?: {volume?:number,pan?:number,angle?:number,loop?:boolean,name?:string}) => number} playSound
+ * @property {(src: string|Uint8Array, opts?: {loop?:boolean,name?:string}) => void} playMusic
  * @property {() => void} stopMusic
  * @property {(handle: number) => void} stopSound
+ * @property {(handle: number, ms?: number) => void} fadeOut
+ * @property {(handle: number, angle?: number, distance?: number) => void} setPosition
+ * @property {(handle: number, v: number) => void} setVolume
+ * @property {(handle: number, rate: number) => void} setPlaybackRate
+ * @property {(volume?: number, minQueueSize?: number) => ({feed:(rate:number,data:Float32Array)=>boolean,hasProcessed:()=>boolean,pause:()=>void,resume:()=>void,reclaim:()=>void,stop:()=>void,setVolume:(v:number)=>void}|null)} createMusicStream
+ * @property {(bytes: Uint8Array) => Promise<{sampleRate:number,data:Float32Array}>} decodeMusic
  * @property {(v: number) => void} setMasterVolume
  * @property {(muted: boolean) => void} setMuted
+ * @property {() => void} resume
  */
 
 /**

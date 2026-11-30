@@ -144,3 +144,115 @@ test("music stream HasProcessed follows OpenAL: true once any queued chunk finis
 	stream.feed(22050, chunk); // the refill reuses the processed slot
 	assert.equal(stream.hasProcessed(), false, "two chunks still queued");
 });
+
+// --- r1625 polish pins (docs/engine/specs/audio-system.md §4) ---
+
+function fakeAudioContextRich() {
+	const ctx = fakeAudioContext();
+	ctx.currentTime = 0;
+	ctx.createBuffer = (channels, frames, rate) => ({
+		channels,
+		length: frames,
+		frames,
+		rate,
+		sampleRate: rate,
+		numberOfChannels: channels,
+		getChannelData: () => new Float32Array(frames),
+	});
+	// StereoPanner stand-in
+	const panners = [];
+	ctx.createStereoPanner = () => {
+		const p = { pan: { value: 0 }, connect: (d) => d };
+		panners.push(p);
+		return p;
+	};
+	ctx.panners = panners;
+	// gain params with ramp recording
+	for (const g of ctx.gains) {
+		g.gain.ramp = [];
+		g.gain.linearRampToValueAtTime = (v, t) => g.gain.ramp.push(["lin", v, t]);
+		g.gain.setValueAtTime = (v, t) => g.gain.ramp.push(["set", v, t]);
+		g.gain.cancelScheduledValues = () => {};
+	}
+	const origCreateGain = ctx.createGain;
+	ctx.createGain = () => {
+		const g = origCreateGain();
+		g.gain.ramp = [];
+		g.gain.linearRampToValueAtTime = (v, t) => g.gain.ramp.push(["lin", v, t]);
+		g.gain.setValueAtTime = (v, t) => g.gain.ramp.push(["set", v, t]);
+		g.gain.cancelScheduledValues = () => {};
+		return g;
+	};
+	return ctx;
+}
+
+test("r1625: fadeOut ramps the gain to 0 over ms then stops the source (SDLAudio.cpp:172–179)", async () => {
+	const ctx = fakeAudioContextRich();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const handle = svc.playSound(new Uint8Array([1, 2, 3, 4]));
+	await flush();
+	// gain creation order: master (gains[0]), per-source volume (gains[1]), spatial (gains[2])
+	const volumeGain = ctx.gains[1];
+	svc.fadeOut(handle, 1000);
+	assert.deepEqual(
+		volumeGain.gain.ramp.at(-1),
+		["lin", 0, 1],
+		"linearRampToValueAtTime(0, now+1s)",
+	);
+	assert.equal(ctx.stopped.length, 0, "still audible during the fade");
+	await new Promise((r) => setTimeout(r, 1100));
+	assert.equal(ctx.stopped.length, 1, "halted after the fade");
+});
+
+test("r1625: setPosition is idempotent — repeated calls do not compound distance attenuation", async () => {
+	const ctx = fakeAudioContextRich();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const handle = svc.playSound(new Uint8Array([1, 2, 3, 4]), { angle: 90 });
+	await flush();
+	svc.setPosition(handle, 180, 128); // pan right, half distance
+	const panner = ctx.panners[0];
+	assert.ok(Math.abs(panner.pan.value - 1) < 1e-9, "angle 180 → pan +1");
+	// the spatial (distance) gain is the last-created per-source gain
+	const spatial = ctx.gains[ctx.gains.length - 1];
+	const once = spatial.gain.value;
+	svc.setPosition(handle, 180, 128);
+	assert.equal(spatial.gain.value, once, "second identical call keeps the same factor");
+	assert.ok(
+		Math.abs(once - (1 - 128 / 255)) < 1e-9,
+		"distance law (255-d)/255 (SDLAudio.cpp:24–37)",
+	);
+	svc.setPosition(handle, 180, 255);
+	assert.equal(spatial.gain.value, 0, "distance 255 = full attenuation");
+});
+
+test("r1625: stopSound before the async decode resolves never starts the node (H-3)", async () => {
+	const ctx = fakeAudioContext();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const handle = svc.playSound(new Uint8Array([1, 2, 3, 4]));
+	svc.stopSound(handle); // decode still pending
+	await flush();
+	assert.equal(ctx.started.length, 0, "cancelled handle did not resurrect a source");
+});
+
+test("r1625: music stream queue is capped at 2*minQueueSize bytes of queued-ahead audio (SDLAudio.cpp:363)", () => {
+	const ctx = fakeAudioContextRich();
+	const audio = createAudioService({ AudioContext: ctxCtor(ctx) });
+	// minQueueSize 16000 → cap = 32000 bytes = 1 s at 8000 Hz stereo 16-bit
+	const stream = audio.createMusicStream(1, 16000);
+	const chunk = new Float32Array(9600); // 4800 frames = 600 ms
+	assert.equal(stream.feed(8000, chunk), true, "first chunk fits (0.6 s < 1 s cap)");
+	assert.equal(stream.feed(8000, chunk), false, "queue full (1.2 s > 1 s cap) → backpressure");
+	// after a chunk is processed the ring has room again
+	ctx.started[0].onended();
+	assert.equal(stream.hasProcessed(), true);
+});
+
+test("r1625: no AudioContext warns once (rule 12), not per call", () => {
+	const warnings = [];
+	const svc = createAudioService({ AudioContext: undefined, warn: (m) => warnings.push(m) });
+	svc.playSound(new Uint8Array([1]));
+	svc.playMusic(new Uint8Array([1]));
+	assert.equal(svc.playSound(new Uint8Array([1])), 0);
+	assert.equal(warnings.length, 1, "single no-AudioContext warning");
+	assert.ok(warnings[0].includes("no AudioContext"));
+});

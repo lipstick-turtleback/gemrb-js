@@ -56,7 +56,8 @@ export class Ambient {
 		return this.gain; // :27
 	}
 
-	/** GetTotalGain (Ambient.cpp:13–21). */
+	/** GetTotalGain (Ambient.cpp:13–21) — returns ieWord, so the sum wraps mod 2^16
+	 * exactly like the C++ uint16_t conversion (r1625, audit A9). */
 	getTotalGain() {
 		let g = this.gain; // :15
 		if (this.gainVariance !== 0) {
@@ -64,7 +65,7 @@ export class Ambient {
 			const capped = Math.min(this.gainVariance, Math.trunc(this.gain / 2));
 			g += RAND(0, 2 * capped) - capped; // :18
 		}
-		return g; // :20
+		return g & 0xffff; // :20 — ieWord return wraps unsigned (Ambient.cpp:13)
 	}
 
 	/** GetSound (Ambient.h:28–32) — out of range returns the empty resref. */
@@ -91,13 +92,14 @@ export class Ambient {
 		return i; // :30
 	}
 
-	/** GetTotalPitch (Ambient.cpp:33–40) — base 100, variance is uncapped. */
+	/** GetTotalPitch (Ambient.cpp:33–40) — base 100, variance is uncapped; returns
+	 * ieDword, so the sum wraps mod 2^32 (r1625, audit A9). */
 	getTotalPitch() {
 		let p = 100; // :35
 		if (this.pitchVariance !== 0) {
 			p += RAND(0, 2 * this.pitchVariance) - this.pitchVariance; // :37
 		}
-		return p; // :39
+		return p >>> 0; // :39 — ieDword return wraps unsigned (Ambient.cpp:33)
 	}
 
 	getAppearance() {

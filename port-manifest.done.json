@@ -137,9 +137,10 @@
 			"wave": 7,
 			"status": "done",
 			"tests": [
-				"packages/engine/test/audio-ambient.test.js"
+				"packages/engine/test/audio-ambient.test.js",
+				"packages/engine/test/r1625-audio-polish.test.js"
 			],
-			"notes": "Variance getters ported r1188 (:13-40): gain/interval capped at half base, pitch base 100 uncapped.",
+			"notes": "Variance getters ported r1188 (:13-40): gain/interval capped at half base, pitch base 100 uncapped. r1625 (A9): getTotalGain/getTotalPitch apply the C++ ieWord/ieDword unsigned wraps (& 0xffff / >>> 0, Ambient.cpp:13-21,33-40); pinned in r1625-audio-polish.test.js.",
 			"portPercent": 100
 		},
 		"core/Audio/Ambient.h": {
@@ -187,7 +188,7 @@
 			"tests": [
 				"packages/engine/test/audio-backend.test.js"
 			],
-			"notes": "Header-only plugin contract; ported with AudioBackend.js r1189.",
+			"notes": "Header-only plugin contract; ported with AudioBackend.js r1189. r1625: contract seam gains the concrete host adapter as exported createHostAudioBackend in boot.js (testable headlessly); AudioService typedef extended with fadeOut/setPosition/createMusicStream (core/Resources/contracts.js).",
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.h": {
@@ -271,9 +272,10 @@
 			"status": "done",
 			"tests": [
 				"packages/engine/test/audio-playback.test.js",
-				"packages/engine/test/audio-spatial-monitor.test.js"
+				"packages/engine/test/audio-spatial-monitor.test.js",
+				"packages/engine/test/r1625-audio-polish.test.js"
 			],
-			"notes": "AudioPlayback fully ported r1186: PlaybackHandle (:12-55), preset dispatch (:61-92), core Play (:94-122), PlayDefaultSound (:124-152), PlaySpeech (:154-178), StopSpeech (:180-186), GetBuffer (:188-209), Housekeeping (:211-220). Driver = AudioBackend seam; silent early-returns logged (rule 12). Spatial registration (:116-119) wired to SpatialMonitor r1187. · r1200: GetSourceHandle (:21-24) ported; SpatialMonitor (:21,:60) reads it.",
+			"notes": "AudioPlayback fully ported r1186: PlaybackHandle (:12-55), preset dispatch (:61-92), core Play (:94-122), PlayDefaultSound (:124-152), PlaySpeech (:154-178), StopSpeech (:180-186), GetBuffer (:188-209), Housekeeping (:211-220). Driver = AudioBackend seam; silent early-returns logged (rule 12). Spatial registration (:116-119) wired to SpatialMonitor r1187. · r1200: GetSourceHandle (:21-24) ported; SpatialMonitor (:21,:60) reads it. r1625: seam laws pinned end-to-end via createHostAudioBackend pins (disposable LRU law A2, fade A3, channels A5).",
 			"portPercent": 100
 		},
 		"core/Audio/Playback.h": {
@@ -5005,6 +5007,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r1625 (A5): allocator law ported into the boot seam createHostAudioBackend (24 channels, 1 reserved, steal-oldest, finishedCallback cleanup via housekeeping).",
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/ChannelManager.h": {
@@ -5021,6 +5024,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r1625: ring capacity (audioChannels*minQueueSize) enforced as queued-ahead-seconds backpressure in platform-web createMusicStream(volume, minQueueSize).",
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/SDLAudio.cpp": {
@@ -5029,7 +5033,10 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "SDL audio driver → platform audio adapter",
+			"notes": "SDL audio driver → platform audio adapter r1625: driver laws now mirrored in the boot AudioBackend seam (createHostAudioBackend, boot.js): 24+1 channel pool with steal-oldest and reserved-refusal (SDLAudio.cpp:17,340,347-359), 1 s StopLooping fade (:172-179), ring-capacity backpressure (:247-252, :363-365), listener re-pan (:396-405); web host maps them to Web Audio (platform-web/audio.js fadeOut/queue cap/idempotent setPosition). Pinned in r1625-audio-polish.test.js + platform-web/test/audio.test.js.",
+			"tests": [
+				"packages/engine/test/r1625-audio-polish.test.js"
+			],
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/SDLAudio.h": {
@@ -5372,9 +5379,10 @@
 			"round": 482,
 			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
 			"tests": [
-				"packages/core/test/wav.test.js"
+				"packages/core/test/wav.test.js",
+				"packages/engine/test/r1625-audio-polish.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from @grb/core formats/wav.js (deleted). BinaryReader/errors imported from core transitionally.",
+			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from @grb/core formats/wav.js (deleted). BinaryReader/errors imported from core transitionally. r1625 (A8): parseWavHeader zero-fills fmt fields beyond fmtLen like the oracle memset+short read (WAVReader.cpp:139-143); pinned in r1625-audio-polish.test.js.",
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {

@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-
 // GemRB port metadata (generated)
-
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
-
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-
 // Readiness: 80% (partial)
-
 // Priority: wave 3
-
 // Ledger: port-manifest.json · docs/engine/port-files.md
-
 // End GemRB port metadata
 
 // Faithful 1:1 port of the first slice of GemRB plugins/PSTOpcodes/PSTOpcodes.cpp

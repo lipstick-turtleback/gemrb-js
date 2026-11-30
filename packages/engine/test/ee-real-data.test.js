@@ -473,6 +473,9 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	// — is not in the set and fails here.
 	const KNOWN = new Set([
 		"WARN [Core] No Video Driver Available (headless harness).",
+		// r1625: rule-12 boot line when the harness injects no audio service
+		// (docs/engine/known-issues.md, Platform / host).
+		"WARN [Core] No Audio Driver Available (headless harness).",
 		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
 		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
 		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).

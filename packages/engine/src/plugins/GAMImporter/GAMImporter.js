@@ -241,9 +241,13 @@ export function resolveSavedGameArea(gam, { loadTable, getDictionary }) {
 
 export function importSavedGame(game, gam, party, npcs, currentArea) {
 	importGame(game, gam, party, npcs);
-	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE.
+	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE, and
+	// AnotherArea follows CurrentArea only in that case — never for PST (SL-3).
 	game.currentArea = currentArea;
-	game.anotherArea = currentArea;
+	if (game.version !== GAMVersion.PST) {
+		const viewed = gam.party.find((record) => record.partyOrder === gam.npcAreaViewed);
+		if (viewed) game.anotherArea = currentArea;
+	}
 	game.npcAreaViewed = gam.npcAreaViewed;
 }
 

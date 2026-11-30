@@ -48,12 +48,22 @@ export function parseWavHeader(data) {
 	const fmtLen = r.readDword();
 	if (fmtLen > SIZEOF_WAVEFORMATEX) throw new BinaryFormatError("wav: fmt too large");
 	const fmtStart = r.Pos;
-	const formatTag = r.readWord();
-	const channels = r.readWord();
-	const sampleRate = r.readDword();
-	r.readDword(); // nAvgBytesPerSec
-	r.readWord(); // nBlockAlign
-	const bitsPerSample = r.readWord();
+	// Oracle: memset(&fmt, 0, sizeof(fmt)); str->Read(&fmt, fmt_hdr.length) —
+	// (WAVReader.cpp:139–143) — so a short fmt chunk yields ZEROED fields, never
+	// bytes past the chunk (r1625, audit A8).
+	const fmtBytes = new Uint8Array(SIZEOF_WAVEFORMATEX); // zero-filled
+	// fill byte-wise so a truncated fmt chunk still yields zeroed tail fields
+	for (let i = 0; i < Math.min(fmtLen, SIZEOF_WAVEFORMATEX); i++) {
+		const b = r.read(1);
+		if (b === StreamError) break;
+		fmtBytes[i] = b[0];
+	}
+	const fmtView = new DataView(fmtBytes.buffer);
+	const formatTag = fmtView.getUint16(0, true); // wFormatTag
+	const channels = fmtView.getUint16(2, true); // nChannels
+	const sampleRate = fmtView.getUint32(4, true); // nSamplesPerSec
+	// nAvgBytesPerSec @8, nBlockAlign @12 — unused by the reader
+	const bitsPerSample = fmtView.getUint16(14, true); // wBitsPerSample
 	if (formatTag !== 1) throw new BinaryFormatError("wav: not PCM");
 	const is16bit = bitsPerSample === 16;
 	r.seek(fmtStart + fmtLen, GEM_STREAM_START); // skip any fmt extra bytes

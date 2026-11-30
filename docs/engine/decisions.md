@@ -10452,3 +10452,50 @@ Gates: unit (1 GB, concurrency 1) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_
   channel pool (SDLAudio.cpp:340) has no WebAudio counterpart; no fake limiter.
 - Gates: unit (1 GB) 5285/0; EE 5296/0; DATA 5296/0; check clean; build:web ok.
   (One EE diagnostic-test flake observed once, order-dependent; green on rerun and standalone.)
+
+## 2026-12-01 — r1625: audio system polish (engine seam + web adapter)
+
+Plan/spec written FIRST per rule 20: [`specs/audio-system.md`](specs/audio-system.md)
+(GemRB two-layer audio law, port map, behavioral bounds, r1625 work list,
+deliberate deviations). Work done against it:
+
+- Engine: `core/Audio/Ambient.js` getTotalGain/getTotalPitch now apply the C++
+  unsigned wraps (`& 0xffff` / `>>> 0`, Ambient.cpp:13–21, :33–40 — audit A9);
+  `plugins/WAVReader/WAVReader.js` parseWavHeader zero-fills fmt fields beyond
+  `fmtLen` like the oracle's memset+short read (WAVReader.cpp:139–143 — A8).
+- Boot seam: the inline AudioBackend adapter is now the exported, headlessly
+  testable `createHostAudioBackend({audio, getMilliseconds, log})` in boot.js.
+  It mirrors the SDLAudio driver laws: 24+1 channel pool with steal-oldest and
+  reserved-channel refusal (SDLAudio.cpp:17, :340, :347–359, ChannelManager.cpp:38–52 — A5),
+  `stopLooping` = 1000 ms fade via host `fadeOut` then halt (:172–179 — A3),
+  ring-capacity backpressure passed to the stream (`minQueueSize`, :363–365),
+  listener moves re-pan live sources (:396–405), and the LRU `disposable()` law
+  (A2, kept from r1623). Without a host audio service, boot logs the rule-12
+  WARNING "No Audio Driver Available (headless harness)." (known-issues.md) and
+  installs once-only-DEBUG no-op musicMgr/ambientMgr proxies (Map audit M5); the
+  no-op `switchPlayList` returns 0 so `Map::PlayAreaSong` does not call
+  `disableMusicPlaylist` and mutate save-bound state (caught by
+  save-pipeline-real under GRB_TEST_DATA=1).
+- Web adapter `platform-web/src/audio.js`: per-sound node graph is now
+  source → panner → spatialGain → volumeGain → master, so `setPosition`
+  (SDLAudio.cpp:24–37 angle/distance) is idempotent instead of compounding;
+  new `fadeOut(handle, ms)` (linearRamp to 0, stop after ms); `createMusicStream`
+  caps queued-ahead audio at `2*minQueueSize` bytes (feed returns false when full
+  — the ring-buffer-full backpressure) plus a 64-node hard leak guard (rule 21);
+  all ended/stopped nodes are disconnected and dropped; no-AudioContext and ACM
+  fallback failures warn once/per-sound (rule 12). `contracts.js` AudioService
+  typedef extended (fadeOut/setPosition/createMusicStream/decodeMusic/resume).
+- Tests: `packages/engine/test/r1625-audio-polish.test.js` (11 pins: A9 wraps,
+  A8 WAV, null-driver, A2 disposable, A5 pool/steal/reserved, A3 fade + fallback,
+  stream pass-through + PCM→Float32, listener re-pan) and 5 new pins in
+  `packages/platform-web/test/audio.test.js` (fadeOut ramp+halt, idempotent
+  setPosition, stop-during-decode H-3, queue cap, warn-once).
+- Oracle quirk recorded in found-issues.md (ad-hoc 2026-12-01): SDL
+  `Disposable()` returns `playing` (true = busy) while OpenAL's returns
+  delete-success (true = free) and `LRUCache::evict` needs true = free — the
+  port follows the OpenAL law (pinned A7 r1619).
+- Fixed a pre-existing biome `noParameterAssign` error in the pending r1624
+  ActionsWindow.js change (local `effective` instead of reassigning `slot`).
+
+Gates: unit 5111/0; GRB_TEST_EE=1 5208/0; GRB_TEST_DATA=1 5326/0; check clean
+(biome+prettier+purity 0 errors); build:web ok.
