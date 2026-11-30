@@ -9304,7 +9304,7 @@ export class Actor extends Movable {
 		return !fail;
 	}
 
-	/** TryToHide (Actor.cpp:11099–11169) — reviewed against upstream (hide in shadows skill check). */
+	/** TryToHide (Actor.cpp:11099–11169) — verified, unit-tested (r1564-actor-trytohide.test.js). */
 	tryToHide() {
 		// ACT_STEALTH is 0 (PCStatStruct.h:29); this tested bit 3, the QSPELL1 button
 		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 0) /* ACT_STEALTH */) {

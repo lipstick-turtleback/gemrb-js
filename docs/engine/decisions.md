@@ -9237,3 +9237,10 @@ Gates: unit 4762/0/312, EE 4859/0/215, demo 4977/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1563-actor-style-wildmod.test.js` (5 tests; mutation-verified: prof-254 exclusion, eligible level index, LEVELDIF abs()).
 
 Gates: unit 4767/0/312, EE 4864/0/215, demo 4982/0/97, biome + build:web clean.
+
+## Round 1564 — Actor TryToHide verified (Actor.cpp:11099–11169)
+
+- Verified `TryToHide` line-for-line against upstream — no drift (the unsigned lightness wrap at ref_lightness 43 is kept as upstream does it). Pinned: ACT_STEALTH disable → HideFailed; 3ed continuation → TryToHideIWD2; non-3ed d100 with roll==1 critical fail; seen && !shadowdancer (kit 0x21 mask) → HideFailed(1) but may still succeed; HAS_HIDE_IN_SHADOWS averages HIS+STEALTH; chance = (100−lightDiff)·skill/100 non-3ed; 3ed crelight LIGHTMOD chance = skill − trunc(light·mod·skill/10000) + 10 with roll+1 and strict `roll > chance`; success → VerbalConstant(Hide) unless continuing + ROLL9 (3ed), failure → ROLL10.
+- Pinned by `packages/engine/test/r1564-actor-trytohide.test.js` (7 tests; mutation-verified: crit-1, shadowdancer mask, roll+1, strict > at the 64==64 boundary).
+
+Gates: unit 4774/0/312, EE 4871/0/215, demo 4989/0/97, biome + build:web clean.
