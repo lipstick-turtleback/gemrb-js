@@ -9628,3 +9628,31 @@ Gates: unit 4891/0/312, EE 4988/0/215, demo 5106/0/97, check clean, build:web ok
   near-goal abandon, wall probe, random-walk counter, same-cell HEAD_TURN).
 - Docblock markers on the four functions flipped to `verified, unit-tested (r1595-...)`.
 - Gates: unit 4917/0/312, EE 5014/0/215, demo 5132/0/97, check 0, build 0.
+
+## Round 1596 — FIX: CastOnRest applied the healing estimate only when the cast "succeeded"
+
+- Found by the Game.cpp loc-diff sweep (CastOnRest 108 LOC upstream lived in
+  `core/Rest.js`, never unit-pinned end-to-end; r1594 stubbed `castOnRest` entirely).
+  The port gated both healing decrements on the injected cast's return value
+  (`if (cast(...)) needed -= amount`, `if (!cast(...)) break`). Upstream
+  `Scriptable::DirectlyCastSpell` is **void** (`Scriptable.cpp:1241–1262`) and
+  `Game::CastOnRest` never checks a result — it decrements unconditionally
+  (`Game.cpp:2057–2062` HealAll loop, `:2107–2109` single-target loop). Since the
+  port's seam returns `undefined`, heal-on-rest never credited healing and the
+  HealAll loop broke after one cast; `castOnRest()` always reported "still injured",
+  which would make `RestParty` repeat forever.
+- Fix: `packages/engine/src/core/Rest.js` now applies the estimate unconditionally,
+  citing `Scriptable.cpp:1241` and `Game.cpp:2057–2062/2107–2109`. Everything else in
+  CastOnRest audited 1:1: special-spell iteration from the end, injured-list build
+  (FindPC 1-based), HealAll self-casts while anyone is injured, resource gathering
+  with the CountSpells booktype guess, ascending sorts with `back()` = most potent /
+  most injured, charge-count pop, non-healing round-robin `spelltarget++` wrapping at
+  party size, `CastOnRestHealingAmount` bonus clamp (`min(casterLevel, bonus_limit)`,
+  `:2014–2024`), and the final `return wholeparty.back().hpneeded > 0`.
+- Pinned with `packages/engine/test/r1596-rest-castonrest.test.js` (7 tests).
+  Mutation-verified: 7/7 mutants caught (both cast guards, sort direction, target
+  pick, bonus clamp, round-robin wrap, empty-specials gate).
+- The pre-existing `rest-completion.test.js` case "a failed group cast stops that
+  stock loop" encoded the buggy guard; re-pinned to the upstream law (void cast
+  ignored, loop repeats while injured → 2 casts, returns false).
+- Gates: unit 4924/0/312, EE 5021/0/215, demo 5139/0/97, check 0, build 0.

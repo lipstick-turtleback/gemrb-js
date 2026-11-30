@@ -67,7 +67,7 @@ test("rest casts group healing first, then strongest healing, then round-robin u
 	]);
 });
 
-test("a failed group cast stops that stock loop and leaves recovery pending", () => {
+test("a group cast repeats while anyone is injured — the void cast result is ignored (Scriptable.cpp:1241, Game.cpp:2057–2062; fixed r1596)", () => {
 	let calls = 0;
 	const game = new Game({
 		gameData: new GameData({
@@ -75,13 +75,14 @@ test("a failed group cast stops that stock loop and leaves recovery pending", ()
 		}),
 		castRestSpell: () => {
 			calls++;
-			return false;
+			return false; // void upstream — the return value must not gate the loop
 		},
 	});
 	const [actor] = party(game, [10]);
 	actor.spellbook = { haveSpell: () => true };
-	assert.equal(game.castOnRest(), true);
-	assert.equal(calls, 1);
+	// 10 needed, 8 per cast: cast #1 → 2 still needed → cast #2 → -6 → nobody injured → stop
+	assert.equal(game.castOnRest(), false);
+	assert.equal(calls, 2);
 });
 
 test("player cutscene takes priority over the text dream and ARE movies override restmov rows", () => {
