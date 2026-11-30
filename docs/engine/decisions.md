@@ -9298,3 +9298,14 @@ Gates: unit 4816/0/312, EE 4913/0/215, demo 5031/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1572-actor-advanceanimations.test.js` (4 tests; mutation-verified: zOrder mapping, immobile LastFrame, sync argument).
 
 Gates: unit 4820/0/312, EE 4917/0/215, demo 5035/0/97, biome + build:web clean.
+
+## Round 1573 — Actor SetAnimationID verified + 3 real fixes (Actor.cpp:347–433)
+
+- Verified `SetAnimationID` line-by-line; found and fixed three divergences:
+  1. The PST 0xe000 "real colored" WARNING now only fires when IE_COLORCOUNT was nonzero, as upstream guards it (:367–371) — the port logged unconditionally.
+  2. The moverate.2da lookup key now matches fmt `{:#04x}` exactly — total width 4 including the `0x`, so hex digits pad to 2 (`0x60`, not `0x0060`) (:410). All real moverate rows are ≥ 0x1000 so behavior on game data is unchanged, but the law now matches.
+  3. Restored the dropped `Log(MESSAGE, "Actor", "No moverate.2da found, …")` (:413–415, rule 12).
+- Also pinned: locked-palette recovery, missing-animation ERROR, ref wiring, DONOTJUMP bird rule, 7-color setColors, MOVEMENTRATE fallback 9 → moverate row → walk frame count, RESDATA_INI early return.
+- Pinned by `packages/engine/test/r1573-actor-setanimationid.test.js` (6 tests; all 4 mutations killed: key pad, warning guard, MESSAGE log, DNJ_BIRD).
+
+Gates: unit 4826/0/312, EE 4923/0/215, demo 5041/0/97, biome + build:web clean.

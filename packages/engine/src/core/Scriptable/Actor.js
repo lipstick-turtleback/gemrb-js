@@ -8629,7 +8629,7 @@ export class Actor extends Movable {
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
 	}
 
-	/** SetAnimationID (Actor.cpp:347–433) — reviewed against upstream (avatar swap + palette + speed). */
+	/** SetAnimationID (Actor.cpp:347–433) — verified, unit-tested (r1573-actor-setanimationid.test.js; fixes: PST warning COLORCOUNT guard :367, {:#04x} moverate key :410, restored no-moverate MESSAGE :413). */
 	setAnimationID(animID) {
 		// if the palette is locked, then it will be transferred to the new animation
 		let recover = null;
@@ -8646,13 +8646,15 @@ export class Actor extends Movable {
 		}
 		// hacking PST no palette
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID) && (animID & 0xf000) === 0xe000) {
-			Log(
-				LogLevel.WARNING,
-				"Actor",
-				// Actor.cpp:369 — upstream's {:#x} hex format, pre-rendered
-				"Animation ID 0x{} is supposed to be real colored (no recoloring), patched creature",
-				animID.toString(16),
-			);
+			if (this.BaseStats[IE.IE_COLORCOUNT]) {
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					// Actor.cpp:369 — upstream's {:#x} hex format, pre-rendered
+					"Animation ID 0x{} is supposed to be real colored (no recoloring), patched creature",
+					animID.toString(16),
+				);
+			}
 			this.BaseStats[IE.IE_COLORCOUNT] = 0;
 		}
 		const anims = this.services.createCharAnimations?.(
@@ -8691,12 +8693,19 @@ export class Actor extends Movable {
 		let row = -1;
 		const extspeed = this.services.gameData?.loadTable?.("moverate", true);
 		if (extspeed) {
-			const animHex = `0x${animID.toString(16).padStart(4, "0")}`;
+			const animHex = `0x${animID.toString(16).padStart(2, "0")}`; // {:#04x}: width 4 incl. "0x" → hex digits min 2 (Actor.cpp:410)
 			row = extspeed.findTableValue?.(0, animHex) ?? -1;
 			if (row !== -1) {
 				const rate = extspeed.queryFieldSigned(row, 1);
 				this.setBase(IE.IE_MOVEMENTRATE, rate);
 			}
+		} else {
+			Log(
+				LogLevel.MESSAGE,
+				"Actor",
+				"No moverate.2da found, using animation (0x{}) for speed fallback!",
+				animID.toString(16),
+			); // Actor.cpp:413–415
 		}
 		if (row === -1) {
 			const anim = anims.getAnimation?.(IE_ANI.WALK, 0 /* S */);
