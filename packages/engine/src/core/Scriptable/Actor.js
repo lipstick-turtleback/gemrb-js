@@ -6641,7 +6641,7 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
-	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — reviewed against upstream (animation sound 2da). */
+	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFrom2DA(sound, index) {
 		const anims = this.getAnims?.();
 		if (!anims) return false;
@@ -6649,8 +6649,10 @@ export class Actor extends Movable {
 		let prefix = anims.ResRefBase;
 		const aniSndOverride = this.services.gameData?.loadTable?.("anisndex", true);
 		const row = `0x${this.Modified[IE.IE_ANIMATION_ID].toString(16).toUpperCase().padStart(4, "0")}`;
-		const file = aniSndOverride?.queryField?.(row, "File");
-		if (file && !isStar(file)) prefix = file;
+		// Actor.cpp:8908–8911 — only !IsStar gates the override; an empty/missing cell overrides to "".
+		// (A missing anisndex table itself is UB upstream (assert); keep the base prefix there.)
+		const file = aniSndOverride ? (aniSndOverride.queryField?.(row, "File") ?? "") : "*";
+		if (!isStar(file)) prefix = file;
 		const tab = this.services.gameData?.loadTable?.(prefix);
 		if (!tab) return false;
 		let idx = 0;
@@ -6700,6 +6702,13 @@ export class Actor extends Movable {
 				); // Actor.cpp:8954
 				return false;
 		}
+		Log(
+			LogLevel.MESSAGE,
+			"Actor",
+			"Getting sound 2da {} entry: {}",
+			prefix,
+			tab.getRowName?.(idx) ?? "",
+		); // Actor.cpp:8955
 		const col = RAND(0, (tab.getColumnCount?.(idx) ?? 1) - 1);
 		let s = tab.queryField(idx, col);
 		if (isStar(s) || s === "nosound") s = "";
@@ -6707,7 +6716,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetSoundFromFile (Actor.cpp:8883–8895) — reviewed against upstream (INI vs 2DA soundset). */
+	/** GetSoundFromFile (Actor.cpp:8883–8895) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFromFile(sound, index) {
 		// only dying ignores the incapacity to vocalize
 		if (index !== Verbal.Die) {
@@ -6719,7 +6728,7 @@ export class Actor extends Movable {
 		return this.getSoundFrom2DA(sound, index);
 	}
 
-	/** GetSoundFromINI (Actor.cpp:8966–9035) — reviewed against upstream (monster sound ini). */
+	/** GetSoundFromINI (Actor.cpp:8966–9035) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	getSoundFromINI(sound, index) {
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
@@ -9122,7 +9131,7 @@ export class Actor extends Movable {
 		this.InternalFlags |= flags & IF.RUNFLAGS;
 	}
 
-	/** SetSoundFolder (Actor.cpp:9190–9216) — reviewed against upstream (IWD soundset folder scan). */
+	/** SetSoundFolder (Actor.cpp:9190–9216) — verified, unit-tested (r1577-actor-sound-cluster.test.js). */
 	setSoundFolder(soundset) {
 		if (!this.services.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
 			this.PCStats.SoundSet = soundset;
@@ -9132,6 +9141,7 @@ export class Actor extends Movable {
 		// scan the sounds folder for a "*01" file to derive the soundset prefix
 		const names = this.services.listSoundFolder?.(soundset) ?? [];
 		for (const name of names) {
+			if (!name.endsWith("01")) continue; // EndsWithFilter("01"), Directories flag (Actor.cpp:9200–9201)
 			const end = name.indexOf(".");
 			if (end !== -1) {
 				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT

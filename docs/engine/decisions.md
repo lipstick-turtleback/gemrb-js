@@ -9330,3 +9330,13 @@ Gates: unit 4833/0/312, EE 4930/0/215, demo 5048/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1576-actor-drawingregion.test.js` (5 tests; mutation-verified: Pos re-base, elevation, mirror ×3, HEIGHT offset).
 
 Gates: unit 4838/0/312, EE 4935/0/215, demo 5053/0/97, biome + build:web clean.
+
+## Round 1577 — Actor sound cluster verified + 3 fixes (Actor.cpp:8883–9035, :9190–9216)
+
+- Verified `GetSoundFromFile`/`GetSoundFrom2DA`/`GetSoundFromINI`/`SetSoundFolder`; found and fixed three divergences:
+  1. `GetSoundFrom2DA`'s anisndex override is now gated only by `!IsStar(file)` — an empty File cell overrides the prefix to "" and fails the load, as upstream (:8910–8911). A missing anisndex table stays the safe "*" (upstream asserts there).
+  2. Restored the dropped `Log(MESSAGE, "Actor", "Getting sound 2da {} entry: {}")` (:8955, rule 12).
+  3. `SetSoundFolder` now applies upstream's `EndsWithFilter("01")` before the dot-scan (:9200–9201) — names not ending in "01" no longer derive the SoundSet prefix.
+- Pinned by `packages/engine/test/r1577-actor-sound-cluster.test.js` (4 tests; mutation-verified all three fixes plus the CANTLISTEN/Die guard and row mapping).
+
+Gates: unit 4842/0/312, EE 4939/0/215, demo 5057/0/97, biome + build:web clean.
