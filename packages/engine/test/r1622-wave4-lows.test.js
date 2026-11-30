@@ -243,3 +243,27 @@ test("r1622 ST-6: profPoints follow the full LUProfsSelection law (:184–218)",
 	assert.ok(gen.ok, gen.reason);
 	assert.equal(gen.profPoints, 4); // FIRST_LEVEL=4, floor(1/4)-floor(0/4)=0
 });
+
+// --- r1622b pins: FA-6 power-word stun iwd2, ST-10 avatar table laws ---
+
+import { parseAvatarTables } from "../src/core/Avatars.js";
+
+test("r1622 ST-10: avatar rows use table defaults, ieByte clamps, junk row name → 0", () => {
+	const rows = parseAvatarTables({
+		avatarsText:
+			"2DA V1.0\n*\nP1 P2 P3 P4 TYPE CIRCLE PAL SIZE\n0x6000 A B C D 300 300 1 S\njunk X\n",
+	});
+	// junk row name → strtounsigned junk → 0, row kept (CharAnimations.cpp:63)
+	const zero = rows.find((r) => r.animId === 0);
+	assert.ok(zero, "junk row kept as animId 0");
+	// missing cells → table default "*"; animType/circleSize clamped to ieByte
+	const r6000 = rows.find((r) => r.animId === 0x6000);
+	assert.equal(r6000.animType, 300 & 0xff);
+	assert.equal(r6000.circleSize, 300 & 0xff);
+	assert.equal(r6000.prefixes[0], "A");
+	assert.equal(zero.prefixes[0], "X");
+	assert.equal(zero.prefixes[1], "*"); // missing → default
+});
+
+// r1622 FA-6 (power-word stun iwd2, FXOpcodes.cpp:2377–2400) is pinned in
+// fxopcodes.test.js ("power-word stun iwd2 Parameter2==2").

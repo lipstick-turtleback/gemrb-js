@@ -5264,22 +5264,32 @@ function fxWingBuffet(_o, target, fx, ctx) {
 }
 
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
+// power_word_stun_iwd2 (FXOpcodes.cpp:2377–2400) — HP-tiered stun duration, ported
+// inline so the iwd2 Parameter2==2 branch is never a silent drop (FA-6).
+function powerWordStunIwd2(target, fx, ctx) {
+	const hp = target.getBase(IE.IE_HITPOINTS); // BASE_GET(IE_HITPOINTS)
+	if (hp > 150) return FX_RESULT.NOT_APPLIED;
+	let stuntime;
+	if (hp > 100) stuntime = ctx.roll(1, 4, 0);
+	else if (hp > 50) stuntime = ctx.roll(2, 4, 0);
+	else stuntime = ctx.roll(4, 4, 0);
+	fx.Parameter2 = 0;
+	fx.TimingMode = FX_DURATION.ABSOLUTE;
+	fx.Duration = stuntime * (ctx.time?.round_size ?? 0) + (ctx.game?.gameTime ?? 0);
+	target.stateSet(IE.STATE_STUNNED);
+	target.setStat(IE.IE_HELD, 1, 0); // STAT_SET(IE_HELD, 1)
+	target.addPortraitIcon(PI.STUN_IWD);
+	return FX_RESULT.APPLIED;
+}
+
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
 	if (target.stateGet(IE.STATE_DEAD) || ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED; // iwd ext
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
 	if (fx.Parameter2 === 2 && fx.FirstApply) {
-		// power word stun (iwd2) — don't reroll the duration next time
-		if (ctx.powerWordStunIwd2) return ctx.powerWordStunIwd2(target, fx);
-		// rule-12 marked port addition: the delegate is not injected on BG2:EE
-		// (the branch is iwd2-only), so log the silent drop instead of hiding it.
-		ctx.log?.(
-			"warning",
-			"FXOpcodes",
-			"power_word_stun_iwd2 delegate missing; stun dropped (iwd2 only)",
-		);
-		return FX_RESULT.APPLIED;
+		// power word stun (iwd2) — don't reroll the duration next time (FXOpcodes.cpp:2418–2423)
+		return powerWordStunIwd2(target, fx, ctx);
 	}
 	target.stateSet(IE.STATE_STUNNED);
 	target.addPortraitIcon(ctx.hasFeature(GFFlags.IWD2_SCRIPTNAME) ? PI.STUN_IWD : PI.STUN);

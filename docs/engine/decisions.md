@@ -10368,3 +10368,19 @@ Deferred wave-4 rows fixed this round:
 
 Gates: unit (1 GB, concurrency 1) 5275/0; GRB_TEST_EE=1 (2 GB) 5275/0; GRB_TEST_DATA=1
 (2 GB) 5275/0; `npm run check` clean; `npm run build:web` ok.
+
+## Round 1622c — FA-6 power-word stun ported inline; ST-10 avatar table laws
+
+- FA-6: `power_word_stun_iwd2` is now ported inline in handlers.js
+  (FXOpcodes.cpp:2377–2400 — HP-tiered stun duration, STATE_STUNNED, IE_HELD,
+  STUN_IWD icon) and `fxSetStun` calls it directly for `Parameter2==2 && FirstApply`;
+  the never-injected `ctx.powerWordStunIwd2` delegate is gone. Pinned in
+  fxopcodes.test.js (APPLIED + state/icon/Parameter2=0/ABSOLUTE, and hp>150 →
+  NOT_APPLIED).
+- ST-10: `parseAvatarTables` now follows CharAnimations.cpp:57–115 — row-name junk →
+  animId 0 (row kept, not skipped), missing cells read the table default (`*`),
+  AnimationType/CircleSize clamped `& 0xff` (QueryFieldUnsigned<ieByte>), and bloodclr
+  `rmax` defaults to 0xffff. Pinned in r1622-wave4-lows.test.js.
+
+Gates: unit (1 GB) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_DATA=1 (2 GB) 5277/0;
+check clean; build:web ok.

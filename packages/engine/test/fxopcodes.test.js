@@ -703,6 +703,44 @@ test("END-TO-END: State:Stun sets the bit + portrait icon; guards dead/cutscene/
 	assert.ok(awake.hasSpellState(OpcodeParams.SS_AWAKE));
 });
 
+test("r1622 FA-6: power-word stun iwd2 (Parameter2==2, FirstApply) sets HP-tiered stun (FXOpcodes.cpp:2377–2400)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, { roll: (n, sides) => n * sides }, { [IE.IE_HITPOINTS]: 80 });
+	const q = spellQueue(reg);
+	const fxpw = fx({
+		Opcode: 45,
+		Parameter2: 2,
+		FirstApply: true,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		ProbabilityRangeMax: 100,
+		RandomValue: 50,
+	});
+	const res = q.applyEffect(a, fxpw, 1, 0);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.stateGet(IE.STATE_STUNNED), "STATE_STUNNED set by power_word_stun_iwd2");
+	assert.equal(a.getStat(IE.IE_HELD), 1, "IE_HELD set");
+	assert.ok(a.portraitStates.has(PI.STUN_IWD), "STUN_IWD portrait icon");
+	// hp 80 → 50 < hp <= 100 → Roll(2,4,0); deterministic roll = 2*4; duration = gameTime + stuntime*round_size
+	assert.equal(fxpw.Parameter2, 0, "don't reroll next time");
+	assert.equal(fxpw.TimingMode, FX_DURATION.ABSOLUTE);
+	// hp > 150 → NOT_APPLIED
+	const big = wiredActor(reg, { roll: (n, sides) => n * sides }, { [IE.IE_HITPOINTS]: 200 });
+	assert.equal(
+		spellQueue(reg).applyEffect(
+			big,
+			fx({
+				Opcode: 45,
+				Parameter2: 2,
+				FirstApply: true,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+		),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.ok(!big.stateGet(IE.STATE_STUNNED));
+});
+
 test("END-TO-END: Cure:Stun clears the bit + removes the State:Stun effect", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg);

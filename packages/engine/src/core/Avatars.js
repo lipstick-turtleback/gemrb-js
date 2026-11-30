@@ -128,19 +128,21 @@ export function parseAvatarTables({
 	for (let i = 0; i < avatars.rowNames.length; i++) {
 		const name = avatars.rowNames[i];
 		const fields = avatars.getRowByIndex(i) ?? [];
-		// AnimID from the row name: strtounsigned(hex/decimal) (:63). Row
-		// names are table row keys, not numeric columns — reject junk.
-		const animId = num(name, Number.NaN);
-		if (Number.isNaN(animId)) continue;
-		const sizeRaw = fields[7] ?? "*";
+		// CharAnimations.cpp:63 — AnimID = strtounsigned(GetRowName(i)): junk → 0,
+		// the row is NOT skipped.
+		const animId = num(name, 0) >>> 0;
+		// QueryField returns the table default for a missing cell (:64–72)
+		const def = avatars.defaultValue ?? "*";
+		const cell = (i) => fields[i] ?? def;
+		const sizeRaw = cell(7);
 		/** @type {AvatarRow} */
 		const row = {
 			animId,
-			prefixes: [fields[0] ?? "", fields[1] ?? "", fields[2] ?? "", fields[3] ?? ""],
-			animType: num(fields[4], 0),
-			circleSize: num(fields[5], 0),
-			paletteType: fields[6] ?? "0",
-			size: sizeRaw === "*" ? "" : (sizeRaw[0] ?? ""),
+			prefixes: [cell(0), cell(1), cell(2), cell(3)],
+			animType: num(cell(4), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:70)
+			circleSize: num(cell(5), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:71)
+			paletteType: cell(6),
+			size: sizeRaw === "*" || sizeRaw === "" ? "" : sizeRaw[0],
 			// StanceOverride[j] = j (:80-82)
 			stanceOverride: Uint8Array.from({ length: MAX_ANIMS }, (_, j) => j),
 			bloodColor: 0,
@@ -231,10 +233,11 @@ function mergeWingBuff(rows, wingbuff) {
 function mergeBloodColors(rows, bloodclr) {
 	for (const f of bloodclr.rowNames.map((n) => bloodclr.getRow(n))) {
 		if (!f) continue;
-		const value = num(f[0], 0);
-		const rmin = num(f[1], 0);
-		const rmax = num(f[2], 0);
-		const flags = num(f[3], 0);
+		const def = bloodclr.defaultValue ?? "0";
+		const value = num(f[0] ?? def, 0);
+		const rmin = num(f[1] ?? def, 0);
+		const rmax = num(f[2] ?? def, 0xffff); // :109 default 0xffff, was 0
+		const flags = num(f[3] ?? def, 0);
 		if (rmin > rmax || rmax > 0xffff) {
 			// CharAnimations.cpp:114–115 ({:#x} pre-rendered)
 			Log(
