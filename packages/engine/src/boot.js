@@ -1612,6 +1612,9 @@ export async function bootEngine({
 			"Audio backend has no SetReverbProperties; area reverb profiles are dropped.",
 		);
 	}
+	// A2: SDLSoundBufferHandle.assignedChannels + Mix_Playing law — a cached sound buffer
+	// is disposable only while no playback source is enqueued on it (SDLAudio.cpp:44–58).
+	const buffersInUse = new Set();
 	const audioBackend = audio
 		? {
 				...audio,
@@ -1619,7 +1622,7 @@ export async function bootEngine({
 					bytes: sound.bytes,
 					length: sound.getLengthMs(),
 					name: sound.name ?? "",
-					disposable: () => false, // BufferInUse (BufferCache.h:23–27): protected
+					disposable: () => !buffersInUse.has(sound.bytes),
 				}),
 				// AudioBackend.h:91 — the listener follows the viewport center
 				// (GameControl.cpp:1723).
@@ -1633,6 +1636,7 @@ export async function bootEngine({
 					let handle = 0;
 					let finishedAt = 0;
 					let stopped = false;
+					let lastBuffer = null;
 					// The simulated end-of-buffer is measured on the injected engine
 					// clock (r1488): a host-side Date.now() would be a second clock, so
 					// PlaybackHandle.isPlaying / WaitForVoiceChannel would drift from the
@@ -1645,6 +1649,8 @@ export async function bootEngine({
 					return {
 						persistent, // Playback.h: persistent speech source (:159)
 						enqueue(buffer) {
+							lastBuffer = buffer.bytes;
+							buffersInUse.add(buffer.bytes);
 							handle =
 								audio.playSound?.(buffer.bytes, {
 									volume: occluded ? 0 : baseVolume(),
@@ -1663,6 +1669,19 @@ export async function bootEngine({
 						getPosition: () => position,
 						setPosition(p) {
 							position = { x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? 0 };
+							// SDLAudio.cpp:24–37 SetChannelPosition — angle from listener→source
+							// (+90°), distance clamped to 255 at muteDistance; the host maps
+							// angle→pan, distance→attenuation (A4).
+							if (cfg.spatial && handle) {
+								const dx = position.x - listenerPosition.x;
+								const dy = position.y - listenerPosition.y;
+								const angle = Math.trunc((Math.atan2(dy, dx) * 180) / Math.PI) + 90;
+								const dist = Math.min(
+									Math.trunc((255 * Math.hypot(dx, dy)) / (cfg.muteDistance || 1)),
+									255,
+								);
+								audio.setPosition?.(handle, angle, dist);
+							}
 						},
 						// AudioBackend.h SetVolume: percent (SDLAudio.cpp:193–196)
 						setVolume(volume) {
@@ -1683,6 +1702,9 @@ export async function bootEngine({
 							handle = 0;
 							finishedAt = 0;
 							stopped = true;
+							// release the buffer for LRU eviction (A2)
+							// find the enqueued buffer via the last enqueue
+							if (lastBuffer) buffersInUse.delete(lastBuffer);
 						},
 						stopLooping() {
 							this.stop();
@@ -1691,7 +1713,9 @@ export async function bootEngine({
 							// SDLAudio.cpp:138–143 HasFinishedPlaying = Mix_Playing(channel)==0:
 							// a looping source never finishes on its own (Mix_Playing stays 1
 							// until halted); only a stop or a non-looping buffer end does.
-							return stopped || (!cfg.loop && getMilliseconds() >= finishedAt);
+							const done = stopped || (!cfg.loop && getMilliseconds() >= finishedAt);
+							if (done && lastBuffer) buffersInUse.delete(lastBuffer); // A2: free on natural end
+							return done;
 						},
 					};
 				},
@@ -2149,8 +2173,9 @@ export async function bootEngine({
 				// SoundMgr.h:29–35 — samples is the interleaved total: divide by channels too
 				const channels = r.readWord();
 				const sampleRate = r.readWord();
+				// SoundMgr.h:29–35 GetLengthMs — trunc at each integer step (A1)
 				return sampleRate && channels
-					? Math.round((sampleCount / channels / sampleRate) * 1000)
+					? Math.trunc((Math.trunc(sampleCount / channels) * 1000) / sampleRate)
 					: 0;
 			}
 			// WAV (RIFF): sampleRate at byte 24, data chunk size for the byte count.
@@ -2169,8 +2194,10 @@ export async function bootEngine({
 					}
 					i += 8 + sz + (sz & 1);
 				}
-				const byteRate = rate * channels * (bits / 8);
-				return byteRate ? Math.round((dataSize / byteRate) * 1000) : 0;
+				// WAVReader.cpp:172–176 — samples = data length (>>1 iff 16-bit), then the
+				// same truncating GetLengthMs law (A1)
+				const samples = bits === 16 ? dataSize >> 1 : dataSize / channels / (bits / 8);
+				return rate ? Math.trunc((Math.trunc(samples / channels) * 1000) / rate) : 0;
 			}
 		} catch (err) {
 			// undeterminable: the line plays without a voice-length wait

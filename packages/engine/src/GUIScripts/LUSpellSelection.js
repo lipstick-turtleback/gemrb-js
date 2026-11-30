@@ -71,6 +71,7 @@ export function openSpellsWindow(
 		);
 		pages.push({
 			level: i,
+			memo: new Set(), // MemoBook — picked-for-memorization spell indices (:386–420)
 			points: points + Number(chargen && kitMask !== GENERALIST_KIT),
 			spells,
 			selected: new Set(),
@@ -275,6 +276,22 @@ export function openSpellsWindow(
 	done.setAction(ControlAction.Click, () => {
 		const page = pages[pageIndex];
 		if (page.points) return;
+		// LUSpellSelection.py:253–258 — memorize the MemoBook picks first
+		// (GemRB.MemorizeSpell(pc, type, level, knownIndex, 1)); BG1/IWD2 chargen memo mode.
+		if (page.memo.size) {
+			const book = pc.spellbook ?? pc.Spellbook;
+			for (const index of page.memo) {
+				const entry = page.spells[index];
+				if (!entry) continue;
+				const known = book?.getKnownSpell?.(-1, page.level - 1, index);
+				const spell = known?.SpellResRef ?? entry.ref;
+				const spl = svc.gameData?.getSpell?.(spell) ?? entry.spell;
+				if (spl && !book?.memorizeSpell?.(spl, true)) {
+					Log(LogLevel.WARNING, "LUSpellSelection", "MemorizeSpell {} failed", spell);
+				}
+			}
+			page.memo.clear();
+		}
 		for (const [index, entry] of page.spells.entries()) {
 			if (!page.selected.has(index)) continue;
 			const result = pc.learnSpell(entry.ref, 0, -1);

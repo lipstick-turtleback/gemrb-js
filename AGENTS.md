@@ -429,6 +429,12 @@ port there.
     callback accumulation, retained closures) instead of bumping the limit. A raised
     cap that hides a leak is a bug, not a fix.
 
+21. **ALWAYS save the audit report as a file FIRST, then fix.** (owner hard rule,
+    2026-11-30) When subagents/audits report findings, the consolidated report is written
+    to a docs file (e.g. `docs/engine/audit-waveN-report.md`) in the SAME session, BEFORE
+    any fixes land. Findings are never fixed from an in-chat summary alone — the report
+    file is the record.
+
 20. **Always review generated/ported code for infinite loops and OOM leaks.**
     (owner directive, 2026-11-30) Every piece of code we write or port — engine,
     plugins, hosts, scripts, `grb-tmp/` probes — gets a self-review pass before it

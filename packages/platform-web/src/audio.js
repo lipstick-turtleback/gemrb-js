@@ -26,6 +26,7 @@ export function createAudioService(deps = {}) {
 	let handleSeq = 1;
 	const live = new Map(); // handle → source node
 	const gains = new Map(); // handle → gain node (setVolume / spatial occlusion)
+const panners = new Map(); // handle → StereoPannerNode (SDLAudio SetChannelPosition angle law)
 	// handles reserved by playSound/playMusic whose async decode has not resolved
 	// yet but that were already stopped — the .then must not resurrect them (H-3)
 	const cancelled = new Set();
@@ -55,7 +56,7 @@ export function createAudioService(deps = {}) {
 		}
 	}
 
-	async function playBuffer(bytes, { volume = 1, loop = false } = {}) {
+	async function playBuffer(bytes, { volume = 1, loop = false, pan = 0 } = {}) {
 		if (!ctx) return 0;
 		const buf = await decodeBuffer(bytes);
 		const src = ctx.createBufferSource();
@@ -63,14 +64,29 @@ export function createAudioService(deps = {}) {
 		src.loop = loop;
 		const gain = ctx.createGain();
 		gain.gain.value = volume;
-		src.connect(gain).connect(master);
+		// spatial pan: SDL angle 90 = center → StereoPanner pan (A4)
+		let out = gain;
+		if (ctx.createStereoPanner) {
+			const panner = ctx.createStereoPanner();
+			panner.pan.value = Math.max(-1, Math.min(1, pan));
+			gain.connect(panner);
+			panners.set(handleSeq + 1, panner); // remapped below once the handle exists
+			out = panner;
+		}
+		src.connect(out).connect(master);
 		src.start();
 		const handle = handleSeq++;
 		live.set(handle, src);
 		gains.set(handle, gain);
+		const panner = panners.get(handleSeq); // the tentative id
+		if (panner) {
+			panners.delete(handleSeq);
+			panners.set(handle, panner);
+		}
 		src.onended = () => {
 			live.delete(handle);
 			gains.delete(handle);
+			panners.delete(handle);
 		};
 		return handle;
 	}
@@ -80,8 +96,10 @@ export function createAudioService(deps = {}) {
 			// Fire-and-forget: the contract returns a handle synchronously; decode
 			// is async, so we reserve a handle and map it once the source starts.
 			if (!ctx || !(src instanceof Uint8Array)) return 0;
+			// SDL angle law (SDLAudio.cpp:24–37): 90 = center → pan = (angle-90)/90
+			const pan = opts.pan ?? ((opts.angle != null ? opts.angle - 90 : 0) / 90);
 			const handle = handleSeq++;
-			playBuffer(src, opts)
+			playBuffer(src, { ...opts, pan })
 				.then((real) => {
 					if (cancelled.has(handle)) {
 						// stopped before the decode resolved: kill the node, never register
@@ -104,6 +122,11 @@ export function createAudioService(deps = {}) {
 						if (gain) {
 							gains.delete(real);
 							gains.set(handle, gain);
+						}
+						const panner = panners.get(real);
+						if (panner) {
+							panners.delete(real);
+							panners.set(handle, panner);
 						}
 					}
 				})
@@ -170,6 +193,16 @@ export function createAudioService(deps = {}) {
 		setPlaybackRate(handle, rate) {
 			const node = live.get(handle);
 			if (node) node.playbackRate.value = rate;
+		},
+		// SDLAudio SetChannelPosition (SDLAudio.cpp:24–37): angle 90 = center,
+		// distance 0..255 attenuates by (255-distance)/255.
+		setPosition(handle, angle, distance) {
+			const panner = panners.get(handle);
+			if (panner && angle != null) panner.pan.value = Math.max(-1, Math.min(1, (angle - 90) / 90));
+			const gain = gains.get(handle);
+			if (gain && distance != null) {
+				gain.gain.value = gain.gain.value * (1 - Math.min(255, distance) / 255);
+			}
 		},
 		/**
 		 * Decode a music file to interleaved stereo PCM. Used by the engine's
