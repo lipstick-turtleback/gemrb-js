@@ -9272,3 +9272,10 @@ Gates: unit 4791/0/312, EE 4888/0/215, demo 5006/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1568-inventory-cacheweaponinfo.test.js` (6 tests; mutation-verified: launcher range +1, enchantment max, KEEN critrange, backstabbing mask).
 
 Gates: unit 4797/0/312, EE 4894/0/215, demo 5012/0/97, biome + build:web clean.
+
+## Round 1569 — Game CheckBored/CheckPartyBanter/CheckAreaComment markers flipped to verified
+
+- The three Game.cpp:2465–2576 methods were already pinned by `game-banter.test.js` (round 936) but still carried `reviewed` markers. Added `r1569-game-banter-branches.test.js` covering the isolated branches: BanterBlockTime > GameTime gate, prev-originator SPECIALPROBABILITY reroll, and the target loop's MC_EXPORTABLE / other-area / unorderable skips with wraparound. Mutation-verified all three branches (blockTime gate, special-probability condition, EXPORTABLE skip).
+- All three markers flipped to `verified, unit-tested`.
+
+Gates: unit 4800/0/312, EE 4897/0/215, demo 5015/0/97, biome + build:web clean.

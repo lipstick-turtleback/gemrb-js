@@ -1460,7 +1460,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckAreaComment (Game.cpp:2546–2576) — reviewed against upstream (area-entry banter). */
+	/** CheckAreaComment (Game.cpp:2546–2576) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkAreaComment() {
 		const rand = this.services.rand ?? RAND;
 		if (this.combatCounter) return;
@@ -1488,7 +1488,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckBored (Game.cpp:2465–2493) — reviewed against upstream (bored banter timer). */
+	/** CheckBored (Game.cpp:2465–2493) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkBored() {
 		const rand = this.services.rand ?? RAND;
 		const boredTimeout = this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
@@ -1570,7 +1570,7 @@ export class Game extends Scriptable {
 		return false;
 	}
 
-	/** CheckPartyBanter (Game.cpp:2496–2543) — reviewed against upstream (party banter). */
+	/** CheckPartyBanter (Game.cpp:2496–2543) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkPartyBanter() {
 		const rand = this.services.rand ?? RAND;
 		const size = this.pcs.length;
