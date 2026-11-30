@@ -290,7 +290,8 @@ export class Store {
 	countItems(itemRef) {
 		let count = 0;
 		for (const storeItem of this.items) {
-			if (resRefEquals(itemRef, storeItem.ItemResRef)) count += storeItem.AmountInStock;
+			if (resRefEquals(itemRef, storeItem.ItemResRef))
+				count = (count + storeItem.AmountInStock) >>> 0; // unsigned int, Store.cpp:216–224
 		}
 		return count;
 	}
@@ -349,13 +350,13 @@ export class Store {
 			let newAmount = 1;
 			if (!temp.Usages[0]) temp.Usages[0] = 1;
 			if (item.Usages[0] === temp.Usages[0] || item.Usages[0] === 0) {
-				temp.AmountInStock += newAmount;
+				temp.AmountInStock = (temp.AmountInStock + newAmount) >>> 0; // ieDword, Store.cpp:299
 				return;
 			}
 			// stack sizes differ — bg2 rounds up
 			newAmount = Math.trunc(item.Usages[0] / temp.Usages[0]);
 			if (item.Usages[0] % temp.Usages[0]) newAmount++;
-			temp.AmountInStock += newAmount;
+			temp.AmountInStock = (temp.AmountInStock + newAmount) >>> 0; // ieDword, Store.cpp:307
 			return;
 		}
 		temp = new STOItem(item);

@@ -13,15 +13,18 @@
 // proficiency and exclusion data arrive through the injected ItemMgr services.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { ITEM_AT, ITEM_LOC, ITMExtHeader, Item } from "../../core/Item.js";
+import { GFFlags } from "../../core/globals.js";
+import { IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC, ITMExtHeader, Item, PROJ } from "../../core/Item.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
-/** GetExtHeader (ITMImporter.cpp:267–330) — one item ability header. */
-function importExtHeader(h) {
+/** GetExtHeader (ITMImporter.cpp:267–333) — map a raw ext header to ITMExtHeader,
+ * applying the load-time hacks: finesse XOR, projectileAnimation decrement +
+ * melee-projectile hack, and the derived ProjectileQualifier. */
+function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 	const eh = new ITMExtHeader();
 	eh.AttackType = h.attackType;
 	eh.IDReq = h.idReq;
@@ -43,7 +46,26 @@ function importExtHeader(h) {
 	eh.Charges = h.charges;
 	eh.ChargeDepletion = h.chargeDepletion;
 	eh.RechargeFlags = h.rechargeFlags;
-	eh.ProjectileAnimation = h.projectileAnimation;
+	// ITMImporter.cpp:291–292 — hack for default weapon finesse
+	if (itemType === 0x10 /* IT_DAGGER */ || itemType === 0x13 /* IT_SHORTSWORD */) {
+		eh.RechargeFlags ^= IE_ITEM_RECHARGE.USEDEXTERITY;
+	}
+	// :298–301 — 0 and 1 are the same; bg2 ignores the projectile for melee
+	// weapons (rarely set, but gives staf13 AoE effects)
+	let pa = h.projectileAnimation;
+	if (pa) pa--;
+	if (!hasFeature(GFFlags.MELEEHEADER_USESPROJECTILE) && eh.AttackType === ITEM_AT.MELEE) {
+		pa = 78; // HACK: use invtrav so the effects still apply on the attack target
+	}
+	eh.ProjectileAnimation = pa;
+	// :316–333 — ProjectileQualifier from the arrow/xbow/bullet words + hacks
+	let pq = 0;
+	if (h.arrow) pq |= PROJ.ARROW;
+	if (h.xbow) pq |= PROJ.BOLT;
+	if (h.bullet) pq |= PROJ.BULLET;
+	if (!pq && eh.AttackType === ITEM_AT.BOW) pq |= PROJ.BOLT; // Nordom's crossbow (PST)
+	if (!pq && eh.AttackType === ITEM_AT.PROJECTILE) pq |= (1 << h.projectileType) >> 1; // BG1 practicing arrows
+	eh.ProjectileQualifier = pq;
 	eh.features = importFeatures(h.effects); // the ability's feature block
 	return eh;
 }
@@ -82,7 +104,10 @@ function getProficiency(itemType, loadTable) {
 }
 
 /** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested. */
-export function importItem(parsed, { name = "", itemMgr = null, loadTable = null } = {}) {
+export function importItem(
+	parsed,
+	{ name = "", itemMgr = null, loadTable = null, hasFeature = () => false } = {},
+) {
 	if (!parsed) return null;
 	const item = new Item();
 	item.Name = name; // GameData.cpp:166–168 sets the resref before GetItem
@@ -129,7 +154,9 @@ export function importItem(parsed, { name = "", itemMgr = null, loadTable = null
 			name,
 		);
 	}
-	item.extHeaders = (parsed.extHeaders ?? []).map(importExtHeader); // :227–229
+	item.extHeaders = (parsed.extHeaders ?? []).map((h) =>
+		importExtHeader(h, item.ItemType, hasFeature),
+	); // :227–229 + :291–333 hacks
 	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
 	return item;
 }
@@ -304,6 +331,9 @@ export function parseItm({ bytes, name = "itm" }) {
 			chargeDepletion: ms.readWord(), // 0x24
 			rechargeFlags: ms.readDword(), // 0x26
 			projectileAnimation: ms.readWord(), // 0x2a
+			arrow: ms.readWord(), // 0x2c — feeds ProjectileQualifier (:316–319)
+			xbow: ms.readWord(), // 0x2e
+			bullet: ms.readWord(), // 0x30
 		});
 	}
 	for (const h of itm.extHeaders) {

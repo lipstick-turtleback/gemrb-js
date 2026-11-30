@@ -31,7 +31,7 @@ import { IE } from "../includes/ie_stats.js";
 import { GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { error, log as Log } from "./Logging/Logging.js";
 import { RAND } from "./RNG.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
@@ -374,6 +374,9 @@ export function buildClass2Kits(gameData) {
 	}
 	// slurp up kitlist.2da; only iwd2 has both class and kit info in the same table
 	const kitlist = gameData.loadTable("kitlist", true);
+	if (!kitlist) {
+		error("Actor", "Missing kitlist.2da!"); // Actor.cpp:2117
+	}
 	for (let i = 0; i < (kitlist?.getRowCount() ?? 0); i++) {
 		const rowName = String(i);
 		// kit usability is in hex and is sometimes used as the kit ID
@@ -389,19 +392,24 @@ export function buildClass2Kits(gameData) {
 }
 
 /** GetIWD2KitIndex (Actor.cpp:623–652) — kit usability bits → kitlist row. */
-export function getIWD2KitIndex(class2kits, kit, baseclass = 0, strict = false) {
+export function getIWD2KitIndex(class2kits, kit, baseclass = 0, strict = false, hasFeature = () => false) {
 	if (!kit) return -1; // TableMgr::npos
 	if (baseclass !== 0) {
 		const e = class2kits[baseclass];
 		const idx = (e?.ids ?? []).findIndex((aKit) => kit & aKit);
 		if (idx >= 0) return e.indices[idx];
 		if (strict) return -1;
+		// Actor.cpp:638–641 (LEVELSLOT_PER_CLASS-gated DEBUG)
+		if (hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+			Log(LogLevel.DEBUG, "Actor", "GetIWD2KitIndex: didn't find kit {} at expected class {}, recalculating!", kit, baseclass);
+		}
 	}
 	// no class info passed or dc/mc, so infer the kit's parent single class
 	for (const e of Object.values(class2kits)) {
 		const idx = e.ids.findIndex((aKit) => kit & aKit);
 		if (idx >= 0) return e.indices[idx];
 	}
+	Log(LogLevel.ERROR, "Actor", "GetIWD2KitIndex: didn't find kit {} for any class, ignoring!", kit); // :652
 	return -1;
 }
 
@@ -422,6 +430,9 @@ export function getClabForKitRow(class2kits, row) {
  */
 export function initActorTables(gameData) {
 	const classes = gameData.loadTable("classes", true);
+	if (!classes) {
+		error("Actor", "Missing classes.2da!"); // Actor.cpp:1900
+	}
 	const clasText = gameData.loadTable("clastext", true);
 	const xpcap = gameData.loadTable("xpcap", true);
 	const classcount = classes?.getRowCount() ?? 0;

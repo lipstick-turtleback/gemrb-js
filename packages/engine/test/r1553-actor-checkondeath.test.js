@@ -99,15 +99,32 @@ test("r1553: CLEANUP / loot drop / dying guards (:5788–5816)", () => {
 	assert.equal(a.InternalFlags & IF.DUMPED, IF.DUMPED, "DUMPED set (:5804)");
 	assert.equal(a._rec.stanceClears, 1, "ClearCurrentStanceAnims (:5805)");
 
-	// JUSTDIED + disintegrated + difficulty 2 (> Core) → DESTRUCTIBLE destroyed, then drop
+	// JUSTDIED + disintegrated: destruction only when gameDifficulty > Difficulty::Core
+	// (Core = 3, Actor.cpp:5803 + Actor.h:101–109; default Core, Actor.cpp:103)
 	a = mkActor({ flags: IF.JUSTDIED, dmg: DAMAGE.DAMAGE_DISINTEGRATE });
+	a.svc = () => ({
+		gameDifficulty: 3, // Core — NOT past the threshold
+		pstflags: false,
+		getTime: () => ({ day_size: 21600, defaultTicksPerSec: 15 }),
+	});
+	assert.equal(a.checkOnDeath(), false);
+	assert.deepEqual(a._rec.destroyed, [], "Core difficulty keeps DESTRUCTIBLE (:5803)");
+	assert.deepEqual(a._rec.dropped, [["", 0]], "drop everything remaining (:5806)");
+
+	// Hard (4) > Core → DESTRUCTIBLE destroyed, then drop
+	a = mkActor({ flags: IF.JUSTDIED, dmg: DAMAGE.DAMAGE_DISINTEGRATE });
+	a.svc = () => ({
+		gameDifficulty: 4,
+		pstflags: false,
+		getTime: () => ({ day_size: 21600, defaultTicksPerSec: 15 }),
+	});
 	assert.equal(a.checkOnDeath(), false);
 	assert.deepEqual(
 		a._rec.destroyed,
 		[["", IE_INV_ITEM.DESTRUCTIBLE, ~0]],
-		"disintegrate on difficulty>Core destroys DESTRUCTIBLE (:5795–5797)",
+		"disintegrate past Core destroys DESTRUCTIBLE (:5803)",
 	);
-	assert.deepEqual(a._rec.dropped, [["", 0]], "drop everything remaining (:5803)");
+	assert.deepEqual(a._rec.dropped, [["", 0]], "drop everything remaining (:5806)");
 
 	// !REALLYDIED → false
 	a = mkActor({ flags: 0 });

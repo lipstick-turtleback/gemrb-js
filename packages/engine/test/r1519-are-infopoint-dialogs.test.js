@@ -83,7 +83,10 @@ test("r1519: INFOPOINT_DIALOGS fields are read at the head of the record's tail"
 	assert.equal(ip.enterWav, "EFF_M01", "the enter sound survives");
 	// Everything before the tail is unaffected, and the stride is still 0xC4.
 	assert.deepEqual(ip.usePoint, { x: 120, y: 210 });
-	assert.equal(are.infoPointsOffset + 0xc4, bytes.length, "one record is exactly 0xC4 bytes");
+	// The stride is still 0xC4; the always-written 144-byte song block follows it
+	// (SongHeader is never 0: AREImporter.cpp:1689, PutMapAmbients :2520–2536).
+	assert.equal(are.infoPointsOffset + 0xc4, are.songHeader, "one record is exactly 0xC4 bytes");
+	assert.equal(bytes.length, are.songHeader + 144, "song block is SongList*4 + 0x68 = 144 B");
 });
 
 test("r1519: without the feature the tail stays unread and the stride is unchanged", () => {

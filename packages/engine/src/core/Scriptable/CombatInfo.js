@@ -66,7 +66,8 @@ export function setBonusInternal(state, key, bonus, mod, third, cumulative = fal
 			newBonus = bonus;
 			break;
 		case 2: // percent modifier
-			newBonus = Math.trunc((state[key] * bonus) / 100);
+			// CombatInfo.cpp:50 — int*int wraps signed (Math.imul), then trunc div
+			newBonus = Math.trunc(Math.imul(state[key] | 0, bonus | 0) / 100);
 			break;
 		default:
 			// CombatInfo.cpp:56 — `error("CombatInfo", "Bad bonus mod type: {}", mod)`:

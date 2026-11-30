@@ -820,7 +820,7 @@ export class Spellbook {
 		seh.TargetNumber = eh.TargetNumber;
 		seh.Range = eh.Range;
 		seh.Projectile = eh.ProjectileAnimation;
-		seh.CastingTime = eh.CastingTime;
+		seh.CastingTime = eh.CastingTime & 0xffff; // ieWord (Spellbook.cpp:1071)
 		seh.strref = spl.SpellName;
 	}
 

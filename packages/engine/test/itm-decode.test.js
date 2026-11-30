@@ -112,6 +112,10 @@ function itmBytes({
 		d.setUint16(o + 0x24, h.chargeDepletion ?? 0, true);
 		d.setUint32(o + 0x26, h.rechargeFlags ?? 0, true);
 		d.setUint16(o + 0x2a, h.projectileAnimation ?? 0, true);
+		// projectile qualifier words (ITMImporter.cpp:316–333 reads 0x2c/0x2e/0x30)
+		d.setUint16(o + 0x2c, h.arrow ?? 0, true);
+		d.setUint16(o + 0x2e, h.xbow ?? 0, true);
+		d.setUint16(o + 0x30, h.bullet ?? 0, true);
 	});
 	equipping.forEach((fx, i) => {
 		writeEffect(d, fxOff + (equippingOffset + i) * 48, fx);
@@ -183,6 +187,9 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 		chargeDepletion: 1,
 		rechargeFlags: 1,
 		projectileAnimation: 78,
+		arrow: 0,
+		xbow: 0,
+		bullet: 0,
 	});
 });
 

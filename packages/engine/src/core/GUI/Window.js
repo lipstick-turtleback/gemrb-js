@@ -772,10 +772,17 @@ export class Window extends ScrollView {
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
 	}
 
-	/** HandleEvent (View.cpp:673–684) lets unhandled events propagate to the parent. */
+	/** HandleEvent (View.cpp:673–684): a proxied view forwards to its eventProxy and
+	 * never bubbles; otherwise the Disabled|IgnoreEvents gate applies and an
+	 * unhandled event propagates to the superView. (Invisible is NOT part of the
+	 * upstream gate here.) */
 	#dispatchMouse(target, handler, point, event) {
 		for (let view = target; view; view = view.superView) {
-			if (!view.isReceivingEvents() || view.isDisabled()) return;
+			if (view.eventProxy) {
+				view.eventProxy[handler]?.(view.eventProxy.convertPointFromWindow(point), event);
+				return;
+			}
+			if ((view.flags & (ViewFlags.Disabled | ViewFlags.IgnoreEvents)) !== 0) return;
 			if (view[handler]?.(view.convertPointFromWindow(point), event)) return;
 		}
 	}

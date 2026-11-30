@@ -29,7 +29,7 @@ import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
-import { ieStrRef, isStar } from "./ie_types.js";
+import { ieStrRef, isStar, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { error, log as Log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
@@ -1088,7 +1088,8 @@ export class GameData {
 	/** GetSpecialSpell (GameData.cpp:717–748). */
 	getSpecialSpell(resref) {
 		if (this._ignoreSpecial) return -1;
-		return this.getSpecialSpells().find((spell) => spell.resref === resref)?.flags ?? 0;
+		// ResRef operator== is case-insensitive (strnicmp, GameData.cpp:741)
+		return this.getSpecialSpells().find((spell) => resRefEquals(spell.resref, resref))?.flags ?? 0;
 	}
 
 	/** CheckSpecialSpell (GameData.cpp:750–770). */

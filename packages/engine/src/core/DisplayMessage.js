@@ -316,28 +316,32 @@ export class DisplayMessage {
 	/** DisplayConstantString (DisplayMessage.cpp:186–192). */
 	displayConstantString(stridx, color, target = null) {
 		if (stridx > HCStrings.count) return;
-		const text = this.services.getString?.(this.SRefs.get(stridx, target), 0) ?? "";
+		// SOUND flag (DisplayMessage.cpp:198)
+		const text = this.services.getString?.(this.SRefs.get(stridx, target), STRING_FLAGS.SOUND) ?? "";
 		this.displayString(text, this.getColor(color), target);
 	}
 
 	/** DisplayConstantStringValue (DisplayMessage.cpp:269–275). */
 	displayConstantStringValue(stridx, color, value) {
 		if (stridx > HCStrings.count) return;
-		const text = this.services.getString?.(this.SRefs.get(stridx, null), 0) ?? "";
+		// SOUND flag (DisplayMessage.cpp:273)
+		const text = this.services.getString?.(this.SRefs.get(stridx, null), STRING_FLAGS.SOUND) ?? "";
 		this.displayMarkupString(formatValue(this.getColor(color), text, value));
 	}
 
 	/** DisplayConstantStringName (DisplayMessage.cpp:292–299). */
 	displayConstantStringName(stridx, color, speaker) {
 		if (stridx > HCStrings.count || !speaker) return;
-		const text = this.services.getString?.(this.SRefs.get(stridx, speaker), 0) ?? "";
+		// SOUND|SPEECH (DisplayMessage.cpp:307)
+		const text = this.services.getString?.(this.SRefs.get(stridx, speaker), STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH) ?? "";
 		this.displayStringName(text, this.getColor(color), speaker);
 	}
 
 	/** DisplayConstantStringNameValue (DisplayMessage.cpp:305–312). */
 	displayConstantStringNameValue(stridx, color, speaker, value) {
 		if (stridx > HCStrings.count || !speaker) return;
-		const fmt = this.services.getString?.(this.SRefs.get(stridx, speaker), 0) ?? "";
+		// SOUND|SPEECH|RESOLVE_TAGS (DisplayMessage.cpp:314)
+		const fmt = this.services.getString?.(this.SRefs.get(stridx, speaker), STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH | STRING_FLAGS.RESOLVE_TAGS) ?? "";
 		this.displayStringName(fmt.replace("{}", value), this.getColor(color), speaker);
 	}
 
@@ -347,7 +351,8 @@ export class DisplayMessage {
 		const a = this.getSpeakerColor(attacker);
 		const t = this.getSpeakerColor(target);
 		const used_color = this.getColor(color);
-		const text = this.services.getString?.(this.SRefs.get(stridx, attacker), 0) ?? "";
+		// SOUND|SPEECH (DisplayMessage.cpp:323)
+		const text = this.services.getString?.(this.SRefs.get(stridx, attacker), STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH) ?? "";
 		this.displayMarkupString(formatAction(a.color, a.name, used_color, text, t.name));
 	}
 
@@ -356,8 +361,9 @@ export class DisplayMessage {
 		if (stridx > HCStrings.count) return;
 		const { name, color: actor_color } = this.getSpeakerColor(actor);
 		const used_color = this.getColor(color);
-		const text = this.services.getString?.(this.SRefs.get(stridx, actor), 0) ?? "";
-		const text2 = this.services.getString?.(this.SRefs.get(stridx2, actor), 0) ?? "";
+		// SOUND on both (DisplayMessage.cpp:288–289)
+		const text = this.services.getString?.(this.SRefs.get(stridx, actor), STRING_FLAGS.SOUND) ?? "";
+		const text2 = this.services.getString?.(this.SRefs.get(stridx2, actor), STRING_FLAGS.SOUND) ?? "";
 		if (text2 !== "") {
 			this.displayMarkupString(formatNameString(actor_color, name, used_color, text, text2));
 		} else {

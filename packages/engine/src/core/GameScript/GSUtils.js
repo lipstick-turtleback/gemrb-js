@@ -200,10 +200,16 @@ export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
+/** Upstream logs `Log(ERROR, "GameScript", "Store cannot be opened!")` at every
+ * store-open failure (GSUtils.cpp:209,221,238,401); default the injected logger to
+ * the engine Log so unwired call sites still emit it (rule 12). */
+const storeOpenLog = (level, message) =>
+	Log(level === "error" ? LogLevel.ERROR : LogLevel.WARNING, "GameScript", message);
+
 /** StoreHasItemCore (GSUtils.cpp:217–232). Triggers are deliberately not used
  * (pst style) — they could create infinite loops. The store stays cached: no
  * SaveStore since nothing changed. */
-export function storeHasItemCore(storename, itemname, gameData, log = () => {}) {
+export function storeHasItemCore(storename, itemname, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storename);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -242,7 +248,7 @@ export function hasItemCore(
 }
 
 /** RemoveStoreItem (GSUtils.cpp:401–408) — the store changed, so save it. */
-export function removeStoreItem(storeName, itemName, gameData, count = 0, log = () => {}) {
+export function removeStoreItem(storeName, itemName, gameData, count = 0, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -580,7 +586,7 @@ export function handleBitMod(value1, value2, opcode) {
 }
 
 /** StoreCountItems (GSUtils.cpp:205–215) — verified, unit-tested. */
-export function storeCountItems(storeName, itemName, gameData, log = () => {}) {
+export function storeCountItems(storeName, itemName, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -818,7 +824,7 @@ export function createVisualEffectCorePoint(sender, position, effect, iterations
 }
 
 /** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested. */
-export function storeGetItemCore(item, storename, itemname, count, gameData, log = () => {}) {
+export function storeGetItemCore(item, storename, itemname, count, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storename);
 	if (!store) {
 		log("error", "Store cannot be opened!");
@@ -1377,7 +1383,9 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 		y: target.Pos.y + action.pointParameter.y,
 	}; // MoveToObjectOffset adds an offset
 	if (target.Type === ST_TRIGGER && target.getUsePoint()) dest = target.UsePoint;
-	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature)) {
+	// GSUtils.cpp:1448 — untilsee passes halveRange=true (5th arg upstream); the
+	// port's canSee takes hasFeature in that slot, so halveRange is the 6th arg here
+	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature, true)) {
 		sender.objects.LastSeen = target.getGlobalID();
 		sender.releaseCurrentAction();
 		actor.clearPath(true);
@@ -2144,7 +2152,9 @@ export class ScriptVariables {
 
 	checkPointVariable(sender, name, context) {
 		const value = this.checkVariable(sender, name, context);
-		return value === null ? null : new Point(value & 0xffff, value >>> 16);
+		// GSUtils.cpp:1856–1860 — an invalid scope yields val 0, i.e. Point(0,0),
+		// never null (CheckVariable's valid out-param is ignored here upstream)
+		return value === null ? new Point(0, 0) : new Point(value & 0xffff, value >>> 16);
 	}
 
 	/** VariableExists (GSUtils.cpp:1862–1888). Uses the literal name in every scope. */

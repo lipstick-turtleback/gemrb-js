@@ -68,6 +68,8 @@ export const IE_ITEM_RECHARGE = Object.freeze({
 export const ITEM_LOC = Object.freeze({ WEAPON: 1, EQUIPMENT: 3 });
 // --- attack types (Item.h:71–74) ---
 export const ITEM_AT = Object.freeze({ MELEE: 1, PROJECTILE: 2, MAGIC: 3, BOW: 4 });
+// --- projectile qualifiers (Item.h:90–92) ---
+export const PROJ = Object.freeze({ ARROW: 1, BOLT: 2, BULLET: 4 });
 // --- target types (Item.h:77–84) ---
 export const ITEM_TARGET = Object.freeze({
 	INVALID: 0,
@@ -79,8 +81,6 @@ export const ITEM_TARGET = Object.freeze({
 	UNKNOWN: 6,
 	NONE: 7,
 });
-// --- projectile qualifiers (Item.h:87–89) ---
-export const PROJ = Object.freeze({ ARROW: 1, BOLT: 2, BULLET: 4 });
 // --- charge depletion flags (Item.h:92–95) ---
 export const CHG = Object.freeze({ NONE: 0, BREAK: 1, NOSOUND: 2, DAY: 3 });
 

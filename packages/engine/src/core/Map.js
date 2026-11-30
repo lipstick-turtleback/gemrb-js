@@ -9,6 +9,7 @@
 
 // Map.cpp area script pass and actor/scriptable registries.
 
+import { AudioPreset, SFXChannel } from "./Audio/AudioSettings.js";
 import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
@@ -997,7 +998,8 @@ export class AreaMap extends Scriptable {
 				}
 				// Play the PST specific enter sound (Map.cpp:637–640); the audio seam is
 				// a no-op until positional playback lands (boot plan: sounds skipped)
-				if (enteredTrap) this.services.playSound?.(info.EnterWav, info.TrapLaunch);
+				// Play(ip->EnterWav, Spatial, Actions, ip->TrapLaunch) (Highlightable.cpp:638)
+				if (enteredTrap) this.services.playSound?.(info.EnterWav, info.TrapLaunch, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
 			}
 			info.update();
 		}

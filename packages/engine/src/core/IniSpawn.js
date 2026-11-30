@@ -338,6 +338,10 @@ export class IniSpawn {
 				spawnFacingGlobal,
 			);
 		}
+		// should all create_qty spawns use the same spawn point?
+		if (inifile.getKeyAsBool(critterName, "hold_selected_point_key", false)) {
+			critter.Flags |= CF.HOLD_POINT; // IniSpawn.cpp:274–277, IniSpawn.h:39 (128)
+		}
 	}
 
 	/** ReadCreature (IniSpawn.cpp:357–524) — parse one critter's INI section. */
@@ -439,7 +443,7 @@ export class IniSpawn {
 		];
 		for (let i = 0; i < 9; i++) {
 			const ps = inifile.getKeyAsInt(crittername, aiStats[i], -1);
-			if (ps !== -1) critter.SetSpec[i] = ps;
+			if (ps !== -1) critter.SetSpec[i] = ps & 0xff; // ieByte (IniSpawn.cpp:497)
 		}
 		s = inifile.getKeyAsString(crittername, "spec");
 		if (s) {
@@ -450,7 +454,7 @@ export class IniSpawn {
 				critter.Spec.fill(255);
 			} else {
 				const bytes = m[1].split(".").map(Number);
-				for (let i = 0; i < bytes.length && i < 9; i++) critter.Spec[i] = bytes[i];
+				for (let i = 0; i < bytes.length && i < 9; i++) critter.Spec[i] = bytes[i] & 0xff; // ieByte (IniSpawn.cpp:520)
 			}
 		}
 		assignScripts(inifile, critter, crittername);
@@ -476,7 +480,7 @@ export class IniSpawn {
 			const ps = inifile.getKeyAsInt(crittername, deathCounters[i], 0);
 			if (ps) {
 				critter.Flags |= CF.GOOD << i;
-				critter.DeathCounters[i] = ps;
+				critter.DeathCounters[i] = ps & 0xff; // ieByte (IniSpawn.cpp:527)
 			}
 		}
 		return critter;

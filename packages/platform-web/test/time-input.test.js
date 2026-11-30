@@ -98,8 +98,18 @@ test("DOM keys map to shared GemRB keycodes and modifier bits", () => {
 	assert.deepEqual(keyEventFromDom({ type: "keyup", key: "R", ctrlKey: true }), {
 		type: EventType.KeyUp,
 		keycode: 114,
-		character: "r",
+		character: 114, // charcode, like SDL's scancode-derived character (SDLVideo.cpp:217)
 		mod: GEM_MOD.CTRL,
+		isScreen: false,
+	});
+	// the keycode comes from the layout key (event.code), not the shifted event.key:
+	// shift+Digit1 still reports keycode '1' (0x31); the character is the scancode's
+	// key put through toupper (EventMgr.cpp:437–444), so '1' stays '1'
+	assert.deepEqual(keyEventFromDom({ type: "keydown", key: "!", code: "Digit1", shiftKey: true }), {
+		type: EventType.KeyDown,
+		keycode: 0x31,
+		character: 0x31,
+		mod: GEM_MOD.SHIFT,
 		isScreen: false,
 	});
 	assert.equal(keyEventFromDom({ type: "keydown", key: "Enter" }).keycode, GEM_KEY.RETURN);

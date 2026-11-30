@@ -38,13 +38,23 @@ export async function runCharGenScreen(eng, canvas, video) {
 	const hasFeature = eng.gameData.services.hasFeature;
 	const manager = new WindowManager({
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
-		getMilliseconds: () => Date.now(),
+		// one clock: reuse the engine's injected GetMilliseconds (I6)
+		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
 		hasFeature,
 		getImageMgr: (ref) => eng.cache.peekImageMgr?.(ref) ?? null,
 		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
 		createTooltip: () => eng.createTooltip?.() ?? null,
+		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		startTextInput: () => eng.video?.startTextInput?.(),
+		stopTextInput: () => eng.video?.stopTextInput?.(),
 	});
-	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => Date.now() });
+	const events = new EventMgr({
+		windowManager: manager,
+		// one clock: reuse the engine's injected GetMilliseconds (I6)
+		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
+		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		stopTextInput: () => eng.video?.stopTextInput?.(),
+	});
 	manager.setEventMgr(events);
 	window.__grbCharGen = { manager, events, eng }; // debug handle
 	setWindowManager(manager); // core->GetWindowManager()

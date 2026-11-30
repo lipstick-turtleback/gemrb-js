@@ -413,7 +413,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 		purchasedCategories: [],
 		drinks: [],
 		cures: [],
-		saleItems: [{ resref: "POTN08", charges: [1, 0, 0], flags: 0, stock: 5, infinite: false }],
+		saleItems: [{ resref: "POTN08", charges: [1, 0, 0], flags: 0, stock: 5, infiniteSupply: 0 }],
 	};
 	let loads = 0;
 	const { storeFromRecord } = await import("../src/core/StoreSession.js");

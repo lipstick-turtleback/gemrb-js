@@ -336,6 +336,9 @@ export class DialogHandler {
 		// area itself, numbered, with the Select action routing back into
 		// DialogChoose. (Deviation: the port resolves the strrefs through the
 		// getString seam instead of TextArea's own StringMgr reach.)
+		// DialogHandler.cpp:226 reverses the ascending list once; both the TextArea
+		// install (:436 SetSelectOptions) and the emit see the reversed order
+		options.reverse();
 		const ta = this.getMessageTextArea();
 		if (ta) {
 			ta.setSelectOptions(
@@ -349,7 +352,7 @@ export class DialogHandler {
 		} else {
 			this.runtime.log("warning", "Dialog options have no message text area", "DialogHandler");
 		}
-		this.emit({ type: "options", options: options.reverse() });
+		this.emit({ type: "options", options });
 		if (!count) {
 			this.runtime.log("warning", "There were no valid dialog options!", "DialogHandler");
 			this.gameControl.setDialogueFlags(DF_OPENENDWINDOW, BitOp.OR);

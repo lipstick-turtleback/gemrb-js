@@ -22,7 +22,8 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
 /** GetExtHeader (SPLImporter.cpp:171–220) — one spell ability header. */
-function importExtHeader(h, spellName, gameData) {
+function importExtHeader(h, spell, gameData) {
+	const spellName = spell.Name;
 	const eh = new SPLExtHeader();
 	eh.SpellForm = h.form;
 	eh.Hostile = h.hostile; // PST uses this byte
@@ -50,6 +51,15 @@ function importExtHeader(h, spellName, gameData) {
 	// "for some odd reasons 0 and 1 are the same" (:210–212)
 	eh.ProjectileAnimation = h.projectileAnimation ? h.projectileAnimation - 1 : 0;
 	eh.features = importFeatures(h.effects);
+	// GetFeature (SPLImporter.cpp:226–230) stamps every SPL effect with the spell's
+	// name, SourceType=2 and the spell's Primary/SecondaryType (school) — V1 records
+	// carry no such fields, so PrimaryType-keyed logic (e.g. spell focus) reads them here.
+	for (const fx of eh.features) {
+		fx.SourceRef = spellName;
+		fx.SourceType = 2;
+		fx.PrimaryType = spell.PrimaryType;
+		fx.SecondaryType = spell.SecondaryType;
+	}
 	return eh;
 }
 
@@ -120,9 +130,13 @@ export function importSpell(parsed, gameData = null, options = {}) {
 	spl.FeatureBlockOffset = parsed.featureBlockOffset;
 	spl.CastingFeatureOffset = parsed.castingFeatureOffset;
 	spl.CastingFeatureCount = parsed.castingFeatureCount;
-	spl.ext_headers = (parsed.extHeaders ?? []).map((h) => importExtHeader(h, spl.Name, gameData));
-	// casting features: preset targets become self (SPLImporter.cpp:160–163)
+	spl.ext_headers = (parsed.extHeaders ?? []).map((h) => importExtHeader(h, spl, gameData));
+	// casting features: GetFeature stamp (:226–230) + preset targets become self (:160–163)
 	spl.casting_features = importFeatures(parsed.castingFeatures).map((fx) => {
+		fx.SourceRef = spl.Name;
+		fx.SourceType = 2;
+		fx.PrimaryType = spl.PrimaryType;
+		fx.SecondaryType = spl.SecondaryType;
 		if (fx.Target === FX_TARGET.PRESET) fx.Target = FX_TARGET.SELF;
 		return fx;
 	});

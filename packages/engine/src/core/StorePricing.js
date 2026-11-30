@@ -19,9 +19,13 @@ export function getRealPrice(p) {
 	if (p.mercantile) mod += p.mode === "buy" ? 5 : -5;
 	if (p.mode === "buy") {
 		let count = p.storeCount;
-		// jewelry doesn't suffer from depreciation, at least in BG2
-		if (count && p.jewelry) count = 0;
-		if (count) mod = Math.max(mod - count * p.depreciation, 20); // at least 20 %
+		// the 20% floor applies whenever the store holds stock, even for jewelry
+		// (the count is zeroed inside the `if count:` block — GUISTORE.py:1780–1787)
+		if (count) {
+			// jewelry doesn't suffer from depreciation, at least in BG2
+			if (p.jewelry) count = 0;
+			mod = Math.max(mod - count * p.depreciation, 20); // at least 20 %
+		}
 	} else {
 		mod += p.chrBonus; // charisma modifier (percent)
 		// reputation modifier (percent, absolute) unless the store ignores it

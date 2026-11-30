@@ -28,6 +28,7 @@ import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { AreaMap } from "../../core/Map.js";
+import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
@@ -56,7 +57,7 @@ function setupMainAmbients(mainAmbients) {
 
 	const ambi = new Ambient(); // :472
 	ambi.flags = IE_AMBI_ENABLED | IE_AMBI_LOOPING | IE_AMBI_MAIN | IE_AMBI_NOSAVE; // :473
-	ambi.gain = mainAmbients.volume ?? 0; // :474
+	ambi.gain = (mainAmbients.volume ?? 0) & 0xffff; // :474 — static_cast<ieWord>(AmbientVol)
 	ambi.sounds.push(mainAmbient); // :476
 	ambi.name = mainAmbient; // :477
 	ambi.appearance = (1 << 25) - 1; // :478 all 24 hour bits
@@ -66,6 +67,24 @@ function setupMainAmbients(mainAmbients) {
 
 /** GetSongs main-ambient schedule (AREImporter.cpp:483–520). The song indices
  * themselves are already on the loaded record (AREFormat.js:729–739). */
+/** GetAmbient (AREImporter.cpp:1225–1262) — one ARE ambient record → Ambient.
+ * The record is already ms-normalised in AREFormat.js (interval×1000, sounds trimmed). */
+function toAmbient(a) {
+	const amb = new Ambient();
+	amb.name = a.name ?? "";
+	amb.origin = new Point(a.origin?.x ?? 0, a.origin?.y ?? 0); // ReadPoint — ieWordSigned
+	amb.radius = a.radius ?? 0;
+	amb.pitchVariance = a.pitchVariance ?? 0;
+	amb.gainVariance = a.gainVariance ?? 0;
+	amb.gain = a.gain ?? 0;
+	amb.sounds = [...(a.sounds ?? [])];
+	amb.interval = a.interval ?? 0;
+	amb.intervalVariance = a.intervalVariance ?? 0;
+	amb.appearance = a.appearance ?? 0;
+	amb.flags = a.flags ?? 0;
+	return amb;
+}
+
 function getSongs(songs) {
 	const ambients = [];
 	if (!songs) return ambients;
@@ -106,8 +125,9 @@ export function importArea(record, deps = {}) {
 		game,
 		hasFeature,
 		AreaType: header.areaType ?? 0,
-		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list
-		ambients: getSongs(header.songs),
+		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list; the ARE
+		// ambient records (GetAmbient :1225–1262) are appended after them (:1598–1601)
+		ambients: [...getSongs(header.songs), ...(entities?.ambients ?? []).map(toAmbient)],
 	};
 	// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime). Copied by
 	// descriptor, not spread, so live accessors (core->DitherSprites) stay live
@@ -118,6 +138,12 @@ export function importArea(record, deps = {}) {
 		Log(LogLevel.ERROR, "AREImporter", "No tile map available.");
 	}
 	const map = new AreaMap(name, tileMap, services);
+
+	// AREImporter.cpp:1518–1523,1601 — reverb id read after the song block; 0 → invalid
+	// (area-type heuristic); then map->SetAmbients(ambients, reverbID)
+	let reverbID = header.songs?.reverbID ?? 0;
+	if (reverbID === 0) reverbID = EFX_PROFILE_REVERB_INVALID;
+	map.setAmbients?.(map.ambients, reverbID);
 
 	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
 	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)

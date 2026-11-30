@@ -3,6 +3,7 @@
 // sellability checks. Pure over injected services so it is unit-testable and host-agnostic.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { IE } from "../includes/ie_stats.js";
 import { readItem } from "./Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -63,7 +64,30 @@ export function storeFromRecord(rec, name = "", itemServices = null) {
 		// if there was no item on stock, how this could be 0 — hack-fixed to 1
 		it.AmountInStock = si.stock || 1;
 		it.Weight = -1; // make sure the inventory knows that it needs to update flags+weight
-		it.InfiniteSupply = si.infinite ? -1 : 0;
+		// ieDwordSigned InfiniteSupply (STOImporter.cpp:163–176): -1 = infinite,
+		// 0 = finite, > 0 = PST trigger strref
+		if (si.infiniteSupply === -1) it.InfiniteSupply = -1;
+		else {
+			it.InfiniteSupply = 0;
+			if (si.infiniteSupply > 0) {
+				// PST V1.1 conditional stock: the trigger is a Condition evaluated
+				// against the shopper. Not modeled (dead on BG2, which only uses
+				// 0/-1) — the item counts as available, marked port addition.
+				s.HasTriggers = true;
+				it.TriggerRef = si.infiniteSupply;
+				it.triggers = {
+					evaluate: () => {
+						Log(
+							LogLevel.WARNING,
+							"Store",
+							"PST trigger-ref stock item {} treated as available (conditions not modeled)",
+							it.ItemResRef,
+						);
+						return 1;
+					},
+				};
+			}
+		}
 		s.items.push(it);
 	}
 	return s;
@@ -161,7 +185,9 @@ export class StoreSession {
 			}
 			return result;
 		}
-		if (!(this.store.Flags & StoreActionFlags.Sell)) return { ok: false, reason: "not-for-sale" };
+		// Store flag Buy(1) gates the party buying FROM the store (GUISTORE.py:1679
+		// `Flags & SHOP_BUY`, Store.cpp:98–99); Sell(2) gates the opposite direction.
+		if (!(this.store.Flags & StoreActionFlags.Buy)) return { ok: false, reason: "not-for-sale" };
 		const each = this.purchasePrice(si);
 		const cost = each * qty;
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
@@ -226,13 +252,18 @@ export class StoreSession {
 		return ASI.SUCCESS;
 	}
 
-	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility. */
-	canSteal(entry) {
-		return (
-			Boolean(entry) &&
-			Boolean(this.store.Flags & StoreActionFlags.Steal) &&
-			Boolean(this.actionsFor(null, entry) & StoreActionFlags.Steal)
-		);
+	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility — the
+	 * store Steal flag, the item's Steal bit, and the thief's base pickpocket > 0
+	 * (`if (actor->GetBase(IE_PICKPOCKET) <= 0) ret &= ~Steal`, GUIScript.cpp:7252–7254). */
+	canSteal(entry, pc = null) {
+		if (!entry) return false;
+		if (!(this.store.Flags & StoreActionFlags.Steal)) return false;
+		if (!(this.actionsFor(null, entry) & StoreActionFlags.Steal)) return false;
+		if (pc) {
+			const base = pc.getBase?.(IE.IE_PICKPOCKET) ?? this.sv.pickpocketBase?.(pc) ?? 1;
+			if (base <= 0) return false;
+		}
+		return true;
 	}
 
 	/**
@@ -244,7 +275,7 @@ export class StoreSession {
 	steal(pc, index) {
 		const si = this.store.items[index];
 		if (!si) return { ok: false, reason: "missing" };
-		if (!this.canSteal(si)) return { ok: false, reason: "no-steal" };
+		if (!this.canSteal(si, pc)) return { ok: false, reason: "no-steal" };
 		const skill = this.sv.pickpocket(pc);
 		const difficulty = this.sv.roll(1, 100, this.store.StealFailureChance);
 		if (skill <= difficulty) {
@@ -258,21 +289,30 @@ export class StoreSession {
 
 	/** Party sells the pc's inventory slot to the store. */
 	sell(pc, slotIndex) {
-		return this.#sell(pc, slotIndex);
+		const result = this.#sell(pc, slotIndex);
+		// ChangeStoreItem itself moves no gold; SellPressed credits SellSum once
+		// (GUISTORE.py:1131) — a single sale credits its own quote here.
+		if (result.ok && result.gain) this.game.addGold(result.gain);
+		return result;
 	}
 
-	/** SellPressed (GUISTORE.py:1109–1140) sets the quote before restocking any item. */
+	/** SellPressed (GUISTORE.py:1113–1133): quotes are set before restocking, the
+	 * store is fed per item, then `GameSetPartyGold(PartyGold + SellSum)` credits
+	 * the sum of ALL selected quotes once — even if an individual transfer failed
+	 * ("NOTE: what if the transaction fails?"). */
 	sellSelected(pc, slotIndices) {
 		const quotes = slotIndices.map((slot) => {
 			const item = pc.inventory.getSlotItem(slot);
-			return item && this.saleQuote(pc, item);
+			return item ? this.saleQuote(pc, item) : 0;
 		});
 		let failure;
 		for (const [index, slot] of slotIndices.entries()) {
 			const result = this.#sell(pc, slot, quotes[index]);
 			if (!result.ok) failure ??= result;
 		}
-		return failure ?? { ok: true };
+		const sum = quotes.reduce((a, q) => a + (q ?? 0), 0);
+		if (sum) this.game.addGold(sum);
+		return failure ?? { ok: true, gain: sum };
 	}
 
 	salePrice(item) {
@@ -313,8 +353,13 @@ export class StoreSession {
 		const gain = quote ?? this.salePrice(item);
 		const taken = pc.inventory.removeItem(slotIndex);
 		if (!taken) return { ok: false, reason: "missing" };
-		this.store.addItem(taken, { getItem: this.sv.getItem });
-		this.game.addGold(gain);
+		// GUIScript.cpp:7588–7593 — an expired/non-resellable item vanishes from the
+		// store ("well, it shouldn't be sold at all, but if it is here it will
+		// vanish!!!"); the gold is still paid via SellSum in SellPressed.
+		if (!taken.Expired && taken.Flags & IE_INV_ITEM.RESELLABLE) {
+			taken.Flags &= ~IE_INV_ITEM.SELECTED;
+			this.store.addItem(taken, { getItem: this.sv.getItem });
+		}
 		return { ok: true, gain };
 	}
 

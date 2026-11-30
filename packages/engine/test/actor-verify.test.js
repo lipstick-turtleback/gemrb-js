@@ -846,10 +846,12 @@ test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream
 		"APP_GOOD 0x400 doubling through LAW/LADY/MURDER",
 	);
 
-	// disintegration at high difficulty destroys DESTRUCTIBLE (0x20) items, not EQUIPPED (0x40)
+	// disintegration destroys DESTRUCTIBLE (0x20) items only past Difficulty::Core
+	// (`gameDifficulty > Difficulty::Core`, Core = 3 — Actor.cpp:5803, Actor.h:101–109),
+	// not EQUIPPED (0x40)
 	const destroyed = [];
-	const b = mkActor({}, { game, gameDifficulty: 3 });
-	b.svc = () => ({ gameDifficulty: 3 });
+	const b = mkActor({}, { game, gameDifficulty: 4 }); // Hard > Core
+	b.svc = () => ({ gameDifficulty: 4 });
 	b.inventory.destroyItem = (ref, flags) => destroyed.push(flags);
 	b.dropItem = () => {};
 	b.LastDamageType = 0x10000; // DAMAGE_DISINTEGRATE (internal gemrb marker)
@@ -857,6 +859,16 @@ test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream
 	b.checkOnDeath();
 	assert.deepEqual(destroyed, [IE_INV_ITEM.DESTRUCTIBLE]);
 	assert.equal(IE_INV_ITEM.DESTRUCTIBLE, 0x20);
+	// at Core (3, the default — Actor.cpp:103) nothing is destroyed
+	const destroyedCore = [];
+	const c = mkActor({}, { game, gameDifficulty: 3 });
+	c.svc = () => ({ gameDifficulty: 3 });
+	c.inventory.destroyItem = (ref, flags) => destroyedCore.push(flags);
+	c.dropItem = () => {};
+	c.LastDamageType = 0x10000;
+	c.InternalFlags |= IF.JUSTDIED;
+	c.checkOnDeath();
+	assert.deepEqual(destroyedCore, [], "Core difficulty (3) keeps DESTRUCTIBLE items");
 });
 
 test("Turn: no turn level, or a non-evil cleric against a paladin, does nothing (Actor.cpp:5387–5419)", () => {

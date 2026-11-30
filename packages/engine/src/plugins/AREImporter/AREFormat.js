@@ -16,6 +16,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { GFFlags } from "../../core/globals.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
 import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -768,13 +769,14 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			songList,
 			dayAmbients: mainAmbients(),
 			nightAmbients: mainAmbients(),
+			reverbID: r.readDword(), // :1518–1521 — at SongHeader+80; 0 = NO_REVERB
 		};
 	}
 
 	// Rest encounter header at RestHeader (GetRestHeader, AREImporter.cpp:522).
 	let restHeader = null;
 	if (are.restHeader !== 0) {
-		r.seek(are.restHeader, GEM_STREAM_START);
+		r.seek(are.restHeader + 32, GEM_STREAM_START); // skip the name (:1525)
 		const strrefs = [];
 		for (let s = 0; s < MAX_RESCOUNT; s++) strrefs.push(r.readDword());
 		const creatureRefs = [];
@@ -936,8 +938,11 @@ export function serializeAre(input) {
 	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
 	off.tiles = p;
-	off.song = place(e.songs ? 80 : 0);
-	off.rest = place(e.restHeader ? 196 : 0);
+	// SongHeader is ALWAYS the header size (AREImporter.cpp:1689); the block is
+	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2520–2536: ambients + reverb + 60 fill)
+	off.song = place(144);
+	// RestHeader block is 0xe4 = 228 B: 32-byte label + 196 (:1692, PutRestHeader :2538–2566)
+	off.rest = place(e.restHeader ? 228 : 0);
 	off.note = place(e.notes.length * 52);
 
 	const w = new ByteWriter();
@@ -953,23 +958,24 @@ export function serializeAre(input) {
 	w.u16(input.lightningProbability ?? 0);
 	w.u16(0); // wind speed
 	if (w.size !== 0x54) throw new Error(`header cursor drift at ${w.size}`);
-	w.u32(off.actor).u16(e.actors.length);
-	w.u16(e.infoPoints.length).u32(off.infoPoint);
-	w.u32(off.spawn).u32(e.spawns.length);
-	w.u32(off.entrance).u32(e.entrances.length);
-	w.u32(off.container).u16(e.containers.length);
-	w.u16(e.items.length).u32(off.item);
-	w.u32(off.vertex).u16(e.vertices.length);
-	w.u16(e.ambients.length).u32(off.ambient);
-	w.u32(off.variable).u32(e.variables.length);
+	// empty sections write offset 0 (PutHeader: `Count ? Offset : 0`)
+	w.u32(e.actors.length ? off.actor : 0).u16(e.actors.length);
+	w.u16(e.infoPoints.length).u32(e.infoPoints.length ? off.infoPoint : 0);
+	w.u32(e.spawns.length ? off.spawn : 0).u32(e.spawns.length);
+	w.u32(e.entrances.length ? off.entrance : 0).u32(e.entrances.length);
+	w.u32(e.containers.length ? off.container : 0).u16(e.containers.length);
+	w.u16(e.items.length).u32(e.items.length ? off.item : 0);
+	w.u32(e.vertices.length ? off.vertex : 0).u16(e.vertices.length);
+	w.u16(e.ambients.length).u32(e.ambients.length ? off.ambient : 0);
+	w.u32(e.variables.length ? off.variable : 0).u32(e.variables.length);
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
 	fixed(w, input.scriptName ?? "", 8);
 	w.u32(exploredBitmap.length).u32(off.explored); // AREImporter.cpp:1858–1859
-	w.u32(e.doors.length).u32(off.doors); // doors
-	w.u32(e.animations.length).u32(off.anim);
-	w.u32(0).u32(off.tiles); // tiles (count 0, offset kept for tidiness)
-	w.u32(e.songs ? off.song : 0).u32(e.restHeader ? off.rest : 0);
-	w.u32(off.note).u32(e.notes.length);
+	w.u32(e.doors.length).u32(e.doors.length ? off.doors : 0); // doors
+	w.u32(e.animations.length).u32(e.animations.length ? off.anim : 0);
+	w.u32(0).u32(0); // tiles (TileCount 0 → TileOffset 0, PutHeader :1866)
+	w.u32(off.song).u32(e.restHeader ? off.rest : 0); // SongHeader/RestHeader always written (:1867–1868)
+	w.u32(e.notes.length ? off.note : 0).u32(e.notes.length);
 	w.u32(traps.length ? off.trap : 0).u32(traps.length);
 	fixed(w, input.dream1 ?? "", 8);
 	fixed(w, input.dream2 ?? "", 8);
@@ -1184,16 +1190,22 @@ export function serializeAre(input) {
 		w.resRef(an.paletteRef ?? "").u32(an.unknown48 ?? 0);
 	}
 	at("songs", off.song);
-	if (e.songs) {
-		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.songs.songList[i] ?? 0xffffffff);
-		for (const amb of [e.songs.dayAmbients, e.songs.nightAmbients]) {
-			w.resRef(amb.ambient1 ?? "")
-				.resRef(amb.ambient2 ?? "")
-				.u32(amb.volume ?? 0);
+	// PutMapAmbients (AREImporter.cpp:2520–2536): song list, day/night ambients,
+	// reverb dword (0 when invalid), 60 B fill — always written (SongHeader != 0)
+	{
+		const songs = e.songs ?? {};
+		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0xffffffff);
+		for (const amb of [songs.dayAmbients, songs.nightAmbients]) {
+			w.resRef(amb?.ambient1 ?? "")
+				.resRef(amb?.ambient2 ?? "")
+				.u32(amb?.volume ?? 0);
 		}
+		w.u32(songs.reverbID && songs.reverbID !== EFX_PROFILE_REVERB_INVALID ? songs.reverbID : 0);
+		w.pad(60); // "lots of empty crap (15x4)"
 	}
 	at("restHeader", off.rest);
 	if (e.restHeader) {
+		w.pad(32); // empty label — "skip the name" on load (:1525, :2540)
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.restHeader.strrefs[i] ?? 0xffffffff);
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.resRef(e.restHeader.creatureRefs[i] ?? "");
 		w.u16(e.restHeader.creatureNum ?? 0).u16(e.restHeader.difficulty ?? 0);

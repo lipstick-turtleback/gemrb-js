@@ -750,19 +750,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	[
-		"extendedstatecheck",
-		(sender, trigger, runtime) => {
-			const actor = resolveActor(sender, trigger, runtime);
-			if (!actor) return 0;
-			if (actor.getStat(IE.IE_EXTSTATE_ID) & trigger.int0Parameter) {
-				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
-				return 1;
-			}
-			return 0;
-		},
-		0,
-	],
+	// ExtendedStateCheck (Triggers.cpp:2580–2594) is registered further below —
+	// unlike StateCheck it must NOT SetLastTrigger; the duplicate entry that did
+	// was removed (it shadowed the correct one via findLink's first match).
 	// Race / Gender / General / Specifics (Triggers.cpp:1898–1927,471–505)
 	["race", idsStat(IE.IE_RACE, TRIGGER.race), 0],
 	["gender", idsStat(IE.IE_SEX, TRIGGER.gender), 0],

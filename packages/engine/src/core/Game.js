@@ -39,7 +39,7 @@ import { Point } from "./Region.js";
 import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
-import { MAX_LEVEL } from "./Scriptable/Actor.js";
+import { MAX_LEVEL, Verbal } from "./Scriptable/Actor.js";
 import {
 	IF,
 	MAX_TRAVELING_DISTANCE,
@@ -975,10 +975,27 @@ export class Game extends Scriptable {
 		return this.combatCounter !== 0;
 	}
 
-	/** SetReputation (Game.cpp:1536–1551). */
+	/** SetReputation (Game.cpp:1391–1407). */
 	setReputation(r, min = 0) {
-		const clamped = Math.min(Math.max(r, min), 200);
-		// feedback messages are a host seam (displaymsg).
+		const clamped = Math.min(Math.max(r, min), 200) >>> 0;
+		// LostRep/GotRep feedback under HasFeedback(FT_MISC) — Game.cpp:1394–1398,
+		// value is (delta)/10 with C++ trunc division
+		if (this.svc().hasFeedback?.(FT.MISC)) {
+			const displaymsg = this.services.displaymsg;
+			if (this.reputation > clamped) {
+				displaymsg?.displayConstantStringValue?.(
+					HCStrings.LostRep,
+					GUIColors.GOLD,
+					Math.trunc((this.reputation - clamped) / 10),
+				);
+			} else if (this.reputation < clamped) {
+				displaymsg?.displayConstantStringValue?.(
+					HCStrings.GotRep,
+					GUIColors.GOLD,
+					Math.trunc((clamped - this.reputation) / 10),
+				);
+			}
+		}
 		this.reputation = clamped;
 		for (const pc of this.pcs) pc.setBase(IE.IE_REPUTATION, this.reputation);
 	}
@@ -1014,7 +1031,10 @@ export class Game extends Scriptable {
 		}
 		if (!individual) return;
 		// FT_MISC feedback (Game.cpp:1250–1261), skipped entirely when the share is 0
-		if (this.svc().hasFeature?.(FT.MISC)) {
+		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not GFFlags (Game.cpp:1250;
+		// Interface.h:243–253: FT_MISC=32 is a bit of FeedbackLevel, while GFFlags bit 32
+		// is DEATH_ON_ZERO_STAT — a different concept)
+		if (this.svc().hasFeedback?.(FT.MISC)) {
 			let shown = amount;
 			let strIdx = HCStrings.GotXP;
 			if (amount < 0) {
@@ -1047,14 +1067,17 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** ReversePCs (Game.cpp:1626–1632) — invert the party order. */
+	/** ReversePCs (Game.cpp:153–160) — invert the party order. */
 	reversePCs() {
 		for (const pc of this.pcs) {
-			pc.InParty = this.pcs.length - pc.InParty + 1;
+			// static_cast<ieByte>(PCs.size()) - InParty + 1 (Game.cpp:156) — ieByte store
+			pc.InParty = (this.pcs.length - pc.InParty + 1) & 0xff;
 		}
+		// Game.cpp:159 — signal a change of the portrait window
+		this.services.setEventFlag?.(EventFlags.PORTRAIT | EF_SELECTION);
 	}
 
-	/** SwapPCs (Game.cpp:1634–1652) — swap two members' party slots. */
+	/** SwapPCs (Game.cpp:989–1007) — swap two members' party slots. */
 	swapPCs(pc1, pc2) {
 		const idx1 = this.findPlayer(pc1);
 		const idx2 = this.findPlayer(pc2);
@@ -1062,6 +1085,15 @@ export class Game extends Scriptable {
 		const tmp = this.pcs[idx1].InParty;
 		this.pcs[idx1].InParty = this.pcs[idx2].InParty;
 		this.pcs[idx2].InParty = tmp;
+		// Game.cpp:1000 — signal a change of the portrait window
+		this.services.setEventFlag?.(EventFlags.PORTRAIT | EF_SELECTION);
+		if (idx1 === 0 || idx2 === 0) {
+			// Game.cpp:1002–1005 — leader changed
+			this.findPC(1)?.verbalConstant?.(
+				Verbal.Leader,
+				this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+			);
+		}
 	}
 
 	/** SelectPCSingle (Game.cpp:535–545). */

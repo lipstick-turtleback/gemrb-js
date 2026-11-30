@@ -397,3 +397,16 @@ port there.
     checklist. **Every 10–20 commits**, re-audit the commits since the last refresh and
     append any new recurring error family as a generic prevention rule there — generic
     rules only; per-round detail stays in `decisions.md`.
+
+18. **Found-issues ledger — record every verification finding in the session it is
+    found.** (owner directive, 2026-11-30) Any discrepancy found while verifying ported
+    game logic against the GemRB oracle (parity audits, spot-checks, live probes) gets a
+    row in [`docs/engine/found-issues.md`](docs/engine/found-issues.md) — timestamp
+    (UTC), severity, subsystem, port location, oracle cite, the finding, and a fix
+    status (`open` / `disproven` / `fixed <round/commit>` with the pinning test). A
+    finding re-checked against the oracle and found wrong is marked `disproven` with
+    the reason, never silently deleted. When a row is fixed, move it verbatim (newest
+    first) to [`docs/engine/found-issues-archive.md`](docs/engine/found-issues-archive.md)
+    so the open file stays short. Verified-clean areas are recorded too (one line each)
+    so later rounds do not re-audit them blindly. The ledger is committed with the
+    round that produced the findings.

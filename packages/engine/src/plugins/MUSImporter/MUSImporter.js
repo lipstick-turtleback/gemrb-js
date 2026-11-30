@@ -252,10 +252,12 @@ export class MUSImporter extends MusicMgr {
 					}
 				}
 			} else {
-				// :219–224 — "end" terminates the playlist, else advance/wrap
+				// :219–224 — "end" sets -1, else advance; the unsigned cast then wraps
+				// -1 (0xFFFFFFFF) >= size back to 0, so an "end"-tagged entry RESTARTS
+				// the playlist at 0 (upstream quirk, preserved)
 				if (this.playlist[this.plNext].PLEnd === "end") this.plNext = -1;
 				else this.plNext = this.plPos + 1;
-				if (this.plNext >= this.playlist.length) this.plNext = 0;
+				if ((this.plNext >>> 0) >= this.playlist.length) this.plNext = 0; // :225–227
 			}
 		} else {
 			this.playing = false; // :226

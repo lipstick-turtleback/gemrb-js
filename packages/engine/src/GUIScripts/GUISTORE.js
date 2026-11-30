@@ -231,8 +231,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 				const name = item
 					? getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)))
 					: "";
-				const eligible =
-					!side && item && session.canSteal(entry) && pc.getBase(IE.IE_PICKPOCKET) > 0;
+				const eligible = !side && item && session.canSteal(entry, pc);
 				button.setState(
 					!item
 						? ButtonState.DISABLED
@@ -360,8 +359,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		const pc = svc.getPC();
 		return svc.getBackpack().filter((index) => !pc.inventory.getSlotItem(index)).length;
 	};
+	// Stock (left side) buttons enable on SHOP_BUY — store flag Buy(1) gates the party
+	// buying FROM the store (GUISTORE.py:1679); Sell(2) gates the right-side sell.
 	const stockAvailable = (entry) =>
-		(bag || Boolean(session.store.Flags & F.Sell)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
+		(bag || Boolean(session.store.Flags & F.Buy)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
 	// BuyPressed's only player-facing refusal is ErrorWindow(itemstoocostly) (GUISTORE.py:1067–
 	// 1069); failed ChangeStoreItem calls just log upstream (GUIScript.cpp:7493–7603, e.g.
 	// "Store is full."), so the other refusals are logged here too (rule 12).

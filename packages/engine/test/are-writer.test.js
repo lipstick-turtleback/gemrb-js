@@ -243,6 +243,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 			songList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
 			dayAmbients: { ambient1: "DAYAMB01", ambient2: "", volume: 0 },
 			nightAmbients: { ambient1: "NGTAMB01", ambient2: "", volume: 0 },
+			reverbID: 0, // read at SongHeader+80 (AREImporter.cpp:1518–1521)
 		},
 		restHeader: {
 			strrefs: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],

@@ -154,7 +154,11 @@ test("point variables round-trip unsigned coordinate halves", () => {
 		runtime.variables.checkPointVariable(sender, "GLOBALpoint"),
 		new Point(65534, 1),
 	);
-	assert.equal(runtime.variables.checkPointVariable(sender, "MISSINGpoint"), null);
+	// GSUtils.cpp:1856–1860 — an invalid scope yields val 0, i.e. Point(0,0), never null
+	const missing = runtime.variables.checkPointVariable(sender, "MISSINGpoint");
+	assert.ok(missing instanceof Point);
+	assert.equal(missing.x, 0);
+	assert.equal(missing.y, 0);
 });
 
 test("registered variable opcodes preserve signed comparisons, aliases, copies and increment-once", () => {

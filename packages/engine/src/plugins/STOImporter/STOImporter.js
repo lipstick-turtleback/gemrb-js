@@ -102,9 +102,22 @@ export function parseSto({ bytes, name = "sto" }) {
 			expiration: s.readWord(),
 			charges: [s.readWord(), s.readWord(), s.readWord()],
 			flags: s.readDword(),
-			stock: s.readDword(),
-			infinite: s.readDword() !== 0,
+			// STOImporter.cpp:164–166 — "if there was no item on stock, how could this
+			// be 0": 0 is hack-fixed to 1
+			stock: s.readDword() || 1,
+			// ieDwordSigned InfiniteSupply (STOImporter.cpp:168–176)
+			infiniteSupply: s.readDword() | 0,
 		});
+		if (version === STO_V1_1) {
+			// PST V1.1 tail (STOImporter.cpp:175–186): nonzero InfiniteSupply becomes
+			// -1, then the trigger strref (tmp) overrides when > 0; 56 B unknown2 follow
+			for (const it of store.saleItems) {
+				if (it.infiniteSupply) it.infiniteSupply = -1;
+				const tmp = s.readDword() | 0;
+				if (tmp > 0) it.infiniteSupply = tmp;
+				s.read(56); // unknown2
+			}
+		}
 	}
 	store.drinks = [];
 	s.seek(drinksOffset, GEM_STREAM_START);

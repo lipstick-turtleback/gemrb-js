@@ -509,14 +509,14 @@ export class CharAnimations {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].WalkSoundCount;
 	}
 
-	/** GetArmourLevel (CharAnimations.cpp:350–357). */
+	/** GetArmourLevel (CharAnimations.cpp:350–357) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	getArmourLevel(level) {
 		// ignore ArmourLevel for the static pst anims.
 		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
 		return this.AvatarTable[this.AvatarsRowNum].Prefixes[lvl];
 	}
 
-	/** SetArmourLevel (CharAnimations.cpp:359–369). */
+	/** SetArmourLevel (CharAnimations.cpp:359–369) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setArmourLevel(level) {
 		if (this.AvatarsRowNum === NO_ROW) return;
 		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
@@ -524,12 +524,12 @@ export class CharAnimations {
 		this.dropAnims();
 	}
 
-	/** SetRangedType (CharAnimations.cpp:371–374). */
+	/** SetRangedType (CharAnimations.cpp:371–374) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setRangedType(rt) {
 		this.RangedType = Math.min(Math.max(rt, 0), 2);
 	}
 
-	/** SetWeaponType (CharAnimations.cpp:388–405). */
+	/** SetWeaponType (CharAnimations.cpp:388–405) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setWeaponType(wt) {
 		if (wt === WeaponType.WEAPON_INVALID) return;
 		let w = wt;

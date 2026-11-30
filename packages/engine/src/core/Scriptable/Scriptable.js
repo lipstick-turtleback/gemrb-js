@@ -22,6 +22,7 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
+import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ScriptableType } from "../Core.js";
 import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
@@ -1399,7 +1400,8 @@ export class Scriptable {
 		}
 		if (!keepStance) {
 			// yep, the original didn't use the casting channel for this!
-			this.services.playSound?.(spl.CompletionSound, this.Pos);
+			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
+			this.services.playSound?.(spl.CompletionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
 		this.createProjectile(this.SpellResRef, 0, casterLevel, false);
 		this.#finishCast(nSpellType, () =>
@@ -1442,7 +1444,8 @@ export class Scriptable {
 			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
-			this.services.playSound?.(spl.CompletionSound, this.Pos);
+			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
+			this.services.playSound?.(spl.CompletionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
 		// if the projectile doesn't need to follow the target, use its position
 		const fake =

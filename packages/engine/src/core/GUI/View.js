@@ -130,6 +130,12 @@ export class View {
 		if (this.flags !== old) {
 			this.flagsChanged(old);
 			this.markDirty();
+			// View.cpp:643–648 — a focused view that can no longer lock focus
+			// (e.g. disabled/hidden) drops the window's focus
+			const win = this.window;
+			if (win && typeof win.focusedView === "function" && win.focusedView() === this && this.canLockFocus() === false) {
+				win.setFocused(null);
+			}
 		}
 		return this.flags !== old;
 	}
@@ -141,8 +147,12 @@ export class View {
 	setVisible(vis) {
 		this.setFlags(ViewFlags.Invisible, vis ? BitOp.NAND : BitOp.OR);
 	}
+	/** IsVisible (View.cpp:136–144) — invalid (non-positive) size OR the Invisible
+	 * flag hides; a visible view still defers to its superView's visibility. */
 	isVisible() {
-		return !(this.flags & ViewFlags.Invisible);
+		const visible = !(this.frame.size.isInvalid() || this.flags & ViewFlags.Invisible);
+		if (this.superView && visible) return this.superView.isVisible();
+		return visible;
 	}
 	setDisabled(disable) {
 		this.setFlags(ViewFlags.Disabled, disable ? BitOp.OR : BitOp.NAND);

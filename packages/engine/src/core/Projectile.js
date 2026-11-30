@@ -923,7 +923,8 @@ export class Projectile {
 		}
 		if (this.ExtFlags & PEF.FADE) {
 			this.travelData.flags &= ~PTF.TINT; // turn off area tint
-			this.tint.a--;
+			// Projectile.cpp:605 — tint.a is ieByte: the decrement wraps 0→255
+			this.tint.a = (this.tint.a - 1) & 0xff;
 			if (this.tint.a > 0) return this.state;
 		}
 		return this.endTravel();

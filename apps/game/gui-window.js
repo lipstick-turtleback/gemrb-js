@@ -178,7 +178,8 @@ export function prepareHudWindowManager(eng, services = {}) {
 		resetActionBar: () => eng.resetActionBar(),
 		// DI seams for the ported Button/ScrollBar draw chain (GetMilliseconds /
 		// HasFeature — Button.cpp:100, 113): the engine has no global core.
-		getMilliseconds: () => Date.now(),
+		// one clock: reuse the engine's injected GetMilliseconds (I6)
+		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
 		hasFeature,
 		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
 		// hint lift — the DI seam for that core global (rule 14).
@@ -197,10 +198,18 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// the fullscreen and input-grab toggles (Video.js:270,308).
 		toggleFullscreenMode: () => eng.video?.toggleFullscreenMode?.() ?? false,
 		toggleGrabInput: () => eng.video?.toggleGrabInput?.() ?? false,
+		// EventMgr.cpp:247–249/263–265 (CaptureMouse on press/release) and
+		// TextContainer.cpp:818/824/848/924 (Start/StopTextInput) — the video driver owns them
+		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		startTextInput: () => eng.video?.startTextInput?.(),
+		stopTextInput: () => eng.video?.stopTextInput?.(),
 	});
 	const events = new EventMgr({
 		windowManager: manager,
-		getMilliseconds: () => Date.now(),
+		// one clock: reuse the engine's injected GetMilliseconds (I6)
+		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
+		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		stopTextInput: () => eng.video?.stopTextInput?.(),
 	});
 	// WindowManager::eventMgr (WindowManager.h:76) — Button::SetHotKey(..., global)
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.

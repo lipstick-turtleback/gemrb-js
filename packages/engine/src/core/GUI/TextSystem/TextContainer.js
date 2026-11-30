@@ -890,12 +890,15 @@ export class TextContainer extends ContentContainer {
 		}
 	}
 
-	/** DidFocus / DidUnFocus (TextContainer.cpp:779–787) — the host text-input
-	 * seam is a no-op; focus state is the engine truth. */
+	/** DidFocus / DidUnFocus (TextContainer.cpp:816–826) — focus starts/stops the
+	 * host's native text input (VideoDriver->StartTextInput/StopTextInput) via the
+	 * manager service seam (same one View.js:340 uses). */
 	didFocus() {
+		this.window?.manager?.services?.startTextInput?.(); // :818
 		this.focused = true;
 	}
 	didUnFocus() {
+		this.window?.manager?.services?.stopTextInput?.(); // :824
 		this.focused = false;
 	}
 
@@ -918,6 +921,7 @@ export class TextContainer extends ContentContainer {
 	/** OnKeyPress (TextContainer.cpp:804–873). */
 	onKeyPress(key) {
 		if (!this.editable()) return false;
+		this.window?.manager?.services?.startTextInput?.(); // TextContainer.cpp:848
 		switch (key.keycode) {
 			case GEM_KEY.HOME:
 				this.cursorHome();
@@ -979,9 +983,10 @@ export class TextContainer extends ContentContainer {
 		}
 	}
 
-	/** OnTextInput (TextContainer.cpp:875–879). */
+	/** OnTextInput (TextContainer.cpp:921–925). */
 	onTextInput(te) {
 		this.insertText(te.text);
+		this.window?.manager?.services?.startTextInput?.(); // :924
 	}
 
 	/** CursorHome (TextContainer.cpp:882–887) — verified, unit-tested (r1611-textcontainer-cursor.test.js). */

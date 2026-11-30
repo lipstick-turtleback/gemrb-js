@@ -8,6 +8,8 @@
 // End GemRB port metadata
 
 import { AnimationFlags } from "../Animation.js";
+import { SFXChannel } from "../Audio/AudioSettings.js";
+import { DS } from "../../includes/defsounds.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -88,6 +90,7 @@ export class Button extends Control {
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.BUTTON;
+		this.flags |= ButtonFlags.SOUND; // SetFlags(IE_GUI_BUTTON_NORMAL=0x4, OR) (Button.cpp:25)
 		this.text = "";
 		this.state = ButtonState.UNPRESSED;
 		this.anchor = null;
@@ -694,9 +697,15 @@ export class Button extends Control {
 		)
 			return true;
 		if (event?.button === GEM_MB.ACTION) {
-			this.setState(
-				this.state === ButtonState.LOCKED ? ButtonState.LOCKED_PRESSED : ButtonState.PRESSED,
-			);
+			if (this.state === ButtonState.LOCKED) {
+				this.setState(ButtonState.LOCKED_PRESSED);
+				return true; // Button.cpp:468–470
+			}
+			this.setState(ButtonState.PRESSED);
+			if (this.flags & ButtonFlags.SOUND) {
+				// PlayDefaultSound(DS_BUTTON_PRESSED, SFXChannel::GUI) (Button.cpp:473–475)
+				this.window?.manager?.services?.playDefaultSound?.(DS.DS_BUTTON_PRESSED, SFXChannel.GUI);
+			}
 		}
 		return super.onMouseDown(point, event);
 	}

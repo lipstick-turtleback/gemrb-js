@@ -30,7 +30,10 @@ function mkGame(feedback = true, onscreen = false) {
 	const messages = [];
 	const displayTexts = [];
 	const g = new Game({
-		hasFeature: (f) => feedback && (f === FT.MISC || (onscreen && f === 43)), // FT.MISC / ONSCREEN_TEXT
+		// FT_MISC is a FeedbackLevel bit (Interface.h:243–253), queried via the
+		// hasFeedback seam — not hasFeature (Game.cpp:1250, B6 fix)
+		hasFeedback: (f) => feedback && f === FT.MISC,
+		hasFeature: (f) => onscreen && f === 43, // ONSCREEN_TEXT
 		displaymsg: {
 			displayConstantStringValue: (idx, color, value) => messages.push([idx, color, value]),
 			getStringReference: (idx) => idx + 1000,

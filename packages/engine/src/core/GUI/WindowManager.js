@@ -750,7 +750,7 @@ export class WindowManager {
 		if (win === this.trackingWin) this.cancelPointerTracking();
 		if (win === this.modalWindow()) {
 			if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
-				this.services.playDefaultSound?.("DS_WINDOW_CLOSE", "GUI");
+				this.services.playDefaultSound?.(DS.DS_WINDOW_CLOSE, SFXChannel.GUI); // WindowManager.cpp:148
 			}
 			win.setFlags(WindowFlags.Modal, BitOp.NAND);
 		}
@@ -843,7 +843,7 @@ export class WindowManager {
 		win.setDisabled(false);
 		win.setFlags(WindowFlags.Modal, BitOp.OR);
 		if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
-			this.services.playDefaultSound?.("DS_WINDOW_OPEN", "GUI");
+			this.services.playDefaultSound?.(DS.DS_WINDOW_OPEN, SFXChannel.GUI); // WindowManager.cpp:271
 		}
 		return true;
 	}

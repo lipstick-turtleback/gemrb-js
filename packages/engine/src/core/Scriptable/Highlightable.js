@@ -161,21 +161,25 @@ export class Highlightable extends Scriptable {
 		const s = this.services;
 		const detective = s.game?.getActorByGlobalID?.(actorID);
 		let check = 0;
+		// upstream is `assert(detective)` (Highlightable.cpp:222) — a no-op in release,
+		// and `detective` is only used as the success message's speaker, so detection
+		// still runs; keep the rule-12 log, then proceed (port addition vs release UB).
 		if (!detective) {
 			Log(LogLevel.ERROR, "Highlightable", `DetectTrap: actor ${actorID} not found`);
-			return;
 		}
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
-			const bonus = detective.getAbilityBonus(IE.IE_INT);
-			this.#feedback(
-				"displayRollStringName",
-				ieStrRef.ROLL13,
-				GUIColors.LIGHTGREY,
-				detective,
-				sk - bonus,
-				Math.floor(this.TrapDetectionDiff / 5),
-				bonus,
-			);
+			const bonus = detective?.getAbilityBonus(IE.IE_INT) ?? 0;
+			if (detective) {
+				this.#feedback(
+					"displayRollStringName",
+					ieStrRef.ROLL13,
+					GUIColors.LIGHTGREY,
+					detective,
+					sk - bonus,
+					Math.floor(this.TrapDetectionDiff / 5),
+					bonus,
+				);
+			}
 			check = sk * 7;
 		} else {
 			check = Math.floor(sk / 2) + (s.roll?.(1, Math.floor(sk / 2), 0) ?? 0);
@@ -183,14 +187,16 @@ export class Highlightable extends Scriptable {
 		if (check > this.TrapDetectionDiff) {
 			this.setTrapDetected(1);
 			this.addTrigger(new TriggerEntry(TRIGGER.detected, actorID));
-			this.#feedback(
-				"displayMsgAtLocation",
-				HCStrings.TrapFound,
-				FT.ANY,
-				detective,
-				detective,
-				GUIColors.WHITE,
-			);
+			if (detective) {
+				this.#feedback(
+					"displayMsgAtLocation",
+					HCStrings.TrapFound,
+					FT.ANY,
+					detective,
+					detective,
+					GUIColors.WHITE,
+				);
+			}
 		}
 	}
 
@@ -282,7 +288,8 @@ export class Highlightable extends Scriptable {
 		s.playSound?.("DS_PICKLOCK");
 		this.addTrigger(new TriggerEntry(TRIGGER.unlocked, actor.getGlobalID()));
 		this.immediateEvent();
-		const xp = s.getXPBonus?.("XP_LOCKPICK", actor.getXPLevel(1)) ?? 0;
+		// XP_LOCKPICK = 0 — GetXPBonus takes the numeric row index (Scriptable.h:98–101)
+		const xp = s.getXPBonus?.(0 /* XP_LOCKPICK */, actor.getXPLevel(1)) ?? 0;
 		s.game?.shareXP?.(xp, 1); // SX_DIVIDE
 		return true;
 	}
@@ -376,7 +383,8 @@ export class Highlightable extends Scriptable {
 				);
 			}
 			this.#feedback("displayMsgAtLocation", HCStrings.DisarmDone, FT.ANY, actor, actor);
-			const xp = s.getXPBonus?.("XP_DISARM", actor.getXPLevel(1)) ?? 0;
+			// XP_DISARM = 1 — numeric row index (Scriptable.h:98–101)
+			const xp = s.getXPBonus?.(1 /* XP_DISARM */, actor.getXPLevel(1)) ?? 0;
 			s.game?.shareXP?.(xp, 1); // SX_DIVIDE
 			s.resetTargetMode?.();
 			s.playSound?.("DS_DISARMED");

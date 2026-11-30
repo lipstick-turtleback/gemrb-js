@@ -63,7 +63,7 @@ test("r1547: GetHit — damage stance + VB, sleep wake guard, disruption flag (:
 	a.getSoundFromFile = (sound) => (sound.ref = "DAMAGE01");
 	a.Pos = { x: 1, y: 2 };
 	a.getHit(5, false);
-	assert.deepEqual(a._played, ["DAMAGE01", a.Pos], "GetSoundFromFile + Play (:4123–4125)");
+	assert.deepEqual(a._played, ["DAMAGE01", a.Pos, 3, 17], "GetSoundFromFile + Play(sound, Spatial, Monster, Pos) (:4123–4125)");
 
 	// sleeping, no wake-block → CureSleep fx added
 	a = mk();

@@ -64,6 +64,7 @@ import {
 	GEM_MOD,
 	MOUSE_DRAG_RADIUS,
 	modState,
+	mouseDown,
 	numFingersDown,
 } from "./EventMgr.js";
 import { globalColorCycle } from "./GUIAnimation.js";
@@ -613,13 +614,15 @@ export class GameControl extends View {
 		this.overMe = null;
 	}
 
-	/** Cursor (GameControl.cpp:1284–1295): explicit override, then the hover frame pair. */
-	cursor(mouseDown = false) {
+	/** Cursor (GameControl.cpp:1284–1295): explicit override, then the hover frame pair.
+	 * The pressed frame (+1) comes from the LIVE EventMgr::MouseDown() — :1288–1290 —
+	 * not from a caller-supplied flag. */
+	cursor() {
 		const override = super.cursor();
 		if (override) return override;
 		let index = this.cursorIndex;
 		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
-			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown);
+			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown());
 		return index === null ? null : (this.services.cursorAt?.(index) ?? null);
 	}
 
@@ -1736,7 +1739,7 @@ export class GameControl extends View {
 	 */
 	onMouseDown(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
-		if (mod & GEM_MOD.CTRL) return true; // debug paint mode
+		if (mod & GEM_MOD.CTRL) return true; // debug paint mode (GameControl.cpp:2166 — the event's own Mod)
 		const p = this.convertPointFromScreen(new Point(me.x, me.y));
 		this.gameClickPoint = new Point(p.x + this.viewport.x, p.y + this.viewport.y);
 		switch (me.button) {
@@ -1749,7 +1752,8 @@ export class GameControl extends View {
 				break;
 			case GEM_MB.ACTION:
 				// PST uses alt + left click for formation rotation (true in all games)
-				if (me.repeats !== 2 && mod & GEM_MOD.ALT) this.initFormation(this.gameClickPoint, true);
+				// EventMgr::ModState(GEM_MOD_ALT) — live state (GameControl.cpp:2184)
+				if (me.repeats !== 2 && modState(GEM_MOD.ALT)) this.initFormation(this.gameClickPoint, true);
 				break;
 		}
 		return true;
@@ -1758,7 +1762,8 @@ export class GameControl extends View {
 	/** OnMouseDrag (GameControl.cpp:1523–1565). */
 	onMouseDrag(point, event) {
 		const { me } = this.#mouseArgs(point, event);
-		if ((me.mod ?? 0) & GEM_MOD.CTRL) {
+		// EventMgr::ModState (GameControl.cpp:1525) — live, not the event's mod
+		if (modState(GEM_MOD.CTRL)) {
 			const p = this.convertPointFromScreen(new Point(me.x, me.y));
 			this.debugPaint(new Point(p.x + this.viewport.x, p.y + this.viewport.y), false);
 			return true;
@@ -2148,17 +2153,9 @@ export class GameControl extends View {
 		else if (this.targetMode === TargetMode.Cast) type = 2;
 		else if (this.targetMode === TargetMode.Defend) type = 14;
 		else if (this.targetMode === TargetMode.Pick) type = 1;
-		// Keep Pick clicks consistent with the self-filtered cursor (GameControl.cpp:1334–1336).
-		// PerformSelectedAction's positional lookup can still find the actor under that cursor.
-		if (type === 1 && this.targetTypes & GA.NO_SELF && actor === game?.selected?.[0]) {
-			Log(
-				LogLevel.WARNING,
-				"GameControl",
-				"Pick cannot target the selected actor ({})",
-				actor.getGlobalID(),
-			);
-			return;
-		}
+		// GameControl.cpp:2581 — the only gate; ValidTarget is called with a null
+		// checker, so GA_NO_SELF never rejects here (the self-filter lives in the
+		// cursor law at GameControl.cpp:1334–1336, not in this dispatch)
 		if (type !== 100 /* ACT_NONE */ && !actor.validTarget?.(this.targetTypes)) return;
 		// don't zero this for spell/item (multiple targets; target mode important)
 		if (this.targetMode !== TargetMode.Cast || !this.spellCount) this.resetTargetMode();

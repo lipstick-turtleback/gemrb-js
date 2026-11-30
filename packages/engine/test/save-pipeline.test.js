@@ -82,7 +82,7 @@ test("PutStore writes the live store in GemRB's section order", () => {
 	assert.deepEqual(sto.cures, [{ resref: "SPPR103", price: 100 }]);
 	assert.deepEqual(sto.purchasedCategories, [9, 10]);
 	assert.equal(sto.saleItems[0].stock, 3);
-	assert.equal(sto.saleItems[0].infinite, true);
+	assert.equal(sto.saleItems[0].infiniteSupply, -1); // PutStore writes InfiniteSupply >>> 0 = 0xffffffff
 	// drinks, cures, categories, then items (CalculateStoredFileSize, STOImporter.cpp:219–255)
 	const view = new DataView(bytes.buffer);
 	assert.deepEqual(

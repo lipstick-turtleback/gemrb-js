@@ -1013,7 +1013,8 @@ export class Inventory {
 				if (!header || !(header.RechargeFlags & IE_ITEM_RECHARGE.RECHARGE)) continue;
 				let add = header.Charges;
 				if (hours && add > hours) add = hours;
-				item.Usages[h] = Math.min(add + item.Usages[h], header.Charges);
+				// std::min<ieWord> (Inventory.cpp:2088): both args narrow to ieWord first
+				item.Usages[h] = Math.min((add + item.Usages[h]) & 0xffff, header.Charges & 0xffff);
 			}
 		}
 	}
@@ -1648,7 +1649,9 @@ export class Inventory {
 			Log(LogLevel.ERROR, "Inventory", "Invalid item Equipped: {} Slot: {}", item.ItemResRef, slot); // Inventory.cpp:940
 			return false;
 		}
-		const armorLevel = (itm.AnimationType?.[0]?.charCodeAt(0) ?? 49) - 49; // '1'
+		// Inventory.cpp:943 — empty AnimationType gives '\0'-'1' = -49 (shield branch),
+		// NOT 0 (armor branch)
+		const armorLevel = (itm.AnimationType?.[0]?.charCodeAt(0) ?? 0) - 49;
 		let weaponslot;
 		let equip = IW_NO_EQUIPPED;
 		let newHeader;

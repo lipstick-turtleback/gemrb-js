@@ -55,7 +55,7 @@ function buildSto({ sale = [], drinks = [], cures = [], purchased = [] } = {}) {
 		dv.setUint16(o + 0x0e, it.charges?.[2] ?? 0, true);
 		dv.setUint32(o + 0x10, it.flags ?? 1, true);
 		dv.setUint32(o + 0x14, it.stock ?? 1, true);
-		dv.setUint32(o + 0x18, it.infinite ? 1 : 0, true);
+		dv.setUint32(o + 0x18, (it.infiniteSupply ?? 0) >>> 0, true); // ieDwordSigned: -1 = infinite
 	});
 	drinks.forEach((d, i) => {
 		const o = drinksOffset + i * 20;
@@ -78,8 +78,8 @@ function buildSto({ sale = [], drinks = [], cures = [], purchased = [] } = {}) {
 test("parseSto reads header, sale, drinks, cures and purchased categories", () => {
 	const bytes = buildSto({
 		sale: [
-			{ resref: "SW1H01", stock: 3, infinite: false, charges: [1, 0, 0] },
-			{ resref: "POTN08", stock: 0, infinite: true },
+			{ resref: "SW1H01", stock: 3, infiniteSupply: 0, charges: [1, 0, 0] },
+			{ resref: "POTN08", stock: 0, infiniteSupply: -1 },
 		],
 		drinks: [{ rumour: "RUMOUR1", nameStrRef: 55, price: 5, strength: 2 }],
 		cures: [{ resref: "SPIN938", price: 50 }],
@@ -99,9 +99,9 @@ test("parseSto reads header, sale, drinks, cures and purchased categories", () =
 	assert.equal(s.saleItems.length, 2);
 	assert.equal(s.saleItems[0].resref, "SW1H01");
 	assert.equal(s.saleItems[0].stock, 3);
-	assert.equal(s.saleItems[0].infinite, false);
+	assert.equal(s.saleItems[0].infiniteSupply, 0);
 	assert.deepEqual(s.saleItems[0].charges, [1, 0, 0]);
-	assert.equal(s.saleItems[1].infinite, true);
+	assert.equal(s.saleItems[1].infiniteSupply, -1); // 0xffffffff read as ieDwordSigned
 	assert.equal(s.drinks.length, 1);
 	assert.equal(s.drinks[0].price, 5);
 	assert.equal(s.drinks[0].nameStrRef, 55);

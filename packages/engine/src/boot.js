@@ -1343,6 +1343,7 @@ export function createGameDataServices(cache, opts = {}) {
 			name: ref,
 			itemMgr,
 			loadTable: services.loadTable,
+			hasFeature: opts.hasFeature ?? (() => false),
 		}); // GameData.cpp:166–168, GetItem(resname, silent)
 	return services;
 }
@@ -1876,8 +1877,8 @@ export async function bootEngine({
 		},
 		applyEffect: (fx, target, caster) => actorServices.applyEffect(fx, target, caster),
 		// the audio player's Play (sounds are a no-op seam for now; a strref's sound is skipped)
-		playSound: (ref) => {
-			if (typeof ref === "string") playSoundRes(ref);
+		playSound: (ref, pos, preset, channel) => {
+			if (typeof ref === "string") playSoundRes(ref, { pos, preset, channel });
 		},
 		getString: (strref) => getString(strref),
 		personalDistance: (a, b) => personalDistanceScriptables(a, b),
@@ -2047,7 +2048,7 @@ export async function bootEngine({
 	// SoundMgr resource is read synchronously before the driver is involved, so a
 	// missing sound logs ResourceManager's WARNING (ResourceManager.cpp:221–224) even
 	// with a null audio driver, and plays nothing. Decoding is the host's job.
-	const playSoundRes = (ref) => {
+	const playSoundRes = (ref, opts = {}) => {
 		if (!ref) return 0;
 		const key = upper(ref);
 		const bytes = scheduler.getBytesSync(key, extToType("wav"));
@@ -2055,7 +2056,8 @@ export async function bootEngine({
 			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
 			return 0;
 		}
-		audio?.playSound?.(bytes, { name: key });
+		// opts carries Pos/preset/channel from the engine call site (AudioPlayback::Play)
+		audio?.playSound?.(bytes, { name: key, ...opts });
 		return 0;
 	};
 
@@ -2182,7 +2184,7 @@ export async function bootEngine({
 		// GameData::GetPalette (Projectile.cpp:320); getPalette32 is set with the palettes below
 		getPalette: (ref) => fxServices.gameData?.getPalette?.(ref) ?? null,
 		getPalette32: () => null,
-		playSound: (ref) => playSoundRes(ref),
+		playSound: (ref, pos, preset, channel) => playSoundRes(ref, { pos, preset, channel }),
 		playAreaSound: () => null,
 		// explosion spread/fragment children + center VVC (Projectile.cpp:1560,1491)
 		createDefaultProjectile: (idx) => projectileServer.createDefaultProjectile(idx),
@@ -2363,6 +2365,9 @@ export async function bootEngine({
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
 		freeItem: (item, ref, free) => actorServices.gameData?.freeItem(item, ref, free),
+		// GameData::GetXPBonus (GameData.cpp:1019–1038) — numeric bonus row index
+		// (XP_LOCKPICK=0/XP_DISARM=1/…, Scriptable.h:98–101); lockpick/disarm XP.
+		getXPBonus: (bonusType, level) => actorServices.gameData?.getXPBonus?.(bonusType, level) ?? 0,
 		// Inventory::FindStealableItem (Inventory.cpp:2098) randomizes its start slot.
 		roll: interfaceRoll,
 		// Actor.CheckUsability translates class/race/kit stats to usability bits.
@@ -2483,7 +2488,7 @@ export async function bootEngine({
 		displaymsg: null, // the engine DisplayMessage, assigned once it is built below
 		hasStringReference: (idx) => hcString(idx) !== "",
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
-		playSound: (ref) => playSoundRes(ref),
+		playSound: (ref, pos, preset, channel) => playSoundRes(ref, { pos, preset, channel }),
 		playDefaultSound: (index, channel = 0) => playDefaultSoundIdx(index, channel),
 		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
 		displayStringCore: (actor, strref, flags = 0) => displayScriptString(actor, strref, flags),
@@ -3676,7 +3681,7 @@ export async function bootEngine({
 					// in CheckOnDeath once the dying action/animation clears).
 					checkOnDeath: (actor) => actor.checkOnDeath(),
 					// Door::ToggleTiles open/close sounds
-					playSound: (ref) => playSoundRes(ref),
+					playSound: (ref, pos, preset, channel) => playSoundRes(ref, { pos, preset, channel }),
 					// Map::ChangeMap → AREImporter::ChangeMap: the day/night tileset swap. The
 					// searchmap/lightmap TileProps stay the host's (composeAreaView).
 					changeMapTileset: (m, day) => Boolean(changeMapTerrain(m, m.WEDResRef, day, true)),
@@ -5607,6 +5612,9 @@ export async function bootEngine({
 
 	return {
 		scheduler,
+		/** The one injected clock (globals.h GetMilliseconds) — hosts must reuse it
+		 * for their own EventMgr/WindowManager constructions (one-clock law). */
+		getMilliseconds: () => getMilliseconds(),
 		/** Debug seam: the item currently on the cursor (GUIScript DraggedItem). */
 		draggedItem: () => getDraggedItem(gameData),
 		/** Debug seam: live timer count (Interface::SetTimer deque). */
@@ -5971,7 +5979,7 @@ export async function bootEngine({
 			const override = gameWin ? (View.prototype.cursor.call(gameWin) ?? null) : null;
 			const world = surface === "world";
 			const hovered = world
-				? coreGameControl.cursor(mouseDown)
+				? coreGameControl.cursor() // live EventMgr::MouseDown (GameControl.cpp:1288)
 				: surface === "portrait"
 					? coreGameControl.getTargetActionCursor(coreGameControl.getTargetMode())
 					: null;

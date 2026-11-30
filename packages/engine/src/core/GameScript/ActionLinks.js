@@ -57,7 +57,7 @@ import {
 import { IE_ITEM } from "../Item.js";
 import { ieStrRef, isStar, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log, logData } from "../Logging/Logging.js";
+import { error, log as Log, logData } from "../Logging/Logging.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -897,16 +897,17 @@ export const actionLinksBatch = [
 	[
 		"givepartygold",
 		(sender, action, runtime) => {
-			let gold = action.int0Parameter >>> 0;
+			let gold = action.int0Parameter >>> 0; // ieDword gold (Actions.cpp:2885)
 			const act = asActor(sender);
 			if (act) {
 				const mygold = act.getStat(IE.IE_GOLD);
-				gold >>>= 0; // ieDword gold: a negative variable caps at the actor's gold
 				if (mygold >>> 0 < gold) gold = mygold;
-				// will get saved, not adjusted
-				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold);
+				// will get saved, not adjusted; IE_GOLD is ieDword → wraps on store
+				act.setBase(IE.IE_GOLD, (act.getBase(IE.IE_GOLD) - gold) >>> 0);
 			}
-			runtime.matching.game?.addGold(gold);
+			// AddGold takes a SIGNED int (Game.cpp:1414) — the ieDword wraps to signed
+			// here, so GivePartyGold(-5) subtracts 5 (Actions.cpp:2897)
+			runtime.matching.game?.addGold(gold | 0);
 		},
 		0,
 	],
@@ -928,12 +929,15 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (!game) return;
-			let gold = game.partyGold;
-			if (gold > action.int0Parameter) gold = action.int0Parameter;
+			let gold = game.partyGold >>> 0; // ieDword (Actions.cpp:2911)
+			// unsigned clamp compare: `gold > (ieDword) int0Parameter` (Actions.cpp:2912)
+			const want = action.int0Parameter >>> 0;
+			if (gold > want) gold = want;
+			// AddGold((ieDword)-(int)gold) — signed negation into the signed int param
 			game.addGold(-(gold | 0));
 			const act = asActor(sender);
 			// fixes PST limlim shop: party members don't receive the taken gold
-			if (act && !act.InParty) act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) + gold);
+			if (act && !act.InParty) act.setBase(IE.IE_GOLD, (act.getBase(IE.IE_GOLD) + gold) >>> 0);
 		},
 		0,
 	],
@@ -2436,6 +2440,7 @@ export const actionLinksBatch = [
 	[
 		"addworldmapareaflag",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5096
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.OR);
@@ -2446,6 +2451,7 @@ export const actionLinksBatch = [
 	[
 		"removeworldmapareaflag",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5126
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.NAND);
@@ -5142,6 +5148,7 @@ export const actionLinksBatch = [
 	[
 		"hideareaonmap",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5107
 			// WMP_ENTRY.ADJACENT so revealed bg2 areas stay unreachable from city gates
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
@@ -5153,6 +5160,7 @@ export const actionLinksBatch = [
 	[
 		"revealareaonmap",
 		(sender, action, runtime) => {
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5096
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.OR);
@@ -5197,7 +5205,10 @@ export const actionLinksBatch = [
 					// swap them first, so we equip to the desired slot
 					const si = actor.inventory.removeItem(slot);
 					const si2 = actor.inventory.removeItem(slot2);
-					actor.inventory.addSlotItem(si, slot2);
+					if (actor.inventory.addSlotItem(si, slot2) !== ASI.SUCCESS) {
+						// should never happen, since we just made room (Actions.cpp:4413)
+						error("Actions", "XEquip: suddenly no slots left!");
+					}
 					if (si2) actor.inventory.addSlotItem(si2, slot);
 				}
 				actor.inventory.equipItem(slot2);
