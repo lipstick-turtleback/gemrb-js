@@ -7917,7 +7917,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayExistenceSounds (Actor.cpp:3881–3928) — reviewed against upstream (ambient existence comments). */
+	/** PlayExistenceSounds (Actor.cpp:3881–3928) — verified, unit-tested (r1580-actor-selection-existence-sounds.test.js). */
 	playExistenceSounds() {
 		// only non-joinable chars can have existence sounds
 		if (this.persistent()) return;
@@ -8056,7 +8056,7 @@ export class Actor extends Movable {
 		this.services.playSound?.(Sound, this.Pos);
 	}
 
-	/** PlaySelectionSound (Actor.cpp:3745–3792) — reviewed against upstream (rare-select + soundset fallback). */
+	/** PlaySelectionSound (Actor.cpp:3745–3792) — verified, unit-tested (r1580-actor-selection-existence-sounds.test.js). */
 	playSelectionSound(force = false) {
 		this.playedCommandSound = false;
 		// pst uses a slider in lieu of buttons, so the frequency value is off by 1

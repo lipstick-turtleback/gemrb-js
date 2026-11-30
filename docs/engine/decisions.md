@@ -9370,3 +9370,19 @@ the Attack0 2da sound when isCount == -2). Also canonicalized the stance/armor c
 (IE_ANI.ATTACK__, ArmorType._).
 
 Gates: unit 4850/0/312, EE 4947/0/215, demo 5065/0/97, check clean, build:web ok.
+
+## Round 1580 — PlaySelectionSound / PlayExistenceSounds verified (no gaps)
+
+Verified `playSelectionSound` (Actor.cpp:3745–3792) and `playExistenceSounds`
+(:3881–3928) in `core/Scriptable/Actor.js` against upstream — the port already matches
+(frequency clamp `force || (!pstflags && freq>2) → 5`, RAND gates 2/3/4, rare-select via
+RARE_SELECT_CHANCE, MC_SELECT_SOUNDS vs SELECT_SOUNDS by PCStats.SoundSet, 2da fallback;
+existence: Persistent gate, uint first-run adjust, EXISTANCEDELAY sentinels
+0xffffffff/0→VOODOO_EXISTENCE_DELAY_DEFAULT, audible+immobile gate,
+GetVerbalConstant(Existence1,5) INVALID/empty reschedule, SetAnimatedTalking on length>0,
+nextComment = time + RAND(delay/4, delay*7/4)). Pinned in
+`packages/engine/test/r1580-actor-selection-existence-sounds.test.js` with seeded RNG
+(`seedInstance`); 5 mutants all caught (playedCommandSound reset, frequency clamp,
+DSF.CIRCLE arg, nextComment gate, delay -1 gate). No code changes needed.
+
+Gates: unit 4854/0/312, EE 4951/0/215, demo 5069/0/97, check clean, build:web ok.
