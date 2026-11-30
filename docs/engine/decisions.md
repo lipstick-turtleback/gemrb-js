@@ -8990,3 +8990,23 @@ fails the pin (4/1 → 5/0 restored).
 Pins: `test/r1546-actor-combat-bonus-cluster.test.js` (5 tests).
 
 Gates: unit 4694/0/312, EE 4791/0/215, demo 4909/0/97.
+
+## Round 1547 — verify the hit/disruption cluster
+
+`GetHit` (`Actor.cpp:4116–4139`) pinned: DAMAGE stance + BEING_HIT-count VB (fallback
+sound via GetSoundFromFile+Play) unless immobile/REALLYDIED/killingBlow (:4119–4126);
+STATE_SLEEP wake guard `EXTSTATE & (NO_WAKEUP | DOESNT_AWAKEN_ON_DAMAGE) || SS_NOAWAKE`
+→ return, else CureSleep INSTANT_PERMANENT fx (:4128–4134); `CheckSpellDisruption(damage)`
+→ InterruptCasting (:4137–4138). `CheckSpellDisruption` (`:4144–4200`): not casting →
+false; missing spell → false; SIMPLE_DISRUPTION → `roll < damage + level` (:4158); EE →
+concentr.2da CHECK_MODE 0/1/3/4/default (:4160–4175, no table → true); non-3ed → true;
+3ed → `roll + concentration(+10 SPECF_DRIVEN) + 4×CombatCasting <= 10 + damage + level`
+(:4197). `GetHpAdjustment` (`:6137–6173`): player-class + dead-on-load
+(`_DEAD_STATES && checkHP==2`) guards → 0; TNO (pstflags + SPECIFIC 2) → warrior CON
+bonus × max(F/M/T levels); IsWarrior → warrior bonus else normal; anti-kill clamp returns
+`multiplier - HP` (:6171–6172). `IsReverseToHit` (`:9973–9976`): the plain flag.
+Mutation making the sleep guard unconditional fails the pin (3/1 → 4/0 restored).
+
+Pins: `test/r1547-actor-gethit-cluster.test.js` (4 tests).
+
+Gates: unit 4698/0/312, EE 4795/0/215, demo 4913/0/97.

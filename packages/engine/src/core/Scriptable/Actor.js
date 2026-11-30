@@ -5123,7 +5123,7 @@ export class Actor extends Movable {
 		this.Modified[IE.IE_PUPPETID] = puppet.getGlobalID();
 	}
 
-	/** CheckSpellDisruption (Actor.cpp:4144–4200) — reviewed against upstream (concentration check). */
+	/** CheckSpellDisruption (Actor.cpp:4144–4200) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	checkSpellDisruption(damage) {
 		if (!this.objects.LastSpellTarget && this.objects.LastTargetPos.isInvalid()) {
 			// not casting, nothing to do
@@ -6192,7 +6192,7 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetHit (Actor.cpp:4116–4139) — reviewed against upstream (damage stance + wake + disruption). */
+	/** GetHit (Actor.cpp:4116–4139) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	getHit(damage = 0, killingBlow = false) {
 		if (!this.immobile() && !(this.InternalFlags & IF.REALLYDIED) && !killingBlow) {
 			this.setStance(IE_ANI.DAMAGE);
@@ -6222,7 +6222,7 @@ export class Actor extends Movable {
 		if (this.checkSpellDisruption(damage)) this.InterruptCasting = true;
 	}
 
-	/** GetHpAdjustment (Actor.cpp:6137–6173) — reviewed against upstream (CON HP bonus per level). */
+	/** GetHpAdjustment (Actor.cpp:6137–6173) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	getHpAdjustment(multiplier, modified = true) {
 		// only player classes get this bonus; skip dead actors on load so we don't screw their hp
 		if (
@@ -7298,7 +7298,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** IsReverseToHit (Actor.cpp:9973–9976) — reviewed against upstream. */
+	/** IsReverseToHit (Actor.cpp:9973–9976) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
 	isReverseToHit() {
 		return this.ReverseToHit ?? 0;
 	}
