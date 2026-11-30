@@ -156,3 +156,132 @@ test("r1626 SL-3: AnotherArea follows CurrentArea only for the NPCAreaViewed PC,
 test("r1626: IE.IE_GOLD import present (pin hygiene)", () => {
 	assert.equal(typeof IE.IE_GOLD, "number");
 });
+
+// --- guiopt F3/F6/F7 --------------------------------------------------------------
+
+import { setGamedaysAndHourToken } from "../src/GUIScripts/GUICommon.js";
+import { openQuitMsgWindow } from "../src/GUIScripts/GUIOPT.js";
+import { optCheckbox } from "../src/GUIScripts/GUIOPTControls.js";
+
+test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game ticks (GUICommon.py:115–131)", () => {
+	const tokens = new Map();
+	const game = {
+		gameTime: 2 * 7200 + 3 * 300 + 10,
+		services: { getTokenDictionary: () => tokens },
+	};
+	const getString = (ref) => `#${ref}`;
+	setGamedaysAndHourToken(game, getString);
+	assert.equal(tokens.get("GAMEDAY"), "2");
+	assert.equal(tokens.get("GAMEDAYS"), "2");
+	assert.equal(tokens.get("HOUR"), "3");
+	assert.equal(tokens.get("DAY"), "2");
+	assert.equal(tokens.get("MINUTE"), String(Math.trunc(game.gameTime / 60) % 60));
+	assert.equal(tokens.get("DURATION"), "#10697 #10699 #10700");
+	assert.equal(tokens.get("DURATIONNOAND"), "#10697 #10700");
+	// days == 0 → hours only
+	tokens.clear();
+	setGamedaysAndHourToken({ gameTime: 300, services: game.services }, getString);
+	assert.equal(tokens.get("DURATION"), "#10701", "one hour, no days");
+});
+
+test("r1626 F3: quit-dialog Save arms QuitAfterSave before onSave (GUIOPT.py:459–464)", () => {
+	const vars = new Map();
+	const buttons = new Map();
+	const mk = (id) => {
+		if (buttons.has(id)) return buttons.get(id);
+		const b = {
+			id,
+			handler: null,
+			setText() {
+				return b;
+			},
+			setState() {
+				return b;
+			},
+			setAction(_a, fn) {
+				if (typeof fn === "function") b.handler = fn;
+				return b;
+			},
+		};
+		buttons.set(id, b);
+		return b;
+	};
+	let saved = false;
+	const svc = {
+		loadWindow: () => ({
+			getControl: (id) => mk(id),
+			displayModal() {},
+			close() {},
+		}),
+		gs: { setVar: (n, v) => vars.set(n, v) },
+		getString: (r) => `#${r}`,
+		getView: () => null,
+		onSave: () => (saved = true),
+	};
+	openQuitMsgWindow(svc);
+	buttons.get(0).handler(); // Save
+	assert.equal(vars.get("AskAndExit"), 0, "dialog closed → AskAndExit reset");
+	assert.equal(vars.get("QuitAfterSave"), 1, "save-and-quit armed");
+	assert.equal(saved, true);
+});
+
+test("r1626 F6: the Full Screen checkbox fires onPress → setFullScreen (GUIOPT.py:176–178)", () => {
+	const opts = new Map([["Full Screen", 0]]);
+	let fullscreen = null;
+	const controls = new Map();
+	const mkBtn = (id) => {
+		if (controls.has(id)) return controls.get(id);
+		const b = {
+			id,
+			handler: null,
+			tooltip: "",
+			setFlags() {
+				return b;
+			},
+			setTooltip(t) {
+				b.tooltip = t;
+				return b;
+			},
+			setState() {
+				return b;
+			},
+			setText() {
+				return b;
+			},
+			setImage() {
+				return b;
+			},
+			setAction(_a, fn) {
+				if (typeof fn === "function") b.handler = fn;
+				return b;
+			},
+		};
+		controls.set(id, b);
+		return b;
+	};
+	const button = mkBtn(9);
+	const svc = {
+		gs: {
+			gameData: {
+				getFactoryResource: () => ({ cycles: [{ FramesCount: 1 }], getFrame: () => null }),
+			},
+		},
+		getString: (r) => `#${r}`,
+		getOption: (n) => opts.get(n) ?? 0,
+		setOption: (n, v) => opts.set(n, v),
+		setFullScreen: (on) => (fullscreen = on),
+	};
+	const win = { getControl: (id) => mkBtn(id ?? 0) };
+	svc.helpControl = 40;
+	optCheckbox(win, svc, {
+		id: 9,
+		label: 15,
+		name: 17131,
+		help: 18000,
+		variable: "Full Screen",
+		onPress: () => svc.setFullScreen?.(svc.getOption("Full Screen") & 1),
+	});
+	button.handler();
+	assert.equal(opts.get("Full Screen"), 1);
+	assert.equal(fullscreen, 1, "SetFullScreen(GetVar) applied on toggle");
+});

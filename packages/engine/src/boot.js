@@ -4541,6 +4541,9 @@ export async function bootEngine({
 				if (value === null || value === undefined) dictionary.delete(name);
 				else dictionary.set(name, value);
 			},
+			/** GemRB.SetFullScreen (GUIScript.cpp:11518–11524) → Video::SetFullscreenMode
+			 * (Video.h:125) — the GUIOPT Full Screen checkbox (GUIOPT.py:176–178). */
+			setFullScreen: (on) => video.setFullscreenMode(on),
 			getToken: (name) => tokenDictionary.get(name) ?? null,
 			setToken: (name, value) => tokenDictionary.set(name, String(value)),
 			setNextScript: (name) => interfaceSetNextScript(name),

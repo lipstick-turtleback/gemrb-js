@@ -1133,6 +1133,7 @@ export {
 	getRaceRowName,
 	getWindowPack,
 	setCurrentDateTokens,
+	setGamedaysAndHourToken,
 } from "./GUIScripts/GUICommon.js";
 export {
 	buttonDragDestHandler,

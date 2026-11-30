@@ -389,6 +389,33 @@ export function setCurrentDateTokens(stats, game, time, getString, plural = fals
 	return [getString(days === 1 ? 10698 : 10697), getString(10699), hourText].join(" ");
 }
 
+/** SetFullDateTokens (GUICommon.py:703–716) — folded helper for the DURATION tokens. */
+function fullDateTokens(days, hours, getString, anded) {
+	let time = getString(days === 1 ? 10698 : 10697) + " ";
+	if (anded) time += getString(10699) + " ";
+	if (days === 0) time = ""; // only display hours
+	time += getString(hours === 1 ? 10701 : 10700);
+	return time;
+}
+
+/** SetGamedaysAndHourToken (GUICommon.py:115–131) — all seven date tokens from the
+ * raw game-time ticks (GetGameTime is ticks; 7200 ticks/day, 300 ticks/hour). The
+ * host's clock seam (gui-window.js setGamedaysAndHourToken) calls this (w6-guiopt F7). */
+export function setGamedaysAndHourToken(game, getString) {
+	const currentTime = game.gameTime >>> 0;
+	const days = Math.trunc(currentTime / 7200);
+	const hours = Math.trunc((currentTime % 7200) / 300);
+	const tokens = game.services.getTokenDictionary();
+	tokens.set("GAMEDAY", String(days));
+	tokens.set("GAMEDAYS", String(days));
+	tokens.set("HOUR", String(hours));
+	// ee extras
+	tokens.set("DAY", String(days));
+	tokens.set("MINUTE", String(Math.trunc(currentTime / 60) % 60));
+	tokens.set("DURATION", fullDateTokens(days, hours, getString, true));
+	tokens.set("DURATIONNOAND", fullDateTokens(days, hours, getString, false));
+}
+
 /** CantUseSpellbookWindow (GUICommon.py:99–110) — whether the class is barred from
  * this book: the CLSSKILL MAGESPELL column (or both priest columns) is "*". IWD2 has
  * per-class spell lists instead, so it never disables the book window. */

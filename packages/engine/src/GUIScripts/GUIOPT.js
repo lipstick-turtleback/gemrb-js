@@ -140,6 +140,9 @@ export function openQuitMsgWindow(svc) {
 	};
 	optButton(window, svc, 0, 15589, () => {
 		closeQuitMsg();
+		// SaveGamePress (GUIOPT.py:459–464): arm quit-after-save before opening GUISAVE
+		// (consumed by CloseSaveWindow, GUISAVE.py:311–318).
+		svc.gs?.setVar?.("QuitAfterSave", 1);
 		svc.onSave?.();
 	});
 	optButton(window, svc, 1, 15417, () => {
@@ -278,6 +281,9 @@ export function openVideoOptions(svc) {
 		name: 17131,
 		help: 18000,
 		variable: "Full Screen",
+		// DisplayHelpFullScreen (GUIOPT.py:176–178): GemRB.SetFullScreen(GetVar("Full Screen"))
+		// → Video::SetFullscreenMode (GUIScript.cpp:11518–11524).
+		onPress: () => svc.setFullScreen?.(svc.getOption("Full Screen") & 1),
 	});
 	if (!svc.isEE) {
 		optCheckbox(window, controls, {

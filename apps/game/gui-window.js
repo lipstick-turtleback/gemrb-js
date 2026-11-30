@@ -64,6 +64,7 @@ import {
 	StartLoadScreen,
 	selectionChanged,
 	setCurrentDateTokens,
+	setGamedaysAndHourToken,
 	setWindowManager,
 	TextContainer,
 	toggleInventoryWindow,
@@ -625,12 +626,16 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getSingleSelection,
 		getGameTime: () => eng.game.gameTime,
 		setGamedaysAndHourToken() {
+			// SetGamedaysAndHourToken (GUICommon.py:115–131) sets all seven date tokens
+			// from the raw game clock; setCurrentDateTokens still renders the label
+			// (and its party-time GAMEDAYS/HOUR), so run it after (w6-guiopt F7).
 			const pc = eng.game.getSelectedPCSingle();
 			if (!pc?.PCStats) {
 				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "Date tokens have no selected character");
 				return false;
 			}
 			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
+			setGamedaysAndHourToken(eng.game, (ref) => eng.getString(ref));
 			return true;
 		},
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,

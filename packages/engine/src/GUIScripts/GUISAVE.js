@@ -157,7 +157,15 @@ export function openSaveWindow(svc) {
 	// The web host can open GUISAVE directly from gameplay. Restore the input
 	// state owned by the caller on close; Options retains its own close handler.
 	gameWin?.setDisabled(true);
-	window.setEventHandler(WindowAction.Closed, () => gameWin?.setDisabled(wasDisabled));
+	window.setEventHandler(WindowAction.Closed, () => {
+		gameWin?.setDisabled(wasDisabled);
+		// CloseSaveWindow (GUISAVE.py:311–318): a save-and-quit (QuitAfterSave armed by
+		// GUIOPT's quit dialog, GUIOPT.py:461) quits when the save window closes.
+		if (svc.getGameVar?.("QuitAfterSave")) {
+			svc.gs?.setVar?.("QuitAfterSave", 0);
+			svc.onQuit?.();
+		}
+	});
 	bindSaveWindow(window, {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,

@@ -56,7 +56,11 @@ export function optSlider(
 }
 
 /** OptCheckbox (GUIOPTControls.py:69–99); each button changes only its own dictionary bit. */
-export function optCheckbox(window, svc, { id, label, name, help, variable, bit = 1 }) {
+export function optCheckbox(
+	window,
+	svc,
+	{ id, label, name, help, variable, bit = 1, onPress = null },
+) {
 	const button = window.getControl(id);
 	button.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
 	setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
@@ -68,6 +72,8 @@ export function optCheckbox(window, svc, { id, label, name, help, variable, bit 
 		svc.setOption(variable, svc.getOption(variable) ^ bit);
 		refresh();
 		show();
+		// DisplayHelp* side effects (GUIOPT.py:174–178 SetFullScreen, :181+ gamma/volume)
+		onPress?.();
 	});
 	refresh();
 }

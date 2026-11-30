@@ -10514,3 +10514,16 @@ Gates: unit 5111/0; GRB_TEST_EE=1 5208/0; GRB_TEST_DATA=1 5326/0; check clean
 - StoreSession.price uses last ext-header Charges (sto F1); putItemInBag vanish rule
   (sto F2); gulpDrink base-stat intoxication (sto F3).
 - Gates: unit (1 GB) 5302/0; EE 5302/0; DATA 5302/0; check clean; build:web ok.
+
+## 2026-11-30T22:50Z — r1626b: guiopt F3/F6/F7 (quit-after-save, fullscreen seam, date tokens)
+
+- GUIOPT quit dialog's Save now arms QuitAfterSave=1 (GUIOPT.py:459-464); GUISAVE's
+  window-close handler consumes it and quits (CloseSaveWindow, GUISAVE.py:311-318).
+- optCheckbox gained an onPress hook; the Full Screen checkbox calls
+  svc.setFullScreen (boot guiScriptSvc -> Video.setFullscreenMode,
+  GUIScript.cpp:11518-11524) per DisplayHelpFullScreen (GUIOPT.py:176-178).
+- GUICommon.setGamedaysAndHourToken ported (GUICommon.py:115-131, all 7 tokens incl.
+  DURATION/DURATIONNOAND via folded SetFullDateTokens :703-716); exported from the
+  engine index; the host clock seam (apps/game/gui-window.js) calls it after
+  setCurrentDateTokens so game-time tokens win (F7).
+- Gates: unit (1 GB) 5305/0; EE 5305/0; DATA 5305/0; check clean; build:web ok.
