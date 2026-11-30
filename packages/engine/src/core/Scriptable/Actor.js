@@ -9828,7 +9828,7 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UpdateFatigue (Actor.cpp:3174–3229) — reviewed against upstream (fatigue accrual + luck + complaint). */
+	/** UpdateFatigue (Actor.cpp:3174–3229) — verified, unit-tested (r1567-actor-updatefatigue.test.js). */
 	updateFatigue() {
 		const game = this.services.game;
 		const gc = this.services.gameControl;

@@ -9258,3 +9258,10 @@ Gates: unit 4782/0/312, EE 4879/0/215, demo 4997/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1566-actor-refreshhp.test.js` (4 tests; mutation-verified: bonus floor, checkHP==2 guard, dual-inactive gate, bonlevel −= oldlevel).
 
 Gates: unit 4786/0/312, EE 4883/0/215, demo 5001/0/97, biome + build:web clean.
+
+## Round 1567 — Actor UpdateFatigue verified (Actor.cpp:3174–3229)
+
+- Verified `UpdateFatigue` line-for-line against upstream — no drift. Pinned: party/dialog/cutscene guards; load-time lastRested approximation (uint32 wrap); 4-hour FatigueDiff via tick division narrowing; STAT_CON_FATIGUE subtraction floored at 0 (skipped under AREA_OVERRIDE); fatigmod.2da luck → negative adds PI::FATIGUE + staggered complaint Roll(3, round_size)·5 (same-call decrement), else icon cleared unless an fx holds it; countdown → VerbalConstant(Tired, SPECIAL_COUNT).
+- Pinned by `packages/engine/test/r1567-actor-updatefatigue.test.js` (5 tests; mutation-verified: FatigueDiff add, complaint ×5, AREA_OVERRIDE gate, luckMod<0 icon gate).
+
+Gates: unit 4791/0/312, EE 4888/0/215, demo 5006/0/97, biome + build:web clean.
