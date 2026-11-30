@@ -9198,3 +9198,10 @@ Gates: unit 4730/0/312, EE 4827/0/215, demo 4945/0/97, biome + build:web clean.
 - Pinned by `packages/engine/test/r1558-actor-refreshpcstats.test.js` (7 tests; mutation-verified: DRUNK threshold >= vs > at the exact 50 boundary, tiefling +20, launcher APR branch).
 
 Gates: unit 4737/0/312, EE 4834/0/215, demo 4952/0/97, biome + build:web clean.
+
+## Round 1559 — Actor UpdateActorState verified (Actor.cpp:7877–7973)
+
+- Verified `UpdateActorState` in `Actor.js` line-for-line against upstream — no drift (the empty-anim fallback remains the documented port deviation). Pinned: InTrap → ClearTrap(this, InTrap−1); unselect when !CASTERHOLD && !ValidTarget; remainingTalkSoundTime ms-clock countdown + SetCircleSize; "HP Over Head" every round_size/2 ticks for persistent actors; attack projectile at frame 8 (frameCount>8) or frameCount/2, fired at LastTargetPersistent; empty-anim stance hand-off; endReached → HandleActorStance restarts first+shadow; walk sound gated on !dialog && footstepSnds && WALK; UpdateModalState(GameTime) on both paths.
+- Pinned by `packages/engine/test/r1559-actor-updateactorstate.test.js` (6 tests; mutation-verified: InTrap−1, projectile frame 8, footstepSnds gate).
+
+Gates: unit 4743/0/312, EE 4840/0/215, demo 4958/0/97, biome + build:web clean.

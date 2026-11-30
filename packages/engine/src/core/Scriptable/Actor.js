@@ -9596,7 +9596,7 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** UpdateActorState (Actor.cpp:7877–7973) — reviewed against upstream (selection/talk/projectile/stance). */
+	/** UpdateActorState (Actor.cpp:7877–7973) — verified, unit-tested (r1559-actor-updateactorstate.test.js). */
 	updateActorState() {
 		if (this.InTrap) this.area?.clearTrap?.(this, this.InTrap - 1);
 		const game = this.services.game;
