@@ -1409,13 +1409,13 @@ export class Game extends Scriptable {
 	isBeastKnown(index) {
 		// Game.h:386–392 — the parameter is unsigned int; a negative index
 		// wraps huge and fails the bound check.
-		if ((index >>> 0) >= BESTIARY_SIZE) return false;
+		if (index >>> 0 >= BESTIARY_SIZE) return false;
 		return this.beasts[index] !== 0;
 	}
 
 	/** SetBeastKnown (Game.h:393–399) — mark a bestiary entry known. */
 	setBeastKnown(index) {
-		if ((index >>> 0) >= BESTIARY_SIZE) return;
+		if (index >>> 0 >= BESTIARY_SIZE) return;
 		this.beasts[index] = 1;
 	}
 
@@ -1423,7 +1423,7 @@ export class Game extends Scriptable {
 	getFormation() {
 		// Game.h:400–406 — WhichFormation is ieWord (unsigned); a negative
 		// index becomes 65535 and fails the > 4 check.
-		if ((this.whichFormation >>> 0) > 4) return 0;
+		if (this.whichFormation >>> 0 > 4) return 0;
 		return this.formations[this.whichFormation];
 	}
 

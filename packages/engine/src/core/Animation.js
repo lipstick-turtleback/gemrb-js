@@ -136,7 +136,7 @@ export class Animation {
 		if (time - this.starttime >= delta) {
 			const inc = Math.floor((time - this.starttime) / delta);
 			// Animation.h:38 — frameIdx is uint16_t, the increment wraps mod 65536.
-		this.frameIdx = (this.frameIdx + inc) & 0xffff;
+			this.frameIdx = (this.frameIdx + inc) & 0xffff;
 			this.starttime = time;
 		}
 		if (this.frameIdx >= this.getFrameCount()) {

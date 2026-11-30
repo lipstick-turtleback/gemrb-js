@@ -133,7 +133,10 @@ export class SaveFilesystem {
 			await writable.close();
 		} catch (error) {
 			await writable.abort().catch((abortErr) => {
-				this.log?.("warning", `save-filesystem: abort after failed write of ${name}: ${abortErr?.message ?? abortErr}`);
+				this.log?.(
+					"warning",
+					`save-filesystem: abort after failed write of ${name}: ${abortErr?.message ?? abortErr}`,
+				);
 			});
 			throw error;
 		}

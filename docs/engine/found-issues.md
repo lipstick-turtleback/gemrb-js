@@ -9,6 +9,22 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## Wave 4 (2026-11-30T17:05Z full-project audit: host/platform, video/sprites, importers A/B, FX opcodes 0x00–0x1FF, dialog/journal, stats/classes, game core, GUI) — fixed r1622 (commit 053f76f8)
+
+Ten parallel audit subagents verified the port against the GemRB oracle
+(consolidated ledger `grb-tmp/all-audit-findings.md`; report
+[`audit-wave4-report.md`](audit-wave4-report.md)). 140 verified findings; all but
+the deferred set were fixed and pinned in r1622 (`r1622-wave4-lows.test.js` + 21
+updated pin files). The live AR0601 BF1 combat-music race was root-caused to
+`createMusicStream.hasProcessed()` ignoring pause state (music-audit F1) and fixed
+in `platform-web/src/audio.js`. Full per-finding rows moved to
+[`found-issues-archive.md`](found-issues-archive.md) (wave-4 section, newest
+first). Deferred per owner decision: PST/IWD2-only rows (IA-5/7/8/9/10), dormant
+IniSpawn INI ctor (GC-10), latent-on-BG2:EE rows (ST-3/ST-6/ST-10), iwd2 stun
+(FA-6, logged), PST src-list (FB-17), PNG decode (V-12), H-13 doc-only, and the
+host-side WebAudio-seam memory items L1–L8/F2–F4 — engine-side caches verified
+bounded; base commit OOMs at the 1 GB heap cap too, so not pursued further.
+
 ## Wave 3 (2026-11-30 game-logic truthfulness sweep: combat, trading, thieving, scripts/party-AI, music/audio leaks, inventory, magic, progression, world/exploration) — fixed r1621
 
 Eight parallel audit subagents verified the port function-by-function against the

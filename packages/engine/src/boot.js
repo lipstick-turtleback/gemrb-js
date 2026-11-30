@@ -77,6 +77,7 @@ import {
 	createTooltip,
 	cursorAt,
 	disableMusicPlaylist,
+	EventFlags,
 	gameLoop,
 	getAmbientManager,
 	getAudioSpatialMonitor,
@@ -217,7 +218,6 @@ import {
 	writeCharacter,
 	writeGame,
 	writeWorldMap,
-	EventFlags,
 } from "./core/Interface.js";
 import {
 	ASI,
@@ -286,6 +286,7 @@ import {
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { ModalFeat } from "./core/Scriptable/PCStatStruct.js";
 import { CT, SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { ScriptEngine } from "./core/ScriptEngine.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
@@ -806,6 +807,12 @@ export function logStoreSession(logger, ref, session) {
  * `peek*` is exactly that: load on a miss, then memoise (null for a missing/bad resource).
  * `prefetch*` are async wrappers of the same loads, kept for hosts that still `await`.
  */
+/** The currently booted engine's resource cache. Upstream owns one Interface (and its
+ * resource caches) per process; when a host/test boots again in the same process, the
+ * previous boot's memoized bytes are released so they stay collectable (memory law for
+ * repeated in-process boots; see decisions.md r1622). */
+let activeResourceCache = null;
+
 export function createResourceCache(
 	scheduler,
 	{
@@ -1154,6 +1161,28 @@ export function createResourceCache(
 			searchmaps.clear();
 			for (const key of parsed.keys()) if (key.startsWith("sto:")) parsed.delete(key);
 		},
+		/** Port addition (rule 12/16 support): drop every memoized resource of this boot.
+		 * Hosts/tests that boot repeatedly in one process call this on teardown so the
+		 * decoded bytes (BCS/DLG/PRO/VVC raw, TIS/PVRZ pages, parsed tables) are
+		 * collectable; upstream's process-per-run model never needs it. */
+		dispose() {
+			for (const m of [
+				tables,
+				parsed,
+				areas,
+				searchmaps,
+				ids,
+				pros,
+				bcs,
+				dlgs,
+				vvcs,
+				bamFactories,
+				weds,
+				tilesets,
+			])
+				m.clear();
+			avatarRows = null;
+		},
 		setSearchmap: (ref, sm) => searchmaps.set(upper(ref), sm ?? null),
 		// The host may install the searchmap it composed with the floor (night variant);
 		// otherwise it is read on first use like AREImporter::GetMap does (day map).
@@ -1484,6 +1513,12 @@ export async function bootEngine({
 	// GetTokenDictionary :2016–2019). Upstream owns one Interface per process; the
 	// reset is the harness seam for a fresh engine in the same realm.
 	resetDictionaries();
+	// ScriptEngine::GUIDict is a process static (ScriptEngine.cpp:9) emptied when the old
+	// Interface's views die (~View → ClearScriptingRefs, View.cpp:920–932). A fresh engine in
+	// the same realm starts from an empty registry; otherwise the previous boot's GameControl/
+	// windows keep their ids (the new boot's RegisterScriptingRef is refused) and retain the
+	// whole previous Game graph (memory leak across in-process boots, r1623).
+	ScriptEngine.GUIDict.clear();
 	setQuitFlag(QuitFlags.NORMAL); // A newly booted Interface starts with no quit flags.
 	// Each new Interface starts with empty gamectrl and worldmap members
 	// (Interface.h:292,305).
@@ -1526,6 +1561,9 @@ export async function bootEngine({
 		getMilliseconds,
 		hasFeature: (flag) => (hasFeature ?? interfaceHasFeature)(flag),
 	});
+	// Repeated in-process boot: release the previous boot's memoized resource bytes.
+	if (activeResourceCache && activeResourceCache !== cache) activeResourceCache.dispose?.();
+	activeResourceCache = cache;
 	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
 
@@ -1981,7 +2019,8 @@ export async function bootEngine({
 	const fxServices = {
 		// rule-12 seam for handler-side warnings (e.g. the iwd2-only
 		// powerWordStunIwd2 delegate drop in fxSetStun).
-		log: (level, category, message) => logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), category, message),
+		log: (level, category, message) =>
+			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), category, message),
 		resolveEffect: (ref) => registry.resolveEffect(ref),
 		getOpcodeDesc: (op) => registry.getOpcodeDesc(op),
 		opcodeFlags: (op) => registry.getOpcodeFlags(op),
@@ -4025,7 +4064,12 @@ export async function bootEngine({
 			// emit, so log the drop here (rule 12) instead of a silent no-op.
 			setEventFlag: (flag) => {
 				if (flag === EventFlags.EF_PORTRAIT) {
-					logTo(logger, LOG_LEVEL.DEBUG, "Dialog", "EF_PORTRAIT dropped (host portrait refresh rides the ended emit)");
+					logTo(
+						logger,
+						LOG_LEVEL.DEBUG,
+						"Dialog",
+						"EF_PORTRAIT dropped (host portrait refresh rides the ended emit)",
+					);
 				}
 			},
 			// displaymsg->GetSpeakerColor for DialogHandler.cpp:435

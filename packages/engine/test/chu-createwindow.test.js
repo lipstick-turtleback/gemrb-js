@@ -158,7 +158,11 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	// CHUImporter.cpp:465 AddSubviewInFrontOfView(ctrl) with no sibling inserts
 	// at subViews.begin() (View.cpp:398–404): the file's first control ends last.
 	const [invalid, textOnly, , three, four] = window.contentView.subViews; // reverse insertion order
-	assert.equal(window.contentView.subViews.length, 5, "the unloadable button IS a subview (image-less)");
+	assert.equal(
+		window.contentView.subViews.length,
+		5,
+		"the unloadable button IS a subview (image-less)",
+	);
 	assert.deepEqual(four.buttonImages, [frames[3], frames[1], frames[0], frames[2]]);
 	assert.deepEqual(three.buttonImages, [frames[3], frames[1], frames[0], frames[1]]);
 	assert.equal(four.getStateImage(ButtonState.SELECTED), frames[0]);

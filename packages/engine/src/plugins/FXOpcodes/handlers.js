@@ -84,16 +84,24 @@ import {
 import { RGBModifier } from "../../core/Palette.js";
 import { ProHeights, Projectile } from "../../core/Projectile.js";
 import { Point } from "../../core/Region.js";
-import { Color, ColorBlack, ColorBlue, ColorGreen, ColorMagenta, ColorRed, ColorWhite } from "../../core/RGBAColor.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorGreen,
+	ColorMagenta,
+	ColorRed,
+	ColorWhite,
+} from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import {
 	IF,
+	SCR,
 	TEF_PROCESSED_EFFECTS,
 	TRIGGER,
 	TriggerEntry,
-	SCR,
 } from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
@@ -116,9 +124,9 @@ import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 
 /**
@@ -2467,7 +2475,12 @@ function fxDarkenRGB(_o, target, fx) {
 }
 function fxGlowRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
-	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.BRIGHTEN, -1, Color.fromBGRA(fx.Parameter1));
+	target.setColorMod?.(
+		fx.Parameter2 & 0xff,
+		RGBModifier.BRIGHTEN,
+		-1,
+		Color.fromBGRA(fx.Parameter1),
+	);
 	return FX_RESULT.APPLIED;
 }
 
@@ -2736,9 +2749,7 @@ function fxScreenShake(_o, target, fx, ctx) {
 	// FXOpcodes.cpp:7356 — `fx->TimingMode != FX_PERMANENT` where FX_PERMANENT is the
 	// return-code constant 2 (EffectQueue.h:34), i.e. timing mode 2, not 1.
 	const count =
-		fx.TimingMode !== 2
-			? fx.Duration - (game?.gameTime ?? 0)
-			: (ctx.time?.round_size ?? 0);
+		fx.TimingMode !== 2 ? fx.Duration - (game?.gameTime ?? 0) : (ctx.time?.round_size ?? 0);
 	let x;
 	let y;
 	switch (fx.Parameter2) {
@@ -3625,7 +3636,8 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	let ret = FX_RESULT.NOT_APPLIED;
 	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
-		const myfx = ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
+		const myfx =
+			ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 		if (myfx) {
 			myfx.RandomValue = fx.RandomValue;
 			myfx.TimingMode = fx.TimingMode;
@@ -3643,7 +3655,8 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	const oldfx = target.fxqueue.hasEffect("ApplyEffectRepeat");
 	if (oldfx && oldfx.Duration < fx.Duration) return FX_RESULT.NOT_APPLIED;
-	const newfx = ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
+	const newfx =
+		ctx.getEffect?.(fx.Resource, fx.Power, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 	if (!newfx) return FX_RESULT.NOT_APPLIED;
 	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * (ctx.time?.defaultTicksPerSec ?? 0);
 	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
@@ -4113,7 +4126,7 @@ function fxFamiliarBond(_o, target, fx, ctx) {
 	// negated Parameter1) and deal crushing damage for the familiar's half HP.
 	const hpRemoval = target.fxqueue.createEffect(
 		ctx.resolveEffect("MaximumHPModifier"),
-		(-(fx.Parameter1 | 0)) >>> 0, // (ieDword)(-(signed)fx->Parameter1)
+		-(fx.Parameter1 | 0) >>> 0, // (ieDword)(-(signed)fx->Parameter1)
 		MOD_TYPE.MULTIPLICATIVE, // :5751 literal 3
 		FX_DURATION.INSTANT_PERMANENT,
 	);
@@ -5259,7 +5272,11 @@ function fxSetStun(_o, target, fx, ctx) {
 		if (ctx.powerWordStunIwd2) return ctx.powerWordStunIwd2(target, fx);
 		// rule-12 marked port addition: the delegate is not injected on BG2:EE
 		// (the branch is iwd2-only), so log the silent drop instead of hiding it.
-		ctx.log?.("warning", "FXOpcodes", "power_word_stun_iwd2 delegate missing; stun dropped (iwd2 only)");
+		ctx.log?.(
+			"warning",
+			"FXOpcodes",
+			"power_word_stun_iwd2 delegate missing; stun dropped (iwd2 only)",
+		);
 		return FX_RESULT.APPLIED;
 	}
 	target.stateSet(IE.STATE_STUNNED);

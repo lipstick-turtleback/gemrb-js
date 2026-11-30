@@ -10218,3 +10218,116 @@ Deliberate deviations / not-ported-by-design, recorded here per rules 1/13:
 - **IniSpawn I-1..I-5, SPL V2.0 (M5), STORV9.0 (T-01), GUIScript store-export surface
   (T-14)** remain unported: dormant on BG2:EE or later-game milestones (IWD2/PST), where
   they will be ported with their game's data path.
+
+## Round 1622 — wave-4 full-project audit: 140 verified findings, fixes + pins + live music fix (commit 053f76f8)
+
+Ten parallel audit subagents (host/platform, video/sprites, importers A: ARE/WED/WMP/GAM/SAV,
+importers B: DLG/EFF/PRO/tables/KEY/BIF/streams/codecs, FX opcodes 0x00–0x80 and 0x81–0x1FF,
+dialog/journal, actor stats/classes, game core, GUI controls/windows/CHU) compared the port
+against the GemRB oracle function-by-function. Consolidated ledger:
+`grb-tmp/all-audit-findings.md` (gitignored); report: `docs/engine/audit-wave4-report.md`;
+per-finding rows: `found-issues-archive.md` wave-4 section. New pins:
+`packages/engine/test/r1622-wave4-lows.test.js` (12 pins: 2DA read-line/explode laws, IDS
+base-0 + exact valueOf, Actor negative-stat guard, Game unsigned guards, PCStatStruct
+ieWordSigned header, IniSpawn parsePointDef, KeyMap raw-val/LTrim, MapReverb
+case-insensitive profile, WAV case-insensitive RIFF) plus 21 updated pin files.
+
+High/medium fixes this round include: ARE info-point dialog fields read at 0xAC–0xC4 and the
+BG2 V1.0 door record (32 B linkedInfo, nameStrRef@188/dialog@192) per `AREImporter.cpp:597–612,
+874–890`; BMP 32-bit BI_RGB channel order per the default masks (`BMPImporter.cpp:87–93,145–152`),
+16-bit accepted as transparent, V3/V5 alpha `||255` dropped; PVRZ big-endian u64 field;
+WED polygon rect words unsigned; TIS AR1700 corner re-trigger; BAM FLT count / Animation
+frameIdx / BAMFont chr `& 0xffff` wraps; 2DAImporter rewritten to the oracle ReadLine/Explode
+laws (`DataStream.cpp:107–145`, `String.h:122–156`); IDS base-0 `strtosigned` values and exact
+`GetValue` scan (`IDSImporter.cpp:36–43`); EFF/PRO/DLG readResRef = `ReadRTrimString` (no
+case change); DLG OOB text-table entries read as null instead of throwing; TLK `count >=
+OVERRIDE_START` fails Open; FileStream negative-seek guard; ZLibManager seeks back
+unconsumed input at `Z_STREAM_END`; KEY `addCBF` replaces any last extension; WAV RIFF
+strnicmp; BIF tileIndex key mask `0xFC000`; `Game.setReputation` default `min = 10` with
+ieDword wrap (`Game.h:426`); unsigned guards in `isBeastKnown`/`setBeastKnown`/`getFormation`/
+`getSymbol`/`delSymbol` (`Game.h:386–406`); case-insensitive symbol/map compares
+(`MapReverb.cpp:85–90`); KeyMap raw-value empty check before LTrim with the `" \n\t\r"` trim
+set (`KeyMap.cpp:52–54`); IniSpawn explode/sscanf/point laws; Actor negative StatIndex guards
+(`Actor.cpp:451–460`); PCStatStruct header sign-extension (`PCStatStruct.cpp:167–178`);
+FX handlers FA-2..FA-7 / FB-11..FB-16 (sparkle NOT_APPLIED, HandleBonus AC, `(P1-1)>>>0`,
+message colors, force-surge stat, `getEffect(Resource,-1,Pos)` 3-arg seam, playsound preset,
+petrified NOT_APPLIED, RED message sites, `resRefEquals` compares); GUI G-8..G-28 (EventMgr
+trunc averaging, Button LOWERCASE-first, Control bindDictVariable range law, ScrollBar clamp,
+TextArea frame/update law, Slider dict/step/clip, TextEdit size_t underflow, WindowManager
+debug overlay + TooltipTime guard, Window key delivery/focus/mouse-leave/trackControls,
+GameControl setScreenFlags return, GUIScriptInterface getViews order, CHU linked scrollbar
+subview); DialogHandler speaker color + trailing "\n" (`DialogHandler.cpp:365–367,435`) and
+the EF_PORTRAIT drop now logged in boot.js (rule 12).
+
+Live bug fixed: the AR0601 BF1 combat-music race (tracks cycling every ~0.2 s) was
+root-caused to `createMusicStream.hasProcessed()` in `platform-web/src/audio.js` returning
+true while paused with zero processed frames, so `MusicLoop.tick` fired `playNext` before
+any audio played. Now `!paused && processed > 0`; headless repro with the real bf1.mus +
+real ACM decode shows 0 spurious playNext (old law stormed at 65/4 s).
+
+Host fixes: boot teardown now also disposes the gamelog resize listener and the
+grb-toggle-log listener is signal-bound (H-1/H-12); `eng.video` exposed on the boot result
+(H-2); `playSound`/`playMusic` reserved-handle stop race closed with a `cancelled` set (H-3);
+`audio.resume()` failure logged (H-4); platform-node write refusals log via an injected
+`log` hook (H-5); OPFS cache/save background failures log via the hook (H-6, wired to
+mainLogger as `FileCache`); the "TEMP probe" per-frame tree walk deleted from pixi-video
+flush() (H-7); http-filesystem `exists()` uses HEAD and `fileCache` is byte-bounded with
+oldest-first eviction (H-8); video.js setClip save/restore paired via a depth counter (H-9);
+rule-14 prose leaks reworded to "the host" and `scripts/engine-purity.mjs` PROSE list extended
+with WebAudio/ImageData (H-10, purity now 0/0 with the new terms); dead `liveBitmaps` set
+removed (H-11); webglcontextlost listeners named + replaceable + preventDefault (H-14);
+platform-interface.md audio/input contract updated (H-13).
+
+Memory-hunt conclusion (owner: don't chase unless huge): base commit b1a9741d under the 1 GB
+cap also OOMs on `boot-scripts.test.js` with `GRB_TEST_DATA=1` (needs >1536 MB, passes at
+2048); heap snapshots show ~8.5 MB/boot engine-graph retention plus the module-global
+FileCache holding the ~304 MB demo BIF (bounded 1 GiB budget, cleared per boot at
+boot.js:1496 unless KeepCache). Not a wave-4 regression and not "really huge" — the WebAudio
+seam items L1–L8/F2–F4 stay deferred; gate runs use `node --max-old-space-size=4096 --test
+--test-concurrency=1` (single test process per the owner's 2026-11-30 directive) and the
+rule-19 1 GB cap stays for ordinary invocations.
+
+Recorded deviations kept deliberately: WindowManager empty-stack bail stays
+`windows.length === 0 && !this.gameWin` (oracle bails on empty alone, but the headless host
+dispatches to gameWin with an empty stack — G-19); `Window.focus` direct `focusWindow` call
+kept (G-5a); ARE tile-object writer keeps the 0x6c stride vs the reader's 0x68 (upstream
+writer/reader asymmetry, IA-3). Deferred (not BG2:EE-reachable or dormant): IA-5/7/8/9/10,
+GC-10 IniSpawn INI ctor, ST-3 MAXIMUM_VALUES runtime mutation, ST-6 proficiency
+FIRST_LEVEL/multiclass, ST-10 avatars 2DA edges, FA-6 iwd2 power-word stun (logged no-op),
+FB-17 PST src-list, V-12 PNG decode, H-13 doc-only, L1–L8/F2–F4 host memory items.
+
+Gates after the round: `npm test` (1 GB cap, concurrency 1) 5268/0 fail;
+`GRB_TEST_EE=1` 5268/0 fail; `GRB_TEST_DATA=1` (4096 MB cap, concurrency 1) green.
+
+## Round 1623 — test-process memory: three real leaks/blowups fixed, test concurrency capped at 4 (2026-11-30)
+
+Owner report: the Node test run reached 6–15 GB. The r1622 "not huge" memory conclusion above
+was wrong; heap snapshots (`grb-tmp/retainers.mjs`, shortest GC-root path) found:
+
+1. **Static `ScriptEngine.GUIDict` kept every previous boot alive.** The registry is a process
+   static (`ScriptEngine.cpp:9`); upstream empties it when the old Interface's views die
+   (`~View` → `ClearScriptingRefs`, `View.cpp:920–932`). The port never tore views down, so the
+   previous boot's `GameControl` stayed registered (`ViewScriptingRef → GameControl → services
+   closure → Game`), retaining the whole Game/Map/Actor graph (~120 MB heap per boot with an
+   area loaded), and the new boot's GameControl registration was *refused* (correctness bug
+   too). `bootEngine` now clears `GUIDict` alongside `resetDictionaries()` — the same
+   fresh-Interface harness seam. Repeated boots are now flat (~155 MB heap).
+2. **`nodeCompression.inflateSyncInfo` binary search.** To learn the consumed input
+   (ZLibManager seek-back at `Z_STREAM_END`) it re-inflated every chunk ~log2(n) times, each
+   allocating a full output buffer — the dominant RSS/CPU cost of a boot (1 boot: 11.5 s /
+   2 GB peak). Node's zlib reports consumed input directly (`inflateSync(buf, {info:true})
+   .engine.bytesWritten`, stops at stream end); one inflate per chunk now (3 boots: 3.2 s /
+   1.1 GB peak).
+3. **BIFC cache stream doubling + copy.** `CacheFileStream` grew by doubling and `close()`
+   sliced a copy, so a ~300 MB decompressed BIF held up to ~2.5× its size transiently.
+   `decompressBIFC` now `reserve()`s `unCompBifSize` (read at `BIFImporter.cpp:30`) and an
+   exact-size buffer is committed without a copy. Port addition at the in-memory CachePath
+   seam (upstream writes a real file).
+
+Result: every real-data test file passes under the rule-19 1 GB heap cap (boot-scripts
+previously needed >1.5 GB); heaviest files peak at 0.6–1.6 GB RSS (were 3–5 GB). The npm
+`test`/`test:verbose` scripts now pass `--test-concurrency=4` (default was cores−1 = 9 heavy
+children at once); `GRB_TEST_DATA=1 npm test` peaks at ~3.8 GB total tree RSS in ~76 s.
+Pins: `packages/engine/test/r1623-test-memory.test.js`. Also fixed the stale
+`platform-web/test/audio.test.js` pin that still expected r1622's removed
+`hasProcessed() === true` before the first feed.

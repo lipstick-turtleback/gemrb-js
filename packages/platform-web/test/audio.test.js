@@ -134,7 +134,8 @@ test("music stream HasProcessed follows OpenAL: true once any queued chunk finis
 	});
 	const audio = createAudioService({ AudioContext: ctxCtor(ctx) });
 	const stream = audio.createMusicStream(1);
-	assert.equal(stream.hasProcessed(), true, "nothing fed yet");
+	// AL_BUFFERS_PROCESSED is 0 before the first feed (OpenALAudio.cpp:383–389; r1622 fix).
+	assert.equal(stream.hasProcessed(), false, "nothing fed yet");
 	const chunk = new Float32Array(8);
 	for (let i = 0; i < 3; i++) stream.feed(22050, chunk); // ramp-up
 	assert.equal(stream.hasProcessed(), false, "queue full, nothing finished");

@@ -1812,14 +1812,14 @@ export function getSymbolIndex(ref) {
 /** GetSymbol (Interface.cpp:2084–2093) — table by index, null on error. */
 export function getSymbol(index) {
 	// Interface.h:444 — unsigned index; a negative wraps huge and fails the bound
-	if ((index >>> 0) >= symbols.length) return null;
+	if (index >>> 0 >= symbols.length) return null;
 	if (!symbols[index].sm) return null;
 	return symbols[index].sm;
 }
 
 /** DelSymbol (Interface.cpp:2095–2103) — free a loaded table; false on error. */
 export function delSymbol(index) {
-	if ((index >>> 0) >= symbols.length) return false;
+	if (index >>> 0 >= symbols.length) return false;
 	if (!symbols[index].sm) return false;
 	symbols[index].sm = null;
 	return true;

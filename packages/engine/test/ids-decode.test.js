@@ -5,7 +5,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-
 import { IdsTable, parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 test("parses decimal symbol tables and tolerates headers", () => {

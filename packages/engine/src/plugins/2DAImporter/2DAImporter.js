@@ -304,11 +304,12 @@ export function parse2da(text, name = "<memory>") {
 		return null;
 	};
 
-	let line = nextLine() ?? "";
+	const line = nextLine() ?? "";
 	// :44–46 — column names: leading whitespace skipped, Explode on ' '.
 	let end = 0;
 	while (end < line.length && WS_CHAR(line[end])) end++;
-	const columns = end >= line.length ? [] : explodeSpace(line.slice(end)).map((c) => c.toUpperCase());
+	const columns =
+		end >= line.length ? [] : explodeSpace(line.slice(end)).map((c) => c.toUpperCase());
 
 	/** @type {Map<string, string[]>} */
 	const rows = new Map();

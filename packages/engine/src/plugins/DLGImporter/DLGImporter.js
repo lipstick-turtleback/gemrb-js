@@ -389,7 +389,10 @@ function readResRef(bytes, offset) {
 	if (nul !== -1 && nul < end) end = nul;
 	let out = "";
 	for (let i = offset; i < end; i++) out += String.fromCharCode(bytes[i]);
-	while (out.length > 0 && (out.endsWith(" ") || out.endsWith("\t") || out.endsWith("\n") || out.endsWith("\r"))) {
+	while (
+		out.length > 0 &&
+		(out.endsWith(" ") || out.endsWith("\t") || out.endsWith("\n") || out.endsWith("\r"))
+	) {
 		out = out.slice(0, -1);
 	}
 	return out;

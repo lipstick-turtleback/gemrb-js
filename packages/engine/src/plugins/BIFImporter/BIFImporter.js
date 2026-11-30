@@ -334,6 +334,7 @@ export class BIFImporter {
 		const comp = new ZLibManager();
 		const unCompBifSize = compressed.readDword();
 		const out = new CacheFileStream(path);
+		out.reserve(unCompBifSize); // port addition: in-memory CachePath sizing (FileCache.js)
 		let finalsize = 0;
 		while (finalsize < unCompBifSize) {
 			compressed.readDword(); // declen

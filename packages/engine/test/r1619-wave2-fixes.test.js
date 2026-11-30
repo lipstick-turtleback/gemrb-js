@@ -304,10 +304,24 @@ test("r1619 V3/r1622: tile writer keeps PutTiles' 0x6c layout; the READER stride
 
 	// Hand-build a 2-record 0x68 disc section into a copy of the file and re-parse:
 	// the second record must align (with the old 0x6c stride it would not).
-	const two = { ...area, entities: { ...area.entities, tiles: [
-		...area.entities.tiles,
-		{ name: "TILEOBJ2", tileset: "TILSET02", flags: 7, openIndex: 4, openCount: 2, closedCount: 0, closedIndex: 9 },
-	] } };
+	const two = {
+		...area,
+		entities: {
+			...area.entities,
+			tiles: [
+				...area.entities.tiles,
+				{
+					name: "TILEOBJ2",
+					tileset: "TILSET02",
+					flags: 7,
+					openIndex: 4,
+					openCount: 2,
+					closedCount: 0,
+					closedIndex: 9,
+				},
+			],
+		},
+	};
 	const twoBytes = serializeAre(two);
 	const a2 = parseAre({ name: "AR9000", bytes: twoBytes });
 	const rec = 0x68;
@@ -315,10 +329,28 @@ test("r1619 V3/r1622: tile writer keeps PutTiles' 0x6c layout; the READER stride
 	out.set(twoBytes.subarray(0, a2.tileOffset));
 	out.set(twoBytes.subarray(a2.tileOffset + 2 * 0x6c), a2.tileOffset + 2 * rec);
 	const w = new DataView(out.buffer);
-	const ascii = (off, text, len) => { for (let i = 0; i < len; i++) w.setUint8(off + i, i < text.length ? text.charCodeAt(i) : 0); };
+	const ascii = (off, text, len) => {
+		for (let i = 0; i < len; i++) w.setUint8(off + i, i < text.length ? text.charCodeAt(i) : 0);
+	};
 	const tileRecs = [
-		{ name: "TILEOBJ1", tileset: "TILSET01", flags: 5, openIndex: 0, openCount: 3, closedCount: 1, closedIndex: 0 },
-		{ name: "TILEOBJ2", tileset: "TILSET02", flags: 7, openIndex: 4, openCount: 2, closedCount: 0, closedIndex: 9 },
+		{
+			name: "TILEOBJ1",
+			tileset: "TILSET01",
+			flags: 5,
+			openIndex: 0,
+			openCount: 3,
+			closedCount: 1,
+			closedIndex: 0,
+		},
+		{
+			name: "TILEOBJ2",
+			tileset: "TILSET02",
+			flags: 7,
+			openIndex: 4,
+			openCount: 2,
+			closedCount: 0,
+			closedIndex: 9,
+		},
 	];
 	for (let t = 0; t < 2; t++) {
 		const o = a2.tileOffset + t * rec;

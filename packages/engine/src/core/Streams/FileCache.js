@@ -77,6 +77,17 @@ export class CacheFileStream extends DataStream {
 		this.originalfile = path;
 	}
 
+	/** Port addition: pre-size the in-memory file when the final length is known
+	 * (DecompressBIFC reads unCompBifSize, BIFImporter.cpp:30). Upstream writes to a real
+	 * file; without this the doubling growth held up to 2× the BIF plus a copy in RAM. */
+	reserve(capacity) {
+		if (capacity > this.data.length) {
+			const grown = new Uint8Array(capacity);
+			grown.set(this.data.subarray(0, this.size));
+			this.data = grown;
+		}
+	}
+
 	write(bytes) {
 		const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
 		const end = this.Pos + src.length;
@@ -129,7 +140,8 @@ export class CacheFileStream extends DataStream {
 
 	/** out.Close(): commit the file into the cache directory. */
 	close() {
-		const all = this.data.slice(0, this.size);
+		// Exactly-sized buffer (reserve() hit) is committed as-is instead of copied.
+		const all = this.data.length === this.size ? this.data : this.data.slice(0, this.size);
 		// FileStream::Create resolves the existing spelling (VFS.cpp ResolveCase);
 		// a differently cased area name must replace the same cache file.
 		const folded = this.path.toLowerCase();

@@ -122,7 +122,10 @@ export class CachedFilesystem {
 				.then((src) => this.#store(key, src))
 				.then(() => this.#indexStored(key))
 				.catch((err) =>
-					this.log("warning", `cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`),
+					this.log(
+						"warning",
+						`cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`,
+					),
 				)
 				.finally(() => this.inflight.delete(key));
 			this.inflight.set(key, task);
@@ -237,7 +240,10 @@ export class CachedFilesystem {
 		if (file.size <= this.maxFileBytes && !this.inflight.has(key)) {
 			const task = this.#store(key, file)
 				.catch((err) =>
-					this.log("warning", `cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`),
+					this.log(
+						"warning",
+						`cache-filesystem: background store of ${relPosix} failed: ${err?.message ?? err}`,
+					),
 				)
 				.finally(() => this.inflight.delete(key));
 			this.inflight.set(key, task);
@@ -297,19 +303,34 @@ export class CachedFilesystem {
 			}
 			await writable.close();
 		} catch (err) {
-			await writable.abort?.().catch((abortErr) =>
-				this.log("warning", `cache-filesystem: abort of ${partName} failed: ${abortErr?.message ?? abortErr}`),
-			);
-			await dir.removeEntry(partName).catch((rmErr) =>
-				this.log("warning", `cache-filesystem: removing partial ${partName} failed: ${rmErr?.message ?? rmErr}`),
-			);
+			await writable
+				.abort?.()
+				.catch((abortErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: abort of ${partName} failed: ${abortErr?.message ?? abortErr}`,
+					),
+				);
+			await dir
+				.removeEntry(partName)
+				.catch((rmErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: removing partial ${partName} failed: ${rmErr?.message ?? rmErr}`,
+					),
+				);
 			throw err;
 		}
 		const written = await part.getFile();
 		if (written.size !== file.size) {
-			await dir.removeEntry(partName).catch((rmErr) =>
-				this.log("warning", `cache-filesystem: removing short partial ${partName} failed: ${rmErr?.message ?? rmErr}`),
-			);
+			await dir
+				.removeEntry(partName)
+				.catch((rmErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: removing short partial ${partName} failed: ${rmErr?.message ?? rmErr}`,
+					),
+				);
 			return;
 		}
 		if (typeof part.move === "function") {
@@ -319,9 +340,14 @@ export class CachedFilesystem {
 			const w = await final.createWritable();
 			await w.write(written);
 			await w.close();
-			await dir.removeEntry(partName).catch((rmErr) =>
-				this.log("warning", `cache-filesystem: removing promoted partial ${partName} failed: ${rmErr?.message ?? rmErr}`),
-			);
+			await dir
+				.removeEntry(partName)
+				.catch((rmErr) =>
+					this.log(
+						"warning",
+						`cache-filesystem: removing promoted partial ${partName} failed: ${rmErr?.message ?? rmErr}`,
+					),
+				);
 		}
 		this.stats.storedFiles++;
 		this.stats.storedBytes += file.size;

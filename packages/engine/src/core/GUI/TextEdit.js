@@ -152,10 +152,7 @@ export class TextEdit extends Control {
 	onTextInput(te) {
 		// TextEdit.cpp:76 — size_t underflow: when the text is already longer
 		// than max, (max - len) wraps huge and the insert is unlimited.
-		const allowed = Math.min(
-			(this.max - this.textContainer.text().length) >>> 0,
-			te.text.length,
-		);
+		const allowed = Math.min((this.max - this.textContainer.text().length) >>> 0, te.text.length);
 		const flags = this.flags & (TextEditFlags.Alpha | TextEditFlags.Numeric);
 		let i = flags ? 0 : allowed;
 		for (; i < allowed; ++i) {

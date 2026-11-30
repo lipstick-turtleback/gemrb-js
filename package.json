@@ -10,8 +10,8 @@
 		"apps/*"
 	],
 	"scripts": {
-		"test": "node --max-old-space-size=1024 --test --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
-		"test:verbose": "node --max-old-space-size=1024 --test --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"test": "node --max-old-space-size=1024 --test --test-concurrency=4 --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"test:verbose": "node --max-old-space-size=1024 --test --test-concurrency=4 --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
 		"check": "biome check . && prettier --check \"**/*.md\" && node --max-old-space-size=1024 scripts/engine-purity.mjs && node --max-old-space-size=1024 scripts/check-annotated-literals.mjs",
 		"check:purity": "node --max-old-space-size=1024 scripts/engine-purity.mjs",
 		"check:fix": "biome check --write . && prettier --write \"**/*.md\"",

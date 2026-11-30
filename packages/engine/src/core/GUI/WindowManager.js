@@ -9,13 +9,13 @@
 
 import { DS } from "../../includes/defsounds.js";
 import { SFXChannel } from "../Audio/AudioSettings.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { Color, ColorBlack, ColorGray, ColorRed, ColorWhite } from "../RGBAColor.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
@@ -329,7 +329,10 @@ export class WindowManager {
 			if (this.hudBuf) video.destroyBuffer?.(this.hudBuf);
 			// WindowManager.cpp:61 — DISPLAY_ALPHA forces an alpha channel so the modal
 			// HALFTRANS shadow, tooltip and cursor composite translucently (Video.h:63).
-			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY_ALPHA);
+			this.hudBuf = video.createBuffer(
+				new Region(0, 0, screen.w, screen.h),
+				BufferFormat.DISPLAY_ALPHA,
+			);
 		}
 		if (!this.hudBuf) {
 			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);

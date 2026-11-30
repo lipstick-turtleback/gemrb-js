@@ -5,11 +5,11 @@
 // actually applies effects.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { RGBModifier } from "../src/core/Palette.js";
-import { Color } from "../src/core/RGBAColor.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GUIColors } from "../src/core/DisplayMessage.js";
+import { RGBModifier } from "../src/core/Palette.js";
+import { Color } from "../src/core/RGBAColor.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,
@@ -2751,7 +2751,11 @@ test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD (FXOpcodes.
 			.find((d) => d.name === name)
 			.fn(a, a, fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
 		// r1622: ToHitBonusModifier returns FX_PERMANENT (:7574), the others APPLIED
-		assert.equal(res, name === "ToHitBonusModifier" ? FX_RESULT.PERMANENT : FX_RESULT.APPLIED, name);
+		assert.equal(
+			res,
+			name === "ToHitBonusModifier" ? FX_RESULT.PERMANENT : FX_RESULT.APPLIED,
+			name,
+		);
 		assert.equal(a.getStat(stat), 13, `${name} +3`);
 	}
 });
@@ -4117,11 +4121,7 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 	assert.deepEqual(shakes.at(-1), [5, 5, 0]);
 	// ScreenShake mode 2: split x/y — the round_size branch needs timing mode 2
 	// (r1622: the oracle compares TimingMode != FX_PERMANENT == 2, :7356)
-	D("ScreenShake").fn(
-		a,
-		a,
-		fx({ Parameter1: (3 << 16) | 7, Parameter2: 2, TimingMode: 2 }),
-	);
+	D("ScreenShake").fn(a, a, fx({ Parameter1: (3 << 16) | 7, Parameter2: 2, TimingMode: 2 }));
 	assert.deepEqual(shakes.at(-1), [7, 3, 60]);
 	// Sparkle: no map → APPLIED, no sparkle
 	const noMap = wiredActor(reg);
@@ -5546,9 +5546,17 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 		.find((d) => d.name === "CastFromList")
 		.fn(b, b, fx({ Parameter2: 1 }));
 	assert.deepEqual(dict.at(-2), { ActionLevel: 5 });
-	assert.deepEqual(dict.at(-1), { Type: -1 }, "r1622: Type=-1 written after ActionLevel (cpp:6113)");
+	assert.deepEqual(
+		dict.at(-1),
+		{ Type: -1 },
+		"r1622: Type=-1 written after ActionLevel (cpp:6113)",
+	);
 	assert.deepEqual(flags, [8], "EF_ACTION set");
-	assert.equal(castRes, FX_RESULT.NOT_APPLIED, "r1622: CastFromList returns NOT_APPLIED (cpp:6115)");
+	assert.equal(
+		castRes,
+		FX_RESULT.NOT_APPLIED,
+		"r1622: CastFromList returns NOT_APPLIED (cpp:6115)",
+	);
 	// CastFromList: else → setCustomSpellInfo + ActionLevel 11
 	const custom = [];
 	const c = wiredActor(reg);
@@ -6089,7 +6097,10 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	const c = wiredActor(reg);
 	c.fxqueue = { createUnsummonEffect: () => null, createEffect: () => null };
 	const copy = wiredActor(reg, {
-		scriptRuntime: { isSavedTrigger: () => false, createScript: (name) => ({ getName: () => name, running: false, dispose() {} }) },
+		scriptRuntime: {
+			isSavedTrigger: () => false,
+			createScript: (name) => ({ getName: () => name, running: false, dispose() {} }),
+		},
 	});
 	copy.applyEffectCopy = () => {};
 	c.Scripts[4] = { getName: () => "FIGHTER4", running: false, dispose() {} }; // SCR_CLASS script

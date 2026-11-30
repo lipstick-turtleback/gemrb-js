@@ -190,7 +190,6 @@ export function varHasContext(str) {
 	return str.length > 9 && str[6] === ":" && str[7] === ":";
 }
 
-
 /** Explode(s, ',') (String.h:122–156) — splits on ',', skips leading
  * whitespace per token, keeps empty tokens (consecutive/trailing delimiters). */
 function explodeCsv(s) {

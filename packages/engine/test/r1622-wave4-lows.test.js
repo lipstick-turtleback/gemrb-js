@@ -23,14 +23,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
-import { Actor } from "../src/core/Scriptable/Actor.js";
 import { Game } from "../src/core/Game.js";
-import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
 import { parsePointDef } from "../src/core/IniSpawn.js";
 import { KeyMap } from "../src/core/KeyMap.js";
-import { MapReverb, EFX_PROFILE_DUNGEON } from "../src/core/MapReverb.js";
+import { EFX_PROFILE_DUNGEON, MapReverb } from "../src/core/MapReverb.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
+import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // --- 2DA: read-line and explode laws -------------------------------------------
@@ -120,7 +120,7 @@ test("r1622 inispawn: parsePointDef partial match leaves orient unset", () => {
 	assert.equal(parsePointDef("garbage"), null);
 });
 
-test("r1622 keymap: raw-value empty check precedes LTrim; trim set is \" \\n\\t\\r\" only", () => {
+test('r1622 keymap: raw-value empty check precedes LTrim; trim set is " \\n\\t\\r" only', () => {
 	const km = new KeyMap({
 		loadTable: () => ({
 			queryField: () => "",

@@ -207,7 +207,10 @@ export class NodeFilesystem {
 			fsSync.mkdirSync(target.abs);
 		} catch (err) {
 			if (err.code !== "EEXIST") {
-				this.log?.("ERROR", `makeDirectorySync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+				this.log?.(
+					"ERROR",
+					`makeDirectorySync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`,
+				);
 				return false;
 			}
 			return fsSync.statSync(target.abs).isDirectory();
@@ -254,7 +257,10 @@ export class NodeFilesystem {
 			fsSync.rmdirSync(target.abs);
 		} catch (err) {
 			if (err.code !== "ENOENT") {
-				this.log?.("ERROR", `removeDirectorySync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`);
+				this.log?.(
+					"ERROR",
+					`removeDirectorySync ${relPosix}: ${err?.code ?? ""} ${err?.message ?? err}`,
+				);
 				return false;
 			}
 		}
@@ -271,7 +277,10 @@ export class NodeFilesystem {
 		try {
 			fsSync.renameSync(source.abs, target.abs);
 		} catch (err) {
-			this.log?.("ERROR", `renameDirectorySync ${from} → ${to}: ${err?.code ?? ""} ${err?.message ?? err}`);
+			this.log?.(
+				"ERROR",
+				`renameDirectorySync ${from} → ${to}: ${err?.code ?? ""} ${err?.message ?? err}`,
+			);
 			return false;
 		}
 		// Listings below the old prefix must also be dropped. Aging immediately
