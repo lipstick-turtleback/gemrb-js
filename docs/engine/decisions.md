@@ -9952,3 +9952,18 @@ the clamped value actually changes) in `packages/engine/src/core/GUI/Control.js`
 killed their test, sources restored and re-run green.
 
 Gates: unit 4993/0/312, EE 5090/0/215, demo 5208/0/97, check 0, build 0.
+
+## Round 1615 — TimeStruct ReadGameTimeTable + GetHour + Schedule pinned (Interface.cpp:895–914, Core.cpp:201–260)
+
+Audited 1:1 and pinned the ported-but-untested time laws in
+`packages/engine/src/core/Core.js` (docblocks now marked verified):
+`TimeStruct::readGameTimeTable` maps the gametime.2da DURATION rows
+(ROUND_SECONDS/TURN_SECONDS/ATTACK_ROUND/FADE_*) into the TimeStruct with
+round_size = round_sec * defaultTicksPerSec, C++-truncating rounds_per_turn, and
+hardcoded hour/day of 300s/24h; `bg2TimeStruct` carries the measured BG2 values
+(6s round → 90 ticks, 10 rounds/turn, attack round 100, fades 150/20); `getHour`
+wraps unsigned over the day; `schedule` offsets by half an hour (bit 0 =
+00:30–01:29). Pinned in `packages/engine/test/r1615-timestruct-schedule.test.js`
+(3 tests); 7 mutants each killed their test, source restored and re-run green.
+
+Gates: unit 4996/0/312, EE 5093/0/215, demo 5211/0/97, check 0, build 0.
