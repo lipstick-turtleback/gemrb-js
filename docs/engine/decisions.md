@@ -9455,3 +9455,18 @@ attack stances → AttackStance. Pinned in `packages/engine/test/r1585-actor-cle
 (seeded RNG); 5 mutants all caught. No behavior gaps.
 
 Gates: unit 4868/0/312, EE 4965/0/215, demo 5083/0/97, check clean, build:web ok.
+
+## Round 1586 — HibernateIfAble / UpdateModalState: restored dropped COMBAT log
+
+Verified `hibernateIfAble` (Actor.cpp:8360–8386) and `updateModalState` (:7975–8060) in
+`core/Scriptable/Actor.js` against upstream. One real fix: the port had dropped upstream's
+`else Log(COMBAT, "Attack", "(Leaving attack)")` in the leaving-attack hack (:8001–8003) —
+restored (rule 12). Everything else matched: all ten hibernate excuses + IF_IDLE;
+LastApplyTime gate, uint32 roundFraction % attack_round_size, AUTOSEARCH_HIDDEN "detect"
+spell (third or fraction%defaultTicksPerSec==0), dead/gone target → StopAttack, modal
+per-round apply with lingering decrement, immobile/bad-state gate, empty-spell WARNING →
+"*", skill-check → ApplyModal + entering/failed feedback, ResetPartyCommentTimes. Pinned
+in `packages/engine/test/r1586-actor-hibernate-modal.test.js` (log capture); 5 mutants all
+caught (GetWait excuse, IF_IDLE, the restored else-log, LastApplyTime, LingeringCount--).
+
+Gates: unit 4872/0/312, EE 4969/0/215, demo 5087/0/97, check clean, build:web ok.

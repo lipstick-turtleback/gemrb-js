@@ -6977,7 +6977,7 @@ export class Actor extends Movable {
 		return this.getVVCCells(resource).length > 0;
 	}
 
-	/** HibernateIfAble (Actor.cpp:8360–8386) — reviewed against upstream (offscreen AI inhibit). */
+	/** HibernateIfAble (Actor.cpp:8360–8386) — verified, unit-tested (r1586-actor-hibernate-modal.test.js). */
 	hibernateIfAble() {
 		// finding an excuse why we don't hibernate the actor
 		if (this.Modified[IE.IE_ENABLEOFFSCREENAI]) return false;
@@ -9932,7 +9932,7 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UpdateModalState (Actor.cpp:7975–8060) — reviewed against upstream (modal spell per round). */
+	/** UpdateModalState (Actor.cpp:7975–8060) — verified, unit-tested (r1586-actor-hibernate-modal.test.js). */
 	updateModalState(gameTime) {
 		if (this.Modal.LastApplyTime === gameTime) return;
 		// use the combat round size as the original; also skald song duration matches it
@@ -9962,6 +9962,8 @@ export class Actor extends Movable {
 					target.getAnims?.()?.getAnimType?.() === 17) /* IE_ANI_TWO_PIECE */
 			) {
 				this.stopAttack();
+			} else {
+				Log(LogLevel.COMBAT, "Attack", "(Leaving attack)"); // Actor.cpp:8001–8003
 			}
 			this.Timers.lastAttack = 0;
 		}
