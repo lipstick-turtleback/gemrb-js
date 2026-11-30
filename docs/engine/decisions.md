@@ -9515,3 +9515,19 @@ Pinned in `packages/engine/test/r1589-inventory-sloteffects-weaponanim.test.js`;
 5 mutants all caught. **Inventory.cpp now has 0 "reviewed" markers — 100% verified.**
 
 Gates: unit 4883/0/312, EE 4980/0/215, demo 5098/0/97, check clean, build:web ok.
+
+## Round 1590 — IWDOpcodes fx_turn_undead2 / fx_turn_undead3 verified (no gaps)
+
+Verified `fx_turn_undead2` (IWDOpcodes.cpp:1566–1642) and `fx_turn_undead3` (:1646–1700)
+in `plugins/IWDOpcodes/IWDOpcodes.js` against upstream — the port already matches: ACT_06
+on FirstApply, SS_TURNED, the Parameter2==4 ward (LuckyRoll(1,20,1)+CHR, C++ truncating
+levelMod via Math.trunc, Clamp(TURNUNDEADLEVEL+mod,0,50), ResResisted + NOT_APPLIED on
+resist, evil→bool else bool+2 remap falling through to modes 0 command / 1 rebuke
+(SS_REBUKED, HandleFxBonus(-2, INSTANT_PERMANENT)) / 2 destroy (DAMAGE_CHUNKING + Die) /
+3 panic (Panic RunAway) / default Turn(owner, Parameter1 || owner level)); tu3 radius scan
+with GA flags and visualRange/2, both level gates, undead + !SS_TURNED filter,
+EffTU1-4 spell choice, ImprovedTurning +2, and the upstream bug kept (maxTurnedLevels
+never decremented). Pinned in `packages/engine/test/r1590-iwdopcodes-turnundead.test.js`;
+5 mutants all caught. No behavior gaps.
+
+Gates: unit 4886/0/312, EE 4983/0/215, demo 5101/0/97, check clean, build:web ok.

@@ -593,7 +593,7 @@ const fx_intimidate_modifier = skillHandler(IE.IE_INTIMIDATE);
 const fx_search_modifier = skillHandler(IE.IE_SEARCH);
 const fx_spellcraft_modifier = skillHandler(IE.IE_SPELLCRAFT);
 
-/** fx_turn_undead2 (IWDOpcodes.cpp:1566–1642) — reviewed against upstream r1455 (branch diff clean; caster/owner guards are rule-12 additions). */
+/** fx_turn_undead2 (IWDOpcodes.cpp:1566–1642) — verified, unit-tested (r1590-iwdopcodes-turnundead.test.js). */
 function fx_turn_undead2(owner, target, fx, ctx) {
 	if (fx.FirstApply) ctx.playSound("ACT_06");
 	target.setSpellState(OpcodeParams.SS_TURNED);
@@ -684,7 +684,7 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-/** fx_turn_undead3 (IWDOpcodes.cpp:1646–1700) — reviewed against upstream r1455 (branch diff clean; applySpell seam wired in boot). */
+/** fx_turn_undead3 (IWDOpcodes.cpp:1646–1700) — verified, unit-tested (r1590-iwdopcodes-turnundead.test.js). */
 function fx_turn_undead3(_owner, target, _fx, ctx) {
 	if (!(target instanceof Actor)) return FX_RESULT.NOT_APPLIED;
 	const area = target.getCurrentArea();
