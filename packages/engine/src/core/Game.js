@@ -1140,7 +1140,7 @@ export class Game extends Scriptable {
 		return size;
 	}
 
-	/** LeaveParty (Game.cpp:335–388) — move a party member to the NPC roster. */
+	/** LeaveParty (Game.cpp:335–388) — verified, unit-tested (r1600-game-leaveparty-deep.test.js). Move a party member to the NPC roster. */
 	leaveParty(actor, returnCriticalItems = true) {
 		this.services.setEventFlag?.(EventFlags.PORTRAIT);
 		actor.createStats(); // create or update stats for leaving

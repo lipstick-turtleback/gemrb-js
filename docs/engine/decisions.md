@@ -9733,3 +9733,20 @@ false`; `TrapResets()` → `reset` trigger (own global ID) and the trap stays ar
   4/4 mutants caught (sequence content, probe limit, post-play NextSound, ChangeVoice
   reset).
 - Gates: unit 4937/0/312, EE 5034/0/215, demo 5152/0/97, check 0, build 0.
+
+## Round 1600 — Game::LeaveParty deep branches pinned (Game.cpp:335–388)
+
+Pinned the previously untested LeaveParty laws in `packages/engine/src/core/Game.js`
+(`leaveParty`, docblock now marked verified): EF_PORTRAIT event flag + `CreateStats` +
+`IE_EXPLORE=0` prologue; reselect of `PCs[0]` when the selection empties and the
+`SelectPCSingle(1)` fallback; the HAS_DPLAYER script resets (SCR_DEFAULT/CLASS/RACE →
+"" and SCR_GENERAL → "WTASIGHT") plus the MULTIJ dialog for MC_EXPORTABLE (0x800)
+actors; the SELLABLE_CRITS_NO_CONV critical-item return loop (MoveItemCore to PCs[0]
+until `findItem("", IE_INV_ITEM.CRITICAL)` is -1); and the `trigger_leaves` trigger
+carrying the leaver's global ID. Pinned in
+`packages/engine/test/r1600-game-leaveparty-deep.test.js` (4 tests); 5 mutants
+(prologue, reselect, HAS_DPLAYER, criticals, trigger) each killed exactly their test,
+source restored and re-run green. Harness notes: real `SCR` slots are
+DEFAULT=7/CLASS=4/RACE=5/GENERAL=6, EF_PORTRAIT=4 (Interface.h:156), SELECT_NORMAL=0.
+
+Gates: unit 4941/0/312, EE 5038/0/215, demo 5156/0/97, check 0, build 0.
