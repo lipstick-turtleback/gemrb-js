@@ -9871,3 +9871,18 @@ copied by value onto every effect, no liveness filter). Pinned in
 each killed their test, source restored and re-run green.
 
 Gates: unit 4972/0/312, EE 5069/0/215, demo 5187/0/97, check 0, build 0.
+
+## Round 1609 — GameControl door/defend/pick command laws pinned (GameControl.cpp:2030–2067, 1844–1870)
+
+Audited 1:1 and pinned three ported-but-untested `GameControl` methods in
+`packages/engine/src/core/GUI/GameControl.js` (docblocks now marked verified):
+`handleDoor` — SEX_ILLUSION early-out; Cast+spellCount → TryToCast at the door's
+closest approach; otherwise EF_RESETTARGET then Attack → `BashDoor("<name>")`,
+Pick → TryToPick, default → `trigger_clicked` with the actor's global ID plus the
+NIDSpecial9() toggle carrying the door's global ID in int0Parameter;
+`tryToDefend` — Modal::None + NIDSpecial4() at the target; `tryToPick` — actor →
+PickPockets([-1]), door/container → RemoveTraps([-1]) when trapped+detected else
+PickLock([-1]). Pinned in `packages/engine/test/r1609-gamecontrol-door-defend.test.js`
+(4 tests); 8 mutants each killed their test, source restored and re-run green.
+
+Gates: unit 4976/0/312, EE 5073/0/215, demo 5191/0/97, check 0, build 0.

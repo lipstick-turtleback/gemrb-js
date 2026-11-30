@@ -1104,6 +1104,7 @@ export class GameControl extends View {
 	}
 
 	/** HandleDoor (GameControl.cpp:2036–2065) — verified r1332. */
+	/** HandleDoor (GameControl.cpp:2036–2067) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js). */
 	handleDoor(door, actor) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
@@ -2541,6 +2542,7 @@ export class GameControl extends View {
 	}
 
 	/** TryToDefend (GameControl.cpp:1810–1814) — verified r1332. */
+	/** TryToDefend (GameControl.cpp:2030–2034) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js). */
 	tryToDefend(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial4()", tgt));
@@ -2554,6 +2556,7 @@ export class GameControl extends View {
 	}
 
 	/** TryToPick (GameControl.cpp:1819–1841) — verified r1332; invalid-target now logs (rule 12). */
+	/** TryToPick (GameControl.cpp:1844–1870) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js). */
 	tryToPick(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		let cmdString;
