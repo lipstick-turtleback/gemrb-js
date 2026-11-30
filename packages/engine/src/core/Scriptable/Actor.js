@@ -7113,7 +7113,7 @@ export class Actor extends Movable {
 		this.setActionButtonRow(myrow);
 	}
 
-	/** InitRound (Actor.cpp:6814–6850) — reviewed against upstream (APR reset for the round). */
+	/** InitRound (Actor.cpp:6814–6850) — verified, unit-tested (r1557-actor-round-cluster.test.js; COMBAT round log restored per rule 12, Actor.cpp:6843). */
 	initRound(gameTime) {
 		this.secondround = !this.secondround;
 		// reset variables used in PerformAttack
@@ -7131,6 +7131,15 @@ export class Actor extends Movable {
 		// set our apr and starting round time
 		this.attacksperround = this.attackcount;
 		this.Timers.roundStart = gameTime;
+		// print a little message :)
+		Log(
+			LogLevel.COMBAT,
+			"InitRound",
+			"Name: {} | Attacks: {} | Start: {}",
+			this.getShortName(),
+			this.attacksperround,
+			gameTime,
+		); // Actor.cpp:6843
 		// this might not be the right place, but let's give it a go
 		if (this.attacksperround && this.InParty) this.svc().autopause?.(AUTOPAUSE.ENDROUND, this);
 	}
@@ -8705,7 +8714,7 @@ export class Actor extends Movable {
 		this.setSpeed(false);
 	}
 
-	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — reviewed against upstream (IWD2 BAB/APR from classes). */
+	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — verified, unit-tested (r1557-actor-round-cluster.test.js). */
 	setBaseAPRandAB(checkRapidShot) {
 		let pBAB = 0;
 		let pBABDecrement = this.BaseAttackBonusDecrement ?? 0;

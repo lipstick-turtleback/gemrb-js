@@ -9182,3 +9182,12 @@ with `getSafeStat`; fixed to `checker.Type === ST_ACTOR`. Reverting the fix fail
 Pins: `test/r1556-actor-visibility-cluster.test.js` (3 tests).
 
 Gates: unit 4723/0/312, EE 4820/0/215, demo 4938/0/97.
+
+## Round 1557 — Actor SetBaseAPRandAB + InitRound verified; InitRound round log restored
+
+- Verified `SetBaseAPRandAB` (Actor.cpp:6731–6784) and `InitRound` (:6814–6850) in `Actor.js` against upstream; both were faithful except one dropped log.
+- Rule 12 fix: `InitRound` now emits upstream's `Log(COMBAT, "InitRound", "Name: {} | Attacks: {} | Start: {}", ShortName, attacksperround, gameTime)` (Actor.cpp:6843).
+- Pinned by `packages/engine/test/r1557-actor-round-cluster.test.js` (7 tests; mutation-verified: dropped log, removed min-1 APR rat rule, monk decrement 3→5 each kill a test).
+- Markers flipped to `verified, unit-tested` for both methods.
+
+Gates: unit 4730/0/312, EE 4827/0/215, demo 4945/0/97, biome + build:web clean.
