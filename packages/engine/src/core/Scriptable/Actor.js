@@ -1412,6 +1412,7 @@ export class Actor extends Movable {
 	}
 
 	/** ForceScriptCheck (Actor.cpp:8390–8400). Counts queue checks against the actor's ticks. */
+	/** ForceScriptCheck (Actor.cpp:10626–10636) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js). */
 	forceScriptCheck() {
 		if (!this.Timers.lastScriptCheck) this.Timers.lastScriptCheck = this.Ticks;
 		this.Timers.lastScriptCheck = (this.Timers.lastScriptCheck + 1) >>> 0;
@@ -5533,7 +5534,7 @@ export class Actor extends Movable {
 		return -1; // ieStrRef::INVALID
 	}
 
-	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified r1332; ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; damageInfoMap wired from dmginfo.2da. */
+	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — verified, unit-tested (r1604-actor-scriptcheck-feedback.test.js; r1332 audit). ONSCREEN_TEXT overhead gets RED for party (cpp:4635–4641) and ieStrRef.DAMAGE; damageInfoMap wired from dmginfo.2da. */
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;

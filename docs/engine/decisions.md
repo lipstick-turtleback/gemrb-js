@@ -9803,3 +9803,18 @@ Pinned in `packages/engine/test/r1603-actor-misc-laws.test.js` (5 tests);
 no-op under JS semantics (OOR index → undefined ≠ mcWas, same verdict).
 
 Gates: unit 4955/0/312, EE 5052/0/215, demo 5170/0/97, check 0, build 0.
+
+## Round 1604 — ForceScriptCheck + DisplayCombatFeedback pinned (Actor.cpp:10626–10636, 4583–4680)
+
+Audited 1:1 and pinned two Actor methods that had only audit-level verification:
+`forceScriptCheck` — seeds `lastScriptCheck = Ticks` on first use, fires true only
+when the counter runs 3 ticks ahead of `Ticks` (unsigned diff), then resets;
+`displayCombatFeedback` — zero damage+resist shortcircuit, in-dialog skip,
+ONSCREEN_TEXT party-red "Damage N" overhead (cpp:4635–4641), detailed resisted<0 →
+DamageDetail3 with TYPE/DAMAGER/AMOUNT/RESISTED tokens, DR_IMMUNE paths (log-only
+without damager, DamageImmunity string when detailed), and the hit sound always
+playing at the end. Pinned in
+`packages/engine/test/r1604-actor-scriptcheck-feedback.test.js` (5 tests);
+8 mutants each killed their test, source restored and re-run green.
+
+Gates: unit 4960/0/312, EE 5057/0/215, demo 5175/0/97, check 0, build 0.
