@@ -1490,6 +1490,62 @@ export async function loadGameFonts({
 	});
 }
 
+/**
+ * Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
+ * sets the speaker's wait to the audio length so voiced lines pause for the voice,
+ * not a full round. Returns milliseconds (0 when undeterminable).
+ * SoundMgr.h:29–35 GetLengthMs: trunc at each integer step, and ACM samples are the
+ * interleaved total, so divide by channels as well (audit A1/A3, r1624).
+ * Exported for the headless trunc-law pin.
+ */
+export function soundDurationMs(bytes) {
+	try {
+		const r = new MemoryStream("sfx", bytes);
+		const sig4 = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+		if (sig4 === "WAVC") r.seek(28, GEM_STREAM_START);
+		else r.seek(0, GEM_STREAM_START);
+		const marker = r.readDword();
+		if (marker === 0x01032897) {
+			// ACM: sampleCount / channels / sampleRate
+			const sampleCount = r.readDword();
+			const channels = r.readWord();
+			const sampleRate = r.readWord();
+			return sampleRate && channels
+				? Math.trunc((Math.trunc(sampleCount / channels) * 1000) / sampleRate)
+				: 0;
+		}
+		// WAV (RIFF): sampleRate at byte 24, data chunk size for the byte count.
+		if (sig4 === "RIFF") {
+			const rate = bytes[24] | (bytes[25] << 8) | (bytes[26] << 16) | (bytes[27] << 24);
+			const channels = bytes[22] | (bytes[23] << 8);
+			const bits = bytes[34] | (bytes[35] << 8);
+			let dataSize = 0;
+			for (let i = 12; i + 8 <= bytes.length; ) {
+				const id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+				const sz = bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
+				if (id === "data") {
+					dataSize = sz;
+					break;
+				}
+				i += 8 + sz + (sz & 1);
+			}
+			// WAVReader.cpp:172–176 — samples = data length (>>1 iff 16-bit), then the
+			// same truncating GetLengthMs law
+			const samples = bits === 16 ? dataSize >> 1 : dataSize / channels / (bits / 8);
+			return rate ? Math.trunc((Math.trunc(samples / channels) * 1000) / rate) : 0;
+		}
+	} catch (err) {
+		// undeterminable: the line plays without a voice-length wait
+		logTo(
+			mainLogger,
+			LOG_LEVEL.WARNING,
+			"Sound",
+			`sound length undeterminable: ${err?.message ?? err}`,
+		);
+	}
+	return 0;
+}
+
 export async function bootEngine({
 	filesystem,
 	compression,
@@ -2157,59 +2213,8 @@ export async function bootEngine({
 	const displayStringCoreVC = (sender, vc, flags = 0) =>
 		gsDisplayStringCoreVC(sender, vc, flags, displayStringSvc());
 
-	// Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
-	// sets the speaker's wait to the audio length so voiced lines pause for the voice,
-	// not a full round. Returns milliseconds (0 when undeterminable).
-	const soundDurationMs = (bytes) => {
-		try {
-			const r = new MemoryStream("sfx", bytes);
-			const sig4 = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-			if (sig4 === "WAVC") r.seek(28, GEM_STREAM_START);
-			else r.seek(0, GEM_STREAM_START);
-			const marker = r.readDword();
-			if (marker === 0x01032897) {
-				// ACM: sampleCount / channels / sampleRate
-				const sampleCount = r.readDword();
-				// SoundMgr.h:29–35 — samples is the interleaved total: divide by channels too
-				const channels = r.readWord();
-				const sampleRate = r.readWord();
-				// SoundMgr.h:29–35 GetLengthMs — trunc at each integer step (A1)
-				return sampleRate && channels
-					? Math.trunc((Math.trunc(sampleCount / channels) * 1000) / sampleRate)
-					: 0;
-			}
-			// WAV (RIFF): sampleRate at byte 24, data chunk size for the byte count.
-			if (sig4 === "RIFF") {
-				const rate = bytes[24] | (bytes[25] << 8) | (bytes[26] << 16) | (bytes[27] << 24);
-				const channels = bytes[22] | (bytes[23] << 8);
-				const bits = bytes[34] | (bytes[35] << 8);
-				let dataSize = 0;
-				for (let i = 12; i + 8 <= bytes.length; ) {
-					const id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
-					const sz =
-						bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
-					if (id === "data") {
-						dataSize = sz;
-						break;
-					}
-					i += 8 + sz + (sz & 1);
-				}
-				// WAVReader.cpp:172–176 — samples = data length (>>1 iff 16-bit), then the
-				// same truncating GetLengthMs law (A1)
-				const samples = bits === 16 ? dataSize >> 1 : dataSize / channels / (bits / 8);
-				return rate ? Math.trunc((Math.trunc(samples / channels) * 1000) / rate) : 0;
-			}
-		} catch (err) {
-			// undeterminable: the line plays without a voice-length wait
-			logTo(
-				logger,
-				LOG_LEVEL.WARNING,
-				"Sound",
-				`sound length undeterminable: ${err?.message ?? err}`,
-			);
-		}
-		return 0;
-	};
+	// Speech duration from the ACM/WAV header (no full decode) — see the module-level
+	// soundDurationMs (GSUtils.cpp:524–557 speech wait law).
 
 	// DisplayStringCore speech limb (GSUtils.cpp:513–557): resolve the TLK sound, play
 	// it, and set the speaker's wait (DS_WAIT) + talking animation (DS_CIRCLE) from the

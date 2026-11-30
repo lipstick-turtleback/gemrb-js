@@ -9,6 +9,34 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## Ad-hoc (2026-12-01, audio-seam Q&A session)
+
+- 2026-12-01T00:00Z · low · audio buffer cache · oracle-internal inconsistency, not a
+  port divergence: `BufferInUse` predicate = `handle->Disposable()` (BufferCache.h:23–27)
+  and `LRUCache::evict` evicts the first entry where the predicate is true
+  (LRUCache.h:143–158), so predicate-true must mean "free". OpenAL agrees:
+  `OpenALBufferHandle::Disposable()` deletes the AL buffers and returns true on success
+  (OpenALAudio.cpp:144–154). But `SDLSoundBufferHandle::Disposable()` returns `playing`
+  (true while a channel still plays the chunk, SDLAudio.cpp:44–57) — the literal SDL
+  polarity would evict in-use buffers first. **disproven** as a port bug: our adapter
+  follows the OpenAL/intended law (`disposable() = !buffersInUse.has(...)`, boot.js;
+  pinned as A7 in `packages/engine/test/r1619-wave2-fixes.test.js`, fixed r1623).
+
+## Wave 5 (2026-11-30T20:00Z audit: CRE importer, save/load round-trip, world map, audio fidelity, missing-parts sweeps of Map/Scriptable/VVC+script links/GUIScripts) — fixed r1624 (commit pending); report [`audit-wave5-report.md`](audit-wave5-report.md)
+
+Eight parallel audit subagents; raw reports in `grb-tmp/audit-{cre,saveload,worldmap,audio2,missing-map,missing-scriptable,missing-vvc-links,missing-guiscripts}.md`. 52 verified findings + verified-clean/disproven lists. Fixed this round (pinned in `packages/engine/test/r1624-wave5-pins.test.js`):
+
+- WorldMap D1: `getEncounterLink` now uses the non-const flexible GetArea pass (WorldMap.cpp:361–366). Fixed in r1623 (f0ca8cd7).
+- WorldMap D2: `DistanceScale*4` BFS accumulation and WorldMapControl trunc wrap mod 2^32 (WorldMap.cpp:296–297, GUIScript.cpp:2905/2920). Fixed r1623.
+- Scriptable F1: `auraPolluted` emits the AuraCleansed feedback under FT_STATES (Scriptable.cpp:1634–1637). Fixed r1623.
+- GAM SL-2 bestiary: parse/serialize + `importSavedGame` persist `game.beasts` (GAMImporter.cpp:281–288, 1164–1182). Fixed r1623.
+- Audio A1: `soundDurationMs` trunc law incl. ACM /channels (SoundMgr.h:29–35, WAVReader.cpp:172–176); hoisted to module scope and exported for the pin. Fixed r1624.
+- Audio A2: buffer-cache `disposable()` now reflects `buffersInUse` (SDLAudio.cpp:44–58). Fixed r1623.
+- Audio A4: SDLAudio SetChannelPosition pan/distance ported engine-side (boot.js) + host `platform-web/audio.js` panners + `setPosition`. Fixed r1623/1624.
+- GUIScripts G3: LUSpellSelection chargen memo mode (BG1/IWD2 wizard) — MemoBook toggle via MemorizePress (LUSpellSelection.py:386–420), known-spell listing (ShowKnownSpells :330–336), Done memorizes picks first (:253–258). Completed r1624.
+
+Open (deferred, owner-approved scope): GUIScripts G1 GUIMG sequencer/contingency half (GUIMG.py:420–839), G2 ActionsWindow weapon-set/configure-bar rows, G4–G14 mediums/lows; CRE-06 non-BG2 CRE versions (PST/IWD2/IWD/GemRB readers+writers); SL-1 PST 5 quick-item slots, SL-3..SL-10 lows; audio A3 stopLooping fade, A5 MaxChannels, A6–A10; Movable F2 null-area rule-12 logs; Map M1/M5 info (PST-gated / sound no-op logs). Missing-parts sweeps (Map 0 high/med, Scriptable 0 high/med, VVC/VEF/Projectile/GameScript-links 0 missing) recorded as verified clean in the raw reports.
+
 ## Wave 4 (2026-11-30T17:05Z full-project audit: host/platform, video/sprites, importers A/B, FX opcodes 0x00–0x1FF, dialog/journal, stats/classes, game core, GUI) — fixed r1622 (commit 053f76f8)
 
 Ten parallel audit subagents verified the port against the GemRB oracle

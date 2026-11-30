@@ -26,7 +26,7 @@ export function createAudioService(deps = {}) {
 	let handleSeq = 1;
 	const live = new Map(); // handle → source node
 	const gains = new Map(); // handle → gain node (setVolume / spatial occlusion)
-const panners = new Map(); // handle → StereoPannerNode (SDLAudio SetChannelPosition angle law)
+	const panners = new Map(); // handle → StereoPannerNode (SDLAudio SetChannelPosition angle law)
 	// handles reserved by playSound/playMusic whose async decode has not resolved
 	// yet but that were already stopped — the .then must not resurrect them (H-3)
 	const cancelled = new Set();
@@ -97,7 +97,7 @@ const panners = new Map(); // handle → StereoPannerNode (SDLAudio SetChannelPo
 			// is async, so we reserve a handle and map it once the source starts.
 			if (!ctx || !(src instanceof Uint8Array)) return 0;
 			// SDL angle law (SDLAudio.cpp:24–37): 90 = center → pan = (angle-90)/90
-			const pan = opts.pan ?? ((opts.angle != null ? opts.angle - 90 : 0) / 90);
+			const pan = opts.pan ?? (opts.angle != null ? opts.angle - 90 : 0) / 90;
 			const handle = handleSeq++;
 			playBuffer(src, { ...opts, pan })
 				.then((real) => {

@@ -11,12 +11,17 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
-import { IE_SPELL_TYPE_WIZARD, LSR_KNOWN, LSR_OK } from "../core/Spellbook.js";
+import {
+	IE_IWD2_SPELL_WIZARD,
+	IE_SPELL_TYPE_WIZARD,
+	LSR_KNOWN,
+	LSR_OK,
+} from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { setSpellIcon, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
-import { isBG2EE } from "./GameCheck.js";
+import { isBG1, isBG2EE, isIWD2 } from "./GameCheck.js";
 import { createScrollbarTemplate } from "./GUIClasses.js";
 import {
 	getMageSpells,
@@ -59,6 +64,11 @@ export function openSpellsWindow(
 		return null;
 	}
 	const kitMask = kit || GENERALIST_KIT;
+	const bookType = isIWD2(svc) ? IE_IWD2_SPELL_WIZARD : IE_SPELL_TYPE_WIZARD;
+	// LUSpellSelection.py:288–293 — BG1 chargen (and IWD2 wizard chargen) run a second
+	// memorize pass: spell buttons toggle MemoBook entries (MemorizePress :386–420)
+	// instead of selecting learns.
+	const memoMode = chargen && (isBG1(svc) || bookType === IE_IWD2_SPELL_WIZARD);
 	const pages = [];
 	for (let i = 1; i <= 9; i++) {
 		const col = String(i);
@@ -66,12 +76,18 @@ export function openSpellsWindow(
 			learning.queryFieldSigned(String(level), col) -
 			learning.queryFieldSigned(String(level - diff), col);
 		if (points <= 0) continue;
-		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc).filter(
-			({ ref }) => hasSpell(pc, IE_SPELL_TYPE_WIZARD, i - 1, ref) < 0,
+		// Memo mode lists the spells already in the book (ShowKnownSpells,
+		// LUSpellSelection.py:330–336); the learn phase lists the learnable ones (:186–190).
+		const inList = memoMode
+			? (ref, lvl) => hasSpell(pc, bookType, lvl, ref) >= 0
+			: (ref, lvl) => hasSpell(pc, bookType, lvl, ref) < 0;
+		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc).filter(({ ref }) =>
+			inList(ref, i - 1),
 		);
 		pages.push({
 			level: i,
-			memo: new Set(), // MemoBook — picked-for-memorization spell indices (:386–420)
+			// MemoBook (:386–420): spell-list index -> HasSpell(...) + 1 (0 = not known)
+			memo: new Map(),
 			points: points + Number(chargen && kitMask !== GENERALIST_KIT),
 			spells,
 			selected: new Set(),
@@ -145,10 +161,12 @@ export function openSpellsWindow(
 	let offset = 0;
 
 	function mark() {
-		const { spells, selected, points } = pages[pageIndex];
+		const page = pages[pageIndex];
+		const { spells, selected, memo, points } = page;
 		for (let i = 0; i < buttons.length && i + offset < spells.length; i++) {
 			const { type } = spells[i + offset];
-			const state = selected.has(i + offset)
+			const picked = memoMode ? memo.has(i + offset) : selected.has(i + offset);
+			const state = picked
 				? ButtonState.SELECTED
 				: type === 2
 					? ButtonState.FAKEDISABLED
@@ -175,6 +193,21 @@ export function openSpellsWindow(
 		const entry = page.spells[index];
 		hint.setText(svc.getString(entry.spell.SpellDesc));
 		if (!entry.type) return;
+		if (memoMode) {
+			// MemorizePress (LUSpellSelection.py:386–420) — toggle the MemoBook entry,
+			// storing HasSpell(...) + 1 so "not known" stays 0 and is skipped on Done.
+			if (page.memo.delete(index)) {
+				page.points++;
+				done.setDisabled(true);
+			} else {
+				if (!page.points) return;
+				page.points--;
+				page.memo.set(index, hasSpell(pc, bookType, page.level - 1, entry.ref) + 1);
+				if (page.points === 0) done.setDisabled(false);
+			}
+			mark();
+			return;
+		}
 		if (page.selected.delete(index)) {
 			page.points++;
 		} else {
@@ -277,17 +310,21 @@ export function openSpellsWindow(
 		const page = pages[pageIndex];
 		if (page.points) return;
 		// LUSpellSelection.py:253–258 — memorize the MemoBook picks first
-		// (GemRB.MemorizeSpell(pc, type, level, knownIndex, 1)); BG1/IWD2 chargen memo mode.
+		// (GemRB.MemorizeSpell(pc, SpellBookType, SpellLevel, MemoBook[i]-1, 1));
+		// BG1/IWD2 chargen memo mode. MemoBook stores HasSpell(...)+1; 0 is skipped.
 		if (page.memo.size) {
 			const book = pc.spellbook ?? pc.Spellbook;
-			for (const index of page.memo) {
-				const entry = page.spells[index];
-				if (!entry) continue;
-				const known = book?.getKnownSpell?.(-1, page.level - 1, index);
-				const spell = known?.SpellResRef ?? entry.ref;
-				const spl = svc.gameData?.getSpell?.(spell) ?? entry.spell;
+			for (const [index, knownPlus1] of page.memo) {
+				if (!knownPlus1) continue; // spell not in the known book — upstream skips
+				const known = book?.getKnownSpell?.(bookType, page.level - 1, knownPlus1 - 1);
+				const spl = known ?? page.spells[index]?.spell;
 				if (spl && !book?.memorizeSpell?.(spl, true)) {
-					Log(LogLevel.WARNING, "LUSpellSelection", "MemorizeSpell {} failed", spell);
+					Log(
+						LogLevel.WARNING,
+						"LUSpellSelection",
+						"MemorizeSpell {} failed",
+						spl.SpellResRef ?? index,
+					);
 				}
 			}
 			page.memo.clear();

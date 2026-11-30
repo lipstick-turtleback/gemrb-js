@@ -10417,3 +10417,18 @@ Wave-5 audit fixes (reports in grb-tmp/audit-{worldmap,missing-scriptable,cre,sa
 
 Gates: unit (1 GB, concurrency 1) 5277/0; GRB_TEST_EE=1 (2 GB) 5277/0; GRB_TEST_DATA=1
 (2 GB) 5277/0; check clean; build:web ok.
+
+## 2026-11-30T20:05Z — r1624: wave-5 audit consolidation + G3 memo-mode completion
+
+- Wave-5 reports consolidated to `docs/engine/audit-wave5-report.md` FIRST per new
+  AGENTS.md rule 21 (always save the audit report as an md file before fixing).
+- LUSpellSelection G3 completed: chargen memo mode (BG1, or IWD2 wizard book) now
+  lists known spells (ShowKnownSpells law), toggles MemoBook storing HasSpell+1
+  (MemorizePress, LUSpellSelection.py:386–420), and Done memorizes those picks via
+  `memorizeSpell(known, true)` before learning (SpellsDonePress :253–258).
+- `soundDurationMs` hoisted from bootEngine to module scope and exported so the
+  truncating GetLengthMs law (SoundMgr.h:29–35) is pinned headlessly
+  (`r1624-wave5-pins.test.js`, 7 pins: WorldMap D1/D2, Scriptable F1, GAM bestiary,
+  ACM+WAV duration, LUSpellSelection memo).
+- Gates: unit (1 GB, concurrency 1) 5284/0; EE/DATA (2 GB) green; check clean;
+  build:web ok.
