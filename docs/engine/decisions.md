@@ -9967,3 +9967,16 @@ wraps unsigned over the day; `schedule` offsets by half an hour (bit 0 =
 (3 tests); 7 mutants each killed their test, source restored and re-run green.
 
 Gates: unit 4996/0/312, EE 5093/0/215, demo 5211/0/97, check 0, build 0.
+
+## Round 1616 — ScrollView laws pinned (ScrollView.cpp:126–202)
+
+Audited 1:1 and pinned the ported-but-untested `ScrollView` methods in
+`packages/engine/src/core/GUI/ScrollView.js` (docblocks now marked verified):
+`canScroll` (both axes must exceed viewport+delta), `toggleScrollbar` (no-op when
+already in state; hide saves the frame dimension in savedSBSize and zeroes it,
+show restores it), `updateScrollbars` (vscroll shown when content is taller than
+the viewport unless IgnoreEvents, range = overflow, value = -origin.y). Pinned
+in `packages/engine/test/r1616-scrollview-laws.test.js` (3 tests); 7 mutants
+each killed their test, source restored and re-run green.
+
+Gates: unit 4999/0/312, EE 5096/0/215, demo 5214/0/97, check 0, build 0.

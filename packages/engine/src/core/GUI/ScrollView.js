@@ -178,7 +178,7 @@ export class ScrollView extends View {
 	/** SetHScroll (ScrollView.cpp:148–152) — "TODO: add horizontal scrollbars". */
 	setHScroll(_scrollbar) {}
 
-	/** ToggleScrollbar (ScrollView.cpp:154–176) — hide by zeroing the frame
+	/** ToggleScrollbar (ScrollView.cpp:154–176) — verified, unit-tested (r1616-scrollview-laws.test.js). Hide by zeroing the frame
 	 * dimension (views may not overlap), restore from savedSBSize. */
 	toggleScrollbar(bar, visible) {
 		if (bar.isVisible() === visible) return;
@@ -199,7 +199,7 @@ export class ScrollView extends View {
 		bar.setFrameSize(dims);
 	}
 
-	/** UpdateScrollbars (ScrollView.cpp:178–202) — "FIXME: this is assuming an
+	/** UpdateScrollbars (ScrollView.cpp:178–202) — verified, unit-tested (r1616-scrollview-laws.test.js). "FIXME: this is assuming an
 	 * origin of 0,0". */
 	updateScrollbars() {
 		const mySize = this.contentRegion().size;
@@ -294,6 +294,7 @@ export class ScrollView extends View {
 	}
 
 	/** CanScroll (ScrollView.cpp:294–299). */
+	/** CanScroll (ScrollView.cpp:126–131) — verified, unit-tested (r1616-scrollview-laws.test.js). */
 	canScroll(delta) {
 		const viewport = this.contentRegion();
 		const content = this.contentView.frame;
