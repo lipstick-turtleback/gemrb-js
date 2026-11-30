@@ -9927,3 +9927,15 @@ killed their test (the zero-heading guard mutant is unobservable through the
 identical fallback, noted), source restored and re-run green.
 
 Gates: unit 4987/0/312, EE 5084/0/215, demo 5202/0/97, check 0, build 0.
+
+## Round 1613 — ApplyKeyScrolling pinned (GameControl.cpp:2506–2523)
+
+Audited 1:1 and pinned the ported-but-untested `applyKeyScrolling` in
+`packages/engine/src/core/GUI/GameControl.js` (docblock now marked verified):
+vpVector resets to (0,0) each call; SK.LEFT/SK.RIGHT set x as else-if (LEFT wins),
+SK.UP/SK.DOWN set y (UP wins), scaled by the "Keyboard Scroll Speed" dictionary
+value (default 64); diagonals combine axes. Pinned in
+`packages/engine/test/r1613-gamecontrol-keyscroll.test.js` (3 tests); 5 mutants
+each killed their test, source restored and re-run green.
+
+Gates: unit 4990/0/312, EE 5087/0/215, demo 5205/0/97, check 0, build 0.

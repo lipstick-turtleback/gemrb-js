@@ -469,7 +469,7 @@ export class GameControl extends View {
 		this.scaleViewport(force ? oldScale : 100);
 	}
 
-	/** ApplyKeyScrolling (GameControl.cpp:2506–2523): the held arrow keys set the scroll vector. */
+	/** ApplyKeyScrolling (GameControl.cpp:2506–2523) — verified, unit-tested (r1613-gamecontrol-keyscroll.test.js): the held arrow keys set the scroll vector. */
 	applyKeyScrolling() {
 		this.vpVector = new Point(0, 0);
 		const keyScrollSpd = this.services.getDictionary?.("Keyboard Scroll Speed", 64) ?? 64;
