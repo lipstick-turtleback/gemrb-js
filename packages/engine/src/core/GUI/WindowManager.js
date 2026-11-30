@@ -985,6 +985,24 @@ export class WindowManager {
 		}
 	}
 
+	/** ~WindowManager (WindowManager.cpp:78–86) — teardown: CloseAllWindows, then
+	 * DestroyClosedWindows so queued closed windows release their video buffers
+	 * (rule 21: a re-boot path must not leak them — w8 V7; previously
+	 * destroyClosedWindows was reachable only from makeWindow). The upstream
+	 * assert(closedWindows.empty()) becomes a logged refusal (rule 12). */
+	dispose() {
+		this.closeAllWindows();
+		this.destroyClosedWindows();
+		if (this.closedWindows.length) {
+			Log(
+				LogLevel.ERROR,
+				"WindowManager",
+				`~WindowManager: ${this.closedWindows.length} closed window(s) still in a callback (:82)`,
+			);
+		}
+		this.gameWin = null; // delete gameWin (:84)
+	}
+
 	/** HotKey (WindowManager.cpp:313–329): Ctrl-F toggles fullscreen (the
 	 * dictionary mirrors the mode), the grab pseudo-key toggles input grab.
 	 * Only a fresh key-down counts (:314). video seam: toggleFullscreenMode /

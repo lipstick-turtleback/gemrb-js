@@ -322,3 +322,14 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 	setPlayerStat(svc, pc, IE.IE_MAXHITPOINTS, currentHP + oldHP);
 	setPlayerStat(svc, pc, IE.IE_HITPOINTS, currentHP + pc.getStat(IE.IE_HITPOINTS));
 }
+
+/**
+ * ApplyFeats (LUCommon.py:459–466) — scripted-feat innates, dispatched by name from
+ * Actor::ApplyFeats (Actor.cpp:6219, `RunFunction("LUCommon", "ApplyFeats", …)`).
+ * IWD2-only upstream (`if not GameCheck.IsIWD2(): return`); on BG2:EE it is a silent
+ * no-op, and IDLUCommon.LearnFeatInnates is unported (IWD2 scope), so the port keeps
+ * the same no-op law. w8 V1: exported so the RunFunction dispatch resolves.
+ */
+export function applyFeats(_myChar) {
+	// LUCommon.py:461–462 — feats are IWD2-only; nothing to do on BG2:EE.
+}

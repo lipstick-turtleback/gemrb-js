@@ -309,6 +309,7 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
 import * as CharGenGui from "./GUIScripts/CharGen.js";
 import * as CharGen2Gui from "./GUIScripts/CharGen2.js";
 import * as CharGen3Gui from "./GUIScripts/CharGen3.js";
@@ -319,7 +320,9 @@ import * as CharGen7Gui from "./GUIScripts/CharGen7.js";
 import * as CharGen8Gui from "./GUIScripts/CharGen8.js";
 import * as CharGen9Gui from "./GUIScripts/CharGen9.js";
 import * as CharGenEndGui from "./GUIScripts/CharGenEnd.js";
+import * as ClockGui from "./GUIScripts/Clock.js";
 import { loadCommonTables } from "./GUIScripts/CommonTables.js";
+import * as CommonWindowGui from "./GUIScripts/CommonWindow.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
@@ -345,21 +348,32 @@ import * as GUICG24Gui from "./GUIScripts/GUICG24.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import * as GUICommonGui from "./GUIScripts/GUICommon.js";
 import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
+import * as GUIINVGui from "./GUIScripts/GUIINV.js";
+import * as GUIJRNLGui from "./GUIScripts/GUIJRNL.js";
 import * as GUILOADGui from "./GUIScripts/GUILOAD.js";
+import * as GUIMAGui from "./GUIScripts/GUIMA.js";
 import * as GUIMGGui from "./GUIScripts/GUIMG.js";
 import * as GUIMOVIEGui from "./GUIScripts/GUIMOVIE.js";
 import * as GUIOPTGui from "./GUIScripts/GUIOPT.js";
 import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
+import * as GUIPRGui from "./GUIScripts/GUIPR.js";
+import * as GUIRECGui from "./GUIScripts/GUIREC.js";
 import * as GUISAVEGui from "./GUIScripts/GUISAVE.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
+import * as GUISONGSGui from "./GUIScripts/GUISONGS.js";
+import * as GUISTOREGui from "./GUIScripts/GUISTORE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as ImportFileGui from "./GUIScripts/ImportFile.js";
 import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
+import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
+import * as PartyReformGui from "./GUIScripts/PartyReform.js";
+import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
+import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 import { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
@@ -426,6 +440,23 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	MenuWindow: MenuWindowGui,
 	GUICommon: GUICommonGui,
 	GUIMG: GUIMGGui,
+	// w8 V1: the modules the engine itself dispatches to by name (Interface::HandleEvents
+	// EF_* flags, Game/GameControl/Actor RunFunction call sites). They were ported but
+	// unregistered, so every dispatch logged "not available" and no-oped.
+	PortraitWindow: PortraitWindowGui, // Interface.cpp:729 EF_PORTRAIT UpdatePortraitWindow
+	ActionsWindow: ActionsWindowGui, // Interface.cpp:739 EF_ACTION UpdateActionsWindow
+	GUIMA: GUIMAGui, // Interface.cpp:758 EF_SHOWMAP ShowMap + GameControl.cpp:2497 ToggleMapWindow + OpenTravelWindow
+	GUISTORE: GUISTOREGui, // Interface.cpp:774 EF_OPENSTORE OpenStoreWindow
+	TextScreen: TextScreenGui, // Interface.cpp:804 EF_TEXTSCREEN StartTextScreen
+	PartyReform: PartyReformGui, // Game.cpp:1668 party-overflow OpenReformPartyWindow
+	Clock: ClockGui, // Game.cpp:1444 UpdateClock
+	GUIINV: GUIINVGui, // GameControl.cpp:2495 ToggleInventoryWindow
+	GUIREC: GUIRECGui, // records window (keymap/SetNextScript rows)
+	GUIPR: GUIPRGui, // priest spellbook window
+	GUIJRNL: GUIJRNLGui, // journal window
+	GUISONGS: GUISONGSGui, // song/sound options window (GUIOPT row)
+	LUCommon: LUCommonGui, // Actor.cpp:6219 ApplyFeats
+	CommonWindow: CommonWindowGui, // keymap Hide_Interface / Right_Interface rows
 });
 
 /**
@@ -4055,7 +4086,10 @@ export async function bootEngine({
 				setDebugMode: (mode) => setDebugMode(mode),
 				// NIDSpecial2 (Actions.cpp:2305): the worldmap travel hack hands the edge
 				// direction to the GUIScript — RunFunction("GUIMA", "OpenTravelWindow", d).
-				openTravelWindow: (direction) => runGUIScript("GUIMA", "OpenTravelWindow", direction),
+				// w8 V1: GUIMA is registered now; the port's openTravelWindow(travel, svc)
+				// takes the facade as its second arg, so pass it explicitly.
+				openTravelWindow: (direction) =>
+					runGUIScript("GUIMA", "OpenTravelWindow", direction, dialogGuiSvc()),
 				// Interface::GetBeastsINI (Interface.h:465–468) for IncrementKillStat
 				// (Actions.cpp:7386–7402) — the getter existed but the runtime option
 				// it reads (`beastsINI`) was never set, so the action was a no-op.

@@ -451,7 +451,22 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	}
 	// OpenPortraitWindow ends with UpdatePortraitWindow() (:302).
 	refresh();
+	boundPortrait = { win, refresh }; // module global for UpdatePortraitWindow (py:319 GetView("PORTWIN"))
 	return { refresh };
+}
+
+// The PORTWIN binding UpdatePortraitWindow refreshes (module global; the Python module
+// re-reads GemRB.GetView("PORTWIN") on every call — w8 V1 EF_PORTRAIT dispatch).
+let boundPortrait = null;
+
+/**
+ * UpdatePortraitWindow (PortraitWindow.py:316–397) — the EF_PORTRAIT dispatch target
+ * (Interface.cpp:728–735). Updates visibility/icons/damage on the bound PORTWIN;
+ * no window → silent return (py:319–321). w8 V1: exported so RunFunction resolves.
+ */
+export function updatePortraitWindow() {
+	if (!boundPortrait) return;
+	boundPortrait.refresh();
 }
 
 // PortraitWindow.py module global `OriginalH` (:403): unset until the first snap.

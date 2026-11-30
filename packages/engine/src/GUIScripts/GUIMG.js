@@ -311,9 +311,13 @@ export function updateMageWindow(win = mageWindow, svc) {
 		bookButton.setValue(knownSpells[i][1]); // the book index, for RemoveSpell
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
 		bookButton.setAction(ControlAction.Click, () => onMageMemorizeSpell(bookButton, svc));
-		const spell = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
-		// spell['CurrentIndex'] = i (:218) — the position on this page
-		spell.CurrentIndex = i;
+		const cached = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
+		// spell['CurrentIndex'] = i (:218) — the position on this page. GemRB.GetSpell
+		// returns a fresh dict per call (GUIScript.cpp:8349–8375): never annotate the
+		// shared SpellCache entry (rule 5; w8 V4, same class as w7 V5). w8 V4 also had a
+		// TypeError when ks was null (getSpell("") → null → spell.CurrentIndex): the
+		// copy is null-safe now.
+		const spell = cached ? { ...cached, CurrentIndex: i } : null;
 		bookButton.setAction(ControlAction.RightClick, () => openMageSpellInfoWindow(spell, null, svc));
 		setViewTooltip(gs, bookButton, spell?.SpellName);
 	}
@@ -439,7 +443,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 		} else {
 			button.setAction(ControlAction.Click, () =>
-				openMageSpellRemoveWindow(win, spell.CurrentIndex, svc),
+				openMageSpellRemoveWindow(win, spell?.CurrentIndex, svc),
 			);
 			setTextRef(button, 63668, svc);
 		}

@@ -2068,6 +2068,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
 		viewportObserver.disconnect();
 		perfEl.remove();
+		// ~WindowManager (WindowManager.cpp:78–86): close all windows and free the
+		// queued closed ones' video buffers, so a re-boot leaks nothing (w8 V7).
+		eng.guiHooks?.windowManager?.dispose?.();
 	};
 	activeTeardown = teardown;
 

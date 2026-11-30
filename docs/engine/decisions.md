@@ -10686,3 +10686,31 @@ audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
   optional-chained `services.log?.()` calls stay open (host always supplies the hook).
 - Gates: unit+EE 5239/0, DATA 5453/0 (re-run after these edits: pins 4/4, mos 6/6,
   save 16/16), check clean (purity 0/0), build:web ok.
+
+## 2026-12-01T00:10Z — wave-8 fixes (r1629): V1 registry gaps, V4 GUIMG spell mutation, V7 ~WindowManager
+
+- **V1 (high) — engine-dispatched GUIScript modules were unregistered.** Registered
+  PortraitWindow, ActionsWindow, GUIMA, GUISTORE, TextScreen, PartyReform, Clock,
+  GUIINV, GUIREC, GUIPR, GUIJRNL, GUISONGS, LUCommon, CommonWindow in
+  `GUI_SCRIPT_MODULES` (boot.js) — every `RunFunction` call site in Interface
+  (EF_PORTRAIT/ACTION/SHOWMAP/OPENSTORE/TEXTSCREEN), Game (PartyReform, Clock),
+  GameControl (GUIINV/GUIMA), Actor (LUCommon.ApplyFeats) and boot's
+  openTravelWindow now resolves instead of logging "not available". Added the two
+  missing exports the dispatch needs: `PortraitWindow.updatePortraitWindow`
+  (py:316–397, previously folded into bindPortraitWindow's refresh; now exported via
+  a module-global bound handle) and `LUCommon.applyFeats` (py:459–466 — IWD2-only,
+  faithful BG2:EE no-op). Fixed the `openTravelWindow` call site to pass the facade
+  svc as second arg. `Maze` stays unregistered (no port file — logged refusal is
+  correct). Host bypasses (gui-window.js:769–819, boot.js:5145–5157) deliberately
+  kept until the CHU-GUI milestone (rule 13 order). Pins: r1629-wave8-pins.test.js.
+- **V4 (medium) — GUIMG page build mutated the shared cached Spell** (`CurrentIndex`)
+  and threw TypeError on a null known-spell entry. Now a per-call shallow copy
+  (GemRB.GetSpell's fresh PyDict law, GUIScript.cpp:8349–8375) + `spell?.CurrentIndex`.
+  Pin: r1629-wave8-pins.test.js (drives updateMageWindow).
+- **V7 (high, rule 21) — no ~WindowManager equivalent.** Added
+  `WindowManager.dispose()` (WindowManager.cpp:78–86): closeAllWindows +
+  destroyClosedWindows (frees queued closed windows' video buffers) + gameWin=null,
+  with a rule-12 log if any window is still in a callback. Wired into the host
+  per-boot teardown in apps/game/main.js. Pin: r1629-wave8-pins.test.js.
+- Gates: unit+EE 5246/0/214, check clean (purity 0/0), build:web ok. DATA gate not
+  re-run this round (not a final commit); last full DATA run 5453/0 at r1629.
