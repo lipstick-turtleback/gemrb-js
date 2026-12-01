@@ -1377,7 +1377,9 @@ export class Actor extends Movable {
 		this.StrRefs = new Array(100).fill(0);
 		this.anims = null;
 		this.timeStartStep = 0;
-		this.previousStates = "";
+		// Actor::previousStates (Actor.cpp:2884–2887) — the PCStats->States snapshot the
+		// refresh diff compares against; default-constructed States are all invalid.
+		this.previousStates = Array.from({ length: MAX_PORTRAIT_ICONS }, () => new PCState());
 		this.weapSlotCount = 4;
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: -1 };
 		// Actor.cpp:6716 — `static const int BaseAttackBonusDecrement = 5;` (iwd2:
@@ -1418,9 +1420,6 @@ export class Actor extends Movable {
 		};
 		// post_change_functions (Actor.cpp:1525–1526) is a static table upstream.
 		this.registerDefaultPCFs();
-		// Portrait-icon presentation state (PCStats-gated; full PCStats is later).
-		this.hasPCStats = services.hasPCStats ?? false;
-		this.portraitStates = new Set();
 	}
 
 	/** Schedule (Actor.cpp:8266–8274). */
@@ -2649,15 +2648,15 @@ export class Actor extends Movable {
 		return (this.spellStates[pos] & bit) !== 0;
 	}
 
-	/** AddPortraitIcon (Actor.cpp) — PCStats-gated presentation bitset. */
+	/** AddPortraitIcon (Actor.cpp:2604–2613) — `PCStats->EnableState(UnderType(icon))`.
+	 * Only actors with a PCStatsStruct (PCs, party members, controlled creatures) carry
+	 * portrait icons; a creature without one has nothing to show them on. */
 	addPortraitIcon(icon) {
-		if (!this.hasPCStats) return;
-		this.portraitStates.add(icon);
+		this.PCStats?.enableState(icon);
 	}
-	/** DisablePortraitIcon (Actor.cpp). */
+	/** DisablePortraitIcon (Actor.cpp:2615–2623). */
 	disablePortraitIcon(icon) {
-		if (!this.hasPCStats) return;
-		this.portraitStates.delete(icon);
+		this.PCStats?.disableState(icon);
 	}
 
 	/** GetAbilityBonus (Actor.cpp:10382–10390) — the AD&D ability modifier. */
@@ -3667,12 +3666,10 @@ export class Actor extends Movable {
 		// 13. bonus spellbooks, iwd2 barbarian speed, portrait diff, Immobile
 		if (s.addBonusSpells) s.addBonusSpells(this);
 		if (s.third && s.getBarbarianLevel(this)) this.Modified[IE.IE_MOVEMENTRATE] += 1;
-		if (s.onPortraitRefresh && this.hasPCStats) {
-			const states = this.portraitKey();
-			if (states !== this.previousStates) {
-				s.onPortraitRefresh(this);
-				this.previousStates = states;
-			}
+		// check if any new portrait icon was removed or added (Actor.cpp:2883–2887)
+		if (this.PCStats && this.#portraitStatesChanged()) {
+			s.setEventFlag?.(EventFlags.PORTRAIT);
+			this.previousStates = this.PCStats.States.map((state) => Object.assign(new PCState(), state));
 		}
 		if (s.immobile(this)) this.timeStartStep = s.ticks;
 	}
@@ -3688,9 +3685,15 @@ export class Actor extends Movable {
 		this.refreshEffects(first, prev);
 	}
 
-	/** Stable key over the portrait-icon set (the PCStats->States bitset twin). */
-	portraitKey() {
-		return [...this.portraitStates].sort((a, b) => a - b).join(",");
+	/** `PCStats->States != previousStates` (Actor.cpp:2884) — elementwise State==. */
+	#portraitStatesChanged() {
+		const states = this.PCStats.States;
+		const prev = this.previousStates;
+		if (states.length !== prev.length) return true;
+		for (let i = 0; i < states.length; i++) {
+			if (!states[i].equals(prev[i])) return true;
+		}
+		return false;
 	}
 
 	/**

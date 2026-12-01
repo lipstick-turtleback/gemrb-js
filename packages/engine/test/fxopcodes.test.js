@@ -119,13 +119,18 @@ function buildRegistry(ctx = {}) {
 	return reg;
 }
 
+/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+const hasIcon = (a, icon) =>
+	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
+
 // An Actor with a live fxqueue + an EffectQueue wired to the registry.
 function wiredActor(reg, services = {}, stats = {}) {
 	// BG2:EE ships splstate.ids whose highest value reaches SS_DISEASED=250
 	// (opcode_params.h:207), so InitActorTables sizes the spell-state bitfield to
 	// ≥8 words (Actor.cpp:2290–2302); the headless CFGCache default (6) would gate it out.
-	const svc = { rand: (lo) => lo, hasPCStats: true, spellStatesSize: 8, ...services };
+	const svc = { rand: (lo) => lo, spellStatesSize: 8, ...services };
 	const a = new Actor(svc);
+	a.createStats(); // PCStatsStruct — the portrait-icon store (Actor.cpp:6521–6528)
 	a.registerDefaultPCFs();
 	// Upstream ctor checkHP=2 (Actor.h:326) skips pcf_hitpoint until the tick
 	// transition (Actor.cpp:2827) clears it; these opcode tests exercise HP law
@@ -652,7 +657,10 @@ test("END-TO-END: State:Stun sets the bit + portrait icon; guards dead/cutscene/
 	);
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.ok(a.stateGet(IE.STATE_STUNNED), "STATE_STUNNED set");
-	assert.ok(a.portraitStates.has(PI.STUN), "stun portrait icon (bg2, not iwd)");
+	assert.ok(
+		a.PCStats.States.some((s) => s.enabled && s.state === PI.STUN),
+		"stun portrait icon (bg2, not iwd)",
+	);
 	// dead target → NOT_APPLIED, no state
 	const dead = wiredActor(reg);
 	dead.stateSet(IE.STATE_DEAD);
@@ -719,7 +727,7 @@ test("r1622 FA-6: power-word stun iwd2 (Parameter2==2, FirstApply) sets HP-tiere
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.ok(a.stateGet(IE.STATE_STUNNED), "STATE_STUNNED set by power_word_stun_iwd2");
 	assert.equal(a.getStat(IE.IE_HELD), 1, "IE_HELD set");
-	assert.ok(a.portraitStates.has(PI.STUN_IWD), "STUN_IWD portrait icon");
+	assert.ok(hasIcon(a, PI.STUN_IWD), "STUN_IWD portrait icon");
 	// hp 80 → 50 < hp <= 100 → Roll(2,4,0); deterministic roll = 2*4; duration = gameTime + stuntime*round_size
 	assert.equal(fxpw.Parameter2, 0, "don't reroll next time");
 	assert.equal(fxpw.TimingMode, FX_DURATION.ABSOLUTE);
@@ -1009,7 +1017,7 @@ test("END-TO-END: Icon:Display adds, Icon:Disable suppresses (FXOpcodes.cpp)", (
 		1,
 		0,
 	);
-	assert.ok(a.portraitStates.has(PI.HELD), "icon displayed");
+	assert.ok(hasIcon(a, PI.HELD), "icon displayed");
 	// Icon:Disable present → Display is suppressed
 	const b = wiredActor(reg);
 	b.fxqueue.addEffect(
@@ -1027,9 +1035,9 @@ test("END-TO-END: Icon:Display adds, Icon:Disable suppresses (FXOpcodes.cpp)", (
 		1,
 		0,
 	);
-	assert.ok(!b.portraitStates.has(PI.HELD), "suppressed by Icon:Disable");
+	assert.ok(!hasIcon(b, PI.HELD), "suppressed by Icon:Disable");
 	// Icon:Disable removes an existing icon
-	a.portraitStates.add(PI.SLEEP);
+	a.addPortraitIcon(PI.SLEEP);
 	spellQueue(reg).applyEffect(
 		a,
 		fx({
@@ -1042,7 +1050,7 @@ test("END-TO-END: Icon:Display adds, Icon:Disable suppresses (FXOpcodes.cpp)", (
 		1,
 		0,
 	);
-	assert.ok(!a.portraitStates.has(PI.SLEEP), "icon disabled");
+	assert.ok(!hasIcon(a, PI.SLEEP), "icon disabled");
 });
 
 test("END-TO-END: CurrentHPModifier heal/damage via NewBase + pcf_hitpoint clamp", () => {
@@ -1138,7 +1146,7 @@ test("END-TO-END: State:Hold (ids-gated) + Cure:Hold", () => {
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.ok(a.hasSpellState(OpcodeParams.SS_HELD));
 	assert.equal(a.getStat(IE.IE_HELD), 1);
-	assert.ok(a.portraitStates.has(PI.HELD), "hold portrait icon");
+	assert.ok(hasIcon(a, PI.HELD), "hold portrait icon");
 	// non-matching ids → NOT_APPLIED
 	const b = wiredActor(reg, {}, { [IE.IE_FACTION]: 9 });
 	res = spellQueue(reg).applyEffect(
@@ -1215,7 +1223,7 @@ test("END-TO-END: State:HoldNoIcon sets HELPLESS + no portrait (FXOpcodes.cpp:53
 	assert.ok(a.stateGet(IE.STATE_HELPLESS), "STATE_HELPLESS set");
 	assert.ok(a.hasSpellState(OpcodeParams.SS_HELD));
 	assert.equal(a.getStat(IE.IE_HELD), 1);
-	assert.ok(!a.portraitStates.has(PI.HELD), "no portrait icon (the 'no icon' variant)");
+	assert.ok(!hasIcon(a, PI.HELD), "no portrait icon (the 'no icon' variant)");
 	// dead target → NOT_APPLIED
 	const dead = wiredActor(reg, {}, { [IE.IE_FACTION]: 5 });
 	dead.stateSet(IE.STATE_DEAD);
@@ -1766,18 +1774,18 @@ test("State:Confused bloodrage veto + timing + EE icon (FXOpcodes.cpp:4188)", ()
 	const res = stateDesc("State:Confused").fn(a, a, fx({ TimingMode: FX_DURATION.DELAY_PERMANENT }));
 	assert.equal(res, FX_RESULT.PERMANENT);
 	assert.ok(a.stateGet(IE.STATE_CONFUSED));
-	// ENHANCED_EFFECTS adds the confused portrait icon (stored in portraitStates)
+	// ENHANCED_EFFECTS adds the confused portrait icon (PCStats->States)
 	const c = wiredActor(reg);
 	stateDesc("State:Confused", { hasFeature: (f) => f === GFFlags.ENHANCED_EFFECTS }).fn(
 		c,
 		c,
 		fx({ TimingMode: 0 }),
 	);
-	assert.ok(c.portraitStates.has(PI.CONFUSED), "EE adds confused icon");
+	assert.ok(hasIcon(c, PI.CONFUSED), "EE adds confused icon");
 	// no EE → no icon
 	const d = wiredActor(reg);
 	stateDesc("State:Confused").fn(d, d, fx({ TimingMode: 0 }));
-	assert.ok(!d.portraitStates.has(PI.CONFUSED), "no icon without EE");
+	assert.ok(!hasIcon(d, PI.CONFUSED), "no icon without EE");
 });
 
 // ── simple stat-modifier opcodes (round 578) ────────────────────────────────
@@ -2167,7 +2175,7 @@ test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)"
 	desc(mkCtx(0)).fn(pts, pts, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 }));
 	assert.ok(pts.stateGet(IE.STATE_POISONED), "poisoned state");
 	assert.deepEqual(pts.damages[0], [5, DAMAGE.DAMAGE_POISON, null], "5 poison damage");
-	assert.ok(pts.portraitStates.has(PI.POISONED), "poison icon");
+	assert.ok(hasIcon(pts, PI.POISONED), "poison icon");
 	// RPD_SNAKE → paralysis
 	const snake = mkTarget({});
 	desc(mkCtx(0)).fn(
@@ -2261,7 +2269,7 @@ test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FX
 	const acBefore = a.AC.GetTotal();
 	desc.fn(a, a, fx({ Parameter2: 0, TimingMode: 0 }));
 	assert.ok(a.stateGet(IE.STATE_BLIND), "blind state");
-	assert.ok(a.portraitStates.has(PI.BLIND), "blind icon");
+	assert.ok(hasIcon(a, PI.BLIND), "blind icon");
 	assert.notEqual(a.AC.GetTotal(), acBefore, "AC penalty applied");
 	// BlindFight feat skips the penalty/icon
 	const b = wiredActor(reg);
@@ -2272,7 +2280,7 @@ test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FX
 		.fn(b, b, fx({ Parameter2: 0, TimingMode: 0 }));
 	assert.ok(b.stateGet(IE.STATE_BLIND), "still blind");
 	assert.equal(b.AC.GetTotal(), bAc, "feat skips AC penalty");
-	assert.ok(!b.portraitStates.has(PI.BLIND), "feat skips icon");
+	assert.ok(!hasIcon(b, PI.BLIND), "feat skips icon");
 	// iwd2 (no reverse) adds etherealness concealment
 	const iwd2 = { ...bg2, hasFeature: () => false };
 	const c = wiredActor(reg, {}, { [IE.IE_ETHEREALNESS]: 0 });
@@ -2410,7 +2418,7 @@ test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp
 	assert.ok(a.stateGet(IE.STATE_SLEEP), "sleep state");
 	assert.ok(a.stateGet(IE.STATE_HELPLESS), "helpless state");
 	assert.ok(a.hasSpellState(OpcodeParams.SS_NOAWAKE), "no-awaken spell state");
-	assert.ok(a.portraitStates.has(PI.SLEEP), "sleep icon");
+	assert.ok(hasIcon(a, PI.SLEEP), "sleep icon");
 	assert.equal(a.InterruptCasting, true, "casting interrupted");
 	// iwd2 elf (race 2) immune
 	const elf = wiredActor(reg, {}, { [IE.IE_RACE]: 2 });
@@ -2587,7 +2595,7 @@ test("Bounce:Opcode/SpellLevel/School/SecondaryType/Spell set IE_BOUNCE bits (FX
 			.fn(a, a, fx({}));
 		assert.equal(res, FX_RESULT.APPLIED, name);
 		assert.ok(a.getStat(IE.IE_BOUNCE) & bit, `${name} bounce bit`);
-		if (icon != null) assert.ok(a.portraitStates.has(icon), `${name} icon`);
+		if (icon != null) assert.ok(hasIcon(a, icon), `${name} icon`);
 	}
 });
 
@@ -2621,7 +2629,7 @@ test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6
 			.fn(b, b, fx({ Parameter1: 3 })),
 		FX_RESULT.APPLIED,
 	);
-	assert.ok(b.portraitStates.has(PI.BOUNCE), "decrementing bounce icon");
+	assert.ok(hasIcon(b, PI.BOUNCE), "decrementing bounce icon");
 	// SchoolDec/SecondaryTypeDec/SpellDec guards
 	for (const name of ["Bounce:SchoolDec", "Bounce:SecondaryTypeDec", "Bounce:SpellDec"]) {
 		const c = wiredActor(reg);
@@ -2664,7 +2672,7 @@ test("LevelDrainModifier drains HP/saves/skills/lore (FXOpcodes.cpp:6199)", () =
 	assert.equal(a.getStat(IE.IE_TOHIT), 9, "tohit -mod/2");
 	assert.equal(a.getStat(IE.IE_STEALTH), 10, "stealth -20*mod");
 	assert.equal(a.getStat(IE.IE_LORE), 28, "lore -mod");
-	assert.ok(a.portraitStates.has(PI.LEVELDRAIN), "level drain icon");
+	assert.ok(hasIcon(a, PI.LEVELDRAIN), "level drain icon");
 	// cap: mod*4 >= maxhp-1 → x = maxhp-1
 	const b = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 5, [IE.IE_HITPOINTS]: 5 });
 	desc.fn(b, b, fx({ Parameter1: 10, FirstApply: 0, TimingMode: 0 }));
@@ -2754,7 +2762,7 @@ test("MovementRateModifier freeaction/cutscene vetoes + haste icon (FXOpcodes.cp
 	const a = wiredActor(reg, {}, { [IE.IE_MOVEMENTRATE]: 9 });
 	desc.fn(a, a, fx({ Parameter1: 5, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
 	assert.equal(a.getStat(IE.IE_MOVEMENTRATE), 14, "movement +5");
-	assert.ok(a.portraitStates.has(PI.HASTED), "hasted icon on increase");
+	assert.ok(hasIcon(a, PI.HASTED), "hasted icon on increase");
 	// EE mode 5 multiplicative stacking
 	const ee = wiredActor(reg, {}, { [IE.IE_MOVEMENTRATE]: 10 });
 	const eeCtx = { ...ctx, hasFeature: (f) => f === GFFlags.HAS_EE_EFFECTS };
@@ -3139,7 +3147,7 @@ test("State:Imprisonment avatar removal + familiar special-casing (FXOpcodes.cpp
 	const res = desc.fn(a, a, fx({ IsVariable: 0 }));
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.equal(a.getStat(IE.IE_AVATARREMOVAL), 1, "avatar removed");
-	assert.ok(a.portraitStates.has(PI.PRISON), "prison icon");
+	assert.ok(hasIcon(a, PI.PRISON), "prison icon");
 	assert.equal(died, 1, "died trigger sent");
 	assert.equal(stopped, 1, "stopped");
 	// familiar IsVariable=1 → removeActor, NOT_APPLIED
@@ -3193,7 +3201,7 @@ test("Maze combat-only guard + avatar removal + INT duration (FXOpcodes.cpp:6059
 	const bfx = fx({ Parameter2: 0, FirstApply: 1 });
 	assert.equal(desc(mkCtx()).fn(b, b, bfx), FX_RESULT.APPLIED);
 	assert.equal(b.getStat(IE.IE_AVATARREMOVAL), 1, "avatar removed");
-	assert.ok(b.portraitStates.has(PI.MAZE), "maze icon");
+	assert.ok(hasIcon(b, PI.MAZE), "maze icon");
 	assert.equal(b.stopped, 1, "stopped");
 	assert.equal(bfx.TimingMode, FX_DURATION.INSTANT_LIMITED, "non-oneshot timing");
 	assert.ok(bfx.Duration > 0, "duration set from INT lucky roll");
@@ -3778,7 +3786,7 @@ test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6267)", () => {
 	D.fn(a, a, fx({ Parameter1: 5, Parameter2: 0 }));
 	assert.ok(a.hasSpellState(OpcodeParams.SS_STONESKIN));
 	assert.equal(a.getStat(IE.IE_STONESKINS), 5);
-	assert.ok(a.portraitStates.has(PI.STONESKIN));
+	assert.ok(hasIcon(a, PI.STONESKIN));
 	// ironskin (Parameter2, non-EE)
 	const b = wiredActor(reg);
 	D.fn(b, b, fx({ Parameter1: 3, Parameter2: 1 }));
@@ -3899,7 +3907,7 @@ test("Protection:SpellLevel/SpellLevelDec/Backstab/Tracking/Opcode2 (FXOpcodes.c
 	D("Protection:SpellLevelDec").fn(b, b, fx({ Parameter1: 2 }));
 	// IMM.LEVEL_DEC=0x400 clamps away (IE_IMMUNITY max 255, faithful upstream);
 	// assert the icon + overlay instead.
-	assert.ok(b.portraitStates.has(PI.BOUNCE2));
+	assert.ok(hasIcon(b, PI.BOUNCE2));
 	assert.ok(b.getStat(IE.IE_SANCTUARY) & (1 << 2), "spelltrap overlay");
 	// Backstab: stat + extstate + spell state
 	const c = wiredActor(reg);
@@ -3944,7 +3952,7 @@ test("ChantBad/LuckNonCumulative non-cumulative + ChaosShield (FXOpcodes.cpp)", 
 	const c = wiredActor(reg, {}, { [IE.IE_CHAOSSHIELD]: 2 });
 	D("ChaosShieldModifier").fn(c, c, fx({ Parameter1: 3, Parameter2: 1 }));
 	assert.equal(c.getStat(IE.IE_CHAOSSHIELD), 5);
-	assert.ok(c.portraitStates.has(PI.CSHIELD));
+	assert.ok(hasIcon(c, PI.CSHIELD));
 	assert.ok(c.getStat(IE.IE_SANCTUARY) & (1 << 24), "bounce overlay");
 });
 
@@ -4420,13 +4428,13 @@ test("PauseTarget/State:Set/State:Berserk (FXOpcodes.cpp:5156,8324,1078)", () =>
 	D("State:Berserk").fn(p, p, fx({ Parameter2: 1, FirstApply: 0, TimingMode: 0 }));
 	assert.ok(p.stateGet(IE.STATE_BERSERK));
 	assert.ok(p.hasSpellState(OpcodeParams.SS_BERSERK));
-	assert.ok(p.portraitStates.has(PI.BERSERK));
+	assert.ok(hasIcon(p, PI.BERSERK));
 	// State:Berserk: blood rage
 	const br = wiredActor(reg);
 	br.InParty = true;
 	D("State:Berserk").fn(br, br, fx({ Parameter2: 2, FirstApply: 0, TimingMode: 0 }));
 	assert.ok(br.hasSpellState(OpcodeParams.SS_BLOODRAGE));
-	assert.ok(br.portraitStates.has(PI.BLOODRAGE));
+	assert.ok(hasIcon(br, PI.BLOODRAGE));
 });
 
 test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () => {
@@ -4984,7 +4992,7 @@ test("PuppetMarker/Sequencer:Store/SetMeleeEffect/SetRangedEffect (FXOpcodes.cpp
 				Resource4: "",
 			}),
 		);
-	assert.ok(b.portraitStates.has(PI.SEQUENCER));
+	assert.ok(hasIcon(b, PI.SEQUENCER));
 	assert.deepEqual(depleted, ["SPWI1", "SPWI2"]);
 	// SetMeleeEffect/SetRangedEffect: generic
 	const c = wiredActor(reg);
@@ -5740,7 +5748,7 @@ test("Spelltrap/AnimationIDModifier/DamageAnimation/AnimationOverrideData (FXOpc
 	const b = wiredActor(reg);
 	D("Spelltrap").fn(b, b, fx({ Parameter1: 3 }));
 	assert.ok(b.getStat(IE.IE_SANCTUARY) & (1 << 2), "spelltrap overlay");
-	assert.ok(b.portraitStates.has(PI.SPELLTRAP));
+	assert.ok(hasIcon(b, PI.SPELLTRAP));
 	// Spelltrap: Parameter3 → restoreSpellLevel
 	const restored = [];
 	const c = wiredActor(reg);

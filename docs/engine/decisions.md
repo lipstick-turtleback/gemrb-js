@@ -11038,3 +11038,31 @@ Both are the same function upstream: `AREImporter::MakeTileProps`.
   through the scheduler — the engine's lazy area load path — mirroring upstream's
   GetTileMap-before-MakeTileProps order rather than threading a new dependency through
   boot.
+
+## Round 1635 — portrait status icons are PCStats state, and the refresh reports them
+
+Wave-9's scriptable tier found the portrait-icon mechanism replaced by a stand-in
+(rule 13), twice:
+
+- **The store.** Icons lived in an off-engine `Set` (`actor.portraitStates`) behind an
+  invented `hasPCStats` service latch that nothing in boot ever set, so `addPortraitIcon`
+  returned immediately for every actor in the game. Upstream keeps them in
+  `PCStats->States` — `AddPortraitIcon(PI icon)` is `PCStats->EnableState(UnderType(icon))`
+  (Actor.cpp:2604–2613) and `DisablePortraitIcon` its mirror (:2615–2623), gated only on
+  the struct existing. `PCStatsStruct::EnableState/DisableState` were already ported
+  faithfully (PCStatStruct.cpp:250–272), and `CreateStats` (:6521–6528) already runs for
+  PCs, party members and controlled creatures — so the port now calls them and the
+  `hasPCStats`/`portraitStates`/`portraitKey` trio is gone.
+- **The report.** The refresh tail compares `PCStats->States` against the actor's
+  `previousStates` snapshot and raises `EF_PORTRAIT` when they differ (Actor.cpp:2883–2887).
+  The port had swapped that for an `onPortraitRefresh` host seam that nothing supplied
+  (so no icon change was ever announced) and a string key comparison. `previousStates` is
+  now a `PCState[]` snapshot compared elementwise through the already-ported
+  `State::operator==`, and the change rides the existing `setEventFlag` service — the
+  flag `Interface::HandleEvents` consumes (Interface.h:156).
+
+The visible payoff rides an already-ported consumer: `PortraitWindow`'s
+`PCStats.getStateString()` (PortraitWindow.py:325–351) always answered "" before, and
+`UpdatePortraitWindow` now has real state to draw once the CHU GUI milestone lands.
+Nothing in the interim DOM host needed changing — it has no portrait-icon projection,
+and inventing one would be the stand-in this round removes.

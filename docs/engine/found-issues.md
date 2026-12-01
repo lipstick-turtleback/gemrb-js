@@ -111,6 +111,25 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1635 (2026-12-01, wave-9 MED scriptable tier — portrait status icons) — pins in `packages/engine/test/r1635-portrait-icons.test.js` (3)
+
+- **w9-SCRIPTABLE-2 (MED) fixed r1635** — portrait icons were dead twice over. The port
+  kept them in an off-engine `Set` (`actor.portraitStates`) behind an invented
+  `hasPCStats` service latch that boot never set, while upstream stores them in
+  `PCStats->States` (`AddPortraitIcon` → `PCStats->EnableState(UnderType(icon))`,
+  Actor.cpp:2604–2623) and gates on the struct, which `CreateStats`
+  (Actor.cpp:6521–6528) allocates for PCs/party members/controlled creatures. Second,
+  the refresh tail's `PCStats->States != previousStates` → `SetEventFlag(EF_PORTRAIT)`
+  (Actor.cpp:2883–2887) had been replaced by an `onPortraitRefresh` host seam nothing
+  supplied, so no portrait refresh was ever requested. Both are now upstream's law:
+  `addPortraitIcon`/`disablePortraitIcon` call the PCStats struct, `previousStates` is a
+  `PCState[]` snapshot compared elementwise, and a change raises `EF_PORTRAIT` through
+  the existing `setEventFlag` service. DRUNK (intox ≥ 50), FATIGUE, HELD/STUN and
+  PROJIMAGE all reach the set, and the already-ported `PortraitWindow`'s
+  `PCStats.getStateString()` (PortraitWindow.py:325–351) finally has something to draw.
+  The `hasPCStats` latch and `portraitStates`/`portraitKey` stand-ins are deleted
+  (rule 13); the five pins that asserted the invented Set now assert PCStats state.
+
 ## r1634 (2026-12-01, wave-9 MED world tier — TileProps from the WED extent + the HT elevation channel) — pins in `packages/engine/test/searchmap.test.js` (10 + the gated real-data check)
 
 - **w9-WORLD-1 (MED) fixed r1634** — `<wedref>HT` was never read, so every cell kept

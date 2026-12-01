@@ -18,6 +18,10 @@ import { Actor, IE } from "../src/index.js";
 const HOUR = 300; // hour_size
 const ROUND = 90; // round_size
 
+/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+const hasIcon = (a, icon) =>
+	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
+
 function mkActor({
 	gameTime = 1000,
 	inParty = 1,
@@ -33,7 +37,6 @@ function mkActor({
 } = {}) {
 	const verbals = [];
 	const a = new Actor({
-		hasPCStats: true,
 		game: { gameTime },
 		gameControl: { inDialog: () => inDialog },
 		inCutSceneMode: () => cutscene,
@@ -45,6 +48,7 @@ function mkActor({
 			getVBData: (key) => (key === "SPECIAL_COUNT" ? 2 : 0),
 		},
 	});
+	a.createStats(); // PCStatsStruct keeps the FATIGUE icon (Actor.cpp:6521–6528)
 	a.InParty = inParty;
 	a.Modified[IE.IE_CON] = con;
 	a.BaseStats[IE.IE_CON] = con;
@@ -92,7 +96,7 @@ test("r1567: every 4 hours past lastRested adds FatigueDiff (:3191–3197)", () 
 test("r1567: negative luck mod → FATIGUE icon + staggered complaint; countdown → Tired verbal (:3204–3227)", () => {
 	const { a, verbals } = mkActor({ gameTime: 10000, fatigue: 5, luckMod: -3, rollResult: 2 });
 	a.updateFatigue(); // load → updated=true → delay = Roll(3, 90, 0)*5 = 2*5 = 10, then same-call decrement → 9
-	assert.ok(a.portraitStates.has(PI.FATIGUE), "PI::FATIGUE added (:3207)");
+	assert.ok(hasIcon(a, PI.FATIGUE), "PI::FATIGUE added (:3207)");
 	assert.equal(
 		a.Timers.fatigueComplaintDelay,
 		9,
@@ -111,18 +115,15 @@ test("r1567: negative luck mod → FATIGUE icon + staggered complaint; countdown
 
 test("r1567: non-negative luck mod clears the icon (unless an effect holds it) and the delay (:3214–3220)", () => {
 	const plain = mkActor({ gameTime: 10000, fatigue: 5, luckMod: 0 });
-	plain.a.portraitStates.add(PI.FATIGUE);
+	plain.a.addPortraitIcon(PI.FATIGUE);
 	plain.a.updateFatigue();
-	assert.ok(!plain.a.portraitStates.has(PI.FATIGUE), "icon cleared (:3217–3218)");
+	assert.ok(!hasIcon(plain.a, PI.FATIGUE), "icon cleared (:3217–3218)");
 	assert.equal(plain.a.Timers.fatigueComplaintDelay, 0);
 
 	const held = mkActor({ gameTime: 10000, fatigue: 5, luckMod: 1, hpIconHeld: true });
-	held.a.portraitStates.add(PI.FATIGUE);
+	held.a.addPortraitIcon(PI.FATIGUE);
 	held.a.updateFatigue();
-	assert.ok(
-		held.a.portraitStates.has(PI.FATIGUE),
-		"fx_display_portrait_icon holds the icon (:3216)",
-	);
+	assert.ok(hasIcon(held.a, PI.FATIGUE), "fx_display_portrait_icon holds the icon (:3216)");
 	assert.equal(held.a.Modified[IE.IE_LUCK], 1);
 
 	// AREA_OVERRIDE (pst) skips the con fatigue bonus

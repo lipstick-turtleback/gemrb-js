@@ -8,7 +8,8 @@ import { Actor, Game, IE, Inventory, JournalSection, SX } from "../src/index.js"
 
 /** A real party Actor with its creature inventory (Actor.cpp:267–270, CREImporter.cpp:1088). */
 function mkActor(InParty = 0, name = "") {
-	const a = new Actor({ hasPCStats: true });
+	const a = new Actor({});
+	a.createStats(); // a party actor carries PCStats (Actor.cpp:6521–6528)
 	a.inventory = new Inventory();
 	a.inventory.setInventoryType(ieInventoryType.CREATURE);
 	a.inventory.setOwner(a);
