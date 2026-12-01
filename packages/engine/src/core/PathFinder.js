@@ -407,8 +407,12 @@ export function findPath(
 			accumulateAlongTheLine(tileProps, walk, true, circleSize, actorView),
 			actorsBlock,
 		);
-	const walkableTo = (from, to) => walkableLine(gridRayCast(from, to));
-	const walkableFromPixel = (from, to) => walkableLine(gridRayCast(from, to.toNavmapCenter()));
+	// One scratch point for every walk in this expansion (w10 WORLD-16): the walks never
+	// nest, and each consumer reads the tile before the next yield overwrites it.
+	const walkScratch = new SearchmapPoint(0, 0);
+	const walkableTo = (from, to) => walkableLine(gridRayCast(from, to, walkScratch));
+	const walkableFromPixel = (from, to) =>
+		walkableLine(gridRayCast(from, to.toNavmapCenter(), walkScratch));
 
 	// PathFinder.cpp:347–366 — reuse the scratch storage. resize is a no-op when the size
 	// already matches, so this only costs anything on a map change; the generation bump below
@@ -589,8 +593,18 @@ export function getBlockedInRadiusTile(tileProps, point, size, stopOnImpassable 
 	return result;
 }
 
-/** GridRayCast (PathFinder.h:370–437). Skip the source tile and take both axes at exact corners. */
-export function* gridRayCast(from, to) {
+/**
+ * GridRayCast (PathFinder.h:370–437, PathFinder.cpp:774–795): skip the source tile and take
+ * both axes at exact corners. — the tile sequence from `from` to `to`.
+ *
+ * Upstream's `GridRayCast::Current()` hands out `const SearchmapPoint&` to ONE `current`
+ * member (PathFinder.h:406), so a walk allocates nothing per tile. The generator keeps
+ * distinct points by default (callers may collect them), while the hot internal paths pass
+ * `out` and receive that one reused point — one allocation per walk instead of per tile,
+ * which matters because every line-of-sight/walkability query walks this (w10 WORLD-16,
+ * rule 21).
+ */
+export function* gridRayCast(from, to, out = null) {
 	const tiles = from instanceof SearchmapPoint && to instanceof SearchmapPoint;
 	const w = tiles ? 2 : SEARCHMAP_TILE_WIDTH;
 	const h = tiles ? 2 : SEARCHMAP_TILE_HEIGHT;
@@ -630,13 +644,21 @@ export function* gridRayCast(from, to) {
 			y += stepY;
 			err -= h * ax;
 		}
-		yield new SearchmapPoint(x, y);
+		if (out) {
+			out.x = x;
+			out.y = y;
+			yield out;
+		} else {
+			yield new SearchmapPoint(x, y);
+		}
 	}
 }
 
 /** IsVisibleLOS (PathFinder.cpp:816–834). */
 export function isVisibleLOS(tileProps, from, to) {
-	for (const tile of gridRayCast(from, to)) {
+	// one reused point per walk, like GridRayCast::Current() (w10 WORLD-16)
+	const scratch = new SearchmapPoint(0, 0);
+	for (const tile of gridRayCast(from, to, scratch)) {
 		if (getBlockedTile(tileProps, tile) & SIDEWALL) return false;
 	}
 	return true;
@@ -673,7 +695,13 @@ export function getBlockedInLine(tileProps, s, d, stopOnImpassable, callerOrSize
 		typeof callerOrSize === "object" && callerOrSize !== null
 			? callerOrSize.circleSize
 			: callerOrSize;
-	return accumulateAlongTheLine(tileProps, gridRayCast(s, d), stopOnImpassable, circleSize);
+	const scratch = new SearchmapPoint(0, 0);
+	return accumulateAlongTheLine(
+		tileProps,
+		gridRayCast(s, d, scratch),
+		stopOnImpassable,
+		circleSize,
+	);
 }
 
 /** GetBlockedInLineTile (PathFinder.cpp:806–814) — searchmap-point endpoints. */

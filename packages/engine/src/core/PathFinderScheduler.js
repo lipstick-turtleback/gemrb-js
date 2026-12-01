@@ -220,6 +220,19 @@ export class PathFinderScheduler {
 						const path = calculateQueuedPath(snapshot, payload, request.map.pathFinderOptions());
 						request.pathfindingFlags = payload.pathfindingFlags;
 						this.#found.set(id, { path, request });
+					} else {
+						// Same case as the worker path below (PathFinderScheduler.cpp:975–981):
+						// the map went away before the request ran, so upstream cancels it via
+						// workerCancelledQueue. The zero-worker pass is a port seam (upstream
+						// always has workers), and it must not drop the request silently
+						// (w10 WORLD-17, rule 12).
+						Log(
+							LogLevel.WARNING,
+							"PathFinder",
+							"Path request {} dropped: map {} went away before dispatch",
+							id,
+							request.map?.getScriptName?.() ?? "?",
+						);
 					}
 				}
 				queue.clear();
@@ -318,6 +331,19 @@ export class PathFinderScheduler {
 				if (entry.taken) continue;
 				const snapshot = this.#snapshots.get(entry.request.map);
 				if (!snapshot) {
+					// PathFinderScheduler.cpp:975–981 — "the map went away between the request
+					// being made and it being picked up": upstream pushes the id onto
+					// workerCancelledQueue, which the sync pass then unwinds. Nothing of this
+					// request ever ran here, so deleting the entry is that cancel — but it is
+					// logged, because the requester's isPathCalculated never becomes true
+					// (w10 WORLD-17, rule 12).
+					Log(
+						LogLevel.WARNING,
+						"PathFinder",
+						"Path request {} dropped: map {} went away before dispatch",
+						id,
+						entry.request.map?.getScriptName?.() ?? "?",
+					);
 					queue.delete(id);
 					continue;
 				}

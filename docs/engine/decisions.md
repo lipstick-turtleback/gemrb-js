@@ -12441,3 +12441,45 @@ two shoppers; `r1677-wave10-lowbatch5b.test.js` — the pc-gate split across `IT
 `globalbandglobalexact`. `parse-text.test.js` was corrected to the faithful object fields for the
 nested `[` shape (the old expectation pinned the defect), and `script-variables` /
 `stat-trigger-links` now read the merged registration order.
+
+## Round 1679 — wave-10 LOW batch 6: the save order is upstream's, one ray-cast point, and a path cancel that says so
+
+The last five `w10-world` rows.
+
+**CreateSaveGame's order.** `SaveGameIterator.cpp:573–625` reads the savegame.2da row first — with no
+index guard, because `QueryField` simply returns `""` — then, for a multiple-quicksave save, runs
+`PruneQuickSave(slotname)` _before_ `CanSave()` and only then writes. The port had a hand-written
+integer guard, validated the slot name before anything else and pruned after a successful save, so a
+refused quicksave (no room, in combat, …) left the aging untouched where upstream has already aged
+it. The order is upstream's now, which meant splitting `#pruneQuickSave` (rename/shift only) from
+the write, and the numeric guard is gone — the `validSlotName` refusal stays, logged, because a save
+in a nameless directory can never be loaded again (marked port addition).
+
+**PruneQuickSave's two deviations, now recorded.** Upstream deletes the pruned slot with
+`DelTree`+`rmdir` and then bare-`rename`s the survivors, calling `error()` (FATAL, abort) on a rename
+failure; its shift loop also reads `myslots[size]`, one past the vector. The port moves the pruned
+slot to a hidden `.<slot>.pruned` backup, reverses every rename on failure and never reads past the
+end. Both differences are now stated where they live, with the reason (a half-pruned history is
+unrecoverable data loss, and JS cannot reproduce an out-of-bounds read without inventing one).
+
+**One point per ray cast.** `GridRayCast::Current()` returns `const SearchmapPoint&` to a single
+`current` member (`PathFinder.h:406`), so a walk allocates nothing per tile — and a walk runs on
+every line-of-sight and walkability query (14+ per path expansion). The port allocated a
+`SearchmapPoint` per tile. The generator now accepts an `out` point that the hot paths pass
+(`isVisibleLOS`, `getBlockedInLine`, and the expansion's `walkableTo`/`walkableFromPixel`), giving
+one allocation per walk; callers that collect the sequence still get distinct points, which the pin
+asserts both ways.
+
+**A vanished map is a cancel, not a silence.** When a scheduled request's map has no snapshot,
+`PathFinderScheduler.cpp:975–981` pushes the id onto `workerCancelledQueue` — an explicit cancel.
+The port deleted the entry without a word, on the worker path _and_ on the zero-worker pass that
+stands in for the worker threads in a headless boot, so a requester waited for a path that would
+never arrive and nothing reached the console. Both paths log
+`Path request N dropped: map X went away before dispatch` (rule 12).
+
+Pins: `r1679-wave10-worldpins.test.js` — the reused-versus-fresh ray-cast contract, and a
+three-instigator scenario where the second request is orphaned by the map's disappearance (one
+request per instigator, because a repeated request cancels the previous one); `save-writing.test.js`
+gains a refused-quicksave-still-ages case and the logged nameless-slot refusal. The existing
+multiple-quicksave expectations were corrected for the new order — a refused save now ages the
+history too.

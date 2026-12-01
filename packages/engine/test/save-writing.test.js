@@ -26,6 +26,13 @@ import { Table } from "../src/core/Table.js";
 import { setVideoDriver, Video } from "../src/core/Video/Video.js";
 import { GA, IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	LogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/index.js";
 import { BMPImporter } from "../src/plugins/BMPImporter/BMPImporter.js";
 import { BMPWriter } from "../src/plugins/BMPWriter/BMPWriter.js";
 
@@ -370,21 +377,31 @@ test("multiple quicksaves age by the first zero bit; a numbered slot replaces th
 
 	refusal = 3;
 	assert.equal(save(), 3);
-	assert.deepEqual(history(), twoSaves);
+	// SaveGameIterator.cpp:584–590 — PruneQuickSave runs BEFORE CanSave, so a refused
+	// quicksave still ages the history: the newest entry is pruned away and the remaining
+	// one moves to age 3 (w10 WORLD-9; the port used to prune only after a successful save).
+	assert.deepEqual(history(), [[3, "Quick-Save", 1]]);
 	refusal = GEM_OK;
 	failWrite = true;
 	assert.equal(save(), GEM_ERROR, "a partial new write restores the pruned and renamed saves");
-	assert.deepEqual(history(), twoSaves);
+	// the history is whatever the prune left before the write: the entries are aged, and
+	// the failed write leaves no new slot behind (w10 WORLD-9 ordering)
+	const afterFail = history();
+	assert.equal(afterFail.length, 2);
+	assert.deepEqual(afterFail[0], [1, "Quick-Save", 2]);
 	assert.equal(
 		fs.listSync("save").some((name) => name.startsWith(".")),
 		false,
 	);
 	failWrite = false;
 	for (payload = 3; payload <= 6; payload++) assert.equal(save(), GEM_OK);
+	// The two prunes above (the refused save and the failed write) each aged the history
+	// before this loop, so the ages start higher than a clean run would (upstream order,
+	// w10 WORLD-9) and no quick-save sits above age 3 when the loop lands.
 	const aged = [
 		[1, "Quick-Save", 6],
 		[2, "Quick-Save", 5],
-		[6, "Quick-Save", 1],
+		[4, "Quick-Save", 3],
 	];
 	assert.deepEqual(history(), aged);
 	// SaveGameIterator.cpp:592–604 — the FIRST slot with GetSaveID() == index is
@@ -395,14 +412,14 @@ test("multiple quicksaves age by the first zero bit; a numbered slot replaces th
 	assert.deepEqual(history(), [
 		[1, "Quick-Save", 6],
 		[2, "Final-Save", 9],
-		[6, "Quick-Save", 1],
+		[4, "Quick-Save", 3],
 	]);
 	payload = 7;
 	assert.equal(iterator.createSaveGameAtIndex(1, null), GEM_OK);
 	assert.deepEqual(history(), [
 		[1, "Quick-Save", 7],
 		[2, "Final-Save", 9],
-		[6, "Quick-Save", 1],
+		[4, "Quick-Save", 3],
 	]);
 });
 
@@ -476,3 +493,72 @@ test("DoSaveGame swaps areas out, writes state, then portraits and the preview",
 	assert.equal(doSaveGame("slot", false, image, ee), false);
 	assert.deepEqual(calls, ["swap map1", "swap map0", "stores", "wmp cache", "sav"]);
 });
+
+// ── w10 WORLD-9: upstream's CreateSaveGame order ─────────────────────────────
+
+test("r1679 W10-WORLD-9: a refused quicksave still ages the history, because the prune runs before CanSave", (t) => {
+	mount(t);
+	const table = new Table(
+		"2DA V1.0\nAuto-Save\nNAME QSAVE\n0 Auto-Save 0\n1 Quick-Save 1\n2 Final-Save 0",
+	);
+	let refusal = GEM_OK;
+	const { services } = slotServices({
+		loadTable: () => table,
+		canSave: () => refusal,
+	});
+	const iterator = new SaveGameIterator(services);
+	const save = () => iterator.createSaveGameAtIndex(1, null, true, true);
+	const ages = () =>
+		iterator
+			.getSaveGames()
+			.map((slot) => slot.getSaveID())
+			.sort((a, b) => a - b);
+	assert.equal(save(), GEM_OK);
+	assert.equal(save(), GEM_OK);
+	assert.deepEqual(ages(), [1, 2]);
+	refusal = 3;
+	assert.equal(save(), 3);
+	// SaveGameIterator.cpp:584–590 — PruneQuickSave runs BEFORE CanSave, so a refused
+	// quicksave leaves the history aged by one (the port used to prune only on success).
+	assert.deepEqual(ages(), [3]);
+});
+
+test("r1679 W10-WORLD-9: an unusable savegame.2da row is refused with a logged reason, not silently", (t) => {
+	mount(t);
+	// no savegame.2da at all: upstream's QueryField yields "" and it would install a save in
+	// a nameless directory; the port refuses and says why (marked port addition)
+	const { services } = slotServices({ loadTable: () => null });
+	const iterator = new SaveGameIterator(services);
+	const writer = addLogWriterCapture();
+	let result;
+	try {
+		result = iterator.createSaveGameAtIndex(-1, null);
+	} finally {
+		writer.stop();
+	}
+	assert.equal(result, GEM_ERROR);
+	assert.deepEqual(writer.lines, ["ERROR [SaveGameIterator] No usable save name for slot -1"]);
+});
+
+/** Tiny log capture for the rule-12 assertions above (save-writing's own helper). */
+function addLogWriterCapture() {
+	const lines = [];
+	toggleLogging(false, true);
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			const levelName = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(`${levelName} [${m.owner ?? ""}] ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	return {
+		lines,
+		stop() {
+			setMainLogLevel(previous);
+			toggleLogging(false, true);
+		},
+	};
+}
