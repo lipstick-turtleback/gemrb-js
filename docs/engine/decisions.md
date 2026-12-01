@@ -10720,37 +10720,37 @@ audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
 - `setActionIcon` (plugins/GUIScript/GUIScript.js) now mirrors
   `Button_SetActionIcon` fully: `BindDictVariable("QuickSlotButton", Function-1)`
   when SettingButtons is unset, `BindDictVariable("SecondLevelActionButton",
-  <current value>)` while customizing (GUIScript.cpp:10515–10521), and
+<current value>)` while customizing (GUIScript.cpp:10515–10521), and
   `SetHotKey(GEM_FUNCTIONX(Function), 0, true)` = 0x8F+Function global
   (EventMgr.h:48–49, :10563). `setSpellIcon`/`setItemIcon` set the hotkey only
   with a tooltip (:6439/:6579). Dropped the unconditional `btn.value =
-  functionKey-1` — BindDictVariable already SetValues (Control.cpp:188) and
+functionKey-1` — BindDictVariable already SetValues (Control.cpp:188) and
   upstream preserves the original value in the customizing branch. Pins:
   r1629-wave8-pins.test.js (w8-V3, 2 tests). Gates: unit+EE 5248/0/214, check
   clean (purity 0/0), build:web ok.
 
 ## 2026-12-01T01:30Z — wave-9 full-coverage parity + quality audit (read-only, no fixes)
 
-- **Scope decision (owner request):** re-verify *every* project file containing code — 521 source
+- **Scope decision (owner request):** re-verify _every_ project file containing code — 521 source
   files / 186 183 lines plus 826 test files — with **8 parallel verifier subagents** and one
   file-list per verifier (`grb-tmp/w9-files-*.txt`), so coverage is provable instead of sampled.
   Each verifier had to emit a one-row-per-file coverage table; the rubric (method, severity scale,
   output shape, read-only constraints) is `grb-tmp/audit-w9-rubric.md`.
 - **Report:** [`audit-wave9-report.md`](audit-wave9-report.md) (written before any fix, rule 20).
   Raw per-area reports: `grb-tmp/audit-w9-w9-{world,scriptable,gamescript,effects,ui,services,
-  plugins,guisc}.md`. Findings ledger rows: [`found-issues.md`](found-issues.md) § "Wave 9".
+plugins,guisc}.md`. Findings ledger rows: [`found-issues.md`](found-issues.md) § "Wave 9".
 - **Totals:** 13 HIGH rows (11 distinct defects), 45 MED, 87 LOW, ~89 disproven. Five of eight areas
   have **zero** HIGH; the HIGH set is concentrated in one seam — **the engine ↔ ported-GUI-script
   boundary** (registry/keymap/alias layer + three unpublished service seams).
 - **Standing decision recorded here (rule 1/11, structural):** the ported GUIScripts use a folded
   `bindXWindow(win, svc)` architecture instead of upstream's per-function module surface —
-  `ActionsWindow.js` has 3 exports against 93 upstream defs. This is why upstream's *string dispatch*
+  `ActionsWindow.js` has 3 exports against 93 upstream defs. This is why upstream's _string dispatch_
   (`GUIScript::RunFunction`, `KeyMap` rows, `SetNextScript`) cannot reach most of the ported UI. It is
   accepted **as an interim host** but is not a 1:1 port, so every engine-side string call must either
   (a) resolve through the registry with a real name alias layer, or (b) be converted to a direct call
   with a marked deviation comment. The wave-9 report's fix order makes (a) the first job.
 - **Three "dead seam" findings share one root cause worth remembering:** `isInvisibleTo`,
-  `playDirectional` and `journalOptions` were each *pinned by a test that injected the seam itself*,
+  `playDirectional` and `journalOptions` were each _pinned by a test that injected the seam itself_,
   so the suite stayed green while boot supplied nothing. New pins for service seams must exercise the
   **boot-supplied** default (`svc()` / `services()` from `boot.js`), not an injected stub.
 - **Ledger integrity is part of the gate from now on:** 25 dangling `target` paths (10 pointing at the
@@ -10759,3 +10759,85 @@ audio tests (49 audio tests green total). Gates: unit 5239/0; EE 5239/0; DATA
   (ledger L-6). A "done" row is not evidence until it names a target and a pin.
 - Note for the owner: this log is ~10.7 k lines; the rule-7 archiving threshold (~500–700) has been
   exceeded for many rounds — archiving is still pending.
+
+## 2026-12-01 — Test runs are memory-guarded at the process-tree level (AGENTS.md rule 22)
+
+**Owner directive:** every test run goes through a hard memory guard. A JS heap cap
+alone is not an RSS cap — Buffers, WASM memory, native handles and child test workers
+all live outside `--max-old-space-size`, so a leaky round could swap the machine to
+death without any exception. The ceiling therefore moves to the process tree.
+
+- **New script:** [`scripts/mem-guard.mjs`](../../scripts/mem-guard.mjs)
+  (`npm run mem:guard -- --limit 4G --label <name> -- <command…>`).
+  - **Linux:** re-execs the command through
+    `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=kill`
+    so the kernel kills the whole tree on breach (the owner's canonical command).
+  - **macOS and other hosts with no user systemd manager** (this checkout: Darwin,
+    no `systemd-run`, no cgroups): the command is spawned as a detached process
+    group and the tree's RSS is summed from `ps -A -o pid=,pgid=,rss=` every 250 ms;
+    on breach the guard logs tree RSS plus the top five pids and `SIGKILL`s the
+    group, exiting **137**. Same ceiling, same loud failure, no swap death.
+  - `GRB_MEM_GUARD=off` exists for a debugged single run and logs a violation
+    warning naming the command (rule 12); it is never how a commit is verified.
+- **Wiring:** `npm test` / `npm test:verbose` (and therefore `npm run test:data`)
+  are guarded; calling `node --test` directly is now a rule violation.
+- **Ceilings kept together:** 4 GB ceiling on the test tree (guard) _and_ the rule-19
+  1 GB Node heap per process — neither replaces the other.
+- **Concurrency:** `--test-concurrency=4` replaces `--test-concurrency=1` (owner
+  directive, same session). The former serial rule existed to avoid memory pressure
+  from parallel workers; with a tree-wide ceiling that kills loudly, the guard — not
+  serialization — is the protection, so the suite runs parallel again.
+- **Rule 21 note:** the guard's own watchdog is a single `setInterval` whose only
+  exits are the child's `exit`/`error` events, a breach kill, or a 6 h
+  `GRB_MEM_GUARD_MAX_MS` backstop, so it cannot spin forever if a child is
+  reparented. Verified by probe: unbounded Buffer alloc under a 200 MB ceiling →
+  exit 137; grandchild (worker-shaped) leak under a 300 MB ceiling → both processes
+  killed, no survivors; child exit codes pass through unchanged.
+
+## 2026-12-01 — r1630: sound format dispatch (EE Ogg inside `.wav`), OGGReader Import port
+
+**Trigger:** live boot logged `[audio] ACM decode failed for AM0604, trying native decode:
+Invalid ACM signature in ACM` (also `AM0604B`). Both are real BG2:EE resources — and both
+are **Ogg Vorbis streams inside `.wav` resources**, which is what EE did to its whole sound
+library. The warning was ours, not upstream's.
+
+- **Oracle law (dug this session, written to
+  [`specs/audio-system.md`](specs/audio-system.md) § 2b):** the resource class never decides
+  the sound format. `gamedata->GetResourceHolder<SoundMgr>` walks every resource descriptor
+  registered for the SoundMgr `TypeID` and takes the first plugin whose `Import` accepts the
+  stream (`core/ResourceManager.cpp:207–220`); readers claim their own bytes
+  (`ACMReader.cpp:18–27`, `OGGReader.cpp:63–67`, `WAVReader.cpp:120`). `OGGReader` is
+  registered for `ogg` **and** `wav`/`acm` (`OGGReader.cpp:161–166`, “ees suck, eg.
+  GAM_04.wav is actually an ogg file”). Data check: `AM0604.wav` = `OggS`, 2 ch/22050 Hz,
+  402197 frames ⇒ 18240 ms; `AM0604B.wav` mono/22050, 173943 frames ⇒ 7888 ms;
+  `GAM_04.wav` ⇒ 299 ms.
+- **Real defect behind the noise (medium):** `soundDurationMs` (`boot.js`) read only ACM
+  (`WAVC`/IP_ACM) and RIFF headers, so every EE sound's `GetLengthMs` was **0** — EE voice
+  waits (`Playback.cpp:200`, `GSUtils.cpp:524–557`) and continuous-ambient chaining
+  (`AmbientMgr.cpp:301`) lost their duration on the default real-data target.
+- **Fix (1:1 first, seam second, no host stand-in):**
+  - `plugins/OGGReader/OGGReader.js` — the Import stage is now ported
+    (`OGGReader.cpp:61–110`): signature, identification-header `channels`/`sampleRate`,
+    and `ov_pcm_total` as the granule position of the last _set_ page, `samples = frames *
+channels`. The `ov_read` sample loop stays the host decode seam (rule 13/14), exactly
+    like `WAVReader`'s PCM loop.
+  - `soundDurationMs` dispatches through the readers in the registry's spirit — ACM, then
+    Ogg, then RIFF — so `GetLengthMs` matches upstream for all three formats.
+  - `platform-web/src/audio.js` now asks the engine (`isAcmSound`, extracted from
+    `ACMReader::Import`'s signature test) before using `decodeAcm`; non-ACM bytes go
+    straight to the host decoder as another reader's business. A genuine ACM decode
+    failure still logs (rule 12) and falls back; a failed native decode logs
+    `decode failed for <res>` and rethrows.
+- **Rule 21 review:** the Ogg page walk advances by at least the 27-byte page header per
+  iteration (bounded by the byte length) and throws on a page table/body that claims more
+  bytes than the stream holds, so a corrupt stream cannot spin or over-read; the
+  identification header is validated on the first page only.
+- **`Window frame edge 'STON10L' unavailable`** in the same log is _not_ a bug: it is
+  already an accepted entry in [`known-issues.md`](known-issues.md#gui-chrome) (BG2:EE
+  ships no `STON*` frame-edge art; upstream silently skips the frame,
+  `WindowManager.cpp:600–601`; our warning is the once-per-ref rule-12 addition).
+- Pins: `packages/engine/test/r1630-sound-format.test.js` (signature tests, synthetic Ogg
+  pages, unset-granule skip, truncation refusals, duration dispatch, and the
+  AM0604/AM0604B real-data lengths under `GRB_TEST_EE=1`),
+  `packages/platform-web/test/audio.test.js` (Ogg bytes reach the native decoder with no
+  ACM warning; an undecodable resource still fails loudly).

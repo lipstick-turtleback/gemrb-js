@@ -101,6 +101,9 @@ function num(str, fallback = 0) {
  * @property {number} walkSoundCount walksnd merge result (ieByte range)
  * @property {string} shadowAnimation shadows.2da merge result (:181-197)
  * @property {number} flags wingbuff.2da merge result, OR-ed in (:199-216)
+ * @property {number} walkScale resdata.ini 1000/walkscale (:84–96), 0 = unset
+ * @property {number} runScale resdata.ini 1000/runscale (:84–96), 0 = unset
+ * @property {number} bestiary resdata.ini bestiary key (:95), -1 = unset
  */
 
 /**
@@ -108,7 +111,9 @@ function num(str, fallback = 0) {
  * `bloodclr.2da`, `walksnd.2da`, `shadows.2da` and `wingbuff.2da` (all
  * vendored; absence is tolerated like GemRB's `LoadTable()` null checks).
  *
- * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null }} input
+ * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null, resdata?: object|null }} input
+ *   `resdata`: the parsed resdata.ini/sounds.ini (Interface::GetResDataINI) — per-row
+ *   walkscale/runscale/bestiary keyed by the PRE-SORT file row index (CharAnimations.cpp:84–96).
  * @returns {AvatarRow[]} rows sorted by animId ascending (:124-126)
  */
 export function parseAvatarTables({
@@ -118,6 +123,7 @@ export function parseAvatarTables({
 	walksndText = null,
 	shadowsText = null,
 	wingbuffText = null,
+	resdata = null,
 }) {
 	// CharAnimations.cpp:58–60 — upstream error() on a missing avatars table is
 	// FATAL+abort; the JS error() logs FATAL and throws (r1455).
@@ -151,7 +157,20 @@ export function parseAvatarTables({
 			walkSoundCount: 0,
 			shadowAnimation: "",
 			flags: 0,
+			walkScale: 0, // resdata.ini (CharAnimations.cpp:84–96) — 1000/walkscale, 0 = unset
+			runScale: 0,
+			bestiary: -1,
 		};
+		// CharAnimations.cpp:84–96 — resdata.ini section = PRE-SORT row index i
+		// (the oracle reads it inside the avatars loop, before the sort at :99).
+		if (resdata) {
+			const section = String(i);
+			const walkscale = resdata.getKeyAsFloat?.(section, "walkscale", 0) ?? 0;
+			if (walkscale !== 0) row.walkScale = Math.trunc(1000 / walkscale); // (int)(1000.0f/walkscale)
+			const runscale = resdata.getKeyAsFloat?.(section, "runscale", 0) ?? 0;
+			if (runscale !== 0) row.runScale = Math.trunc(1000 / runscale);
+			row.bestiary = resdata.getKeyAsInt?.(section, "bestiary", -1) ?? -1;
+		}
 		rows.push(row);
 	}
 	rows.sort((a, b) => a.animId - b.animId);
@@ -553,7 +572,7 @@ export function stanceAnimRef(row, stance, facing) {
  * /"WALKSND"/"SHADOWS"/"WINGBUFF" through it (a game override legitimately
  * wins over the engine default) and pass the decoded text as `avatarsText`.
  *
- * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null }} [overrides]
+ * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null, resdata?: object|null }} [overrides]
  * @returns {AvatarRow[]}
  */
 export function avatarTablesFromUnhardcoded(overrides = {}) {
@@ -568,5 +587,6 @@ export function avatarTablesFromUnhardcoded(overrides = {}) {
 		walksndText: overrides.walksndText ?? vendored("walksnd.2da"),
 		shadowsText: overrides.shadowsText ?? vendored("shadows.2da"),
 		wingbuffText: overrides.wingbuffText ?? vendored("wingbuff.2da"),
+		resdata: overrides.resdata ?? null,
 	});
 }

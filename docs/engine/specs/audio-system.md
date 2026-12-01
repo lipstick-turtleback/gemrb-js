@@ -38,6 +38,34 @@ reverb on map change (`Game.cpp:899`). Concrete drivers are plugins: `SDLAudio`
 This mirrors the video split (SDLVideo plugin ↔ canvas `VideoService`), so the
 web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
 
+### 2b. Which reader gets a sound — signature dispatch (r1630)
+
+The resource class does **not** decide the format: `gamedata->GetResourceHolder<SoundMgr>`
+walks every resource descriptor registered for the SoundMgr `TypeID` and takes the
+first plugin whose `Import` accepts the stream (`core/ResourceManager.cpp:207–220`);
+each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:63–67`,
+`WAVReader.cpp:120`). The registration table matters on EE data:
+
+| plugin      | registered for                                                                      | cite                              |
+| ----------- | ----------------------------------------------------------------------------------- | --------------------------------- |
+| `ACMReader` | `acm`, `wav` — `WAVC` wrapper (ACM header at offset 28) or a raw `IP_ACM_SIG` dword | `ACMReader.cpp:18–27`, `:130–131` |
+| `OGGReader` | `ogg`, **`wav`**, **`acm`** — “ees suck, eg. GAM_04.wav is actually an ogg file”    | `OGGReader.cpp:161–166`           |
+| `WAVReader` | `wav` — RIFF/`fmt `/`data`, PCM only (`wFormatTag == 1`)                            | `WAVReader.cpp:120–171`           |
+
+**BG2:EE converted its sound library to Ogg**: `AM0604.wav` (176857 B, 2 ch / 22050 Hz,
+402197 PCM frames) and `AM0604B.wav` (mono, 173943 frames) are `OggS` streams inside
+`.wav` resources, as is `GAM_04.wav` (299 ms). So on the default real-data target most
+sounds are _OGGReader's_, not ACMReader's — a port that tries ACM first must not report
+the miss.
+
+Port: `plugins/OGGReader/OGGReader.js` ports the Import stage only (signature,
+identification-header `channels`/`sampleRate`, and `ov_pcm_total` = the granule position
+of the last set page, `samples = frames * channels`, `OGGReader.cpp:86–107`); the
+`ov_read` sample loop is the host decode seam. `soundDurationMs` (`boot.js`) and the
+browser adapter both dispatch by these signatures, so GetLengthMs
+(`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike — it was 0 for every EE sound
+before r1630 (voice waits, ambient chaining).
+
 ## 3. Behavioral bounds that must hold (and where they are pinned)
 
 - **Decoded-buffer LRU:** `AudioBufferCache = LRUCache<BufferCacheEntry,

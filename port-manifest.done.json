@@ -4880,26 +4880,6 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
-		"plugins/OGGReader/OGGReader.cpp": {
-			"loc": 167,
-			"functions": 3,
-			"kind": "seam",
-			"wave": 0,
-			"status": "not-started",
-			"notes": "OGG/Vorbis decoding is native in the browser (AudioContext.decodeAudioData); host audio seam, not a JS codec port",
-			"round": 482,
-			"portPercent": 0
-		},
-		"plugins/OGGReader/OGGReader.h": {
-			"loc": 47,
-			"functions": 0,
-			"kind": "seam",
-			"wave": 0,
-			"status": "not-started",
-			"notes": "OGG/Vorbis decoding is native in the browser; host audio seam",
-			"round": 482,
-			"portPercent": 0
-		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
 			"loc": 696,
 			"functions": 31,

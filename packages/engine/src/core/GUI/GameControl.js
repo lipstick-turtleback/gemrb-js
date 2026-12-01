@@ -514,7 +514,10 @@ export class GameControl extends View {
 				this.screenFlags |= 1 << ScreenFlags.CenterOnActor;
 			}
 			this.setDisabled?.(false);
-			this.services.focusWindow?.();
+			// GameControl.cpp:2755–2757 — `if (window) window->Focus();`: the view's own
+			// owning window (View.h:81, kept by AddedToWindow), not a host seam, and the
+			// HasFocus-guarded Focus() rather than a bare FocusWindow().
+			this.window?.focus?.();
 		}
 		// center on first selected actor
 		if (pc && this.screenFlags & (1 << ScreenFlags.CenterOnActor)) {

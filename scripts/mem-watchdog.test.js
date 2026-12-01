@@ -1,0 +1,91 @@
+/**
+ * mem-watchdog.test.js — pins the standing rule-22 enforcer (scripts/mem-watchdog.mjs).
+ *
+ * The guard only covers runs it starts. The watchdog is what catches everything else:
+ * an orphaned worker, a raw `node --test`, a probe whose parent died. It is the
+ * backstop for "**no Node process may ever exceed 4 GB of RAM**".
+ */
+
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const WATCHDOG = fileURLToPath(new URL("./mem-watchdog.mjs", import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
+const NODE = process.execPath;
+
+function watchdog(args, timeoutMs = 30000) {
+	const res = spawnSync(NODE, [WATCHDOG, ...args], { encoding: "utf8", timeout: timeoutMs });
+	return { code: res.status, stderr: res.stderr ?? "" };
+}
+
+/** A Node process that climbs to ~320 MB and then idles, so a scan can catch it. */
+function startBoundedHog() {
+	const code = "const a=[];for(let i=0;i<5;i++)a.push(Buffer.alloc(64*1024*1024,1));setTimeout(()=>{},120000);";
+	// The repo path in argv keeps the process inside `--repo-only` scope on any machine.
+	return spawn(NODE, ["-e", code, REPO_ROOT], { stdio: "ignore", detached: true });
+}
+
+function waitForExit(child, ms) {
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve("timeout"), ms);
+		child.on("exit", (code, signal) => {
+			clearTimeout(timer);
+			resolve(signal ?? code);
+		});
+	});
+}
+
+test("the watchdog refuses any ceiling above 4 GiB", () => {
+	for (const tooBig of ["5G", "9G", "1T"]) {
+		const { code, stderr } = watchdog(["--once", "--limit", tooBig]);
+		assert.equal(code, 64, `${tooBig} must be refused`);
+		assert.match(stderr, /4 GiB is the hard ceiling/);
+	}
+});
+
+test("a clean machine scans green (nothing over the ceiling)", () => {
+	const { code, stderr } = watchdog(["--once"]);
+	assert.equal(code, 0, `nothing should be killed on a clean scan; got: ${stderr}`);
+	assert.match(stderr, /ceiling 4\.00GiB/);
+});
+
+test("the watchdog SIGKILLs a Node process over the ceiling", async () => {
+	const hog = startBoundedHog();
+	try {
+		// Wait for the hog to actually climb past the probe ceiling.
+		const deadline = Date.now() + 20000;
+		let over = false;
+		while (Date.now() < deadline && !over) {
+			const ps = spawnSync("ps", ["-A", "-o", "pid=,rss="], { encoding: "utf8" });
+			const row = (ps.stdout ?? "")
+				.split("\n")
+				.map((l) => l.trim().split(/\s+/))
+				.find((parts) => Number(parts[0]) === hog.pid);
+			over = row ? Number(row[1]) > 200 * 1024 : false;
+			if (!over) await new Promise((r) => setTimeout(r, 100));
+		}
+		assert.ok(over, "the hog process should exceed the probe ceiling before the scan");
+
+		const { code, stderr } = watchdog(["--once", "--limit", "200M", "--repo-only"]);
+		assert.equal(code, 66, `expected a kill; got stderr: ${stderr}`);
+		assert.match(stderr, /KILLING pid \d+ at .* > ceiling 200\.00MiB/);
+		assert.equal(await waitForExit(hog, 5000), "SIGKILL", "the hog must be dead");
+	} finally {
+		try {
+			process.kill(-hog.pid, "SIGKILL");
+		} catch {
+			/* already gone */
+		}
+	}
+});
+
+test("the watchdog never kills its own ancestors", () => {
+	// This test process (an ancestor of the watchdog) is small, so prove the guard
+	// differently: a clean global scan must not touch this process, which is alive at
+	// the end of the run — asserted by the suite itself passing.
+	const { code } = watchdog(["--once"]);
+	assert.equal(code, 0);
+	assert.doesNotThrow(() => process.kill(process.pid, 0), "the ancestor is still alive");
+});

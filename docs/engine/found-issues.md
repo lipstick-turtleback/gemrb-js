@@ -9,6 +9,33 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## r1631 (2026-12-01, memory-guard sweep — rule 22 hardening)
+
+- **MG-1 (HIGH, tooling — root cause of the 45 GB run):** a test run reached
+  **45 GB RSS / 45 GB `arrayBuffers`** without any error. `--max-old-space-size=1024`
+  does not cap RSS (ArrayBuffers/Buffers/WASM/native handles live outside the JS heap),
+  and nothing enforced a process-level ceiling, so a leak silently swapped the machine
+  instead of failing. Fixed r1631: `scripts/mem-guard.mjs` wraps every test run
+  (systemd `MemoryMax`/`MemorySwapMax=0`/`OOMPolicy=kill` on Linux; descendant-tree RSS
+  watchdog + SIGKILL on hosts without cgroups), `scripts/mem-watchdog.mjs` is the
+  standing machine-wide backstop, **4 GiB is a hard ceiling the tools refuse to
+  exceed**, and AGENTS.md rule 22 makes it mandatory. Pins:
+  `scripts/mem-guard.test.js` (10), `scripts/mem-watchdog.test.js` (4).
+- **MG-2 (HIGH, harness bug + memory bomb):**
+  `packages/engine/test/gui-container-interaction.test.js` asserted
+  `manager.trackingWin === manager.gameWin` after a press fell back to the game
+  window. Upstream sets `trackingWin` only for a **visible** screen-event target
+  (`WindowManager.cpp:459–464`) and `gameWin` is created **Invisible**
+  (`WindowManager.cpp:57–59`), so the faithful value is `null` — the harness was
+  wrong. Worse, when it failed, Node's assertion path compared the two whole engine
+  object graphs and allocated **gigabytes** (the 45 GB sawtooth). Fixed r1631: the
+  test now asserts `trackingWin === null` (pinned by the file's 9 tests, peak 53 MB).
+- **MG-3 (MED, general hazard — rule 21 class):** `assert.equal`/`deepEqual` over
+  engine objects (Window/WindowManager/manager graphs) allocates hugely when the
+  assertion fails; `util.inspect.defaultOptions` caps do **not** defuse it (measured).
+  Law from now on: assert on primitives, ids or `===` with a message — never hand the
+  assertion two engine graphs. The rule-22 ceiling is the backstop if one slips in.
+
 ## r1626 (2026-12-01, post-r1625 audio parity re-audit — report [`audit-r1625-audio-report.md`](audit-r1625-audio-report.md); raw subagent reports in grb-tmp/audit-r1625-*.md)
 
 All fixed r1626, pinned in `packages/engine/test/r1626-audio-parity.test.js` (11 pins), updated `r1625-audio-polish.test.js` / `audio-music.test.js` / `packages/platform-web/test/audio.test.js`:
@@ -38,6 +65,12 @@ All fixed r1626, pinned in `packages/engine/test/r1626-audio-parity.test.js` (11
   polarity would evict in-use buffers first. **disproven** as a port bug: our adapter
   follows the OpenAL/intended law (`disposable() = !buffersInUse.has(...)`, boot.js;
   pinned as A7 in `packages/engine/test/r1619-wave2-fixes.test.js`, fixed r1623).
+
+## r1630 (2026-12-01T00:15Z live-boot log triage: `ACM decode failed … Invalid ACM signature` for AM0604/AM0604B, `Window frame edge 'STON10L' unavailable`)
+
+- 2026-12-01T00:15Z · **medium** · sound length / voice wait · `soundDurationMs` (`boot.js`) read only ACM (`WAVC`/IP_ACM) and RIFF headers, so every BG2:EE sound — its whole library is **Ogg bytes inside `.wav`/`.acm` resources** (`OGGReader.cpp:161–166`, “ees suck, eg. GAM_04.wav is actually an ogg file”) — returned **0 ms**: `Playback.cpp:200` wait ticks, `GSUtils.cpp:524–557` voiced-line waits and `AmbientMgr.cpp:301` continuous-ambient chaining all got 0 for EE voices/ambience (the default real-data target). Verified against the data: `AM0604.wav` = 176857 B `OggS`, 2 ch/22050 Hz, 402197 PCM frames → 18240 ms; `AM0604B.wav` mono/22050, 173943 frames → 7888 ms · **fixed r1630** — `plugins/OGGReader/OGGReader.js` now ports the Import stage (`OGGReader.cpp:61–110`: signature, identification-header channels/rate, `ov_pcm_total` = last set page granule, `samples = frames*channels`) and `soundDurationMs` dispatches through the readers the way `ResourceManager.cpp:207–220` tries them (ACM → Ogg → RIFF). Pins: `packages/engine/test/r1630-sound-format.test.js` (incl. the AM0604/AM0604B real-data lengths)
+- 2026-12-01T00:15Z · **low** · audio seam / log truth · `platform-web/src/audio.js` ran `decodeAcm` first and, on _any_ throw, warned “ACM decode failed for …” before the native decoder — so every legitimately-Ogg EE sound produced a scary (and wrong) ACM failure line at boot. Upstream has no such step: each SoundMgr reader claims its own signature (`ACMReader.cpp:18–27`, `OGGReader.cpp:63–67`, `WAVReader.cpp:120`) and `ResourceManager::GetResource` takes the first that accepts the stream · **fixed r1630** — the adapter now calls the engine's `isAcmSound` and only ACM bytes take the `decodeAcm` path; an ACM failure (real corruption) still logs rule 12 and falls back, and a failed native decode logs `decode failed for <name>` and rethrows. Pins: `packages/platform-web/test/audio.test.js` (r1630 ×3)
+- 2026-12-01T00:15Z · info · GUI window frame · `Window frame edge 'STON10L' unavailable` is **already an accepted entry** in [`known-issues.md`](known-issues.md#gui-chrome): `WinFrameEdge` builds `STON` + `10` + edge letter (`WindowManager.cpp:765–789`) and BG2:EE ships no `STON10L`/`STONL` art at all (`grb find <game> ^ston` → STONSL10/STONSML only), upstream silently draws no frame (`:600–601`), our line is the deliberate once-per-ref rule-12 addition · **no port bug (verified clean)**
 
 ## Wave 8 (2026-11-30T22:21Z CHU-UI audit: CHU construction, window/event runtime, all 79 GUIScripts, binding census) — **V1 registry + V3 + V4 + V7 fixed r1629**; report [`audit-wave8-report.md`](audit-wave8-report.md)
 

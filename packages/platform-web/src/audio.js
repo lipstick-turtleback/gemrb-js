@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { decodeAcm } from "@grb/engine";
+import { decodeAcm, isAcmSound } from "@grb/engine";
 
 /**
  * Browser AudioService — the sound seam of the strict platform interface
@@ -86,22 +86,35 @@ export function createAudioService(deps = {}) {
 	}
 
 	async function decodeBuffer(bytes, name) {
-		// BG2 sounds are ACM (raw or WAVC-wrapped); fall back to WAV/OGG for the rest.
-		try {
-			const { samples, channels, sampleRate } = decodeAcm({ bytes });
-			const buf = ctx.createBuffer(channels, samples.length / channels, sampleRate);
-			for (let c = 0; c < channels; c++) {
-				const d = buf.getChannelData(c);
-				for (let i = 0; i < d.length; i++) d[i] = samples[i * channels + c] / 32768;
+		// Each SoundMgr reader claims its own format by signature, exactly as the
+		// upstream plugin registry does (ResourceManager.cpp:207–220): ACMReader takes
+		// "WAVC" or a raw IP_ACM stream (ACMReader.cpp:18–27); everything else — Ogg,
+		// PCM WAV, MP3 — belongs to another reader. r1630: only ACM bytes go through
+		// decodeAcm, so a legitimately-Ogg BG2:EE resource (its whole sound library is
+		// Ogg inside .wav/.acm, OGGReader.cpp:161–166) is not reported as an ACM
+		// failure before the host decoder sees it.
+		if (isAcmSound(bytes)) {
+			try {
+				const { samples, channels, sampleRate } = decodeAcm({ bytes });
+				const buf = ctx.createBuffer(channels, samples.length / channels, sampleRate);
+				for (let c = 0; c < channels; c++) {
+					const d = buf.getChannelData(c);
+					for (let i = 0; i < d.length; i++) d[i] = samples[i * channels + c] / 32768;
+				}
+				return buf;
+			} catch (err) {
+				// ACM bytes that will not decode — report, then let the native decoder try.
+				warn(
+					`ACM decode failed for ${name ?? "(unnamed)"}, trying native decode: ${err?.message ?? err}`,
+				); // rule 12
 			}
-			return buf;
+		}
+		// decodeAudioData detaches the buffer; copy so callers keep their bytes.
+		try {
+			return await ctx.decodeAudioData(bytes.slice().buffer);
 		} catch (err) {
-			// not ACM (or undecodable) — let the browser decode WAV/OGG/MP3 natively
-			warn(
-				`ACM decode failed for ${name ?? "(unnamed)"}, trying native decode: ${err?.message ?? err}`,
-			); // rule 12
-			// decodeAudioData detaches the buffer; copy so callers keep their bytes.
-			return ctx.decodeAudioData(bytes.slice().buffer);
+			warn(`decode failed for ${name ?? "(unnamed)"}: ${err?.message ?? err}`); // rule 12
+			throw err;
 		}
 	}
 

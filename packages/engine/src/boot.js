@@ -375,7 +375,9 @@ import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
+import { isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+import { isOggSound, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
 import { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 
 const { GS } = MessageWindowGui;
@@ -1184,7 +1186,16 @@ export function createResourceCache(
 			const text = scheduler.getTextSync(ref, type2da);
 			if (text) texts[prop] = text;
 		}
-		avatarRows = avatarTablesFromUnhardcoded(texts);
+		// CharAnimations.cpp:84–96 — resdata.ini (PST) / sounds.ini (IWD family) supplies
+		// per-row walkscale/runscale/bestiary, keyed by the pre-sort avatars.2da row
+		// index; parse it here like Interface.cpp:1127–1136 does (w9 A2).
+		let resdata = null;
+		if (hasFeature(GFFlags.RESDATA_INI) || hasFeature(GFFlags.SOUNDS_INI)) {
+			const resName = hasFeature(GFFlags.RESDATA_INI) ? "resdata" : "sounds";
+			const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
+			if (resText) resdata = parseIni(resText);
+		}
+		avatarRows = avatarTablesFromUnhardcoded({ ...texts, resdata });
 		return avatarRows;
 	}
 
@@ -1444,15 +1455,27 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		s.WalkSound = row.walkSound;
 		s.WalkSoundCount = row.walkSoundCount;
 		s.ShadowAnimation = row.shadowAnimation; // shadows.2da (:181-197, r1601)
-		s.Flags = row.flags; // wingbuff.2da (:199-216, r1601)
+		// CharAnimations.cpp:150–151 bloodclr ASSIGNS Flags, :211 wingbuff ORs in —
+		// the port keeps the two merge results separate, so combine them here (w9 A1).
+		s.Flags = (row.bloodFlags | row.flags) >>> 0;
+		s.WalkScale = row.walkScale ?? 0; // resdata.ini (:84–96, w9 A2)
+		s.RunScale = row.runScale ?? 0;
+		s.Bestiary = row.bestiary ?? -1;
 		return s;
 	});
 	const factory = (animID, armorType = 0) => {
 		const anims = new CharAnimations(services);
 		anims.AvatarTable = table;
+		let id = animID & 0xffff;
+		// CharAnimations.cpp:628–633 — PST ONE_BYTE_ANIMID: 0x6xxx/0xExxx anim IDs
+		// collapse to their low byte BEFORE the floor lookup (w9 A3).
+		if (services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) {
+			const hi = id & 0xf000;
+			if (hi === 0x6000 || hi === 0xe000) id &= 0xff;
+		}
 		let n = table.length;
 		while (n--) {
-			if (table[n].AnimID <= (animID & 0xffff)) {
+			if (table[n].AnimID <= id) {
 				anims.AvatarsRowNum = n;
 				anims.setArmourLevel(armorType);
 				return anims;
@@ -1464,7 +1487,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 			LogLevel.ERROR,
 			"CharAnimations",
 			"Invalid or nonexistent avatar entry: 0x{}",
-			(animID & 0xffff).toString(16),
+			id.toString(16),
 		);
 		return anims; // no row: ResRefBase stays "" and SetAnimationID bails (GemRB parity)
 	};
@@ -1540,17 +1563,31 @@ export async function loadGameFonts({
 }
 
 /**
- * Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
+ * Speech duration from the sound header (no full decode) — GSUtils.cpp:524–557
  * sets the speaker's wait to the audio length so voiced lines pause for the voice,
  * not a full round. Returns milliseconds (0 when undeterminable).
  * SoundMgr.h:29–35 GetLengthMs: trunc at each integer step, and ACM samples are the
  * interleaved total, so divide by channels as well (audit A1/A3, r1624).
  * Exported for the headless trunc-law pin.
+ *
+ * Reader dispatch (r1630): ResourceManager::GetResource tries every SoundMgr
+ * reader for the resource class until one accepts the stream
+ * (ResourceManager.cpp:207–220), and each reader sniffs its own signature —
+ * ACMReader `WAVC`/IP_ACM (ACMReader.cpp:18–27), OGGReader `OggS`
+ * (OGGReader.cpp:63–67), WAVReader `RIFF` (WAVReader.cpp:120). The order here
+ * mirrors that: ACM first, then Ogg, then RIFF PCM. Ogg matters on the default
+ * BG2:EE target, whose whole sound library is Ogg bytes inside .wav/.acm
+ * resources (OGGReader.cpp:161–166 — “ees suck, eg. GAM_04.wav is actually an
+ * ogg file”); without it every EE voice wait was 0.
  */
 export function soundDurationMs(bytes) {
 	try {
-		const r = new MemoryStream("sfx", bytes);
 		const sig4 = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+		// OGGReader (OGGReader.cpp:61–110): channels/rate from the identification
+		// header, frames from the last page's granule position (ov_pcm_total).
+		if (isOggSound(bytes)) return oggSoundInfo({ name: "sfx", bytes }).lengthMs;
+		if (!isAcmSound(bytes) && sig4 !== "RIFF") return 0; // no reader claims it
+		const r = new MemoryStream("sfx", bytes);
 		if (sig4 === "WAVC") r.seek(28, GEM_STREAM_START);
 		else r.seek(0, GEM_STREAM_START);
 		const marker = r.readDword();
@@ -2586,6 +2623,7 @@ export async function bootEngine({
 		getPalette32: (idx) => palettes32At(idx), // PST COLORCOUNT slots (CharAnimations.cpp)
 		getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
 		getMilliseconds,
+		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "CharAnimations", message),
 	});

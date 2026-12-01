@@ -303,3 +303,50 @@ test("r1626 D8: cancelled set is bounded (oldest dropped past the cap) — rule 
 		assert.equal(ctx.started.length, 0, "cancelled pending decode never started");
 	});
 });
+
+test("r1630: Ogg bytes go straight to the native decoder (no bogus ACM warning)", async () => {
+	// BG2:EE keeps Ogg streams inside .wav/.acm resources (OGGReader.cpp:161–166);
+	// the ACM reader must not claim them (ACMReader.cpp:18–27).
+	const warnings = [];
+	const ctx = fakeAudioContext();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx), warn: (m) => warnings.push(m) });
+	const ogg = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 1, 2, 3, 4]);
+	const handle = svc.playSound(ogg, { name: "AM0604" });
+	await flush();
+	assert.equal(ctx.started.length, 1, "played");
+	assert.equal(
+		warnings.filter((m) => m.includes("ACM decode failed")).length,
+		0,
+		"not reported as ACM",
+	);
+	assert.ok(handle > 0);
+});
+
+test("r1630: undecodable native bytes warn once and fail loudly (rule 12)", async () => {
+	const warnings = [];
+	const ctx = fakeAudioContext();
+	ctx.decodeAudioData = async () => {
+		throw new Error("unsupported container");
+	};
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx), warn: (m) => warnings.push(m) });
+	svc.playSound(new Uint8Array([0x52, 0x49, 0x46, 0x46]), { name: "broken.wav" });
+	await flush();
+	assert.ok(
+		warnings.some((m) => m.includes("decode failed for broken.wav")),
+		`got: ${JSON.stringify(warnings)}`,
+	);
+});
+
+test("r1630: ACM-signed bytes that will not decode still report and fall back", async () => {
+	const warnings = [];
+	const ctx = fakeAudioContext();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx), warn: (m) => warnings.push(m) });
+	// "WAVC" with no ACM header at offset 28 → decodeAcm throws, native decode runs
+	svc.playSound(new Uint8Array([0x57, 0x41, 0x56, 0x43, 0, 0, 0, 0]), { name: "bad.acm" });
+	await flush();
+	assert.ok(
+		warnings.some((m) => m.includes("ACM decode failed for bad.acm")),
+		`got: ${JSON.stringify(warnings)}`,
+	);
+	assert.equal(ctx.started.length, 1, "native decoder still got a chance");
+});

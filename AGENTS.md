@@ -113,11 +113,12 @@ exists".)
 8. **Verify before every commit** (all green, from repo root):
 
    ```sh
-   npm test                          # unit + real BG2:EE checks (EE is the DEFAULT
+   npm test                          # ALWAYS via the memory guard (rule 22):
+                                     # unit + real BG2:EE checks (EE is the DEFAULT
                                      # real-data target: scripts/test-env.mjs sets
                                      # GRB_TEST_EE=1 unless overridden; GRB_TEST_EE=0
-                                     # runs unit-only). One test process at a time
-                                     # (--test-concurrency=1 — never parallel; rule 19).
+                                     # runs unit-only). --test-concurrency=4 (owner
+                                     # directive, 2026-12-01) under a 4 GB tree ceiling.
    npm run test:data                 # + classic BG2 demo checks (GRB_TEST_DATA=1) —
                                      # NOT default: run only when EE data is confirmed
                                      # working and before a final commit
@@ -462,5 +463,55 @@ port there.
     Fix both at the source, and pin them headlessly per rule 8: any loop over
     unbounded or adversarial input gets a unit test proving termination (edge-case
     inputs included), and anything that caches gets a test proving the bound holds.
-    Run everything under the rule-19 1 GB cap so a leak fails loudly instead of
-    growing silently.
+    Run everything under the rule-19 1 GB heap cap **and** the rule-22 memory guard
+    so a leak fails loudly instead of growing silently.
+
+22. **EVERY test run goes through the memory guard — no exceptions.** (owner hard
+    rule, 2026-12-01) **This port leaks memory often** — a 20-year-old C++ engine
+    hand-managed its memory, and the JS translation keeps reintroducing unbounded
+    caches, retained actors/maps and per-tick allocations. Assume RSS grows until
+    proven otherwise, and never trust a bare `node --test`: a JS heap flag alone does
+    **not** cap RSS — Buffers, WASM memory, native handles and child test workers all
+    escape `--max-old-space-size`, so a leaky round can swap a machine to death before
+    anything throws. Therefore the ceiling is enforced at the **process-tree / cgroup**
+    level, by [`scripts/mem-guard.mjs`](scripts/mem-guard.mjs)
+    (pinned by [`scripts/mem-guard.test.js`](scripts/mem-guard.test.js)):
+
+    ```sh
+    npm test            # already guarded — do not call node --test directly
+    npm run test:data   # inherits the guard
+    npm run test:verbose
+    ```
+
+    - **Linux:** the guard re-execs through `systemd-run --user --scope
+-p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=kill`, so the kernel kills the
+      whole tree on breach.
+    - **macOS / hosts without a user systemd manager** (this checkout's default: no
+      `systemd-run`, no cgroups): the guard spawns the run as a detached process
+      group and samples `ps -A -o pid=,pgid=,rss=`, summing the tree every 250 ms;
+      on breach it logs tree RSS + the top 5 pids and `SIGKILL`s the whole group,
+      exiting **137**. Same ceiling, same loud failure.
+    - Ceilings (owner directive): **4 GB** for the test tree (`--limit 4G`, the
+      memory-guard equivalent of `MemoryMax=4G`) on top of the rule-19 **1 GB** Node
+      heap per process. Both stay; neither replaces the other.
+    - `--test-concurrency=4` is the suite's setting (owner directive, 2026-12-01);
+      the guard is what makes parallel workers safe to run.
+    - **4 GB is absolute — the tools refuse more.** `--limit` above 4 GiB exits 64
+      with a rule-22 refusal: no run, probe or "just this once" may raise it. The cap
+      can only be lowered (`--limit 200M` for a leak repro).
+    - **Backstop for everything the guard did not start:** `npm run mem:watchdog`
+      ([`scripts/mem-watchdog.mjs`](scripts/mem-watchdog.mjs)) walks every Node process
+      on the machine, SIGKILLs any over 4 GB and logs pid + command; it never touches
+      its own ancestors. Arm it in any session that runs Node work, and use
+      `npm run mem:watchdog:once` for a single CI scan. This is what catches an
+      orphaned test worker or a raw `node -e …` — the exact shape of the 2026-12-01
+      incident, where a probe process reached **45 GB** while every wrapped run stayed
+      green.
+    - Anything else heavy (full-data audits, soak probes, `grb-tmp/` leak hunts) runs
+      guarded too: `npm run mem:guard -- --limit 4G --label <name> -- <command…>`.
+      Never `timeout N node …` — killing the wrapper orphans the child, which is how
+      the 45 GB runaway survived; use the guard, whose tree kill covers the children.
+    - **Never** call `node --test`, a soak script or a parser directly to "get it
+      done"; and `GRB_MEM_GUARD=off` is for a debugged, justified single run only —
+      it logs a violation warning naming the command (rule 12), it is never the way
+      a commit's verification was produced.

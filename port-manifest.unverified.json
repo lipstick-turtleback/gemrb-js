@@ -331,6 +331,34 @@
 			"notes": "MOS versions and block records represented by Mos and its V2 stream reader.",
 			"portPercent": 100
 		},
+		"plugins/OGGReader/OGGReader.cpp": {
+			"loc": 167,
+			"functions": 3,
+			"kind": "port",
+			"wave": 0,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
+			"tests": [
+				"packages/engine/test/r1630-sound-format.test.js"
+			],
+			"round": 1630,
+			"notes": "Import stage ported r1630 (OGGReader.cpp:61–110): signature 'oggs' (strnicmp), identification-header channels/sampleRate, ov_pcm_total as the last SET page granule, samples = frames*channels. The ov_read sample loop stays the host decode seam (browser decodeAudioData), like WAVReader's PCM loop. Registered for ogg AND wav/acm upstream (:161–166) — BG2:EE sound resources are Ogg inside .wav/.acm.",
+			"portPercent": 100
+		},
+		"plugins/OGGReader/OGGReader.h": {
+			"loc": 47,
+			"functions": 0,
+			"kind": "port",
+			"wave": 0,
+			"status": "ported",
+			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
+			"tests": [
+				"packages/engine/test/r1630-sound-format.test.js"
+			],
+			"round": 1630,
+			"notes": "Header contract (samples/channels/sampleRate + SoundMgr base) ported as the oggSoundInfo return shape r1630; the stream-reading members remain the host seam.",
+			"portPercent": 100
+		},
 		"plugins/PLTImporter/PLTImporter.h": {
 			"loc": 30,
 			"functions": 0,

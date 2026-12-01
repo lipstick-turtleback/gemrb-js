@@ -635,8 +635,14 @@ export class Window extends ScrollView {
 				this.cancelPointerTracking();
 				// DispatchMouseDown (Window.cpp:391–393): only a window that takes
 				// events raises itself; the HUD panes stay behind (IgnoreEvents).
+				// Focus() (Window.cpp:212–219) is guarded by HasFocus(): a window the
+				// manager already reports as the focus target (GetFocusWindow falls
+				// back to the root game window, WindowManager.cpp:344–347) only re-fires
+				// FocusGained instead of ordering itself. OrderFront on the root window
+				// cannot reorder anything — it is not in the window list — so calling
+				// FocusWindow() directly turned every viewport press into a refusal.
 				if (event.button === GEM_MB.ACTION && (this.flags & ViewFlags.IgnoreEvents) === 0)
-					this.manager?.focusWindow?.(this);
+					this.focus();
 				// DispatchMouseDown (Window.cpp:395–398): focus the target, pass it the
 				// press, and track it — tracking the window itself is what makes the
 				// following moves a window drag (IsDraggable, Window.cpp:316–325).
@@ -739,11 +745,11 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** DispatchTouchDown (Window.cpp:421–432) — one finger raises the window and
-	 * starts pointer tracking on the target; no drag origin upstream. */
+	/** DispatchTouchDown (Window.cpp:421–432) — one finger raises the window (via
+	 * the HasFocus-guarded Focus(), Window.cpp:428) and starts pointer tracking on
+	 * the target; no drag origin upstream. */
 	dispatchTouchDown(target, te, mod = 0) {
-		if ((te.numFingers ?? 0) === 1 && (this.flags & ViewFlags.IgnoreEvents) === 0)
-			this.manager?.focusWindow?.(this);
+		if ((te.numFingers ?? 0) === 1 && (this.flags & ViewFlags.IgnoreEvents) === 0) this.focus();
 		this.setFocused(target);
 		target.touchDown(te, mod);
 		this.trackingView = target;

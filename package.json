@@ -10,8 +10,11 @@
 		"apps/*"
 	],
 	"scripts": {
-		"test": "node --max-old-space-size=1024 --test --test-concurrency=1 --import ./scripts/test-env.mjs --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
-		"test:verbose": "node --max-old-space-size=1024 --test --test-concurrency=1 --import ./scripts/test-env.mjs --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
+		"mem:guard": "node --max-old-space-size=1024 scripts/mem-guard.mjs",
+		"mem:watchdog": "node --max-old-space-size=64 scripts/mem-watchdog.mjs",
+		"mem:watchdog:once": "node --max-old-space-size=64 scripts/mem-watchdog.mjs --once",
+		"test": "node --max-old-space-size=1024 scripts/mem-guard.mjs --label test --limit 4G -- node --max-old-space-size=1024 --test --test-concurrency=4 --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\" \"scripts/**/*.test.js\"",
+		"test:verbose": "node --max-old-space-size=1024 scripts/mem-guard.mjs --label test --limit 4G -- node --max-old-space-size=1024 --test --test-concurrency=4 --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\" \"scripts/**/*.test.js\"",
 		"check": "biome check . && prettier --check \"**/*.md\" && node --max-old-space-size=1024 scripts/engine-purity.mjs && node --max-old-space-size=1024 scripts/check-annotated-literals.mjs",
 		"check:purity": "node --max-old-space-size=1024 scripts/engine-purity.mjs",
 		"check:fix": "biome check --write . && prettier --write \"**/*.md\"",

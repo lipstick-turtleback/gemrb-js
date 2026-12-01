@@ -10,7 +10,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **95.5%** (129,203 / 135,360 must-port LOC).
+- **Realistic structural coverage:** **95.5%** (129,417 / 135,574 must-port LOC).
 - **Remaining structural work:** **6,157 LOC** across 50 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
@@ -22,11 +22,11 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 341 (135,360 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 291 files · 76,919 LOC · **56.8%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 43.2%                         |
+| Must-port files (kind port + parser)                          | 343 (135,574 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 293 files · 77,133 LOC · **56.9%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 43.1%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
-| Host seams (GUI/Video/Audio boundaries)                       | 74 files — interface ported, implementation host-side |
+| Host seams (GUI/Video/Audio boundaries)                       | 72 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 77 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
@@ -41,7 +41,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 129,203 | **95.5%**      |
+| **Realistic done** (full files + assessed partial slices)    | 129,417 | **95.5%**      |
 | Remaining (realistic)                                        | 6,157   | 4.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
@@ -145,7 +145,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 41   | 3       | 0           | 42            | 21.2%    |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 43   | 3       | 0           | 40            | 22.1%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 91   | 9       | 0           | 2             | 69.3%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 11   | 13      | 0           | 0             | 69.3%    |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |

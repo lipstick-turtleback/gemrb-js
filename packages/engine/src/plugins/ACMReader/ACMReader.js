@@ -159,6 +159,32 @@ function synthesize(block, bands, rows, history) {
 }
 
 /**
+ * ACMReader::Import's signature test (ACMReader.cpp:18–27) — the container sniff
+ * every SoundMgr reader does before touching the payload: a "WAVC" RIFF wrapper
+ * (whose ACM header starts at offset 28) or a bare native ACM stream (the IP_ACM
+ * dword at offset 0). Anything else is another reader's file — on BG2:EE most
+ * .wav/.acm resources are Ogg bytes (OGGReader.cpp:161–166).
+ * @param {Uint8Array} bytes
+ */
+export function isAcmSound(bytes) {
+	if (!bytes || bytes.length < 4) return false;
+	if (
+		bytes[0] === 0x57 && // W
+		bytes[1] === 0x41 && // A
+		bytes[2] === 0x56 && // V
+		bytes[3] === 0x43 // C
+	) {
+		return true;
+	}
+	return (
+		bytes[0] === (ACM_SIGNATURE & 0xff) &&
+		bytes[1] === ((ACM_SIGNATURE >>> 8) & 0xff) &&
+		bytes[2] === ((ACM_SIGNATURE >>> 16) & 0xff) &&
+		bytes[3] === ((ACM_SIGNATURE >>> 24) & 0xff)
+	);
+}
+
+/**
  * Decode native Interplay ACM or the WAVC-wrapped form used by BG2 sound
  * resources (ACMReader.cpp:11–92). The sample count includes all channels.
  * @param {{ name?: string, bytes: Uint8Array }} resource

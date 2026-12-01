@@ -34,7 +34,16 @@ import { BlitFlags } from "./Sprite2D.js";
 /** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero. */
 export function getPaperdollImages(factory, colors, type, getPalette16, translucentShadows) {
 	const first = factory?.getFrame(0, 0);
-	if (!first) return [];
+	if (!first) {
+		// CharAnimations.cpp:2994–2996 — upstream logs the missing ref (rule 12, w9 A11)
+		Log(
+			LogLevel.WARNING,
+			"CharAnimations",
+			"GetPaperdollImage: BAM/PLT not found for ref: {}",
+			type ?? "",
+		);
+		return [];
+	}
 	let second;
 	for (let i = 1; i < factory.getCycleSize(0); i++) {
 		const frame = factory.getFrame(i, 0);
@@ -403,6 +412,8 @@ export class AvatarStruct {
 		this.BloodColor = 0;
 		this.Flags = 0;
 		this.Bestiary = -1;
+		this.WalkScale = 0; // CharAnimations.h:132 — 1000 / walkscale from resdata.ini
+		this.RunScale = 0; // CharAnimations.h:133 — 1000 / runscale
 		this.WalkSound = "";
 		this.WalkSoundCount = 0;
 		this.StanceOverride = Array.from({ length: MAX_ANIMS }, (_, i) => i); // identity (CharAnimations.cpp:81)
@@ -439,12 +450,13 @@ export class CharAnimations {
 		this.nextStanceID = 0;
 		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
-		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, () => ({
-			phase: 0,
+		// CharAnimations.cpp:619–622 — initial phase = 5*i ("less even" pulse)
+		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, (_, i) => ({
+			phase: 5 * i,
 			type: RGBModifier.NONE,
 			speed: 0,
 		}));
-		this.change = new Array(PaletteType.MAX).fill(false);
+		this.change = new Array(PaletteType.MAX).fill(true); // :615–617 — all-true (w9 A4)
 		this.Colors = null;
 		this.autoSwitchOnEnd = false;
 		this.lastFrameOnly = false;
@@ -535,7 +547,8 @@ export class CharAnimations {
 		let w = wt;
 		if (this.getAnimType() === AnimCode.TWENTYTWO) {
 			const test = this.ResRefBase + SlashPrefix[w];
-			if (!this.services.exists?.(test)) w = 0;
+			// Exists(test, IE_BAM_CLASS_ID, true) — BAM-only, silent (CharAnimations.cpp:391–394, w9 A5)
+			if (!this.services.exists?.(test, SClassID.IE_BAM_CLASS_ID, true)) w = 0;
 		}
 		if (w !== this.WeaponType) {
 			this.WeaponType = w;

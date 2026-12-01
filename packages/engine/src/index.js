@@ -1311,7 +1311,7 @@ export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
 export { parse2da, queryRow, Table2da } from "./plugins/2DAImporter/2DAImporter.js";
-export { decodeAcm } from "./plugins/ACMReader/ACMReader.js";
+export { decodeAcm, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 export {
 	AF_CRE_NOT_LOADED,
 	ARE_VARIABLE_SIZE,
@@ -1387,6 +1387,7 @@ export {
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
 export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
+export { isOggSound, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
 export { encodePng } from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";

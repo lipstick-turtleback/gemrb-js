@@ -605,7 +605,8 @@ export class Movable extends Selectable {
 		this.setStanceDirect(this.InternalFlags & IF.RUNNING ? IE_ANI.RUN : IE_ANI.WALK);
 		this.setPos(new Point(x, y));
 		this.oldPos = this.Pos;
-		if (blocks)
+		// Movable.cpp:535 — `if (actor && blocksSearch)`: only real actors paint the map
+		if (blocks && this.Type === ScriptableType.ST_ACTOR)
 			area.tileProps?.paintSearchMap(
 				this.SMPos,
 				this.circleSize,
