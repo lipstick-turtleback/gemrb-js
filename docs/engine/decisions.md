@@ -12487,7 +12487,7 @@ history too.
 ## Round 1680 — wave-10 LOW batch 7 (uicore): the debug overlays draw, `tick_t` is 64-bit, and two clamps follow upstream's order
 
 Nine `w10-uicore` LOW rows land (plus two r1650 rows whose report entries only now say so).
-The theme is *ported mechanisms whose body was missing or written in the wrong arithmetic* —
+The theme is _ported mechanisms whose body was missing or written in the wrong arithmetic_ —
 none of these were guessable from the comments alone.
 
 **The two debug overlays exist again.** `WindowManager.cpp:712–725` expands the tracking and
@@ -12512,10 +12512,10 @@ else changes.
 
 **Two clamps in upstream's order.** `Clamp<T>(n, lo, hi)` is `max(lo, min(n, hi))`
 (`globals.h:263`). `DrawTooltip` applies it per axis (`WindowManager.cpp:578–580`) — with the
-quirk that y's *lower* bound is `halfW`, not `halfH` — and the port wrote
+quirk that y's _lower_ bound is `halfW`, not `halfH` — and the port wrote
 `min(max(n, lo), hi)`, which returns `hi` where upstream returns `lo` whenever `hi < lo`
 (a tooltip wider than the screen). Separately, `MapControl::MapNoteAtPoint`
-(`MapControl.cpp:247`) reads `mapFlags ? Frame.w/2 : 5`: the 5 belongs to a *missing* sprite,
+(`MapControl.cpp:247`) reads `mapFlags ? Frame.w/2 : 5`: the 5 belongs to a _missing_ sprite,
 so a present-but-zero-width frame must give 0, while the port's `flagW > 0` test turned it
 into 5.
 
@@ -12545,7 +12545,7 @@ past 2^32 ms, the flag-radius 0-vs-5 split, a degenerate `ScrollBar` that stays 
 
 ## Round 1681 — wave-10 MED batch 24: the effect queue's missing services, the fan-out order, and one law per item rule
 
-Eleven MED rows land. Ten of them had already been *fixed* during r1648–r1652 but were never
+Eleven MED rows land. Ten of them had already been _fixed_ during r1648–r1652 but were never
 committed, so the ledger still called them open while the working tree carried the fix and its
 pin — the same gap r1677's lightmap port had. They are committed here unchanged; the eleventh
 (`W10-FXA-2`) was only half-addressed (the queue logged the missing seam) and is now fixed at
@@ -12595,3 +12595,33 @@ trio, `CanLevelUp`, both opcode halves), `r1681-wave10-fxservices.test.js` (the 
 real BG2:EE data), plus the adjustments the new laws needed in `batch57-pstopcodes.test.js`,
 `effectqueue-resist.test.js` and `r1633-wave9-meds.test.js`. `W10-WORLD-5` (`grb area`'s parallel
 compositor) is the last open wave-10 MED row.
+
+## Round 1682 — the RLE pixel path seeks its sprite instead of expanding it
+
+`W10-UIC-13`, the last open `w10-uicore` LOW row, closes. `PixelFormatIterator::InitImp`
+(`Pixels.cpp:13–27`) has two branches, and only the uncompressed one was ported: for an RLE
+sprite it seeks the compressed stream with `FindRLEPos` (`RLE.h:39–50`) and wraps it in an
+`RLEIterator` (`RLE.h:56–135`) that decodes one pixel per advance through a `transQueue` run
+counter. The port instead expanded the whole sprite with `decodeRLEData` and indexed the
+expanded buffer — the seek never ran, and the expansion itself read past the end of a short
+stream, where a JS `Uint8Array` returns `undefined` and poisons the arithmetic with NaN
+(upstream just over-reads the buffer it owns).
+
+The iterator is now ported, with `seekRLEState` doing the seek _pixel_ by pixel: `FindRLEPos`
+is a byte seek that consumes a whole run on a colorkey (`skipcount -= *rledata++ + 1`), so it
+overshoots a clip that starts inside a transparent run — the exact case the old full decode
+worked around, and the case `batch43-sprite2d.test.js` pins. `decodeRLEData` now stops at the
+end of its source, fills the tail with the colorKey and logs once (rule 12/21).
+
+Two upstream defects are deliberately not copied, and the reason is recorded in the code:
+`RLEIterator::Advance` never moves `dataPos` past a literal pixel (so a literal-only sprite
+would re-read its first byte forever) and decrements `--pixelsToAdvance` for a negative step
+too (so a leftward step over a literal never leaves the loop) — `RLE.h:95–124`. The port keeps
+the same model with provable progress (a literal advances `dataPos`; a leftward step re-seeks
+from the stream head) and passes the sprite pitch as the row stride, because upstream's `s.w`
+cannot be right for a clip narrower than the sprite; both are what the already-pinned clip
+law needs.
+
+Pins: `r1682-wave10-rle.test.js` — the byte seek, the clip-inside-a-run seek, the reverse-y
+seek, the run walk forward and back, and a truncated stream that decodes as transparent
+instead of NaN.
