@@ -217,6 +217,33 @@ export class TLKImporter {
 		this.overrideTlk = null;
 	}
 
+	/**
+	 * HasAltTLK (TLKImporter.cpp:426–431) — `return Language`, i.e. only language id 0
+	 * (English) has no `dialogf.tlk`. r1690 W10-PLG-6: the concrete importer never
+	 * overrode the abstract `StringMgr.hasAltTLK`, so a caller that reached it got a throw
+	 * instead of the answer, and the Interface ALTREF routing had no engine-side source.
+	 * The language comes from the opened `dialog.tlk` (`Tlk.language`, TLKImporter.cpp:80)
+	 * via the services; a caller that wires none is told once (rule 12).
+	 * @returns {boolean}
+	 */
+	hasAltTLK() {
+		const language = this.services.tlk?.language ?? this.services.language;
+		if (language === undefined || language === null) {
+			if (!this.#altTlkReported) {
+				this.#altTlkReported = true;
+				Log(
+					LogLevel.WARNING,
+					"TLKImporter",
+					"HasAltTLK: no dialog.tlk language is wired; assuming English (no dialogf.tlk)",
+				);
+			}
+			return false;
+		}
+		return Boolean(Number(language));
+	}
+
+	#altTlkReported = false;
+
 	/** UpdateString (TLKImporter.cpp:346–354). Create the empty table on first edit. */
 	updateString(ref, text) {
 		if (!this.overrideTlk && this.services.auxOptions)

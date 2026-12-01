@@ -13103,3 +13103,48 @@ failures are **not** from this change: the tree carries an in-flight `boot.js` e
 `gameData?.services?.setEffectRefResolver?.(…)` (boot.js:2393) runs before `gameData` is
 declared later in `bootEngine`, so every real-data boot throws `ReferenceError: Cannot
 access 'gameData' before initialization`.
+
+## r1690 (2026-12-03) — wave-10 plugins: the WAV sample path, the ieWord variance, HasAltTLK, the invented KEY signature and the ZZ weapons
+
+Eight `w10-plugins` rows, seven fixed and one disproven. The batch is mostly about *readers that
+refused to read* and one invented format version.
+
+**A format version that does not exist.** `KEYImporter` compared `strncmp(Signature, "KEY V1  ", 8)`
+once (`KEYImporter.cpp:102`). The port had invented an "Enhanced Edition `KEY V1.1`" signature with
+its own `UnsupportedFormatError`, and a test pinned the invention — so the port could report a
+version that neither GemRB nor NearInfinity (`KeyFile.java:97,600`) knows, while a genuinely odd
+file got that answer instead of the real one (a bad signature). The invented branch is gone.
+
+**The sample path declared a host seam.** `RawPCMReader::read_samples` and
+`ReadSamplesIntoChannels` (`WAVReader.cpp:57–110`) are the reader: a bounded read, a sample count,
+and the 8-bit unsigned→signed conversion that only exists because the file format is unsigned. The
+port said the host decodes WAVs natively and stopped there — which made an engine law (the 8-bit
+conversion) depend on which host was running. Both methods are ported, `is16bit` comes from the
+container's own `wBitsPerSample` (:158–159), and the pin covers 16-bit, truncation, 8-bit and the
+planar split.
+
+**A missing instance of the same `ieWord` lesson.** r1625 fixed `Ambient::GetTotalGain`'s 16-bit
+truncation and left `GetTotalInterval` alone, although upstream writes the same `ieWord var` before
+the spread (`Ambient.cpp:27`). Only intervals past 132 s diverged, which is why it survived.
+
+**An abstract method with no concrete answer.** `HasAltTLK` is `return Language`
+(`TLKImporter.cpp:426–431`) — the alternate `dialogf.tlk` exists exactly when the install is not
+English. The port's Interface comment already described that law, but the concrete importer never
+implemented it, so `StringMgr`'s abstract throw was the only code path. It answers now.
+
+**Two loaders that trusted their input.** A `default.tot` that is not a whole number of segment
+records is defective (`TlkOverride.cpp:310–337`): upstream logs, forgets `AuxCount` and starts a
+fresh file. The port served whatever the half-read segments contained. And IWD1's `ZZ*` weapons
+carry their bonuses in their *name* — 3rd character the target, 4th the bonus
+(`ITMImporter.cpp:97–130`) — which the port never read, although the `zzweaps.2da` it needs is
+already vendored. Both are ported; boot hands the Item loader a late-bound EffectRef resolver
+because the opcode registry is built after GameData (the same lazy idiom as the `audio` seam).
+
+**The 13 silent catches.** Rule 12 does not have an exception for cleanup or probe misses: the
+platform adapters now report at debug through an injected `log` hook, and the static cache census
+takes a hook of its own (a static has no instance logger). `PLG-19`'s 25 % master volume stays as it
+is, marked `disproven`: GemRB has no global output scale and the value is an owner decision
+recorded in-code.
+
+Pins: `packages/engine/test/r1690-wave10-plugins.test.js` (6 cases), plus `key.test.js`'s
+foreign-signature case re-pinned. `w10-plugins` reads 0 open.

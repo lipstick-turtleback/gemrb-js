@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { BinaryFormatError } from "../src/core/errors.js";
 import { parseChitinKey, splitLocator } from "../src/plugins/KEYImporter/KEYImporter.js";
 import { buildKey, memoryRandomAccess } from "./helpers/fixtures.js";
 
@@ -50,11 +50,18 @@ test("rejects invalid signatures", async () => {
 	);
 });
 
-test("reports Enhanced Edition KEY as unsupported (explicit non-goal)", async () => {
-	const ee = new TextEncoder().encode("KEY V1.1\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0");
+test("a foreign KEY signature is an invalid file, not a version (KEYImporter.cpp:102)", async () => {
+	// r1690 W10-PLG-7 re-pin: the port had invented an "EE KEY V1.1" signature and pinned the
+	// refusal. Upstream compares the 8 bytes once and knows no other version.
+	const other = new TextEncoder().encode("KEY V1.1\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0");
 	await assert.rejects(
-		parseChitinKey(memoryRandomAccess("chitin.key", ee)),
-		UnsupportedFormatError,
+		parseChitinKey(memoryRandomAccess("chitin.key", other)),
+		BinaryFormatError,
+	);
+	const alsoOther = new TextEncoder().encode("KEY V2  \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0");
+	await assert.rejects(
+		parseChitinKey(memoryRandomAccess("chitin.key", alsoOther)),
+		BinaryFormatError,
 	);
 });
 

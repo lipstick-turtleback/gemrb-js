@@ -13,6 +13,7 @@
 // proficiency and exclusion data arrive through the injected ItemMgr services.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { Effect, FX_DURATION } from "../../core/Effect.js";
 import { GFFlags } from "../../core/globals.js";
 import { IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC, ITMExtHeader, Item, PROJ } from "../../core/Item.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -103,10 +104,108 @@ function getProficiency(itemType, loadTable) {
 	return proficiencyRows[itemType] & 0xff; // GetProficiency returns int; WeaProf is ieByte
 }
 
+/**
+ * Initializer's zz-weapon map (ITMImporter.cpp:38–64) — `zzweaps.2da` resolved into
+ * row-initial → value: a numeric cell as-is, otherwise the `race` IDS symbol's value.
+ * Cached per table (upstream builds it once, lazily, in a function-static).
+ */
+const zzMaps = new WeakMap();
+
+function zzWeaponMap(loadTable, loadSymbol) {
+	const table = loadTable?.("zzweaps", true);
+	if (!table) {
+		Log(LogLevel.WARNING, "ITMImporter", "Cannot find zzweaps.2da; ZZ weapon bonuses are off.");
+		return null;
+	}
+	if (zzMaps.has(table)) return zzMaps.get(table);
+	const race = loadSymbol?.("race") ?? null;
+	const map = new Map();
+	for (let i = 0; i < table.getRowCount(); i++) {
+		const rowName = String(table.getRowName(i));
+		const field = String(table.queryField(i, 0) ?? "");
+		let val = Number.parseInt(field, 10);
+		if (!val && field && race) val = race.getValue?.(field) ?? 0;
+		if (!val) continue;
+		map.set(rowName[0].toUpperCase(), val);
+	}
+	if (!race)
+		Log(
+			LogLevel.ERROR,
+			"ITMImporter",
+			"zzweaps.2da has non-numeric rows but no race IDS symbol; those bonuses are missing.",
+		);
+	zzMaps.set(table, map);
+	return map;
+}
+
+/**
+ * AddZZFeatures (ITMImporter.cpp:97–130) — IWD1's hard-coded `ZZ*` weapon bonuses: the
+ * 3rd name character picks the target (a digit = alignment, a letter = race), the 4th the
+ * bonus through upstream's `0:-5 … 4:-1, 5:+1 … 9:+5` curve, appended as
+ * `ToHitVsCreature` + `DamageVsCreature` equipping effects (`Parameter1` = ids value,
+ * `Parameter2` = the ids file: 8 for alignment, 4 for race).
+ *
+ * r1690 W10-PLG-13b: unported, so IWD1's ZZ weapons lost their bonuses (the vendored
+ * `zzweaps.2da` had no reader at all).
+ */
+function addZzFeatures(item, { loadTable, loadSymbol, resolveEffect }) {
+	const target = String(item.Name[2] ?? "").toUpperCase();
+	const map = zzWeaponMap(loadTable, loadSymbol);
+	if (!map) return;
+	const idsVal = map.get(target);
+	if (!idsVal) {
+		Log(
+			LogLevel.WARNING,
+			"ITMImporter",
+			"ZZ weapon {}: '{}' is not a zzweaps.2da row; no bonus added.",
+			item.Name,
+			target,
+		);
+		return;
+	}
+	const idsFile = target <= "9" ? 8 : 4;
+	const raw = Number.parseInt(String(item.Name).slice(3), 10) || 0;
+	const bonus = raw < 5 ? raw - 5 : raw - 4;
+	if (typeof resolveEffect !== "function") {
+		Log(
+			LogLevel.ERROR,
+			"ITMImporter",
+			"ZZ weapon {}: no effect registry seam; its bonuses cannot be built.",
+			item.Name,
+		);
+		return;
+	}
+	for (const ref of ["ToHitVsCreature", "DamageVsCreature"]) {
+		const opcode = resolveEffect(ref);
+		if (opcode < 0) {
+			Log(LogLevel.ERROR, "ITMImporter", "ZZ weapon {}: {} is unregistered.", item.Name, ref);
+			continue;
+		}
+		const fx = new Effect();
+		fx.Opcode = opcode;
+		fx.Target = 2; // FX_TARGET_PRESET for an equipping block
+		fx.TimingMode = FX_DURATION.INSTANT_WHILE_EQUIPPED;
+		fx.Parameter1 = idsVal;
+		fx.Parameter2 = idsFile;
+		fx.Parameter3 = bonus >>> 0;
+		fx.SourceRef = item.Name;
+		fx.SourceType = 1;
+		item.equipping_features.push(fx);
+	}
+}
+
 /** GetItem (ITMImporter.cpp:130–235) — build an engine Item from a parsed ITM; verified, unit-tested. */
 export function importItem(
 	parsed,
-	{ name = "", itemMgr = null, loadTable = null, hasFeature = () => false } = {},
+	{
+		name = "",
+		itemMgr = null,
+		loadTable = null,
+		loadSymbol = null,
+		resolveEffect = null,
+		isPST = false,
+		hasFeature = () => false,
+	} = {},
 ) {
 	if (!parsed) return null;
 	const item = new Item();
@@ -172,6 +271,9 @@ export function importItem(
 		return eh;
 	});
 	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
+	// ITMImporter.cpp:236–259 — a `ZZ*` weapon on every non-PST version gets the hardcoded
+	// IWD1 bonuses appended after its own equipping features (r1690 W10-PLG-13b)
+	if (item.Name.startsWith("ZZ") && !isPST) addZzFeatures(item, { loadTable, loadSymbol, resolveEffect });
 	return item;
 }
 

@@ -60,9 +60,14 @@ class WebRandomAccessFile {
  * @implements {import("@grb/engine").GameFilesystem}
  */
 export class WebFilesystem {
-	/** @param {FileSystemDirectoryHandle} root handle from showDirectoryPicker() */
-	constructor(root) {
+	/**
+	 * @param {FileSystemDirectoryHandle} root handle from showDirectoryPicker()
+	 * @param {{log?: (level: string, msg: string, data?: object) => void}} [options]
+	 *   host log hook (rule 12); a probe miss reports at debug, never silently
+	 */
+	constructor(root, options = {}) {
 		this.root = root;
+		this.log = options.log ?? (() => {});
 		/** @type {Map<string, Map<string, string>>} */
 		this.listingCache = new Map();
 	}
@@ -88,7 +93,8 @@ export class WebFilesystem {
 			}
 			try {
 				dir = await dir.getDirectoryHandle(actual);
-			} catch {
+			} catch (err) {
+				this.log("debug", `list ${dirRel}: ${actual} is not a directory (${err?.message ?? err})`);
 				found = false;
 				break;
 			}
@@ -118,7 +124,8 @@ export class WebFilesystem {
 				} else {
 					dir = await dir.getDirectoryHandle(actual);
 				}
-			} catch {
+			} catch (err) {
+				this.log("debug", `resolve ${relPosix}: ${actual} missing (${err?.message ?? err})`);
 				return null;
 			}
 			out.push(actual);

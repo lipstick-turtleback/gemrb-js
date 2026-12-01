@@ -264,7 +264,9 @@ export class HttpFilesystem {
 			const res = await fetch(`${this.base}/-/ls${qs}`);
 			if (!res.ok) return [];
 			return await res.json();
-		} catch {
+		} catch (err) {
+			// r1690 W10-PLG-20 (rule 12): a failed listing is an empty one, and it says so
+			this.log?.("warning", `directory listing ${relPosix || "."} failed: ${err?.message ?? err}`);
 			return [];
 		}
 	}

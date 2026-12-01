@@ -514,7 +514,9 @@ export class SaveFilesystem {
 		};
 		try {
 			visit(normalize(from), dest);
-		} catch {
+		} catch (err) {
+			// r1690 W10-PLG-20 (rule 12): a refused directory move says which one and why
+			this.log("warning", `move ${from} -> ${to}: ${err?.message ?? err}`);
 			return false;
 		}
 		for (const [key, path] of movedDirs) {

@@ -1623,11 +1623,21 @@ export function createGameDataServices(cache, opts = {}) {
 		useAsLibrary: opts.useAsLibrary ?? false,
 	};
 	const itemMgr = new ItemMgr({ loadTable: services.loadTable }); // ItemMgr.cpp:14–19
+	// The opcode registry is built after GameData (boot's later wiring step), so the ZZ
+	// weapon path resolves its EffectRefs through a late-bound accessor — the same lazy
+	// idiom the `audio` seam above uses (r1690 W10-PLG-13b).
+	let effectRefResolver = null;
+	services.setEffectRefResolver = (fn) => {
+		effectRefResolver = fn;
+	};
 	services.loadItem = (ref, silent) =>
 		importItem(cache.peekItem(ref, silent), {
 			name: ref,
 			itemMgr,
 			loadTable: services.loadTable,
+			loadSymbol: services.loadSymbol,
+			resolveEffect: (effectRef) => effectRefResolver?.(effectRef) ?? -1,
+			isPST: opts.isPST ?? false,
 			hasFeature: opts.hasFeature ?? (() => false),
 		}); // GameData.cpp:166–168, GetItem(resname, silent)
 	return services;
@@ -3103,6 +3113,10 @@ export async function bootEngine({
 			config,
 		}),
 	);
+	// The opcode registry already exists (built above, before Game), so the lazy Item
+	// EffectRef accessor (createGameDataServices) can now resolve through it — the IWD1
+	// `ZZ*` weapon bonuses (r1690 W10-PLG-13b).
+	gameData.services.setEffectRefResolver((effectRef) => registry.resolveEffect(effectRef));
 	const characterConfig = {
 		...config,
 		GamePath: config.GamePath ?? "",

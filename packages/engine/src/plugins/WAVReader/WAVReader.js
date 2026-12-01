@@ -208,6 +208,9 @@ export class WavPcmReader extends RawPcmReader {
 		this.channels = header.channels;
 		this.sampleRate = header.sampleRate;
 		this.header = header;
+		// WAVReader.cpp:158–159 — the container's own depth decides `is16bit`, overriding
+		// the RawPCMReader(16) the WavPCMReader ctor passes
+		this.is16bit = header.bitsPerSample === 16;
 		// `samples = data_hdr.length` (:170–173), not the file size
 		this.import(all, { dataOffset: header.dataOffset, dataLength: header.dataLength });
 	}

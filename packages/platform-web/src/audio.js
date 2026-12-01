@@ -22,7 +22,8 @@ import { AcmReader, CHANNEL_SPLIT_SAMPLE_SIZE, isAcmSound } from "@grb/engine";
  */
 
 /**
- * @param {{ AudioContext?: typeof AudioContext, volume?: number, warn?: (msg: string) => void }} [deps] injectable for tests
+ * @param {{ AudioContext?: typeof AudioContext, volume?: number, warn?: (msg: string) => void,
+ *   log?: (level: string, msg: string, data?: object) => void }} [deps] injectable for tests
  * @returns {import("@grb/engine").AudioService}
  */
 export const DEFAULT_MASTER_VOLUME = 0.25; // owner: sounds default to 25% volume
@@ -54,6 +55,10 @@ export function createAudioService(deps = {}) {
 		}
 		cancelled.add(handle);
 	}
+	// r1690 W10-PLG-20 (rule 12): a cleanup that swallows its error still has to say so —
+	// debug level, because a stop()/disconnect() on an already-dead node is expected noise.
+	const log = deps.log ?? (() => {});
+	const logCleanup = (what, err) => log("debug", `${what} cleanup: ${err?.message ?? err}`);
 	let musicCancelled = false;
 	let muted = false;
 	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
@@ -171,8 +176,8 @@ export function createAudioService(deps = {}) {
 			try {
 				src.disconnect();
 				spatial.disconnect();
-			} catch {
-				/* already disconnected */
+			} catch (err) {
+				logCleanup("disconnect", err); // already disconnected
 			}
 		};
 		return true;
@@ -184,8 +189,8 @@ export function createAudioService(deps = {}) {
 		if (node) {
 			try {
 				node.stop();
-			} catch {
-				/* already stopped */
+			} catch (err) {
+				logCleanup("stop", err); // already stopped
 			}
 			cancelled.delete(handle); // live node stopped — reservation resolved (r1626 D8)
 		}
@@ -398,8 +403,8 @@ export function createAudioService(deps = {}) {
 						if (idx >= 0) nodes.splice(idx, 1);
 						try {
 							src.disconnect();
-						} catch {
-							/* already disconnected */
+						} catch (err) {
+							logCleanup("disconnect", err); // already disconnected
 						}
 					};
 					return true;
@@ -432,8 +437,8 @@ export function createAudioService(deps = {}) {
 					for (const n of nodes) {
 						try {
 							n.stop();
-						} catch {
-							/* already stopped */
+						} catch (err) {
+							logCleanup("stop", err); // already stopped
 						}
 					}
 					nodes.length = 0;
@@ -449,8 +454,8 @@ export function createAudioService(deps = {}) {
 					for (const n of nodes) {
 						try {
 							n.stop();
-						} catch {
-							/* already stopped */
+						} catch (err) {
+							logCleanup("stop", err); // already stopped
 						}
 					}
 					nodes.length = 0;
