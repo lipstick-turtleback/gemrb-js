@@ -5,6 +5,32 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 22 (PNG importer is an ImageMgr, not just an encoder) — fixed r1671
+
+Pin: `packages/engine/test/r1671-wave10-guisc3-png.test.js` (6).
+
+| W10-GUISC-3 | guisc | packages/engine/src/plugins/PNGImporter/PNGImporter.js:1-151 (header :4-6… | the file is a PNG encoder with no ImageMgr decoder at all: no 'Import', 'GetSprite2D', 'GetPalette', no registration for 'IE_PNG_CLASS_ID' (0x040b) — yet its metadata claims "Readiness: 100% (verified) / 100% (… |
+
+- **W10-GUISC-3** — `plugins/PNGImporter/PNGImporter.cpp` is an `ImageMgr`: `Import` (:66–123)
+  validates the signature and IHDR, `GetSprite2D` (:125–175) inflates the IDAT stream and
+  unfilters the scanlines into either an 8-bit index buffer or a 32-bit RGBA buffer, `GetPalette`
+  (:177–202) turns PLTE + tRNS into a Palette and reports the palette colorkey, and
+  `PLUGIN_IE_RESOURCE` (:198–202) registers the class as `IE_PNG_CLASS_ID` 0x040b. The port had
+  only the encoder, so nothing could decode a PNG, and `IsAvailable(IE_PNG_CLASS_ID)` was
+  permanently false — which is what keeps `.png` out of the character-portrait directory
+  (`Interface.cpp:2276–2281`).
+- Ported all three methods plus the registry entry, with zlib behind the existing injected
+  `CompressionService` seam (`compression.inflateSync`, the same contract PVRZImporter uses) —
+  the engine still implements no decompressor. Coverage of the libpng behaviours the importer
+  asks for: the five scanline filters, Adam7 interlace, bit depths 1/2/4/8/16, colour types
+  0/2/3/4/6, `png_set_strip_16` (keep the high byte), `png_set_filler` (RGB gains alpha 0xff),
+  `png_set_tRNS_to_alpha` (the keyed colour turns transparent) and palette indices left unscaled.
+- Wiring: `boot.js` registers the importer (`registerPngPlugin({ compression })`) and the
+  projectile server's `isAvailable` now consults `PluginMgr` as `Interface::IsAvailable` does
+  (`Interface.cpp:543–546`), keeping the PRO class as the one directly-wired exception. A second
+  boot in the same realm finds the class already registered and does not log a duplicate
+  (PluginMgr is one per process, `PluginMgr.cpp:9–13`).
+
 ## Wave 10 — MED batch 21 (BG1/IWD2 mage chargen learns, then memorises) — fixed r1670
 
 Pin: `packages/engine/test/r1670-wave10-guisa18-spellmemo.test.js` (4); `r1624-wave5-pins.test.js`

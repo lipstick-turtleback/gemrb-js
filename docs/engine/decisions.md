@@ -12087,3 +12087,46 @@ level character that just learned level-2 spells; the port follows that too.
 Pins: `r1670-wave10-guisa18-spellmemo.test.js` (learn-then-memorise, BG2:EE closes after the learn
 pass, `1 + BonusPoints` for a specialist, no memorisation while a pick is outstanding) and the
 re-written `r1624` G3, which had been pinning the masked behaviour.
+
+## Round 1671 — wave-10 MED batch 22: the PNG importer is an ImageMgr again
+
+`plugins/PNGImporter/PNGImporter.cpp` has always been an `ImageMgr`: `Import` (:66–123) checks the
+eight-byte signature and the IHDR, asks libpng for the three transforms the importer depends on
+(tRNS→alpha for non-palette images, strip 16 → 8, filler alpha for RGB) and records the size and
+`hasPalette`; `GetSprite2D` (:125–175) inflates the IDAT stream, unfilters the scanlines and
+returns an 8-bit index buffer for a palette image or a 32-bit buffer with the red channel in the
+low byte; `GetPalette` (:177–202) builds a Palette from PLTE + tRNS, cycles it to the requested
+count and returns 0 when a single tRNS entry is present (the palette colorkey, which
+`Sky`-style callers use for colorkeyed blits). The port had grown only an encoder — enough for the
+character-export path, but with no decoder the class could not be registered for
+`IE_PNG_CLASS_ID` 0x040b (:198–202), so `IsAvailable(IE_PNG_CLASS_ID)` was permanently false and
+the character-portrait directory never offered `.png` (`Interface.cpp:2276–2281`).
+
+The decoder is now ported method for method. zlib stays injected: `decodePng` takes
+`compression.inflateSync` from the same `CompressionService` contract PVRZImporter and the BIF
+readers already use, so the engine implements no decompressor and a native host can pass its own.
+What libpng did for free is explicit here and each piece is pinned: the five scanline filters
+(spec 9), Adam7 interlace (all seven passes with their strides), bit depths 1/2/4/8/16, colour
+types 0/2/3/4/6, `png_set_strip_16` (take the high byte), `png_set_filler` (RGB gains alpha 0xff),
+`png_set_tRNS_to_alpha` (the keyed colour becomes alpha 0) and palette indices that are unpacked
+from sub-byte depths but _not_ scaled — libpng gives 8-bit indices for a paletted image, and the
+sprite keeps them as palette positions.
+
+Two upstream details are preserved rather than tidied. `GetPalette` reports a colorkey of **0**
+whenever tRNS has exactly one entry (`:195–200`), not the value of that entry: PNG semantics say
+one tRNS entry means only index 0 is non-opaque, and GemRB's paletted format takes index 0 as the
+key. And `Import` is a bool-returning method that logs its reason; `decodePng` throws instead,
+because a raw decode with no caller to hand a `false` to is a programming error — `PngImporter`
+wraps it and returns false, exactly like upstream.
+
+Wiring: `boot.js` registers the plugin at boot (`registerPngPlugin({ compression })`, the
+`PLUGIN_IE_RESOURCE` line) and the projectile server's `isAvailable` now asks
+`PluginMgr.Get().isAvailable(classId)` with the PRO class ORed in as the port's one directly-wired
+exception. Registering twice is a no-op: PluginMgr is a process singleton (`PluginMgr.cpp:9–13`)
+while this realm boots more than once per process, and the alternative — `PluginLoader.cpp:128–129`
+logging a duplicate-registration failure on every second boot — was how the real-data suite caught
+the first version of this change.
+
+Pin: `r1671-wave10-guisc3-png.test.js` (6 cases — encoder round-trip through Node's zlib, all five
+filters, palette indices + `GetPalette` colorkey/cycling, 16-bit strip + tRNS→alpha, 1-bit grey
+scaling + Adam7, and the refusal/registration pair that makes `.png` portraits appear).

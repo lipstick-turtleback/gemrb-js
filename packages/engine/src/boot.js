@@ -585,6 +585,7 @@ export function loadScriptSymbolTable(name, gameTable, sharedTables, parseIds) {
 	return gameTable;
 }
 
+import { PluginMgr } from "./core/PluginMgr.js";
 import { UAW } from "./includes/ie_action.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
@@ -637,6 +638,7 @@ import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
+import { registerPngPlugin } from "./plugins/PNGImporter/PNGImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
@@ -2091,6 +2093,11 @@ export async function bootEngine({
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
 	routeGemRBLog(logger);
+	// PluginLoader: the PNG importer registers itself for IE_PNG_CLASS_ID
+	// (PNGImporter.cpp:198–202 PLUGIN_IE_RESOURCE). Without it IsAvailable(IE_PNG_CLASS_ID)
+	// is false, so the character-portrait directory never offers `.png` files
+	// (Interface.cpp:2276–2281) and nothing can decode a PNG asset.
+	registerPngPlugin({ compression });
 	// Canonical core->config store (Interface.h:331; Interface.js getConfig).
 	setConfig(config);
 	// Canonical Interface::vars/tokens stores (Interface.h; GetDictionary :2012–2015,
@@ -2785,7 +2792,10 @@ export async function bootEngine({
 			const t = cache.peekTable(ref);
 			return t ? new Table(t, ref) : null;
 		},
-		isAvailable: (classId) => classId === SClassID.IE_PRO_CLASS_ID,
+		// Interface::IsAvailable (Interface.cpp:543–546) is PluginMgr::IsAvailable; PRO is the
+		// one importer the port wires as a class outside the registry, so it is ORed in here.
+		isAvailable: (classId) =>
+			classId === SClassID.IE_PRO_CLASS_ID || PluginMgr.Get().isAvailable(classId),
 		getResourceStream: (ref) => cache.peekPro(ref),
 		makeProjectileMgr: () => new PROImporter(),
 		makeProjectile: () => new Projectile({ services: projectileServices }),

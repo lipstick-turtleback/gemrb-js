@@ -1397,7 +1397,15 @@ export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
 export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 export { isOggSound, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
-export { encodePng } from "./plugins/PNGImporter/PNGImporter.js";
+export {
+	decodePng,
+	encodePng,
+	PNG_SIGNATURE,
+	PngColorType,
+	PngImporter,
+	pngGetPalette,
+	registerPngPlugin,
+} from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 export {
 	decodePvrz,
