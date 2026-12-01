@@ -422,15 +422,19 @@ export class WindowManager {
 		}
 
 		// WindowManager.cpp:712–725 — InDebugMode(DebugMode::WINDOWS) draws the
-		// tracking window inset +5 in red and the hover window inset +10 in white.
+		// tracking window outset +5 in red and the hover window outset +10 in white
+		// (Region::ExpandAllSides grows the region, so it is drawn *around* the frame).
+		// r1680 W10-UIC-4: the rects were inset by those amounts, i.e. drawn inside.
 		if (inDebugMode(DebugMode.WINDOWS)) {
 			if (this.trackingWin) {
-				const f = this.trackingWin.frame;
-				video.drawRect(new Region(f.x + 5, f.y + 5, f.w - 10, f.h - 10), ColorRed, false);
+				const r = new Region(this.trackingWin.frame);
+				r.expandAllSides(5); // :716
+				video.drawRect(r, ColorRed, false);
 			}
 			if (this.hoverWin) {
-				const f = this.hoverWin.frame;
-				video.drawRect(new Region(f.x + 10, f.y + 10, f.w - 20, f.h - 20), ColorWhite, false);
+				const r = new Region(this.hoverWin.frame);
+				r.expandAllSides(10); // :722
+				video.drawRect(r, ColorWhite, false);
 			}
 		}
 
@@ -671,10 +675,13 @@ export class WindowManager {
 			// clamp pos so that the TT is all visible (TT draws centered at pos)
 			const halfW = Math.trunc(tt.textSize.w / 2) + 16;
 			const halfH = Math.trunc(tt.textSize.h / 2) + 11;
+			// Clamp(n, lo, hi) = max(lo, min(n, hi)) (globals.h:263) — the order matters
+			// when hi < lo (halfW wider than half the screen): upstream yields lo, not hi.
+			// The y lower bound is halfW, not halfH, exactly as WindowManager.cpp:580.
+			// r1680 W10-UIC-11: both were written as min(max(n, lo), hi).
 			const p = new Point(
-				// upstream also clamps y's lower bound to halfW (WindowManager.cpp:580) — kept
-				Math.min(Math.max(pos.x, halfW), this.screen.w - halfW),
-				Math.min(Math.max(pos.y, halfW), this.screen.h - halfH),
+				Math.max(halfW, Math.min(pos.x, this.screen.w - halfW)),
+				Math.max(halfW, Math.min(pos.y, this.screen.h - halfH)),
 			);
 
 			tt.draw(video, p);

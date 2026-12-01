@@ -12483,3 +12483,62 @@ request per instigator, because a repeated request cancels the previous one); `s
 gains a refused-quicksave-still-ages case and the logged nameless-slot refusal. The existing
 multiple-quicksave expectations were corrected for the new order — a refused save now ages the
 history too.
+
+## Round 1680 — wave-10 LOW batch 7 (uicore): the debug overlays draw, `tick_t` is 64-bit, and two clamps follow upstream's order
+
+Nine `w10-uicore` LOW rows land (plus two r1650 rows whose report entries only now say so).
+The theme is *ported mechanisms whose body was missing or written in the wrong arithmetic* —
+none of these were guessable from the comments alone.
+
+**The two debug overlays exist again.** `WindowManager.cpp:712–725` expands the tracking and
+hover window frames with `Region::ExpandAllSides(5)` / `(10)` — the rect is drawn **around**
+the window — while the port inset it (`x+5, w-10`), painting inside the chrome it meant to
+outline. And `View::Draw`'s whole `DebugMode::VIEWS` block (`View.cpp:271–305`) was missing:
+the blue/red/green per-view outline plus, under the hover / SHIFT / CTRL flags, a filled black
+rect with `id: … grp: …` and `flags`/`typeid` text. That omission also left `debuginfo`
+(the flag `MouseEnter`/`MouseLeave` keep setting, `View.cpp:712–724`) as dead state. Both are
+ported now; the text font comes from the window manager's `getTextFont` seam
+(`core->GetTextFont`, `Interface.cpp:1674–1677`) and a missing seam logs the skip instead of
+silently drawing nothing (rule 12).
+
+**`tick_t` is 64-bit, not 32.** `GUIAnimation::ColorCycle::AdvanceTime` shifts a `tick_t`
+(`GUIAnimation.cpp:16–19`), and `tick_t` is `unsigned long` (`globals.h:160`) — 64 bits on
+LP64. The port used `time >>> this.speed` on the strength of a comment claiming the host clock
+was "already 32-bit", so every millisecond past 2^32 wrapped and the selected-button shimmer
+jumped phase. The shift is now `Math.floor(time / 2**speed)`; `timeOffset`'s
+`(GetMilliseconds() >> 7) & 7` (`GUIAnimation.h:109`) likewise. A negative operand
+(`time - timeOffset`) still lands on the same low three bits as the unsigned wrap, so nothing
+else changes.
+
+**Two clamps in upstream's order.** `Clamp<T>(n, lo, hi)` is `max(lo, min(n, hi))`
+(`globals.h:263`). `DrawTooltip` applies it per axis (`WindowManager.cpp:578–580`) — with the
+quirk that y's *lower* bound is `halfW`, not `halfH` — and the port wrote
+`min(max(n, lo), hi)`, which returns `hi` where upstream returns `lo` whenever `hi < lo`
+(a tooltip wider than the screen). Separately, `MapControl::MapNoteAtPoint`
+(`MapControl.cpp:247`) reads `mapFlags ? Frame.w/2 : 5`: the 5 belongs to a *missing* sprite,
+so a present-but-zero-width frame must give 0, while the port's `flagW > 0` test turned it
+into 5.
+
+**A zero pixel range is a logged reset, not a NaN.** `ScrollBar::ScrollTo`
+(`ScrollBar.cpp:61–69`) clamps then divides by `SliderPxRange()`. With a negative range that
+is still well defined (`0 / -n` → the range start); with exactly zero it is upstream 0/0 —
+NaN cast to `value_t`, i.e. undefined behaviour. The port faithfully produced the NaN and
+stored it through `setValue`, which nothing downstream could interpret. It now logs the frame/
+button/thumb heights and commits to the range start (rule 12 port addition, reason recorded
+inline).
+
+**Two missing mechanisms and one stale claim.** `Window::OnControllerButtonDown`
+(`Window.cpp:697–705`) closes the window on controller BACK before falling through to `View`;
+the port had no override, so BACK was inert. `Button::QueryText` (`Button.h:132`) returns the
+raw `Text`, which `TooltipText` prefixes to the hotkey (`Button.cpp:433–435`) — the entire
+"Hotkeys On Tooltips" feature; without the override a hotkey tooltip showed only the key, and
+`Control::QueryText()`'s `""` was the fallback. And `InterfaceConfig.js`'s header still called
+its loaders "stage 2" years after `loadFromDictionary/loadFromStream/loadFromCFG/loadFromArgs/
+sanityCheck` landed at `:121–333` — a port-metadata under-claim that makes the file look
+unported to any reader (rule 1).
+
+Pins: `r1680-wave10-uicore.test.js` — the outset debug rects and the VIEWS outline + identity
+text (green for a clean view, nothing printed without hover/CTRL), the 64-bit shimmer phase
+past 2^32 ms, the flag-radius 0-vs-5 split, a degenerate `ScrollBar` that stays finite, the
+`Clamp` order at a screen narrower than the tooltip, the controller-BACK close, and the
+`F1: Attack` hotkey tooltip.

@@ -174,6 +174,15 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
+	/** QueryText (Button.h:132) — the *raw* Text: upstream returns the member, not the
+	 * SetText-transformed shape. TooltipText prefixes it to the hotkey (Button.cpp:433),
+	 * which is the whole point of "Hotkeys On Tooltips".
+	 * r1680 W10-UIC-6: not overridden, so Control::QueryText()'s "" was used and the
+	 * label never appeared on a hotkey tooltip. */
+	queryText() {
+		return this.text ?? "";
+	}
+
 	/** SetState (Button.cpp:315–335), including the disabled view flag. A button
 	 * entering SELECTED while bound pushes its value into the dictionary unless
 	 * the caller suppresses it (UpdateState's checkbox path). */

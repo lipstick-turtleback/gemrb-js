@@ -12,18 +12,20 @@ import { BitOp, setBits } from "../globals.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
-import { Color } from "../RGBAColor.js";
+import { Color, ColorBlack, ColorBlue, ColorGreen, ColorRed, ColorWhite } from "../RGBAColor.js";
 import { ScriptEngine } from "../ScriptEngine.js";
 import { BlitFlags } from "../Sprite2D.js";
 import {
 	ControllerButton,
 	GEM_MOD,
 	keyEventFromController,
+	modState,
 	mouseEventFromController,
 	mouseEventFromTouch,
 	setModState,
 } from "./EventMgr.js";
 import { ViewScriptingRef } from "./GUIScriptInterface.js";
+import { IE_FONT_ALIGN_LEFT, IE_FONT_ALIGN_TOP, PrintColors } from "./TextSystem/Font.js";
 
 /** AutoresizeFlags (View.h:42–54). */
 export const AutoresizeFlags = Object.freeze({
@@ -817,8 +819,8 @@ export class View {
 	 * Deviation (documented in decisions.md): the boolean dirty flag replaces the
 	 * upstream DirtyAreas rectangle list, but the invalidation law is the upstream
 	 * one — a repainting view dirties its intersecting subviews, and a dirty subview
-	 * dirties its parent. The debug VIEWS outline is omitted; video is threaded
-	 * through as a parameter because the port has no global VideoDriver. */
+	 * dirties its parent. video is threaded through as a parameter because the port
+	 * has no global VideoDriver. */
 	draw(video) {
 		if (this.flags & ViewFlags.Invisible) return;
 
@@ -850,8 +852,69 @@ export class View {
 		this.didDraw(video, drawFrame, intersect);
 		this.dirty = false;
 
+		// View.cpp:271–305 — the DebugMode::VIEWS overlay: a coloured outline per view
+		// and, with the hover/SHIFT/CTRL debug flags, its scripting identity as text.
+		// r1680 W10-UIC-7: this whole block was missing, which also made the
+		// `debuginfo` flag set by mouseEnter/mouseLeave dead state.
+		if (inDebugMode(DebugMode.VIEWS)) this.#drawViewDebugOverlay(video);
+
 		// restore the screen clip (View.cpp:306–308)
 		video.setScreenClip(clip);
+	}
+
+	/** The DebugMode::VIEWS overlay of View::Draw (View.cpp:271–305). Blue outside a
+	 * window, red when this view needs a redraw, green otherwise; `debuginfo` (the
+	 * hovered view, plus SHIFT outside a window and CTRL anywhere) turns the identity
+	 * text on. The text font comes from the window manager's `getTextFont` seam
+	 * (core->GetTextFont, Interface.cpp:1674–1677); a missing seam still draws the
+	 * outline and logs the skipped text (rule 12 — upstream's globals are live). */
+	#drawViewDebugOverlay(video) {
+		const drawFrame = this.drawingFrame();
+		const win = this.getWindow();
+		if (win === null) {
+			video.drawRect?.(drawFrame, ColorBlue, false); // :274
+			this.debuginfo = modState(GEM_MOD.SHIFT); // :275
+		} else if (this.needsDraw()) {
+			video.drawRect?.(drawFrame, ColorRed, false); // :277
+		} else {
+			video.drawRect?.(drawFrame, ColorGreen, false); // :279
+		}
+		this.debuginfo = this.debuginfo || modState(GEM_MOD.CTRL); // :281
+		if (!this.debuginfo) return;
+
+		const ref = this.scriptingRefs[0] ?? null;
+		if (!ref) return;
+		const font = win?.manager?.services?.getTextFont?.() ?? null;
+		if (!font) {
+			Log(
+				LogLevel.DEBUG,
+				"View",
+				"VIEWS debug text skipped: no text font seam (win {})",
+				win ? "present" : "null",
+			);
+			return;
+		}
+
+		const id = ref.Id & 0xffffffff; // :288 — the control id is the lower 32 bits
+		const typeName = this.constructor?.name ?? "View"; // typeid(*this).name()
+		// fmt::format("id: {}  grp: {}  \nflgs: {}\ntype:{}") (View.cpp:290) — the first
+		// break is a literal backslash-n in the C++ format string, the second a newline.
+		const string = `id: ${id >>> 0}  grp: ${ref.scriptingGroup()}  \\nflgs: ${this.flags}\ntype:${typeName}`;
+		const r = new Region(drawFrame);
+		r.w = win ? win.frame.w - r.x : this.frame.w - r.x; // :293
+		const metrics = { size: new Size(r.w, r.h), maxHeight: 0, maxWidth: 0, forceBreak: true };
+		const size = font.stringSize?.(string, metrics) ?? new Size();
+		r.h = size.h; // :296–297
+		r.w = size.w;
+		video.setScreenClip(null); // :298
+		video.drawRect?.(r, ColorBlack, true); // :299
+		font.print?.(
+			r,
+			string,
+			IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_LEFT,
+			new PrintColors(ColorWhite, ColorBlack),
+			video,
+		); // :300
 	}
 
 	/** CreateScriptingRef (View.cpp:933–935) — the virtual the GUI side overrides. */

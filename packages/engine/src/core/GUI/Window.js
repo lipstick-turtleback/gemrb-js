@@ -19,6 +19,7 @@ import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import { Control, INVALID_VALUE } from "./Control.js";
 import {
+	ControllerButton,
 	EventType,
 	mousePos as eventMgrMousePos,
 	GEM_KEY,
@@ -873,6 +874,18 @@ export class Window extends ScrollView {
 	displayModal(shadow = ModalShadow.None) {
 		this.modalShadow = shadow;
 		return this.manager?.presentModalWindow(this) ?? false;
+	}
+
+	/** OnControllerButtonDown (Window.cpp:697–705) — controller BACK closes the
+	 * window, everything else is the View behaviour (A/B/LEFTSTICK as the mouse
+	 * button, START pause, GUIDE text input, right stick ALT, DPad as keys).
+	 * r1680 W10-UIC-5: this override was missing, so BACK did nothing. */
+	onControllerButtonDown(ce) {
+		if (ce.button === ControllerButton.BACK) {
+			this.close();
+			return true;
+		}
+		return super.onControllerButtonDown(ce);
 	}
 
 	/** Close (Window.cpp:27–46) — fire onclose only while the window still has a

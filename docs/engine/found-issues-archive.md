@@ -5,6 +5,26 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — LOW batch 7 (the debug overlays draw, the tick is 64-bit, the clamps are upstream's) — fixed r1680
+
+Pins: `packages/engine/test/r1680-wave10-uicore.test.js` (10 cases). The rows live in
+[`audit-wave10-report.md`](audit-wave10-report.md) (§ "The 166 LOW findings, by area"),
+each marked `fixed r1680` there; `w10-uicore` now reads 10 fixed / 1 open
+(W10-UIC-13, the RLE seek is the next round). W10-UIC-1 and W10-UIC-14 were already
+fixed by r1650 — their report rows only now carry the marker.
+
+| id         | cat | port location                                          | what the oracle does and what the port now does                                                                                                                                                                                                                                                     |
+| ---------- | --- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-UIC-4  | B   | packages/engine/src/core/GUI/WindowManager.js:424–438  | `WindowManager.cpp:712–725` expands the tracking/hover frames with `Region::ExpandAllSides(5/10)`, i.e. draws *around* the window. The port inset the rects (`x+5, w-10`), drawing them inside. Both now build a copy of the frame and `expandAllSides`.                                                        |
+| W10-UIC-5  | A   | packages/engine/src/core/GUI/Window.js:881–893           | `Window::OnControllerButtonDown` (`Window.cpp:697–705`) closes the window on `CONTROLLER_BUTTON_BACK` and forwards everything else to `View` (A/B/LEFTSTICK as the mouse button, START pause, GUIDE text input, right stick ALT, DPad as keys). The port had no override, so BACK did nothing.        |
+| W10-UIC-6  | A   | packages/engine/src/core/GUI/Button.js:177–187           | `Button::QueryText` (`Button.h:132`) returns the raw `Text`, which `TooltipText` prefixes to the hotkey name (`Button.cpp:433–435`) — the whole "Hotkeys On Tooltips" feature. Not overridden, the port fell through to `Control::QueryText()`'s `""`, so a hotkey tooltip showed only the key.       |
+| W10-UIC-7  | A   | packages/engine/src/core/GUI/View.js:852–920             | `View::Draw` (`View.cpp:271–305`) draws a per-view `DebugMode::VIEWS` outline — blue outside a window, red when dirty, green otherwise — and, with the hover/SHIFT/CTRL debug flags, a filled black backing rect plus `id/grp/flgs/type` text. The port omitted the block entirely, leaving `debuginfo` dead. Now ported, with the text font from the manager's `getTextFont` seam (a missing seam logs). |
+| W10-UIC-8  | B   | packages/engine/src/core/GUI/GUIAnimation.js:66–76,158   | `tick_t` is `unsigned long` (`globals.h:160`, 64-bit on LP64), so `time >> speed` and `(GetMilliseconds() >> 7) & 7` are 64-bit shifts. The port used `>>>` on a claim that the clock "is already 32-bit", truncating every host clock past 2^32 ms. Now `Math.floor(time / 2**speed)`, keeping the unsigned-64 semantics (a negative `time - timeOffset` still lands on the same low three bits). |
+| W10-UIC-9  | B   | packages/engine/src/core/GUI/MapControl.js:294–305       | `MapControl.cpp:247` reads `mapFlags ? mapFlags->GetFrame(0)->Frame.w / 2 : 5`; the 5 is the *missing sprite* fallback, so a present but zero-width frame yields 0. The port tested `flagW > 0`, turning that 0 into 5.                                                                                  |
+| W10-UIC-10 | D   | packages/engine/src/core/GUI/ScrollBar.js:84–110         | `ScrollBar::ScrollTo` (`ScrollBar.cpp:61–69`) clamps then divides by `SliderPxRange()`. A zero range makes that 0/0 upstream — NaN cast to `value_t` — which the port stored silently through `setValue`. The port keeps the divide for a negative range (0 / -n = start) and, for exactly zero, logs the frame/button/thumb heights and commits to the range start (rule 12). |
+| W10-UIC-11 | B   | packages/engine/src/core/GUI/WindowManager.js:672–690   | `Clamp<T>(n, lo, hi)` is `max(lo, min(n, hi))` (`globals.h:263`), and `DrawTooltip` uses it for both axes (`WindowManager.cpp:578–580`, y's lower bound is `halfW`). The port wrote `min(max(n, lo), hi)`, which returns `hi` instead of `lo` when `hi < lo` (a tooltip wider than the screen).        |
+| W10-UIC-12 | B   | packages/engine/src/core/InterfaceConfig.js:10–20        | The header still described the loaders and `SanityCheck` as unported "stage 2" while `loadFromDictionary/loadFromStream/loadFromCFG/loadFromArgs/sanityCheck` live at `:121–333`. Corrected (rule 1 truthfulness).                                                                                      |
+
 ## Wave 10 — actors drew as black silhouettes (the packed props lost the lightmap palette) — fixed r1677
 
 Found by a live probe of BG2:EE AR0601/AR0602 (the host drew the party and every NPC as

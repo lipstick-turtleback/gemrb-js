@@ -297,8 +297,11 @@ export class MapControl extends Control {
 		const mapsize = this.MyMap.getSize();
 
 		const scalar = mapsize.w / this.mosRgn.w;
+		// MapControl.cpp:247 — `mapFlags ? mapFlags->GetFrame(0)->Frame.w / 2 : 5`:
+		// the 5 fire only when there is no mapFlags sprite at all, so a present but
+		// zero-width frame yields 0 (r1680 W10-UIC-9 was `flagW > 0 ? … : 5`).
 		const flagW = this.mapFlags?.getFrame(0, 0)?.Frame.w ?? 0;
-		const radius = Math.trunc((flagW > 0 ? Math.trunc(flagW / 2) : 5) * scalar) >>> 0;
+		const radius = Math.trunc((this.mapFlags ? Math.trunc(flagW / 2) : 5) * scalar) >>> 0;
 
 		return this.MyMap.mapNoteAtPoint(gamePoint, radius);
 	}
