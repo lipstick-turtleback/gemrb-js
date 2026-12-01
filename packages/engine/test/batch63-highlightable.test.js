@@ -15,6 +15,7 @@ import {
 	ieStrRef,
 	Point,
 	Region,
+	SFXChannel,
 	TRIGGER,
 } from "../src/index.js";
 
@@ -206,7 +207,6 @@ test("Highlightable::TryPickLock uses numeric HCStrings in upstream call order",
 	const actor = mkActor();
 	const { events } = instrumentFeedback(h, {
 		resetTargetMode: () => events.push({ kind: "reset" }),
-		playSound: (name) => events.push({ kind: "sound", name }),
 		getXPBonus: (name, level) => {
 			events.push({ kind: "xpbonus", name, level });
 			return 25;
@@ -216,13 +216,19 @@ test("Highlightable::TryPickLock uses numeric HCStrings in upstream call order",
 		},
 	});
 
+	// PlayDefaultSound(DS_PICKFAIL, SFXChannel::Hits) (Highlightable.cpp:198) — the port
+	// used to hand the macro NAME to the resref-shaped playSound seam (w9-SCRIPTABLE-8).
+	setAudioPlayback({
+		playDefaultSound: (ds, channel) => events.push({ kind: "sound", name: ds, channel }),
+	});
 	assert.equal(h.tryPickLock(actor, 60, 0, HCStrings.ContNotpickable), false);
 	assert.deepEqual(events.map(eventLabel), [
 		`msg:${HCStrings.LockpickFailed}:0`,
 		`text:str${1000 + HCStrings.LockpickFailed}`,
 		`trigger:${TRIGGER.picklockfailed}:0`,
-		"sound:DS_PICKFAIL",
+		"sound:12",
 	]);
+	assert.deepEqual(events.at(-1), { kind: "sound", name: 12, channel: SFXChannel.HITS });
 
 	events.length = 0;
 	assert.equal(h.tryPickLock(actor, 30, 0, HCStrings.ContNotpickable), true);
@@ -230,7 +236,7 @@ test("Highlightable::TryPickLock uses numeric HCStrings in upstream call order",
 		"reset",
 		`msg:${HCStrings.LockpickDone}:0`,
 		`text:str${1000 + HCStrings.LockpickDone}`,
-		"sound:DS_PICKLOCK",
+		"sound:11",
 		`trigger:${TRIGGER.unlocked}:0`,
 		"xpbonus",
 		"share",
@@ -276,7 +282,9 @@ test("Highlightable::TryDisarm emits 3ED roll feedback inside the success branch
 			shareXP: (xp, divide) => events.push({ kind: "share", xp, divide }),
 		},
 		resetTargetMode: () => events.push({ kind: "reset" }),
-		playSound: (name) => events.push({ kind: "sound", name }),
+	});
+	setAudioPlayback({
+		playDefaultSound: (ds, channel) => events.push({ kind: "sound", name: ds, channel }),
 	});
 
 	h.tryDisarm(actor);
@@ -290,8 +298,10 @@ test("Highlightable::TryDisarm emits 3ED roll feedback inside the success branch
 		"xpbonus",
 		"share",
 		"reset",
-		"sound:DS_DISARMED",
+		"sound:13",
 	]);
+	assert.deepEqual(events.at(-1), { kind: "sound", name: 13, channel: SFXChannel.HITS });
+	setAudioPlayback(null);
 });
 
 test("Highlightable::TryDisarm failure triggers the trap after branch-local feedback", () => {

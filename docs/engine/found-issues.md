@@ -63,6 +63,13 @@ Orientation)` (Spell.cpp:126–127) and boot installs it over `AudioPlayback`, s
   barter pane now observes that dispatch (`storeEvents.onOpen` fired from the runGUI
   seam). The `SelectionChanged`/`UpdateActionsWindow` `guiHooks` projections remain
   documented interim (they need the CHU windows the ported functions act on).
+- **w9-SCRIPTABLE-8 (MED) fixed r1632** — `Highlightable.tryPickLock`/`tryDisarm` handed
+  the **defsound macro names** (`DS_PICKLOCK`/`DS_PICKFAIL`/`DS_DISARMED`) to the
+  resref-shaped `playSound` seam, so lock-pick, lock-pick-failure and disarm were
+  silent plus a misleading missing-resource WARNING (Highlightable.cpp:198,202,306 are
+  `PlayDefaultSound(id, SFXChannel::Hits)`). They now go through the shared `playDefSound`
+  limb (ids 11/12/13 from `includes/defsounds.js`) and the pins assert the numeric id
+  and the Hits channel.
 - **w9-GAMESCRIPT-2 (MED, rule 21) fixed r1632** — `AddStoreItem`'s
   `while (int0Parameter--)` (Actions.cpp:7832) never terminates on a negative count and
   grew `store.items` until the process died; the port keeps the positive law and
