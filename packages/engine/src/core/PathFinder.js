@@ -326,6 +326,34 @@ function buildPath(parents, width, start, source, end, walkableFromPixel, flags)
 }
 
 // TODO(unverified): deferred performance-only divergence: request-local search arrays replace the thread-local generation-stamped SearchState (PathFinder.cpp:100–130,293–610).
+/**
+ * FindPath's scratch storage (PathFinder.cpp:101–131). Upstream keeps it in a per-thread
+ * `SearchState` "so a search allocates nothing": the open set, the three per-cell arrays and a
+ * generation stamp per cell, kept across calls and only resized when the map changes. Each call
+ * bumps `searchGen`, and a cell whose stamp is stale reads as its default (unvisited, infinite
+ * distance, no parent) — that is what replaced the three memsets a search used to do. JS has no
+ * engine threads to keep apart, so one module-scope object is the faithful shape; the law that
+ * matters is "no allocation and no clear on the hot path".
+ */
+const searchState = {
+	open: null, // BucketPriorityQueue (has its own generation-stamped Clear, :151–161)
+	isClosed: null, // Uint8Array — 1 = closed
+	parents: null, // Int32Array — cell index of the parent (the port stores indices, not points)
+	distFromStart: null, // Uint32Array — COST_SCALE-ths, see fixedDistance()
+	genOf: null, // Uint32Array — per-cell generation stamp
+	searchGen: 0, // bumped per call; 0 is never live (the bump can wrap)
+};
+
+/**
+ * `GetSearchState()` (PathFinder.cpp:128–132) — the scratch storage, reached through an
+ * accessor rather than referenced directly. Upstream needs the function so the optimiser
+ * resolves the thread-local address once per search instead of at every use site; the port
+ * keeps it because it is the seam that lets a test observe that a search reused the storage.
+ */
+export function getSearchState() {
+	return searchState;
+}
+
 /** FindPath (PathFinder.cpp:293–610), using request-local search arrays. */
 export function findPath(
 	traversability,
@@ -382,12 +410,35 @@ export function findPath(
 	const walkableTo = (from, to) => walkableLine(gridRayCast(from, to));
 	const walkableFromPixel = (from, to) => walkableLine(gridRayCast(from, to.toNavmapCenter()));
 
+	// PathFinder.cpp:347–366 — reuse the scratch storage. resize is a no-op when the size
+	// already matches, so this only costs anything on a map change; the generation bump below
+	// is what makes every cell read as fresh, replacing the old per-call fill.
+	const cells = w * h;
+	if (!searchState.genOf || searchState.genOf.length !== cells) {
+		searchState.isClosed = new Uint8Array(cells);
+		searchState.parents = new Int32Array(cells);
+		searchState.distFromStart = new Uint32Array(cells);
+		searchState.genOf = new Uint32Array(cells);
+	}
+	const state = getSearchState();
+	if (!state.open) state.open = new BucketPriorityQueue();
+	const open = state.open;
+	open.clear(); // PathFinder.cpp:370–376
+	open.reserve(cells); // BucketPriorityQueue.h:46–77 — no-op when unchanged
+	let searchGen = (state.searchGen + 1) >>> 0;
+	if (searchGen === 0) {
+		// The wrap: stale stamps could otherwise masquerade as current (:370–376).
+		state.genOf.fill(0);
+		searchGen = 1;
+	}
+	state.searchGen = searchGen;
+	const closed = state.isClosed;
+	const parents = state.parents;
+	const distances = state.distFromStart;
+	const genOf = state.genOf;
 	const startIndex = indexOf(start);
-	const open = new BucketPriorityQueue();
-	open.reserve(w * h); // BucketPriorityQueue.h:46–77
-	const closed = new Uint8Array(w * h);
-	const parents = new Int32Array(w * h);
-	const distances = new Uint32Array(w * h).fill(0xffffffff);
+	genOf[startIndex] = searchGen;
+	closed[startIndex] = 0;
 	distances[startIndex] = 0;
 	parents[startIndex] = startIndex;
 	open.push(start, startIndex, 0);
@@ -416,6 +467,8 @@ export function findPath(
 		const current = open.pop(); // Pop returns the SearchmapPoint (:110–139)
 		if (!current) break;
 		const index = indexOf(current);
+		// A stale-stamped cell reads as unvisited (:437–439).
+		if (genOf[index] !== searchGen) continue;
 		if (
 			current.equals(goal) ||
 			(minDistance &&
@@ -432,10 +485,12 @@ export function findPath(
 			const child = new SearchmapPoint(current.x + dx, current.y + dy);
 			if (!tileProps.size.pointInside(child)) continue;
 			const childIndex = indexOf(child);
-			if (closed[childIndex]) continue;
+			// Fresh cells read as open; a stamped cell reads its real flag (:488–489).
+			if (genOf[childIndex] === searchGen && closed[childIndex]) continue;
 			const block = getBlockedTile(tileProps, child, circleSize > 2 ? circleSize : -1);
 			if (!(block & (PASSABLE | ACTOR)) || actorBlockingData.blocks(child)) continue;
-			const oldDistance = distances[childIndex];
+			// A fresh cell reads as infinitely far (:500).
+			const oldDistance = genOf[childIndex] === searchGen ? distances[childIndex] : 0xffffffff;
 			let bestDistance = (distances[parentIndex] + fixedDistance(parent, child)) >>> 0;
 			if (bestDistance >= oldDistance) continue;
 			let bestParent = parentIndex;
@@ -445,7 +500,12 @@ export function findPath(
 					const visited = new SearchmapPoint(child.x + vx, child.y + vy);
 					if (!tileProps.size.pointInside(visited)) continue;
 					const visitedIndex = indexOf(visited);
-					if (!closed[visitedIndex] || (vx && vy && !walkableTo(visited, child))) continue;
+					if (
+						genOf[visitedIndex] !== searchGen ||
+						!closed[visitedIndex] ||
+						(vx && vy && !walkableTo(visited, child))
+					)
+						continue;
 					const distance = (distances[visitedIndex] + fixedDistance(visited, child)) >>> 0;
 					if (distance < bestDistance) {
 						bestDistance = distance;
@@ -454,6 +514,9 @@ export function findPath(
 				}
 				if (bestDistance >= oldDistance) continue;
 			}
+			// Commit: stamp the cell before writing any field (:544–548).
+			genOf[childIndex] = searchGen;
+			closed[childIndex] = 0;
 			parents[childIndex] = bestParent;
 			distances[childIndex] = bestDistance;
 			open.push(child, childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);

@@ -11945,3 +11945,32 @@ The three seams the law needs are host-supplied (`storeExists`, `loadRighthandSt
 `closeRighthandStore`) because in this port the righthand store IS the bag pane: the host opens a
 container through its existing `onOpenBag` path and closes it with `onStoreClose`. Both new
 missing-seam paths log (rule 12) instead of quietly doing nothing.
+
+## Round 1667 — wave-10 MED batch 18: FindPath allocates nothing per search
+
+`findPath` is the engine's hottest allocation site: every request built a fresh
+`BucketPriorityQueue` (which itself reserves a chunk pool for `cells + 3*min(cells,208000)`
+slots) plus three typed arrays the size of the map, filled the distance array with `0xffffffff`
+and threw all of it away — ~1.6 MB discarded per request on a 160×160 map. Upstream allocates
+none of that: FindPath's scratch storage is a per-thread `SearchState` kept across calls
+(PathFinder.cpp:101–131), resized only when the map changes (:350–366), with the open set merely
+`Clear()`ed, and — the part that makes it cheap — a `genOf[]` generation stamp per cell plus a
+per-call `searchGen`, so a cell whose stamp is stale reads as its default instead of being
+cleared. That replaced three memsets with one integer bump, and the oracle documents the wrap
+case explicitly: when the counter wraps to 0 the stamps must be zeroed, or stale stamps
+masquerade as current (:370–376).
+
+The port now mirrors that shape. One module-scope `searchState` holds the queue, the three
+per-cell arrays and a fourth for the stamps; `findPath` resizes only on a map-size change, calls
+the queue's own generation-stamped `Clear()`, bumps the generation (zeroing the stamps on wrap),
+and reads every cell through the stamp — closed/open, distance and the A*-fallback's visited
+test all follow :437–439, :488–500 and :544–548. JS has no worker threads inside the engine, so
+one object rather than a thread-local one is the faithful translation; the property that matters
+is preserved: no allocation and no clear on the hot path.
+
+`getSearchState()` is exported deliberately. Upstream has that accessor for compiler reasons (a
+thread-local reached through an out-of-line function resolves its address once per search); the
+port keeps it as the seam that lets the pin observe what the audit complained about — that two
+searches on the same map reuse the very same arrays. The four pins also cover the generation
+wrap, the map-size resize, and the property that makes the stamp safe: poison every array under
+a stale stamp and the search must return the identical route, because nothing stale is readable.

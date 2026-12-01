@@ -640,6 +640,7 @@ export {
 	SP_TYPE,
 	SPARK_COLOR,
 } from "./core/Particles.js";
+export { getSearchState } from "./core/PathFinder.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { Plugin } from "./core/Plugin.js";

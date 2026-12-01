@@ -5,6 +5,27 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 18 (FindPath's scratch storage is reused) — fixed r1667
+
+Pin: `packages/engine/test/r1667-wave10-world1-searchstate.test.js` (4).
+
+| id          | subsystem | port location                                  | finding                                                                                                                                                                                                                                                                  |
+| ----------- | --------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-WORLD-1 | world     | packages/engine/src/core/PathFinder.js:386–391 | `findPath` allocates a fresh `BucketPriorityQueue` + `Uint8Array/Int32Array/Uint32Array(w*h)` per call… (fixed r1667: the open set and the four arrays are one reused `SearchState` with per-cell generation stamping, so a search allocates nothing and clears nothing) |
+
+- **W10-WORLD-1** — upstream keeps FindPath's scratch storage in a per-thread `SearchState` "so
+  a search allocates nothing" (PathFinder.cpp:101–131, 347–366): the arrays are resized only when
+  the map changes, the open set is only `Clear()`ed, and every cell carries a generation stamp so
+  a stale cell reads as its default (unvisited, infinitely far, no parent) — which is what
+  replaced the three per-call memsets. The port allocated ~1.6 MB of typed arrays per request on
+  a 160×160 map (2.5 MB at 320×320), `fill`ed the distance array and threw all of it away. The
+  storage now lives in one module-scope object behind `getSearchState()` (upstream's own
+  out-of-line accessor, kept because it is the seam that lets a test observe the reuse), each
+  call bumps the generation, the wrap zeroes the stamps instead of trusting them, and every read
+  goes through the stamp check the oracle spells out at :488–500. Allocation-free per search,
+  same routes, pinned by poisoning every array under a stale stamp and requiring the identical
+  path back.
+
 ## Wave 10 — MED batch 17 (the store window's container button and OpenBag) — fixed r1666
 
 Pin: `packages/engine/test/r1666-wave10-guis2-1-bag.test.js` (7).
