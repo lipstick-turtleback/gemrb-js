@@ -271,12 +271,14 @@ export class PROImporter extends ProjectileMgr {
 			this.record = parsePro(stream.bytes, stream.name ?? "PRO");
 			this.version = 10;
 			return true;
-		} catch {
-			// "This file is not a valid PRO File" (PROImporter.cpp:29–32) — upstream logs here
+		} catch (error) {
+			// "This file is not a valid PRO File" (PROImporter.cpp:29–32) — upstream logs the
+			// resref; the port also names the parse failure, since a bare `catch {` threw the
+			// decoder's own message away (rule 12, wave-7 F-11).
 			Log(
 				LogLevel.ERROR,
 				"PROImporter",
-				`This file is not a valid PRO File: ${stream?.name ?? "?"}`,
+				`This file is not a valid PRO File: ${stream?.name ?? "?"} (${error?.message ?? error})`,
 			);
 			return false;
 		}

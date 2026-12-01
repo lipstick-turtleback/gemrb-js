@@ -30,6 +30,24 @@ grb 2da   "<game>" rndmagic --grep RNDMAG      # parse a 2DA, filtered rows
 | `DEACTIVATE(O:OBJECT*): target Object: Malaaq not found (sender AR0601)`                       | accepted, upstream-identical | AR0601.bcs issues `DEACTIVATE("Malaaq")`, a **name** object resolved through `Matching.cpp:143–215` → `Map::GetActor(ieVariable)` (`Map.cpp:1969–1985`), which compares `GetScriptName()` case-insensitively (`ieVariable`). The area has 9 actors and every one of their CREs stores `None` in the 0x280 script-name field (probed via `bootEngine` + `prefetchArea("AR0601")`); MALAAQ.bcs exists but no actor in AR0601 carries the name, so upstream's `SetScript` target is null and `DEACTIVATE` does nothing silently. The line itself is the rule-12 port addition that reports unmatched action targets, so it names a real no-op rather than a bug.                                       |
 | `Unhandled trigger code: 0xe0 NextTriggerObject(O:Object*)`                                    | accepted, upstream-identical | BG2:EE ships a **0-byte** `gemtrig.ids` (probed: the KEY entry resolves to an empty buffer), and the search path is first-wins per resource (`ResourceManager.cpp:166`), so that empty table shadows GemRB's `unhardcoded/shared/gemtrig.ids` (which declares `0x40e0`/`0x4100 NextTriggerObject`). `SetupOverrideTriggers` only scans the override table (`GameScript.cpp:1604`), so upstream's `NextTriggerObjectID` is 0 too and the 120 records retail scripts carry fall through to `Trigger::Evaluate`, which logs the same warning and returns 0 (`GameScript.cpp:2067–2093`). Nothing to port: `NextTriggerObject` has no handler function upstream (it is a parser-level object redirect). |
 
+## Search path — folders a stock BG2:EE install does not have
+
+`AddGameOverrides` adds each game folder with `flags = 0` and only the home/profile arm
+silences them (`Interface.cpp:221–278`), so a missing folder is a real WARNING upstream
+too. A stock BG2:EE install has no `lang/en_US/movies`, `sounds/`, `portraits/` or
+`override/` at the game root (the sounds and portraits live in the chitin BIFs), so all
+four lines are expected on every boot:
+
+- `WARN [ResourceManager] Invalid path given: lang/en_US/movies (Movies i18n)`
+- `WARN [ResourceManager] Invalid path given: portraits (Portraits)`
+- `WARN [ResourceManager] Invalid path given: sounds (Sounds)`
+- `WARN [ResourceManager] Invalid path given: override (Override)` (absent until a mod or
+  the game itself creates it; `CACHE`/`data` are always present)
+
+Pinned in `packages/engine/test/ee-real-data.test.js` (the accepted-line set) and
+`r1639-services-rows.test.js`; recorded in `found-issues.md` r1639 (w9-SERVICES-6 /
+wave-6 W6-5 — the port had passed `RM_SILENT` everywhere, hiding them).
+
 ## Missing resources / tables (all absent from BG2:EE data — verified via key census)
 
 Upstream logs the same "Couldn't find" (`ResourceManager.cpp:180`) and falls back:

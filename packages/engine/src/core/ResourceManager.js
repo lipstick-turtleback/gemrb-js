@@ -45,9 +45,12 @@ export class ResourceManager {
 		}
 		// skip empty folders?
 		if (isPlainDirectory && !(flags & RM_USE_EMPTY_SOURCE)) {
-			// upstream `if (!++it)` steps past readdir's "." entry; listSync has no dot entries,
-			// so an empty directory is one with no first entry
-			if (!new DirectoryIterator(path).valid()) {
+			// ResourceManager.cpp:86–92: `DirectoryIterator it(path); if (!++it)`. The
+			// constructor's Rewind() already advances to the FIRST entry (VFS.cpp:764–775),
+			// so the extra `++` asks for a SECOND one: upstream therefore refuses a directory
+			// holding 0 or 1 entries. A quirk of the iterator, not of readdir's dot entries —
+			// the old comment here justified the wrong law (w9-SERVICES-2, corrected r1639).
+			if (!new DirectoryIterator(path).next().valid()) {
 				if (!(flags & RM_SILENT))
 					this.log?.(
 						"WARNING",
@@ -71,18 +74,28 @@ export class ResourceManager {
 		this.searchPath.find((s) => s.getDescription() === description)?.mergeBifsFromPath(path);
 	}
 
-	/** Exists (ResourceManager.cpp:120–163) — type is SClass_ID or a ResourceDesc list. */
+	/**
+	 * Exists (ResourceManager.cpp:128–163). Upstream has two overloads and they report
+	 * differently, so the port keeps both arms apart: the SClass_ID one names the single
+	 * extension (`'x.bcs' not found...`, :138–142) while the TypeID* one lists every file it
+	 * would have tried through PrintPossibleFiles (`Couldn't find 'x'... Tried x.bcs x.bs `,
+	 * :112–118 + :157–162). The merged port logged the array arm as `'x.'` with no candidate
+	 * list, which hid what it had looked for (w9-SERVICES-1 / wave-7 #10).
+	 */
 	exists(resRef, type, silent = false) {
 		if (!resRef) return false;
-		const types = Array.isArray(type) ? type : [type];
+		const isTypeId = Array.isArray(type);
+		const types = isTypeId ? type : [type];
 		for (const t of types)
 			for (const src of this.searchPath) if (src.hasResource(resRef, t)) return true;
-		if (!silent)
-			this.log?.(
-				"WARNING",
-				"ResourceManager",
-				`'${resRef}.${Array.isArray(type) ? "" : typeExt(type)}' not found...`,
-			);
+		if (!silent) {
+			if (isTypeId) {
+				const tried = types.map((t) => `${resRef}.${t.getExt()}`).join(" ");
+				this.log?.("WARNING", "ResourceManager", `Couldn't find '${resRef}'... Tried ${tried}`);
+			} else {
+				this.log?.("WARNING", "ResourceManager", `'${resRef}.${typeExt(type)}' not found...`);
+			}
+		}
 		return false;
 	}
 

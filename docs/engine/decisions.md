@@ -11153,3 +11153,36 @@ presence proves a real `loadWindow` was reached, and the absence of the dispatch
 
 `w9-UI-10` needed no code (WindowManager's `dispose()` landed in r1629); it is re-pinned
 here so the teardown cannot regress unnoticed.
+
+## Round 1639 — the search path tells the truth about what it skipped
+
+Three wave-9 services rows turned out to share one cause: the port's `ResourceManager`
+had "helpfully" merged two upstream overloads and silenced its own diagnostics.
+
+`Exists` has two C++ overloads with different reporting — the `SClass_ID` one names the
+single extension it looked for (`'x.bcs' not found...`, ResourceManager.cpp:138–142) and
+the `TypeID*` one lists every candidate through `PrintPossibleFiles`
+(`Couldn't find 'x'... Tried x.bcs x.bs `, :112–118 + :157–162). The port kept one method
+and logged the array arm as `'x.'` — a line that names nothing. Both arms are separate
+again; JS distinguishes them by the argument's shape (`Array.isArray`), which is exactly
+the C++ overload divisor.
+
+The empty-directory guard read `new DirectoryIterator(path).valid()` — "has a first
+entry". Upstream's `if (!++it)` (ResourceManager.cpp:86–92) asks for a **second** entry,
+because `DirectoryIterator`'s constructor already advanced onto the first one via
+`Rewind()` (VFS.cpp:764–775). The port therefore accepted one-entry folders (an `override`
+holding a single file) that upstream refuses, and the in-code comment justified the wrong
+law by blaming readdir's `.` entry — the comment is gone and the law is upstream's.
+
+`AddGameOverrides` passed `RM_SILENT` to **every** source, so `Invalid path given:` and
+`Empty directory given:` could never be printed: a folder the engine had skipped was
+invisible in the console. Interface.cpp:221–278 uses `flags = 0` for the game folders and
+`RM_SILENT` only for the `home`/profile arm, and no flags at all for the two i18n sources
+(:255, :269). The port now matches; the `home` arm is still unported and named as a
+deviation in the code. A stock BG2:EE install has no `lang/en_US/movies`, `sounds/`,
+`portraits/` or `override/` at the root, so four audited WARNING lines appear at every
+boot (recorded in `known-issues.md`, added to `ee-real-data.test.js`'s accepted set).
+
+`PROImporter.open`'s bare `catch {` (wave-7 F-11) now binds the error and appends it to
+upstream's "not a valid PRO File" sentence, so a corrupt `.pro` names the reason
+("truncated header, 4 bytes (base record is 512)") and not just the resref.

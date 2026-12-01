@@ -63,7 +63,7 @@ import { SubtitleSet } from "./MoviePlayer.js";
 import { reduceToHalf } from "./Orientation.js";
 import { PluginMgr } from "./PluginMgr.js";
 import { Point, Region } from "./Region.js";
-import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
 import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
@@ -390,52 +390,57 @@ export function getResourceDirectory(
 /** AddGameOverrides(home=false) (Interface.cpp:205–279). */
 function addGameOverrides(rm, config) {
 	const basePath = config.GamePath;
+	// Interface.cpp:221–224: `flags` is 0 for the game folders and RM_SILENT only for the
+	// home/profile arm, whose `home` parameter the port does not carry yet (deviation,
+	// decisions.md r1639). Every source here used to pass RM_SILENT unconditionally, so
+	// upstream's "Invalid path"/"Empty directory" warnings never appeared (wave-6 W6-5 /
+	// w9-SERVICES-6) — a missing override or sounds folder was completely invisible.
 	const flags = 0;
 	rm.addSource(
 		pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
 		"Movies i18n",
 		() => new DirectoryImporter(),
-		RM_SILENT,
+		0, // Interface.cpp:255 — no flags at all for the i18n sources
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameMoviesPath),
 		"Movies",
 		() => new DirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GamePortraitsPath),
 		"Portraits",
 		() => new CachedDirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
 		"Sounds i18n",
 		() => new DirectoryImporter(),
-		RM_SILENT,
+		0, // Interface.cpp:269 — same as Movies i18n
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameSoundsPath),
 		"Sounds",
 		() => new DirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 		true,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameScriptsPath),
 		"Scripts",
 		() => new CachedDirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 	);
 	rm.addSource(
 		pathJoin(basePath, config.GameOverridePath),
 		"Override",
 		() => new CachedDirectoryImporter(),
-		flags | RM_SILENT,
+		flags,
 	);
 }
 
@@ -2290,11 +2295,11 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			() => new StaticDirectoryImporter(vendored.sharedOverride),
 		);
 	addGameOverrides(rm, config);
+	// Interface.cpp:357 — upstream passes no flags, so a missing data/ folder warns.
 	rm.addSource(
 		pathJoin(config.GamePath, config.GameDataPath),
 		"Data",
 		() => new CachedDirectoryImporter(),
-		RM_SILENT,
 	);
 	// accommodating silly installers that create a data/Data/.* structure
 	const dataData = pathJoin(config.GamePath, config.GameDataPath, "Data");

@@ -492,6 +492,13 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
+		// r1639: AddGameOverrides passes flags = 0 for the game folders (Interface.cpp:221–278),
+		// and a stock BG2:EE install has no lang/en_US/movies, sounds/, portraits/ or override/
+		// at the game root — upstream logs exactly these four lines and carries on.
+		"WARN [ResourceManager] Invalid path given: lang/en_US/movies (Movies i18n)",
+		"WARN [ResourceManager] Invalid path given: portraits (Portraits)",
+		"WARN [ResourceManager] Invalid path given: sounds (Sounds)",
+		"WARN [ResourceManager] Invalid path given: override (Override)",
 	]);
 	assert.deepEqual(
 		[...new Set(seen)].filter((line) => !KNOWN.has(line)),
