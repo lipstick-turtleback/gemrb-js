@@ -301,6 +301,26 @@ function memoScene() {
 	ScriptEngine.registerScriptingRef(new WindowScriptingRef(main, 0, "GUICG"));
 
 	const spellData = {
+		SPWI101: {
+			SpellResRef: "SPWI101",
+			PrimaryType: 5,
+			ExclusionSchool: 0,
+			SpellLevel: 1,
+			SpellName: 1001,
+			SpellDesc: 2001,
+			Type: 1,
+			Level: 0,
+		},
+		SPWI102: {
+			SpellResRef: "SPWI102",
+			PrimaryType: 0,
+			ExclusionSchool: 0,
+			SpellLevel: 1,
+			SpellName: 1002,
+			SpellDesc: 2002,
+			Type: 1,
+			Level: 0,
+		},
 		SPWI201: {
 			SpellResRef: "SPWI201",
 			PrimaryType: 5,
@@ -334,9 +354,12 @@ function memoScene() {
 			loadTable: (name) => {
 				const ref = String(name).toUpperCase();
 				if (ref === "MXSPLWIZ") return table({ 2: { 1: 3 } }); // slot gate at char level 2
-				// learning rows are char levels, cols are spell levels: one new pick at spell level 2
-				if (ref === "SPLWIZKN") return table({ 2: { 1: 1, 2: 2 }, 1: { 1: 1, 2: 1 } });
-				if (ref === "SPELLS") return table({ MAGE: { 2: 2 } });
+				// learning rows are char levels, cols are spell levels: one pick per spell level
+				if (ref === "SPLWIZKN")
+					// row = character level, col = spell level: one new pick at each spell level
+					return table({ 1: { 1: 0 }, 2: { 1: 1, 2: 1 } });
+				// two level-1 spells (the memorisation page re-lists these, :331–336)
+				if (ref === "SPELLS") return table({ MAGE: { 1: 2, 2: 2 } });
 				return null;
 			},
 			getSpell: (ref) => spellData[String(ref).toUpperCase()] ?? null,
@@ -357,24 +380,34 @@ function memoScene() {
 	};
 	pc.learnSpell = (ref) => {
 		log.learned.push(ref);
+		pc.spellbook.addKnownSpell(new CREKnownSpell(ref, String(ref).startsWith("SPWI1") ? 0 : 1, 1));
 		return 0;
 	};
 	return { log, controls, pc, svc };
 }
 
-test("r1624 G3: chargen memo mode toggles MemoBook and Done memorizes picks first (LUSpellSelection.py:253–258,386–420)", () => {
+test("r1624 G3: chargen learns, then the memorisation page toggles MemoBook picks (LUSpellSelection.py:253–258,288–305,386–420)", () => {
 	const { log, controls, pc, svc } = memoScene();
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, 0, svc, { chargen: true });
 	assert.ok(win, "window opened");
-	// memo mode lists the KNOWN spells: only SPWI201 survives the filter
-	const btn = controls.get(2); // chargen spell buttons start at control 2
-	assert.ok(btn?.handler, "spell button has a click handler");
-	btn.handler(); // MemorizePress — MemoBook[0] = HasSpell(...)+1 = 1
 	const done = controls.get(0); // chargen Done is control 0
+	// Learn page 1: SPWI101 (the known SPWI201 is filtered out of the level-2 page later).
+	controls.get(2).handler();
 	assert.equal(done.disabled, false, "last point spent enables Done");
-	done.handler(); // SpellsDonePress — memorize the MemoBook picks first
-	assert.deepEqual(log.memorized, [["SPWI201", true]], "MemorizeSpell(pc, type, level, 0, 1)");
-	assert.equal(log.learned.length, 0, "memo mode does not learn via the select set");
+	done.handler(); // :270–286 → next level with picks
+	assert.deepEqual(log.learned, ["SPWI101"]);
+	// Learn page 2: only SPWI202 is new (SPWI201 is known, :186–192).
+	controls.get(2).handler();
+	done.handler(); // :288–305 → the memorisation pass, now that every pick is spent
+	assert.deepEqual(log.learned, ["SPWI101", "SPWI202"]);
+	// The memorisation page re-lists level 1 (:331–336); SPWI101 is known, so MemoBook = 1.
+	controls.get(2).handler();
+	assert.equal(done.disabled, false, "the memorisation pick enables Done");
+	controls.get(2).handler(); // toggle it back off — MemorizePress refunds the point (:388–392)
+	assert.equal(done.disabled, true, "unpicking re-disables Done");
+	controls.get(2).handler(); // and pick it again
+	done.handler(); // :253–258 — memorize the MemoBook picks first
+	assert.deepEqual(log.memorized, [["SPWI101", true]], "MemorizeSpell(pc, type, level, 0, 1)");
 });
 
 // --- G2: GUIScript.SetupQuickSlot + ACT.CLEAR/RESTORE ---------------------------

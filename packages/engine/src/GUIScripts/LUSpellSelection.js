@@ -65,10 +65,10 @@ export function openSpellsWindow(
 	}
 	const kitMask = kit || GENERALIST_KIT;
 	const bookType = isIWD2(svc) ? IE_IWD2_SPELL_WIZARD : IE_SPELL_TYPE_WIZARD;
-	// LUSpellSelection.py:288–293 — BG1 chargen (and IWD2 wizard chargen) run a second
-	// memorize pass: spell buttons toggle MemoBook entries (MemorizePress :386–420)
-	// instead of selecting learns.
-	const memoMode = chargen && (isBG1(svc) || bookType === IE_IWD2_SPELL_WIZARD);
+	// :181–185 — specialists get one extra pick per level in chargen (IWD2 counts it only
+	// for a wizard spellbook). BonusPoints[] is what the memorisation pass later reads.
+	const specialistBonus =
+		chargen && kitMask !== GENERALIST_KIT && (!isIWD2(svc) || bookType === IE_IWD2_SPELL_WIZARD);
 	const pages = [];
 	for (let i = 1; i <= 9; i++) {
 		const col = String(i);
@@ -76,19 +76,20 @@ export function openSpellsWindow(
 			learning.queryFieldSigned(String(level), col) -
 			learning.queryFieldSigned(String(level - diff), col);
 		if (points <= 0) continue;
-		// Memo mode lists the spells already in the book (ShowKnownSpells,
-		// LUSpellSelection.py:330–336); the learn phase lists the learnable ones (:186–190).
-		const inList = memoMode
-			? (ref, lvl) => hasSpell(pc, bookType, lvl, ref) >= 0
-			: (ref, lvl) => hasSpell(pc, bookType, lvl, ref) < 0;
-		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc).filter(({ ref }) =>
-			inList(ref, i - 1),
+		// :186–192 — every page lists the *learnable* spells: the level's mage spells minus
+		// the ones already known. The memorisation pass is not a second list chosen up front;
+		// it is entered after the picks are spent (:288–305) and calls ShowKnownSpells().
+		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc).filter(
+			({ ref }) => hasSpell(pc, bookType, i - 1, ref) < 0,
 		);
 		pages.push({
 			level: i,
 			// MemoBook (:386–420): spell-list index -> HasSpell(...) + 1 (0 = not known)
 			memo: new Map(),
-			points: points + Number(chargen && kitMask !== GENERALIST_KIT),
+			// Memorization flag (:158, :300) — only the post-learn pass sets it
+			memoizing: false,
+			points: points + Number(specialistBonus),
+			bonus: Number(specialistBonus),
 			spells,
 			selected: new Set(),
 		});
@@ -159,13 +160,16 @@ export function openSpellsWindow(
 	const tokens = svc.getTokenDictionary?.();
 	let pageIndex = 0;
 	let offset = 0;
+	// The recommend button exists only in chargen (`SpellsPickButton`, :168–170); the
+	// memorisation pass disables it (:381–385).
+	let pickButton = null;
 
 	function mark() {
 		const page = pages[pageIndex];
 		const { spells, selected, memo, points } = page;
 		for (let i = 0; i < buttons.length && i + offset < spells.length; i++) {
 			const { type } = spells[i + offset];
-			const picked = memoMode ? memo.has(i + offset) : selected.has(i + offset);
+			const picked = page.memoizing ? memo.has(i + offset) : selected.has(i + offset);
 			const state = picked
 				? ButtonState.SELECTED
 				: type === 2
@@ -191,9 +195,21 @@ export function openSpellsWindow(
 	function choose(index) {
 		const page = pages[pageIndex];
 		const entry = page.spells[index];
+		if (!entry) {
+			// A stale click on a button whose page moved on (e.g. an empty level-1 list in the
+			// memorisation pass) is dropped instead of throwing.
+			Log(
+				LogLevel.WARNING,
+				"LUSpellSelection",
+				"Spell button {} has no entry on page {}",
+				index,
+				pageIndex,
+			);
+			return;
+		}
 		hint.setText(svc.getString(entry.spell.SpellDesc));
 		if (!entry.type) return;
-		if (memoMode) {
+		if (page.memoizing) {
 			// MemorizePress (LUSpellSelection.py:386–420) — toggle the MemoBook entry,
 			// storing HasSpell(...) + 1 so "not known" stays 0 and is skipped on Done.
 			if (page.memo.delete(index)) {
@@ -278,7 +294,9 @@ export function openSpellsWindow(
 		mark();
 		tokens?.set("number", String(page.points));
 		hint.setText(svc.getString(17250));
-		if (title) {
+		// :336–338 — ShowKnownSpells() owns the title during the memorisation pass
+		// (17189); ShowSpells() only relabels it for a learn page.
+		if (title && !page.memoizing) {
 			tokens?.set("SPELLLEVEL", String(page.level));
 			title.setText(svc.getString(10345));
 		}
@@ -305,6 +323,42 @@ export function openSpellsWindow(
 		showSpells();
 	}
 
+	/**
+	 * :288–305 — the memorisation pass. `SpellLevel = 0`,
+	 * `SpellsSelectPointsLeft[0] = 1 + BonusPoints[0]`, `Memorization = 1`, then
+	 * `ShowKnownSpells()` refreshes the page with ALL level-1 mage spells (:331–336 refetches
+	 * without the known-spell deletions) and leaves usable only the spells that were picked
+	 * to learn — what the learn pass still holds in `SpellBook` (:343–348).
+	 */
+	function startMemorization() {
+		const level1 = pages.find((p) => p.level === 1) ?? {
+			selected: new Set(),
+			spells: [],
+			bonus: 0,
+		};
+		// :333 — the page keeps the full level-1 list; the picks you just made stay in
+		// `SpellBook` and only feed the MemoBook values (`MemoBook[i] = HasSpell(...) + 1`,
+		// :412), so a spell that was not learned simply memorises nothing (:253–256).
+		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), 1, svc);
+		pages.length = 0;
+		pages.push({
+			level: 1,
+			memo: new Map(),
+			memoizing: true,
+			points: 1 + level1.bonus,
+			bonus: level1.bonus,
+			spells,
+			selected: new Set(),
+		});
+		pageIndex = 0;
+		svc.setVar?.("SpellTopIndex", 0);
+		// :336–338 — the title switches to the memorisation string.
+		title?.setText(svc.getString(17189));
+		// :381–385 — recommendations are a learn-phase affordance.
+		pickButton?.setDisabled(true);
+		showPage();
+	}
+
 	// SpellsDonePress (:246–305) learns the current page in spell order.
 	done.setAction(ControlAction.Click, () => {
 		const page = pages[pageIndex];
@@ -329,22 +383,37 @@ export function openSpellsWindow(
 			}
 			page.memo.clear();
 		}
+		// :251–258 — a memorisation page only memorises; it never learns.
+		if (page.memoizing) {
+			window.close();
+			advance();
+			return;
+		}
+		// :264–269 — learn the picks (LearnSpell(pc, ref, 0, SpellBookType if IWD2 else -1))
+		const sbt = bookType === IE_IWD2_SPELL_WIZARD ? bookType : -1;
 		for (const [index, entry] of page.spells.entries()) {
 			if (!page.selected.has(index)) continue;
-			const result = pc.learnSpell(entry.ref, 0, -1);
+			const result = pc.learnSpell(entry.ref, 0, sbt);
 			if (result !== LSR_OK && result !== LSR_KNOWN) {
 				Log(LogLevel.WARNING, "LUSpellSelection", "Learning {} returned {}", entry.ref, result);
 			}
 		}
-		pageIndex++;
-		if (pageIndex < pages.length) {
-			// LUSpellSelection.py:278 resets SpellTopIndex with each new level
+		// :270–286 — move to the first later level that still has picks left.
+		for (let i = pageIndex + 1; i < pages.length; i++) {
+			if (pages[i].points <= 0) continue;
+			pageIndex = i;
+			// :278 resets SpellTopIndex with each new level
 			svc.setVar?.("SpellTopIndex", 0);
 			showPage();
-		} else {
-			window.close();
-			advance();
+			return;
 		}
+		// :288–305 — BG1 and IWD2 wizard chargen also memorise what they just learned.
+		if (chargen && (isBG1(svc) || bookType === IE_IWD2_SPELL_WIZARD)) {
+			startMemorization();
+			return;
+		}
+		window.close();
+		advance();
 	});
 	if (chargen) {
 		// LUSpellSelection.py:113–126 uses classic Cancel 29. BG2:EE places it at 42.
@@ -358,10 +427,10 @@ export function openSpellsWindow(
 			svc.setNextScript("CharGen6");
 		});
 		if (recommend) {
-			const pick = window.getControl(ee ? 43 : 30);
-			pick?.setDisabled(false);
-			pick?.setText(svc.getString(34210));
-			pick?.setAction(ControlAction.Click, pickRecommended);
+			pickButton = window.getControl(ee ? 43 : 30);
+			pickButton?.setDisabled(false);
+			pickButton?.setText(svc.getString(34210));
+			pickButton?.setAction(ControlAction.Click, pickRecommended);
 		}
 	}
 	done.setText(svc.getString(11973));

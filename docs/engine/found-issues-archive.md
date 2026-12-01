@@ -5,6 +5,35 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 21 (BG1/IWD2 mage chargen learns, then memorises) — fixed r1670
+
+Pin: `packages/engine/test/r1670-wave10-guisa18-spellmemo.test.js` (4); `r1624-wave5-pins.test.js`
+G3 re-pinned to the two-pass law it had been masking.
+
+| W10-GUISA-18 | guiscA | packages/engine/src/GUIScripts/LUSpellSelection.js:75-78, 300-352 | BG1 / IWD2 mage chargen never runs the learning pass. Upstream 'OpenSpellsWindow' always lists the _learnable_ spells (':186-190' deletes the ones already known) and only after the picks are spent does 'SpellsD… |
+
+- **W10-GUISA-18** — `LUSpellSelection.py` has two passes, not two modes. `OpenSpellsWindow`
+  always builds the _learnable_ list per level (:186–192 deletes the spells already known), and
+  `SpellsDonePress` (:246–305) learns the page, walks to the next level with picks left (:270–286)
+  and only when every pick is spent — for BG1 or an IWD2 wizard in chargen — flips
+  `Memorization = 1`, sets `SpellsSelectPointsLeft[0] = 1 + BonusPoints[0]` and calls
+  `ShowKnownSpells()` (:288–305), which re-lists the whole level-1 spell set (:331–336) so the new
+  spells can be memorised (the MemoBook value is `HasSpell(...) + 1`, :412, so an unlearned spell
+  still memorises nothing).
+- The port had collapsed the two passes into one `memoMode` chosen at open time: for BG1/IWD2
+  chargen it listed the _known_ spells for the whole session, so a new mage never learned a spell
+  and the memorisation phase never started. BG2:EE was unaffected (its `memoMode` was false),
+  which is why the audit graded it MED.
+- The fix keeps one list per level (learnable), adds the per-page `bonus` that
+  `SpellsSelectPointsLeft[0] = 1 + BonusPoints[0]` reads (and the missing
+  `-IWD2-or-wizard-book` clause in the specialist extra-pick rule, :181–185), and adds
+  `startMemorization()` for the second pass. `ShowSpells` now leaves the title to
+  `ShowKnownSpells` (:336–338) on a memorisation page, and a click whose entry vanished with the
+  page swap logs instead of throwing (rule 12).
+- The old `r1624` G3 pin asserted the masking behaviour ("memo mode lists the KNOWN spells");
+  it now walks both learn pages and then the memorisation page, including the MemorizePress
+  refund (:388–392).
+
 ## Wave 10 — MED batch 20 (TileProps: one representation) — fixed r1669
 
 Pin: `packages/engine/test/r1669-wave10-world6-tileprops.test.js` (5).

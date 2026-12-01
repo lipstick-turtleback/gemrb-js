@@ -12052,3 +12052,38 @@ Tests changed shape rather than intent: `test/helpers/tileprops.js` packs channe
 a decoded grid either. Pin: `r1669-wave10-world6-tileprops.test.js` (5 cases — no accessors, no
 decoded ctor, the R/G/B/A packing + defaults, a map reading only packed props, and the snapshot
 copy staying independent of the live map).
+
+## Round 1670 — wave-10 MED batch 21: BG1/IWD2 mage chargen is two passes, not two modes
+
+`GUIScripts/LUSpellSelection.py` runs a spell picker whose mode depends on _where_ it is, not on
+`(game, chargen)`: `OpenSpellsWindow` always builds the learnable list per level (:186–192, "dump
+all the spells we already know"), and `SpellsDonePress` (:246–305) learns the current page, walks
+to the next level that still has picks (`for i in range (SpellLevel+1, 9)`, :270–286) and only
+after every pick is spent — and only for BG1 or an IWD2 wizard in chargen — flips
+`Memorization = 1`, sets `SpellsSelectPointsLeft[0] = 1 + BonusPoints[0]` and calls
+`ShowKnownSpells()` (:288–305). That last call re-lists the _whole_ level-1 set (:331–336), and
+`MemorizePress` stores `HasSpell(...) + 1` (:412) so a spell the actor never learned simply
+memorises nothing when Done skips the 0 (:253–256).
+
+The port had turned that sequence into a single choice made when the window opened: a `memoMode`
+flag that, for BG1/IWD2 chargen, listed the spells _already known_ for the entire session. A
+chargen mage therefore never learned anything and never reached the memorisation pass — the whole
+point of the sequence. BG2:EE was unaffected, which is why this was a MED row rather than a HIGH.
+
+Porting the sequence rather than the flag is a small amount of code and a large amount of law: the
+pages are learn pages again, `startMemorization()` builds the memorisation page from the full
+level-1 list with `points = 1 + bonus` (the same `BonusPoints` the extra specialist pick fills,
+:181–185 — including the `not IWD2 or SpellBookType == IE_IWD2_SPELL_WIZARD` clause the port had
+dropped), and `ShowSpells` leaves the title to `ShowKnownSpells` on that page (:336–338).
+
+Two details worth recording because they look like bugs and are not. `ShowKnownSpells` disables
+the buttons whose spell was not picked to learn (:343–348), but the `ShowSelectedSpells` call at
+its end (:549–565) immediately re-marks every button by school, so the disable has no lasting
+effect and an unknown spell can be picked for memorisation — it then memorises nothing. The port
+keeps that behaviour (marking by school, no extra gate) and the pin asserts the skip instead of
+inventing a gate. Second, the memorisation page is level 1 (`SpellLevel = 0`) even for a higher
+level character that just learned level-2 spells; the port follows that too.
+
+Pins: `r1670-wave10-guisa18-spellmemo.test.js` (learn-then-memorise, BG2:EE closes after the learn
+pass, `1 + BonusPoints` for a specialist, no memorisation while a pick is outstanding) and the
+re-written `r1624` G3, which had been pinning the masked behaviour.
