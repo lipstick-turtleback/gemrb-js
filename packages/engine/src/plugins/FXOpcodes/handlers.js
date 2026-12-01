@@ -83,7 +83,7 @@ import {
 } from "../../core/Orientation.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { PolymorphCache } from "../../core/PolymorphCache.js";
-import { ProHeights, Projectile } from "../../core/Projectile.js";
+import { getStartOffsetFor, ProHeights, Projectile } from "../../core/Projectile.js";
 import { Point } from "../../core/Region.js";
 import {
 	Color,
@@ -2666,6 +2666,9 @@ function fxModifyLocalVariable(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** Rule-21 guard: no spellbook holds this many memorized copies of one resref. */
+const MAX_DEPLETE_ATTEMPTS = 1024;
+
 // fx_remove_spell (op 0x93 "Spell:Remove", FXOpcodes.cpp:5259) — the poor IE
 // design: an 8-char resource removes only known spells; mode 1/2 deplete.
 function fxRemoveSpell(_o, target, fx) {
@@ -2676,14 +2679,37 @@ function fxRemoveSpell(_o, target, fx) {
 			book.removeSpell(fx.Resource, onlyknown);
 			break;
 		}
-		case 1: // forget all spells of Resource
-			while (book.haveSpell(fx.Resource, HS_DEPLETE)) {
-				/* deplete until gone */
+		case 1: {
+			// FXOpcodes.cpp:5274–5276 — `do {} while (HaveSpell(…, HS_DEPLETE))`: at least ONE
+			// deplete attempt, then one per remaining copy. Each success consumes a memorized
+			// instance, so `countSpells + 1` bounds the loop (Spellbook.cpp:187–215) — plus the
+			// rule-21 absolute guard, because upstream's do-while trusts HaveSpell to go false.
+			const copies = Math.max(0, Number(book.countSpells?.(fx.Resource) ?? 0) || 0);
+			const limit = Math.min(copies, MAX_DEPLETE_ATTEMPTS) + 1;
+			for (let n = 0; n < limit; n++) {
+				if (!book.haveSpell(fx.Resource, HS_DEPLETE)) break;
 			}
 			break;
-		case 2: // forget x spells of resource
-			for (let n = fx.Parameter1; n > 0; n--) book.haveSpell(fx.Resource, HS_DEPLETE);
+		}
+		case 2: {
+			// FXOpcodes.cpp:5277–5280 — `while (fx->Parameter1--)`: the persisted effect field
+			// is the counter, and the post-decrement on the terminating test leaves 0xffffffff
+			// behind. r1688 W10-OPC-10: the port used a local counter, so the field was never
+			// mutated.
+			const asked = fx.Parameter1 >>> 0;
+			const attempts = Math.min(asked, MAX_DEPLETE_ATTEMPTS);
+			if (asked > attempts)
+				log(
+					LogLevel.WARNING,
+					"FXOpcodes",
+					"Spell:Remove: Parameter1 {} exceeds the {} deplete attempts a spellbook can hold; clamped (rule 21)",
+					asked,
+					MAX_DEPLETE_ATTEMPTS,
+				);
+			for (let n = 0; n < attempts; n++) book.haveSpell(fx.Resource, HS_DEPLETE);
+			fx.Parameter1 = 0xffffffff; // the final `while (fx->Parameter1--)` test
 			break;
+		}
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -2710,6 +2736,20 @@ function fxPlaySound(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** Report an unwired SrcManager seam once per resource (r1688 W10-OPC-3, rule 12). */
+const srcSeamReported = new Set();
+function SrcSeamReport(resource) {
+	if (srcSeamReported.has(resource)) return;
+	srcSeamReported.add(resource);
+	if (srcSeamReported.size > 64) srcSeamReported.clear(); // bounded (rule 21)
+	log(
+		LogLevel.WARNING,
+		"FXOpcodes",
+		"fx_display_string: SrcManager.GetSrc seam missing; the SRC list for {} cannot be read (GameData.h:263)",
+		resource,
+	);
+}
+
 // fx_display_string (op 0x8b, FXOpcodes.cpp:4522–4546) — the strref display with the
 // protection-from-display-string guard; the src/2da random text rides seams.
 function fxDisplayString(_o, target, fx, ctx) {
@@ -2718,7 +2758,13 @@ function fxDisplayString(_o, target, fx, ctx) {
 		// gamedata->SrcManager.GetSrc(fx->Resource) (:4529) — GameData.h:263. The SRC vector
 		// parses itself (SrcMgr.cpp:24–46), so no importer plugin is involved upstream either;
 		// an absent resource yields an EMPTY vector and falls through to the 2DA list.
-		const strList = ctx.gameData?.SrcManager?.getSrc?.(fx.Resource);
+		const getSrc = ctx.gameData?.SrcManager?.getSrc;
+		if (!getSrc) {
+			// r1688 W10-OPC-3 (rule 12): upstream always has SrcManager (GameData.h:263), so a
+			// missing seam silently loses the whole SRC display path; say it once per resource.
+			SrcSeamReport(fx.Resource);
+		}
+		const strList = getSrc?.(fx.Resource);
 		if (strList && !strList.isEmpty()) {
 			const str = strList.randomRef(); // :4531 RandomRef (weighted)
 			if (fx.IsVariable) {
@@ -4056,10 +4102,10 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		// only dragons get a different z offset (x and y are the projectile's)
 		let heightmod = ctx.hasFeature(GFFlags.PST_STATE_FLAGS) ? ProHeights.None : ProHeights.Normal;
 		if (target.validTarget(GA.BIGBAD)) heightmod = ProHeights.Dragon;
-		const offset = Projectile.prototype.getStartOffset.call(
-			{ services: { hasFeature: ctx.hasFeature } },
-			target,
-		);
+		// Projectile::GetStartOffset(target) (Projectile.cpp:2193–2252) reads only the
+		// PST_STATE_FLAGS feature, so the module function takes the services directly
+		// (r1688 W10-OPC-13: the port fabricated a `this` for the prototype method).
+		const offset = getStartOffsetFor(ctx, target);
 		sca.XOffset += offset.x;
 		sca.YOffset += offset.y;
 		sca.ZOffset = heightmod;
@@ -4070,7 +4116,10 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		target.addVVCell(sca);
 	} else {
 		// simulate sparkle casting glows
-		target.applyEffectCopy(fx, { name: "Sparkle", opcode: -1 }, owner, fx.Parameter2, 3);
+		// fx_sparkle_ref (FXOpcodes.cpp:4597): the ref resolved through the same registry as
+		// every other call site (r1688 W10-OPC-14 — an inline `opcode: -1` literal would be
+		// dropped by createEffectCopy when the fallback svc reads `ref.opcode`).
+		target.applyEffectCopy(fx, ctx.resolveEffect("Sparkle"), owner, fx.Parameter2, 3);
 	}
 	// Resource holds the termination sound when used from GameScript::SpellCastEffect
 	if (fx.Duration - (ctx.game?.gameTime ?? 0) === 1 && fx.Resource) {

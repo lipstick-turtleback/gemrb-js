@@ -12940,3 +12940,47 @@ the exact formula. `damageRange`'s own comment no longer claims a GUIREC.py coun
 
 Pins: `packages/engine/test/r1687-wave10-items.test.js` (8 cases), the strengthened
 `r1641-levelup-hp.test.js` and `boot.test.js` assertions. `w10-effects` reads 23 fixed / 14 open.
+
+## r1688 (2026-12-03) — wave-10 opcodes: the EFF versions, the UseAsLibrary branches, and two invented invocations
+
+Seven `w10-effects` LOW rows (`W10-OPC-3`, `-7`, `-8`, `-9`, `-10`, `-13`, `-14`). Every one was a
+place where the port had replaced an upstream mechanism with something that *looked* equivalent.
+
+**A version sniff replaced by a refusal.** `EFFImporter::Open` reads the 8-byte prefix and treats
+anything that is not `"EFF V2.0"` as version 1, rewinding so `GetEffectV1` decodes the 48-byte
+BG1-era record from offset 0 (`EFFImporter.cpp:28–33`, `:75–84`). The port threw
+"unsupported signature (V2.0 only)", so no legacy `.EFF` could load at all — and a pin enforced the
+throw. The sniff is back and the pin now asserts the two paths.
+
+**Branches behind a feature and a config flag.** `PutEffectV2` writes the real signature under
+`HasFeature(GFFlags::RULES_3ED)` (:198–202) and, in `core->config.UseAsLibrary` mode, un-expires a
+`JUST_EXPIRED` effect (:211–222), forces `Parameter5` to 0 (:241) and writes the FirstApply marker
+as `Parameter5 ? 1 : 0` (:262–266). The port had neither flag: IWD2-written records lost their
+signature, and a library round-trip silently expired effects. `putEffectV2` now takes
+`{ hasFeature, useAsLibrary }` exactly as `importEffect` already did.
+
+**Loops whose shape is the behaviour.** `fx_remove_spell`'s case 1 is a `do {} while
+(HaveSpell(…, HS_DEPLETE))` — the body runs at least once — and case 2 is `while
+(fx->Parameter1--)`, where the *persisted* effect field is the counter, so the terminating test
+leaves 0xffffffff behind (`FXOpcodes.cpp:5274–5280`). The port used a `while` for one and a local
+counter for the other, so the field was never mutated. Both shapes are back; the do-while is bounded
+by `countSpells + 1` (`Spellbook.cpp:187–215`) and both are clamped by `MAX_DEPLETE_ATTEMPTS` with a
+report, because rule 21 forbids trusting a book (or a save) to make the loop terminate.
+
+**An invocation that invented its own receiver.** The casting-glow opcode called
+`Projectile.prototype.getStartOffset.call({ services: { hasFeature } }, target)` — a fabricated
+`this` that answers exactly one question today and would silently pass `undefined` for any field the
+law grows tomorrow. The law is the only thing needed, so it is now the exported
+`getStartOffsetFor(services, actor)` (the single service it reads is `PST_STATE_FLAGS`,
+`Projectile.cpp:2193–2252`) and `Projectile.getStartOffset` delegates to it.
+
+**Two idioms for one ref.** `target->ApplyEffectCopy(fx, fx_sparkle_ref, …)`
+(`FXOpcodes.cpp:4597`) has one representation; the port passed an inline
+`{ name: "Sparkle", opcode: -1 }` at that one call site, and an opcode −1 copy is dropped by the
+fallback `resolveEffect` (`ref.opcode`). It resolves through `ctx.resolveEffect("Sparkle")` like
+every sibling. `fxDisplayString`'s missing `SrcManager` seam also reports once per resource now
+(rule 12) instead of silently skipping the whole SRC path.
+
+Pins: `packages/engine/test/r1688-wave10-opcodes.test.js` (7 cases), plus the re-pinned
+`eff-decode.test.js` "foreign signature" and `fxopcodes.test.js` casting-glow cases that had
+encoded the port's own reading. `w10-effects` reads 30 fixed / 7 open.

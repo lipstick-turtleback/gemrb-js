@@ -63,10 +63,18 @@ test("EFF V2: header + body fields read at IESDP/GemRB offsets", () => {
 	assert.equal(fx.savingThrowBonus, -2 >>> 0); // V2 body reads save bonus unsigned
 });
 
-test("EFF: rejects a bad signature and a truncated file", () => {
+test("EFF: a bad signature is version 1; only real truncation throws", () => {
+	// EFFImporter::Open sniffs the prefix and treats everything that is not "EFF V2.0" as
+	// version 1 (EFFImporter.cpp:28–33), rewinding so GetEffectV1 reads from offset 0 (:75–84).
+	// r1688 W10-OPC-7 re-pin: this case used to demand a throw for a foreign signature.
 	const bad = buildEff();
 	bad[0] = 0x58;
-	assert.throws(() => parseEff(bad));
-	assert.throws(() => parseEff(new Uint8Array(4)));
-	assert.throws(() => parseEff(new Uint8Array(16)));
+	const v1 = parseEff(bad);
+	assert.equal(v1.version, 1, "not V2.0 → version 1, not an error");
+	assert.equal(v1.signature, "XFF V2.0", "the prefix is reported as read");
+	// V1 reads the 48-byte record from offset 0, so its opcode is byte 0 plus 'F' << 8
+	assert.equal(v1.opcode, 0x4658);
+	assert.throws(() => parseEff(new Uint8Array(4)), /truncated header/);
+	// 8..47 bytes: past the prefix, short of the 48-byte V1 record
+	assert.throws(() => parseEff(new Uint8Array(16)), /truncated version-1 body/);
 });

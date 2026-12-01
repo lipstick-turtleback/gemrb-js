@@ -5430,11 +5430,13 @@ test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
 	};
 	const glow = buildFxOpcodes(gctx).find((x) => x.name === "CastingGlow");
 	const d = wiredActor(reg);
-	d.applyEffectCopy = (_fx, ref, _o, p1, p2) => copies.push([ref.name, p1, p2]);
+	// r1688 W10-OPC-14: the copy carries the RESOLVED fx_sparkle_ref opcode, not an inline
+	// `{ name, opcode: -1 }` literal (FXOpcodes.cpp:4597).
+	d.applyEffectCopy = (_fx, ref, _o, p1, p2) => copies.push([ref, p1, p2]);
 	const cells = [];
 	d.addVVCell = (v) => cells.push(v);
 	assert.equal(glow.fn(d, d, fx({ Parameter2: 5 })), FX_RESULT.NOT_APPLIED);
-	assert.deepEqual(copies, [["Sparkle", 5, 3]]);
+	assert.deepEqual(copies, [[reg.resolveEffect("Sparkle"), 5, 3]]);
 	// in the table: the glow VVC on the caster, static, normal height, the default duration
 	assert.equal(glow.fn(d, d, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED, "never lingers");
 	assert.deepEqual(cells, [sca]);

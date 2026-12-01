@@ -314,6 +314,79 @@ export class TravelData {
 }
 
 /** ProjectileExtension (Projectile.h:179–203). */
+/**
+ * GetStartOffset (Projectile.cpp:2193–2252) as a service-taking function — the only
+ * service the law reads is `hasFeature(GFFlags.PST_STATE_FLAGS)`, so a caller without a
+ * live projectile (the casting-glow opcode) can ask for the offset directly.
+ * `Projectile.getStartOffset` delegates here (r1688 W10-OPC-13).
+ * @param {{hasFeature?: (flag: number) => boolean}} services
+ * @param {object} actor
+ * @returns {Point}
+ */
+export function getStartOffsetFor(services, actor) {
+	const start = new Point(0, 0);
+	const anims = actor?.getAnims?.();
+	// unlikely, but does happen; PST has no casting-glow offset
+	if (!actor || !anims || services?.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return start;
+	// check for the hardcoded offset of huge monsters
+	const ptOffset = getCastingOffset(actor);
+	start.x += ptOffset.x;
+	start.y += ptOffset.y;
+	if (ptOffset.x !== 0 || ptOffset.y !== 0) return start;
+
+	// regular selection circle offset
+	const ellipse = getEllipseSize(anims.getCircleSize());
+	let offset;
+	switch (actor.getOrientation()) {
+		case Orient.S:
+		case Orient.SSW:
+			start.y += Math.trunc(ellipse.h / 2);
+			break;
+		case Orient.SW:
+		case Orient.WSW:
+			offset = getEllipseOffset(ellipse);
+			start.x -= offset;
+			start.y += offset;
+			break;
+		case Orient.W:
+		case Orient.WNW:
+			start.x -= ellipse.w * 2;
+			start.y += 1;
+			break;
+		case Orient.NW:
+		case Orient.NNW:
+			offset = getEllipseOffset(ellipse);
+			start.x -= offset;
+			start.y -= offset;
+			break;
+		case Orient.N:
+		case Orient.NNE:
+			start.y -= ellipse.h * 2;
+			break;
+		case Orient.NE:
+		case Orient.ENE:
+			offset = getEllipseOffset(ellipse);
+			start.x += offset;
+			start.y -= offset;
+			break;
+		case Orient.E:
+		case Orient.ESE:
+			start.x += ellipse.w * 2;
+			start.y += 1;
+			break;
+		case Orient.SE:
+		case Orient.SSE:
+			offset = getEllipseOffset(ellipse);
+			start.x += offset;
+			start.y += offset;
+			break;
+		default:
+			error("Projectile", "Bad orientation!");
+			break;
+	}
+	return start;
+}
+
 export class ProjectileExtension {
 	constructor() {
 		this.AFlags = 0;
@@ -1056,69 +1129,13 @@ export class Projectile {
 	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
 	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
 	 * — verified, unit-tested.
+	 *
+	 * r1688 W10-OPC-13: the law is the module function `getStartOffsetFor`, so a caller
+	 * that has no live projectile (the casting-glow opcode) can still ask for the offset
+	 * with its own services instead of fabricating a `this` for this method.
 	 */
 	getStartOffset(actor) {
-		const start = new Point(0, 0);
-		const anims = actor?.getAnims?.();
-		// unlikely, but does happen; PST has no casting-glow offset
-		if (!actor || !anims || this.services?.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return start;
-
-		// check for the hardcoded offset of huge monsters
-		const ptOffset = getCastingOffset(actor);
-		start.x += ptOffset.x;
-		start.y += ptOffset.y;
-		if (ptOffset.x !== 0 || ptOffset.y !== 0) return start;
-
-		// regular selection circle offset
-		const ellipse = getEllipseSize(anims.getCircleSize());
-		let offset;
-		switch (actor.getOrientation()) {
-			case Orient.S:
-			case Orient.SSW:
-				start.y += Math.trunc(ellipse.h / 2);
-				break;
-			case Orient.SW:
-			case Orient.WSW:
-				offset = getEllipseOffset(ellipse);
-				start.x -= offset;
-				start.y += offset;
-				break;
-			case Orient.W:
-			case Orient.WNW:
-				start.x -= ellipse.w * 2;
-				start.y += 1;
-				break;
-			case Orient.NW:
-			case Orient.NNW:
-				offset = getEllipseOffset(ellipse);
-				start.x -= offset;
-				start.y -= offset;
-				break;
-			case Orient.N:
-			case Orient.NNE:
-				start.y -= ellipse.h * 2;
-				break;
-			case Orient.NE:
-			case Orient.ENE:
-				offset = getEllipseOffset(ellipse);
-				start.x += offset;
-				start.y -= offset;
-				break;
-			case Orient.E:
-			case Orient.ESE:
-				start.x += ellipse.w * 2;
-				start.y += 1;
-				break;
-			case Orient.SE:
-			case Orient.SSE:
-				offset = getEllipseOffset(ellipse);
-				start.x += offset;
-				start.y += offset;
-				break;
-			default:
-				error("Projectile", "Bad orientation!");
-		}
-		return start;
+		return getStartOffsetFor(this.services ?? {}, actor);
 	}
 
 	/** MoveTo (Projectile.cpp:893–906). */
