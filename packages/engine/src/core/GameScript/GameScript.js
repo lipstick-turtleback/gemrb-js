@@ -20,7 +20,7 @@ import { BitOp, GFFlags } from "../globals.js";
 import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { Journal } from "../Journal.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log, logData } from "../Logging/Logging.js";
+import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
@@ -199,7 +199,7 @@ export class ScriptRuntime {
 		triggerFlags = [],
 		hasFeature = () => false,
 		rand = RAND,
-		log = () => {},
+		log = defaultRuntimeLog,
 		getTriggerName = () => "",
 		getActionName = () => "",
 		matching,

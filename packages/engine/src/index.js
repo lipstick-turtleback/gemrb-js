@@ -550,6 +550,7 @@ export {
 } from "./core/Logging/Loggers/Stdio.js";
 export {
 	addLogWriter,
+	defaultRuntimeLog,
 	error,
 	flushLogs,
 	getMainLogLevel,

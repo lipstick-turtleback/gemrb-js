@@ -9,6 +9,7 @@
 
 import { ScriptableType } from "../Core.js";
 import { RESREF_SIZE } from "../ie_types.js";
+import { defaultRuntimeLog } from "../Logging/Logging.js";
 import {
 	createVisualEffectCorePoint,
 	getEntryPoint,
@@ -33,7 +34,7 @@ function leaveArea(actor, action, game, runtime, atEntry = false) {
 		: action.pointParameter;
 	if (atEntry && point.isInvalid()) {
 		setLoadingArt(game, action.string1Parameter);
-		runtime.log?.(
+		(runtime.log ?? defaultRuntimeLog)(
 			"warning",
 			`LeaveAreaLUAEntry: invalid entry ${area} / ${action.string1Parameter}`,
 		);
@@ -57,13 +58,13 @@ const leaveSender = (sender, action, runtime) => {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
 	if (actor && game) return leaveArea(actor, action, game, runtime);
-	runtime.log?.("warning", "LeaveArea: missing actor or game");
+	(runtime.log ?? defaultRuntimeLog)("warning", "LeaveArea: missing actor or game");
 };
 
 function leaveAreaPanic(sender, action, runtime) {
 	const game = getGame(sender, runtime);
 	if (asActor(sender) && game) setLoadingArt(game, action.string1Parameter);
-	else runtime.log?.("warning", "LeaveAreaLUAPanic: missing actor or game");
+	else (runtime.log ?? defaultRuntimeLog)("warning", "LeaveAreaLUAPanic: missing actor or game");
 }
 
 /** MoveBetweenAreas / MoveBetweenAreasEffect (Actions.cpp:2671–2684). */
@@ -71,7 +72,7 @@ function moveBetweenAreas(sender, action, runtime) {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
 	if (!actor || !game) {
-		runtime.log?.("warning", "MoveBetweenAreas: missing actor or game");
+		(runtime.log ?? defaultRuntimeLog)("warning", "MoveBetweenAreas: missing actor or game");
 		return;
 	}
 	const visual = resref(action.string1Parameter);
@@ -98,7 +99,10 @@ export const travelActionLinks = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			const game = getGame(sender, runtime);
 			if (actor && game) return leaveArea(actor, action, game, runtime);
-			runtime.log?.("warning", "ForceLeaveAreaLUA: missing target actor or game");
+			(runtime.log ?? defaultRuntimeLog)(
+				"warning",
+				"ForceLeaveAreaLUA: missing target actor or game",
+			);
 		},
 		0,
 	],
@@ -112,7 +116,7 @@ export const travelActionLinks = [
 				const result = leaveArea(actor, action, game, runtime, true);
 				if (result === ACTION_DEFERRED) return result;
 			} else {
-				runtime.log?.("warning", "LeaveAreaLUAEntry: missing actor or game");
+				(runtime.log ?? defaultRuntimeLog)("warning", "LeaveAreaLUAEntry: missing actor or game");
 			}
 			sender.releaseCurrentAction();
 		},

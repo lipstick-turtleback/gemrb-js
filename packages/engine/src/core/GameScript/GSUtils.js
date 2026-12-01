@@ -37,7 +37,7 @@ import { AUTOPAUSE, checkItemType } from "../Interface.js";
 import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log as Log, logData } from "../Logging/Logging.js";
+import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
@@ -780,7 +780,10 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 function vvcEffect(effect, iterations, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
 	if (!gameData) {
-		runtime.log?.("warning", `Cannot create visual effect ${effect} without game data`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"warning",
+			`Cannot create visual effect ${effect} without game data`,
+		);
 		return null;
 	}
 	const ticks = runtime.matching?.game?.time?.defaultTicksPerSec ?? 15;
@@ -802,14 +805,20 @@ export function createVisualEffectCore(target, effect, iterations, runtime) {
 export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
 	const area = sender.getCurrentArea();
 	if (!area) {
-		runtime.log?.("warning", "Skipping visual effect positioning due to missing area!");
+		(runtime.log ?? defaultRuntimeLog)(
+			"warning",
+			"Skipping visual effect positioning due to missing area!",
+		);
 		return;
 	}
 	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
 	if (gameData?.exists?.(effect, SClassID.IE_VEF_CLASS_ID, true)) {
 		const vef = gameData.getVEFObject(effect, false);
 		if (!vef) {
-			runtime.log?.("warning", `Cannot create visual effect ${effect}: VEF load failed`);
+			(runtime.log ?? defaultRuntimeLog)(
+				"warning",
+				`Cannot create visual effect ${effect}: VEF load failed`,
+			);
 			return;
 		}
 		vef.Pos = new Point(position.x, position.y);
@@ -1057,7 +1066,10 @@ export function playSequenceCore(sender, action, value, runtime) {
 	const stanceAnim = ca?.getAnimation(v, face)?.[0] ?? null;
 	if (!stanceAnim) {
 		// port addition (rule 12): upstream would deref at(0) unconditionally
-		runtime.log?.("warning", `PlaySequence: stance animation ${v} missing for ${actor.Name}`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"warning",
+			`PlaySequence: stance animation ${v} missing for ${actor.Name}`,
+		);
 		return;
 	}
 	const duration = Math.trunc(
@@ -1108,13 +1120,19 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 	if (!item) {
 		const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
 		if (!gameData) {
-			runtime.log?.("warning", `MoveItemCore: game data unavailable while searching ${resref}`);
+			(runtime.log ?? defaultRuntimeLog)(
+				"warning",
+				`MoveItemCore: game data unavailable while searching ${resref}`,
+			);
 			return 0; // MIC.NoItem
 		}
 		const itemTypeChecker = myinv.svc?.().checkItemType ?? runtime.checkItemType ?? checkItemType;
 		item = new CREItem();
 		if (!getItemContainer(item, myinv, resref, count <= 0 ? 1 : count, gameData, itemTypeChecker)) {
-			runtime.log?.("warning", `MoveItemCore: no ${resref} found in inventory or carried bags`); // port addition: upstream returns MIC.NoItem silently
+			(runtime.log ?? defaultRuntimeLog)(
+				"warning",
+				`MoveItemCore: no ${resref} found in inventory or carried bags`,
+			); // port addition: upstream returns MIC.NoItem silently
 			return 0; // MIC.NoItem
 		}
 	}
@@ -1229,7 +1247,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	const ab = gameData?.getCreature(creRef);
 	if (!ab) {
 		// upstream logs ERROR naming the script's string0 parameter (GSUtils.cpp:863–865)
-		runtime.log?.(
+		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`Failed to create creature! (missing creature file ${action.string0Parameter}?)`,
 		);
@@ -1274,7 +1292,10 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	const map = origin.getCurrentArea();
 	if (!map) {
 		// port addition (rule 12): upstream derefs the map unconditionally
-		runtime.log?.("error", `CreateCreature: sender has no area; ${creRef} not spawned`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"error",
+			`CreateCreature: sender has no area; ${creRef} not spawned`,
+		);
 		return;
 	}
 	map.addActor(ab, true);
@@ -1297,7 +1318,10 @@ export function changeAnimationCore(src, replacement, effect, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tar = gameData?.getCreature(replacement);
 	if (!tar) {
-		runtime.log?.("warning", `ChangeAnimation: creature ${replacement} not found`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"warning",
+			`ChangeAnimation: creature ${replacement} not found`,
+		);
 		return;
 	}
 	const map = src.getCurrentArea();
@@ -1336,7 +1360,7 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 			);
 			if (!ret && !nearEdge(sender)) {
 				if (!sender.inMove?.()) {
-					runtime.log?.("warning", "At least it said so...", "GSUtils");
+					(runtime.log ?? defaultRuntimeLog)("warning", "At least it said so...", "GSUtils");
 				}
 				// ensure the action doesn't get interrupted (Nalia Coronet #253)
 				sender.CurrentActionInterruptible = false;
@@ -1350,9 +1374,9 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	} else {
 		tmp = `MoveBetweenAreas("${area}",[${enter.x}.${enter.y}],0)`;
 	}
-	runtime.log?.("message", `Executing ${tmp} in EscapeAreaCore`, "GSUtils");
+	(runtime.log ?? defaultRuntimeLog)("message", `Executing ${tmp} in EscapeAreaCore`, "GSUtils");
 	if (wait) {
-		runtime.log?.("warning", `But wait a bit... (${wait})`, "GSUtils");
+		(runtime.log ?? defaultRuntimeLog)("warning", `But wait a bit... (${wait})`, "GSUtils");
 		sender.setWait(wait);
 	}
 	sender.releaseCurrentAction();
@@ -1524,7 +1548,7 @@ export function attackCore(sender, target, flags, runtime) {
 export function moveNearerTo(sender, target, distance, flags, runtime) {
 	const mover = asActor(sender);
 	if (!mover) {
-		runtime.log?.("error", "MoveNearerTo only works with actors"); // :1612
+		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1612
 		sender.releaseCurrentAction();
 		return;
 	}
@@ -1534,7 +1558,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	if (hisarea && hisarea !== myarea) {
 		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
 		if (!dest) {
-			runtime.log?.("warning", "MoveNearerTo failed to find an exit"); // :1623
+			(runtime.log ?? defaultRuntimeLog)("warning", "MoveNearerTo failed to find an exit"); // :1623
 			sender.releaseCurrentAction();
 			return;
 		}
@@ -1561,7 +1585,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 export function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
-		runtime.log?.("error", "MoveNearerTo only works with actors"); // :1654
+		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1654
 		sender.releaseCurrentAction();
 		return 0; // MNT::None
 	}
@@ -1693,7 +1717,7 @@ export function interruptSpellcasting(sender, runtime) {
 		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 		const spl = gameData?.getSpell(sender.SpellResRef, true);
 		if (!spl) {
-			runtime.log?.("warning", `Cast spell ${sender.SpellResRef} not found`);
+			(runtime.log ?? defaultRuntimeLog)("warning", `Cast spell ${sender.SpellResRef} not found`);
 			return false;
 		}
 		const seh = spl.getExtHeader(0);
@@ -1737,7 +1761,10 @@ export function spellCore(sender, action, flags, runtime) {
 	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
 		if (sender.CurrentActionTicks) {
 			// GSUtils.cpp:2263 — the action lost its spell mid-cast
-			runtime.log?.("warning", `SpellCore: Action (${action.actionID}) lost spell somewhere!`);
+			(runtime.log ?? defaultRuntimeLog)(
+				"warning",
+				`SpellCore: Action (${action.actionID}) lost spell somewhere!`,
+			);
 		}
 		sender.setSpellResRef(spellRes);
 	}
@@ -1853,7 +1880,10 @@ export function spellCore(sender, action, flags, runtime) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
 	} else {
 		// GSUtils.cpp:2398 — the cast lost its target mid-flight
-		runtime.log?.("error", `SpellCore: Action (${action.actionID}) lost target somewhere!`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"error",
+			`SpellCore: Action (${action.actionID}) lost target somewhere!`,
+		);
 	}
 	action.int2Parameter = 0;
 	sender.releaseCurrentAction();
@@ -1873,7 +1903,10 @@ export function spellPointCore(sender, action, flags, runtime) {
 	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
 		if (sender.CurrentActionTicks) {
 			// GSUtils.cpp:2413
-			runtime.log?.("warning", `SpellPointCore: Action (${action.actionID}) lost spell somewhere!`);
+			(runtime.log ?? defaultRuntimeLog)(
+				"warning",
+				`SpellPointCore: Action (${action.actionID}) lost spell somewhere!`,
+			);
 		}
 		sender.setSpellResRef(spellRes);
 	}
@@ -1957,7 +1990,10 @@ export function spellPointCore(sender, action, flags, runtime) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
 	} else {
 		// GSUtils.cpp:2512 — the point cast lost its target mid-flight
-		runtime.log?.("error", `SpellPointCore: Action (${action.actionID}) lost target somewhere!`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"error",
+			`SpellPointCore: Action (${action.actionID}) lost target somewhere!`,
+		);
 	}
 	sender.releaseCurrentAction();
 }
@@ -2050,7 +2086,10 @@ export function runAwayFromCore(sender, action, runtime, flags) {
 export function moveGlobalObjectCore(sender, action, flags, runtime) {
 	const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 	if (!actor) {
-		runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+		(runtime.log ?? defaultRuntimeLog)(
+			"warning",
+			`Action ${action.actionID}: target object not found`,
+		);
 		return;
 	}
 	const to = runtime.matching.getScriptableFromObject2(sender, action);

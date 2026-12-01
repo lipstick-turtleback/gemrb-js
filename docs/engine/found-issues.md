@@ -111,6 +111,18 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1637 (2026-12-01, wave-9 MED gamescript tier — the script failure reports) — pins in `packages/engine/test/r1637-gamescript-logs.test.js` (4)
+
+- **w9-GAMESCRIPT-3 (MED, rule 12) fixed r1637** — 83 failure reports in the action/trigger
+  link modules (`ActionLinks` 48, `GSUtils` 21, `StatTriggerLinks` 8, `TravelLinks` 6) went
+  through `runtime.log?.(…)`, and `ScriptRuntime` itself defaulted `log` to `() => {}` —
+  so a caller that supplied no logger silently lost every diagnostic ("target object not
+  found", "not implemented yet", the too-long-scriptname error, …). Upstream calls the
+  global `Log(WARNING, "GameScript", …)` directly, so the new `defaultRuntimeLog`
+  (Logging.js, port addition) maps the level word and writes through the engine `Log`; it
+  is both the `ScriptRuntime` default and the fallback at every call site
+  (`(runtime.log ?? defaultRuntimeLog)(…)`), and a caller-supplied logger still wins.
+
 ## r1636 (2026-12-01, wave-9 MED scriptable tier, second half — refresh seams, iwd2 save sub-laws, one avatar law) — pins in `packages/engine/test/r1636-scriptable-laws.test.js` (8)
 
 - **w9-SCRIPTABLE-3 (MED) fixed r1636** — `svc().updateAnimationID`, `checkPuppet` and

@@ -29,6 +29,14 @@ let writers = []; // Logging.cpp:23
 let logger = null; // Logging.cpp:24
 let consoleSink = null; // host seam for ConsoleWinLogMsg
 
+/** The runtime-log level words the script link modules use (Actions.cpp/Triggers.cpp). */
+const RUNTIME_LOG_LEVEL = {
+	error: LogLevel.ERROR,
+	warning: LogLevel.WARNING,
+	message: LogLevel.MESSAGE,
+	debug: LogLevel.DEBUG,
+};
+
 /** fmt-style "{}" formatting (Logging.h:31–36). */
 function formatMessage(message, args) {
 	let i = 0;
@@ -97,6 +105,20 @@ export function log(level, owner, message, ...args) {
  */
 export function logData(level, owner, data, message, ...args) {
 	logMsg(new LogMessage(level, owner, formatMessage(message, args), Logger.MSG_STYLE, data));
+}
+
+/**
+ * Port addition (rule 12): the `runtime.log` writer the script link modules fall back to.
+ * Upstream's action/trigger sources call the global `Log(WARNING, "GameScript", …)`
+ * directly; the port routes them through a runtime seam so a caller can attribute the
+ * line to its own script. 83 `runtime.log?.()` failure reports used to vanish silently
+ * when a caller supplied none (w9-GAMESCRIPT-3), so the fallback is this real writer.
+ * @param {string} level "error" | "warning" | "message" | "debug"
+ * @param {string} message
+ * @param {string} [owner]
+ */
+export function defaultRuntimeLog(level, message, owner = "GameScript") {
+	log(RUNTIME_LOG_LEVEL[level] ?? LogLevel.MESSAGE, owner, message);
 }
 
 /** error (Logging.h:38–43) — FATAL then abort (upstream exit(1); JS throws). */

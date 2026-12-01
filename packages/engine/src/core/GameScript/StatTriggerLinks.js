@@ -31,6 +31,7 @@ import { GFFlags } from "../globals.js";
 import { getDeathVarFormat as interfaceGetDeathVarFormat } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
+import { defaultRuntimeLog } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, SearchmapPoint } from "../Region.js";
@@ -491,7 +492,7 @@ function deadVarFormat(sender, trigger, runtime) {
 		? `${trigger.string0Parameter}_DEAD` // Triggers.cpp:1820
 		: interfaceGetDeathVarFormat().replace("{}", trigger.string0Parameter); // :1822
 	if (name.length > IE_VARIABLE_SIZE) {
-		runtime.log?.(
+		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`Scriptname ${trigger.string0Parameter} (sender: ${sender?.getScriptName?.() ?? ""}) is too long for generating death globals!`,
 		); // Triggers.cpp:1828
@@ -1551,7 +1552,7 @@ export const statTriggerLinks = [
 			if (!tar) {
 				// Triggers.cpp:2639–2644: the ERROR is gated on trigger-debug mode upstream
 				if (inDebugMode(DebugMode.TRIGGERS))
-					runtime.log?.(
+					(runtime.log ?? defaultRuntimeLog)(
 						"error",
 						`Couldn't find door/container: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
 					);
@@ -1561,7 +1562,10 @@ export const statTriggerLinks = [
 				return !tar.isOpen() === !trigger.int0Parameter ? 1 : 0;
 			if (tar.Type === ScriptableType.ST_CONTAINER)
 				return !tar.isLocked() === !trigger.int0Parameter ? 1 : 0;
-			runtime.log?.("error", `OpenState: Not a door/container: ${tar.getScriptName?.() ?? ""}`); // Triggers.cpp:2659
+			(runtime.log ?? defaultRuntimeLog)(
+				"error",
+				`OpenState: Not a door/container: ${tar.getScriptName?.() ?? ""}`,
+			); // Triggers.cpp:2659
 			return 0;
 		},
 		0,
@@ -1572,14 +1576,17 @@ export const statTriggerLinks = [
 		(sender, trigger, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!tar) {
-				runtime.log?.(
+				(runtime.log ?? defaultRuntimeLog)(
 					"error",
 					`Couldn't find door/container 2: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
 				); // Triggers.cpp:2667
 				return 0;
 			}
 			if (typeof tar.isLocked === "function") return tar.isLocked() ? 1 : 0;
-			runtime.log?.("error", `IsLocked: Not a door/container: ${tar.getScriptName?.() ?? ""}`); // Triggers.cpp:2676
+			(runtime.log ?? defaultRuntimeLog)(
+				"error",
+				`IsLocked: Not a door/container: ${tar.getScriptName?.() ?? ""}`,
+			); // Triggers.cpp:2676
 			return 0;
 		},
 		0,
@@ -2790,7 +2797,7 @@ export const statTriggerLinks = [
 					if (stat > value) return 1;
 					break;
 				default:
-					runtime.log?.(
+					(runtime.log ?? defaultRuntimeLog)(
 						"error",
 						`RandomStatCheck: unknown int parameter 1 passed: ${trigger.int1Parameter}, ignoring!`,
 					);
@@ -2893,7 +2900,7 @@ export const statTriggerLinks = [
 	[
 		"cutscenebroken",
 		(sender, trigger, runtime) => {
-			runtime.log?.("error", "CutSceneBroken has not been implemented yet!");
+			(runtime.log ?? defaultRuntimeLog)("error", "CutSceneBroken has not been implemented yet!");
 			return 0;
 		},
 		0,
@@ -2907,7 +2914,7 @@ export const statTriggerLinks = [
 			const target = resolveActor(sender, trigger, runtime);
 			const actor = asActor(sender);
 			if (!target || !actor) return 0;
-			runtime.log?.("error", `${label} has not been implemented yet!`);
+			(runtime.log ?? defaultRuntimeLog)("error", `${label} has not been implemented yet!`);
 			return 0;
 		},
 		0,

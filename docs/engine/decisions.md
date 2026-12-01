@@ -11098,3 +11098,21 @@ replaced by an optional seam or a second implementation.
   boot's `createCharAnimationsFactory` now calls `findAvatarRow` instead of repeating the
   floor lookup inline — one home for the lookup and the PST ONE_BYTE_ANIMID quirk
   (CharAnimations.cpp:615–641,628–633).
+
+## Round 1637 — the script failure reports are never dropped
+
+GemRB's action/trigger modules report through the global `Log(WARNING, "GameScript", …)`
+(`Actions.cpp:545,868,952`; `Triggers.cpp:1828`). The port routes those lines through a
+`runtime.log(level, message, owner?)` seam so a host can attribute them to the running
+script — a deliberate deviation, but an incomplete one: 83 call sites used
+`runtime.log?.(…)` and `ScriptRuntime` defaulted `log` to `() => {}`, so any caller that
+did not supply a logger lost the line entirely. That is the rule-12 failure mode the
+wave-9 audit recorded as w9-GAMESCRIPT-3.
+
+`defaultRuntimeLog(level, message, owner = "GameScript")` (a port addition in
+`core/Logging/Logging.js`, the one module every caller can import without a cycle) maps
+the level word (`error`/`warning`/`message`/`debug`) to `LogLevel` and writes through the
+engine `Log`. It is the `ScriptRuntime` constructor's default _and_ the fallback at each
+call site — `(runtime.log ?? defaultRuntimeLog)(…)` — so the seam still lets a host take
+the line (a supplied logger wins, pinned) while a logger-less harness or a bare runtime
+object no longer swallows it.
