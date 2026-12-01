@@ -29,9 +29,13 @@ All sixty are fixed and moved to the archive: the r1649 seam batch, the r1650 ui
 batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch, r1654's spell-row/level-up batch, r1655's clock/selection batch, r1656's shared-script seam/flags batch r1657's script-queue/map-notes batch r1658's save-and-quit batch r1659's options Load/Save/Quit batch r1660's per-game options branches r1661's save-window layout table r1662's dialogf.tlk seam r1663's difficulty-level svc seam and r1664's GemRB override mount (itemtype) r1665's from-ingame load path r1666's store container (bag) law r1667's reused FindPath search state and r1668's scheduler snapshot rules (one traversability builder), and r1685's `grb area` terrain chain (W10-WORLD-5).
 
 LOW (166) and INFO (16) rows are listed per area in the wave-10 report
-(§ "The 166 LOW findings, by area"); they are open unless the area report marks them
-`disproven`. Cross-cutting themes and the proposed fix order are in the report's last two
-sections.
+(§ "The 166 LOW findings, by area"); each row carries its fix status inline. **Counted r1693 (the
+numbers now agree with the rows):** 130 fixed/disproven, **36 open** — `w10-guisc` 33, `w10-effects`
+2 (`OPC-15` the `fx_*` handler names, `OPC-16` the optional-seam calls), and `w10-plugins` 1
+(`PLG-3`, the ACM whole-sample `Int16Array`); the r1690 header claiming plugins was closed was
+wrong and is corrected. `w10-world`, `w10-scriptable`, `w10-gamescript`, `w10-uicore`, `w10-items`
+and `w10-services` read 0 open. INFO (16) untouched. Cross-cutting themes and the proposed fix
+order are in the report's last two sections.
 
 ## r1632 (2026-12-01, wave-9 HIGH/MED sweep + ledger & hygiene rows) — pins in `packages/engine/test/r1632-wave9-highs.test.js` (10) and `r1632-untested-sources.test.js` (6)
 

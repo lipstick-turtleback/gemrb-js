@@ -13168,3 +13168,66 @@ b failed, c skipped` line at every multiple of 100.
 - The formatter (`progressLine`) and the mark (`PROGRESS_EVERY = 100`) are exported pure values so
   the behaviour is pinned headlessly (`scripts/test-reporter.test.js`, 5 cases) rather than
   eyeballed in a full run. Measured on the real reporter: a 168-case run prints exactly one line.
+
+## r1693 (2026-12-03) — wave-10 `w10-services`: one home per rule (formatter, KEY key, search path) and the "verified" tier stops counting phrases
+
+Eleven `w10-services` LOW rows: ten fixed, one `disproven` (`SVC-7` was stale — the override mount
+landed in r1664 and the row still described the pre-r1664 caller). The area reads 0 open; the wave
+now stands at 130 fixed/disproven of 166 LOW, with `w10-guisc` (33), `w10-effects` (2) and one
+plugin row left. Pins: `packages/engine/test/r1693-wave10-services.test.js` (9 cases) and the new
+`scripts/verify-status-core.mjs`.
+
+**Three findings were the same mistake: two homes for one rule.**
+
+- The fmt-lite existed twice (`MainLogger.logFormat` and a private copy in `Logging.js`). `{fmt}` is
+  what upstream formats through everywhere — `FixedSizeString::Format` (`CString.h:156–165`) and
+  `Log(level, owner, fmt, ...)` (`Logging.h:31–36`) — so it now lives once in
+  `core/Strings/Format.js` (`fmtFormat`, `fmtArity`, `formatToN`) and `logFormat` is a thin wrapper
+  that keeps its additive contract (extra arguments are appended, not dropped).
+  `FixedSizeString` gains the members it was missing: `npos` (:115), `format` via `formatToN`,
+  `isEmpty` (:236), `toBool` for `explicit operator bool` (:242), `toStdString` (:247) and the
+  `begin`/`end`/`bufend` iterator protocol (:252–263).
+- The chitin.key index had two key formats (`RESREF:type` in the tool-facing view, `RESREF\0type` in
+  `KEYImporter`), so a `has()` built from the wrong pair answered false for every query. `keyMapKey`
+  is exported and the view indexes with it; `keyOf` exposes the format instead of callers rebuilding
+  one.
+- The unhardcoded mount lived outside `initializeSearchPath`, the function upstream owns
+  (`Interface.cpp:388–399`), so its `unhardcoded`/`sharedUnhardcoded` parameters were dead code and
+  the mount ran for every install: a non-BG2 game silently received BG2's `clastext.2da`, `k_m_*.2da`,
+  `lightb.pro` through the lowest-priority source (rule 15). The mount moved into the search path as
+  `mountUnhardcoded`, gated by the detected GameType like the override sets. One deviation surfaced
+  and is now handled explicitly: upstream _throws_ on a missing `chitin.key` (`:381–386`), so its
+  unhardcoded mounts always ran; the port keeps going on a bare filesystem (harness boots) and
+  `initializeSearchPath` returns before them — `createGameSources` re-mounts the same type-gated sets
+  on a keyless boot, otherwise every engine table (starting with `itemtype.2da` → `ItemTypeTable`)
+  vanished.
+
+**Numbers in engine code.** `bg2TimeStruct()` carried a literal copy of the BG2 `gametime.2da` rows,
+i.e. game data inside `core/` (rule 15), which only bit consumers that boot had not wired. It now
+parses the vendored `unhardcoded/bg2/gametime.2da` through `timeStructFrom2da` (bg2 and bg2ee ship
+identical rows) and throws by name if the vendored entry is missing instead of returning zeros.
+
+**`float_t`.** `GetOrient` computed its angle/`M_PI_8`/segment in double where upstream's locals are
+single-precision (`Orientation.h:106–111`, and `float_t` from C `<math.h>` is `float` at
+FLT_EVAL_METHOD 0). Rounding through `Math.fround` is not cosmetic: (283, 1410) is S upstream and SSE
+in double, (2587, −1719) is ENE not NE, (2891, 1921) is ESE not SE — all three are pinned.
+
+**Dead tooling (rule 16 / rule 4).** `scripts/capture-warnings.mjs` was a `@grb/sim`-era probe
+importing the deleted `packages/core` — deleted. `port-ledger.mjs` still carried a 25-entry
+`PARSER_TARGETS` map into `packages/core/src/formats/`; the `existsSync` guard behind it could never
+fire, so it is gone (an importer's decode path is tracked by its own plugin entry). `tools/iesdp-mirror.mjs`
+wrote third-party bytes into `docs/refs/iesdp/`, a tree the policy removed on purpose: it now writes
+`_blobs_/iesdp-master` and refuses any other target with a thrown error.
+
+**The truthfulness defect under the audit itself.** `verify-status.mjs` counted a `verified,
+unit-tested` marker by regexing the phrase, so the report advertised "720 verified / 100 %" while
+nothing tied a marker to a test. A marker must now name its pin — `verified, unit-tested
+(<file>.test.js)` with that file present under `packages/engine/test` — and unpinned markers are
+reported instead of counted. The counting law moved to `scripts/verify-status-core.mjs` so it is
+unit-pinned. Result on the current tree: **225 pinned, 494 unsupported (473 naming no test at all,
+21 naming a missing file)**. The report states both figures; the debt is now visible rather than
+rounded up. Closing those 494 is its own sweep (each needs a real test or the marker dropped), and
+the r1690 plugin header's "0 open" claim was corrected in the same pass — `PLG-3` (the ACM
+whole-sample `Int16Array`) is still open, so the wave's open count is 36, not 35.
+
+Full suite green: 5657 passed / 0 failed / 214 skipped (peak 1.73 GiB under the 4 GiB guard).

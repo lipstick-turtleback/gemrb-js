@@ -79,7 +79,7 @@ export function parseLogLevel(input, fallback = LOG_LEVEL.WARNING) {
 }
 
 /** fmt::format-lite: the canonical placeholder engine lives in
- * core/Strings/Format.js (rule 4, r1692); this wrapper keeps the logger's
+ * core/Strings/Format.js (rule 4, r1693); this wrapper keeps the logger's
  * additive contract — extra arguments are appended, never dropped, so a
  * miscounted format string still says something useful (GemRB would assert in
  * debug builds; we degrade visibly instead). */

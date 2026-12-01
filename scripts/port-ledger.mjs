@@ -30,7 +30,8 @@ if (!existsSync(ORACLE)) {
 // ---------------------------------------------------------------------------
 // Disposition + wave rules (directory defaults, then per-file overrides).
 // kind: port = faithful 1:1 JS counterpart required
-//       parser = importer/reader covered by a packages/core format parser
+//       parser = importer/reader whose decode path is tracked by its own plugin entry
+//                (the old `packages/core` alias table is gone — see the note below)
 //       seam = platform boundary: interface ported, implementation host-side
 //       replaced = deliberately not ported (reason recorded in notes)
 // ---------------------------------------------------------------------------
@@ -200,37 +201,11 @@ const SEED_PARTIAL = new Set([
 	"plugins/FXOpcodes/FXOpcodes.cpp",
 ]);
 
-// Importer/reader plugins whose format pipeline already lives in packages/core
-// (byte-exact parsers with synthetic + real-disc tests). The parser IS the port
-// of the importer's decode path; creature-stat seeding etc. rides the Actor
-// layer (wave 2), tracked there.
-const PARSER_TARGETS = {
-	"2DAImporter": "packages/core/src/formats/table-2da.js",
-	ACMReader: "packages/core/src/formats/acm.js",
-	AREImporter: "packages/core/src/formats/are.js",
-	BAMImporter: "packages/core/src/formats/bam.js",
-	BIFImporter: "packages/core/src/formats/bif.js",
-	BMPImporter: "packages/core/src/formats/bmp.js",
-	CHUImporter: "packages/core/src/formats/chu.js",
-	CREImporter: "packages/core/src/formats/cre.js",
-	DLGImporter: "packages/core/src/formats/dlg.js",
-	EFFImporter: "packages/core/src/formats/effect.js",
-	GAMImporter: "packages/core/src/formats/gam.js",
-	IDSImporter: "packages/core/src/formats/ids.js",
-	ITMImporter: "packages/core/src/formats/itm.js",
-	KEYImporter: "packages/core/src/formats/key.js",
-	MOSImporter: "packages/core/src/formats/mos.js",
-	PLTImporter: "packages/core/src/formats/paperdoll.js",
-	PNGImporter: "packages/core/src/formats/png.js",
-	PROImporter: "packages/core/src/formats/pro.js",
-	SAVImporter: "packages/core/src/formats/sav.js",
-	SPLImporter: "packages/core/src/formats/spl.js",
-	STOImporter: "packages/core/src/formats/sto.js",
-	TISImporter: "packages/core/src/formats/tis.js",
-	TLKImporter: "packages/core/src/formats/tlk.js",
-	WEDImporter: "packages/core/src/formats/wed.js",
-	WMPImporter: "packages/core/src/formats/wmp.js",
-};
+// The former PARSER_TARGETS map (25 importer plugins → `packages/core/src/formats/*.js`) was
+// deleted in r1692 (W10-SVC-18): `packages/core` is gone, so the `existsSync` guard behind it
+// could never fire and the "parser ⇒ ported" upgrade was dead code (rule 4, lesson 25). Every
+// importer's decode path now lives in its own `packages/engine/src/plugins/<Name>/` module and
+// is tracked by that entry's own status; nothing needs an alias table.
 
 // ---------------------------------------------------------------------------
 // Scan
@@ -285,15 +260,8 @@ for (const root of roots) {
 			status: SEED_PARTIAL.has(rel) ? "partial" : "not-started",
 			...(rule.notes ? { notes: rule.notes } : {}),
 		};
-		// Importer decode paths already ported as byte-exact core parsers.
-		const pluginDir = rel.split("/")[1];
-		if (rec.kind === "parser" && PARSER_TARGETS[pluginDir]) {
-			const target = PARSER_TARGETS[pluginDir];
-			if (existsSync(join(ROOT, target))) {
-				rec.status = "ported";
-				rec.target = target;
-			}
-		}
+		// Importer decode paths are tracked by their own plugin entry (see the deleted
+		// PARSER_TARGETS note above) — no cross-tree alias upgrade here any more.
 		files[rel] = rec;
 	}
 }

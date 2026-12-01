@@ -28,6 +28,36 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — LOW batch 15 (services): the string/logging formatters, the float orientation, the type-gated unhardcoded mount, the KEY index key and the "verified" tier — fixed r1693
+
+Eleven `w10-services` LOW rows: ten fixed, one `disproven` (`SVC-7`, stale — the override mount
+landed in r1664). Pin: `packages/engine/test/r1693-wave10-services.test.js` (9 cases) plus the new
+`scripts/verify-status-core.mjs` law it exercises. `w10-services` reads 0 open.
+
+Three findings shared a root: **two homes for one rule**. The fmt-lite existed twice
+(`logFormat` + `Logging.formatMessage`), the KEY index had two key formats, and the unhardcoded
+mount lived outside the search-path builder that upstream owns. Each now has one canonical home
+(`core/Strings/Format.js`, `keyMapKey`, `initializeSearchPath` + `mountUnhardcoded`).
+
+The SVC-29 pin also quantified the marker debt it was written to stop: **494 of 719 `verified`
+markers name no existing test** (473 name none at all), so the report's "100 % verified" was an
+artefact of regex-counting the phrase. The tier now counts only resolvable pins (225) and lists the
+rest; the report states both figures.
+
+| id         | cat | port location                                                       | what the oracle does and what the port now does                                                                                                                                    |
+| ---------- | --- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-SVC-7  | C   | `packages/engine/src/core/Interface.js:2285–2296`…                  | GemRB's `override/<GameType>` and `override/shared` sources are never registered: `initializeSearchPath` accepts `vendored.gemrbOverride`/`sharedOverride`…                        |
+| W10-SVC-13 | A   | `packages/engine/src/core/Strings/CString.js:156–198`               | `FixedSizeString` lacks `Format`, `IsEmpty`, `operator bool`, `npos` and the iterator protocol, so upstream call sites that rely on those cannot be transcribed against it.        |
+| W10-SVC-14 | B   | `packages/engine/src/core/Orientation.js:77–79`                     | Segment distance is computed in `double` where upstream uses `float_t`; near-degenerate segments can differ in the last digits.                                                    |
+| W10-SVC-16 | C   | `tools/iesdp-mirror.mjs:22 (also :112–122)`                         | The mirror writes its corpus to `docs/refs/iesdp/`, a tree the policy removed on purpose; running it would re-introduce third-party bytes into the docs tree…                      |
+| W10-SVC-17 | C   | `scripts/capture-warnings.mjs:4`                                    | Imports `../packages/core/src/index.js`, which no longer exists — the script cannot start, so its "unique unverified warnings" report cannot be produced.                          |
+| W10-SVC-18 | C   | `scripts/port-ledger.mjs:207–233, 290–296`                          | `PARSER_TARGETS` maps 25 importer plugins to `packages/core/src/formats/*.js`, all deleted; the "parser ⇒ ported" upgrade guard can therefore never fire…                          |
+| W10-SVC-20 | E   | `packages/engine/test/helpers/override-bytes.js:13`                 | The helper constructs `new ResourceManager()` with no log hook and never forwards its own `logger` parameter, so the ResourceManager's rule-12 paths are unexercisable from tests. |
+| W10-SVC-25 | C   | `packages/engine/src/core/Core.js:275–299`                          | `bg2TimeStruct()` hardcodes the BG2 `gametime.2da` numbers in engine core (rule 15 forbids game data in code) and is the default for Game/GameScript/AreaAnimation…                |
+| W10-SVC-27 | C   | `packages/engine/src/core/Resources/game-sources.js:19–21, 145–156` | The mount order is a documented deviation: the vendored sets are mounted as bg2ee, then bg2, then shared _whatever the detected GameType_…                                         |
+| W10-SVC-28 | C   | `packages/engine/src/core/Resources/game-sources.js:203–226`…       | Two incompatible KEY index key formats coexist: `parseChitinKey` keys `RESREF:type` → `{resRef,type,locator}`, `KEYImporter.resources` keys `RESREF\u0000type` → `locator`…        |
+| W10-SVC-29 | E   | `scripts/verify-status.mjs:20–42`                                   | The "reviewed"/"verified" tiers are counted by regexing the _same source files'_ JSDoc phrases, so a false marker inflates the reported parity without any test check…             |
+
 ## Wave 10 — LOW batch 14 (plugins): the WAV sample path, the ieWord variance, HasAltTLK, the invented KEY signature and the ZZ weapons — fixed r1690
 
 Eight `w10-plugins` rows: seven fixed (`PLG-4`, `-5`, `-6`, `-7`, `-13b`, `-15`, `-20`) and one

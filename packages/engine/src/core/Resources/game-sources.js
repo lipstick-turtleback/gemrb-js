@@ -13,7 +13,7 @@
  *
  * Both vendored GemRB sets follow the detected GameType exactly as upstream's search path does:
  * `override/<GameType>` + `override/shared` above the game files (Interface.cpp:347–360) and
- * `unhardcoded/<GameType>` + `unhardcoded/shared` below them (Interface.cpp:388–399). r1692
+ * `unhardcoded/<GameType>` + `unhardcoded/shared` below them (Interface.cpp:388–399). r1693
  * (W10-SVC-27) removed the old deviation that mounted bg2ee, bg2 AND shared unhardcoded sets for
  * every install, which fed BG2's tables (`clastext.2da`, `k_m_*.2da`, `lightb.pro`, …) to a
  * non-BG2 game through the lowest-priority source.
@@ -25,9 +25,10 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
+import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "../../plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
-import { initializeSearchPath } from "../Interface.js";
+import { initializeSearchPath, mountUnhardcoded } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
 import { LOG_LEVEL, logTo, mainLogger, parseLogLevel } from "../Logging/MainLogger.js";
 import { ResourceManager } from "../ResourceManager.js";
@@ -166,7 +167,7 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	// BELOW the game files it mounts unhardcoded/<GameType> and unhardcoded/shared
 	// (Interface.cpp:388–399) — "most of the old gemrb override files" that a mod should be
 	// able to shadow. Both sets follow the DETECTED type (rule 15): a non-BG2 install must not
-	// receive BG2's tables through the lowest-priority source (r1692, W10-SVC-27).
+	// receive BG2's tables through the lowest-priority source (r1693, W10-SVC-27).
 	const keyed = initializeSearchPath(rm, settings, {
 		gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
 		sharedOverride: OVERRIDE_SHARED,
@@ -177,6 +178,17 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 
 	const keySource = rm.searchPath.find((s) => s.getDescription() === "chitin.key") ?? null;
 	const key = keySource ? keyIndexView(keySource) : null;
+	if (!keyed) {
+		// Upstream throws on a missing chitin.key (Interface.cpp:381–386), so the unhardcoded
+		// mounts that follow it always ran there. The port keeps going on a bare filesystem
+		// (harness boots), and `initializeSearchPath` returns BEFORE those mounts — so a keyless
+		// boot would lose every engine table (`itemtype.2da` → ItemTypeTable). Re-mount the same
+		// type-gated sets here, in the same lowest-priority position (r1693 W10-SVC-27).
+		mountUnhardcoded(rm, settings.GameType, {
+			unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+			sharedUnhardcoded: UNHARDCODED_SHARED,
+		});
+	}
 	if (!keyed) {
 		logger.warning(
 			"Sources",
@@ -213,16 +225,21 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 
 /**
  * Read-only index view of the opened chitin.key for tools and the host's area picker:
- * `resources` (RESREF:TYPE → {resRef,type,locator}), `bifs` ({name, locator, resolvedPath}),
- * `resourceCount`, `has`, `lookup`. Reads still go through the ResourceManager.
+ * `resources` (KEYImporter's canonical `RESREF\0type` key → {resRef,type,locator}),
+ * `bifs` ({name, locator, resolvedPath}), `resourceCount`, `keyOf`, `has`, `lookup`.
+ * Reads still go through the ResourceManager.
+ * Exported for tests (r1693 W10-SVC-28) — the key format is the thing under test.
  * @param {import("../../plugins/KEYImporter/KEYImporter.js").KEYImporter} keySource
  */
-function keyIndexView(keySource) {
+export function keyIndexView(keySource) {
 	const resources = new Map();
 	for (const [mapKey, locator] of keySource.resources) {
+		// One canonical index key — KEYImporter's keyMapKey (r1693 W10-SVC-28). This view used to
+		// re-key the same entries as `RESREF:type`, so a has()/lookup() built from the other pair
+		// silently answered false for every query.
 		const [resRef, type] = mapKey.split("\u0000");
 		const t = Number(type);
-		resources.set(`${resRef.toUpperCase()}:${t}`, {
+		resources.set(keyMapKey(resRef, t), {
 			resRef: resRef.toUpperCase(),
 			type: t,
 			locator,
@@ -238,7 +255,9 @@ function keyIndexView(keySource) {
 		get resourceCount() {
 			return resources.size;
 		},
-		has: (resRef, type) => resources.has(`${String(resRef).toUpperCase()}:${type}`),
-		lookup: (resRef, type) => resources.get(`${String(resRef).toUpperCase()}:${type}`),
+		/** The key format `resources` is indexed by — reuse it, never rebuild one. */
+		keyOf: keyMapKey,
+		has: (resRef, type) => resources.has(keyMapKey(resRef, type)),
+		lookup: (resRef, type) => resources.get(keyMapKey(resRef, type)),
 	};
 }

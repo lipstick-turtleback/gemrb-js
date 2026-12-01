@@ -2345,9 +2345,24 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 	// Inject language specific data BIFs
 	const languageDataPath = pathJoin(config.GamePath, config.GameLanguagePath, "data");
 	if (dirExists(languageDataPath)) rm.addPathToSource(languageDataPath, "chitin.key");
+	mountUnhardcoded(rm, config.GameType, vendored);
+	return true;
+}
+
+/**
+ * The `unhardcoded/<GameType>` + `unhardcoded/shared` sources (Interface.cpp:388–399), mounted
+ * BELOW the game files so a mod can shadow them. Split out because the port keeps going when
+ * `chitin.key` is missing (upstream throws, Interface.cpp:381–386) and a keyless harness boot
+ * still needs the engine's own tables — `createGameSources` re-mounts them there (r1693
+ * W10-SVC-27).
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {string} gameType core->config.GameType
+ * @param {{ unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any> }} [vendored]
+ */
+export function mountUnhardcoded(rm, gameType, vendored = {}) {
 	if (vendored.unhardcoded)
 		rm.addSource(
-			`unhardcoded/${config.GameType}`,
+			`unhardcoded/${gameType}`,
 			"GemRB Unhardcoded data",
 			() => new StaticDirectoryImporter(vendored.unhardcoded),
 		);
@@ -2357,7 +2372,6 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			"shared GemRB Unhardcoded data",
 			() => new StaticDirectoryImporter(vendored.sharedUnhardcoded),
 		);
-	return true;
 }
 
 /**

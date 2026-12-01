@@ -280,7 +280,7 @@ function findBIF(entry, config, log) {
 	log?.("ERROR", `Cannot find ${entry.name}...`);
 }
 
-const keyMapKey = (ref, type) => `${String(ref).toUpperCase()}\u0000${type}`;
+export const keyMapKey = (ref, type) => `${String(ref).toUpperCase()}\u0000${type}`;
 
 export class KEYImporter extends ResourceSource {
 	/**

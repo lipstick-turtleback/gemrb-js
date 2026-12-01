@@ -291,7 +291,7 @@ export function timeStructFrom2da(text, name = GAMETIME_2DA) {
 /**
  * The BG2 `gametime.2da` TimeStruct for consumers that have not loaded the game's own table
  * (tests, Game/GameScript/AreaAnimation defaults). The numbers are READ from the vendored
- * `unhardcoded/bg2/gametime.2da` (bg2 and bg2ee ship identical rows) — r1692 W10-SVC-25 removed
+ * `unhardcoded/bg2/gametime.2da` (bg2 and bg2ee ship identical rows) — r1693 W10-SVC-25 removed
  * the literal object that duplicated game data inside engine code (rule 15).
  * @returns {TimeStruct} a fresh, independently mutable struct
  */

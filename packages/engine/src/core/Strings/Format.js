@@ -20,12 +20,12 @@
  * Supported: `{}` (next positional argument, in order), `{N}` (0-based
  * explicit index), and the `{{` / `}}` escapes.
  *
- * Deviations (recorded in docs/engine/decisions.md, r1692):
+ * Deviations (recorded in docs/engine/decisions.md, r1693):
  * - No format specs (`{:d}`, `{:.2f}`, `{:#x}`): JS `String()` already matches
  *   the integer case GemRB uses, and a spec parser nobody calls would be an
  *   invented mechanism (rule 11). A spec is left verbatim in the output rather
  *   than silently mangled, so a transcribe error is visible.
- * - A `{}` with no argument left is left verbatim (the pre-r1692 `logFormat`
+ * - A `{}` with no argument left is left verbatim (the pre-r1693 `logFormat`
  *   behaviour); stray extra arguments are appended by the caller that wants
  *   that (logFormat), never dropped silently here.
  */
@@ -84,7 +84,7 @@ export function formatToN(fmt, maxLen, ...args) {
 }
 
 /** JSON-ish rendering for objects (what {fmt} does for a container-ish argument
- * in practice, and what the logger printed before r1692). */
+ * in practice, and what the logger printed before r1693). */
 export function safeStringify(v) {
 	try {
 		return JSON.stringify(v);
