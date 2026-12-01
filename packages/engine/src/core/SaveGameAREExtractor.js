@@ -101,6 +101,10 @@ export class SaveGameAREExtractor {
 			}
 			i++;
 		}
+		// SaveGameAREExtractor.cpp:69 — `delete saveGameStream`: GetSave() hands out a
+		// fresh stream per call (SaveGameIterator.cpp:162–165), so the caller owns it.
+		// r1648 W10-WORLD-2: the port never released it, leaking a handle per save.
+		saveGameStream.close?.();
 		return i;
 	}
 
@@ -125,6 +129,8 @@ export class SaveGameAREExtractor {
 			declen,
 		);
 		const returnValue = cached ? GEM_OK : GEM_ERROR;
+		// :127 — `delete saveGameStream` before the location bookkeeping
+		saveGameStream.close?.();
 		this.areLocations.delete(key);
 		return returnValue;
 	}

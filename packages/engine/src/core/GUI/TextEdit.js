@@ -106,15 +106,31 @@ export class TextEdit extends Control {
 	}
 
 	/** TextEdit::SetBackground(type) (TextEdit.cpp:131–138) — re-apply the stored
-	 * MOS for that state through the loader seam; a missing resource is a no-op
-	 * upstream (the `if (mos)` guard). A sprite argument stays View::SetBackground.
-	 * `services.getBackgroundSprite(ref)` is the gamedata seam (CHUImporter). */
+	 * MOS for that state: `gamedata->GetResourceHolder<ImageMgr>(bgMos[type])` then
+	 * `GetSprite2D()`, with a missing resource a no-op upstream (the `if (mos)`
+	 * guard). A sprite argument stays View::SetBackground.
+	 * r1648 W10-UIC-2: the old lookup read `this.services`, which no View ever
+	 * carries, so the branch always missed; the gamedata seam is the window
+	 * manager's `getImageMgr` (WindowManager.cpp:796–799 uses the same one). */
 	setBackground(spriteOrType, type = TextEditBG.Normal) {
 		if (typeof spriteOrType === "number") {
 			const ref = this.bgMos[spriteOrType] ?? null;
-			const sprite = ref ? (this.services?.getBackgroundSprite?.(ref) ?? null) : null;
+			const imageMgr = ref
+				? (this.getWindow()?.manager?.services?.getImageMgr?.(ref) ?? null)
+				: null;
+			const sprite = imageMgr?.getSprite2D?.() ?? null;
+			if (!sprite && ref) {
+				// rule-12 port addition: upstream is silent here, but a UI background
+				// that silently stays blank is exactly what rule 12 exists for.
+				Log(
+					LogLevel.WARNING,
+					"TextEdit",
+					"SetBackground: no image for {} background '{}'",
+					type,
+					ref,
+				);
+			}
 			if (sprite) super.setBackground(sprite);
-			else Log(LogLevel.WARNING, "TextEdit", "SetBackground: no {} background for '{}'", type, ref);
 			return;
 		}
 		super.setBackground(spriteOrType);

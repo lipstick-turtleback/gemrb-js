@@ -159,13 +159,17 @@ export class Slider extends Control {
 		return true;
 	}
 
-	/** Slider::DrawSelf (Slider.cpp:22–35); the View draws the background first. */
-	drawImage(video, { frame = this.frame } = {}) {
+	/** Slider::DrawSelf (Slider.cpp:22–35) — the knob at `rgn.origin + KnobPos +
+	 * Pos * KnobStep`, blitted with no clip; the View has already drawn the
+	 * background (Background is DrawSelf type 2 in SetImage, Slider.cpp:93–109).
+	 * r1648 W10-UIC-1: this was named `drawImage`, which View::Draw never calls,
+	 * so a slider's knob was never painted. */
+	drawSelf(video, drawFrame) {
 		const sprite = this.knobImages[this.state];
 		if (!sprite) return;
 		const p = new Point(
-			frame.x + this.knobPos.x + this.position * this.knobStep,
-			frame.y + this.knobPos.y,
+			drawFrame.x + this.knobPos.x + this.position * this.knobStep,
+			drawFrame.y + this.knobPos.y,
 		);
 		video.blitSprite(sprite, p, null); // Slider.cpp:29 — no clip
 	}

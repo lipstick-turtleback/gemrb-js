@@ -240,8 +240,17 @@ test("TextEdit SetBackground(type) re-applies the stored MOS through the loader 
 	const edit = makeEdit();
 	const normal = { name: "NORMAL" };
 	const editing = { name: "EDITING" };
-	edit.services = {
-		getBackgroundSprite: (ref) => ({ NORMAL: normal, EDITING: editing })[ref] ?? null,
+	// r1650 W10-UIC-2: the seam is the window manager's gamedata seam
+	// (`gamedata->GetResourceHolder<ImageMgr>(ref)->GetSprite2D()`, TextEdit.cpp:131–138)
+	edit.window = {
+		manager: {
+			services: {
+				getImageMgr: (ref) => {
+					const sprite = { NORMAL: normal, EDITING: editing }[ref];
+					return sprite ? { getSprite2D: () => sprite } : null;
+				},
+			},
+		},
 	};
 	edit.setBackgroundRef("NORMAL", TextEditBG.Normal);
 	edit.setBackgroundRef("EDITING", TextEditBG.Editing);

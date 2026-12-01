@@ -11425,3 +11425,32 @@ level-up path; the GUI path in `GUIScripts/LUCommon.js` already had it) had neit
 engine-side twin of `GUICommon.GetKitIndex`/`GetKitRowName` (`core/CharGen.js getKitRow`) because
 `core/` never imports `GUIScripts/`, and `IsAnyEE` — a game-type check upstream — is injected by
 boot as `isAnyEE: gameType === "bg2ee"` (marked deviation: same law, one seam).
+
+## Round 1650 — wave-10 MED batch 1: three GUI mechanisms that never ran, three silent losses
+
+Six rows, all of the "the code is there but nothing reaches it" family — the shape that a
+def-function census cannot catch.
+
+`Slider` never painted its knob: the port kept the base class's old `drawImage` hook while
+`View::Draw` calls `drawSelf` (`View.js:826–838` → `Slider.cpp:22–35`), so every CHU slider drew
+its background and nothing else. `TextEdit::SetBackground(type)` was worse — it read
+`this.services`, a bag no View or Control ever carries, so the background always resolved to
+`null`; it now goes through the window manager's `getImageMgr` seam, the same one
+`WindowManager::WinFrameEdge` uses for `gamedata->GetResourceHolder<ImageMgr>(ref)->GetSprite2D()`
+(`TextEdit.cpp:131–138`), and says so at WARNING when the image is missing (rule 12 — upstream's
+`if (mos)` guard is silent). The third was an invented host sink sitting _in front of_
+`DisplayMessage::DisplayString`'s tail: `services.displayMessage` returned early, so
+`target.overHead.SetText` (`DisplayMessage.cpp:229–231`) never ran on a host that supplied it. The
+sink survives as an observation of the state upstream just wrote — hosts project, they never stand
+in for the mechanism (rules 13/14) — and four older pins that had encoded the wrong order were
+corrected, including `r1466-displaystring-routing.test.js`.
+
+The three silent losses: `SaveGameAREExtractor` took a fresh stream per entry point and never
+released it (`delete saveGameStream`, `SaveGameAREExtractor.cpp:69,127`), one handle per save;
+`PosixFile`'s `openRW`/`openNew`/`close` returned `false` or dropped the whole buffered file with
+no log when the host had no write seam — the exact shape of the incident that made browser saves
+vanish — and now names the path at ERROR; and `SrcMgr`'s string list trusted the stream's count
+(`strings.resize(size)`, `SrcMgr.cpp:33–43`), which in JS means a garbage dword allocates and walks
+a multi-gigabyte array. The port clamps the count to what the stream can physically hold (8 bytes
+per entry), stops at a `StreamError` read and logs the truncation — rule 21's provable-progress
+argument, with the pin driving a `0x7fffffff` count through a 20-byte stream.

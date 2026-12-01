@@ -5,6 +5,19 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 1 (uicore + services + world) — fixed r1650
+
+Pins: `packages/engine/test/r1650-wave10-meds.test.js` (6), updated pins in gui-controls, gui-textedit, gui-map-control and r1466-displaystring-routing.
+
+| id          | subsystem | port location                                                         | finding                                                                                                                                                                                                             |
+| ----------- | --------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-SVC-4   | services  | 'packages/engine/src/core/Streams/PosixFile.js:53–55, 66–68, 122–128' | When the host filesystem exposes no 'writeFileSync', 'openRW' returns 'false', 'openNew' returns 'false' and 'close()' drops the whole buffered file with no log at all — a save silently disappears…               |
+| W10-SVC-5   | services  | 'packages/engine/src/core/SrcMgr.js:33–43'                            | The string count is read from the stream and used unvalidated: 'this.strings = new Array(size)' then 'while (size--) { readStrRef; readDword }' with no EOF/'StreamError' bound…                                    |
+| W10-UIC-1   | uicore    | packages/engine/src/core/GUI/Slider.js:163                            | Slider has no 'drawSelf'; only the deprecated 'drawImage(video)' delegate exists. 'View.draw' ('View.js:826–838') calls 'drawSelf'…                                                                                 |
+| W10-UIC-2   | uicore    | packages/engine/src/core/GUI/TextEdit.js:112–121                      | Background ('TextEditBG', a MOS) lookup goes through 'this.services?.getBackgroundSprite' — no 'View'/'Control' instance in the engine ever carries 'services', so the branch always misses…                        |
+| W10-UIC-3   | uicore    | packages/engine/src/core/DisplayMessage.js:283–287                    | Invented 'services.displayMessage' host sink is consulted before 'target.overHead', so when a host supplies the sink the engine's own overhead-message state ('target.overHead.SetText') is never updated (the com… |
+| W10-WORLD-2 | world     | packages/engine/src/core/SaveGameAREExtractor.js:70,115               | Both entry points take a fresh stream from 'saveGame.getSave()' and never close it (upstream 'delete saveGameStream' after 'copyRetainedAREs', same in 'extractByEntry')…                                           |
+
 ## Wave 10 — 2026-12-01/02 full-project audit: the 7 HIGH rows — fixed r1649
 
 Pins: `packages/engine/test/r1648-wave10-highs.test.js` (13 tests). Report:

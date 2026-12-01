@@ -55,15 +55,17 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 	assert.equal(slider.getPosition(), 1, "GemRB's comparison adds KnobStep to the first index");
 	const blits = [];
 	const video = { blitSprite: (...args) => blits.push(args) };
-	slider.drawImage(video);
+	// r1650 W10-UIC-1: View::Draw calls drawSelf (Slider.cpp:22–35), never drawImage
+	const frame = slider.drawingFrame();
+	slider.drawSelf(video, frame);
 	slider.setState(SliderImage.GrabbedKnob);
-	slider.drawImage(video);
+	slider.drawSelf(video, frame);
 	slider.setState(SliderImage.Background);
-	slider.drawImage(video);
+	slider.drawSelf(video, frame);
 	// Slider.cpp:29 — BlitSprite(Knob, p) with the default null clip
 	assert.deepEqual(blits, [
-		[knob, new Point(18, 23), null],
-		[grabbed, new Point(18, 23), null],
+		[knob, new Point(frame.x + 8, frame.y + 3), null],
+		[grabbed, new Point(frame.x + 8, frame.y + 3), null],
 	]);
 	slider.setPositionFromPoint({ x: 0 });
 	assert.deepEqual(selections, [7, 1, 0]);

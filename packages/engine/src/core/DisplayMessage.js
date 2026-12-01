@@ -280,11 +280,14 @@ export class DisplayMessage {
 			return;
 		}
 
-		if (this.services.displayMessage) {
-			this.services.displayMessage(text, color, target);
-			return;
-		}
+		// :229–231 — the engine's own overhead-message state, always updated first.
+		// r1648 W10-UIC-3: the invented `services.displayMessage` sink used to be
+		// consulted *before* this line with an early return, so a host that supplied
+		// it never got an OverHeadText at all. The sink survives as an observation
+		// of the state upstream just wrote (rule 13/14: hosts project, they never
+		// stand in for the mechanism).
 		if (target?.overHead) target.overHead.setText(text); // :229–231
+		this.services.displayMessage?.(text, color, target);
 	}
 
 	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:350–372): the GUIColors

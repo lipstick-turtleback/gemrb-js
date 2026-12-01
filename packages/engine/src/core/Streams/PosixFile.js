@@ -52,7 +52,14 @@ export class PosixFile {
 	/** OpenRW (fopen "r+b") — the existing bytes, writable. */
 	openRW(name) {
 		const fs = getPlatformFilesystem();
-		if (!fs?.writeFileSync || !this.openRO(name)) return false;
+		if (!fs?.writeFileSync) {
+			// r1648 W10-SVC-4: a host without the write seam used to fail silently, so a
+			// save "succeeded" all the way to here and vanished. Upstream fopen returns
+			// null and the caller logs; the port names the missing seam (rule 12).
+			Log(LogLevel.ERROR, "VFS", "Cannot open {} for writing: no write seam", name);
+			return false;
+		}
+		if (!this.openRO(name)) return false;
 		const bytes = this.file.size
 			? this.file.readSync(0, this.file.size).slice()
 			: new Uint8Array(0);
@@ -66,7 +73,14 @@ export class PosixFile {
 	/** OpenNew (fopen "wb") — creates or truncates the file now. */
 	openNew(name) {
 		const fs = getPlatformFilesystem();
-		if (!fs?.writeFileSync?.(name, new Uint8Array(0))) return false;
+		if (!fs?.writeFileSync) {
+			Log(LogLevel.ERROR, "VFS", "Cannot create {} for writing: no write seam", name);
+			return false;
+		}
+		if (!fs.writeFileSync(name, new Uint8Array(0))) {
+			Log(LogLevel.ERROR, "VFS", "Cannot create {} for writing: the platform refused", name);
+			return false;
+		}
 		this.out = { path: name, bytes: new Uint8Array(256), size: 0 };
 		this.pos = 0;
 		return true;
@@ -121,10 +135,22 @@ export class PosixFile {
 	/** Close (fclose) — flushes a written file to the platform. */
 	close() {
 		if (this.out) {
-			getPlatformFilesystem()?.writeFileSync?.(
+			const written = getPlatformFilesystem()?.writeFileSync?.(
 				this.out.path,
 				this.out.bytes.slice(0, this.out.size),
 			);
+			// r1648 W10-SVC-4 — fclose reports the write result upstream; here a refused
+			// or missing write dropped the whole buffered file with no log at all (the
+			// incident that shrank host-side saves to nothing). Name it at ERROR.
+			if (!written) {
+				Log(
+					LogLevel.ERROR,
+					"VFS",
+					"Cannot flush {} ({} bytes): the platform write seam refused or is missing",
+					this.out.path,
+					this.out.size,
+				);
+			}
 			this.out = null;
 		}
 		this.file?.close?.();
