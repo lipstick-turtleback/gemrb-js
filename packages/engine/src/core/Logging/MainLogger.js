@@ -47,6 +47,7 @@
 
 import { DebugMode, getDebugModes, setDebugMode } from "../Debug.js";
 import { BitOp } from "../globals.js";
+import { fmtArity, fmtFormat, safeStringify } from "../Strings/Format.js";
 import { LogLevel, LogWriter } from "./Logger.js";
 import { addLogWriter, toggleLogging } from "./Logging.js";
 
@@ -77,36 +78,23 @@ export function parseLogLevel(input, fallback = LOG_LEVEL.WARNING) {
 	return fallback;
 }
 
-/** fmt::format-lite: replace `{}` placeholders in order; extra args get
- * appended so a miscounted format string still says something useful
- * (GemRB would assert in debug builds; we degrade visibly instead). */
+/** fmt::format-lite: the canonical placeholder engine lives in
+ * core/Strings/Format.js (rule 4, r1692); this wrapper keeps the logger's
+ * additive contract — extra arguments are appended, never dropped, so a
+ * miscounted format string still says something useful (GemRB would assert in
+ * debug builds; we degrade visibly instead). */
 export function logFormat(fmt, ...args) {
-	let i = 0;
-	let text = String(fmt).replace(/\{\}/g, () => {
-		if (i >= args.length) return "{}";
-		const v = args[i++];
-		return typeof v === "object" && v !== null ? safeStringify(v) : String(v);
-	});
-	if (i < args.length)
-		text +=
-			" " +
-			args
-				.slice(i)
-				.map((v) => (typeof v === "object" && v !== null ? safeStringify(v) : String(v)))
-				.join(" ");
-	return text;
-}
-
-function safeStringify(v) {
-	try {
-		return JSON.stringify(v);
-	} catch {
-		// Deliberately silent and NOT a rule-12 violation: this is the logger's own
-		// stringifier, so logging the failure here would re-enter the logger on the
-		// same value (unbounded recursion). The visible "[unserializable]" marker is
-		// the report — the line still reaches the console with its context (w9 L-4).
-		return "[unserializable]";
-	}
+	const used = fmtArity(fmt);
+	const text = fmtFormat(fmt, ...args);
+	if (used >= args.length) return text;
+	return (
+		text +
+		" " +
+		args
+			.slice(used)
+			.map((v) => (typeof v === "object" && v !== null ? safeStringify(v) : String(v)))
+			.join(" ")
+	);
 }
 
 /**

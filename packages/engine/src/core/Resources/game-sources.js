@@ -11,11 +11,12 @@
  * The facade keeps the `getBytes/getText` names existing callers use; `*Sync` are the real
  * reads and the async forms only wrap them for hosts that still `await`.
  *
- * Deviation (kept from the previous pipeline): the vendored unhardcoded sets are mounted as bg2ee,
- * then bg2, then shared (all lowest priority, after chitin.key) whatever the detected GameType,
- * and the detected type only selects which game type's gemrb.ini supplies the feature flags
- * (boot.js loadGemRBINI). The GemRB override sets (override/<GameType>, override/shared) DO
- * follow the detected type, because they shadow game files (Interface.cpp:347–360).
+ * Both vendored GemRB sets follow the detected GameType exactly as upstream's search path does:
+ * `override/<GameType>` + `override/shared` above the game files (Interface.cpp:347–360) and
+ * `unhardcoded/<GameType>` + `unhardcoded/shared` below them (Interface.cpp:388–399). r1692
+ * (W10-SVC-27) removed the old deviation that mounted bg2ee, bg2 AND shared unhardcoded sets for
+ * every install, which fed BG2's tables (`clastext.2da`, `k_m_*.2da`, `lightb.pro`, …) to a
+ * non-BG2 game through the lowest-priority source.
  */
 
 import { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "../../data/override/index.js";
@@ -24,7 +25,6 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
-import { StaticDirectoryImporter } from "../../plugins/DirectoryImporter/DirectoryImporter.js";
 import { setPvrzPageSource } from "../../plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
 import { initializeSearchPath } from "../Interface.js";
@@ -122,6 +122,15 @@ const OVERRIDE_BY_TYPE = Object.freeze({
 });
 
 /**
+ * GemRB's vendored `unhardcoded/<gameType>/` sets, mirroring OVERRIDE_BY_TYPE: a mount only
+ * ever receives its own game type's tables plus the shared set (Interface.cpp:388–399).
+ */
+const UNHARDCODED_BY_TYPE = Object.freeze({
+	bg2ee: UNHARDCODED_BG2EE,
+	bg2: UNHARDCODED_BG2,
+});
+
+/**
  * @param {import("./contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
  * @param {import("./contracts.js").GameConfig} config
  * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
@@ -153,29 +162,18 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	const rm = new ResourceManager({ log });
 	// GemRB mounts GemRBOverridePath/override/<GameType> and override/shared ABOVE the game
 	// files (Interface.cpp:347–360), which is how `override/bg2ee/itemtype.2da` reaches
-	// InitItemTypes instead of BG2:EE's own sound-oriented itemtype.2da. The override sets
-	// follow the DETECTED type (rule 15); the unhardcoded sets keep the pre-existing deviation
-	// below (all three mounted, lowest priority, whatever the type — see the module header).
+	// InitItemTypes instead of BG2:EE's own sound-oriented itemtype.2da.
+	// BELOW the game files it mounts unhardcoded/<GameType> and unhardcoded/shared
+	// (Interface.cpp:388–399) — "most of the old gemrb override files" that a mod should be
+	// able to shadow. Both sets follow the DETECTED type (rule 15): a non-BG2 install must not
+	// receive BG2's tables through the lowest-priority source (r1692, W10-SVC-27).
 	const keyed = initializeSearchPath(rm, settings, {
 		gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
 		sharedOverride: OVERRIDE_SHARED,
+		unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+		sharedUnhardcoded: UNHARDCODED_SHARED,
 		log,
 	});
-	rm.addSource(
-		"unhardcoded/bg2ee",
-		"bg2ee GemRB Unhardcoded data",
-		() => new StaticDirectoryImporter(UNHARDCODED_BG2EE),
-	);
-	rm.addSource(
-		"unhardcoded/bg2",
-		"bg2 GemRB Unhardcoded data",
-		() => new StaticDirectoryImporter(UNHARDCODED_BG2),
-	);
-	rm.addSource(
-		"unhardcoded/shared",
-		"shared GemRB Unhardcoded data",
-		() => new StaticDirectoryImporter(UNHARDCODED_SHARED),
-	);
 
 	const keySource = rm.searchPath.find((s) => s.getDescription() === "chitin.key") ?? null;
 	const key = keySource ? keyIndexView(keySource) : null;
