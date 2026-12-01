@@ -3643,6 +3643,10 @@ export async function bootEngine({
 				getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 				displaymsg,
 				hasFeature: hf,
+				// GameControl.cpp:2176 hands GUICommon.OpenFloatMenuWindow the click point
+				// and returns; the port's facade replaces the `GemRB` global the body
+				// reaches (GUICommon.py:85–89), so the control gets it as a seam.
+				guiScriptFacade: () => guiScriptSvc(),
 				// DrawArrowMarker (GameControl.cpp:301–315): the video driver, the WindowManager
 				// (core->GetWindowManager) and gamedata for GetScrollCursorSprite (:3616–3623).
 				get video() {
@@ -4217,10 +4221,11 @@ export async function bootEngine({
 				setDebugMode: (mode) => setDebugMode(mode),
 				// NIDSpecial2 (Actions.cpp:2305): the worldmap travel hack hands the edge
 				// direction to the GUIScript — RunFunction("GUIMA", "OpenTravelWindow", d).
-				// w8 V1: GUIMA is registered now; the port's openTravelWindow(travel, svc)
-				// takes the facade as its second arg, so pass it explicitly.
+				// GUIMA is registered (w8 V1) and its openTravelWindow(travel, svc) takes the
+				// facade explicitly, so pass the FULL one — dialogGuiSvc() has no loadWindow,
+				// and GUIMAP's map window could never open (w9-UI-5).
 				openTravelWindow: (direction) =>
-					runGUIScript("GUIMA", "OpenTravelWindow", direction, dialogGuiSvc()),
+					runGUIScript("GUIMA", "OpenTravelWindow", direction, guiScriptSvc()),
 				// Interface::GetBeastsINI (Interface.h:465–468) for IncrementKillStat
 				// (Actions.cpp:7386–7402) — the getter existed but the runtime option
 				// it reads (`beastsINI`) was never set, so the action was a no-op.
@@ -4821,6 +4826,17 @@ export async function bootEngine({
 					return;
 				}
 				coreGameControl.toggleAlwaysRun();
+			},
+			/** GemRB.GameControlSetTargetMode (GUIScript.cpp:3205–3221) — set the mode and
+			 * the binding's default object filter; GUICommon.OpenFloatMenuWindow's
+			 * non-PST arm clears the armed mode with it (GUICommon.py:88). */
+			gameControlSetTargetMode: (mode) => {
+				if (!coreGameControl) {
+					Log(LogLevel.ERROR, "GUIScript", "GameControlSetTargetMode: no game control");
+					return;
+				}
+				coreGameControl.setTargetMode(mode);
+				coreGameControl.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 			},
 			/** GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) — `game->ControlStatus`, the
 			 * GS_ screen bits MenuWindow's AI toggle and CommonWindow's pane probes read

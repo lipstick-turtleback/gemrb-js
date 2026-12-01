@@ -2,6 +2,7 @@
 // GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
 // class/kit/race row helpers over CommonTables and the date tokens.
 
+import { TargetMode } from "../core/GUI/GameControl.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
@@ -64,6 +65,29 @@ export function getWindowPack({
 	if (height >= 600 && hasChu("GUIW08")) return "GUIW08"; // GUICommon.py:64–65
 	// fallback to the smallest resolution (GUICommon.py:68)
 	return defaultPack;
+}
+
+/**
+ * OpenFloatMenuWindow (GUICommon.py:85–89) — PST's radial float menu; every other game
+ * only clears the target mode. GameControl.cpp:2176 calls it on a right click when
+ * `HAS_FLOAT_MENU` is set (a PST feature), so BG2/IWD2 reach the else branch.
+ * @param {{x: number, y: number}} _point the click point (PST's `**point` keywords)
+ * @param {object} svc the GUIScript facade
+ */
+export function openFloatMenuWindow(_point, svc) {
+	if (isPST(svc)) {
+		// FloatMenuWindow.py is PST-only and not ported (the BG2:EE target has no
+		// HAS_FLOAT_MENU); name the refusal instead of "not available" from the dispatcher.
+		Log(
+			LogLevel.WARNING,
+			"GUICommon",
+			"OpenFloatMenuWindow: FloatMenuWindow (PST) is not ported yet",
+		);
+		return;
+	}
+	// GemRB.GameControlSetTargetMode (TARGET_MODE_NONE) — clears the armed mode with the
+	// binding's default object filter (GUIScript.cpp:3205–3221).
+	svc.gameControlSetTargetMode?.(TargetMode.None);
 }
 
 /** GetRaceRowName (GUICommon.py:249–261) — racetext row for an actor/race id. */

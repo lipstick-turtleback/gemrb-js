@@ -1750,7 +1750,12 @@ export class GameControl extends View {
 		switch (me.button) {
 			case GEM_MB.MENU: // right click
 				if (this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) && !mod) {
-					runGUIFunction("GUICommon", "OpenFloatMenuWindow", [p, false]); // :2176
+					// GameControl.cpp:2176 — RunFunction("GUICommon","OpenFloatMenuWindow", p,
+					// false): `false` is report_error (ScriptEngine.h:207–213), so the point is
+					// the only Python argument. The port's facade is the stand-in for the
+					// global `GemRB` module inside the function body, so it rides after it.
+					const facade = this.services.guiScriptFacade?.();
+					runGUIFunction("GUICommon", "OpenFloatMenuWindow", facade ? [p, facade] : [p]); // :2176
 				} else {
 					this.tryDefaultTalk();
 				}

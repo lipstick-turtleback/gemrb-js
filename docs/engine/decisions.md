@@ -11116,3 +11116,40 @@ engine `Log`. It is the `ScriptRuntime` constructor's default _and_ the fallback
 call site — `(runtime.log ?? defaultRuntimeLog)(…)` — so the seam still lets a host take
 the line (a supplied logger wins, pinned) while a logger-less harness or a bare runtime
 object no longer swallows it.
+
+## Round 1638 — the right-click float menu, the travel facade, and what a `false` argument meant
+
+`GUICommon.OpenFloatMenuWindow` was the last missing function inside an otherwise
+registered module (wave-9 w9-UI-6). It is a two-arm function — PST opens the radial
+`FloatMenuWindow`, every other game only runs `GemRB.GameControlSetTargetMode
+(TARGET_MODE_NONE)` (`GUICommon.py:85–89`) — and porting it exposed two call-site
+mistranslations in `GameControl::OnMouseDown`:
+
+- `GameControl.cpp:2176` reads `RunFunction("GUICommon", "OpenFloatMenuWindow", p,
+false)`. The trailing `false` is **`report_error`**, the non-template overload's last
+  parameter (`ScriptEngine.h:207–213`), not a Python argument; the port had copied it
+  into the parameter array as a second argument. The point is the only argument.
+- The port's `GemRB` facade is appended by the dispatcher only when a call passes **no**
+  arguments (`boot.js` `runFunction`), so an argument-carrying call reached the function
+  body with no facade and the target mode was never cleared. `GameControl` now receives
+  the facade through a `guiScriptFacade` service seam that boot fills with
+  `guiScriptSvc()` — the same pattern the other engine-side dispatchers use, and the
+  reason `GameControl.js` still imports nothing from `boot.js`.
+
+boot also supplies `GemRB.GameControlSetTargetMode` now (`GUIScript.cpp:3205–3221`): set
+the mode and install the binding's default object filter
+(`GA_SELECT|NO_DEAD|NO_HIDDEN|NO_UNSCHEDULED`), since the port keeps the filter on the
+control rather than in a mode table. Without a game control it logs the refusal instead
+of throwing (rule 12).
+
+The travel hook (`Actions.cpp:2305`) had the narrower mismatch (w9-UI-5): it passed
+`dialogGuiSvc()`, a slice that carries the dialog/display seams but no `loadWindow`, so
+`GUIMA.openTravelWindow → openTravelMapWindow → openWindowOnce` found no loader and
+returned `null` **silently** — GUIMAP could never open on the NIDSpecial2 path. It passes
+the full `guiScriptSvc()` facade now. A headless boot cannot build GUIWMAP, so the pin
+asserts the port's own `LoadWindow(0, GUIWMAP): no window manager attached` refusal: its
+presence proves a real `loadWindow` was reached, and the absence of the dispatcher's
+"not available" line proves the module resolved.
+
+`w9-UI-10` needed no code (WindowManager's `dispose()` landed in r1629); it is re-pinned
+here so the teardown cannot regress unnoticed.

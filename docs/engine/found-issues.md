@@ -111,6 +111,33 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1638 (2026-12-01, wave-9 MED ui tier — the right-click float menu and the travel facade) — pins in `packages/engine/test/r1638-gui-travel-floatmenu.test.js` (8)
+
+- **w9-UI-6 (MED) fixed r1638** — `GUICommon.OpenFloatMenuWindow` was missing from a
+  **registered** module, so `GameControl`'s right click (`GameControl.cpp:2176`) fell into
+  `runGUIFunction`'s "not available" warning and nothing cleared the armed target mode.
+  Ported as `openFloatMenuWindow(point, svc)` (GUICommon.py:85–89): the PST arm names the
+  unported `FloatMenuWindow` module (rule 12) instead of pretending, every other game calls
+  `GemRB.GameControlSetTargetMode(TARGET_MODE_NONE)` (GUIScript.cpp:3205–3221, which boot now
+  provides and which also re-installs the binding's default object filter). Two call-site
+  defects died with it: the old dispatch passed `[p, false]` — upstream's `false` is
+  `report_error` (ScriptEngine.h:207–213), not a Python argument — and the port's `GemRB`
+  facade never reached the function body, so the mode was never set. `GameControl` now takes
+  the facade through a `guiScriptFacade` service seam (boot supplies `guiScriptSvc()`). BG2's
+  `HasFloatMenu = 0` keeps the path a planned one upstream, so this is a latent-path fix.
+- **w9-UI-5 (MED) fixed r1638** — `boot.js`'s NIDSpecial2 travel hook
+  (`Actions.cpp:2305`) called `openTravelWindow(direction, dialogGuiSvc())`, but the dialog
+  slice has no `loadWindow`, so `GUIMA.openTravelWindow` → `openTravelMapWindow` →
+  `openWindowOnce` returned `null` silently and GUIMAP's map window could never open. It now
+  passes the full `guiScriptSvc()` facade, and the boot pin asserts the port's own
+  `LoadWindow(0, GUIWMAP)` refusal appears (proving a real `loadWindow` was reached) while
+  no "not available" line does.
+- **w9-UI-10 (MED) fixed r1629** — re-checked against the untouched tree: `WindowManager`
+  has `dispose()` (`core/GUI/WindowManager.js`, `CloseAllWindows + DestroyClosedWindows +
+Video.dispose`, WindowManager.cpp:77–85) and `apps/game/main.js` calls it on teardown, so
+  a re-boot does not leak window buffers. Re-pinned here so the teardown entry cannot
+  disappear unnoticed.
+
 ## r1637 (2026-12-01, wave-9 MED gamescript tier — the script failure reports) — pins in `packages/engine/test/r1637-gamescript-logs.test.js` (4)
 
 - **w9-GAMESCRIPT-3 (MED, rule 12) fixed r1637** — 83 failure reports in the action/trigger
