@@ -4694,7 +4694,6 @@ export async function bootEngine({
 			},
 			// displaymsg->GetSpeakerColor for DialogHandler.cpp:435
 			getSpeakerColor: (speaker) => displaymsg.getSpeakerColor(speaker)?.color ?? null,
-			hasMessageArea: () => true,
 			// Interface::GetMessageTextArea (Interface.cpp:3029–3031): the MsgSys alias
 			// registered by MessageWindow.OnLoad (MessageWindow.py:34).
 			getMessageTextArea: () => getScriptingView("MsgSys", 0),

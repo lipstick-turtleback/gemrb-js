@@ -12325,3 +12325,43 @@ Pins: `r1675-wave10-lowbatch3.test.js` — an unhandled stance logging `FATAL [C
 Animation: unhandled stance: d 99` and still throwing, a source check that no `throw new Error(`
 remains in `CharAnimations.js`, the self-requeueing action stopping at exactly 1000 executed actions
 with one log line, and the ordinary wait path still returning after one action.
+
+## Round 1676 — wave-10 LOW batch 4: a negative wait is blocked, not fatal; DialogChoose reads the real message area
+
+Three `w10-gamescript` rows, all about a guard that reported the wrong thing.
+
+**Wait(-1).** `Wait`/`WaitSync`/`SmallWait` (`Actions.cpp:1076–1122`) store the tick count in
+`CurrentActionState`; a negative count is non-zero, so the action stays pending, the counter keeps
+decrementing away from zero, and the `assert(CurrentActionState >= 0)` after the release branch is
+inert in release builds — upstream simply blocks that action. The port had converted the assert into
+`throw new RangeError("Negative script wait")`, which kills the whole script tick with no log line:
+a worse failure mode than the oracle's, for the same input. The helper now keeps upstream's shape
+(release on zero, stay pending on non-zero), and logs `Negative wait (N ticks) — the action never
+completes` once, when the wait starts, so a modded `Wait(-1)` shows up in the console without
+spamming a line per tick.
+
+**The message-area stand-in.** `DialogChoose` begins with
+`TextArea* ta = core->GetMessageTextArea(); if (!ta) { Log(ERROR, "Dialog aborted???"); EndDialog(); }`
+(`DialogHandler.cpp:371–376`). The port tested `hasMessageArea`, a seam the boot wiring hard-wired to
+`true`, so upstream's first bail-out and its distinctive error were dead code (w9-GAMESCRIPT-10).
+The seam is gone: engine default, constructor pass-through and boot wiring all deleted, and the
+branch now resolves the real control. Upstream never runs without MsgSys because the message window
+is always loaded, but a headless boot (tests, `grb` CLI) has no CHU window at all, so the resolution
+needed one honest interim rule: a text area that was _seen and then disappears_ is upstream's abort
+(the case the error was written for — GUI reload, dialog swap), while a boot that never had one logs
+`DialogChoose without a message text area (headless)` and keeps running, the same deviation
+`DisplayMessage.cpp:133–138` already documents for boot narration. The audit's actual complaint —
+that a constant seam hid the branch — is what got fixed; the interim rule is stated in the code, in
+this entry and pinned in `r1396`.
+
+**EndDialog's two silent returns.** `EndDialog` (`DialogHandler.cpp:131–140`) returns early when
+there is no dialog, and again when `try_to_break` meets `DF_UNBREAKABLE` — the latter carrying
+upstream's own FIXME: "is this useful for anything concrete? Currently never true, since nothing
+sets DF_UNBREAKABLE". Both returns were silent in the port and the FIXME had been dropped. Both now
+log at debug (port addition, rule 12) and the FIXME is back verbatim, so the next reader learns the
+flag is unused without re-digging the oracle.
+
+Pins: `r1676-wave10-lowbatch4.test.js` — `Wait(-1)` blocking with exactly one warning and `Wait(2)`
+still releasing on the third tick; the gone-message-area abort and the deleted seam; both EndDialog
+refusals. `r1396-dialogchoose-logs.test.js` keeps the abort case and adds the headless warning case;
+`dialog-handler.test.js`'s harness now supplies a MsgSys text area, as the real GUI does.

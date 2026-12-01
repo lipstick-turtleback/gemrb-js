@@ -5,6 +5,20 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — LOW batch 4 (a negative wait blocks, DialogChoose tests the real text area, EndDialog speaks) — fixed r1676
+
+Pins: `packages/engine/test/r1676-wave10-lowbatch4.test.js` (5 cases), a rewritten
+`r1396-dialogchoose-logs.test.js` (the abort case + the new headless case) and a MsgSys
+stub in `dialog-handler.test.js`'s harness. Rows live in
+[`audit-wave10-report.md`](audit-wave10-report.md); `w10-gamescript` now reads 8 fixed /
+5 open.
+
+| id       | cat | port location                                                   | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | --- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-GS-2 | D   | packages/engine/src/core/GameScript/ScriptLinks.js:29–56        | `Wait`/`WaitSync`/`SmallWait` (Actions.cpp:1076–1122) keep a negative `CurrentActionState` and the `assert(CurrentActionState >= 0)` is inert in release, so a negative wait blocks its action forever. The port threw `RangeError("Negative script wait")` out of the script tick — killing the frame with no log. It now keeps upstream's blocking behaviour and logs the negative duration once, when the wait starts.                                                            |
+| W10-GS-6 | B/D | packages/engine/src/core/DialogHandler.js:377–411, boot.js:4697 | `DialogChoose` (DialogHandler.cpp:371–376) tests the real `GetMessageTextArea()`. The port tested a boolean `hasMessageArea` seam hard-wired to `true`, so the "Dialog aborted???" ERROR could never fire. The seam is deleted (engine default + boot wiring); the branch now reads the real control — abort when a text area was seen and then vanishes, with a logged, documented headless deviation otherwise (rule 13, the seam `DisplayMessage.cpp:133–138` already documents). |
+| W10-GS-7 | C   | packages/engine/src/core/DialogHandler.js:135–160               | `EndDialog` (DialogHandler.cpp:131–140) has two silent returns: no dialog at all, and `try_to_break` on `DF_UNBREAKABLE` — the latter carrying upstream's FIXME ("currently never true, since nothing sets DF_UNBREAKABLE"). Both now log (port addition, rule 12) and the FIXME is restored verbatim.                                                                                                                                                                               |
+
 ## Wave 10 — LOW batch 3 (FATAL paths log, the action loop is bounded) — fixed r1675
 
 Pins: `packages/engine/test/r1675-wave10-lowbatch3.test.js` (4 cases). Rows live in

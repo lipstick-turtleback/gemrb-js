@@ -12,6 +12,8 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
 import { GFFlags, setBits } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log } from "../Logging/Logging.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { setMarkedSpell } from "./GSUtils.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
@@ -25,11 +27,30 @@ import {
 } from "./ScriptFlags.js";
 import { idAlignment, idAllegiance, idClass, idClassMask } from "./StatTriggerLinks.js";
 
-// Actions.cpp:1076–1122. The count lives in CurrentActionState.
+// Actions.cpp:1076–1122 (Wait/WaitSync/SmallWait). The count lives in
+// CurrentActionState; a zero count releases the action and a non-zero one keeps it
+// pending. A negative count (Wait(-1)) never reaches zero, so upstream simply blocks
+// that action forever — the `assert(CurrentActionState >= 0)` after the release branch
+// is inert in release builds. The port used to throw a RangeError out of the script
+// tick (killing the frame, no log); it keeps upstream's blocking behaviour and logs the
+// first negative tick instead (w10 GS-2 — port addition, rule 12).
 function wait(sender, ticks) {
+	const starting = !sender.CurrentActionState;
 	sender.CurrentActionState = sender.CurrentActionState ? sender.CurrentActionState - 1 : ticks;
-	if (!sender.CurrentActionState) sender.releaseCurrentAction();
-	if (sender.CurrentActionState < 0) throw new RangeError("Negative script wait");
+	if (!sender.CurrentActionState) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// Logged once, when the wait starts with a negative duration — not on every one of the
+	// endless following ticks this action will sit through.
+	if (starting && sender.CurrentActionState < 0) {
+		log(
+			LogLevel.WARNING,
+			"GameScript",
+			"Negative wait ({} ticks) — the action never completes (Actions.cpp:1090 assert)",
+			ticks,
+		);
+	}
 }
 
 export const noAction = () => {}; // Actions.cpp:98–101

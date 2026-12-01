@@ -108,6 +108,36 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		actions: { 1: () => {}, 2: () => {}, 3: () => {}, 9: () => events.push({ type: "prior" }) },
 		log: (...entry) => logs.push(entry),
 	});
+	const messageArea = {
+		lines: [],
+		markDialogStart() {
+			this.dialogStart = true;
+		},
+		clearDialogStart() {
+			this.dialogStart = false;
+		},
+		appendText(text) {
+			this.lines.push(text);
+		},
+		setSpeakerPicture(picture) {
+			this.picture = picture;
+		},
+		clearSelectOptions() {
+			this.options = [];
+		},
+		setSelectOptions(options) {
+			this.options = options;
+		},
+		setSelectOption(index, text, enabled) {
+			this.options ??= [];
+			this.options[index] = { text, enabled };
+		},
+		setColor() {},
+		setAction(action, callback) {
+			this.actions ??= new Map();
+			this.actions.set(action, callback);
+		},
+	};
 	const handler = new DialogHandler({
 		game,
 		gameControl,
@@ -119,6 +149,9 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		toggleViewsEnabled: (enabled) => events.push({ type: "views", enabled }),
 		setCutSceneMode: (enabled) => events.push({ type: "cutscene", enabled }),
 		setEventFlag: (flag) => events.push({ type: "event", flag }),
+		// Interface::GetMessageTextArea (Interface.cpp:3029–3031): DialogChoose's first
+		// bail-out tests the real control (w10 GS-6), so the harness supplies MsgSys.
+		getMessageTextArea: () => messageArea,
 	});
 	return {
 		speaker,
