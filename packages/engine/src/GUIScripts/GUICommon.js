@@ -68,6 +68,28 @@ export function getWindowPack({
 }
 
 /**
+ * LocationPressed (GUICommon.py:73–83) — the `Location` keymap row (`X`, "where am I"):
+ * append the mouse position and the current area to the message window, or log the same
+ * three values when no MsgSys TextArea exists yet (upstream's `print`).
+ * `GemRB.GetAreaInfo` (GUIScript.cpp:12699–12711) supplies CurrentArea + GameControl's
+ * GameMousePos; when the facade cannot answer, the call names the miss (rule 12).
+ * @param {object} svc the GUIScript facade
+ */
+export function locationPressed(svc) {
+	const info = svc?.getAreaInfo?.() ?? null;
+	if (!info) {
+		Log(LogLevel.ERROR, "GUICommon", "LocationPressed: GemRB.GetAreaInfo is unavailable");
+		return;
+	}
+	// GUICommon.py:77–78 — the markup tags are the message window's own colour syntax.
+	const message = `[color=ff0000]Mouse:[/color] x=${info.PositionX}, y=${info.PositionY}\n[color=ff0000]Area:[/color] ${info.CurrentArea}\n`;
+	const ta = svc.getView?.("MsgSys", 0) ?? null;
+	if (ta) ta.appendText?.(message);
+	else
+		Log(LogLevel.MESSAGE, "GUICommon", `${info.CurrentArea} [${info.PositionX}.${info.PositionY}]`); // upstream's print() (GUICommon.py:81)
+}
+
+/**
  * OpenFloatMenuWindow (GUICommon.py:85–89) — PST's radial float menu; every other game
  * only clears the target mode. GameControl.cpp:2176 calls it on a right click when
  * `HAS_FLOAT_MENU` is set (a PST feature), so BG2/IWD2 reach the else branch.

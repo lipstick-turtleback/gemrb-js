@@ -111,6 +111,17 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1643 (2026-12-01, wave-9 guisc residual — the `X` "where am I" key) — pins in `packages/engine/test/r1643-guisc-residuals.test.js` (4)
+
+- **w9-GUISC-14 (MED) fixed r1643** — `GUICommon.LocationPressed` had no port, so the
+  `Location` keymap row (`X`, `unhardcoded/shared` keymap) resolved to the dispatcher's
+  "not available" warning and printed nothing. Ported (GUICommon.py:73–83): the click
+  position + area go into the MsgSys TextArea as upstream's
+  `[color=ff0000]Mouse:[/color] …` markup, and with no message area yet the three values are
+  logged (upstream's `print`, :81). `GemRB.GetAreaInfo` (GUIScript.cpp:12699–12711) was
+  missing from the facade as well — it now returns `CurrentArea` + `GameControl::GameMousePos`
+  (GameControl.cpp:1662–1665), and a facade without it names the miss (rule 12).
+
 ## r1642 (2026-12-01, ledger truthfulness — the headers and the rows) — pins in `scripts/port-metadata.test.js` (4)
 
 - **wave-7 "port-status truthfulness" (LOW) fixed r1642** — the audit counted "76 files that

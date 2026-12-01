@@ -11278,3 +11278,17 @@ directly. Measuring the whole tree the same way turned up a further 118 ledger-l
 modules (112 `GUIScripts/*.js`, whose upstreams are `.py` files this C++-shaped ledger has
 never carried); that number is recorded as an open row in `found-issues.md` rather than
 left to be re-discovered.
+
+## Round 1643 — the "where am I" key gets an owner
+
+`GUICommon.LocationPressed` is nine lines of Python, and its absence was invisible: the
+`Location` keymap row resolved to the engine's own "not available" warning, so the `X` key
+did nothing and nobody noticed. It is ported now, together with the `GemRB.GetAreaInfo`
+builtin it calls (GUIScript.cpp:12699–12711) — that too was missing, which is why the port
+had no source of a mouse position for a GUI script at all.
+
+The two branches are upstream's: a bound MsgSys TextArea receives the
+`[color=ff0000]Mouse:[/color] x=…, y=…` / `Area:` markup (GUICommon.py:77–79), and with no
+message window yet the same three values are logged, standing in for Python's `print`
+(:81). A facade that cannot answer `GetAreaInfo` logs the miss rather than silently doing
+nothing, per rule 12.

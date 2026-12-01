@@ -4670,6 +4670,17 @@ export async function bootEngine({
 			windowPack: guiHooks.windowPack ?? (() => ""),
 			getView: (name, id = 0) =>
 				getScriptingView(name, id) ?? guiHooks.windowServices?.getView?.(name, id) ?? null,
+			/** GemRB.GetAreaInfo (GUIScript.cpp:12699–12711) — the current area resref plus
+			 * GameControl::GameMousePos (GameControl.cpp:1662–1665) for GUICommon.LocationPressed
+			 * (GUICommon.py:73–83, the `Location` keymap row). */
+			getAreaInfo: () => {
+				const mouse = coreGameControl?.gameMousePos?.() ?? { x: 0, y: 0 };
+				return {
+					CurrentArea: game.currentArea ?? "",
+					PositionX: mouse.x,
+					PositionY: mouse.y,
+				};
+			},
 			game,
 			gameType,
 			getString: (strRef) => getString(strRef, 0),
