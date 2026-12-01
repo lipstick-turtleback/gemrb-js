@@ -42,6 +42,7 @@ import {
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
+import { topWindowClosed } from "./GUICommonWindows.js";
 import { cannotLearnSlotSpell, hasSorcererBook, learnFromScroll } from "./Spellbook.js";
 
 /** GUIEnhancements bits (GUIDefines.py:323–331). */
@@ -154,13 +155,54 @@ function clearMsgSys(svc) {
 }
 
 /** InventoryClosed (InventoryCommon.py:32–43): never leave an item on the cursor. */
-export function inventoryClosed(svc) {
+export function inventoryClosed(svc, win = null) {
+	// InventoryCommon.py:32–43 — LeaveContainer() first (GemRB.LeaveContainer →
+	// Interface::CloseCurrentContainer, Interface.cpp:3482–3492), then the cursor
+	// item is pushed back into the inventory (or dropped on the ground when it does
+	// not fit), and finally TopWindowClosed runs — so the window's own close law
+	// stays in one place.
+	svc.gs.closeCurrentContainer?.();
+	if (isDraggingItem(svc.gs)) {
+		const pc = svc.getPC();
+		// store the item in the inventory before window is closed
+		dropDraggedItem(svc.gs, pc, -3);
+		// dropping on ground if cannot store in inventory
+		if (isDraggingItem(svc.gs)) dropDraggedItem(svc.gs, pc, -2);
+	}
+	if (win) topWindowClosed(win, svc);
+}
+
+/**
+ * MouseEnterSlot (InventoryCommon.py:214–228) — while an item is on the cursor the
+ * hovered slot re-runs UpdateSlot and then reports whether the dragged item would fit:
+ * SELECTED when it does, ENABLED (a plain hover) when it does not.
+ */
+export function mouseEnterSlot(svc, button) {
 	if (!isDraggingItem(svc.gs)) return;
 	const pc = svc.getPC();
-	// store the item in the inventory before window is closed
-	dropDraggedItem(svc.gs, pc, -3);
-	// dropping on ground if cannot store in inventory
-	if (isDraggingItem(svc.gs)) dropDraggedItem(svc.gs, pc, -2);
+	const drag = getSlotItem(svc.gs, null, 0);
+	const slotType = updateSlot(svc, pc, button.value - 1);
+	if (!drag || !slotType) return;
+	const item = svc.gs.gameData.getItem(drag.ItemResRef, true);
+	const usable = item ? svc.gs.itemTypes.canUseItemType(slotType.Type, item) : 0;
+	button.setState(usable ? ButtonState.SELECTED : ButtonState.ENABLED);
+}
+
+/** MouseLeaveSlot (InventoryCommon.py:230–235) — drop the drag highlight again. */
+export function mouseLeaveSlot(svc, button) {
+	const pc = svc.getPC();
+	if (!pc) return;
+	updateSlot(svc, pc, button.value - 1);
+}
+
+/** MouseEnterGround (InventoryCommon.py:237–240) — the pile is always a valid target. */
+export function mouseEnterGround(svc, button) {
+	if (isDraggingItem(svc.gs)) button.setState(ButtonState.SELECTED);
+}
+
+/** MouseLeaveGround (InventoryCommon.py:242–245). */
+export function mouseLeaveGround(svc, button) {
+	if (isDraggingItem(svc.gs)) button.setState(ButtonState.FAKEPRESSED);
 }
 
 /** OnDropItemToPC (InventoryCommon.py:161–171), also used by the host portrait rail. */

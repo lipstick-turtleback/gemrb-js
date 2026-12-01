@@ -11,6 +11,7 @@ import {
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_SINGLE_LINE,
 } from "../core/GUI/TextSystem/Font.js";
+import { WindowAction } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -20,6 +21,7 @@ import {
 	getContainerItem,
 	getSlotType,
 	isDraggingItem,
+	setBAM,
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
@@ -29,12 +31,16 @@ import {
 	bindItemSlotActions,
 	createButtonLabel,
 	inventoryClosed,
+	mouseEnterGround,
+	mouseEnterSlot,
+	mouseLeaveGround,
+	mouseLeaveSlot,
 	onAutoEquip,
 	setEncumbranceLabels,
 	updateInventorySlot,
 	updateSlot,
 } from "./InventoryCommon.js";
-import { updatePaperDoll } from "./PaperDoll.js";
+import { selectPickerColor, updatePaperDoll } from "./PaperDoll.js";
 
 /** Ground slots: 5, plus 3 on the EEs (GUIINV.py:41). */
 const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
@@ -55,7 +61,23 @@ export function initInventoryWindow(window, svc) {
 	// Ground Item
 	for (let i = 0; i < groundSlots(svc); i++) {
 		const button = window.getControl(i + 68);
-		if (button) setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
+		if (!button) continue;
+		button.setAction(ControlAction.HoverBegin, () => mouseEnterGround(svc, button));
+		button.setAction(ControlAction.HoverEnd, () => mouseLeaveGround(svc, button));
+		setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
+	}
+	// major & minor clothing colour (bg2/GUIINV.py:41–52): the buttons open the
+	// palette picker; RefreshInventoryWindow draws the COLGRAD swatch of the stat.
+	for (const [id, stat, tip] of [
+		[62, IE.IE_MAJOR_COLOR, 12007],
+		[63, IE.IE_MINOR_COLOR, 12008],
+	]) {
+		const button = window.getControl(id);
+		if (!button) continue;
+		setSprites(svc.gs, button, "INVBUT", 0, 0, 1, 0, 0);
+		button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+		button.setAction(ControlAction.Click, () => selectPickerColor(svc, stat));
+		setViewTooltip(svc.gs, button, tip);
 	}
 	// portrait: the paperdoll is a drop target for auto-equip
 	const portrait = window.getControl(50);
@@ -94,15 +116,21 @@ export function initInventoryWindow(window, svc) {
 		if (!button) continue;
 		// SetVarAssoc("ItemButton", slot+1)
 		button.value = slot + 1;
+		// bg2/GUIINV.py:95–96 — the drag-hover highlight pair.
+		button.setAction(ControlAction.HoverBegin, () => mouseEnterSlot(svc, button));
+		button.setAction(ControlAction.HoverEnd, () => mouseLeaveSlot(svc, button));
 		// keeping 2 in the original place, because it is how the gui resource has it
 		setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
 	}
 	svc.vars.set("TopIndex", 0);
-	Log(LogLevel.DEBUG, "GUIScript", "GUIINV: clothing colour pickers are unavailable");
 }
 
 /** UpdateInventoryWindow (GUIINV.py:105–127): ground scroll range, then every slot. */
 export function updateInventoryWindow(window, svc) {
+	// bg2/GUIINV.py:106 — Window.OnClose(InventoryCommon.InventoryClosed): the
+	// close hook drops a cursor-held item back into the inventory (then on the
+	// ground) before TopWindowClosed runs.
+	window.setEventHandler(WindowAction.Closed, () => inventoryClosed(svc, window));
 	const pc = svc.getPC();
 	if (!pc) {
 		Log(LogLevel.WARNING, "GUIScript", "Inventory window has no selected PC");
@@ -172,6 +200,13 @@ export function refreshInventoryWindow(window, svc) {
 	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
 	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
 	set(0x10000040, svc.gs.getGame().partyGold); // party gold
+	// bg2/GUIINV.py:182–188 — the colour swatches read the BASE stat (& 0xFF).
+	for (const [id, stat] of [
+		[62, IE.IE_MAJOR_COLOR],
+		[63, IE.IE_MINOR_COLOR],
+	]) {
+		setBAM(svc.gs, window.getControl(id), "COLGRAD", 0, 0, pc.getBase(stat) & 0xff);
+	}
 	// A dead character cannot interact with the ground pile.
 	const dead = pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD;
 	const topIndex = svc.vars.get("TopIndex") ?? 0;

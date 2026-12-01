@@ -23,10 +23,10 @@ Every HIGH of this wave was closed in r1649 with a pinning test in
 `packages/engine/test/r1648-wave10-highs.test.js` (13). The rows themselves moved
 verbatim to the archive with their fix status.
 
-### MED (60) — 15 fixed (r1649–r1652), 45 still open
+### MED (60) — 18 fixed (r1649–r1653), 42 still open
 
 Fixed so far and moved to the archive: the r1649 seam batch, the r1650 uicore/services/world
-batch, the r1651 effects/scriptable batch, and r1652's guisc + gamescript batch.
+batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, and r1653's inventory batch.
 
 | id           | subsystem  | port location                                                                     | finding (open)                                                                                                                                                                                                      |
 | ------------ | ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,9 +35,6 @@ batch, the r1651 effects/scriptable batch, and r1652's guisc + gamescript batch.
 | W10-FXA-4    | effects-a  | packages/engine/src/core/Spellbook.js:785–793                                     | 'Spellbook' only has the private 'FindSpellInfo(level, type, name)' overload (:1025–1036). The public resref+type overload that 'GemRB.GetSpelldataIndex' binds ('plugins/GUIScript/GUIScript.cpp:8446'…            |
 | W10-GUISC-3  | guisc      | packages/engine/src/plugins/PNGImporter/PNGImporter.js:1-151 (header :4-6…        | the file is a PNG encoder with no ImageMgr decoder at all: no 'Import', 'GetSprite2D', 'GetPalette', no registration for 'IE_PNG_CLASS_ID' (0x040b) — yet its metadata claims "Readiness: 100% (verified) / 100% (… |
 | W10-GUIS2-1  | guisc2     | packages/engine/src/GUIScripts/GUISTORE.js:349-350, 441                           | In bag/container mode the shopping window's close-container button (control 50) is dead and invisible: the port does 'getControl(50).setFlags(NO_IMAGE, OR)…                                                        |
-| W10-GUIS2-7  | guisc2     | packages/engine/src/GUIScripts/GUIINV.js:100-104                                  | the two clothing-colour buttons of the BG2:EE inventory window are never bound: 'initInventoryWindow' logs '"GUIINV: clothing colour pickers are unavailable"' and returns…                                         |
-| W10-GUIS2-8  | guisc2     | packages/engine/src/GUIScripts/InventoryCommon.js:298-345 ('bindItemSlotActions'… | the four hover handlers have no JS counterpart, so dragging an item over a slot never highlights the target: upstream's 'MouseEnterSlot' re-runs 'UpdateSlot' and sets 'SELECTED' when the dragged item is usable…  |
-| W10-GUIS2-9  | guisc2     | packages/engine/src/GUIScripts/GUIINV.js:105-121, 127-129                         | the inventory window's close hook is never registered: upstream's 'InventoryClosed' drops a cursor-held item back into the inventory (then on the ground if that fails) and then calls 'TopWindowClosed'…           |
 | W10-GUISA-2  | guiscA     | packages/engine/src/GUIScripts/ActionsWindow.js:1012-1014                         | on the spell sub-row of the shipped BG2:EE action bar the port nulls both the right-click and the shift-click action of every spell button and binds Click only…                                                    |
 | W10-GUISA-3  | guiscA     | packages/engine/src/GUIScripts/ActionsWindow.js:975-982                           | the spell row's right-scroll arrow never clamps and never stores 'TopIndex': the port does 'topIndex += 10' only. Upstream computes 'Max' ('GetMemorizedSpellsCount(pc, Type, -1, 1)'…                              |
 | W10-GUISA-4  | guiscA     | packages/engine/src/GUIScripts/ActionsWindow.js:1146-1190 ('refresh' dispatch)    | 'refresh()' handles only STANDARD / EQUIPMENT / SPELLS / INNATES / QSPELLS / QWEAPONS / QITEMS / WEAPONSETS / CONFIGUREBAR; the other four action levels fall through to the STANDARD row…                          |

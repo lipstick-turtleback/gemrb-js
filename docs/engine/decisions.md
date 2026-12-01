@@ -11524,3 +11524,35 @@ Finally a test-only correction: the equipment sub-row's page clamp is the _spell
 `Spellbook::GetSpellInfoSize`), so a spell-less fighter's `Max` is 0 and the arrows cannot page.
 `gui-spellbar` had pinned the port's earlier `TopIndex += 10` simplification; it now supplies the
 count the clamp reads, which is what a caster's row would see.
+
+## Round 1653 — wave-10 MED batch 4: the inventory window's three missing bindings
+
+BG2:EE's inventory window was ported but three of its wirings were not, and all three are the
+kind that only shows up when a player drags something. `bg2/GUIINV.py:41–52` binds the two
+clothing-colour buttons (controls 62/63) to `PaperDoll.SelectPickerColor` and `:182–188` paints
+their `COLGRAD` swatch from the _base_ colour stat; the port logged "clothing colour pickers are
+unavailable" and left the buttons dead — while `selectPickerColor` itself had been ported and had
+no caller anywhere. Both are bound now, the swatch included.
+
+`InventoryCommon.py:214–245`'s four hover handlers existed only in Python, so dragging an item
+over a slot never told the player whether it would fit. They are ported as
+`mouseEnterSlot`/`mouseLeaveSlot`/`mouseEnterGround`/`mouseLeaveGround` and bound on the equipment
+slots and the ground pile (`bg2/GUIINV.py:33–34,95–96`) through the engine's existing
+`ControlAction.HoverBegin/HoverEnd` pair — the same seam `PortraitWindow` already uses.
+
+The third is the one with teeth: `bg2/GUIINV.py:106` registers
+`InventoryCommon.InventoryClosed` as the window's close hook, and the port registered nothing, so
+closing the inventory with an item on the cursor left the item glued to the cursor forever. The
+hook now runs the full upstream body (`InventoryCommon.py:32–43`): `LeaveContainer`
+(`Interface::CloseCurrentContainer`, Interface.cpp:3482–3492 — the port already had the function,
+just no caller), then the cursor item back into the inventory and on the ground if it does not
+fit, then `TopWindowClosed`. Note the upstream ordering subtlety, preserved as written:
+`CreateTopWinLoader` sets its own `TopWindowClosed` handler _after_ the selection handler, so
+`InventoryClosed` becomes effective only after a focus pass re-registers it
+(`GUICommonWindows.py:190–195`); `InventoryClosed` therefore calls `TopWindowClosed` itself, and
+both orders close the window exactly once.
+
+A tooling note, since it changed a line I had just written: `biome check --write --unsafe`
+rewrites `x == 1` to `x === 1`, which silently inverted the new hover guards because
+`isDraggingItem` returns a boolean in this port. The guards are plain truthiness now; the repo's
+`check:fix` script only applies safe fixes, so this was a one-off from an explicit `--unsafe` run.

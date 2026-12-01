@@ -5,6 +5,30 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 4 (guisc2 inventory) — fixed r1653
+
+Pin: `packages/engine/test/r1653-wave10-guis2.test.js` (1 test, 3 findings).
+
+| id          | subsystem | port location                                                                     | finding                                                                                                                                                                                                            |
+| ----------- | --------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-GUIS2-7 | guisc2    | packages/engine/src/GUIScripts/GUIINV.js:100-104                                  | the two clothing-colour buttons of the BG2:EE inventory window are never bound: 'initInventoryWindow' logs '"GUIINV: clothing colour pickers are unavailable"' and returns…                                        |
+| W10-GUIS2-8 | guisc2    | packages/engine/src/GUIScripts/InventoryCommon.js:298-345 ('bindItemSlotActions'… | the four hover handlers have no JS counterpart, so dragging an item over a slot never highlights the target: upstream's 'MouseEnterSlot' re-runs 'UpdateSlot' and sets 'SELECTED' when the dragged item is usable… |
+| W10-GUIS2-9 | guisc2    | packages/engine/src/GUIScripts/GUIINV.js:105-121, 127-129                         | the inventory window's close hook is never registered: upstream's 'InventoryClosed' drops a cursor-held item back into the inventory (then on the ground if that fails) and then calls 'TopWindowClosed'…          |
+
+- **W10-GUIS2-7** — both clothing-colour buttons are bound (`INVBUT` sprites, `PICTURE`
+  flag, tooltips 12007/12008, `OnPress` → `PaperDoll.SelectPickerColor`, which had no
+  caller at all) and `RefreshInventoryWindow` draws the `COLGRAD` swatch of the base
+  colour stat (`bg2/GUIINV.py:41–52`, `:182–188`).
+- **W10-GUIS2-8** — `InventoryCommon` gains `MouseEnterSlot`/`MouseLeaveSlot`/
+  `MouseEnterGround`/`MouseLeaveGround` (`InventoryCommon.py:214–245`) and GUIINV binds
+  them on the equipment slots and the 8 ground slots (`bg2/GUIINV.py:33–34,95–96`), so a
+  drag now highlights the slot it would land in (`SELECTED` usable, `ENABLED` not).
+- **W10-GUIS2-9** — `UpdateInventoryWindow` registers the close hook
+  (`bg2/GUIINV.py:106`), and `inventoryClosed` is the full upstream body
+  (`InventoryCommon.py:32–43`): `LeaveContainer` (`Interface::CloseCurrentContainer`,
+  Interface.cpp:3482–3492) → cursor item back to the inventory, then the ground →
+  `TopWindowClosed`.
+
 ## Wave 10 — MED batch 3 (guisc + gamescript) — fixed r1652
 
 Pins: `packages/engine/test/r1652-wave10-guisc.test.js` (3),
