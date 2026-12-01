@@ -47,7 +47,12 @@ function makeTables({ sides = 10, rolls = 1, bonus = 0 } = {}) {
 		queryFieldSigned: (row, col) => (col === 0 ? sides : col === 1 ? rolls : bonus),
 	};
 	return {
-		hpclass: { queryField: () => "hp_fighter" },
+		// W10-ITEM-19: name-keyed, not a constant — a wrong class name (an unhandled kit
+		// row, LUCommon.py:389–404) now fails the run instead of silently reusing the
+		// fighter die.
+		hpclass: {
+			queryField: (name, col) => (col === "TABLE" && name === "FIGHTER" ? "hp_fighter" : null),
+		},
 		hpconbon: { queryFieldSigned: () => 1 },
 		hpTable,
 	};

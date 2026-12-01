@@ -14,10 +14,13 @@
 // verbatim. The pure methods are exact; the four that read global services
 // upstream (GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails)
 // take an injected `services` object — the engine has no global `core`
-// (platform-interface law). Their logic is ported 1:1; the EffectQueue /
-// ProjectileServer transports arrive with waves 2–3 and plug into the same
-// hooks. Default resolvers use the BG2 effects.ids values (Damage 0xc,
-// Color:PulseRGB 0x9) until EffectQueue::ResolveEffect lands.
+// (platform-interface law). Their logic is ported 1:1, and the transports they
+// need are live: `EffectQueue::ResolveEffect` is wired through
+// `services.resolveEffect` (boot.js) and the ProjectileServer through
+// `services.getProjectileByIndex`. The BG2 effects.ids values (Damage 0xc,
+// Color:PulseRGB 0x9) remain only as the documented defaults of those seams.
+// (r1687 W10-ITEM-18: the header still said the defaults applied "until
+// EffectQueue::ResolveEffect lands".)
 
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { CHARGE_COUNTERS } from "./globals.js";
@@ -356,7 +359,21 @@ export class Item {
 		if (!eh) return null;
 		const idx = eh.ProjectileAnimation;
 		const pro = services.getProjectileByIndex ? services.getProjectileByIndex(idx) : null;
-		if (!pro) return null;
+		if (!pro) {
+			// Upstream dereferences the result, so a bad index crashes rather than
+			// silently turning a ranged attack into a no-effect one; the port returns
+			// null, so it must say so (rule 12, marked port addition).
+			// r1687 W10-ITEM-16.
+			Log(
+				LogLevel.ERROR,
+				"Item",
+				"No projectile for ProjectileAnimation {} (header {}) of {} — the attack has no effect",
+				idx,
+				header,
+				this.ItemResRef || this.Name || "?",
+			);
+			return null;
+		}
 		const usage = header >= 0 ? header : this.getWeaponHeaderNumber(header === -2);
 		if (!miss) {
 			pro.setEffects(this.getEffectBlock(self, target, usage, invslot, idx, services));

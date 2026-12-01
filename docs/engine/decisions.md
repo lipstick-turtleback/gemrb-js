@@ -12894,3 +12894,49 @@ and the VVC/tint services FXA-1 restored are pinned (`createGameDataServices` mu
 
 Pins: `packages/engine/test/r1686-wave10-effects.test.js` (12 cases) and the corrected
 `rng.test.js` / `effect.test.js` cases. `w10-effects` reads 13 fixed / 24 open.
+
+## r1687 (2026-12-03) — wave-10 items batch: one XP→level law, no invented level, and the failure paths report
+
+Ten `w10-items` LOW rows (`W10-ITEM-9`–`-14`, `-16`–`-19`; `-7`, `-8`, `-15` stay open). The batch
+had two shapes: a law written twice, and a guard that cannot be seen to be wrong.
+
+**One law, one home.** `GetNextLevelFromExp` is a single function upstream (LUCommon.py:250–260).
+The port had it twice — `CharGen.getLevelFromExp` and a copy in `LevelUp.js` — and only the CharGen
+copy reported an unknown class row, so a level-up from the core silently fell back to the table cap.
+`LevelUp.getNextLevelFromExp` delegates now.
+
+**An invented floor.** All three call sites wrapped the table's answer in
+`Math.max(level + 1, getNextLevelFromExp(…))` — a floor upstream does not have. On a consistent
+`xplevel` the floor and the table always agree, which is why it looked harmless; on an edited or
+level-drained save the table can name a *lower* level, and `GetLevelDiff`'s `max(0, Level - current)`
+(LUCommon.py:80–145) is the only clamp upstream applies. The pin therefore builds a deliberately
+inconsistent table (`[0,100,50,400]`, base level 2, XP 60 → the table says 1) so the old floor fails
+the run instead of the assertion restating the implementation.
+
+**Base vs modified.** The dual-class "at least level 2" gate is
+`GemRB.GetPlayerStat(actor, IE_LEVEL)` with no base flag — the MODIFIED stat
+(`GUIScript.cpp:6127–6132`, GUICommon.py:638–641). Reading `getBase` let a drained level-1
+character dual-class, exactly the case the gate exists for.
+
+**Silence in the failure paths.** `GetCombatDetails`' missing hitting header logs
+`"…could not find the hitting header!"` before returning the empty dict (GUIScript.cpp:12112–12115)
+and a missing weapon `Item` logs `"…missing or invalid weapon item equipped!"` and returns the dict
+*without* `DamageOpcodes` (:12173–12178); the port did neither, so a stat window could show an empty
+page with nothing in the console (rule 12). `Item.getProjectile` likewise reported nothing when the
+projectile server had no entry for an index, turning a bad `ProjectileAnimation` into a ranged attack
+that simply did nothing.
+
+**Fatal means fatal.** `SetSlotCount`'s second call is upstream's `error("Core", "Inventory size
+changed???")` (Inventory.cpp:222–231, Logging.h:39–43). The port logged and then overwrote `Slots`,
+throwing away every item the inventory held; it throws, and the caller is the one that has to be
+wrong.
+
+**Pins that masked their subject.** `r1641-levelup-hp.test.js` stubbed `hpclass.queryField` to the
+constant `"hp_fighter"`, so the EE kit row `W10-ITEM-1` restored (LUCommon.py:389–404) could regress
+with the suite green; `boot.test.js` pinned `damageRange` as `max >= min`, which any function
+satisfies. The `hpclass` stub is name-keyed now, a new case drives `SetupHP` through
+`DWARVEN_DEFENDER`→`HPBARB` (12 HP where the fighter die gives 10), and the `damageRange` pin states
+the exact formula. `damageRange`'s own comment no longer claims a GUIREC.py counterpart it never had.
+
+Pins: `packages/engine/test/r1687-wave10-items.test.js` (8 cases), the strengthened
+`r1641-levelup-hp.test.js` and `boot.test.js` assertions. `w10-effects` reads 23 fixed / 14 open.

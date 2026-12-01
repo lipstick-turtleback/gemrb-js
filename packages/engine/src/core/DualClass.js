@@ -89,7 +89,10 @@ export function canDualClass(actor, gameData, tables) {
 	const choices = allowed.filter((m) => meets(target, m));
 	if (!choices.length) return { can: false, reason: "new-stats" };
 	// GUICommon.py:635 — "must be at least level 2": the gate is == 1 (base stat)
-	if (actor.getBase(IE.IE_LEVEL) === 1) return { can: false, reason: "level-1" };
+	// GUICommon.py:638–641 — "must be at least level 2": `GemRB.GetPlayerStat(actor,
+	// IE_LEVEL)` with NO base flag is the MODIFIED stat (GUIScript.cpp:6127–6132), not
+	// the base one. r1687 W10-ITEM-11: the port read the base level.
+	if (actor.getStat(IE.IE_LEVEL) === 1) return { can: false, reason: "level-1" };
 	return { can: true, choices };
 }
 

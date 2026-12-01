@@ -1,9 +1,12 @@
-// Level-up for single and multiclass characters (LUCommon.py CanLevelUp/GetNextLevelFromExp + the LevelUp.py
-// numeric core): XP check (split evenly between the class count the multiclass bitmask reports), new levels
-// from XP, HP for the gained levels (hpclass tables, difficulty rules, divided by the class count), saves,
-// THAC0, lore, class abilities (CLAB) and caster spell slots. The Nameless One's per-class XP pools and the
-// IWD2 class-level-sum arm are ported behind injected game flags (boot passes them, like isAnyEE).
-// Pure over gameData + actor so it is testable.
+// Level-up for single, multiclass and dual-class characters (LUCommon.py CanLevelUp/
+// GetNextLevelFromExp + the LevelUp.py numeric core): XP check (split evenly between the
+// class count the multiclass bitmask reports), new levels from XP, HP for the gained
+// levels (hpclass tables, difficulty rules, divided by the class count), saves, THAC0,
+// lore, class abilities (CLAB), proficiency points and caster spell slots. Dual-class
+// state is modelled (`dualClassInfo`, `canLevelUp`'s dual arm) and the Nameless One's
+// per-class XP pools and the IWD2 class-level-sum arm are ported behind injected game
+// flags (boot passes them, like isAnyEE). Pure over gameData + actor so it is testable.
+// (r1687 W10-ITEM-18: the header claimed dual-class was not modelled.)
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/LUCommon.py (CanLevelUp/GetNextLevelFromExp) + GUIScripts/LevelUp.py
 // — the level-up numeric core below the CHU pages.
@@ -15,6 +18,7 @@ import { log as Log } from "./Logging/Logging.js";
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 
 import {
+	getLevelFromExp,
 	getNextLevelExp,
 	setupHP,
 	setupLore,
@@ -23,18 +27,17 @@ import {
 	setupThaco,
 } from "./CharGen.js";
 
-/** GetNextLevelFromExp (LUCommon.py:250–260): the first level whose XP threshold the xp has not reached. */
+/**
+ * GetNextLevelFromExp (LUCommon.py:250–260): the first level whose XP threshold the xp
+ * has not reached.
+ *
+ * r1687 W10-ITEM-9: this was a second copy of `CharGen.getLevelFromExp`
+ * (core/CharGen.js) — two homes for one law, and only the CharGen copy carried the
+ * rule-12 report for an unknown class row. It now delegates: one implementation, one
+ * log, one loop bound.
+ */
 export function getNextLevelFromExp(gameData, className, xp) {
-	const t = gameData.loadTable("xplevel", true);
-	const row = t?.getRowIndex(className) ?? -1;
-	// LUCommon.py:250–260 — an unknown class row reads GetValue(npos, i) =
-	// defVal (0), falls through and returns the table cap (row 0's columns).
-	if (row < 0) return t ? t.getColumnCount(0) : 0;
-	const cols = t.getColumnCount(row);
-	for (let i = 1; i <= cols; i++) {
-		if (i >= cols || xp < t.queryFieldSigned(row, i)) return i;
-	}
-	return cols;
+	return getLevelFromExp(gameData, className, xp);
 }
 
 /**
@@ -175,10 +178,9 @@ export function canLevelUp(actor, gameData, tables, opts = {}) {
 			const next = getNextLevelExp(gameData, switcher, switcherLevel);
 			const can = (next !== 0 || switcherLevel === 0) && next <= switcherXP;
 			if (!can) return { can: false, reason: "not-enough-xp" };
-			const newLevel = Math.max(
-				switcherLevel + 1,
-				getNextLevelFromExp(gameData, switcher, switcherXP),
-			);
+			// LUCommon.py takes the table's level verbatim; GetLevelDiff's
+			// max(0, Level - current) is the only clamp (r1687 W10-ITEM-10).
+			const newLevel = getNextLevelFromExp(gameData, switcher, switcherXP);
 			return {
 				can: true,
 				classes: [{ name: switcher, level: switcherLevel, newLevel, idx: 0 }],
@@ -194,9 +196,8 @@ export function canLevelUp(actor, gameData, tables, opts = {}) {
 		const level = actor.getBase(LEVEL_STATS[dual.newIdx]);
 		const next = getNextLevelExp(gameData, dual.newName, level);
 		const can = (next !== 0 || level === 0) && next <= share;
-		const newLevel = can
-			? Math.max(level + 1, getNextLevelFromExp(gameData, dual.newName, share))
-			: level;
+		// no invented floor: the table's level is the level (W10-ITEM-10)
+		const newLevel = can ? getNextLevelFromExp(gameData, dual.newName, share) : level;
 		return can
 			? {
 					can: true,
@@ -226,9 +227,7 @@ export function canLevelUp(actor, gameData, tables, opts = {}) {
 	const out = classes.map((c) => {
 		const next = getNextLevelExp(gameData, c.name, c.level);
 		const can = (next !== 0 || c.level === 0) && next <= c.share;
-		const newLevel = can
-			? Math.max(c.level + 1, getNextLevelFromExp(gameData, c.name, c.share))
-			: c.level;
+		const newLevel = can ? getNextLevelFromExp(gameData, c.name, c.share) : c.level;
 		any ||= can;
 		return { name: c.name, level: c.level, newLevel, idx: c.idx };
 	});
