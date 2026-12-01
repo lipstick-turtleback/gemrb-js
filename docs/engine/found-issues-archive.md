@@ -5,6 +5,40 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 7 (shared-script seams + game-family flags) — fixed r1656
+
+Pin: `packages/engine/test/r1656-wave10-guisc3-5.test.js` (5 tests).
+
+| id           | subsystem | port location                                                                 | finding                                                                                                                                                                          |
+| ------------ | --------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUISC3-5 | guiscC    | packages/engine/src/GUIScripts/GUICommonWindows.js:419-429, 438-449, 405-411… | The shared scripts' portrait/selection seams and their boolean game flags are only satisfied by the host table. 'guiScriptSvc()' ('boot.js:4744-4746') is '{...dialogGuiSvc()}'… |
+
+- **W10-GUISC3-5** — `dialogGuiSvc()` (`boot.js`) now supplies every seam the shared
+  window scripts reach for, each mirroring its GUIScript binding: `gameSelectPC`
+  (GUIScript.cpp:5833–5849, id 0 = the whole party, a missing PC returns untouched),
+  `gameSelectPCSingle` (:5897–5904 → Game.cpp:535–545), `gameIsPCSelected`
+  (:5867–5878, missing slot → `false`), `actOnPC` (:6013–6027 →
+  GameControl::PerformActionOn), `gameControlSetScreenFlags` (:3164–3171 →
+  GameControl::SetScreenFlags), `updatePortraitWindow`
+  (PortraitWindow.py:316–397 via GUICommonWindows.py:358),
+  `closeContainerWindow` (GUICommonWindows.py:359), `onDropItemToPC`
+  (InventoryCommon.py:161–171: party-size guard, MsgSys clear, `DropDraggedItem(pc, -3)`),
+  `getPartySize` (GUIScript.cpp:4837–4848) and `getWindowPack`
+  (GUICommon.py:21–71, resolved by the host through `guiHooks.windowPack`).
+  The GameCheck.py:13–78 family flags are plain fields on the same facade
+  (`isPST`/`isPSTEE`/`isIWD`/`isIWD1`/`isIWD2`/`isHOW`/`isBG1`/`isBG1OrEE`/`isBG2`/
+  `isBG2EE`/`isBG2OrEE`/`isBGEE`/`isAnyEE`/`isEE`/`isGemRBDemo`/`hasHOW`/`hasTOB`/`isTOB`)
+  derived through the ported GameCheck functions over one probe, so the field readers
+  (`Clock.js:30`, `MenuWindow.js:199`) and the function readers (`GameCheck.IsIWD2(svc)`)
+  cannot disagree. `IsTOB` is evaluated per call (it reads the `oldgame` GUI variable
+  Start.py sets during boot) and its probe uses the raw dictionary getter, because
+  `GetVar` returns None upstream — mapping None to 0 would report TOB on every boot.
+  `MessageWindow.mwBG` (`MessageWindow.js:87`) now resolves its pack through the same
+  `GetWindowPack()` fallback the oracle uses when `pack is None` (MessageWindow.py:88–90)
+  instead of reading only `svc.pack`.
+  Scope note: the row also named `selectAll`; no consumer survives r1655's
+  `GUICommon.SelectAllOnPress` port, so that half is moot rather than ported.
+
 ## Wave 10 — MED batch 6 (shared-script clock + selection) — fixed r1655
 
 Pin: `packages/engine/test/r1655-wave10-guisc3.test.js` (3 tests); updated pins in

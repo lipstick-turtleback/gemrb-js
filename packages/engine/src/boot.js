@@ -337,7 +337,25 @@ import * as ContainerGui from "./GUIScripts/Container.js";
 import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import * as GameGui from "./GUIScripts/Game.js";
-import { isTOB as gameCheckIsTOB } from "./GUIScripts/GameCheck.js";
+import {
+	isTOB as gameCheckIsTOB,
+	hasHOW,
+	hasTOB,
+	isAnyEE,
+	isBG1,
+	isBG1OrEE,
+	isBG2,
+	isBG2EE,
+	isBG2OrEE,
+	isBGEE,
+	isGemRBDemo,
+	isHOW,
+	isIWD,
+	isIWD1,
+	isIWD2,
+	isPST,
+	isPSTEE,
+} from "./GUIScripts/GameCheck.js";
 import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
 import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
 import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
@@ -601,6 +619,7 @@ import {
 	countEffects as guiCountEffects,
 	createItem as guiCreateItem,
 	createPlayer as guiCreatePlayer,
+	dropDraggedItem as guiDropDraggedItem,
 	fillPlayerInfo as guiFillPlayerInfo,
 	getGameString as guiGetGameString,
 	getPlayerStat as guiGetPlayerStat,
@@ -4741,6 +4760,50 @@ export async function bootEngine({
 		return { ok: false, hc: why === HCStrings.count ? undefined : why };
 	}
 
+	/** GameCheck.py:13–78 game-family flags as plain svc fields, derived through the
+	 * ported GameCheck functions over one probe so the two ways the scripts read them
+	 * (function over `svc.gameType` vs field) cannot disagree. The probe's `getVar` is
+	 * the raw dictionary getter: GemRB.GetVar returns None for unset variables, and
+	 * GameCheck.IsTOB (:65–66) compares `GetVar("oldgame") == 0` — mapping None to 0
+	 * there would report TOB on a fresh boot (W10-GUISC3-5). Resource probes are
+	 * memoized per ref because MWinBG/SetMWSize ask on every redraw. */
+	const guiFamilyProbeCache = new Map();
+	const guiFamilyFlagsProbe = () => ({
+		gameType,
+		getVar: (name) => dictionary.get(name) ?? null,
+		hasResource: (ref, type, silent) => {
+			const key = `${type ?? ""}:${String(ref).toUpperCase()}`;
+			if (!guiFamilyProbeCache.has(key))
+				guiFamilyProbeCache.set(key, guiHasResource(gameData, ref, type, silent));
+			return guiFamilyProbeCache.get(key);
+		},
+	});
+	let guiFamilyFlags = null;
+	const guiGameFamilyFlags = () => {
+		if (guiFamilyFlags) return guiFamilyFlags;
+		const probe = guiFamilyFlagsProbe();
+		guiFamilyFlags = {
+			isPST: isPST(probe),
+			isPSTEE: isPSTEE(probe),
+			isIWD: isIWD(probe),
+			isIWD1: isIWD1(probe),
+			isIWD2: isIWD2(probe),
+			isHOW: isHOW(probe),
+			isBG1: isBG1(probe),
+			isBG1OrEE: isBG1OrEE(probe),
+			isBG2: isBG2(probe),
+			isBG2EE: isBG2EE(probe),
+			isBG2OrEE: isBG2OrEE(probe),
+			isBGEE: isBGEE(probe),
+			isAnyEE: isAnyEE(probe),
+			isEE: isAnyEE(probe), // GUICommon's "EE installation" test (GameCheck.py:51–52)
+			isGemRBDemo: isGemRBDemo(probe),
+			hasHOW: hasHOW(probe),
+			hasTOB: hasTOB(probe),
+		};
+		return guiFamilyFlags;
+	};
+
 	/** The GUIScript service object GUIWORLD runs against: the host's window
 	 * stack (WindowManager + pack) arrives through guiHooks; scripting aliases
 	 * resolve first, exactly like the Python GetView. */
@@ -4784,6 +4847,94 @@ export async function bootEngine({
 			getPlayerStat: (pc, stat, base = 0) => guiGetPlayerStat(pc, stat, base, hf),
 			// GemRB.GameGetFirstSelectedPC (:5603–5613) — the console/CC selectors.
 			gameGetFirstSelectedPC: () => game.getFirstSelectedPC?.(false) ?? null,
+			// Selection/portrait seams the shared window scripts call (W10-GUISC3-5):
+			// upstream these are the GemRB module functions GUICommonWindows.py:112–128,
+			// 331–348, 306–329, 350–359 reaches for; without them every `svc.x?.()`
+			// was a silent no-op whenever no host table was attached (rule 12).
+			/** GemRB.GameSelectPC (GUIScript.cpp:5833–5849): id 0 means "the whole
+			 * party", a missing PC returns without touching the selection. */
+			gameSelectPC: (pcID, select, flags = 0x00 /* SELECT_NORMAL */) => {
+				const id = Number(pcID);
+				let actor = null;
+				if (id > 0) {
+					actor = game?.findPC?.(id) ?? null;
+					if (!actor) return;
+				}
+				game?.selectActor?.(actor, Boolean(select), flags);
+			},
+			/** GemRB.GameSelectPCSingle (GUIScript.cpp:5897–5904) → Game::SelectPCSingle
+			 * (Game.cpp:535–545), the single-selection used inside shops/inventory. */
+			gameSelectPCSingle: (index) => game?.selectPCSingle?.(Number(index)) ?? false,
+			/** GemRB.GameIsPCSelected (GUIScript.cpp:5867–5878): no PC at that slot is
+			 * `false`, otherwise the actor's own selection state. */
+			gameIsPCSelected: (slot) => {
+				const actor = game?.findPC?.(Number(slot)) ?? null;
+				return actor ? Boolean(actor.isSelected?.()) : false;
+			},
+			/** GemRB.ActOnPC (GUIScript.cpp:6013–6027) — a portrait press with a target
+			 * mode armed acts on that PC instead of selecting (GameControl::PerformActionOn,
+			 * GameControl.cpp:2552–2648). */
+			actOnPC: (partyID) => {
+				const actor = game?.findPC?.(Number(partyID)) ?? null;
+				if (!actor) return;
+				if (!coreGameControl) {
+					Log(LogLevel.ERROR, "GUIScript", "ActOnPC: no game control");
+					return;
+				}
+				coreGameControl.performActionOn(actor);
+			},
+			/** GemRB.GameControlSetScreenFlags (GUIScript.cpp:3164–3171) →
+			 * GameControl::SetScreenFlags (GameControl.cpp:315–320). */
+			gameControlSetScreenFlags: (flag, op) => {
+				if (!coreGameControl) {
+					Log(LogLevel.ERROR, "GUIScript", "GameControlSetScreenFlags: no game control");
+					return false;
+				}
+				return coreGameControl.setScreenFlags(flag, op);
+			},
+			/** GUICommonWindows.SelectionChanged (GUICommonWindows.py:350–358) calls the
+			 * PortraitWindow module's UpdatePortraitWindow (PortraitWindow.py:316–397);
+			 * the port's binding refreshes the bound PORTWIN and is a no-op before it. */
+			updatePortraitWindow: () => PortraitWindowGui.updatePortraitWindow(),
+			/** GUICommonWindows.py:359 `Container.CloseContainerWindow()` — the port's
+			 * module function (Container.js) owns the bound container window. */
+			closeContainerWindow: () => ContainerGui.closeContainerWindow(),
+			/** GUICommonWindows.py:310 → InventoryCommon.OnDropItemToPC
+			 * (InventoryCommon.py:161–171): ignore ids past the party (:164–165), clear
+			 * the MsgSys view (:167), then DropDraggedItem(pc, -3) (:170). */
+			onDropItemToPC: (pcID) => {
+				const id = Number(pcID);
+				if (!game) {
+					Log(LogLevel.ERROR, "GUIScript", "OnDropItemToPC: no game");
+					return;
+				}
+				if (id > (game.getPartySize?.(false) ?? 0)) return;
+				const msgsys =
+					getScriptingView("MsgSys", 1) ?? guiHooks.windowServices?.getView?.("MsgSys", 1) ?? null;
+				msgsys?.setText?.("");
+				const pc = game.findPC?.(id) ?? null;
+				if (!pc) {
+					Log(LogLevel.ERROR, "GUIScript", "OnDropItemToPC: no PC in slot {}", id);
+					return;
+				}
+				guiDropDraggedItem(guiScript, pc, -3);
+			},
+			/** GemRB.GetPartySize (GUIScript.cpp:4837–4848) — `game->GetPartySize()`. */
+			getPartySize: () => game?.getPartySize?.(false) ?? 0,
+			/** GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot by
+			 * the host that owns the CHU pack (apps/game publishes it through
+			 * guiHooks.windowPack); an empty pack means "not resolved yet". */
+			getWindowPack: () => guiHooks.windowPack?.() ?? "",
+			// GameCheck.py:13–78 game-family flags. Some scripts read the plain fields
+			// (`svc.isIWD2` in Clock.js:30, `svc.isBG2OrEE` in MenuWindow.js:199) while
+			// others call the GameCheck functions over `svc.gameType` — both are derived
+			// from the same GameCheck law here, so they cannot disagree, and a headless
+			// boot no longer sees `undefined` (W10-GUISC3-5).
+			...guiGameFamilyFlags(),
+			// IsTOB (GameCheck.py:65–66) reads the `oldgame` GUI variable, which Start.py
+			// sets during boot, so it is evaluated per call rather than frozen with the
+			// install-level flags above.
+			isTOB: gameCheckIsTOB(guiFamilyFlagsProbe()),
 		};
 	}
 

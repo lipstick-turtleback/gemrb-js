@@ -11615,3 +11615,47 @@ the BG2:EE portrait pane's Select All button did nothing at all. The engine capa
 already there (`Game.selectActor(null, true)` is `GameSelectPC(0, 1)`), so the port is now a
 two-line function in GUICommon, and `gui-hud`'s pin asserts the real call instead of counting
 a seam nothing calls.
+
+## Round 1656 — wave-10 MED batch 7: the engine facade owns the shared-script seams
+
+The wave-10 row W10-GUISC3-5 named a class of bug that no single grep finds: the shared
+window scripts (`GUICommonWindows`, `Clock`, `MenuWindow`, `MessageWindow`) read the
+GemRB module through `svc` with optional calls (`svc.gameSelectPC?.(…)`), so a missing
+seam is not an error — it is silence. With a host table attached (`apps/game/gui-window.js`)
+everything worked; a headless boot, a harness, or any test that runs a script through
+`runGUIScript` did nothing at the same call sites and read `undefined` where the oracle
+reads a boolean. `boot.js`'s own `dialogGuiSvc()` supplied four of those seams and no
+game-family flags.
+
+The fix is at the same altitude upstream puts it: the GUIScript bindings
+(`plugins/GUIScript/GUIScript.cpp`) are what the Python scripts call, so the port's facade
+literal is the place those functions live. It now carries `gameSelectPC`
+(:5833–5849), `gameSelectPCSingle` (:5897–5904), `gameIsPCSelected` (:5867–5878),
+`actOnPC` (:6013–6027), `gameControlSetScreenFlags` (:3164–3171), `getPartySize`
+(:4837–4848), the module-level `UpdatePortraitWindow` / `Container.CloseContainerWindow`
+that `SelectionChanged` calls (GUICommonWindows.py:350–359), `InventoryCommon.OnDropItemToPC`
+(:161–171) and `getWindowPack` (GUICommon.py:21–71, resolved by whoever owns the CHU pack
+and published through `guiHooks.windowPack`).
+
+The GameCheck flags are the interesting half. Upstream there is one shape — the
+`GameCheck.IsIWD2()`/`IsBG2OrEE()` functions over `GemRB.GameType` (GameCheck.py:13–78) —
+but the port's scripts read the same answers two ways: through the ported functions in
+some modules and as plain `svc.isIWD2`/`svc.isBG2OrEE` fields in others
+(`Clock.js:30`, `MenuWindow.js:199`). Both now come from the ported GameCheck functions
+over one probe, so they cannot drift. Two details were law, not taste:
+`GameCheck.IsTOB` (:65–66) is `HasResource("worldm25") and GetVar("oldgame") == 0`, and
+`GemRB.GetVar` returns `None` for an unset variable — so the probe must use the raw
+dictionary getter, because the facade's numeric `getVar` maps unset to 0 and every boot
+would then claim Throne of Bhaal. And it is evaluated per call rather than frozen with the
+install-level flags, since `oldgame` is set by `Start.py` during boot.
+
+`MessageWindow.mwBG` moved with it: the oracle's `MWinBG(size, pack=None)` falls back to
+`GUICommon.GetWindowPack()` (MessageWindow.py:88–90) while the port read only `svc.pack`,
+so a pane bound without a pack logged "unexpected window pack" and drew no background.
+The pack now resolves the same way the oracle does.
+
+Pinned by `packages/engine/test/r1656-wave10-guisc3-5.test.js`: the seam list on a
+headless boot, the flag values against the GameCheck law, a real select/toggle/select-single
+against two fake party members, `ActOnPC`'s dispatch into `GameControl.performActionOn`,
+`GameControlSetScreenFlags` flipping the live screen bit, and both module-level refreshes
+being safe before any window binds.

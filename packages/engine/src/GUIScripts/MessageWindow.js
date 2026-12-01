@@ -84,7 +84,11 @@ function mwBackgroundName(size, pack, isAnyEE) {
  * WinSizes[size] with the sprite height on first use. The demo lacks the GUIW10
  * art, so a miss retries the 800-px GUIW08 pack (IsBG2OrEE) once. */
 function mwBG(size, winSizes, svc) {
-	const name = mwBackgroundName(size, svc.pack, svc.isAnyEE ?? false);
+	// MessageWindow.py:88–90 — the caller may pass no pack, in which case upstream
+	// resolves it through GUICommon.GetWindowPack(); the port's facade exposes that
+	// as getWindowPack, and a bound pane carries the resolved name as `pack`.
+	const pack = svc.pack ?? svc.getWindowPack?.() ?? "";
+	const name = mwBackgroundName(size, pack, svc.isAnyEE ?? false);
 	if (!name) return null;
 	const exists = svc.hasResource ? svc.hasResource(name) : Boolean(svc.getBackgroundSprite(name));
 	if (exists) mwTries = 0;

@@ -23,10 +23,10 @@ Every HIGH of this wave was closed in r1649 with a pinning test in
 `packages/engine/test/r1648-wave10-highs.test.js` (13). The rows themselves moved
 verbatim to the archive with their fix status.
 
-### MED (60) — 26 fixed (r1649–r1655), 34 still open
+### MED (60) — 27 fixed (r1649–r1656), 33 still open
 
 Fixed so far and moved to the archive: the r1649 seam batch, the r1650 uicore/services/world
-batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch and r1654's spell-row/level-up batch and r1655's clock/selection batch.
+batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch, r1654's spell-row/level-up batch, r1655's clock/selection batch and r1656's shared-script seam/flags batch.
 
 | id           | subsystem  | port location                                                                     | finding (open)                                                                                                                                                                                                      |
 | ------------ | ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,7 +45,6 @@ batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r16
 | W10-GUISB-8  | guiscB     | packages/engine/src/GUIScripts/GUILOAD.js:162-172, 189, 246-270                   | loading from inside a running game skips three upstream steps: (a) the confirmation's Load button calls the load directly instead of 'QuitGame'-then-deferred-'LoadGamePress'…                                      |
 | W10-GUISB-9  | guiscB     | packages/engine/src/GUIScripts/GUISAVE.js:14-22, 51-53, 76-108                    | the save window's control table is the BG2 arm only ('ROWS = 4', BG2 offsets, BG2 strrefs as module constants)…                                                                                                     |
 | W10-GUISB-10 | guiscB     | packages/engine/src/GUIScripts/GUIOPT.js:319-345, 400-431                         | the options pages' per-game branches are collapsed to the BG2/EE arm, so on IWD1/IWD2 the windows are wrong: (a) gameplay shows Heal Party on Rest where IWD1/2 upstream shows Maximum HP ('OptCheckbox(15136,50,4… |
-| W10-GUISC3-5 | guiscC     | packages/engine/src/GUIScripts/GUICommonWindows.js:419-429, 438-449, 405-411…     | The shared scripts' portrait/selection seams and their boolean game flags are only satisfied by the host table. 'guiScriptSvc()' ('boot.js:4744-4746') is '{...dialogGuiSvc()}'…                                    |
 | W10-ITEM-2   | items      | packages/engine/src/core/LevelUp.js:103 vs GUIScripts/LUCommon.js:209             | Two divergent implementations of 'SetupHP': the GUIScripts copy is faithful (kit row, dual-class 'Levels[0]<=Levels[1]' early return, 'Dual[0]==3' kit-dual, IWD2 'GetAllClasses', divide-by-1)…                    |
 | W10-ITEM-3   | items      | packages/engine/src/core/DualClass.js:68                                          | 'CanDualClass' ability minimums are compared against the modified stat ('actor.getStat'); upstream reads 'GemRB.GetPlayerStat(actor, stat, 1)' = 'GetCreatureStat(actor, stat, !BaseStat)' = the base stat…         |
 | W10-ITEM-4   | items      | packages/engine/src/core/DualClass.js:50                                          | The "the only legal target is already the base class" refusal dropped upstream's 'KitIndex == 0' conjunct, so a kitted character whose only legal dual target is its own base class is refused where upstream allo… |
