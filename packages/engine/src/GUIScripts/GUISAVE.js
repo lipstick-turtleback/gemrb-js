@@ -9,17 +9,80 @@ import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
+import { isBG1, isBG2OrEE, isIWD2, isPST } from "./GameCheck.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
 
-const ROWS = 4;
 const PORTRAITS = 6;
+/** bg2/bg2ee chapter names, indexed by the CHAPTER game variable (GUISAVE.py:26). */
 const CHAPTERS = [48007, 48006, 16205, 16206, 16207, 16208, 16209, 71020, 71021, 71022];
-const CANCEL = 13727;
-const SAVE = 15588;
-const DELETE = 13957;
-const EMPTY = 15304;
-const OVERWRITE = 15306;
-const CONFIRM_DELETE = 15305;
+
+/**
+ * The per-game save-window control table (GUISAVE.py:26–48). `offset` indexes:
+ * 0 save buttons, 1 delete buttons, 2 PC portraits, 3 name label, 4 date label,
+ * 5 scrollbar, 6 cancel, 7 confirm name field, 8 confirm date label, 9 confirm
+ * portraits, 10 confirm save button, 11 confirm cancel, 12 delete dialog window.
+ * BG2/EE is the default; IWD2 grows to five rows (portraits 21×21, SAV v22) and PST
+ * reuses control numbers with its own strrefs.
+ */
+const LAYOUT_BG2 = Object.freeze({
+	rows: 4,
+	offset: Object.freeze([26, 30, 40, 0x10000008, 0x10000010, 25, 34, 3, 0x10000004, 40, 7, 8, 2]),
+	strs: Object.freeze({
+		cancel: 13727,
+		save: 15588,
+		delete: 13957,
+		empty: 15304,
+		overwrite: 15306,
+		yousure: 15305,
+	}),
+	savVersion: 0,
+	portraitSize: 0,
+});
+const LAYOUT_IWD2 = Object.freeze({
+	rows: 5,
+	offset: Object.freeze([55, 60, 25, 0x10000005, 0x1000000a, 23, 22, 3, 0x10000004, 40, 7, 8, 2]),
+	strs: LAYOUT_BG2.strs,
+	savVersion: 22, // GAMVersion.IWD2 (versions.h:15)
+	portraitSize: 21, // Button.SetSize(21,21) — GUISAVE.py:81–82
+});
+const LAYOUT_PST = Object.freeze({
+	rows: 4,
+	offset: Object.freeze([14, 18, 22, 0x10000004, 0x10000008, 13, 46, 1, 0x10000002, 6, 4, 5, 3]),
+	strs: Object.freeze({
+		cancel: 4196,
+		save: 28645,
+		delete: 28640,
+		empty: 28647,
+		overwrite: 28644,
+		yousure: 28639,
+	}),
+	savVersion: 0,
+	portraitSize: 0,
+});
+
+/** The save-window layout for this game (GUISAVE.py:41–48). */
+export function saveLayout(svc) {
+	if (isIWD2(svc)) return LAYOUT_IWD2;
+	if (isPST(svc)) return LAYOUT_PST;
+	return LAYOUT_BG2;
+}
+
+/** GetSaveTime (GUISAVE.py:88–98) — BG2/EE prefix the chapter name, BG1 the chapter
+ * title from the CHAPTER0 token, everyone else shows the plain game date. */
+export function saveTime(svc, save, { getString, getGameVar, getToken }) {
+	const date = save.getGameDate();
+	if (isBG2OrEE(svc)) {
+		const chapter = (getGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
+		const ref = CHAPTERS.at(chapter - 1);
+		return [ref && getString(ref), date].filter(Boolean).join(" ");
+	}
+	if (isBG1(svc)) {
+		const title = getString(16202 + Math.trunc(getToken?.("CHAPTER0") ?? 0));
+		return `${title}. ${date}`;
+	}
+	return date;
+}
 
 /** QuickSavePressed (GUISAVE.py:153–161). */
 export function quickSavePressed(isTOB, tokens, save) {
@@ -36,26 +99,46 @@ function setupPicture(button) {
 	button.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
 }
 
-function bindCancel(window, id, getString) {
+function bindCancel(window, id, getString, strs = LAYOUT_BG2.strs) {
 	const button = window.getControl(id);
-	button.setText(getString(CANCEL));
+	button.setText(getString(strs.cancel));
 	button.setHotKey(GEM_KEY.ESCAPE);
 	button.setAction(ControlAction.Click, () => window.close());
 }
 
-/** OpenSaveWindow / ScrollBarPress (GUISAVE.py:31–151), BG2 and BG2:EE. */
+/** OpenSaveWindow / ScrollBarPress (GUISAVE.py:31–151). The control ids and strrefs
+ * come from the per-game layout (`saveLayout`), so IWD2's five-row window and PST's
+ * own numbering bind the controls their CHU actually carries. */
 export function bindSaveWindow(
 	window,
-	{ saves, getString, loadWindow, preview, chapter, onSave, onDelete, onSlotsChanged },
+	{
+		saves,
+		getString,
+		loadWindow,
+		preview,
+		chapter,
+		layout = LAYOUT_BG2,
+		gameType,
+		getGameVar,
+		getToken,
+		onSave,
+		onDelete,
+		onSlotsChanged,
+	},
 ) {
 	let slots = saves;
-	const scrollbar = window.getControl(25);
-	const top = () => Math.max(0, slots.length - ROWS + 1);
-	const chapterRef = CHAPTERS.at((chapter & 0x7fffffff) - 1);
+	const { rows: ROW_COUNT, offset, strs } = layout;
+	const gameCheck = { gameType };
 	const gameDate = (save) =>
-		[chapterRef && getString(chapterRef), save.getGameDate()].filter(Boolean).join(" ");
+		saveTime(gameCheck, save, {
+			getString,
+			getGameVar: getGameVar ?? (() => chapter),
+			getToken,
+		});
+	const scrollbar = window.getControl(offset[5]);
+	const top = () => Math.max(0, slots.length - ROW_COUNT + 1);
 
-	bindCancel(window, 34, getString);
+	bindCancel(window, offset[6], getString, strs);
 	const removeSlot = async (save) => {
 		window.setDisabled(true);
 		const deleted = await onDelete(save);
@@ -73,37 +156,49 @@ export function bindSaveWindow(
 		update();
 		onSlotsChanged?.();
 	};
-	const rows = Array.from({ length: ROWS }, (_, index) => {
-		const save = window.getControl(26 + index);
-		const remove = window.getControl(30 + index);
+	const rows = Array.from({ length: ROW_COUNT }, (_, index) => {
+		const save = window.getControl(offset[0] + index);
+		const remove = window.getControl(offset[1] + index);
 		const picture = window.getControl(1 + index);
 		const portraits = Array.from({ length: PORTRAITS }, (_, i) =>
-			window.getControl(40 + index * PORTRAITS + i),
+			window.getControl(offset[2] + index * PORTRAITS + i),
 		);
-		save.setText(getString(SAVE));
+		save.setText(getString(strs.save));
 		save.setAction(ControlAction.Click, () => {
 			openSaveConfirmation(loadWindow(1), slots[scrollbar.value + index], {
 				getString,
 				preview,
 				gameDate,
+				layout,
 				onSave(slot, name) {
 					window.close();
 					onSave(slot, name, preview);
 				},
 			});
 		});
-		remove.setText(getString(DELETE));
+		remove.setText(getString(strs.delete));
 		remove.setAction(ControlAction.Click, () =>
-			openDeleteConfirmation(loadWindow(2), slots[scrollbar.value + index], getString, removeSlot),
+			openDeleteConfirmation(
+				loadWindow(offset[12]),
+				slots[scrollbar.value + index],
+				getString,
+				removeSlot,
+				strs,
+			),
 		);
-		for (const button of [picture, ...portraits]) setupPicture(button);
+		for (const button of [picture, ...portraits]) {
+			setupPicture(button);
+			// GUISAVE.py:81–82 — the IWD2 portraits are 21×21.
+			if (layout.portraitSize)
+				button.setFrame(new Region(0, 0, layout.portraitSize, layout.portraitSize));
+		}
 		return {
 			save,
 			remove,
 			picture,
 			portraits,
-			name: window.getControl(0x10000008 + index),
-			date: window.getControl(0x10000010 + index),
+			name: window.getControl(offset[3] + index),
+			date: window.getControl(offset[4] + index),
 		};
 	});
 	const update = () => {
@@ -112,7 +207,7 @@ export function bindSaveWindow(
 			const slot = slots[position];
 			setEnabled(row.save, position <= slots.length);
 			setEnabled(row.remove, Boolean(slot));
-			row.name.setText(slot?.getName() ?? (position === slots.length ? getString(EMPTY) : ""));
+			row.name.setText(slot?.getName() ?? (position === slots.length ? getString(strs.empty) : ""));
 			row.date.setText(slot ? gameDate(slot) : "");
 			row.picture.setPicture(slot?.getPreview() ?? null);
 			for (const [i, portrait] of row.portraits.entries()) {
@@ -170,12 +265,16 @@ export function openSaveWindow(svc) {
 			svc.setNextScript?.("Start");
 		}
 	});
+	const layout = saveLayout(svc);
 	bindSaveWindow(window, {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,
 		loadWindow: (id) => svc.loadWindow(id, "GUISAVE"),
 		preview,
-		chapter: svc.getGameVar?.("CHAPTER") ?? 0,
+		layout,
+		gameType: svc.gameType,
+		getGameVar: (name) => svc.getGameVar?.(name) ?? 0,
+		getToken: (name) => svc.getToken?.(name) ?? null,
 		onSave(slot, name, screenshot) {
 			// ConfirmedSaveGame (GUISAVE.py:187–197): close the Options top window
 			// before saving. TopWindowClosed then restores pause and gameplay input.
@@ -189,18 +288,23 @@ export function openSaveWindow(svc) {
 }
 
 /** OpenConfirmWindow / ConfirmedSaveGame / EditChange (GUISAVE.py:175–267). */
-function openSaveConfirmation(dialog, slot, { getString, preview, gameDate, onSave }) {
-	const name = dialog.getControl(3);
-	const save = dialog.getControl(7);
+function openSaveConfirmation(
+	dialog,
+	slot,
+	{ getString, preview, gameDate, onSave, layout = LAYOUT_BG2 },
+) {
+	const { offset, strs } = layout;
+	const name = dialog.getControl(offset[7]);
+	const save = dialog.getControl(offset[10]);
 	name.setText(slot?.getName() ?? "");
 	name.setAction(ControlAction.ValueChange, () => setEnabled(save, name.queryText() !== ""));
 	name.setAction(ControlAction.CustomAction, () => save.performAction(ControlAction.Click));
 	dialog.getControl(0)?.setPicture(slot ? slot.getPreview() : preview);
-	dialog.getControl(0x10000004).setText(slot ? gameDate(slot) : "");
+	dialog.getControl(offset[8]).setText(slot ? gameDate(slot) : "");
 	for (let i = 0; i < PORTRAITS; i++) {
-		dialog.getControl(40 + i)?.setPicture(slot?.getPortrait(i) ?? null);
+		dialog.getControl(offset[9] + i)?.setPicture(slot?.getPortrait(i) ?? null);
 	}
-	save.setText(getString(slot ? OVERWRITE : SAVE));
+	save.setText(getString(slot ? strs.overwrite : strs.save));
 	save.setAction(ControlAction.Click, () => {
 		// Treat both VFS path separators as the name delimiter replacement.
 		const text = name.queryText().replaceAll("/", "|").replaceAll("\\", "|");
@@ -209,21 +313,21 @@ function openSaveConfirmation(dialog, slot, { getString, preview, gameDate, onSa
 		onSave(slot ?? null, text);
 	});
 	setEnabled(save, name.queryText() !== "");
-	bindCancel(dialog, 8, getString);
+	bindCancel(dialog, offset[11], getString, strs);
 	dialog.displayModal(ModalShadow.None);
 	dialog.setFocused(name);
 }
 
 /** DeleteGamePress / DeleteGameConfirm (GUISAVE.py:269–305). */
-function openDeleteConfirmation(dialog, slot, getString, removeSlot) {
+function openDeleteConfirmation(dialog, slot, getString, removeSlot, strs = LAYOUT_BG2.strs) {
 	const remove = dialog.getControl(1);
-	dialog.getControl(0).setText(getString(CONFIRM_DELETE));
-	remove.setText(getString(DELETE));
+	dialog.getControl(0).setText(getString(strs.yousure));
+	remove.setText(getString(strs.delete));
 	remove.setAction(ControlAction.Click, () => {
 		dialog.close();
 		void removeSlot(slot);
 	});
-	bindCancel(dialog, 2, getString);
+	bindCancel(dialog, 2, getString, strs);
 	dialog.displayModal(ModalShadow.Gray);
 	dialog.setFocused(remove);
 }

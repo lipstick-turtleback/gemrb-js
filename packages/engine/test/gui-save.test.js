@@ -42,7 +42,10 @@ function buildMenu(saves, callbacks) {
 	bindSaveWindow(window, {
 		saves,
 		getString: String,
+		// GetSaveTime (GUISAVE.py:88–98) dispatches on GameCheck: only BG2/EE prefix
+		// the chapter name, so the probe must say which game this is.
 		chapter: 0x80000001,
+		gameType: "bg2",
 		loadWindow(id) {
 			const dialog = manager.createWindow(id, new Region(0, 0, 200, 100));
 			if (id === 1) {

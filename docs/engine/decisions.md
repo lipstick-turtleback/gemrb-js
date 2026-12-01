@@ -11781,3 +11781,25 @@ the cleanest discriminator; `28` is never bound outside the IWD arm). BG2:EE —
 completeness target — binds exactly what it bound before, and the real-data GUIOPT test now
 passes `gameType` so it reaches that same arm through the `GameCheck` functions instead of
 falling through to a default.
+
+## Round 1661 — wave-10 MED batch 12: the save window's control table is per-game state
+
+`GUISAVE.py` does not have one save-window layout; it has three, chosen at open time
+(`:26–29` declares `num_rows`/`ctrl_offset`/`strs`, `:41–48` sets them for IWD2 and PST). The
+port had collapsed that into module constants — `ROWS = 4`, the BG2 offsets, the BG2 strrefs —
+so every non-BG2 game bound controls its CHU does not carry: IWD2's save list is five rows at
+55/60 with its cancel at 22 and 21×21 portraits, PST's is 14/18 with the delete dialog at 3 and
+its own six strrefs. Nothing failed loudly, because `getControl(id)` returning a control that
+exists but means something else is not an error.
+
+The table is data now (`saveLayout(svc)`), threaded through `bindSaveWindow`, the confirm dialog
+and the delete dialog, and the row count drives the row loop, the scrollbar's `top()` and the
+`ScrollBarPress` refresh. `GetSaveTime` came with it, because the same module owns it and it
+dispatches on the same GameCheck: BG2/EE prefix the `str_chapter` name for the CHAPTER variable,
+BG1 builds `GetString(16202 + GetToken("CHAPTER0")) + ". " + date`, everything else shows the
+plain date.
+
+Deliberately not claimed: the row also mentions `sav_version` 22 for IWD2. The layout carries it
+now, but the GAM writer only serializes BG2/TOB/PST (`GAMImporter.putGame` refuses the rest), and
+IWD2 GAM writing is scheduled after BG2:EE completeness. The archive entry says so instead of
+implying the whole chain works.

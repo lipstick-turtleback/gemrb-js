@@ -1243,7 +1243,13 @@ export {
 	updateActorDescription,
 	updateRecordsWindow,
 } from "./GUIScripts/GUIREC.js";
-export { bindSaveWindow, openSaveWindow, quickSavePressed } from "./GUIScripts/GUISAVE.js";
+export {
+	bindSaveWindow,
+	openSaveWindow,
+	quickSavePressed,
+	saveLayout,
+	saveTime,
+} from "./GUIScripts/GUISAVE.js";
 export {
 	creditsPress as songsCreditsPress,
 	donePress as songsDonePress,

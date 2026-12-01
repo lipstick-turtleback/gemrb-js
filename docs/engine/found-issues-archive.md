@@ -5,6 +5,33 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 12 (save-window layout table) — fixed r1661
+
+Pin: `packages/engine/test/r1661-wave10-guiscb5.test.js` (5) plus `gui-save.test.js`'s
+chapter-date pin (it now passes `gameType`).
+
+| id          | subsystem | port location                                                  | finding                                                                                                         |
+| ----------- | --------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| W10-GUISB-9 | guiscB    | packages/engine/src/GUIScripts/GUISAVE.js:14-22, 51-53, 76-108 | the save window's control table is the BG2 arm only ('ROWS = 4', BG2 offsets, BG2 strrefs as module constants)… |
+
+- **W10-GUISB-9** — the save window's control table was BG2-only. `GUISAVE.py:26–29` keeps
+  `num_rows`/`ctrl_offset`/`strs` as module state that `OpenSaveWindow` (:41–48) selects per
+  game family; the port hard-coded the BG2 arm, so IWD2's five-row window (offsets
+  55/60/25/0x10000005/0x1000000a, cancel 22, portraits `SetSize(21,21)`, `sav_version` 22) and
+  PST's own numbering (14/18/22/0x10000004/0x10000008, cancel 46) bound the wrong controls and
+  the wrong strrefs (PST: 28645/28640/4196/28647/28644/28639). `saveLayout(svc)` now returns
+  the table for the game, `bindSaveWindow`/`openSaveConfirmation` take their ids, strrefs and
+  row count from it (so the scrollbar's `top()` and the row loop follow `num_rows`), and the
+  confirm/delete dialogs use `ctrl_offset[7..12]`. `GetSaveTime` (:88–98) is ported too: BG2/EE
+  prefix the `str_chapter` name, BG1 builds the title from the `CHAPTER0` token
+  (16202 + token) and every other game shows the plain game date.
+
+  One half of the row is _not_ honourable yet and is recorded here rather than silently
+  dropped: `sav_version` 22 (IWD2) is now carried by the layout, but the GAM writer refuses
+  anything but BG2/TOB/PST (`GAMImporter.putGame`), because IWD2 GAM serialization is a later
+  milestone (AGENTS.md: BG2:EE first, then IWD2:EE). BG2:EE and classic BG2 writes are
+  unaffected.
+
 ## Wave 10 — MED batch 11 (options pages' per-game branches) — fixed r1660
 
 Pin: `packages/engine/test/r1660-wave10-guiscb4.test.js` (4) plus `gui-options.test.js`'s
