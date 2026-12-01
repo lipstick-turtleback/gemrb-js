@@ -11,6 +11,7 @@ import { Point, Region, Size } from "../core/Region.js";
 import { ColorRed } from "../core/RGBAColor.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
+import { isIWD2, isPST } from "./GameCheck.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -26,11 +27,14 @@ const AITipPST = { Deactivate: 41631, Enable: 41646 };
 
 /**
  * The per-game control-index and StrRef tables (MenuWindow.py:31–61). The engine
- * is game neutral: svc.isPST / isIWD2 select the same rows upstream switches on.
+ * is game neutral: GameCheck.IsPST / IsIWD2 select the rows upstream switches on.
  */
 export function optionTables(svc) {
-	const pst = Boolean(svc.isPST);
-	const iwd2 = Boolean(svc.isIWD2);
+	// GameCheck (GameCheck.py) selects the rows; the port never reads a raw svc
+	// boolean, so an engine-side dispatch (RunFunction) with only `gameType`
+	// works exactly like the host-bound one (r1632/w9-UI-2).
+	const pst = isPST(svc);
+	const iwd2 = isIWD2(svc);
 	const mage = iwd2 ? "Spellbook" : pst ? "Mage_Spells" : "Wizard_Spells";
 	const stats = iwd2 ? "Character_Record" : pst ? "Character_Stats" : "Character_Record";
 	if (pst) {
@@ -226,7 +230,7 @@ export function onLockViewPress(svc) {
  * the button (toggle=0). BG2 binds it on the portrait pane (control 6). */
 export function aiPress(toggle, svc) {
 	const table = optionTables(svc);
-	const win = svc.getView?.(svc.isPST || svc.isIWD2 ? "OPTWIN" : "PORTWIN");
+	const win = svc.getView?.(isPST(svc) || isIWD2(svc) ? "OPTWIN" : "PORTWIN");
 	const button = win?.getControl(table.control.Toggle_AI);
 	if (toggle) svc.setGUIFlags?.(GS_PARTY_AI, BitOp.XOR); // GameSetScreenFlags (GS_PARTYAI)
 	const ai = (svc.getGUIFlags?.() ?? 0) & GS_PARTY_AI; // GetGUIFlags
@@ -239,7 +243,7 @@ export function aiPress(toggle, svc) {
 		setViewTooltip(svc.gs, button, table.ai.Enable);
 		button?.setState(ButtonState.UNPRESSED);
 	}
-	if (svc.isPST) svc.setGlobal?.("partyScriptsActive", "GLOBALS", ai);
+	if (isPST(svc)) svc.setGlobal?.("partyScriptsActive", "GLOBALS", ai);
 	// MenuWindow.py:304 Button.SetVarAssoc("AI", GS_PARTYAI) — forces a redraw
 	// when a hotkey triggered the toggle.
 	button?.bindDictVariable("AI", GS_PARTY_AI);

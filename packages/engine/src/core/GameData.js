@@ -227,10 +227,17 @@ let difficultyIgnore = false;
 // harnesses boot without stats.ids) and fall back to the IE enum, which covers the
 // same names for every supported game.
 let statsSymbolWarned = false;
+let statsSymbolLoadErrorLogged = false;
 function statsSymbol(svc) {
 	try {
 		return svc?.loadSymbol?.("stats") ?? null;
-	} catch {
+	} catch (err) {
+		// rule 12: a thrown loadSymbol is not "no stats.ids" — it hides an IDS parse
+		// failure behind the generic FATAL below, so name it once (w9 L-4).
+		if (!statsSymbolLoadErrorLogged) {
+			statsSymbolLoadErrorLogged = true;
+			Log(LogLevel.ERROR, "Core", "loading the stats symbol table failed: {}", err?.message ?? err);
+		}
 		return null;
 	}
 }

@@ -11,7 +11,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"notes": "abstract loader contract; concrete decode in the absorbed engine plugin parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
 		},
 		"core/Animation.cpp": {
@@ -84,7 +84,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"notes": "abstract loader contract; concrete decode in the absorbed engine plugin parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
 		},
 		"core/ArchiveImporter.h": {
@@ -141,6 +141,7 @@
 				"packages/engine/test/r1625-audio-polish.test.js"
 			],
 			"notes": "Variance getters ported r1188 (:13-40): gain/interval capped at half base, pitch base 100 uncapped. r1625 (A9): getTotalGain/getTotalPitch apply the C++ ieWord/ieDword unsigned wraps (& 0xffff / >>> 0, Ambient.cpp:13-21,33-40); pinned in r1625-audio-polish.test.js.",
+			"target": "packages/engine/src/core/Audio/Ambient.js",
 			"portPercent": 100
 		},
 		"core/Audio/Ambient.h": {
@@ -153,6 +154,7 @@
 				"packages/engine/test/audio-ambient.test.js"
 			],
 			"notes": "Flag vocabulary (:13-18), fields, getters, operator== ported r1188.",
+			"target": "packages/engine/src/core/Audio/Ambient.js",
 			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.cpp": {
@@ -165,6 +167,7 @@
 				"packages/engine/test/audio-ambient.test.js"
 			],
 			"notes": "Full law ported r1188: AmbientSource.Tick (:197-287), GetBuffer (:289-310), Enqueue (:312-323), IsHeard (:327), HardStop (:330-336), SetVolume (:341), manager (:32-193). Play thread → boot-frame tick (deviation).",
+			"target": "packages/engine/src/core/Audio/AmbientMgr.js",
 			"portPercent": 100
 		},
 		"core/Audio/AmbientMgr.h": {
@@ -177,6 +180,7 @@
 				"packages/engine/test/audio-ambient.test.js"
 			],
 			"notes": "Members ported r1188 (bufferCache 60 :87).",
+			"target": "packages/engine/src/core/Audio/AmbientMgr.js",
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.cpp": {
@@ -189,6 +193,7 @@
 				"packages/engine/test/audio-backend.test.js"
 			],
 			"notes": "Header-only plugin contract; ported with AudioBackend.js r1189. r1625: contract seam gains the concrete host adapter as exported createHostAudioBackend in boot.js (testable headlessly); AudioService typedef extended with fadeOut/setPosition/createMusicStream (core/Resources/contracts.js).",
+			"target": "packages/engine/src/core/Audio/AudioBackend.js",
 			"portPercent": 100
 		},
 		"core/Audio/AudioBackend.h": {
@@ -201,6 +206,7 @@
 				"packages/engine/test/audio-backend.test.js"
 			],
 			"notes": "Full contract ported r1189: buffer format (:17-31), source/stream handles (:33-74), backend defaults (:83,:93), StreamMode (:78-79). Abstract members throw in JS.",
+			"target": "packages/engine/src/core/Audio/AudioBackend.js",
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.cpp": {
@@ -213,6 +219,7 @@
 			"tests": [
 				"packages/engine/test/audio-settings.test.js"
 			],
+			"target": "packages/engine/src/core/Audio/AudioSettings.js",
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.h": {
@@ -225,6 +232,7 @@
 				"packages/engine/test/audio-settings.test.js"
 			],
 			"notes": "SFXChannel full enum incl. count (:14-42), AudioPreset (:44-50), fields channels/screenSize defaults (h:74-75) ported r1185.",
+			"target": "packages/engine/src/core/Audio/AudioSettings.js",
 			"portPercent": 100
 		},
 		"core/Audio/BufferCache.h": {
@@ -238,6 +246,7 @@
 				"packages/engine/test/audio-ambient.test.js"
 			],
 			"notes": "Canonical home BufferCache.js r1188: entry + LRU with BufferInUse protection; recency via Map touch (JS deviation).",
+			"target": "packages/engine/src/core/Audio/BufferCache.js",
 			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.cpp": {
@@ -250,6 +259,7 @@
 				"packages/engine/test/audio-music.test.js"
 			],
 			"notes": "Full law ported r1190: Load format/buffer (:36-54), ramp (:98-101), PlayNext on exhaustion (:103-107), FillBuffers (:113-137). Thread → frame tick (deviation).",
+			"target": "packages/engine/src/core/Audio/MusicLoop.js",
 			"portPercent": 100
 		},
 		"core/Audio/MusicLoop.h": {
@@ -262,6 +272,7 @@
 				"packages/engine/test/audio-music.test.js"
 			],
 			"notes": "Members ported r1190.",
+			"target": "packages/engine/src/core/Audio/MusicLoop.js",
 			"portPercent": 100
 		},
 		"core/Audio/Playback.cpp": {
@@ -276,6 +287,7 @@
 				"packages/engine/test/r1625-audio-polish.test.js"
 			],
 			"notes": "AudioPlayback fully ported r1186: PlaybackHandle (:12-55), preset dispatch (:61-92), core Play (:94-122), PlayDefaultSound (:124-152), PlaySpeech (:154-178), StopSpeech (:180-186), GetBuffer (:188-209), Housekeeping (:211-220). Driver = AudioBackend seam; silent early-returns logged (rule 12). Spatial registration (:116-119) wired to SpatialMonitor r1187. · r1200: GetSourceHandle (:21-24) ported; SpatialMonitor (:21,:60) reads it. r1625: seam laws pinned end-to-end via createHostAudioBackend pins (disposable LRU law A2, fade A3, channels A5).",
+			"target": "packages/engine/src/core/Audio/Playback.js",
 			"portPercent": 100
 		},
 		"core/Audio/Playback.h": {
@@ -288,6 +300,7 @@
 				"packages/engine/test/audio-playback.test.js"
 			],
 			"notes": "PlaybackHandle + AudioPlayback members ported r1186 (bufferCache capacity 40 :54, speech :57, activeSources :56).",
+			"target": "packages/engine/src/core/Audio/Playback.js",
 			"portPercent": 100
 		},
 		"core/Audio/PlaybackConfig.h": {
@@ -300,6 +313,7 @@
 				"packages/engine/test/audio-settings.test.js"
 			],
 			"notes": "AudioPoint + AudioPlaybackConfig structs ported r1185 with upstream defaults (h:19-47).",
+			"target": "packages/engine/src/core/Audio/PlaybackConfig.js",
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.cpp": {
@@ -312,6 +326,7 @@
 				"packages/engine/test/audio-spatial-monitor.test.js"
 			],
 			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3080/3113, GameControl.cpp:1791). · r1200: handle identity law now via PlaybackHandle::GetSourceHandle (:21,:60).",
+			"target": "packages/engine/src/core/Audio/SpatialMonitor.js",
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.h": {
@@ -324,6 +339,7 @@
 				"packages/engine/test/audio-spatial-monitor.test.js"
 			],
 			"notes": "Members ported r1187 (active :27, monitoredHandles :28).",
+			"target": "packages/engine/src/core/Audio/SpatialMonitor.js",
 			"portPercent": 100
 		},
 		"core/Bitmap.h": {
@@ -406,6 +422,7 @@
 			"notes": "std::function/bind — JS functions",
 			"round": 309,
 			"purpose": "std::function/bind — JS functions",
+			"target": "packages/engine/src/core/Callback.js",
 			"portPercent": 100
 		},
 		"core/CharAnimations.h": {
@@ -457,8 +474,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 320,
-			"notes": "data-file management — @grb/core resource pipeline + platform fs",
+			"notes": "data-file management — the archived @grb/core (absorbed into packages/engine) resource pipeline + platform fs",
 			"purpose": "data-file management — @grb/core resource pipeline + platform fs",
+			"target": "packages/engine/src/core/DataFileMgr.js",
 			"portPercent": 100
 		},
 		"core/Debug.cpp": {
@@ -631,7 +649,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"notes": "abstract loader contract; concrete decode in the absorbed engine plugin parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
 		},
 		"core/EnumFlags.h": {
@@ -643,6 +661,7 @@
 			"notes": "C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)",
 			"round": 309,
 			"purpose": "C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)",
+			"target": "packages/engine/src/core/EnumFlags.js",
 			"portPercent": 100
 		},
 		"core/EnumIndex.h": {
@@ -830,7 +849,7 @@
 				"packages/engine/test/parse-bcs.test.js"
 			],
 			"round": 339,
-			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus. Phase 2: the compiled-BCS decoder (parseBcs + ScriptObject/Action/Response/Trigger/Condition/ResponseBlock records) moved from @grb/core formats/bcs.js into engine/core/GameScript/BCS.js (GemRB has no BCS plugin; BCS loading is GameScript::CacheScript + ParseBCS.cpp). boot.js prefetch dependency-scanning uses it; the structural streaming reader is ParseBCS.js. core bcs.js deleted; bcs tests re-pointed. BCS dual port reconciled: ParseBCS is the single engine BCS parser (GemRB has only ParseBCS.cpp). The sim-era BCS.js/parseBcs retired from the engine -> test/helpers/ParseBcsReference.js (test-only differential oracle for the real-disc cross-check). boot dependency scan now uses ParseBCS.readScript (actionID/string0Parameter). bcs.test migrated to ParseBCS; redundant bcs-real-disc.test removed.",
+			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus. Phase 2: the compiled-BCS decoder (parseBcs + ScriptObject/Action/Response/Trigger/Condition/ResponseBlock records) moved from the archived @grb/core (absorbed into packages/engine) formats/bcs.js into engine/core/GameScript/BCS.js (GemRB has no BCS plugin; BCS loading is GameScript::CacheScript + ParseBCS.cpp). boot.js prefetch dependency-scanning uses it; the structural streaming reader is ParseBCS.js. core bcs.js deleted; bcs tests re-pointed. BCS dual port reconciled: ParseBCS is the single engine BCS parser (GemRB has only ParseBCS.cpp). The sim-era BCS.js/parseBcs retired from the engine -> test/helpers/ParseBcsReference.js (test-only differential oracle for the real-disc cross-check). boot dependency scan now uses ParseBCS.readScript (actionID/string0Parameter). bcs.test migrated to ParseBCS; redundant bcs-real-disc.test removed.",
 			"portPercent": 100
 		},
 		"core/GameScript/ParseText.cpp": {
@@ -946,6 +965,7 @@
 				"packages/engine/test/gui-dictvar.test.js",
 				"packages/engine/test/gui-container-interaction.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Button.js",
 			"portPercent": 100
 		},
 		"core/GUI/Button.h": {
@@ -958,6 +978,7 @@
 			"tests": [
 				"packages/engine/test/gui-button-draw.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Button.js",
 			"portPercent": 100
 		},
 		"core/GUI/Console.cpp": {
@@ -970,6 +991,7 @@
 			"tests": [
 				"packages/engine/test/gui-console.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Console.js",
 			"portPercent": 100
 		},
 		"core/GUI/Console.h": {
@@ -982,6 +1004,7 @@
 			"tests": [
 				"packages/engine/test/gui-console.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Console.js",
 			"portPercent": 100
 		},
 		"core/GUI/Control.cpp": {
@@ -1002,6 +1025,7 @@
 				"packages/engine/test/r1614-scrollbar-steps.test.js"
 			],
 			"round": 1614,
+			"target": "packages/engine/src/core/GUI/Control.js",
 			"portPercent": 100
 		},
 		"core/GUI/Control.h": {
@@ -1017,6 +1041,7 @@
 				"packages/engine/test/gui-dragop.test.js",
 				"packages/engine/test/gui-actionbar-reset.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Control.js",
 			"portPercent": 90
 		},
 		"core/GUI/EventMgr.cpp": {
@@ -1034,6 +1059,7 @@
 				"packages/engine/test/gui-console.test.js",
 				"packages/engine/test/gui-container-interaction.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/EventMgr.js",
 			"portPercent": 85
 		},
 		"core/GUI/EventMgr.h": {
@@ -1046,6 +1072,7 @@
 			"tests": [
 				"packages/engine/test/gui-eventmgr.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/EventMgr.js",
 			"portPercent": 85
 		},
 		"core/GUI/GameControlDefs.h": {
@@ -1054,6 +1081,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/core/GUI/GameControlDefs.js",
 			"portPercent": 0
 		},
 		"core/GUI/GUIAnimation.cpp": {
@@ -1066,6 +1094,7 @@
 			"tests": [
 				"packages/engine/test/gui-button-draw.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/GUIAnimation.js",
 			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.h": {
@@ -1078,6 +1107,7 @@
 			"tests": [
 				"packages/engine/test/gui-button-draw.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/GUIAnimation.js",
 			"portPercent": 100
 		},
 		"core/GUI/GUIFactory.cpp": {
@@ -1090,6 +1120,7 @@
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/GUIFactory.js",
 			"portPercent": null
 		},
 		"core/GUI/GUIFactory.h": {
@@ -1098,6 +1129,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/core/GUI/GUIFactory.js",
 			"portPercent": 0
 		},
 		"core/GUI/GUIScriptInterface.cpp": {
@@ -1112,6 +1144,7 @@
 				"packages/engine/test/gui-dictvar.test.js",
 				"packages/engine/test/gui-scripting-controls.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/GUIScriptInterface.js",
 			"portPercent": null
 		},
 		"core/GUI/GUIScriptInterface.h": {
@@ -1121,6 +1154,7 @@
 			"wave": 7,
 			"status": "partial",
 			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer). · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported. · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported.",
+			"target": "packages/engine/src/core/GUI/GUIScriptInterface.js",
 			"portPercent": null
 		},
 		"core/GUI/Label.cpp": {
@@ -1134,6 +1168,7 @@
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Label.js",
 			"portPercent": 100
 		},
 		"core/GUI/Label.h": {
@@ -1144,6 +1179,7 @@
 			"status": "verified",
 			"round": 1026,
 			"notes": "r1026: LabelFlags UseColor (h) + class surface matched: ctor, SetText, SetColors, SetFont (inline), SetAlignment, QueryText, DrawSelf.",
+			"target": "packages/engine/src/core/GUI/Label.js",
 			"portPercent": 100
 		},
 		"core/GUI/MapControl.cpp": {
@@ -1185,6 +1221,7 @@
 			"tests": [
 				"packages/engine/test/gui-progressbar.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Progressbar.js",
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.h": {
@@ -1197,6 +1234,7 @@
 			"tests": [
 				"packages/engine/test/gui-progressbar.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Progressbar.js",
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.cpp": {
@@ -1214,6 +1252,7 @@
 				"packages/engine/test/r1614-scrollbar-steps.test.js"
 			],
 			"round": 1614,
+			"target": "packages/engine/src/core/GUI/ScrollBar.js",
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.h": {
@@ -1226,6 +1265,7 @@
 			"tests": [
 				"packages/engine/test/gui-button-draw.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/ScrollBar.js",
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.cpp": {
@@ -1241,6 +1281,7 @@
 				"packages/engine/test/r1616-scrollview-laws.test.js"
 			],
 			"round": 1616,
+			"target": "packages/engine/src/core/GUI/ScrollView.js",
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.h": {
@@ -1253,6 +1294,7 @@
 			"tests": [
 				"packages/engine/test/gui-scrollview.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/ScrollView.js",
 			"portPercent": 100
 		},
 		"core/GUI/Slider.cpp": {
@@ -1269,6 +1311,7 @@
 				"packages/engine/test/gui-options.test.js",
 				"packages/engine/test/gui-dictvar.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Slider.js",
 			"portPercent": 100
 		},
 		"core/GUI/Slider.h": {
@@ -1277,6 +1320,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/core/GUI/Slider.js",
 			"portPercent": 0
 		},
 		"core/GUI/TextArea.cpp": {
@@ -1298,6 +1342,7 @@
 				"packages/engine/test/gui-draw.test.js",
 				"packages/engine/test/actor-portrait.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/TextArea.js",
 			"portPercent": 80
 		},
 		"core/GUI/TextArea.h": {
@@ -1311,6 +1356,7 @@
 				"packages/engine/test/gui-spanselector.test.js",
 				"packages/engine/test/gui-textarea-api.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/TextArea.js",
 			"portPercent": null
 		},
 		"core/GUI/TextEdit.cpp": {
@@ -1342,6 +1388,7 @@
 			"tests": [
 				"packages/engine/test/gui-textedit.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/TextEdit.js",
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/Font.cpp": {
@@ -1356,6 +1403,7 @@
 				"packages/engine/test/font-render.test.js",
 				"packages/engine/test/bam-font.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
 			"portPercent": 70
 		},
 		"core/GUI/TextSystem/Font.h": {
@@ -1364,6 +1412,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
+			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
 			"portPercent": null
 		},
 		"core/GUI/TextSystem/GemMarkup.cpp": {
@@ -1386,6 +1435,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
 			"portPercent": 0
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {
@@ -1405,6 +1455,7 @@
 				"packages/engine/test/r1611-textcontainer-cursor.test.js"
 			],
 			"round": 1611,
+			"target": "packages/engine/src/core/GUI/TextSystem/TextContainer.js",
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.h": {
@@ -1415,6 +1466,7 @@
 			"status": "verified",
 			"round": 1208,
 			"notes": "r1208: class surfaces ported (Margin, ContentLayout, TextLayoutRegion :63–69, ImageSpan :90–99, ContentContainer :102–194, TextContainer :197–287)",
+			"target": "packages/engine/src/core/GUI/TextSystem/TextContainer.js",
 			"portPercent": 100
 		},
 		"core/GUI/Tooltip.cpp": {
@@ -1461,6 +1513,7 @@
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/gui-scrollview.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/View.js",
 			"portPercent": null
 		},
 		"core/GUI/View.h": {
@@ -1473,6 +1526,7 @@
 			"tests": [
 				"packages/engine/test/gui-scrollview.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/View.js",
 			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
@@ -1481,6 +1535,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/core/GUI/ViewInterfaces.js",
 			"portPercent": 0
 		},
 		"core/GUI/Window.cpp": {
@@ -1503,6 +1558,7 @@
 				"packages/engine/test/gui-dragop.test.js",
 				"packages/engine/test/gui-actionbar-reset.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/Window.js",
 			"portPercent": null
 		},
 		"core/GUI/Window.h": {
@@ -1512,6 +1568,7 @@
 			"wave": 7,
 			"status": "partial",
 			"notes": "r1019: WindowPosition enum (Window.h:38–44 = WINDOW_* of GUIDefines.py:155–160) ported alongside the SetPosition declaration. · r1055: the UniqueDragOp drag member plus trackingView/hoverView/dragOrigin carry their upstream semantics now — creation in DispatchMouseMotion, the drop/dispatch order in DispatchMouseUp and DispatchTouchUp, teardown in SubviewRemoved and the cursor override in Cursor.",
+			"target": "packages/engine/src/core/GUI/Window.js",
 			"portPercent": null
 		},
 		"core/GUI/WindowManager.cpp": {
@@ -1528,6 +1585,7 @@
 				"packages/engine/test/gui-cursor.test.js",
 				"packages/engine/test/gui-windowframe.test.js"
 			],
+			"target": "packages/engine/src/core/GUI/WindowManager.js",
 			"portPercent": null
 		},
 		"core/GUI/WindowManager.h": {
@@ -1537,6 +1595,7 @@
 			"wave": 7,
 			"status": "partial",
 			"notes": "r1019: ScreenSize() accessor (WindowManager.h:141) ported — Window::SetPosition reads the manager's screen Region through it. · r1033: DispatchEvent law comments point at WindowManager.cpp:399–474; trackingWin/hoverWin roles pinned headlessly.",
+			"target": "packages/engine/src/core/GUI/WindowManager.js",
 			"portPercent": null
 		},
 		"core/GUI/WorldMapControl.cpp": {
@@ -1576,6 +1635,7 @@
 			"notes": "shared_ptr alias — GC (full-port-plan convention)",
 			"round": 309,
 			"purpose": "shared_ptr alias — GC (full-port-plan convention)",
+			"target": "packages/engine/src/core/Holder.js",
 			"portPercent": 100
 		},
 		"core/ImageFactory.cpp": {
@@ -1847,7 +1907,7 @@
 				"packages/engine/test/logging.test.js"
 			],
 			"round": 384,
-			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: LogMessage gains an optional data payload (port addition, specs/logging.md).",
+			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from the archived @grb/core (absorbed into packages/engine) logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: LogMessage gains an optional data payload (port addition, specs/logging.md).",
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
@@ -1891,7 +1951,7 @@
 				"packages/engine/test/log-sites.test.js"
 			],
 			"round": 384,
-			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: Log() is routed into the host-facing createLogger (MainLogger.js routeGemRBLog → a LogWriter, Logging.cpp:77); logData() port addition carries a structured payload on LogMessage. One LogEvent shape + fixed categories derived from the owner (specs/logging.md).",
+			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from the archived @grb/core (absorbed into packages/engine) logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: Log() is routed into the host-facing createLogger (MainLogger.js routeGemRBLog → a LogWriter, Logging.cpp:77); logData() port addition carries a structured payload on LogMessage. One LogEvent shape + fixed categories derived from the owner (specs/logging.md).",
 			"portPercent": 100
 		},
 		"core/Logging/Logging.h": {
@@ -2214,6 +2274,7 @@
 			"notes": "dlopen/GetProcAddress/dlclose plugin loading — replaced by ES module imports; the PluginDesc/Register contract is the ported PluginMgr.register",
 			"purpose": "dlopen/GetProcAddress/dlclose plugin loading — replaced by ES module imports; the PluginDesc/Register contract is the ported PluginMgr.register",
 			"round": 421,
+			"target": "packages/engine/src/core/PluginLoader.js",
 			"portPercent": 100
 		},
 		"core/PluginLoader.h": {
@@ -2225,6 +2286,7 @@
 			"notes": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
 			"purpose": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
 			"round": 421,
+			"target": "packages/engine/src/core/PluginLoader.js",
 			"portPercent": 100
 		},
 		"core/PluginMgr.cpp": {
@@ -2551,7 +2613,8 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 320,
-			"notes": "save-folder enumeration — platform fs adapter + @grb/core sav.js; SAVEGAME_DIRECTORY_MATCHER",
+			"notes": "save-folder enumeration — platform fs adapter + the archived @grb/core (absorbed into packages/engine) sav.js; SAVEGAME_DIRECTORY_MATCHER",
+			"target": "packages/engine/src/core/SaveGameIterator.js",
 			"portPercent": 100
 		},
 		"core/SaveGameMgr.h": {
@@ -2941,7 +3004,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"notes": "abstract loader contract; concrete decode in the absorbed engine plugin parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
 		},
 		"core/Sprite2D.cpp": {
@@ -3053,7 +3116,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"notes": "abstract loader contract; concrete decode in the absorbed engine plugin parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.cpp": {
@@ -3067,7 +3130,7 @@
 				"packages/engine/test/streams.test.js"
 			],
 			"round": 1266,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold. Phase 2: IE encryption (GEM_ENCRYPTION_KEY/isEncrypted/decryptEncrypted/decryptIfEncrypted) moved from @grb/core formats/encr.js into engine/core/Streams/Encryption.js (DataStream.cpp:13-56 encryption law); DataStream + scheduler import it. r1266: streams.test.js pins WriteFilling's 256-byte chunks, unconditional final zero-length write, zero output, position, and summed transport returns across 0/255/256/257/513; NeedEndianSwap is checked against isBigEndian for both declared orders. Both stale markers cleared.",
+			"notes": "scalar/string/geometry read laws + encryption; key reused from the archived @grb/core (absorbed into packages/engine) encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold. Phase 2: IE encryption (GEM_ENCRYPTION_KEY/isEncrypted/decryptEncrypted/decryptIfEncrypted) moved from the archived @grb/core (absorbed into packages/engine) formats/encr.js into engine/core/Streams/Encryption.js (DataStream.cpp:13-56 encryption law); DataStream + scheduler import it. r1266: streams.test.js pins WriteFilling's 256-byte chunks, unconditional final zero-length write, zero output, position, and summed transport returns across 0/255/256/257/513; NeedEndianSwap is checked against isBigEndian for both declared orders. Both stale markers cleared.",
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
@@ -3081,7 +3144,7 @@
 				"packages/engine/test/streams.test.js"
 			],
 			"round": 312,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)",
+			"notes": "scalar/string/geometry read laws + encryption; key reused from the archived @grb/core (absorbed into packages/engine) encr.js; signed readers null-on-error (sentinel collision deviation)",
 			"portPercent": 100
 		},
 		"core/Streams/File.h": {
@@ -3093,6 +3156,7 @@
 			"notes": "abstract file interface — platform fs contract (platform-interface.md)",
 			"round": 309,
 			"purpose": "abstract file interface — platform fs contract (platform-interface.md)",
+			"target": "packages/engine/src/core/Streams/File.js",
 			"portPercent": 0
 		},
 		"core/Streams/FileCache.cpp": {
@@ -3163,6 +3227,7 @@
 			"status": "ported",
 			"round": 312,
 			"notes": "mmap transport — platform fs reads bytes into MemoryStream",
+			"target": "packages/engine/src/core/Streams/MappedFileMemoryStream.js",
 			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.h": {
@@ -3173,6 +3238,7 @@
 			"status": "ported",
 			"round": 312,
 			"notes": "mmap transport — platform fs reads bytes into MemoryStream",
+			"target": "packages/engine/src/core/Streams/MappedFileMemoryStream.js",
 			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.cpp": {
@@ -3297,6 +3363,7 @@
 			"notes": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
 			"purpose": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
 			"round": 421,
+			"target": "packages/engine/src/core/Strings/Iconv.js",
 			"portPercent": 100
 		},
 		"core/Strings/String.h": {
@@ -3708,7 +3775,7 @@
 				"packages/engine/test/area-transfer.test.js"
 			],
 			"round": 364,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core ResRef area lookup is case-insensitive.",
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive.",
 			"portPercent": 100
 		},
 		"core/WorldMap.h": {
@@ -3722,7 +3789,7 @@
 				"packages/engine/test/worldmap.test.js"
 			],
 			"round": 319,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core",
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine)",
 			"portPercent": 100
 		},
 		"core/WorldMapMgr.h": {
@@ -3736,7 +3803,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"notes": "abstract loader contract; concrete decode in the absorbed engine plugin parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
 		},
 		"includes/attributes.h": {
@@ -3748,6 +3815,7 @@
 			"notes": "compiler attributes — no JS counterpart",
 			"round": 309,
 			"purpose": "compiler attributes — no JS counterpart",
+			"target": "packages/engine/src/includes/attributes.js",
 			"portPercent": 100
 		},
 		"includes/CircularBuffer.h": {
@@ -3773,6 +3841,7 @@
 			"notes": "macOS glue — host-side",
 			"round": 309,
 			"purpose": "macOS glue — host-side",
+			"target": "packages/engine/src/includes/CocoaWrapper.js",
 			"portPercent": 100
 		},
 		"includes/damages.h": {
@@ -3823,6 +3892,7 @@
 			"notes": "DLL export macros — ESM exports",
 			"round": 309,
 			"purpose": "DLL export macros — ESM exports",
+			"target": "packages/engine/src/includes/exports.js",
 			"portPercent": 100
 		},
 		"includes/fmt/args.h": {
@@ -3834,6 +3904,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/args.js",
 			"portPercent": 100
 		},
 		"includes/fmt/base.h": {
@@ -3845,6 +3916,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/base.js",
 			"portPercent": 100
 		},
 		"includes/fmt/chrono.h": {
@@ -3856,6 +3928,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/chrono.js",
 			"portPercent": 100
 		},
 		"includes/fmt/color.h": {
@@ -3867,6 +3940,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/color.js",
 			"portPercent": 100
 		},
 		"includes/fmt/compile.h": {
@@ -3878,6 +3952,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/compile.js",
 			"portPercent": 100
 		},
 		"includes/fmt/core.h": {
@@ -3889,6 +3964,7 @@
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"round": 312,
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/core.js",
 			"portPercent": 100
 		},
 		"includes/fmt/format-inl.h": {
@@ -3900,6 +3976,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/format-inl.js",
 			"portPercent": 100
 		},
 		"includes/fmt/format.h": {
@@ -3911,6 +3988,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/format.js",
 			"portPercent": 100
 		},
 		"includes/fmt/os.h": {
@@ -3922,6 +4000,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/os.js",
 			"portPercent": 100
 		},
 		"includes/fmt/ostream.h": {
@@ -3933,6 +4012,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/ostream.js",
 			"portPercent": 100
 		},
 		"includes/fmt/printf.h": {
@@ -3944,6 +4024,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/printf.js",
 			"portPercent": 100
 		},
 		"includes/fmt/ranges.h": {
@@ -3955,6 +4036,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/ranges.js",
 			"portPercent": 100
 		},
 		"includes/fmt/std.h": {
@@ -3966,6 +4048,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/std.js",
 			"portPercent": 100
 		},
 		"includes/fmt/xchar.h": {
@@ -3977,6 +4060,7 @@
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"target": "packages/engine/src/includes/fmt/xchar.js",
 			"portPercent": 100
 		},
 		"includes/globals.h": {
@@ -4084,6 +4168,7 @@
 			"notes": "OS detection — platform adapters (platform-interface.md)",
 			"round": 309,
 			"purpose": "OS detection — platform adapters (platform-interface.md)",
+			"target": "packages/engine/src/includes/Platform.js",
 			"portPercent": 100
 		},
 		"includes/plugindef.h": {
@@ -4095,6 +4180,7 @@
 			"round": 312,
 			"notes": "plugin registration macros — plain ESM imports (AGENTS mock table)",
 			"purpose": "plugin registration macros — plain ESM imports (AGENTS mock table)",
+			"target": "packages/engine/src/includes/plugindef.js",
 			"portPercent": 100
 		},
 		"includes/Plugins/ImporterPlugin.h": {
@@ -4106,6 +4192,7 @@
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309,
 			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"target": "packages/engine/src/includes/Plugins/ImporterPlugin.js",
 			"portPercent": 0
 		},
 		"includes/Plugins/IndexedArchive.h": {
@@ -4117,6 +4204,7 @@
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309,
 			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"target": "packages/engine/src/includes/Plugins/IndexedArchive.js",
 			"portPercent": 0
 		},
 		"includes/Plugins/TileMapMgr.h": {
@@ -4128,6 +4216,7 @@
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309,
 			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"target": "packages/engine/src/includes/Plugins/TileMapMgr.js",
 			"portPercent": 0
 		},
 		"includes/Plugins/TileSetMgr.h": {
@@ -4139,6 +4228,7 @@
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309,
 			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"target": "packages/engine/src/includes/Plugins/TileSetMgr.js",
 			"portPercent": 0
 		},
 		"includes/Predicates.h": {
@@ -4150,6 +4240,7 @@
 			"round": 311,
 			"notes": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery",
 			"purpose": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery",
+			"target": "packages/engine/src/includes/Predicates.js",
 			"portPercent": 100
 		},
 		"includes/RGBAColor.h": {
@@ -4229,6 +4320,7 @@
 			"notes": "Windows type definitions — JS numbers + masking conventions",
 			"round": 309,
 			"purpose": "Windows type definitions — JS numbers + masking conventions",
+			"target": "packages/engine/src/includes/win32def.js",
 			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.cpp": {
@@ -4239,7 +4331,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"round": 856,
-			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from @grb/core formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. Numeric FindTableValue uses the base-zero valid_signednumber law (:158–168).",
+			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. Numeric FindTableValue uses the base-zero valid_signednumber law (:158–168).",
 			"tests": [
 				"packages/engine/test/gemrb-oracle-2da.test.js"
 			],
@@ -4252,10 +4344,8 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
-			"tests": [
-				"packages/core/test/acm.test.js"
-			],
-			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from @grb/core formats/acm.js (deleted). BinaryReader/errors imported from core transitionally.",
+			"tests": [],
+			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/acm.js (deleted). BinaryReader/errors imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.cpp": {
@@ -4266,11 +4356,8 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 1458,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip. r1306: empty area variable tables load scoped initial values via the boot-wired service; saved locals suppress the fallback (AREImporter.cpp:1581–1593). r1458: area-anim RandStart law applied at import — frame = RAND(0,startFrameRange-1) via the roll dep (AREImporter.cpp:1205–1209) and startFrameRange cleared; was deferred to an unused Math.random helper (areaAnimStartFrame, now mirroring the same law). boot passes roll: interfaceRoll. Pinned: r1458-rng-law-pins.test.js.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from the archived @grb/core (absorbed into packages/engine) formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO the archived @grb/core (absorbed into packages/engine) imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept. · r943: container items go through core->ReadItem. · r946: map services copied by descriptor (live accessors). · r981: live PutArea (AREImporter.cpp:1686–2614) — exportArea builds the BG2 V1.0 record from the live map (actors with embedded PutActor CREs and GemRB stubs, regions, doors, containers + items after ConsolidateContainers, shared vertex pool in PutVertices order, spawns, entrances, locals, notes, animations, explored bitmap) for serializeAre; weather, songs, rest header and ambients come from the loaded record the Map keeps. Tiled objects are not written. Import keeps door OriginalName, actor stub ignored fields, entrance garbage and animation unknown48. r991: GetTrap/GetSortedTraps/PutTraps (AREImporter.cpp:1350–1403,2413–2483,2575–2586) write and restore dormant projectile traps; pinned by are-write.test.js and the synthetic ARE round trip. r1211: GetDoor preserves SearchmapPoint for open/closed impediment coordinates (:935–947), verified by door collision and the ARE round trip. r1306: empty area variable tables load scoped initial values via the boot-wired service; saved locals suppress the fallback (AREImporter.cpp:1581–1593). r1458: area-anim RandStart law applied at import — frame = RAND(0,startFrameRange-1) via the roll dep (AREImporter.cpp:1205–1209) and startFrameRange cleared; was deferred to an unused Math.random helper (areaAnimStartFrame, now mirroring the same law). boot passes roll: interfaceRoll. Pinned: r1458-rng-law-pins.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"tests": [
-				"packages/core/test/area.test.js",
-				"packages/core/test/are-writer.test.js",
-				"packages/core/test/area-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/boot-scripts.test.js",
 				"packages/engine/test/terrain-tilemap.test.js",
@@ -4332,6 +4419,7 @@
 			"wave": 8,
 			"status": "not-started",
 			"notes": "movie playback — host <video>/skip (PlayMovie stub, mock table)",
+			"target": "packages/engine/src/plugins/BIKPlayer/BIKPlayer.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/BIKPlayer.h": {
@@ -4340,6 +4428,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/BIKPlayer.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/binkdata.h": {
@@ -4348,6 +4437,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/binkdata.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/common.h": {
@@ -4356,6 +4446,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/common.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/dct.cpp": {
@@ -4364,6 +4455,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/dct.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/dsputil.h": {
@@ -4372,6 +4464,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/dsputil.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/fft.cpp": {
@@ -4380,6 +4473,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/fft.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/GetBitContext.cpp": {
@@ -4388,6 +4482,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/GetBitContext.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/GetBitContext.h": {
@@ -4396,6 +4491,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/GetBitContext.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/mem.cpp": {
@@ -4404,6 +4500,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/mem.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/rational.cpp": {
@@ -4412,6 +4509,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/rational.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/rational.h": {
@@ -4420,6 +4518,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/rational.js",
 			"portPercent": 0
 		},
 		"plugins/BIKPlayer/rdft.cpp": {
@@ -4428,6 +4527,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/BIKPlayer/rdft.js",
 			"portPercent": 0
 		},
 		"plugins/BMPImporter/BMPImporter.cpp": {
@@ -4438,11 +4538,10 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
 			"tests": [
-				"packages/core/test/bmp.test.js",
 				"packages/engine/test/bmp.test.js",
 				"packages/engine/test/actor-portrait.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): BMP decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r936: BMPImporter is an ImageMgr (Import/GetSprite2D/GetPalette) over decodeBmp; boot resolves GetResourceHolder<ImageMgr> through it.",
+			"notes": "Phase 2 (core-mirror-gemrb): BMP decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r936: BMPImporter is an ImageMgr (Import/GetSprite2D/GetPalette) over decodeBmp; boot resolves GetResourceHolder<ImageMgr> through it. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.cpp": {
@@ -4485,7 +4584,7 @@
 				"packages/engine/test/gui-scripting-controls.test.js",
 				"packages/engine/test/gui-container-interaction.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, view-cursor BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281). · r1262: CHU cursorResRef is the View hover cursor, not the TextCursorBAM caret; GetFrame argument order corrected and a missing cursor BAM logs a warning.",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces the archived @grb/core (absorbed into packages/engine) formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from the archived @grb/core (absorbed into packages/engine) (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, view-cursor BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1039: CHUImporter class = concrete GUIFactory over parseChu — LoadWindowPack via getBytes(IE_CHU_CLASS_ID) with missing/undecodable packs logged (cpp:479–495), GetWindow scans authored ids and instantiates through the manager (cpp:377–475), GetWindowsCount. · r1054: every CHU refusal now goes through the faithful Log pipeline (Logging.h:30–36, not the host mainLogger, which addLogWriter cannot see): bad header signature (cpp:32), unloadable button BAM (cpp:90 — and the control is dropped by the caller's if (ctrl) gate at cpp:463, so a script's GetControl gets None instead of an image-less button), missing knob BAM (cpp:157), missing scrollbar BAM (cpp:348), unsupported control type (cpp:462), plus GUIFactory's DEBUG refusal (core/GUI/GUIFactory.cpp:14–21). Consequence for hosts: opening a real CHU pack requires getAnimationFactory (the synchronous cache.peekBamFactory seam) or every button vanishes — caught by the real-disc save harness. r1216a: apply text, initials and background colors with opaque alpha to TextArea via SetColor (:271–281). · r1262: CHU cursorResRef is the View hover cursor, not the TextCursorBAM caret; GetFrame argument order corrected and a missing cursor BAM logs a warning.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
@@ -4495,7 +4594,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock. · r1005: putActor/exportCreature drive the Records Export window (eng.exportCharacterBytes → SaveCharacter).",
+			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty. · r979: live PutActor for BG1/BG2 (CREImporter.cpp:1817–2312,2433–2588,2625–2786) — exportCreature builds the Cre record (header, PutActorBG, spell pages, SAVEORDER inventory, V1/V2 effects, locals as FAKE_VARIABLE effects) for serializeCre. Import fixes found by the round trip: creVersion from TotSCEFF, ignoredFields, IE_LEVEL2/3, morale break, hated race, morale recovery, the 21st proficiency byte into IE_UNDEADLEVEL (was IE_TURNUNDEADLEVEL) and the hair colour no longer overwritten by IE_COLORCOUNT. PST/IWD/IWD2/GemRB layouts not written. · r980: PutActor verified on all 3154 BG2 demo CREs — load + write keeps identity, items (low three flag bits), spells and every persistent effect, and a second write is byte-identical. Differences from the source files are GemRB writer conventions only (section order, zero offsets, NONE dialog for V1_0, effective AC, BG2 skipping the stored priest wisdom bonus, SAVEORDER items, equipped slot after EquipBestWeapon, blank FirstApply, while-equipped effects not saved). · r990: Defer the expiry clock when staging GAM actors. ARE item reads continue to use the live clock. · r1005: putActor/exportCreature drive the Records Export window (eng.exportCharacterBytes → SaveCharacter).",
 			"round": 980,
 			"tests": [
 				"packages/engine/test/cre-decode.test.js",
@@ -4545,11 +4644,10 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js",
 			"tests": [
-				"packages/core/test/dlg.test.js",
 				"packages/engine/test/dialog.test.js"
 			],
 			"round": 345,
-			"notes": "Phase 2 (core-mirror-gemrb): DLG byte decode (parseDlg + DLG_TR_* flags) moved INTO the engine DLGImporter plugin from @grb/core formats/dlg.js (deleted), mirroring DLGImporter.cpp single-file location. DialogHandler + dialog tests + harness re-pointed. No import cycle (Dialog.js imports only RNG). BinaryFormatError imported from core transitionally.",
+			"notes": "Phase 2 (core-mirror-gemrb): DLG byte decode (parseDlg + DLG_TR_* flags) moved INTO the engine DLGImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/dlg.js (deleted), mirroring DLGImporter.cpp single-file location. DialogHandler + dialog tests + harness re-pointed. No import cycle (Dialog.js imports only RNG). BinaryFormatError imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/DLGImporter/DLGImporter.h": {
@@ -4558,13 +4656,12 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/core/src/formats/dlg.js",
+			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js",
 			"tests": [
-				"packages/core/test/dlg.test.js",
 				"packages/engine/test/dialog.test.js"
 			],
 			"round": 345,
-			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js.",
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.cpp": {
@@ -4578,7 +4675,7 @@
 				"packages/engine/test/eff-decode.test.js",
 				"packages/engine/test/cre-write.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: readEffectV1(ms, offset) seeks + reads 48 B sequentially via DataStream (readWord/readByte/readDword/readDwordSigned); resource ResRef NUL-trim + upper-case (no rtrim). parseEff signature via MemoryStream. Callers (ITM/SPL/format-crossref) updated to pass a MemoryStream. · r979: PutEffectV2 (EFFImporter.cpp:197–284) for live effects, with FixSaveFlags reversed.",
+			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: readEffectV1(ms, offset) seeks + reads 48 B sequentially via DataStream (readWord/readByte/readDword/readDwordSigned); resource ResRef NUL-trim + upper-case (no rtrim). parseEff signature via MemoryStream. Callers (ITM/SPL/format-crossref) updated to pass a MemoryStream. · r979: PutEffectV2 (EFFImporter.cpp:197–284) for live effects, with FixSaveFlags reversed.",
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
@@ -4588,7 +4685,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200). · r971: saved BG2 party and NPCs, PCStats and quick slots, viewed area and selection restored from GAM. · r972: EE feature flag reads and writes the 52-byte header suffix and restores the live game fields. · r978: live PutGame — exportGame builds the GAM from the live Game, its actors and PCStats (PutHeader/PutActor/PutVariables/PutJournals/PutFamiliars/PutSavedLocations/PutPlaneLocations, GAMImporter.cpp:568–1249) and serializeGam lays it out; LoadGame now keeps the file version under SaveAsOriginal (:70–80). Only the BG2/ToB layouts are written; GemRB-extended, PST, IWD and IWD2 layouts are refused. · r990: Post-roster ResolveItemExpiry checks the restored clock on classic and EE native save round trips. · r1307: initialize absent CHAPTER to unsigned -1 unless NO_NEW_VARIABLES, preserving stored and initial values (GAMImporter.cpp:234–239). r1308: restore journal and familiars after globals; missing familiar section reads nine entries from familiar.2da (GAMImporter.cpp:242–301).",
+			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from the archived @grb/core (absorbed into packages/engine) formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200). · r971: saved BG2 party and NPCs, PCStats and quick slots, viewed area and selection restored from GAM. · r972: EE feature flag reads and writes the 52-byte header suffix and restores the live game fields. · r978: live PutGame — exportGame builds the GAM from the live Game, its actors and PCStats (PutHeader/PutActor/PutVariables/PutJournals/PutFamiliars/PutSavedLocations/PutPlaneLocations, GAMImporter.cpp:568–1249) and serializeGam lays it out; LoadGame now keeps the file version under SaveAsOriginal (:70–80). Only the BG2/ToB layouts are written; GemRB-extended, PST, IWD and IWD2 layouts are refused. · r990: Post-roster ResolveItemExpiry checks the restored clock on classic and EE native save round trips. · r1307: initialize absent CHAPTER to unsigned -1 unless NO_NEW_VARIABLES, preserving stored and initial values (GAMImporter.cpp:234–239). r1308: restore journal and familiars after globals; missing familiar section reads nine entries from familiar.2da (GAMImporter.cpp:242–301).",
 			"tests": [
 				"packages/engine/test/gam.test.js",
 				"packages/engine/test/journal.test.js",
@@ -4630,6 +4727,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonCallbacks.h": {
@@ -4638,6 +4736,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/GUIScript/PythonCallbacks.js",
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.cpp": {
@@ -4646,6 +4745,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/GUIScript/PythonConversions.js",
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.h": {
@@ -4654,6 +4754,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/GUIScript/PythonConversions.js",
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.cpp": {
@@ -4662,6 +4763,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/GUIScript/PythonErrors.js",
 			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.h": {
@@ -4670,6 +4772,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/GUIScript/PythonErrors.js",
 			"portPercent": 0
 		},
 		"plugins/IDSImporter/IDSImporter.cpp": {
@@ -4680,10 +4783,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js",
 			"tests": [
-				"packages/engine/test/ids-decode.test.js",
-				"packages/core/test/gemrb-oracle-ids.test.js"
+				"packages/engine/test/ids-decode.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces @grb/core formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite.",
+			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces the archived @grb/core (absorbed into packages/engine) formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.cpp": {
@@ -4774,6 +4876,7 @@
 			"tests": [
 				"packages/engine/test/audio-music.test.js"
 			],
+			"target": "packages/engine/src/plugins/MUSImporter/MUSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
@@ -4787,6 +4890,7 @@
 			"tests": [
 				"packages/engine/test/audio-music.test.js"
 			],
+			"target": "packages/engine/src/plugins/MUSImporter/MUSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/MVEPlayer/gstmvedemux.h": {
@@ -4795,6 +4899,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/MVEPlayer/gstmvedemux.js",
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mve.h": {
@@ -4803,6 +4908,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/MVEPlayer/mve.js",
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mveaudiodec.cpp": {
@@ -4811,6 +4917,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/MVEPlayer/mveaudiodec.js",
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/MVEPlayer.cpp": {
@@ -4820,6 +4927,7 @@
 			"wave": 8,
 			"status": "not-started",
 			"notes": "Interplay MVE movies — host-side/skip",
+			"target": "packages/engine/src/plugins/MVEPlayer/MVEPlayer.js",
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/MVEPlayer.h": {
@@ -4828,6 +4936,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/MVEPlayer/MVEPlayer.js",
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mvevideodec16.cpp": {
@@ -4836,6 +4945,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/MVEPlayer/mvevideodec16.js",
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mvevideodec8.cpp": {
@@ -4844,6 +4954,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/MVEPlayer/mvevideodec8.js",
 			"portPercent": 0
 		},
 		"plugins/NullSound/NullSound.cpp": {
@@ -4853,6 +4964,7 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "null driver — the headless sim's audio-recorder stands in",
+			"target": "packages/engine/src/plugins/NullSound/NullSound.js",
 			"portPercent": 0
 		},
 		"plugins/NullSound/NullSound.h": {
@@ -4861,6 +4973,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/NullSound/NullSound.js",
 			"portPercent": 0
 		},
 		"plugins/NullSource/NullSource.cpp": {
@@ -4870,6 +4983,7 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "null video source",
+			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
 			"portPercent": 0
 		},
 		"plugins/NullSource/NullSource.h": {
@@ -4878,6 +4992,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/NullSource/NullSource.js",
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
@@ -4887,6 +5002,7 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "OpenAL driver → platform audio adapter",
+			"target": "packages/engine/src/plugins/OpenALAudio/OpenALAudio.js",
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.h": {
@@ -4895,6 +5011,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/OpenALAudio/OpenALAudio.js",
 			"portPercent": 0
 		},
 		"plugins/PLTImporter/PLTImporter.cpp": {
@@ -4917,10 +5034,8 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
-			"tests": [
-				"packages/core/test/png.test.js"
-			],
-			"notes": "Phase 2 (core-mirror-gemrb): PNG decode folded INTO the engine plugin from @grb/core formats/png.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"tests": [],
+			"notes": "Phase 2 (core-mirror-gemrb): PNG decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/png.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.cpp": {
@@ -4930,7 +5045,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): PRO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream, seek-per-field at IESDP/GemRB offsets), mirroring PROImporter.cpp Open/GetProjectile/GetAreaExtension. Replaces @grb/core formats/pro.js (deleted). All normalizations preserved (ExplProjIdx off-by-one, ConeWidth clamp 359, tileCoord 0->64). Parser deviations carried (throws on bad sig/truncation; ResRefs upper-cased). Pinned by pro-decode.test.js + pro-real-disc.test.js (94 flagged demo records).",
+			"notes": "Phase 2 (core-mirror-gemrb): PRO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream, seek-per-field at IESDP/GemRB offsets), mirroring PROImporter.cpp Open/GetProjectile/GetAreaExtension. Replaces the archived @grb/core (absorbed into packages/engine) formats/pro.js (deleted). All normalizations preserved (ExplProjIdx off-by-one, ConeWidth clamp 359, tileCoord 0->64). Parser deviations carried (throws on bad sig/truncation; ResRefs upper-cased). Pinned by pro-decode.test.js + pro-real-disc.test.js (94 flagged demo records).",
 			"tests": [
 				"packages/engine/test/pro-decode.test.js",
 				"packages/engine/test/pro-real-disc.test.js"
@@ -4961,7 +5076,7 @@
 				"packages/engine/test/tis.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from @grb/core formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. r955: MOS and TIS share game-resource decompression and ARGB-to-RGBA conversion. r956: BAM and MOS share the block reader and page reuse.",
+			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. r955: MOS and TIS share game-resource decompression and ARGB-to-RGBA conversion. r956: BAM and MOS share the block reader and page reuse.",
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {
@@ -4972,12 +5087,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
 			"tests": [
-				"packages/core/test/sav.test.js",
 				"packages/engine/test/tlk-override.test.js",
 				"packages/engine/test/save-pipeline.test.js",
 				"packages/engine/test/sav.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from @grb/core formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files. · r982: CreateArchive/AddToSaveGame (SAVImporter.cpp:57–112) synchronous, with the compressed-size placeholder patched in; serializeSav now uses them. · r989: Registers retained ARE offsets and previews retained entries until LoadMap consumes them.",
+			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files. · r982: CreateArchive/AddToSaveGame (SAVImporter.cpp:57–112) synchronous, with the compressed-size placeholder patched in; serializeSav now uses them. · r989: Registers retained ARE offsets and previews retained entries until LoadMap consumes them. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"round": 982,
 			"portPercent": 100
 		},
@@ -4988,6 +5102,7 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "r1625 (A5): allocator law ported into the boot seam createHostAudioBackend (24 channels, 1 reserved, steal-oldest, finishedCallback cleanup via housekeeping).",
+			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/ChannelManager.h": {
@@ -4996,6 +5111,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/RingBuffer.h": {
@@ -5005,6 +5121,7 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "r1625: ring capacity (audioChannels*minQueueSize) enforced as queued-ahead-seconds backpressure in platform-web createMusicStream(volume, minQueueSize).",
+			"target": "packages/engine/src/plugins/SDLAudio/RingBuffer.js",
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/SDLAudio.cpp": {
@@ -5017,6 +5134,7 @@
 			"tests": [
 				"packages/engine/test/r1625-audio-polish.test.js"
 			],
+			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
 			"portPercent": 0
 		},
 		"plugins/SDLAudio/SDLAudio.h": {
@@ -5025,6 +5143,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
 			"portPercent": 0
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
@@ -5037,6 +5156,7 @@
 			"tests": [
 				"packages/engine/test/r1337-sdl-gamepad.test.js"
 			],
+			"target": "packages/engine/src/plugins/SDLVideo/DPadSoftKeyboard.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.h": {
@@ -5049,6 +5169,7 @@
 			"tests": [
 				"packages/engine/test/r1337-sdl-gamepad.test.js"
 			],
+			"target": "packages/engine/src/plugins/SDLVideo/DPadSoftKeyboard.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.cpp": {
@@ -5061,6 +5182,7 @@
 			"tests": [
 				"packages/engine/test/r1337-sdl-gamepad.test.js"
 			],
+			"target": "packages/engine/src/plugins/SDLVideo/GamepadControl.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GamepadControl.h": {
@@ -5073,6 +5195,7 @@
 			"tests": [
 				"packages/engine/test/r1337-sdl-gamepad.test.js"
 			],
+			"target": "packages/engine/src/plugins/SDLVideo/GamepadControl.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.cpp": {
@@ -5083,6 +5206,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — GL shader path (SDL_VIDEO_DRIVER=gl*); the port drives SDL_RENDERER_ACCELERATED (SDL20Video.js:322) with the host's WebGL2 renderer — not ported",
+			"target": "packages/engine/src/plugins/SDLVideo/GLSLProgram.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/GLSLProgram.h": {
@@ -5093,6 +5217,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — GL shader path header — not ported (see GLSLProgram.cpp)",
+			"target": "packages/engine/src/plugins/SDLVideo/GLSLProgram.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/OpenGLEnv.h": {
@@ -5103,6 +5228,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — used only by the GL driver variant of SDL20Video; not ported",
+			"target": "packages/engine/src/plugins/SDLVideo/OpenGLEnv.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12GamepadMappings.h": {
@@ -5113,6 +5239,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — SDL 1.2 gamepad DB — SDL2 uses SDL_GameControllerDB via the shim; not ported",
+			"target": "packages/engine/src/plugins/SDLVideo/SDL12GamepadMappings.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.cpp": {
@@ -5123,6 +5250,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — SDL 1.2 driver — not ported; the compat layer targets SDL2 (@grb/sdl)",
+			"target": "packages/engine/src/plugins/SDLVideo/SDL12Video.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL12Video.h": {
@@ -5133,6 +5261,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — SDL 1.2 driver header — not ported (SDL2-only layer)",
+			"target": "packages/engine/src/plugins/SDLVideo/SDL12Video.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
@@ -5146,6 +5275,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDLPixelFormatFromBufferFormat + SDLTextureVideoBuffer (Clear/CopyPixels/RenderOnDisplay). · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
+			"target": "packages/engine/src/plugins/SDLVideo/SDL20Video.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLPixelIterator.h": {
@@ -5159,6 +5289,7 @@
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. PixelFormatForSurface ported; the SDLPixelIterator wrapper is unneeded (engine PixelFormatIterator). r1434: verified — PixelFormatForSurface pinned (4 tests). Iterator wrapper/ColorFill/Blit/BlitBlendedRect/SurfaceRect are SDL12Video.cpp-only (SDL12Video.cpp:109,289-369), intentionally not ported in the SDL2-only compat layer; upstream assert(ncolors<=256) (SDLPixelIterator.h:18) is a logged rule-12 WARNING.",
 			"round": 1434,
+			"target": "packages/engine/src/plugins/SDLVideo/SDLPixelIterator.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
@@ -5169,6 +5300,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — used only by SDL12Video.{h,cpp} (SDL12Video.cpp:109,289–369) — SDL2-only compat layer, intentionally not ported (same law as r1434 SDLPixelIterator.h)",
+			"target": "packages/engine/src/plugins/SDLVideo/SDLSpriteRendererRLE.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
@@ -5179,6 +5311,7 @@
 			"status": "done",
 			"round": 1442,
 			"notes": "r1442: done (not ported by design) — DrawPoint/Line/PolygonSurface used only by SDL12Video.cpp; SDL20Video.h includes the header but SDL20Video.cpp never calls them (renderer path) — intentionally not ported",
+			"target": "packages/engine/src/plugins/SDLVideo/SDLSurfaceDrawing.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
@@ -5192,6 +5325,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. SDL 2 branch incl. SDLTextureSprite2D; engine-made Sprite2D objects are adopted via SDLTextureSprite2D.forSprite (deviation recorded in the file header). · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
+			"target": "packages/engine/src/plugins/SDLVideo/SDLSurfaceSprite2D.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
@@ -5205,6 +5339,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. Class declarations. · r1421 (verified): ctor surface creation (CreateRGBSurfaceFrom/FillRect branches), ConvertFormatTo (incl. the upstream MESSAGE log at :144), PrepareForRendering shading law (:203–240), UpdateColorKey/HasTransparency/ShadePalette re-read against the .cpp — all faithful; the two assert()s are marked rule-12 ERROR/WARNING port additions (upstream asserts are debug-only).",
+			"target": "packages/engine/src/plugins/SDLVideo/SDLSurfaceSprite2D.js",
 			"portPercent": 100
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
@@ -5218,6 +5353,7 @@
 				"packages/sdl/test/sdl-render.test.js"
 			],
 			"notes": "2026-11-28 SDL compatibility layer: mechanical port against the injected SDL2 API (@grb/sdl, software + WebGL2 renderers); host option ?video=sdl. GetModState + the SDLVideoDriver class shape. · r1421 (verified): SDLVideo.h/SDL20Video.h declarations cross-checked against SDLVideo.js/SDL20Video.js — ProcessEvent audited case-for-case at r1414 (SDLVideo.cpp:149–258, SDL20Video.cpp:829–1018); driver fields and blit entry points all have counterparts.",
+			"target": "packages/engine/src/plugins/SDLVideo/SDLVideo.js",
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.cpp": {
@@ -5227,7 +5363,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseSpl DataView -> MemoryStream seek-per-field helpers (u32/u16/u8/ref/ascii) preserving every offset; ResRefs NUL-trim + upper-case. Effect blocks via readEffectV1(ms, offset). SPL layout pins green. · r933: the cgtable Initializer (GameData.initCastingGraphics).",
+			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseSpl DataView -> MemoryStream seek-per-field helpers (u32/u16/u8/ref/ascii) preserving every offset; ResRefs NUL-trim + upper-case. Effect blocks via readEffectV1(ms, offset). SPL layout pins green. · r933: the cgtable Initializer (GameData.initCastingGraphics).",
 			"tests": [
 				"packages/engine/test/spl-decode.test.js",
 				"packages/engine/test/boot-spells.test.js"
@@ -5246,7 +5382,7 @@
 				"packages/engine/test/save-pipeline.test.js",
 				"packages/engine/test/save-pipeline-real.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): STO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring GemRB STOImporter.cpp's single-file decode+import shape. Replaces the invented @grb/core formats/sto.js + BinaryReader (deleted). Record shape unchanged; boot prefetch + engine Store mount unaffected. Pinned by sto-decode.test.js (header/sale/drinks/cures/purchased + version gate). · r943: GetItem: ReadItem + Identify/Recharge + stock/weight fix-ups in the Store build. · r982: PutStore/CalculateStoredFileSize (STOImporter.cpp:219–370) for BG2 and GemRB layouts; the reader keeps the unknown header bytes and both rumour refs. All 107 demo stores keep their meaning through load + write.",
+			"notes": "Phase 2 (core-mirror-gemrb): STO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring GemRB STOImporter.cpp's single-file decode+import shape. Replaces the invented the archived @grb/core (absorbed into packages/engine) formats/sto.js + BinaryReader (deleted). Record shape unchanged; boot prefetch + engine Store mount unaffected. Pinned by sto-decode.test.js (header/sale/drinks/cures/purchased + version gate). · r943: GetItem: ReadItem + Identify/Recharge + stock/weight fix-ups in the Store build. · r982: PutStore/CalculateStoredFileSize (STOImporter.cpp:219–370) for BG2 and GemRB layouts; the reader keeps the unknown header bytes and both rumour refs. All 107 demo stores keep their meaning through load + write.",
 			"round": 982,
 			"portPercent": 100
 		},
@@ -5258,10 +5394,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
 			"tests": [
-				"packages/core/test/tis.test.js",
 				"packages/engine/test/terrain-tilemap.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTile(int)/GetTile(indexes, secondary) (:54–85) and GetTilePaletted's key rule as Sprite2D/Tile.",
+			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTile(int)/GetTile(indexes, secondary) (:54–85) and GetTilePaletted's key rule as Sprite2D/Tile. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.cpp": {
@@ -5272,12 +5407,10 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"tests": [
-				"packages/core/test/tlk.test.js",
-				"packages/core/test/tlk-real-disc.test.js",
 				"packages/engine/test/tlk-tags.test.js",
 				"packages/engine/test/tlk-override.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries. r1215: GetStringBlock reads the base sound and resolves text flags (:432–447), verified by tlk-override.test.js.",
+			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from the archived @grb/core (absorbed into packages/engine) formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs. · r987: UpdateString writes the active save-local table. · r1205: ResolveAuxString upstream empty-string law (:269-284) + LocateString presence check (:240-252); EE combined override only for present aux entries. r1215: GetStringBlock reads the base sound and resolves text flags (:432–447), verified by tlk-override.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
@@ -5301,6 +5434,7 @@
 			"status": "not-started",
 			"notes": "TTF rasterization is native in the browser (CSS fonts); host font seam, not a JS Freetype port",
 			"round": 482,
+			"target": "packages/engine/src/plugins/TTFImporter/Freetype.js",
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/Freetype.h": {
@@ -5311,6 +5445,7 @@
 			"status": "not-started",
 			"notes": "TTF rasterization is native in the browser; host font seam",
 			"round": 482,
+			"target": "packages/engine/src/plugins/TTFImporter/Freetype.js",
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.h": {
@@ -5321,6 +5456,7 @@
 			"status": "not-started",
 			"notes": "TTF font rendering is native in the browser; host font seam",
 			"round": 482,
+			"target": "packages/engine/src/plugins/TTFImporter/TTFFont.js",
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
@@ -5331,6 +5467,7 @@
 			"status": "not-started",
 			"notes": "TTF font management is native in the browser; host font seam",
 			"round": 482,
+			"target": "packages/engine/src/plugins/TTFImporter/TTFFontManager.js",
 			"portPercent": 0
 		},
 		"plugins/VLCPlayer/VLCPlayer.cpp": {
@@ -5340,6 +5477,7 @@
 			"wave": 8,
 			"status": "not-started",
 			"notes": "VLC movie backend — host-side/skip",
+			"target": "packages/engine/src/plugins/VLCPlayer/VLCPlayer.js",
 			"portPercent": 0
 		},
 		"plugins/VLCPlayer/VLCPlayer.h": {
@@ -5348,6 +5486,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"target": "packages/engine/src/plugins/VLCPlayer/VLCPlayer.js",
 			"portPercent": 0
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
@@ -5359,10 +5498,9 @@
 			"round": 482,
 			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
 			"tests": [
-				"packages/core/test/wav.test.js",
 				"packages/engine/test/r1625-audio-polish.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from @grb/core formats/wav.js (deleted). BinaryReader/errors imported from core transitionally. r1625 (A8): parseWavHeader zero-fills fmt fields beyond fmtLen like the oracle memset+short read (WAVReader.cpp:139-143); pinned in r1625-audio-polish.test.js.",
+			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/wav.js (deleted). BinaryReader/errors imported from core transitionally. r1625 (A8): parseWavHeader zero-fills fmt fields beyond fmtLen like the oracle memset+short read (WAVReader.cpp:139-143); pinned in r1625-audio-polish.test.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {
@@ -5373,10 +5511,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
 			"tests": [
-				"packages/core/test/area.test.js",
 				"packages/engine/test/terrain-tilemap.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from @grb/core formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTileMap/AddOverlay (:76–190) ported; GetDoorIndices via readDoor in the area load.",
+			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTileMap/AddOverlay (:76–190) ported; GetDoorIndices via readDoor in the area load. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.cpp": {
@@ -5392,7 +5529,7 @@
 				"packages/engine/test/save-pipeline.test.js",
 				"packages/engine/test/save-pipeline-real.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces @grb/core formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js. Boot wiring: buildWorldMapArray (GetWorldMapArray/GetAreaEntry/GetAreaLink) constructs WorldMapArray from parseWmp; boot.loadCampaignTemplate loads worldmap.wmp + game.services.getWorldMap (Interface::LoadGame/GetWorldMap). Fixed DIRECTIONS 8->4 (WMPDirection count=4, WorldMap.h:27-34). · r982: PutWorldMap/PutMap/PutAreas/PutLinks (WMPImporter.cpp:184–360), one or two files; the reader keeps endGarbage. The demo worldmap.wmp writes back byte for byte.",
+			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces the archived @grb/core (absorbed into packages/engine) formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js. Boot wiring: buildWorldMapArray (GetWorldMapArray/GetAreaEntry/GetAreaLink) constructs WorldMapArray from parseWmp; boot.loadCampaignTemplate loads worldmap.wmp + game.services.getWorldMap (Interface::LoadGame/GetWorldMap). Fixed DIRECTIONS 8->4 (WMPDirection count=4, WorldMap.h:27-34). · r982: PutWorldMap/PutMap/PutAreas/PutLinks (WMPImporter.cpp:184–360), one or two files; the reader keeps endGarbage. The demo worldmap.wmp writes back byte for byte.",
 			"round": 982,
 			"portPercent": 100
 		},

@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/bg2/StartOpt.py — the main menu's Options page.
+//
+// Faithful 1:1 port (w9-GUISC-2). Start2.py:74's `SetNextScript("StartOpt")` was
+// the only unregistered target in the tree, so the BG2:EE main-menu Options button
+// dead-ended on a "not available" warning. The page is GUIOPT window 13: the
+// options buttons reuse the GUIOPT screens (audio/gameplay/video) and the GemRB
+// extras button. Window 13 belongs to the authored GUIOPT.CHU tree, so a host
+// without it gets the rule-12 refusal from LoadWindow rather than a dead button.
+
+import { ControlAction } from "../core/GUI/Control.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { hasTOB, isAnyEE, isBG2, isBG2EE, isBGEE } from "./GameCheck.js";
+import { openAudioOptions, openGameplayOptions, openVideoOptions } from "./GUIOPT.js";
+import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
+import { addVersionLabel } from "./Start2.js";
+
+/**
+ * OnLoad (StartOpt.py:12–56).
+ * @param {object} svc the GUI-script facade (`GemRB` in the Python original)
+ */
+export function onLoad(svc) {
+	const optionsWindow = svc.loadWindow(13, "GUIOPT");
+	if (!optionsWindow) {
+		Log(LogLevel.ERROR, "StartOpt", "GUIOPT window 13 is unavailable");
+		return null;
+	}
+	if (hasTOB(svc) && svc.getVar("oldgame") === 1)
+		optionsWindow.setBackground(svc.getMosaic?.("STARTOLD"));
+
+	// StartOpt.py:19–26 — the version label sits at the screen bottom on the EEs.
+	let y = 450;
+	let w = 640;
+	if (isBG2EE(svc)) {
+		const screen = svc.getScreenSize?.() ?? { w, h: y };
+		y = screen.h - 100;
+		w = screen.w;
+	} else if (isBGEE(svc)) {
+		const screen = svc.getScreenSize?.() ?? { w, h: y };
+		y = screen.h - 55;
+		w = screen.w;
+	}
+	addVersionLabel(optionsWindow, svc, y, w);
+
+	const soundButton = optionsWindow.getControl(8);
+	const gameButton = optionsWindow.getControl(9);
+	const graphicButton = optionsWindow.getControl(7);
+	const backButton = optionsWindow.getControl(11);
+
+	if (isAnyEE(svc)) {
+		const moviesButton = optionsWindow.getControl(12);
+		if (moviesButton) {
+			moviesButton.setText(svc.getString(15415));
+			moviesButton.setAction(ControlAction.Click, () => svc.setNextScript("GUIMOVIE"));
+		}
+		if (isBG2EE(svc)) optionsWindow.deleteControl(15);
+		const frame = soundButton?.frame ?? null;
+		if (frame) addGemRBOptionsButton(optionsWindow, frame, 0, 80, "STARTMBT", 1, svc);
+	} else if (isBG2(svc)) {
+		const frame = soundButton?.frame ?? null;
+		// StartOpt.py:40–42 — the non-EE page shortens the frame by 25 px.
+		if (frame)
+			addGemRBOptionsButton(
+				optionsWindow,
+				{ ...frame, w: frame.w - 25 },
+				0,
+				50,
+				"GMPCONNC",
+				2,
+				svc,
+			);
+	}
+
+	for (const [button, ref, onPress] of [
+		[soundButton, 17164, () => openAudioOptions(svc)],
+		[gameButton, 17165, () => openGameplayOptions(svc)],
+		[graphicButton, 17162, () => openVideoOptions(svc)],
+	]) {
+		if (!button) continue;
+		button.setDisabled(false); // StartOpt.py:44–47 SetStatus(IE_GUI_BUTTON_ENABLED)
+		button.setText(svc.getString(ref));
+		button.setAction(ControlAction.Click, onPress);
+	}
+	if (backButton) {
+		backButton.setDisabled(false);
+		backButton.setText(svc.getString(12896));
+		backButton.setAction(ControlAction.Click, () => optionsWindow.close());
+		backButton.makeEscape();
+	}
+	optionsWindow.focus();
+	return optionsWindow;
+}

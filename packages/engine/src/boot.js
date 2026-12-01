@@ -11,7 +11,7 @@
 
 import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
 import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
-import { AudioSettings } from "./core/Audio/AudioSettings.js";
+import { AudioPreset, AudioSettings, SFXChannel } from "./core/Audio/AudioSettings.js";
 import { MusicLoop } from "./core/Audio/MusicLoop.js";
 import { AudioPlayback } from "./core/Audio/Playback.js";
 import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
@@ -326,6 +326,7 @@ import * as CommonWindowGui from "./GUIScripts/CommonWindow.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
+import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
 import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import * as GameGui from "./GUIScripts/Game.js";
 import { isTOB as gameCheckIsTOB } from "./GUIScripts/GameCheck.js";
@@ -371,8 +372,10 @@ import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
+import * as QuitGameGui from "./GUIScripts/QuitGame.js";
 import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
+import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
 import { isAcmSound } from "./plugins/ACMReader/ACMReader.js";
@@ -459,6 +462,12 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 	GUISONGS: GUISONGSGui, // song/sound options window (GUIOPT row)
 	LUCommon: LUCommonGui, // Actor.cpp:6219 ApplyFeats
 	CommonWindow: CommonWindowGui, // keymap Hide_Interface / Right_Interface rows
+	// w9-GUISC-2: the remaining `SetNextScript` targets in the tree. Start2.py:22
+	// binds the main menu's Options button to StartOpt, and TextScreen.py:185's
+	// finale path sets QuitGame, which hands over to DemoEnd on the demo build.
+	StartOpt: StartOptGui, // Start2.py:22 SetNextScript("StartOpt")
+	QuitGame: QuitGameGui, // TextScreen.py:185, QuitGame.py:10
+	DemoEnd: DemoEndGui, // QuitGame.py:14 SetNextScript("DemoEnd")
 });
 
 /**
@@ -469,10 +478,42 @@ const GUI_SCRIPT_MODULES = Object.freeze({
  */
 export const MUSIC_SOUND_EXTS = Object.freeze(["acm", "wav", "ogg"]);
 
-/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case. */
+/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case.
+ *
+ * Python is case-sensitive and the module dict carries the authored name, so the port
+ * needs a rename map: `MenuWindow.AIPress` (MenuWindow.py:277) is exported as
+ * `aiPress`. A single-character lowerFirst is not enough — an uppercase acronym run
+ * (`AIPress`, `GetGUISpellButtonCount`) would resolve to `aIPress`/`getGUISpellButtonCount`
+ * and die (w9-GUISC-28). Resolution order: exact name, lowerFirst (the common
+ * `openStoreWindow` shape), then a case-insensitive index built per module. The index
+ * is keyed by the module namespace object in a WeakMap, so nothing is retained beyond
+ * the module's own lifetime (rule 21). */
+const guiScriptNameIndex = new WeakMap();
+
+function indexGUIScriptModule(mod) {
+	let index = guiScriptNameIndex.get(mod);
+	if (index) return index;
+	index = new Map();
+	for (const key of Object.keys(mod)) {
+		if (typeof mod[key] !== "function") continue;
+		const lowered = key.toLowerCase();
+		const prior = index.get(lowered);
+		// Two exports differing only by case are ambiguous — upstream Python has one
+		// name each, so keep the first and let the caller see no resolution otherwise.
+		if (prior === undefined) index.set(lowered, key);
+		else if (prior !== key) index.set(lowered, null);
+	}
+	guiScriptNameIndex.set(mod, index);
+	return index;
+}
+
 export function resolveGUIScriptFunction(moduleName, fnName) {
 	const mod = GUI_SCRIPT_MODULES[moduleName];
-	return mod?.[fnName] ?? mod?.[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
+	if (!mod) return undefined;
+	const direct = mod[fnName] ?? mod[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
+	if (direct) return direct;
+	const exportName = indexGUIScriptModule(mod).get(String(fnName).toLowerCase());
+	return exportName ? mod[exportName] : undefined;
 }
 
 /** GUIScript resource extensions map to ResourceManager's SClass_ID values. */
@@ -2136,7 +2177,10 @@ export async function bootEngine({
 		}
 		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
 		scriptTextQueue = scriptTextQueue.then(async () => {
-			await prefetchString(strref).catch(() => {});
+			// rule 12 (w9 L-4): a best-effort prefetch must not swallow its rejection.
+			await prefetchString(strref).catch((err) =>
+				logTo(logger, LOG_LEVEL.DEBUG, "Core", `string prefetch ${strref}: ${err?.message ?? err}`),
+			);
 			displayStringCore(target, strref, flags, null, displayStringSvc());
 		});
 	};
@@ -2424,7 +2468,15 @@ export async function bootEngine({
 	// it, and set the speaker's wait (DS_WAIT) + talking animation (DS_CIRCLE) from the
 	// audio length. Async — the wait lands a tick later; DisplayStringWait re-reads it.
 	const resolveSpeech = async (target, strref, flags) => {
-		await prefetchString(strref).catch(() => {});
+		// rule 12 (w9 L-4): the speech line degrades to no-audio, but the rejection is named.
+		await prefetchString(strref).catch((err) =>
+			logTo(
+				logger,
+				LOG_LEVEL.DEBUG,
+				"Core",
+				`speech string prefetch ${strref}: ${err?.message ?? err}`,
+			),
+		);
 		const soundRef = getSoundRef(strref);
 		if (!soundRef || upper(soundRef) === "NONE") return;
 		const bytes = await scheduler.getBytes(upper(soundRef), extToType("wav")).catch(() => null);
@@ -2786,6 +2838,12 @@ export async function bootEngine({
 		hasStringReference: (idx) => hcString(idx) !== "",
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		playSound: (ref, pos, preset, channel) => playSoundRes(ref, { pos, preset, channel }),
+		// Playback::PlayDirectional(Resource, channel, point, orientation)
+		// (Playback.cpp:89–92) — Spell::AddCastingGlow plays the cast sound on
+		// SFXChannel::Casting and stores the handle on the caster (Spell.cpp:126–127).
+		// The seam was absent, so no spell ever made a casting sound (w9-EFFECTS-1).
+		playDirectional: (ref, channel, point, orientation) =>
+			audioPlaybackRef?.playDirectional?.(ref, channel, point, orientation) ?? null,
 		playDefaultSound: (index, channel = 0) => playDefaultSoundIdx(index, channel),
 		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
 		displayStringCore: (actor, strref, flags = 0) => displayScriptString(actor, strref, flags),
@@ -3175,7 +3233,11 @@ export async function bootEngine({
 	await Promise.all(
 		Array.from({ length: HCStrings.count }, (_, i) => strRefs.get(i))
 			.filter((r) => Number.isInteger(r) && r >= 0 && r !== 0xffffffff)
-			.map((r) => prefetchString(r).catch(() => {})),
+			.map((r) =>
+				prefetchString(r).catch((err) =>
+					logTo(logger, LOG_LEVEL.DEBUG, "Core", `HCStrings prefetch ${r}: ${err?.message ?? err}`),
+				),
+			),
 	);
 	actorServices.itemServices.casterLevel = gameData.getMiscRule("ITEM_CASTERLEVEL") || 10;
 	// The scalar half of LoadGemRBINI (Interface.cpp:1529–1603): FistStat, StepTime (the
@@ -3467,7 +3529,6 @@ export async function bootEngine({
 	// (Interface.cpp:716–805): EF_RESETTARGET is deferred to the next frame, so a click
 	// handler that raises it still sees its own target mode (HandleDoor's bash check).
 	const EF_ACTION = 8; // Interface.h:154–167
-	const EF_OPENSTORE = 256;
 	const EF_TARGETMODE = 4096;
 	const EF_RESETTARGET = 2048;
 	/** RunFunction (ScriptEngine.cpp) — the named-GUIScript dispatch that
@@ -3480,10 +3541,13 @@ export async function bootEngine({
 			return null;
 		}
 		// Container and MessageWindow bind their services separately; upstream's
-		// RunFunction supplies no Python arguments (Interface.cpp:1959–1967).
+		// RunFunction supplies no Python arguments (Interface.cpp:1959–1967), so every
+		// other function gets the GemRB facade — guiScriptSvc() is the port's stand-in
+		// for the global `GemRB` module, a superset of dialogGuiSvc() (keymap rows and
+		// EF_* handlers call things like GameControlToggleAlwaysRun, r1632/w9-UI-2).
 		const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
 		if (moduleName === "Game") return fn(guiScriptSvc());
-		return fn(...(args.length || boundModule ? args : [dialogGuiSvc()]));
+		return fn(...(args.length || boundModule ? args : [guiScriptSvc()]));
 	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
@@ -3951,6 +4015,36 @@ export async function bootEngine({
 			caster.directlyCastSpell(target, ref, level, keepStance, deplete),
 		// core->GetTokenDictionary(): the script runtime's map (SetToken, <TOKEN> strings)
 		getTokenDictionary: () => tokenDictionary,
+		// Game.cpp:1068–1097 — the journal feedback seams. Without these the four
+		// defaults (silent string lookups + a no-op emit) made "Journal updated" text and
+		// its base-string sound dead end-to-end (w9-GAMESCRIPT-1).
+		journalOptions: {
+			hasMiscFeedback: () => hasFeedback(FT.MISC), // core->HasFeedback(FT_MISC)
+			getString: (strref) => getString(strref, STRING_FLAGS.RESOLVE_TAGS), // core->GetString
+			// DisplayMessage::GetStringReference(HCStrings::JournalChange) — strings.2da index
+			getConstantStrRef: (hc) => displaymsg.getStringReference(hc),
+			// core->strings->GetStringBlock(…).Sound — the base string's own sound (pst/bg2)
+			getStringSound: (strref) =>
+				tlkImporter?.getStringBlock(strref, STRING_FLAGS.RESOLVE_TAGS)?.Sound ?? "",
+			emit: (event) => {
+				switch (event.type) {
+					case "onscreen": // GameControl::SetDisplayText(ref, 120)
+						gameControl.setDisplayText?.(event.constant, event.duration);
+						break;
+					case "markup": // displaymsg->DisplayMarkupString
+						displaymsg.displayMarkupString(event.text);
+						break;
+					case "sound": // GetAudioPlayback().Play(sound, Dialog, Dialog)
+						playSoundRes(event.sound, {
+							preset: AudioPreset.DIALOG,
+							channel: SFXChannel.DIALOG,
+						});
+						break;
+					default:
+						logger.warning("Game", "journal feedback: unknown emit type {}", event.type);
+				}
+			},
+		},
 		onDebugEvent: emitDebugEvent,
 		// Game.cpp:76–84 classifies master areas during Game construction.
 		loadTable: (ref) => gameData.loadTable(ref, true),
@@ -4200,11 +4294,12 @@ export async function bootEngine({
 				game: { getSelectedPCSingle: () => gameRef.game?.getSelectedPCSingle()?.InParty ?? 0 },
 			});
 		};
-		script.runtime.setEventFlag = (flag) => {
-			if (flag === EF_OPENSTORE && interfaceGetCurrentStore()) {
-				storeEvents.onOpen?.(interfaceGetCurrentStore().Name);
-			} else setEventFlag(flag);
-		};
+		// Interface::SetEventFlag (Interface.cpp:617–620) — always the engine flag. The
+		// port used to divert EF_OPENSTORE to the host subscription before the flag was
+		// set, so Interface::HandleEvents never ran GUISTORE.OpenStoreWindow (w9-UI-4);
+		// the host's barter pane now observes the engine's own dispatch (see
+		// handleEventsLoop below), exactly as a host projects any engine window.
+		script.runtime.setEventFlag = (flag) => setEventFlag(flag);
 		// actors raise EF_PORTRAIT/EF_ACTION from their PCFs (core->SetEventFlag)
 		actorServices.setEventFlag = (flag) => script.runtime.setEventFlag(flag);
 		// pcf_reputation calls GameScript::RemoveRangerHood/RemovePaladinHood(actor, nullptr)
@@ -5205,6 +5300,13 @@ export async function bootEngine({
 			game,
 			gameControl: coreGameControl,
 			runGUI: (module, fn) => {
+				// Interface.cpp:773–776 EF_OPENSTORE → GUISTORE.OpenStoreWindow: the host's
+				// barter pane subscribes to the engine's dispatch instead of replacing it
+				// (w9-UI-4 — the flag path is canonical, this is a projection).
+				if (module === "GUISTORE" && fn === "OpenStoreWindow") {
+					const store = interfaceGetCurrentStore();
+					if (store) storeEvents.onOpen?.(store.Name);
+				}
 				if (
 					module === "GUICommonWindows" &&
 					fn === "SelectionChanged" &&
@@ -5672,11 +5774,16 @@ export async function bootEngine({
 			? binding.key
 			: null;
 	/** The keymap row's module function (KeyMap::ResolveName → Interface's script
-	 * dispatch). GUISAVE, CommonWindow and MessageWindow rows are engine-owned;
-	 * the other rows belong to host windows until the GUIScripts that own them
-	 * are ported. Unhandled rows are logged and reported unhandled (rule 12) —
-	 * the key itself is still consumed, exactly like a resolved keymap key
-	 * upstream. */
+	 * dispatch, KeyMap.cpp:120–126: `RunFunction(lookup->moduleName, lookup->function)`).
+	 *
+	 * Every row takes that path: the engine-owned rows below are the ports of the same
+	 * upstream functions, run with the seam arguments boot owns (the save/load boundary,
+	 * the game window). After them the generic dispatch asks the script registry
+	 * directly — the pre-r1632 hard-coded list is gone (w9-UI-2). The host hook runs
+	 * before the generic dispatch because, until the real-CHU-GUI milestone, the host is
+	 * the visible path for the windows it owns (rule 13's interim order). A row nothing
+	 * can run is logged and reported unhandled (rule 12) — the key itself is still
+	 * consumed, exactly like a resolved keymap key upstream. */
 	function runKeymapFunction(moduleName, functionName, button = null) {
 		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
 			// GUISAVE.py:153–161 asks GameCheck.IsTOB (GameCheck.py:64–65): worldm25 exists
@@ -5719,6 +5826,27 @@ export async function bootEngine({
 				loadGame: (save) => queueLoadGame(save),
 				enterGame: () => setQuitFlag(getQuitFlag() | QuitFlags.ENTERGAME),
 			});
+			return true;
+		}
+		// KeyMap.cpp:125–126 — the registry decides: any row whose module/function has a
+		// port runs here, resolved through the same alias layer engine dispatch uses.
+		// RunPyFunction prints a Python error and keeps going (GUIScript.cpp:13440+), so a
+		// failing handler is logged and the key still counts as consumed instead of
+		// unwinding the input loop.
+		if (resolveGUIScriptFunction(moduleName, functionName)) {
+			try {
+				runGUIScript(moduleName, functionName);
+			} catch (error) {
+				logger.event(
+					LOG_LEVEL.ERROR,
+					"GUIScript",
+					{ moduleName, functionName },
+					"RunFunction {}::{} failed: {}",
+					moduleName,
+					functionName,
+					error?.message ?? error,
+				);
+			}
 			return true;
 		}
 		logger.event(

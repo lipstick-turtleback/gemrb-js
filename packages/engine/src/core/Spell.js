@@ -20,6 +20,7 @@
 // not songs. Upstream bug, GemRB is the oracle — kept and pinned.
 
 import { IE } from "../includes/ie_stats.js";
+import { SFXChannel } from "./Audio/AudioSettings.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
 import { angleFromPoints } from "./Geometry.js";
@@ -398,13 +399,16 @@ export class Spell {
 	/**
 	 * AddCastingGlow (Spell.cpp:81–137) — the casting sound resource naming
 	 * (BG2 CHA_ vs BG1 CAS_) + the CastingGlow effect (op 140, ABSOLUTE).
-	 * `services`: { hasFeature, playDirectional, gameTime, createEffect }.
+	 * `services`: { hasFeature, playDirectional, gameTime, createEffect }. The
+	 * directional call is `PlayDirectional(Resource, SFXChannel::Casting, Pos,
+	 * Orientation)` (Spell.cpp:126–127) — channel included, so the seam has the
+	 * audio player's signature and the casting sound is not silently dropped.
 	 * `fxqueue` carries getOwner() → the caster actor.
 	 */
 	addCastingGlow(fxqueue, duration, gender, services = {}) {
 		const {
 			hasFeature = () => true,
-			playDirectional = () => 0,
+			playDirectional = () => null,
 			gameTime = 0,
 			createEffect = fxCreateEffect,
 		} = services;
@@ -444,7 +448,7 @@ export class Spell {
 			const caster = fxqueue.getOwner();
 			if (caster) {
 				const orient = caster.GetOrientation?.() ?? caster.getOrientation();
-				caster.castingSound = playDirectional(resource, caster.Pos, orient);
+				caster.castingSound = playDirectional(resource, SFXChannel.Casting, caster.Pos, orient);
 			}
 		}
 		// CastingGlow = op 140 (bg2/effects.ids), ABSOLUTE timing

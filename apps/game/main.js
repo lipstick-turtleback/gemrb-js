@@ -56,7 +56,14 @@ const logControl = createLogControl(mainLogger, {
 	storage: (() => {
 		try {
 			return window.localStorage;
-		} catch {
+		} catch (err) {
+			// rule 12: no storage means the log filter cannot persist — say so once.
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"localStorage unavailable; log filter will not persist",
+			);
 			return null;
 		}
 	})(),
@@ -79,8 +86,14 @@ function mountDebugDrawer() {
 	let st = { open: false, tab: "world" };
 	try {
 		st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-	} catch {
-		/* storage unavailable */
+	} catch (err) {
+		// rule 12: a corrupt/unavailable drawer state resets to the defaults.
+		mainLogger.event(
+			LOG_LEVEL.DEBUG,
+			"Host",
+			{ error: String(err?.message ?? err) },
+			"debug drawer state unreadable; using defaults",
+		);
 	}
 	const apply = () => {
 		drawer.hidden = !st.open;
@@ -94,8 +107,14 @@ function mountDebugDrawer() {
 		for (const p of drawer.querySelectorAll("[data-dpane]")) p.hidden = p.dataset.dpane !== st.tab;
 		try {
 			localStorage.setItem(KEY, JSON.stringify(st));
-		} catch {
-			/* storage unavailable */
+		} catch (err) {
+			// rule 12: the drawer still works, the preference just does not survive a reload.
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"debug drawer state not persisted",
+			);
 		}
 	};
 	const set = (patch) => {
@@ -194,7 +213,14 @@ function persistShaderChoice(value) {
 function persistedShaderChoice() {
 	try {
 		return localStorage.getItem(SHADER_STORAGE_KEY) ?? "";
-	} catch {
+	} catch (err) {
+		// rule 12: the shader choice silently falls back to the registry default.
+		mainLogger.event(
+			LOG_LEVEL.DEBUG,
+			"Host",
+			{ error: String(err?.message ?? err) },
+			"shader choice unreadable; using the default",
+		);
 		return "";
 	}
 }
@@ -2355,7 +2381,15 @@ document.getElementById("pick").addEventListener("click", async () => {
 	}
 	try {
 		const dir = await window.showDirectoryPicker({ mode: "read" });
-		await saveHandle(dir).catch(() => {}); // best-effort persistence
+		// best-effort persistence: the folder handle is re-pickable, but the failure is named
+		await saveHandle(dir).catch((err) =>
+			mainLogger.event(
+				LOG_LEVEL.DEBUG,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"folder handle not persisted",
+			),
+		);
 		await boot(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
 	} catch (err) {
 		if (err?.name !== "AbortError") reportBootFailure(err);
@@ -2365,7 +2399,14 @@ document.getElementById("pick").addEventListener("click", async () => {
 const startupParams = new URLSearchParams(location.search);
 const gameUrl = startupParams.get("game");
 const imported = startupParams.get("imported");
-offerImported().catch(() => {});
+offerImported().catch((err) =>
+	mainLogger.event(
+		LOG_LEVEL.DEBUG,
+		"Host",
+		{ error: String(err?.message ?? err) },
+		"imported-game offer failed",
+	),
+);
 if (imported) {
 	ImportedFilesystem.list()
 		.then((copies) => {
@@ -2398,7 +2439,14 @@ if (imported) {
 				).catch(reportBootFailure);
 			else setStatus("picked folder needs re-opening (permission) — use Open");
 		})
-		.catch(() => {});
+		.catch((err) =>
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"Host",
+				{ error: String(err?.message ?? err) },
+				"re-opening the saved folder failed",
+			),
+		);
 }
 
 // Dev live-reload: scripts/server.mjs pushes an SSE "change" after each esbuild rebuild.

@@ -74,7 +74,7 @@ test("solving an existing entry removes the requested group and appends, includi
 	assert.equal(journal.getJournalCount(), 0);
 });
 
-test("journal feedback preserves first-line text, optional feedback refs and independent sound", () => {
+test("journal feedback builds GemRB's markup, keeps the first line and the base-string sound", () => {
 	const events = [];
 	let enabled = true;
 	let onscreen = false;
@@ -90,6 +90,10 @@ test("journal feedback preserves first-line text, optional feedback refs and ind
 		getStringSound: (ref) => (ref === 77 ? "notice" : ""),
 		emit: (event) => events.push(event),
 	});
+	// Game.cpp:1068–1088 — "\n[color=bcefbc]" + JournalChange + " - [/color]
+	// [p][color=ffd4a9]" + first line + "[/color][/p]"
+	const markup = (line) =>
+		`\n[color=bcefbc]Journal updated - [/color][p][color=ffd4a9]${line}[/color][/p]`;
 	journal.addJournalEntry(10, Main, 0);
 	journal.addJournalEntry(11, Main, 0, 88);
 	onscreen = true;
@@ -98,9 +102,9 @@ test("journal feedback preserves first-line text, optional feedback refs and ind
 	journal.addJournalEntry(13, Main, 0);
 	assert.equal(journal.getJournalEntry(0).chapter, 0);
 	assert.deepEqual(events, [
-		{ type: "message", header: "Journal updated", detail: "Default" },
+		{ type: "markup", text: markup("Default") },
 		{ type: "sound", sound: "notice" },
-		{ type: "message", header: "Journal updated", detail: "Alternate" },
+		{ type: "markup", text: markup("Alternate") },
 		{ type: "sound", sound: "notice" },
 		{ type: "onscreen", constant: HCStrings.JournalChange, duration: 120 },
 		{ type: "sound", sound: "notice" },

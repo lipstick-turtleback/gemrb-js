@@ -210,8 +210,7 @@ export class Matching {
 		const dist = squaredDistance(sender, target);
 		if (sender.Type !== ST_ACTOR) return dist;
 
-		// Actor::IsInvisibleTo defaults to flags=5 (Actor.h:1081); the actor service
-		// provides the visibility law until that method is ported.
+		// Matching.cpp:108 — target->IsInvisibleTo(source), flags default 5 (Actor.h:1081).
 		if (!ignoreInvis && target.svc().isInvisibleTo(target, sender, 5)) return null;
 		const rect = object?.objectRect;
 		if (this.hasAdditionalRect && rect?.size.area() > 0) {

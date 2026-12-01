@@ -9,6 +9,32 @@ import test from "node:test";
 import { createCharAnimationsFactory } from "../src/boot.js";
 import { parseAvatarTables } from "../src/core/Avatars.js";
 import { GFFlags } from "../src/core/globals.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "../src/core/Logging/Logging.js";
+
+/** Capture engine Log lines as "LEVEL [owner] message" (rule 12 pins). */
+function captureLog(lines) {
+	toggleLogging(false, true);
+	toggleLogging(true);
+	addLogWriter({
+		writeLogMessage(m) {
+			const levelName = Object.keys(LogLevel).find((k) => LogLevel[k] === m.level) ?? m.level;
+			lines.push(`${levelName} [${m.owner ?? ""}] ${m.message ?? ""}`);
+		},
+		flush() {},
+	});
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	return () => {
+		setMainLogLevel(previous);
+		toggleLogging(false, true);
+	};
+}
 
 const AVATARS = `2DA V1.0
 *								A		0		1	1			0xF000
@@ -130,16 +156,29 @@ test("r1630 w9-A4: ctor inits change[] all-true and ColorMods phase = 5*i (CharA
 	assert.equal(ca.ColorMods[7].phase, 35);
 });
 
-test("r1630 w9-A11: getPaperdollImages logs the upstream warning on a missing BAM/PLT (CharAnimations.cpp:2994–2996, rule 12)", () => {
+test("r1630 w9-A11: getPaperdollImages logs the upstream warning on a missing BAM/PLT (CharAnimations.cpp:2991–2993, rule 12)", () => {
+	// The one owning site of the line (w9 MG-4): owner "GetPaperdollImage", message
+	// "BAM/PLT not found for ref: {}", naming the requested resref.
 	const lines = [];
-	const orig = console.error; // Log sinks may write via console in tests; capture via hook below
-	void orig;
-	// drive through the engine Log path: the port's Log writes to the logger sinks;
-	// here we just assert the return contract and that no exception escapes.
-	assert.deepEqual(getPaperdollImages(null, null, "NOPE", null, false), []);
-	assert.deepEqual(
-		getPaperdollImages({ getFrame: () => null, getCycleSize: () => 0 }, null, "NOPE", null, false),
-		[],
-	);
-	void lines;
+	const stop = captureLog(lines);
+	try {
+		assert.deepEqual(getPaperdollImages(null, null, 0, null, false, "NOPE"), []);
+		assert.deepEqual(
+			getPaperdollImages(
+				{ getFrame: () => null, getCycleSize: () => 0 },
+				null,
+				0,
+				null,
+				false,
+				"NOPE",
+			),
+			[],
+		);
+	} finally {
+		stop();
+	}
+	assert.deepEqual(lines, [
+		"WARNING [GetPaperdollImage] BAM/PLT not found for ref: NOPE",
+		"WARNING [GetPaperdollImage] BAM/PLT not found for ref: NOPE",
+	]);
 });

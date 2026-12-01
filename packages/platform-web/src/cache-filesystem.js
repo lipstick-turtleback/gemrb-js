@@ -65,8 +65,11 @@ export class CachedFilesystem {
 				const root = await this.rootProvider();
 				const top = await root.getDirectoryHandle("grb-cache", { create: true });
 				return await top.getDirectoryHandle(this.namespace, { create: true });
-			} catch {
-				return null; // private mode / unsupported: behave as a plain pass-through
+			} catch (err) {
+				// private mode / unsupported: behave as a plain pass-through, but say why
+				// (rule 12 — a silently disabled cache looks like a slow cache).
+				this.log("debug", `cache directory unavailable, pass-through only: ${err?.message ?? err}`);
+				return null;
 			}
 		})();
 		return this._dir;
@@ -101,8 +104,9 @@ export class CachedFilesystem {
 			if (handle.kind !== "file" || name.endsWith(".part") || name === IMPORT_MANIFEST) continue;
 			try {
 				this.syncIndex.set(name, await handle.getFile());
-			} catch {
-				// unreadable entry: treat as a miss
+			} catch (err) {
+				// unreadable entry: treat as a miss, but name it (rule 12)
+				this.log("debug", `cache entry ${name} unreadable: ${err?.message ?? err}`);
 			}
 		}
 	}

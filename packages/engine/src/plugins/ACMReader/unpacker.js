@@ -3,6 +3,6 @@
 // Upstream: plugins/ACMReader/unpacker.cpp plugins/ACMReader/unpacker.h
 // Purpose: unpacker implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
-// Priority: wave 1; target packages/core/src/formats/acm.js
+// Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

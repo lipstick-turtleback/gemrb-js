@@ -10866,3 +10866,83 @@ wrapped run noticing:
 - Measured after the fix: full suite `npm test` peaks at **1.87 GiB** tree RSS
   (ceiling 4 GiB), 5278 passed / 214 skipped; the only failure is the unrelated
   pre-existing MG-4.
+
+## Round 1632 — wave-9 HIGH sweep: GUI dispatch, invisibility, casting sound, journal feedback, ledger + hygiene
+
+Owner directive: keep fixing every finding the recent audit reports raised
+([`audit-wave9-report.md`](audit-wave9-report.md), ledger
+[`found-issues.md`](found-issues.md) § r1632). Pins:
+`packages/engine/test/r1632-wave9-highs.test.js` (10),
+`r1632-untested-sources.test.js` (6), updated `journal.test.js` / `r1630-wave9-pins.test.js`
+/ `gui-hud.test.js`.
+
+- **GUIScript name aliasing (w9-GUISC-28).** Python names are authoritative and
+  case-sensitive (`MenuWindow.py:277 \`def AIPress\``); the JS modules export lower
+camelCase, so `RunFunction`needs a rename map.`resolveGUIScriptFunction` now
+  tries exact → lowerFirst → a per-module **case-insensitive export index** kept in a
+  WeakMap (no retention past the module's own lifetime, rule 21). An ambiguous
+  case-pair (two exports differing only by case) resolves to nothing rather than
+  guessing.
+- **Keymap rows reach the registry (w9-UI-2).** `runKeymapFunction` lost its
+  hard-coded five-row table: `KeyMap::ResolveName` (KeyMap.cpp:120–126) calls
+  `RunFunction(module, function)` for _every_ row, so boot now does exactly that after
+  its engine-owned rows (save/load boundary, `CommonWindow`, `MessageWindow`) and the
+  interim host projection. A throwing handler is logged and the key still counts as
+  consumed — `RunPyFunction` prints the exception and continues
+  (GUIScript.cpp:13440+). `runGUIScript` also hands out `guiScriptSvc()` (the full
+  `GemRB` facade) instead of `dialogGuiSvc()`, which is why rows such as
+  `GUICommonWindows.ToggleAlwaysRun` now do their work. Documented deviation kept:
+  the host hook still runs first for the twelve rows whose windows only the host has
+  (rule 13's interim order); a hook must return `true` when it ran the row, otherwise
+  the engine dispatch follows.
+- **`StartOpt` / `QuitGame` / `DemoEnd` ported (w9-GUISC-2).** Straight ports of
+  `GUIScripts/bg2/*.py`, registered in `GUI_SCRIPT_MODULES`; every `SetNextScript`
+  target in the tree now resolves (34/34, probe kept in `grb-tmp/`). `bg2/Autodetect.py`
+  is deliberately **not** ported: it is a config-time detector
+  (`GemRB.AddGameTypeHint` over the GamePath listing, `AutodetectCommon.CheckFiles`),
+  and this port has the host inject the game type/data instead — there is no engine
+  hook to hint into (`LoadGemRBINI` reads the resolved type). Revisit only if the port
+  ever grows a game-detection step.
+- **`Maze`/`OpenIdentifyWindow` disproven as defects (w9-UI-1 residual).** Both are
+  upstream no-ops on BG2:EE: `Maze.CreateMaze` exists only in `GUIScripts/pst/Maze.py`
+  and `GUICommonWindows.OpenIdentifyWindow` is upstream's own
+  `// FIXME: Implement this.` (Interface.cpp:768–772) with no Python definition. The
+  port's logged refusal is the faithful behaviour; nothing to port before the PST
+  target. Same for `GUICommon.LocationPressed`/`ResolveKey` and
+  `GUICommonWindows.HardPausePressed`, which have engine-side counterparts only once
+  their GUIScripts land.
+- **Invisibility is real again (w9-SCRIPTABLE-1).** `Actor.svc()` defaulted
+  `isInvisibleTo` to `() => false`, so `ValidTarget(GA_NO_HIDDEN)`, `GetDefense`'s two
+  invisibility arms (Actor.cpp:7283, :7297) and `Matching::DoObjectChecks` (:108) were
+  inert while the real `Actor::IsInvisibleTo` (:11482–11512) sat unused. The seam
+  default is now the actor's own method (harnesses may still substitute it), and every
+  call site keeps the upstream signature `(actor, checker, flags)`; a non-actor
+  Scriptable reads as "not invisible", which is upstream's answer for doors/items.
+- **Casting sound (w9-EFFECTS-1).** The seam now carries upstream's channel —
+  `playDirectional(Resource, SFXChannel::Casting, Pos, Orientation)`
+  (Spell.cpp:126–127) — and boot installs it over `AudioPlayback`, so
+  `caster.castingSound` is set and the cast sound is actually played.
+- **Journal feedback (w9-GAMESCRIPT-1).** `Game`'s `journalOptions` were spread from
+  nothing, so four seams defaulted to silence and the feedback had no consumer. Boot
+  now supplies them (`HasFeedback(FT_MISC)`, `core->GetString`,
+  `DisplayMessage::GetStringReference`, `strings->GetStringBlock(...).Sound`) and
+  `Journal.#notify` builds GemRB's own markup, routes it through
+  `DisplayMarkupString`/`SetDisplayText` and plays the base string's sound
+  (Game.cpp:1068–1098). The previous structured `{type:"message"}` event was a
+  presentation stand-in (rule 13) and is gone; the host projects the markup.
+- **EF_OPENSTORE (w9-UI-4, store half).** `runtime.setEventFlag` no longer diverted
+  the flag to the host subscription before setting it: the flag is canonical,
+  `HandleEvents` runs `GUISTORE.OpenStoreWindow`, and the host's barter pane now
+  _observes_ that dispatch (`storeEvents.onOpen` from the runGUI seam). The
+  `SelectionChanged`/`UpdateActionsWindow` HUD projections stay documented interim —
+  they need the CHU windows the ported functions act on.
+- **Ledger hygiene (L-5/L-6/L-7, MG-4).** `scratch-textarea.js` deleted; the
+  missing-paperdoll WARNING has one owning site again (CharAnimations.cpp:2991–2993);
+  engine + live-host silent catches log (the platform adapters' remaining silent
+  catches are lookup-miss contract paths, now listed in
+  [`known-issues.md`](known-issues.md)); the split ledger carries no dangling
+  `packages/core/*` target (records point at their own mirror `.js` or at the plugin
+  that absorbed the old decoder), no note citing `@grb/core`/`@grb/sim`, and the 159
+  target-less records got the generated mirror target. Six previously untested
+  gameplay-relevant modules gained pins (`ServiceCache`, `RgbaCanvas`, `VarFile`,
+  `AudioPlaybackConfig`, `BGCommon`, `ImportGame`).

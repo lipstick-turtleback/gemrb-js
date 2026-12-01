@@ -9,6 +9,90 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## r1632 (2026-12-01, wave-9 HIGH/MED sweep + ledger & hygiene rows) — pins in `packages/engine/test/r1632-wave9-highs.test.js` (10) and `r1632-untested-sources.test.js` (6)
+
+Everything below was fixed or disproven in this round; the wave-9 section keeps the
+rows with their updated status.
+
+- **w9-GUISC-28 (HIGH) fixed r1632** — `resolveGUIScriptFunction` now falls back to a
+  per-module case-insensitive export index (WeakMap, so nothing is retained past the
+  module's own lifetime), so `MenuWindow.AIPress` → `aiPress` and
+  `GUICommon.GetGUISpellButtonCount` → `getGUISpellButtonCount` resolve; exact and
+  lowerFirst still win, an ambiguous case-pair resolves to nothing.
+- **w9-UI-2 (HIGH) fixed r1632** — `runKeymapFunction`'s hard-coded 5-row list is gone:
+  after the engine-owned rows (save/load boundary, `CommonWindow`, `MessageWindow`)
+  and the interim host projection, every row goes through the script registry
+  (`KeyMap.cpp:125–126`), a throwing handler is logged and the key still counts as
+  consumed (RunPyFunction prints and continues), and `runGUIScript` now hands the
+  full `GemRB` facade (`guiScriptSvc()`), not the narrower dialog slice — that is why
+  `GUICommonWindows.ToggleAlwaysRun` (a previously dead keymap row) now actually
+  flips `GameControl.AlwaysRun`.
+- **w9-UI-1 / w9-GUISC-5 residual (HIGH) disproven for the BG2:EE target** — the last
+  two unresolved `runGUI` pairs are upstream no-ops: `Maze.CreateMaze` exists only in
+  `GUIScripts/pst/Maze.py` (BG2/EE have no `Maze` module, so upstream's
+  `PyImport_ImportModule("Maze")` also fails), and `GUICommonWindows.OpenIdentifyWindow`
+  is upstream's own `// FIXME: Implement this.` with no Python definition
+  (Interface.cpp:768–772). Both keep the logged refusal.
+- **w9-GUISC-2 (HIGH→MED) fixed r1632** — `GUIScripts/StartOpt.js`, `QuitGame.js` and
+  `DemoEnd.js` ported from `GUIScripts/bg2/*.py` and registered; a probe confirms every
+  `SetNextScript` target in the tree (34) now resolves. Main-menu Options reaches the
+  GUIOPT 13 page (which needs the authored GUIOPT.CHU tree, see `known-issues.md`), and
+  the credits/finale path can quit again. `Autodetect.py` is **not** ported on purpose:
+  it is a config-time game-type detector (`GemRB.AddGameTypeHint` over the GamePath
+  listing), which the host injects in this port; recorded in `decisions.md`.
+- **w9-SCRIPTABLE-1 (HIGH) fixed r1632** — `Actor.svc().isInvisibleTo` defaulted to
+  `() => false`; it is now the actor's own `isInvisibleTo(checker, flags)`
+  (Actor.cpp:11482–11512), so `validTarget(GA_NO_HIDDEN)`, `getDefense`'s
+  attacker-invisible DEX strip and self-invisible +4 AC, and
+  `Matching::DoObjectChecks` all see invisibility/sanctuary/stealth. A non-actor
+  Scriptable (no such method) reads as "not invisible", upstream's own answer.
+- **w9-EFFECTS-1 (HIGH) fixed r1632** — `Spell.addCastingGlow` calls the seam with
+  upstream's signature `PlayDirectional(Resource, SFXChannel::Casting, Pos,
+Orientation)` (Spell.cpp:126–127) and boot installs it over `AudioPlayback`, so the
+  cast sound plays and `caster.castingSound` is set.
+- **w9-GAMESCRIPT-1 (HIGH) fixed r1632** — boot supplies `services.journalOptions`
+  (`HasFeedback(FT_MISC)`, `core->GetString`, `DisplayMessage::GetStringReference`,
+  `strings->GetStringBlock(...).Sound`) and `Journal.#notify` builds GemRB's own HTML
+  markup ("\n[color=bcefbc]…[/color][p][color=ffd4a9]…[/color][/p]"), routes it through
+  `DisplayMarkupString` (or `SetDisplayText` under ONSCREEN_TEXT) and plays the base
+  string's sound (Game.cpp:1068–1098). The old `{type:"message", header, detail}`
+  shape was a presentation stand-in and is gone.
+- **w9-UI-4 (HIGH→MED) fixed for the store half r1632** — `runtime.setEventFlag` no
+  longer diverts `EF_OPENSTORE` to the host subscription before setting the flag: the
+  flag path is canonical and `HandleEvents` runs `GUISTORE.OpenStoreWindow`; the host's
+  barter pane now observes that dispatch (`storeEvents.onOpen` fired from the runGUI
+  seam). The `SelectionChanged`/`UpdateActionsWindow` `guiHooks` projections remain
+  documented interim (they need the CHU windows the ported functions act on).
+- **MG-4 (MED) fixed r1632** — the missing-paperdoll WARNING now has a single owning
+  site: `getPaperdollImages` logs `Log(WARNING,"GetPaperdollImage","BAM/PLT not found
+for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no longer
+  duplicates it.
+- **L-7 (LOW) fixed r1632** — `scratch-textarea.js` removed from the repo root.
+- **L-4 (MED) fixed for the engine + host r1632** — `GameData.statsSymbol`'s bare
+  `catch` now names the failure once, boot's three `prefetchString(...).catch(()=>{})`
+  log their rejection, `MainLogger.safeStringify` documents why it must stay silent
+  (recursive logger), and `apps/game/main.js` + the web fs adapters log their swallowed
+  rejections (localStorage probes, debug drawer state, shader choice, saved-folder
+  reopen, cache directory unavailable, unreadable cache entry, HTTP directory listing
+  failure, range-request fallback). Remaining platform catch blocks are lookup-miss
+  paths whose `null` return IS the contract (a miss is not a failure) — recorded as
+  accepted in `known-issues.md`.
+- **L-5 (MED) fixed for the gameplay-relevant sources r1632** — new pins for
+  `core/ServiceCache.js`, `core/Video/RgbaCanvas.js`, `core/VarFile.js`,
+  `core/Audio/PlaybackConfig.js`, `GUIScripts/BGCommon.js`, `GUIScripts/ImportGame.js`.
+  The rest of the untested list is comment-only placeholder headers
+  (`includes/Predicates.js`, `RingBuffer.js`, `PythonConversions.js`, …) or media
+  decoders with no ported body — recorded, not silently dropped.
+- **L-6 (HIGH, ledger integrity) fixed r1632** — all 35 dangling `packages/core/*`
+  targets/tests resolved (a record now points at its own mirror `.js`, or at the plugin
+  that absorbed the old decoder; the stale `@grb/core` test paths are dropped with a
+  note), 42 notes no longer cite the deleted packages, and the 159 target-less records
+  carry the generated mirror target. Re-probe: 492 files, 0 dangling targets, 0
+  notes citing `@grb/core`/`@grb/sim`. The "61 done entries at portPercent<100" and
+  "101 done entries without a test" sub-claims do **not** reproduce on the current
+  split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
+  as a stale measurement from an older ledger revision, not a live defect.
+
 ## r1631 (2026-12-01, memory-guard sweep — rule 22 hardening)
 
 - **MG-1 (HIGH, tooling — root cause of the 45 GB run):** a test run reached
@@ -211,19 +295,19 @@ Statuses are as of `d24630be`; the concurrent r1629 commits closed five of the t
 mid-wave. MED/LOW rows (45 + 87) are enumerated in the report; only the HIGHs and the ledger/hygiene
 findings are repeated here.
 
-- 2026-12-01T01:10Z · **HIGH** · GUI dispatch · `boot.js:370–429`, `:440–443` · `Interface.cpp:733,742,758,776,788,808`; `Game.cpp:1444,1668`; `Actions.cpp:2305` · **W9-UI-1 / W9-GUISC-1** GUI-script dispatch registry incomplete: 46/79 modules registered, alias layer only `exact ‖ lowerFirst`, so 17/38 engine `runGUI` pairs and 54/64 `keymap.2da` rows resolved to `null` + WARNING. **partly fixed r1629 (`5b620086`)** — 60 keys now, 181/799 upstream defs resolve (was 131/799); 14 probed pairs still dead.
+- 2026-12-01T01:10Z · **HIGH** · GUI dispatch · `boot.js:370–429`, `:440–443` · `Interface.cpp:733,742,758,776,788,808`; `Game.cpp:1444,1668`; `Actions.cpp:2305` · **W9-UI-1 / W9-GUISC-1** GUI-script dispatch registry incomplete: 46/79 modules registered, alias layer only `exact ‖ lowerFirst`, so 17/38 engine `runGUI` pairs and 54/64 `keymap.2da` rows resolved to `null` + WARNING. **fixed r1632** (acronym alias index; the last two dead pairs are upstream no-ops — `Maze` is PST-only and `OpenIdentifyWindow` is upstream's own FIXME). Was **partly fixed r1629 (`5b620086`)** — 60 keys now, 181/799 upstream defs resolve (was 131/799); 14 probed pairs still dead.
 - 2026-12-01T01:10Z · **HIGH** · keymap · `boot.js:5599–5660` · `KeyMap.cpp:125–126` · **W9-UI-2** `runKeymapFunction` hard-codes 5 rows and delegates the rest to a host hook: no path from a `keymap.2da` row to `resolveGUIScriptFunction`, so 25 `ActionsWindow.*Pressed` rows + `GUICommon.LocationPressed/ResolveKey`, `GUICommonWindows.HardPausePressed`, `MenuWindow.AIPress` cannot dispatch engine-side. · **open**
 - 2026-12-01T01:10Z · **HIGH** · GUIScripts · `GUIScripts/PortraitWindow.js` · `Interface.cpp:733` · **W9-GUISC-3** EF_PORTRAIT never repainted the HUD portraits (host supplied the pane). · **fixed r1629 (`5b620086`)**; `OpenPortraitWindow` still absent (MED).
 - 2026-12-01T01:10Z · **HIGH** · GUIScripts · `ActionsWindow.js` (3 exports vs 93 upstream defs), `GUIScript.js:1360–1420` · `GUIScript.cpp:10509–10530,10563` · **W9-GUISC-4 / W9-UI-3** `setActionIcon` dropped `BindDictVariable("QuickSlotButton")` + `SetHotKey`, so customisation always targeted slot 0, the quickspell slot computed `undefined - 3`, F1–F12 never fired. · **fixed r1629 (`d24630be`)**, verified (`GUIScript.js:1390,1432,1463,1752`); the folded 3-export architecture stays a documented structural deviation.
 - 2026-12-01T01:10Z · **HIGH** · GUIScripts · `boot.js` EF_* dispatch · `Interface.cpp:758,776,808`; `Actions.cpp:5434,5896`; `Game.cpp:711` · **W9-GUISC-5** forced store / chapter text screen / ShowMap / GenerateMaze did nothing. · **3 of 4 fixed r1629** (GUISTORE, TextScreen, GUIMA registered); **`Maze` still has no port** → open.
 - 2026-12-01T01:10Z · **HIGH** · GUIScripts · `Game.cpp:1668` path · `Game.cpp:1668` · **W9-GUISC-6** party-overflow "party is full" prompt never appeared (`PartyReform.OpenReformPartyWindow` unresolved). · **fixed r1629**
-- 2026-12-01T01:10Z · **HIGH** · GUIScripts · `Start2.js:80`, `TextScreen.js:297` · `bg2/StartOpt.py:56–71`; `TextScreen.py QuitGame` · **W9-GUISC-2** main-menu **Options** dead-ends and the credits screen never quits — `StartOpt` and `QuitGame` have no port at all. · **open**
-- 2026-12-01T01:10Z · **HIGH** · GUIScripts alias · `boot.js:440–443` · `KeyMap.cpp:126` (`Toggle_AI → MenuWindow.AIPress`) · **W9-GUISC-28** the single-character lowercase alias cannot bridge an acronym (`AIPress`→`aIPress` vs export `aiPress`) → the BG2:EE `A` key is dead even with the module registered; same class latent for `GetGUISpellButtonCount`/`GetACBonuses`. · **open**
-- 2026-12-01T01:10Z · **HIGH** · Scriptable actor · `Scriptable/Actor.js:2902`, consumers `:4225`, `:4427`, `:4437`; `GameScript/Matching.js:215` · `Actor.cpp:11482–11505,7283,7297,6261` · **W9-SCRIPTABLE-1** invisibility/sanctuary/stealth mechanically inert: the real `isInvisibleTo` (port `:7466`) is never consulted by `getDefense` (attacker-invisible DEX strip, self-invisible +4 AC), `validTarget(GA_NO_HIDDEN)` or script matching — a `() => false` stub default is used. Still open from wave 7 F2. · **open**
-- 2026-12-01T01:10Z · **HIGH** · effects/spell · `core/Spell.js:407,447` · `Spell.cpp:126–127` · **W9-EFFECTS-1** `playDirectional` is never installed by boot (and drops `SFXChannel::Casting`): no spell casting sound ever plays and `caster.castingSound` is never set. · **open**
-- 2026-12-01T01:10Z · **HIGH** · journal · `core/Journal.js:33–47,97–112`; supplier `core/Game.js:200–203` · `Game.cpp:1068–1097`; `Interface.cpp:3040–3042`; `Actor.cpp:1570–1575` · **W9-GAMESCRIPT-1** journal feedback dead end-to-end: `hasMiscFeedback`/`getString`/`getStringSound`/`emit` are silent-default constructor seams, `services.journalOptions` is spread but set nowhere, `emit` has no consumer → "Journal updated" text + sound never appear; the pinning test injects the seams, hiding it. · **open**
-- 2026-12-01T01:10Z · **HIGH→MED (per-path analysis, kept for traceability)** · GUI events · `boot.js:4131–4135, 5137–5160` · `Interface.cpp:737–744,774–778`; `GameControl.cpp:2176` · **W9-UI-4** host stand-ins for two engine dispatch mechanisms (`EF_OPENSTORE`→`storeEvents.onOpen` before `setEventFlag`; `ActionsWindow.UpdateActionsWindow`/`SelectionChanged`→`guiHooks`) plus a faked `getWindow("ACTWIN")`. · **open**
-- 2026-12-01T01:20Z · **HIGH (ledger integrity)** · ledgers · `port-manifest{,.unverified,.done}.json` · — · **L-6** 492 entries / 215 targets: 25 dangling targets (10 point at the deleted `packages/core/src/formats/*`), 101/407 `done` entries list **no test**, 38 `notes` still cite the deleted `@grb/core`/`@grb/sim`, 61 `done` entries are `portPercent < 100` (three at 0: `GameControlDefs.h`, `GUIFactory.h`, `Slider.h`), 161 entries have no `target`. · **open**
-- 2026-12-01T01:20Z · **LOW (repo hygiene, rule 16)** · repo root · `scratch-textarea.js` · — · **L-7** a scratch probe is committed at the repo root although its own header says "not committed"; it is the only root-level `.js`. · **open**
-- 2026-12-01T01:20Z · **MED (rule 12, measured)** · whole tree · 148 `catch` blocks scanned · rule 12 · **L-4** 55 `catch` blocks log nothing (41 in hosts/platform adapters that must log via `mainLogger.event`/the injected hook; engine hits `GameData.js:233`, `MainLogger.js:103`, 7 `.catch(()=>{})` in `boot.js`). · **open**
-- 2026-12-01T01:20Z · **MED (rule 8, measured)** · tests · 826 test files vs 521 source files · rule 8 · **L-5** 89 source files are mentioned by no test; ~14 are gameplay-relevant (`GUIScripts/BGCommon.js`, `ImportGame.js`, `core/VarFile.js`, `EnumFlags.js`, `ResourceMgr.js`, `ServiceCache.js`, `Video/RgbaCanvas.js`, `plugins/GUIScript/Python*.js`, …). · **open**
+- 2026-12-01T01:10Z · **HIGH** · GUIScripts · `Start2.js:80`, `TextScreen.js:297` · `bg2/StartOpt.py:56–71`; `TextScreen.py QuitGame` · **W9-GUISC-2** main-menu **Options** dead-ends and the credits screen never quits — `StartOpt` and `QuitGame` have no port at all. · **fixed r1632**
+- 2026-12-01T01:10Z · **HIGH** · GUIScripts alias · `boot.js:440–443` · `KeyMap.cpp:126` (`Toggle_AI → MenuWindow.AIPress`) · **W9-GUISC-28** the single-character lowercase alias cannot bridge an acronym (`AIPress`→`aIPress` vs export `aiPress`) → the BG2:EE `A` key is dead even with the module registered; same class latent for `GetGUISpellButtonCount`/`GetACBonuses`. · **fixed r1632**
+- 2026-12-01T01:10Z · **HIGH** · Scriptable actor · `Scriptable/Actor.js:2902`, consumers `:4225`, `:4427`, `:4437`; `GameScript/Matching.js:215` · `Actor.cpp:11482–11505,7283,7297,6261` · **W9-SCRIPTABLE-1** invisibility/sanctuary/stealth mechanically inert: the real `isInvisibleTo` (port `:7466`) is never consulted by `getDefense` (attacker-invisible DEX strip, self-invisible +4 AC), `validTarget(GA_NO_HIDDEN)` or script matching — a `() => false` stub default is used. Still open from wave 7 F2. · **fixed r1632**
+- 2026-12-01T01:10Z · **HIGH** · effects/spell · `core/Spell.js:407,447` · `Spell.cpp:126–127` · **W9-EFFECTS-1** `playDirectional` is never installed by boot (and drops `SFXChannel::Casting`): no spell casting sound ever plays and `caster.castingSound` is never set. · **fixed r1632**
+- 2026-12-01T01:10Z · **HIGH** · journal · `core/Journal.js:33–47,97–112`; supplier `core/Game.js:200–203` · `Game.cpp:1068–1097`; `Interface.cpp:3040–3042`; `Actor.cpp:1570–1575` · **W9-GAMESCRIPT-1** journal feedback dead end-to-end: `hasMiscFeedback`/`getString`/`getStringSound`/`emit` are silent-default constructor seams, `services.journalOptions` is spread but set nowhere, `emit` has no consumer → "Journal updated" text + sound never appear; the pinning test injects the seams, hiding it. · **fixed r1632**
+- 2026-12-01T01:10Z · **HIGH→MED (per-path analysis, kept for traceability)** · GUI events · `boot.js:4131–4135, 5137–5160` · `Interface.cpp:737–744,774–778`; `GameControl.cpp:2176` · **W9-UI-4** host stand-ins for two engine dispatch mechanisms (`EF_OPENSTORE`→`storeEvents.onOpen` before `setEventFlag`; `ActionsWindow.UpdateActionsWindow`/`SelectionChanged`→`guiHooks`) plus a faked `getWindow("ACTWIN")`. · **fixed for the EF_OPENSTORE half r1632** (the two HUD projections stay documented interim)
+- 2026-12-01T01:20Z · **HIGH (ledger integrity)** · ledgers · `port-manifest{,.unverified,.done}.json` · — · **L-6** 492 entries / 215 targets: 25 dangling targets (10 point at the deleted `packages/core/src/formats/*`), 101/407 `done` entries list **no test**, 38 `notes` still cite the deleted `@grb/core`/`@grb/sim`, 61 `done` entries are `portPercent < 100` (three at 0: `GameControlDefs.h`, `GUIFactory.h`, `Slider.h`), 161 entries have no `target`. · **fixed r1632** (0 dangling, 0 stale notes, 159 mirror targets backfilled; the portPercent/test sub-claims do not reproduce on the current split ledger)
+- 2026-12-01T01:20Z · **LOW (repo hygiene, rule 16)** · repo root · `scratch-textarea.js` · — · **L-7** a scratch probe is committed at the repo root although its own header says "not committed"; it is the only root-level `.js`. · **fixed r1632** (removed)
+- 2026-12-01T01:20Z · **MED (rule 12, measured)** · whole tree · 148 `catch` blocks scanned · rule 12 · **L-4** 55 `catch` blocks log nothing (41 in hosts/platform adapters that must log via `mainLogger.event`/the injected hook; engine hits `GameData.js:233`, `MainLogger.js:103`, 7 `.catch(()=>{})` in `boot.js`). · **fixed for the engine + live host r1632**; the remaining platform-adapter catches are lookup-miss contract paths (see `known-issues.md`)
+- 2026-12-01T01:20Z · **MED (rule 8, measured)** · tests · 826 test files vs 521 source files · rule 8 · **L-5** 89 source files are mentioned by no test; ~14 are gameplay-relevant (`GUIScripts/BGCommon.js`, `ImportGame.js`, `core/VarFile.js`, `EnumFlags.js`, `ResourceMgr.js`, `ServiceCache.js`, `Video/RgbaCanvas.js`, `plugins/GUIScript/Python*.js`, …). · **fixed for the gameplay-relevant sources r1632** (6 new pins); the rest are comment-only placeholders or bodyless media decoders

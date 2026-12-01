@@ -145,7 +145,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/table-2da.js",
+			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.h": {
@@ -154,7 +154,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.cpp": {
@@ -163,7 +163,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/decoder.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.h": {
@@ -172,7 +172,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/decoder.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/general.h": {
@@ -181,7 +181,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.cpp": {
@@ -190,7 +190,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/unpacker.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.h": {
@@ -199,7 +199,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
+			"target": "packages/engine/src/plugins/ACMReader/unpacker.js",
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.h": {
@@ -208,7 +208,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/are.js",
+			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js",
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.cpp": {
@@ -250,7 +250,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/bmp.js",
+			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
 			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.h": {
@@ -268,7 +268,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/cre.js",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
@@ -277,7 +277,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/effect.js",
+			"target": "packages/engine/src/plugins/EFFImporter/EFFImporter.js",
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.h": {
@@ -286,7 +286,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/gam.js",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/IDSImporter/IDSImporter.h": {
@@ -295,7 +295,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/ids.js",
+			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.h": {
@@ -305,11 +305,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 482,
-			"target": "packages/core/src/formats/ini.js",
-			"tests": [
-				"packages/core/test/ini.test.js"
-			],
-			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept",
+			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
+			"tests": [],
+			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.h": {
@@ -318,7 +316,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/itm.js",
+			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
@@ -365,7 +363,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/paperdoll.js",
+			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js",
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.h": {
@@ -374,7 +372,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/png.js",
+			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.h": {
@@ -384,11 +382,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 483,
-			"target": "packages/core/src/formats/pvrz.js",
-			"tests": [
-				"packages/core/test/pvrz.test.js"
-			],
-			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept",
+			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js",
+			"tests": [],
+			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.h": {
@@ -397,7 +393,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/sav.js",
+			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.h": {
@@ -406,7 +402,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/spl.js",
+			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.h": {
@@ -415,7 +411,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/sto.js",
+			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js",
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.h": {
@@ -424,7 +420,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/tis.js",
+			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.h": {
@@ -433,7 +429,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/tlk.js",
+			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.h": {
@@ -443,11 +439,9 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 482,
-			"target": "packages/core/src/formats/wav.js",
-			"tests": [
-				"packages/core/test/wav.test.js"
-			],
-			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam",
+			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
+			"tests": [],
+			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.h": {
@@ -456,7 +450,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/wed.js",
+			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.h": {
@@ -465,7 +459,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/wmp.js",
+			"target": "packages/engine/src/plugins/WMPImporter/WMPImporter.js",
 			"portPercent": 100
 		}
 	},

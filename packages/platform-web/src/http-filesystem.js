@@ -158,8 +158,10 @@ export class HttpFilesystem {
 						async close() {},
 					};
 				}
-			} catch {
-				// fall back to whole-file mode
+			} catch (err) {
+				// fall back to whole-file mode — a range request refused is a real
+				// degradation (every read loads the file), so name it (rule 12).
+				this.log?.("debug", `range request refused, whole-file mode: ${err?.message ?? err}`);
 			}
 		}
 		const data = await this.#bytes(relPosix);
@@ -188,7 +190,11 @@ export class HttpFilesystem {
 		try {
 			const res = xhrSync(`${this.base}/-/ls${qs}`, null, false);
 			if (res.status === 200) entries = JSON.parse(res.text);
-		} catch {
+			else this.log?.("warning", `directory listing ${dirRel || "."} returned HTTP ${res.status}`);
+		} catch (err) {
+			// An empty listing makes every file in this directory look missing — a real
+			// failure, not a lookup miss (rule 12).
+			this.log?.("warning", `directory listing ${dirRel || "."} failed: ${err?.message ?? err}`);
 			entries = [];
 		}
 		const map = new Map(entries.map((e) => [e.name.toLowerCase(), e]));

@@ -1337,14 +1337,15 @@ export function setPlt(gs, button, ref, colors, type) {
 		sprites = pic ? [pic] : [];
 	} else {
 		// BAM fallback (GUIScript.cpp:3474–3479): GetPaperdollImage logs a missing factory
+		// once (CharAnimations.cpp:2991–2993) — the port keeps that single site (w9 MG-4).
 		const factory = gs.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
-		if (!factory) Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", ref); // CharAnimations.cpp:2993
 		sprites = getPaperdollImages(
 			factory,
 			colors[0] === -1 ? null : colors,
 			type,
 			gs.getPalette16,
 			gs.getTranslucentShadows(),
+			ref,
 		);
 		if (!sprites.length)
 			Log(LogLevel.ERROR, "Button_SetPLT", "Paperdoll picture is null ({})", ref); // GUIScript.cpp:3477

@@ -2899,7 +2899,14 @@ export class Actor extends Movable {
 			checkPuppet: null,
 			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
 			schedule: (actor, time, checkHide, timeStruct) => actor.schedule(time, checkHide, timeStruct),
-			isInvisibleTo: () => false, // Actor::IsInvisibleTo(checker)
+			// Actor::IsInvisibleTo(checker, flags) — the actor's own law
+			// (Actor.cpp:11482–11512). The seam exists so a harness can substitute the law;
+			// its default must be the real method (w9-SCRIPTABLE-1: it was `() => false`,
+			// which made invisibility/sanctuary/stealth mechanically inert everywhere).
+			// A non-actor Scriptable (a door, an item) has no visibility state, so the
+			// missing method reads as "not invisible" — upstream's own answer for those.
+			isInvisibleTo: (actor, checker, flags = 5) =>
+				typeof actor?.isInvisibleTo === "function" ? !!actor.isInvisibleTo(checker, flags) : false,
 			isInMovingStance: (actor) => actor.isInMovingStance(), // Movable.h
 			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
 			combatCounter: this.services.game?.combatCounter ?? 0,

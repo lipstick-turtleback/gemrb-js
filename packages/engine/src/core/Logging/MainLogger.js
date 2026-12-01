@@ -101,6 +101,10 @@ function safeStringify(v) {
 	try {
 		return JSON.stringify(v);
 	} catch {
+		// Deliberately silent and NOT a rule-12 violation: this is the logger's own
+		// stringifier, so logging the failure here would re-enter the logger on the
+		// same value (unbounded recursion). The visible "[unserializable]" marker is
+		// the report — the line still reaches the console with its context (w9 L-4).
 		return "[unserializable]";
 	}
 }

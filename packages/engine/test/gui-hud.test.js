@@ -203,8 +203,17 @@ for (const [edition, install, env, packs] of [
 		eng.guiHooks.runKeymapFunction = (moduleName, functionName) => {
 			const row = `${moduleName}.${functionName}`;
 			// MenuWindow rows run the ported GUIScript functions (as the host does).
-			if (row === "MenuWindow.AIPress") return Boolean(aiPress(1, svc));
-			if (row === "MenuWindow.RestPress") return restPress(svc) ?? true;
+			// A hook that RAN the row must report it handled (return true): a falsy
+			// result means "unhandled" and boot falls through to the engine dispatch,
+			// which would run the row a second time (r1632).
+			if (row === "MenuWindow.AIPress") {
+				aiPress(1, svc);
+				return true;
+			}
+			if (row === "MenuWindow.RestPress") {
+				restPress(svc);
+				return true;
+			}
 			const action = keymapActions[row];
 			if (!action) return false;
 			svc.invoke(action);

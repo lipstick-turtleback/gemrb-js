@@ -31,17 +31,22 @@ import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
-/** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero. */
-export function getPaperdollImages(factory, colors, type, getPalette16, translucentShadows) {
+/** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero.
+ * `resref` is the requested doll reference, needed only for the missing-factory
+ * WARNING — upstream logs it there and nowhere else (CharAnimations.cpp:2991–2993),
+ * so this is the single owning site of that line (w9 MG-4). */
+export function getPaperdollImages(
+	factory,
+	colors,
+	type,
+	getPalette16,
+	translucentShadows,
+	resref = "",
+) {
 	const first = factory?.getFrame(0, 0);
 	if (!first) {
-		// CharAnimations.cpp:2994–2996 — upstream logs the missing ref (rule 12, w9 A11)
-		Log(
-			LogLevel.WARNING,
-			"CharAnimations",
-			"GetPaperdollImage: BAM/PLT not found for ref: {}",
-			type ?? "",
-		);
+		// CharAnimations.cpp:2991–2993 — Log(WARNING, "GetPaperdollImage", …)
+		Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", resref);
 		return [];
 	}
 	let second;
