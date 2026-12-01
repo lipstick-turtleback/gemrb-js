@@ -5,6 +5,26 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 9 (save-and-quit) — fixed r1658
+
+Pin: `packages/engine/test/r1658-wave10-guiscb2.test.js` (3) + the retargeted F3 pin in
+`r1626-wave6-pins.test.js`.
+
+| id          | subsystem | port location                                 | finding                                                                                                                                                                                                      |
+| ----------- | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-GUISB-7 | guiscB    | packages/engine/src/GUIScripts/GUISAVE.js:165 | "Save and Quit" never quits: the close handler reads the flag from the _game-globals_ store ('svc.getGameVar', GAM namespace; boot.js:5245) while GUIOPT writes it to the _GUI dictionary_ ('svc.gs.setVar'… |
+
+- **W10-GUISB-7** — two bugs on one path. (a) `QuitAfterSave` is a _GUI_ variable:
+  `GUIOPT.py:461` writes it with `GemRB.SetVar` and `GUISAVE.py:315` reads it with
+  `GemRB.GetVar`, one dictionary — but `CloseSaveWindow` read it from the game-globals seam
+  (`svc.getGameVar` → `Game::GetGlobal`), so it was always false. (b) CloseSaveWindow's body
+  is `QuitGame()` + `SetNextScript("Start")` (:316–317), not a host hook. Both are fixed, and
+  the quit dialog's Save now opens GUISAVE itself (`SaveGamePress`, GUIOPT.py:459–464) instead
+  of calling `svc.onSave` — a seam the engine facade never supplied, so headless the flag was
+  never even armed. The pin drives the whole chain: quit dialog → Save → GUISAVE close →
+  `QuitGame` + `SetNextScript("Start")`, and a plain save (flag zeroed, GUIOPT.py:450–452)
+  does not quit.
+
 ## Wave 10 — MED batch 8 (script-text queue, map notes, StartOpt/DemoEnd pins) — fixed r1657
 
 Pins: `packages/engine/test/r1657-wave10-guiscb.test.js` (3) plus the rewritten

@@ -16,6 +16,7 @@ import {
 	showOptionsDialog,
 } from "./GUIOPTControls.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
+import { openSaveWindow } from "./GUISAVE.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
@@ -140,11 +141,13 @@ export function openQuitMsgWindow(svc) {
 		svc.gs?.setVar?.("AskAndExit", 0);
 	};
 	optButton(window, svc, 0, 15589, () => {
+		// SaveGamePress (GUIOPT.py:459–464): CloseQuitMsgWindow, arm the GUI variable,
+		// then open GUISAVE itself. CloseSaveWindow (GUISAVE.py:311–318) consumes it.
+		// The engine's own save window — not a host hook — is what makes
+		// "Save and Quit" reach CloseSaveWindow at all (W10-GUISB-7).
 		closeQuitMsg();
-		// SaveGamePress (GUIOPT.py:459–464): arm quit-after-save before opening GUISAVE
-		// (consumed by CloseSaveWindow, GUISAVE.py:311–318).
 		svc.gs?.setVar?.("QuitAfterSave", 1);
-		svc.onSave?.();
+		openSaveWindow(svc);
 	});
 	optButton(window, svc, 1, 15417, () => {
 		closeQuitMsg();

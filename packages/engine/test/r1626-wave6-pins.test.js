@@ -188,7 +188,7 @@ test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game sec
 	assert.equal(tokens.get("DURATION"), "#10701", "one hour, no days");
 });
 
-test("r1626 F3: quit-dialog Save arms QuitAfterSave before onSave (GUIOPT.py:459–464)", () => {
+test("r1626 F3: quit-dialog Save arms QuitAfterSave and opens GUISAVE (GUIOPT.py:459–464)", () => {
 	const vars = new Map();
 	const buttons = new Map();
 	const mk = (id) => {
@@ -210,23 +210,25 @@ test("r1626 F3: quit-dialog Save arms QuitAfterSave before onSave (GUIOPT.py:459
 		buttons.set(id, b);
 		return b;
 	};
-	let saved = false;
+	const loaded = [];
 	const svc = {
-		loadWindow: () => ({
-			getControl: (id) => mk(id),
-			displayModal() {},
-			close() {},
-		}),
+		// GUIOPT:5 is the quit dialog; GUIOPT.py:463 then opens GUISAVE through the
+		// engine's own module (r1658 W10-GUISB-7). No GUISAVE pack here → the open is
+		// refused with a log, which is enough to prove the call happened.
+		loadWindow: (id) => {
+			loaded.push(id);
+			if (id !== 5) return null;
+			return { getControl: (ctl) => mk(ctl), displayModal() {}, close() {} };
+		},
 		gs: { setVar: (n, v) => vars.set(n, v) },
 		getString: (r) => `#${r}`,
 		getView: () => null,
-		onSave: () => (saved = true),
 	};
 	openQuitMsgWindow(svc);
 	buttons.get(0).handler(); // Save
 	assert.equal(vars.get("AskAndExit"), 0, "dialog closed → AskAndExit reset");
 	assert.equal(vars.get("QuitAfterSave"), 1, "save-and-quit armed");
-	assert.equal(saved, true);
+	assert.deepEqual(loaded, [5, 0], "SaveGamePress opens GUISAVE window 0 itself");
 });
 
 test("r1626 F6: the Full Screen checkbox fires onPress → setFullScreen (GUIOPT.py:176–178)", () => {

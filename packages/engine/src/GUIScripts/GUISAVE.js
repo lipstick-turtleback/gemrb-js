@@ -160,11 +160,14 @@ export function openSaveWindow(svc) {
 	gameWin?.setDisabled(true);
 	window.setEventHandler(WindowAction.Closed, () => {
 		gameWin?.setDisabled(wasDisabled);
-		// CloseSaveWindow (GUISAVE.py:311–318): a save-and-quit (QuitAfterSave armed by
-		// GUIOPT's quit dialog, GUIOPT.py:461) quits when the save window closes.
-		if (svc.getGameVar?.("QuitAfterSave")) {
-			svc.gs?.setVar?.("QuitAfterSave", 0);
-			svc.onQuit?.();
+		// CloseSaveWindow (GUISAVE.py:311–318): a save-and-quit quits the session and
+		// returns to Start. `QuitAfterSave` is a GUI variable — GUIOPT.py:461 writes it
+		// with GemRB.SetVar and :315 reads it with GemRB.GetVar, i.e. the GUI dictionary
+		// the facade keeps at gs.getVar/setVar, NOT the game-globals store that
+		// svc.getGameVar reads (that mix-up made "Save and Quit" never quit — W10-GUISB-7).
+		if (Number(svc.gs?.getVar?.("QuitAfterSave") ?? 0) === 1) {
+			svc.quitGame?.(); // GemRB.QuitGame (GUIScript.cpp:377–381)
+			svc.setNextScript?.("Start");
 		}
 	});
 	bindSaveWindow(window, {

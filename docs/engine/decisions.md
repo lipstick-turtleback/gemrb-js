@@ -11703,3 +11703,29 @@ calls `svc.setOption` (GUIOPTControls.js:47–50), and the options write lands i
 (18018) is the slider's own help text, already shown by `bindHelp`. Pinned end-to-end: moving
 slider 2 writes the option and `getMouseScrollSpeed()` follows, so the ported UI already has
 the behaviour the row claimed was missing.
+
+## Round 1658 — wave-10 MED batch 9: "Save and Quit" reads the right dictionary
+
+`QuitAfterSave` is a GUI variable. GUIOPT's quit dialog arms it with `GemRB.SetVar`
+(GUIOPT.py:461) and `CloseSaveWindow` reads it back with `GemRB.GetVar` (GUISAVE.py:315) —
+one store, the GUI dictionary that the facade keeps. The port armed the right one and read the
+wrong one: `svc.getGameVar("QuitAfterSave")` is `Game::GetGlobal` (the GAM/script variable
+space), which never sees a GUI write, so the flag was always false and the session never quit.
+The close handler now reads `gs.getVar` and, when armed, does what upstream does at
+`GUISAVE.py:316–317`: `QuitGame()` then `SetNextScript("Start")` — previously it called a host
+hook instead.
+
+The second half of the same path was worse than the ledger said. `SaveGamePress`
+(GUIOPT.py:459–464) is `CloseQuitMsgWindow(); SetVar("QuitAfterSave", 1); GUISAVE.OpenSaveWindow()`,
+and the port replaced the third call with `svc.onSave?.()` — a seam only the web host's table
+supplies, absent from the engine facade. Headless, that made the whole "save then quit" flow a
+no-op: the flag was never armed because the code that arms it was never reached. The dialog now
+opens GUISAVE itself, which is also what makes the close half reachable at all.
+
+The pin walks the chain rather than the pieces: quit dialog (real window, control 0 enabled
+because a game exists — GUIOPT.py:492–495) → Save → flag armed → the GUISAVE window's `Closed`
+event → `QuitGame` + `SetNextScript("Start")`, plus a plain save (flag zeroed by
+`OpenSaveMsgWindow`, GUIOPT.py:450–452) that must not quit. Two of the three assertions fail on
+the pre-round code for two different reasons, which is the shape this wave keeps finding: a
+correct write paired with a read from the wrong store, and a host callback standing where the
+engine module belongs (rule 13).

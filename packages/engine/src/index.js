@@ -1216,6 +1216,7 @@ export {
 	openFeedbackOptions,
 	openGameplayOptions,
 	openOptionsWindow,
+	openQuitMsgWindow,
 	toggleOptionsWindow,
 } from "./GUIScripts/GUIOPT.js";
 export {
