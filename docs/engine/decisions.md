@@ -12130,3 +12130,41 @@ the first version of this change.
 Pin: `r1671-wave10-guisc3-png.test.js` (6 cases — encoder round-trip through Node's zlib, all five
 filters, palette indices + `GetPalette` colorkey/cycling, 16-bit strip + tRNS→alpha, 1-bit grey
 scaling + Adam7, and the refusal/registration pair that makes `.png` portraits appear).
+
+## Round 1672 — wave-10 MED batch 23: the ACM reader streams, so nothing sizes an allocation but the sound
+
+`plugins/ACMReader/ACMReader.cpp` is a `SoundMgr` in the strict sense: `Import` (:13–60) keeps the
+stream and the header geometry, `make_new_samples` (:63–76) unpacks exactly one block into `block`
+and publishes it through `values`/`samples_ready`/`samples_left`, `read_samples` (:78–100) copies
+at most what the caller asks for, and `ReadSamplesIntoChannels` (:102–132) planarises 2048 frames
+at a time (`CHANNEL_SPLIT_SAMPLE_SIZE`, :104). `core/SoundMgr.h:27` is the contract, and
+`GetLengthMs` (:29–35) is `samples / channels`.
+
+The port had a free `decodeAcm()` that allocated `new Int16Array(sampleCount)` before touching a
+single block, guarded by a 2^28-sample (512 MB) rule-21 cap — and the web adapter then copied the
+whole thing into a `Float32Array`, so a played sound briefly held both, past the rule-19 1 GB
+heap ceiling. Two independent problems, one shape: an allocation sized by a header field rather
+than by the data the reader actually needs.
+
+The reader is now the class it is upstream. `AcmReader` allocates one decoded block whose size
+comes from the header _geometry_ (`(1 << levels) * subblocks`), plus the subband history ring the
+decoder already needed; samples come out through `readSamples(buffer, count)`, which returns how
+many it produced (0 at end of stream, short at the tail). `decodeAcm()` survives as the
+convenience the fixtures and the unhappy paths use, but it is now a thin drain of `readSamples`
+into the caller's array, capped at `ACM_WHOLE_DECODE_SAMPLES = 2^24` samples (32 MiB of int16)
+with the refusal naming `AcmReader` — a corrupt `samples` field can no longer ask the process for
+half a gigabyte, and nothing but the result buffer itself scales with the sound.
+
+The web audio adapter stopped decoding a whole sound it then had to convert: it creates the
+`AudioBuffer` from the header (`getSampleCount`/`getChannels`/`getSampleRate`) and fills it from
+`readSamples` in 2048-frame chunks, de-interleaving on the fly. Peak allocation is the
+`AudioContext`-mandated buffer plus one 8 KB scratch block.
+
+Proof that streaming did not change a sample: the BG2 demo `EFF_M08`/`EFF_M09` PCM SHA-256 pins in
+`acm.test.js` (taken from GemRB's own `CValueUnpacker`/`CSubbandDecoder` output) still match under
+`GRB_TEST_DATA=1`, and the new pin checks that a hand-built stream read in 3-sample chunks equals
+the same stream decoded whole.
+
+Pin: `r1672-wave10-plg3-acm-streaming.test.js` (4 cases — bounded reads and end-of-stream, helper
+vs. streaming equality plus the cap, one decoded block regardless of length, and the 2048-frame
+channel split).

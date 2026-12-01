@@ -5,6 +5,32 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 23 (ACM is a SoundMgr again: bounded reads) — fixed r1672
+
+Pin: `packages/engine/test/r1672-wave10-plg3-acm-streaming.test.js` (4); the real-data PCM digests
+in `acm.test.js` still match.
+
+| W10-PLG-3 | plugins | packages/engine/src/plugins/ACMReader/ACMReader.js:221–224 | still open W9-PLUGINS-2: the ACM port is a free 'decodeAcm()' that materialises the whole sample array ('new Int16Array(sampleCount)') and has no 'read_samples'/'ReadSamplesIntoChannels'… |
+
+- **W10-PLG-3** — `plugins/ACMReader/ACMReader.cpp` is a `SoundMgr`: `make_new_samples` (:63–76)
+  unpacks **one** block into `block`, sets `values` and the `samples_ready`/`samples_left`
+  counters, and `read_samples` (:78–100) copies at most `count` samples; `ReadSamplesIntoChannels`
+  (:102–132) planarises in `CHANNEL_SPLIT_SAMPLE_SIZE` (2048) frames. `core/SoundMgr.h:27` is that
+  contract, and `GetLengthMs` (:29–35) comes from `samples / channels`.
+- The port had only a free `decodeAcm()` that allocated `new Int16Array(sampleCount)` up front,
+  with a 2^28-sample (512 MB) rule-21 cap and the web adapter adding a second ~1 GB `Float32Array`
+  copy — past the rule-19 1 GB heap ceiling, sized by a header rather than by the sound.
+- Fixed by porting the reader: `AcmReader` (Import :13–60, `makeNewSamples`, `readSamples`,
+  `readSamplesIntoChannels`, `getLengthMs`/`getChannels`/`getSampleRate`/`getSampleCount`) holds
+  one decoded block sized from the header _geometry_ and streams from there. `decodeAcm()` remains
+  as the convenience the fixtures and hosts use, but it drains `readSamples` into the result
+  buffer and refuses counts past `ACM_WHOLE_DECODE_SAMPLES` (2^24 = 32 MiB of int16), naming the
+  streaming alternative in the log (rule 12).
+- The web audio adapter now builds its `AudioBuffer` straight from `readSamples` in 2048-frame
+  chunks, so the only large allocation is the buffer the `AudioContext` requires.
+- Verified against the oracle on real data: the BG2 demo `EFF_M08`/`EFF_M09` PCM SHA-256 pins in
+  `acm.test.js` still match, i.e. streaming and the old whole-array decode agree sample-for-sample.
+
 ## Wave 10 — MED batch 22 (PNG importer is an ImageMgr, not just an encoder) — fixed r1671
 
 Pin: `packages/engine/test/r1671-wave10-guisc3-png.test.js` (6).

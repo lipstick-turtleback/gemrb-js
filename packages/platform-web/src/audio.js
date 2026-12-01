@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { decodeAcm, isAcmSound } from "@grb/engine";
+import { AcmReader, CHANNEL_SPLIT_SAMPLE_SIZE, isAcmSound } from "@grb/engine";
 
 /**
  * Browser AudioService — the sound seam of the strict platform interface
@@ -95,11 +95,29 @@ export function createAudioService(deps = {}) {
 		// failure before the host decoder sees it.
 		if (isAcmSound(bytes)) {
 			try {
-				const { samples, channels, sampleRate } = decodeAcm({ bytes });
-				const buf = ctx.createBuffer(channels, samples.length / channels, sampleRate);
-				for (let c = 0; c < channels; c++) {
-					const d = buf.getChannelData(c);
-					for (let i = 0; i < d.length; i++) d[i] = samples[i * channels + c] / 32768;
+				// Stream the ACM into the AudioBuffer in CHANNEL_SPLIT_SAMPLE_SIZE-frame
+				// chunks (SoundMgr::read_samples / ACMReader.cpp:78–100) instead of decoding
+				// the whole sound into an Int16Array and copying it again as floats: the only
+				// large allocation is the AudioBuffer the AudioContext requires, plus one
+				// 2048-frame scratch block (rule 21).
+				const reader = new AcmReader({ name, bytes });
+				const channels = reader.getChannels();
+				const frames = Math.ceil(reader.getSampleCount() / channels);
+				const buf = ctx.createBuffer(channels, frames, reader.getSampleRate());
+				const scratch = new Int16Array(CHANNEL_SPLIT_SAMPLE_SIZE * channels);
+				const data = [];
+				for (let c = 0; c < channels; c++) data.push(buf.getChannelData(c));
+				let frame = 0;
+				for (;;) {
+					const read = reader.readSamples(scratch, scratch.length);
+					if (!read) break;
+					const got = Math.floor(read / channels);
+					for (let c = 0; c < channels; c++) {
+						const d = data[c];
+						for (let i = 0; i < got; i++) d[frame + i] = scratch[i * channels + c] / 32768;
+					}
+					frame += got;
+					if (frame >= frames) break;
 				}
 				return buf;
 			} catch (err) {
