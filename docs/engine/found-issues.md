@@ -111,6 +111,34 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1641 (2026-12-01, wave-7/8 Actor + level-up residuals) — pins in `packages/engine/test/r1641-levelup-hp.test.js` (3) + updated `r1573`/`batch62`/`r1564`
+
+- **wave-8 #15 / w9-ui residual (MED) fixed r1641** — boot hard-coded `maximumHP: true`
+  on the host's level-up path (`boot.js` prepareLevelUp/levelUp → `core/CharGen.js
+setupHP`) while `GUIScripts/LUCommon.js setupHP` — the chargen/level-up path — reads
+  `GetVar("Difficulty Level") >= 3 and not GetVar("Maximum HP")` (LUCommon.py:434–436).
+  So the two level-up paths disagreed, and the host's could never roll even with the
+  option off (the shared defaults have `Maximum HP = 0`, i.e. rolling allowed).
+  `setupHP` now resolves both gates from a `getVar` seam (explicit options still win) and
+  boot passes the GUI dictionary; pinned: on → the maximum, off at core difficulty → a
+  real (seeded, `< max`) roll, off below core → still the maximum.
+- **wave-7 F10 (LOW, rule 12) fixed r1641** — a walk animation that exists but whose first
+  part reports no frame count silently produced `MOVEMENTRATE = 9`; upstream reads
+  `anim->at(0)->GetFrameCount()` (Actor.cpp:424) and logs "Unable to determine movement
+  rate" when it has no animation at all (:427). The port now warns in that case and keeps
+  upstream's earlier `:390` fallback instead of writing the invented 9 (pinned in the
+  r1573 movement-rate test, which owns the CharAnimations fixture).
+- **wave-7 F19 (INFO) fixed r1641** — one method served both `GetArmorSkillPenalty`
+  signatures, so a caller wanting the int got an object (or `NaN`). The 1-arg form returns
+  the sum (Actor.cpp:11371–11379) and `getArmorSkillPenaltyParts` is the `armor`/`shield`
+  ref form (:11382); every call site and the `batch62`/`r1564` pins were updated.
+- **wave-7 F20 (MED) disproven** — the partial-rest branch already carries upstream's
+  `while (remaining > 0 && level < 16)` recharge loop (Actor.cpp:9330–9340) and walks
+  levels 1..15; `RestoreSpellLevel(level, -1)` passes `~0`, which `FindUnchargedSpell`
+  treats as "skip every book type" (Spellbook.cpp:815–836), so the loop is a verbatim
+  upstream no-op — exactly what the audit thought was missing. Pinned with a termination
+  test (15 restore attempts, `ChargeAllItems(hours*10)` once).
+
 ## r1640 (2026-12-01, wave-7 animation/header residuals) — pins in `packages/engine/test/r1640-animation-clock.test.js` (3)
 
 - **wave-7 F13 (LOW, one-clock) fixed r1640** (re-confirmed by the wave-9 audit) — every

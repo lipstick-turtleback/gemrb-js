@@ -6458,15 +6458,17 @@ export async function bootEngine({
 			return { ok: true, text };
 		},
 		/** LevelUp.py:471–478 — class abilities follow from the level-stat callbacks. */
+		// LUCommon.py:434–436 reads both gates off the GUI dictionary
+		// (`Difficulty Level` >= 3 and not `Maximum HP`); the old options hard-coded
+		// `maximumHP: true`, so this path could never roll while the GUIScripts path could
+		// (wave-8 #15 / w9-ui residual, fixed r1641).
 		prepareLevelUp: (pc) =>
 			prepareLevelUpActor(pc, gameData, classTables, {
-				difficulty: game.difficulty,
-				maximumHP: true,
+				getVar: (name) => dictionary.get(name) ?? 0,
 			}),
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
-				difficulty: game.difficulty,
-				maximumHP: true,
+				getVar: (name) => dictionary.get(name) ?? 0,
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;

@@ -2280,7 +2280,7 @@ export class Actor extends Movable {
 		}
 		this.getTHAbilityBonus(flags);
 		// armor unproficiency penalty.
-		const pen = this.getArmorSkillPenalty?.(1) ?? { armor: 0, shield: 0 };
+		const pen = this.getArmorSkillPenaltyParts?.(1) ?? { armor: 0, shield: 0 };
 		this.ToHit.SetArmorBonus(-pen.armor);
 		this.ToHit.SetShieldBonus(-pen.shield);
 		switch (flags & WEAPON_STYLEMASK) {
@@ -2364,8 +2364,19 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetArmorSkillPenalty (Actor.cpp:2562–2607) — armor/shield check penalty. */
+	/**
+	 * GetArmorSkillPenalty(profcheck) (Actor.cpp:11371–11379) — the 1-arg overload, which
+	 * returns the summed penalty int. The parts form is getArmorSkillPenaltyParts
+	 * (Actor.cpp:11382–…, `int& armor, int& shield`): upstream has two signatures and a
+	 * caller that mixed them up silently got an object where it wanted a number
+	 * (wave-7 F19, split r1641).
+	 */
 	getArmorSkillPenalty(profcheck = 1) {
+		return this.getArmorSkillPenaltyParts(profcheck).total;
+	}
+
+	/** GetArmorSkillPenalty(profcheck, armor, shield) (Actor.cpp:11382–) — the ref form. */
+	getArmorSkillPenaltyParts(profcheck = 1) {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
 		const s = this.services;
@@ -9001,7 +9012,12 @@ export class Actor extends Movable {
 		}
 		if (row === -1) {
 			const anim = anims.getAnimation?.(IE_ANI.WALK, 0 /* S */);
-			if (anim) this.setBase(IE.IE_MOVEMENTRATE, anim[0]?.getFrameCount?.() ?? 9);
+			// Actor.cpp:424–427 — `SetBase(IE_MOVEMENTRATE, anim->at(0)->GetFrameCount())`.
+			// A walk animation whose first part cannot be read has no frame count upstream
+			// either (it would deref null), so the port names it instead of inventing the
+			// magic 9 the movement rate used to get silently (rule 12, wave-7 F10).
+			const walkFrames = anim?.[0]?.getFrameCount?.();
+			if (typeof walkFrames === "number") this.setBase(IE.IE_MOVEMENTRATE, walkFrames);
 			// Actor.cpp:427 — upstream's {:#x} hex format, pre-rendered
 			else
 				Log(
@@ -9618,9 +9634,9 @@ export class Actor extends Movable {
 		if (this.third && continuation) return this.tryToHideIWD2();
 		let roll = 0;
 		if (this.third) {
-			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
+			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
 		} else {
-			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0).total);
+			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0));
 			if (roll === 1) {
 				// critical failure
 				hideFailed(this);
@@ -9690,7 +9706,7 @@ export class Actor extends Movable {
 				Math.trunc(this.getVisualRange() / 2),
 				this,
 			) ?? [];
-		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
+		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
 		let targetDC = 0;
 		// visibility check, you can try hiding while enemies are nearby
 		let skill = this.getSkill(IE.IE_HIDEINSHADOWS);

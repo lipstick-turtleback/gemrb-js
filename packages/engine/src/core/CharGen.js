@@ -805,15 +805,28 @@ export function setupLore(actor, gameData, tables, classes = actorClasses(actor,
 
 /**
  * SetupHP (LUCommon.py:331–457) — hpclass → per-class HP table; each class contributes its gained levels
- * (`level - diff` .. `level`) divided by the number of classes (rounded half up, at least 1). BG2 defaults to
- * maximum HP rolls; the difficulty>=3 branch rolls with the hpconbon MIN_ROLL floor. Returns the HP gained.
+ * (`level - diff` .. `level`) divided by the number of classes (rounded half up, at least 1).
+ *
+ * The roll gate is upstream's, verbatim (LUCommon.py:434–436):
+ * `GetVar("Difficulty Level") >= 3 and not GetVar("Maximum HP") and not (IsBG1 and LowLevel == 0)
+ * and MinRoll < sides`. The two variables come from the GUI dictionary through `getVar`, exactly as
+ * `GUIScripts/LUCommon.js setupHP` (the chargen/level-up path) reads them — the old signature took a
+ * hard-coded `maximumHP: true` from boot and so could never roll (wave-8 #15 / w9-ui residual,
+ * fixed r1641: boot passes `getVar` instead of a constant).
+ *
+ * @param {object} actor
+ * @param {object} gameData
+ * @param {object} tables
+ * @param {{getVar?: (name: string) => any, difficulty?: number, maximumHP?: boolean,
+ *   classes?: Array<{name: string, level: number, diff: number}>}} [opts]
+ * @returns {number} the HP gained
  */
-export function setupHP(
-	actor,
-	gameData,
-	tables,
-	{ difficulty = 0, maximumHP = true, classes = actorClasses(actor, tables) } = {},
-) {
+export function setupHP(actor, gameData, tables, opts = {}) {
+	const getVar = opts.getVar ?? (() => 0);
+	// explicit options win (callers that already resolved them), else the dictionary
+	const difficulty = opts.difficulty ?? Number(getVar("Difficulty Level") ?? 0) ?? 0;
+	const maximumHP = opts.maximumHP ?? Boolean(Number(getVar("Maximum HP") ?? 0));
+	const classes = opts.classes ?? actorClasses(actor, tables);
 	const hpclass = gameData.loadTable("hpclass", true);
 	const conBonTable = gameData.loadTable("hpconbon", true);
 	if (!hpclass) {

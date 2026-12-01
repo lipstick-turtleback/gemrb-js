@@ -11211,3 +11211,32 @@ its two upstream ERROR logs were "presentation (omitted)" while both are present
 — exactly the kind of note that invites a later deletion of rule-12 diagnostics — and
 `boot.js`'s header still described a prefetch cache, which the resource path deliberately
 does not have (`ResourceManager.cpp:166`, rule 11).
+
+## Round 1641 — one HP law, and a fallback that stopped being silent
+
+The host's level-up path (`boot.js` → `core/LevelUp.js` → `core/CharGen.js setupHP`) took
+`{difficulty, maximumHP}` options and boot hard-coded `maximumHP: true`, while the
+GUIScripts path (`GUIScripts/LUCommon.js setupHP`, what the real chargen and level-up
+windows call) reads the two gates off the GUI dictionary
+(`GetVar("Difficulty Level") >= 3 and not GetVar("Maximum HP")`, LUCommon.py:434–436).
+Two copies of one upstream law, disagreeing: the host could never roll even with the
+option off, and the shared defaults (`Maximum HP = 0`) mean rolling is allowed. `setupHP`
+now takes a `getVar` seam and resolves both gates itself (explicit `difficulty`/
+`maximumHP` options still win, for callers that already decided), and boot passes the
+dictionary. The pin proves the gate from both directions with a seeded RNG, so it cannot
+pass by accident of a lucky roll.
+
+`GetArmorSkillPenalty` is two C++ functions: `(profcheck)` returns the summed penalty
+(:11371–11379) and `(profcheck, armor, shield)` hands out the parts (:11382). The port
+merged them into one method returning an object, which meant `getArmorSkillPenalty(0)` in
+a subtraction produced `NaN`/0 depending on the caller. The names now match the two
+signatures — `getArmorSkillPenalty` for the int, `getArmorSkillPenaltyParts` for the ref
+form — and every call site was updated to the one it actually wanted.
+
+The movement-rate fallback is the last of these: a walk animation whose first part could
+not report a frame count fell through to the literal `9`. Upstream derefs
+`anim->at(0)->GetFrameCount()` and, when there is no animation at all, logs "Unable to
+determine movement rate" (Actor.cpp:424–429). The port now takes that branch for an
+unreadable first part too, and leaves the earlier `SetBase(IE_MOVEMENTRATE, 9)`
+(Actor.cpp:390) as the value — the number stays the same, but the reason is no longer
+silent.
