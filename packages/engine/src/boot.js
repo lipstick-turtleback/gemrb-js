@@ -603,7 +603,7 @@ import {
 	parseCre,
 	putCharacter,
 } from "./plugins/CREImporter/CREImporter.js";
-import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
+import { getCondition, importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { applyHitterExtension, buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import {
@@ -6722,7 +6722,17 @@ export async function bootEngine({
 			// actions (AddStoreItem, RemoveStoreItem…) change too, not a fresh copy
 			const store =
 				gameData.getStore(ref) ??
-				storeFromRecord(rec, ref, null, { saveAsOriginal: config.SaveAsOriginal });
+				storeFromRecord(rec, ref, null, {
+					saveAsOriginal: config.SaveAsOriginal,
+					// STOImporter.cpp:125–134 — conditional stock (PST `InfiniteSupply > 0`):
+					// the strref holds trigger text, DialogMgr::GetCondition compiles it
+					// (DLGImporter.getCondition) and the script runtime evaluates it against
+					// the shopper (Store.cpp:44–56). w10 GS-9 wired these through.
+					getString: (strref, flags) => getString(strref, flags),
+					getCondition: (text) => getCondition(text, script.runtime),
+					evaluateCondition: (condition, shopper) =>
+						script.runtime.evaluateCondition(condition, shopper),
+				});
 			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `store session ${ref}`, {
 				store: ref,
 				type: store.Type,

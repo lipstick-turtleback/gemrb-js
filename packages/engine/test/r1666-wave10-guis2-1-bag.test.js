@@ -79,7 +79,7 @@ function mkSession(store, { containerItem = null } = {}) {
 		purchasePrice: () => 10,
 		salePrice: () => 5,
 		saleQuote: () => 5,
-		actionsFor: () => 1,
+		isValidStoreItem: () => 1, // IsValidStoreItem (GUIScript.cpp:7245–7285), w10 GS-4
 		buy: () => ({ ok: true }),
 		sellSelected: () => ({ ok: true }),
 	};
@@ -217,7 +217,7 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 	const session = mkSession(mkStore(), { containerItem: bagItem });
 	session.sv.getItem = (ref) =>
 		ref === bagItem.Name ? bagItem : { Name: ref, ItemType: 20, MaxStackAmount: 1, Price: 10 };
-	session.actionsFor = () => 1;
+	session.isValidStoreItem = () => 1;
 	const svc = mkSvc(session, { storeExists: (ref) => ref === "BAG03" });
 	svc.getPC = () => mkPc("BAG03");
 	let loaded = null;

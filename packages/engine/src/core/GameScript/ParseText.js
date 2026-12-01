@@ -97,9 +97,13 @@ export class ParseText {
 		return table.symbolToValue.get(token.toUpperCase()) ?? -1;
 	}
 
-	/** ParseIdsTarget (ParseText.cpp:80–91). */
+	/** ParseIdsTarget (ParseText.cpp:80–91). Upstream's helper does NOT skip the `[`
+	 * itself: ParseObject's `case '['` consumes it first (:122–124), while the call
+	 * after the nested filters (:141–143) enters with the cursor still on the bracket —
+	 * so GetIdsValue reads the *empty* symbol there and stores that value (`-1` for every
+	 * ids table) in the first object field. The port used to skip in the helper, which
+	 * parsed a real value at that second site (w10 GS-5). */
 	#idsTarget(cursor, object) {
-		cursor.pos++;
 		for (const [i, table] of this.dialogIDSTableNames.entries()) {
 			const field = this.dialogIDSOrder[i];
 			const value = this.#idsValue(cursor, table);
@@ -133,6 +137,7 @@ export class ParseText {
 				return object;
 			}
 			case "[":
+				cursor.pos++; // ParseText.cpp:123 — skipping [
 				this.#idsTarget(cursor, object);
 				return object;
 			default:

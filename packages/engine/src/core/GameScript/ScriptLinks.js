@@ -126,16 +126,19 @@ export const triggerLinks = [
 		},
 		TF_MERGESTRINGS,
 	],
-	// GlobalBAndGlobalExact (Triggers.cpp:579–589): value2's bits are all set
-	// in value1. — verified, unit-tested.
+	// GlobalBAndGlobalExact (Triggers.cpp:579–589): value2's bits are all set in value1.
+	// The variables are ieDword, so the comparison is unsigned — bit 31 has to match
+	// (`(v1 & v2) >>> 0 === v2 >>> 0`); the shadowed second copy in VariableLinks.js did
+	// it that way and this canonical one used a signed compare (w10 GS-11 merged the two
+	// copies and kept the unsigned law). — verified, unit-tested.
 	[
 		"globalbandglobalexact",
 		(sender, trigger, runtime) => {
-			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter);
+			const value1 = runtime.variables.checkVariable(sender, trigger.string0Parameter, "");
 			if (value1 === null) return 0;
-			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter);
+			const value2 = runtime.variables.checkVariable(sender, trigger.string1Parameter, "");
 			if (value2 === null) return 0;
-			return (value1 & value2) === value2 ? 1 : 0;
+			return (value1 & value2) >>> 0 === value2 >>> 0 ? 1 : 0;
 		},
 		TF_MERGESTRINGS,
 	],

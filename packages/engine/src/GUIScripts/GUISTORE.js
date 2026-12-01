@@ -21,6 +21,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
+import { ITEM_PC } from "../core/StoreSession.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
 import {
@@ -604,7 +605,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				index,
 				allowed:
 					session.store.Type !== StoreType.Temple &&
-					Boolean(session.actionsFor(pc, entry) & F.Sell) &&
+					Boolean(session.isValidStoreItem(pc, entry, ITEM_PC) & F.Sell) &&
 					// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
 					// real price; the row is enabled only when `Price > 0`
 					(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
@@ -746,13 +747,11 @@ function storeButtons(store) {
 	return out;
 }
 
-/** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7208–7258): the selected-item
- * flag report is upstream's hack (:7240–7243). */
+/** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7245–7285) — the SELECTED flag report is
+ * inside the engine law now, not duplicated here (w10 GS-4). */
 function eligible(pc, item, session) {
 	if (!item) return 0;
-	let ret = session.actionsFor(pc, item);
-	if (item.Flags & IE_INV_ITEM.SELECTED) ret |= F.Select;
-	return ret;
+	return session.isValidStoreItem(pc, item, ITEM_PC);
 }
 
 /** UpdateStoreCommon (GUISTORE.py:969–988) for the identify window ids. */

@@ -12365,3 +12365,79 @@ Pins: `r1676-wave10-lowbatch4.test.js` — `Wait(-1)` blocking with exactly one 
 still releasing on the third tick; the gone-message-area abort and the deleted seam; both EndDialog
 refusals. `r1396-dialogchoose-logs.test.js` keeps the abort case and adds the headless warning case;
 `dialog-handler.test.js`'s harness now supplies a MsgSys text area, as the real GUI does.
+
+## Round 1677 — the terrain's lightmap palette travels with the packed props (actors stop drawing black)
+
+The live BG2:EE host drew every character as a featureless black silhouette over a
+correctly lit floor. The floor is innocent: terrain blits take only the area's global
+tint, while actors, ground piles, projectiles and area animations take
+`Map::GetLighting` (`Map.cpp:2288–2292`) and hand it to `BlitFlags::COLOR_MOD` as the
+per-actor tint. That tint was (0,0,0) everywhere, because `TileProps::QueryLighting`
+(`TileProps.cpp:113–122`) resolves the LIGHTING byte through the **props image's
+palette** — `fmt.palette = lightmap->GetPalette()` in `MakeTileProps`
+(`AREImporter.cpp:224`) — and the port's importer built the packed props through
+`OwningTileProps::MakeEmpty` instead of a sprite writer, so `propImage` stayed `null`
+and every lookup took upstream's own no-palette branch: `return Color()`.
+
+The palette now rides on the props (`TileProps.propPalette`, resolved after `propImage`
+in `QueryLighting`), which is the thinnest seam that keeps upstream's data flow — one
+palette per area, resolved at the same single call site, with the owning-copy rule
+(`copyFrom` carries pixels but no image, so no palette) untouched. `makeTileProps`
+logs a WARNING when it is handed LIGHTING indices without a palette, so this class of
+silent black shading cannot come back unnoticed (rule 12); upstream instead throws on a
+missing lightmap (`AREImporter.cpp:198–201`), a path the port's loader deliberately
+keeps going through, logged in `AreaView.loadAreaSearchmap`.
+
+Verified on real BG2:EE data: AR0602 at (3000,1500) `GetLighting` = (156,107,66),
+`GetLightLevel` = 39 (was 0,0,0 / 0), and the running host draws the party in colour at
+200 % zoom. Pins: `packages/engine/test/r1677-tileprops-lightmap-palette.test.js` — the
+palette-carrying props, the no-palette branch, `Map::GetLighting` through a real
+`AreaMap`, and the same chain on EE data through the engine's own `getMap`.
+
+## Round 1677 — wave-10 LOW batch 5: the store flag chain becomes one law, and GetCondition finally exists
+
+The last five `w10-gamescript` rows. Four are "two homes for one law"; one is a missing
+implementation.
+
+**One IsValidStoreItem.** `GemRB_IsValidStoreItem` (GUIScript.cpp:7245–7285) is a chain:
+`store->AcceptableItemType(type, flags, type == 0 || type == 2)` and then five refinements — the
+`GetBase(IE_PICKPOCKET) <= 0` gate (`:7250–7252`), the bag-into-itself `~Sell` (`:7256–7258`), the
+`SELECTED` report hack (`:7260–7262`), the capacity limit (`:7264–7267`) and the `rhstore`
+cross-check (`:7269–7284`). The port had a method _called_ `actionsFor` that answered only the first
+step — and passed the pc _actor_ where upstream passes a boolean, so stock-side queries were gated
+as if they were pc items — while `canSteal`, `GUISTORE.eligible` and `getBagDepositRefusal` each
+re-implemented one of the refinements. There is now one `isValidStoreItem(pc, item, type, rhstore)`
+with `ITEM_PC`/`ITEM_STORE`/`ITEM_BAG` (`GUISTORE.py:31–33`), `canSteal` is a three-line caller and
+`eligible` lost its SELECTED copy. Behaviour is the behaviour upstream has: a shop's purchased
+categories gate what the party may sell, not what the shop already stocks.
+
+One port seam survives inside the gate chain: `actor->GetBase(IE_PICKPOCKET)` reads the actor, but
+headless actors answer through the documented `pickpocketBase` service (r1618), and an actor with no
+`GetBase` at all keeps the old "allowed" answer so a synthetic harness is not silently refused.
+
+**GetCondition.** `DialogMgr` declares two pure virtuals (DialogMgr.h:16–17); the DLG importer
+implements both upstream, but the port only ever implemented `GetDialog`. So `STOImporter`'s
+conditional stock — `InfiniteSupply > 0` means the value is a strref whose string holds trigger text
+(STOImporter.cpp:125–134) — had nothing to call, and the store answered "always available" behind a
+warning. `DLGImporter.getCondition(text, runtime)` now does what DLGImporter.cpp:131–145 does: split
+the string into statements, compile each with `GenerateTrigger`, log `Can't compile trigger: X` for
+the ones that fail, and return the Condition. `storeFromRecord` uses it when the caller supplies
+`getString`/`getCondition`/`evaluateCondition`, and `openStoreSession` supplies all three from the
+script runtime, so `Store::IsItemAvailable` really evaluates the shopper's condition.
+
+**The duplicate that hid a divergence.** Twelve registrations were shadowed by an earlier row of the
+same name (GameScript.cpp is first-wins). The four actions had already been canonicalised; the eight
+triggers had not, and comparing them found a genuine difference: the losing
+`globalbandglobalexact` compared `(v1 & v2) >>> 0 === v2 >>> 0` (ieDword, correct for bit 31) while
+the winning `ScriptLinks` copy compared signed. Deleting the duplicates without reading them would
+have kept the bug, so the canonical row now carries the unsigned comparison and the deleted copies
+are recorded here. A pin walks the four trigger tables and fails on any repeated name.
+
+Pins: `r1677-wave10-lowbatch5.test.js` — the average computation with its call order, the three
+compared modes still returning 1 (upstream's bug) and an unhandled mode returning 0,
+`getCondition` compiling/​skipping, and conditional stock compiled through it and evaluated against
+two shoppers; `r1677-wave10-lowbatch5b.test.js` — the pc-gate split across `ITEM_PC`/`ITEM_STORE`/
+`ITEM_BAG`, the five refinements, `actionsFor` gone, no duplicate trigger names and the unsigned
+`globalbandglobalexact`. `parse-text.test.js` was corrected to the faithful object fields for the
+nested `[` shape (the old expectation pinned the defect), and `script-variables` /
+`stat-trigger-links` now read the merged registration order.
