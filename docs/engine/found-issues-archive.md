@@ -5,6 +5,31 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 6 (shared-script clock + selection) — fixed r1655
+
+Pin: `packages/engine/test/r1655-wave10-guisc3.test.js` (3 tests); updated pins in
+`gui-hud.test.js` (Select All is the real `GameSelectPC(0,1)`) and `r1626-wave6-pins.test.js`
+(the F7 date-token pin, which had pinned the tick-based reading).
+
+| id           | subsystem | port location                                                        | finding                                                                                                                                                                                                             |
+| ------------ | --------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUISC3-1 | guiscC    | packages/engine/src/GUIScripts/Clock.js:65 (same at :83)             | The pause dial's hour face is computed from ticks as if they were seconds. Upstream 'GemRB.GetGameTime()' = 'game->GameTime / core->Time.defaultTicksPerSec' (seconds, GUIScript.cpp:4782)…                         |
+| W10-GUISC3-2 | guiscC    | packages/engine/src/GUIScripts/GUICommon.js:450-462                  | Same units bug in 'SetGamedaysAndHourToken': GAMEDAY/GAMEDAYS/HOUR/DAY/MINUTE/DURATION/DURATIONNOAND are all derived from 'game.gameTime' treated as seconds…                                                       |
+| W10-GUISC3-4 | guiscC    | packages/engine/src/GUIScripts/GUICommon.js (no 'selectAllOnPress')… | 'GUICommon.SelectAllOnPress' has no counterpart; both call sites invent 'svc.selectAll?.()', a seam present on neither services table ('grep -F selectAll packages/engine/src/boot.js apps/game/gui-window.js' → 0… |
+
+- **W10-GUISC3-1 / -2** — one root cause, one fix: `GemRB.GetGameTime` is **seconds**
+  (`GameTime / core->Time.defaultTicksPerSec`, GUIScript.cpp:4775–4782), and both the
+  clock dial and `SetGamedaysAndHourToken` were fed the raw tick counter, so the hour
+  face and every date token read 15× too large. The GUIScript facade seam now divides
+  (the internal fx/effect services keep ticks — their consumers compare ticks), the host's
+  two `getGameTime` seams divide too, and `setGamedaysAndHourToken` converts before
+  deriving GAMEDAY/GAMEDAYS/HOUR/DAY/MINUTE/DURATION/DURATIONNOAND (GUICommon.py:115–131).
+- **W10-GUISC3-4** — `GUICommon.SelectAllOnPress` (`:92–94`,
+  `GemRB.GameSelectPC(0, 1)` → `Game.selectActor(null, true)`) is ported and bound at both
+  call sites (PortraitWindow.py:301 control 7, MenuWindow.py:106); the invented
+  `svc.selectAll` seam that nothing supplied is gone, so the portrait pane's Select All
+  button selects the party instead of doing nothing.
+
 ## Wave 10 — MED batch 5 (guisc spell rows, level-up, abilities) — fixed r1654
 
 Pins: `packages/engine/test/r1654-wave10-guisa.test.js` (4 tests) and the new

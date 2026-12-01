@@ -444,11 +444,13 @@ function fullDateTokens(days, hours, getString, anded) {
 	return time;
 }
 
-/** SetGamedaysAndHourToken (GUICommon.py:115–131) — all seven date tokens from the
- * raw game-time ticks (GetGameTime is ticks; 7200 ticks/day, 300 ticks/hour). The
- * host's clock seam (gui-window.js setGamedaysAndHourToken) calls this (w6-guiopt F7). */
+/** SetGamedaysAndHourToken (GUICommon.py:115–131) — all seven date tokens from
+ * `GemRB.GetGameTime()`, which is SECONDS (`game->GameTime / core->Time.defaultTicksPerSec`,
+ * GUIScript.cpp:4782), not the raw tick counter: with ticks the whole calendar read 15×
+ * too large (W10-GUISC3-2). The host's clock seam (gui-window.js) calls this (w6-guiopt F7). */
 export function setGamedaysAndHourToken(game, getString) {
-	const currentTime = game.gameTime >>> 0;
+	const ticksPerSec = game.time?.defaultTicksPerSec ?? 15;
+	const currentTime = Math.trunc((game.gameTime >>> 0) / ticksPerSec);
 	const days = Math.trunc(currentTime / 7200);
 	const hours = Math.trunc((currentTime % 7200) / 300);
 	const tokens = game.services.getTokenDictionary();
@@ -460,6 +462,21 @@ export function setGamedaysAndHourToken(game, getString) {
 	tokens.set("MINUTE", String(Math.trunc(currentTime / 60) % 60));
 	tokens.set("DURATION", fullDateTokens(days, hours, getString, true));
 	tokens.set("DURATIONNOAND", fullDateTokens(days, hours, getString, false));
+}
+
+/** SelectAllOnPress (GUICommon.py:92–94) — `GemRB.GameSelectPC(0, 1)`: every party
+ * member selected, no single-selection. `Game.selectActor(null, true)` is that call
+ * (Game.js:1948 → GameSelectPC(0, 1)), so the portrait pane's Select All button is a
+ * real binding instead of the invented `svc.selectAll` seam nothing supplied
+ * (W10-GUISC3-4). */
+export function selectAllOnPress(svc) {
+	const game = svc.game ?? svc.gs?.getGame?.() ?? null;
+	if (!game) {
+		Log(LogLevel.WARNING, "GUICommon", "SelectAllOnPress: no game to select the party in");
+		return false;
+	}
+	game.selectActor(null, true);
+	return true;
 }
 
 /** CantUseSpellbookWindow (GUICommon.py:99–110) — whether the class is barred from

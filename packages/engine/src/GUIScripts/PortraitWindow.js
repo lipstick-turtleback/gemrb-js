@@ -21,6 +21,7 @@ import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
 	buttonDragSourceHandler,
@@ -350,7 +351,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			all = win.getControl(7);
 		}
 		setViewTooltip(gs, all, 10485);
-		all?.setAction(ControlAction.Click, () => svc.selectAll?.());
+		// GUICommon.SelectAllOnPress (:92–94) — GemRB.GameSelectPC(0, 1).
+		all?.setAction(ControlAction.Click, () => selectAllOnPress(svc));
 	} else if (!isIWD2) {
 		// :289–293 — the framed-view pane uses control 6 as Rest.
 		const rest = win.getControl(6);

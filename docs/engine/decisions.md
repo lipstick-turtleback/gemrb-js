@@ -11590,3 +11590,28 @@ longer produced a visible footprint on this machine. Its own `process.memoryUsag
 compressing the untouched, single-byte-filled pages, so the pin failed intermittently. The hog
 now fills with `allocUnsafe` and re-touches one byte per 4 KiB page every 100 ms, which keeps
 the footprint visible; the test is green again and it is still testing the real enforcer.
+
+## Round 1655 — wave-10 MED batch 6: the engine clock is not the game clock
+
+`GemRB.GetGameTime` returns **seconds**: `game->GameTime / core->Time.defaultTicksPerSec`
+(GUIScript.cpp:4775–4782). The port's facade seam returned `game.gameTime` raw — the tick
+counter — and two shared-script laws read it: `Clock.UpdateClock`'s hour face
+(`(GetGameTime() % 7200) // 300`, Clock.py:46–49) and `GUICommon.SetGamedaysAndHourToken`'s
+seven date tokens (GUICommon.py:115–131). Both were therefore 15× too large: the pause dial
+pointed at the wrong hour of the day and a three-day game reported "45 days". The conversion
+now lives where upstream puts it, at the binding: the GUIScript facade divides by
+`defaultTicksPerSec`, the host's two `getGameTime` seams divide, and
+`setGamedaysAndHourToken` takes the same seconds. The _internal_ fx/effect services keep
+serving the raw tick count on purpose — their consumers (`EffectQueue` durations,
+`Actor.Timers.checkHPTime`, the `GameTime` script variable) compare ticks, and that is what
+`Game::GameTime` is. r1626's F7 pin had encoded the bug (its fixture called tick values
+"seconds"), so it moved with the law.
+
+The second half of the round is a seam that nothing supplied: `GUICommon.SelectAllOnPress`
+is `GemRB.GameSelectPC(0, 1)` (GUICommon.py:92–94), and both call sites
+(PortraitWindow.py:301's control 7, MenuWindow.py:106's IWD2 row) called an invented
+`svc.selectAll?.()` that was absent from every services table — an optional-chained no-op, so
+the BG2:EE portrait pane's Select All button did nothing at all. The engine capability was
+already there (`Game.selectActor(null, true)` is `GameSelectPC(0, 1)`), so the port is now a
+two-line function in GUICommon, and `gui-hud`'s pin asserts the real call instead of counting
+a seam nothing calls.

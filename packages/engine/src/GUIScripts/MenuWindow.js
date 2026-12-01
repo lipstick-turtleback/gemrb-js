@@ -12,6 +12,7 @@ import { ColorRed } from "../core/RGBAColor.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
 import { isIWD2, isPST } from "./GameCheck.js";
+import { selectAllOnPress } from "./GUICommon.js";
 
 // Game.h:68 GS_PARTYAI — the party-AI game flag (the port maps GS_* onto the
 // game control-status bits, PortraitWindow.js:11).
@@ -298,7 +299,8 @@ export function setupMenuWindowControls(win, svc) {
 		ai?.setAction(ControlAction.Click, () => aiPress(1, svc));
 		aiPress(0, svc); // initialises the state and tooltip
 		const all = initOptionButton(win, "SelectAll", svc, false);
-		all?.setAction(ControlAction.Click, () => svc.selectAll?.());
+		// GUICommon.SelectAllOnPress (:92–94).
+		all?.setAction(ControlAction.Click, () => selectAllOnPress(svc));
 	} else if (pst) {
 		// PST keeps these three on the options pane (MenuWindow.py:107–117).
 		const follow = initOptionButton(win, "Follow", svc, false);

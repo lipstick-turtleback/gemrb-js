@@ -624,7 +624,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			return eng.game.selectPCSingle(slot);
 		},
 		getSingleSelection,
-		getGameTime: () => eng.game.gameTime,
+		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); the engine clock is ticks.
+		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		setGamedaysAndHourToken() {
 			// SetGamedaysAndHourToken (GUICommon.py:115–131) sets all seven date tokens
 			// from the raw game clock; setCurrentDateTokens still renders the label
@@ -728,7 +729,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
 		gamePause,
-		getGameTime: () => eng.game.gameTime,
+		// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782); the engine clock is ticks.
+		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
 		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
 		// RunRestScripts: the area rest scripts are not ported yet (boot-plan), so the

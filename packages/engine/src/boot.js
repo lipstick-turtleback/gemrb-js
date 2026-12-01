@@ -5383,7 +5383,11 @@ export async function bootEngine({
 		},
 		/** GemRB.GetGameVar (GUIScript.cpp:4156–4192) — GLOBAL game variables. */
 		getGameVar: (name) => (gameRef.game?.getGlobal(String(name).toUpperCase(), 0) ?? 0) >>> 0,
-		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		// GemRB.GetGameTime (GUIScript.cpp:4775–4782) is SECONDS: GameTime divided by
+		// core->Time.defaultTicksPerSec. The internal fx/effect services keep the raw tick
+		// count (their consumers compare ticks), so only the GUI binding converts.
+		getGameTime: () =>
+			Math.trunc((gameRef.game?.gameTime ?? 0) / (timeStruct.defaultTicksPerSec || 15)),
 		/** The journal bindings (GUIScript.cpp:4985–5121). New user text is
 		 * allocated through core->GetNextStrRef + UpdateString, i.e. the TLK
 		 * override table. */

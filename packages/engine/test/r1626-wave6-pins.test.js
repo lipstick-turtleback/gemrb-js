@@ -163,10 +163,14 @@ import { setGamedaysAndHourToken } from "../src/GUIScripts/GUICommon.js";
 import { openQuitMsgWindow } from "../src/GUIScripts/GUIOPT.js";
 import { optCheckbox } from "../src/GUIScripts/GUIOPTControls.js";
 
-test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game ticks (GUICommon.py:115–131)", () => {
+test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game seconds (GUICommon.py:115–131)", () => {
+	// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782: GameTime /
+	// core->Time.defaultTicksPerSec), so the clock is ticks and the tokens are seconds
+	// (W10-GUISC3-2, r1655).
 	const tokens = new Map();
+	const SECONDS = 2 * 7200 + 3 * 300 + 10;
 	const game = {
-		gameTime: 2 * 7200 + 3 * 300 + 10,
+		gameTime: SECONDS * 15,
 		services: { getTokenDictionary: () => tokens },
 	};
 	const getString = (ref) => `#${ref}`;
@@ -175,12 +179,12 @@ test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game tic
 	assert.equal(tokens.get("GAMEDAYS"), "2");
 	assert.equal(tokens.get("HOUR"), "3");
 	assert.equal(tokens.get("DAY"), "2");
-	assert.equal(tokens.get("MINUTE"), String(Math.trunc(game.gameTime / 60) % 60));
+	assert.equal(tokens.get("MINUTE"), String(Math.trunc(SECONDS / 60) % 60));
 	assert.equal(tokens.get("DURATION"), "#10697 #10699 #10700");
 	assert.equal(tokens.get("DURATIONNOAND"), "#10697 #10700");
 	// days == 0 → hours only
 	tokens.clear();
-	setGamedaysAndHourToken({ gameTime: 300, services: game.services }, getString);
+	setGamedaysAndHourToken({ gameTime: 300 * 15, services: game.services }, getString);
 	assert.equal(tokens.get("DURATION"), "#10701", "one hour, no days");
 });
 

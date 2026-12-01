@@ -138,7 +138,13 @@ for (const [edition, install, env, packs] of [
 		let target = null;
 		const swaps = [];
 		const drops = [];
-		let selectAlls = 0;
+		// GUICommon.SelectAllOnPress = GemRB.GameSelectPC(0, 1) → Game.selectActor(null, true).
+		const selectAlls = [];
+		const realSelectActor = eng.game.selectActor.bind(eng.game);
+		eng.game.selectActor = (actor, select, mode) => {
+			selectAlls.push([actor, select]);
+			return realSelectActor(actor, select, mode);
+		};
 		const svc = {
 			gs: eng.guiScript,
 			game: eng.game,
@@ -182,7 +188,7 @@ for (const [edition, install, env, packs] of [
 			// read these names
 			gameSwapPCs: (from, to) => swaps.push([from, to]),
 			onDropItemToPC: (pcID) => drops.push(pcID),
-			selectAll: () => selectAlls++,
+
 			setVar: () => {},
 			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
 			getGUIFlags: () => eng.game.controlStatus,
@@ -262,7 +268,7 @@ for (const [edition, install, env, packs] of [
 		ai.performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & 1, 0);
 		portraits.getControl(7).performAction(ControlAction.Click);
-		assert.equal(selectAlls, 1);
+		assert.deepEqual(selectAlls.at(-1), [null, true], "GameSelectPC(0, 1)");
 		assert.equal(portraits.getControl(7).tooltip, eng.getString(10485));
 
 		// GUICommonWindows.py:302–313 ButtonDragDestHandler: a portrait-to-portrait
