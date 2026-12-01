@@ -5745,12 +5745,30 @@ export async function bootEngine({
 			game,
 			gameControl: coreGameControl,
 			runGUI: (module, fn) => {
-				// Interface.cpp:773–776 EF_OPENSTORE → GUISTORE.OpenStoreWindow: the host's
+				// Interface.cpp:773–776 EF_OPENSTORE → GUISTORE.OpenStoreWindow. The host's
 				// barter pane subscribes to the engine's dispatch instead of replacing it
 				// (w9-UI-4 — the flag path is canonical, this is a projection).
 				if (module === "GUISTORE" && fn === "OpenStoreWindow") {
 					const store = interfaceGetCurrentStore();
-					if (store) storeEvents.onOpen?.(store.Name);
+					if (store) {
+						// Deviation (decisions.md r1690): upstream's OpenStoreWindow reads the
+						// store through the *synchronous* `GemRB.GetStore()` (GUISTORE.py:195)
+						// in the same tick EF_OPENSTORE fires. The port's store session needs an
+						// async item prefetch (host filesystem), so no session can exist yet —
+						// calling the module here only logged "no store session on svc" and then
+						// the host opened the same pane a tick later anyway. The async
+						// continuation IS the ported OpenStoreWindow call:
+						// storeEvents.onOpen → apps/game hud.openStore → eng.openStoreWindow.
+						logTo(
+							logger,
+							LOG_LEVEL.DEBUG,
+							"Store",
+							`OpenStoreWindow(${store.Name}) deferred to the async store open`,
+							{ store: store.Name },
+						);
+						storeEvents.onOpen?.(store.Name);
+						return;
+					}
 				}
 				if (
 					module === "GUICommonWindows" &&

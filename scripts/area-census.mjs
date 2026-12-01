@@ -1,0 +1,165 @@
+// Area census — what a zone actually contains, so a live probe picks the right one.
+//
+// Listing every section of an ARE through the engine's own readers keeps the catalogue
+// in `docs/engine/test-zones.md` derived from the shipped data instead of memory: doors,
+// secret doors, traps (door + info-point flags), containers, info points, actor stubs and
+// the area-type bits (AREA_TYPE, AREFormat.js:54–64).
+//
+//   node scripts/area-census.mjs [--game <root>] [--actors] [REF…]
+//
+// `--game` defaults to GRB_DEV_GAME, then GRB_GAME_PATH. With no REFs the SoA set the
+// catalogue lists is measured; extra refs are appended. `--actors` also loads each area's
+// CREs to report how many spawned creatures carry a dialogue (that needs the CRE IESDP
+// fields, so it is the slow pass and stays opt-in).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { bootEngine } from "@grb/engine";
+import { nodeCompression } from "@grb/platform-node/compression";
+import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { TYPE_BY_EXT } from "../packages/engine/src/core/Resources/resource-types.js";
+import {
+	AREA_TYPE,
+	parseAre,
+	parseAreEntities,
+} from "../packages/engine/src/plugins/AREImporter/AREFormat.js";
+import { parseCre } from "../packages/engine/src/plugins/CREImporter/CREImporter.js";
+
+// The set the catalogue documents (BG2:EE SoA): the starting dungeon, the Promenade
+// shops, the city streets and a few interiors.
+const DEFAULT_REFS = [
+	"AR0601",
+	"AR0602",
+	"AR0603",
+	"AR0605",
+	"AR0606",
+	"AR0700",
+	"AR0701",
+	"AR0702",
+	"AR0703",
+	"AR0704",
+	"AR0705",
+	"AR0706",
+	"AR0707",
+	"AR0708",
+	"AR0709",
+	"AR0300",
+	"AR0301",
+	"AR0400",
+	"AR0401",
+	"AR0406",
+	"AR0500",
+	"AR0511",
+	"AR0800",
+	"AR0801",
+	"AR1000",
+	"AR1300",
+	"AR2010",
+	"AR2600",
+];
+
+const TYPE_BITS = [
+	["outdoor", AREA_TYPE.OUTDOOR],
+	["daynight", AREA_TYPE.DAYNIGHT],
+	["weather", AREA_TYPE.WEATHER],
+	["city", AREA_TYPE.CITY],
+	["forest", AREA_TYPE.FOREST],
+	["dungeon", AREA_TYPE.DUNGEON],
+	["ext-night", AREA_TYPE.EXTENDED_NIGHT],
+	["rest-indoors", AREA_TYPE.CAN_REST_INDOORS],
+];
+
+const argv = process.argv.slice(2);
+const gameFlag = argv.indexOf("--game");
+const root = (
+	gameFlag >= 0 ? argv[gameFlag + 1] : (process.env.GRB_DEV_GAME ?? process.env.GRB_GAME_PATH ?? "")
+).replace(/\/+$/u, "");
+const withActors = argv.includes("--actors");
+const refs = argv.filter(
+	(arg, i) => !arg.startsWith("--") && !(gameFlag >= 0 && i === gameFlag + 1),
+);
+if (!root) {
+	console.error("area-census: no game folder — pass --game <root> or set GRB_DEV_GAME");
+	process.exit(2);
+}
+
+const quiet = {
+	warning() {},
+	debug() {},
+	message() {},
+	error() {},
+	once() {},
+	event() {},
+	getLevel: () => 0,
+};
+const eng = await bootEngine({
+	filesystem: new NodeFilesystem(`${root}/`),
+	compression: nodeCompression,
+	config: { gamePath: `${root}/` },
+	logger: quiet,
+});
+
+const typeText = (bits) =>
+	TYPE_BITS.filter(([, bit]) => bits & bit)
+		.map(([name]) => name)
+		.join("|") || "interior";
+
+const rows = [];
+for (const ref of refs.length ? refs : DEFAULT_REFS) {
+	const bytes = eng.scheduler.getBytesSync(ref.toUpperCase(), TYPE_BY_EXT.are);
+	if (!bytes) {
+		rows.push({ ref: ref.toUpperCase(), missing: true });
+		continue;
+	}
+	const are = parseAre({ name: ref.toUpperCase(), bytes });
+	const ent = parseAreEntities(bytes, are);
+	const doors = ent.doors ?? [];
+	const containers = ent.containers ?? [];
+	const infos = ent.infoPoints ?? [];
+	const actors = ent.actors ?? [];
+	const traps =
+		infos.filter((ip) => (ip.flags ?? 0) & 1).length + // info-point trap bit
+		doors.filter((d) => (d.flags ?? 0) & 2).length; // door trap bit
+	const secret = doors.filter((d) => (d.flags ?? 0) & 0x8000).length;
+	let dialogueActors = null;
+	if (withActors) {
+		dialogueActors = 0;
+		for (const a of actors) {
+			const creBytes = eng.scheduler.getBytesSync(a.name, TYPE_BY_EXT.cre);
+			if (!creBytes) continue;
+			let cre;
+			try {
+				cre = parseCre({ name: a.name, bytes: creBytes });
+			} catch {
+				continue; // a CRE the parser refuses is not census data
+			}
+			const dlg = (cre.dialogResRef ?? "").toUpperCase();
+			if (dlg && dlg !== "NONE") dialogueActors++;
+		}
+	}
+	rows.push({
+		ref: ref.toUpperCase(),
+		doors: doors.length,
+		secret,
+		traps,
+		containers: containers.length,
+		infos: infos.length,
+		actors: actors.length,
+		dialogueActors,
+		type: typeText(are.areaType ?? 0),
+	});
+}
+
+const header = ["area", "doors", "secret", "traps", "chests", "infopts", "actors"];
+if (withActors) header.push("dlg-actors");
+header.push("type");
+console.log(header.join("\t"));
+for (const row of rows) {
+	if (row.missing) {
+		console.log(`${row.ref}\tMISSING`);
+		continue;
+	}
+	const cells = [row.ref, row.doors, row.secret, row.traps, row.containers, row.infos, row.actors];
+	if (withActors) cells.push(row.dialogueActors);
+	cells.push(row.type);
+	console.log(cells.join("\t"));
+}

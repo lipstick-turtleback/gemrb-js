@@ -694,6 +694,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			services.gameControl?.performActionOn?.(pc);
 		},
 		gameSelectPCSingle: (pcID) => eng.game.selectPCSingle(pcID),
+		// BG2:EE "Reveal Details" (PortraitWindow.js port addition): the right-pane
+		// magnifier flips GameControl's container/door debug flag pair.
+		toggleRevealDetails: () => services.gameControl?.toggleRevealDetails?.() ?? false,
+		isRevealingDetails: () => services.gameControl?.revealDetails ?? false,
 
 		gs: eng.guiScript,
 		game: eng.game,

@@ -87,7 +87,9 @@ export class Ambient {
 	getTotalInterval() {
 		let i = this.interval; // :25
 		if (this.intervalVariance !== 0) {
-			const capped = Math.min(this.intervalVariance, Math.trunc(this.interval / 2)); // :27
+			// Ambient.cpp:27 — `ieWord var = std::min(intervalVariance, interval / 2)`, so the
+			// cap itself is truncated to 16 bits (r1690 W10-PLG-5; getTotalGain already did).
+			const capped = Math.min(this.intervalVariance, Math.trunc(this.interval / 2)) & 0xffff;
 			i += RAND(0, 2 * capped) - capped; // :28
 		}
 		return i; // :30

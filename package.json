@@ -1,7 +1,7 @@
 {
 	"name": "grb-js",
 	"version": "0.0.1",
-	"description": "GemRB.js \u2014 a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
+	"description": "GemRB.js — a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
 	"private": true,
 	"type": "module",
 	"license": "GPL-2.0-or-later",
@@ -13,6 +13,7 @@
 		"mem:guard": "node --max-old-space-size=1024 scripts/mem-guard.mjs",
 		"mem:watchdog": "node --max-old-space-size=64 scripts/mem-watchdog.mjs",
 		"mem:watchdog:once": "node --max-old-space-size=64 scripts/mem-watchdog.mjs --once",
+		"areas:census": "node --max-old-space-size=1024 scripts/area-census.mjs",
 		"test": "node --max-old-space-size=1024 scripts/mem-guard.mjs --label test --limit 4G -- node --max-old-space-size=1024 --test --test-concurrency=4 --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --test-reporter=./scripts/test-reporter.mjs \"packages/**/*.test.js\" \"apps/**/*.test.js\" \"scripts/**/*.test.js\"",
 		"test:verbose": "node --max-old-space-size=1024 scripts/mem-guard.mjs --label test --limit 4G -- node --max-old-space-size=1024 --test --test-concurrency=4 --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --test-reporter=spec \"packages/**/*.test.js\" \"apps/**/*.test.js\" \"scripts/**/*.test.js\"",
 		"check": "biome check . && prettier --check \"**/*.md\" && node --max-old-space-size=1024 scripts/engine-purity.mjs && node --max-old-space-size=1024 scripts/check-annotated-literals.mjs",

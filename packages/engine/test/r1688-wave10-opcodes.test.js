@@ -16,6 +16,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, FX_DURATION } from "../src/core/Effect.js";
+import { GFFlags } from "../src/core/globals.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -25,8 +26,7 @@ import {
 } from "../src/core/Logging/Logging.js";
 import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
 import { Orient } from "../src/core/Orientation.js";
-import { Projectile, getStartOffsetFor } from "../src/core/Projectile.js";
-import { GFFlags } from "../src/core/globals.js";
+import { getStartOffsetFor, Projectile } from "../src/core/Projectile.js";
 import {
 	CRE_EFFECT_V1_SIZE,
 	CRE_EFFECT_V2_SIZE,
@@ -128,7 +128,11 @@ test("W10-OPC-9: the UseAsLibrary branches write upstream's values", () => {
 	assert.equal(rd.timingMode, FX_DURATION.INSTANT_PERMANENT, "3E rules: INSTANT_PERMANENT");
 
 	const plain = decodeCreEffect(putEffectV2(expired, {}));
-	assert.equal(plain.timingMode, FX_DURATION.JUST_EXPIRED, "outside a library nothing is rewritten");
+	assert.equal(
+		plain.timingMode,
+		FX_DURATION.JUST_EXPIRED,
+		"outside a library nothing is rewritten",
+	);
 	assert.equal(plain.parameter5, 7);
 	assert.equal(plain.firstApply, 0, "the marker is blank padding outside library mode");
 });
@@ -240,7 +244,11 @@ test("W10-OPC-14: an out-of-table casting glow copies the registry's Sparkle ref
 	};
 	// Parameter2 past the glow table → the sparkle stand-in (FXOpcodes.cpp:4596–4598)
 	glow.fn(null, target, fx({ Opcode: 0x8c, Parameter2: 99, Parameter1: 5 }));
-	assert.equal(captured, EFFECTS.Sparkle, "the ref is the resolved opcode, not an opcode: -1 literal");
+	assert.equal(
+		captured,
+		EFFECTS.Sparkle,
+		"the ref is the resolved opcode, not an opcode: -1 literal",
+	);
 });
 
 test("W10-OPC-3: a missing SrcManager seam is reported once per resource", () => {

@@ -1,0 +1,112 @@
+// r1678 — BG2:EE "Reveal Details": the right-pane magnifier and Tab keep the
+// container/door highlights on.
+//
+// Oracle + deviation: GemRB has no persistent highlight toggle. The same flag pair it
+// uses for the ALT modifier (GameControl.cpp:587–590) and for a two-finger touch
+// (:1569–1572, cleared on touch-up unless ALT, :1591–1595) is what the EE scene draws
+// from, through Map::DrawHighlightables (Map.cpp:728–771) reading
+// DEBUG_SHOW_CONTAINERS / DEBUG_SHOW_DOORS. The port adds the two EE entry points on
+// top of that law — the authored sidebar button (tooltip strref 74260) and Tab held —
+// so this file pins both, plus the flags the host asks a frame to draw with.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { GEM_KEY, GEM_MOD, setModState } from "../src/core/GUI/EventMgr.js";
+import { GameControl } from "../src/core/GUI/GameControl.js";
+import { Point, Region } from "../src/core/Region.js";
+import { bindRevealDetails } from "../src/GUIScripts/PortraitWindow.js";
+
+const CONTAINERS = 0x02; // GameControl.h DEBUG_SHOW_CONTAINERS
+const DOORS = 0x04; // GameControl.h DEBUG_SHOW_DOORS
+
+/** A GameControl with the minimum services these paths read. */
+function control(services = {}) {
+	GameControl.DebugFlags = 0;
+	setModState(GEM_MOD.ALT, false);
+	const gc = new GameControl(new Region(0, 0, 1024, 768), {
+		ignoreEvents: () => false,
+		displayHeadHPNames: () => {},
+		...services,
+	});
+	return gc;
+}
+
+test("toggleRevealDetails flips the container/door pair the ALT modifier uses", () => {
+	const gc = control();
+	assert.equal(gc.revealDetails, false, "off until the button is pressed");
+	assert.equal(gc.mapDebugFlags(), 0);
+
+	assert.equal(gc.toggleRevealDetails(), true, "first press turns it on");
+	assert.ok(gc.mapDebugFlags() & CONTAINERS, "containers highlighted");
+	assert.ok(gc.mapDebugFlags() & DOORS, "doors highlighted");
+
+	assert.equal(gc.toggleRevealDetails(), false, "second press turns it off");
+	assert.equal(gc.mapDebugFlags(), 0, "no highlight flags left");
+});
+
+test("mapDebugFlags is DrawSelf's expression: DebugFlags plus Alt (GameControl.cpp:587–590)", () => {
+	const gc = control();
+	assert.equal(gc.mapDebugFlags(), 0);
+	setModState(GEM_MOD.ALT, true);
+	assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS, "Alt alone highlights");
+	gc.toggleRevealDetails();
+	setModState(GEM_MOD.ALT, false);
+	assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS, "the toggle survives Alt going up");
+	setModState(GEM_MOD.ALT, false);
+});
+
+test("Tab takes the highlight flags while held and gives them back on release", () => {
+	const gc = control();
+	// press: unlike GemRB (names only, GameControl.cpp:687–701) the EE key also reveals
+	assert.equal(gc.dispatchEvent({ keycode: GEM_KEY.TAB }), true);
+	assert.equal(gc.tabReveal, true, "taken transiently");
+	assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS);
+
+	assert.equal(gc.onKeyRelease({ keycode: GEM_KEY.TAB }), true);
+	assert.equal(gc.tabReveal, false);
+	assert.equal(gc.mapDebugFlags(), 0, "released: nothing highlighted");
+});
+
+test("releasing Tab never clears a highlight the sidebar button switched on", () => {
+	const gc = control();
+	gc.toggleRevealDetails(); // permanent
+	gc.dispatchEvent({ keycode: GEM_KEY.TAB });
+	assert.equal(gc.tabReveal, false, "nothing to give back — the pair was already on");
+	assert.equal(gc.onKeyRelease({ keycode: GEM_KEY.TAB }), true);
+	assert.equal(gc.revealDetails, true, "the permanent state survives Tab");
+	assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS);
+});
+
+test("the authored right-pane magnifier is bound on EE and drives the toggle", () => {
+	const bound = [];
+	const control9 = {
+		setTooltip: (t) => bound.push(["tooltip", t]),
+		setAction: (kind, fn) => bound.push([kind, fn]),
+	};
+	const win = { getControl: (id) => (id === 9 ? control9 : null) };
+	const clicks = [];
+	const svc = {
+		isEE: true,
+		gs: { getString: (ref) => (ref === 74260 ? "Highlight" : "") },
+		toggleRevealDetails: () => clicks.push("toggle"),
+	};
+	assert.equal(bindRevealDetails(win, svc), true, "the EE magnifier is bound");
+	assert.deepEqual(bound[0], ["tooltip", "Highlight"], "authored tooltip strref 74260");
+	const click = bound.find(([kind]) => kind === ControlAction.Click)[1];
+	click();
+	assert.deepEqual(clicks, ["toggle"], "the button flips the engine state");
+
+	// Classic BG2 has no such control in the pack: nothing is bound (no invention).
+	const skipped = [];
+	assert.equal(
+		bindRevealDetails(
+			{ getControl: () => ({ setTooltip() {}, setAction: () => skipped.push(1) }) },
+			{ isEE: false, gs: {} },
+		),
+		false,
+		"non-EE leaves the control alone",
+	);
+	assert.deepEqual(skipped, []);
+});

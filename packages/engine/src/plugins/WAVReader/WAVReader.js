@@ -2,7 +2,8 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/WAVReader/WAVReader.cpp plugins/WAVReader/WAVReader.h
 // Purpose: WAVReader implementation for resource or engine plugin behavior.
-// Readiness: 100% (verified) / 100% (ported)
+// Readiness: 100% (verified) / 100% (ported) — header + RawPCMReader sample streaming
+// (r1690 W10-PLG-4: `read_samples`/`ReadSamplesIntoChannels` were unported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,11 +17,12 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 /**
  * WAV header parsing — port of GemRB `WavPCMReader::Import`
- * (`plugins/WAVReader/WAVReader.cpp:109–171`).
+ * (`plugins/WAVReader/WAVReader.cpp:113–176`) plus the `RawPCMReader` sample
+ * streaming both abstract `SoundMgr` methods (:44–110).
  *
- * Only the RIFF/fmt/data header is parsed here; the PCM sample data is handed
- * to the host audio backend (some hosts decode WAV natively), so the
- * RawPCMReader sample-reading loops are a host seam, not ported.
+ * r1690 W10-PLG-4: the sample path used to be declared a host seam, which left
+ * `read_samples`/`ReadSamplesIntoChannels` unported — and 8-bit PCM, whose
+ * unsigned→signed conversion is engine law (:63–70), silently depended on the host.
  */
 
 const SIZEOF_WAVEFORMATEX = 18; // cWAVEFORMATEX (WAVReader.cpp:6–15)
@@ -81,4 +83,132 @@ export function parseWavHeader(data) {
 	let samples = dataLength;
 	if (is16bit) samples >>= 1;
 	return { channels, sampleRate, bitsPerSample, is16bit, samples, dataOffset, dataLength };
+}
+
+/** Channel-split scratch size in FRAMES (WAVReader.cpp:79 `CHANNEL_SPLIT_BUFFER_SIZE` bytes). */
+export const CHANNEL_SPLIT_SAMPLE_SIZE = 2048;
+
+/**
+ * RawPCMReader (WAVReader.h:20–34) — a headerless PCM stream. `Import` sizes the stream
+ * (WAVReader.cpp:44–55) and `read_samples` hands out bounded chunks, converting 8-bit
+ * unsigned bytes to signed 16-bit samples in place (:57–76).
+ */
+export class RawPcmReader {
+	/** @param {number} [bits] 16 for a 16-bit stream (WavPCMReader passes 16) */
+	constructor(bits = 16) {
+		this.is16bit = bits === 16;
+		this.samples = 0;
+		this.samplesLeft = 0;
+		this.channels = 2;
+		this.sampleRate = 22050;
+		this.bytes = null;
+		this.pos = 0;
+	}
+
+	/**
+	 * RawPCMReader::Import (WAVReader.cpp:44–55): the whole stream is the sample data —
+	 * `samples = str->Size()` (halved for 16-bit), `samplesLeft = samples`, cursor at 0.
+	 * @param {Uint8Array|ArrayBuffer} data raw PCM bytes
+	 * @param {{dataOffset?: number, dataLength?: number}} [range] the data chunk, when known
+	 */
+	import(data, { dataOffset = 0, dataLength } = {}) {
+		const all = data instanceof Uint8Array ? data : new Uint8Array(data);
+		const length = Math.min(dataLength ?? all.length - dataOffset, all.length - dataOffset);
+		this.bytes = all.subarray(dataOffset, dataOffset + Math.max(0, length));
+		this.pos = 0;
+		this.samples = this.bytes.length;
+		if (this.is16bit) this.samples >>= 1; // each sample has 16 bits
+		this.samplesLeft = this.samples;
+		return true;
+	}
+
+	/**
+	 * RawPCMReader::read_samples (WAVReader.cpp:57–76). Clamps to what is left, reads
+	 * `count * (is16bit ? 2 : 1)` bytes and returns the SAMPLE count actually produced.
+	 * @param {Int16Array} buffer
+	 * @param {number} count samples requested
+	 * @returns {number} samples written
+	 */
+	readSamples(buffer, count) {
+		if (!this.bytes) return 0;
+		const available = Math.min(count, this.samplesLeft);
+		if (available <= 0) return 0;
+		const bytesPerSample = this.is16bit ? 2 : 1;
+		let res = Math.min(available, Math.floor((this.bytes.length - this.pos) / bytesPerSample));
+		if (res < 0) res = 0;
+		const start = this.pos;
+		if (this.is16bit) {
+			for (let i = 0; i < res; i++) {
+				const o = start + i * 2;
+				// little-endian signed 16-bit, exactly what Read() would memcpy
+				buffer[i] = ((this.bytes[o] | (this.bytes[o + 1] << 8)) << 16) >> 16;
+			}
+			this.pos += res * 2;
+		} else {
+			// 8-bit PCM is UNSIGNED: `alt_buff[(i<<1)+1] = (char)(alt_buff[i] - 0x80)`,
+			// `alt_buff[i<<1] = 0` — i.e. a sign-extended high byte (:63–70). Upstream walks
+			// backwards because it converts in place; here the source and destination differ.
+			for (let i = 0; i < res; i++) {
+				const b = this.bytes[start + i];
+				buffer[i] = (((b - 0x80) << 8) << 16) >> 16;
+			}
+			this.pos += res;
+		}
+		this.samplesLeft -= res;
+		return res;
+	}
+
+	/**
+	 * RawPCMReader::ReadSamplesIntoChannels (WAVReader.cpp:81–110) — split the interleaved
+	 * stream into two planar buffers, `CHANNEL_SPLIT_SAMPLE_SIZE` frames per read.
+	 * @param {Int16Array} channel1
+	 * @param {Int16Array} channel2
+	 * @param {number} numSamples frames requested
+	 * @returns {number} total frames copied
+	 */
+	readSamplesIntoChannels(channel1, channel2, numSamples) {
+		const scratch = new Int16Array(CHANNEL_SPLIT_SAMPLE_SIZE * 2);
+		let samplesRead = Math.floor(this.readSamples(scratch, CHANNEL_SPLIT_SAMPLE_SIZE * 2) / 2);
+		let totalSamples = 0;
+		if (samplesRead > 0) totalSamples = samplesRead;
+		let z = 0;
+		do {
+			for (let i = 0; i < samplesRead; i++) {
+				channel1[z] = scratch[i * 2];
+				channel2[z] = scratch[i * 2 + 1];
+				z += 1; // one frame per interleaved pair
+			}
+			samplesRead = Math.floor(this.readSamples(scratch, CHANNEL_SPLIT_SAMPLE_SIZE * 2) / 2);
+			if (samplesRead > 0) totalSamples += samplesRead;
+		} while (samplesRead > 0 && totalSamples <= numSamples);
+		return totalSamples;
+	}
+
+	getSampleCount() {
+		return this.samples;
+	}
+	getChannels() {
+		return this.channels;
+	}
+	getSampleRate() {
+		return this.sampleRate;
+	}
+}
+
+/**
+ * WavPCMReader (WAVReader.h:36–43) — RawPCMReader over a RIFF/WAVE container: the header
+ * (`:113–176`) then RawPCMReader's own Import over the data chunk (`:44–55`).
+ */
+export class WavPcmReader extends RawPcmReader {
+	constructor(bytes, name = "<wav>") {
+		super(16);
+		this.name = name;
+		const header = parseWavHeader(bytes);
+		const all = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+		this.channels = header.channels;
+		this.sampleRate = header.sampleRate;
+		this.header = header;
+		// `samples = data_hdr.length` (:170–173), not the file size
+		this.import(all, { dataOffset: header.dataOffset, dataLength: header.dataLength });
+	}
 }

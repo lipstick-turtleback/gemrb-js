@@ -296,9 +296,12 @@ export function bindStoreStealWindow(win, footer, svc) {
 	refresh();
 	for (const bar of bars) bar.setAction(ControlAction.ValueChange, redraw);
 	return {
+		/** UpdateStoreStealWindow (GUISTORE.py:609–629) — the focus handler
+		 * (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`): re-read
+		 * the shopper's backpack, re-range the bars and redraw. Upstream keeps the
+		 * marked store row and the scroll positions (the selection lives in the
+		 * engine's SHOP_SELECT bits, not in the GUI), so neither is reset here. */
 		selectPC() {
-			selected = null;
-			for (const bar of bars) bar.setValue(0);
 			refresh();
 		},
 	};
@@ -645,11 +648,19 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 	refresh();
 	return {
+		/** UpdateStoreShoppingWindow (GUISTORE.py:435–465) — the focus handler
+		 * (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`), so it
+		 * runs on **every press**: a press focuses the window before the release
+		 * (Window.cpp:395–398). Upstream only re-ranges the two bars and redraws —
+		 * the marked rows live in the engine's SHOP_SELECT bits, which a focus
+		 * does not touch. Wiping the port's `selected` maps here therefore ate the
+		 * row the player had just marked, and `redraw` disabled BUY/SELL again
+		 * before the release could fire their click (release over a disabled
+		 * target is absorbed, Window.cpp:585–588) — i.e. the store never sold or
+		 * bought anything. Keep the maps; `refresh()` still prunes rows that are
+		 * no longer in stock/eligible (RedrawStoreShoppingWindow only counts
+		 * SHOP_SELECT rows of valid items, GUISTORE.py:1188–1230). */
 		selectPC() {
-			for (const side of [0, 1]) {
-				selected[side].clear();
-				bars[side].setValue(0);
-			}
 			refresh();
 		},
 	};

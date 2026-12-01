@@ -214,6 +214,10 @@ export class GameControl extends View {
 		this.trackerID = 0;
 		this.distance = 0;
 		this.highlighted = [];
+		// Port addition: Tab took the container/door highlight flags transiently
+		// (BG2:EE "Reveal Details", see dispatchEvent) — remembered here so a
+		// release only clears what the press added.
+		this.tabReveal = false;
 		this.isSelectionRect = false;
 		this.isFormationRotation = false;
 		this.gameClickPoint = new Point(0, 0);
@@ -634,11 +638,21 @@ export class GameControl extends View {
 	/**
 	 * DispatchEvent (GameControl.cpp:687–701): TAB shows the overhead names/HP while held
 	 * (DisplayHeadHPNames); ESCAPE resets the action bar and the target mode.
+	 *
+	 * Port addition: in BG2:EE the same key is "Reveal Details" — while it is held the
+	 * containers and doors are outlined too, so the press takes the flag pair the ALT
+	 * modifier uses (:587–590) and OnKeyRelease gives it back. It is only taken
+	 * transiently when the sidebar toggle is off, so releasing Tab can never clear a
+	 * highlight the player switched on deliberately.
 	 */
 	dispatchEvent(event) {
 		if (this.isDisabled() || this.services.ignoreEvents?.()) return false;
 		if (event.keycode === GEM_KEY.TAB) {
 			this.services.displayHeadHPNames?.(true, this.viewport);
+			if (!this.revealDetails) {
+				this.tabReveal = true;
+				GameControl.DebugFlags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+			}
 			return true;
 		}
 		if (event.keycode === GEM_KEY.ESCAPE) {
@@ -694,6 +708,41 @@ export class GameControl extends View {
 		}
 	}
 
+	/**
+	 * The debug flags one frame draws with — DrawSelf's `tmpflags`
+	 * (GameControl.cpp:587–590): `DebugFlags`, plus the container/door highlight pair
+	 * while ALT is held. The port's host draws the map from its own frame loop
+	 * (it never calls DrawSelf), so it asks for the same single expression here
+	 * instead of recomputing the law on the host side (rule 13).
+	 */
+	mapDebugFlags() {
+		let flags = GameControl.DebugFlags;
+		if (modState(GEM_MOD.ALT)) flags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		return flags;
+	}
+
+	/**
+	 * Port addition (BG2:EE "Reveal Details", tooltip strref 74260): the right-pane
+	 * magnifier keeps the container/door highlight on. GemRB has no such toggle — it
+	 * sets that flag pair while ALT is held (GameControl.cpp:587–590) and from a
+	 * two-finger touch (:1569–1572), which touch-up clears unless ALT is down
+	 * (:1591–1595) — so the button flips exactly those bits and the drawing law stays
+	 * the engine's own `Map::DrawHighlightables` (Map.cpp:728–771).
+	 * @returns {boolean} the new state
+	 */
+	toggleRevealDetails() {
+		GameControl.DebugFlags ^= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		const on = Boolean(GameControl.DebugFlags & DEBUG_SHOW_CONTAINERS);
+		// the same MESSAGE line the cheat key prints (:1117–1118)
+		Log(LogLevel.MESSAGE, "GameControl", `Reveal details ${on ? "ON" : "OFF"}`);
+		return on;
+	}
+
+	/** The persistent reveal-details state (port addition — see toggleRevealDetails). */
+	get revealDetails() {
+		return Boolean(GameControl.DebugFlags & DEBUG_SHOW_CONTAINERS);
+	}
+
 	/** DrawSelf (GameControl.cpp:560–606): info outlines, the fog-updating map,
 	 * tracking arrows, the hover arrow, the selection rect, and the on-screen
 	 * DisplayText countdown. `screen` is the draw region for the centered text. */
@@ -706,10 +755,7 @@ export class GameControl extends View {
 		this.outlineDoors();
 		this.outlineContainers();
 
-		let tmpflags = GameControl.DebugFlags;
-		if (modState(GEM_MOD.ALT)) {
-			tmpflags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS; // :571–574
-		}
+		const tmpflags = this.mapDebugFlags();
 		// drawmap must run here so it updates the fog of war (:576)
 		area.drawMap(this.viewport, this.services.fogRenderer ?? getFogRenderer(), tmpflags);
 
@@ -1699,6 +1745,12 @@ export class GameControl extends View {
 		switch (key.keycode) {
 			case GEM_KEY.TAB: // remove the overhead names/HP
 				this.services.displayHeadHPNames?.(false, this.viewport);
+				// Port addition: give back the transient reveal-details flags Tab took on
+				// press (see dispatchEvent) — the sidebar toggle's own state is untouched.
+				if (this.tabReveal) {
+					this.tabReveal = false;
+					GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
+				}
 				break;
 			case GEM_KEY.UP:
 			case GEM_KEY.DOWN:

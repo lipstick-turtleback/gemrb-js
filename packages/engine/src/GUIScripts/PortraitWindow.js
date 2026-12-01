@@ -303,6 +303,21 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 }
 
 /**
+ * Port addition (BG2:EE only): control 9 of the right pane is the magnifier that
+ * toggles "Reveal Details" — containers and doors stay outlined until it is pressed
+ * again. Strref 74260 is the EE tooltip ("Highlight"); classic BG2 ships no such
+ * control and GemRB wires none, so this is the only binding for it.
+ * @returns {boolean} true when the authored control was bound
+ */
+export function bindRevealDetails(win, svc) {
+	const reveal = win.getControl(9);
+	if (!reveal || !svc.isEE) return false;
+	setViewTooltip(svc.gs, reveal, 74260);
+	reveal.setAction(ControlAction.Click, () => svc.toggleRevealDetails?.() ?? false);
+	return true;
+}
+
+/**
  * OpenPortraitWindow (PortraitWindow.py:242–304) + UpdatePortraitWindow
  * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
@@ -353,6 +368,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 		setViewTooltip(gs, all, 10485);
 		// GUICommon.SelectAllOnPress (:92–94) — GemRB.GameSelectPC(0, 1).
 		all?.setAction(ControlAction.Click, () => selectAllOnPress(svc));
+
+		bindRevealDetails(win, svc);
 	} else if (!isIWD2) {
 		// :289–293 — the framed-view pane uses control 6 as Rest.
 		const rest = win.getControl(6);

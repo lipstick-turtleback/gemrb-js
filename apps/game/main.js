@@ -179,6 +179,9 @@ import { resolveShader, shaderRegistry } from "./shaders/index.js";
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
 const emptyEl = document.getElementById("empty");
+/** Gold the `?debug=1` preview party starts with (host harness convenience, owner
+ * request — shops/identify/temples need money; never applied to a real campaign). */
+const DEBUG_PARTY_GOLD = 9000;
 // The engine Video over this canvas. The default is the engine's own port of GemRB's
 // SDL 2 driver (plugins/SDLVideo/SDL20Video.js) on @grb/sdl's WebGL2 renderer
 // (`&sdl=pixi`: PixiJS renderer under the same SDL API). `?video=canvas` selects the
@@ -861,6 +864,20 @@ async function boot(gameFilesystem, label, source = {}) {
 			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
 		}
 		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
+		// Debug harness only (owner request): the preview party starts with money so
+		// shops, identify, temples and donations are testable without loot grinding.
+		// Game::PartyGold is plain state (GAMImporter sets it from the saved GAM,
+		// GAMImporter.js:137) — this is the same field, not a new mechanism.
+		if (debugMode) {
+			eng.game.partyGold = DEBUG_PARTY_GOLD;
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"Host",
+				{ gold: eng.game.partyGold },
+				"debug party starts with {} gold",
+				eng.game.partyGold,
+			);
+		}
 		if (!debugMode && !useCharGen) areaName = startingParty[0].AreaName.toUpperCase();
 	}
 	const campaignLabel = loadedCampaign
@@ -1196,6 +1213,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		return { poly: o.e.polygon, bbox: o.e.bbox };
 	};
 	const highlightEl = document.getElementById("highlight");
+	// The toolbar switch is the same engine toggle the authored HUD's magnifier
+	// button flips (GameControl.toggleRevealDetails); the checkbox follows it back.
+	highlightEl?.addEventListener("change", () => {
+		if (highlightEl.checked !== gc.revealDetails) gc.toggleRevealDetails();
+	});
 
 	// Container loot is shown by the engine-drawn container window (Container.py's
 	// OpenContainerWindow on the canvas window stack); the host only tracks lootOpen
@@ -1684,9 +1706,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		eng.gameControl.outlineInfoPoints();
 		eng.gameControl.outlineDoors();
 		eng.gameControl.outlineContainers();
-		let dflags = highlightEl?.checked
-			? MapDebugFlags.SHOW_CONTAINERS | MapDebugFlags.SHOW_DOORS
-			: 0;
+		// The reveal-details state is the ENGINE's (BG2:EE sidebar magnifier /
+		// Tab / ALT — GameControl.mapDebugFlags()); this checkbox only mirrors it
+		// (rule 13: the host projects, it never owns the law). `gc` is the real
+		// GameControl instance (eng.control); eng.gameControl is the boot facade.
+		let dflags = gc.mapDebugFlags();
+		if (highlightEl) highlightEl.checked = gc.revealDetails;
 		if (params.get("nofog"))
 			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
 		map.services.getDebugFlags = () => dflags;
