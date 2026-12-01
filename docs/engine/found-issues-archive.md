@@ -5,6 +5,25 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 14 (game difficulty reaches the Actor service seam) — fixed r1663
+
+Pin: `packages/engine/test/r1663-wave10-scr1-difficulty.test.js` (5).
+
+| id        | subsystem  | port location                                               | finding                                                                                                                                                                                                                                                                                                                |
+| --------- | ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-SCR-1 | scriptable | 'packages/engine/src/core/Scriptable/Actor.js:3850, :4833…' | The game difficulty never reaches 'Actor.svc()', so three difficulty laws run the fallback instead of the configured level… (fixed r1663: `svc()` now carries a live `gameDifficulty` getter over `CFGCache`; `CanGetChunked` and `CheckOnDeath` dropped their `?? 3` fallbacks, `AddExperience` reads the real level) |
+
+- **W10-SCR-1** — upstream reads the static directly: `CFGCache.gameDifficulty` guards
+  `CanGetChunked` (Actor.cpp:4291), the disintegrate loot wipe in `CheckOnDeath` (:5803) and
+  the `AddExperience` XP bonus (:8175), all fed by `UpdateActorConfig` (:1623). The port's
+  `Actor.svc()` literal carried the mod trio (`difficultyDamageMod`/`SaveMod`/`LuckMod`) but
+  not the level, so all three sites fell through their `?? 3` default: PCs chunked at every
+  difficulty, disintegration always wiped DESTRUCTIBLE gear on death, and the difficulty XP
+  modifier was never applied (`difflvls.2da` row 1 was read with an `undefined` level). The
+  seam is now a **getter** over `CFGCache` (not a spread copy) because `UpdateActorConfig`
+  rewrites the static after the memoised `svc()` layer exists; the fallbacks are gone, so a
+  future regression fails loudly instead of silently reading Core.
+
 ## Wave 10 — MED batch 13 (alternate talk table) — fixed r1662
 
 Pin: `packages/engine/test/r1662-wave10-svc2.test.js` (4); the `buildTlk` fixture helper

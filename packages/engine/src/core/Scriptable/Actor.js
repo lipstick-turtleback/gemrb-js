@@ -2912,6 +2912,16 @@ export class Actor extends Movable {
 			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
 			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>
 			resolveEffect: () => -1,
+			// CFGCache.gameDifficulty — upstream reads it directly at every difficulty
+			// branch (Actor.cpp:4291 CanGetChunked, :5803 check-on-death disintegration,
+			// :6425 LearnSpell, :8175 AddExperience). The three port sites already read
+			// `svc().gameDifficulty`, but the key was missing from this literal, so each
+			// fell back to the `?? 3` default and the configured level never mattered
+			// (w10-SCR-1). A getter, not a snapshot: UpdateActorConfig (Actor.cpp:1623)
+			// rewrites CFGCache after the cached svc layer was built.
+			get gameDifficulty() {
+				return CFGCache.gameDifficulty;
+			},
 			difficultyDamageMod: CFGCache.difficultyDamageMod, // CFGCache (UpdateActorConfig)
 			difficultySaveMod: CFGCache.difficultySaveMod,
 			difficultyLuckMod: CFGCache.difficultyLuckMod,
@@ -3855,7 +3865,7 @@ export class Actor extends Movable {
 			return false;
 		if (!this.InParty) return true;
 		// PCs never chunk on Easy/Normal/Core (Difficulty::Normal = 2, Actor.h:101–109)
-		if ((s.gameDifficulty ?? 3) <= 2 /* Difficulty::Normal */) return false;
+		if (s.gameDifficulty <= Difficulty.Normal) return false;
 		return true;
 	}
 
@@ -5244,7 +5254,7 @@ export class Actor extends Movable {
 			// disintegration destroys normal items if difficulty level is high enough
 			// Difficulty::Core = 3 (Actor.h:101–109: Default/Easy/Normal/Core/Hard/…);
 			// default gameDifficulty = Difficulty::Core (Actor.cpp:103)
-			if (disintegrated && (this.svc().gameDifficulty ?? 3) > 3 /* Difficulty::Core */) {
+			if (disintegrated && this.svc().gameDifficulty > Difficulty.Core) {
 				// Inventory.h:80 — DESTRUCTIBLE is 0x20; 0x40 (until r1325) was EQUIPPED
 				this.inventory.destroyItem?.("", IE_INV_ITEM.DESTRUCTIBLE, ~0);
 			}

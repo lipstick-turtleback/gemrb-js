@@ -11826,3 +11826,33 @@ header's language id _is_ the HasAltTLK predicate and a fixture that always wrot
 ever test the English path. It asserts the three cases — localised opens and routes, English
 never probes, a missing file logs both ERRORs — plus a booted engine whose filesystem proves
 `dialogf.tlk` is opened during Setup.
+
+## Round 1663 — wave-10 MED batch 14: the difficulty level has to cross the service seam
+
+`CFGCache.gameDifficulty` is the one difficulty fact upstream reads at four places — the PC
+chunk gate in `Actor::CanGetChunked` (Actor.cpp:4291), the disintegrate loot wipe in
+`Actor::CheckOnDeath` (:5803), the `LS_STATS` learning gate in `Actor::LearnSpell` (:6425) and
+the XP bonus in `Actor::AddExperience` (:8175) — and all of them are fed by
+`UpdateActorConfig` (:1623), which re-clamps the level and caches the `difflvls.2da` mod trio.
+The port's `Actor.svc()` literal carried the trio but not the level, so three of those four
+sites read `undefined` and fell through their own `?? 3 /* Core */` default: PCs chunked at
+every difficulty, disintegration wiped DESTRUCTIBLE gear even on Core, and `AddExperience`
+asked `GetDifficultyMod(1, undefined)` — `difflvls.2da` row 1 never applied. (The fourth site,
+`LearnSpell`, reads `game.difficulty` directly and was already correct; that split is what hid
+the bug.)
+
+The fix follows the existing seam law rather than inventing one: `svc()` gains the key. It is
+published as a **getter** over the module static, not as a spread snapshot like the trio,
+because `UpdateActorConfig` runs after the memoised `svc()` layer has been built (boot's
+`refreshActorConfig` calls it on `LoadGame`, Interface.cpp:2583) and the memo cache keys on the
+injected `services` object, which a difficulty change does not touch. Upstream's own reads are
+live static reads, so a live getter is the faithful shape. Both `?? 3` fallbacks are deleted:
+they turned a missing seam into a plausible value, which is exactly how this survived a
+wave-10 file-by-file audit.
+
+The pin (`packages/engine/test/r1663-wave10-scr1-difficulty.test.js`, 5 tests) deliberately
+does **not** stub `svc()` — the pre-existing r1553 `CheckOnDeath` test does, and that stub is
+why the dead key was invisible. It asserts the live key against `CFGCache`, the
+slider/Nightmare/Story-Mode mapping through `UpdateActorConfig`, `CanGetChunked` for all five
+levels, the disintegration arm at Core/Hard/Insane, and `AddExperience` passing the real level
+to `GetDifficultyMod` (Hard +50 % ⇒ 1500 XP). All five fail with the getter removed.
