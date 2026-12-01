@@ -28,9 +28,22 @@ import { RAND } from "../RNG.js";
 import { IE_AMBI_ENABLED, IE_AMBI_LOOPING, IE_AMBI_MAIN, IE_AMBI_RANDOM } from "./Ambient.js";
 
 // r1626 EA-D2: rule-12 logs for upstream-silent steady-state returns, once per kind.
+// r1684 W10-PLG-18 (rule 21): the messages interpolate ambient names and sound
+// indices, so a large area or a long session would grow this Set without bound.
+// The cache is capped and flushed at the cap — the trade is a few repeated DEBUG
+// lines after the flush, never unbounded retention.
+const LOGGED_ONCE_CAP = 64;
 const loggedOnce = new Set();
 function logOnce(owner, msg) {
 	if (loggedOnce.has(msg)) return;
+	if (loggedOnce.size >= LOGGED_ONCE_CAP) {
+		loggedOnce.clear();
+		Log(
+			LogLevel.DEBUG,
+			owner,
+			`ambient log-dedupe cache reached its ${LOGGED_ONCE_CAP}-message cap; reset (port addition, rule 21)`,
+		);
+	}
 	loggedOnce.add(msg);
 	Log(LogLevel.DEBUG, owner, msg);
 }
@@ -336,6 +349,15 @@ export class AmbientMgr {
 			// SCHEDULE_MASK(game->GameTime) (:184, globals.h:150 — half-hour offset)
 			const hour = game.time.getHour((game.gameTime - Math.trunc(game.time.hour_size / 2)) >>> 0);
 			timeslice = 1 << hour;
+		} else {
+			// r1684 W10-PLG-17 (rule 12): upstream always has a GameTime, so the mask
+			// (:184) is never 0. Without the DI seam it stays 0, and `appearance & 0`
+			// disables every ambient at :204 — say so instead of leaving only the
+			// generic per-ambient "disabled" line as the clue.
+			logOnce(
+				"AmbientMgr",
+				"tick: no game.time.getHour seam — SCHEDULE_MASK is 0, so every ambient's appearance slice disables it (:184, :204)",
+			);
 		}
 
 		for (const source of this.ambientSources) {

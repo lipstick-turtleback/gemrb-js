@@ -126,6 +126,7 @@ export function importItem(
 	item.MinDexterity = parsed.minDexterity ?? 0;
 	item.MinWisdom = parsed.minWisdom ?? 0;
 	item.MinConstitution = parsed.minConstitution ?? 0;
+	item.MinCharisma = parsed.minCharisma ?? 0; // :165 (r1684 W10-PLG-13a)
 	item.WeaProf = parsed.weaProf ?? 0; // :158
 	if (!item.WeaProf) item.WeaProf = getProficiency(item.ItemType, loadTable); // :160–163
 	item.Price = parsed.price; // :167
@@ -291,7 +292,11 @@ export function parseItm({ bytes, name = "itm" }) {
 	itm.kitUsability = ((k1 << 24) | (k2 << 16) | (k3 << 8) | k4) >>> 0;
 	itm.minConstitution = ms.readByte(); // 0x30
 	itm.weaProf = ms.readByte(); // 0x31
-	ms.read(0x34 - 0x32); // 0x32–0x33
+	// r1684 W10-PLG-13(a): upstream reads byte 0x32 into MinCharisma and 0x33 into
+	// unknown3 (ITMImporter.cpp:164–166); the port skipped both, so the
+	// `MinCharisma > IE_CHR → CantUseItem` usability check could never fire.
+	itm.minCharisma = ms.readByte(); // 0x32 (ITMImporter.cpp:165)
+	ms.readByte(); // 0x33 unknown3 (ITMImporter.cpp:166)
 	itm.price = ms.readDword(); // 0x34
 	itm.stackAmount = ms.readWord(); // 0x38 — GemRB maps 1 → 0 (see header)
 	itm.inventoryIcon = readResRef(ms); // 0x3a
@@ -356,7 +361,23 @@ export function parseItm({ bytes, name = "itm" }) {
 		h.effects = [];
 		if (!h.featureCount) continue;
 		const base = itm.featuresOffset + EFFECT_V1_SIZE * h.featureOffset;
-		if (base + EFFECT_V1_SIZE * h.featureCount > bytes.length) continue;
+		if (base + EFFECT_V1_SIZE * h.featureCount > bytes.length) {
+			// r1684 W10-PLG-13(c) (rule 12): a truncated table must be reported, not
+			// dropped silently. Upstream reads and fails on the stream instead
+			// (ITMImporter.cpp:243–252 GetFeature), so the effect list stays empty
+			// either way — only the diagnosis differs.
+			Log(
+				LogLevel.ERROR,
+				"ITMImporter",
+				"{}: ext header feature block runs past EOF ({} blocks × {} B at {}, file {} B) — effects dropped",
+				name,
+				h.featureCount,
+				EFFECT_V1_SIZE,
+				base,
+				bytes.length,
+			);
+			continue;
+		}
 		for (let j = 0; j < h.featureCount; j++) {
 			h.effects.push(readEffectV1(ms, base + j * EFFECT_V1_SIZE));
 		}

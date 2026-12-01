@@ -301,8 +301,21 @@ export function importCreature(
 	// Warm the TLK name cache so the sync getName seam resolves the display name
 	// (e.g. "Irenicus") rather than falling back to the script name ("CSJon").
 	// Fire-and-forget: dynamically created creatures (CreateCreature) resolve next frame.
-	services.prefetchString?.(actor.LongStrRef)?.catch?.(() => {});
-	services.prefetchString?.(actor.ShortStrRef)?.catch?.(() => {});
+	// r1684 W10-PLG-16: the rejections were swallowed (`?.catch?.(() => {})`), so a
+	// failing TLK warm-up was invisible (rule 12); log it with the strref instead.
+	const warmStringCache = (strRef) => {
+		services.prefetchString?.(strRef)?.catch?.((err) => {
+			Log(
+				LogLevel.WARNING,
+				"CREImporter",
+				"TLK prefetch failed for strref {}: {}",
+				strRef,
+				err?.message ?? err,
+			);
+		});
+	};
+	warmStringCache(actor.LongStrRef);
+	warmStringCache(actor.ShortStrRef);
 	// ReadDialog (CREImporter.cpp:802–810): "NONE" (case-insensitive) resets empty.
 	actor.setDialog((parsed.dialogResRef ?? "").toUpperCase() === "NONE" ? "" : parsed.dialogResRef);
 	actor.scriptName = parsed.scriptName;

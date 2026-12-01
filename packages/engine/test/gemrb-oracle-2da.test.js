@@ -37,7 +37,10 @@ test("indexed 2DA queries keep duplicate rows in file order", () => {
 	assert.equal(table.findTableValue("VALUE", 30), 2);
 	assert.equal(table.findRowByColumn("KIND", "real"), 0);
 	assert.equal(queryRow(table, "KIND", "alias", "VALUE"), "30");
-	assert.deepEqual(table.getRow("7"), ["ALIAS", "30"], "existing named-map lookup");
+	// r1684 W10-PLG-9: upstream has no named map at all — GetRowIndex (:120–129) scans
+	// forward, so a name lookup must resolve to the FIRST occurrence, exactly like
+	// rowIndex("7") above. The port's map was last-wins and disagreed with itself.
+	assert.deepEqual(table.getRow("7"), ["REAL", "10"], "named lookup agrees with rowIndex");
 });
 
 test("numeric 2DA find uses GemRB's base-zero prefix and the supplied start row", () => {

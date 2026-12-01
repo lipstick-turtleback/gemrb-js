@@ -12667,3 +12667,116 @@ Pins: `r1683-wave10-services.test.js` (7 cases: the table round-trip, the encodi
 movie clock refusal, the gate on a temp tree including a comment-only mention, the console-window
 toggle + refusal, the GameData fallback, `CountBits`) and an updated `batch8-logging.test.js` case
 whose old expectation pinned the assignment-only behaviour.
+
+## r1684 (2026-12-03) — wave-10 LOW batch 9 (plugins): the 2DA query surface, BIF bounds, ITM/STO decode, and the ambient logs
+
+Ten `w10-plugins` LOW rows closed, one of them split. The common thread is a port that
+_looked_ faithful — a guard, a query helper, a version switch — while a single wrong
+identifier or a single missing byte silently disabled it.
+
+**A guard that compared a property no stream has.** `BifArchive`'s entry-count bound read
+`reader.length`; `DataStream` tracks `size`, so `fileEntryCount > undefined/16` was `false`
+forever and a corrupt BIFFV1 count drove an unbounded entry loop (rule 21's exact nightmare:
+C++'s `uint32` loop was bounded by the file, the JS port's was bounded by nothing). It reads
+`reader.size` and names both counts and the file size. The same audit's second BIF row — the
+inflate loops — is the same failure class one level up: `while (finalsize < unCompBifSize)` and
+`while (done < totalSize)` inherited upstream's _shape_ but not a stated progress argument, and
+in JS `StreamError` is `-1` (an integer!) and a zero-length chunk satisfies a `declen ===
+chunk.length` check while `done` never moves. Both shapes are refused now, and the BIFC-body
+helper is exported so the pin can drive it directly rather than hope a fixture is corrupt.
+
+**The convenience query that invented a law.** The 2DA importer kept two parallel query
+layers: the faithful `TableMgr` surface (`queryField`/`rowIndex`/`columnIndex`/`findTableValue`)
+and a convenience layer (`getField`/`getFieldInt`/`findRowByColumn`/`queryRow`) written earlier.
+The convenience layer had drifted into three separate divergences: it folded an _empty_ cell
+into the table default (upstream maps only a lone `"*"` or an out-of-range index,
+`2DAImporter.cpp:102–115`), it treated a cell that merely _equalled_ the default token as
+missing (so a table with default `"0"` lost every literal `"0"` through `getFieldInt`), and
+`findRowByColumn` re-implemented `FindTableValue`'s scan with different resolution. The layer
+stays — tests and `queryRow` use it — but it is now the named overloads of the upstream query
+and nothing else: `getField` is `queryField(rowIndex, columnIndex)`, `findRowByColumn` is
+`findTableValue(column, value, 0)`. Two neighbours were the same disease: header names were
+upper-cased at parse time although upstream stores the authored spelling and folds case only on
+lookup (`StringCompKey`, `:44–46` vs `:131–140`), and the named row map was last-wins while
+`GetRowIndex` scans forward (`:120–129`) — a duplicated row name resolved to two different rows
+depending on which accessor you asked.
+
+**A byte nobody read.** `ITMImporter.cpp:164–166` reads 0x32 into `MinCharisma`; the port
+skipped `0x32–0x33` wholesale, so `Item.MinCharisma` stayed 0 and `Actor`'s
+`item.MinCharisma > IE_CHR → CantUseItem` gate (`:10321–10323`) could never fire — a whole
+usability rule dead because of a `read(2)`. Both bytes are read now and `importItem` copies the
+value onto the Item. Its sibling gap was diagnostic: an extended-header feature block running
+past EOF `continue`d in silence (rule 12), so a truncated ITM produced an item with no effects
+and no explanation. It now names the block count, record size, offset and file length. The third
+arm of that row — IWD1's `AddZZFeatures` `ZZ*` weapon injection (`:97–130`) — needs the `race`
+IDS symbol and the vendored `zzweaps.2da` wired into the importer; it is IWD1-only and lands
+later, so it is tracked as its own open row `W10-PLG-13b` rather than left as a sub-clause of a
+"fixed" row.
+
+**Version-gated words and silent rejections.** `PutHeader` writes the STO capacity word only for
+versions 10/0 and a literal 0 otherwise (`STOImporter.cpp:281–288`); the port wrote
+`store.Capacity` always, so a PST V1.1 save gained a field its format never carried. The CRE
+side had the mirror problem in diagnostics: the TLK warm-up's `?.catch?.(() => {})` swallowed
+both rejections, so a creature whose display name failed to warm resolved to its script name
+with nothing in the console — the warm-up stays fire-and-forget, the rejection is logged.
+
+**Unbounded "log once".** `AmbientMgr`'s module-level dedupe `Set` is keyed by message _text_,
+and four of those texts interpolate ambient names and sound indices — so the "once" cache grew
+with the area for the lifetime of the process. It is capped at 64 messages and flushes with an
+announced reset: a few repeated DEBUG lines are the price, unbounded retention is not. And when
+the `game.time.getHour` DI seam is absent the schedule mask stays 0, at which point
+`appearance & 0` disables every ambient at `:204`; upstream never sees that state (it always has
+a GameTime), so the port now names the missing seam instead of leaving an all-hours mute to be
+diagnosed from a generic per-ambient line.
+
+Pins: `packages/engine/test/r1684-wave10-plugins.test.js` (8 cases — the authored header
+spelling, first-wins row lookup, the named `QueryField` equivalence across every cell plus the
+literal-default-token case, the BIF count guard on a synthetic `BIFFV1  ` header, both inflate
+progress refusals, `MinCharisma` reaching the Item, the EOF feature-block log, the logged TLK
+rejection) and two cases in `audio-ambient.test.js` (missing-seam line, bounded dedupe cache).
+
+## Round 1678 — BG2:EE "Reveal Details": the sidebar magnifier and Tab actually highlight
+
+Dug the highlight entry points because the authored HUD's magnifier button did nothing and
+Tab only printed names. Findings first, then the port:
+
+- **GemRB has no persistent highlight toggle.** The container/door outline is a debug-flag
+  bit pair: `DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS` (`GameControl.h`), set while ALT is
+  held (`GameControl.cpp:587–590`), set by a two-finger touch (`:1569–1572`) and cleared on
+  touch-up unless ALT is still down (`:1591–1595`). `Map::DrawHighlightables`
+  (`Map.cpp:728–771`) paints whatever carries the bits; ground piles take the same pair in
+  the painter queue (`Map.cpp:1089–1093`), which the port already mirrors
+  (`Map.js:2222–2234`).
+- **Traps/hidden doors are a separate cheat key**: Ctrl+4 toggles `DEBUG_SHOW_INFOPOINTS`
+  (`GameControl.cpp:1116–1118`), and Ctrl+5 cycles secret/disabled doors and wall flags
+  (`:1119–1125`). Both are already ported (`onCheatKeyRelease`).
+- **Tab is not a highlight key upstream**: `GameControl::DispatchEvent` gives it only
+  `DisplayHeadHPNames` (`GameControl.cpp:687–701`). Nothing in GemRB mentions strref 74260.
+- **BG2:EE itself does have both**: strref 74260 is literally "Highlight" in the shipped
+  `dialog.tlk`, and the authored `GUIW10` right pane (`GUIWRSP`) carries the magnifier as
+  window 1 **control 9** (71×48 at 6,619, `GUILS10` cycle 11). GemRB never binds it, which
+  is why it was a dead button in our HUD.
+
+Port additions, all on top of GemRB's own flags so the drawing law is unchanged:
+
+- `GameControl.toggleRevealDetails()` flips the container/door pair and logs
+  `Reveal details ON|OFF` (the wording of the Ctrl+4 line); `revealDetails` reads it back.
+- `GameControl.mapDebugFlags()` is DrawSelf's `tmpflags` expression (`:587–590`) as one
+  method, so the host asks the engine for the frame's flags instead of recomputing ALT.
+  (`apps/game/main.js` also keeps its `#highlight` toolbar checkbox, now purely a mirror of
+  that state.)
+- Tab takes the pair while held and gives it back on release (`onKeyRelease`), and never
+  clears a state the button switched on — `tabReveal` tracks only what the press added.
+- `PortraitWindow.bindRevealDetails` binds window 1 control 9 on EE packs to that toggle
+  with the authored tooltip strref 74260 (classic BG2 ships no such control, so it stays
+  untouched).
+
+Verified live (BG2:EE, `?debug=1`): clicking the authored magnifier at canvas (980,643)
+flips `revealDetails` off→on→off with `DebugFlags` 0→6→0; AR0602 then draws its 21 doors and
+42 containers every frame (instrumented `drawOutline` counts: 1764 door and 3528 container
+outlines over ~1.5 s) instead of none. AR0601 has no doors and one container outside the
+viewport, so it shows the state change only — the outline geometry lives in AR0602/AR0603.
+
+Pins: `packages/engine/test/r1678-reveal-details.test.js` — the toggle, the DrawSelf
+expression (ALT vs the toggle), Tab press/release, Tab never clearing a permanent state, and
+the EE-only magnifier binding with its tooltip strref.

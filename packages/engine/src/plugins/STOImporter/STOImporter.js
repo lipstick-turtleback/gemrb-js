@@ -173,7 +173,12 @@ export function putStore(store) {
 		.u32(store.StoreName >>> 0)
 		.u32(store.Flags >>> 0);
 	w.u32(store.SellMarkup).u32(store.BuyMarkup).u32(store.DepreciationRate);
-	w.u16(store.StealFailureChance).u16(store.Capacity);
+	// PutHeader (:281–288) — the capacity word is version-gated: only 10 (bg2) and
+	// 0 (gemrb) carry it; every other version writes a literal 0. r1684 W10-PLG-14:
+	// the port wrote `store.Capacity` for all versions, so a PST V1.1 save gained a
+	// capacity its format never stored.
+	w.u16(store.StealFailureChance);
+	w.u16(version === 10 || version === 0 ? store.Capacity : 0);
 	w.bytes(store.unknown ?? new Uint8Array(8));
 	w.u32(store.PurchasedCategoriesOffset).u32(store.PurchasedCategoriesCount);
 	w.u32(store.ItemsOffset).u32(store.items.length);
