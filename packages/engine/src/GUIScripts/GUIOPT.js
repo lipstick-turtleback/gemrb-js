@@ -60,8 +60,10 @@ export const gameplayOptionDefaults = Object.freeze({
 	SoftBltFast: 0,
 });
 
+/** The seven rows every game binds (GUIOPT.py:392–398). The enemy/trap/spell/centre
+ * rows differ per game family and are chosen in openAutopauseOptions below. */
 const AUTO_PAUSE = [
-	// button, buddy, name, help, AUTOPAUSE bit (GUIOPT.py:391–409)
+	// button, buddy, name, help, AUTOPAUSE bit
 	[1, 17, 17155, 18032, AUTOPAUSE.HIT],
 	[2, 18, 17156, 18033, AUTOPAUSE.WOUNDED],
 	[3, 19, 17157, 18034, AUTOPAUSE.DEAD],
@@ -69,9 +71,6 @@ const AUTO_PAUSE = [
 	[5, 21, 17159, 18036, AUTOPAUSE.UNUSABLE],
 	[13, 22, 17160, 18037, AUTOPAUSE.NOTARGET],
 	[25, 24, 10639, 10640, AUTOPAUSE.ENDROUND],
-	[26, 27, 23516, 23514, AUTOPAUSE.ENEMY],
-	[31, 33, 31875, 31872, AUTOPAUSE.SPELLCAST],
-	[34, 30, 57354, 58171, AUTOPAUSE.TRAP],
 ];
 
 /** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
@@ -251,15 +250,28 @@ export function openGameplayOptions(svc) {
 		help: 20619,
 		variable: "Weather",
 	});
-	optCheckbox(window, controls, {
-		id: 50,
-		label: 48,
-		name: 2241,
-		help: 2242,
-		variable: "Heal Party on Rest",
-	});
+	// GUIOPT.py:319–322 — BG2/EE rest heals the party, IWD1/IWD2 raises the maximum HP
+	// instead (a different control buddy and strrefs).
+	if (isBG2(svc) || isAnyEE(svc)) {
+		optCheckbox(window, controls, {
+			id: 50,
+			label: 48,
+			name: 2241,
+			help: 2242,
+			variable: "Heal Party on Rest",
+		});
+	} else if (isIWD1(svc) || isIWD2(svc)) {
+		optCheckbox(window, controls, {
+			id: 50,
+			label: 49,
+			name: 17378,
+			help: 15136,
+			variable: "Maximum HP",
+		});
+	}
 	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
-	optButton(window, svc, 51, 816, openHotkeyOptions);
+	// GUIOPT.py:326–327 — the Hotkey page only exists for BG2 and the EE installs.
+	if (isBG2(svc) || isAnyEE(svc)) optButton(window, svc, 51, 816, openHotkeyOptions);
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
@@ -340,6 +352,23 @@ export function openVideoOptions(svc) {
 			name: 17135,
 			help: 18007,
 			variable: "SoftBltFast",
+		});
+	}
+	// GUIOPT.py:165–168 — "maybe not present in original iwd, but definitely in how".
+	if (isIWD1(svc) || isIWD2(svc)) {
+		optCheckbox(window, controls, {
+			id: 56,
+			label: 52,
+			name: 14447,
+			help: 15141,
+			variable: "TranslucentBlt",
+		});
+		optCheckbox(window, controls, {
+			id: 57,
+			label: 54,
+			name: 14578,
+			help: 18004,
+			variable: "StaticAnims",
 		});
 	}
 	showOptionsDialog(window, controls, { done: 21, cancel: 32, help: 18038 });
@@ -456,12 +485,12 @@ export function openFeedbackOptions(svc) {
 	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
 }
 
-/** OpenAutopauseOptionsWindow (GUIOPT.py:379–412). */
-function openAutopauseOptions(svc) {
+/** OpenAutopauseOptionsWindow (GUIOPT.py:379–412) — reached from the gameplay page
+ * (control 6) and through RunFunction, like the other option pages. */
+export function openAutopauseOptions(svc) {
 	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
 	const controls = { ...svc, helpControl: 15 };
-	for (const [id, label, name, help, flag] of AUTO_PAUSE) {
-		if (id === 26 && !window.getControl(id)) continue; // GUIOPT.py:404
+	const pauseRow = ([id, label, name, help, flag]) =>
 		optCheckbox(window, controls, {
 			id,
 			label,
@@ -470,13 +499,35 @@ function openAutopauseOptions(svc) {
 			variable: "Auto Pause State",
 			bit: 1 << flag,
 		});
+	for (const row of AUTO_PAUSE) pauseRow(row);
+	if (isIWD1(svc) || isIWD2(svc)) {
+		// GUIOPT.py:399–403 — the IWD windows carry their own enemy/trap/spell ids and
+		// a different centre checkbox (33/34).
+		pauseRow([30, 31, 23516, 23514, AUTOPAUSE.ENEMY]);
+		pauseRow([26, 28, 16519, 18560, AUTOPAUSE.TRAP]);
+		pauseRow([36, 37, 26310, 26311, AUTOPAUSE.SPELLCAST]);
+		optCheckbox(window, controls, {
+			id: 33,
+			label: 34,
+			name: 10574,
+			help: 24888,
+			variable: "Auto Pause Center",
+		});
+	} else if (window.getControl(26)) {
+		// GUIOPT.py:404–405 — the non-IWD windows that still have control 26.
+		pauseRow([26, 27, 23516, 23514, AUTOPAUSE.ENEMY]);
 	}
-	optCheckbox(window, controls, {
-		id: 37,
-		label: 36,
-		name: 10574,
-		help: 10571,
-		variable: "Auto Pause Center",
-	});
+	if (isBG2(svc) || isAnyEE(svc)) {
+		// GUIOPT.py:406–409.
+		pauseRow([31, 33, 31875, 31872, AUTOPAUSE.SPELLCAST]);
+		pauseRow([34, 30, 57354, 58171, AUTOPAUSE.TRAP]);
+		optCheckbox(window, controls, {
+			id: 37,
+			label: 36,
+			name: 10574,
+			help: 10571,
+			variable: "Auto Pause Center",
+		});
+	}
 	showOptionsDialog(window, controls, { done: 11, cancel: 14, help: 18044 });
 }

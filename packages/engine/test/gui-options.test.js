@@ -84,6 +84,9 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	let saved = 0;
 	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
 	openGameplayOptions({
+		// GameCheck over svc.gameType: the BG2/EE arm binds Heal Party + the Hotkey page
+		// (GUIOPT.py:319–327, r1660 W10-GUISB-10).
+		gameType: "bg2",
 		loadWindow: () => window,
 		getString: (ref) => `[${ref}]`,
 		gs: { gameData: { getFactoryResource: () => factory } },
@@ -282,6 +285,7 @@ for (const [edition, install, env] of [
 				: (eng.dictionary.get(name) ?? gameplayOptionDefaults[name]);
 		const scripts = [];
 		bindOptionsWindow(root, {
+			gameType: eng.gameType,
 			loadWindow,
 			getString: eng.getString,
 			gs: eng.guiScript,

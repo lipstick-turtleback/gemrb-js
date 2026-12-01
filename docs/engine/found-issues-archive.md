@@ -5,6 +5,26 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 11 (options pages' per-game branches) — fixed r1660
+
+Pin: `packages/engine/test/r1660-wave10-guiscb4.test.js` (4) plus `gui-options.test.js`'s
+synthetic gameplay pin (it needed a `gameType` to reach the BG2 arm).
+
+| id           | subsystem | port location                                             | finding                                                                                                                                                                                                             |
+| ------------ | --------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUISB-10 | guiscB    | packages/engine/src/GUIScripts/GUIOPT.js:319-345, 400-431 | the options pages' per-game branches are collapsed to the BG2/EE arm, so on IWD1/IWD2 the windows are wrong: (a) gameplay shows Heal Party on Rest where IWD1/2 upstream shows Maximum HP ('OptCheckbox(15136,50,4… |
+
+- **W10-GUISB-10** — three of the option pages collapsed every game family onto the BG2/EE
+  arm. (a) gameplay: `Heal Party on Rest` is BG2/EE only; IWD1/IWD2 show `Maximum HP`
+  (id 50, buddy 49, strref 17378, help 15136) and the Hotkey page (51) exists only for BG2/EE
+  (GUIOPT.py:319–327). (b) autopause: the shared seven rows stay, but IWD1/IWD2 add their own
+  enemy (30/31), trap (26/28), spell (36/37) and centre (33/34) rows, the other windows that
+  carry control 26 bind the enemy row at 26/27, and the BG2/EE spell (31/33), trap (34/30) and
+  centre (37/36) rows are now conditional (`:399–409`). Previously the BG2 rows were bound on
+  every game and the IWD ones never. (c) video: IWD1/IWD2 also carry `TranslucentBlt`
+  (56/52/14447/15141) and `StaticAnims` (57/54/14578/18004) (`:165–168`). BG2:EE behavior is
+  unchanged — the same rows bind, in the same order.
+
 ## Wave 10 — MED batch 10 (options Load/Save/Quit) — fixed r1659
 
 Pin: `packages/engine/test/r1659-wave10-guiscb3.test.js` (4) plus the retargeted

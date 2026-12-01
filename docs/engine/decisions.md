@@ -11758,3 +11758,26 @@ disabled state the quit dialog applies to its Save button while no game exists. 
 GUIOPT test that used to assert "pressing 5 and 6 called the host hooks" now asserts that Load
 sets the next script and that Save reaches GUISAVE (which its GUIOPT-only loader refuses, with a
 log line — rule 12 — rather than a throw).
+
+## Round 1660 — wave-10 MED batch 11: the options pages keep their per-game branches
+
+`GUIOPT`'s three pages had all been flattened onto the BG2/EE arm, which is invisible on the
+project's current target and wrong everywhere else. Upstream dispatches on `GameCheck`:
+
+- Gameplay (GUIOPT.py:319–327): `Heal Party on Rest` is the BG2/EE rest behaviour; IWD1/IWD2
+  bind `Maximum HP` on the same control 50 with its own buddy (49) and strrefs
+  (17378/15136). The Hotkey page button (51) is bound only for BG2/EE.
+- Autopause (:399–409): seven rows are shared; IWD1/IWD2 add enemy (30/31), trap (26/28),
+  spell (36/37) and a _different_ centre checkbox (33/34), and the non-IWD windows that still
+  carry control 26 bind the enemy row at 26/27. The BG2/EE spell (31/33), trap (34/30) and
+  centre (37/36) rows were being bound unconditionally — so on IWD two controls carried two
+  different meanings and the IWD rows did not exist at all.
+- Video (:165–168): IWD1/IWD2 additionally carry `TranslucentBlt` (56/52) and `StaticAnims`
+  (57/54).
+
+The pins drive each page with a synthetic window per game family and assert the rows that only
+one family binds (`26` is the trap button on IWD and the enemy button elsewhere, which makes it
+the cleanest discriminator; `28` is never bound outside the IWD arm). BG2:EE — the current
+completeness target — binds exactly what it bound before, and the real-data GUIOPT test now
+passes `gameType` so it reaches that same arm through the `GameCheck` functions instead of
+falling through to a default.

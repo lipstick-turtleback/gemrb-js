@@ -1212,6 +1212,7 @@ export {
 export {
 	bindOptionsWindow,
 	gameplayOptionDefaults,
+	openAutopauseOptions,
 	openCharacterSoundsWindow,
 	openFeedbackOptions,
 	openGameplayOptions,
