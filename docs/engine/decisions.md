@@ -11317,3 +11317,29 @@ so on BG2 upstream's own `RunFunction` fails exactly where the port's logged ref
 `GUISPL` is likewise `iwd2/GUISPL.py`, imported by ActionsWindow.py:1198 only under
 `GameCheck.IsIWD2()`; the BG2 branch imports `GUIMG`, which the port has. Both belong to
 their future targets (IWD2:EE, PST:EE), not to BG2:EE.
+
+## Round 1645 — the quick-spell slot stops answering two questions with one number
+
+`SetQSpellBtn` (`ActionsWindow.py:1336–1380`) draws one action-bar slot, and upstream asks the
+spellbook two different things about it. First `Spellbook.HasSpellinfoSpell(pc, poi)`
+(`Spellbook.py:150–152`) — "does the book know this spell at all" — which decides the border:
+known but fully depleted stays borderless with count 0, unknown turns border 1 on, shows 0 and
+returns `LOCKED` so right-click can rebind. Then `GetUsableMemorizedSpells(pc, bookType)`
+(`Spellbook.py:32–54`) — "how many charged copies in _this_ book" — which is the number in the
+corner and decides `UNPRESSED` vs `LOCKED`.
+
+The port had collapsed both into one count of non-depleted memorized entries, which reads the
+same for a healthy slot and diverges exactly where the two answers differ: a depleted slot got a
+border it should not have, and a slot whose stat names a different book than the one holding the
+charges read `LOCKED` while the game read `UNPRESSED`. Two branches were missing outright: an
+active battlesong slot returns `SELECTED` before any counting (`:1353–1357` — the six `spin14x`
+refs, because `1 << IE_IWD2_SPELL_SONG` does not fit `QuickSpellBookType`), and under IWD2 a
+`bookType == 0` stat remaps to `IE_IWD2_SPELL_INNATE` before the count (`:1366–1368`).
+
+The law now lives in an exported `quickSpellButton(gs, btn, pc, tmp, i)` — glyph and text updates
+included, in upstream's order — and the window closure delegates to it, so the same code path
+serves the real bar and the headless pin (`packages/engine/test/r1645-qspell-slots.test.js`, 7).
+One deliberate deviation, stated in the code: upstream's list-builder skips a memorized entry
+whose SPL resource fails to resolve, so the corner would read 0; the port counts it, because the
+action bar is drawn from the stat plus the spellbook and a missing SPL must not blank a slot that
+the game will happily cast — `setSpellIcon` already logs the unresolvable ref (rule 12).

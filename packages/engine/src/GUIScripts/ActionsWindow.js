@@ -12,6 +12,7 @@ import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { CHG, ITEM_LOC } from "../core/Item.js";
+import { resRefEquals } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
@@ -19,6 +20,7 @@ import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
 import { SPL_FLAGS } from "../core/Spell.js";
 import {
+	IE_IWD2_SPELL_INNATE,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
@@ -58,8 +60,30 @@ const IS = {
 	SHAMAN: 11,
 };
 
-/** The usable memo count SetQSpellBtn reads from GetUsableMemorizedSpells
- * (Spellbook.py:32–54, ActionsWindow.py:281–293): non-depleted memorized entries. */
+/** The battlesong quick-spells SetQSpellBtn draws SELECTED (ActionsWindow.py:1356). */
+const BATTLESONG_QSPELLS = ["spin151", "spin144", "spin145", "spin146", "spin147", "spin148"];
+
+/**
+ * HasSpellinfoSpell (Spellbook.py:150–152) — `resRef.upper() in GemRB.GetSpelldata(pc)`: the
+ * spell is in the actor's spellinfo at all, charged or depleted. SetQSpellBtn asks this for
+ * "is it memorized" and GetUsableMemorizedSpells for the count, which is why a depleted slot
+ * still shows no border but a 0 count (ActionsWindow.py:1346–1364).
+ */
+function hasSpellinfoSpell(pc, resRef) {
+	const book = pc.spellbook;
+	if (!book) return false;
+	if (!book.spellinfo?.length) book.generateSpellInfo?.();
+	return (book.spellinfo ?? []).some((seh) => resRefEquals(seh.spellName, resRef));
+}
+
+/**
+ * The usable memo count SetQSpellBtn reads from GetUsableMemorizedSpells
+ * (Spellbook.py:32–54, ActionsWindow.py:282–293): non-depleted memorized entries.
+ * Marked port deviation: upstream builds the full list, so a memorized entry whose SPL
+ * resource does not resolve is dropped and counts 0; here the slot still counts it, because
+ * the action bar must draw from the stat + spellbook alone (the missing resource is already
+ * logged by setSpellIcon) and a missing SPL must not blank a valid quick-spell slot.
+ */
 function usableMemoCount(pc, bookType, resRef) {
 	let count = 0;
 	for (const sm of pc.spellbook?.spells[bookType] ?? []) {
@@ -122,6 +146,41 @@ let boundVars = null;
 /** Bind the GUIW action bar (OpenActionsWindowControls, ActionsWindow.py:127–131).
  * svc: { gs, game, isEE, getFont, gc, pressQuickWeapon, spellCast, useItem,
  *        vars, playSound(ref) }. */
+/**
+ * SetQSpellBtn (ActionsWindow.py:1336–1380) — the quick-spell slot's state, border and
+ * count. Module level with `gs` passed in so the law can be pinned without a CHU window
+ * (rule 8).
+ * @param {object} gs the GemRB facade (gameData for the icon, isIWD2 for the book remap)
+ * @returns {number} the ButtonState the bar shows
+ */
+export function quickSpellButton(gs, btn, pc, tmp, i) {
+	if (!pc.PCStats) return ButtonState.DISABLED;
+	const poi = pc.PCStats.QuickSpells[tmp].toLowerCase();
+	if (poi === "") return ButtonState.LOCKED; // unset slot, waiting to be used
+	setSpellIcon(gs, btn, poi, 1, 1, i + 1);
+	// :1346 — "is it memorized at all" (charged or depleted), NOT the usable count below
+	const memorized = hasSpellinfoSpell(pc, poi);
+	// :1348–1351 — unshift the QuickSpellBookType bitfield
+	let bookType = pc.PCStats.QuickSpellBookType[tmp];
+	if (bookType > 0) bookType = unshiftBookType(bookType);
+	// :1353–1357 — `1 << IE_IWD2_SPELL_SONG` does not fit QuickSpellBookType, so an active
+	// battlesong quick-spell reads as bookType 0 and is drawn SELECTED instead.
+	if (bookType === 0 && pc.Modal?.State === Modal.BattleSong && BATTLESONG_QSPELLS.includes(poi))
+		return ButtonState.SELECTED;
+	if (!memorized) {
+		// :1361–1364 — border on, count 0, LOCKED so right-click can still rebind the slot
+		btn.enableBorder(1, true);
+		setItemText(btn, 0, -1);
+		return ButtonState.LOCKED;
+	}
+	btn.enableBorder(1, false);
+	// :1366–1368 — IWD2 innate/default books report as type 0 in the stat
+	if (gs.isIWD2 && bookType === 0) bookType = IE_IWD2_SPELL_INNATE;
+	const memorizedCount = usableMemoCount(pc, bookType, poi);
+	setItemText(btn, memorizedCount, -1); // always display memo count like the EEs
+	return memorizedCount ? ButtonState.UNPRESSED : ButtonState.LOCKED;
+}
+
 export function bindActionsWindow(win, svc) {
 	const { gs, game, isEE, getFont, gc, vars = new Map() } = svc;
 	// ActionsWindow.py:125 — the alias "needs to happen before the first update or
@@ -282,19 +341,9 @@ export function bindActionsWindow(win, svc) {
 			vars.get("SettingButtons") ? saveActionButton(action) : orig(...args);
 	}
 
-	/** SetQSpellBtn (ActionsWindow.py:247–299). */
+	/** SetQSpellBtn — module-level form (see below). */
 	function setQSpellBtn(btn, pc, tmp, i) {
-		if (!pc.PCStats) return ButtonState.DISABLED;
-		const poi = pc.PCStats.QuickSpells[tmp].toLowerCase();
-		if (poi === "") return ButtonState.LOCKED; // unset slot, waiting to be used
-		setSpellIcon(gs, btn, poi, 1, 1, i + 1);
-		let bookType = pc.PCStats.QuickSpellBookType[tmp];
-		if (bookType > 0) bookType = unshiftBookType(bookType);
-		const memorizedCount = usableMemoCount(pc, bookType, poi);
-		setItemText(btn, memorizedCount, -1); // always display memo count like the EEs
-		// SetQSpellBtn (ActionsWindow.py:1369) — border 1 on exactly when not memorized
-		btn.enableBorder(1, !memorizedCount);
-		return memorizedCount ? ButtonState.UNPRESSED : ButtonState.LOCKED;
+		return quickSpellButton(gs, btn, pc, tmp, i);
 	}
 
 	/** SetQSlotBtn (ActionsWindow.py:301–322). */

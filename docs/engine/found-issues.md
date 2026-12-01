@@ -111,6 +111,40 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1645 (2026-12-01, wave-9 guisc — the quick-spell slot law) — pins in `packages/engine/test/r1645-qspell-slots.test.js` (7)
+
+**w9-GUISC-9 (MED) fixed r1645** — `setQSpellBtn` (`ActionsWindow.py:1336–1380`) was reimplemented
+from its own reading instead of the ported spellbook law. The closure asked one question — "how
+many non-depleted memorized copies?" — for two different upstream questions, and dropped two
+branches entirely:
+
+- **"is it memorized" is `Spellbook.HasSpellinfoSpell`** (`Spellbook.py:150–152` =
+  `resRef.upper() in GemRB.GetSpelldata(pc)`), the spellinfo membership test, _not_ the usable
+  count. A depleted slot (borderless, `Flags 0`) is memorized and keeps `EnableBorder(1, False)`
+  while showing count 0; the old code turned the border **on** and took the "never knew it" arm.
+- **the usable count is `GetUsableMemorizedSpells`** (`Spellbook.py:32–54`,
+  `ActionsWindow.py:282–293`): non-depleted entries only, matched against the _book the stat
+  names_ — not against whatever book happened to be loaded.
+- **the battlesong branch was missing** (`:1353–1357`): `bookType == 0 and modalState ==
+MS_BATTLESONG and poi in [spin151, spin144–spin148]` returns `IE_GUI_BUTTON_SELECTED` — an
+  active bard song shows pressed, which is why `1 << IE_IWD2_SPELL_SONG` not fitting the stat is
+  harmless. `BATTLESONG_QSPELLS` carries the six refs verbatim.
+- **the IWD2 innate remap was missing** (`:1366–1368`): under `GameCheck.IsIWD2()` a
+  `bookType == 0` stat (both innate _and_ song are unrepresentable) reads the innate book
+  (`IE_IWD2_SPELL_INNATE` = 8) before counting.
+- order now matches upstream: `SetSpellIcon` first, then the memorized test, then the battlesong
+  return, then border + `SetItemText(0, -1)` + `LOCKED` for the unmemorized arm, then the count
+  and `UNPRESSED`/`LOCKED`.
+
+The law lives in an exported `quickSpellButton(gs, btn, pc, tmp, i)` with the closure delegating,
+so it is pinned headlessly without a CHU pack. Marked deviation (rule 11 note in the code):
+upstream's list-builder drops a memorized entry whose SPL resource does not resolve, so it counts
+0; the port counts it, because a missing SPL must not blank a valid quick-spell slot and
+`setSpellIcon` already logs the unresolvable spell.
+
+Verified clean while auditing the same function: `UnshiftBookType` (`:1669–1670`), `SetItemText`
+(`:1568–1578`), the `PCStats`-less `DISABLED` arm, and the empty-slot `LOCKED` arm.
+
 ## r1644 (2026-12-01, wave-9 guisc sweep — the message pane, the clock, and two PST/IWD2-only modules) — pins in `packages/engine/test/r1644-guisc-rows.test.js` (4)
 
 - **w9-GUISC-10 (MED) fixed r1644** — `Game.enterGame` (Game.py:20–24) stopped after
