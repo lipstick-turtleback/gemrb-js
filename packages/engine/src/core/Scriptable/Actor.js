@@ -4588,11 +4588,6 @@ export class Actor extends Movable {
 		this.area?.clearSearchMapFor?.(this);
 		// JUSTDIED will be removed after the first script check
 		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
-		// Actor.cpp:5748–5749 — 3ed plot-critical death ends the game
-		if (this.third && this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_PLOT_CRITICAL) {
-			const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
-			gui?.runFunction?.("GUIWORLD", "DeathWindowPlot", false);
-		}
 		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
 		// core->GetDictionary().Get("Gore", 0) (Actor.cpp:5664)
 		const gore = interfaceGetDictionary().get("Gore") ?? 0;
@@ -4661,6 +4656,12 @@ export class Actor extends Movable {
 			// area->locals[varname] = value - 1 (Actor.cpp:5741). This wrote a plain property onto
 			// the ieVarsMap, so the ToB challenge counters never went down
 			if (value > 0 && this.area?.locals) this.area.locals.set(varname, value - 1);
+		}
+		// Actor.cpp:5746–5749 — a plot-critical creature has died (iwd2); the check sits at the
+		// tail of Die(), after the EXTRACOUNT bookkeeping and before ImmediateEvent (wave-7 F9).
+		if (this.third && this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_PLOT_CRITICAL) {
+			const gui = interfaceGetGuiScriptEngine(); // core->GetGUIScriptEngine()
+			gui?.runFunction?.("GUIWORLD", "DeathWindowPlot", false);
 		}
 		// ensure that the scripts of the actor will run as soon as possible
 		this.immediateEvent();
@@ -5398,11 +5399,13 @@ export class Actor extends Movable {
 				case 1:
 					return roll - 1 < spellLevel + damage;
 				case 2:
-					return plainRoll - 1 + Math.floor(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + 15;
+					// int(Modified[IE_CON]) / 2 (Actor.cpp:4172) — C++ truncates toward zero
+					return plainRoll - 1 + Math.trunc(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + 15;
 				case 3:
 					return roll - 1 < spellLevel + 15;
 				case 4:
-					return plainRoll - 1 + Math.floor(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + damage;
+					// int(Modified[IE_CON]) / 2 (Actor.cpp:4178)
+					return plainRoll - 1 + Math.trunc(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + damage;
 				default:
 					return true;
 			}

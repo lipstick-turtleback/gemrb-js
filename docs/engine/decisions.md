@@ -11361,3 +11361,23 @@ that is genuinely ours. Fourteen modules had cites in prose but none in that for
 and `scripts/port-metadata.test.js` › "every engine module states its upstream provenance" fails
 when a new module says nothing, so the gap cannot reopen silently (rule 12: the ledger and the
 files agree, or a test says they do not).
+
+## Round 1647 — the wave-7 Actor residuals close, and two of them were order and rounding
+
+Three rows were still live. `svc()` had already stopped freezing `RealTime`/`Ticks` (the delayed-HP
+refresh re-reads them every call, which is why the CON bonus stops re-applying), so that one only
+needed the pin that proves the second call sees the mutated game instead of the cached first value.
+
+The other two were small and real. The plot-critical death hook (`GUIWORLD:DeathWindowPlot`) had been
+placed where the flag is first known — right after `IF_JUSTDIED` — but upstream runs it at the *end*
+of `Die()`, after the kill bookkeeping and immediately before `ImmediateEvent()` (Actor.cpp:5746–5754):
+the window must already be looking at a corpse whose XP, reputation and EXTRACOUNT have settled.
+And the EE concentration check divided CON with `Math.floor` where C++ `int(CON) / 2` truncates
+toward zero; identical for every positive CON, different the moment CON is drained below zero — a
+one-character fix in two arms, pinned with a seeded RNG draw and a threshold that makes floor and
+trunc disagree, so a regression cannot pass silently.
+
+The ordering pin is structural on purpose: reproducing `Die()`'s tail needs a live actor, area, game
+and GUI engine, and the property under test *is* the sequence of three statements. Reading the slice
+and asserting EXTRACOUNT → DeathWindowPlot → ImmediateEvent keeps the law pinned without a harness
+that would dwarf it.

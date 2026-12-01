@@ -111,6 +111,45 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1647 (2026-12-01, wave-7 residual sweep — the Actor rows finish closing) — pins in `packages/engine/test/r1647-wave7-residuals.test.js` (4)
+
+The wave-7 Actor audit's twenty rows are now all resolved against the current code; this round
+closed the three that were still live and re-verified the rest one by one.
+
+- **wave-7 F8 (MEDIUM) fixed earlier, pinned r1647** — `svc()` froze `realTime`/`ticks` at 0, so
+  the "fresh out of chargen" guard (`s.realTime < 1000`, Actor.cpp:2837–2840) stayed true forever
+  and every delayed-HP refresh re-added the CON bonus. The cached layer now re-reads
+  `game.realTime` / `game.Ticks` on each call (`Actor.js:2931–2932`, refreshed at `:2970–2971`) and
+  injected services still win; pin asserts the second call sees the mutated game.
+- **wave-7 F9 (LOW) fixed r1647** — the plot-critical `GUIWORLD:DeathWindowPlot` call sat right
+  after `IF_JUSTDIED`, i.e. *before* `~IF_IDLE`, gore, `GEN_DEAD`, the die trigger, kill XP,
+  reputation and the EXTRACOUNT bookkeeping. Upstream has it at the tail, after EXTRACOUNT and
+  immediately before `ImmediateEvent()` (Actor.cpp:5746–5754); the port now matches. Pinned
+  structurally (the ordering needs a live actor + area + GUI engine, so the pin reads `die()`'s
+  slice and asserts EXTRACOUNT → DeathWindowPlot → ImmediateEvent).
+- **wave-7 F17 (INFO) fixed r1647** — the two EE concentration arms used `Math.floor(CON / 2)`
+  where upstream's `int(Modified[IE_CON]) / 2` truncates toward zero (Actor.cpp:4172,4178); they
+  differ on a drained (negative) CON. Pinned through `checkSpellDisruption` with a seeded RNG draw
+  and a threshold built so floor and trunc answer differently.
+- **wave-7 F15 / F16 (INFO) — accepted, not defects for BG2:EE** — `setMap` skipping
+  `ApplyFeats`/`ApplyExtraSettings` (IWD2) and `modifyDamage` skipping the PST `spwi102` soak are
+  both documented in place and belong to their future targets (IWD2:EE, PST:EE; AGENTS rule 15),
+  not to a BG2:EE behaviour gap.
+- **wave-7 F18 (INFO) — resolved by construction** — the hot-path `Actor.svc()` rebuild now goes
+  through the memoised service cache (`core/ServiceCache.js`, one layer per instance, rebuilt only
+  when the injected `services` object or a value inside it changes), which is exactly what the row
+  asked for.
+
+Re-verified clean this round (no code change needed): **F1** (`RefreshEffects` calls the actor's own
+`getWisdomAC`/`getDexterityAC`, Actor.js:3665–3666), **F2** (`isInvisibleTo` seam is the real law,
+consumed by `getDefense`/`validTarget`/matching), **F3** (Globals latches `third`/`pstflags`/`iwd2fx`
+read the actor's own state), **F4** (`PCStats?.enableState`), **F5** (`updateAnimationID` /
+`checkPuppet` seams default to the actor's law), **F6** (per-class `getTrapSaveBonus` loop instead
+of a service stub), **F7** (`applyEffectCopy` goes through the one-effect queue), **F12**
+(`ScriptableType.ST_ACTOR` constant, not `0`). Already fixed in their own rounds: F10/F19 **r1641**,
+F11 **r1639**, F13 **r1640**, F14 and F20 **disproven r1640/r1641**. Wave-8 is likewise closed: V1/V3/
+V4/V7 **r1629**, V2 **r1632**, V5 **disproven**, V6 **r1641**.
+
 ## r1646 (2026-12-01, ledger coverage — provenance is the enforceable row) — pin in `scripts/port-metadata.test.js` (5)
 
 **L-8 (LOW) remeasured and fixed r1646** — the r1642 note claimed 118 engine modules had no
