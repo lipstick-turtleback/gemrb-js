@@ -493,6 +493,7 @@ test("InitMapWindow replaces control 2 with the map and binds the note state", (
 
 	// Hide or Show mapnotes (GUIMA.py:84–92)
 	assert.ok(button3.flags & ButtonFlags.CHECKBOX);
+	// GUIMA.py:87–89 — the journal map binds VIEW_NOTES.
 	assert.equal(getGuiDictionary().get("ShowMapNotes"), MapNoteState.VIEW_NOTES);
 	assert.equal(map.getValue(), MapNoteState.VIEW_NOTES);
 	assert.ok(map.supportsAction(ControlAction.RightClick));
@@ -549,7 +550,9 @@ test("ShowMap locks the note buttons, clears the label and reveals on click", ()
 	// the dict (UpdateState: Sum & value → SELECTED), which is the upstream outcome.
 	assert.equal(button3.state, ButtonState.SELECTED);
 	assert.equal(label.text, "");
-	assert.equal(getGuiDictionary().get("ShowMapNotes"), MapNoteState.VIEW_NOTES);
+	// GUIMA.py:51 — the farsight map binds IE_GUI_MAP_REVEAL_MAP (3), not the
+	// VIEW_NOTES mode InitMapWindow uses (:87–89) for the journal map (W10-GUISB-5).
+	assert.equal(getGuiDictionary().get("ShowMapNotes"), MapNoteState.REVEAL);
 	assert.deepEqual(svc.calls.pauses, [[0, 0]]);
 
 	const map = win.getControl(2);

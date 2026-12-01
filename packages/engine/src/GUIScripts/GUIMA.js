@@ -81,7 +81,11 @@ export function showMap(svc) {
 	if (hasMapNotes(svc)) {
 		window.getControl(3)?.setState(ButtonState.LOCKED);
 		window.getControl(0x10000003)?.setText("");
-		map?.bindDictVariable("ShowMapNotes", MapNoteState.VIEW_NOTES);
+		// GUIMA.py:51 — the farsight map binds ShowMapNotes to IE_GUI_MAP_REVEAL_MAP
+		// (3, GUIDefines.py:128–131), not the VIEW_NOTES mode InitMapWindow uses
+		// (:87–89); the value selects MapControl's reveal/cursor/action law
+		// (MapControl.cpp:279–291, 311–317). W10-GUISB-5.
+		map?.bindDictVariable("ShowMapNotes", MapNoteState.REVEAL);
 	}
 
 	map?.setAction(ControlAction.Click, () => revealMap(svc));

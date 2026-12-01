@@ -18,7 +18,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { bootEngine, resolveGUIScriptFunction } from "../src/boot.js";
+import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { GEM_KEY as BUTTON_GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { BitOp } from "../src/core/globals.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import {
@@ -185,12 +187,16 @@ function mkControl() {
 		setAction(type, fn) {
 			this.actions.set(type, fn);
 		},
-		makeEscape() {
-			this.escape = true;
+		// GButton.MakeDefault/MakeEscape (GUIClasses.py:346–350) are the REAL
+		// Button methods: the mock only records SetHotKey. A mock that defined
+		// makeEscape/makeDefault itself could not fail if Button lost them
+		// (W10-GUISB-2/-3, r1656).
+		setHotKey(key, mod, global) {
+			this.hotKey = { key, mod, global };
+			return true;
 		},
-		makeDefault() {
-			this.default = true;
-		},
+		makeEscape: Button.prototype.makeEscape,
+		makeDefault: Button.prototype.makeDefault,
 		setState(v) {
 			this.state = v;
 		},
@@ -243,7 +249,7 @@ test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option s
 	}
 	controls[11].actions.get(ControlAction.Click)();
 	assert.equal(win.closed, true, "Return closes the page");
-	assert.equal(controls[11].escape, true, "and is the ESC key (MakeEscape)");
+	assert.equal(controls[11].hotKey?.key, BUTTON_GEM_KEY.ESCAPE, "and is the ESC key (MakeEscape)");
 	assert.equal(win.focused, true);
 	void services;
 });
@@ -279,7 +285,7 @@ test("r1632 w9-GUISC-2: DemoEnd walks splashsc one picture at a time (DemoEnd.py
 	};
 	assert.equal(demoEnd.onLoad(svc), win);
 	assert.equal(controls[0].picture.ref, "SPLASH1", "first slide");
-	assert.equal(controls[0].default, true);
+	assert.equal(controls[0].hotKey?.key, BUTTON_GEM_KEY.RETURN, "MakeDefault binds GEM_RETURN");
 	assert.equal(win.focused, true);
 	demoEnd.nextPress(svc);
 	assert.equal(controls[0].picture.ref, "SPLASH2", "second slide");

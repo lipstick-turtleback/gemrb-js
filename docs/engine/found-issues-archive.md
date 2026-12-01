@@ -5,6 +5,47 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 8 (script-text queue, map notes, StartOpt/DemoEnd pins) — fixed r1657
+
+Pins: `packages/engine/test/r1657-wave10-guiscb.test.js` (3) plus the rewritten
+`StartOpt`/`DemoEnd` blocks in `r1632-wave9-highs.test.js` (real `Button` methods instead of a
+mock that re-implemented them) and `gui-guima.test.js`'s farsight-map assertion.
+
+| id          | subsystem | port location                                                                 | finding                                                                                                                                                                               |
+| ----------- | --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUISB-2 | guiscB    | packages/engine/test/r1632-wave9-highs.test.js:183-188, 240-244               | the only pin on 'StartOpt.onLoad' asserts a mock's invented behaviour: its 'mkControl()' defines 'makeEscape()'/'makeDefault()' and the test asserts 'controls[11].escape === true'…  |
+| W10-GUISB-3 | guiscB    | packages/engine/src/GUIScripts/DemoEnd.js:66                                  | the same missing-method crash in the demo end-splash script ('button.makeDefault()'), so the closing slides never open. Demo pack only, hence MED.                                    |
+| W10-GUISB-5 | guiscB    | packages/engine/src/GUIScripts/GUIMA.js:84                                    | the farsight map ('ShowMap') binds the map control to 'VIEW_NOTES' (1) where upstream binds 'REVEAL_MAP' (3)…                                                                         |
+| W10-GUISB-6 | guiscB    | packages/engine/src/GUIScripts/GUIOPTControls.js:51-55 with GUIOPT.js:176-199 | the mouse-scroll-speed slider gets no change action ('sliderActions' holds only 'Tooltips'), so 'SetMouseScrollSpeed' never runs and the engine keeps its boot value for the session. |
+| W10-SVC-3   | services  | 'packages/engine/src/boot.js:2182–2189' ('flushScriptText' ':6626')           | 'scriptTextQueue = scriptTextQueue.then(async () => …)' still has no rejection handler: the 'prefetchString' failure is caught…                                                       |
+
+- **W10-SVC-3** — the script-text queue is `scriptTextQueue.then(async …)`; upstream
+  `DisplayStringCore` is synchronous (Interface.cpp:1353–1372), so a throw in the display
+  limb (a bad sender, a decode failure) rejected the promise, and a rejected chain stays
+  rejected: every later script and overhead string was dropped for the rest of the session,
+  with an unhandled rejection. The chain now absorbs the throw and logs it with the strref
+  (rule 12); the pin queues a failing display, then a good one, and asserts both the log line
+  and that the later string still reaches `DisplayStringCore`.
+- **W10-GUISB-2 / -3** — the production bug (missing `GButton.MakeDefault/MakeEscape`) was
+  already fixed in r1649 (`Button.js:312–319`, pinned by `r1648-wave10-highs.test.js:62`),
+  but the two scripts' pins still drove mocks that defined `makeEscape`/`makeDefault`
+  themselves, so they could not fail if the real methods disappeared. The mocks now attach
+  `Button.prototype.makeEscape`/`makeDefault` and record only `SetHotKey`, so both pins
+  exercise the ported law (`StartOpt.py:61`, `DemoEnd.py:24`).
+- **W10-GUISB-5** — `showMap` bound the farsight map's `ShowMapNotes` to `VIEW_NOTES` (1);
+  `GUIMA.py:51` binds `IE_GUI_MAP_REVEAL_MAP` (3). The value selects `MapControl`'s reveal
+  arm, its cast cursor and its press law (MapControl.cpp:279–291, 311–317), so the farsight
+  map had behaved like the journal map. `initMapWindow`'s own `VIEW_NOTES` binding (:87–89)
+  is untouched.
+- **W10-GUISB-6 — disproven.** The row read the missing `DisplayHelpMouseScrollingSpeed`
+  action as "`SetMouseScrollSpeed` never runs", but the effect is in the option write itself:
+  `optSlider` always sets a `ValueChange` action that calls `svc.setOption`
+  (GUIOPTControls.js:47–50), and the options write routes to `setGameplayOption`, which stores
+  `speed * 2` exactly as `Interface::SetMouseScrollSpeed` does (Interface.cpp:3541–3547). The
+  help text the upstream handler sets is the same strref the slider's own help uses
+  (18018). Pinned end-to-end: moving control 2 writes the option and the engine's scroll speed
+  follows.
+
 ## Wave 10 — MED batch 7 (shared-script seams + game-family flags) — fixed r1656
 
 Pin: `packages/engine/test/r1656-wave10-guisc3-5.test.js` (5 tests).

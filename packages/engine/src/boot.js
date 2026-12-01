@@ -2255,13 +2255,31 @@ export async function bootEngine({
 			return;
 		}
 		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
-		scriptTextQueue = scriptTextQueue.then(async () => {
-			// rule 12 (w9 L-4): a best-effort prefetch must not swallow its rejection.
-			await prefetchString(strref).catch((err) =>
-				logTo(logger, LOG_LEVEL.DEBUG, "Core", `string prefetch ${strref}: ${err?.message ?? err}`),
+		scriptTextQueue = scriptTextQueue
+			.then(async () => {
+				// rule 12 (w9 L-4): a best-effort prefetch must not swallow its rejection.
+				await prefetchString(strref).catch((err) =>
+					logTo(
+						logger,
+						LOG_LEVEL.DEBUG,
+						"Core",
+						`string prefetch ${strref}: ${err?.message ?? err}`,
+					),
+				);
+				displayStringCore(target, strref, flags, null, displayStringSvc());
+			})
+			// W10-SVC-3: upstream is synchronous (Interface.cpp:1353–1372), so a throw in
+			// the display limb must not end the chain — a rejected chain stays rejected, and
+			// every later script/overhead string was dropped for the rest of the session
+			// (plus an unhandled rejection). Absorb it here (rule 12: log it).
+			.catch((err) =>
+				logTo(
+					logger,
+					LOG_LEVEL.ERROR,
+					"Core",
+					`DisplayString ${strref}: ${err?.stack ?? err?.message ?? err}`,
+				),
 			);
-			displayStringCore(target, strref, flags, null, displayStringSvc());
-		});
 	};
 
 	// --- effect opcode registry (Globals::Init + EffectQueue.cpp:34–136) ---

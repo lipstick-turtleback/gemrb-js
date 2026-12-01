@@ -11659,3 +11659,47 @@ headless boot, the flag values against the GameCheck law, a real select/toggle/s
 against two fake party members, `ActOnPC`'s dispatch into `GameControl.performActionOn`,
 `GameControlSetScreenFlags` flipping the live screen bit, and both module-level refreshes
 being safe before any window binds.
+
+## Round 1657 — wave-10 MED batch 8: a terminal promise chain, the farsight map, and two pins that could not fail
+
+Three findings, three different failure classes.
+
+**A rejected chain is terminal.** `displayScriptString` serialises the asynchronous TLK
+prefetch through `scriptTextQueue = scriptTextQueue.then(async () => …)`, because the string
+text arrives through a platform seam while upstream's `DisplayStringCore`
+(Interface.cpp:1353–1372) is a plain synchronous call. The prefetch already caught its own
+rejection, but the display limb did not: anything thrown inside `displayStringCore` — a sender
+without a `Type`, a decode failure, a bad area — rejected the queue, and a rejected promise
+stays rejected. Every later script string and overhead float was dropped for the rest of the
+session, silently (an unhandled rejection is not a console-visible engine log). The chain now
+carries a `.catch` that logs the strref (rule 12) and, crucially, returns a _resolved_ promise,
+so the queue re-arms. That is the JS-only shape of a bug the C++ engine could not have: there
+is no "the interpreter is still fine" fallback when the continuation itself dies.
+
+**The farsight map was the journal map.** `GUIMA.showMap` (the `Farsight`/`ShowMap` window)
+bound the map control's `ShowMapNotes` dictionary variable to `VIEW_NOTES` (1), but
+`GUIMA.py:51` binds `IE_GUI_MAP_REVEAL_MAP` (3); only `InitMapWindow` (:87–89) uses
+`VIEW_NOTES`. `MapControl` branches on that value: reveal mode is the one that casts
+(`IE_CURSOR_CAST`, MapControl.cpp:279–291) and whose press reveals the clicked cell
+(:311–317), while view-notes mode fills the linked label with note text and recenters. So the
+farsee window looked right and behaved like the journal map. That is the wave's recurring
+shape: the control _renders_, the mode decides the law.
+
+**Two pins that could not fail.** W10-GUISB-2/-3 named a real missing method
+(`GButton.MakeDefault/MakeEscape`) that r1649 already ported onto `Button`
+(GUIClasses.py:346–350), but the wave-9 pins for `StartOpt.onLoad` and `DemoEnd.onLoad` drove
+_mocks that defined `makeEscape`/`makeDefault` themselves_ and asserted the mock's own flag.
+A pin that supplies the very method it is checking passes forever, including after the real
+method is deleted. Both mocks now attach `Button.prototype.makeEscape/makeDefault` and record
+only `SetHotKey`, so the pins exercise the ported code path
+(`StartOpt.py:61`, `DemoEnd.py:24`).
+
+**W10-GUISB-6 is disproven.** The row read the missing `DisplayHelpMouseScrollingSpeed`
+callback as "`SetMouseScrollSpeed` never runs and the engine keeps its boot value". But the
+callback is not where the effect lives: `optSlider` always installs a `ValueChange` action that
+calls `svc.setOption` (GUIOPTControls.js:47–50), and the options write lands in
+`setGameplayOption`, which stores `speed * 2` — exactly `Interface::SetMouseScrollSpeed`
+(Interface.cpp:3541–3547). Upstream's handler only adds the OPTHELP label, and that strref
+(18018) is the slider's own help text, already shown by `bindHelp`. Pinned end-to-end: moving
+slider 2 writes the option and `getMouseScrollSpeed()` follows, so the ported UI already has
+the behaviour the row claimed was missing.
