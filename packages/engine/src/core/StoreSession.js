@@ -2,6 +2,8 @@
 // steal, identify, rent rooms, drinks and cures over a ported `Store`, with gold/stock/space/
 // sellability checks. Pure over injected services so it is unit-testable and host-agnostic.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: plugins/GUIScript/GUIScript.cpp (ChangeStoreItem) + GUIScripts/GUISTORE.py —
+// the store transaction law below the shop window.
 
 import { IE } from "../includes/ie_stats.js";
 import { readItem } from "./Interface.js";

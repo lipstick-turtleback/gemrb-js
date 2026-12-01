@@ -4,6 +4,8 @@
 // class's level 1 and new class abilities granted. The proficiency/spell/skill selection screens of the original
 // GUI are not part of this port: the new class starts without picks, and kits are not considered.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUICommon.py (CanDualClass) + GUIScripts/DualClass.py
+// (DCMainDonePress) — the dual-class eligibility rules and the class switch.
 
 import { IE } from "../includes/ie_stats.js";
 import { raceRowName } from "./CharGen.js";

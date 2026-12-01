@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/PaperDoll.py — the paperdoll preview window and the colour picker.
 // PaperDoll.py port: the paperdoll preview window and the colour picker.
 
 import { AnimationFlags } from "../core/Animation.js";

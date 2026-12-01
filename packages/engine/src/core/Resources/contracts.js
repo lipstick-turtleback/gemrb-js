@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: no upstream counterpart — the closed set of platform contracts
+// (filesystem/video/audio/input/time) that GemRB reaches through `core->`; hosts inject them.
 /**
  * Platform-injected contracts shared by every GemRB.js host (Node, web,
  * native). The engine core must never import `node:*` or use host globals;

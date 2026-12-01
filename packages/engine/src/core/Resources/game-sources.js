@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/Interface.cpp:328–401 (the search path) + core/ResourceManager.cpp:166
+// (lazy reads) — the game-installation mount and byte facade the boot path builds.
 /**
  * Opens a game installation the way GemRB's Interface::Interface does: binds the host
  * filesystem + zlib codec (the platform seam), builds GameData's ResourceManager search path

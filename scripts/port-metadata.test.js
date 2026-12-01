@@ -6,7 +6,11 @@
 //    `// Readiness:` line says `moved to <module>`, `no body (…)`, or the honest
 //    `replaced`/`seam` (a JS idiom or a host boundary needs no body);
 //  - every module under core/GameScript is either a manifest target or a split target, so
-//    the report's file list covers the real code (wave-7 #19: ten modules had no row).
+//    the report's file list covers the real code (wave-7 #19: ten modules had no row);
+//  - every engine module states where it comes from: the generated block, a hand-written
+//    `// GemRB port: <source>` / `// Upstream: <source>` line, or `// Port addition:` when it
+//    has no upstream counterpart (L-8, remeasured r1646: a C++-shaped ledger key never
+//    matches a `GUIScripts/*.js` module, so provenance is what has to be enforced).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -102,4 +106,28 @@ test("core/GameScript modules are all tracked by the ledger", () => {
 		.map((name) => `${ENGINE}/core/GameScript/${name}`)
 		.filter((path) => !splitTargets.has(path) && !targets.has(path));
 	assert.deepEqual(untracked, [], "add a splitTargets row (or a ledger target) for each module");
+});
+
+test("every engine module states its upstream provenance", () => {
+	const splitTargets = new Set(Object.keys(manifest.splitTargets ?? {}));
+	const targets = new Set(
+		Object.values(manifest.files)
+			.map((rec) => rec.target)
+			.filter(Boolean),
+	);
+	for (const source of Object.keys(manifest.files))
+		targets.add(`${ENGINE}/${source.replace(/\.(cpp|h)$/u, "")}.js`);
+	const undeclared = [];
+	for (const path of walkJs(ENGINE)) {
+		const text = readFileSync(join(ROOT, path), "utf8");
+		if (text.includes("// GemRB port metadata (generated)")) continue;
+		const head = text.split("\n").slice(0, 20).join("\n");
+		const declared = /^\/\/ (GemRB port|Upstream|Port addition):/mu.test(head);
+		if (!declared && !splitTargets.has(path) && !targets.has(path)) undeclared.push(path);
+	}
+	assert.deepEqual(
+		undeclared,
+		[],
+		"add a `// GemRB port: <upstream>` / `// Port addition:` header line (L-8)",
+	);
 });

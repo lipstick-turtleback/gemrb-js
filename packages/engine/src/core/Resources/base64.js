@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: no upstream counterpart — a dependency-free Base64 decoder for the
+// vendored engine tables (`src/data/`), because hosts may lack `atob`.
 /**
  * Minimal Base64 decoding, dependency-free and free of any host API (`atob`
  * is a Web API, so `packages/core` cannot use it). Only used for the vendored

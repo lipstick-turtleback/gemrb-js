@@ -111,6 +111,17 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1646 (2026-12-01, ledger coverage — provenance is the enforceable row) — pin in `scripts/port-metadata.test.js` (5)
+
+**L-8 (LOW) remeasured and fixed r1646** — the r1642 note claimed 118 engine modules had no
+ledger row; remeasuring the way the ledger actually resolves a module (generated metadata block,
+or a `splitTargets`/ledger `target`, or a hand-written provenance line) gave **23**, of which 14
+named no upstream source in a machine-checkable form. Every engine module now opens with
+`// GemRB port: <upstream>`, `// Upstream: <dir>` for the vendored tables, or
+`// Port addition: no upstream counterpart — <why>` for the five JS-only seams (`boot.js`,
+`ServiceCache.js`, `Resources/{contracts,memory-fs}.js`, `Video/RgbaCanvas.js`), and the new pin
+fails on any module that states nothing. Detail in the r1642 section's L-8 row.
+
 ## r1645 (2026-12-01, wave-9 guisc — the quick-spell slot law) — pins in `packages/engine/test/r1645-qspell-slots.test.js` (7)
 
 **w9-GUISC-9 (MED) fixed r1645** — `setQSpellBtn` (`ActionsWindow.py:1336–1380`) was reimplemented
@@ -200,13 +211,23 @@ Verified clean while auditing the same function: `UnshiftBookType` (`:1669–167
   their headers and the file index links them; the other seven were already split targets
   whose row the audit could not see. Pinned: every `core/GameScript` module is a ledger
   target, a split target or a mirror counterpart.
-- **New, measured (LOW, open): 118 engine modules still have no ledger row at all** — 112 of
-  them are `GUIScripts/*.js`, whose upstream counterparts are `GUIScripts/**/*.py` and which
-  the C++-shaped ledger has never carried (the rest are `core/Gameplay*`, `apps`-side hosts
-  and plugin helpers). Fix path: add a `.py`-source `splitTargets` row per module (the same
-  machinery that landed above) and let `port:files` generate their headers. Tracked here so
-  the number is not silently re-discovered; the pin below already enforces it for
-  `core/GameScript`.
+- **L-8 (LOW, ledger coverage) — remeasured r1646, then fixed r1646.** The r1642 figure of
+  "118 engine modules with no ledger row" was a measurement error: it only counted a module as
+  ledger-covered when its **JS path** matched a file, so every module whose row is keyed by its
+  upstream path (the whole generated-header population) looked unrowed. Measured the way the
+  ledger actually works — generated metadata block, or `splitTargets`/ledger `target`, or a
+  hand-written provenance line — the real number was **23** modules, and **14** of them named no
+  upstream source in a machine-checkable form at all (`boot.js`, `core/CharGen.js`,
+  `core/Resources/{base64,game-sources,resource-types}.js`, `core/Streams/ByteWriter.js`,
+  `core/Video/AreaView.js`, `data/unhardcoded/bg2.js`, `GUIScripts/{GUILOAD,GUIOPT,GUIOPTControls,
+GUIREC,GUIRECCommon,GUISAVE}.js`, plus nine already-carried headers). Fixed: every engine module
+  now opens with `// GemRB port: <upstream>`, `// Upstream: <dir>` (vendored tables) or
+  `// Port addition: no upstream counterpart — <why>` (the five genuine JS-only seams:
+  `boot.js`, `ServiceCache.js`, `Resources/{contracts,memory-fs}.js`, `Video/RgbaCanvas.js`), and
+  the new pin `scripts/port-metadata.test.js` › "every engine module states its upstream
+  provenance" fails on any module that states nothing. The `GUIScripts/**/*.py` rows themselves
+  stay out of the C++-shaped `files` ledger on purpose (`scripts/port-files.mjs` only mirrors
+  `.cpp`/`.h`): provenance + the pin is the enforceable form, not a 112-row `.py` fiction.
 
 ## r1641 (2026-12-01, wave-7/8 Actor + level-up residuals) — pins in `packages/engine/test/r1641-levelup-hp.test.js` (3) + updated `r1573`/`batch62`/`r1564`
 
@@ -541,7 +562,7 @@ Six parallel read-only audit subagents over the CHU UI surface (143 findings: 18
 - 2026-11-30T22:21Z · **medium** · GUIMG · `selectMageSpells` writes `CurrentIndex` onto the shared cached `Spell` (`GUIMG.js:315–316`, `GameData.getSpell` → `SpellCache` entry) — the same rule-5 defect fixed in wave 7 V5, not applied here — and dereferences `getSpell("")`'s `null` when a book entry is missing → `TypeError` during page build · **fixed r1629** — per-call shallow copy for `CurrentIndex` (rule 5, same class as w7 V5) + null-safe `spell?.CurrentIndex` in the remove handler; pinned in `r1629-wave8-pins.test.js`
 - 2026-11-30T22:21Z · **medium** · window lifetime · no `~WindowManager` equivalent: `closeAllWindows()` only queues into `closedWindows` and `destroyClosedWindows()` is reachable only from `makeWindow()`, so teardown/restart never frees queued windows or their video buffers (`core/GUI/WindowManager.js`, report #2) · **fixed r1629** — `WindowManager.dispose()` mirrors `~WindowManager` (WindowManager.cpp:78–86: closeAllWindows + destroyClosedWindows + gameWin=null), wired into the host per-boot teardown (`apps/game/main.js`); pinned in `r1629-wave8-pins.test.js`
 - 2026-11-30T22:21Z · disproven · GUICommon · "`setGamedaysAndHourToken` treats gameTime ticks as seconds (15× too large)": the port divides by 7200/300/60 exactly as `GUICommon.py:118–131`; inputs are ticks on both sides (`GUICommon.js:401–418`) · **disproven**
-- 2026-11-30T22:21Z · adjusted · level-up · "`maximumHP: true` makes the HP-roll branch unreachable": `LUCommon.js:294–300` does read `GetVar("Maximum HP")` + difficulty, so rolling is reachable; only the boot seam hardcodes `maximumHP: true` (`boot.js:6247,6252`) → the two level-up paths disagree (high→medium) · **open**
+- 2026-11-30T22:21Z · adjusted · level-up · "`maximumHP: true` makes the HP-roll branch unreachable": `LUCommon.js:294–300` does read `GetVar("Maximum HP")` + difficulty, so rolling is reachable; only the boot seam hardcodes `maximumHP: true` (`boot.js:6247,6252`) → the two level-up paths disagree (high→medium) · **fixed r1641** (boot now passes `getVar` to `CharGen.setupHP`; pin `packages/engine/test/r1641-levelup-hp.test.js`)
 
 ## Wave 7 (2026-11-30T21:16Z full-engine code-quality + parity sanity audit: quality/purity, core/GUI, Scriptable+animation, core game/map/interface, effects/audio-video, plugins) — **V1–V6, V8 + save-path logs fixed r1629**; report [`audit-wave7-report.md`](audit-wave7-report.md)
 
@@ -555,7 +576,7 @@ Six parallel read-only audit subagents (118 findings: 4 high / 28 medium / 54 lo
 - 2026-11-30T21:16Z · low · engine purity · `core/Video/AreaCensus.js` is a host area-picker (self-declared "web host; audit P10", residue of the archived `packages/core/src/world/areas.js`) with no engine consumer; `core/ResourceManager.js:26–70` carries a WFX decoder with no oracle counterpart (oracle only maps `IE_WFX_CLASS_ID → "wfx"`, `ResourceManager.cpp:59`) and `parseWfx` has no engine consumer · **fixed r1629** — `AreaCensus.js` + its 2 tests deleted (dead host residue; live host picker is `apps/game/area-list.js`), `parseWfx`/`WFX_*` removed from `ResourceManager.js` + barrel (oracle has no WFX reader), manifest entries marked removed; `wfx-var.test.js` kept VAR-only
 - 2026-11-30T21:16Z · medium (rule 21 hardening) · MOS importer · V1 `width/height` reach `new Uint8Array(w*h*4)` with only the block-table bound checked (V2 has a dimension guard) — a 20-byte corrupt MOS can request ~17 GB. `plugins/MOSImporter/MOSImporter.js:203–216` vs `:225`; oracle has the same unguarded `malloc` (`MOSImporter.cpp:29–34,88`), so this is JS-safety hardening, not a parity divergence · **fixed r1629** — 1 GiB RGBA cap (`checkMosDimensions`) on both V1 and V2 paths, loud `BinaryFormatError`; pinned in `r1628-wave7-pins.test.js`
 - 2026-11-30T21:16Z · medium · logging (rule 12) · ~120 `services.log?.(…)` optional-chained log calls silently drop their message when a host omits the hook, plus two silent `-1` returns in the save path (`Interface.js:1368,1384`) — the exact case rule 12 exists for · **partly fixed r1629** — the two `writeWorldMap` silent `-1` returns now log (marked rule-12 additions; upstream Interface.cpp:3850–3853/:3878–3880 is silent); the ~120 optional-chained `services.log?.()` calls remain open (host always supplies the hook today)
-- 2026-11-30T21:16Z · ledger · `port-status.md` truthfulness · 76 files are nothing but the 8-line generated header yet claim `Readiness: 100%`, and 188 files carry the line overall; the report reads 100% for modules whose code lives under another name (`core/ItemMgr.js` → `core/ResourceMgr.js`) · **open**
+- 2026-11-30T21:16Z · ledger · `port-status.md` truthfulness · 76 files are nothing but the 8-line generated header yet claim `Readiness: 100%`, and 188 files carry the line overall; the report reads 100% for modules whose code lives under another name (`core/ItemMgr.js` → `core/ResourceMgr.js`) · **fixed r1642** (`scripts/port-files.mjs` reads the body; pin `scripts/port-metadata.test.js`); the residual 118 row-less modules are tracked at r1642 (L-8)
 - 2026-11-30T21:16Z · low · cross-cutting · structural mirroring was checked mechanically and is **complete**: every oracle `core/*.cpp` (63) has a same-named port file, every `core/` subdirectory has zero missing mirrors, all 47 oracle `plugins/*/` dirs exist except `Tracy` (profiler, intentionally unported). File-level parity is not the risk surface · verified clean
 - 2026-11-30T21:16Z · low · rule 14 · whole-tree grep (`packages/engine/src`): 0 hits for `document.`/`navigator`/`elementFromPoint`/`localStorage`/`requestAnimationFrame`/`innerHTML`/`getContext`/`HTMLElement`/`aria-`/`title=`/`from "node:"`; `console.*` only inside `core/Logging/*` sinks. Engine purity holds · verified clean
 - 2026-11-30T21:16Z · disproven · effect queue · `countEffects` "returns 0 where upstream uses −1/`0xffffffff` as a wildcard": there is no ref overload in `EffectQueue`; the `GUIScript.js:311–326` wrapper already maps an empty name to `0xffffffff` and an unresolved named ref to `op < 0 → 0`, exactly `EffectQueue.cpp:326–334` then `:2211–2232` · **disproven** (audit-w7-effects #1)

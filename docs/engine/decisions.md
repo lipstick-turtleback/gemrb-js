@@ -11343,3 +11343,21 @@ One deliberate deviation, stated in the code: upstream's list-builder skips a me
 whose SPL resource fails to resolve, so the corner would read 0; the port counts it, because the
 action bar is drawn from the stat plus the spellbook and a missing SPL must not blank a slot that
 the game will happily cast — `setSpellIcon` already logs the unresolvable ref (rule 12).
+
+## Round 1646 — a module's provenance is what the ledger can actually enforce
+
+The ledger is keyed by GemRB's **C++** files (`scripts/port-files.mjs` mirrors `X.cpp`/`X.h` onto
+`packages/engine/src/X.js`), so a `GUIScripts/*.js` module can never be a `files` key: its upstream
+is `GUIScripts/*.py`, a family the C++-shaped ledger has never carried, and `splitTargets` rows
+legally cite only sources that already exist in `files`. A r1642 measurement that required a module's
+own JS path to appear as a key therefore reported 118 row-less modules where the honest count was
+23 — the rest were covered by rows keyed on their upstream path.
+
+Rather than inventing a parallel `.py` ledger section, the invariant that matters gets pinned
+directly: every engine module has to say where it comes from, in one of three machine-checkable
+forms — the generated metadata block, `// GemRB port: <upstream>`, `// Upstream: <dir>` (the
+vendored `unhardcoded/` tables), or `// Port addition: no upstream counterpart — <why>` for a module
+that is genuinely ours. Fourteen modules had cites in prose but none in that form; they now do,
+and `scripts/port-metadata.test.js` › "every engine module states its upstream provenance" fails
+when a new module says nothing, so the gap cannot reopen silently (rule 12: the ledger and the
+files agree, or a test says they do not).

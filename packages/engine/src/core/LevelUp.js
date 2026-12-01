@@ -4,6 +4,8 @@
 // and caster spell slots. Dual-class and the Nameless One's per-class XP are not modelled (reported as
 // unsupported). Pure over gameData + actor so it is testable.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/LUCommon.py (CanLevelUp/GetNextLevelFromExp) + GUIScripts/LevelUp.py
+// — the level-up numeric core below the CHU pages.
 
 import { IE } from "../includes/ie_stats.js";
 

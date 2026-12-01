@@ -2,6 +2,7 @@
 // is unit-testable. "sell" = the store sells to the party (SellMarkup, charisma, reputation);
 // "buy" = the store buys from the party (BuyMarkup, depreciation by stock already held).
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUISTORE.py:1747–1801 (GetRealPrice) — the barter price chain.
 
 export const SHOP_NOREPADJ = 0x2000; // StoreActionFlags::NOREPADJ
 

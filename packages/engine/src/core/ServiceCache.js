@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: no upstream counterpart — the memoised `svc()` seam that stands in for
+// GemRB's `core->` globals (docs/engine/platform-interface.md), one cached layer per instance.
 // Memoised `svc()` for Scriptable/Movable/Actor. Each svc() used to rebuild ~25 closures and spread
 // three service layers on EVERY call — ~40 % of an engine tick in the profile. The closures only
 // capture `this`, so one copy per instance is enough; the cache is rebuilt whenever the injected

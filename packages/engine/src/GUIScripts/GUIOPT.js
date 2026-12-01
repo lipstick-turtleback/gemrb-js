@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUIOPT.py — the options pages (gameplay/graphics/sound).
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";

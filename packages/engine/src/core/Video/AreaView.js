@@ -6,6 +6,7 @@
 // tiles are static for now — sequence playback lands with the animation
 // work), wall occlusion/stencils deferred with the WED geometry commit.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/TileOverlay.cpp (Draw) — the area floor/overlay composition below.
 
 import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
 import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";

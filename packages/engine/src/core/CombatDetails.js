@@ -2,6 +2,8 @@
 // inventory windows display. The engine already computes everything (Actor.getCombatDetails,
 // ArmorClass, ToHitStats); this assembles the same report dict for the host UI.
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: plugins/GUIScript/GUIScript.cpp:12089–12179 (GemRB.GetCombatDetails) — the
+// record/inventory weapon, AC and to-hit report.
 
 import { IE } from "../includes/ie_stats.js";
 

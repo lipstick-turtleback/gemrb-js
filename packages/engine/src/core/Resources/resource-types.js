@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: core/ResourceManager.cpp (TypeExt) + includes/SClassID.h — resource type ids
+// and extension mapping.
 /**
  * Resource type IDs and extension mapping.
  *

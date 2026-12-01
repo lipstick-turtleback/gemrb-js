@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/bg2/CharGen*.py + GUIScripts/CharGenCommon.py (the numeric laws) —
+// see the cite list below for the per-law upstream lines.
 // BG2 character-generation numeric laws — the engine-side port of the rules the
 // GemRB GUI scripts apply at chargen/level-up. The full CharGen flow is a Python
 // GUI state machine (GUIScripts/bg2/CharGen*.py); the *selection* around these

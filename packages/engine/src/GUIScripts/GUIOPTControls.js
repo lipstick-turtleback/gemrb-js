@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUIOPTControls.py — the keyboard/gamepad binding pages.
 // BG2 helpers from GUIScripts/GUIOPTControls.py.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";

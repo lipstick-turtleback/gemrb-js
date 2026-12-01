@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: no upstream counterpart — the in-memory GameFilesystem the tests and hosts
+// materialise, mirroring GemRB's VFS path semantics (core/VFS.cpp: case-insensitive lookups).
 /**
  * In-memory GameFilesystem — used by tests and later by host adapters that
  * materialize their own cached contents. Case-insensitive, POSIX-style paths.
