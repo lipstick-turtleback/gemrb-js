@@ -111,6 +111,27 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1634 (2026-12-01, wave-9 MED world tier — TileProps from the WED extent + the HT elevation channel) — pins in `packages/engine/test/searchmap.test.js` (10 + the gated real-data check)
+
+- **w9-WORLD-1 (MED) fixed r1634** — `<wedref>HT` was never read, so every cell kept
+  `TileProps::defaultElevation` and `Map::GetHeight` (Map.cpp:2282–2286) answered 0 for
+  the whole area: actors, projectiles and area animations all drew at ground level.
+  `loadAreaSearchmap` now decodes `HT` and feeds the ELEVATION channel through the
+  image's palette red channel exactly as upstream does
+  (`hmpal->GetColorAt(*hmit).r`, AREImporter.cpp:235–238); a missing heightmap is a
+  rule-12 ERROR naming the resource instead of a silent flat map. Real BG2:EE AR0601
+  now carries 11 distinct elevation values (63–239 ⇒ −4…+6), grid 160×160.
+- **w9-WORLD-3 (MED) fixed r1634** — the TileProps grid was sized from the SR bitmap.
+  Upstream sizes it from the tilemap (`tm->GetMapSize()` ÷ (16, 12),
+  AREImporter.cpp:222–227) and then iterates the _propsize_ grid, advancing each source
+  iterator only while it is inside its image, so a cropped SR/HT/LM leaves the
+  uncovered cells at their channel defaults (the comment at AREImporter.cpp:216–220
+  names BG2 AR0325 as a shipped example). `parseSearchmap` therefore takes the WED
+  extent (`size`) and applies that iterator law for all three channels; cells the SR
+  does not cover are `IMPASSABLE` (upstream's `defaultSearchMap`), not
+  `terrainTable[0]`. On BG2:EE the bitmaps match the extent exactly (probed AR0600/01/
+  02/04/07), so this is a no-op for the stock data and correct for the cropped ones.
+
 ## r1633 (2026-12-01, wave-9 MED sweep — CHU bounds/read context, layout termination, effect tint/party/seams, BCS truncation, Actor latches) — pins in `packages/engine/test/r1633-wave9-meds.test.js` (13)
 
 - **w9-UI-7 (MED, rule 21) fixed r1633** — `parseChu` looped the raw header dword

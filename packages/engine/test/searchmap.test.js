@@ -137,9 +137,14 @@ test("loadAreaSearchmap logs a missing lightmap instead of silently blackening a
 		logger: { error: (...args) => errors.push(args), warning() {}, message() {} },
 	});
 	assert.equal(sm.lightPalette, undefined);
-	assert.equal(errors.length, 1);
-	assert.match(errors[0][1], /no lightmap/);
-	assert.equal(errors[0][3], "AR0609LM");
+	const lightErr = errors.filter((args) => /no lightmap/.test(args[1]));
+	assert.equal(lightErr.length, 1);
+	assert.equal(lightErr[0][3], "AR0609LM");
+	// the missing HT is a second, separate diagnostic (w9-WORLD-1)
+	assert.ok(
+		errors.some((args) => /no heightmap/.test(args[1])),
+		"heightmap gap is named",
+	);
 });
 
 test("loadAreaSearchmap logs a truecolor lightmap that has no palette", () => {
@@ -154,9 +159,109 @@ test("loadAreaSearchmap logs a truecolor lightmap that has no palette", () => {
 		logger: { error: (...args) => errors.push(args), warning() {}, message() {} },
 	});
 	assert.equal(sm.lightPalette, undefined);
-	assert.equal(errors.length, 1);
-	assert.match(errors[0][1], /has no palette/);
-	assert.equal(errors[0][3], "AR0609LM");
+	const paletteErr = errors.filter((args) => /has no palette/.test(args[1]));
+	assert.equal(paletteErr.length, 1);
+	assert.equal(paletteErr[0][3], "AR0609LM");
+});
+
+// ── w9-WORLD-1 / w9-WORLD-3: MakeTileProps from the WED extent ─────────────
+
+test("r1633 w9-WORLD-3: the grid comes from the WED extent, not the SR bitmap (AREImporter.cpp:222–227)", () => {
+	// 2×2 WED cells ⇒ 2*64/16 = 8 cols, ceil(2*64/12) = 11 rows; the SR image only
+	// covers 2×1 cells, so everything else keeps the channel defaults.
+	const sr = synthBmp({ width: 2, height: 1, indices: [9, 8] });
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref) => (ref === "AR0609SR" ? sr.bytes : null) },
+		ref: "AR0609",
+		wedName: "AR0609",
+		wed: { width: 2, height: 2 },
+		logger: { error() {}, warning() {}, message() {} },
+	});
+	assert.equal(sm.width, 8);
+	assert.equal(sm.height, 11);
+	assert.deepEqual(
+		Array.from(sm.terrain.subarray(0, 4)),
+		[9, 8, 0, 0],
+		"top-left block is the image",
+	);
+	assert.deepEqual(
+		Array.from(sm.flags.subarray(0, 4)),
+		[DEFAULT_TERRAIN_FLAGS[9], DEFAULT_TERRAIN_FLAGS[8], 0, 0],
+		"covered cells keep terrainTable; the rest are IMPASSABLE (TileProps::defaultSearchMap)",
+	);
+	assert.equal(sm.flags[8], PATH_MAP_FLAGS.IMPASSABLE, "the row below the image is impassable");
+	assert.equal(sm.elevation[8], 128, "defaultElevation outside the HT");
+});
+
+test("r1633 w9-WORLD-1: <wedref>HT feeds the elevation channel through its palette red", () => {
+	// HT palette red = the elevation value upstream reads (hmpal->GetColorAt(*hmit).r).
+	const sr = synthBmp({ width: 2, height: 1, indices: [9, 9] });
+	const ht = synthBmp({
+		width: 2,
+		height: 1,
+		indices: [1, 2],
+		palette: [
+			[0, 0, 0, 0],
+			[255, 255, 255, 0],
+			[64, 64, 64, 0],
+		],
+	});
+	const resources = { AR0609SR: sr.bytes, AR0609HT: ht.bytes };
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref) => resources[ref] ?? null },
+		ref: "AR0609",
+		wedName: "AR0609",
+		wed: { width: 1, height: 1 },
+		logger: { error() {}, warning() {}, message() {} },
+	});
+	assert.deepEqual(
+		Array.from(sm.elevation.subarray(0, 2)),
+		[255, 64],
+		"palette red, not the index",
+	);
+});
+
+test("r1633 w9-WORLD-1: a cropped HT keeps the default elevation for the uncovered cells", () => {
+	const sr = synthBmp({ width: 2, height: 2, indices: [9, 9, 9, 9] });
+	const ht = synthBmp({
+		width: 1,
+		height: 1,
+		indices: [1],
+		palette: [
+			[0, 0, 0, 0],
+			[255, 255, 255, 0],
+		],
+	});
+	const resources = { AR0609SR: sr.bytes, AR0609HT: ht.bytes };
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref) => resources[ref] ?? null },
+		ref: "AR0609",
+		wedName: "AR0609",
+		wed: { width: 3, height: 3 }, // 12×16 grid, image is 2×2 and HT 1×1
+		logger: { error() {}, warning() {}, message() {} },
+	});
+	assert.equal(sm.width, 12);
+	assert.equal(sm.height, 16);
+	assert.equal(sm.elevation[0], 255, "the single covered cell");
+	assert.equal(sm.elevation[1], 128, "the neighbour keeps defaultElevation");
+});
+
+test("r1633 w9-WORLD-1: a missing heightmap logs instead of silently flattening the area", () => {
+	const sr = synthBmp({ width: 1, height: 1, indices: [9] });
+	const errors = [];
+	const sm = loadAreaSearchmap({
+		scheduler: { getBytesSync: (ref) => (ref === "AR0609SR" ? sr.bytes : null) },
+		ref: "AR0609",
+		wedName: "AR0609",
+		wed: { width: 1, height: 1 },
+		logger: { error: (...args) => errors.push(args), warning() {}, message() {} },
+	});
+	assert.equal(sm.elevation[0], 128);
+	assert.ok(
+		errors.some((args) => /no heightmap/.test(args[1])),
+		"rule 12: the gap is named",
+	);
+	assert.equal(errors.find((args) => /no heightmap/.test(args[1]))[3], "AR0609HT");
 });
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";

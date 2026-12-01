@@ -11008,3 +11008,33 @@ tint, …)` (ScriptedAnimation.cpp:588) takes the tint by value and ShaderTint
   (Interface.cpp:3679–3718) that `Actor.cpp:10924–10926,10955` uses. Both now go
   through `svc().applyEffect(fx, this, this)`; a harness without the seam keeps the
   in-queue application and says so at DEBUG.
+
+## Round 1634 — the world tile properties get their extent and their elevation
+
+The wave-9 audit's world tier found `Map::GetHeight` structurally dead (elevation
+never populated) and the TileProps grid sized from the bitmap instead of the tilemap.
+Both are the same function upstream: `AREImporter::MakeTileProps`.
+
+- **Extent first.** `MakeTileProps` (AREImporter.cpp:222–227) derives the grid from
+  `tm->GetMapSize()` — `(w / SEARCHMAP_TILE_WIDTH, ceil(h / SEARCHMAP_TILE_HEIGHT))`,
+  i.e. `(cells*4, ceil(cells*64/12))` — and only then samples `<wedref>SR`, `<wedref>HT`
+  and `<wed:.6>LM/LN` into it. `parseSearchmap` now takes that `size` and applies
+  upstream's iterator law (`smit`/`hmit`/`lmit` advance only while the cell is inside
+  the image, AREImporter.cpp:245–268): a cropped bitmap loses cells to the channel
+  defaults instead of shrinking the grid, and the cells the SR does not cover stay
+  `IMPASSABLE` (upstream's `defaultSearchMap`), never `terrainTable[0]`. The commented
+  example upstream gives is BG2 AR0325. Probed BG2:EE AR0600/AR0601/AR0602/AR0400/AR0700:
+  SR/HT/LM match the extent exactly, so the stock data is unchanged — the fix is for
+  the cropped ones.
+- **Elevation is a palette channel.** The HT bitmap is 8-bit and upstream writes
+  `hmpal->GetColorAt(*hmit).r` into the ELEVATION channel (:235–238), _not_ the raw
+  index; `TileProps::QueryElevation` then maps that 0–255 value to −7…+7
+  (TileProps.cpp:104–112). Decoding it this way is what makes `Map::GetHeight`
+  (Map.cpp:2282–2286) and therefore the actor/projectile/area-animation draw order
+  real. A missing or unpalettised HT logs (rule 12) and keeps `defaultElevation`
+  (128 ⇒ height 0), which is the old behaviour made visible; upstream throws.
+- **Where the WED comes from.** `loadAreaSearchmap` takes the already-parsed `wed` when
+  the caller has one (the host's `composeAreaView`) and otherwise reads `wedName`
+  through the scheduler — the engine's lazy area load path — mirroring upstream's
+  GetTileMap-before-MakeTileProps order rather than threading a new dependency through
+  boot.
