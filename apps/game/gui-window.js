@@ -888,6 +888,16 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 				storeRef: ref,
 				getBackpack: () => eng.slotLayout().backpack,
 				leaveStore: () => eng.leaveStore(ref),
+				// GUISTORE.py:1148 — ITM_F_CONTAINER needs `gamedata->Exists(resref,
+				// IE_STO_CLASS_ID)` (GUIScript.cpp:9199–9204), i.e. the item's store file.
+				storeExists: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_STO_CLASS_ID)),
+				// GUISTORE.py:1154/:1166 — LoadRighthandStore/CloseRighthandStore. The port's
+				// righthand store IS the bag pane, so the two calls open/close it.
+				loadRighthandStore: (bagRef) =>
+					windowServices.onOpenBag
+						? windowServices.onOpenBag(bagRef, null)
+						: mainLogger.warning("GUI", "OpenBag: no onOpenBag host seam for '{}'", bagRef),
+				closeRighthandStore: () => eng.onStoreClose?.(),
 				reopenInventory: () => openInventoryWindow(windowServices),
 				playDefaultSound: (sound) => eng.scriptRuntime?.playDefaultSound?.(sound),
 			};

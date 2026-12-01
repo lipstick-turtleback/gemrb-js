@@ -319,6 +319,11 @@ function setupBorders(btn, svc) {
 	btn.setBorder(2, disabled, false, true);
 }
 
+// GUISTORE.py:401–405 (`SetText (24892)`) and :1266 (`SetText (37452)`): the inactive and
+// active labels of the close-container button.
+const BAG_CLOSE_HINT = 24892;
+const BAG_CLOSE = 37452;
+
 export function bindStoreShoppingWindow(win, footer, svc) {
 	const { session, getString } = svc;
 	const bag = session.store.isBag();
@@ -330,6 +335,82 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const prices = [win.getControl(0x1000002b), win.getControl(0x1000002c)];
 	const backpack = win.getControl(44);
 	const number = svc.getFont("NUMBER");
+
+	/**
+	 * UnselectBag (GUISTORE.py:1171–1183) — drop the SHOP_SELECT marks of the container's own
+	 * rows. Upstream flips store flags through ChangeStoreItem; the port keeps the selection in
+	 * `selected`, so clearing the container column is the same law.
+	 */
+	function unselectBag() {
+		if (!bag) return;
+		selected[0].clear();
+	}
+
+	/**
+	 * CloseBag (GUISTORE.py:1158–1168) — reset the four shopping indices, unselect the
+	 * container rows, close the righthand store, redraw. In the port's model the container IS
+	 * the pane's store, so closing the righthand store closes the pane.
+	 */
+	function closeBag() {
+		if (!bag) return;
+		for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"])
+			svc.gs.setVar?.(name, 0); // GUISTORE.py:1161–1164
+		unselectBag();
+		// GemRB.CloseRighthandStore (GUIScript.cpp:6705–6710)
+		if (svc.closeRighthandStore) svc.closeRighthandStore();
+		else Log(LogLevel.ERROR, "GUISTORE", "CloseBag: no closeRighthandStore seam");
+		selected[0].clear();
+		selected[1].clear();
+		win.close();
+	}
+
+	/**
+	 * OpenBag (GUISTORE.py:1136–1170). Three cases upstream:
+	 * (a) a container is already open → the double press sets that row's *take amount*
+	 *     (`OpenItemAmountWindow(Window, STORE_BAG)`), because nested containers cannot be
+	 *     opened in BG2 (:1136–1141);
+	 * (b) a full store whose inventory pane is open → nothing (`if Inventory: return`, :1142);
+	 * (c) otherwise the double-pressed right-hand item, when it is a container
+	 *     (`Function & ITM_F_CONTAINER`), becomes the righthand store: reset the indices,
+	 *     unselect, `LoadRighthandStore(resref)`, redraw (:1144–1156).
+	 * `ITM_F_CONTAINER` is `ITMActions::CAN_STUFF`, which `GemRB.GetItem` builds as
+	 * CheckItemType(SLOT_BAG) plus the existence of the item's `.sto` (GUIScript.cpp:9199–9204
+	 * — that existence check is what keeps PST's eye items from counting as bags).
+	 */
+	function openBag(button) {
+		const rowIndex = button?.value ?? 0;
+		if (bag) {
+			const row = lists[0][bars[0].value + rowIndex];
+			if (!row) return;
+			openItemAmountWindow(svc, row.entry, selected[0].get(row.entry) ?? 1, (amount) => {
+				if (amount) selected[0].set(row.entry, amount);
+				else selected[0].delete(row.entry);
+				redraw();
+			});
+			return;
+		}
+		if (svc.inventoryMode) return;
+		const row = lists[1][bars[1].value + rowIndex];
+		if (!row) return;
+		const item = session.sv?.getItem?.(row.entry.ItemResRef) ?? null;
+		if (!item || !isContainer(item)) return;
+		for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"])
+			svc.gs.setVar?.(name, 0);
+		selected[1].delete(row.entry);
+		// GemRB.LoadRighthandStore (GUIScript.cpp:6677–6690)
+		if (svc.loadRighthandStore) svc.loadRighthandStore(row.entry.ItemResRef);
+		else Log(LogLevel.ERROR, "GUISTORE", "OpenBag: no loadRighthandStore seam");
+		redraw();
+	}
+
+	/**
+	 * ITM_F_CONTAINER (GUIDefines.py:377 = ITMActions::CAN_STUFF), as `GemRB.GetItem` builds
+	 * it: a SLOT_BAG item type whose `.sto` exists (GUIScript.cpp:9199–9204).
+	 */
+	function isContainer(item) {
+		if (!svc.gs.itemTypes.checkItemType(item, SLOT.BAG)) return false;
+		return svc.storeExists ? Boolean(svc.storeExists(item.Name)) : false;
+	}
 
 	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
 	// the store bar exists; a loader without it binds later (deviation noted).
@@ -343,8 +424,16 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	}
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
-	win.getControl(50).setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-	win.getControl(50).setState(ButtonState.LOCKED);
+	// GUISTORE.py:401–405 — the close-container button starts DISABLED, carries text 24892 and
+	// presses CloseBag; RedrawStoreShoppingWindow flips it while a container is open
+	// (:1264–1272). The port set NO_IMAGE|LOCKED once here and never touched it again, so the
+	// button stayed invisible and dead for the whole session.
+	const closeBagButton = win.getControl(50);
+	if (closeBagButton) {
+		closeBagButton.setState(ButtonState.DISABLED);
+		closeBagButton.setText(getString(BAG_CLOSE_HINT));
+		closeBagButton.setAction(ControlAction.Click, () => closeBag());
+	}
 	if (bag) {
 		win.getControl(0x0fffffff).setText(getString(51881));
 		win.getControl(0x1000002f).setText("");
@@ -475,9 +564,26 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 							redraw();
 						});
 					});
+				} else if (session.store.Type !== StoreType.Temple) {
+					// GUISTORE.py:362 — inside a store the right column's double press is
+					// OpenBag: a container item in the PC's pack becomes the righthand store.
+					button.setAction(ControlAction.DoubleClick, () => openBag(button));
 				} else {
 					button.setAction(ControlAction.DoubleClick, null);
 				}
+			}
+		}
+		// GUISTORE.py:1264–1272 — the close-container button is live and labelled exactly
+		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise.
+		if (closeBagButton) {
+			if (bag) {
+				closeBagButton.setText(getString(BAG_CLOSE));
+				closeBagButton.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED
+				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+			} else {
+				closeBagButton.setText(null); // SetText (None) → no label
+				closeBagButton.setState(ButtonState.LOCKED);
+				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 			}
 		}
 	}

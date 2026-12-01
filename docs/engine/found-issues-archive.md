@@ -5,6 +5,30 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 17 (the store window's container button and OpenBag) — fixed r1666
+
+Pin: `packages/engine/test/r1666-wave10-guis2-1-bag.test.js` (7).
+
+| id          | subsystem | port location                                             | finding                                                                                                                                                                                                                                                          |
+| ----------- | --------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUIS2-1 | guisc2    | 'packages/engine/src/GUIScripts/GUISTORE.js:349-350, 441' | In bag/container mode the shopping window's close-container button (control 50) is dead and invisible… (fixed r1666: control 50 gets upstream's init + redraw law, `OpenBag`/`CloseBag`/`UnselectBag` are ported and the right column's double press is OpenBag) |
+
+- **W10-GUIS2-1** — `InitStoreShoppingWindow` leaves control 50 DISABLED with text 24892 and a
+  `CloseBag` press (GUISTORE.py:401–405); `RedrawStoreShoppingWindow` then makes it live exactly
+  while a container is open — text 37452, ENABLED, NO_IMAGE **cleared** — and dead otherwise
+  (:1264–1272). The port set `NO_IMAGE|LOCKED` once at bind and never touched the button again,
+  so it stayed invisible and dead for the whole session, and `OpenBag` (:1136–1170) had no port
+  at all: the right column's double press was `setAction(DoubleClick, null)`, so a container in
+  the PC's pack could never be opened from the store and the container's own rows could not have
+  their take amount set. All of it is now ported: `openBag` handles the three upstream cases
+  (container open → `OpenItemAmountWindow(…, STORE_BAG)`; open inventory pane → nothing; else a
+  `ITM_F_CONTAINER` pack item becomes the righthand store), `closeBag` resets the four shopping
+  indices and closes the righthand store, `unselectBag` drops the container's selection, and
+  `ITM_F_CONTAINER` is built the way `GemRB.GetItem` builds it — `CheckItemType(SLOT_BAG)` **and**
+  the item's `.sto` existing (GUIScript.cpp:9199–9204), which is also what stops PST's eye items
+  from counting as bags. The host supplies the three new seams (`storeExists`,
+  `loadRighthandStore`, `closeRighthandStore`); a missing one logs instead of failing silently.
+
 ## Wave 10 — MED batch 16 (loading from inside a running game) — fixed r1665
 
 Pin: `packages/engine/test/r1665-wave10-guisb8-loadpress.test.js` (5) plus the updated

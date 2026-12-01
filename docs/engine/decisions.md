@@ -11914,3 +11914,34 @@ takes the same path, that a non-ingame load has no confirmation and no quit, tha
 confirmation case was updated from "loads inline" to "quits, then loads on the next timer sweep",
 and the real BG2:EE save-pipeline test now drives a frame (its load starts on the timer sweep, as
 `Interface::Main` orders `updateTimers` before `HandleFlags`).
+
+## Round 1666 — wave-10 MED batch 17: the store's container button and OpenBag
+
+GUISTORE's container support was half-wired: `InitStoreShoppingWindow` set control 50 to
+`NO_IMAGE|LOCKED` once (GUISTORE.py:401–405 wants DISABLED + text 24892 + a `CloseBag` press) and
+the redraw that follows every change never touched it again — upstream makes the button live
+exactly while a container is open, with text 37452, ENABLED and NO_IMAGE _cleared_ (:1264–1272).
+So the one control that tells the player "you are inside a bag" and closes it was invisible and
+dead, and `OpenBag` (:1136–1170) had no port at all: the right column's double press was
+`setAction(DoubleClick, null)`, leaving a container in the PC's pack unopenable from the store and
+a container row's take amount unsettable.
+
+The port now carries the whole law. `openBag` keeps upstream's three cases in upstream order: a
+container already open → `OpenItemAmountWindow(…, STORE_BAG)` for that row (nested containers are
+not openable in BG2, so the double press means "how many"); an open inventory pane → nothing; else
+the double-pressed pack item becomes the righthand store after the four shopping indices are
+reset. `closeBag` resets the same four indices, unselects the container rows and closes the
+righthand store; `unselectBag` clears the container column's selection (upstream flips store flags
+through `ChangeStoreItem`, the port keeps selection in its own map — same law, different store).
+
+Two details were deliberately not simplified. `ITM_F_CONTAINER` is not a bit of the ITM flags
+word: `GemRB.GetItem` computes `Function` as `CheckItemType(SLOT_BAG)` **and** the existence of the
+item's `.sto` (GUIScript.cpp:9199–9204), and the comment there says the existence check is what
+keeps PST's eye items — same item type as bags — from being treated as containers. And the
+temples carve-out is real: `StoreType == 3` binds neither `SelectSell` nor `OpenBag`
+(GUISTORE.py:360–363), so the test pins that a temple's right column opens nothing.
+
+The three seams the law needs are host-supplied (`storeExists`, `loadRighthandStore`,
+`closeRighthandStore`) because in this port the righthand store IS the bag pane: the host opens a
+container through its existing `onOpenBag` path and closes it with `onStoreClose`. Both new
+missing-seam paths log (rule 12) instead of quietly doing nothing.
