@@ -5,6 +5,29 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 16 (loading from inside a running game) — fixed r1665
+
+Pin: `packages/engine/test/r1665-wave10-guisb8-loadpress.test.js` (5) plus the updated
+`gui-load.test.js` confirmation case (the old pin asserted the inline load).
+
+| id          | subsystem | port location                                                     | finding                                                                                                                                                                                                                                                                                                              |
+| ----------- | --------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUISB-8 | guiscB    | 'packages/engine/src/GUIScripts/GUILOAD.js:162-172, 189, 246-270' | loading from inside a running game skips three upstream steps: (a) the confirmation's Load button calls the load directly instead of 'QuitGame'-then-deferred-'LoadGamePress'… (fixed r1665: AbandonGame quits then `SetTimer`s LoadGamePress, and the load path now runs `StartLoadScreen`/`EnterGame`/`HardEndPL`) |
+
+- **W10-GUISB-8** — `LoadGamePress` (GUILOAD.py:135–151) is two steps upstream, not one: when a
+  game is running (`GemRB.GetView("GC")`), the confirmation's Load button is `AbandonGame`
+  (:112–114) — `GemRB.QuitGame()`, which is nothing but `core->QuitFlag = QF_QUITGAME`
+  (GUIScript.cpp:377–381) so `HandleFlags` does the teardown (Interface.cpp:819–838), then
+  `GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0)` because "the game won't be loaded before
+  the current GUIScript function returns" (GUIScript.cpp:307). The port called the load inline
+  from the confirmation, so the old campaign's area, actors and windows stayed alive under the
+  restored one. The load itself was also short: upstream runs `LoadGame`, then
+  `LoadScreen.StartLoadScreen()`, `GemRB.EnterGame()` and `GemRB.HardEndPL()` (IWD1 only sets the
+  `PartyFormation` script) — the port entered the game with no load screen on this path (its own
+  quick-load path did start one, so the module contradicted itself) and left the old playlist
+  playing into the new game. All three are now wired, `startLoadScreen` gained a runtime seam
+  next to `hardEndPL`, and the deferred call logs a rejected load instead of dropping it.
+
 ## Wave 10 — MED batch 15 (GemRB override mount: BG2:EE itemtype) — fixed r1664
 
 Pin: `packages/engine/test/r1664-wave10-svc6-itemtype.test.js` (4, incl. the real BG2:EE check).

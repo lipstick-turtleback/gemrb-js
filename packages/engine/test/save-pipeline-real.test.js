@@ -86,13 +86,16 @@ async function loadFromCampaignMenu(eng, { tob = false, name }) {
 		const confirmation = manager.modalWindow();
 		assert.ok(confirmation, "LoadGamePress asks for confirmation");
 		click(confirmation, 0);
-		assert.equal(load.isDisabled(), true);
+		// AbandonGame (GUILOAD.py:112–114) quits the running game and defers LoadGamePress to a
+		// timer, so the load starts on the next frame's sweep — Interface::Main runs
+		// updateTimers before HandleFlags (Interface.cpp:1029–1043).
 		assert.equal(entry, null, "EnterGame waits for save restoration");
 		for (let attempt = 0; attempt < 200 && !entry; attempt++) {
 			await nextTurn();
 			eng.updatePregameLoop();
 		}
 		assert.equal(entry?.saved, true);
+		assert.equal(load.isDisabled(), true, "the load window stays disabled once the load ran");
 		assert.equal(entry.pc, eng.game.getPC(0));
 		assert.equal(manager.isOpenWindow(load), false);
 		assert.equal(manager.modalWindow(), null);

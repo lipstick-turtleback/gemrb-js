@@ -6,8 +6,10 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { setTimer } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { isIWD1 } from "./GameCheck.js";
 
 const ROWS = 4;
 const PORTRAITS = 6;
@@ -28,7 +30,7 @@ const DELETE_PROMPT = 15305;
  */
 export function bindLoadWindow(
 	window,
-	{ saves, getString, loadConfirmation, onLoad, deleteSaveGame, loadWindow },
+	{ saves, getString, loadConfirmation, onLoad, deleteSaveGame, loadWindow, quitGame },
 ) {
 	const cancel = window.getControl(34);
 	const scrollbar = window.getControl(25);
@@ -113,9 +115,12 @@ export function bindLoadWindow(
 			}
 			if (loadConfirmation) {
 				const confirmation = loadConfirmation();
-				if (confirmation) openLoadMsgWindow(confirmation, save, getString, onLoad);
-				else Log(LogLevel.ERROR, "GUILOAD", "GUIOPT load confirmation is unavailable");
-			} else onLoad(save);
+				if (confirmation) {
+					openLoadMsgWindow(confirmation, save, getString, onLoad, (target) =>
+						abandonGame(target, quitGame, onLoad),
+					);
+				} else Log(LogLevel.ERROR, "GUILOAD", "GUIOPT load confirmation is unavailable");
+			} else onLoad(save); // not ingame: LoadGamePress loads at once
 		});
 		// GUILOAD.py:37–41 — the same row value as the load button, and the state
 		// ScrollBarUpdated (GUILOAD.py:81–88) recomputes per row.
@@ -158,12 +163,49 @@ export function bindLoadWindow(
 	update();
 }
 
-/** OpenLoadMsgWindow (GUILOAD.py:107–133). Escape follows Window::OnKeyPress. */
-function openLoadMsgWindow(window, save, getString, onLoad) {
+/**
+ * AbandonGame (GUILOAD.py:112–114) — the ingame load confirmation's Load button. Upstream is
+ * `GemRB.QuitGame()` then `GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0)`: the running
+ * campaign must be torn down *before* the load (QuitGame is just `core->QuitFlag = QF_QUITGAME`,
+ * GUIScript.cpp:377–381, and HandleFlags does the teardown, Interface.cpp:819–838), and the load
+ * has to wait for the next timer tick because "the game won't be loaded before the current
+ * GUIScript function returns" (GUIScript.cpp:307). Loading inline left the old game's area,
+ * actors and windows alive under the restored campaign.
+ * @param {object} save the SaveGame to load
+ * @param {() => void} [quitGame] `GemRB.QuitGame` seam
+ * @param {(save: object) => unknown} onLoad LoadGamePress itself
+ */
+function abandonGame(save, quitGame, onLoad) {
+	if (quitGame) quitGame();
+	else Log(LogLevel.ERROR, "GUILOAD", "AbandonGame: no quitGame seam; the campaign stays alive");
+	// GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0) — one-shot on the next timer sweep.
+	setTimer(
+		() => {
+			// rule 12: the load is async and the timer callback cannot await, so a rejection
+			// would otherwise vanish as an unhandled rejection.
+			Promise.resolve(onLoad(save)).catch((error) =>
+				Log(
+					LogLevel.ERROR,
+					"GUILOAD",
+					"Deferred LoadGamePress failed: {}",
+					error?.message ?? error,
+				),
+			);
+		},
+		0,
+		0,
+	);
+}
+
+/**
+ * OpenLoadMsgWindow (GUILOAD.py:107–133). Escape follows Window::OnKeyPress.
+ * `abandon` is AbandonGame's seam pair (quit → deferred LoadGamePress).
+ */
+function openLoadMsgWindow(window, save, getString, onLoad, abandon) {
 	const load = window.getControl(0);
 	const cancel = window.getControl(1);
 	load.setText(getString(LOAD));
-	load.setAction(ControlAction.Click, () => onLoad(save));
+	load.setAction(ControlAction.Click, () => (abandon ?? onLoad)(save));
 	cancel.setText(getString(CANCEL));
 	cancel.setAction(ControlAction.Click, () => window.close());
 	window.getControl(3).setText(getString(19531));
@@ -187,6 +229,8 @@ export function openLoadWindow(svc) {
 		// LoadGamePress's abandon confirmation (GUILOAD.py:107–133): GUIOPT:4.
 		loadConfirmation: svc.getView?.("GC") ? () => svc.loadWindow(4, "GUIOPT") : null,
 		onLoad: svc.loadGame,
+		// AbandonGame's GemRB.QuitGame (GUILOAD.py:113) — only reachable when ingame.
+		quitGame: svc.quitGame,
 		// DeleteGamePress/DeleteGameConfirm (GUILOAD.py:184–228): GemRB.DeleteSaveGame
 		// and the GUILOAD:1 prompt window (GemRB.LoadWindow).
 		deleteSaveGame: svc.deleteSaveGame,
@@ -252,7 +296,18 @@ export function onLoad(svc) {
 				// The filesystem adapter can settle asynchronously. Only queue entry
 				// after Interface::LoadGame has published the restored campaign.
 				if (await svc.loadGame(save)) {
-					svc.enterGame();
+					// LoadGamePress (GUILOAD.py:135–151). IWD1 skips the load screen and
+					// hands the party formation to a script; every other game starts the
+					// load screen, enters the game (HandleFlags closes the windows the load
+					// screen opened, :355–359) and hard-ends the old playlist — all three
+					// were missing here, so no load screen appeared on the from-ingame
+					// path and the previous campaign's music played into the new one.
+					if (isIWD1(svc)) svc.setNextScript?.("PartyFormation");
+					else {
+						svc.startLoadScreen?.(); // LoadScreen.StartLoadScreen ()
+						svc.enterGame?.(); // GemRB.EnterGame ()
+						svc.hardEndPL?.(); // GemRB.HardEndPL ()
+					}
 					return;
 				}
 			} catch (error) {

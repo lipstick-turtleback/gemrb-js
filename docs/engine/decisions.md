@@ -11885,3 +11885,32 @@ use types 45/51/72, which are past the matrix on both the old and the new code),
 observable difference is the one the audit reported: `ItemTypes` now matches the oracle. The
 real-data test skips without `GRB_TEST_EE=1`, and the classic-demo gate still reports its two
 pre-existing failures (verified by re-running those two files at HEAD).
+
+## Round 1665 — wave-10 MED batch 16: an ingame load is a quit plus a deferred load
+
+GUILOAD's `LoadGamePress` (GUILOAD.py:135–151) reads like one straight-line load, which is how
+the port implemented it: the confirmation's Load button called the load seam, which loaded and
+entered the game. Upstream has two halves. When a game is running (`GemRB.GetView("GC")`), the
+button is `AbandonGame` (:112–114): `GemRB.QuitGame()` — literally `core->QuitFlag = QF_QUITGAME`,
+GUIScript.cpp:377–381, so the actual teardown happens in `HandleFlags` (Interface.cpp:819–838) —
+followed by `GemRB.SetTimer(lambda: LoadGamePress(btn), 0, 0)`, the deferral the engine documents
+as "the game won't be loaded before the current GUIScript function returns" (GUIScript.cpp:307).
+Loading inline meant the old campaign's area, actors and windows were still alive while the
+restored one was published on top of them.
+
+The second half is what `LoadGamePress` does _after_ `GemRB.LoadGame`: `LoadScreen.StartLoadScreen()`,
+`GemRB.EnterGame()` (HandleFlags closes the load screen's windows, :355–359) and
+`GemRB.HardEndPL()`; IWD1 instead only sets the `PartyFormation` script. The port had the enter
+but neither the load screen nor the music hard-end on this path — and its own `quickLoadPressed`
+did start the load screen, so the module contradicted itself. Those three calls are now in place;
+`startLoadScreen` joins `hardEndPL` on the runtime facade as the GUIScript module call it is
+upstream (dispatch through `runGUIScript`, the same seam `Game::LoadMap` uses, Game.cpp:869–872).
+
+The deferred callback cannot await, so a rejected load is logged where it would otherwise become
+an unhandled rejection (rule 12). Pins: a new `r1665-wave10-guisb8-loadpress.test.js` (5) asserts
+the ordered call list `quit → load → startLoadScreen → enterGame → hardEndPL`, that the return key
+takes the same path, that a non-ingame load has no confirmation and no quit, that a missing
+`quitGame` seam is reported, and that the row binding still works; the pre-existing `gui-load.test.js`
+confirmation case was updated from "loads inline" to "quits, then loads on the next timer sweep",
+and the real BG2:EE save-pipeline test now drives a frame (its load starts on the timer sweep, as
+`Interface::Main` orders `updateTimers` before `HandleFlags`).

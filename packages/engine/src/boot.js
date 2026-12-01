@@ -5121,6 +5121,11 @@ export async function bootEngine({
 			playMovie:
 				guiHooks.windowServices?.playMovie ??
 				((ref) => Log(LogLevel.DEBUG, "GUIScript", "Movie playback is unavailable for {}", ref)),
+			/** LoadScreen.StartLoadScreen — the module call GUILOAD.py:146 makes when a save is
+			 * entered from inside a running game (a GUIScript module call, not a GemRB
+			 * binding, so it goes through the same dispatch LoadMap's own
+			 * StartLoadScreen/SetLoadScreen uses, Game.cpp:869–872). */
+			startLoadScreen: () => runGUIScript("LoadScreen", "StartLoadScreen"),
 			/** GemRB.HardEndPL (GUIScript.cpp:3862–3867) — `core->GetMusicMgr()->HardEnd()`:
 			 * stop the playlist at once (TextScreen.py:91,174). */
 			hardEndPL: () => {
