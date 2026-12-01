@@ -30,6 +30,17 @@ thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
   wrong. Worse, when it failed, Node's assertion path compared the two whole engine
   object graphs and allocated **gigabytes** (the 45 GB sawtooth). Fixed r1631: the
   test now asserts `trackingWin === null` (pinned by the file's 9 tests, peak 53 MB).
+- **MG-4 (MED, open — found while verifying the guarded suite):**
+  `r1444 setPlt BAM fallback logs BAM/PLT not found + Paperdoll picture is null`
+  fails because `setPlt("NOPE")` now logs the missing paperdoll **twice**: once from
+  `GUIScript.js:1341` (`WARNING [GetPaperdollImage] BAM/PLT not found for ref: NOPE`,
+  the CharAnimations.cpp:2993 line) and again from `CharAnimations.js:42`
+  (`WARNING [CharAnimations] GetPaperdollImage: BAM/PLT not found for ref: 0` — note
+  the ref is `0`, not the requested one). Upstream logs one line per failed lookup,
+  so one of the two is a duplicate a rule-12 log added on the wrong layer. Not touched
+  here: it belongs to the wave-9 CharAnimations change committed in `92731e25`.
+  Fix = decide the single owning site (CharAnimations.cpp:2993 lives in the plugin
+  helper, not in the core animation path) and update the pin.
 - **MG-3 (MED, general hazard — rule 21 class):** `assert.equal`/`deepEqual` over
   engine objects (Window/WindowManager/manager graphs) allocates hugely when the
   assertion fails; `util.inspect.defaultOptions` caps do **not** defuse it (measured).

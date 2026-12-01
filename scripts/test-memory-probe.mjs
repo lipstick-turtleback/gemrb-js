@@ -19,8 +19,8 @@
  * corrupt the suite (rule 12 applies to it too: failures are logged, never silent).
  */
 
-import { afterEach } from "node:test";
 import { basename } from "node:path";
+import { afterEach } from "node:test";
 
 const MB = 1024 * 1024;
 const WARN_MB = Number(process.env.GRB_TEST_MEM_WARN_MB ?? 50);
@@ -74,16 +74,22 @@ process.on("exit", () => {
 		const now = snapshot();
 		const net = now.rss - startedAt.rss;
 		const growers = [...jumps]
-			.sort((a, b) => Math.max(mb(b.deltaRss), mb(b.deltaAb)) - Math.max(mb(a.deltaRss), mb(a.deltaAb)))
+			.sort(
+				(a, b) => Math.max(mb(b.deltaRss), mb(b.deltaAb)) - Math.max(mb(a.deltaRss), mb(a.deltaAb)),
+			)
 			.filter((j) => Math.max(mb(j.deltaRss), mb(j.deltaAb)) >= WARN_MB)
 			.slice(0, TOP)
 			.map((j) => `${j.name.slice(0, 60)} (${signed(j.deltaRss)} rss / ${signed(j.deltaAb)} ab)`);
 		log(
 			`[mem] summary ${file}  peak=${mb(peakRss)}M net=${signed(net)}` +
-				(growers.length ? `  top: ${growers.join(" · ")}` : "  (no test grew the process past the warning threshold)"),
+				(growers.length
+					? `  top: ${growers.join(" · ")}`
+					: "  (no test grew the process past the warning threshold)"),
 		);
 		if (mb(peakRss) > 3500) {
-			log(`[mem][leak] ${file} peaked at ${mb(peakRss)}M — that is at the 4 GB ceiling; find the leak`);
+			log(
+				`[mem][leak] ${file} peaked at ${mb(peakRss)}M — that is at the 4 GB ceiling; find the leak`,
+			);
 		}
 	} catch (err) {
 		log(`[mem] probe summary failed: ${err?.message ?? err}`);

@@ -8,8 +8,8 @@
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 const WATCHDOG = fileURLToPath(new URL("./mem-watchdog.mjs", import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -22,7 +22,8 @@ function watchdog(args, timeoutMs = 30000) {
 
 /** A Node process that climbs to ~320 MB and then idles, so a scan can catch it. */
 function startBoundedHog() {
-	const code = "const a=[];for(let i=0;i<5;i++)a.push(Buffer.alloc(64*1024*1024,1));setTimeout(()=>{},120000);";
+	const code =
+		"const a=[];for(let i=0;i<5;i++)a.push(Buffer.alloc(64*1024*1024,1));setTimeout(()=>{},120000);";
 	// The repo path in argv keeps the process inside `--repo-only` scope on any machine.
 	return spawn(NODE, ["-e", code, REPO_ROOT], { stdio: "ignore", detached: true });
 }

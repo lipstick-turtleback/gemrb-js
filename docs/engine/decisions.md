@@ -10841,3 +10841,28 @@ channels`. The `ov_read` sample loop stays the host decode seam (rule 13/14), ex
   AM0604/AM0604B real-data lengths under `GRB_TEST_EE=1`),
   `packages/platform-web/test/audio.test.js` (Ogg bytes reach the native decoder with no
   ACM warning; an undecodable resource still fails loudly).
+
+## 2026-12-01 (later) — the guard also _reports_: per-test memory in the suite output
+
+Follow-up to the rule-22 entry above, after a probe process reached 45 GB without any
+wrapped run noticing:
+
+- [`scripts/test-memory-probe.mjs`](../../scripts/test-memory-probe.mjs) is loaded with
+  `--import` by `npm test`. It registers node:test's global `afterEach`, measures
+  `process.memoryUsage()` around every test, and prints a line only when a test is
+  worth looking at (`GRB_TEST_MEM_WARN_MB`, default 50 MB; `GRB_TEST_MEM_LEAK_MB`,
+  default 250 MB → `[mem][leak]`), plus an always-on per-file summary:
+  `[mem] summary <file> peak=…M net=… top: <growers>`. A suite that ends at 3 GB told
+  us nothing; "this test grew the process by 1.8 GB" names the culprit.
+- [`scripts/test-reporter.mjs`](../../scripts/test-reporter.mjs) forwards those `[mem]`
+  lines as `test:diagnostic` events, so they appear in the normal (failure-only)
+  suite output instead of being swallowed with the children's bulk stderr.
+- The 45 GB was **not** an engine allocation at all: a test asserted
+  `trackingWin === gameWin`, which upstream never guarantees (gameWin is `Invisible`,
+  WindowManager.cpp:57–59 and :459–464), and Node's assertion path then walked two
+  whole engine object graphs. `util.inspect.defaultOptions` caps were measured and do
+  **not** defuse it. Findings ledger: MG-1/MG-2/MG-3/MG-4 in
+  [`found-issues.md`](found-issues.md).
+- Measured after the fix: full suite `npm test` peaks at **1.87 GiB** tree RSS
+  (ceiling 4 GiB), 5278 passed / 214 skipped; the only failure is the unrelated
+  pre-existing MG-4.

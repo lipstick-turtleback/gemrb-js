@@ -724,7 +724,11 @@ test("a release without a press dispatches nothing, and closing the window stops
 	// `SetFlags(Windowless | View::Invisible)`). Asserting identity with gameWin
 	// here was a harness bug — and a memory bomb, because the failed assertion
 	// compares two whole engine object graphs.
-	assert.equal(session.manager.trackingWin, null, "an invisible game window is never the tracking window");
+	assert.equal(
+		session.manager.trackingWin,
+		null,
+		"an invisible game window is never the tracking window",
+	);
 	session.events.dispatchEvent(EventMgr.createMouseBtnEvent(pos, GEM_MB.ACTION, false));
 	assert.equal(mouseDown(), false, "the press bookkeeping was released");
 	assert.deepEqual(inventoryRefs(session.inventory), []);
