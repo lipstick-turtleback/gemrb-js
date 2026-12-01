@@ -390,8 +390,16 @@ export class Particles {
 						if (!anims) break;
 						const anim = anims[0];
 						const nextFrame = anim.getFrame(anim.getCurrentFrameIndex());
-						const flags = BlitFlags.NONE;
-						if (this.game) this.game.applyGlobalTint(clr, flags);
+						// Particles.cpp:167–172 — ApplyGlobalTint takes BOTH `clr` and `flags` as
+						// out-params; the port returns `{ tint, flags }`, so the result must be
+						// read back or the day/night tint never reaches spark fragments
+						// (r1686 W10-FXA-6).
+						let flags = BlitFlags.NONE;
+						const applied = this.game?.applyGlobalTint?.(clr, flags);
+						if (applied) {
+							clr = applied.tint;
+							flags = applied.flags;
+						}
 						this.videoDriver?.blitGameSpriteWithPalette(
 							nextFrame,
 							this.fragments.getPartPalette(0),

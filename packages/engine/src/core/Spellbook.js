@@ -157,6 +157,12 @@ export class SpellExtHeader {
 export class Spellbook {
 	/** @param {{hasFeature?: (f:number)=>boolean, innate?: number, getSpell?: Function}} [services] */
 	constructor(services = {}) {
+		// Spellbook.cpp:29–31 — the constructor itself runs InitializeSpellbook() when
+		// the statics are unset, so a book built outside boot() still gets the game's
+		// book count and IWD2 flag. r1686 W10-FXA-12: only boot.js called it, so a
+		// `new Spellbook()` made earlier (tests, tools, an embedding host) silently kept
+		// 3 book types and IWD2Style=false.
+		if (!SBInitialized) Spellbook.initializeSpellbook(services.hasFeature ?? (() => false));
 		this.services = services;
 		/** @type {CRESpellMemorization[][]} */
 		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
@@ -680,15 +686,19 @@ export class Spellbook {
 	setMemorizableSpellsCount(value, type, level, bonus = false) {
 		if (type >= NUM_BOOK_TYPES) return;
 		const sm = this.getSpellMemorization(type, level);
+		// SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88) and upstream casts
+		// every store back to 16 bits (Spellbook.cpp:726, :731–732). r1686 W10-FXA-11:
+		// the port stored the un-narrowed sum, so an over-range bonus diverged from the
+		// register width `addKnownSpell` already honours (Spellbook.js:315–320).
 		if (bonus) {
 			let v = value;
 			if (!v) v = sm.SlotCountWithBonus;
 			// if can't cast w/o a bonus then can't cast at all!
-			if (sm.SlotCount) sm.SlotCountWithBonus += v;
+			if (sm.SlotCount) sm.SlotCountWithBonus = (sm.SlotCountWithBonus + v) & 0xffff;
 		} else {
 			const oldBonus = sm.SlotCountWithBonus - sm.SlotCount;
-			sm.SlotCount = value;
-			sm.SlotCountWithBonus = value + oldBonus;
+			sm.SlotCount = value & 0xffff;
+			sm.SlotCountWithBonus = (value + oldBonus) & 0xffff;
 		}
 	}
 

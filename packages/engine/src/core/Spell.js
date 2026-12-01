@@ -23,6 +23,7 @@ import { IE } from "../includes/ie_stats.js";
 import { SFXChannel } from "./Audio/AudioSettings.js";
 import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
+import { makeDefaultEffectQueue } from "./EffectQueueFactory.js";
 import { angleFromPoints } from "./Geometry.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
@@ -262,14 +263,25 @@ export class Spell {
 		if (level < 1) level = 1;
 		const idx = this.getHeaderIndexFromLevel(level);
 		const seh = this.getExtHeader(idx);
-		if (!seh) return 0;
+		if (!seh) {
+			// Spell.cpp:344–348 logs "Cannot retrieve spell header!!! required header: …,
+			// maximum: …" on this path; the port was silent (r1686 W10-FXA-8, rule 12).
+			Log(
+				LogLevel.ERROR,
+				"Spell",
+				"Cannot retrieve spell header!!! required header: {}, maximum: {}",
+				idx,
+				this.ext_headers.length,
+			);
+			return 0;
+		}
 		if (seh.Target === 3) return 0x7fffffff; // TARGET_DEAD
 		return Math.min(seh.Range, limit);
 	}
 
 	/** ContainsDamageOpcode (Spell.cpp:315–328) — simplified breaks after header 0. */
 	containsDamageOpcode(services = {}) {
-		const damageOpcode = services.damageOpcode ?? 12; // bg2 Damage = 0xc
+		const damageOpcode = effectRef(services, "damageOpcode"); // Spell.cpp:239
 		for (const header of this.ext_headers) {
 			for (const fx of header.features) {
 				if (fx.Opcode === damageOpcode) return true;
@@ -304,7 +316,7 @@ export class Spell {
 	 */
 	getEffectBlock(self, pos, block_index, level, pro = 0, services = {}) {
 		const {
-			damageOpcode = 12,
+			damageOpcode = effectRef(services, "damageOpcode"),
 			pstflags = false,
 			spellfocus = [],
 			spldurat = () => null,
@@ -451,8 +463,13 @@ export class Spell {
 				caster.castingSound = playDirectional(resource, SFXChannel.Casting, caster.Pos, orient);
 			}
 		}
-		// CastingGlow = op 140 (bg2/effects.ids), ABSOLUTE timing
-		const fx = createEffect(140, 0, this.CastingGraphics, FX_DURATION.ABSOLUTE);
+		// CastingGlow (Spell.cpp:129 — effects.ids `fx_casting_glow_ref`), ABSOLUTE timing
+		const fx = createEffect(
+			effectRef(services, "CastingGlow"),
+			0,
+			this.CastingGraphics,
+			FX_DURATION.ABSOLUTE,
+		);
 		fx.Duration = (gameTime + duration) >>> 0; // Spell.cpp:130 ieDword wrap
 		fx.InventorySlot = 0xffff;
 		fx.Projectile = 0;
@@ -497,8 +514,9 @@ export class Spell {
 		}
 		if (seh.ProjectileAnimation === 108 && pro.Extension && pro.ExtFlags & PEF_LINE) {
 			const fxqueue = pro.GetEffects?.() ?? pro.getEffects();
-			if (!fxqueue.hasEffect(12)) {
-				const fx = createEffect(12, 0, 0x80000, FX_DURATION.INSTANT_PERMANENT);
+			const damageOpcode = effectRef(services, "damageOpcode"); // Spell.cpp:307–312 dmgRef
+			if (!fxqueue.hasEffect(damageOpcode)) {
+				const fx = createEffect(damageOpcode, 0, 0x80000, FX_DURATION.INSTANT_PERMANENT);
 				fx.DiceThrown = 3;
 				fx.DiceSides = 6;
 				fx.SavingThrowType = hasFeature(GFFlags.RULES_3ED) ? 8 : 1;
@@ -549,17 +567,50 @@ function addSpellFocusBonus(fx, caster, spellfocus) {
 	}
 }
 
-function defaultQueue() {
-	return {
-		effects: [],
-		addEffect(fx) {
-			this.effects.push(fx);
-		},
-		getEffectsCount() {
-			return this.effects.length;
-		},
-		hasEffect(op) {
-			return this.effects.some((fx) => fx.Opcode === op);
-		},
-	};
+/**
+ * Spell.cpp:189 — `EffectQueue Spell::GetEffectBlock(...)` returns a real queue **by
+ * value**. r1686 W10-FXA-10: the port returned a plain object with no `setOwner`, no
+ * `checkImmunity` and no `addAllEffects`, so the self-target queue handed to
+ * `applyEffectQueue` silently degraded whenever a caller omitted `makeQueue`.
+ */
+export function defaultQueue() {
+	const queue = makeDefaultEffectQueue();
+	if (!queue) {
+		// EffectQueue.js registers the factory when it loads; reaching this means the
+		// module graph never loaded it, which upstream cannot happen (Spell.cpp:189
+		// always returns a real queue). Loud, never a silent stand-in (rule 12).
+		Log(
+			LogLevel.ERROR,
+			"Spell",
+			"no EffectQueue factory registered — GetEffectBlock cannot build its queue",
+		);
+		throw new Error("Spell.defaultQueue: EffectQueue factory not registered");
+	}
+	return queue;
+}
+
+/**
+ * The effect opcodes upstream resolves through `SpellTables` off the running game's
+ * `effects.ids` (`Spell.cpp:129` CastingGlow, `:239` damageOpcode, `:307–312` dmgRef).
+ * The values below are BG2/BG2:EE (`data/unhardcoded/bg2*.js`: Damage 0xc,
+ * CastingGlow 0x8c); a game whose table differs (IWD2/PST) injects
+ * `services.effectRef(name)`. r1686 W10-FXA-9: the constants were hard-coded with no
+ * seam and no report, so shared engine code carried a BG2 row silently (rule 15).
+ */
+const EFFECT_REF_DEFAULTS = { damageOpcode: 12, CastingGlow: 140 };
+const effectRefReported = new Set();
+function effectRef(services, name) {
+	const supplied = services.effectRef?.(name);
+	if (supplied !== undefined) return supplied;
+	if (!effectRefReported.has(name)) {
+		effectRefReported.add(name);
+		Log(
+			LogLevel.WARNING,
+			"Spell",
+			"effects.ids ref {} not supplied (services.effectRef) — using the BG2 value {}",
+			name,
+			EFFECT_REF_DEFAULTS[name],
+		);
+	}
+	return EFFECT_REF_DEFAULTS[name];
 }

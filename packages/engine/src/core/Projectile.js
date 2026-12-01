@@ -58,6 +58,34 @@ import { BlitFlags } from "./Sprite2D.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 import { VideoDriver } from "./Video/Video.js";
 
+/** r1686 W10-FXA-13 — report the substitute clock once, not per step. */
+let missingTimeSeamReported = false;
+
+/**
+ * `core->Time.Ticks2Ms(1)` — 1000/defaultTicksPerSec of the running game
+ * (Projectile.cpp:741). r1686 W10-FXA-13: a missing time seam silently became the
+ * literal 66 (= 1000/15, the BG tick rate) with no report (rule 12/15); it now
+ * derives from the seam's own tick rate and says so once.
+ * @param {{ticks2Ms?: (n: number) => number, defaultTicksPerSec?: number}} [time]
+ * @returns {number}
+ */
+export function ticksToMs(time) {
+	const ms = time?.ticks2Ms?.(1);
+	if (ms !== undefined) return ms;
+	const tps = time?.defaultTicksPerSec ?? 15;
+	if (!missingTimeSeamReported) {
+		missingTimeSeamReported = true;
+		log(
+			LogLevel.WARNING,
+			"Projectile",
+			"time.ticks2Ms seam missing — Ticks2Ms(1) falls back to 1000/defaultTicksPerSec ({} ms at tps {})",
+			1000 / tps,
+			tps,
+		);
+	}
+	return Math.trunc(1000 / tps);
+}
+
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
 const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
 
@@ -1274,7 +1302,7 @@ export class Projectile {
 		// path shouldn't be calculated if Speed == 0, so this shouldn't be reached
 		// calculate delay between moves: one path node per px of distance, no
 		// diagonal/perspective accounting, slowed down manually anyway
-		const ticks2Ms = s.time?.ticks2Ms?.(1) ?? 66;
+		const ticks2Ms = ticksToMs(s.time); // Projectile.cpp:741
 		const timePerPx = Math.trunc(ticks2Ms / this.Speed);
 		const slowDownFactor = 2; // empirical, upstream TODO kept
 		const timePerStep = slowDownFactor * Math.max(1, timePerPx);

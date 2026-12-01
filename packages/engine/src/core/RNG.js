@@ -26,6 +26,9 @@
 //   inject; RAND/RandomPoint/RandomFlip keep their upstream free-function shape
 //   against that instance (the thread_local singleton, RNG.cpp:40–44).
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
+
 const N = 312;
 const M = 156;
 const MATRIX_A = 0xb5026f5aa96619e9n;
@@ -151,7 +154,20 @@ export class RNG {
 			signum = -1;
 			hi = -max;
 		} else if (min > max) {
-			throw new RangeError("RNG.rand: min > max (upstream assert, RNG.h:50)");
+			// RNG.h:49–52 — `assert(false)` "makes no sense, but also gives unexpected
+			// results", then a release build still constructs the distribution with the
+			// inverted bounds (undefined behaviour upstream). r1686 W10-FXA-7: the port
+			// threw a RangeError out of RAND, aborting the caller's whole update (and
+			// with no log, rule 12). It now reports the inversion and rolls the bounds
+			// in order — one draw, like upstream, with a defined result.
+			Log(
+				LogLevel.ERROR,
+				"RNG",
+				"rand({}, {}): min > max (upstream assert, RNG.h:50) — rolling the bounds in order",
+				min,
+				max,
+			);
+			[min, hi] = [hi, min];
 		}
 		return signum * uniformInt(this.engine, min, hi);
 	}

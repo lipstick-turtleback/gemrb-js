@@ -77,9 +77,14 @@ test("rand(0, negative) is the signum rescue: −rand(0, +|max|) (RNG.h:43–47)
 	}
 });
 
-test("rand min>max throws (upstream assert, RNG.h:48–50)", () => {
-	const r = new RNG(7);
-	assert.throws(() => r.rand(10, 5), RangeError);
+test("rand min>max rolls in order instead of throwing (upstream assert, RNG.h:48–52)", () => {
+	// Release-build upstream: assert(false) compiles out and the inverted bounds still
+	// go into the distribution. r1686 W10-FXA-7 — the port threw a RangeError out of
+	// RAND, aborting the caller's update (and with no log); it now reports and rolls
+	// the bounds in order.
+	const inverted = new RNG(7);
+	const ordered = new RNG(7);
+	assert.equal(inverted.rand(10, 5), ordered.rand(5, 10), "one draw, bounds in order");
 });
 
 test("rand bounds + coverage over the libstdc++ downscale (RNG.h:52–58)", () => {

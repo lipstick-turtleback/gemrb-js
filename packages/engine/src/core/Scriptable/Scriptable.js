@@ -41,7 +41,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { error, log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
-import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
+import { defaultQueue, getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
 import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
@@ -1181,21 +1181,15 @@ export class Scriptable {
 					glowQueue.addAllEffects(actor, new Point());
 				}
 			}
-			// actual cfb (getEffectBlock builds its own queues via makeQueue;
-			// without a real factory the plain fallback carries no setOwner,
-			// so application is skipped — same degradation as the glow)
+			// actual cfb (getEffectBlock builds its own queues via makeQueue — a real
+			// EffectQueue always, see the comment at makeQueue)
 			const fxqueue = spl.getEffectBlock(this, this.Pos, -1, casterLevel, 0, {
 				...this.services,
-				makeQueue: () =>
-					makeEffectQueue() ?? {
-						effects: [],
-						addEffect(fx) {
-							this.effects.push(fx);
-						},
-						getEffectsCount() {
-							return this.effects.length;
-						},
-					},
+				// A real EffectQueue either way: the injected factory, else Spell's own
+				// default (Spell.cpp:189 returns the queue by value). r1686 W10-FXA-10:
+				// this inline plain-object fallback had no setOwner/checkImmunity, so the
+				// casting block silently degraded whenever the factory was absent.
+				makeQueue: () => makeEffectQueue() ?? defaultQueue(),
 			});
 			if (typeof fxqueue.setOwner === "function") {
 				fxqueue.setOwner(actor);

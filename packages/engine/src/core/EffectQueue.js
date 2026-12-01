@@ -33,10 +33,11 @@ import {
 	FX_TARGET,
 	MAX_TIMING_MODE,
 } from "./Effect.js";
+import { setEffectQueueFactory } from "./EffectQueueFactory.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { GFFlags } from "./globals.js";
-import { DiffMode, resRefEquals } from "./ie_types.js";
+import { DiffMode, ieStrRef, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
@@ -1352,8 +1353,23 @@ export class EffectQueue {
 		if (s.iwd2fx) {
 			const roll = s.roll(1, 20, 0);
 			let check = fx.CasterLevel + roll;
-			if (caster?.getFeat) check += 2 * caster.getFeat("SpellPenetration");
+			let penetration = 0;
+			if (caster?.getFeat) penetration = 2 * caster.getFeat("SpellPenetration");
+			check += penetration;
 			resisted = (check | 0) < (val | 0);
+			// EffectQueue.cpp:974–977 — the ~Spell Resistance check~ roll line
+			// (ieStrRef::ROLL16): "%d vs. (d20 + caster level + spell resistance mod) =
+			// %d + %d + %d". r1686 W10-FXA-14: the port skipped it even though the
+			// displayRollStringName service is wired.
+			s.displayRollStringName(
+				ieStrRef.ROLL16,
+				GUIColors.LIGHTGREY,
+				actor,
+				val,
+				roll,
+				fx.CasterLevel,
+				penetration,
+			);
 		} else {
 			resisted = (fx.RandomValue | 0) < (val | 0);
 		}
@@ -2171,3 +2187,8 @@ export class EffectQueue {
 		return matchIds(target, table, value);
 	}
 }
+
+// r1686 W10-FXA-10 — Spell::GetEffectBlock returns an EffectQueue by value
+// (Spell.cpp:189); this module registers its constructor so Spell.js can build one
+// without a static import edge (that edge would close a Scriptable/Actor cycle).
+setEffectQueueFactory(() => new EffectQueue({}));

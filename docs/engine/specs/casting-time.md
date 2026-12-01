@@ -41,21 +41,23 @@ if instant: duration = 0                                        # :1382
 
 | GemRB                                         | grb-js                                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `SpellCast` casting-time block                | `spells.js spellCastingTicks(header, instant, caster)`                         |
-| `(int) Modified[IE_MENTALSPEED]`              | `caster.stats.getSignedStat(STAT.MENTALSPEED)` (unsigned storage, signed read) |
+| `SpellCast` casting-time block                | `Scriptable.spellCast(instant, target, level)` (`Scriptable.js:1144`)          |
+| `(int) Modified[IE_MENTALSPEED]`              | `caster.getModifiedSigned?.(MENTALSPEED)` (unsigned storage, signed read)      |
 | `HasEffectWithParam(CastingSpeedModifier, 2)` | `caster.fxqueue.hasOpcodeWithParam(OPCODE_CASTING_SPEED, 2)`                   |
 | `fx_castingspeed_modifier`                    | `fxCastingSpeedModifier` (op 189 in `OPCODE_HANDLERS`)                         |
 
-Callers: `continueCast` (target cast) and the point-cast arm both pass `owner`.
-`spellCastingTicks(header, instant)` without a caster keeps the plain clamp (the
-helper / non-actor path, pinned by the original spell-casting test).
+Callers: `castSpell` (`Scriptable.js:1740`, the point-cast arm) and its
+target-cast sibling (`:1804`). (r1686 W10-FXA-18: this table cited
+`spells.js spellCastingTicks(...)` and `continueCast`, neither of which exists
+any more — the live path is `Scriptable.spellCast`, driven from `castSpell`.)
 
 ## Deviations / scope
 
-- Applies to **script casts** (the SpellCore countdown). Spellbook casts
-  (`castSpellNow`) still resolve instantly — no casting window yet (the remaining
-  casting-time gap, gameplay-gap-review.md P0).
+- Applies to **script casts and spellbook casts** alike: `castSpell` →
+  `spellCast` is the one casting-time path (`Scriptable.js:1730`), so the earlier
+  "spellbook casts still resolve instantly" note is obsolete.
 - The clamp is applied even without a caster (the port helper's established
   behavior); upstream clamps only inside `if (actor)`. Non-actor casts do not
   occur in the sim, so this is harmless.
-- Casting glow / stance / sound are presentation (rule 5), unported.
+- The casting glow is applied by `Spell.addCastingGlow`; the glow resource and
+  the casting sound ride the audio/video seams.
