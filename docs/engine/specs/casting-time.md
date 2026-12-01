@@ -39,12 +39,12 @@ if instant: duration = 0                                        # :1382
 
 ## Port mapping
 
-| GemRB                                         | grb-js                                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `SpellCast` casting-time block                | `Scriptable.spellCast(instant, target, level)` (`Scriptable.js:1144`)          |
-| `(int) Modified[IE_MENTALSPEED]`              | `caster.getModifiedSigned?.(MENTALSPEED)` (unsigned storage, signed read)      |
-| `HasEffectWithParam(CastingSpeedModifier, 2)` | `caster.fxqueue.hasOpcodeWithParam(OPCODE_CASTING_SPEED, 2)`                   |
-| `fx_castingspeed_modifier`                    | `fxCastingSpeedModifier` (op 189 in `OPCODE_HANDLERS`)                         |
+| GemRB                                         | grb-js                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------- |
+| `SpellCast` casting-time block                | `Scriptable.spellCast(instant, target, level)` (`Scriptable.js:1144`)     |
+| `(int) Modified[IE_MENTALSPEED]`              | `caster.getModifiedSigned?.(MENTALSPEED)` (unsigned storage, signed read) |
+| `HasEffectWithParam(CastingSpeedModifier, 2)` | `caster.fxqueue.hasOpcodeWithParam(OPCODE_CASTING_SPEED, 2)`              |
+| `fx_castingspeed_modifier`                    | `fxCastingSpeedModifier` (op 189 in `OPCODE_HANDLERS`)                    |
 
 Callers: `castSpell` (`Scriptable.js:1740`, the point-cast arm) and its
 target-cast sibling (`:1804`). (r1686 W10-FXA-18: this table cited

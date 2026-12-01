@@ -13106,8 +13106,8 @@ access 'gameData' before initialization`.
 
 ## r1690 (2026-12-03) — wave-10 plugins: the WAV sample path, the ieWord variance, HasAltTLK, the invented KEY signature and the ZZ weapons
 
-Eight `w10-plugins` rows, seven fixed and one disproven. The batch is mostly about *readers that
-refused to read* and one invented format version.
+Eight `w10-plugins` rows, seven fixed and one disproven. The batch is mostly about _readers that
+refused to read_ and one invented format version.
 
 **A format version that does not exist.** `KEYImporter` compared `strncmp(Signature, "KEY V1  ", 8)`
 once (`KEYImporter.cpp:102`). The port had invented an "Enhanced Edition `KEY V1.1`" signature with
@@ -13135,7 +13135,7 @@ implemented it, so `StringMgr`'s abstract throw was the only code path. It answe
 **Two loaders that trusted their input.** A `default.tot` that is not a whole number of segment
 records is defective (`TlkOverride.cpp:310–337`): upstream logs, forgets `AuxCount` and starts a
 fresh file. The port served whatever the half-read segments contained. And IWD1's `ZZ*` weapons
-carry their bonuses in their *name* — 3rd character the target, 4th the bonus
+carry their bonuses in their _name_ — 3rd character the target, 4th the bonus
 (`ITMImporter.cpp:97–130`) — which the port never read, although the `zzweaps.2da` it needs is
 already vendored. Both are ported; boot hands the Item loader a late-bound EffectRef resolver
 because the opcode registry is built after GameData (the same lazy idiom as the `audio` seam).

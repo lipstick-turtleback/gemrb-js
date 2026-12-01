@@ -144,6 +144,7 @@ export class RNG {
 	/** rand<NUM_T=int32_t> (RNG.h:36–60); default max = INT32_MAX-1. */
 	rand(min = 0, max = 0x7ffffffe) {
 		let signum = 1;
+		let lo = min;
 		let hi = max;
 		if (min === max) {
 			// "For complete fairness and equal timing, this should be a roll,
@@ -167,9 +168,9 @@ export class RNG {
 				min,
 				max,
 			);
-			[min, hi] = [hi, min];
+			[lo, hi] = [hi, lo]; // a local, not the parameter (biome noParameterAssign)
 		}
-		return signum * uniformInt(this.engine, min, hi);
+		return signum * uniformInt(this.engine, lo, hi);
 	}
 
 	/**

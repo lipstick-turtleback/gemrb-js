@@ -48,7 +48,11 @@ function buildWav(samples, { bits = 16 } = {}) {
 	const dataBytes = bits === 16 ? samples.length * 2 : samples.length;
 	const bytes = new Uint8Array(44 + dataBytes);
 	const view = new DataView(bytes.buffer);
-	const ascii = (off, s) => [...s].forEach((c, i) => (bytes[off + i] = c.charCodeAt(0)));
+	const ascii = (off, s) => {
+		[...s].forEach((c, i) => {
+			bytes[off + i] = c.charCodeAt(0);
+		});
+	};
 	ascii(0, "RIFF");
 	view.setUint32(4, 36 + dataBytes, true);
 	ascii(8, "WAVE");
@@ -96,7 +100,9 @@ test("W10-PLG-4: the WAV reader streams samples (WAVReader.cpp:44–110)", () =>
 	const stereo = new RawPcmReader(16);
 	const frames = new Uint8Array(16);
 	const dv = new DataView(frames.buffer);
-	[10, 11, 20, 21, 30, 31, 40, 41].forEach((v, i) => dv.setInt16(i * 2, v, true));
+	[10, 11, 20, 21, 30, 31, 40, 41].forEach((v, i) => {
+		dv.setInt16(i * 2, v, true);
+	});
 	stereo.import(frames);
 	const left = new Int16Array(16);
 	const right = new Int16Array(16);
