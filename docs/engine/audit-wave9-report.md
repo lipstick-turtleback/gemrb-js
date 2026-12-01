@@ -40,7 +40,7 @@ verifier had to produce a one-row-per-file coverage table, so no file is silentl
 Per-area HIGH counts are as the verifiers reported them; lead adjudication moved one row to MED
 (see the note under the HIGH table), so the adjudicated HIGH set is **11 distinct defects**.
 
-Reading the totals: the engine's *mechanical* core is in good shape — 13 HIGH rows (12 distinct) in 186 k lines, and five
+Reading the totals: the engine's *mechanical* core is in good shape — 13 HIGH rows (11 distinct after adjudication, § below) in 186 k lines, and five
 of eight areas have **zero** HIGH. The HIGHs cluster in one place: **the seam between the engine and
 the ported GUI scripts** (`w9-ui` 4 + `w9-guisc` 6), which is the same defect family the wave-8 report
 opened. The single largest "still open" block is `w9-scriptable` (11 wave-7 findings re-confirmed as
@@ -186,7 +186,7 @@ Full rows with cites are in the raw reports; the recurring families:
 | L-5 | **Test-pin census**: every source file's basename searched across all 826 test files | **89/521 source files are mentioned by no test** — of these, ~14 are gameplay-relevant (`GUIScripts/BGCommon.js`, `ImportGame.js`, `core/VarFile.js`, `core/EnumFlags.js`, `core/ResourceMgr.js`, `core/ServiceCache.js`, `core/Video/RgbaCanvas.js`, `plugins/GUIScript/Python*.js`, …); the rest are shaders/GLSL/worker entries/tooling. `grb-tmp/w9-nopin.txt` |
 | L-6 | **Ledger integrity** (`port-manifest{,.unverified,.done}.json`) | 492 entries / 215 distinct targets: **25 dangling targets** (incl. 10 pointing at the deleted `packages/core/src/formats/*`), **101 of 407 `done` entries list no test**, **38 entries' `notes` still cite the deleted `@grb/core`/`@grb/sim`**, **61 `done` entries carry `portPercent < 100`** (three at `0`: `GameControlDefs.h`, `GUIFactory.h`, `Slider.h`), **161 entries have no `target` at all** |
 | L-7 | **Repo hygiene** (rule 16) | `scratch-textarea.js` is **committed at the repo root** (30 lines, header literally says "not committed") — the only root-level `.js` |
-| L-8 | **Test suite at audit time** (`npm test`, 1 GB cap, single process) | **5240 passed, 0 failed, 214 skipped, 0 todo** (187 s) at `ed45edf4` |
+| L-8 | **Test suite** (`npm test`, 1 GB cap, single process) | at `ed45edf4`: **5240 passed, 0 failed, 214 skipped, 0 todo** (187 s); re-run at `d24630be` after the r1629 fixes: **5248 passed, 0 failed, 214 skipped** (218 s) — i.e. the concurrent fixes are green and added 8 pins. The 214 skips are data/platform-gated (the `GRB_TEST_DATA` demo-disc suites, rule 8's `npm run test:data` gate is not part of this audit). |
 | L-9 | **E2E** | not run — skipped by owner decision until full code parity (rule 8) |
 
 ## Verified clean (stop re-auditing these)
