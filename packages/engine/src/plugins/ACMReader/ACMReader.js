@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/ACMReader/ACMReader.cpp plugins/ACMReader/ACMReader.h plugins/ACMReader/general.h
+// Upstream: plugins/ACMReader/ACMReader.cpp plugins/ACMReader/ACMReader.h plugins/ACMReader/decoder.cpp (+2 in file index)
 // Purpose: ACMReader implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified) / 100% (ported)
 // Priority: wave 1

@@ -11240,3 +11240,41 @@ determine movement rate" (Actor.cpp:424–429). The port now takes that branch f
 unreadable first part too, and leaves the earlier `SetBase(IE_MOVEMENTRATE, 9)`
 (Actor.cpp:390) as the value — the number stays the same, but the reason is no longer
 silent.
+
+## Round 1642 — the ledger's headers stop claiming what the files do not hold
+
+The wave-7 audit recorded "76 files are nothing but the generated header yet claim
+`Readiness: 100%`". Re-measuring changed the shape of the finding: of the 75 body-less
+modules, 68 are honestly `replaced` or `seam` — a `shared_ptr` alias (`Holder.h`), a JS
+idiom (`Callback.h`, `EnumFlags.h`), or a host boundary — and a body would be wrong there.
+The defect is the other **seven**: `core/ItemMgr.js`, `core/GameScript/{Actions,Objects,
+Triggers}.js`, `plugins/ACMReader/{decoder,unpacker}.js` and `plugins/FXOpcodes/FXOpcodes.js`
+carried the upstream file's percentage while their implementation lives in another module
+(`core/ResourceMgr.js`, `core/GameScript/ScriptLinks.js`, `ACMReader.js`,
+`FXOpcodes/handlers.js`).
+
+`scripts/port-files.mjs` now reads the body it is writing a header for. A module with no
+code prints `Readiness: moved to <module>` when the entry names a resolvable home, and
+`no body (ledger claims …)` when it does not — a header can no longer repeat an upstream
+percentage for a file that holds nothing. `replaced`/`seam` keep their label, because that
+is exactly what they are.
+
+Repairing the rows was part of it: `ACMReader/decoder.cpp` and `unpacker.cpp` pointed at
+their own empty placeholders (the decode lives in `ACMReader.js`), and four entries
+(`core/EffectQueue.{cpp,h}`, `AREImporter.cpp`, `PROImporter.h`) carried prose —
+`"<file> + <other>.js"` — which the report's target column cannot resolve and rendered as
+"—". Targets are paths again; the sibling modules they mentioned are already `splitTargets`
+rows.
+
+Ten `core/GameScript/**` modules had no ledger row at all (wave-7 #19). Three of them
+(`ActionParams.js`, `ScriptFlags.js`, `ScriptLinks.js`) were genuinely absent and now ride
+`splitTargets` with their upstream sources, so their headers and file-index entries are
+generated like everyone else's.
+
+The pin (`scripts/port-metadata.test.js`) asserts the three things the report depends on:
+every in-repo target resolves, every split counterpart exists and names a ledgered source,
+and no body-less module claims a percentage. It also enforces the `core/GameScript` case
+directly. Measuring the whole tree the same way turned up a further 118 ledger-less
+modules (112 `GUIScripts/*.js`, whose upstreams are `.py` files this C++-shaped ledger has
+never carried); that number is recorded as an open row in `found-issues.md` rather than
+left to be re-discovered.

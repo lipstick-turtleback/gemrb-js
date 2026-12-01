@@ -2,7 +2,7 @@
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
 // Readiness: 95% (partial) / 87% (partial)
-// Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
+// Priority: wave 1; target packages/engine/src/core/OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

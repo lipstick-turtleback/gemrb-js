@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.h
-// Purpose: GameScript declarations for game script evaluation and dispatch.
+// Purpose: BCS script flag words shared by the game script and its links.
 // Readiness: 92% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md

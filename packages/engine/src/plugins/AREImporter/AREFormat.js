@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/AREImporter/AREImporter.cpp (Import/GetArea/GetActor/GetDoor/...)
-// Purpose: ARE byte decode + writer (pure data; no Map/Scriptable deps to avoid cycles).
-// Readiness: 100% (ported)
+// Upstream: plugins/AREImporter/AREImporter.cpp
+// Purpose: Decode area geometry, entities, encounters, and persistent exploration.
+// Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

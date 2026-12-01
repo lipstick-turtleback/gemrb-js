@@ -163,7 +163,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/decoder.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.h": {
@@ -190,7 +190,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/unpacker.js",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.h": {

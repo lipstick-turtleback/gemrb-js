@@ -3,7 +3,7 @@
 // Upstream: plugins/AREImporter/AREImporter.cpp plugins/AREImporter/AREImporter.h
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
 // Readiness: 100% (verified) / 100% (ported)
-// Priority: wave 1; target packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js
+// Priority: wave 1; target packages/engine/src/plugins/AREImporter/AREFormat.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

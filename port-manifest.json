@@ -35,7 +35,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
+			"target": "packages/engine/src/core/OpcodeRegistry.js",
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
 				"packages/engine/test/effectqueue-apply.test.js",
@@ -61,7 +61,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
+			"target": "packages/engine/src/core/OpcodeRegistry.js",
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
 				"packages/engine/test/effectqueue-apply.test.js",
@@ -1303,6 +1303,26 @@
 				"core/WorldMapMgr.h"
 			],
 			"purpose": "Resource-loader contracts for the manager singletons; concrete decode lives in the @grb/core parsers."
+		},
+		"packages/engine/src/core/GameScript/ActionParams.js": {
+			"sources": [
+				"core/GameScript/Actions.cpp"
+			],
+			"purpose": "Action parameter decoding for authored BCS actions."
+		},
+		"packages/engine/src/core/GameScript/ScriptFlags.js": {
+			"sources": [
+				"core/GameScript/GameScript.h"
+			],
+			"purpose": "BCS script flag words shared by the game script and its links."
+		},
+		"packages/engine/src/core/GameScript/ScriptLinks.js": {
+			"sources": [
+				"core/GameScript/Actions.cpp",
+				"core/GameScript/Objects.cpp",
+				"core/GameScript/Triggers.cpp"
+			],
+			"purpose": "Shared BCS object, target and parameter helpers for the action/trigger links."
 		}
 	},
 	"meta": {

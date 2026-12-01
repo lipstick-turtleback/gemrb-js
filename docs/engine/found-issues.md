@@ -111,6 +111,35 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1642 (2026-12-01, ledger truthfulness — the headers and the rows) — pins in `scripts/port-metadata.test.js` (4)
+
+- **wave-7 "port-status truthfulness" (LOW) fixed r1642** — the audit counted "76 files that
+  are nothing but the generated header yet claim `Readiness: 100%`". Re-measured: 75 modules
+  are header-only, but 68 of them are legitimately `replaced`/`seam` (a `shared_ptr` alias, a
+  JS idiom, a host boundary needs no body). The real defects were the **seven** that claimed
+  a percentage — `core/ItemMgr.js`, `core/GameScript/{Actions,Objects,Triggers}.js`,
+  `plugins/ACMReader/{decoder,unpacker}.js`, `plugins/FXOpcodes/FXOpcodes.js` — whose code
+  lives under another name (`core/ResourceMgr.js`, `core/GameScript/ScriptLinks.js`,
+  `ACMReader.js`, `FXOpcodes/handlers.js`). `scripts/port-files.mjs` now reads the module's
+  actual body: a body-less module prints `Readiness: moved to <module>` (or `no body (…)`
+  when the ledger has no home), while `replaced`/`seam` keep their honest label. The stale
+  targets that made the report print "—" were repaired at the same time: the ACM
+  `decoder.cpp`/`unpacker.cpp` entries pointed at their own empty placeholders, and four
+  entries carried prose (`"<file> + <other>.js"`) instead of a path.
+- **wave-7 #19 (INFO) fixed r1642** — ten `core/GameScript/**` modules had no ledger row of
+  any kind. Three of them (`ActionParams.js`, `ScriptFlags.js`, `ScriptLinks.js`) now ride
+  `splitTargets` (with their upstream sources and a purpose), so `npm run port:files` writes
+  their headers and the file index links them; the other seven were already split targets
+  whose row the audit could not see. Pinned: every `core/GameScript` module is a ledger
+  target, a split target or a mirror counterpart.
+- **New, measured (LOW, open): 118 engine modules still have no ledger row at all** — 112 of
+  them are `GUIScripts/*.js`, whose upstream counterparts are `GUIScripts/**/*.py` and which
+  the C++-shaped ledger has never carried (the rest are `core/Gameplay*`, `apps`-side hosts
+  and plugin helpers). Fix path: add a `.py`-source `splitTargets` row per module (the same
+  machinery that landed above) and let `port:files` generate their headers. Tracked here so
+  the number is not silently re-discovered; the pin below already enforces it for
+  `core/GameScript`.
+
 ## r1641 (2026-12-01, wave-7/8 Actor + level-up residuals) — pins in `packages/engine/test/r1641-levelup-hp.test.js` (3) + updated `r1573`/`batch62`/`r1564`
 
 - **wave-8 #15 / w9-ui residual (MED) fixed r1641** — boot hard-coded `maximumHP: true`
