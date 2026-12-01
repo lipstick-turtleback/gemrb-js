@@ -384,6 +384,20 @@ for (const [edition, install, env] of [
 		});
 		const lu = manager.modalWindow();
 		assert.equal(lu.windowId, 3, "LevelUp window opens modally");
+		// LevelUp.py:253–255 pre-hides the four skill rows before SetupSkillsWindow
+		// ("we autohide the skills and let SetupSkillsWindow show them if needbe").
+		// A fighter keeps none of them: blank labels and disabled, imageless +/- pairs
+		// (HideSkills, :279–292) instead of four dead buttons.
+		for (let i = 0; i < 4; i++) {
+			assert.equal(lu.getControl(0x10000000 + 32 + i).queryText(), "", `skill label ${i} is blank`);
+			assert.equal(lu.getControl(0x10000000 + 43 + i).queryText(), "", `skill value ${i} is blank`);
+			for (const id of [i * 2 + 17, i * 2 + 18]) {
+				const button = lu.getControl(id);
+				if (!button) continue;
+				assert.equal(button.state, ButtonState.DISABLED, `skill button ${id} disabled`);
+				assert.ok(button.flags & ButtonFlags.NO_IMAGE, `skill button ${id} imageless`);
+			}
+		}
 		assert.equal(pc.getStat(IE.IE_LEVEL), 5, "opening does not commit the level");
 		assert.ok(pc.getStat(IE.IE_MAXHITPOINTS) > oldHP, "HP is prepared before Done");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");

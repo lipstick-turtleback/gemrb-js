@@ -93,7 +93,12 @@ test("r1632 w9-UI-2: an unported row is still reported (rule 12) and reports unh
 		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
 	);
 	const eng = await bootEngine({ filesystem, logger: quiet });
-	assert.equal(eng.guiScript.runKeymapFunction("ActionsWindow", "ActionLeftPressed"), false);
+	// (r1654: ActionsWindow's rows all resolve now, so the unported example is a
+	// module this port does not carry at all.)
+	assert.equal(
+		eng.guiScript.runKeymapFunction("FloatMenuWindow", "FloatMenuSelectPreviousPC"),
+		false,
+	);
 });
 
 // ── w9-SCRIPTABLE-1: the real IsInvisibleTo law is consulted ────────────────

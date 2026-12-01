@@ -11556,3 +11556,37 @@ A tooling note, since it changed a line I had just written: `biome check --write
 rewrites `x == 1` to `x === 1`, which silently inverted the new hover guards because
 `isDraggingItem` returns a boolean in this port. The guards are plain truthiness now; the repo's
 `check:fix` script only applies safe fixes, so this was a one-off from an explicit `--unsafe` run.
+
+## Round 1654 — wave-10 MED batch 5: the spell row's three presses, and two dialogs that lied
+
+Three of this batch's rows (GUISA-2/-3/-4) were already closed by r1652's ActionsWindow
+work — the audit was written against the r1648 tree — so the round's job there was to _pin_
+them: a spell button's right-click opens the memorised description
+(`GUIMG.OpenMageSpellInfoWindow`, `ActionsWindow.py:1177–1207`), its shift-click runs the
+spontaneous-cast arm (`:1074–1127`, still falling back to `SpellPressed` because
+`PrepareSpontaneousCast` is not ported — upstream's own no-table arm), the arrows page by 10
+clamped to `Max-10` and publish `TopIndex` (`:681–724`), and the four extra action levels
+(`UAW_ALLMAGE`, `UAW_2DASPELLS`, `UAW_BOOK`, `UAW_SPELLS_DIRECT`) build a spell row and
+publish its book mask as `Type` (`:503–536`). `actionLeftPressed`/`actionRightPressed` joined
+the module-level exports for the same reason the rest of the `Action*Pressed` family did: that
+is the name `SetActionIcon` resolves for an overflowing row.
+
+GUISA-5: `openLevelUpWindow` never ran the pre-hide that `LevelUp.py:253–255` performs before
+`SetupSkillsWindow` ("we autohide the skills and let SetupSkillsWindow show them if needbe").
+`LUSkillsSelection`'s own redraw only hides rows it knows about, so a fighter levelling up on
+BG2:EE saw four authored thief-skill rows whose +/- buttons had no actions bound. `HideSkills`
+(`:279–292`) is now a small helper run for all four rows first — blank label, blank value, and
+a disabled, imageless button pair.
+
+GUISA-6: the "Abilities" dialog's Done rewrote `Inventory::EquippedHeader` on top of the
+quick-slot binding. `DoneAbilitiesItemWindow` (`InventoryCommon.py:1032–1035`) does exactly one
+thing — `SetupQuickItemSlot(pc, 0, slot, Ability)` — and the dialog is reachable from any item
+with two or more extended headers, so the extra write silently switched an _equipped_ weapon's
+active header from a UI window. Removed.
+
+One piece of test infrastructure moved with this round: `mem-watchdog.test.js`'s "hog" no
+longer produced a visible footprint on this machine. Its own `process.memoryUsage()` reported
+330 MB while `ps rss` (the number the rule-22 enforcer scans) reported ~30 MB — macOS was
+compressing the untouched, single-byte-filled pages, so the pin failed intermittently. The hog
+now fills with `allocUnsafe` and re-touches one byte per 4 KiB page every 100 ms, which keeps
+the footprint visible; the test is green again and it is still testing the real enforcer.

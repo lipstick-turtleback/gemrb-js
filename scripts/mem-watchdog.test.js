@@ -20,10 +20,20 @@ function watchdog(args, timeoutMs = 30000) {
 	return { code: res.status, stderr: res.stderr ?? "" };
 }
 
-/** A Node process that climbs to ~320 MB and then idles, so a scan can catch it. */
+/**
+ * A Node process that climbs to ~320 MB and keeps those pages RESIDENT, so a scan
+ * can catch it. The keep-alive part matters: macOS compresses/discards idle anonymous
+ * pages, and `ps rss` then reports ~30 MB for a process whose own `process.memoryUsage()`
+ * says 330 MB — which made this pin fail intermittently (r1654). Touching one byte per
+ * 4 KiB page every 100 ms keeps the footprint visible to the ps-based scan.
+ */
 function startBoundedHog() {
-	const code =
-		"const a=[];for(let i=0;i<5;i++)a.push(Buffer.alloc(64*1024*1024,1));setTimeout(()=>{},120000);";
+	const code = [
+		"const a=[];",
+		"for(let i=0;i<5;i++)a.push(Buffer.allocUnsafe(64*1024*1024));",
+		"const touch=()=>{for(const b of a)for(let o=0;o<b.length;o+=4096)b[o]=(o|1)&255};",
+		"touch();setInterval(touch,100);",
+	].join("");
 	// The repo path in argv keeps the process inside `--repo-only` scope on any machine.
 	return spawn(NODE, ["-e", code, REPO_ROOT], { stdio: "ignore", detached: true });
 }

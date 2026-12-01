@@ -5,6 +5,42 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 5 (guisc spell rows, level-up, abilities) — fixed r1654
+
+Pins: `packages/engine/test/r1654-wave10-guisa.test.js` (4 tests) and the new
+skill-row block in `gui-levelup.test.js`. GUISA-2/-3/-4's code landed with the r1652
+ActionsWindow batch; their pins and the ledger move are this round.
+
+| id          | subsystem | port location                                                                  | finding                                                                                                                                                                                    |
+| ----------- | --------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-GUISA-2 | guiscA    | packages/engine/src/GUIScripts/ActionsWindow.js:1012-1014                      | on the spell sub-row of the shipped BG2:EE action bar the port nulls both the right-click and the shift-click action of every spell button and binds Click only…                           |
+| W10-GUISA-3 | guiscA    | packages/engine/src/GUIScripts/ActionsWindow.js:975-982                        | the spell row's right-scroll arrow never clamps and never stores 'TopIndex': the port does 'topIndex += 10' only. Upstream computes 'Max' ('GetMemorizedSpellsCount(pc, Type, -1, 1)'…     |
+| W10-GUISA-4 | guiscA    | packages/engine/src/GUIScripts/ActionsWindow.js:1146-1190 ('refresh' dispatch) | 'refresh()' handles only STANDARD / EQUIPMENT / SPELLS / INNATES / QSPELLS / QWEAPONS / QITEMS / WEAPONSETS / CONFIGUREBAR; the other four action levels fall through to the STANDARD row… |
+| W10-GUISA-5 | guiscA    | packages/engine/src/GUIScripts/LevelUp.js:165-215 (no 'hideSkills')            | the level-up window's unconditional pre-hide of the four thief-skill rows is missing. Upstream blanks labels '0x10000000+32+i'…                                                            |
+| W10-GUISA-6 | guiscA    | packages/engine/src/GUIScripts/InventoryCommon.js:634-641                      | the "Abilities" dialog's Done handler makes an extra engine-state write: 'pc.inventory.setEquipped(pc.inventory.getEquipped(), selected)' plus 'pc.inventory.cacheAllWeaponInfo()'…        |
+
+- **W10-GUISA-2** — a spell button now answers right-click
+  (`SpellRightPressed` → `GUIMG.OpenMageSpellInfoWindow(spell, "Memorized")`,
+  `ActionsWindow.py:1177–1207`) and shift-click (`SpellShiftPressed`, `:1074–1127`;
+  the spontaneous-cast table is still unported, so it takes upstream's own
+  "no spontaneous casting table" arm `:1091–1094` and casts).
+- **W10-GUISA-3** — the row's arrows page by 10 clamped to `Max-10` and publish
+  `TopIndex` through the GUI dictionary (`ActionsWindow.py:681–724`), so a 13-spell row
+  stops at offset 3 instead of scrolling into an empty page, and every other module
+  sees the offset. `actionLeftPressed`/`actionRightPressed` are now module-level
+  exports too (the names `SetActionIcon` resolves for overflowing rows).
+- **W10-GUISA-4** — `refresh()` builds a spell row for `UAW_ALLMAGE`,
+  `UAW_2DASPELLS`, `UAW_BOOK` and `UAW_SPELLS_DIRECT` and publishes the row's book mask
+  as the `Type` GUI variable (`ActionsWindow.py:503–536`), so an op 0xd6
+  `CastFromList` request no longer falls back to the standard row.
+- **W10-GUISA-5** — `openLevelUpWindow` pre-hides the four thief-skill rows
+  (`HideSkills`, `LevelUp.py:253–255,279–292`): a non-thief sees blank labels and
+  disabled, imageless +/- pairs instead of four dead buttons.
+- **W10-GUISA-6** — `DoneAbilitiesItemWindow` writes only the quick-item slot
+  (`InventoryCommon.py:1032–1035`); the extra `Inventory::EquippedHeader` rewrite and
+  `cacheAllWeaponInfo()` the port ran are gone, so picking ability #2 in the Abilities
+  dialog no longer changes the active header of an equipped weapon.
+
 ## Wave 10 — MED batch 4 (guisc2 inventory) — fixed r1653
 
 Pin: `packages/engine/test/r1653-wave10-guis2.test.js` (1 test, 3 findings).

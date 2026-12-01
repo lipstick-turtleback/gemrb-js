@@ -639,7 +639,7 @@ function dialogItemWindow(svc, pc, dialogRef) {
 }
 
 /** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
-function openAbilitiesWindow(svc, pc, entry, headers, slot) {
+export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	// InventoryCommon.py:1037 — the item amount (stack) window lives in the GUIINV pack.
 	const window = svc.loadWindow(6, "GUIINV");
 	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
@@ -667,9 +667,11 @@ function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	}
 	window.getControl(8)?.setText(svc.getString(11322));
 	bindDialogButton(window, 7, svc.getString(11973), () => {
-		pc.inventory.setEquipped(pc.inventory.getEquipped(), selected);
+		// DoneAbilitiesItemWindow (InventoryCommon.py:1032–1035) writes ONE thing:
+		// GemRB.SetupQuickItemSlot(pc, 0, slot, Ability) — the picked header into the
+		// quick-item slot. It never touches Inventory::EquippedHeader, so the extra
+		// setEquipped/cacheAllWeaponInfo pair the port ran is gone (W10-GUISA-6).
 		pc.setupQuickSlot(0, slot, selected);
-		pc.inventory.cacheAllWeaponInfo();
 		window.close();
 		svc.refresh();
 	});

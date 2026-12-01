@@ -156,6 +156,19 @@ export async function openLevelUpWindow(pc, services) {
 	let hlaCount = getHLACount(pc, classes, services);
 	services.setVar?.("HLACount", hlaCount);
 	let skills = null;
+	/** HideSkills (LevelUp.py:279–292) — blank the label, disable and de-image both
+	 * +/- buttons of thief-skill row `i`, then blank its value label. */
+	function hideSkills(window, i) {
+		window.getControl(0x10000000 + 32 + i)?.setText("");
+		for (const id of [i * 2 + 17, i * 2 + 18]) {
+			const button = window.getControl(id);
+			if (!button) continue;
+			button.setState(ButtonState.DISABLED);
+			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		}
+		window.getControl(0x10000000 + 43 + i)?.setText("");
+	}
+
 	/** RedrawSkills (LevelUp.py:294–316): Done unlocks when every pick is spent. */
 	const redrawSkills = () => {
 		hla?.setState(hlaCount > 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
@@ -180,6 +193,11 @@ export async function openLevelUpWindow(pc, services) {
 		services,
 	);
 
+	// LevelUp.py:253–255 — "we autohide the skills and let SetupSkillsWindow show
+	// them if needbe": the four thief-skill rows are blanked and their +/- pairs
+	// disabled BEFORE the setup runs, because LUSkillsSelection's own redraw only
+	// hides rows it knows about (a non-thief would otherwise show dead buttons).
+	for (let i = 0; i < 4; i++) hideSkills(window, i);
 	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services);
 	const gains = {
 		classes,

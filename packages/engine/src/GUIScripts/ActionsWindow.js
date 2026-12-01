@@ -1438,6 +1438,10 @@ export const actionInnatePressed = () => pressRow("InnatePressed"); // :989
 export const actionMeleePressed = () => pressRow("MeleePressed"); // :726
 export const actionRangePressed = () => pressRow("RangePressed"); // :734
 export const actionDancePressed = () => pressRow("DancePressed"); // :877
+// The paged rows' arrows (ActionsWindow.py:681–724) — SetActionIcon binds
+// `Action%sPressed` with %s = Left/Right for every overflowing row.
+export const actionLeftPressed = () => pressRow("LeftPressed");
+export const actionRightPressed = () => pressRow("RightPressed");
 export const actionQSpell1Pressed = () => pressRow("QSpell1Pressed"); // :905
 export const actionQSpell2Pressed = () => pressRow("QSpell2Pressed");
 export const actionQSpell3Pressed = () => pressRow("QSpell3Pressed");
