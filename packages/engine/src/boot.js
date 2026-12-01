@@ -4,9 +4,11 @@
 // receives injected services (filesystem/compression/video/audio/input/time/ui) and
 // assembles a bootable engine. Movies are skipped; audio is a no-op proxy for now.
 //
-// Central bridge: GemRB importers are synchronous, file reads are async. The host
-// await-prefetches resources into a cache; the engine's sync loaders peek it. Boot
-// pre-fetches the critical path; the host pre-fetches more before the engine asks.
+// Central bridge: GemRB importers are synchronous, file reads are async. boot makes a
+// resource readable on demand (the engine's sync loader blocks on that one read), so the
+// engine keeps upstream's lazy read path (ResourceManager.cpp:166) — there is no
+// prefetch cache in the resource path (rule 11; wave-7 audit — the old header text here
+// still described one).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { AmbientMgr } from "./core/Audio/AmbientMgr.js";

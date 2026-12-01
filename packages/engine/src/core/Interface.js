@@ -24,7 +24,7 @@ import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
-import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
+import { ANI_DEFAULT_FRAMERATE, setAnimationClock } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
@@ -4175,6 +4175,10 @@ let timerClock = () => Date.now();
 /** Install the clock the timer deque uses (port DI seam for GetMilliseconds). */
 export function setTimerClock(fn) {
 	timerClock = fn ?? (() => Date.now());
+	// Animation::NextFrame reads the same service (Animation.cpp:64,89), so the one
+	// host clock reaches the animation clock too — otherwise each Animation opened a
+	// second `Date.now()` clock (wave-7 F13).
+	setAnimationClock(timerClock);
 }
 
 /** Interface::SetTimer (Interface.cpp:4232–4236) — repeats: -1 forever (the

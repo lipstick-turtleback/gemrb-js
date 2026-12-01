@@ -11186,3 +11186,28 @@ boot (recorded in `known-issues.md`, added to `ee-real-data.test.js`'s accepted 
 `PROImporter.open`'s bare `catch {` (wave-7 F-11) now binds the error and appends it to
 upstream's "not a valid PRO File" sentence, so a corrupt `.pro` names the reason
 ("truncated header, 4 bytes (base record is 512)") and not just the resref.
+
+## Round 1640 — one clock for animations, and three headers that lied
+
+The wave-7/9 audits kept re-finding the same three kinds of truthfulness defect, none of
+them a behavior bug in the happy path:
+
+`Animation` defaulted its time source to a fresh `() => Date.now()` closure. Upstream's
+`GetMilliseconds()` is a single platform service (`Animation.cpp:64,89`), the same one the
+timer deque uses, so the port had two clocks that could disagree — and did, whenever a
+host installed its own clock through `Interface::SetTimerClock`. `Animation.js` now owns
+`animationClock`/`setAnimationClock`, `SetTimerClock` installs the host clock there as
+well, and an explicit per-instance `getMilliseconds` still wins. One seam, one clock.
+
+The two "degenerate fps" cases (F14) turned out not to be defects: upstream divides
+`1000 / fps` with no guard either, and JS's arithmetic is well defined where C++ would be
+UB — `fps > 1000` rounds `delta` to 0, `ToInt32(Infinity)` is 0, the index advances by
+zero and a real frame comes back; `fps = 0` freezes the animation rather than looping it.
+Adding a guard would have been a rule-11 invention, so the row is marked disproven and a
+termination pin covers the adversarial inputs rule 21 asks about.
+
+The remaining two are comment defects with real consequences: `AreaAnimation.js` claimed
+its two upstream ERROR logs were "presentation (omitted)" while both are present and cited
+— exactly the kind of note that invites a later deletion of rule-12 diagnostics — and
+`boot.js`'s header still described a prefetch cache, which the resource path deliberately
+does not have (`ResourceManager.cpp:166`, rule 11).

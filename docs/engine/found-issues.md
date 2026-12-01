@@ -111,6 +111,32 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1640 (2026-12-01, wave-7 animation/header residuals) — pins in `packages/engine/test/r1640-animation-clock.test.js` (3)
+
+- **wave-7 F13 (LOW, one-clock) fixed r1640** (re-confirmed by the wave-9 audit) — every
+  `Animation` defaulted its time source to a fresh `() => Date.now()` closure, so an
+  animation built without an explicit seam read a second clock instead of
+  `core->GetMilliseconds()` (Animation.cpp:64,89). `Animation.js` now owns
+  `setAnimationClock`, and `Interface::SetTimerClock` installs the host clock there too, so
+  there is one clock for timers and animations; a per-instance `getMilliseconds` still wins
+  (pinned), and the `Date.now` fallback is documented as the harness default.
+- **wave-7 F14 (LOW) disproven — behaviour pinned instead** — the audit feared two
+  degenerate fps cases could hang or blow up: `fps > 1000` gives `delta = 0` and `fps = 0`
+  gives `delta = Infinity` (Animation.cpp:84 divides the same way and has no guard either,
+  so adding one would be a rule-11 deviation). In JS the arithmetic is well defined:
+  `fps > 1000` → `ToInt32(Infinity) === 0` → the index advances by 0 and a valid frame is
+  returned; `fps = 0` → the frame never advances (frozen, not looping); a zero-frame
+  animation resets to index 0 with `endReached`, and `getSyncedNextFrame` on it does not
+  hang. All four terminate; pinned.
+- **wave-7 W7-13 (INFO) fixed r1640** — the `AreaAnimation.js` header claimed "The ERROR Log
+  calls are presentation (omitted)" while both upstream diagnostics are present and cited
+  (`initAnimation`: AreaAnimation.cpp:55 → :114, :61 → :119). The header invited deleting
+  rule-12 lines; it now names them as required.
+- **boot header (wave-7 residual) fixed r1640** — `boot.js`'s module header still described
+  a prefetch cache ("The host await-prefetches resources into a cache; the engine's sync
+  loaders peek it"), which upstream does not have and the port no longer does
+  (ResourceManager.cpp:166, rule 11); it now describes the on-demand read.
+
 ## r1639 (2026-12-01, wave-9 MED services tier + the plugin log row) — pins in `packages/engine/test/r1639-services-rows.test.js` (5)
 
 - **w9-SERVICES-1 (MED, rule 12) fixed r1639** (wave-7 #10) — `ResourceManager.exists`

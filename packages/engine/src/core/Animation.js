@@ -13,10 +13,14 @@
 // frame, looping wraps, RandStart picks a random start frame, and
 // GetSyncedNextFrame locks a slave to a master's phase.
 //
-// Deviations: GetMilliseconds (platform time) and core->IsFreezed (the game
-// pause state) are injected via options (default Date.now / never frozen).
-// The MESSAGE "inactive" Log calls are presentation (omitted). Frames are
-// Sprite2D objects (Frame region + renderFlags); the raster is host-side.
+// Deviations: GetMilliseconds (Animation.cpp:64,89 — core->GetMilliseconds, the
+// platform time service) and core->IsFreezed (the game pause state) are injected.
+// The clock is the engine's ONE clock (setAnimationClock, installed by
+// Interface::SetTimerClock): an Animation built without an explicit
+// `getMilliseconds` follows it instead of opening a second `Date.now()` clock.
+// IsFreezed defaults to never frozen. The MESSAGE "inactive" Log calls are
+// presentation (omitted). Frames are Sprite2D objects (Frame region + renderFlags);
+// the raster is host-side.
 
 import { Region } from "./Region.js";
 import { RAND } from "./RNG.js";
@@ -37,10 +41,24 @@ export const AnimationFlags = Object.freeze({
 	AnimMask: 0xc4,
 });
 
+/**
+ * The engine's animation clock (Animation.cpp:64/89 `GetMilliseconds()`), the same
+ * service Interface::SetTimerClock installs for the timer deque — one clock, not one
+ * per Animation (wave-7 F13). Interface calls setAnimationClock from setTimerClock,
+ * so a host installs it once; the Date.now fallback only covers a harness that never
+ * installs one, exactly like the timer clock's own fallback.
+ */
+let animationClock = () => Date.now();
+
+/** Install the clock Animation::NextFrame reads (port DI seam for GetMilliseconds). */
+export function setAnimationClock(fn) {
+	animationClock = fn ?? (() => Date.now());
+}
+
 /** Animation (Animation.h:21–79). */
 export class Animation {
 	constructor(frames = [], customFPS = ANI_DEFAULT_FRAMERATE, options = {}) {
-		this.getMilliseconds = options.getMilliseconds ?? (() => Date.now());
+		this.getMilliseconds = options.getMilliseconds ?? animationClock;
 		this.isFreezed = options.isFreezed ?? (() => false);
 		this.frames = frames; // Animation.h:76
 		this.starttime = 0; // Animation.h:77
