@@ -12835,13 +12835,13 @@ out of the software renderer).
 
 ## r1686 (2026-12-03) — wave-10 effects batch A: the spell/spellbook/RNG laws and the invented stand-ins
 
-Thirteen `w10-effects` LOW rows, four of them the same disease in different clothes: a *stand-in*
+Thirteen `w10-effects` LOW rows, four of them the same disease in different clothes: a _stand-in_
 where upstream has a mechanism, and a stand-in is invisible by construction — it answers every
 question plausibly.
 
 **A result nobody read.** `Particles::Draw`'s BITMAP branch calls
 `game->ApplyGlobalTint(clr, flags)`; both arguments are C++ out-params
-(`Particles.cpp:167–172`). The JS `applyGlobalTint` *returns* `{tint, flags}` — so
+(`Particles.cpp:167–172`). The JS `applyGlobalTint` _returns_ `{tint, flags}` — so
 `this.game.applyGlobalTint(clr, flags);` computed the day/night tint and dropped it on the floor.
 Every explosion spark fragment kept its raw colour. The call site now reads the result back, the
 same pattern `Projectile.js` and `Map.js` already used.
@@ -12862,7 +12862,7 @@ logs at ERROR and throws rather than returning a stand-in.
 
 **A throw where upstream asserts.** `RNG::rand(min>max)` is `assert(false)` followed by a
 release build that still constructs the distribution over inverted bounds (`RNG.h:48–52`). The
-port threw a `RangeError` *out of `RAND`*, so a script or bonus path with inverted bounds aborted
+port threw a `RangeError` _out of `RAND`_, so a script or bonus path with inverted bounds aborted
 its caller's whole update — and logged nothing (rule 12). It now reports the inversion and rolls
 the bounds in order: one draw, like upstream, with a defined result instead of undefined
 behaviour. Two pins had encoded the old readings (`rng.test.js`'s "throws", `effect.test.js`'s
@@ -12908,7 +12908,7 @@ copy reported an unknown class row, so a level-up from the core silently fell ba
 **An invented floor.** All three call sites wrapped the table's answer in
 `Math.max(level + 1, getNextLevelFromExp(…))` — a floor upstream does not have. On a consistent
 `xplevel` the floor and the table always agree, which is why it looked harmless; on an edited or
-level-drained save the table can name a *lower* level, and `GetLevelDiff`'s `max(0, Level - current)`
+level-drained save the table can name a _lower_ level, and `GetLevelDiff`'s `max(0, Level - current)`
 (LUCommon.py:80–145) is the only clamp upstream applies. The pin therefore builds a deliberately
 inconsistent table (`[0,100,50,400]`, base level 2, XP 60 → the table says 1) so the old floor fails
 the run instead of the assertion restating the implementation.
@@ -12921,7 +12921,7 @@ character dual-class, exactly the case the gate exists for.
 **Silence in the failure paths.** `GetCombatDetails`' missing hitting header logs
 `"…could not find the hitting header!"` before returning the empty dict (GUIScript.cpp:12112–12115)
 and a missing weapon `Item` logs `"…missing or invalid weapon item equipped!"` and returns the dict
-*without* `DamageOpcodes` (:12173–12178); the port did neither, so a stat window could show an empty
+_without_ `DamageOpcodes` (:12173–12178); the port did neither, so a stat window could show an empty
 page with nothing in the console (rule 12). `Item.getProjectile` likewise reported nothing when the
 projectile server had no entry for an index, turning a bad `ProjectileAnimation` into a ranged attack
 that simply did nothing.
@@ -12944,7 +12944,7 @@ Pins: `packages/engine/test/r1687-wave10-items.test.js` (8 cases), the strengthe
 ## r1688 (2026-12-03) — wave-10 opcodes: the EFF versions, the UseAsLibrary branches, and two invented invocations
 
 Seven `w10-effects` LOW rows (`W10-OPC-3`, `-7`, `-8`, `-9`, `-10`, `-13`, `-14`). Every one was a
-place where the port had replaced an upstream mechanism with something that *looked* equivalent.
+place where the port had replaced an upstream mechanism with something that _looked_ equivalent.
 
 **A version sniff replaced by a refusal.** `EFFImporter::Open` reads the 8-byte prefix and treats
 anything that is not `"EFF V2.0"` as version 1, rewinding so `GetEffectV1` decodes the 48-byte
@@ -12961,7 +12961,7 @@ signature, and a library round-trip silently expired effects. `putEffectV2` now 
 
 **Loops whose shape is the behaviour.** `fx_remove_spell`'s case 1 is a `do {} while
 (HaveSpell(…, HS_DEPLETE))` — the body runs at least once — and case 2 is `while
-(fx->Parameter1--)`, where the *persisted* effect field is the counter, so the terminating test
+(fx->Parameter1--)`, where the _persisted_ effect field is the counter, so the terminating test
 leaves 0xffffffff behind (`FXOpcodes.cpp:5274–5280`). The port used a `while` for one and a local
 counter for the other, so the field was never mutated. Both shapes are back; the do-while is bounded
 by `countSpells + 1` (`Spellbook.cpp:187–215`) and both are clamped by `MAX_DEPLETE_ATTEMPTS` with a
@@ -12995,10 +12995,10 @@ the party column, prices and encumbrance. Marking the Composite Longbow even fil
 but BUY and SELL did nothing: no gold, no item, and not one log line.
 
 **The press unmarks the row.** `CreateTopWinLoader` registers the pane's selection handler as the
-window's *focus* handler (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`), and
+window's _focus_ handler (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`), and
 `Window::DispatchEvent` focuses a window on every press, before the release (Window.cpp:395–398)
 — so `UpdateStoreShoppingWindow` (GUISTORE.py:435–465) runs in the middle of every BUY/SELL click.
-Upstream only re-ranges the two bars and calls `RedrawStoreShoppingWindow`; what is *marked* lives
+Upstream only re-ranges the two bars and calls `RedrawStoreShoppingWindow`; what is _marked_ lives
 in the engine's SHOP_SELECT bits (`IsValidStoreItem(pc, i, ITEM_STORE) & SHOP_SELECT`,
 GUISTORE.py:1193–1195) and a focus cannot touch it. The port had modelled that state in two
 `selected` Maps and its `selectPC()` wiped them (and rewound the bars) on every call, so the focus
@@ -13044,7 +13044,7 @@ overtakes it (LevelUp.py:506–601). Both existed only in `GUIScripts/` in the p
 own entries (`eng.dualClass`, `eng.levelUp`) are the documented path for anything that is not the
 authored window, so they produced characters that still cast their old class's spells, or that
 never got their proficiencies/THAC0/saves/slots back. `ReactivateBaseClass` was the worse of the
-two: `prepareLevelUpActor` *computed* `reactivatedClass` and `levelUpActor` destructured it away
+two: `prepareLevelUpActor` _computed_ `reactivatedClass` and `levelUpActor` destructured it away
 (`reactivatedClass: _reactivatedClass`), so the value and the work that produced it were both
 thrown out. Both laws live in the core now; the GUI reports only what the core cannot know
 (`NewMageSpells`) and supplies the GUIScripts-only helpers as injected seams — each one reports
@@ -13053,7 +13053,7 @@ itself when missing, so a seam regression is visible rather than silent.
 **A constant where upstream reads game data.** `Item::GetEffectBlock` takes its caster level from
 `gamedata->GetMiscRule("ITEM_CASTERLEVEL")` (Item.cpp:66), and the item damage scan resolves
 `Damage` through `effects.ids` (Item.cpp:255). The port had a bare `10` and a `() => 12`. That is not
-only a cross-game hazard (rule 15): it was *live* on BG2:EE too, because
+only a cross-game hazard (rule 15): it was _live_ on BG2:EE too, because
 `Inventory.addSlotEffects` passes the actor services (which carry no `casterLevel`) while
 `Actor.useItemPoint` reads the misc rule — the same item could produce effects at two different
 caster levels depending on which path equipped it. The misc rule is read from the services'
@@ -13070,3 +13070,36 @@ written. And the DisplayString over-colour (`Color(fx->Parameter2)`, FXOpcodes.c
 Pins: `packages/engine/test/r1689-wave10-effects-tail.test.js` (7 cases). The `gui-dualclass.test.js`
 seam stub gained the third `dualClass` argument it had dropped. `w10-effects` reads 35 fixed / 2 open
 (`OPC-15` handler renames, `OPC-16` optional-seam calls).
+
+## r1691 (2026-12-01) — the suite reports memory problems, not memory narration
+
+The per-test memory accounting (r1631) was right about _what_ to measure and wrong about
+_how much to say_: the probe emitted a `[mem] summary …` line for every test-file process,
+so a clean 895-file run was buried under ~900 lines of "peak=18M net=+4M (nothing grew)",
+and the per-test floor of 50 MB named ordinary engine tests. The gate is only useful if a
+green run is quiet and a red line is a real problem.
+
+Owner threshold: **report a single test only when it adds more than 200 MB** in one
+instance, and call it a leak at 500 MB. Per-file summaries are no longer unconditional —
+a file earns one only if it hid a leak-tagged test, peaked near the 1 GB heap cap (rule
+19, default 1000 MB), or grew overall by more than the warning threshold. The 4 GB-ceiling
+line (rule 22) is unchanged and always prints. Thresholds moved into
+`scripts/test-memory-policy.mjs` as pure functions (`thresholdsFromEnv`, `jumpVerdict`,
+`summaryWorthReporting`) so they are pinned by
+`scripts/test-memory-policy.test.js` (9 cases: defaults, env overrides, a junk value
+falling back rather than silencing the probe, 60 MB silent, 210 MB reported-not-leak,
+600 MB ArrayBuffer-only leak, healthy file silent, problem file summarised) instead of
+being eyeballed in a full run. `GRB_TEST_MEM_WARN_MB` / `_LEAK_MB` / `_PEAK_MB` still
+override. The probe also no longer retains every jump: only jumps past the threshold, at
+most 32 (rule 21 — the accounting must not become the leak).
+
+The reporter keeps its problems-only contract and prints one `Memory: clean (no test added
+over 200 MB, no file near the ceiling)` line at the end of a clean run, so a _quiet_ run
+still proves the check ran instead of being indistinguishable from a disabled probe.
+
+Measured on the full suite: 1 memory line in the whole run (`ee-real-data.test.js`
+peak=286M net=+237M — a genuine >200 MB file growth), down from ~900. Note that run's 134
+failures are **not** from this change: the tree carries an in-flight `boot.js` edit whose
+`gameData?.services?.setEffectRefResolver?.(…)` (boot.js:2393) runs before `gameData` is
+declared later in `bootEngine`, so every real-data boot throws `ReferenceError: Cannot
+access 'gameData' before initialization`.
