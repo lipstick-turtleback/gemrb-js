@@ -58,8 +58,30 @@ export function setMainLogLevel(level) {
 	LL = level;
 }
 
-/** SetConsoleWindowLogLevel (Logging.cpp:58–69). */
+/** SetConsoleWindowLogLevel (Logging.cpp:58–69) — `assert(level <= DEBUG)`, then an
+ * INTERNAL "MessageWindow logging active/disabled." line through the console sink, then
+ * the assignment. The assert becomes a logged ERROR (a release build's assert is inert and
+ * the logger must not throw), and the two messages go out in the same order so a host's
+ * console shows the toggle. r1683 W10-SVC-12: only the assignment was ported. */
 export function setConsoleWindowLogLevel(level) {
+	if (!(level <= LogLevel.DEBUG)) {
+		// logMsg, not Log: this module IS the logger (rule 12 keeps the refusal visible)
+		logMsg(
+			new LogMessage(
+				LogLevel.ERROR,
+				"Logging",
+				`SetConsoleWindowLogLevel: level ${level} is above DEBUG, which upstream asserts against`,
+			),
+		);
+		return;
+	}
+	if (level === LogLevel.INTERNAL) {
+		consoleWinLogMsg(
+			new LogMessage(LogLevel.INTERNAL, "Logger", "MessageWindow logging disabled."),
+		);
+	} else {
+		consoleWinLogMsg(new LogMessage(LogLevel.INTERNAL, "Logger", "MessageWindow logging active."));
+	}
 	CWLL = level;
 }
 

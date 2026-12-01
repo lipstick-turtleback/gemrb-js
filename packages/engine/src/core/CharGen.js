@@ -30,7 +30,7 @@
 // "Maximum HP" rolls (LUCommon.py:445); the difficulty>=3 roll branch is kept.
 
 import { IE } from "../includes/ie_stats.js";
-import { GFFlags } from "./globals.js";
+import { countBits, GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
@@ -130,12 +130,6 @@ export const ISCLASS_NAMES = Object.freeze([
 	"CLASS13",
 ]);
 const isClassFromName = (name) => ISCLASS_NAMES.indexOf(name); // Actor.cpp:1561–1568
-
-const countBits = (n) => {
-	let c = 0;
-	for (let v = n; v; v &= v - 1) c++;
-	return c;
-};
 
 /** GemRB.Roll(rolls, sides, bonus) — the engine RAND is uniform(min,max), not dice. */
 const rollDice = (rolls, sides, bonus = 0) => {
@@ -504,7 +498,7 @@ export function initActorTables(gameData) {
 			continue;
 		}
 		// multi-class: levels ride IE_LEVEL/2/3 in class-name order, not bit order
-		const tmpbits = countBits(tmpclass);
+		const tmpbits = countBits(tmpclass); // globals.h:253–260 (shared, r1683 W10-SVC-26)
 		const classnames = classname.split("_");
 		// Actor.cpp:2076–2083: the first component's MC_WAS flag identifies a backwards dual.
 		if (tmpbits === 2) dualSwap[tmpindex] = classes.queryFieldSigned(classnames[0], "MC_WAS_ID");

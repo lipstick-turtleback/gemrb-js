@@ -53,7 +53,8 @@ export class EndsWithFilter {
 	}
 }
 
-/** OrPredicate (FileFilters.h:53–70) — true when either predicate matches. */
+/** OrPredicate (includes/Predicates.h:55–62) — true when either predicate matches.
+ * (r1683 W10-SVC-24: the comment cited FileFilters.h, where the type does not live.) */
 export class OrPredicate {
 	constructor(a, b) {
 		this.a = a;

@@ -289,3 +289,25 @@ export function validUnsignedNumber(str, bits = 32) {
 	const { val, end } = strtounsigned(str, bits);
 	return { ok: end !== 0, val };
 }
+
+/**
+ * CountBits (globals.h:253–260) — the number of set bits in `i`, over the upstream
+ * `std::bitset<sizeof(T) * CHAR_BIT>` (i.e. the full width of the argument type; the
+ * port's callers pass 32-bit class masks, so the default is 32). Upstream is a static
+ * template; four call sites need it (Actor::GetClassMask users, GameScript, CharGen).
+ * r1683 W10-SVC-26: ported into globals so no module keeps a private copy.
+ */
+export function countBits(i, width = 32) {
+	let c = 0;
+	if (width > 32) {
+		// the template instantiation for 64-bit masks (globals.h:257 sizeof(T) * CHAR_BIT)
+		let v = BigInt.asUintN(width, BigInt(i));
+		while (v) {
+			v &= v - 1n;
+			c++;
+		}
+		return c;
+	}
+	for (let v = Number(i) >>> 0; v; v &= v - 1) c++;
+	return c;
+}

@@ -6,7 +6,10 @@
 // resource pipeline so the game can actually start (docs/engine/boot-plan.md,
 // docs/engine/platform-interface.md). The engine stays platform-free: this module
 // receives injected services (filesystem/compression/video/audio/input/time/ui) and
-// assembles a bootable engine. Movies are skipped; audio is a no-op proxy for now.
+// assembles a bootable engine. Audio is wired end to end (AudioBackend + the preset/SFX
+// tables) and the movie path exists (MoviePlayer + MVE decoder), each behind the host's
+// own seam: a host that supplies neither still boots, headless. (r1683 W10-SVC-22: this
+// header still said movies were skipped and audio was a no-op proxy.)
 //
 // Central bridge: GemRB importers are synchronous, file reads are async. boot makes a
 // resource readable on demand (the engine's sync loader blocks on that one read), so the

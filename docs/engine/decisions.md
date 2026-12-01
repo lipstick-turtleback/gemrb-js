@@ -12625,3 +12625,45 @@ law needs.
 Pins: `r1682-wave10-rle.test.js` — the byte seek, the clip-inside-a-run seek, the reverse-y
 seek, the run walk forward and back, and a truncated stream that decodes as transparent
 instead of NaN.
+
+## Round 1683 — wave-10 LOW batch 8 (services): one extension table, an injected movie clock, and a gate that can see host globals
+
+Twelve `w10-services` LOW rows. The batch has three themes: a duplicate table of record, an
+engine-side host leak plus the gate that should have caught it, and stale metadata that made the
+port's own status unreadable.
+
+**One extension table.** `TypeExt` (`ResourceManager.cpp:17–70`) is a single class-id→extension
+map and it carries `chr` (`:29`). The port had that table _and_ a hand-written reverse copy in
+`Resources/resource-types.js`, and the copy had no `chr` — so `extToType("chr")` was `undefined`
+and every CHR lookup (`Interface.js:372`'s file filter) logged "unknown type" for a resource that
+exists. The map is now module-level (`EXTENSIONS_BY_TYPE` in `ResourceSource.js`) and the reverse
+maps are derived from it, with the `res`/`bio` spelling kept where upstream keeps it: in
+`typeExt`'s BIOGRAPHY_RES branch (`:61`).
+
+**The movie clock and the gate.** `MoviePlayer::get_current_time` is `steady_clock::now()`
+(`MoviePlayer.cpp:102–105`) — a host clock, which in this port is the injected `getMicroseconds`
+seam. Its fallback read `performance.now()`, a host global that `packages/engine` must never
+touch (rule 14) — and `scripts/engine-purity.mjs`, the gate written to catch exactly that, had no
+`performance`/`process` entry, so the leak passed its own check. Both are fixed, and the scanner
+is now an importable `scanEngine` so the gate's coverage is pinned by a test instead of assumed: a
+gate that is never exercised is a hope, not a guarantee.
+
+**Metadata that lied.** Three headers still pointed at the deleted `@grb/core` package; the boot
+header still said movies were skipped and audio was a no-op proxy; two comments cited
+`resources/scheduler.js` and `resources/unhardcoded-source.js`; `OrPredicate` was attributed to
+`FileFilters.h` instead of `includes/Predicates.h`; and `scripts/shot.mjs` called itself a
+throwaway under `scripts/`, which rule 16 reserves for permanent tooling. A stale map in a port of
+this size is not cosmetic: it is what makes a reader re-derive what already exists.
+
+**Small laws restored.** `SetConsoleWindowLogLevel` (`Logging.cpp:58–69`) asserts the range and
+announces "MessageWindow logging active/disabled." through the console sink _before_ assigning —
+the port only assigned, so the toggle was invisible. `CountBits` (`globals.h:253–260`) joined the
+ported globals and CharGen's private copy is gone. `GameData`'s importer errors no longer depend on
+an optional `log` service: a `#log` helper falls back to the engine log (rule 12). And an encoding
+with no encoder seam is now named once (upstream logs its iconv failure,
+`StringConversion.cpp:94–124`) instead of being silently projected as latin-1.
+
+Pins: `r1683-wave10-services.test.js` (7 cases: the table round-trip, the encoding report, the
+movie clock refusal, the gate on a temp tree including a comment-only mention, the console-window
+toggle + refusal, the GameData fallback, `CountBits`) and an updated `batch8-logging.test.js` case
+whose old expectation pinned the assignment-only behaviour.

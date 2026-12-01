@@ -12,51 +12,25 @@
  * keep identical.
  */
 
-/** Canonical single class ID per extension, in GemRB table order. */
+import { SClassID } from "../../includes/SClassID.js";
+import { EXTENSIONS_BY_TYPE } from "../ResourceSource.js";
+
+// The reverse of the ONE canonical table, ResourceManager.cpp:17–70 (TypeExt), which the
+// port keeps in core/ResourceSource.js as `EXTENSIONS_BY_TYPE`. Deriving it (instead of
+// hand-listing a second copy) is what r1683 W10-SVC-8 fixes: the hand-written list had no
+// `chr`, so `extToType("chr")` was undefined and every CHR lookup logged "unknown type"
+// even though TypeExt (ResourceManager.cpp:29) carries it.
+//
+// `bio` and `res` are the same class ID (ResourceManager.cpp:61 picks one per the
+// BIOGRAPHY_RES feature), so the reverse map carries both spellings a caller may ask for.
+/** Canonical single class ID per extension, derived from TypeExt. */
 export const TYPE_BY_EXT = Object.freeze({
-	"2da": 0x03f4,
-	acm: 0x0fff,
-	are: 0x03f2,
-	bam: 0x03e8,
-	bcs: 0x03ef,
-	bs: 0x100003ef,
-	bif: 0x00020000,
-	bio: 0x03fe,
-	bmp: 0x00000001,
-	chu: 0x03ea,
-	cre: 0x03f1,
-	dlg: 0x03f3,
-	eff: 0x03f8,
-	fnt: 0x0400,
-	gam: 0x03f5,
-	ids: 0x03f0,
-	ini: 0x0802,
-	itm: 0x03ed,
-	mos: 0x03ec,
-	mus: 0x0ffe,
-	mve: 0x00000002,
-	ogg: 0x00000007,
-	png: 0x040b,
-	plt: 0x00000006,
-	pro: 0x03fd,
-	pvrz: 0x0404,
-	res: 0x03fe,
-	sav: 0x00050000,
-	spl: 0x03ee,
-	src: 0x0803,
-	sto: 0x03f6,
-	tis: 0x03eb,
-	tlk: 0x00060000,
-	toh: 0x00070000,
-	tot: 0x00080000,
-	ttf: 0x040a,
-	var: 0x00090000,
-	vef: 0x03fc,
-	vvc: 0x03fb,
-	wav: 0x00000004,
-	wed: 0x03e9,
-	wfx: 0x00000005,
-	wmp: 0x03f7,
+	...Object.fromEntries([...EXTENSIONS_BY_TYPE].map(([id, ext]) => [ext, id])),
+	// both spellings of the one class id (ResourceManager.cpp:61 picks per feature):
+	// `res` is the BIOGRAPHY_RES=true name, `bio` the default — the one a caller may ask
+	// for, and the one the reverse map below keeps.
+	res: SClassID.IE_BIO_CLASS_ID,
+	bio: SClassID.IE_BIO_CLASS_ID,
 });
 
 /** Reverse of TYPE_BY_EXT; later entries (res→0x3fe) intentionally do not overwrite bio. */

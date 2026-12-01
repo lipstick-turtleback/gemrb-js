@@ -26,7 +26,7 @@
  *
  * Port-level deviation: GemRB calls `CheckEncrypted` inside each importer's
  * `Open()`, so decryption is per-importer; we apply it once at the
- * `ResourceScheduler` byte boundary (see `resources/scheduler.js`), which
+ * `ResourceScheduler` byte boundary (see `Streams/Scheduler.js`), which
  * gives every consumer (text and binary alike) the same transparent view.
  * No real IE format starts with `0xFF FF` at offset 0, so the marker is
  * unambiguous — exactly the assumption GemRB makes.

@@ -1,5 +1,7 @@
-// Dev-only screenshot harness: boots the real browser host against the dev server
-// (no engine pins; throwaway tool for visual iteration on CHU parity).
+// Permanent dev tooling (AGENTS.md rule 16): the screenshot harness for visual CHU/UI
+// parity checks. Boots the real browser host (apps/game) against `npm run dev` and writes
+// a PNG, capturing console/page errors so a broken boot is visible instead of silent.
+// It asserts nothing — parity pins live in the unit suite (rule 8); this is the eye.
 // usage: node scripts/shot.mjs <url> <out.png> [waitMs] [evalJs]
 import { chromium } from "playwright";
 

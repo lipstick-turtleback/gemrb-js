@@ -320,6 +320,26 @@ export function explodeStar(s) {
 
 /** GameData (GameData.h:130–271). */
 export class GameData {
+	/**
+	 * GameData's importer/rules errors (`Interface.cpp:3427,3473`, `SPLImporter`).
+	 * Upstream logs through the global logger, so the injected `services.log` must not be
+	 * the only path: a harness that omits it lost every line silently (r1683 W10-SVC-21 —
+	 * the three call sites were `this.services.log?.(...)`). The fallback is the engine log
+	 * itself, so the message always lands somewhere the dev console shows.
+	 */
+	#log(level, owner, message) {
+		const sink = this.services.log;
+		if (typeof sink === "function") {
+			sink(level, owner, message);
+			return;
+		}
+		Log(
+			level === "error" ? LogLevel.ERROR : LogLevel.WARNING,
+			owner,
+			`${message} (GameData has no log service; the engine log carries it instead)`,
+		);
+	}
+
 	constructor(services = {}) {
 		this.services = services;
 		this.ItemCache = new RCCache();
@@ -562,7 +582,7 @@ export class GameData {
 			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
 				const item = this.getItem(itm.ItemResRef, true);
 				if (!item) {
-					this.services.log?.(
+					this.#log(
 						"error",
 						"Interface",
 						`Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`,
@@ -612,7 +632,7 @@ export class GameData {
 				}
 			}
 		}
-		this.services.log?.(
+		this.#log(
 			"error",
 			"Interface",
 			`Loop detected while generating random item: ${itm.ItemResRef}`,
@@ -1026,7 +1046,7 @@ export class GameData {
 		if (this.castingGlows.length) return;
 		const tm = this.loadTable("cgtable");
 		if (!tm) {
-			this.services.log?.("error", "SPLImporter", "Cannot find cgtable.2da.");
+			this.#log("error", "SPLImporter", "Cannot find cgtable.2da.");
 			return;
 		}
 		const star = (v) => (String(v)[0] === "*" ? "" : String(v));

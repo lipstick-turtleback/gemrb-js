@@ -3,10 +3,12 @@
 // vendored engine tables (`src/data/`), because hosts may lack `atob`.
 /**
  * Minimal Base64 decoding, dependency-free and free of any host API (`atob`
- * is a Web API, so `packages/core` cannot use it). Only used for the vendored
- * GemRB engine data under `src/data/` — see resources/unhardcoded-source.js.
+ * is a Web storage-era API the engine must not touch). Only used for the vendored
+ * GemRB engine data under `src/data/` — see Resources/game-sources.js.
+ * (r1683 W10-SVC-23: the comment still named the deleted `packages/core` package and
+ * `resources/unhardcoded-source.js`.)
  *
- * @module binary/base64
+ * @module core/Resources/base64
  */
 
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

@@ -42,6 +42,12 @@ const FORBIDDEN = [
 	["userAgent", "browser identification"],
 	["FileReader", "browser file API"],
 	["URL.createObjectURL", "browser file API"],
+	// Host runtime globals that are NOT part of the closed platform contract
+	// (docs/engine/platform-interface.md): time and process control arrive through the
+	// injected seams, never from a global. r1683 W10-SVC-11 — MoviePlayer read
+	// `performance.now()` and the gate that exists to catch exactly that had no entry.
+	["performance.", "host performance clock"],
+	["process.", "host process API"],
 ];
 
 /** `window` is a legitimate engine identifier (the GUI scripts name their window
@@ -90,6 +96,7 @@ const PROSE_ALLOW = [
 	/canvas drawing/i,
 ];
 
+/** Walk a tree and return its .js files. */
 function walk(dir) {
 	const out = [];
 	for (const entry of readdirSync(dir)) {
@@ -101,49 +108,62 @@ function walk(dir) {
 	return out;
 }
 
-const files = walk(ENGINE);
-const problems = [];
-for (const file of files) {
-	const rel = relative(ROOT, file);
-	const lines = readFileSync(file, "utf8").split("\n");
-	lines.forEach((line, i) => {
-		const trimmed = line.trim();
-		const isComment =
-			trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*");
-		for (const [needle, why] of FORBIDDEN) {
-			if (isComment) continue;
-			if (!line.includes(needle)) continue;
-			problems.push({ file: rel, line: i + 1, severity: "error", text: trimmed, why });
-		}
-		if (!isComment) {
-			for (const member of WINDOW_MEMBERS) {
-				const re = new RegExp(`(^|[^.\\w$])window\\.${member}\\b`);
-				if (!re.test(line)) continue;
-				problems.push({
-					file: rel,
-					line: i + 1,
-					severity: "error",
-					text: trimmed,
-					why: `window.${member} (browser global)`,
-				});
+/**
+ * Scan one tree of engine files (r1683 W10-SVC-11 made this importable so the gate's own
+ * coverage is pinned: a FORBIDDEN list that misses a host global is a silent hole).
+ * @param {string} engineDir
+ * @param {string} rootDir the path `file` is reported relative to
+ * @returns {{problems: Array<{file:string,line:number,severity:string,text:string,why:string}>, files: number}}
+ */
+export function scanEngine(engineDir, rootDir) {
+	const files = walk(engineDir);
+	const problems = [];
+	for (const file of files) {
+		const rel = relative(rootDir, file);
+		const lines = readFileSync(file, "utf8").split("\n");
+		lines.forEach((line, i) => {
+			const trimmed = line.trim();
+			const isComment =
+				trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*");
+			for (const [needle, why] of FORBIDDEN) {
+				if (isComment) continue;
+				if (!line.includes(needle)) continue;
+				problems.push({ file: rel, line: i + 1, severity: "error", text: trimmed, why });
 			}
-		}
-		for (const [re, why] of PROSE) {
-			if (!re.test(line)) continue;
-			if (PROSE_ALLOW.some((allow) => allow.test(line))) continue;
-			problems.push({ file: rel, line: i + 1, severity: "warn", text: line.trim(), why });
-		}
-	});
+			if (!isComment) {
+				for (const member of WINDOW_MEMBERS) {
+					const re = new RegExp(`(^|[^.\\w$])window\\.${member}\\b`);
+					if (!re.test(line)) continue;
+					problems.push({
+						file: rel,
+						line: i + 1,
+						severity: "error",
+						text: trimmed,
+						why: `window.${member} (browser global)`,
+					});
+				}
+			}
+			for (const [re, why] of PROSE) {
+				if (!re.test(line)) continue;
+				if (PROSE_ALLOW.some((allow) => allow.test(line))) continue;
+				problems.push({ file: rel, line: i + 1, severity: "warn", text: line.trim(), why });
+			}
+		});
+	}
+	return { problems, files: files.length };
 }
 
-for (const p of problems) {
+if (import.meta.main) {
+	const { problems, files } = scanEngine(ENGINE, ROOT);
+	for (const p of problems) {
+		console.log(
+			`${p.severity === "error" ? "ERROR" : "warn "} ${p.file}:${p.line}  [${p.why}]  ${p.text.slice(0, 140)}`,
+		);
+	}
+	const errors = problems.filter((p) => p.severity === "error").length;
+	const warns = problems.length - errors;
 	console.log(
-		`${p.severity === "error" ? "ERROR" : "warn "} ${p.file}:${p.line}  [${p.why}]  ${p.text.slice(0, 140)}`,
+		`\nengine purity: ${errors} error(s), ${warns} host-vocabulary warning(s) in ${files} engine files`,
 	);
+	process.exit(errors > 0 ? 1 : 0);
 }
-const errors = problems.filter((p) => p.severity === "error").length;
-const warns = problems.length - errors;
-console.log(
-	`\nengine purity: ${errors} error(s), ${warns} host-vocabulary warning(s) in ${files.length} engine files`,
-);
-process.exit(errors > 0 ? 1 : 0);
