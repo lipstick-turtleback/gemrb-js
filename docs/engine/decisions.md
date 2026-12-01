@@ -11803,3 +11803,26 @@ Deliberately not claimed: the row also mentions `sav_version` 22 for IWD2. The l
 now, but the GAM writer only serializes BG2/TOB/PST (`GAMImporter.putGame` refuses the rest), and
 IWD2 GAM writing is scheduled after BG2:EE completeness. The archive entry says so instead of
 implying the whole chain works.
+
+## Round 1662 — wave-10 MED batch 13: the female talk table exists, so it must be opened
+
+`Interface::GetString` sends any strref with the ALTREF bit to `strings2` (Interface.cpp:1366–1371)
+and GemRB opens that second table during `Setup` (:518–538) whenever
+`strings->HasAltTLK()` — which is not a data-table probe but one line of the TLK header:
+`return Language;` (TLKImporter.cpp:426–430), i.e. "the language id is not 0". Every localised
+install therefore has a `dialogf.tlk`, and English has none. The port had wired only
+`getStringFrom` into every GetString seam, so `strings2` was null and an ALTREF strref went to
+the main table _unmasked_ (`TLKImporter::GetString` seeks `18 + strref*26`) — not "male text
+instead of female text" but a missing entry, i.e. empty text. The comment that justified it
+("BG2:EE ships a single dialog.tlk") was simply wrong about the shipped SKUs.
+
+The string cache now probes `dialogf.tlk` at the same two paths the main table uses, under the
+same language-id predicate, and on a miss logs upstream's two ERRORs and keeps the main table
+(Interface.cpp:524–529). boot wires that as `strings2` into the facade's `getString`, the
+canonical `setGetStringSeams` store and `CreateString`, so the ALTREF branch is live everywhere.
+
+The pin needed one fixture change: `buildTlk` now takes a `language` argument, because the
+header's language id _is_ the HasAltTLK predicate and a fixture that always wrote 0 could only
+ever test the English path. It asserts the three cases — localised opens and routes, English
+never probes, a missing file logs both ERRORs — plus a booted engine whose filesystem proves
+`dialogf.tlk` is opened during Setup.

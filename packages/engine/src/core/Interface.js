@@ -1660,8 +1660,11 @@ export function setGetStringSeams(seams) {
  * GetString (Interface.cpp:1353–1372) — canonical string-resolution law: the
  * dictionary's "Strref On" flag unless the caller opted out (STRREFOFF),
  * ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, and the ALTREF bit routing to the
- * alternate TLK (strings2). Deviation: the alternate TLK is an optional seam —
- * BG2:EE ships a single dialog.tlk; a host may inject strings2 (dialogf.tlk).
+ * alternate TLK (`strings2`, dialogf.tlk). The alternate table exists whenever the
+ * main TLK's language id is not 0 (TLKImporter::HasAltTLK, TLKImporter.cpp:426–430),
+ * i.e. on every localised install — English ships no dialogf.tlk and upstream then
+ * falls back to the main manager (Interface.cpp:518–538). boot wires the seam
+ * (W10-SVC-2); a host without one keeps the male text.
  * @param {number} strref @param {number} options
  * @param {{ getStringFrom: (ref:number, flags:number)=>string, dictionary?: Map<string, number>,
  *   hasFeature?: (flag:number)=>boolean, strings2?: { getString: Function } | null }} seams

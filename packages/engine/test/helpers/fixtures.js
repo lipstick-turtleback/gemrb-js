@@ -145,9 +145,12 @@ export function buildBif({ files }) {
 
 /**
  * Synthetic TLK with present-string entries.
- * @param {{ strings: { text: string, flags?: number, sound?: string }[] }} spec
+ * `language` is the header's language id (8 = German, …): TLKImporter::HasAltTLK
+ * (TLKImporter.cpp:426–430) is "id is not 0", so a non-zero id marks an install
+ * that also ships dialogf.tlk.
+ * @param {{ strings: { text: string, flags?: number, sound?: string }[], language?: number }} spec
  */
-export function buildTlk({ strings }) {
+export function buildTlk({ strings, language = 0 }) {
 	const headerSize = 18;
 	const tableSize = strings.length * 26;
 	const stringsRegionOffset = headerSize + tableSize;
@@ -166,7 +169,11 @@ export function buildTlk({ strings }) {
 		textRegion.push(textBytes);
 		textCursor += textBytes.length;
 	}
-	const head = bufferWriter().push("TLK V1  ").u16(0).u32(strings.length).u32(stringsRegionOffset);
+	const head = bufferWriter()
+		.push("TLK V1  ")
+		.u16(language)
+		.u32(strings.length)
+		.u32(stringsRegionOffset);
 	const headBytes = head.build();
 	const tableBytes = table.build();
 	const textBytes = textRegion.build();

@@ -5,6 +5,27 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 13 (alternate talk table) — fixed r1662
+
+Pin: `packages/engine/test/r1662-wave10-svc2.test.js` (4); the `buildTlk` fixture helper
+gained a `language` argument (a non-zero id is what makes an install carry dialogf.tlk).
+
+| id        | subsystem | port location                                           | finding                                                                                                                         |
+| --------- | --------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| W10-SVC-2 | services  | 'packages/engine/src/boot.js:652–687, 2086, 3748, 4717' | The alternate (female) talk table 'dialogf.tlk' is never opened: boot supplies only 'getStringFrom', never the 'strings2' seam… |
+
+- **W10-SVC-2** — `core->stringMgr2` was never wired, so `Interface.getString`'s ALTREF branch
+  (Interface.cpp:1366–1371) was dead and every `strref & 0x0100000` looked the value up in
+  dialog.tlk as if it were a plain index — on a localised install that read as a missing
+  string, i.e. every female line came back empty. Upstream (:518–538) opens dialogf.tlk
+  whenever `strings->HasAltTLK()`, and that predicate is simply "the TLK header's language id
+  is not 0" (TLKImporter.cpp:426–430) — so every non-English SKU has one; a missing file logs
+  two ERRORs and falls back to the main manager. The port's string cache now probes
+  `<GamePath>/dialogf.tlk` then `<GameLanguagePath>/dialogf.tlk` under exactly that predicate,
+  logs the two upstream ERRORs on a miss, and boot wires `strings2` into every GetString seam
+  (the facade, the canonical `setGetStringSeams` store and `CreateString`). The comment that
+  claimed BG2:EE ships a single dialog.tlk is corrected rather than kept.
+
 ## Wave 10 — MED batch 12 (save-window layout table) — fixed r1661
 
 Pin: `packages/engine/test/r1661-wave10-guiscb5.test.js` (5) plus `gui-save.test.js`'s

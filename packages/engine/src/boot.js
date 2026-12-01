@@ -742,9 +742,83 @@ export function createTlkStringCache(
 		soundRefs.set(strref, soundRef);
 		return text;
 	}
+	// --- alternate (female) talk table, dialogf.tlk (Interface.cpp:518–538) -------
+	// TLKImporter::HasAltTLK (:426–430) is "the language id is not 0", i.e. every
+	// localised install has one; English (0) has none. The ALTREF bit
+	// (strref & 0x0100000) routes a lookup here (Interface.getString, :1366–1371).
+	const altStrings = new Map();
+	let altTlk; // undefined = not probed, null = absent
+	function loadAltTlk() {
+		if (altTlk !== undefined) return altTlk;
+		altTlk = null;
+		const main = loadTlk();
+		if (!main?.language) return altTlk; // HasAltTLK() is false for English
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading DialogF.tlk file...");
+		for (const [path, encoding] of [
+			["dialogf.tlk", "windows-1252"],
+			[`${languagePath.replace(/\/+$/u, "")}/dialogf.tlk`, "UTF-8"],
+		]) {
+			let file;
+			try {
+				file = filesystem.openSync(path);
+			} catch (err) {
+				// rule-12 marked port addition (deliberate layout probe)
+				logTo(logger, LOG_LEVEL.DEBUG, "boot", `DialogF probe ${path}: ${err?.message ?? err}`);
+				continue;
+			}
+			try {
+				altTlk = parseTlkSync(file, { encoding });
+				break;
+			} catch (err) {
+				file.close?.();
+				logTo(
+					logger,
+					LOG_LEVEL.DEBUG,
+					"boot",
+					`DialogF parse failed {}: {}`,
+					path,
+					err?.message ?? err,
+				);
+			}
+		}
+		if (!altTlk) {
+			// Interface.cpp:524–529 — upstream keeps going on the main table, loudly.
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"Core",
+				"Cannot find DialogF.tlk. Let us know which translation you are using.",
+			);
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"Core",
+				"Falling back to main TLK file, so female text may be wrong!",
+			);
+		}
+		return altTlk;
+	}
+	/** HasAltTLK + a usable alt table (the fallback keeps the main one). */
+	function hasAltTlk() {
+		return Boolean(loadAltTlk());
+	}
+	/** The alternate table's text (a StringMgr lookup: no token resolution). */
+	function getString2(strref) {
+		if (altStrings.has(strref)) return altStrings.get(strref);
+		let text = "";
+		const t = loadAltTlk();
+		if (t) text = t.getStringSync(strref) ?? "";
+		if (!text && strref > 0 && strref < 0xffffffff) {
+			logger.warning("TLK", "missing text strref {} (dialogf.tlk)", strref);
+		}
+		altStrings.set(strref, text);
+		return text;
+	}
 	return {
 		prefetchString: async (strref) => getString(strref),
 		getString,
+		getString2,
+		hasAltTlk,
 		/** Raw TLK entry header and text (TLKImporter.cpp:381–399,432–447). */
 		getEntry: (strref) => {
 			const text = getString(strref);
@@ -2141,6 +2215,8 @@ export async function bootEngine({
 	const {
 		prefetchString,
 		getString: rawString,
+		getString2: rawString2,
+		hasAltTlk,
 		getEntry: tlkEntry,
 		getSoundRef,
 	} = createTlkStringCache(filesystem, {
@@ -2152,14 +2228,20 @@ export async function bootEngine({
 	// resolution for RESOLVE_TAGS or entries flagged with tokens. The importer needs the game
 	// tables, so until it exists (early boot) strings come back raw.
 	let tlkImporter = null;
+	// Interface.cpp:518–538 — `core->stringMgr2`, the alternate (female) talk table.
+	// Upstream falls back to the main manager when dialogf.tlk is missing, which is
+	// the same text, so the seam is null in that case (the cache already logged the
+	// two ERRORs). With one, every ALTREF strref (strref & 0x0100000) resolves here.
+	const altStringSeams = hasAltTlk() ? { getString: (ref) => rawString2(ref) } : null;
 	// Interface::GetString (Interface.cpp:1353–1372) — canonical law: "Strref On"
 	// from the dictionary, ALL_STRINGS_TAGGED forcing RESOLVE_TAGS, ALTREF routing
-	// to the alternate TLK (seam optional; BG2:EE ships one dialog.tlk).
+	// to the alternate TLK (Interface.cpp:518–538, `strings2` — W10-SVC-2).
 	const getString = (strref, flags = 0) =>
 		interfaceGetString(strref, flags, {
 			getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
 			dictionary,
 			hasFeature: hf,
+			strings2: altStringSeams,
 		});
 	// HCStrings → TLK strref mapping (DisplayMessage::StrRefs, strings.2da; DisplayMessage.cpp:112–118).
 	// HCStrings enum values are indices into this table, NOT direct TLK strrefs. strRefs is loaded
@@ -3850,6 +3932,7 @@ export async function bootEngine({
 		getStringFrom: (r, f) => (tlkImporter ? tlkImporter.getString(r, f) : rawString(r)),
 		dictionary,
 		hasFeature: hf,
+		strings2: altStringSeams,
 	});
 	let liveMouseScrollSpeed;
 	coreGameControl.DialogueFlags = 0; // the boot game starts unpaused
@@ -4969,6 +5052,7 @@ export async function bootEngine({
 			dictionary,
 			hasFeature: hf,
 			strings: tlkImporter,
+			strings2: altStringSeams,
 		});
 	}
 
