@@ -9,6 +9,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../core/GUI/View.js";
+import { WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { toggleViewsVisible } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -106,6 +107,38 @@ function mwBG(size, winSizes, svc) {
 		winSizes[size] = sprite.Frame.h;
 	}
 	return name;
+}
+
+/**
+ * OnLoad (MessageWindow.py:22–79) — Game.py:24 runs it on every `EnterGame`, so the
+ * message pane exists before the first MainLoop tick. Upstream's first statement is
+ * `LoadWindow(12, GetWindowPack(), WINDOW_BOTTOM|WINDOW_HCENTER)`; the ported engine can
+ * do that through the facade (`loadWindow` + `getWindowPack`), and when the host has
+ * already mounted the pane (the CHU-GUI milestone still owns window construction —
+ * `apps/game` calls bindMessageWindow while mounting) it is bound once and OnLoad reports
+ * which side owns it instead of loading a duplicate (rule 12; w9-GUISC-10).
+ * @param {object} svc the GUIScript facade
+ */
+export function onLoad(svc) {
+	const mounted = svc?.getView?.("MSGWIN", 0) ?? null;
+	if (mounted) {
+		Log(LogLevel.MESSAGE, "MessageWindow", "OnLoad: the message pane is already mounted");
+		return null;
+	}
+	const pack = svc?.getWindowPack?.() ?? svc?.pack ?? "";
+	const win = svc?.loadWindow?.(12, pack, WindowPosition.Bottom | WindowPosition.Hmid) ?? null;
+	if (!win) {
+		Log(
+			LogLevel.ERROR,
+			"MessageWindow",
+			"OnLoad: no mounted MSGWIN and no way to load GUIW window 12",
+		);
+		return null;
+	}
+	// MessageWindow.py:27–29 — borderless, ignoring window-level events, then the aliases.
+	win.setFlags(ViewFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR);
+	win.setPosition?.(WindowPosition.Bottom | WindowPosition.Hmid);
+	return bindMessageWindow(win, { ...svc, pack });
 }
 
 /** Bind the message pane (MessageWindow.py:22–79,177–245).

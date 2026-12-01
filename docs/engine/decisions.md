@@ -11292,3 +11292,28 @@ The two branches are upstream's: a bound MsgSys TextArea receives the
 message window yet the same three values are logged, standing in for Python's `print`
 (:81). A facade that cannot answer `GetAreaInfo` logs the miss rather than silently doing
 nothing, per rule 12.
+
+## Round 1644 — the message pane gets an engine-side OnLoad, and three rows dissolve
+
+`Game.enterGame` is three lines upstream (`Game.py:20–24`) and one of them is
+`MessageWindow.OnLoad()`. The port did the first two and left the third to the host, so the
+message pane existed only because `apps/game` mounted it — the rule-13 shape the wave-9
+audit recorded as w9-GUISC-10.
+
+`MessageWindow.onLoad(svc)` is now the ported entry. Upstream's first statement loads GUIW
+window 12 from the pack and flags it borderless + event-ignoring (MessageWindow.py:26–29);
+the port does the same through the facade, and when the host has already mounted a pane it
+binds that one and says so, rather than loading a duplicate. With neither a pane nor a
+loader it logs the miss (rule 12). Window _construction_ still belongs to the CHU-GUI
+milestone — the host's importer knows the pack and the draw order — but the engine now runs
+the step that upstream runs, and the hand-off is stated in the code instead of implied by
+absence.
+
+Three neighbouring rows did not survive contact with the oracle. `Clock.UpdateClock` is
+dispatched from `core/Game.js:902` and its dial refresher was moved into `GUIScripts/Clock.js`
+(`makeDialRefresher`), so the host poll the audit saw no longer exists. `Game.CheckKarachUpgrade`
+exists only in `GUIScripts/pst/Game.py` — Actions.cpp:3043–3079 dispatches it for every game,
+so on BG2 upstream's own `RunFunction` fails exactly where the port's logged refusal does.
+`GUISPL` is likewise `iwd2/GUISPL.py`, imported by ActionsWindow.py:1198 only under
+`GameCheck.IsIWD2()`; the BG2 branch imports `GUIMG`, which the port has. Both belong to
+their future targets (IWD2:EE, PST:EE), not to BG2:EE.

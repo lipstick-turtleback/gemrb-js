@@ -111,6 +111,29 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1644 (2026-12-01, wave-9 guisc sweep — the message pane, the clock, and two PST/IWD2-only modules) — pins in `packages/engine/test/r1644-guisc-rows.test.js` (4)
+
+- **w9-GUISC-10 (MED) fixed r1644** — `Game.enterGame` (Game.py:20–24) stopped after
+  `SetPartySize`/`SetProtagonistMode` and left `MessageWindow.OnLoad()` to the host, so the
+  message pane's construction was the host's alone. `MessageWindow.onLoad` is now the ported
+  entry: it binds the pane a host has already mounted (reporting which side owns it) or
+  loads `GUIW` window 12 through the facade (`loadWindow` + `getWindowPack`,
+  MessageWindow.py:26–29) and binds it, and with neither it logs the miss (rule 12).
+  `enterGame` calls it; the CHU-GUI milestone still owns window construction on the live
+  host, which is now stated in the code instead of implied.
+- **w9-GUISC-8 (MED) disproven / already fixed** — `Clock.UpdateClock` is dispatched from
+  the engine (`core/Game.js:902`, § Game.cpp:1444) and its dial refresher lives in
+  `GUIScripts/Clock.js` (`makeDialRefresher`), consumed by `MenuWindow`; the host poll the
+  audit saw is gone.
+- **w9-GUISC-11 (LOW) disproven for the BG2:EE target** — `Game.CheckKarachUpgrade` exists
+  only in `GUIScripts/pst/Game.py`; upstream dispatches it from Actions.cpp:3043–3079
+  regardless, so on BG2 its own `RunFunction` fails exactly as the port's logged refusal
+  does. Nothing to port for this target (it lands with PST:EE).
+- **w9-GUISC-16 (LOW, `GUISPL`) disproven for the BG2:EE target** — `GUISPL` is
+  `GUIScripts/iwd2/GUISPL.py`, imported by ActionsWindow.py:1198 only under
+  `GameCheck.IsIWD2()`; the BG2 branch imports `GUIMG` (which is ported), so the port's
+  existing split is upstream's.
+
 ## r1643 (2026-12-01, wave-9 guisc residual — the `X` "where am I" key) — pins in `packages/engine/test/r1643-guisc-residuals.test.js` (4)
 
 - **w9-GUISC-14 (MED) fixed r1643** — `GUICommon.LocationPressed` had no port, so the
