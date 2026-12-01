@@ -23,10 +23,10 @@ Every HIGH of this wave was closed in r1649 with a pinning test in
 `packages/engine/test/r1648-wave10-highs.test.js` (13). The rows themselves moved
 verbatim to the archive with their fix status.
 
-### MED (60) — 30 fixed (r1649–r1658), 30 still open (+1 disproven)
+### MED (60) — 31 fixed (r1649–r1659), 29 still open (+1 disproven)
 
 Fixed so far and moved to the archive: the r1649 seam batch, the r1650 uicore/services/world
-batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch, r1654's spell-row/level-up batch, r1655's clock/selection batch, r1656's shared-script seam/flags batch r1657's script-queue/map-notes batch and r1658's save-and-quit batch.
+batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch, r1654's spell-row/level-up batch, r1655's clock/selection batch, r1656's shared-script seam/flags batch r1657's script-queue/map-notes batch r1658's save-and-quit batch and r1659's options Load/Save/Quit batch.
 
 | id           | subsystem  | port location                                                                     | finding (open)                                                                                                                                                                                                      |
 | ------------ | ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +36,6 @@ batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r16
 | W10-GUISC-3  | guisc      | packages/engine/src/plugins/PNGImporter/PNGImporter.js:1-151 (header :4-6…        | the file is a PNG encoder with no ImageMgr decoder at all: no 'Import', 'GetSprite2D', 'GetPalette', no registration for 'IE_PNG_CLASS_ID' (0x040b) — yet its metadata claims "Readiness: 100% (verified) / 100% (… |
 | W10-GUIS2-1  | guisc2     | packages/engine/src/GUIScripts/GUISTORE.js:349-350, 441                           | In bag/container mode the shopping window's close-container button (control 50) is dead and invisible: the port does 'getControl(50).setFlags(NO_IMAGE, OR)…                                                        |
 | W10-GUISA-18 | guiscA     | packages/engine/src/GUIScripts/LUSpellSelection.js:75-78, 300-352                 | BG1 / IWD2 mage chargen never runs the learning pass. Upstream 'OpenSpellsWindow' always lists the _learnable_ spells (':186-190' deletes the ones already known) and only after the picks are spent does 'SpellsD… |
-| W10-GUISB-4  | guiscB     | packages/engine/src/GUIScripts/GUIOPT.js:75, 76, 147, 149-151                     | the options pane's Load Game / Save Game / Quit Game buttons are bound to three host callbacks ('svc.onLoad/onSave/onQuit') instead of the engine mechanisms…                                                       |
 | W10-GUISB-8  | guiscB     | packages/engine/src/GUIScripts/GUILOAD.js:162-172, 189, 246-270                   | loading from inside a running game skips three upstream steps: (a) the confirmation's Load button calls the load directly instead of 'QuitGame'-then-deferred-'LoadGamePress'…                                      |
 | W10-GUISB-9  | guiscB     | packages/engine/src/GUIScripts/GUISAVE.js:14-22, 51-53, 76-108                    | the save window's control table is the BG2 arm only ('ROWS = 4', BG2 offsets, BG2 strrefs as module constants)…                                                                                                     |
 | W10-GUISB-10 | guiscB     | packages/engine/src/GUIScripts/GUIOPT.js:319-345, 400-431                         | the options pages' per-game branches are collapsed to the BG2/EE arm, so on IWD1/IWD2 the windows are wrong: (a) gameplay shows Heal Party on Rest where IWD1/2 upstream shows Maximum HP ('OptCheckbox(15136,50,4… |

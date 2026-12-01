@@ -1510,12 +1510,10 @@ async function boot(gameFilesystem, label, source = {}) {
 					onPaneChange: () => hudCanvas?.refresh(),
 					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
 				},
-				// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
-				// and the config save on pane close; browser storage/reload boundaries.
-				onLoad: () => hudCanvas?.openLoadWindow() ?? loadButton.onclick?.(),
+				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
+				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay
+				// host seams, because they write browser storage.
 				onLoadGame: (slot) => void loadFromSlot(slot),
-				onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveScreen(),
-				onQuit: () => window.location.assign(window.location.pathname),
 				saveConfig: saveGameplayConfig,
 				// GUIREC.py:46: the level-up refresh; the .chr export now runs through
 				// Interface::WriteCharacter (boot writeCharacterFile seam).

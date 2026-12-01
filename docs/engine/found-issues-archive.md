@@ -5,6 +5,28 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 10 (options Load/Save/Quit) — fixed r1659
+
+Pin: `packages/engine/test/r1659-wave10-guiscb3.test.js` (4) plus the retargeted
+`gui-options.test.js` blocks (the real-data GUIOPT test and the quit-dialog test).
+
+| id          | subsystem | port location                                                 | finding                                                                                                                                                       |
+| ----------- | --------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-GUISB-4 | guiscB    | packages/engine/src/GUIScripts/GUIOPT.js:75, 76, 147, 149-151 | the options pane's Load Game / Save Game / Quit Game buttons are bound to three host callbacks ('svc.onLoad/onSave/onQuit') instead of the engine mechanisms… |
+
+- **W10-GUISB-4** — three buttons on the ported options page substituted a host seam for an
+  engine module: Load Game called `svc.onLoad`, Save Game `svc.onSave` and Quit Game
+  `svc.onQuit`, all supplied only by `apps/game` (DOM windows, and `location.assign()` for
+  quit). Upstream's handlers are engine code — `LoadGamePress` is `SetNextScript("GUILOAD")`
+  (GUIOPT.py:454–456 → Interface.cpp:4238–4242, consumed by the QF_CHANGESCRIPT half of
+  HandleFlags), `OpenSaveMsgWindow` is `SetVar("QuitAfterSave",0)` + `GUISAVE.OpenSaveWindow`
+  (:450–453), and `QuitGamePress` is the `AskAndExit` arm → `GemRB.Quit`, else
+  `CloseTopWindow` + `QuitGame` + `SetNextScript("Start")` (:466–476). All three are bound
+  now, and the host's three seams plus their `main.js` entries are deleted (rule 13: the
+  engine mechanism is the visible path; the slot-level `onLoadGame` and `saveConfig` stay
+  host seams because they write browser storage). The AskAndExit arm is new behaviour: a
+  second quit request leaves GemRB instead of re-opening the dialog.
+
 ## Wave 10 — MED batch 9 (save-and-quit) — fixed r1658
 
 Pin: `packages/engine/test/r1658-wave10-guiscb2.test.js` (3) + the retargeted F3 pin in

@@ -257,18 +257,22 @@ for (const [edition, install, env] of [
 		eng.setGameplayOption("Mouse Scroll Speed", 10, { startup: true });
 		const pack = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
 		const manager = new WindowManager();
+		// GUIOPT ids only — GUISAVE:0 (opened by the Save Game button since r1659,
+		// W10-GUISB-4) is a different pack and is refused here.
 		const loadWindow = (id) =>
-			createWindowFromChu(
-				pack,
-				pack.windows.findIndex((entry) => entry.windowId === id),
-				{
-					windowManager: manager,
-					getString: eng.getString,
-					getFont: eng.cache.peekBamFont,
-					getBackgroundSprite: eng.cache.peekMosSprite,
-					getAnimationFactory: eng.cache.peekBamFactory,
-				},
-			);
+			id === 0
+				? null
+				: createWindowFromChu(
+						pack,
+						pack.windows.findIndex((entry) => entry.windowId === id),
+						{
+							windowManager: manager,
+							getString: eng.getString,
+							getFont: eng.cache.peekBamFont,
+							getBackgroundSprite: eng.cache.peekMosSprite,
+							getAnimationFactory: eng.cache.peekBamFactory,
+						},
+					);
 		const root = loadWindow(2);
 		const opened = [];
 		let persisted = 0;
@@ -276,6 +280,7 @@ for (const [edition, install, env] of [
 			name === "Difficulty Level"
 				? eng.game.difficulty
 				: (eng.dictionary.get(name) ?? gameplayOptionDefaults[name]);
+		const scripts = [];
 		bindOptionsWindow(root, {
 			loadWindow,
 			getString: eng.getString,
@@ -284,12 +289,15 @@ for (const [edition, install, env] of [
 			setOption: (name, value) => eng.setGameplayOption(name, value),
 			isDifficultyLocked: () => eng.game.hofMode,
 			saveConfig: () => persisted++,
-			onLoad: () => opened.push("load"),
-			onSave: () => opened.push("save"),
+			// GUIOPT.py:454–456 / :450–453 — the buttons drive the engine mechanics now
+			// (r1659 W10-GUISB-4): Load hands over to GUILOAD, Save opens GUISAVE.
+			setNextScript: (name) => scripts.push(name),
+			quitGame: () => {},
+			quit: () => {},
 		});
 		root.getControl(5).performAction(ControlAction.Click);
-		root.getControl(6).performAction(ControlAction.Click);
-		assert.deepEqual(opened, ["load", "save"]);
+		assert.deepEqual(scripts, ["GUILOAD"], "Load Game sets the next script");
+		root.getControl(6).performAction(ControlAction.Click); // Save Game: GUISAVE refused here
 		assert.equal(eng.getMouseScrollSpeed(), 20);
 		root.getControl(9).performAction(ControlAction.Click);
 		const gameplay = manager.modalWindow();
@@ -390,13 +398,18 @@ test("Options Quit opens the Save/Quit/Cancel confirmation and dispatches", () =
 		w.addSubview(label);
 		return w;
 	};
+	let quitGameCalled = 0;
 	let quitCalled = 0;
-	let saveCalled = 0;
+	const scripts = [];
 	bindOptionsWindow(options, {
 		loadWindow,
 		getString: (ref) => `[${ref}]`,
-		onQuit: () => quitCalled++,
-		onSave: () => saveCalled++,
+		// GUIOPT.py:466–476 — QuitGamePress quits the session and returns to Start;
+		// GemRB.Quit is the AskAndExit arm only (r1659 W10-GUISB-4).
+		quitGame: () => quitGameCalled++,
+		quit: () => quitCalled++,
+		setNextScript: (name) => scripts.push(name),
+		getView: () => null,
 	});
 	assert.equal(quit.text, "[13731]");
 	quit.performAction(ControlAction.Click);
@@ -405,7 +418,9 @@ test("Options Quit opens the Save/Quit/Cancel confirmation and dispatches", () =
 	assert.equal(msg.getControl(3).text, "[16456]");
 	assert.equal(msg.getControl(1).text, "[15417]", "Quit Game button");
 	msg.getControl(1).performAction(ControlAction.Click);
-	assert.equal(quitCalled, 1, "Quit dispatches onQuit");
+	assert.equal(quitGameCalled, 1, "Quit Game ends the session (GUIOPT.py:475)");
+	assert.deepEqual(scripts, ["Start"], "and hands over to the Start script");
+	assert.equal(quitCalled, 0, "GemRB.Quit is the AskAndExit arm only");
 	assert.equal(manager.modalWindow(), null, "confirmation closes");
 });
 

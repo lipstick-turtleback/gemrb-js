@@ -7,7 +7,12 @@ import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
-import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
+import {
+	closeTopWindow,
+	createTopWinLoader,
+	openWindowOnce,
+	toggleWindow,
+} from "./GUICommonWindows.js";
 import {
 	optButton,
 	optCheckbox,
@@ -73,8 +78,16 @@ const AUTO_PAUSE = [
 export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 11, 10308, () => window.close());
 	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
-	optButton(window, svc, 5, 13729, svc.onLoad);
-	optButton(window, svc, 6, 13730, svc.onSave);
+	// LoadGamePress (GUIOPT.py:454–456) — hand the next GUI script over to GUILOAD;
+	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
+	// loads+runs it (Interface.cpp:889–893). W10-GUISB-4.
+	optButton(window, svc, 5, 13729, () => svc.setNextScript?.("GUILOAD"));
+	// OpenSaveMsgWindow (GUIOPT.py:450–453) — a plain save: clear the quit-after arm,
+	// then open the ported GUISAVE window itself.
+	optButton(window, svc, 6, 13730, () => {
+		svc.gs?.setVar?.("QuitAfterSave", 0);
+		openSaveWindow(svc);
+	});
 	optButton(window, svc, 7, 17162, () => openVideoOptions(svc));
 	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
@@ -149,10 +162,20 @@ export function openQuitMsgWindow(svc) {
 		svc.gs?.setVar?.("QuitAfterSave", 1);
 		openSaveWindow(svc);
 	});
-	optButton(window, svc, 1, 15417, () => {
+	/** QuitGamePress (GUIOPT.py:466–476) — with AskAndExit armed (a second ctrl-C /
+	 * quit request, Interface.cpp:1988–2007) it leaves GemRB; otherwise it closes the
+	 * dialog and the current top window, ends the session and returns to Start. */
+	const quitGamePress = () => {
+		if (Number(svc.getVar?.("AskAndExit") ?? 0) === 1) {
+			svc.quit?.(); // GemRB.Quit → QF_EXITGAME (GUIScript.cpp:3796–3800)
+			return;
+		}
 		closeQuitMsg();
-		svc.onQuit?.();
-	});
+		closeTopWindow(svc); // GUICommonWindows.CloseTopWindow
+		svc.quitGame?.(); // GemRB.QuitGame → QF_QUITGAME (GUIScript.cpp:377–381)
+		svc.setNextScript?.("Start");
+	};
+	optButton(window, svc, 1, 15417, quitGamePress);
 	optButton(window, svc, 2, 13727, closeQuitMsg);
 	// GUIOPT.py:492–495 — Save is enabled only while a game (GC view) exists.
 	window

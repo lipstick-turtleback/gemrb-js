@@ -533,12 +533,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			else map.removeMapNote(new Point(x, y));
 			return true;
 		},
-		// GUIOPT.py:32–75 binds Load/Save/Quit buttons; the config save fires on pane
-		// close (GUIOPT.py:286–292). Browser storage and page reload are platform
-		// boundaries, so these arrive as thin host seams.
-		onLoad: () => services.onLoad?.(),
-		onSave: () => services.onSave?.(),
-		onQuit: () => services.onQuit?.(),
+		// GUIOPT.py:32–75's Load/Save/Quit buttons now run the ported engine mechanics
+		// (GUILOAD via SetNextScript, GUISAVE's own open, QuitGame + Start) — the host
+		// no longer substitutes its own dialogs (rule 13; r1659 W10-GUISB-4).
 		// GUIOPTExtra.py:71,88 — Interface::SaveConfig. The host's own writer (browser
 		// storage of the gameplay options) wins; the engine's ini writer is the fallback.
 		saveConfig: () => services.saveConfig?.() ?? eng.saveConfig?.() ?? false,

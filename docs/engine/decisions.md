@@ -11729,3 +11729,32 @@ event → `QuitGame` + `SetNextScript("Start")`, plus a plain save (flag zeroed 
 the pre-round code for two different reasons, which is the shape this wave keeps finding: a
 correct write paired with a read from the wrong store, and a host callback standing where the
 engine module belongs (rule 13).
+
+## Round 1659 — wave-10 MED batch 10: the options page's buttons are engine code
+
+The options page is the ported `GUIOPT` window, mounted by the host and painted through the
+engine's own window manager — but its Load Game / Save Game / Quit Game buttons called
+`svc.onLoad` / `svc.onSave` / `svc.onQuit`, three seams only `apps/game` supplied, which opened
+browser DOM dialogs and, for quit, reloaded the page. The engine modules those buttons are
+supposed to drive (`GUILOAD`, `GUISAVE`, `QuitGame`) were already ported and registered.
+
+All three bindings are upstream code, not host conveniences:
+
+- `LoadGamePress` is `GemRB.SetNextScript("GUILOAD")` (GUIOPT.py:454–456). `SetNextScript`
+  raises `QF_CHANGESCRIPT` (Interface.cpp:4238–4242) and the flag pump loads the script and runs
+  its `OnLoad` (:889–893) — the port already had that machinery, so the button is one call.
+- `OpenSaveMsgWindow` clears `QuitAfterSave` and opens GUISAVE itself (:450–453).
+- `QuitGamePress` (:466–476) has two arms the port never had: with `AskAndExit` armed — set by
+  `Interface::AskAndExit` on the _second_ quit request (:1988–2007) — it is `GemRB.Quit`;
+  otherwise it closes the dialog and the top window, quits the session and hands over to Start.
+
+With the engine path in place, the host's three seams and their `main.js` entries are gone
+(rule 13: port the mechanism → make it the visible path → delete the stand-in). What stays on
+the host side is what is genuinely platform-specific: the slot-level `onLoadGame` (it reads
+browser storage) and `saveConfig`.
+
+The pins cover each handler's dispatch, including both `QuitGamePress` arms and the enabled/
+disabled state the quit dialog applies to its Save button while no game exists. The real-data
+GUIOPT test that used to assert "pressing 5 and 6 called the host hooks" now asserts that Load
+sets the next script and that Save reaches GUISAVE (which its GUIOPT-only loader refuses, with a
+log line — rule 12 — rather than a throw).
