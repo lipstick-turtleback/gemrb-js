@@ -26,6 +26,7 @@ import {
 	setupSpellSlots,
 	setupThaco,
 } from "./CharGen.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 /**
  * GetNextLevelFromExp (LUCommon.py:250–260): the first level whose XP threshold the xp
@@ -318,13 +319,159 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 	};
 }
 
-/** Atomic entry point for callers without the authored Level Up window. */
+/**
+ * ReactivateBaseClass (LevelUp.py:506–601) — once the new class overtakes the old one, the
+ * base class's abilities come back: the profs stored in the hi-bits of each proficiency stat,
+ * the better THAC0 and saves, and the old class's spell slots (plus its re-learnable priest
+ * spells).
+ *
+ * r1689 W10-ITEM-8: this law existed only in the authored Level Up window
+ * (`GUIScripts/LevelUp.js`), so `eng.levelUp` (`levelUpActor`) computed `reactivatedClass` and
+ * then threw it away — a core-only caller never got the base class back.
+ *
+ * The GUIScripts-only helpers (GameCheck's game family, GUIScript's ApplyEffect, Spellbook's
+ * `GetPriestSpellTable`/`GetClassFlag`/`LearnPriestSpells`) are injected, like every other
+ * `core/` → `GUIScripts/` boundary (rule 14); a missing one is reported, never silent.
+ * @param {{name: string, level: number}} reactivated the class to restore
+ * @param {{isBG2OrEE?: boolean, isBG1?: boolean, applyNamedEffect?: Function,
+ *   getPriestSpellTable?: Function, getClassFlag?: Function, learnPriestSpells?: Function}} [opts]
+ * @returns {{name: string, level: number}|null} the restored class, or null on a refusal
+ */
+export function reactivateBaseClass(actor, gameData, tables, reactivated, opts = {}) {
+	if (!reactivated?.name) return null;
+	const { name, level } = reactivated;
+	const isBG2OrEE = opts.isBG2OrEE === true;
+	// LevelUp.py:524–527 — force the fact PCF to run, so the action bar rebuilds
+	const classId = actor.getStat(IE.IE_CLASS);
+	actor.setBaseNoPCF(IE.IE_CLASS, 0);
+	actor.setBase(IE.IE_CLASS, classId);
+
+	// LevelUp.py:529–550 — the stored proficiencies live in the hi three bits (level/2 picks)
+	const profs = gameData.loadTable("weapprof", true);
+	if (!profs) Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: weapprof is unavailable.");
+	const offset = isBG2OrEE ? 8 : 0; // skip bg1 weapprof.2da rows
+	const rowCount = profs?.getRowCount() ?? 0;
+	for (let row = offset; row < rowCount; row++) {
+		const stat =
+			profs.queryFieldSigned(row, 0) + (opts.isBG1 === true ? IE.IE_PROFICIENCYBASTARDSWORD : 0);
+		const value = actor.getStat(stat);
+		const former = (value & 0x38) >> 3;
+		if (former <= (value & 7)) continue;
+		const restored = (former << 3) | former;
+		if (!isBG2OrEE) {
+			actor.setBase(stat, restored);
+			continue;
+		}
+		if (typeof opts.applyNamedEffect !== "function") {
+			Log(
+				LogLevel.ERROR,
+				"LevelUp",
+				"ReactivateBaseClass: no ApplyEffect seam for proficiency {}; the base class's rank stays stored only",
+				stat,
+			);
+			continue;
+		}
+		opts.applyNamedEffect(actor, "Proficiency", restored, stat); // GUIScript.cpp ApplyEffect
+	}
+
+	// LevelUp.py:552–557 — keep the better (lower) THAC0 of the two classes
+	const thac0 = gameData.loadTable("thac0", true);
+	if (!thac0) Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: thac0 is unavailable.");
+	const tmpThac0 = thac0?.queryFieldSigned(name, String(level));
+	if (tmpThac0 !== undefined && tmpThac0 < actor.getBase(IE.IE_TOHIT))
+		actor.ToHit.SetBase(tmpThac0);
+
+	// LevelUp.py:559–567 — and the better of each saving throw
+	const saveRef = gameData.loadTable("classes", true)?.queryField(name, "SAVE");
+	const saves = saveRef && saveRef !== "*" ? gameData.loadTable(saveRef, true) : null;
+	if (!saves)
+		Log(
+			LogLevel.ERROR,
+			"LevelUp",
+			"ReactivateBaseClass: no saving-throw table for {} (SAVE {})",
+			name,
+			saveRef ?? "*",
+		);
+	for (let row = 0; saves && row < 5; row++) {
+		const stat = IE.IE_SAVEVSDEATH + row;
+		const value = saves.queryFieldSigned(row, level - 1);
+		if (value < actor.getBase(stat)) actor.setBase(stat, value);
+	}
+
+	// LevelUp.py:569–601 — the old class's spell slots (and its re-learnable priest spells)
+	const classSkills = gameData.loadTable("clskills", true);
+	if (!classSkills) {
+		Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: clskills is unavailable.");
+		return reactivated;
+	}
+	const mage = classSkills.queryField(name, "MAGESPELL") ?? "*";
+	const cleric = classSkills.queryField(name, "CLERICSPELL") ?? "*";
+	const druid = classSkills.queryField(name, "DRUIDSPELL") ?? "*";
+	if (mage === "*" && cleric === "*" && druid === "*") return reactivated;
+	const wizard = mage !== "*";
+	let table = mage;
+	if (!wizard) {
+		const divine = cleric !== "*" ? cleric : druid;
+		if (typeof opts.getPriestSpellTable !== "function") {
+			Log(
+				LogLevel.ERROR,
+				"LevelUp",
+				"ReactivateBaseClass: no GetPriestSpellTable seam for {}; priest slots stay as they are",
+				divine,
+			);
+			return reactivated;
+		}
+		table = opts.getPriestSpellTable(divine);
+	}
+	const slots = table ? gameData.loadTable(table, true) : null;
+	if (!slots) {
+		Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: spell table {} is unavailable.", table);
+		return reactivated;
+	}
+	const book = actor.spellbook;
+	if (!book) {
+		Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: the actor has no spellbook.");
+		return reactivated;
+	}
+	const type = wizard ? IE_SPELL_TYPE_WIZARD : IE_SPELL_TYPE_PRIEST;
+	for (let i = 0; i < (wizard ? 9 : 7); i++) {
+		const count = wizard
+			? slots.queryFieldSigned(level - 1, i)
+			: slots.queryFieldSigned(String(level), String(i + 1));
+		if (count <= 0) continue;
+		if (count > book.getMemorizableSpellsCount(type, i, true))
+			book.setMemorizableSpellsCount(count, type, i);
+		if (wizard) continue;
+		// LevelUp.py:590–601 — re-learn what this class could cast at that level
+		if (typeof opts.learnPriestSpells !== "function" || typeof opts.getClassFlag !== "function") {
+			Log(
+				LogLevel.ERROR,
+				"LevelUp",
+				"ReactivateBaseClass: no LearnPriestSpells/GetClassFlag seam; {} keeps its known priest spells only",
+				name,
+			);
+			continue;
+		}
+		opts.learnPriestSpells(actor, i + 1, opts.getClassFlag(cleric !== "*" ? cleric : druid));
+	}
+	return reactivated;
+}
+
+/**
+ * Atomic entry point for callers without the authored Level Up window.
+ * `opts` carries the reactivation seams (see `reactivateBaseClass`) plus the game flags.
+ */
 export function levelUpActor(actor, gameData, tables, opts = {}) {
-	const {
-		commit,
-		reactivatedClass: _reactivatedClass,
-		...result
-	} = prepareLevelUpActor(actor, gameData, tables, opts);
+	const { commit, reactivatedClass, ...result } = prepareLevelUpActor(
+		actor,
+		gameData,
+		tables,
+		opts,
+	);
 	commit?.(true);
+	// LevelUp.py:485–491 — after the level write, the new class may have overtaken the old one
+	result.reactivated = reactivatedClass
+		? reactivateBaseClass(actor, gameData, tables, reactivatedClass, opts)
+		: null;
 	return result;
 }

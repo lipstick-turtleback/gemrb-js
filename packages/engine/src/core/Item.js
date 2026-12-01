@@ -119,6 +119,47 @@ export class ITMExtHeader {
 }
 
 /** Item (Item.h:152–253). */
+/** miscrule.2da ITEM_CASTERLEVEL's own default (unhardcoded/shared.js carries 10). */
+const DEFAULT_ITEM_CASTERLEVEL = 10;
+let casterLevelReported = false;
+
+/**
+ * Item::GetEffectBlock's `casterLevel` (Item.cpp:66): `gamedata->GetMiscRule("ITEM_CASTERLEVEL")`.
+ * A caller that already resolved it (boot's `itemServices.casterLevel`) wins; otherwise the
+ * runner's gameData is asked. The BG2 value is a documented default, reported once (rule 12).
+ */
+function itemCasterLevel(services) {
+	if (typeof services.casterLevel === "number") return services.casterLevel;
+	const rule = services.gameData?.getMiscRule?.("ITEM_CASTERLEVEL");
+	if (Number.isFinite(rule)) return rule;
+	if (!casterLevelReported) {
+		casterLevelReported = true;
+		Log(
+			LogLevel.WARNING,
+			"Item",
+			"GetEffectBlock: no gameData ITEM_CASTERLEVEL; using the BG2 default {} (Item.cpp:66)",
+			DEFAULT_ITEM_CASTERLEVEL,
+		);
+	}
+	return DEFAULT_ITEM_CASTERLEVEL;
+}
+
+let damageOpcodeReported = false;
+
+/** The `effects.ids` "Damage" lookup, reported once when no seam supplies it (Item.cpp:255). */
+function defaultItemResolveEffect(name) {
+	if (!damageOpcodeReported) {
+		damageOpcodeReported = true;
+		Log(
+			LogLevel.WARNING,
+			"Item",
+			"resolveEffect seam missing; item damage scanned with the BG2 opcode for {} (Item.cpp:255)",
+			name,
+		);
+	}
+	return 12; // bg2 Damage = 0xc
+}
+
 export class Item {
 	constructor() {
 		this.extHeaders = [];
@@ -295,7 +336,6 @@ export class Item {
 	 */
 	getEffectBlock(self, pos, usage, invslot, pro, services = {}) {
 		const {
-			casterLevel = 10, // miscrule.2da ITEM_CASTERLEVEL
 			overrideTarget = () => false,
 			applyEffectQueue = () => {},
 			makeQueue = () => ({
@@ -309,6 +349,11 @@ export class Item {
 			}),
 			buildGlowEffect = (g) => this.buildGlowEffect(g, services),
 		} = services;
+		// Item.cpp:66 — `static int casterLevel = gamedata->GetMiscRule("ITEM_CASTERLEVEL")`,
+		// i.e. a game-data read, not a caller constant. r1689 W10-ITEM-15: the port defaulted
+		// to a bare 10, so `Inventory.addSlotEffects` (which passes the actor services) and
+		// `Actor.useItemPoint` (which reads the misc rule) could disagree on the same item.
+		const casterLevel = itemCasterLevel(services);
 
 		if (usage >= this.extHeaders.length) return makeQueue();
 		const source = usage >= 0 ? this.extHeaders[usage].features : this.equipping_features;
@@ -406,7 +451,9 @@ export class Item {
 	 * (Map type → {strref}), `services.getString(strref)`.
 	 */
 	getDamageOpcodesDetails(header, services = {}) {
-		const resolveEffect = services.resolveEffect ?? (() => 12); // bg2 Damage = 0xc
+		// r1689 W10-ITEM-15: the Damage opcode is a `effects.ids` lookup (Item.cpp:255), so an
+		// unwired seam is reported instead of silently answering BG2's 0xc (rules 12/15).
+		const resolveEffect = services.resolveEffect ?? defaultItemResolveEffect;
 		const damageInfoMap = services.damageInfoMap ?? new Map();
 		const getString = services.getString ?? ((s) => String(s));
 		const damageOpcode = resolveEffect("Damage");

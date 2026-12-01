@@ -9,6 +9,9 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { raceRowName, resolveClassAbilities } from "./CharGen.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 
@@ -104,10 +107,49 @@ function findAlignRow(aligns, alignment) {
 }
 
 /**
+ * The old class's casting, removed (DualClass.py:167–172): every memorizable wizard count
+ * zeroed unless the new class brought its own mage spells, then
+ * `Spellbook.RemoveKnownSpells(pc, IE_SPELL_TYPE_PRIEST, 1, 7, 1)` — priest spells forgotten
+ * and their slots zeroed, levels 1–7.
+ *
+ * r1689 W10-ITEM-7: this law lived only in the window flow, so a core-only caller produced a
+ * dual-classed character that still cast its old class's spells.
+ */
+function removeOldClassCasting(actor, { newMageSpells = false } = {}) {
+	const book = actor.spellbook;
+	if (!book) {
+		Log(
+			LogLevel.ERROR,
+			"DualClass",
+			"cannot remove the old class's casting: the actor has no spellbook",
+		);
+		return;
+	}
+	if (!newMageSpells) {
+		for (let level = 0; level < 9; level++)
+			book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, level);
+	}
+	// Spellbook.RemoveKnownSpells(pc, IE_SPELL_TYPE_PRIEST, 1, 7, 1): first/last are 1-based
+	for (let level = 0; level < 7; level++) {
+		for (
+			let index = book.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, level) - 1;
+			index >= 0;
+			index--
+		) {
+			book.removeKnownSpell(book.getKnownSpell(IE_SPELL_TYPE_PRIEST, level, index));
+		}
+		book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_PRIEST, level);
+	}
+}
+
+/**
  * DCMainDonePress's numeric core.
+ * @param {object} [opts]
+ * @param {boolean} [opts.newMageSpells] the dual flow's "new class casts mage spells" pick
+ *   (DualClass.py `NewMageSpells`) — false strips the old wizard slots
  * @returns {{ok: boolean, reason?: string, classRow?: string}}
  */
-export function dualClass(actor, gameData, tables, newClassName) {
+export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	const check = canDualClass(actor, gameData, tables);
 	if (!check.can) return { ok: false, reason: check.reason };
 	if (!check.choices.includes(newClassName)) return { ok: false, reason: "bad-choice" };
@@ -126,6 +168,8 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	if (!comboId) return { ok: false, reason: "no-combo" };
 	// remove the old class abilities
 	actor.applyKit(true);
+	// DualClass.py:167–172 — and the old class's casting (r1689 W10-ITEM-7)
+	removeOldClassCasting(actor, opts);
 	// DualClass.py:180–185 — apply the NEW class's abilities: up to 10/'ap'/'GA_' rows of
 	// `ClassSkills[ClassName].ABILITIES` (clskills.2da), column 0 only (AddClassAbilities'
 	// default level = levelDiff = 1, GUICommon.py:159–185). Nothing else grants them: the
@@ -133,8 +177,6 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	// class's (r1648 W10-ITEM-5). The core twin is CharGen.resolveClassAbilities (core/ may
 	// not import GUIScripts/, so GUICommon.AddClassAbilities cannot be called here).
 	resolveClassAbilities(actor, gameData, tables, [{ name: newClassName, level: 1, diff: 1 }]);
-	// The old wizard casting is zeroed by the GUI flow (DualClass.py:530–534), which
-	// knows whether the new class brings its own spell slots (NewMageSpells).
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)
 	const was = classes.queryFieldSigned(oldName, "MC_WAS_ID");
 	actor.setBase(IE.IE_MC_FLAGS, actor.getBase(IE.IE_MC_FLAGS) | was);

@@ -12984,3 +12984,89 @@ every sibling. `fxDisplayString`'s missing `SrcManager` seam also reports once p
 Pins: `packages/engine/test/r1688-wave10-opcodes.test.js` (7 cases), plus the re-pinned
 `eff-decode.test.js` "foreign signature" and `fxopcodes.test.js` casting-glow cases that had
 encoded the port's own reading. `w10-effects` reads 30 fixed / 7 open.
+
+## r1690 (2026-12-03) — trading in BG2:EE: the store pane's focus handler, the async store open, and a moneyed debug party
+
+Reported live: "trading seems broken". It was — and the cause was a port invention, not a missing
+feature. Walking the real path in `AR0706` (`?debug=1`): clicking Perter runs `shop05.dlg` →
+reply spans work → "Let me see what you have in stock" → the End button takes the state-3
+transition `StartStore("shop05", LastTalkedToBy())` → the `SHOP05.STO` pane opens with 23 rows,
+the party column, prices and encumbrance. Marking the Composite Longbow even fills COST (1400),
+but BUY and SELL did nothing: no gold, no item, and not one log line.
+
+**The press unmarks the row.** `CreateTopWinLoader` registers the pane's selection handler as the
+window's *focus* handler (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`), and
+`Window::DispatchEvent` focuses a window on every press, before the release (Window.cpp:395–398)
+— so `UpdateStoreShoppingWindow` (GUISTORE.py:435–465) runs in the middle of every BUY/SELL click.
+Upstream only re-ranges the two bars and calls `RedrawStoreShoppingWindow`; what is *marked* lives
+in the engine's SHOP_SELECT bits (`IsValidStoreItem(pc, i, ITEM_STORE) & SHOP_SELECT`,
+GUISTORE.py:1193–1195) and a focus cannot touch it. The port had modelled that state in two
+`selected` Maps and its `selectPC()` wiped them (and rewound the bars) on every call, so the focus
+inside the click unmade the mark, `redraw` disabled the button again, and the release over a
+disabled target is absorbed (Window.cpp:585–588) — `transact()` was never reached, silently. Both
+`bindStoreShoppingWindow` and `bindStoreStealWindow` now mirror their `UpdateStore*Window`
+counterpart: refresh only, keep the marks and the scroll positions; `refresh()` still prunes rows
+that left stock or eligibility, which is the SHOP_SELECT recomputation upstream does in
+`RedrawStoreShoppingWindow`. Pin: `packages/engine/test/r1690-store-focus-keeps-selection.test.js`
+(4 cases; the old handler fails three of them).
+
+**The second open that wasn't needed.** Every store open also logged
+`error [GUISTORE] OpenStoreWindow: no store session on svc`: the EF_OPENSTORE dispatch calls the
+module in the same tick, while the host's pane open waits for the async store-session prefetch, so
+the canonical call ran against a session-less `svc` and the host opened the same pane a moment
+later. This is the one place the port genuinely cannot copy upstream's sync `GemRB.GetStore()`
+(GUISTORE.py:195): the store's item records come through the host's asynchronous filesystem, and a
+sync dispatch cannot wait for them. Deviation, thinnest seam (boot.js handleEventsLoop `runGUI`):
+the seam logs the deferral at DEBUG and lets `storeEvents.onOpen` — the async continuation, which
+calls the same ported `openStoreWindow` — be the only open. Nothing else about the store path
+changes; a headless boot without a host still opens no pane, as before.
+
+**Money for the demo party.** `?debug=1` creates the preview party from scratch (no GAM), so it had
+0 gold and no shop could be exercised beyond looking at it. The host now starts that party with
+**9000 gold** (`apps/game/main.js`, `DEBUG_PARTY_GOLD`) by setting `Game::PartyGold`, the same field
+`GAMImporter` fills from a saved GAM (GAMImporter.js:137) — plain state, no new mechanism, and it is
+applied to the debug party only (a real campaign, chargen hero or loaded save keeps its own gold).
+The line is logged (rule 12) so the harness state is visible in the console.
+
+Verified live after the fix: BUY Composite Longbow → gold 9000 → 7600, `BOW01` in the backpack,
+stock 5 → 4; SELL Potion of Healing → 7600 → 7622, slot emptied; DONE closes the pane, clears
+`Interface::CurrentStore` and unpauses; talking again reopens the shop. Ledger:
+`found-issues-archive.md` W10-UI-41 (the focus handler) and W10-UI-42 (the duplicate open).
+
+## r1689 (2026-12-03) — wave-10 effects tail: the dual-class casting, the reactivation, the item caster level and two file-shape rows
+
+Five `w10-effects` rows (`ITEM-7`, `ITEM-8`, `ITEM-15`, `OPC-4`, `OPC-17`), and four of them were the
+same lesson: a law that lives in the GUI is not a law the engine has.
+
+**Laws stranded in the window flow.** `DCMainDonePress` strips the old class's casting
+(DualClass.py:167–172) and `ReactivateBaseClass` gives the base class back once the new one
+overtakes it (LevelUp.py:506–601). Both existed only in `GUIScripts/` in the port — and the core's
+own entries (`eng.dualClass`, `eng.levelUp`) are the documented path for anything that is not the
+authored window, so they produced characters that still cast their old class's spells, or that
+never got their proficiencies/THAC0/saves/slots back. `ReactivateBaseClass` was the worse of the
+two: `prepareLevelUpActor` *computed* `reactivatedClass` and `levelUpActor` destructured it away
+(`reactivatedClass: _reactivatedClass`), so the value and the work that produced it were both
+thrown out. Both laws live in the core now; the GUI reports only what the core cannot know
+(`NewMageSpells`) and supplies the GUIScripts-only helpers as injected seams — each one reports
+itself when missing, so a seam regression is visible rather than silent.
+
+**A constant where upstream reads game data.** `Item::GetEffectBlock` takes its caster level from
+`gamedata->GetMiscRule("ITEM_CASTERLEVEL")` (Item.cpp:66), and the item damage scan resolves
+`Damage` through `effects.ids` (Item.cpp:255). The port had a bare `10` and a `() => 12`. That is not
+only a cross-game hazard (rule 15): it was *live* on BG2:EE too, because
+`Inventory.addSlotEffects` passes the actor services (which carry no `casterLevel`) while
+`Actor.useItemPoint` reads the misc rule — the same item could produce effects at two different
+caster levels depending on which path equipped it. The misc rule is read from the services'
+`gameData`, a caller-resolved value still wins, and both defaults name themselves once.
+
+**Two file-shape rows, no behaviour.** `IWDOpcodes.js` and `PSTOpcodes.js` were double-spaced
+line-by-line — every code line followed by a blank, inside comment runs too — so the files were
+~2× their real length and every `file:line` cite in the docs pointed at twice its upstream relative
+position. They are single-spaced again (4246→2676, 1560→957) with a blank line before each
+declaration/comment block; the transform was verified byte-identical modulo whitespace before it was
+written. And the DisplayString over-colour (`Color(fx->Parameter2)`, FXOpcodes.cpp:4540) plus the V1
+`Parameter1` width had no pin at all — both are pinned now.
+
+Pins: `packages/engine/test/r1689-wave10-effects-tail.test.js` (7 cases). The `gui-dualclass.test.js`
+seam stub gained the third `dualClass` argument it had dropped. `w10-effects` reads 35 fixed / 2 open
+(`OPC-15` handler renames, `OPC-16` optional-seam calls).

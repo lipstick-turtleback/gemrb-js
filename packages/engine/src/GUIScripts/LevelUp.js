@@ -13,6 +13,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { reactivateBaseClass as reactivateBaseClassCore } from "../core/LevelUp.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
@@ -268,69 +269,18 @@ export async function openLevelUpWindow(pc, services) {
 	services.repaint?.();
 }
 
-/** ReactivateBaseClass (LevelUp.py:515–601) restores the former class after Done. */
-function reactivateBaseClass(pc, { name, level }, svc) {
-	const { gameData } = svc;
-	const tables = getCommonTables();
-	const classId = pc.getStat(IE.IE_CLASS);
-	pc.setBaseNoPCF(IE.IE_CLASS, 0);
-	pc.setBase(IE.IE_CLASS, classId); // :524–527 refreshes the action bar.
-
-	const bg2 = isBG2OrEE(svc);
-	const profs = gameData.loadTable("weapprof", true);
-	if (!profs) Log(LogLevel.WARNING, "LevelUp", "ReactivateBaseClass: weapprof table missing");
-	for (let row = bg2 ? 8 : 0; row < (profs?.getRowCount() ?? 0); row++) {
-		const stat = profs.queryFieldSigned(row, 0) + (isBG1(svc) ? IE.IE_PROFICIENCYBASTARDSWORD : 0);
-		const value = pc.getStat(stat);
-		const former = (value & 0x38) >> 3;
-		if (former <= (value & 7)) continue;
-		const restored = (former << 3) | former;
-		if (!bg2) {
-			pc.setBase(stat, restored);
-			continue;
-		}
-		applyNamedEffect(pc, "Proficiency", restored, stat);
-	}
-
-	const classRow = tables?.ClassText?.queryFieldSigned(name, "CLASSID") ?? 0;
-	const thac0 = gameData.loadTable("thac0", true);
-	if (thac0 && classRow) {
-		const oldThac0 = thac0.queryFieldSigned(classRow - 1, level - 1);
-		if (oldThac0 < pc.getBase(IE.IE_TOHIT)) pc.ToHit.SetBase(oldThac0); // GUIScript.cpp:229–231
-	}
-	const saveRef = tables?.Classes?.queryField(name, "SAVE") ?? "*";
-	const saves = saveRef !== "*" ? gameData.loadTable(saveRef, true) : null;
-	for (let row = 0; saves && row < 5; row++) {
-		const stat = IE.IE_SAVEVSDEATH + row;
-		const value = saves.queryFieldSigned(row, level - 1);
-		if (value < pc.getBase(stat)) pc.setBase(stat, value);
-	}
-
-	const classSkills = tables?.ClassSkills;
-	const mage = classSkills?.queryField(name, "MAGESPELL") ?? "*";
-	const cleric = classSkills?.queryField(name, "CLERICSPELL") ?? "*";
-	const druid = classSkills?.queryField(name, "DRUIDSPELL") ?? "*";
-	if (mage === "*" && cleric === "*" && druid === "*") return;
-	const divine = cleric !== "*" ? cleric : druid;
-	const ref = mage !== "*" ? mage : getPriestSpellTable(divine, svc);
-	const slots = gameData.loadTable(ref, true);
-	if (!slots) {
-		Log(LogLevel.WARNING, "LevelUp", "ReactivateBaseClass: spell table {} missing", ref);
-		return;
-	}
-	const book = pc.spellbook;
-	const wizard = mage !== "*";
-	const type = wizard ? IE_SPELL_TYPE_WIZARD : IE_SPELL_TYPE_PRIEST;
-	for (let i = 0; i < (wizard ? 9 : 7); i++) {
-		const count = wizard
-			? slots.queryFieldSigned(level - 1, i)
-			: slots.queryFieldSigned(String(level), String(i + 1));
-		if (count <= 0) continue;
-		if (count > book.getMemorizableSpellsCount(type, i, true)) {
-			book.setMemorizableSpellsCount(count, type, i);
-		}
-		if (!wizard) learnPriestSpells(pc, i + 1, getClassFlag(divine), svc);
-	}
+/** ReactivateBaseClass (LevelUp.py:515–601) restores the former class after Done.
+ * The law lives in the engine core (`core/LevelUp.js reactivateBaseClass`, r1689
+ * W10-ITEM-8); this wrapper supplies the GUIScripts-only seams it needs. */
+function reactivateBaseClass(pc, reactivated, svc) {
+	return reactivateBaseClassCore(pc, svc.gameData, getCommonTables(), reactivated, {
+		isBG2OrEE: isBG2OrEE(svc),
+		isBG1: isBG1(svc),
+		applyNamedEffect,
+		getPriestSpellTable: (table) => getPriestSpellTable(table, svc),
+		getClassFlag,
+		learnPriestSpells: (actor, level, mask) => learnPriestSpells(actor, level, mask, svc),
+	});
 }
 
 /** GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the

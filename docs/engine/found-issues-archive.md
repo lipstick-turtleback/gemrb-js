@@ -1,9 +1,48 @@
 # Found issues — archive (fixed / closed rows)
 
+## r1690 — trading: the store pane's focus handler wiped the marked rows (fixed)
+
+Live AR0706/`SHOP05` ("Perter"), found while checking the reported "trading seems broken":
+clicking a store row showed its price, but pressing BUY or SELL did nothing at all — no gold
+moved, no item changed hands, and not even a refusal line was logged. Pin:
+`packages/engine/test/r1690-store-focus-keeps-selection.test.js` (4 cases; 3 of them fail
+against the old handler).
+
+| id        | cat | port location                                                        | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------- | --- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-UI-41 | A   | packages/engine/src/GUIScripts/GUISTORE.js (bindStoreShoppingWindow, bindStoreStealWindow) | `CreateTopWinLoader` registers the pane's selection handler as the window's focus handler (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`), and `Window::DispatchEvent` focuses the window on every press *before* the release (Window.cpp:395–398). The port's `selectPC()` cleared its `selected` maps and rewound both bars there, so the press that precedes every BUY/SELL click unmade the row the player had just marked: `redraw` disabled the button again and the release over a disabled target is absorbed (Window.cpp:585–588) — the click never reached `transact()`. Upstream's `UpdateStoreShoppingWindow` (GUISTORE.py:435–465) only re-ranges the bars and calls `RedrawStoreShoppingWindow`; the marked rows live in the engine's SHOP_SELECT bits (`IsValidStoreItem(…, ITEM_STORE) & SHOP_SELECT`, GUISTORE.py:1193–1195), which a focus does not touch — the port's maps ARE that state. `UpdateStoreStealWindow` (GUISTORE.py:609–629) is the same law. Both handlers now only refresh, keeping the marked row and the scroll position; `refresh()` still prunes rows that left stock or eligibility. |
+| W10-UI-42 | C   | packages/engine/src/boot.js (handleEventsLoop runGUI seam)             | The EF_OPENSTORE dispatch called `GUISTORE.OpenStoreWindow` with no store session and logged `error [GUISTORE] OpenStoreWindow: no store session on svc` on every store open, then the host's async continuation opened the same pane a tick later. Upstream reads the store through the *synchronous* `GemRB.GetStore()` (GUISTORE.py:195) in the tick EF_OPENSTORE fires; the port's session needs an async item prefetch (host filesystem), which no sync dispatch can wait for. The seam now logs the deferral at DEBUG and lets `storeEvents.onOpen` — the async continuation, i.e. the ported OpenStoreWindow call — be the only open. Deviation recorded in `decisions.md` r1690. |
+
+Verified clean in the same live pass (AR0706, `?debug=1`): merchant click → `shop05.dlg`
+greeting, reply spans (click + digit keys), "Let me see what you have in stock" →
+`End` button → the `StartStore("shop05", LastTalkedToBy())` transition (state 3) → store pane
+opens on the `SHOP05.STO` (`Buy and Sell`, 23 stock rows, party column, encumbrance, prices);
+BUY 1400 GP Composite Longbow → gold 9000→7600, `BOW01` into the backpack, stock 5→4; SELL
+Potion of Healing → gold 7600→7622, slot emptied; DONE closes the pane, clears
+`Interface::CurrentStore` and unpauses. The `?debug=1` preview party now starts with
+**9000 gold** (host harness convenience, `apps/game/main.js`), so shops/identify/temples are
+testable without grinding loot.
+
+
 Rows move here verbatim from [`found-issues.md`](found-issues.md) when their fix
 status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
+
+## Wave 10 — LOW batch 13 (effects tail): the dual-class casting, the reactivation, the item caster level and two file-shape rows — fixed r1689
+
+Five `w10-effects` rows (`ITEM-7`, `ITEM-8`, `ITEM-15`, `OPC-4`, `OPC-17`). Pin:
+`packages/engine/test/r1689-wave10-effects-tail.test.js` (7 cases). One existing stub encoded the
+old two-argument `dualClass` seam and had to forward the third (`gui-dualclass.test.js`).
+`w10-effects` reads 35 fixed / 2 open (`OPC-15`, `OPC-16`).
+
+| id         | cat | port location                                                     | what the oracle does and what the port now does                                                                                                                                                                                                                                                                          |
+| ---------- | --- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-ITEM-7 | A   | packages/engine/src/core/DualClass.js, GUIScripts/DualClass.js    | `DCMainDonePress` strips the old class's casting before it applies the new class's abilities: the nine memorizable wizard counts are zeroed unless the flow's `NewMageSpells` is set, and `RemoveKnownSpells(pc, IE_SPELL_TYPE_PRIEST, 1, 7, 1)` forgets the priest spells and zeroes their slots (DualClass.py:167–172). The port kept that law only in the window flow, so `eng.dualClass` — the documented core entry — produced a dual-classed character that still cast its old class's spells. It is `removeOldClassCasting` in the core now, driven by an option the GUI reports through the seam. |
+| W10-ITEM-8 | A   | packages/engine/src/core/LevelUp.js, GUIScripts/LevelUp.js        | `ReactivateBaseClass` (LevelUp.py:506–601) restores the base class once the new one overtakes it: the proficiency ranks stored in each stat's hi bits (via `ApplyEffect("Proficiency")` on BG2/EE, a plain stat write elsewhere), the better THAC0 and saves, and the old class's spell slots plus its re-learnable priest spells. `prepareLevelUpActor` computed the reactivation and `levelUpActor` threw it away, so `eng.levelUp` never restored anything. The law is in the core with the GUIScripts-only helpers injected (game family, ApplyEffect, GetPriestSpellTable/GetClassFlag/LearnPriestSpells — each reported when missing), and the atomic entry runs it. |
+| W10-ITEM-15 | C  | packages/engine/src/core/Item.js, boot.js                         | `GetEffectBlock`'s caster level is `static int casterLevel = gamedata->GetMiscRule("ITEM_CASTERLEVEL")` (Item.cpp:66) and the damage scan resolves `Damage` through `effects.ids` (Item.cpp:255). The port defaulted to a bare 10 and a `() => 12`, so `Inventory.addSlotEffects` (actor services) and `Actor.useItemPoint` (misc rule) could disagree on the same item. The misc rule is read from the services' `gameData`, a caller-resolved `casterLevel` still wins, and both defaults report themselves once (rules 12/15).                                     |
+| W10-OPC-4  | C   | packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js, PSTOpcodes.js | Both files were double-spaced line-by-line (IWD 1758/4246 blank, PST 631/1524), including inside comment runs, so every `file:line` cite sat at ~2× its upstream relative position. They are single-spaced now (2676 and 957 lines); the change is whitespace-only — verified identical modulo `\s`.                                     |
+| W10-OPC-17 | E   | packages/engine/test/r1689-wave10-effects-tail.test.js             | No test pinned the DisplayString over-colour (`target->overColor = Color(fx->Parameter2)` is the only writer, FXOpcodes.cpp:4540) or the V1 `Parameter1` width (`ieDword`, EFFImporter.cpp:87–88). Both are pinned now, including that `Parameter1` records the chosen strref and not the tint.                                     |
 
 ## Wave 10 — LOW batch 12 (opcodes): the EFF versions, the UseAsLibrary branches, and two invented invocations — fixed r1688
 

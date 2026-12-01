@@ -6927,8 +6927,8 @@ export async function bootEngine({
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
 		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
-		dualClass: async (pc, newClassName) => {
-			const r = dualClass(pc, gameData, classTables, newClassName);
+		dualClass: async (pc, newClassName, opts = {}) => {
+			const r = dualClass(pc, gameData, classTables, newClassName, opts);
 			if (r.ok) pc.refreshEffects?.();
 			return r;
 		},
