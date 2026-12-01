@@ -11066,3 +11066,35 @@ The visible payoff rides an already-ported consumer: `PortraitWindow`'s
 `UpdatePortraitWindow` now has real state to draw once the CHU GUI milestone lands.
 Nothing in the interim DOM host needed changing — it has no portrait-icon projection,
 and inventing one would be the stand-in this round removes.
+
+## Round 1636 — the refresh seams, the iwd2 save sub-laws, and one avatar law
+
+Three wave-9 scriptable MED rows, all the same shape: upstream's law had been
+replaced by an optional seam or a second implementation.
+
+- **Refresh seams are the actor's own methods (w9-SCRIPTABLE-3).** `Actor::RefreshEffects`
+  calls `UpdateAnimationID(true)` on a sex change (Actor.cpp:2816–2820) and
+  `CheckPuppet(puppet, prevType)` for a queued puppet (:2820–2825). The port routed both
+  through `svc()` defaults of `null`, and only `refreshPCStats` had a boot provider — so
+  the avatar bump and the puppet re-link never happened. The defaults now call the
+  actor's own methods (the w9-SCRIPTABLE-1 pattern), so the seam still exists for
+  substitution but its default _is_ the law.
+- **The iwd2 save sub-laws are code again (w9-SCRIPTABLE-4).** `getTrapReflexBonus`,
+  `getAuraOfCourageBonus` and `getAnimalTamingDC` were optional services that boot never
+  provided, so every one silently evaluated to 0: an iwd2 reflex save against a trap, the
+  aura of courage bonus and the animal-taming Will save all used DC/bonus 0. They are now
+  upstream again — the per-class `GetTrapSaveBonus(level, classesiwd2[cls])` loop
+  (Actor.cpp:3335–3341, over the `ISCLASSES` constant that used to be an inline `13`),
+  the ally-paladin-within-10ft scan for +4 (:3344–3357, the same `getAllActorsInRadius`
+  call ConcentrationCheck makes), and the taming DC's `caster->GetSkill(IE_ANIMALS)`
+  (:3386–3392). Only the feats/race bonuses stay on seams, and those already exist.
+- **One stance→resfile law (w9-SCRIPTABLE-9).** `core/Avatars.js` shipped a full second
+  copy of GemRB's per-stance suffix dispatch (`stanceAnimRef` + VHR/VHR2/LR/LR3/MHR
+  tables + its own `SIXTEEN_TO_NINE`) that no engine path called, while
+  `CharAnimations.getAnimResRef` (CharAnimations.cpp:1490–2503) held the real one. A test
+  file pinned the fork and the host imported the symbol without using it, which is how it
+  survived. The fork is deleted; Avatars.js keeps only the table law
+  (`parseAvatarTables`/`findAvatarRow`/`avatarStance`/`avatarTablesFromUnhardcoded`), and
+  boot's `createCharAnimationsFactory` now calls `findAvatarRow` instead of repeating the
+  floor lookup inline — one home for the lookup and the PST ONE_BYTE_ANIMID quirk
+  (CharAnimations.cpp:615–641,628–633).

@@ -111,6 +111,32 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1636 (2026-12-01, wave-9 MED scriptable tier, second half — refresh seams, iwd2 save sub-laws, one avatar law) — pins in `packages/engine/test/r1636-scriptable-laws.test.js` (8)
+
+- **w9-SCRIPTABLE-3 (MED) fixed r1636** — `svc().updateAnimationID`, `checkPuppet` and
+  `refreshPCStats` defaulted to `null`, and nothing but boot supplied
+  `refreshPCStats`, so the refresh tail's sex-change avatar bump (Actor.cpp:2816–2820)
+  and the puppet re-link (:2820–2825) were both inert: a sex-change effect kept the old
+  avatar and Mislead/Project Image puppets lost their link. All three defaults are now
+  the actor's own law (the w9-SCRIPTABLE-1 pattern), so a harness without an override
+  runs upstream's behaviour.
+- **w9-SCRIPTABLE-4 (MED) fixed r1636** — three iwd2 saving-throw sub-laws had been
+  replaced by optional services boot never provided (silent 0): the trap-reflex bonus is
+  upstream's per-class `GetTrapSaveBonus(level, classesiwd2[cls])` loop
+  (Actor.cpp:3335–3341, `gamedata.getTrapSaveBonus` already existed), aura of courage is
+  the ally-paladin-within-10ft area scan that gives +4 (:3344–3357, using the same
+  `getAllActorsInRadius` the concentration check uses), and the animal-taming DC adds the
+  **caster's** `IE_ANIMALS` (:3386–3392). `ISCLASSES` gained its Actor.h:195 constant
+  instead of an inline `13`.
+- **w9-SCRIPTABLE-9 (MED, rules 4/13) fixed r1636** — `core/Avatars.js` carried a second,
+  home-grown stance→BAM-resfile law (`stanceAnimRef` plus its VHR/VHR2/LR/LR3/MHR suffix
+  tables and a duplicate `SIXTEEN_TO_NINE`) that nothing in the engine called while
+  `CharAnimations.getAnimResRef` (CharAnimations.cpp:1490–2503) held the real one —
+  `avatars.test.js` pinned the fork and the host imported it without using it. The fork
+  is deleted (with its 8 pins); the table law (`parseAvatarTables`, `findAvatarRow`,
+  `avatarStance`, `avatarTablesFromUnhardcoded`) stays, and boot's inline floor lookup
+  now calls `findAvatarRow` so the lookup has one home too.
+
 ## r1635 (2026-12-01, wave-9 MED scriptable tier — portrait status icons) — pins in `packages/engine/test/r1635-portrait-icons.test.js` (3)
 
 - **w9-SCRIPTABLE-2 (MED) fixed r1635** — portrait icons were dead twice over. The port

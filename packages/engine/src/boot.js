@@ -15,7 +15,7 @@ import { AudioPreset, AudioSettings, SFXChannel } from "./core/Audio/AudioSettin
 import { MusicLoop } from "./core/Audio/MusicLoop.js";
 import { AudioPlayback } from "./core/Audio/Playback.js";
 import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
-import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
+import { avatarTablesFromUnhardcoded, findAvatarRow } from "./core/Avatars.js";
 import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
@@ -1507,20 +1507,17 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 	const factory = (animID, armorType = 0) => {
 		const anims = new CharAnimations(services);
 		anims.AvatarTable = table;
-		let id = animID & 0xffff;
-		// CharAnimations.cpp:628–633 — PST ONE_BYTE_ANIMID: 0x6xxx/0xExxx anim IDs
-		// collapse to their low byte BEFORE the floor lookup (w9 A3).
-		if (services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) {
-			const hi = id & 0xf000;
-			if (hi === 0x6000 || hi === 0xe000) id &= 0xff;
-		}
-		let n = table.length;
-		while (n--) {
-			if (table[n].AnimID <= id) {
-				anims.AvatarsRowNum = n;
-				anims.setArmourLevel(armorType);
-				return anims;
-			}
+		const id = animID & 0xffff;
+		// The floor lookup is `findAvatarRow` (CharAnimations.cpp:615–641), which also
+		// owns the PST ONE_BYTE_ANIMID collapse (:628–633, w9 A3) — one home for the law.
+		const row = findAvatarRow(avatarRows, id, {
+			oneByteAnimId: services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID),
+		});
+		const n = row ? avatarRows.indexOf(row) : -1;
+		if (n >= 0) {
+			anims.AvatarsRowNum = n;
+			anims.setArmourLevel(armorType);
+			return anims;
 		}
 		// CharAnimations.cpp:641 — floor-lookup miss ({:#x} pre-rendered); SetAnimationID
 		// then logs "Missing animation for" (:377, r1398) on the empty ResRefBase

@@ -125,6 +125,7 @@ import {
 	TriggerEntry,
 } from "./Scriptable.js";
 
+export const ISCLASSES = 13; // Actor.h:195 — the 2ed class slots (13)
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
 export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
@@ -2921,11 +2922,15 @@ export class Actor extends Movable {
 			getPaladinLevel: () => 0,
 			getBarbarianLevel: () => 0,
 			hasPlayerClass: () => false,
-			refreshPCStats: null,
-			updateAnimationID: null,
+			// Actor.cpp:2808–2825 calls the actor's own law; the seams exist so a harness
+			// can substitute it, and their defaults must BE that law (w9-SCRIPTABLE-3:
+			// they were null, so a sex-change effect kept the old avatar and a
+			// Mislead/Project Image re-link never happened).
+			refreshPCStats: (actor) => actor.refreshPCStats?.(),
+			updateAnimationID: (actor, derived) => actor.updateAnimationID?.(derived),
 			addBonusSpells: (actor) => actor.applyBonusSpells(),
 			immobile: (actor, game) => actor.immobile(game),
-			checkPuppet: null,
+			checkPuppet: (actor, puppet, type) => actor.checkPuppet?.(puppet, type),
 			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
 			schedule: (actor, time, checkHide, timeStruct) => actor.schedule(time, checkHide, timeStruct),
 			// Actor::IsInvisibleTo(checker, flags) — the actor's own law
@@ -3026,9 +3031,11 @@ export class Actor extends Movable {
 
 	/**
 	 * GetSavingThrow (Actor.cpp:3279–3400) — true if the save was made.
-	 * 2ed (BG2): the stat is the DC the roll+boni must reach; 3ed: roll+save+mod
-	 * vs 10+spellLevel+saveBonus. The deep iwd2/3ed limbs (trap saves, aura of
-	 * courage, feats, race bonuses) use injected services.
+	 * 2ed (BG2): the stat is the DC the roll+bonus must reach; 3ed: roll+save+mod
+	 * vs 10+spellLevel+saveBonus. The iwd2/3ed limbs are upstream's own law
+	 * (trap reflex via trapsave.2da, aura of courage via an area scan, the animal
+	 * taming DC from the caster's IE_ANIMALS); the remaining feats/race bonuses ride
+	 * the existing svc seams.
 	 */
 	getSavingThrow(type, modifier, fx) {
 		this.InternalFlags |= IF.USEDSAVE;
@@ -3078,19 +3085,36 @@ export class Actor extends Movable {
 			if (s.hasFeat?.(this, "SnakeBlood")) ret += 2;
 			if (s.hasFeat?.(this, "ResistPoison")) ret += 4;
 		}
-		// trap reflex saves
+		// trap reflex saves — loop over all classes and add TRAPSAVE.2DA's values
+		// (Actor.cpp:3335–3341). The port had an optional `getTrapReflexBonus` service
+		// that boot never provided, so an IWD2 reflex save against a trap always used
+		// bonus 0 (w9-SCRIPTABLE-4).
 		const caster = fx && s.getScriptableByGlobalID ? s.getScriptableByGlobalID(fx.CasterID) : null;
 		if (stat === IE.IE_SAVEREFLEX && caster && caster.Type !== ScriptableType.ST_ACTOR) {
-			ret += s.getTrapReflexBonus ? s.getTrapReflexBonus(this) : 0;
+			const gameData = this.services.gameData;
+			for (let cls = 0; cls < ISCLASSES; cls++) {
+				const level = this.getClassLevel(cls);
+				if (!level) continue;
+				ret += gameData?.getTrapSaveBonus?.(level, (this.services.classesiwd2 ?? [])[cls]) ?? 0;
+			}
 		}
 		// will save: aura of courage, race, subrace
 		if (stat === IE.IE_SAVEWILL) {
-			if (
-				this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF &&
-				!resRefEquals(fx?.SourceRef, "SPWI420") &&
-				s.getAuraOfCourageBonus
-			) {
-				ret += s.getAuraOfCourageBonus(this);
+			if (this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF && !resRefEquals(fx?.SourceRef, "SPWI420")) {
+				// an ally paladin of at least level 2 within 10 ft, unsilenced, gives +4
+				// (Actor.cpp:3344–3357) — the same area scan ConcentrationCheck uses.
+				const neighbours =
+					this.getCurrentArea()?.getAllActorsInRadius?.(
+						this.Pos,
+						GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ENEMY | GA.NO_NEUTRAL | GA.NO_SELF,
+						10,
+					) ?? [];
+				for (const ally of neighbours) {
+					if (ally.getPaladinLevel?.() >= 2 && !ally.checkSilenced?.()) {
+						ret += 4;
+						break;
+					}
+				}
 			}
 			if (fx && fx.Opcode === 24 && this.BaseStats[IE.IE_RACE] === 5) ret += 2; // HALFLING vs fear
 			if (s.getSubRace && s.getSubRace(this) === 0x20001) ret += 2; // DROW
@@ -3107,9 +3131,12 @@ export class Actor extends Movable {
 		if (s.getMonkLevel && s.getMonkLevel(this) >= 3 && fx && fx.PrimaryType === 4) ret += 2;
 		if (this.getMageLevel() && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
 			ret += 2;
-		// animal taming
+		// animal taming last — "must roll a Will Save of 5 + player's total skill or
+		// higher to save" (Actor.cpp:3386–3392): the DC adds the CASTER's IE_ANIMALS.
 		if (fx && !resRefEquals(fx.SourceRef, "SPIN108") && fx.Opcode === 5) {
-			saveDC = 5 + (s.getAnimalTamingDC ? s.getAnimalTamingDC(this, fx) : 0);
+			saveDC = 5;
+			const tamer = s.gameActorByGlobalID?.(fx.CasterID) ?? null;
+			if (tamer) saveDC += tamer.getSkill?.(IE.IE_ANIMALS) ?? 0;
 		}
 		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
 		// Actor.cpp:3396–3402 — 3ed always shows the roll: ROLL22 on success, ROLL23 on fail
@@ -5437,7 +5464,7 @@ export class Actor extends Movable {
 						return HCStrings.CantUseItem;
 					}
 					// classes checked out, but we're kitted; ignore kits from "unusable" classes
-					for (let j = 0; j < 13 /* ISCLASSES */; j++) {
+					for (let j = 0; j < ISCLASSES; j++) {
 						if (this.Modified[iwd2LevelStats[j]] === 0) continue;
 						const cls = (this.services.classesiwd2 ?? [])[j];
 						if ((1 << (cls - 1)) & ~itemvalue) continue;
@@ -5609,7 +5636,7 @@ export class Actor extends Movable {
 				this.BaseStats[IE.IE_INT] += 10;
 				this.BaseStats[IE.IE_WIS] += 10;
 				this.BaseStats[IE.IE_CHR] += 10;
-				for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+				for (let i = 0; i < ISCLASSES; i++) {
 					const level = this.getClassLevel(i);
 					if (!level) continue;
 					this.BaseStats[iwd2LevelStats[i]] += 12;
@@ -5641,7 +5668,7 @@ export class Actor extends Movable {
 		pcf_level(this, 0, 0);
 		// barbarian immunity to backstab was hardcoded
 		if (this.getBarbarianLevel()) this.BaseStats[IE.IE_DISABLEBACKSTAB] = 1;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const cls = (this.services.classesiwd2 ?? [])[i];
 			if (cls >= classcount) continue;
 			const tl = (this.services.turnLevelOffset ?? [])[cls] ?? 0;
@@ -5697,7 +5724,7 @@ export class Actor extends Movable {
 			backstabdamagemultiplier = Math.floor((level + 1) / 2);
 		}
 		let turnundeadlevel = 0;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const cls = (this.services.classesiwd2 ?? [])[i];
 			if (cls >= classcount) continue;
 			const tl = (this.services.turnLevelOffset ?? [])[cls] ?? 0;
@@ -6084,7 +6111,7 @@ export class Actor extends Movable {
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		const mcwasflags = mcWasFlags; // Actor.cpp:127 static
 		let oldclass = 0;
-		for (let isClass = 0; isClass < 13 /* ISCLASSES */; isClass++) {
+		for (let isClass = 0; isClass < ISCLASSES; isClass++) {
 			oldclass = classesiwd2[isClass];
 			if (mcwas === mcwasflags[isClass]) break;
 		}
@@ -6200,7 +6227,7 @@ export class Actor extends Movable {
 	/** GetBookMask (Actor.cpp:11293–11303) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getBookMask() {
 		let bookmask = 0;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			if (this.Modified[iwd2LevelStats[i]] > 0 && booksiwd2[i] >= 0) {
 				bookmask |= 1 << booksiwd2[i];
 			}
@@ -6215,7 +6242,7 @@ export class Actor extends Movable {
 
 	/** GetClassLevel (Actor.cpp:10743–10780) — verified, unit-tested (r1542-actor-class-kit-cluster.test.js). */
 	getClassLevel(isClass) {
-		if (isClass >= 13 /* ISCLASSES */) return 0;
+		if (isClass >= ISCLASSES) return 0;
 		// return iwd2 value if appropriate
 		if (this.creVersion === CREVersion.V2_2) return this.BaseStats[iwd2LevelStats[isClass]];
 		// only works with PC's
@@ -6254,7 +6281,7 @@ export class Actor extends Movable {
 	getClassMask() {
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		let classmask = 0;
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			if (this.Modified[iwd2LevelStats[i]] > 0) {
 				classmask |= 1 << (classesiwd2[i] - 1);
 			}
@@ -6539,7 +6566,7 @@ export class Actor extends Movable {
 		if (this.creVersion === CREVersion.V2_2) {
 			// iwd2
 			const classesiwd2 = this.services.classesiwd2 ?? [];
-			for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			for (let i = 0; i < ISCLASSES; i++) {
 				if (cid === classesiwd2[i]) return this.getClassLevel(i);
 			}
 			return 0;
@@ -7551,7 +7578,7 @@ export class Actor extends Movable {
 	listLevels() {
 		if (!this.third) return [];
 		const levels = [];
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const level = this.getClassLevel(i);
 			if (level) levels.push(level);
 		}
@@ -8790,7 +8817,7 @@ export class Actor extends Movable {
 		if (!this.getThiefLevel() && !this.getBardLevel()) return false;
 		// go through each class and check again
 		let levelSum = this.BaseStats[IE.IE_CLASSLEVELSUM];
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			if (!levelSum) break;
 			const level = this.getClassLevel(i);
 			if (!level) continue;
@@ -8998,7 +9025,7 @@ export class Actor extends Movable {
 			this.ToHit.SetBase(this.BaseStats[IE.IE_TOHIT]);
 			return 0;
 		}
-		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+		for (let i = 0; i < ISCLASSES; i++) {
 			const level = this.getClassLevel(i);
 			if (!level) continue;
 			// silly monks, always wanting to be special

@@ -60,8 +60,6 @@ export {
 	avatarTablesFromUnhardcoded,
 	findAvatarRow,
 	parseAvatarTables,
-	SIXTEEN_TO_NINE,
-	stanceAnimRef,
 } from "./core/Avatars.js";
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";

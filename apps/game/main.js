@@ -42,7 +42,6 @@ import {
 	SLOT_ONLYINVENTORY,
 	setFogRenderer,
 	setVideoDriver,
-	stanceAnimRef,
 	TargetMode,
 	TYPE_BY_EXT,
 } from "@grb/engine";

@@ -51,6 +51,12 @@ export { IE_ANI, MAX_ANIMS };
  *   - TWENTYTWO (type 6) law      :2015-2142 (`AddMHRSuffix`; weapon-prefix
  *     attack files need CRE equipment parsing → null there)
  *
+ * The stance → BAM-resfile law itself (AddVHRSuffix/AddVHR2Suffix/AddLRSuffix/
+ * AddLR3Suffix/AddMHRSuffix/AddHLSuffix) lives ONLY in `core/CharAnimations.js`
+ * (`getAnimResRef`). This module used to carry a second, home-grown copy
+ * (`stanceAnimRef`) that nothing called while CharAnimations had the real one — a
+ * fork the wave-9 audit caught (w9-SCRIPTABLE-9, rules 4/13). Deleted.
+ *
  * Deviations (documented): equipment part suffixes (`GetLREquipmentRef`)
  * are not ported — equipment art comes later; `Prefixes[0]` (bare body)
  * only. walkscale/runscale/bestiary from GemRB's resdata INI are desktop
@@ -71,9 +77,6 @@ export const AV_TYPE = Object.freeze({
 	BIRD: 7,
 	FOUR_FILES_3: 18, // IE_ANI_FOUR_FILES_3 civilians (NBOY/NSIM/NFAM…): [NAME][H|L]G1[/E] (AddHLSuffix :735)
 });
-
-/** `SixteenToNine` (core/Orientation.h:55). */
-export const SIXTEEN_TO_NINE = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1]);
 
 /**
  * GemRB `valid_signednumber`/`valid_unsignednumber` parsing (strtoul, base
@@ -334,233 +337,10 @@ export function findAvatarRow(rows, animId, { oneByteAnimId = false } = {}) {
 	return null;
 }
 
-/** Resolve a stance through the row's stances.2da override first (:275). */
+/** Resolve a stance through the row's stances.2da override first
+ * (CharAnimations.cpp:272–276), bounded to the table's stance width. */
 export function avatarStance(row, stance) {
 	return stance >= 0 && stance < MAX_ANIMS ? row.stanceOverride[stance] : stance;
-}
-
-// { suffix, cycleBase } per stance, uppercase BAM suffix.
-const VHR2_SUFFIXES = [
-	/* ATTACK          */ { s: "G21", c: 9 }, // :1528-1530
-	/* AWAKE           */ { s: "G12", c: 18 }, // :1505
-	/* CAST            */ { s: "G25", c: 45 }, // :1549-1551
-	/* CONJURE         */ { s: "G26", c: 54 }, // :1553-1555
-	/* DAMAGE          */ { s: "G13", c: 27 }, // :1519
-	/* DIE             */ { s: "G14", c: 36 }, // :1521-1523
-	/* HEAD_TURN       */ { s: "G12", c: 18 }, // :1505 (same as AWAKE)
-	/* READY           */ { s: "G1", c: 9 }, // :1499-1501
-	/* SHOOT           */ { s: "G24", c: 27 }, // :1545-1547
-	/* TWITCH          */ { s: "G15", c: 45 }, // :1533 (same as SLEEP)
-	/* WALK            */ { s: "G11", c: 0 }, // :1497
-	/* ATTACK_SLASH    */ { s: "G2", c: 0 }, // :1557-1559
-	/* ATTACK_BACKSLASH*/ { s: "G21", c: 9 }, // :1537-1539
-	/* ATTACK_JAB      */ { s: "G22", c: 18 }, // :1561-1563
-	/* EMERGE          */ { s: "G14", c: 36 }, // :1521-1523
-	/* HIDE            */ { s: "G22", c: 0 }, // :1541-1543
-	/* SLEEP           */ { s: "G15", c: 45 }, // :1531
-	/* GET_UP          */ { s: "G14", c: 36 }, // :1521-1523
-	/* PST_START       */ { s: "G14", c: 36 }, // :1521-1523
-];
-
-const LR_SUFFIXES = [
-	/* ATTACK          */ { s: "G2", c: 0 }, // :2391-2393
-	/* AWAKE           */ { s: "G1", c: 8 }, // :2383
-	/* CAST            */ { s: "G2", c: 8 }, // :2405-2407
-	/* CONJURE         */ { s: "G2", c: 8 }, // :2405-2407
-	/* DAMAGE          */ { s: "G1", c: 24 }, // :2397
-	/* DIE             */ { s: "G1", c: 32 }, // :2399-2401
-	/* HEAD_TURN       */ { s: "G1", c: 16 }, // :2385
-	/* READY           */ { s: "G1", c: 16 }, // :2385 (same as HEAD_TURN)
-	/* SHOOT           */ { s: "G2", c: 16 }, // :2409-2411
-	/* TWITCH          */ { s: "G1", c: 40 }, // :2413 (same as SLEEP)
-	/* WALK            */ { s: "G1", c: 0 }, // :2379-2381
-	/* ATTACK_SLASH    */ { s: "G2", c: 8 }, // :2405-2407
-	/* ATTACK_BACKSLASH*/ { s: "G2", c: 0 }, // :2391-2393
-	/* ATTACK_JAB      */ { s: "G2", c: 16 }, // :2409-2411
-	/* EMERGE          */ { s: "G1", c: 32 }, // :2399-2401
-	/* HIDE            */ { s: "G1", c: 0 }, // :2379-2381
-	/* SLEEP           */ { s: "G1", c: 40 }, // :2413
-	/* GET_UP          */ { s: "G1", c: 32 }, // :2399-2401
-	/* PST_START       */ { s: "G1", c: 32 }, // :2399-2401
-];
-
-// LR3 (AddLR3Suffix :2447-2503) — full law.
-const LR3_SUFFIXES = new Map([
-	[IE_ANI.ATTACK, { s: "G2", c: 0 }], // :2451-2454
-	[IE_ANI.ATTACK_BACKSLASH, { s: "G2", c: 0 }], // :2451-2454
-	[IE_ANI.ATTACK_SLASH, { s: "G2", c: 8 }], // :2456-2458
-	[IE_ANI.ATTACK_JAB, { s: "G2", c: 8 }], // :2456-2458 "no third attack animation"
-	[IE_ANI.CAST, { s: "G3", c: 0 }], // :2460-2463
-	[IE_ANI.CONJURE, { s: "G3", c: 0 }], // :2460-2463
-	[IE_ANI.SHOOT, { s: "G3", c: 0 }], // :2460-2463
-	[IE_ANI.WALK, { s: "G1", c: 16 }], // :2464-2466
-	[IE_ANI.READY, { s: "G1", c: 8 }], // :2467-2469
-	[IE_ANI.HEAD_TURN, { s: "G1", c: 0 }], // :2470-2473 "could be wrong" (upstream comment)
-	[IE_ANI.AWAKE, { s: "G1", c: 0 }], // :2470-2473
-	[IE_ANI.HIDE, { s: "G1", c: 0 }], // :2470-2473
-	[IE_ANI.DAMAGE, { s: "G3", c: 8 }], // :2475-2477
-	[IE_ANI.DIE, { s: "G3", c: 16 }], // :2478-2483 (same group as SLEEP)
-	[IE_ANI.GET_UP, { s: "G3", c: 16 }], // :2478-2483
-	[IE_ANI.EMERGE, { s: "G3", c: 16 }], // :2478-2483
-	[IE_ANI.PST_START, { s: "G3", c: 16 }], // :2478-2483
-	[IE_ANI.SLEEP, { s: "G3", c: 16 }], // :2478-2483
-	[IE_ANI.TWITCH, { s: "G3", c: 24 }], // :2485-2487
-]);
-
-// TWENTYTWO / LR2-style "5+3" (AddMHRSuffix :2015-2142) — the G1-file stances.
-// Attack stances pick weapon-prefix files (SlashPrefix[WeaponType], "ca",
-// RangedPrefixOld[RangedType]) from CRE equipment we do not parse yet →
-// null there (documented deviation); cycleForStance fallback covers the host.
-const MHR_SUFFIXES = new Map([
-	[IE_ANI.WALK, { s: "G1", c: 0 }], // :2128-2131
-	[IE_ANI.READY, { s: "G1", c: 8 }], // :2043-2049 (2W style would use 24; not parsed)
-	[IE_ANI.AWAKE, { s: "G1", c: 16 }], // :2110-2113
-	[IE_ANI.HEAD_TURN, { s: "G1", c: 32 }], // :2098-2101
-	[IE_ANI.DAMAGE, { s: "G1", c: 40 }], // :2066-2069
-	[IE_ANI.DIE, { s: "G1", c: 48 }], // :2070-2076
-	[IE_ANI.GET_UP, { s: "G1", c: 48 }], // :2070-2076
-	[IE_ANI.PST_START, { s: "G1", c: 48 }], // :2070-2076
-	[IE_ANI.EMERGE, { s: "G1", c: 48 }], // :2070-2076 "Die reversed" (upstream comment)
-	[IE_ANI.TWITCH, { s: "G1", c: 56 }], // :2120-2123
-	[IE_ANI.SLEEP, { s: "G1", c: 64 }], // :2115-2118
-	// IE_ANI_HIDE: no sprite, transparency only (:2106-2107) — keep last frame.
-]);
-
-// CODE_MIRROR / VHR (AddVHRSuffix :1779-1879) — the BG2 humanoid paperdoll
-// law. Cycle = SixteenToNine[Orient] + block offset inside the suffixed file.
-// Deviations (same reason as MHR): the weapon-dependent stances (ATTACK*/
-// SHOOT pick SlashPrefix/BackPrefix/JabPrefix/RangedPrefix files from CRE
-// equipment we do not parse) return null; READY's 2H branch (g13 c27,
-// :1853-1862) always takes the one-handed branch (g1 c9); HEAD_TURN's
-// RandomFlip g12/g18 coin (:1838-1847) deterministically picks g12 c18;
-// HIDE leaves the previous suffix upstream (:1850-1851) — a stateless
-// lookup picks the READY file with no block offset.
-const VHR_SUFFIXES = [
-	/* ATTACK           */ null, // :1784-1788 (SlashPrefix[WeaponType])
-	/* AWAKE            */ { s: "G17", c: 63 }, // :1800-1804
-	/* CAST             */ { s: "CA", c: 0 }, // :1806-1809 (looping)
-	/* CONJURE          */ { s: "CA", c: 9 }, // :1811-1815 (ending)
-	/* DAMAGE           */ { s: "G14", c: 36 }, // :1817-1821
-	/* DIE              */ { s: "G15", c: 45 }, // :1823-1827
-	/* HEAD_TURN        */ { s: "G12", c: 18 }, // :1838-1847
-	/* READY            */ { s: "G1", c: 9 }, // :1853-1862
-	/* SHOOT            */ null, // :1864-1867 (RangedPrefix[RangedType])
-	/* TWITCH           */ { s: "G16", c: 54 }, // :1869-1874 (same as SLEEP)
-	/* WALK             */ { s: "G11", c: 0 }, // :1876-1879
-	/* ATTACK_SLASH     */ null, // :1784-1788
-	/* ATTACK_BACKSLASH */ null, // :1790-1793 (BackPrefix[WeaponType])
-	/* ATTACK_JAB       */ null, // :1795-1798 (JabPrefix[WeaponType])
-	/* EMERGE           */ { s: "G19", c: 81 }, // :1830-1836 "Die reversed"
-	/* HIDE             */ { s: "G1", c: 0 }, // :1850-1851 (deviation above)
-	/* SLEEP            */ { s: "G16", c: 54 }, // :1869-1874
-	/* GET_UP           */ { s: "G19", c: 81 }, // :1830-1836
-	/* PST_START        */ { s: "G19", c: 81 }, // :1830-1836
-];
-
-/**
- * Map (avatar row, stance, facing 0..15) → concrete BAM resRef + cycle
- * index for the body (prefixes[0]). `null` = no law ported for this
- * animation type/stance — host should fall back to its cycle scan.
- *
- * @param {AvatarRow} row
- * @param {number} stance raw stance (IE_ANI_*; caller resolves the
- *   stances.2da override via avatarStance() first, or passes it in)
- * @param {number} facing 0..15 (folded to 9 orientations as the law dictates)
- * @returns {{ resRef: string, cycle: number }|null}
- */
-export function stanceAnimRef(row, stance, facing) {
-	const orient = facing & 15;
-	const base = row.prefixes[0];
-	if (!base) return null;
-	switch (row.animType) {
-		case AV_TYPE.BIRD:
-			// CharAnimations.cpp:1265–1268 keeps the full resref from avatars.2da.
-			return { resRef: base.toUpperCase(), cycle: 9 + SIXTEEN_TO_NINE[orient] };
-		case AV_TYPE.CODE_MIRROR: {
-			// AddVHRSuffix :1779-1879 — the half-circle is folded via
-			// SixteenToNine (:1782) inside one suffixed file; no "e" files.
-			const m = VHR_SUFFIXES[stance];
-			if (!m) return null;
-			return { resRef: `${base}${m.s}`.toUpperCase(), cycle: SIXTEEN_TO_NINE[orient] + m.c };
-		}
-		case AV_TYPE.VHR2: {
-			// AddVHR2Suffix :1490-1566
-			const m = VHR2_SUFFIXES[stance];
-			if (!m) return null;
-			return { resRef: `${base}${m.s}`.toUpperCase(), cycle: SIXTEEN_TO_NINE[orient] + m.c };
-		}
-		case AV_TYPE.LR: {
-			// AddLRSuffix :2369-2437
-			const m = LR_SUFFIXES[stance];
-			if (!m) return null;
-			// 'e' files hold the mirrored half-circle (:2433-2436)
-			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
-			return { resRef, cycle: (orient >> 1) + m.c };
-		}
-		case AV_TYPE.LR3: {
-			// AddLR3Suffix :2447-2503
-			const m = LR3_SUFFIXES.get(stance);
-			if (!m) return null;
-			// 'e' files hold the mirrored half-circle (:2500-2502)
-			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
-			return { resRef, cycle: (orient >> 1) + m.c };
-		}
-		case AV_TYPE.TWENTYTWO: {
-			// AddMHRSuffix :2015-2142. Orient is halved (:2019); "e" files
-			// take orientations whose halved value is >= 5 (:2134-2137),
-			// i.e. raw orient > 9 — the same threshold as LR/LR3.
-			const m = MHR_SUFFIXES.get(stance);
-			if (!m) return null; // weapon/ranged-dependent suffixes: deferred
-			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
-			return { resRef, cycle: (orient >> 1) + m.c };
-		}
-		case AV_TYPE.FOUR_FILES_3: {
-			// AddHLSuffix (CharAnimations.cpp:~1960): even orientations live in the 'h' file, odd in 'l';
-			// WALK (8 orientations) is first in 'h' so every other stance is offset by those cycles.
-			let offset = ((orient % 2) ^ 1) * 8;
-			const h = orient >> 1;
-			let c = 0;
-			switch (stance) {
-				case 10 /* WALK */:
-					c = h;
-					offset = 1;
-					break;
-				case 6 /* HEAD_TURN */:
-					c = offset + h;
-					break;
-				case 1 /* AWAKE */:
-				case 7 /* READY */:
-				case 2 /* CAST */:
-				case 3 /* CONJURE */:
-				case 15 /* HIDE */:
-				case 8 /* SHOOT */:
-				case 0 /* ATTACK */:
-				case 11 /* ATTACK_SLASH */:
-				case 12 /* ATTACK_BACKSLASH */:
-				case 13 /* ATTACK_JAB */:
-					c = 8 + offset + h;
-					break;
-				case 4 /* DAMAGE */:
-					c = 16 + offset + h;
-					break;
-				case 5 /* DIE */:
-				case 17 /* GET_UP */:
-				case 14 /* EMERGE */:
-					c = 24 + offset + h;
-					break;
-				case 16 /* SLEEP */:
-				case 9 /* TWITCH */:
-					c = 32 + offset + h;
-					break;
-				default:
-					break;
-			}
-			const resRef = `${base}${offset ? "HG1" : "LG1"}${orient > 9 ? "E" : ""}`.toUpperCase();
-			return { resRef, cycle: c };
-		}
-		default:
-			return null;
-	}
 }
 
 /**
