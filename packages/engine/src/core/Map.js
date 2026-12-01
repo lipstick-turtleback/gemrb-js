@@ -34,7 +34,7 @@ import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
-import { BitOp, GFFlags } from "./globals.js";
+import { BitOp, GFFlags, WB } from "./globals.js";
 import { AUTOPAUSE, getConfig } from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
@@ -675,14 +675,29 @@ export class AreaMap extends Scriptable {
 		return Math.trunc((c.r * 114 + c.g * 587 + c.b * 299) / 2550) >>> 0;
 	}
 
+	/**
+	 * gamedata->GetStepTime() (GameData.h:225) — ONE resolver upstream: every caller goes
+	 * through `core->GetGameData()`, there is no per-map or per-actor step time and no `0`
+	 * fallback. `services.stepTime` is the port's harness override for a headless map that has
+	 * no game data mounted (tests), documented here rather than hidden in the chain.
+	 * @param {object} [actor] kept for call compatibility; the step time never came from an actor
+	 * @param {object} [game] the game whose gameData is the canonical source
+	 */
 	getStepTime(actor, game = this.game) {
-		return (
-			this.services.stepTime ??
-			this.services.gameData?.getStepTime() ??
-			game?.services.gameData?.getStepTime() ??
-			actor.services.gameData?.getStepTime() ??
-			0
-		);
+		const gameData = game?.services?.gameData ?? this.services.gameData ?? null;
+		const stepTime = this.services.stepTime ?? gameData?.getStepTime?.();
+		if (stepTime === undefined || stepTime === null) {
+			// rule 12 — upstream would dereference core->GetGameData(); the port says so and
+			// leaves the movement law with its authored default instead of a silent 0.
+			log(
+				LogLevel.ERROR,
+				"Map",
+				"{}: no gameData step time (harness override or GameData missing)",
+				this.getScriptName?.() ?? "area",
+			);
+			return 0;
+		}
+		return stepTime;
 	}
 
 	/** RunAway / RandomWalk (Map.cpp:2686–2699). */
@@ -2714,12 +2729,13 @@ export class AreaMap extends Scriptable {
 	getWeather() {
 		const roll = () => (this.services.roll ?? coreRoll)(1, 100, 0); // core->Roll (was a constant 50)
 		if ((this.Rain ?? 0) >= roll()) {
-			if ((this.Lightning ?? 0) >= roll()) return 0x40 | 1; // WB_RARELIGHTNING | WB_RAIN
-			return 1; // WB_RAIN
+			// :3306–3308 — a rare-lightning day rides on top of the rain type.
+			if ((this.Lightning ?? 0) >= roll()) return WB.RARELIGHTNING | WB.RAIN;
+			return WB.RAIN;
 		}
-		if ((this.Snow ?? 0) >= roll()) return 2; // WB_SNOW
+		if ((this.Snow ?? 0) >= roll()) return WB.SNOW;
 		// TODO: handle WB_FOG the same way when we start drawing it
-		return 0; // WB_NORMAL
+		return WB.NORMAL;
 	}
 
 	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — verified. */

@@ -19,7 +19,7 @@ import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.
 import { FT, GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
-import { GFFlags, setBits } from "./globals.js";
+import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "./globals.js";
 import {
 	EventFlags,
 	getAudioPlayback,
@@ -732,8 +732,14 @@ export class Game extends Scriptable {
 		const map = this.getCurrentArea() ?? leader?.getCurrentArea();
 		let left = 0;
 		if (checks & RestChecks.Area) {
+			// Game.cpp:1857–1859 — TIMEOFDAY_DAY (int0Parameter = 0) through the shared band law.
 			const hour = this.time.getHour(this.gameTime);
-			left = map.checkRestInterruptsAndPassTime(leader.Pos, hours, hour >= 7 && hour < 21, this);
+			left = map.checkRestInterruptsAndPassTime(
+				leader.Pos,
+				hours,
+				timeOfDay(hour, TIMEOFDAY.DAY) === 1,
+				this,
+			);
 		} else {
 			this.advanceTime(hours * this.time.hour_size);
 		}

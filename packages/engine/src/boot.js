@@ -72,7 +72,7 @@ import { Label } from "./core/GUI/Label.js";
 import { TextArea } from "./core/GUI/TextArea.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
 import { View } from "./core/GUI/View.js";
-import { BitOp, GFFlags } from "./core/globals.js";
+import { BitOp, GFFlags, TIMEOFDAY, timeOfDay } from "./core/globals.js";
 import {
 	AUTOPAUSE,
 	applyMaximumFrameRate,
@@ -4309,7 +4309,7 @@ export async function bootEngine({
 						const g = gameRef.game;
 						if (!g) return 0;
 						const hour = g.time?.getHour?.(g.gameTime) ?? 0;
-						return hour >= 7 && hour < 21 ? 1 : 0;
+						return timeOfDay(hour, TIMEOFDAY.DAY);
 					},
 					// Map.cpp:3080/:3113 — core->GetAudioSpatialMonitor().UpdateSoundEffects()
 					updateSoundEffects: () => getAudioSpatialMonitor()?.updateSoundEffects?.(),

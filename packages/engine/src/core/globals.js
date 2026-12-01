@@ -118,6 +118,57 @@ export const GFFlags = {
 };
 
 /** CHARGE_COUNTERS (globals.h:134) — item usage fields in CREItem/STOItem. */
+/** Weather bits (Game.h:78–97) — the whole WB_ family, named where both Game and Map read it. */
+export const WB = Object.freeze({
+	NORMAL: 0, // Game.h:78
+	RAIN: 1, // :79
+	SNOW: 2, // :80
+	FOG: 3, // :81
+	TYPEMASK: 3, // :82
+	LIGHTRAIN: 4, // :83
+	MEDIUMRAIN: 8, // :84
+	HEAVYRAIN: 12, // :85
+	RAINMASK: 12, // :86
+	LIGHTWIND: 0x10, // :87
+	MEDWIND: 0x20, // :88
+	STRONGWING: 0x30, // :89 (sic, upstream spelling)
+	WINDMASK: 0x30, // :90
+	RARELIGHTNING: 0x40, // :92
+	MEDLIGHTNING: 0x80, // :93
+	HEAVYLIGHTNING: 0xc0, // :94
+	LIGHTNINGMASK: 0xc0, // :95
+	INCREASESTORM: 0x100, // :96
+	HASWEATHER: 0x200, // :97
+});
+
+/**
+ * GameScript::TimeOfDay (Triggers.cpp:3965–3979) — the one day/dusk/night/morning law. Upstream
+ * it is a trigger static that `Game::RestPartyInternal` also calls (Game.cpp:1858–1859), so it
+ * lives next to the band enum instead of being re-spelled at each call site.
+ * @param {number} hour 0–23 game hour
+ * @param {number} which TIMEOFDAY band
+ * @returns {0|1} 1 when the hour is inside the band
+ */
+export function timeOfDay(hour, which) {
+	if (
+		(which === TIMEOFDAY.DAY && hour >= 7 && hour < 21) ||
+		(which === TIMEOFDAY.DUSK && hour === 21) ||
+		(which === TIMEOFDAY.NIGHT && (hour >= 22 || hour < 6)) ||
+		(which === TIMEOFDAY.MORNING && hour === 6)
+	) {
+		return 1;
+	}
+	return 0;
+}
+
+/** Time-of-day bands (Triggers.cpp:3968–3973) — the TimeOfDay trigger's int0Parameter. */
+export const TIMEOFDAY = Object.freeze({
+	DAY: 0, // 7–21
+	DUSK: 1, // 21
+	NIGHT: 2, // 22–6
+	MORNING: 3, // 6
+});
+
 export const CHARGE_COUNTERS = 3;
 
 /** BitOp (globals.h:219–225) — "Keep these synchronized with GUIDefines.py". */

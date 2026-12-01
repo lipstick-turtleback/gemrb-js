@@ -5,6 +5,23 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — LOW batch 1 (world rows: warn-don't-throw, named bits, one law, one resolver) — fixed r1673
+
+Pins: `packages/engine/test/r1673-wave10-worldlow.test.js` (6) and one added case in
+`r1594-game-rest-cluster.test.js`. The rows themselves live in
+[`audit-wave10-report.md`](audit-wave10-report.md) (§ "The 166 LOW findings, by area"); each is
+marked `fixed r1673` there, and the section header now reads 7 fixed / 5 open.
+
+| id           | cat | port location                                        | what the oracle does and what the port now does                                                                                                                                                                                                                                |
+| ------------ | --- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-WORLD-7  | B   | packages/engine/src/core/WorldMap.js:221–228,244–250 | `SetAreaEntry`/`SetAreaLink` (:99–112, :134–147) log `Trying to set invalid entry\|link (x/size)` and fall through to `push_back`; the port threw. Now logs the same line and appends.                                                                                         |
+| W10-WORLD-8  | B   | packages/engine/src/core/WorldMap.js:410             | `GetEncounterLink` (:373–378) logs `Something has been screwed up here (incorrect path)!` and keeps walking; the port threw. Now logs and stops the walk — JS has no out-of-bounds read to fall into (recorded in decisions.md).                                               |
+| W10-WORLD-11 | B   | packages/engine/src/core/Map.js:2715–2720            | `GetWeather` (:3300–3313) returns the `WB_*` bits from Game.h:78–97; the port had raw `0x40 \| 1`, `1`, `2`, `0` with the names in comments. `WB` and `TIMEOFDAY` are now named in `core/globals.js` and both Game and Map import them.                                        |
+| W10-WORLD-12 | B   | packages/engine/src/core/Game.js:736                 | `Game::RestPartyInternal` (:1857–1859) passes `GameScript::TimeOfDay(nullptr, {int0Parameter = TIMEOFDAY_DAY})`; the port inlined `hour >= 7 && hour < 21`. The law is now `timeOfDay(hour, band)` (Triggers.cpp:3965–3979) used by the trigger, by rest and by the host seam. |
+| W10-WORLD-13 | D   | packages/engine/src/core/Map.js:676–684              | `gamedata->GetStepTime()` (GameData.h:225) is the only resolver; the port walked a four-level `??` chain ending in a silent `0`. Now one resolver, the harness override documented, and the missing-data case logged (rule 12).                                                |
+| W10-WORLD-14 | A/E | packages/engine/src/core/IniSpawn.js:16–18,237–239   | The module header and class doc claimed "stage 1 / stage 2 needs the DataFileMgr" while `readCreature`/`spawnCreature`/`spawnGroup`/`initialSpawn`/`exitSpawn`/`checkSpawn` are all ported. Comments now describe the finished class.                                          |
+| W10-WORLD-15 | B   | packages/engine/src/core/WorldMap.js:372–373,492–511 | `CalculateDistances` (:263) and both `UpdateAreaVisibility` lines (:498, :507) had no counterpart; `GetEncounterLink`'s three DEBUG lines were missing too. All added with the oracle's wording.                                                                               |
+
 ## Wave 10 — MED batch 23 (ACM is a SoundMgr again: bounded reads) — fixed r1672
 
 Pin: `packages/engine/test/r1672-wave10-plg3-acm-streaming.test.js` (4); the real-data PCM digests

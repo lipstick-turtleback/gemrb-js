@@ -7,15 +7,15 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the data structures in GemRB core/IniSpawn.h
-// (round 400, wave 5 — stage 1). INI-driven area spawning: CritterEntry holds
-// one spawnable creature's resources, IDS qualifiers, script overrides and
-// spawn-point selection; SpawnEntry groups critters with a respawn interval;
-// VariableSpec is a name/value condition pair.
+// Faithful 1:1 port of GemRB core/IniSpawn.h + IniSpawn.cpp. INI-driven area spawning:
+// CritterEntry holds one spawnable creature's resources, IDS qualifiers, script overrides and
+// spawn-point selection; SpawnEntry groups critters with a respawn interval; VariableSpec is a
+// name/value condition pair.
 //
-// Stage 1 covers the data shapes. The IniSpawn class methods (ReadCreature,
-// SpawnCreature, InitialSpawn, CheckSpawn, ...) are stage 2 (they need the
-// Map/DataFileMgr/Actor services).
+// The class is complete, not staged: `readCreature` (:422, ReadCreature IniSpawn.cpp:132–190),
+// `spawnGroup` (:578), `spawnCreature` (:591), `initialSpawn` (:598), `exitSpawn` (:616) and
+// `checkSpawn` (:621) all run against the injected Map/Actor/DataFileMgr services. (The old
+// "stage 2/4, needs the DataFileMgr" header outlived the port — W10-WORLD-14.)
 
 import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
@@ -234,9 +234,9 @@ export function parsePointDef(pointString) {
 	};
 }
 
-/** IniSpawn (IniSpawn.h:77–120) — stages 2–3 add getDiffMode and
- * selectSpawnPoint; the INI-read / spawn pipeline (ReadCreature/SpawnCreature/
- * InitialSpawn/CheckSpawn) is stage 4 (needs the DataFileMgr/Actor services). */
+/** IniSpawn (IniSpawn.h:77–120) — the whole class: the INI read (ReadCreature), the spawn
+ * pipeline (SpawnCreature/SpawnGroup/InitialSpawn/CheckSpawn/ExitSpawn), GetDiffMode and
+ * SelectSpawnPoint, all over the injected services. */
 export class IniSpawn {
 	constructor(owner = null, defaultArea = "", services = {}) {
 		this.map = owner;

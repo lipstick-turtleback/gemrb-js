@@ -12168,3 +12168,55 @@ the same stream decoded whole.
 Pin: `r1672-wave10-plg3-acm-streaming.test.js` (4 cases — bounded reads and end-of-stream, helper
 vs. streaming equality plus the cap, one decoded block regardless of length, and the 2048-frame
 channel split).
+
+## Round 1673 — wave-10 LOW batch 1: the world area rows
+
+The first LOW batch takes the five `w10-world` behaviour rows plus the two "the comment lies" ones.
+None of them is deep; each is the port having quietly grown its own rule where upstream has one.
+
+**Warn, don't throw.** `WorldMap::SetAreaEntry` (:99–112) and `SetAreaLink` (:134–147) test the
+index, log `Trying to set invalid entry|link (x/size)` on an out-of-range one, and then _keep
+going_ — the comment says "if index is too large, we break" but the code falls through to
+`push_back`. The port had converted both to `throw new Error(...)`, which turns a malformed-but-
+loadable world map into a dead boot. Both log and append now. `GetEncounterLink` (:355–390) is the
+same shape one level up: an inconsistent `GotHereFrom` chain logs
+`Something has been screwed up here (incorrect path)!` and the C++ then indexes
+`area_links[GotHereFrom[-1]]` — undefined behaviour that happens not to fault. JS has no such read,
+so the port logs the same line and stops walking; the pin asserts the log and that the call
+returns rather than throwing. That stop-instead-of-UB is the deviation, recorded here.
+
+**One time-of-day law.** `Triggers.cpp:3965–3979` is the only place the day/dusk/night/morning
+bands are spelled out, and it is a _trigger static_ that `Game::RestPartyInternal` also calls
+(Game.cpp:1857–1859: `parameters.int0Parameter = 0; GameScript::TimeOfDay(nullptr, &parameters)`).
+The port had the bands in three places — the trigger, an inline `hour >= 7 && hour < 21` in the
+rest path, and the same comparison again in the host's `timeOfDay` seam — with the numbers only in
+comments. `globals.js` now carries `TIMEOFDAY` and `timeOfDay(hour, band)`; the trigger, the rest
+path and the seam all call it, and the rest path passes `TIMEOFDAY.DAY` the way upstream does.
+
+**Named bits.** `Game.h:78–97` defines the whole `WB_` family, and `Map::GetWeather`
+(:3300–3313) returns those bits. The port returned `0x40 | 1`, `1`, `2`, `0`, with the names in
+trailing comments — the exact "literals naming a constant only in comments" class. `WB` lives next
+to `TIMEOFDAY` in `globals.js` and both `Game` and `Map` import it, so `WB.RARELIGHTNING |
+WB.RAIN` is now what the code says.
+
+**One resolver.** `gamedata->GetStepTime()` (`GameData.h:225`) is a single inline getter on the
+game data; nothing else in the engine carries a step time. The port walked
+`services.stepTime ?? services.gameData ?? game.services.gameData ?? actor.services.gameData ?? 0`
+— four fallbacks, the last hop asking an _actor_ for a global constant, and a silent `0` when none
+of them answered. `Map.getStepTime` now asks the game's `gameData` (falling back to the map's own
+`services.gameData`), treats `services.stepTime` as the documented harness override headless maps
+need, and logs the missing-data case instead of silently returning 0.
+
+**Log parity.** `CalculateDistances` logs every area it solves (:263) and `UpdateAreaVisibility`
+logs the two visibility transitions (:498, :507); `GetEncounterLink` logs the gathering/adding/
+walkpath-size trio. The port had none of them, so a boot-time world-map problem was invisible.
+All six lines are back with the oracle's wording.
+
+**The comment that lied.** `IniSpawn.js` still announced "stage 1 — the class methods are stage 2 /
+stage 4 (needs the DataFileMgr/Actor services)" while `readCreature`, `spawnCreature`,
+`spawnGroup`, `initialSpawn`, `exitSpawn` and `checkSpawn` were all ported and running. The header
+now describes the finished class and names the methods with their lines.
+
+Pins: `r1673-wave10-worldlow.test.js` (the two warn-and-continue paths, `GetWeather`'s WB bits, the
+band table, `getStepTime`'s resolver and its log, and the four world-map log lines) plus one added
+case in `r1594` proving the rest path hands the interrupts the DAY band at 3 AM vs noon.

@@ -27,7 +27,7 @@ import {
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { IMM } from "../EffectQueue.js";
 import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
-import { GFFlags } from "../globals.js";
+import { GFFlags, timeOfDay } from "../globals.js";
 import { getDeathVarFormat as interfaceGetDeathVarFormat } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
@@ -828,17 +828,8 @@ export const statTriggerLinks = [
 		"timeofday",
 		(sender, trigger, runtime) => {
 			const hour = runtime.timeStruct.getHour(gameTime(sender, runtime));
-			const p = trigger.int0Parameter;
-			// TIMEOFDAY_DAY 0 (7–21), DUSK 1 (21), NIGHT 2 (22–6), MORNING 3 (6)
-			if (
-				(p === 0 && hour >= 7 && hour < 21) ||
-				(p === 1 && hour === 21) ||
-				(p === 2 && (hour >= 22 || hour < 6)) ||
-				(p === 3 && hour === 6)
-			) {
-				return 1;
-			}
-			return 0;
+			// Triggers.cpp:3965–3979 — the shared band law (globals.js timeOfDay).
+			return timeOfDay(hour, trigger.int0Parameter);
 		},
 		0,
 	],

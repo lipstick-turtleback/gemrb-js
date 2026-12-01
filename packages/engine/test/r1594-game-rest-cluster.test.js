@@ -374,3 +374,29 @@ test("r1594: RestParty — repeat-until-healed loop + time replay + messages (:1
 	// time replay: net gameTime = before + 8*300 (first pass) + extra passes' advanceTime - 8*300 replay
 	assert.ok(g.gameTime >= before, "time only moves forward net");
 });
+
+test("r1673: RestPartyInternal hands the interrupts the TIMEOFDAY_DAY band (Game.cpp:1858–1859)", () => {
+	// Upstream: parameters.int0Parameter = 0 (TIMEOFDAY_DAY) and the flag is
+	// GameScript::TimeOfDay(nullptr, &parameters) — 7..21, not an inline comparison.
+	const flags = [];
+	const map = {
+		AreaFlags: 0,
+		AreaType: AREA_TYPE.CAN_REST_INDOORS,
+		isNoSave: () => false,
+		anyEnemyNearPoint: () => false,
+		checkRestInterruptsAndPassTime: (pos, hours, day) => {
+			flags.push(day);
+			return 0;
+		},
+		partyRested: () => {},
+	};
+	const g = mkGame({ pcs: [mkPC({})], map });
+	g.canPartyRest = () => true;
+	g.gameTime = 300 * 3; // 3 AM — outside the DAY band
+	g.restParty(RestChecks.Area, -1, 0);
+	assert.deepEqual(flags, [false], "night is not the day band");
+	flags.length = 0;
+	g.gameTime = 300 * 12; // noon
+	g.restParty(RestChecks.Area, -1, 0);
+	assert.deepEqual(flags, [true], "midday is");
+});
