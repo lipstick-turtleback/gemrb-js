@@ -1019,6 +1019,7 @@ export {
 	WorldMap,
 	WorldMapArray,
 } from "./core/WorldMap.js";
+export { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "./data/override/index.js";
 export {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,

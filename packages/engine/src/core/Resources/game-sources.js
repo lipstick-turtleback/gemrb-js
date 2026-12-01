@@ -12,10 +12,13 @@
  * reads and the async forms only wrap them for hosts that still `await`.
  *
  * Deviation (kept from the previous pipeline): the vendored unhardcoded sets are mounted as bg2ee,
- * then bg2, then shared (lowest priority) whatever the GameType; the detected type only selects
- * which game type's gemrb.ini supplies the feature flags (boot.js loadGemRBINI).
+ * then bg2, then shared (all lowest priority, after chitin.key) whatever the detected GameType,
+ * and the detected type only selects which game type's gemrb.ini supplies the feature flags
+ * (boot.js loadGemRBINI). The GemRB override sets (override/<GameType>, override/shared) DO
+ * follow the detected type, because they shadow game files (Interface.cpp:347–360).
  */
 
+import { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "../../data/override/index.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -110,6 +113,15 @@ export function detectGameType(filesystem, config = {}) {
 }
 
 /**
+ * GemRB's own `override/<gameType>/` sets, vendored (scripts/vendor-override.mjs). Upstream
+ * ships these for every game type; the port vendors the types it targets and maps them here.
+ */
+const OVERRIDE_BY_TYPE = Object.freeze({
+	bg2ee: OVERRIDE_BG2EE,
+	bg2: OVERRIDE_BG2,
+});
+
+/**
  * @param {import("./contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
  * @param {import("./contracts.js").GameConfig} config
  * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
@@ -139,11 +151,20 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	const log = (level, owner, msg) =>
 		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg);
 	const rm = new ResourceManager({ log });
-	// the mount order below is the pre-existing deviation (bg2ee, bg2, shared) whatever the type
-	const keyed = initializeSearchPath(
-		rm,
-		{ ...settings, GameType: "bg2ee" },
-		{ unhardcoded: UNHARDCODED_BG2EE, log },
+	// GemRB mounts GemRBOverridePath/override/<GameType> and override/shared ABOVE the game
+	// files (Interface.cpp:347–360), which is how `override/bg2ee/itemtype.2da` reaches
+	// InitItemTypes instead of BG2:EE's own sound-oriented itemtype.2da. The override sets
+	// follow the DETECTED type (rule 15); the unhardcoded sets keep the pre-existing deviation
+	// below (all three mounted, lowest priority, whatever the type — see the module header).
+	const keyed = initializeSearchPath(rm, settings, {
+		gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
+		sharedOverride: OVERRIDE_SHARED,
+		log,
+	});
+	rm.addSource(
+		"unhardcoded/bg2ee",
+		"bg2ee GemRB Unhardcoded data",
+		() => new StaticDirectoryImporter(UNHARDCODED_BG2EE),
 	);
 	rm.addSource(
 		"unhardcoded/bg2",

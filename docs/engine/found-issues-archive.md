@@ -5,6 +5,31 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 15 (GemRB override mount: BG2:EE itemtype) — fixed r1664
+
+Pin: `packages/engine/test/r1664-wave10-svc6-itemtype.test.js` (4, incl. the real BG2:EE check).
+New tooling: `scripts/vendor-override.mjs` → `packages/engine/src/data/override/`.
+
+| id        | subsystem | port location                           | finding                                                                                                                                                                                                                                                                                                             |
+| --------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-SVC-6 | services  | 'packages/engine/src/boot.js:4544–4565' | An invented BG2:EE fix-up replaces the game's 'itemtype.2da' with the _vendored classic_ matrix merged by row index, and gives every EE-only row ('>= 39') mask '0'… (fixed r1664: the fix-up is deleted; GemRB's `override/bg2ee/itemtype.2da` is mounted like upstream, so `ItemTypes` is the override's 39 rows) |
+
+- **W10-SVC-6** — `Interface::InitItemTypes` (Interface.cpp:2676–2701) builds the slot matrix
+  from whatever `itemtype` the ResourceManager resolves, and GemRB makes that its **own**
+  `override/<GameType>/itemtype.2da` by mounting `GemRBOverridePath/override/<GameType>` and
+  `override/shared` **above** the game files (Interface.cpp:347–360 — before `Data`, the CD
+  paths and `chitin.key`). BG2:EE ships a different table under the same name: TAKESOUND /
+  DROPSOUND / SLOT, 74 rows, numeric row labels. The port had no override mount at all, so it
+  invented a row-index merge of the vendored classic matrix with EE-only rows forced to mask
+  `0` — `ItemTypes` came out 74 instead of the oracle's 39, i.e. a table the engine never
+  builds, with invented bits for rows upstream never reads. The override sets are now vendored
+  (`scripts/vendor-override.mjs`, bg2ee + bg2 + shared) and mounted by `createGameSources` in
+  upstream's order, and the boot fix-up is gone. Real BG2:EE data proves it end to end: the
+  resolved `ITEMTYPE` is HELMET…POTION × 39 rows, not the shipped TAKESOUND table. Items whose
+  type is past the matrix (BG2:EE has five: types 45, 51, 72) keep degrading exactly as before —
+  0 slot bits — because upstream indexes `slotmatrix[item.ItemType]` unguarded (UB) while the
+  port's accessors follow the guarded ones (Interface.cpp:2870–2922, :3011–3014).
+
 ## Wave 10 — MED batch 14 (game difficulty reaches the Actor service seam) — fixed r1663
 
 Pin: `packages/engine/test/r1663-wave10-scr1-difficulty.test.js` (5).

@@ -11856,3 +11856,32 @@ why the dead key was invisible. It asserts the live key against `CFGCache`, the
 slider/Nightmare/Story-Mode mapping through `UpdateActorConfig`, `CanGetChunked` for all five
 levels, the disintegration arm at Core/Hard/Insane, and `AddExperience` passing the real level
 to `GetDifficultyMod` (Hard +50 % ⇒ 1500 XP). All five fail with the getter removed.
+
+## Round 1664 — wave-10 MED batch 15: GemRB's own override dir is why BG2:EE has a slot matrix
+
+`Interface::InitItemTypes` (Interface.cpp:2676–2701) turns `itemtype.2da` into the per-item-type
+slot bitmask, and on BG2:EE the table it reads is GemRB's own: `Interface::InitializeSearchPath`
+mounts `GemRBOverridePath/override/<GameType>` and `override/shared` **above** the game files
+(Interface.cpp:347–360, i.e. before `Data`, the CD paths and `chitin.key`), and GemRB ships
+`gemrb/override/bg2ee/itemtype.2da` — 39 named rows × HELMET…POTION. BG2:EE's own file under that
+name is a different table entirely (TAKESOUND/DROPSOUND/SLOT, 74 numeric rows), which is why
+`ItemTypes` is 39 upstream, not 74. The port had no override mount, noticed the mismatch and
+invented a row-index merge of the vendored classic matrix, forcing every EE-only row to mask
+`0`. That is a table the engine never builds: it kept `ItemTypes` at 74 and bestowed invented
+values on rows upstream never reads.
+
+The fix is the missing mount, not a better merge: `scripts/vendor-override.mjs` vendors
+`gemrb/override/{bg2ee,bg2,shared}` as `packages/engine/src/data/override/`, `createGameSources`
+passes them to `initializeSearchPath` by the **detected** game type (rule 15 — `override/bg2`
+must not shadow BG2:EE files), and boot's fix-up is deleted. The pre-existing deviation that
+mounts all three unhardcoded sets whatever the type stays exactly as it was (it is now mounted
+explicitly after the search path, same order, same lowest priority) — this round did not touch
+that seam; an earlier attempt to make it type-dependent broke the classic demo's combat feedback
+and was backed out.
+
+Real BG2:EE data proves the shadowing end to end: the resolved `ITEMTYPE` is HELMET…POTION × 39.
+Type-relevant behaviour for real items is unchanged (rows 0–38 are the same matrix; five EE items
+use types 45/51/72, which are past the matrix on both the old and the new code), so the only
+observable difference is the one the audit reported: `ItemTypes` now matches the oracle. The
+real-data test skips without `GRB_TEST_EE=1`, and the classic-demo gate still reports its two
+pre-existing failures (verified by re-running those two files at HEAD).

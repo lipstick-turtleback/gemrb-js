@@ -4737,32 +4737,13 @@ export async function bootEngine({
 	}
 
 	// --- inventory moves (the GUIScript DropDraggedItem role, GUIScript.cpp) ---
-	let itemTypeRules = gameData.loadTable("itemtype", true);
-	if (
-		gameType === "bg2ee" &&
-		itemTypeRules?.getColumnName(0) === "TAKESOUND" &&
-		itemTypeRules.getColumnName(1) === "DROPSOUND" &&
-		itemTypeRules.getColumnName(2) === "SLOT"
-	) {
-		// Interface.cpp:2676–2701 expects GemRB's slot mask columns. EE's built-in
-		// table supplies item sounds under the same name. Use BG2's matrix for
-		// shared types and keep EE-only types eligible for backpack slots.
-		const classic = new Table(parse2da(UNHARDCODED_BG2["itemtype.2da"], "ITEMTYPE"), "ITEMTYPE");
-		const count = Math.max(classic.getRowCount(), itemTypeRules.getRowCount());
-		itemTypeRules = {
-			getRowCount: () => count,
-			getColumnCount: () => classic.getColumnCount(),
-			queryFieldSigned: (row, column) =>
-				row < classic.getRowCount() ? classic.queryFieldSigned(row, column) : 0,
-			getRowIndex: (name) => classic.getRowIndex(name),
-		};
-		logTo(
-			logger,
-			LOG_LEVEL.MESSAGE,
-			"Inventory",
-			"Using the GemRB slot matrix for BG2:EE item types",
-		);
-	}
+	// Interface::InitItemTypes (Interface.cpp:2676–2701) builds the slot matrix from whatever
+	// `itemtype` the ResourceManager resolves. No table fix-up belongs here: GemRB ships
+	// `override/bg2ee/itemtype.2da` and mounts it ABOVE the game files
+	// (Interface.cpp:347–360), so BG2:EE's own sound-oriented table (TAKESOUND/DROPSOUND/SLOT,
+	// 74 rows) is shadowed by GemRB's 39-row slot-bitmask matrix — the row count that becomes
+	// ItemTypes. createGameSources mounts those override sets (w10-SVC-6).
+	const itemTypeRules = gameData.loadTable("itemtype", true);
 	const itemTypes = new ItemTypeTable(itemTypeRules, gameData.loadTable("itemdata", true));
 	// Interface::itemTypeTable canonical store (Interface.h)
 	setItemTypeTable(itemTypes);
