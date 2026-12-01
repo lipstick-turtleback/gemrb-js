@@ -2895,6 +2895,9 @@ export class Actor extends Movable {
 	 */
 	svc() {
 		const base = super.svc();
+		// `self` so the svc() getters below can read the actor: inside an object
+		// literal `this` is the literal, not the Actor.
+		const self = this;
 		const out = memoSvc(this, "_svcActor", base, () => ({
 			...base,
 			// Globals latches (Interface.h:695–700). They were hard-coded false while
@@ -2953,7 +2956,12 @@ export class Actor extends Movable {
 			isInvisibleTo: (actor, checker, flags = 5) =>
 				typeof actor?.isInvisibleTo === "function" ? !!actor.isInvisibleTo(checker, flags) : false,
 			isInMovingStance: (actor) => actor.isInMovingStance(), // Movable.h
-			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
+			// anims->GetCircleSize() (CharAnimations.cpp:235–239); 0 = bats/birds.
+			// r1650 W10-SCR-2: a hard-coded 1 made ValidTarget's TALK guard
+			// ("can't talk to bats and birds", Actor.cpp:6245) dead code forever.
+			get circleSize() {
+				return self.getAnims?.()?.getCircleSize?.() ?? 1;
+			},
 			combatCounter: this.services.game?.combatCounter ?? 0,
 			...this.services,
 		}));

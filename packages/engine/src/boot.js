@@ -618,6 +618,7 @@ import { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
+import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
@@ -4244,10 +4245,22 @@ export async function bootEngine({
 	// gamedata->GetSpellAbilityDie (:1532, 2347) — the handler defaults were constants
 	fxctx.inCutSceneMode = () => gameControl.inCutSceneMode();
 	fxctx.getSpellAbilityDie = (target, which) => gameData.getSpellAbilityDie(target, which);
+	// core->GetGUIScriptEngine()->RunFunction("GUIWORLD", "DeathWindowPlot", false) —
+	// the party-wipe plot window after fx_death (FXOpcodes.cpp:1507–1509) and
+	// fx_stone_to_flesh's petrify check (:4346–4349). r1650 W10-OPC-11: the handler's
+	// `ctx.onEveryoneDead?.()` was never installed, so a wipe ran nothing.
+	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot", false);
 	registry.registerOpcodes(buildFxOpcodes(fxctx));
-	// GemRB loads IWDOpcodes as a second effect-plugin whose descriptors join the
-	// same table (IWDOpcodes.cpp); the IWD names bind only in IWD games' effects.ids.
+	// GemRB runs EVERY effect plugin's initializer for every game: the descriptors
+	// land in the one sorted `effectnames` table and the names bind to opcode
+	// numbers only when the game's effects.ids carries them
+	// (EffectQueue.cpp:34–48, Globals::Init :108–118). So IWDOpcodes and
+	// PSTOpcodes join the same list unconditionally — their names are inert on
+	// BG2:EE precisely because its effects.ids has none of them.
+	// r1650 W10-OPC-5: PSTOpcodes was exported but never registered, so every
+	// PST-only effect (bless/curse/embalm/…) resolved to "no handler".
 	registry.registerOpcodes(buildIwdOpcodes(fxctx));
+	registry.registerOpcodes(buildPstOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
 	if (effectsIds) registry.init(effectsIds.valueToSymbol, { hasFeature: hf });
 

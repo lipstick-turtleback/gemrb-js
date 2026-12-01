@@ -18,6 +18,18 @@ Pins: `packages/engine/test/r1650-wave10-meds.test.js` (6), updated pins in gui-
 | W10-UIC-3   | uicore    | packages/engine/src/core/DisplayMessage.js:283–287                    | Invented 'services.displayMessage' host sink is consulted before 'target.overHead', so when a host supplies the sink the engine's own overhead-message state ('target.overHead.SetText') is never updated (the com… |
 | W10-WORLD-2 | world     | packages/engine/src/core/SaveGameAREExtractor.js:70,115               | Both entry points take a fresh stream from 'saveGame.getSave()' and never close it (upstream 'delete saveGameStream' after 'copyRetainedAREs', same in 'extractByEntry')…                                           |
 
+## Wave 10 — MED batch 2 (effects + scriptable) — fixed r1650
+
+Pins: `packages/engine/test/r1651-wave10-meds2.test.js` (5), updated pins in format-crossref, itm-decode and spl-decode.
+
+| id         | subsystem  | port location                                                               | finding                                                                                                                                                                                                   |
+| ---------- | ---------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-FXA-5  | effects-a  | packages/engine/src/core/RNG.js:156–171 (no 'seedInstance' caller anywhere) | The RNG singleton is never seeded in the live engine ('grep -rn seedInstance' → only 'RNG.js' and the 'index.js' re-export). Every boot therefore starts at mt19937_64's default seed 5489…               |
+| W10-OPC-5  | opcodes    | packages/engine/src/boot.js:4184–4187                                       | 'buildPstOpcodes' is exported ('index.js:1392') but never registered — boot joins only FX + IWD. GemRB runs every opcode plugin's initializer for every game, so all three tables must join one list…     |
+| W10-OPC-6  | opcodes    | packages/engine/src/plugins/EFFImporter/EFFImporter.js:161 → :56–77         | V1 feature records decode 'parameter1' signed ('readDwordSigned'), so every SPL/ITM effect enters the engine with a negative 'Parameter1' where GemRB holds the unsigned dword…                           |
+| W10-OPC-11 | opcodes    | packages/engine/src/plugins/FXOpcodes/handlers.js:3067 (and :1633)          | 'ctx.onEveryoneDead?.()' is never installed by boot/index, so the optional call silently no-ops. 'fxDeath' is masked ('target.die()' reaches 'Actor.js:4664', which does run 'GUIWORLD/DeathWindowPlot')… |
+| W10-SCR-2  | scriptable | packages/engine/src/core/Scriptable/Actor.js:2956 ('circleSize: 1')…        | 'VALID_TARGET' TALK's "can't talk to bats and birds" guard is dead code. 'svc().circleSize' is a hard-coded '1'; nothing supplies a real value ('grep': no 'circleSize:' service in 'boot.js')…           |
+
 ## Wave 10 — 2026-12-01/02 full-project audit: the 7 HIGH rows — fixed r1649
 
 Pins: `packages/engine/test/r1648-wave10-highs.test.js` (13 tests). Report:

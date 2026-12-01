@@ -129,7 +129,7 @@ function readResRef(ms) {
  * @property {number} opcode @0 (EFFImporter.cpp:82)
  * @property {number} target @2
  * @property {number} power @3
- * @property {number} parameter1 @4 (signed view)
+ * @property {number} parameter1 @4 (unsigned, like ieDword)
  * @property {number} parameter2 @8
  * @property {number} timingMode @12
  * @property {number} resistance @13
@@ -160,9 +160,12 @@ export function readEffectV1(ms, offset) {
 		// Target @2, Power @3 (:84–86)
 		target: ms.readByte(),
 		power: ms.readByte(),
-		// Parameter1 @4, Parameter2 @8 (:87–88) — GemRB ieDword, signed view
-		// kept for PrimaryType math (op12 carries p1 as raw + dice bonus).
-		parameter1: ms.readDwordSigned(),
+		// Parameter1 @4, Parameter2 @8 (:87–88) — `ieDword fx->Parameter1`, so the
+		// value stays UNSIGNED here like every other parameter. r1650 W10-OPC-6: the
+		// signed read made `if (fx->Parameter1 < 1)` (an unsigned comparison upstream)
+		// behave differently for any p1 >= 0x80000000 and fed negative Parameter1 into
+		// effects that treat it as a raw dword (op12's PrimaryType math).
+		parameter1: ms.readDword(),
 		parameter2: ms.readDword(),
 		// TimingMode @12, Resistance @13 (:89–92)
 		timingMode: ms.readByte(),
@@ -181,7 +184,9 @@ export function readEffectV1(ms, offset) {
 		// EFFImporter.cpp:54–66,105 — rewrites only on non-EE games),
 		// SavingThrowBonus @40, IsVariable @44, IsSaveForHalfDamage @46
 		savingThrowType: ms.readDword(),
-		savingThrowBonus: ms.readDwordSigned(),
+		// ieDword fx->SavingThrowBonus (Effect.h:113): unsigned here, signed at the
+		// comparison sites (EffectQueue.cpp:1002/1034 use it as an int expression)
+		savingThrowBonus: ms.readDword(),
 		isVariable: ms.readWord(),
 		isSaveForHalfDamage: ms.readWord(),
 	};

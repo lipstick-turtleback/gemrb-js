@@ -11454,3 +11454,31 @@ vanish — and now names the path at ERROR; and `SrcMgr`'s string list trusted t
 a multi-gigabyte array. The port clamps the count to what the stream can physically hold (8 bytes
 per entry), stops at a `StreamError` read and logs the truncation — rule 21's provable-progress
 argument, with the pin driving a `0x7fffffff` count through a 20-byte stream.
+
+## Round 1651 — wave-10 MED batch 2: the dice, the dword, and two seams nobody filled
+
+`RNG`'s no-argument constructor was a documented deviation (deterministic 5489 stream) and nothing
+in the live boot ever called `seedInstance`, so every session played the same dice. The constructor
+now hashes `time(NULL)` exactly like `RNG.cpp:19–35` (`seed = seed * 257 + byte` over the little-
+endian `time_t`, in uint32 arithmetic — `Math.imul` is C's wrap), and determinism moved to where it
+belongs: `scripts/test-env.mjs` pins seed 5489 once for the whole suite, so no test silently
+depends on a global default again.
+
+`EFFImporter` read `Parameter1` and `SavingThrowBonus` signed. Upstream they are `ieDword`
+(`Effect.h:91,113`) and every consumer converts where it needs an int — `MaxParam1` does
+`signed(fx.Parameter1)` (`EffectQueue.cpp:1971`), which this port already mirrors with `| 0`. A
+signed reader made `if (fx->Parameter1 < 1)` (an _unsigned_ comparison, so "== 0") misbehave for
+any value ≥ 0x80000000 and fed negative numbers into effect math that treats p1 as a raw dword. The
+reader keeps the raw dword; the SPL/ITM/EFF pins moved with it.
+
+The two dead seams: `buildPstOpcodes` was exported and never registered, so every PST-only handler
+was unreachable — GemRB runs _every_ effect plugin's initializer for _every_ game, and the names
+bind to opcode numbers only when the game's `effects.ids` carries them (`EffectQueue.cpp:34–48`,
+`Globals::Init :108–118`), so registering all three unconditionally is the faithful shape. And
+`ctx.onEveryoneDead` — the party-wipe hook `fxDeath` and `fx_stone_to_flesh` call — had no supplier
+at all; boot now installs `GUIWORLD:DeathWindowPlot` (`FXOpcodes.cpp:1507–1509,4346–4349`).
+
+`svc().circleSize` was the literal `1` with the comment "anims->GetCircleSize()", which made
+`ValidTarget`'s TALK guard ("can't talk to bats and birds", `Actor.cpp:6245`) unreachable code. It
+now reads the animation's row (`CharAnimations.cpp:235–239`), with `self` captured outside the
+service literal so the getter sees the Actor rather than the literal.

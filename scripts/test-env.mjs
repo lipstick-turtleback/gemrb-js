@@ -8,3 +8,11 @@
 // so the flag is set before any test file is imported.
 
 if (process.env.GRB_TEST_EE === undefined) process.env.GRB_TEST_EE = "1";
+
+// Deterministic dice for the whole suite (r1650): the live engine now seeds the
+// RNG from the clock, exactly like upstream (RNG.cpp:19–35), so a session's rolls
+// differ run to run. Tests need the opposite — pin the injected-RNG law's fixed
+// stream here, once, for every test file; a test that wants another seed calls
+// seedInstance() itself.
+const { seedInstance } = await import("../packages/engine/src/core/RNG.js");
+seedInstance(5489);

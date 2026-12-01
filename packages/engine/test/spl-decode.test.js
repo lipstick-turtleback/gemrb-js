@@ -175,7 +175,7 @@ test("parseSpl reads header, extended header and effect fields at disc offsets",
 	assert.equal(engineSpell.SpellDescIdentified, 0xdef0);
 });
 
-test("parseSpl keeps signed Parameter1/SavingThrowBonus as int32 views", () => {
+test("parseSpl keeps Parameter1/SavingThrowBonus as ieDword, signed at the use site", () => {
 	const spl = parseSpl({
 		name: "SPWIX",
 		bytes: buildSpl({
@@ -183,8 +183,12 @@ test("parseSpl keeps signed Parameter1/SavingThrowBonus as int32 views", () => {
 			effects: [{ ...DAMAGE_FX, parameter1: -3, savingThrowBonus: -2 }],
 		}),
 	});
-	assert.equal(spl.extHeaders[0].effects[0].parameter1, -3);
-	assert.equal(spl.extHeaders[0].effects[0].savingThrowBonus, -2);
+	// r1650 W10-OPC-6: Effect::Parameter1/SavingThrowBonus are ieDword
+	// (Effect.h:91,113) — the reader keeps the raw dword, consumers take `| 0`
+	assert.equal(spl.extHeaders[0].effects[0].parameter1, 0xfffffffd);
+	assert.equal(spl.extHeaders[0].effects[0].parameter1 | 0, -3);
+	assert.equal(spl.extHeaders[0].effects[0].savingThrowBonus, 0xfffffffe);
+	assert.equal(spl.extHeaders[0].effects[0].savingThrowBonus | 0, -2);
 });
 
 test("parseSpl rejects EE V3 and V2 signatures, and garbage", () => {

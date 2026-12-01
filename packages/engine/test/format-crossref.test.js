@@ -23,7 +23,7 @@ const EFFECT_FIELDS = [
 	[0, 2, false, 0x0102, "opcode"],
 	[2, 1, false, 0x03, "target"],
 	[3, 1, false, 0x04, "power"],
-	[4, 4, true, -0x01020304, "parameter1"],
+	[4, 4, false, 0xfefdfcfc, "parameter1"], // ieDword (Effect.h:91)
 	[8, 4, false, 0x05060708, "parameter2"],
 	[12, 1, false, 0x09, "timingMode"],
 	[13, 1, false, 0x0a, "resistance"],
@@ -33,7 +33,7 @@ const EFFECT_FIELDS = [
 	[28, 4, false, 0x0f101112, "diceThrown"],
 	[32, 4, false, 0x13141516, "diceSides"],
 	[36, 4, false, 0x1718191a, "savingThrowType"],
-	[40, 4, true, -0x1b1c1d1e, "savingThrowBonus"],
+	[40, 4, false, 0xe4e3e2e2, "savingThrowBonus"], // ieDword (Effect.h:113)
 	[44, 2, false, 0x1f20, "isVariable"],
 	[46, 2, false, 0x2122, "isSaveForHalfDamage"],
 ];
@@ -61,11 +61,16 @@ test("effect V1: every field reads at its NearInfinity/IESDP/GemRB offset", () =
 	assert.equal(fx.resource, "SPWI112", "resource ResRef @20");
 });
 
-test("effect V1: parameter1/savingThrowBonus are signed (GemRB ieSigned)", () => {
+test("effect V1: parameter1/savingThrowBonus stay ieDword; consumers take the signed view", () => {
 	const buf = buildEffect();
 	const fx = readEffectV1(new MemoryStream("t", buf), 0);
-	assert.ok(fx.parameter1 < 0, "parameter1 signed");
-	assert.ok(fx.savingThrowBonus < 0, "savingThrowBonus signed");
+	// r1650 W10-OPC-6: Effect::Parameter1/SavingThrowBonus are ieDword (Effect.h:91,113),
+	// so the reader must not pre-sign them — upstream converts at the use site
+	// (`signed(fx.Parameter1)`, EffectQueue.cpp:1971).
+	assert.ok(fx.parameter1 > 0x7fffffff, "parameter1 is the raw dword");
+	assert.equal(fx.parameter1 | 0, -0x01020304, "the signed view is one |0 away at the use site");
+	assert.ok(fx.savingThrowBonus > 0x7fffffff, "savingThrowBonus is the raw dword");
+	assert.equal(fx.savingThrowBonus | 0, -0x1b1c1d1e);
 });
 
 // ── ITM extended header (56 B) ───────────────────────────────────────────────
