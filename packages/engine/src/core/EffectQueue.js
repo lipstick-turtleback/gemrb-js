@@ -705,7 +705,23 @@ export class EffectQueue {
 
 	/** CheckIWDTargeting (EffectQueue.cpp:2380–2470) — spell-prot IDS targeting. */
 	checkIWDTargeting(owner, target, value, type, fx) {
-		const entry = this.svc().getSpellProt?.(type);
+		const s = this.svc();
+		// gamedata->GetSpellProt (EffectQueue.cpp:2382). Without the splprot table every
+		// STI entry silently returns false, i.e. the whole IWD/EE targeting-ids matcher is
+		// dead — name it instead (rule 12). One line per queue instance: the miss is a
+		// property of the service set, not of this effect, so the log is bounded (rule 21).
+		if (typeof s.getSpellProt !== "function") {
+			if (!this._noSpellProtLog) {
+				this._noSpellProtLog = true;
+				Log(
+					LogLevel.ERROR,
+					"EffectQueue",
+					"CheckIWDTargeting: no GetSpellProt service supplied (see boot.js fxServices) — spell-prot target ids cannot match",
+				);
+			}
+			return false;
+		}
+		const entry = s.getSpellProt(type);
 		if (!entry) return false;
 		const idx = entry.stat;
 		let val = entry.value;
@@ -1557,6 +1573,20 @@ export class EffectQueue {
 		) {
 			targetType = 3; // OWN_SIDE/OTHER_SIDE → PARTY
 		}
+		/**
+		 * Every fan-out list upstream is walked BACKWARDS — `i = map->GetActorCount(true);
+		 * while (i--)` (EffectQueue.cpp:522–529, 576–583, 600–611, 616–623, 638–645) and
+		 * `i = game->GetPartySize(false); while (i--)` for PARTY (:591–598). The order is
+		 * observable: each per-target ApplyEffect draws dice (the save d20 in CheckSaves,
+		 * the iwd2 MR d20, Evasion), so a forward walk consumes the shared RNG stream in
+		 * the opposite order and every area effect's per-target outcome diverges
+		 * (r1648 W10-FXA-3). Bounded by the list length (rule 21).
+		 */
+		const reverse = (list) => {
+			const out = [];
+			for (let i = list.length - 1; i >= 0; i--) out.push(list[i]);
+			return out;
+		};
 		const applyAndKeep = (actor, effect, pos) => {
 			effect.setPosition(pos);
 			const flg = this.applyEffect(actor, effect, 1, 1);
@@ -1579,12 +1609,12 @@ export class EffectQueue {
 				// FX_APPLIED after the fan-out; returning the last member's result made a
 				// party-wide effect look refused whenever the final member failed, which
 				// truncated stacks early (w9-EFFECTS-4).
-				for (const actor of s.getParty()) applyAndKeep(actor, fx.clone(), actor.Pos);
+				for (const actor of reverse(s.getParty())) applyAndKeep(actor, fx.clone(), actor.Pos);
 				return FX_RESULT.APPLIED;
 			}
 			case 8: {
 				// ALL_BUT_SELF
-				for (const actor of s.getActors(true)) {
+				for (const actor of reverse(s.getActors(true))) {
 					if (st === actor) continue;
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -1592,7 +1622,7 @@ export class EffectQueue {
 			}
 			case 4: {
 				// ALL
-				for (const actor of s.getActors(true)) {
+				for (const actor of reverse(s.getActors(true))) {
 					const nf = fx.clone();
 					const flg = this.applyEffect(actor, nf, 1, 1);
 					if (nf.TimingMode !== FX_DURATION.JUST_EXPIRED) {
@@ -1604,7 +1634,7 @@ export class EffectQueue {
 			}
 			case 5: {
 				// ALL_BUT_PARTY
-				for (const actor of s.getActors(false)) {
+				for (const actor of reverse(s.getActors(false))) {
 					if (actor.getBase(IE_EA) === 3) continue; // EA_FAMILIAR
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -1613,7 +1643,7 @@ export class EffectQueue {
 			case 6: {
 				// OWN_SIDE
 				const spec = st.getStat(IE_SPECIFIC);
-				for (const actor of s.getActors(false)) {
+				for (const actor of reverse(s.getActors(false))) {
 					if (actor.getStat(IE_SPECIFIC) !== spec) continue;
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}
@@ -1622,7 +1652,7 @@ export class EffectQueue {
 			case 7: {
 				// OTHER_SIDE
 				const spec = pretarget.getStat(IE_SPECIFIC);
-				for (const actor of s.getActors(false)) {
+				for (const actor of reverse(s.getActors(false))) {
 					if (actor.getStat(IE_SPECIFIC) !== spec) continue;
 					applyAndKeep(actor, fx.clone(), actor.Pos);
 				}

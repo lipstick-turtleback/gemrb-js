@@ -211,7 +211,7 @@ test("r1633 w9-EFFECTS-4: FX_TARGET_PARTY returns FX_APPLIED even when the last 
 	const res = q.addEffectToTarget(partyFx, a1, null, { x: 0, y: 0 });
 	assert.deepEqual(
 		seen.map(([actor]) => actor),
-		[a1, a2],
+		[a2, a1], // EffectQueue.cpp:591–598 fans out backwards (r1648 W10-FXA-3)
 		"both members saw the effect",
 	);
 	assert.equal(res, FX_RESULT.APPLIED, "EffectQueue.cpp:603 forces FX_APPLIED");

@@ -234,7 +234,10 @@ test("addEffectToTarget PARTY/ALL fan-out (EffectQueue.cpp:606–650)", () => {
 		null,
 		{ x: 0, y: 0 },
 	);
-	assert.deepEqual(seen, [a1, a2], "party fan-out");
+	// EffectQueue.cpp:591–598 walks the PC list BACKWARDS (`while (i--)`): the RNG stream
+	// is consumed in map order, which the per-target save/MR dice make observable
+	// (r1648 W10-FXA-3).
+	assert.deepEqual(seen, [a2, a1], "party fan-out, reverse PC order");
 	// ALL_BUT_PARTY skips familiars; non-party actors only
 	seen.length = 0;
 	q.addEffectToTarget(

@@ -168,9 +168,21 @@ function fx_set_status(_owner, target, fx) {
 /** fx_move_view (PSTOpcodes.cpp:1143–1151) — viewport scroll, timer injected. */
 
 function fx_move_view(_owner, _target, fx, ctx) {
-	const map = ctx.getCurrentArea?.();
+	// PSTOpcodes.cpp:1111 — core->GetGame()->GetCurrentArea(); the game is the live Game
+	// seam, so the map is read off it instead of a second, unsupplied seam (r1648 W10-OPC-12).
+	const map = ctx.getGame()?.getCurrentArea?.();
 
-	if (map) ctx.setMoveViewPort?.(fx.Pos, fx.Parameter1, true);
+	if (map) {
+		if (ctx.setMoveViewPort) ctx.setMoveViewPort(fx.Pos, fx.Parameter1, true);
+		// core->timer.SetMoveViewPort — the timer belongs to the host; report the skip
+		// instead of dropping the scroll silently (rule 12).
+		else
+			Log(
+				LogLevel.ERROR,
+				"PSTOpcodes",
+				"fx_move_view: no SetMoveViewPort service, the view does not scroll",
+			);
+	}
 
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -178,7 +190,10 @@ function fx_move_view(_owner, _target, fx, ctx) {
 /** fx_stop_all_action (PSTOpcodes.cpp:1142–1150) — time stop, game injected. */
 
 function fx_stop_all_action(_owner, _target, fx, ctx) {
-	ctx.timeStop?.(null, fx.Parameter2 ? 0 : 0xffffffff);
+	// PSTOpcodes.cpp:1146–1150 — core->GetGame()->TimeStop(nullptr, Parameter2 ? 0 : 0xffffffff).
+	// Game::timeStop is the ported law (Game.cpp:2137), so it is called on the game rather
+	// than through a seam nothing supplies (r1648 W10-OPC-12).
+	ctx.getGame()?.timeStop?.(null, fx.Parameter2 ? 0 : 0xffffffff);
 
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -676,11 +691,13 @@ function fx_speak_with_dead(_owner, target, fx, ctx) {
 
 /** fx_detect_evil (PSTOpcodes.cpp:702–727) — periodic color pulse in range. */
 
-function fx_detect_evil(_owner, target, fx, ctx) {
+function fx_detect_evil(owner, target, fx, ctx) {
 	if (fx.FirstApply) {
 		// fix duration (50 + 25/level, max 5 min), hardcoded in the original.
+		// PSTOpcodes.cpp:1181 calls the file-local ConvertTiming (:735–743), not a seam
+		// (r1648 W10-OPC-12: the `ctx.convertTiming?.()` call had no supplier at all).
 
-		ctx.convertTiming?.(fx, Math.min(50 + 25 * fx.CasterLevel, 300));
+		convertTiming(fx, Math.min(50 + 25 * fx.CasterLevel, 300), ctx);
 	}
 
 	let type = fx.Parameter2;
@@ -708,7 +725,28 @@ function fx_detect_evil(_owner, target, fx, ctx) {
 
 		newfx.Target = 2; // FX_TARGET_PRESET
 
-		ctx.affectAllInRange?.(
+		// PSTOpcodes.cpp:1195–1201 — a throwaway `EffectQueue fxqueue` owned by the caster,
+		// seeded with the new effect, then `AffectAllInRange(area, pos, align, evil, range*10,
+		// target)`; the queue is what pre-rolls RandomValue and the target's saves.
+		const makeQueue = ctx.makeQueue ?? ctx.makeEffectQueue;
+
+		if (!makeQueue) {
+			Log(
+				LogLevel.ERROR,
+				"PSTOpcodes",
+				"fx_detect_evil: no EffectQueue service (makeQueue), the pulse does not fan out",
+			);
+
+			return FX_RESULT.APPLIED;
+		}
+
+		const queue = makeQueue();
+
+		queue.setOwner?.(owner);
+
+		queue.addEffect(newfx);
+
+		queue.affectAllInRange(
 			target.getCurrentArea(),
 
 			target.Pos,
@@ -720,8 +758,6 @@ function fx_detect_evil(_owner, target, fx, ctx) {
 			(type & 0xff) * 10,
 
 			target,
-
-			newfx,
 		);
 	}
 

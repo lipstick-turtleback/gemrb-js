@@ -2542,6 +2542,22 @@ export async function bootEngine({
 		opcodeFlags: (op) => registry.getOpcodeFlags(op),
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
 		defaultTicksPerSec: timeStruct.defaultTicksPerSec,
+		// Globals::Init latches (EffectQueue.cpp:67–68) — the queue-side twins of the
+		// per-actor svc pair (Actor.js svc(): `third`/`iwd2fx`/`pstflags`). They were
+		// supplied NOWHERE here, so every `svc().pstflags`/`svc().iwd2fx` branch inside
+		// applyEffect (PST duration override), checkResistances (antimagic), the 3ed MR
+		// roll and checkSaves (evasion) read `undefined` → false, i.e. the 2ed law ran on
+		// IWD2/PST too. Latent on BG2:EE (iwd2fx is IWD2-only, includes/globals.h:70).
+		pstflags: hf(GFFlags.PST_STATE_FLAGS),
+		iwd2fx: hf(GFFlags.ENHANCED_EFFECTS),
+		// gamedata->GetSpellProt (EffectQueue.cpp:2382) — without it
+		// checkIWDTargeting bailed on its first line and the whole IWD/EE splprot ids
+		// matcher was dead (the queue logs the miss once; this is the supplier).
+		getSpellProt: (idx) => gameData.getSpellProt?.(idx) ?? null,
+		// core->Time.GetHour (EffectQueue.cpp:2425, the DAYTIME targeting row)
+		getHour: (time) => timeStruct.getHour?.(time) ?? 0,
+		// game->GetGlobal (EffectQueue.cpp:2444, the CHAPTER_CHECK row)
+		getGlobal: (key, fallback) => gameRef.game?.getGlobal?.(key, fallback) ?? fallback ?? 0,
 		roll: interfaceRoll, // dice semantics (checkLevel DICED, RandomValue, MR rolls)
 		hasFeature: hf,
 		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
@@ -6571,6 +6587,11 @@ export async function bootEngine({
 		key,
 		cache,
 		gameData,
+		/** Debug seam (no upstream getter): the one EffectQueue service literal every
+		 * actor/projectile queue is built from — Globals::Init's latches
+		 * (pstflags/iwd2fx, EffectQueue.cpp:67–68) plus gamedata->GetSpellProt,
+		 * core->Time.GetHour and game->GetGlobal (:2382, :2425, :2444). */
+		fxServices,
 		/** Interface::CreateTooltip (Interface.cpp:1973–1980) canonical in Interface.js:
 		 * TOOLTIP/TOOLTIPBG colors, TooltipFont, and it consumes the TooltipBack art. */
 		createTooltip: () => createTooltip(displaymsg),

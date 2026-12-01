@@ -8,7 +8,7 @@
 // (DCMainDonePress) — the dual-class eligibility rules and the class switch.
 
 import { IE } from "../includes/ie_stats.js";
-import { raceRowName } from "./CharGen.js";
+import { raceRowName, resolveClassAbilities } from "./CharGen.js";
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 
@@ -44,10 +44,18 @@ export function canDualClass(actor, gameData, tables) {
 	if (r < 0 && kitIndex > 0) r = dual?.getRowIndex(row) ?? -1; // wildmage-style fallback
 	if (r < 0) return { can: false, reason: "starting-class" };
 	const matches = [];
-	for (let c = 0; c < dual.getColumnCount(); c++)
-		if (dual.queryFieldSigned(r, c) === 1) matches.push(dual.getColumnName(c));
-	if (!matches.length) return { can: false, reason: "no-choices" };
-	if (matches.length === 1 && matches[0] === row) return { can: false, reason: "same-class" };
+	let sum = 0; // GUICommon.py:574–581 — Sum of the whole row, not just the 1s
+	for (let c = 0; c < dual.getColumnCount(); c++) {
+		const value = dual.queryFieldSigned(r, c);
+		sum += value;
+		if (value === 1) matches.push(dual.getColumnName(c));
+	}
+	if (sum === 0) return { can: false, reason: "no-choices" }; // GUICommon.py:583–586
+	// GUICommon.py:589–591 — the only choice being the base class is a refusal only for an
+	// UNKITTED character: a kit's dual may legitimately target its own base class, so the
+	// `KitIndex == 0` conjunct belongs to the test (r1648 W10-ITEM-4).
+	if (sum === 1 && matches.includes(row) && kitIndex === 0)
+		return { can: false, reason: "same-class" };
 	// alignment must be allowed by at least one candidate class
 	const aligns = gameData.loadTable("aligns", true);
 	const alignTable = gameData.loadTable("alignmnt", true);
@@ -58,14 +66,17 @@ export function canDualClass(actor, gameData, tables) {
 	const allowed = matches.filter((m) => alignTable?.queryFieldSigned(m, colName) > 0);
 	if (!allowed.length) return { can: false, reason: "alignment" };
 	// current class' minimums, then at least one candidate's minimums
-	// GUICommon.py:583–597 — minimums are checked against the MODIFIED stat
-	// (GetPlayerStat(..., 1)), and the abdcscrq row is the kit title with the
-	// base-class fallback, same as the dualclas row above.
+	// GUICommon.py:604–608/616–622 — `GemRB.GetPlayerStat(actor, stat, 1)`, and the Base
+	// argument is inverted at the binding (GUIScript.cpp:6132
+	// `GetCreatureStat(actor, StatID, !BaseStat)`), so the minimums are compared against
+	// the BASE stat: an equipped/effect-boosted or drained ability must not change
+	// dual-class eligibility (r1648 W10-ITEM-3). The abdcscrq/abdcdsrq rows are the kit
+	// title with the base-class fallback, same as the dualclas row above.
 	const meets = (table, name) => {
 		const i = table?.getRowIndex(name) ?? -1;
 		if (i < 0) return true;
 		for (let s = 0; s < 6; s++)
-			if (actor.getStat(statOf(table.getColumnName(s))) < table.queryFieldSigned(i, s))
+			if (actor.getBase(statOf(table.getColumnName(s))) < table.queryFieldSigned(i, s))
 				return false;
 		return true;
 	};
@@ -112,6 +123,13 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	if (!comboId) return { ok: false, reason: "no-combo" };
 	// remove the old class abilities
 	actor.applyKit(true);
+	// DualClass.py:180–185 — apply the NEW class's abilities: up to 10/'ap'/'GA_' rows of
+	// `ClassSkills[ClassName].ABILITIES` (clskills.2da), column 0 only (AddClassAbilities'
+	// default level = levelDiff = 1, GUICommon.py:159–185). Nothing else grants them: the
+	// PCF that fires on the class write applies the multiclass combo row's CLAB, not this
+	// class's (r1648 W10-ITEM-5). The core twin is CharGen.resolveClassAbilities (core/ may
+	// not import GUIScripts/, so GUICommon.AddClassAbilities cannot be called here).
+	resolveClassAbilities(actor, gameData, tables, [{ name: newClassName, level: 1, diff: 1 }]);
 	// The old wizard casting is zeroed by the GUI flow (DualClass.py:530–534), which
 	// knows whether the new class brings its own spell slots (NewMageSpells).
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)

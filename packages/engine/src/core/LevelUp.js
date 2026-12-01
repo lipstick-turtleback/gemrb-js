@@ -1,18 +1,20 @@
 // Level-up for single and multiclass characters (LUCommon.py CanLevelUp/GetNextLevelFromExp + the LevelUp.py
-// numeric core): XP check (split evenly between the classes), new levels from XP, HP for the gained levels
-// (hpclass tables, difficulty rules, divided by the class count), saves, THAC0, lore, class abilities (CLAB)
-// and caster spell slots. Dual-class and the Nameless One's per-class XP are not modelled (reported as
-// unsupported). Pure over gameData + actor so it is testable.
+// numeric core): XP check (split evenly between the class count the multiclass bitmask reports), new levels
+// from XP, HP for the gained levels (hpclass tables, difficulty rules, divided by the class count), saves,
+// THAC0, lore, class abilities (CLAB) and caster spell slots. The Nameless One's per-class XP pools and the
+// IWD2 class-level-sum arm are ported behind injected game flags (boot passes them, like isAnyEE).
+// Pure over gameData + actor so it is testable.
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/LUCommon.py (CanLevelUp/GetNextLevelFromExp) + GUIScripts/LevelUp.py
 // — the level-up numeric core below the CHU pages.
 
 import { IE } from "../includes/ie_stats.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 
 import {
-	actorClasses,
 	getNextLevelExp,
 	setupHP,
 	setupLore,
@@ -56,38 +58,189 @@ export function dualClassInfo(actor, gameData, tables) {
 }
 
 /**
+ * IsMultiClassed (GUICommon.py:471–523) — the class COUNT and the class ids come from the
+ * `MULTI` bitmask of the active class row (HasMultiClassBits, :359–366), not from the
+ * `_`-separated row name: the two disagree for a partially-filled row, and it is the count
+ * that divides the XP. Classes are placed by their order in the row name, as upstream does.
+ * Engine-side twin of `GUIScripts/GUICommon.js isMultiClassed` (core/ never imports
+ * GUIScripts/).
+ * @returns {number[]} [count, id0, id1, id2] — (0,-1,-1,-1) when not multiclassed
+ */
+function multiClassed(actor, gameData, tables) {
+	const classes = gameData.loadTable("classes", true);
+	const row = tables.id2ClassName[actor.getStat(IE.IE_CLASS)];
+	if (!classes || !row) return [0, -1, -1, -1];
+	const raw = classes.queryField(row, "MULTI");
+	// npc creature classes have no entries; treat them as single-classed (GUICommon.py:362–364)
+	if (raw === "*" || raw === "" || raw === classes.queryDefault()) return [0, -1, -1, -1];
+	const bits = Number.parseInt(raw, 10);
+	if (!Number.isFinite(bits) || bits === 0) return [0, -1, -1, -1];
+	// dual-class char's look like multi-class chars (GUICommon.py:477–479)
+	if (actor.isDualClassed?.()) return [0, -1, -1, -1];
+	const names = row.split("_");
+	const ids = [0, 0, 0];
+	let count = 0;
+	let mask = 1;
+	const rowCount = classes.getRowCount();
+	for (let i = 1; i < rowCount; i++) {
+		if ((bits & mask) === 0) {
+			mask = 1 << i;
+			continue;
+		}
+		const currentName = tables.id2ClassName[i]; // GetClassRowName(i, "class")
+		if (!currentName) break; // read past the single-class range
+		const j = names.indexOf(currentName);
+		if (j >= 0) ids[j] = i;
+		count++;
+		mask = 1 << i;
+	}
+	if (count < 2) {
+		// GUICommon.py:511–515 — a multi mask that resolves to fewer than two classes is
+		// treated as single-classed, loudly (rule 12).
+		Log(
+			LogLevel.ERROR,
+			"LevelUp",
+			"could not figure out the individual classes of multiclass {} (MULTI {})",
+			row,
+			raw,
+		);
+		return [0, -1, -1, -1];
+	}
+	return [count, ids[0], ids[1], ids[2]];
+}
+
+/**
+ * IsNamelessOne/NamelessOneClass (GUICommon.py:517–545) — PST's TNO keeps three separate
+ * XP pools and can switch between them. Only reached with `opts.isPST` (a game-type check
+ * upstream, injected here like isAnyEE).
+ */
+function namelessOneClass(actor, gameData, tables) {
+	if (actor.isDualClassed?.()) return "";
+	if (multiClassed(actor, gameData, tables)[0] > 0) return "";
+	return tables.id2ClassName[actor.getStat(IE.IE_CLASS)] ?? "";
+}
+
+/**
  * CanLevelUp (LUCommon.py:80–145) for single, multiclass and dual-classed actors: XP is divided evenly between
  * the classes of a multiclass; a dual-classed character advances only its new class with the full XP. Level-drained
  * characters are refused.
+ *
+ * The IWD2 (`IE_CLASSLEVELSUM`) and PST (Nameless One per-class XP) arms need game-type
+ * checks that live in GUIScripts/GameCheck.py — core/ must not import it, so boot injects
+ * them the same way it injects `isAnyEE` (`opts.isIWD2`/`opts.isPST`, r1648 W10-ITEM-6).
+ * @param {{isIWD2?: boolean, isPST?: boolean, isDemo?: boolean, ecl?: number,
+ *   nextLevelExp?: (levelSum: number, ecl: number) => number}} [opts]
  * @returns {{can: boolean, classes?: object[], reason?: string, dual?: object}} classes = [{name, level, newLevel, idx}]
  */
-export function canLevelUp(actor, gameData, tables) {
+export function canLevelUp(actor, gameData, tables, opts = {}) {
 	const row = tables.id2ClassName[actor.getStat(IE.IE_CLASS)];
 	if (!row) return { can: false, reason: "unknown-class" };
+	// LUCommon.py:83–84 — the GemRB demo pack never levels up.
+	if (opts.isDemo === true) return { can: false, reason: "gemrb-demo" };
 	if (actor.getStat(IE.IE_LEVELDRAIN) > 0) return { can: false, reason: "level-drained" };
+
+	// LUCommon.py:107–113 — IWD2: one 3e class-level sum against thac0.2da, ECL-adjusted,
+	// never divided between classes.
+	if (opts.isIWD2 === true) {
+		const levelSum = actor.getStat(IE.IE_CLASSLEVELSUM);
+		if (typeof opts.nextLevelExp !== "function") {
+			// GUIREC.GetNextLevelExp(levelsum, GetECL(actor)) — GUIScripts, injected (rule 12).
+			Log(
+				LogLevel.ERROR,
+				"LevelUp",
+				"CanLevelUp: IWD2 needs the GUIREC GetNextLevelExp service; no level-up check possible for class {}",
+				row,
+			);
+			return { can: false, reason: "no-next-level-service" };
+		}
+		const nextXP = opts.nextLevelExp(levelSum, opts.ecl ?? 0);
+		if (nextXP > actor.getStat(IE.IE_XP)) return { can: false, reason: "not-enough-xp" };
+		// The check is all upstream's CanLevelUp decides. The IWD2 *commit* path (which
+		// class's level stats to write, GetAllClasses HP, LEVELSLOT_PER_CLASS) is not
+		// ported, so the reported class is the actor's own row at the summed level.
+		const cls = { name: row, level: levelSum, newLevel: levelSum + 1, idx: 0 };
+		return { can: true, classes: [cls], dual: null };
+	}
+
+	// LUCommon.py:115–128 — TNO's three XP pools; the active class's own pool gates the level.
+	if (opts.isPST === true) {
+		const switcher = namelessOneClass(actor, gameData, tables);
+		if (switcher) {
+			const pools = {
+				FIGHTER: [actor.getStat(IE.IE_XP), actor.getBase(IE.IE_LEVEL)],
+				MAGE: [actor.getStat(IE.IE_XP_MAGE), actor.getBase(IE.IE_LEVEL2)],
+				THIEF: [actor.getStat(IE.IE_XP_THIEF), actor.getBase(IE.IE_LEVEL3)],
+			};
+			const [switcherXP, switcherLevel] = pools[switcher] ?? [0, 0];
+			const next = getNextLevelExp(gameData, switcher, switcherLevel);
+			const can = (next !== 0 || switcherLevel === 0) && next <= switcherXP;
+			if (!can) return { can: false, reason: "not-enough-xp" };
+			const newLevel = Math.max(
+				switcherLevel + 1,
+				getNextLevelFromExp(gameData, switcher, switcherXP),
+			);
+			return {
+				can: true,
+				classes: [{ name: switcher, level: switcherLevel, newLevel, idx: 0 }],
+				dual: null,
+			};
+		}
+	}
+
 	const dual = dualClassInfo(actor, gameData, tables);
 	if (actor.isDualClassed?.() && !dual) return { can: false, reason: "unsupported-class" };
-	const classes = dual
-		? [{ name: dual.newName, level: actor.getBase(LEVEL_STATS[dual.newIdx]), idx: dual.newIdx }]
-		: actorClasses(actor, tables).map((c, i) => ({ ...c, idx: i }));
-	const share = Math.floor(actor.getStat(IE.IE_XP) / classes.length);
+	if (dual) {
+		const share = Math.floor(actor.getStat(IE.IE_XP));
+		const level = actor.getBase(LEVEL_STATS[dual.newIdx]);
+		const next = getNextLevelExp(gameData, dual.newName, level);
+		const can = (next !== 0 || level === 0) && next <= share;
+		const newLevel = can
+			? Math.max(level + 1, getNextLevelFromExp(gameData, dual.newName, share))
+			: level;
+		return can
+			? {
+					can: true,
+					classes: [{ name: dual.newName, level, newLevel, idx: dual.newIdx }],
+					dual,
+				}
+			: { can: false, reason: "not-enough-xp" };
+	}
+
+	// LUCommon.py:130–141 — multiclass: divide the XP by the class COUNT (the bitmask's,
+	// not the row name's) and match class i against Levels[i] in row-name order.
+	const multi = multiClassed(actor, gameData, tables);
+	const levels = LEVEL_STATS.map((st) => actor.getBase(st));
+	const classes = [];
+	if (multi[0] > 1) {
+		const share = Math.floor(actor.getStat(IE.IE_XP) / multi[0]);
+		for (let i = 0; i < multi[0]; i++) {
+			const name = tables.id2ClassName[multi[i + 1]];
+			if (!name) continue;
+			classes.push({ name, level: levels[i], idx: i, share });
+		}
+	} else {
+		// single classed: Levels[0] against the actor's own class row
+		classes.push({ name: row, level: levels[0], idx: 0, share: actor.getStat(IE.IE_XP) });
+	}
 	let any = false;
 	const out = classes.map((c) => {
 		const next = getNextLevelExp(gameData, c.name, c.level);
-		const can = (next !== 0 || c.level === 0) && next <= share;
+		const can = (next !== 0 || c.level === 0) && next <= c.share;
 		const newLevel = can
-			? Math.max(c.level + 1, getNextLevelFromExp(gameData, c.name, share))
+			? Math.max(c.level + 1, getNextLevelFromExp(gameData, c.name, c.share))
 			: c.level;
 		any ||= can;
 		return { name: c.name, level: c.level, newLevel, idx: c.idx };
 	});
-	return any ? { can: true, classes: out, dual } : { can: false, reason: "not-enough-xp" };
+	return any ? { can: true, classes: out, dual: null } : { can: false, reason: "not-enough-xp" };
 }
 
 /** LevelUp.py:148–182 prepares gains on open. Levels and their CLAB callbacks
  * are written by Done (:471–478), after the proficiency and skill picks. */
 export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
-	const check = canLevelUp(actor, gameData, tables);
+	// opts carries the injected game flags (isAnyEE/isIWD2/isPST) — hand them on, or the
+	// level check and the HP law disagree about the game.
+	const check = canLevelUp(actor, gameData, tables, opts);
 	if (!check.can) return { ok: false, reason: check.reason };
 	const classes = check.classes.map((c) => ({
 		name: c.name,

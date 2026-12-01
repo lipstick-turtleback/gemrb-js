@@ -791,6 +791,32 @@ export class Spellbook {
 		return null;
 	}
 
+	/**
+	 * FindSpellInfo(SpellExtHeader& array, const ResRef& spellName, unsigned int type)
+	 * (Spellbook.cpp:1004–1023) — the resref+type overload, the one `GemRB.GetSpelldataIndex`
+	 * binds (GUIScript.cpp:8446, also :11166 SpellCast -3/-2 and :11224). `type` is a
+	 * spellbook-type BITMASK (0 = any); the returned index is 1-BASED and counts only the
+	 * rows of the requested types (`i - offset + 1`), which is why GetSpelldataIndex reports
+	 * `ret - 1` and why a level/gap-skipping copy computes the wrong slot (r1648 W10-FXA-4).
+	 * `header` is upstream's output reference parameter.
+	 * @returns {{index: number, header: object|null}} index 0 = not found (upstream's `return 0`)
+	 */
+	findSpellInfoByName(spellName, type = 0) {
+		if (this.spellinfo.length === 0) this.generateSpellInfo(); // Spellbook.cpp:1006
+		let offset = 0;
+		for (let i = 0; i < this.spellinfo.length; i++) {
+			const seh = this.spellinfo[i];
+			// take the offset into account, since we need per-type indices
+			if (type && !((1 << seh.type) & type)) {
+				offset++;
+				continue;
+			}
+			if (!resRefEquals(spellName, seh.spellName)) continue; // ResRef operator!=
+			return { index: i - offset + 1, header: seh };
+		}
+		return { index: 0, header: null };
+	}
+
 	/** AddSpellInfo (Spellbook.cpp:1038–1075) — resolve a spell's ext header. */
 	addSpellInfo(smLevel, smType, spellname, idx) {
 		const spl = this.services.getSpell?.(spellname, true);

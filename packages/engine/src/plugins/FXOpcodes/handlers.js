@@ -2710,19 +2710,36 @@ function fxPlaySound(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_display_string (op 0x8b, FXOpcodes.cpp:4522) — the strref display with the
+// fx_display_string (op 0x8b, FXOpcodes.cpp:4522–4546) — the strref display with the
 // protection-from-display-string guard; the src/2da random text rides seams.
 function fxDisplayString(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	if (fx.Resource) {
-		// SRC string lists are PST-only and not loaded (no SrcMgr in boot): the 2DA list follows
-		const str = null;
-		if (str != null) {
+		// gamedata->SrcManager.GetSrc(fx->Resource) (:4529) — GameData.h:263. The SRC vector
+		// parses itself (SrcMgr.cpp:24–46), so no importer plugin is involved upstream either;
+		// an absent resource yields an EMPTY vector and falls through to the 2DA list.
+		const strList = ctx.gameData?.SrcManager?.getSrc?.(fx.Resource);
+		if (strList && !strList.isEmpty()) {
+			const str = strList.randomRef(); // :4531 RandomRef (weighted)
 			if (fx.IsVariable) {
-				ctx.playSound?.(str, target); // mrttaunt: sound only
+				// mrttaunt.src has placeholder text but valid audio, so enable just sound
+				// (:4532–4536): the string's sound ref, Spatial, SFXChannel::Actions, target->Pos.
+				const block = ctx.getStringBlock?.(str);
+				if (block) ctx.playSound?.(block.Sound, target.Pos, "spatial", "actions");
+				else
+					log(
+						LogLevel.WARNING,
+						"FXOpcodes",
+						"fx_display_string: no GetStringBlock service for strref {} (src {})",
+						str,
+						fx.Resource,
+					);
 			} else {
-				fx.Parameter1 = str;
+				fx.Parameter1 = str >>> 0; // :4538
 				ctx.displayStringCore?.(target, str, DSF.HEAD); // :4539
+				// :4540 — the only place upstream writes this colour: the "you hear a voice"
+				// overhead text takes Parameter2's tint (Selectable.h:23 overColor).
+				target.overColor = new Color(fx.Parameter2);
 			}
 			return FX_RESULT.NOT_APPLIED;
 		}

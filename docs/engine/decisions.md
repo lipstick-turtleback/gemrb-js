@@ -12542,3 +12542,56 @@ text (green for a clean view, nothing printed without hover/CTRL), the 64-bit sh
 past 2^32 ms, the flag-radius 0-vs-5 split, a degenerate `ScrollBar` that stays finite, the
 `Clamp` order at a screen narrower than the tooltip, the controller-BACK close, and the
 `F1: Attack` hotkey tooltip.
+
+## Round 1681 — wave-10 MED batch 24: the effect queue's missing services, the fan-out order, and one law per item rule
+
+Eleven MED rows land. Ten of them had already been *fixed* during r1648–r1652 but were never
+committed, so the ledger still called them open while the working tree carried the fix and its
+pin — the same gap r1677's lightmap port had. They are committed here unchanged; the eleventh
+(`W10-FXA-2`) was only half-addressed (the queue logged the missing seam) and is now fixed at
+the source.
+
+**The service literal now supplies what the queue reads.** `Globals::Init` latches the two
+feature flags the whole save/resist pipeline branches on — `pstflags = HasFeature(PST_STATE_FLAGS)`
+and `iwd2fx = HasFeature(ENHANCED_EFFECTS)` (`EffectQueue.cpp:67–68`) — and the queue additionally
+reads `gamedata->GetSpellProt` (`:2382`, the IWD/EE splprot target matcher), `core->Time.GetHour`
+(`:2425`, the DAYTIME row) and `game->GetGlobal` (`:2444`, `CHAPTER_CHECK`). The single shared
+`fxServices` literal supplied **none** of them, so `checkIWDTargeting` returned `false` from its
+first line — the entire splprot matcher was dead — and every `svc().pstflags`/`svc().iwd2fx`
+branch read `undefined` → false, quietly running the 2ed law under IWD2/PST. Latent on BG2:EE
+(`iwd2fx` is IWD2-only, `includes/globals.h:70`), which is exactly why it survived: nothing on the
+current target exercised it. All five are wired from the objects the boot already has (the game
+data, the one injected clock, the live Game), the queue keeps its once-per-instance refusal log,
+and `bootEngine` exposes the literal as a debug seam so a test can assert the shape.
+
+**Area effects fan out backwards.** Every enumeration upstream is `i = map->GetActorCount(true);
+while (i--)` (`EffectQueue.cpp:522–529, 576–583, 600–611, 616–623, 638–645`) and
+`i = game->GetPartySize(false); while (i--)` for the PARTY target (`:591–598`). The order is
+observable, not cosmetic: each per-target `ApplyEffect` draws from the shared RNG (the save d20,
+the IWD2 magic-resistance d20, evasion), so walking forward consumes the same stream in the
+opposite order and every area effect's per-target outcome shifts. The port now reverses the list it
+is about to walk (bounded by its length — rule 21).
+
+**One law per rule.** Three item rules had a second, divergent copy: `SetupHP` lived both in
+`LUCommon.py:209` and in `LevelUp` (now one core `CharGen.setupHP`); `CanDualClass`'s ability
+minimums read the modified stat while `GemRB.GetPlayerStat(actor, stat, 1)` inverts its Base
+argument at the binding (`GUIScript.cpp:6132`) and therefore reads the BASE stat; and dual-classing
+granted no level-1 abilities at all, because the PCF that fires on the class write applies the
+multiclass combo row's CLAB rather than the new class's (`DualClass.py:180–185`). The same-class
+refusal also keeps `KitIndex == 0` (`GUICommon.py:589–591`): a kit's dual may legitimately target
+its own base class. `CanLevelUp` gained the two game arms it dropped (IWD2's class-level sum, TNO's
+PST XP pools) and the multiclass divisor taken from the mask count.
+
+**Two opcode gaps in `fx_display_string`.** `Parameter2` is the only writer of
+`target->overColor` (`FXOpcodes.cpp:4540`) and was never read; and the SRC string-list half was a
+permanently-false `const str = null; if (str != null)` guard with no log, hiding that the SrcManager
+lookup (`:4529–4538`, including the `IsVariable` sound-only branch) had no implementation at all.
+The eight PST handler seams (`convertTiming`, `timeStop`, `affectAllInRange`, `randWord`, `hourSec`,
+…) were in the same shape — read but supplied nowhere — and now read the live Game/map the handler
+context already carries, with a log for anything still missing.
+
+Pins: `r1652-wave10-effects.test.js` (63 cases: the fan-out order, `FindSpellInfo`, the dual-class
+trio, `CanLevelUp`, both opcode halves), `r1681-wave10-fxservices.test.js` (the service literal on
+real BG2:EE data), plus the adjustments the new laws needed in `batch57-pstopcodes.test.js`,
+`effectqueue-resist.test.js` and `r1633-wave9-meds.test.js`. `W10-WORLD-5` (`grb area`'s parallel
+compositor) is the last open wave-10 MED row.
