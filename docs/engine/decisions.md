@@ -11369,7 +11369,7 @@ refresh re-reads them every call, which is why the CON bonus stops re-applying),
 needed the pin that proves the second call sees the mutated game instead of the cached first value.
 
 The other two were small and real. The plot-critical death hook (`GUIWORLD:DeathWindowPlot`) had been
-placed where the flag is first known — right after `IF_JUSTDIED` — but upstream runs it at the *end*
+placed where the flag is first known — right after `IF_JUSTDIED` — but upstream runs it at the _end_
 of `Die()`, after the kill bookkeeping and immediately before `ImmediateEvent()` (Actor.cpp:5746–5754):
 the window must already be looking at a corpse whose XP, reputation and EXTRACOUNT have settled.
 And the EE concentration check divided CON with `Math.floor` where C++ `int(CON) / 2` truncates
@@ -11378,6 +11378,50 @@ one-character fix in two arms, pinned with a seeded RNG draw and a threshold tha
 trunc disagree, so a regression cannot pass silently.
 
 The ordering pin is structural on purpose: reproducing `Die()`'s tail needs a live actor, area, game
-and GUI engine, and the property under test *is* the sequence of three statements. Reading the slice
+and GUI engine, and the property under test _is_ the sequence of three statements. Reading the slice
 and asserting EXTRACOUNT → DeathWindowPlot → ImmediateEvent keeps the law pinned without a harness
 that would dwarf it.
+
+## Round 1649 — wave-10's seven HIGHs: four user-visible bugs, three dead seams
+
+The audit record landed first (r1648, rule 20), and this round closes its HIGH tier with one
+pinning test per law (`packages/engine/test/r1648-wave10-highs.test.js`, 13 cases).
+
+Two were flat transcription slips with big blast radius. `MUSImporter` stored the `{value,
+consumed}` token record into `pls.PLLoop` where upstream copies the string (`MUSImporter.cpp:108–110`
+is `pls.PLLoop = pls.PLTag;`), so the MUS_SIZE cap two lines later called `.slice` on an object —
+every playlist using the `@` alias threw. And `Button.MakeEscape/MakeDefault` are real Python
+wrapper methods (`GUIClasses.py:346–350`, 297 call sites upstream) that had no JS counterpart, so
+`StartOpt.py:61`'s port threw a TypeError on every visit to the main menu's Options page; they are
+now on the control, next to `setHotKey`, and `DemoEnd.js:66`'s `makeDefault()` stops being a
+landmine.
+
+`InventoryCommon`'s occupied-slot tooltip passed an integer StrRef straight into
+`View.setTooltip` (which stringifies) while the resolving `setViewTooltip` wrapper — the port of
+the Python binding's `PyObject_TypeCheck` branch, `GUIScript.cpp:1431–1447` — sat two lines above,
+already used for the empty slots. One call site moved; the item name now shows instead of a number.
+
+The three seam bugs were all "the engine asked and nobody supplied": the TLK loader probed
+`dialog.tlk` then a hardcoded `lang/en_US/dialog.tlk` although `config.GameLanguagePath` exists
+(`Interface.cpp:504–507`), which silently empties every string on a non-English install — it now
+takes the configured path and logs an ERROR when neither path yields a TLK (upstream throws,
+`:510–512`; the port degrades loudly instead of aborting the boot, rule 12). `TLKImporter.getString`
+was missing upstream's whole `type & 2` sound branch (`:401–415`): the entry's sound now plays on
+`SOUND`, `SPEECH` rides the persistent speech channel with `interrupt = !ALLOW_ZERO`, and
+`Interface::strrefHandle` (`Interface.h:372`) exists again as a module-level holder in
+`core/Interface.js` so `PlayMovie` can stop the one-shot before the movie audio starts
+(`Interface.cpp:2133–2138`) — the seam that seam was already reading had no supplier. And
+`GameData`'s `ScriptedAnimation` options never defined `audio`, `getPalette16` or `getDictionary`,
+in either factory (`boot.js`'s GameData services and the actor-side VVC builder), so
+`ScriptedAnimation.updateSound`'s `if (!this.audio) return` swallowed every VVC sound and
+`setPalette` recoloured from an empty palette — which is why `Projectile::AddTrail`'s seven-gradient
+trail (`Projectile.cpp:667`) drew uncoloured.
+
+`SetupHP`'s kit rule closed the last HIGH. Upstream swaps the hpclass row name for the kit row when
+`IsAnyEE && Kit && kitlist.2da CLASS == class` (`LUCommon.py:389–404`), plus the un-gated case where
+the kit row is itself a `classes.2da` row (`:366–371`). The core `SetupHP` (the chargen-tail and
+level-up path; the GUI path in `GUIScripts/LUCommon.js` already had it) had neither, so
+`DWARVEN_DEFENDER` gained the fighter's d10 instead of `HPBARB`'s d12 forever. The kit lookup is an
+engine-side twin of `GUICommon.GetKitIndex`/`GetKitRowName` (`core/CharGen.js getKitRow`) because
+`core/` never imports `GUIScripts/`, and `IsAnyEE` — a game-type check upstream — is injected by
+boot as `isAnyEE: gameType === "bg2ee"` (marked deviation: same law, one seam).

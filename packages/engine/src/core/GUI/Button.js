@@ -302,6 +302,22 @@ export class Button extends Control {
 		return false;
 	}
 
+	/** MakeDefault (GUIClasses.py:346–347) — the Python `GButton` convenience
+	 * wrapper `return self.SetHotKey(GEM_RETURN, 0, glob)`. Ported onto the
+	 * control itself because our GUIScripts call the C++ control directly
+	 * instead of going through a Python wrapper class; the behavior is the
+	 * wrapper's, unchanged (r1648 W10-GUISB-1: the name genuinely exists
+	 * upstream — `StartOpt.py:61`/`DemoEnd.py:24` call it — so a script using
+	 * it must not throw). */
+	makeDefault(glob = false) {
+		return this.setHotKey(GEM_KEY.RETURN, 0, glob);
+	}
+
+	/** MakeEscape (GUIClasses.py:349–350) — `SetHotKey(GEM_ESCAPE, 0, glob)`. */
+	makeEscape(glob = false) {
+		return this.setHotKey(GEM_KEY.ESCAPE, 0, glob);
+	}
+
 	/** WillDraw (Button.cpp:85–93): a finished sprite animation becomes a static Picture. */
 	willDraw(video, drawFrame, clip) {
 		if (this.animation && this.animation.hasEnded()) {

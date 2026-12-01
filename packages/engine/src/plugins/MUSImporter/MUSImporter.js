@@ -141,7 +141,11 @@ export class MUSImporter extends MusicMgr {
 				pls.PLTag = tag.value;
 				while (i < len && isblank(line[i])) i++; // SKIP_BLANKS (:107)
 				if (line[i] === "@") {
-					pls.PLLoop = tag; // :108–110
+					// :108–110 — `pls.PLLoop = pls.PLTag;`: the *string* slot is
+					// copied, not the token record (r1648 W10-PLG-2: storing the
+					// `{value, consumed}` record made the next line's
+					// `pls.PLLoop.slice(0, MUS_SIZE)` throw on real data).
+					pls.PLLoop = tag.value;
 					// cpp leaves the pointer at '@'; the token-skip below absorbs it
 				} else {
 					const loop = this.#fillVar(line, i); // :112

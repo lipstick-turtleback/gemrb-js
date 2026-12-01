@@ -86,6 +86,8 @@ import {
 	EventFlags,
 	gameLoop,
 	getAmbientManager,
+	getAudioPlayback,
+	getAudioSettings,
 	getAudioSpatialMonitor,
 	getBeastsIni,
 	getButtonFont,
@@ -639,13 +641,21 @@ const resref = (name) =>
  * reads its FileStream on demand). `prefetchString` is the same read behind a promise for hosts
  * that still await.
  */
-export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
+export function createTlkStringCache(
+	filesystem,
+	{ logger = mainLogger, languagePath = "lang/en_US" } = {},
+) {
 	const strings = new Map();
 	const soundRefs = new Map();
 	const entryFlags = new Map(); // the TLK entry type bits (1 text, 2 sound, 4 tokens)
-	// GemRB Interface.cpp:502–507: try <root>/dialog.tlk, then the language dir
-	// (<root>/lang/en_US/dialog.tlk) which the Enhanced Editions use. LoadEncoding
-	// (Interface.cpp:1606–1612) decodes EE TLKs as UTF-8, classic as windows-1252.
+	// GemRB Interface.cpp:500–512: try <root>/dialog.tlk, then
+	// <root>/<config.GameLanguagePath>/dialog.tlk — the EE multi-language
+	// deployment. r1648 W10-SVC-1: the language dir used to be hardcoded to
+	// `lang/en_US`, so any non-English install booted with no TLK at all and
+	// therefore empty text for every string in the game. LoadEncoding
+	// (Interface.cpp:1606–1612) decodes EE TLKs as UTF-8, classic as
+	// windows-1252; until boot has run it the path itself stands in for the
+	// game type (marked port deviation — same rule, earlier clock).
 	// The TLK is opened/parsed once and shared across all strref reads.
 	let tlk;
 	function loadTlk() {
@@ -653,7 +663,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 		tlk = null; // missing/invalid TLK degrades to empty strings
 		for (const [path, encoding] of [
 			["dialog.tlk", "windows-1252"],
-			["lang/en_US/dialog.tlk", "UTF-8"],
+			[`${languagePath.replace(/\/+$/u, "")}/dialog.tlk`, "UTF-8"],
 		]) {
 			let file;
 			try {
@@ -678,6 +688,18 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 					err?.message ?? err,
 				);
 			}
+		}
+		if (!tlk) {
+			// Interface.cpp:510–512 — upstream ThrowException("Cannot find
+			// Dialog.tlk."). The port degrades to empty strings instead of
+			// aborting the boot, but says so loudly (rule 12): every string in
+			// the game reads as "" from here on.
+			logTo(
+				logger,
+				LOG_LEVEL.ERROR,
+				"boot",
+				`no dialog.tlk found (tried dialog.tlk and ${languagePath}/dialog.tlk) — every game string will be empty`,
+			);
 		}
 		return tlk;
 	}
@@ -1471,6 +1493,29 @@ export function createGameDataServices(cache, opts = {}) {
 		},
 		getScriptedAnimation: (effect, doublehint) =>
 			opts.actorServices?.getScriptedAnimation?.(effect, doublehint) ?? null,
+		// The core-> seams GameData::GetScriptedAnimation hands a VVC
+		// (GameData.cpp:239–257 → ScriptedAnimation.cpp:310,365–383,515–538).
+		// r1648 W10-FXA-1: `audio`, `getPalette16` and `getDictionary` were never
+		// defined, so `ScriptedAnimation.updateSound`'s `if (!this.audio) return`
+		// silently dropped every VVC sound and `setPalette` copied an empty palette.
+		// core->GetPalette16(idx) is the Palette16; ScriptedAnimation::SetPalette copies
+		// its 12 colour entries (ScriptedAnimation.cpp:365–383), so the seam hands the
+		// colour array (CharAnimations.js:969 reads the same `.colors`).
+		getPalette16: opts.getPalette16 ?? ((idx) => getPalette16(idx)?.colors ?? []),
+		getDictionary: opts.getDictionary ?? (() => getDictionary()),
+		audio: opts.audio ?? {
+			// lazy accessors: AudioPlayback/AudioSettings live on Interface and are
+			// created after GameData (Interface.cpp:1145)
+			get settings() {
+				return getAudioSettings();
+			},
+			get playback() {
+				return getAudioPlayback();
+			},
+			get spatialMonitor() {
+				return getAudioSpatialMonitor();
+			},
+		},
 		hasFeature: opts.hasFeature ?? (() => false),
 		getDictionaryValue: opts.getDictionaryValue ?? ((_name, def) => def),
 		getReputation: opts.getReputation ?? (() => 0),
@@ -2077,7 +2122,11 @@ export async function bootEngine({
 		getString: rawString,
 		getEntry: tlkEntry,
 		getSoundRef,
-	} = createTlkStringCache(filesystem, { logger });
+	} = createTlkStringCache(filesystem, {
+		logger,
+		// Interface.cpp:504–507 — the EE layout is <GamePath>/<GameLanguagePath>/dialog.tlk
+		languagePath: config.GameLanguagePath ?? "lang/en_US",
+	});
 	// core->GetString(strref, flags) → TLKImporter::GetString (TLKImporter.cpp:356): tag
 	// resolution for RESOLVE_TAGS or entries flagged with tokens. The importer needs the game
 	// tables, so until it exists (early boot) strings come back raw.
@@ -2159,6 +2208,12 @@ export async function bootEngine({
 				audio?.playSound?.(bytes, { name: key });
 				return ms;
 			},
+		},
+		// core->audioSpatialMonitor (Interface.h) — ScriptedAnimation::UpdateSound
+		// re-positions a playing VVC sound through it (ScriptedAnimation.cpp:531–534);
+		// a getter because the monitor is created after this literal (r1648 W10-FXA-1).
+		get spatialMonitor() {
+			return getAudioSpatialMonitor();
 		},
 	};
 	const displayStringSvc = () => ({
@@ -2818,6 +2873,14 @@ export async function bootEngine({
 				getFactoryResource: (ref) => cache.peekBamFactory(ref),
 				game,
 				getMilliseconds,
+				// ScriptedAnimation.cpp:365–383 (SetPalette → core->GetPalette16),
+				// :515–538 (UpdateSound → GetAudioSettings/GetAudioPlayback) and :310
+				// (TranslucentShadows → core->GetDictionary). r1648 W10-FXA-1: all
+				// three were absent here and in GameData's own factory, so every VVC
+				// was silent and Projectile::AddTrail recoloured from an empty palette.
+				getPalette16: (idx) => getPalette16(idx)?.colors ?? [],
+				audio: audioSvc,
+				getDictionary: () => dictionary,
 			});
 			const vvcBytes = cache.peekVvc(key);
 			let loaded = false;
@@ -5499,7 +5562,11 @@ export async function bootEngine({
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
 		// This harness supplies its level explicitly; canonical chargen derives it from starting XP.
-		finishChargen(actor, gameData, classTables, { ...campaign, deriveLevels: false });
+		finishChargen(actor, gameData, classTables, {
+			...campaign,
+			deriveLevels: false,
+			isAnyEE: gameType === "bg2ee", // GameCheck.IsAnyEE for SetupHP's kit hpclass row
+		});
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
 		// auto-learn list are the upstream source; documented deviation, like sim)
 		const startSpells =
@@ -6480,10 +6547,14 @@ export async function bootEngine({
 		prepareLevelUp: (pc) =>
 			prepareLevelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
+				// GameCheck.IsAnyEE (LUCommon.py:390–403 gate) — core/ LevelUp cannot
+				// import GUIScripts/GameCheck, so the game type is injected here.
+				isAnyEE: gameType === "bg2ee",
 			}),
 		levelUp: async (pc) => {
 			const result = levelUpActor(pc, gameData, classTables, {
 				getVar: (name) => dictionary.get(name) ?? 0,
+				isAnyEE: gameType === "bg2ee", // see prepareLevelUp above
 			});
 			if (result.ok) pc.refreshEffects?.();
 			return result;

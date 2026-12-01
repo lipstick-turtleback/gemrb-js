@@ -806,6 +806,31 @@ export function setupLore(actor, gameData, tables, classes = actorClasses(actor,
 }
 
 /**
+ * The kit row of `actor` (GUICommon.py:305–314 GetKitIndex + GetKitRowName) plus
+ * the row's CLASS id — what LUCommon.py's SetupHP asks kitlist.2da for
+ * (:366–371, 389–404). Engine-side twin of `GUIScripts/GUICommon.js`
+ * getKitIndex/getKitRowName: this SetupHP runs outside a GUI script (chargen
+ * tail, level up), and core/ never imports GUIScripts/.
+ * @returns {{index: number, name: string, classId: number} | null} null = unkitted
+ */
+export function getKitRow(actor, gameData) {
+	const kitList = gameData.loadTable("kitlist", true);
+	if (!kitList) {
+		Log(LogLevel.WARNING, "CharGen", "Cannot resolve the character kit: kitlist is unavailable.");
+		return null;
+	}
+	const kit = actor.getStat(IE.IE_KIT) >>> 0;
+	// original saves store the row index in the low bits (GUICommon.py:308–310)
+	let index = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
+	// the barbarian kit id clashes with the no-kit value
+	if (index === 0 && kit !== 0x4000) index = Math.max(0, kitList.findTableValue("UNUSABLE", kit));
+	if (!index) return null;
+	const name = kitList.queryField(kitList.getRowName(index), "ROWNAME") ?? "";
+	const classId = kitList.queryFieldSigned(String(index), "CLASS") ?? 0;
+	return name ? { index, name, classId } : null;
+}
+
+/**
  * SetupHP (LUCommon.py:331–457) — hpclass → per-class HP table; each class contributes its gained levels
  * (`level - diff` .. `level`) divided by the number of classes (rounded half up, at least 1).
  *
@@ -829,6 +854,10 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 	const difficulty = opts.difficulty ?? Number(getVar("Difficulty Level") ?? 0) ?? 0;
 	const maximumHP = opts.maximumHP ?? Boolean(Number(getVar("Maximum HP") ?? 0));
 	const classes = opts.classes ?? actorClasses(actor, tables);
+	// GameCheck.IsAnyEE — a game-type check upstream, injected here because core/
+	// must not import GUIScripts/ (boot passes `isAnyEE: gameType === "bg2ee"`).
+	const isAnyEE = opts.isAnyEE === true;
+	const dual = actor.isDualClassed?.() === true;
 	const hpclass = gameData.loadTable("hpclass", true);
 	const conBonTable = gameData.loadTable("hpconbon", true);
 	if (!hpclass) {
@@ -840,9 +869,24 @@ export function setupHP(actor, gameData, tables, opts = {}) {
 	}
 	const minRoll = conBonTable?.queryFieldSigned(String(actor.getStat(IE.IE_CON)), "MIN_ROLL") ?? 1;
 	const divisor = classes.length;
+	// LUCommon.py:366–371 — the kit row name stands in for the class row when the
+	// kit is itself a classes.2da row (barbarian/sorcerer/monk kits); only for a
+	// single-classed, non-dualled character.
+	const kit = getKitRow(actor, gameData);
+	const classTable = gameData.loadTable("classes", true);
+	let kitHpName = null;
+	if (kit && !dual && classes.length < 2 && (classTable?.getRowIndex(kit.name) ?? -1) >= 0)
+		kitHpName = kit.name;
 	let currentHP = 0;
 	for (const c of classes) {
-		const hpName = hpclass.queryField(c.name, "TABLE");
+		// LUCommon.py:389–404 — an EE kit whose kitlist.2da CLASS is this class
+		// supplies its own hpclass row (DWARVEN_DEFENDER→HPBARB, DRAGON_DISCIPLE→
+		// HPDD). r1648 W10-ITEM-1: without this a kit gained its base class's die
+		// on every level-up — a permanent max-HP divergence.
+		if (isAnyEE && kit && kit.classId === (tables.className2ID?.[c.name] ?? 0))
+			kitHpName = kit.name;
+		const className = !kitHpName || classes.length > 1 ? c.name : kitHpName;
+		const hpName = hpclass.queryField(className, "TABLE");
 		const hpTable = hpName ? gameData.loadTable(hpName, true) : null;
 		if (!hpTable) {
 			Log(

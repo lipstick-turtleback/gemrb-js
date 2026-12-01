@@ -741,7 +741,12 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	// auto-identify mundane items; the actual identification will happen on transfer
 	if (!identified && item.LoreToID === 0) identified = true;
 	const unknownName = !identified || (item.ItemNameIdentified | 0) === -1; // signed in GetItem
-	button.setTooltip(item.getItemName(!unknownName));
+	// InventoryCommon.py:1120–1124 — `Button.SetTooltip(item["ItemName"])` /
+	// `(item["ItemNameIdentified"])`. The Python binding resolves an integer
+	// through core->GetString (GUIScript.cpp:1431–1447), so the strref must go
+	// through setViewTooltip, not View.setTooltip's String() (r1648 W10-GUISA-1:
+	// every occupied slot showed a StrRef number instead of the item name).
+	setViewTooltip(svc.gs, button, item.getItemName(!unknownName));
 	button.enableBorder(0, unknownName);
 
 	const usable = svc.gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false, equipped);

@@ -647,6 +647,19 @@ export function getAudioPlayback() {
 	return audioPlayback;
 }
 
+// Interface::strrefHandle (Interface.h:372) — the one-shot playback started by a
+// TLK entry's sound (`TLKImporter::GetString`, TLKImporter.cpp:413–414), kept so
+// PlayMovie can stop it before the movie audio starts (Interface.cpp:2133–2135).
+let strrefHandle = null;
+
+export function getStrrefHandle() {
+	return strrefHandle;
+}
+
+export function setStrrefHandle(handle) {
+	strrefHandle = handle ?? null;
+}
+
 // The VideoDriver store lives in core/Video/Video.js (ES live binding, Video.h:206
 // assigned at Interface.cpp:1086). InitAudio's members (:1142–1148) are stored here.
 let musicHolder = null;
@@ -3694,9 +3707,11 @@ export function playMovie(movieRef, seams = {}) {
 	// shutting down music and ambients before the movie (:2129–2138)
 	seams.music?.hardEnd?.(); // :2130–2131
 	seams.ambientManager?.deactivate?.(); // :2132
-	if (seams.strrefHandle) {
-		seams.strrefHandle.stop?.(); // :2133–2135
+	if (seams.strrefHandle ?? strrefHandle) {
+		const handle = seams.strrefHandle ?? strrefHandle;
+		handle.stop?.(); // :2133–2135
 		seams.strrefHandle = null;
+		setStrrefHandle(null);
 	} else {
 		getAudioPlayback()?.stopSpeech?.(); // :2136–2138
 	}
