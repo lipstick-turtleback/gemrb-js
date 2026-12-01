@@ -977,7 +977,6 @@ export { TileOverlay } from "./core/TileOverlay.js";
 export { TileProperty, TileProps } from "./core/TileProps.js";
 export { Timer } from "./core/Timer.js";
 export {
-	buildTraversabilitySnapshot,
 	computeActorFootprint,
 	TraversabilityCache,
 } from "./core/TraversabilityCache.js";

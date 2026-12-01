@@ -11974,3 +11974,33 @@ port keeps it as the seam that lets the pin observe what the audit complained ab
 searches on the same map reuse the very same arrays. The four pins also cover the generation
 wrap, the map-size resize, and the property that makes the stamp safe: poison every array under
 a stale stamp and the search must return the identical route, because nothing stale is readable.
+
+## Round 1668 — wave-10 MED batches 19: the scheduler's snapshot rules, and one traversability builder
+
+`PathFinderScheduler::Sync`'s step 4 is three different rules, and the port had collapsed all three
+into "clear every snapshot and rebuild everything": (4.1) the traversability data is re-taken only
+for maps whose cache changed — upstream bumps a snapshot version instead of copying, so the next
+claimant re-takes it once for everyone and every other claim costs a refcount; (4.2) tileprops and
+actors are rebuilt for _every_ map on any request-bearing frame, which the oracle calls "the
+expensive half of this step" and is deliberate, because a worker must see the world as it is at
+dispatch time; (4.3) maps that no longer exist lose their snapshot. Step 0 also matters: the
+scheduler drives each map's `UpdateTraversabilityCache()` itself (:470–482). The port did not call
+it at all — it re-walked the actors instead.
+
+That walker is the second half of this round. `buildTraversabilitySnapshot` re-implemented the
+token law that `TraversabilityCache::Update` already maintains, and had drifted in three places the
+audit named: it omitted the spare "dumpster" cell `ValidateTraversabilityCacheSize` appends for OOB
+indexing (:322–332), it fell back to `circleSize` when `getSizeCategory()` was missing where the
+cache calls it unconditionally, and it asked the actors for alive/bumpable itself instead of
+reading the cache's flags. Two hand-written copies of one law always drift; the fix is not to
+reconcile them but to delete one. The scheduler now publishes a **copy** of
+`TraversabilityCache::Data_t` (a copy because the cache keeps mutating its own buffer in place),
+and takes it only when step 0 said that map's cache changed.
+
+The old `batch68` test compared the cache against the walker — a check that passes by construction
+once the walker is deleted. It now spells the token law out itself (live actor → +1 bumpable token,
++15 solid, dead → nothing, over `computeActorFootprint`), so the cache is checked against the law
+rather than against another copy of itself, plus the `+1` cell. The new pin covers the four
+observable halves: step 0 runs once per request-bearing frame and not on quiet ones; terrain and
+actors are fresh objects every frame while an unchanged grid keeps its identity; a changed cache
+re-takes it; and a grid is byte-identical to the cache's data yet cannot be aliased to it.

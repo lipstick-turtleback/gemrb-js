@@ -56,31 +56,6 @@ export function computeActorFootprint(pos, circleSize, width, height) {
 	};
 }
 
-/** Build the worker-equivalent token snapshot for a synchronous request. */
-export function buildTraversabilitySnapshot(actors, size, game) {
-	const data = new Uint8Array(size.w * size.h);
-	for (const actor of actors) {
-		if (!actor.validTarget(GA.NO_DEAD | GA.NO_UNSCHEDULED, null, game)) continue;
-		const bumpable = actor.validTarget(GA.ONLY_BUMPABLE, null, game);
-		const token = bumpable ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
-		const footprint = computeActorFootprint(
-			actor.Pos,
-			actor.getSizeCategory?.() ?? actor.circleSize,
-			size.w,
-			size.h,
-		);
-		const tile = new SearchmapPoint();
-		for (let y = footprint.firstY; y <= footprint.lastY; y++) {
-			tile.y = y;
-			for (let x = footprint.firstX; x <= footprint.lastX; x++) {
-				tile.x = x;
-				if (footprint.covers(tile)) data[y * size.w + x] += token;
-			}
-		}
-	}
-	return data;
-}
-
 /** CachedActorsState (TraversabilityCache.h:128–181) — parallel actor-state vectors. */
 class CachedActorsState {
 	constructor() {

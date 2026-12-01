@@ -5,6 +5,31 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 19 (scheduler snapshot rules + one traversability builder) — fixed r1668
+
+Pin: `packages/engine/test/r1668-wave10-world34-scheduler.test.js` (4); `batch68-traversability.test.js`
+now spells the token law out as an expectation instead of calling a second production walker.
+
+| id          | subsystem | port location                                           | finding                                                                                                                                                                                                                                                   |
+| ----------- | --------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-WORLD-3 | world     | packages/engine/src/core/PathFinderScheduler.js:203–226 | Every `sync()` with incoming requests does `#snapshots.clear()` then re-captures every map… (fixed r1668: step 0 drives each map's cache and 4.1 re-takes the grid only for maps whose cache changed; nowhere near the old unconditional full re-capture) |
+| W10-WORLD-4 | world     | packages/engine/src/core/TraversabilityCache.js:60–87   | `buildTraversabilitySnapshot` is a second implementation of the token-stamping law… (fixed r1668: the duplicate walker is deleted; the scheduler copies `TraversabilityCache::Data_t`, so `Update` is the only builder)                                   |
+
+- **W10-WORLD-3 / W10-WORLD-4** — these were one bug seen from two sides. Upstream's
+  `PathFinderScheduler::Sync` does three different things per request-bearing frame and the port
+  did all three the same, expensive way: it cleared every snapshot and re-derived the terrain copy,
+  the traversability grid and the actor vector each time. Upstream 0. drives each map's
+  `UpdateTraversabilityCache()` itself and records which maps changed (:470–482), then 4.1 re-takes
+  the traversability data **only** for those, 4.2 rebuilds tileprops + actors for **every** map
+  (deliberately — a worker must see the world as it is at dispatch time) and 4.3 drops the maps
+  that no longer exist (:636–689). And the grid the port re-took was not the cache's: a second
+  walker in `TraversabilityCache.js` re-implemented the token law, dropping the spare "dumpster"
+  cell `ValidateTraversabilityCacheSize` appends (:322–332), falling back to `circleSize` where the
+  cache uses `getSizeCategory()` unconditionally, and re-asking the actors for alive/bumpable.
+  Two hand-written copies of one law drift; the wave-10 audit found the drift before it bit.
+  The walker is gone, `Update` is the single builder, and the scheduler publishes a _copy_ of
+  `Data_t` (the cache mutates its own buffer in place), gated on step 0's per-map answer.
+
 ## Wave 10 — MED batch 18 (FindPath's scratch storage is reused) — fixed r1667
 
 Pin: `packages/engine/test/r1667-wave10-world1-searchstate.test.js` (4).
