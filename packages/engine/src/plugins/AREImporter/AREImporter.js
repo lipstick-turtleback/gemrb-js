@@ -121,6 +121,8 @@ function getSongs(songs) {
  * the upstream buffer API (`OwningTileProps::MakeEmpty`, `TileProps::SetTileProp`,
  * TileProps.cpp:42–67,182–185). The product is the same packed buffer every consumer reads
  * (`QueryTileProp`, `PaintSearchMap`), so there is exactly one authoritative representation.
+ * The lightmap palette that upstream stores on that image (`fmt.palette`, :224) is carried
+ * on the props themselves (`propPalette`) — see `TileProps.QueryLighting`.
  *
  * @param {{
  *   width: number, height: number,
@@ -129,6 +131,7 @@ function getSongs(songs) {
  *   terrain?: Uint8Array|null,    // raw SR palette index (upstream's `g = smval`)
  *   elevation?: Uint8Array|null,  // ELEVATION channel (HT palette red)
  *   lighting?: Uint8Array|null,   // LIGHTING channel (LM/LN index)
+ *   lightPalette?: {getColorAt: Function}|null, // the LM/LN palette (:224)
  * }|null} channels decoded channels from `parseSearchmap`
  * @returns {import("../../core/TileProps.js").OwningTileProps|null}
  */
@@ -140,6 +143,21 @@ export function makeTileProps(channels) {
 		return null;
 	}
 	const props = OwningTileProps.makeEmpty(new Size(width, height));
+	// :224 — `fmt.palette = lightmap->GetPalette()`: the packed props image carries the
+	// lightmap palette, and that is the ONLY way a LIGHTING index becomes a colour
+	// (TileProps::QueryLighting, TileProps.cpp:113–122). Without it every GetLighting
+	// returned Color() and the actors/piles/projectiles/area animations that blit with
+	// COLOR_MOD came out solid black. Upstream throws when the lightmap is missing
+	// (:198–201); the port's loader keeps going, so an index-bearing props build with no
+	// palette is reported here instead of silently shading the whole area black.
+	props.propPalette = channels.lightPalette ?? null;
+	if (!props.propPalette && channels.lighting) {
+		Log(
+			LogLevel.WARNING,
+			"AREImporter",
+			"MakeTileProps: LIGHTING indices without a lightmap palette — the area will draw unlit (QueryLighting resolves to black)",
+		);
+	}
 	const material = channels.material ?? channels.terrain ?? null;
 	const pos = new SearchmapPoint(0, 0);
 	for (let y = 0; y < height; y++) {

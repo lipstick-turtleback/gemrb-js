@@ -71,6 +71,14 @@ export class TileProps {
 		this.propPtr = null; // TileProps.h:48
 		this.size = new Size(); // TileProps.h:49
 		this.propImage = null; // TileProps.h:50
+		// Port addition: upstream keeps the lightmap palette on the prop IMAGE
+		// (`fmt.palette = lightmap->GetPalette()`, AREImporter.cpp:224) and QueryLighting
+		// reads it back through propImage->GetPalette() (:115–121). The port's importer
+		// packs the same channels into a bare buffer instead of a sprite
+		// (AREImporter.makeTileProps), so the palette travels on the props themselves —
+		// without it every LIGHTING lookup resolved to Color() and COLOR_MOD painted
+		// actors, piles, projectiles and area animations solid black.
+		this.propPalette = null;
 		if (props === undefined) return;
 		// TileProps(Holder<Sprite2D>) is the only ctor upstream has (TileProps.h:76): the
 		// packed 32-bit prop image IS the storage, there is no decoded terrain object.
@@ -191,7 +199,9 @@ export class TileProps {
 	queryLighting(point) {
 		// QueryLighting resolves the LIGHTING index through the prop image's palette; an
 		// owning copy carries the pixels but no image, so it has no palette (TileProps.cpp:115–119).
-		const palette = this.propImage?.getPalette?.() ?? null;
+		// The port's packed props stand in for that image, so their lightmap palette is the
+		// second source (port addition — see propPalette above).
+		const palette = this.propImage?.getPalette?.() ?? this.propPalette ?? null;
 		if (!palette) return new Color();
 		const val = this.queryTileProp(point, TileProperty.LIGHTING);
 		return palette.getColorAt?.(val) ?? new Color();
@@ -271,7 +281,10 @@ export class OwningTileProps extends TileProps {
 			Log(LogLevel.ERROR, "TileProps", "CopyFrom source has no pixel buffer: {}", tileProps.size);
 		}
 		owned.size = new Size(tileProps.size.w, tileProps.size.h);
+		// upstream's copy carries the pixels of a sprite-backed props image, not the image
+		// (so no palette); the port's packed props drop the lightmap palette the same way.
 		owned.propImage = null;
+		owned.propPalette = null;
 		owned.#rebindPropPtr();
 		return owned;
 	}
@@ -282,7 +295,10 @@ export class OwningTileProps extends TileProps {
 		const valid = !size.isInvalid();
 		owned.ownedProps = new Uint32Array(valid ? size.area() : 0);
 		owned.size = valid ? new Size(size.w, size.h) : new Size();
+		// upstream's copy carries the pixels of a sprite-backed props image, not the image
+		// (so no palette); the port's packed props drop the lightmap palette the same way.
 		owned.propImage = null;
+		owned.propPalette = null;
 		owned.#rebindPropPtr();
 		return owned;
 	}
