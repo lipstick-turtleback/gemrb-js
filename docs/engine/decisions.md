@@ -12220,3 +12220,80 @@ now describes the finished class and names the methods with their lines.
 Pins: `r1673-wave10-worldlow.test.js` (the two warn-and-continue paths, `GetWeather`'s WB bits, the
 band table, `getStepTime`'s resolver and its log, and the four world-map log lines) plus one added
 case in `r1594` proving the rest path hands the interrupts the DAY band at 3 AM vs noon.
+
+## Round 1674 — wave-10 LOW batch 2: the svc layer stops shadowing the actor, and law tables get one home
+
+Eleven rows: six `w10-scriptable` and five `w10-gamescript`. The theme that connects them is the
+same one wave 9 kept hitting — a port that grew a second home for a law, and a seam that answered a
+question upstream asks of the object itself.
+
+**The svc() layer must not answer for the actor.** `RefreshEffects` asks the actor for its class
+levels (`Actor.cpp:2762–2768`, `:2880–2882`) and `GetSavingThrow`'s 3ed half asks for
+`HasFeat`/`GetSubRace`/`GetMonkLevel` (`:3326–3329`, `:3348`, `:3378`). The port's `svc()` cache
+answered `getPaladinLevel: () => 0` and `getBarbarianLevel: () => 0` and had no entry at all for
+the other three, so an IWD2 paladin's CHA save modifier, a barbarian's +1 movement, the drow/
+dwarf/halfling racial save bonuses, the monk Clear Mind +2 and both poison feats were silently
+dead. All five keys now forward to the actor's own methods. This is the same defect family as
+w9-SCRIPTABLE-1/3 (`isInvisibleTo`, `updateAnimationID`, `checkPuppet`) — the lesson is that a
+seam added for harness substitution must return the actor's real answer, never a placeholder.
+
+**One home per law table.** `CharAnimations.cpp:456` writes `StancePrefix` once and
+`NINE_FRAMES_PALETTE` (:460) is a macro over it. The port had the table three times — a 19-char
+string for the palette macro, one array inside `AddNFSuffix`, another inside `GetPartPalette` —
+plus an exported copy nothing in the engine used. The three tables now live at module scope,
+`ninePalette(stance)` derives from `StancePrefix[stance] - '1'` exactly as the macro does, and the
+suffix builder and palette selector read the same array. A pin counts the declarations in the
+source file, because the failure mode is drift, not a wrong value today.
+
+**The header that under-claimed twice.** `CharAnimations.js` said `Readiness: 97% (partial)` and
+announced that "the full CharAnimations class (creature animation selection) is a later wave" —
+while carrying the full 2 600-line class. `DialogFlags.js` said 60% (partial), cited
+`GameControl.h` instead of `GameControlDefs.h`, and its body comment gave `:10–17` for a block
+that is `:9–17`; the nine bits were already complete and bit-exact. Both headers now describe what
+the files are. This is wave 9's "the comment lies" class again, so the pins assert the metadata
+the rows are about (`Readiness: 100% (verified)`, the owning header, the exact block range).
+
+**A WARNING must name its own cause.** `GetPaperdollImage` (CharAnimations.cpp:2989–3029) logs
+`BAM/PLT not found for ref:` only when `GetAnimationFactory` fails, returns nullptr when
+`GetFrameCount() < 2`, and then `assert(first && second)`. The port logged the not-found line for a
+missing _frame_, so a BAM that loaded fine but had a one-frame cycle reported a resource-not-found
+line naming the wrong cause, and the frame-count early-out was missing. Now: factory miss → the
+upstream WARNING; short cycle → the silent early-out (the caller's `GUIScript.cpp:3477` null-picture
+ERROR already covers it, so this stays silent like upstream); failed invariant → an ERROR naming
+the assert it replaces (upstream aborts here; marked port addition per rule 12). The w9 pin
+`r1630-A11` was rewritten to assert one WARNING instead of two — the old expectation was pinning
+the defect.
+
+**A ported class with no consumer is dead code, not a port.** `PolymorphCache` was a faithful
+record with no user: the polymorph opcode built a bare `{ Resource: "", stats: [] }` literal, and
+`Actor.h:523` says the field is a `std::unique_ptr<PolymorphCache>`. `fx_polymorph` now allocates
+the class, so the record type and the opcode share one shape (bound unchanged: one slot per actor).
+
+**One literal home per constant.** `StoreActionFlags::NoRepAdj = 0x2000` (`Store.h:62`) had a
+second home in the price chain as `SHOP_NOREPADJ = 0x2000`. It is now
+`StoreActionFlags.NoRepAdj` imported from `core/Store.js`, so a flag change cannot silently desync
+barter prices from store saving.
+
+**A cache belongs to its owner, not to the process.** `GetPolygon2DA` (GSUtils.cpp:2154–2188)
+keeps its vertex lists in a function-local `static` `polygons` array, which in C++ lives as long as
+the process — the port had mirrored that into a module-level array, so a second game booted in the
+same process read the first game's `ISLANDxx` polygons. The port keeps the oracle's shape (one
+bounded 10-slot array, one slot per index) but hangs it off the owning `GameData` in a `WeakMap`,
+so it is collected with its game (rule 21). That is the smallest deviation that removes the
+cross-boot leak of wrong data without inventing a reset protocol upstream does not have.
+
+**No silent guards, no optional-chained diagnostics.** Two rule-12 residues: `inspectEdges`'
+unreachable default was the last `runtime?.log?.(…)` in the 27-file GameScript set (a runtime
+object without `log` lost the `Someone broke FindOffScreenPoint` line), now
+`(runtime?.log ?? defaultRuntimeLog)(…)` like every other site since r1637; and
+`ChangeStoreMarkup`'s `if (!store) return;` skipped three markup writes and `closeCurrentStore()`
+silently, where `Actions.cpp:6425` simply dereferences the store (a crash). The guard stays — a
+crash is not a better port — but it now logs `ChangeStoreMarkup: store <ref> could not be opened`
+as a marked port addition.
+
+Pins: `r1674-wave10-lowbatch2.test.js` (13 cases — the five restored seams and the DROW
+fail→success save, the single-declaration source count and the suffix values the shared table
+produces, both headers, the paperdoll cause split, `instanceof PolymorphCache`,
+`SHOP_NOREPADJ === StoreActionFlags.NoRepAdj` and the absence of a second `0x2000`, the per-
+GameData polygon cache plus its 10-index bound, the `inspectEdges` fallback log, and the
+`ChangeStoreMarkup` refusal log) plus the rewritten `r1630-A11` paperdoll case.

@@ -2,17 +2,19 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 97% (partial) / 100% (verified)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the palette-modification slice of GemRB
-// core/CharAnimations.cpp (round 392, wave 6 — partial). The full
-// CharAnimations class (creature animation selection) is a later wave; this
-// file currently carries the pure palette helpers ScriptedAnimation needs:
-// applyMod (CharAnimations.cpp:2774–2853) and SetupGlobalRGBModification
-// (CharAnimations.cpp:2910–2925).
+// Faithful 1:1 port of GemRB core/CharAnimations.cpp + core/CharAnimations.h:
+// the whole CharAnimations class — avatar/armor-table selection (GetAnimType,
+// GetAvatarTable), stance suffix builders (AddNFSuffix/AddPSTSuffix/…),
+// GetAnimation/GetAnimResRef, the part-palette setup (GetPartPalette,
+// SetupColors) — plus the file-scope helpers ScriptedAnimation needs: applyMod
+// (CharAnimations.cpp:2774–2853), SetupGlobalRGBModification (:2910–2925) and
+// GetPaperdollImage (:2989–3029). No animation-selection law is left for a later
+// wave (w10 SCR-7: the old header claimed the class was still missing).
 
 import { SClassID } from "../includes/SClassID.js";
 import { AnimationFlags } from "./Animation.js";
@@ -43,21 +45,40 @@ export function getPaperdollImages(
 	translucentShadows,
 	resref = "",
 ) {
-	const first = factory?.getFrame(0, 0);
-	if (!first) {
-		// CharAnimations.cpp:2991–2993 — Log(WARNING, "GetPaperdollImage", …)
+	// CharAnimations.cpp:2991–2994 — the *factory* miss is the one event upstream
+	// logs here (w10 SCR-10: a loaded BAM with an empty cycle must not report a
+	// resource-not-found line that names the wrong cause).
+	if (!factory) {
 		Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", resref);
 		return [];
 	}
+	// CharAnimations.cpp:2997–2999 — `if (af->GetFrameCount() < 2) return nullptr;`
+	// Upstream is silent here; the caller reports the null picture (GUIScript.cpp:3477).
+	if (factory.getFrameCount() < 2) return [];
+	// CharAnimations.cpp:3001–3013 — first = first frame of cycle 0, second = the
+	// first frame that differs from it (mod paperdolls can be unsorted).
+	let first;
 	let second;
-	for (let i = 1; i < factory.getCycleSize(0); i++) {
+	for (let i = 0; i < factory.getCycleSize(0); i++) {
 		const frame = factory.getFrame(i, 0);
-		if (frame && frame !== first) {
+		if (!first) {
+			first = frame;
+		} else if (!second && frame && frame !== first) {
 			second = frame;
 			break;
 		}
 	}
-	if (!second) return [];
+	// CharAnimations.cpp:3013 (`assert(first && second)`) — upstream aborts; the port
+	// logs the failed invariant instead of crashing (port addition, rule 12).
+	if (!first || !second) {
+		Log(
+			LogLevel.ERROR,
+			"GetPaperdollImage",
+			"Cycle 0 has fewer than two frames (assert(first && second)) for ref: {}",
+			resref,
+		);
+		return [];
+	}
 	const sprites = [first.copy(), second.copy()];
 	sprites[1].Frame.y -= 80;
 	if (colors && first.getPalette() && getPalette16(0)) {
@@ -435,9 +456,55 @@ const NO_ROW = 0xffffffff; // AvatarsRowNum == ~0u sentinel
 const newAnimTable = () =>
 	Array.from({ length: MAX_ANIMS }, () => new Array(MAX_ORIENT).fill(null));
 
-// NINE_FRAMES_PALETTE (CharAnimations.cpp:459): dragons pick a palette per stance.
-const NINE_STANCE_PREFIX = "3255442254133341444";
-const ninePalette = (stance) => NINE_STANCE_PREFIX.charCodeAt(stance) - 49;
+// StanceCyclePrefix tables (CharAnimations.cpp:455–457) — the ONE home of each
+// table in the port (w10 SCR-6: the 19-entry stance table used to be written three
+// times in this file, so the palette copy could drift from the suffix copy).
+export const StancePrefix = [
+	"3",
+	"2",
+	"5",
+	"5",
+	"4",
+	"4",
+	"2",
+	"2",
+	"5",
+	"4",
+	"1",
+	"3",
+	"3",
+	"3",
+	"4",
+	"1",
+	"4",
+	"4",
+	"4",
+];
+export const CyclePrefix = [
+	"0",
+	"0",
+	"1",
+	"1",
+	"1",
+	"1",
+	"0",
+	"0",
+	"1",
+	"1",
+	"0",
+	"0",
+	"0",
+	"0",
+	"1",
+	"1",
+	"1",
+	"1",
+	"1",
+];
+export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];
+
+// NINE_FRAMES_PALETTE (CharAnimations.cpp:460): dragons pick a palette per stance.
+const ninePalette = (stance) => StancePrefix[stance].charCodeAt(0) - 49;
 
 /** CharAnimations (CharAnimations.h:148–305) — the avatar accessor slice. The
  * animation loading / palette setup / drawing are later stages (host raster). */
@@ -1623,49 +1690,7 @@ export class CharAnimations {
 
 	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — verified r1332 (dragon 9-frame). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
-		const StancePrefix = [
-			"3",
-			"2",
-			"5",
-			"5",
-			"4",
-			"4",
-			"2",
-			"2",
-			"5",
-			"4",
-			"1",
-			"3",
-			"3",
-			"3",
-			"4",
-			"1",
-			"4",
-			"4",
-			"4",
-		];
-		const CyclePrefix = [
-			"0",
-			"0",
-			"1",
-			"1",
-			"1",
-			"1",
-			"0",
-			"0",
-			"1",
-			"1",
-			"0",
-			"0",
-			"0",
-			"0",
-			"1",
-			"1",
-			"1",
-			"1",
-			"1",
-		];
-		const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];
+		// StancePrefix / CyclePrefix / CycleOffset: module tables (CharAnimations.cpp:455–457).
 		let c = SixteenToNine[orient];
 		let prefix = `${dest}${StancePrefix[stance]}${(part + 1) % 100}${CyclePrefix[stance]}${c}`;
 		if (prefix.length > 8) prefix = prefix.slice(0, 8);
@@ -2346,27 +2371,6 @@ export class CharAnimations {
 		const actorPartCount = this.getActorPartCount?.() ?? 0;
 		let type = PaletteType.MAIN;
 		const animType = this.getAnimType();
-		const StancePrefix = [
-			"3",
-			"2",
-			"5",
-			"5",
-			"4",
-			"4",
-			"2",
-			"2",
-			"5",
-			"4",
-			"1",
-			"3",
-			"3",
-			"3",
-			"4",
-			"1",
-			"4",
-			"4",
-			"4",
-		];
 		if (animType === AnimCode.NINE_FRAMES) {
 			// these animations use several palettes
 			type = StancePrefix[this.stanceID].charCodeAt(0) - 49; // NINE_FRAMES_PALETTE
@@ -2593,48 +2597,3 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.WEAPON] = null;
 	}
 }
-
-// Stance/Cycle prefix tables (CharAnimations.cpp:455–457).
-export const StancePrefix = [
-	"3",
-	"2",
-	"5",
-	"5",
-	"4",
-	"4",
-	"2",
-	"2",
-	"5",
-	"4",
-	"1",
-	"3",
-	"3",
-	"3",
-	"4",
-	"1",
-	"4",
-	"4",
-	"4",
-];
-export const CyclePrefix = [
-	"0",
-	"0",
-	"1",
-	"1",
-	"1",
-	"1",
-	"0",
-	"0",
-	"1",
-	"1",
-	"0",
-	"0",
-	"0",
-	"0",
-	"1",
-	"1",
-	"1",
-	"1",
-	"1",
-];
-export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];

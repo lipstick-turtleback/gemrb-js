@@ -2943,9 +2943,19 @@ export class Actor extends Movable {
 			// (w9-SCRIPTABLE-5).
 			realTime: this.services.game?.realTime ?? 0, // chargen CON-bonus window
 			ticks: this.services.game?.Ticks ?? 0, // Immobile step reset
-			getPaladinLevel: () => 0,
-			getBarbarianLevel: () => 0,
+			// Actor.cpp:2740–2888's refresh asks the *actor* for its class levels; the seams
+			// exist so a harness can substitute the law. They were `() => 0`, so
+			// `if (s.getPaladinLevel(this))` was permanently false and a paladin's
+			// lay-on-hands pool / a barbarian's movement bonus never applied (W10-SCR-3).
+			getPaladinLevel: (actor) => actor.getPaladinLevel(),
+			getBarbarianLevel: (actor) => actor.getBarbarianLevel(),
 			hasPlayerClass: () => false,
+			// The 3ed save path asks for these three (Actor.cpp:3300–3341) and the seam
+			// carried none of them, so every IWD2 poison/fortitude bonus read `undefined`
+			// (W10-SCR-4). Same rule as the rest: the default IS the actor's own law.
+			hasFeat: (actor, feat) => actor.hasFeat(feat),
+			getSubRace: (actor) => actor.getSubRace(),
+			getMonkLevel: (actor) => actor.getMonkLevel(),
 			// Actor.cpp:2808–2825 calls the actor's own law; the seams exist so a harness
 			// can substitute it, and their defaults must BE that law (w9-SCRIPTABLE-3:
 			// they were null, so a sex-change effect kept the old avatar and a

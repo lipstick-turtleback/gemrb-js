@@ -6324,7 +6324,16 @@ export const actionLinksBatch = [
 				owner = store.getOwnerID();
 				store = runtime.setCurrentStore?.(action.resref0Parameter, 0);
 			}
-			if (!store) return;
+			if (!store) {
+				// Actions.cpp:6425 dereferences unchecked (a crash); the port refuses instead
+				// and names what failed (rule 12, port addition — w10 GS-14).
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					`ChangeStoreMarkup: store ${action.resref0Parameter} could not be opened`,
+				);
+				return;
+			}
 			store.SellMarkup = action.int0Parameter;
 			store.BuyMarkup = action.int1Parameter;
 			store.DepreciationRate = action.int2Parameter; // additional markup (depreciation)

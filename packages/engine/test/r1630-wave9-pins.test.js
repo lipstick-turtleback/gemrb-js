@@ -158,14 +158,16 @@ test("r1630 w9-A4: ctor inits change[] all-true and ColorMods phase = 5*i (CharA
 
 test("r1630 w9-A11: getPaperdollImages logs the upstream warning on a missing BAM/PLT (CharAnimations.cpp:2991–2993, rule 12)", () => {
 	// The one owning site of the line (w9 MG-4): owner "GetPaperdollImage", message
-	// "BAM/PLT not found for ref: {}", naming the requested resref.
+	// "BAM/PLT not found for ref: {}", naming the requested resref — and only for a
+	// missing *factory* (w10 SCR-10: a loaded BAM with a short cycle is not a
+	// resource-not-found event).
 	const lines = [];
 	const stop = captureLog(lines);
 	try {
 		assert.deepEqual(getPaperdollImages(null, null, 0, null, false, "NOPE"), []);
 		assert.deepEqual(
 			getPaperdollImages(
-				{ getFrame: () => null, getCycleSize: () => 0 },
+				{ getFrameCount: () => 0, getFrame: () => null, getCycleSize: () => 0 },
 				null,
 				0,
 				null,
@@ -177,8 +179,5 @@ test("r1630 w9-A11: getPaperdollImages logs the upstream warning on a missing BA
 	} finally {
 		stop();
 	}
-	assert.deepEqual(lines, [
-		"WARNING [GetPaperdollImage] BAM/PLT not found for ref: NOPE",
-		"WARNING [GetPaperdollImage] BAM/PLT not found for ref: NOPE",
-	]);
+	assert.deepEqual(lines, ["WARNING [GetPaperdollImage] BAM/PLT not found for ref: NOPE"]);
 });

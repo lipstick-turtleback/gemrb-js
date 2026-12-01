@@ -82,6 +82,7 @@ import {
 	reflectOrientation,
 } from "../../core/Orientation.js";
 import { RGBModifier } from "../../core/Palette.js";
+import { PolymorphCache } from "../../core/PolymorphCache.js";
 import { ProHeights, Projectile } from "../../core/Projectile.js";
 import { Point } from "../../core/Region.js";
 import {
@@ -5080,7 +5081,10 @@ function fxPolymorph(_o, target, fx, ctx) {
 	let cached = true;
 	if (!target.polymorphCache) {
 		cached = false;
-		target.polymorphCache = { Resource: "", stats: [] };
+		// Actor.h:523 — `std::unique_ptr<PolymorphCache>`; the port owns the record
+		// class (core/PolymorphCache.js), so the opcode allocates the class, not a
+		// bare literal (w10 SCR-9: the class had no consumer).
+		target.polymorphCache = new PolymorphCache();
 	}
 	if (!cached || fx.Resource.toUpperCase() !== target.polymorphCache.Resource.toUpperCase()) {
 		const newCreature = ctx.gameData.getCreature?.(fx.Resource);

@@ -1193,7 +1193,13 @@ export function inspectEdges(vp, currentStep, offset, runtime) {
 			return offset < vp.h ? { x: vp.x + vp.w, y: vp.y + offset } : null;
 		default:
 			// GSUtils.cpp:781 — unreachable unless the caller broke the step cycle
-			runtime?.log?.("error", "Someone broke FindOffScreenPoint, file a bug!", "GSUtils");
+			// rule 12: never lose this diagnostic — the shared fallback logger fires when
+			// the caller-supplied runtime object has no `log` (w10 GS-13: was `runtime?.log?.`).
+			(runtime?.log ?? defaultRuntimeLog)(
+				"error",
+				"Someone broke FindOffScreenPoint, file a bug!",
+				"GSUtils",
+			);
 			return null;
 	}
 }
@@ -2215,12 +2221,25 @@ export class ScriptVariables {
 }
 
 // GetPolygon2DA (GSUtils.cpp:2157–2188) — ISLANDxx.2da vertex lists, cached per
-// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154); the upstream function-local
-// static `polygons` array is a module-level cache here. — verified, unit-tested.
+// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154). Upstream keeps the cache in a
+// function-local `static` `polygons` array, which dies with the process; the port
+// hangs one bounded 10-slot array off the owning GameData in a WeakMap instead, so a
+// second game booted in the same process cannot read the first game's polygons and
+// the cache is collected with its GameData (w10 GS-12; rule 21 — one slot per index,
+// no growth). — verified, unit-tested.
 const MAX_ISLAND_POLYGONS = 10;
-const islandPolygons = new Array(MAX_ISLAND_POLYGONS).fill(null);
+const islandPolygonCaches = new WeakMap();
+function islandPolygonCache(gameData) {
+	let cache = islandPolygonCaches.get(gameData);
+	if (!cache) {
+		cache = new Array(MAX_ISLAND_POLYGONS).fill(null);
+		islandPolygonCaches.set(gameData, cache);
+	}
+	return cache;
+}
 export function getPolygon2DA(index, gameData) {
 	if (index >= MAX_ISLAND_POLYGONS) return null;
+	const islandPolygons = islandPolygonCache(gameData);
 	if (islandPolygons[index]) return islandPolygons[index];
 	const resRef = `ISLAND${String(index).padStart(2, "0")}`;
 	const tm = gameData.loadTable?.(resRef);
