@@ -79,13 +79,34 @@ function readAscii(s, n) {
 /** ReadResRef, upper-cased for the inspection contract (see header deviation). */
 const readResRef = (s) => s.readResRef().toUpperCase();
 
+/**
+ * ReadPoint with rule-12 context (w9-UI-8). `DataStream.readPoint` answers `null` on a
+ * short stream (DataStream.cpp:78–84), and the port then dereferenced it — a
+ * contextless `TypeError` naming neither the file nor the offset. A truncated record
+ * now logs the owner/offset and yields a zero origin, so the import still reports
+ * what it could not read.
+ * @param {{ readPoint: () => any, tell?: () => number }} s
+ * @param {string} what the record being read ("window", "control", …)
+ * @returns {{x: number, y: number}}
+ */
+function readPointRecord(s, what) {
+	const pt = s.readPoint();
+	if (pt) return pt;
+	Log(
+		LogLevel.ERROR,
+		"CHUImporter",
+		`ReadPoint past end of stream: ${what} at offset ${s.tell?.() ?? "?"}`,
+	);
+	return { x: 0, y: 0 };
+}
+
 /** Common 14-byte control prefix (IESDP "Common fields"; CHUImporter GetControl). */
 function readControlCommon(s) {
 	return {
 		controlId: s.readDword(),
 		// ReadRegion origin is a ReadPoint — ieWordSigned (DataStream.cpp:76–84, CHUImporter.cpp:405)
 		...(() => {
-			const pt = s.readPoint();
+			const pt = readPointRecord(s, "control origin");
 			return { x: pt.x, y: pt.y };
 		})(),
 		width: s.readWord(),
@@ -122,11 +143,11 @@ function readControlBody(s, type) {
 				cycle: s.readWord(), // 0x28
 				// knob/cap origins are ReadPoints — ieWordSigned (CHUImporter.cpp:225–230)
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "progressbar knob");
 					return { knobX: pt.x, knobY: pt.y };
 				})(), // 0x2a
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "progressbar cap");
 					return { capX: pt.x, capY: pt.y };
 				})(), // 0x2e
 			};
@@ -152,11 +173,11 @@ function readControlBody(s, type) {
 				carotFrame: s.readWord(), // 0x30
 				// carot pos and caret offset are ReadPoints — ieWordSigned (:227–230)
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "textedit carot");
 					return { carotX: pt.x, carotY: pt.y };
 				})(), // 0x32
 				...(() => {
-					const pt = s.readPoint();
+					const pt = readPointRecord(s, "textedit caret offset");
 					return { caretOffsetX: pt.x, caretOffsetY: pt.y };
 				})(), // 0x36
 				font: readResRef(s), // 0x3a
@@ -229,7 +250,7 @@ export function parseChu(input, name = "<memory>") {
 			version,
 		});
 	}
-	const windowCount = s.readDword(); // 0x08
+	const windowCountRaw = s.readDword(); // 0x08
 	const controlsOffset = s.readDword(); // 0x0c
 	const windowsOffset = s.readDword(); // 0x10
 
@@ -244,9 +265,23 @@ export function parseChu(input, name = "<memory>") {
 	// from GemRB is recorded in docs/engine/decisions.md (round 1511) — for every 28-byte
 	// pack, which is all of BG2:EE's gameplay packs, this is byte-identical to it.
 	const panelSpan = Math.abs(controlsOffset - windowsOffset);
-	const derived = windowCount > 0 ? Math.round(panelSpan / windowCount) : CHU_WINDOW_SIZE;
+	const derived = windowCountRaw > 0 ? Math.round(panelSpan / windowCountRaw) : CHU_WINDOW_SIZE;
 	const panelSize = derived >= 36 ? 36 : CHU_WINDOW_SIZE;
 	const namePrefix = panelSize === 36 ? 8 : 0;
+	// rule 21: the window count is a raw dword (up to 2^32-1) and upstream loops it
+	// unchecked (CHUImporter.cpp:36–39) — a corrupt pack would spin for 2^32 iterations
+	// and grow the windows array until the process died. A record needs panelSize bytes,
+	// so the file itself is the bound.
+	const windowCount = Math.min(
+		windowCountRaw,
+		Math.max(0, Math.floor((bytes.length - windowsOffset) / panelSize)),
+	);
+	if (windowCount !== windowCountRaw)
+		Log(
+			LogLevel.ERROR,
+			"CHUImporter",
+			`${name}: window count ${windowCountRaw} exceeds the file length; clamped to ${windowCount}`,
+		);
 
 	const windows = [];
 	for (let i = 0; i < windowCount; i++) {
@@ -265,7 +300,7 @@ export function parseChu(input, name = "<memory>") {
 			unknown2: s.readWord(),
 			// window record origin is a ReadPoint too (CHUImporter.cpp:134–135)
 			...(() => {
-				const pt = s.readPoint();
+				const pt = readPointRecord(s, "window origin");
 				return { x: pt.x, y: pt.y };
 			})(),
 			width: s.readWord(),
@@ -283,6 +318,18 @@ export function parseChu(input, name = "<memory>") {
 	let controlCount = 0;
 	for (const w of windows) {
 		controlCount = Math.max(controlCount, w.firstControlIndex + w.controlCount);
+	}
+	// rule 21: same bound for the control table — each entry is an 8-byte (offset,
+	// length) pair, so the file length caps the count (upstream reads it unchecked,
+	// CHUImporter.cpp:389–400).
+	const controlTableSlots = Math.max(0, Math.floor((bytes.length - controlsOffset) / 8));
+	if (controlCount > controlTableSlots) {
+		Log(
+			LogLevel.ERROR,
+			"CHUImporter",
+			`${name}: control count ${controlCount} exceeds the control table (${controlTableSlots} entries)`,
+		);
+		controlCount = controlTableSlots;
 	}
 	const controls = [];
 	for (let i = 0; i < controlCount; i++) {

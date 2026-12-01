@@ -10946,3 +10946,65 @@ camelCase, so `RunFunction`needs a rename map.`resolveGUIScriptFunction` now
   target-less records got the generated mirror target. Six previously untested
   gameplay-relevant modules gained pins (`ServiceCache`, `RgbaCanvas`, `VarFile`,
   `AudioPlaybackConfig`, `BGCommon`, `ImportGame`).
+
+## Round 1633 — wave-9 MED sweep: CHU loop bounds + read context, layout termination, effect seams, BCS truncation, Actor latches
+
+The MED tier of [`audit-wave9-report.md`](audit-wave9-report.md) minus the
+in-flight world/scriptable rows. Every fix keeps upstream's law and adds the
+rule-12 log or the rule-21 bound where the 1:1 port had neither; pins live in
+`packages/engine/test/r1633-wave9-meds.test.js` (13).
+
+- **CHUImporter reads are bounded and self-naming (w9-UI-7, w9-UI-8).** Upstream
+  loops the header's raw window count and a panel's `controlCount` unchecked
+  (CHUImporter.cpp:36–39,389–400), which is fine for hand-authored packs and fatal
+  for a corrupt one: 2^32 iterations and an unbounded array. Both counts are now
+  clamped to what the file can physically hold (windows by the panel span to EOF,
+  controls by the 8-byte table slots to EOF) with an ERROR naming the declared and
+  clamped values — a deviation from upstream only in the _diagnosis_, since upstream
+  would simply crash. Six `ReadPoint` sites went through the same treatment:
+  `DataStream.readPoint` answers `null` on a short stream (DataStream.cpp:78–84) and
+  the port dereferenced it, so one `readPointRecord(s, what)` helper now logs the
+  record + offset and yields a zero origin.
+- **Layout exclusion has its progress guard back (w9-UI-9).** `TextContainer.cpp:592`
+  asserts `exContent != content`; the port had dropped the assert, so a layout point
+  that could not leave its own content (overlapping or zero-size exclusion regions,
+  i.e. any data-dependent geometry) looped forever. It logs
+  `layout exclusion could not make progress` and breaks — the content is placed at
+  the point it could not escape, which is the most the layout can honestly do.
+- **The dispel feedback uses the real seams (w9-EFFECTS-2).** `removeLevelEffects`
+  had invented a `displayDispelFeedback` seam that nothing supplied, so the
+  "Spell removed: (school)" line was always lost. It now does what
+  EffectQueue.cpp:1679–1691 does — `LoadTable("mschool"/"msectype", true)`, then
+  `QueryFieldAsStrRef(type, 0)` through `DisplayRollStringName(msg, WHITE, target)`.
+  Both seams already existed in boot's fx services (`loadTable` loads silently, the
+  signature matches), so this was a wiring bug, not a missing port. The default
+  services log the missing seam instead of dropping the line.
+- **Tint is a value (w9-EFFECTS-3).** `ScriptedAnimation::Draw(const Region&, Color
+tint, …)` (ScriptedAnimation.cpp:588) takes the tint by value and ShaderTint
+  (Video/Pixels.h:120–125) scales r/g/b in the copy; the port mutated the caller's
+  object _and_ handed that same object to its twin, so a multi-entry VEF entry
+  double-tinted every later entry. The twin call and the shader step now build local
+  `Color`s (alpha untouched, as upstream).
+- **PARTY fan-out forces FX_APPLIED (w9-EFFECTS-4) and the unported-opcode report is
+  per queue (w9-EFFECTS-5).** EffectQueue.cpp:603 returns `FX_APPLIED` after the fan
+  out, not the last member's result (which made a party-wide effect look refused
+  whenever the final member failed, truncating stacks). The "opcode has no handler"
+  set was module-level, so it survived engine rebuilds and swallowed a second boot's
+  first hit; it lives on the queue now.
+- **A truncated .BCS is diagnosable (w9-GAMESCRIPT-4).** `ReadResponseSet` returns
+  nullptr when the `RS` header is missing (ParseBCS.cpp:191–206); the port then
+  dereferenced it inside `GameScript.update`, throwing an unlogged `TypeError` far
+  from the cause. `readResponseBlock` logs the truncation with the stream offset and
+  returns an inert `{responses: []}` block, so the script loads and does nothing.
+- **The 3ed/IWD2/PST latches are real (w9-SCRIPTABLE-6).** `Actor.svc()` pinned
+  `third`, `iwd2fx` and `pstflags` to `false` while `this.third`/`this.pst_flags`
+  already carried the answer (Scriptable.cpp:279–280, Interface.h:695–700), so every
+  3ed save/resist branch ran the 2ed law — a rule-15 divergence that would only
+  surface when IWD2 lands. `iwd2fx` is `HasFeature(GFFlags.ENHANCED_EFFECTS)`, the
+  latch EffectQueue.cpp:68 keys off.
+- **Cure effects ride core->ApplyEffect (w9-SCRIPTABLE-7).** `CureInvisibility` and
+  `CureSanctuary` applied ForceVisible / Cure:Sanctuary straight into the actor's
+  queue, bypassing the Interface immunity/bounce gauntlet
+  (Interface.cpp:3679–3718) that `Actor.cpp:10924–10926,10955` uses. Both now go
+  through `svc().applyEffect(fx, this, this)`; a harness without the seam keeps the
+  in-queue application and says so at DEBUG.

@@ -111,6 +111,65 @@ for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no l
   split ledger (verified entries: 4 without a test, 0 with portPercent<100) — recorded
   as a stale measurement from an older ledger revision, not a live defect.
 
+## r1633 (2026-12-01, wave-9 MED sweep — CHU bounds/read context, layout termination, effect tint/party/seams, BCS truncation, Actor latches) — pins in `packages/engine/test/r1633-wave9-meds.test.js` (13)
+
+- **w9-UI-7 (MED, rule 21) fixed r1633** — `parseChu` looped the raw header dword
+  for both tables: a corrupt pack (window count or a panel's `controlCount`) spun
+  for up to 2^32 iterations and grew the arrays until the process died
+  (`CHUImporter.cpp:36–39,389–400` are unchecked upstream). Both counts are now
+  clamped to what the file can hold — windows by `bytes.length - windowsOffset`,
+  controls by `(bytes.length - controlsOffset) / 8` — with a rule-12 ERROR naming
+  the declared and clamped counts.
+- **w9-UI-8 (MED, rule 12) fixed r1633** — six `ReadPoint` sites in CHUImporter
+  dereferenced `DataStream.readPoint`'s `null` on a short stream (DataStream.cpp:78–84),
+  producing a contextless `TypeError` that named neither the file nor the record.
+  One `readPointRecord(s, what)` helper now logs `ReadPoint past end of stream:
+<record> at offset N` and yields a zero origin, so the import still reports what
+  it could not read.
+- **w9-UI-9 (MED, rule 21) fixed r1633** — `TextContainer.layoutContentsFrom` had
+  dropped upstream's `assert(exContent != content)` (TextContainer.cpp:592); on
+  data-dependent geometry (overlapping/zero-size exclusion regions) a layout point
+  that cannot leave its own content looped forever. It now logs
+  `layout exclusion could not make progress` at WARNING and breaks, placing the
+  content at the point it could not escape.
+- **w9-EFFECTS-2 (MED) fixed r1633** — `EffectQueue.removeLevelEffects` called an
+  invented `displayDispelFeedback` seam that nothing supplied, so the mschool/
+  msectype removal line was silently lost; it now loads the table and shows the
+  row's `QueryFieldAsStrRef(type, 0)` through `DisplayRollStringName(msg, WHITE,
+target)` exactly as EffectQueue.cpp:1679–1691 does (the real `loadTable`/
+  `displayRollStringName` seams already existed in boot's fx services). A harness
+  without them logs the missing service instead of dropping the line.
+- **w9-EFFECTS-3 (MED, rule 5) fixed r1633** — `ScriptedAnimation.draw` mutated the
+  caller's `Color tint` in its COLOR_MOD step and handed the same object to its
+  twin, so a multi-entry VEF entry double-tinted every later entry. Upstream takes
+  `Color tint` **by value** (ScriptedAnimation.cpp:588; ShaderTint at
+  Video/Pixels.h:120–125 scales r/g/b, alpha untouched), so both the twin call and
+  the shader step now copy.
+- **w9-EFFECTS-4 (MED) fixed r1633** — `FX_TARGET_PARTY` returned the last member's
+  apply result, so a party-wide effect looked refused whenever the final member
+  failed; EffectQueue.cpp:603 forces `FX_APPLIED` after the fan-out.
+- **w9-EFFECTS-5 (MED, rule 21) fixed r1633** — the unported-opcode report set was a
+  module-level `Set`, so it survived engine rebuilds and swallowed a second boot's
+  first hit. It is per queue instance now.
+- **w9-GAMESCRIPT-4 (MED, rule 12) fixed r1633** — a truncated .BCS loses its `RS`
+  header, `readResponseSet` returns null (ParseBCS.cpp:191–206) and the port then
+  dereferenced it inside `GameScript.update` — an unlogged `TypeError` instead of a
+  diagnosable import. `readResponseBlock` now logs the truncation (with the offset)
+  and returns an inert `{responses: []}` block.
+- **w9-SCRIPTABLE-6 (MED, rule 15) fixed r1633** — `Actor.svc()` hard-coded
+  `third: false, iwd2fx: false, pstflags: false` while `this.third`/`this.pst_flags`
+  already held the truth, so every 3ed/IWD2/PST branch in the save/resist pipeline
+  ran the 2ed law (Interface.h:695–700 globals; EffectQueue.cpp:68 keys `iwd2fx` off
+  `HasFeature(GFFlags.ENHANCED_EFFECTS)`). All three now latch the real values.
+- **w9-SCRIPTABLE-7 (MED) fixed r1633** — `cureInvisibility`/`cureSanctuary` applied
+  their cure effect straight into the actor's queue, bypassing the Interface
+  immunity/bounce gauntlet; both now go through `svc().applyEffect(fx, this, this)`
+  (Actor.cpp:10924–10926,10955 → Interface.cpp:3679–3718), falling back to the queue
+  with a DEBUG note for a harness without the seam.
+- **Verified clean this round:** `batch14/15/16-scriptedanimation`, the effectqueue
+  suites, the CHU parse/decode/createwindow suites and the actor casting-helper pins
+  all still pass unchanged (5310 unit tests, 0 failures).
+
 ## r1631 (2026-12-01, memory-guard sweep — rule 22 hardening)
 
 - **MG-1 (HIGH, tooling — root cause of the 45 GB run):** a test run reached

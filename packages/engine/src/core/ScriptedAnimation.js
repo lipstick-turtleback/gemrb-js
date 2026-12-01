@@ -579,7 +579,10 @@ export class ScriptedAnimation {
 
 	/** Draw (ScriptedAnimation.cpp:570–649) — through the injected video driver. */
 	draw(vp, tint, height, flags) {
-		if (this.twin) this.twin.draw(vp, tint, height, flags);
+		// ScriptedAnimation.cpp:588 takes `Color tint` BY VALUE, so the COLOR_MOD step
+		// below only modifies this entry's copy. The port mutated the caller's object,
+		// which double-tinted every later entry of a multi-entry VEF (w9-EFFECTS-3).
+		if (this.twin) this.twin.draw(vp, new Color(tint.r, tint.g, tint.b, tint.a), height, flags);
 		if (this.justCreated) return;
 		let bf = flags;
 		if (this.Transparency & IE_VVC.TRANSPARENT) bf |= BlitFlags.HALFTRANS;
@@ -589,12 +592,17 @@ export class ScriptedAnimation {
 		if (this.Transparency & IE_VVC.BLENDED) bf |= BlitFlags.ONE_MINUS_DST;
 		if (this.Transparency & IE_VVC.NO_TIMESTOP) bf &= ~BlitFlags.GREY >>> 0;
 		else if (this.Transparency & IE_VVC.GREYSCALE) bf |= BlitFlags.GREY;
-		if (bf & BlitFlags.COLOR_MOD) {
-			// ShaderTint (Video/Pixels.h:120–125).
-			tint.r = (this.Tint.r * tint.r) >> 8;
-			tint.g = (this.Tint.g * tint.g) >> 8;
-			tint.b = (this.Tint.b * tint.b) >> 8;
-		}
+		// ShaderTint (Video/Pixels.h:120–125: r/g/b scaled, alpha untouched) on a LOCAL
+		// copy — see the by-value note above.
+		const useTint =
+			bf & BlitFlags.COLOR_MOD
+				? new Color(
+						(this.Tint.r * tint.r) >> 8,
+						(this.Tint.g * tint.g) >> 8,
+						(this.Tint.b * tint.b) >> 8,
+						tint.a,
+					)
+				: tint;
 		const p = new Point(
 			this.Pos.x - vp.x + this.XOffset,
 			this.Pos.y - vp.y - this.ZOffset + this.YOffset,
@@ -618,10 +626,11 @@ export class ScriptedAnimation {
 				this.palette,
 				p,
 				bf | BlitFlags.BLENDED,
-				tint,
+				useTint,
 			);
 		}
-		if (this.light) this.videoDriver?.blitGameSprite(this.light, p, bf | BlitFlags.BLENDED, tint);
+		if (this.light)
+			this.videoDriver?.blitGameSprite(this.light, p, bf | BlitFlags.BLENDED, useTint);
 	}
 
 	/** StopSound (ScriptedAnimation.cpp:507–513). */

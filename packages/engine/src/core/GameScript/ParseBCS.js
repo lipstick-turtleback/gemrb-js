@@ -267,6 +267,17 @@ export class ParseBCS {
 		if (!stream.readLine(10)?.startsWith("CR")) return null;
 		const condition = this.readCondition(stream);
 		const responseSet = this.readResponseSet(stream);
+		if (!responseSet) {
+			// A truncated .BCS loses its "RS" header, so upstream's ReadResponseSet returns
+			// nullptr (ParseBCS.cpp:191–206) and the port then dereferenced it inside
+			// GameScript.update — an unlogged TypeError instead of a diagnosable import
+			// (w9-GAMESCRIPT-4). Name the truncation and leave the block inert (rule 12).
+			this.log(
+				"error",
+				`truncated script: response block at offset ${stream.tell?.() ?? "?"} has no RS header — its actions are dropped`,
+			);
+			return { condition, responseSet: { responses: [] } };
+		}
 		return { condition, responseSet };
 	}
 

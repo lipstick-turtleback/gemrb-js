@@ -1973,7 +1973,11 @@ export class Actor extends Movable {
 		if (this.Modified[IE.IE_STATE_ID] & s.stateInvisible) {
 			const opcode = queue ? queue.svc().resolveEffect("ForceVisible") : 0xffffffff;
 			const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
-			if (newfx) queue.applyEffect(this, newfx);
+			// Actor.cpp:10924–10926 goes through core->ApplyEffect, i.e. the immunity/bounce
+			// gauntlet (Interface.cpp:3679–3718). The port applied straight into the actor's
+			// queue, so a protected creature's invisibility was cured regardless of its
+			// immunities (w9-SCRIPTABLE-7).
+			if (newfx) this.#applyThroughCore(newfx);
 			// not sure, but better than nothing
 			if (!(this.Modified[IE.IE_STATE_ID] & s.stateInvisible)) {
 				this.addTrigger(new TriggerEntry(TRIGGER.becamevisible));
@@ -2002,7 +2006,22 @@ export class Actor extends Movable {
 		const queue = this.fxqueue;
 		const opcode = queue ? queue.svc().resolveEffect("Cure:Sanctuary") : 0xffffffff;
 		const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
-		if (newfx) queue.applyEffect(this, newfx);
+		// core->ApplyEffect again (Actor.cpp:10955) — immunity first, then the queue.
+		if (newfx) this.#applyThroughCore(newfx);
+	}
+
+	/** core->ApplyEffect(fx, this, this) — the Interface-level gauntlet
+	 * (Interface.cpp:3679–3718). A harness without the seam keeps the old in-queue
+	 * application, but says so (rule 12) instead of hiding the immunity bypass. */
+	#applyThroughCore(newfx) {
+		const core = this.svc().applyEffect;
+		if (typeof core === "function") return core(newfx, this, this);
+		Log(
+			LogLevel.DEBUG,
+			"Actor",
+			"ApplyEffect: no core apply service; applying into the queue without the immunity check",
+		);
+		return this.fxqueue?.applyEffect(this, newfx) ?? 0;
 	}
 
 	/**
@@ -2867,9 +2886,14 @@ export class Actor extends Movable {
 		const base = super.svc();
 		const out = memoSvc(this, "_svcActor", base, () => ({
 			...base,
-			third: false,
-			iwd2fx: false,
-			pstflags: false,
+			// Globals latches (Interface.h:695–700). They were hard-coded false while
+			// `this.third`/`this.pst_flags` already hold the truth, so every 3ed/IWD2/PST
+			// branch inside EffectQueue's save/resist pipeline ran the 2ed law (rule 15,
+			// w9-SCRIPTABLE-6). `iwd2fx` is the IWD2 special-feature latch upstream keys off
+			// HasFeature(GFFlags::ENHANCED_EFFECTS), EffectQueue.cpp:68.
+			third: this.third,
+			iwd2fx: this.services.hasFeature?.(GFFlags.ENHANCED_EFFECTS) ?? false,
+			pstflags: this.pst_flags,
 			// CFGCache.stateInvisible (Actor.cpp:111,1666–1670)
 			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
 			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>

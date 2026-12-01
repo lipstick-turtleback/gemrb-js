@@ -43,8 +43,9 @@ import { Point } from "./Region.js";
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
 
-/** Opcodes already reported as unported (once each, see applyEffect). */
-const unportedOpcodes = new Set();
+// Unported-opcode reports are tracked per queue instance (`_unportedOpcodes`, see
+// applyEffect). A module-level Set survived engine rebuilds, so a second boot's first
+// unported-opcode hit was silently swallowed (w9-EFFECTS-5).
 
 // STITypes (EffectQueue.h:155–183) — spell-prot IDS targeting rows.
 const STI = Object.freeze({
@@ -349,6 +350,14 @@ export class EffectQueue {
 			hasFeature: () => false,
 			checkMagicResistance: (target, fx, caster) => this.checkMagicResistance(target, fx, caster),
 			checkSaves: (target, fx) => this.checkSaves(target, fx),
+			// gamedata->LoadTable / displaymsg->DisplayRollStringName (EffectQueue.cpp:1679–1691).
+			// A harness that supplies neither is named instead of silently losing the line.
+			loadTable: (ref) => {
+				Log(LogLevel.WARNING, "EffectQueue", "LoadTable({}): no table service supplied", ref);
+				return null;
+			},
+			displayRollStringName: (ref) =>
+				Log(LogLevel.WARNING, "EffectQueue", "Cannot display message {}: service unavailable", ref),
 			getCasterObject: () => null, // game->GetActorByGlobalID(fx.CasterID)
 			getActors: () => [], // area actor enumeration (party=true → all incl. party; false → non-party)
 			getParty: () => [], // game->GetPC list (FX_TARGET_PARTY)
@@ -952,6 +961,7 @@ export class EffectQueue {
 	 * remove-first (one resource) mode. The mschool/msectype feedback rides a seam.
 	 */
 	removeLevelEffects(level, flags, match, target) {
+		const svc = this.svc();
 		let removed = "";
 		for (const fx of this.effects) {
 			if (fx.Power > level) continue;
@@ -962,11 +972,21 @@ export class EffectQueue {
 			if (flags & RL.DISPELLABLE && !(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 			if (flags & RL.REMOVEFIRST) removed = fx.SourceRef;
-			// provide feedback (presentation seam)
+			// provide feedback (EffectQueue.cpp:1679–1691): the spell-school / secondary
+			// type table's first column is the removable-spell line, shown with
+			// DisplayRollStringName(msg, WHITE, target). The port had invented a
+			// `displayDispelFeedback` seam that nothing supplied, so the line was lost
+			// (w9-EFFECTS-2).
 			if (flags & RL.MATCHSCHOOL) {
-				this.svc().displayDispelFeedback?.("mschool", fx.PrimaryType, target);
+				const schoolTable = svc.loadTable?.("mschool", true) ?? null;
+				if (!schoolTable) continue;
+				const msg = schoolTable.queryFieldAsStrRef(fx.PrimaryType, 0);
+				svc.displayRollStringName?.(msg, GUIColors.WHITE, target);
 			} else if (flags & RL.MATCHSECTYPE) {
-				this.svc().displayDispelFeedback?.("msectype", fx.SecondaryType, target);
+				const secTable = svc.loadTable?.("msectype", true) ?? null;
+				if (!secTable) continue;
+				const msg = secTable.queryFieldAsStrRef(fx.SecondaryType, 0);
+				svc.displayRollStringName?.(msg, GUIColors.WHITE, target);
 			}
 		}
 	}
@@ -1138,8 +1158,9 @@ export class EffectQueue {
 			// unknown opcode → ABORT (EffectQueue.cpp:1231–1234, silent upstream because
 			// GemRB registers every opcode). Port addition: in this port a missing
 			// descriptor means an unported opcode, so it is reported once per opcode.
-			if (!unportedOpcodes.has(fx.Opcode)) {
-				unportedOpcodes.add(fx.Opcode);
+			this._unportedOpcodes ??= new Set();
+			if (!this._unportedOpcodes.has(fx.Opcode)) {
+				this._unportedOpcodes.add(fx.Opcode);
 				Log(
 					LogLevel.WARNING,
 					"EffectQueue",
@@ -1554,12 +1575,12 @@ export class EffectQueue {
 				return applyAndKeep(pretarget, fx, dest);
 			}
 			case 3: {
-				// PARTY — game->GetPC list (not area actors)
-				let flg = FX_RESULT.APPLIED;
-				for (const actor of s.getParty()) {
-					flg = applyAndKeep(actor, fx.clone(), actor.Pos);
-				}
-				return flg;
+				// PARTY — game->GetPC list (not area actors). EffectQueue.cpp:603 forces
+				// FX_APPLIED after the fan-out; returning the last member's result made a
+				// party-wide effect look refused whenever the final member failed, which
+				// truncated stacks early (w9-EFFECTS-4).
+				for (const actor of s.getParty()) applyAndKeep(actor, fx.clone(), actor.Pos);
+				return FX_RESULT.APPLIED;
 			}
 			case 8: {
 				// ALL_BUT_SELF

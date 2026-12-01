@@ -2373,6 +2373,8 @@ export async function bootEngine({
 		// the seam keeps upstream's argument order so a call site cannot drop one silently.
 		displayConstantStringName: (ref, color, actor) =>
 			displaymsg.displayConstantStringName(ref, color, actor),
+		// (EffectQueue.cpp:1679–1691's removal feedback uses the loadTable /
+		// displayRollStringName seams defined further down this same object — w9-EFFECTS-2.)
 		getSpell: (ref) => gameData.getSpell(ref, true),
 		// core->GetString for the RESOURCE token (FXOpcodes.cpp:8253)
 		getString: (strref) => getString(strref),

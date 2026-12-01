@@ -590,6 +590,20 @@ export class ContentContainer extends View {
 					}
 				}
 				exContent = this.contentAtPoint(this.layoutPoint);
+				// TextContainer.cpp:592 `assert(exContent != content)` — the progress guard.
+				// Without it a layoutPoint that cannot leave its own content spins forever on
+				// data-dependent geometry (overlapping/zero-size exclusion regions); breaking
+				// keeps the layout up to date with what could be placed (rule 21, w9-UI-9).
+				if (exContent === content) {
+					log(
+						LogLevel.WARNING,
+						"TextContainer",
+						"layout exclusion could not make progress at ({}, {}); content placed anyway",
+						this.layoutPoint.x,
+						this.layoutPoint.y,
+					);
+					break;
+				}
 			}
 			const rgns = content.layoutForPointInRegion(this.layoutPoint, layoutFrame);
 			if (!rgns.length) return; // :570
