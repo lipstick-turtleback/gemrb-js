@@ -23,7 +23,7 @@ Every HIGH of this wave was closed in r1649 with a pinning test in
 `packages/engine/test/r1648-wave10-highs.test.js` (13). The rows themselves moved
 verbatim to the archive with their fix status.
 
-### MED (60) — 33 fixed (r1649–r1655), 27 still open
+### MED (60) — 26 fixed (r1649–r1655), 34 still open
 
 Fixed so far and moved to the archive: the r1649 seam batch, the r1650 uicore/services/world
 batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch and r1654's spell-row/level-up batch and r1655's clock/selection batch.
