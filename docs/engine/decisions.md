@@ -12004,3 +12004,51 @@ rather than against another copy of itself, plus the `+1` cell. The new pin cove
 observable halves: step 0 runs once per request-bearing frame and not on quiet ones; terrain and
 actors are fresh objects every frame while an unchanged grid keeps its identity; a changed cache
 re-takes it; and a grid is byte-identical to the cache's data yet cannot be aliased to it.
+
+## Round 1669 — wave-10 MED batch 20: TileProps has one representation, and the packer lives in the importer
+
+`core/TileProps.h:42–127` is a small class: `propPtr` (a packed 32-bit buffer), `size`, and the
+`propImage` it came from. Terrain is _one_ image whose channels are the four quarry maps — R =
+searchmap/passability, G = material (the raw SR index), B = elevation, A = lighting
+(`TileProps.cpp:20–25`) — written through `SetTileProp`/`PaintSearchMap` and read through
+`QueryTileProp`/`QuerySearchMap`/`Query{Material,Elevation,Lighting}`. The port had grown a
+second representation on top of that: `#initDecoded` took four plane arrays, a
+`searchMap`/`material`/`elevation`/`lighting` getter+setter pair unpacked and repacked the buffer
+on every read and write, and a `_palette` field let a decoded object smuggle in a lightmap
+palette that upstream reads only from `propImage->GetPalette()` (`TileProps.cpp:113–122`). The
+constructor duck-typed between a sprite and that object.
+
+The reason this mattered beyond tidiness: every consumer could pick a different view of the same
+bytes, and two did — `Map` packed a decoded grid inside its own constructor, and the pathfinder
+scheduler unpacked the searchmap channel into a fresh `Uint8Array` for every snapshot it took.
+Neither is what upstream does, and the redundant unpack was on the per-request path.
+
+So the layer is deleted rather than reconciled. `TileProps` keeps upstream's only ctor
+(`TileProps.h:76`) and refuses a plain object with a logged warning; `QueryLighting` resolves
+through `propImage` alone; `OwningTileProps::CopyFrom` no longer resets a palette field that does
+not exist. The packing moved to the function upstream packs in: `AREImporter::MakeTileProps`
+(`AREImporter.cpp:192–269`) is now `makeTileProps()` in
+`packages/engine/src/plugins/AREImporter/AREImporter.js`, sizing the buffer from the WED's tile
+extent and leaving `TileProps::default*` in the cells a cropped SR/HT/LM does not cover
+(`:236–247`). `importArea` hands the built props to `Map` (`Map.cpp:187–191`), so `Map` no longer
+assembles terrain at all.
+
+One recorded deviation, at the thinnest seam: upstream packs the pixels while it reads the three
+bitmaps through `VideoDriver->CreateSprite` + the sprite iterator's `WriteRGBA` (`:222–267`); the
+port has no packed-format sprite writer, so the channels are decoded first (`parseSearchmap`,
+Searchmap.js) and packed through the upstream buffer API (`OwningTileProps::MakeEmpty` +
+`TileProps::SetTileProp`). Only the _source_ of the channel values differs — the product is the
+packed buffer, and the pin checks the packed bytes against the four maps cell by cell.
+
+Pathfinder side: `PathFinderScheduler.cpp:657` publishes
+`make_shared<const OwningTileProps>(CopyFrom(map->tileProps))`, so the snapshot's terrain half is
+now exactly that copy, flattened to `{width, height, props}` only because a worker message has to
+carry bytes, and rebuilt worker-side with `OwningTileProps::MakeEmpty` (`TileProps.cpp:182–185`).
+Both sides of the worker boundary hold the same representation — previously the worker
+constructed a `TileProps` from a decoded grid, i.e. the very layer being deleted.
+
+Tests changed shape rather than intent: `test/helpers/tileprops.js` packs channels with
+`makeTileProps` and rewrites cells with `fillSearchMap`/`readSearchMap`, so no test can hand a map
+a decoded grid either. Pin: `r1669-wave10-world6-tileprops.test.js` (5 cases — no accessors, no
+decoded ctor, the R/G/B/A packing + defaults, a map reading only packed props, and the snapshot
+copy staying independent of the live map).

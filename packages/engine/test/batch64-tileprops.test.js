@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OwningTileProps } from "../src/core/TileProps.js";
 import { Color, PATH_MAP_FLAGS as F, Point, Size, TileProperty, TileProps } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 test("TileProps QueryElevation maps greyscale to -7..+7 (TileProps.cpp)", () => {
-	const tp = new TileProps({
+	const tp = makeTileProps({
 		width: 2,
 		height: 2,
 		flags: [0, 0, 0, 0],
@@ -18,17 +19,29 @@ test("TileProps QueryElevation maps greyscale to -7..+7 (TileProps.cpp)", () => 
 	assert.equal(tp.queryElevation(new Point(0, 1)), 7, "white = +7");
 });
 
-test("TileProps QueryLighting needs a palette (TileProps.cpp:113–122)", () => {
-	// Upstream: an OwningTileProps copy carries pixels but no source image, so
-	// without a palette the index resolves to Color() — there is no greyscale fallback.
-	const tp = new TileProps({ width: 1, height: 1, flags: [0], lighting: [100] });
-	assert.equal(tp.queryLighting(new Point(0, 0)).r, 0, "no palette → Color()");
-	tp.palette = { getColorAt: (v) => ({ r: v, g: 0, b: 0 }) };
+test("TileProps QueryLighting resolves through the prop image's palette (TileProps.cpp:113–122)", () => {
+	// The LIGHTING index is resolved by the prop image's palette, and an owning copy carries
+	// the pixels but no image — so a copy has no palette and resolves to Color(), with no
+	// greyscale fallback anywhere on the class.
+	const packed = new Uint32Array([(F.PASSABLE << 24) | 100]);
+	const sprite = {
+		Frame: { size: new Size(1, 1) },
+		format: { Bpp: 4 },
+		getPitch: () => 4,
+		lockSprite: () => packed,
+		getPalette: () => ({ getColorAt: (v) => ({ r: v, g: 0, b: 0 }) }),
+	};
+	const tp = new TileProps(sprite);
 	assert.equal(tp.queryLighting(new Point(0, 0)).r, 100, "palette resolution");
+	const copy = OwningTileProps.copyFrom(tp);
+	assert.equal(copy.queryLighting(new Point(0, 0)).r, 0, "owning copies have no palette");
+	// A packed props buffer built without an image has no palette either.
+	const bare = makeTileProps({ width: 1, height: 1, lighting: [100] });
+	assert.equal(bare.queryLighting(new Point(0, 0)).r, 0, "no prop image → Color()");
 });
 
 test("TileProps SetTileProp/GetSize/bounds (TileProps.cpp)", () => {
-	const tp = new TileProps({ width: 2, height: 2, flags: [0, 0, 0, 0], elevation: [0, 0, 0, 0] });
+	const tp = makeTileProps({ width: 2, height: 2, flags: [0, 0, 0, 0], elevation: [0, 0, 0, 0] });
 	assert.equal(tp.getSize().w, 2);
 	tp.setTileProp(new Point(1, 1), TileProperty.ELEVATION, 255);
 	assert.equal(tp.queryElevation(new Point(1, 1)), 7);
@@ -56,7 +69,7 @@ test("TileProps packs terrain channels into GemRB's 32-bit pixel format", () => 
 		],
 		[4, 32, 24, 16, 8, 0, 0xff000000, 0x00ff0000, 0x0000ff00, 0x000000ff],
 	);
-	const tp = new TileProps({
+	const tp = makeTileProps({
 		width: 2,
 		height: 1,
 		flags: [F.PASSABLE | F.PC, F.TRAVEL],
@@ -116,7 +129,7 @@ test("PaintSearchMap marks only walkable footprint cells and preserves terrain a
 	flags[2 * 7 + 3] = F.IMPASSABLE;
 	flags[3 * 7 + 2] = F.PASSABLE | F.DOOR_OPAQUE | F.NPC;
 	flags[3 * 7 + 4] = F.TRAVEL;
-	const tp = new TileProps({ width: 7, height: 7, flags });
+	const tp = makeTileProps({ width: 7, height: 7, flags });
 	tp.paintSearchMap(new Point(3, 3), 2, F.PC);
 	assert.equal(tp.querySearchMap(new Point(3, 3)), F.PASSABLE | F.PC);
 	assert.equal(tp.querySearchMap(new Point(3, 2)), F.IMPASSABLE, "walls never carry actor marks");
@@ -138,7 +151,7 @@ test("PaintSearchMap marks only walkable footprint cells and preserves terrain a
 });
 
 test("PaintSearchMap clamps uint16 block sizes, clips edges and accepts the upstream overload order", () => {
-	const tp = new TileProps({
+	const tp = makeTileProps({
 		width: 19,
 		height: 19,
 		flags: new Uint8Array(19 * 19).fill(F.PASSABLE),
@@ -158,7 +171,7 @@ test("PaintSearchMap clamps uint16 block sizes, clips edges and accepts the upst
 	assert.equal(tp.querySearchMap(new Point(1, 9)), F.PASSABLE, "maximum painted radius is seven");
 	assert.equal(tp.querySearchMap(new Point(17, 9)), F.PASSABLE);
 
-	const edge = new TileProps({ width: 3, height: 3, flags: new Uint8Array(9).fill(F.PASSABLE) });
+	const edge = makeTileProps({ width: 3, height: 3, flags: new Uint8Array(9).fill(F.PASSABLE) });
 	edge.paintSearchMap(new Point(0, 0), 2, F.PC);
 	assert.equal(edge.querySearchMap(new Point(0, 0)), F.PASSABLE | F.PC);
 	assert.equal(edge.querySearchMap(new Point(1, 0)), F.PASSABLE | F.PC);
@@ -173,7 +186,7 @@ test("PaintSearchMap clamps uint16 block sizes, clips edges and accepts the upst
 });
 
 test("OwningTileProps copies pixels without the source palette and creates zeroed buffers", () => {
-	const source = new TileProps({
+	const source = makeTileProps({
 		width: 2,
 		height: 2,
 		flags: [F.PASSABLE, F.TRAVEL, F.NPC, F.PASSABLE | F.PC],
@@ -181,7 +194,6 @@ test("OwningTileProps copies pixels without the source palette and creates zeroe
 		elevation: [5, 6, 7, 8],
 		lighting: [9, 10, 11, 12],
 	});
-	source.palette = { getColorAt: (value) => ({ r: value, g: value, b: value }) };
 	const copy = OwningTileProps.copyFrom(source);
 	assert.deepEqual(copy.getSize(), source.getSize());
 	assert.notEqual(copy.getPropPtr(), source.getPropPtr());

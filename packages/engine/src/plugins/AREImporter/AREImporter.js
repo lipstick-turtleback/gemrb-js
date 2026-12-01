@@ -32,9 +32,10 @@ import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
-import { Point, Region, SearchmapPoint } from "../../core/Region.js";
+import { Point, Region, SearchmapPoint, Size } from "../../core/Region.js";
 import { roll as coreRoll } from "../../core/RNG.js";
 import { DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
+import { OwningTileProps, TileProperty, TileProps } from "../../core/TileProps.js";
 import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
@@ -44,8 +45,8 @@ import { serializeAre } from "./AREFormat.js";
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
  * `{ name, header, entities }`. Actors are resolved via gameData.getCreature and placed
- * at their ARE stub position/orientation. tileMap/searchMap may be null until the WED
- * boot step (fog/searchmap degrade gracefully).
+ * at their ARE stub position/orientation. tileMap/tileProps may be null until the WED
+ * boot step (fog/pathfinding degrade gracefully).
  */
 /** SetupMainAmbients (AREImporter.cpp:458–481). */
 function setupMainAmbients(mainAmbients) {
@@ -106,10 +107,72 @@ function getSongs(songs) {
 	return ambients;
 }
 
+/**
+ * MakeTileProps (AREImporter.cpp:192–269): the area's terrain is ONE packed 32-bit image,
+ * not four parallel grids — R = searchmap (PathFinderCosts passability), G = material (the
+ * raw SR palette index), B = elevation (HT palette red), A = lighting (LM/LN index), sized
+ * from the WED's tile extent (`tm->GetMapSize() / SEARCHMAP_TILE_{WIDTH,HEIGHT}`) and never
+ * from the bitmaps, so the cells a cropped SR/HT/LM leaves uncovered keep the channel
+ * defaults (:236–247, `TileProps::default*`).
+ *
+ * Port deviation: upstream writes that image through `VideoDriver->CreateSprite` + the
+ * sprite iterator's `WriteRGBA` (:222–267). The port has no packed-format sprite writer, so
+ * the channels are decoded first (`parseSearchmap`, Searchmap.js) and packed here through
+ * the upstream buffer API (`OwningTileProps::MakeEmpty`, `TileProps::SetTileProp`,
+ * TileProps.cpp:42–67,182–185). The product is the same packed buffer every consumer reads
+ * (`QueryTileProp`, `PaintSearchMap`), so there is exactly one authoritative representation.
+ *
+ * @param {{
+ *   width: number, height: number,
+ *   flags?: Uint8Array|null,      // SEARCH_MAP channel (resolved PathMapFlags)
+ *   material?: Uint8Array|null,   // MATERIAL channel; falls back to `terrain`
+ *   terrain?: Uint8Array|null,    // raw SR palette index (upstream's `g = smval`)
+ *   elevation?: Uint8Array|null,  // ELEVATION channel (HT palette red)
+ *   lighting?: Uint8Array|null,   // LIGHTING channel (LM/LN index)
+ * }|null} channels decoded channels from `parseSearchmap`
+ * @returns {import("../../core/TileProps.js").OwningTileProps|null}
+ */
+export function makeTileProps(channels) {
+	if (!channels) return null;
+	const { width = 0, height = 0 } = channels;
+	if (!(width > 0) || !(height > 0)) {
+		Log(LogLevel.ERROR, "AREImporter", "MakeTileProps needs a positive extent: {}", channels);
+		return null;
+	}
+	const props = OwningTileProps.makeEmpty(new Size(width, height));
+	const material = channels.material ?? channels.terrain ?? null;
+	const pos = new SearchmapPoint(0, 0);
+	for (let y = 0; y < height; y++) {
+		pos.y = y;
+		for (let x = 0; x < width; x++) {
+			pos.x = x;
+			const i = y * width + x;
+			// :241–261 — per-cell channel defaults, then the covered bitmaps overwrite them.
+			props.setTileProp(
+				pos,
+				TileProperty.SEARCH_MAP,
+				channels.flags?.[i] ?? TileProps.defaultSearchMap,
+			);
+			props.setTileProp(pos, TileProperty.MATERIAL, material?.[i] ?? TileProps.defaultMaterial);
+			props.setTileProp(
+				pos,
+				TileProperty.ELEVATION,
+				channels.elevation?.[i] ?? TileProps.defaultElevation,
+			);
+			props.setTileProp(
+				pos,
+				TileProperty.LIGHTING,
+				channels.lighting?.[i] ?? TileProps.defaultLighting,
+			);
+		}
+	}
+	return props;
+}
+
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
-	const { gameData, game, tileMap = null, searchMap = null, hasFeature, roll = null } = deps;
+	const { gameData, game, tileMap = null, tileProps = null, hasFeature, roll = null } = deps;
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
 	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
 	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
@@ -120,7 +183,9 @@ export function importArea(record, deps = {}) {
 	const services = {
 		area: header,
 		areaEntities: entities,
-		searchMap,
+		// Map's ctor takes the built props (Map.cpp:187–191); the ARE importer is what
+		// makes them (MakeTileProps, :192–269 above) — Map never packs terrain itself.
+		tileProps,
 		gameData,
 		game,
 		hasFeature,

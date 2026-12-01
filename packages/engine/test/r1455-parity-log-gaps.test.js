@@ -28,9 +28,9 @@ import {
 } from "../src/core/Logging/Logging.js";
 import { findPath, PF } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { TileProps } from "../src/core/TileProps.js";
 import { buildPstOpcodes, FX_RESULT, Point, SearchmapPoint, Size } from "../src/index.js";
 import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 function capture(fn) {
 	const lines = [];
@@ -90,7 +90,7 @@ test("r1455 FindPath timeout logs verbatim upstream message at DEBUG/FindPath (P
 	for (let dx = -1; dx <= 1; dx++)
 		for (let dy = -1; dy <= 1; dy++) flags[(15 + dy) * w + (15 + dx)] = F.SIDEWALL;
 	flags[15 * w + 15] = F.PASSABLE; // goal cell itself passable (no early return)
-	const props = new TileProps({ width: w, height: h, flags });
+	const props = makeTileProps({ width: w, height: h, flags });
 	const source = new SearchmapPoint(2, 2).toNavmapCenter();
 	const goal = new SearchmapPoint(15, 15).toNavmapCenter();
 	const tokens = new Uint8Array(w * h);

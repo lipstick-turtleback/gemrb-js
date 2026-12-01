@@ -19,6 +19,7 @@ import {
 	TileMap,
 	TRIGGER,
 } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 function mkActor(over = {}) {
 	return {
@@ -46,7 +47,7 @@ test("Door IsOpen/SetDoorOpen (Door.cpp)", () => {
 
 test("door state updates search cells and preserves locked state during area import", () => {
 	const map = new AreaMap("ARTEST", new TileMap(), {
-		searchMap: { width: 3, height: 1, flags: new Uint8Array([1, 1, 1]) },
+		tileProps: makeTileProps({ width: 3, height: 1, flags: new Uint8Array([1, 1, 1]) }),
 	});
 	const events = [];
 	// Upstream SetDoorOpen ends with core->SetEventFlag(EF_TARGETMODE) (Door.cpp:271);

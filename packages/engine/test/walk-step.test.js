@@ -19,6 +19,7 @@ import {
 	Table,
 } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const cell = (x, y) => new SearchmapPoint(x, y);
 const pixel = (x, y) => cell(x, y).toNavmapCenter();
@@ -27,7 +28,11 @@ const node = (point) => ({ point, orient: Orient.E, waypoint: false });
 function area(options = {}) {
 	const game = new Game();
 	const map = new AreaMap("test", null, {
-		searchMap: { width: 20, height: 12, flags: new Uint8Array(240).fill(F.PASSABLE) },
+		tileProps: makeTileProps({
+			width: 20,
+			height: 12,
+			flags: new Uint8Array(240).fill(F.PASSABLE),
+		}),
 		stepTime: 566,
 		randomFlip: () => true,
 		...options,

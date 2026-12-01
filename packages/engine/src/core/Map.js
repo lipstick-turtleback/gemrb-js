@@ -100,7 +100,6 @@ import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { STRING_FLAGS } from "./StringMgr.js";
-import { TileProps } from "./TileProps.js";
 import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { AREVersion } from "./versions.js";
@@ -270,7 +269,10 @@ export class AreaMap extends Scriptable {
 		// SetMap guard (area is still null before this line).
 		this.area = this;
 		this.tileMap = tileMap;
-		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
+		// Map.cpp:187–191 — the ctor takes the props the ARE importer already built
+		// (MakeTileProps). The map never assembles terrain itself, and the packed buffer is
+		// the only representation (TileProps.h:42–127).
+		this.tileProps = services.tileProps ?? null;
 		this.actors = [];
 		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles

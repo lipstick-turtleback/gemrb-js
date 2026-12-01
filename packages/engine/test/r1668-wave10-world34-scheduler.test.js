@@ -18,6 +18,7 @@ import { PF } from "../src/core/PathFinder.js";
 import { FindPathRequest } from "../src/core/PathFinderRequest.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { Actor, AreaMap, Game, IE, PathFinderScheduler, Point } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const pixel = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
 
@@ -40,7 +41,7 @@ function setup() {
 	});
 	const game = new Game({ pathFinderScheduler: scheduler });
 	const map = new AreaMap("area", null, {
-		searchMap: { width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) },
+		tileProps: makeTileProps({ width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) }),
 		stepTime: 566,
 	});
 	game.addMap(map);
@@ -104,7 +105,7 @@ test("r1668: terrain and actors are rebuilt every request frame, the traversabil
 	scheduler.sync(game.maps);
 	await null;
 	const second = jobs.at(-1).snapshot;
-	assert.notEqual(second.terrain.flags, first.terrain.flags, "4.2: terrain re-copied");
+	assert.notEqual(second.terrain.props, first.terrain.props, "4.2: terrain re-copied");
 	assert.notEqual(second.actors, first.actors, "4.2: actor vector rebuilt");
 	assert.equal(
 		second.traversability,

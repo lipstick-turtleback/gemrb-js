@@ -591,7 +591,7 @@ import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
-import { importArea } from "./plugins/AREImporter/AREImporter.js";
+import { importArea, makeTileProps } from "./plugins/AREImporter/AREImporter.js";
 import { loadBamFontFromFactory } from "./plugins/BAMImporter/BAMFontManager.js";
 import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
@@ -4264,7 +4264,9 @@ export async function bootEngine({
 				game,
 				hasFeature: hf,
 				roll: interfaceRoll, // AREImporter.cpp:1205 RAND(0, startFrameRange-1)
-				searchMap: cache.peekSearchmap(name),
+				// MakeTileProps (AREImporter.cpp:192–269) builds the packed terrain the Map
+				// ctor takes (Map.cpp:187–191) — the WED-sized SR/HT/LM channels, packed once.
+				tileProps: makeTileProps(cache.peekSearchmap(name)),
 				// container/door registry — ground piles (Map.GetPile) add their own
 				// heap containers here; fog/pathfinding use the searchmap, not this.
 				tileMap: new TileMap({}),

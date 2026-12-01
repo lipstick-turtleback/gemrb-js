@@ -20,7 +20,8 @@ import {
 	EMPTY_ACTOR_TOKEN,
 	SOLID_ACTOR_TOKEN,
 } from "../src/core/TraversabilityCache.js";
-import { SearchmapPoint, TileProps } from "../src/index.js";
+import { SearchmapPoint } from "../src/index.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
 const grid = (width, height, fill = F.PASSABLE) => ({
@@ -50,7 +51,7 @@ test("IsLineWalkable: geometry first, then PASSABLE/ACTOR mask (PathFinder.cpp:8
 });
 
 test("GetBlockedInLine: OR-accumulation + final fixup (PathFinder.cpp:766–795)", () => {
-	const props = new TileProps(grid(12, 8));
+	const props = makeTileProps(grid(12, 8));
 	const s = tile(1, 1).toNavmapCenter();
 	const d = tile(10, 1).toNavmapCenter();
 	assert.equal(getBlockedInLine(props, s, d, false), F.PASSABLE, "open line");
@@ -75,7 +76,7 @@ test("GetBlockedInLine: OR-accumulation + final fixup (PathFinder.cpp:766–795)
 });
 
 test("GetBlockedInLine: DOOR_OPAQUE forces SIDEWALL (PathFinder.cpp:789–791)", () => {
-	const props = new TileProps(grid(12, 8));
+	const props = makeTileProps(grid(12, 8));
 	props.paintSearchMap(tile(5, 1), F.DOOR_OPAQUE | F.PASSABLE);
 	const s = tile(1, 1).toNavmapCenter();
 	const d = tile(10, 1).toNavmapCenter();
@@ -83,7 +84,7 @@ test("GetBlockedInLine: DOOR_OPAQUE forces SIDEWALL (PathFinder.cpp:789–791)",
 });
 
 test("GetBlockedInLineTile: searchmap endpoints walk the same tiles (PathFinder.cpp:806–814)", () => {
-	const props = new TileProps(grid(12, 8));
+	const props = makeTileProps(grid(12, 8));
 	assert.equal(getBlockedInLineTile(props, tile(1, 1), tile(10, 1), false), F.PASSABLE);
 	props.paintSearchMap(tile(5, 1), F.SIDEWALL);
 	assert.equal(getBlockedInLineTile(props, tile(1, 1), tile(10, 1), false), F.SIDEWALL);
@@ -130,7 +131,7 @@ test("LineActorBlockingData applies thresholds and subtracts self only inside th
 });
 
 test("IsWalkableTo composes accumulation + judgment (PathFinder.cpp:851–867)", () => {
-	const props = new TileProps(grid(12, 8));
+	const props = makeTileProps(grid(12, 8));
 	const s = tile(1, 1).toNavmapCenter();
 	const d = tile(10, 1).toNavmapCenter();
 	assert.equal(isWalkableTo(props, s, d, true), true);
@@ -140,7 +141,7 @@ test("IsWalkableTo composes accumulation + judgment (PathFinder.cpp:851–867)",
 	props.paintSearchMap(tile(5, 1), F.SIDEWALL);
 	assert.equal(isWalkableTo(props, s, d, false), false, "walls block regardless");
 	// big-circle inspection widens the line: a wall one tile off the segment
-	const props2 = new TileProps(grid(12, 8));
+	const props2 = makeTileProps(grid(12, 8));
 	props2.paintSearchMap(tile(5, 2), F.SIDEWALL);
 	const d2 = tile(10, 1).toNavmapCenter();
 	assert.equal(isWalkableTo(props2, s, d2, false, 0), true, "size 0 misses the off-line wall");

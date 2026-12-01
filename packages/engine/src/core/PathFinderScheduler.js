@@ -16,6 +16,7 @@ import {
 } from "./PathFinderRequest.js";
 import { calculateQueuedPath } from "./PathFinderWorker.js";
 import { Point } from "./Region.js";
+import { OwningTileProps } from "./TileProps.js";
 
 const expirationFrames = 60; // PathFinderScheduler.h:245
 
@@ -48,6 +49,24 @@ function traversabilityGridOf(map, size) {
 }
 
 /** Immediate, queued and worker modes (PathFinderScheduler.cpp:181–276,341–468). */
+/**
+ * The terrain half of a snapshot (PathFinderScheduler.cpp:657):
+ * `tilePropsSnapshot[mapID] = make_shared<const OwningTileProps>(CopyFrom(map->tileProps))`.
+ * Upstream hands a thread that shared copy; a worker message has to carry bytes, so the
+ * packed copy is flattened to `{width, height, props}` — one representation on both sides of
+ * the boundary, rebuilt worker-side through `OwningTileProps::MakeEmpty`.
+ * @param {import("./TileProps.js").TileProps} tileProps
+ */
+function packedTerrain(tileProps) {
+	const copy = OwningTileProps.copyFrom(tileProps);
+	const props = copy.getPropPtr();
+	return {
+		width: copy.size.w,
+		height: copy.size.h,
+		props: props ? props.slice() : new Uint32Array(0),
+	};
+}
+
 export class PathFinderScheduler {
 	#ids = new FindPathRequestIds();
 	#frame = 0;
@@ -256,11 +275,7 @@ export class PathFinderScheduler {
 			const previous = this.#snapshots.get(map);
 			this.#snapshots.set(map, {
 				version: ++this.#snapshotVersion,
-				terrain: {
-					width: tileProps.size.w,
-					height: tileProps.size.h,
-					flags: tileProps.searchMap.slice(),
-				},
+				terrain: packedTerrain(tileProps),
 				// 4.1 — an unchanged cache keeps its published copy (and its version), so a busy
 				// frame costs nothing here; a changed one (or a new map) re-takes the data.
 				traversability:

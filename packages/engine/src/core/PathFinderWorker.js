@@ -7,8 +7,11 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { clearSearchMapFor, findPath, PF } from "./PathFinder.js";
-import { TileProps } from "./TileProps.js";
+import { Size } from "./Region.js";
+import { OwningTileProps } from "./TileProps.js";
 
 /** PerformPathCalculation (PathFinderScheduler.cpp:788–819). */
 export function calculateRequestedPath(traversability, tileProps, request, options) {
@@ -35,9 +38,34 @@ export function calculateRequestedPath(traversability, tileProps, request, optio
 	return path;
 }
 
+/**
+ * Rebuild the worker's private TileProps from the snapshot's packed copy. Upstream shares one
+ * `std::shared_ptr<const OwningTileProps>` with the worker thread
+ * (PathFinderScheduler.cpp:657, :906–907); a port worker message carries bytes instead, so the
+ * sender serializes the packed buffer (`packedTerrain`) and this side re-materializes it with
+ * the upstream empty-props ctor (OwningTileProps::MakeEmpty, TileProps.cpp:182–185).
+ * @param {{ width: number, height: number, props: Uint32Array }} terrain
+ */
+function tilePropsOf(terrain) {
+	const tileProps = OwningTileProps.makeEmpty(new Size(terrain.width, terrain.height));
+	const dest = tileProps.getPropPtr();
+	if (!dest) return tileProps;
+	if (!terrain.props) {
+		Log(
+			LogLevel.ERROR,
+			"PathFinderWorker",
+			"snapshot terrain carries no packed props: {}",
+			terrain,
+		);
+		return tileProps;
+	}
+	dest.set(terrain.props.subarray(0, dest.length));
+	return tileProps;
+}
+
 /** Worker-side search-map repaint (PathFinder.cpp:682–699, PathFinderScheduler.cpp:1021–1030). */
 export function calculateQueuedPath(snapshot, request, options) {
-	const tileProps = new TileProps(snapshot.terrain);
+	const tileProps = tilePropsOf(snapshot.terrain);
 	if (request.blocksSearchMaps) {
 		clearSearchMapFor(
 			tileProps,

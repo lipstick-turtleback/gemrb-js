@@ -15,6 +15,7 @@ import {
 	Table,
 } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+import { makeTileProps } from "./helpers/tileprops.js";
 
 function setup({ spawns = [], rolls = [], table, powers = {} } = {}) {
 	const loads = [];
@@ -39,7 +40,11 @@ function setup({ spawns = [], rolls = [], table, powers = {} } = {}) {
 	const game = new Game({ gameData: data });
 	game.gameTime = game.time.hour_size * 12;
 	const map = new AreaMap("area", null, {
-		searchMap: { width: 120, height: 80, flags: new Uint8Array(9600).fill(F.PASSABLE) },
+		tileProps: makeTileProps({
+			width: 120,
+			height: 80,
+			flags: new Uint8Array(9600).fill(F.PASSABLE),
+		}),
 		areaEntities: { spawns },
 		randomFlip: () => false,
 		rand(min, max) {

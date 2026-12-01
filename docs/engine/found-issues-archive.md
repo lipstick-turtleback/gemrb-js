@@ -5,6 +5,41 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 20 (TileProps: one representation) — fixed r1669
+
+Pin: `packages/engine/test/r1669-wave10-world6-tileprops.test.js` (5).
+
+| id          | subsystem | port location                                 | finding                                                                                                                                                                                          |
+| ----------- | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-WORLD-6 | world     | packages/engine/src/core/TileProps.js:121–232 | Invented "decoded terrain" compatibility layer inside 'TileProps': a second constructor shape ('#initDecoded', plane arrays) plus 'searchMap'/'material'/'elevation'/'lighting' getters/setters… |
+
+- **W10-WORLD-6** — `core/TileProps.h:42–127` has three members (`propPtr`, `size`,
+  `propImage`) and no per-channel accessors: terrain is written through
+  `SetTileProp`/`PaintSearchMap` and read through `QueryTileProp`/`QuerySearchMap`/
+  `Query{Material,Elevation,Lighting}`. The port had grown a second representation —
+  `#initDecoded` (four plane arrays), a `searchMap`/`material`/`elevation`/`lighting`
+  getter+setter pair that unpacked and repacked the buffer on every read/write, and a
+  `_palette` shadow that let a decoded object carry a lightmap palette — plus a duck-typed
+  constructor that accepted either a sprite or that object. Everything the audit called
+  invented is gone: the ctor now refuses anything without `lockSprite` (the warning names
+  it), `QueryLighting` resolves only through `propImage->GetPalette()`
+  (`TileProps.cpp:113–122`), and `OwningTileProps::CopyFrom` no longer clears a palette
+  field that does not exist.
+- The packing itself moved to its upstream home: `AREImporter::MakeTileProps`
+  (`AREImporter.cpp:192–269`) is now `makeTileProps()` in `plugins/AREImporter/AREImporter.js`,
+  which sizes the buffer from the WED extent and fills R = passability, G = raw SR index,
+  B = HT palette red, A = LM/LN index with the `TileProps::default*` fallbacks for cells a
+  cropped bitmap leaves uncovered (`:236–247`). The one deviation — the port decodes SR/HT/LM
+  into channel grids first (`parseSearchmap`) because it has no packed-format
+  `CreateSprite` writer — is a _source_ difference only: the product is the packed buffer
+  every consumer reads. `importArea` now hands `Map` the built props (`Map.cpp:187–191`),
+  and `Map` no longer assembles terrain at all.
+- Pathfinder side: `PathFinderScheduler.cpp:657` already published an
+  `OwningTileProps::CopyFrom` copy, so the snapshot's terrain half is now that packed copy
+  (`{width, height, props}`), and the worker re-materializes it with
+  `OwningTileProps::MakeEmpty` instead of constructing a TileProps from a decoded grid. Both
+  sides of the worker boundary now hold one representation.
+
 ## Wave 10 — MED batch 19 (scheduler snapshot rules + one traversability builder) — fixed r1668
 
 Pin: `packages/engine/test/r1668-wave10-world34-scheduler.test.js` (4); `batch68-traversability.test.js`
