@@ -12,8 +12,8 @@
 // mirroring ITMImporter.cpp's GetItem/GetExtHeader field order. Table-backed
 // proficiency and exclusion data arrive through the injected ItemMgr services.
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Effect, FX_DURATION } from "../../core/Effect.js";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 import { IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC, ITMExtHeader, Item, PROJ } from "../../core/Item.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
@@ -273,7 +273,8 @@ export function importItem(
 	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
 	// ITMImporter.cpp:236–259 — a `ZZ*` weapon on every non-PST version gets the hardcoded
 	// IWD1 bonuses appended after its own equipping features (r1690 W10-PLG-13b)
-	if (item.Name.startsWith("ZZ") && !isPST) addZzFeatures(item, { loadTable, loadSymbol, resolveEffect });
+	if (item.Name.startsWith("ZZ") && !isPST)
+		addZzFeatures(item, { loadTable, loadSymbol, resolveEffect });
 	return item;
 }
 

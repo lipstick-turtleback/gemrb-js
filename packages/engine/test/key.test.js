@@ -54,10 +54,7 @@ test("a foreign KEY signature is an invalid file, not a version (KEYImporter.cpp
 	// r1690 W10-PLG-7 re-pin: the port had invented an "EE KEY V1.1" signature and pinned the
 	// refusal. Upstream compares the 8 bytes once and knows no other version.
 	const other = new TextEncoder().encode("KEY V1.1\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0");
-	await assert.rejects(
-		parseChitinKey(memoryRandomAccess("chitin.key", other)),
-		BinaryFormatError,
-	);
+	await assert.rejects(parseChitinKey(memoryRandomAccess("chitin.key", other)), BinaryFormatError);
 	const alsoOther = new TextEncoder().encode("KEY V2  \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0");
 	await assert.rejects(
 		parseChitinKey(memoryRandomAccess("chitin.key", alsoOther)),

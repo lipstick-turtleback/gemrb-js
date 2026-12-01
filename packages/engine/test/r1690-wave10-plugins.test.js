@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Ambient } from "../src/core/Audio/Ambient.js";
+import { Effect } from "../src/core/Effect.js";
 import { LogLevel } from "../src/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -19,11 +20,10 @@ import {
 	toggleLogging,
 } from "../src/core/Logging/Logging.js";
 import { seedInstance } from "../src/core/RNG.js";
-import { Effect } from "../src/core/Effect.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { RawPcmReader, WavPcmReader } from "../src/plugins/WAVReader/WAVReader.js";
 import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
+import { RawPcmReader, WavPcmReader } from "../src/plugins/WAVReader/WAVReader.js";
 
 /** Collect log lines while `fn` runs. */
 function captureLogs(fn) {
@@ -126,8 +126,16 @@ test("W10-PLG-5: the interval variance is an ieWord (Ambient.cpp:23–31)", () =
 });
 
 test("W10-PLG-6: HasAltTLK answers from the TLK language (TLKImporter.cpp:426–431)", () => {
-	assert.equal(new TLKImporter({ tlk: { language: 0 } }).hasAltTLK(), false, "English: no alt file");
-	assert.equal(new TLKImporter({ tlk: { language: 3 } }).hasAltTLK(), true, "localised: dialogf.tlk");
+	assert.equal(
+		new TLKImporter({ tlk: { language: 0 } }).hasAltTLK(),
+		false,
+		"English: no alt file",
+	);
+	assert.equal(
+		new TLKImporter({ tlk: { language: 3 } }).hasAltTLK(),
+		true,
+		"localised: dialogf.tlk",
+	);
 	const lines = captureLogs(() => {
 		const bare = new TLKImporter({});
 		assert.equal(bare.hasAltTLK(), false);
@@ -201,7 +209,11 @@ test("W10-PLG-13b: an IWD1 ZZ* weapon gains its hardcoded bonuses", () => {
 		loadSymbol: () => race,
 		resolveEffect,
 	});
-	assert.equal(racial.equipping_features[0].Parameter1, 16, "GIANT resolves through the ids symbol");
+	assert.equal(
+		racial.equipping_features[0].Parameter1,
+		16,
+		"GIANT resolves through the ids symbol",
+	);
 	assert.equal(racial.equipping_features[0].Parameter2, 4, "a letter selects the race ids file");
 	assert.equal(racial.equipping_features[0].Parameter3, -2 >>> 0, "'3' → -2");
 
