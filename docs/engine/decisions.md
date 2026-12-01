@@ -12297,3 +12297,31 @@ produces, both headers, the paperdoll cause split, `instanceof PolymorphCache`,
 `SHOP_NOREPADJ === StoreActionFlags.NoRepAdj` and the absence of a second `0x2000`, the per-
 GameData polygon cache plus its 10-index bound, the `inspectEdges` fallback log, and the
 `ChangeStoreMarkup` refusal log) plus the rewritten `r1630-A11` paperdoll case.
+
+## Round 1675 — wave-10 LOW batch 3: the FATAL paths speak, and the action loop has a floor
+
+The last two `w10-scriptable` rows. Neither changes a game rule; both are about a failure that had
+no voice.
+
+**Rule 12 for the 18 aborts.** `CharAnimations.cpp` uses `error(...)` — `Log(FATAL)` then abort — at
+every "unhandled stance"/"unknown animation type" site (:882, :1145, :1365, :1385, :1882, …). The
+port had converted all eighteen to a bare `throw new Error("CharAnimations: …")`, which reaches only
+whatever `catch` sits above it: no FATAL line, no module context, no level. They now call the ported
+`error("CharAnimations", …)` helper (the same file already used it once at `:641`), which logs at
+FATAL and then throws — behaviour for callers is unchanged (`assert.throws` still sees
+`/unhandled stance/`), but the console now records what died and where.
+
+**Rule 21 for `ProcessActions`.** `Scriptable.cpp:514–549` loops `while (true)` and exits when the
+action it just ran sets `WaitCounter`, leaves a blocking `CurrentAction`, starts a fade or begins a
+move. In C++ that terminates because the action list only shrinks; in the port the action list is
+data-driven BCS content, and one action that re-queues itself (or a `Continue()` chain that never
+waits) spins the area update forever — the frozen-tab shape rule 21 exists for. The loop now stops
+after `MAX_ACTIONS_PER_TICK` (1000) executed actions and logs
+`ProcessActions ran N actions in one tick — action at X re-queues forever?` at ERROR. 1000 is orders
+of magnitude above any authored tick (real scripts run a handful), so no shipped content can reach
+it; the pin proves both the bound and that a normal `Wait()` still exits after one action.
+
+Pins: `r1675-wave10-lowbatch3.test.js` — an unhandled stance logging `FATAL [CharAnimations] HL
+Animation: unhandled stance: d 99` and still throwing, a source check that no `throw new Error(`
+remains in `CharAnimations.js`, the self-requeueing action stopping at exactly 1000 executed actions
+with one log line, and the ordinary wait path still returning after one action.

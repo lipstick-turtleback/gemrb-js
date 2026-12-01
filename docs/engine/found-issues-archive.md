@@ -5,6 +5,17 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — LOW batch 3 (FATAL paths log, the action loop is bounded) — fixed r1675
+
+Pins: `packages/engine/test/r1675-wave10-lowbatch3.test.js` (4 cases). Rows live in
+[`audit-wave10-report.md`](audit-wave10-report.md); both marked `fixed r1675` there, and
+`w10-scriptable` now reads 8 fixed / 0 open.
+
+| id        | cat | port location                                             | what the oracle does and what the port now does                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | --- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W10-SCR-5 | D   | packages/engine/src/core/CharAnimations.js (18 sites)     | Upstream's FATAL paths are `error("CharAnimations", …)` (`CharAnimations.cpp:882, :1145, :1365, :1385, :1882, …`) — `Log(FATAL)` followed by abort. The port threw bare `new Error(...)` at all 18 sites, so no engine log line carried the module or the level (rule 12). Every site now calls the ported `error()` helper (already used at `:641`); the message keeps upstream's wording without the duplicate owner prefix.                                  |
+| W10-SCR-8 | D   | packages/engine/src/core/Scriptable/Scriptable.js:861–900 | `ProcessActions` (`Scriptable.cpp:514–549`) is a `while (true)` whose four exit conditions (wait / blocking action / fade / move) all depend on the action that just ran. Data-driven BCS actions can re-queue themselves, so the port now stops after `MAX_ACTIONS_PER_TICK` (1000) executed actions and logs `ProcessActions ran N actions in one tick` (rule 21; marked port addition — upstream never needed a bound because its action list only shrinks). |
+
 ## Wave 10 — LOW batch 2 (svc seams restored, one home per law table, no silent guards) — fixed r1674
 
 Pins: `packages/engine/test/r1674-wave10-lowbatch2.test.js` (13 cases) plus one rewritten
