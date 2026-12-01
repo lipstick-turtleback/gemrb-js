@@ -20,23 +20,34 @@
  */
 
 import {
-	composeAreaView,
+	BlitFlags,
+	BufferFormat,
 	createGameSources,
+	createTilesetLoader,
 	decodeBmp,
 	EXT_BY_TYPE,
 	encodePng,
 	extToType,
+	getTileMap,
 	parse2da,
+	parseAre,
 	parseBam,
 	parseIds,
 	parseMos,
 	parsePal,
 	parseTis,
 	parseTlk,
+	parseWed,
+	Region,
+	SDL20VideoDriver,
 	splitLocator,
+	TILE_SIZE,
+	TileMap,
+	TileOverlay,
 } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { createSDL } from "@grb/sdl";
 
 /** Extensions whose payload is plain text and safe to dump/search. */
 const TEXT_EXTS = new Set(["2da", "ids", "bcs", "dlg", "ini", "bio"]);
@@ -333,18 +344,82 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
  */
 async function runArea(gamePath, areaResref, outPath) {
 	const { scheduler } = await openSources(gamePath);
-	const name = areaResref.replace(/\.are$/i, "");
-	const { are, wed, canvas } = await composeAreaView({ scheduler, name });
-	const base = wed.overlays[0].tileset || wed.name;
+	const name = areaResref.replace(/\.are$/i, "").toUpperCase();
+	// The engine's own terrain chain: the WED half of AREImporter::GetMap
+	// (WEDImporter::GetTileMap, WEDImporter.cpp:151–190) into a TileMap, then
+	// TileMap::DrawOverlays → TileOverlay::Draw (TileMap.cpp:143–146,
+	// TileOverlay.cpp:18–95) through the ported SDL 2 video driver on the SDL
+	// software renderer. `grb area` therefore shows what the game paints instead of
+	// rasterizing the area a second way (r1685 W10-WORLD-5).
+	const areBytes = await scheduler.getBytes(name, extToType("are"));
+	if (!areBytes) throw new Error(`Area resource ${name} not found`);
+	const are = parseAre({ name, bytes: areBytes });
+	const wedName = (are.wedResRef || name).toUpperCase();
+	const wedBytes = await scheduler.getBytes(wedName, extToType("wed"));
+	if (!wedBytes) throw new Error(`WED ${wedName} (area ${name}) not found`);
+	const wed = parseWed({ name: wedName, bytes: wedBytes });
+	if (!wed.overlays.length) throw new Error(`WED ${wedName} has no overlay layers`);
+
+	// Tilesets are needed synchronously by getTileMap (WEDImporter's svc callbacks, as
+	// upstream's gamedata lookup is synchronous), so resolve every candidate first:
+	// each overlay's tileset, its day-night `N` and rain `R` variants.
+	const tilesets = createTilesetLoader({ scheduler, compression: nodeCompression });
+	const tisByRef = new Map();
+	const candidates = new Set();
+	for (const overlay of wed.overlays) {
+		const res = (overlay.tileset || wedName).toUpperCase();
+		candidates.add(res);
+		// AddOverlay probes the rain variant for every used layer (WEDImporter.cpp:80–91);
+		// the `N` day-night variant is only probed for an extended-night load, which a
+		// day render is not, so it is not preloaded here.
+		if (res.length < 8) candidates.add(`${res}R`);
+	}
+	for (const ref of candidates) tisByRef.set(ref, await tilesets.getTis(ref));
+
+	const SDL = createSDL({ log: (m) => console.error(`SDL: ${m}`), now: () => 0 });
+	const video = new SDL20VideoDriver(SDL);
+	if (video.init() !== 0) throw new Error(`SDL video init failed: ${SDL.SDL_GetError()}`);
+	const width = wed.width * TILE_SIZE;
+	const height = wed.height * TILE_SIZE;
+	if (video.createDisplay({ w: width, h: height }, 32, false, "grb area", false) !== 0) {
+		throw new Error(`SDL CreateDisplay failed: ${SDL.SDL_GetError()}`);
+	}
+	const buf = video.createBuffer(new Region(0, 0, width, height), BufferFormat.DISPLAY_ALPHA);
+	video.pushDrawingBuffer(buf);
+	buf.clear();
+
+	const tm = new TileMap({});
+	const built = getTileMap(wed, tm, {
+		getTis: (ref) => tisByRef.get(ref.toUpperCase()) ?? null,
+		existsTis: (ref) => Boolean(tisByRef.get(ref.toUpperCase())),
+		makeOverlay: (size) => new TileOverlay(size, { videoDriver: video }),
+		extendedNight: false,
+	});
+	if (!built) throw new Error(`WED ${wedName}: base tileset missing, no tile map (GetTileMap)`);
+	tm.drawOverlays(new Region(0, 0, width, height), 0, BlitFlags.NONE);
+
+	// Read the frame back (drawn through SDL_RenderReadPixels, SDL20Video.cpp:1035–1060).
+	const shot = video.getScreenshot(new Region(0, 0, width, height), buf);
+	const bgr = shot.pixels;
+	const pitch = shot.pitch;
+	const rgba = new Uint8Array(width * height * 4);
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			const s = y * pitch + x * 3;
+			const d = (y * width + x) * 4;
+			rgba[d] = bgr[s + 2];
+			rgba[d + 1] = bgr[s + 1];
+			rgba[d + 2] = bgr[s];
+			rgba[d + 3] = 255;
+		}
+	}
+
 	const out = outPath ?? `${name}_floor.png`;
-	const png = await encodePng(
-		{ width: canvas.width, height: canvas.height, rgba: canvas.data },
-		nodeCompression,
-	);
+	const png = await encodePng({ width, height, rgba }, nodeCompression);
 	const { writeFile } = await import("node:fs/promises");
 	await writeFile(out, png);
 	console.log(
-		`${name}: ${wed.width}×${wed.height} tiles (${canvas.width}×${canvas.height}px), wed=${are.wedResRef}, tis=${base} → ${out} (${png.length} bytes)`,
+		`${name}: ${wed.width}×${wed.height} tiles (${width}×${height}px), wed=${wedName}, overlays=${wed.overlays.length}, door/anim layers drawn by TileOverlay → ${out} (${png.length} bytes)`,
 	);
 }
 

@@ -700,6 +700,7 @@ export {
 	extToType,
 	TYPE_BY_EXT,
 } from "./core/Resources/resource-types.js";
+export { createTilesetLoader } from "./core/Resources/tilesets.js";
 export {
 	Color,
 	ColorBlack,
@@ -1441,6 +1442,7 @@ export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";
 export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 export {
 	buildWallPolygons,
+	getTileMap,
 	parseWed,
 	readDoor,
 	readPolygon,

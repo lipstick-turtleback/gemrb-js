@@ -12780,3 +12780,46 @@ viewport, so it shows the state change only — the outline geometry lives in AR
 Pins: `packages/engine/test/r1678-reveal-details.test.js` — the toggle, the DrawSelf
 expression (ALT vs the toggle), Tab press/release, Tab never clearing a permanent state, and
 the EE-only magnifier binding with its tooltip strref.
+
+## r1685 (2026-12-03) — `grb area` renders through the ported terrain chain (wave-10's last MED)
+
+`grb area` used to render through `composeAreaView` — a `core/Video/AreaView.js` module that
+carried its own ARE→WED→TIS→`RgbaCanvas` implementation of the floor/overlay algorithm (with a
+header admitting "day tilesets only, frame 0 of every animation, wall occlusion/stencils
+deferred"). That made the CLI a second opinion about the one thing a developer tool is for: a
+defect in the ported draw chain — z-order, the `tileIndex`/`om` mask selection, HALFTRANS on
+layered water, the door alternate animation — could not be seen from the CLI at all. Rule 13's
+order applies to developer surfaces too: port the mechanism, make it the visible path, delete the
+stand-in.
+
+**The mechanism was already there.** `WEDImporter::GetTileMap` (`WEDImporter.cpp:151–190`) builds
+the overlays from the WED's tilesets, `TileMap::DrawOverlays` (`TileMap.cpp:143–146`) picks the
+base overlay and `TileOverlay::Draw` (`TileOverlay.cpp:18–95`) blits the visible tile range and
+its `om` mask layers. Everything they need is injectable: `makeOverlay(size)` and the engine-wide
+video driver. And the video side already existed in the port — `SDL20VideoDriver`
+(`plugins/SDLVideo/SDL20Video.cpp`) running on `@grb/sdl`'s software renderer, which is the same
+driver the web host uses and the renderer the SDL pins check against. So the fix is wiring, not a
+new rasterizer: `runArea` now parses the ARE and WED, pre-resolves the tilesets the WED names
+(`getTileMap`'s `getTis`/`existsTis` callbacks are synchronous, as upstream's `gamedata` lookup
+is), builds the `TileMap`, calls `drawOverlays` with the whole area as the viewport, reads the
+frame back through `getScreenshot` (`SDL20Video.cpp:1035–1060`) and writes the PNG.
+
+**One tileset path, not two.** The TIS parse plus EE PVRZ page resolution existed twice (boot's
+synchronous cache and `AreaView`'s async one). It is now `createTilesetLoader`
+(`core/Resources/tilesets.js`): parses a tileset once per resref, resolves each PVRZ page once
+across the whole area (upstream's `GetResourceHolder` cache has the same effect), and names a
+missing tileset/page instead of dropping it silently. `AreaView` reads through it too, so the
+compositor and the CLI cannot drift on how a tileset is opened, only (for now) on how it is
+composited.
+
+**Verified as a change of law, not of look.** Rendering AR0601 (2560×1920) and AR0700
+(5120×3840, water layers) through both paths on real BG2:EE data gives **0 differing pixels** out
+of 4.9M and 19.7M. That is the useful direction of the check: the old compositor was right about
+the day floor, so the new visible path could be swapped in without a visual change — and from now
+on any regression in `TileOverlay::Draw`, the palette/colour-key handling or the SDL driver shows
+up in `grb area` instead of hiding behind a hand-written loop.
+
+Pins: `packages/engine/test/r1685-wave10-world5.test.js` — the shared loader parses a tileset
+once (one scheduler fetch, same object) and names a missing one; and the engine chain, driven
+exactly as the CLI drives it, paints a two-cell WED's palette colours at their cells (read back
+out of the software renderer).

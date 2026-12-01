@@ -10,8 +10,6 @@
 
 import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
 import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";
-import { parsePvrz } from "../../plugins/PVRZImporter/PVRZImporter.js";
-import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
 	readDoor,
@@ -22,6 +20,7 @@ import {
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { TYPE_BY_EXT } from "../Resources/resource-types.js";
+import { createTilesetLoader } from "../Resources/tilesets.js";
 import { parseSearchmap } from "../Searchmap.js";
 import { RgbaCanvas } from "./RgbaCanvas.js";
 
@@ -119,68 +118,12 @@ export async function composeAreaView({
 		};
 	}
 
-	// Tilesets, parsed once and cached by resref (day variants).
-	/** @type {Map<string, import("../formats/tis.js").Tis | null>} */
-	const tilesets = new Map();
+	// Tilesets come from the shared loader (core/Resources/tilesets.js), the same one
+	// `grb area` drives the ported TileMap chain through (r1685 W10-WORLD-5).
+	const tilesets = createTilesetLoader({ scheduler, hasFeature, logger, compression });
 	/** @type {Map<string, Map<number, Uint8Array>>} */
 	const tileCache = new Map();
-	// EE PVRZ tilesets: preload every referenced page (TISImporter::Blit resolves them lazily in
-	// GemRB; our decodeTile is synchronous so the host awaits them here). 0xFFFFFFFF = empty tile.
-	async function loadPvrPages(tis, resRef) {
-		for (const page of tis.pvrPageList()) {
-			const pageName = tis.pvrzName(page);
-			const raw = page > 0xffff ? null : await scheduler.getBytes(pageName, TYPE_BY_EXT.pvrz);
-			if (!raw) {
-				if (page <= 0xffff)
-					logger.once(
-						`are-pvrz-missing:${pageName}`,
-						LOG_LEVEL.WARNING,
-						"ARE",
-						"tileset {} references missing PVRZ page {}",
-						resRef,
-						pageName,
-					);
-				tis.pvrPages.set(page, null);
-				continue;
-			}
-			try {
-				tis.pvrPages.set(page, parsePvrz(raw, { compression }));
-			} catch (err) {
-				logger.warning(
-					"ARE",
-					"PVRZ page {} of {} failed to decode: {}",
-					pageName,
-					resRef,
-					err.message,
-				);
-				tis.pvrPages.set(page, null);
-			}
-		}
-	}
-	async function loadTis(resRef) {
-		if (tilesets.has(resRef)) return tilesets.get(resRef);
-		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.tis);
-		let tis = null;
-		if (bytes) {
-			try {
-				tis = parseTis({ name: resRef, bytes, hasFeature });
-				if (tis.pvr) await loadPvrPages(tis, resRef);
-			} catch (err) {
-				tis = null; // PVR-page tilesets: metadata-only for now
-				logger.warning(
-					"ARE",
-					"tileset {} failed to parse ({} B) — tiles using it are skipped: {}",
-					resRef,
-					bytes.length,
-					err.message,
-				);
-			}
-		} else {
-			logger.warning("ARE", "tileset {} not found — tiles using it are skipped", resRef);
-		}
-		tilesets.set(resRef, tis);
-		return tis;
-	}
+	const loadTis = tilesets.getTis;
 	async function tileRgba(resRef, index) {
 		const tis = await loadTis(resRef);
 		if (!tis) return null;

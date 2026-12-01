@@ -23,14 +23,10 @@ Every HIGH of this wave was closed in r1649 with a pinning test in
 `packages/engine/test/r1648-wave10-highs.test.js` (13). The rows themselves moved
 verbatim to the archive with their fix status.
 
-### MED (60) — 59 fixed/disproven (r1649–r1681), 1 still open (`W10-WORLD-5`)
+### MED (60) — 60 fixed/disproven (r1649–r1685), none open
 
-Fixed so far and moved to the archive: the r1649 seam batch, the r1650 uicore/services/world
-batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch, r1654's spell-row/level-up batch, r1655's clock/selection batch, r1656's shared-script seam/flags batch r1657's script-queue/map-notes batch r1658's save-and-quit batch r1659's options Load/Save/Quit batch r1660's per-game options branches r1661's save-window layout table r1662's dialogf.tlk seam r1663's difficulty-level svc seam and r1664's GemRB override mount (itemtype) r1665's from-ingame load path r1666's store container (bag) law r1667's reused FindPath search state and r1668's scheduler snapshot rules (one traversability builder).
-
-| id          | subsystem | port location               | finding (open)                                                                                                                                                                                    |
-| ----------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| W10-WORLD-5 | world     | apps/cli/index.js:23–37,337 | 'grb area' renders through 'composeAreaView' (core/Video/AreaView.js) — a parallel area compositor (its own ARE→WED→TIS→RgbaCanvas chain, header: "day tilesets only, frame 0 of every animation… |
+All sixty are fixed and moved to the archive: the r1649 seam batch, the r1650 uicore/services/world
+batch, the r1651 effects/scriptable batch, r1652's guisc + gamescript batch, r1653's inventory batch, r1654's spell-row/level-up batch, r1655's clock/selection batch, r1656's shared-script seam/flags batch r1657's script-queue/map-notes batch r1658's save-and-quit batch r1659's options Load/Save/Quit batch r1660's per-game options branches r1661's save-window layout table r1662's dialogf.tlk seam r1663's difficulty-level svc seam and r1664's GemRB override mount (itemtype) r1665's from-ingame load path r1666's store container (bag) law r1667's reused FindPath search state and r1668's scheduler snapshot rules (one traversability builder), and r1685's `grb area` terrain chain (W10-WORLD-5).
 
 LOW (166) and INFO (16) rows are listed per area in the wave-10 report
 (§ "The 166 LOW findings, by area"); they are open unless the area report marks them
