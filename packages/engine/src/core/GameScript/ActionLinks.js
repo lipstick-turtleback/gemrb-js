@@ -1708,7 +1708,22 @@ export const actionLinksBatch = [
 			const itm = new CREItem();
 			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0, 0, itemCoreSvc(runtime))) return;
 			itm.Flags |= action.int1Parameter;
+			// Actions.cpp:7832 is `while (parameters->int0Parameter--)`: a negative repeat
+			// count never reaches 0 and the C++ store grows until the process dies. The port
+			// keeps the positive law and refuses a negative count loudly (rule 21/rule 12 —
+			// marked port addition; upstream has no bound here at all).
 			let n = action.int0Parameter;
+			if (!Number.isInteger(n) || n < 0) {
+				Log(
+					LogLevel.ERROR,
+					"GameScript",
+					"AddStoreItem: invalid repeat count {} for {} in {}",
+					action.int0Parameter,
+					action.resref1Parameter,
+					action.resref0Parameter,
+				);
+				return;
+			}
 			while (n--) store.addItem(itm); // AddItem handles stacking
 			gameData.saveStore(store); // store changed, save it
 		},

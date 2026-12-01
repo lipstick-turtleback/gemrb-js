@@ -63,6 +63,17 @@ Orientation)` (Spell.cpp:126–127) and boot installs it over `AudioPlayback`, s
   barter pane now observes that dispatch (`storeEvents.onOpen` fired from the runGUI
   seam). The `SelectionChanged`/`UpdateActionsWindow` `guiHooks` projections remain
   documented interim (they need the CHU windows the ported functions act on).
+- **w9-GAMESCRIPT-2 (MED, rule 21) fixed r1632** — `AddStoreItem`'s
+  `while (int0Parameter--)` (Actions.cpp:7832) never terminates on a negative count and
+  grew `store.items` until the process died; the port keeps the positive law and
+  refuses a negative/non-integer count with a rule-12 ERROR (marked port addition —
+  upstream has no bound here).
+- **w9-SCRIPTABLE-5 (MED) fixed r1632** — `svc().realTime`/`svc().ticks` were frozen
+  at 0, so the "fresh out of chargen" guard (Actor.cpp:2837–2840) was permanently true
+  and a PC's HP re-gained its CON bonus on every delayed-HP refresh, while the
+  immobile step reset (:2886) always read tick 0. Both now read `Game::RealTime` and
+  `Game::Ticks` (Game derives from Scriptable, Scriptable.h:278) and are re-read per
+  `svc()` call like `gameTime`.
 - **MG-4 (MED) fixed r1632** — the missing-paperdoll WARNING now has a single owning
   site: `getPaperdollImages` logs `Log(WARNING,"GetPaperdollImage","BAM/PLT not found
 for ref: {}", resref)` (CharAnimations.cpp:2991–2993) and `Button_SetPLT` no longer

@@ -281,3 +281,52 @@ test("r1632 w9-GUISC-2: DemoEnd walks splashsc one picture at a time (DemoEnd.py
 	demoEnd.nextPress(svc);
 	assert.equal(nextScript, "Start", "past the last row → main menu");
 });
+
+// ── w9-GAMESCRIPT-2 / w9-SCRIPTABLE-5: rule-21 bound + live clock seams ─────
+
+test("r1632 w9-GAMESCRIPT-2: AddStoreItem refuses a negative repeat count instead of looping forever (Actions.cpp:7832)", async () => {
+	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
+	const handler = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn])).addstoreitem;
+	const added = [];
+	const store = { addItem: (item) => added.push(item) };
+	const gameData = {
+		getStore: (ref) => (ref === "STO1" ? store : null),
+		saveStore() {},
+		getItem: () => null,
+		freeItem() {},
+	};
+	const runtime = {
+		gameData,
+		matching: { game: { services: { gameData } } },
+		hasFeature: () => false,
+	};
+	const action = (repeat) => ({
+		int0Parameter: repeat,
+		int1Parameter: 0,
+		int2Parameter: 0,
+		string0Parameter: "",
+		string1Parameter: "",
+		resref0Parameter: "STO1",
+		resref1Parameter: "SW1H01",
+		objects: [],
+	});
+	// upstream's `while (int0--)` would never terminate on a negative count and the
+	// store would grow until the process died — the port refuses it (rule 21).
+	handler(null, action(-1), runtime);
+	assert.equal(added.length, 0, "negative count adds nothing");
+	handler(null, action(3), runtime);
+	assert.equal(added.length, 3, "a positive count still repeats");
+});
+
+test("r1632 w9-SCRIPTABLE-5: the actor services read the live RealTime/Ticks clock (Actor.cpp:2837–2840, 2886)", () => {
+	const game = { gameTime: 100, realTime: 500, Ticks: 42, combatCounter: 0 };
+	const actor = mkActor({ game });
+	const svc = actor.svc();
+	assert.equal(svc.realTime, 500, "Game::RealTime reaches the chargen guard");
+	assert.equal(svc.ticks, 42, "Game::Ticks reaches the immobile step reset");
+	// the seams are re-read per call, so a rotating clock is visible immediately
+	game.realTime = 5000;
+	game.Ticks = 99;
+	assert.equal(actor.svc().realTime, 5000);
+	assert.equal(actor.svc().ticks, 99);
+});

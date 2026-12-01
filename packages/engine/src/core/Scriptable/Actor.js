@@ -2887,8 +2887,14 @@ export class Actor extends Movable {
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
 			gameTime: this.services.game?.gameTime ?? 0, // delayed-HP hack + ValidTarget schedule
-			realTime: 0, // game->RealTime (chargen CON-bonus window)
-			ticks: 0, // game->Ticks (Immobile step reset)
+			// Game::RealTime / Game::Ticks (Game.h:254, Scriptable.h:278 — Game derives from
+			// Scriptable, so its own update tick is Ticks). Both were frozen at 0, which kept
+			// the "fresh out of chargen" guard permanently true: every delayed-HP refresh
+			// re-added the CON bonus to a PC's HP (Actor.cpp:2837–2840) and the immobile
+			// step reset always read tick 0 (:2886). Refreshed below like gameTime
+			// (w9-SCRIPTABLE-5).
+			realTime: this.services.game?.realTime ?? 0, // chargen CON-bonus window
+			ticks: this.services.game?.Ticks ?? 0, // Immobile step reset
 			getPaladinLevel: () => 0,
 			getBarbarianLevel: () => 0,
 			hasPlayerClass: () => false,
@@ -2922,6 +2928,8 @@ export class Actor extends Movable {
 		if (!("difficultyLuckMod" in sv)) out.difficultyLuckMod = CFGCache.difficultyLuckMod;
 		if (!("noExtraDifficultyDmg" in sv)) out.noExtraDifficultyDmg = !!CFGCache.noExtraDifficultyDmg;
 		if (!("gameTime" in sv)) out.gameTime = sv.game?.gameTime ?? 0;
+		if (!("realTime" in sv)) out.realTime = sv.game?.realTime ?? 0;
+		if (!("ticks" in sv)) out.ticks = sv.game?.Ticks ?? 0;
 		if (!("combatCounter" in sv)) out.combatCounter = sv.game?.combatCounter ?? 0;
 		return out;
 	}
