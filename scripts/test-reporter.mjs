@@ -12,20 +12,51 @@
 // The [mem] lines arrive on the test-file process' stderr inside `test:stderr` events, so
 // they are lifted out and re-emitted as `test:diagnostic` events (a bare string yielded
 // upstream is swallowed by the reporter pipeline) for the spec renderer to print.
+//
+// One deliberate exception to "problems only": a progress line every 100 finished test
+// cases (owner directive, 2026-12-03). A full run takes ~75 s and a quiet reporter cannot
+// be told apart from a hung one, so the run proves it is alive — still one short line per
+// 100 tests, never a per-test narration.
 import { Readable } from "node:stream";
 import { spec } from "node:test/reporters";
+
+/** How many finished test cases between two progress lines (owner directive). */
+export const PROGRESS_EVERY = 100;
+
+/**
+ * The periodic liveness line: how far the run is and whether anything has failed yet.
+ * Skipped cases are their own count — a run that is all skips is not progress silently
+ * passing.
+ * @param {{ total: number, passed: number, failed: number, skipped: number }} counts
+ * @returns {string}
+ */
+export function progressLine({ total, passed, failed, skipped }) {
+	// No trailing newline: the diagnostic renderer adds exactly one (the memory lines do the same).
+	return `[progress] ${total} tests done: ${passed} passed, ${failed} failed, ${skipped} skipped`;
+}
+
+/**
+ * Wrap one line as a `test:diagnostic` event: a bare string yielded upstream would be
+ * swallowed by the reporter pipeline, so every house line travels as a diagnostic.
+ * @param {string} message
+ */
+function diagnostic(message) {
+	return {
+		type: "test:diagnostic",
+		data: { message, nesting: 0, level: "info", file: "", line: 0, column: 0 },
+	};
+}
 
 export default async function* report(source) {
 	let totals;
 	let memoryLinesReported = 0;
+	// Finished test *cases* (suites and files are not counted — they close after their cases).
+	const progress = { total: 0, passed: 0, failed: 0, skipped: 0 };
 	function* memoryLines(data) {
 		for (const line of String(data?.message ?? "").split("\n")) {
 			if (!line.startsWith("[mem]")) continue;
 			memoryLinesReported++;
-			yield {
-				type: "test:diagnostic",
-				data: { message: line, nesting: 0, level: "info", file: "", line: 0, column: 0 },
-			};
+			yield diagnostic(line);
 		}
 	}
 	async function* problems() {
@@ -37,6 +68,17 @@ export default async function* report(source) {
 				// the probe and the failure events carry what matters.
 				yield* memoryLines(data);
 				continue;
+			}
+			if (type === "test:pass" || type === "test:fail") {
+				// `details.type` is "test" for a case, "suite" for a file/suite wrapper — only
+				// the leaf result advances the count, so every 100 is 100 real tests.
+				if (data.details?.type === "test") {
+					progress.total += 1;
+					if (type === "test:fail") progress.failed += 1;
+					else if (data.skip !== undefined || data.todo !== undefined) progress.skipped += 1;
+					else progress.passed += 1;
+					if (progress.total % PROGRESS_EVERY === 0) yield diagnostic(progressLine(progress));
+				}
 			}
 			if (
 				type === "test:fail" ||

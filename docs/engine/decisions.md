@@ -13148,3 +13148,23 @@ recorded in-code.
 
 Pins: `packages/engine/test/r1690-wave10-plugins.test.js` (6 cases), plus `key.test.js`'s
 foreign-signature case re-pinned. `w10-plugins` reads 0 open.
+
+## r1692 (2026-12-03) — the quiet test reporter gains a liveness line every 100 tests
+
+Owner directive: the problems-only reporter (r1691) made a healthy run indistinguishable from a
+hung one — a full suite takes ~75 s on four workers and prints nothing until the totals line. The
+reporter now counts finished test **cases** and emits one `[progress] N tests done: a passed,
+b failed, c skipped` line at every multiple of 100.
+
+- Counting is on `test:pass`/`test:fail` events whose `data.details.type` is `"test"` (leaf
+  cases); file/suite wrappers close after their cases and must not advance the count, or the mark
+  would drift by one per file. Skipped/todo cases keep their own count instead of counting as
+  passes, so an all-skip run does not report progress as success.
+- The line travels as a `test:diagnostic` event through the same `spec()` pipe the memory lines
+  use: a raw reporter event yielded without that pipe reaches the output stream as an object and
+  throws `ERR_INVALID_ARG_TYPE`, so house lines must be diagnostics rendered by `spec()`.
+- The problems-only contract is intact: nothing prints between the marks, and a run under 100
+  cases prints nothing at all, which the pin asserts explicitly.
+- The formatter (`progressLine`) and the mark (`PROGRESS_EVERY = 100`) are exported pure values so
+  the behaviour is pinned headlessly (`scripts/test-reporter.test.js`, 5 cases) rather than
+  eyeballed in a full run. Measured on the real reporter: a 168-case run prints exactly one line.
