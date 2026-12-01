@@ -11482,3 +11482,45 @@ at all; boot now installs `GUIWORLD:DeathWindowPlot` (`FXOpcodes.cpp:1507–1509
 `ValidTarget`'s TALK guard ("can't talk to bats and birds", `Actor.cpp:6245`) unreachable code. It
 now reads the animation's row (`CharAnimations.cpp:235–239`), with `self` captured outside the
 service literal so the getter sees the Actor rather than the literal.
+
+## Round 1652 — wave-10 MED batch 3: the hotkeys that named functions nothing exported
+
+`ActionsWindow.py` is written as a module of `Action*Pressed` defs (`:549–1250`) that reach the
+`GemRB` globals, and `keymap.2da` binds them by that exact name — 35 rows in
+`unhardcoded/shared/keymap.2da:16–54` (26 distinct functions) plus the two weapon-pickers
+`ActionMeleePressed`/`ActionRangePressed`. The port had folded every one of them into the
+`bindActionsWindow` closure, so `resolveGUIScriptFunction("ActionsWindow", "ActionStealthPressed")`
+returned `undefined` and `runKeymapFunction` logged "no keymap consumer": every action-bar hotkey
+(Guard, Turn Undead, Battle Song, Cast, Use Item, Dialog, Thieving, Stealth, Trap Detection,
+Group Stop/Attack, Special Abilities, Equip Melee/Range, and the whole Spell/Weapon/Item slot
+block) was dead. The closure's handler table is now published as `boundBar` and each def is a
+one-line wrapper over it — the same split upstream has between module state and the window's
+handlers — with an unbound-bar press logged (rule 12). The two weapon-pickers were not merely
+unexported but unimplemented: they now issue upstream's own `ExecuteString` text
+(`EquipMostDamagingMelee()` / `EquipRanged()`, `ActionsWindow.py:726–740` → `Actions.cpp:6718–6725`)
+rather than re-deriving the equip law in the GUI.
+
+The same round closed the console. `GUIScripts/Console.py`'s shorthands (`gps`, `sps`, `mta`,
+`debug`, `cast`, `cc`, `ci`, `cv`, `ex`, `ev`) each resolve one `GemRB.*` binding, and the facade
+`runGUIScript` hands an unbound module (`guiScriptSvc()`) carried only three of them — so every
+ported BG2:EE console command hit `callSeam`'s "seam missing; command dropped" and the console was
+inert. The facade now carries the bindings themselves: `getPlayerStat` (with the plugin gaining the
+read half of the stat pair, `GetCreatureStat`/`StatIsASkill`, `GUIScript.cpp:186–221`),
+`gameGetFirstSelectedPC`, `consoleWindowLog` → `setConsoleWindowLogLevel` (`Logging.cpp:58–69`),
+`moveToArea`, `createCreature`, `checkVar`, `evaluateString` and `spellCast`. One deviation is
+recorded at the seam: `Map::SpawnCreature` returns the new ScriptID upstream while the port's
+`Map.spawnCreature` returns the spawn count, and the only consumer of that value in the tree is
+PST's `Maze.py` (outside the BG2:EE target).
+
+Third, the host lost its AI. `apps/game/main.js` ran a per-tick pass that commanded an attack
+action through `generateActionDirect` for any hostile, non-party, script-less actor with a live
+`LastAttacker`. GemRB has no idle-retaliation pass at all — creature decisions are the BCS scripts'
+(`core/GameScript/*`) — so that was both an engine decision made in the host (rules 13/14) and a
+per-tick `map.actors` scan with a string compile per triggered actor (rule 21). It is deleted, with
+a pin that keeps `NIDSpecial3`/`LastAttacker` out of the host.
+
+Finally a test-only correction: the equipment sub-row's page clamp is the _spell_-paging law
+(`ActionsWindow.py:696–724` → `GetMemorizedSpellsCount(pc, Type, -1, 1)` →
+`Spellbook::GetSpellInfoSize`), so a spell-less fighter's `Max` is 0 and the arrows cannot page.
+`gui-spellbar` had pinned the port's earlier `TopIndex += 10` simplification; it now supplies the
+count the clamp reads, which is what a caster's row would see.

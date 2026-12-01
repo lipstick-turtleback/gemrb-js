@@ -242,7 +242,7 @@ import { ieStrRef, isStar, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
 import { LogLevel } from "./core/Logging/Logger.js";
-import { log as Log } from "./core/Logging/Logging.js";
+import { log as Log, setConsoleWindowLogLevel } from "./core/Logging/Logging.js";
 import {
 	LOG_LEVEL,
 	logTo,
@@ -255,7 +255,7 @@ import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
-import { Point, Region } from "./core/Region.js";
+import { Point, Region, Size } from "./core/Region.js";
 import { ItemMgr } from "./core/ResourceMgr.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
 import { extToType } from "./core/Resources/resource-types.js";
@@ -603,6 +603,7 @@ import {
 	createPlayer as guiCreatePlayer,
 	fillPlayerInfo as guiFillPlayerInfo,
 	getGameString as guiGetGameString,
+	getPlayerStat as guiGetPlayerStat,
 	getSystemVariable as guiGetSystemVariable,
 	setCreatureStat as guiSetCreatureStat,
 	spellCast as guiSpellCast,
@@ -4778,6 +4779,11 @@ export async function bootEngine({
 			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
 			// GemRB.SetPlayerStat (GUIScript.cpp:6170–6185) → SetCreatureStat (:223–256).
 			setPlayerStat: (pc, stat, value, pcf = true) => guiSetCreatureStat(pc, stat, value, pcf, hf),
+			// GemRB.GetPlayerStat (GUIScript.cpp:6118–6147) → GetCreatureStat (:201–221);
+			// the read half of the pair above, used by the console's `gps` (W10-GUISC-2).
+			getPlayerStat: (pc, stat, base = 0) => guiGetPlayerStat(pc, stat, base, hf),
+			// GemRB.GameGetFirstSelectedPC (:5603–5613) — the console/CC selectors.
+			gameGetFirstSelectedPC: () => game.getFirstSelectedPC?.(false) ?? null,
 		};
 	}
 
@@ -4966,6 +4972,64 @@ export async function bootEngine({
 				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
 			createItem: (pc, ref, row, count, charge1, charge2) =>
 				guiCreateItem(guiScript, pc, ref, row, count, charge1, charge2),
+			// The rest of GUIScripts/Console.py's shorthands (W10-GUISC-2): upstream each
+			// one is a GemRB.* binding, so the seams are the bindings themselves.
+			// GemRB.ConsoleWindowLog (GUIScript.cpp:7979–7988) → SetConsoleWindowLogLevel
+			// (Logging.cpp:58–69), with the same count clamp.
+			consoleWindowLog: (level) =>
+				setConsoleWindowLogLevel(level >= LOG_LEVEL.count ? LOG_LEVEL.DEBUG : level),
+			// GemRB.MoveToArea (GUIScript.cpp:8049–8072): every SELECTED PC leaves its map
+			// and joins the target one; a missing map is upstream's "Map not found!".
+			moveToArea: (ref) => {
+				const target = game.getMap(String(ref), true);
+				if (!target) {
+					Log(LogLevel.ERROR, "GUIScript", "MoveToArea: map {} not found", ref);
+					return false;
+				}
+				for (let i = game.getPartySize(false); i-- > 0; ) {
+					const actor = game.getPC(i, false);
+					if (!actor?.Selected) continue;
+					actor.getCurrentArea?.()?.removeActor(actor);
+					target.addActor(actor, true);
+				}
+				return true;
+			},
+			// GemRB.CreateCreature (GUIScript.cpp:10004–10026): spawn at the given point,
+			// else around the caller. Port note: Map::SpawnCreature returns the new
+			// ScriptID upstream while the port's Map.spawnCreature returns the spawn
+			// count, and the only in-tree caller of the value is PST's Maze.py.
+			createCreature: (pc, ref, px = -1, py = -1) => {
+				const map = game.getCurrentArea?.();
+				if (!map) {
+					Log(LogLevel.ERROR, "GUIScript", "CreateCreature: no current area for {}", ref);
+					return 0;
+				}
+				if (px !== -1 && py !== -1) return map.spawnCreature(new Point(px, py), String(ref));
+				if (!pc) {
+					Log(LogLevel.ERROR, "GUIScript", "CreateCreature: no actor for {}", ref);
+					return 0;
+				}
+				return map.spawnCreature(pc.Pos, String(ref), new Size(10, 10));
+			},
+			// GemRB.CheckVar (GUIScript.cpp:4087–4111): sender is GameControl's last
+			// actor, else the current area; the value is CheckVariable's (GSUtils).
+			checkVar: (name, context = "GLOBAL") => {
+				const sender = coreGameControl.getLastActor() ?? game.getCurrentArea?.() ?? null;
+				if (!sender) {
+					Log(LogLevel.ERROR, "GUIScript", "CheckVar: no sender for {}", name);
+					return 0;
+				}
+				const value = script?.runtime?.variables?.checkVariable(sender, name, context) ?? 0;
+				Log(LogLevel.DEBUG, "GUIScript", "{} {}={}", context, name, value);
+				return value;
+			},
+			// GemRB.EvaluateString (GUIScript.cpp:7930–7944): the current area is the
+			// sender, and the result is a boolean.
+			evaluateString: (text) =>
+				Boolean(script?.runtime?.evaluateString(game.getCurrentArea?.(), text)),
+			// GemRB.SpellCast (GUIScript.cpp:11194–11231) — the console's `cast`.
+			spellCast: (actor, type, spell, resRef) =>
+				guiSpellCast(guiScript, actor, type, spell, resRef),
 			addNewArea: (ref) => guiAddNewArea(guiScript, getCurrentWorldMap(game), ref),
 			setMasterScript: (ref, map) =>
 				setMasterScript(ref, map, "", {

@@ -5,6 +5,42 @@ status becomes `fixed <round/commit>` (with the pinning test named) or
 `disproven` (with the re-verification note). Newest first. See AGENTS.md rule 18.
 (This file lives in `docs/engine/` per the owner's 2026-11-30 placement note.)
 
+## Wave 10 — MED batch 3 (guisc + gamescript) — fixed r1652
+
+Pins: `packages/engine/test/r1652-wave10-guisc.test.js` (3),
+`r1652-console-seams.test.js` (1), `r1652-host-no-ai.test.js` (1),
+`trigger-flags-parity.test.js` (1); updated pin in `gui-spellbar.test.js` (the
+equipment row's page clamp is the spell-paging law).
+
+| id          | subsystem  | port location                                                                     | finding                                                                                                                                                                                                      |
+| ----------- | ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W10-GS-1    | gamescript | packages/engine/test/action-flags-parity.test.js:1–40                             | No committed pin for trigger-flag parity. The only whole-table flag pin covers 'actionnames[]'; the 425-row 'triggernames[]' table (which decides 'TF_CONDITION', 'TF_HAS_OBJECT'→'TF_MISSING_OBJECT'…       |
+| W10-GUISC-1 | guisc      | packages/engine/src/GUIScripts/ActionsWindow.js:1-1261 (module exports: :156,:18… | 35 'keymap.2da' rows (Guard, Turn_Undead, Battle_Song, Cast_Spell, Use_Item, Dialog, Thieving, Stealth, Trap_Detection, Group_Stop, Group_Attack, Special_Abilities, Equip_Melee_Weapon, Equip_Range_Weapon… |
+| W10-GUISC-2 | guisc      | packages/engine/src/GUIScripts/Console.js:45-52,122,127,133,143,148,155,163       | every console shorthand ('gps', 'sps', 'mta', 'cc', 'cv', 'debug', 'cast', 'ci') resolves its engine seam off 'svc', but the facade that 'runGUIScript' hands a non-bound module ('guiScriptSvc()'…          |
+| W10-GUISC-4 | guisc      | apps/game/main.js:2242-2260                                                       | the browser host runs a per-tick "fallback AI": any hostile, non-party, script-less actor with a live 'LastAttacker' gets 'eng.textCompiler.generateActionDirect("NIDSpecial3()"…                            |
+
+- **W10-GUISC-1** — `ActionsWindow.js` now exports the module-level `Action*Pressed`
+  defs the 26 distinct `keymap.2da` rows name (`unhardcoded/shared/keymap.2da:16–54`
+  → `ActionsWindow.py:549–1250`), each a thin wrapper over the bound bar's handler
+  table (`boundBar`), plus the two missing rows `ActionMeleePressed`/`ActionRangePressed`
+  (`:726–740`) which hand `ExecuteString` the upstream action text
+  (`EquipMostDamagingMelee()`/`EquipRanged()`, Actions.cpp:6718–6725).
+- **W10-GUISC-2** — `guiScriptSvc()` gains the eight `GemRB.*` bindings the console
+  shorthands resolve: `getPlayerStat` (GUIScript.cpp:6118–6147 → the new
+  `getPlayerStat`/`getCreatureStat`/`StatIsASkill` in the GUIScript plugin,
+  :186–221), `gameGetFirstSelectedPC`, `consoleWindowLog` (:7979–7988 →
+  `setConsoleWindowLogLevel`, Logging.cpp:58–69), `moveToArea` (:8049–8072),
+  `createCreature` (:10004–10026), `checkVar` (:4087–4111), `evaluateString`
+  (:7930–7944) and `spellCast` (:11194–11231).
+- **W10-GUISC-4** — the host's per-tick fallback AI is deleted from
+  `apps/game/main.js`: upstream creatures decide only through their BCS scripts
+  (core/GameScript/*), there is no idle-retaliation pass, and the pass was an engine
+  decision made in the host (rules 13/14) plus a per-tick `map.actors` scan and string
+  compile. A pin keeps `NIDSpecial3`/`LastAttacker` out of the host again.
+- **W10-GS-1** — `trigger-flags-parity.test.js` (the trigger twin of the r1500 action
+  pin) parses `triggernames[]` out of `GameScript.cpp:56–484` and asserts 425/425
+  symbols resolve with 0 flag mismatches.
+
 ## Wave 10 — MED batch 1 (uicore + services + world) — fixed r1650
 
 Pins: `packages/engine/test/r1650-wave10-meds.test.js` (6), updated pins in gui-controls, gui-textedit, gui-map-control and r1466-displaystring-routing.

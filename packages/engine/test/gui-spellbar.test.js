@@ -272,6 +272,11 @@ for (const [edition, install, env, packs] of [
 		pc.inventory.getEquipmentInfo(items, 0, 1);
 		const item = items[0];
 		let itemCount = 12;
+		// The page clamp is the spell-paging law (ActionsWindow.py:696–724): TopIndex
+		// += 10, clamped to Max-10, where Max is GetMemorizedSpellsCount(pc, Type, -1, 1)
+		// → Spellbook::GetSpellInfoSize(Type), which with Type 0 is the whole spellinfo
+		// list. Pin that count so this item-driven row pages like a caster's.
+		pc.spellbook.getSpellInfoSize = () => 21;
 		pc.inventory.getEquipmentInfo = (out, start, count) => {
 			const remaining = Math.max(0, itemCount - start);
 			out.push(...Array(Math.min(count, remaining)).fill(item));

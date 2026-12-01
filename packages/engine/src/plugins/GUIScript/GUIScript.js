@@ -162,6 +162,63 @@ export function tableGetValue(table, row, col, type = -1, getString = null) {
 export const EXTRASETTINGS = 0x1000;
 
 /**
+ * StatIsASkill (GUIScript.cpp:186–198) — the IWD2/3ED stat ids that are skills:
+ * traps/lore/stealth/lockpicking/pickpocket, the 8 skill block, and
+ * hide-in-shadows/tracking.
+ */
+function StatIsASkill(statID) {
+	if (statID >= IE.IE_LORE && statID <= IE.IE_PICKPOCKET) return true;
+	if (statID >= IE.IE_ALCHEMY && statID <= IE.IE_MAGICDEVICE) return true;
+	return statID === IE.IE_HIDEINSHADOWS || statID === IE.IE_TRACKING;
+}
+
+/**
+ * GetCreatureStat (GUIScript.cpp:201–221) — the read half of the stat pair:
+ * EXTRASETTINGS ids read PCStats->ExtraSettings, `mod` reads the modified stat
+ * (RULES_3ED skills through GetSkill), otherwise the base stat.
+ */
+export function getCreatureStat(actor, statID, mod, hasFeature = null) {
+	if (!actor) {
+		Log(LogLevel.ERROR, "GUIScript", "GetCreatureStat: no actor for stat {}", statID);
+		return 0;
+	}
+	if (statID & EXTRASETTINGS) {
+		const ps = actor.PCStats;
+		if (!ps) {
+			// Port addition (rule 12): upstream raises "Creature does not have the
+			// PCStats struct!" and returns 0.
+			Log(
+				LogLevel.ERROR,
+				"GUIScript",
+				"GetCreatureStat: {} has no PCStats",
+				actor.scriptName ?? "",
+			);
+			return 0;
+		}
+		return ps.ExtraSettings[statID & 15];
+	}
+	if (mod) {
+		if (hasFeature?.(GFFlags.RULES_3ED) && StatIsASkill(statID)) {
+			return actor.getSkill?.(statID) ?? 0;
+		}
+		return actor.getStat(statID);
+	}
+	return actor.getBase(statID);
+}
+
+/**
+ * GemRB.GetPlayerStat (GUIScript.cpp:6118–6147) — GetCreatureStat plus the two
+ * conversions the binding performs: a value above INT32_MAX is reported as its
+ * signed form (wild mages' stats), and a hidden HP total reads "?".
+ */
+export function getPlayerStat(actor, statID, base = 0, hasFeature = null) {
+	const value = getCreatureStat(actor, statID, !base, hasFeature);
+	if (value > 0x80000000) return value | 0;
+	if (statID === IE.IE_HITPOINTS && !actor?.hasVisibleHP?.()) return "?";
+	return value;
+}
+
+/**
  * SetCreatureStat (GUIScript.cpp:223–256) — the GemRB.SetPlayerStat body:
  * natural AC and base THAC0 go to their combat-info owners, EXTRASETTINGS ids
  * write PCStats->ExtraSettings, PST's fighter level resets the voodoo visual

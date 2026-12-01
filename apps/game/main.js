@@ -2238,24 +2238,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		// and clamping use the actual viewport size (GlobalTimer.setMoveViewPort).
 		const advanced = eng.updateGameLoop();
 		if (advanced) perf.ticks++;
-		if (advanced && !pendingLoads.size && eng.game.getCurrentArea() === map) {
-			// Fallback AI for script-less creatures only: authored BCS scripts now run
-			// (boot-scripts wiring); a hostile creature without any script that was
-			// attacked fights back against its LastAttacker when idle.
-			for (const a of map.actors) {
-				if (a.InParty || a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
-				if (a.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) continue;
-				if (a.Scripts.some(Boolean)) continue; // authored AI owns this creature
-				if (a.CurrentAction || a.actionQueue.length) continue;
-				const attacker = a.objects.LastAttacker
-					? map.getActorByGlobalID(a.objects.LastAttacker)
-					: null;
-				if (attacker && !(attacker.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
-					const action = eng.textCompiler?.generateActionDirect("NIDSpecial3()", attacker);
-					if (action) a.commandActor(action);
-				}
-			}
-		}
+		// No host-side AI (W10-GUISC-4): upstream every creature's decisions are made by
+		// its BCS scripts (core/GameScript/*) — there is no idle-retaliation pass in
+		// GemRB, and a script-less creature genuinely does nothing. The former host
+		// fallback commanded an attack action from the render loop (rules 13/14: an
+		// engine decision in the host, plus a per-tick map scan and string compile).
 		if (pendingLoads.size) {
 			drawWorld();
 			return;
