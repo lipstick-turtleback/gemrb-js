@@ -566,7 +566,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 							? ButtonState.SELECTED
 							: row.allowed
 								? ButtonState.UNPRESSED
-								: ButtonState.LOCKED,
+								: // GUISTORE.py:1658,1687–1689 — `state` starts DISABLED and only
+									// SHOP_SELECT / SHOP_STEAL / SHOP_BUY promote it; LOCKED is not
+									// blocked by Button::OnPress, so an ineligible row was clickable.
+									ButtonState.DISABLED,
 				);
 				if (!entry) continue;
 				const name = getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)));
@@ -627,7 +630,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			entry,
 			index,
 			allowed: stockAvailable(entry),
-			price: session.purchasePrice(entry),
+			// GUISTORE.py:1664 — `Price = max(1, GetRealPrice(pc, "buy", …))`: a stock
+			// row never shows or totals 0 gold.
+			price: Math.max(1, session.purchasePrice(entry)),
 		}));
 		lists[1] = slots
 			.filter(([, entry]) => entry)
@@ -640,7 +645,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					// GUISTORE.py:1691–1693 — Price = 1 in bag/inventory mode, else the
 					// real price; the row is enabled only when `Price > 0`
 					(session.store.isBag() ? 1 : session.salePrice(entry)) > 0,
-				price: session.salePrice(entry),
+				// GUISTORE.py:1676 — the sell column floors the real price at 1 as well.
+				price: Math.max(1, session.salePrice(entry)),
 				quote: session.saleQuote(pc, entry),
 			}));
 		for (const side of [0, 1]) {

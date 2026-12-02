@@ -3970,6 +3970,13 @@ export async function bootEngine({
 		!initializeVarsWithINI({ dictionary, config, defaultsText: UNHARDCODED_SHARED["defaults.ini"] })
 	)
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Unable to set dictionary default values!");
+	// Interface.cpp:315–316 — `vars = std::move(config.vars); vars.Set("MaxPartySize",
+	// config.MaxPartySize)`: the authored [vars] section and the party cap live in the GUI
+	// dictionary. The port built config.vars and nobody read it, so GameCheck.maxPartySize()
+	// always fell back to the hard-coded 6 and `getVar("MaxPartySize")` answered 0.
+	for (const [key, value] of config?.vars ?? []) dictionary.set(key, value);
+	if (config && config.MaxPartySize !== undefined)
+		dictionary.set("MaxPartySize", config.MaxPartySize);
 	// Interface.cpp:473–479 (ctor, right after the video display is created):
 	// Time.ticksPerSec is half the "Maximum Frame Rate", then ApplyTooltipDelay
 	// turns the "Tooltips" variable into WindowManager::ToolTipDelay.

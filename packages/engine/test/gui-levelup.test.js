@@ -377,7 +377,7 @@ for (const [edition, install, env] of [
 			gameType: eng.gameType,
 			prepareLevelUp: (a) => eng.prepareLevelUp(a),
 			updatePortraitWindow() {
-				assert.equal(manager.modalWindow(), null, "Level Up closes before the portrait refresh");
+				assert.ok(manager.modalWindow() === null, "Level Up closes before the portrait refresh");
 				assert.equal(description.queryText(), "Old record", "records refresh follows portraits");
 				portraitRefreshes++;
 			},
@@ -440,9 +440,18 @@ for (const [edition, install, env] of [
 			sb.performAction(ControlAction.ValueChange);
 			assert.notEqual(lu.getControl(0x10000000 + 24).text, firstLabel, "scroll shifts weapon list");
 		}
-		lu.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.RETURN, mod: 0 });
-		lu.dispatchEvent({ type: EventType.KeyUp, keycode: GEM_KEY.RETURN, mod: 0 });
-		assert.equal(manager.modalWindow(), null, "Done closes the window");
+		// LevelUp.py:76–79 calls `DoneButton.MakeDefault()` and then
+		// `DoneButton.MakeEscape()`, and `Button::SetHotKey` (Button.cpp:690–711) starts with
+		// `UnregisterHotKey()` — so the ESC binding *replaces* the RETURN one and the button
+		// keeps a single hotkey slot. ESC therefore runs Done (commit + close) instead of
+		// Window::OnKeyPress's Close (Window.cpp:681–683) — that is the anti-stacking guard
+		// ("so we don't stack upgrades"), and RETURN no longer closes the window at all.
+		lu.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 });
+		lu.dispatchEvent({ type: EventType.KeyUp, keycode: GEM_KEY.ESCAPE, mod: 0 });
+		// Scalar comparison on purpose: a failed `assert.equal(manager.modalWindow(), null)`
+		// makes node:test util.inspect the whole window/interface graph, which cost >2 GiB and
+		// ~60 s in this very test before it could report the failure.
+		assert.ok(manager.modalWindow() === null, "Done closes the window");
 		assert.equal(pc.getStat(IE.IE_LEVEL), 6, "Done commits the new level");
 		assert.equal(portraitRefreshes, 1);
 		assert.ok(description.queryText().includes(eng.getString(16480)), "the Record pane refreshes");

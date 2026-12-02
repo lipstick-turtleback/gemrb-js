@@ -23,14 +23,14 @@ byte-identical vendored data). What the sweep did find:
   oracle revision, plus a handful of missing upstream sub-branches.
 - **~60 P2 notes** — documented deviations, defensive seams, latent-only edges.
 
-| # | P0 | Where | What |
-|---|----|-------|------|
-| 1 | P0 | `core/Scriptable/Actor.js:5812` | `hitter?.type` typo (property is `Type`) → `damager` always null; BG2 damage messages degrade; immune-to-damage branch dead |
-| 2 | P0 | `core/Game.js:291` | `getPC(onlyAlive)` lets dead PCs consume slots (upstream skips them); comment states the opposite of the oracle |
-| 3 | P0 | `core/GUI/GameControl.js:1610–1621` | gamepad switch compares numeric `ce.button` against strings `"Y"/"X"/"BACK"` → Y/X/BACK dead; default arm doesn't call `super` |
-| 4 | P0 | `GUIScripts/GUISTORE.js:649,1096,915,1287` | store window: item buttons never `setValue(i)` (OpenBag always row 0); heal + identify scrollbars never sync `TopIndex`; `ButtonState.ENABLED` doesn't exist (→ `setState(undefined)`) |
-| 5 | P0 | `GUIScripts/GUIINV.js:79` + `InventoryCommon.js:345` | `selectPickerColor` called without `pc` → TypeError on colour-button click; 0-based slot 0 (helmet) treated as empty (`slot ?` truthiness) |
-| 6 | P0 | `GUIScripts/DualClass.js:414` + `LUProfsSelection.js:88` | dual-classing into a priest class yields no priest spells (grant/stripping order inverted); kitted PCs get base-class proficiency star caps |
+| #   | P0  | Where                                                    | What                                                                                                                                                                                   |
+| --- | --- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | P0  | `core/Scriptable/Actor.js:5812`                          | `hitter?.type` typo (property is `Type`) → `damager` always null; BG2 damage messages degrade; immune-to-damage branch dead                                                            |
+| 2   | P0  | `core/Game.js:291`                                       | `getPC(onlyAlive)` lets dead PCs consume slots (upstream skips them); comment states the opposite of the oracle                                                                        |
+| 3   | P0  | `core/GUI/GameControl.js:1610–1621`                      | gamepad switch compares numeric `ce.button` against strings `"Y"/"X"/"BACK"` → Y/X/BACK dead; default arm doesn't call `super`                                                         |
+| 4   | P0  | `GUIScripts/GUISTORE.js:649,1096,915,1287`               | store window: item buttons never `setValue(i)` (OpenBag always row 0); heal + identify scrollbars never sync `TopIndex`; `ButtonState.ENABLED` doesn't exist (→ `setState(undefined)`) |
+| 5   | P0  | `GUIScripts/GUIINV.js:79` + `InventoryCommon.js:345`     | `selectPickerColor` called without `pc` → TypeError on colour-button click; 0-based slot 0 (helmet) treated as empty (`slot ?` truthiness)                                             |
+| 6   | P0  | `GUIScripts/DualClass.js:414` + `LUProfsSelection.js:88` | dual-classing into a priest class yields no priest spells (grant/stripping order inverted); kitted PCs get base-class proficiency star caps                                            |
 
 **Engine-purity gate:** 0 errors / 0 warnings over 437 engine files (`scripts/engine-purity.mjs`).
 **Vendored data:** all 317 files in `packages/engine/src/data/**` byte-identical to the pinned
@@ -75,7 +75,7 @@ GemRB checkout.
    (InventoryCommon.py:798–801). Fix: `slot != null`.
 
 6. **DualClass.js:414–417 + LUProfsSelection.js:88–104.** (a) Priest-spell grant order
-   inverted vs `DualClass.py:169–182`: JS learns priest spells and sets the slot *before*
+   inverted vs `DualClass.py:169–182`: JS learns priest spells and sets the slot _before_
    `svc.dualClass`, and the core seam (`core/DualClass.js:172,133–142`) unconditionally
    strips them afterwards → dualing into cleric/paladin/ranger yields no priest spells.
    Fix: grant after a successful dual, or pass the mask into the core seam (like
@@ -88,6 +88,7 @@ GemRB checkout.
 ## P1 findings
 
 ### Behavior / missing laws
+
 - **boot.js:3186** — cite off by 3 (`Interface::audioPlayback` at `Interface.cpp:1148`).
 - **boot.js:2163–2171** — gametime fallback silently substitutes the vendored BG2 table
   where upstream throws (`Interface.cpp:896–902`); needs a rule-12 WARNING at the branch.
@@ -113,7 +114,7 @@ GemRB checkout.
   for p2==3 (FXOpcodes.cpp:2340–2373); (b) `Color:BriefRGB` (0x20) and (c) `Reveal:Magic`
   (0xe1) omit the explicit phase `0` 5th arg → GlobalColorMod never locks (Actor.cpp:8120–8152).
 - **PSTOpcodes.js** — `fx_overlay` uses `"Color:PulseRGB"/"Color:SetRGB"` where the oracle
-  uses the *Global* refs in all six overlay arms (PSTOpcodes.cpp:695–696,792,806,842,888,926)
+  uses the _Global_ refs in all six overlay arms (PSTOpcodes.cpp:695–696,792,806,842,888,926)
   — distinct opcodes, distinct handlers; `fx_play_bam_blended` misses the `(Parameter2 & 1)`
   default-duration branch (PSTOpcodes.cpp:186–191); VVC durations use `gameTime` instead of
   `Ticks` (:1003,:947) — two different clocks, skew under pause.
@@ -125,7 +126,7 @@ GemRB checkout.
   attacker (`Actor.cpp:7794–7797`).
 - **Actor.js:3792** — resolves "DamageBonusModifier" where C++ uses "DamageBonusModifier2"
   (`Actor.cpp:228–229`).
-- **Actor.js:3124–3125** — 3ed saves pass feat *names* into `hasFeat`; boot never injects
+- **Actor.js:3124–3125** — 3ed saves pass feat _names_ into `hasFeat`; boot never injects
   `hasFeat` → feat 0 tested instead of SnakeBlood/ResistPoison (Actor.cpp:3327–3329).
 - **Actor.js:2295** — target weaponInfo indexed with the defender's hand; upstream the
   attacker's (upstream quirk, Actor.cpp:7113–7115).
@@ -158,6 +159,7 @@ GemRB checkout.
   Python cite batches, DialogLinks ±2.
 
 ### Resolved during the sweep (disproven — keep for the record)
+
 - `Movable.js:766` truthiness cancel: safe — path-request ids are 2…65534, never 0
   (PathFinderRequest.h:193–227). Withdrawn.
 - FXOpcodes registry-count arithmetic (375 vs 664): the JS table mirrors the C++ 375-name
@@ -204,24 +206,24 @@ GemRB checkout.
 
 ## Coverage by slice
 
-| Slice | Files | Verdict |
-|---|---|---|
-| core/GameScript + Scriptable (r1) | ParseBCS, GameScript, ScriptLinks, ScriptFlags, ParseText, Targets, StatTriggerLinks, TravelLinks, JournalLinks | CLEAN (P2s) |
-| core/GameScript rest (r2) | VariableLinks, DialogLinks, ActionParams, GSUtils, Matching, ScriptTables, ActionLinks, StatTriggerLinks | CLEAN/DIVERGES-minor (case-sensitivity P2s); 624/624 + 421-table machine diff, flags identical |
-| core/Scriptable rest | Scriptable, Movable, Container, Door, InfoPoint, Highlightable, OverHeadText, PCStatStruct, CombatInfo, Selectable, TileObject | CLEAN (P2s; PCStatStruct P1 case-sensitivity) |
-| Scriptable/Actor.js (11,152 lines) | Actor.js | DIVERGES (P0 ×1, P1 ×6; PCFs, attack chain, saves 2ed, level tables, animation CLEAN) |
-| Effects/visual cluster | Effect, EffectQueue, EffectQueueFactory, Animation, AnimationFactory, AreaAnimation, CharAnimations, ScriptedAnimation, VEFObject, Particles, Projectile, ProjectileMgr, ProjectileServer, Compressor | CLEAN (P2s) |
-| Sprite/geometry cluster (29 files) | Sprite2D…Avatars | CLEAN behavior (P1 cite batches; Palette float ±1) |
-| Core world-state (64 files) | Game…Callback | CLEAN except Game.js P0; Map.js cites |
-| core/GUI + Video/Audio/Streams/Logging/System/Strings/Resources | all | CLEAN except GameControl P0, Window.js isOpaque, FileFilters |
-| GUIScripts (all ~60 JS files, incl. chargen, store, level-up, journal, options, portraits, menu) | every file | Chargen GUICG1–24, GUIMG/GUIPR/Spellbook/GUISONGS, Container, ieRestype, GUIMA/GUIJRNL/CommonTables/BGCommon/PartyReform, GUICommon, Clock, GameCheck, CommonWindow, Console, LUSkills/LUSpell/LUHLA, LUCommon: CLEAN. GUIOPT/GUIOPTExtra/LevelUp/GUISTORE/InventoryCommon/GUIINV/PaperDoll/DualClass/LUProfsSelection/PortraitWindow/MenuWindow/MessageWindow: DIVERGES (P0s above + P1s) |
-| plugins — importers (30 dirs) | 2DA…WMP | CLEAN except BMP/TIS/GAM/ARE-Format/ITM/SPL (P1s above) |
-| plugins — opcodes/media | FXOpcodes (all 375 handlers), IWDOpcodes, PSTOpcodes, GUIScript, SDLAudio/Video, OpenALAudio, ACMReader, ZLibManager, DirectoryImporter, MoviePlayer | CLEAN except PSTOpcodes overlay P0 + P1s above; BIK/MVE stubs unverified |
-| boot + platforms + hosts + scripts | boot.js, index.js, data/** (317 files), platform-node, platform-web, apps/cli, apps/game, scripts/*.mjs | SEAM-OK/CLEAN; save-filesystem P1; engine purity 0/437; init order + all constants verified |
+| Slice                                                                                            | Files                                                                                                                                                                                                 | Verdict                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| core/GameScript + Scriptable (r1)                                                                | ParseBCS, GameScript, ScriptLinks, ScriptFlags, ParseText, Targets, StatTriggerLinks, TravelLinks, JournalLinks                                                                                       | CLEAN (P2s)                                                                                                                                                                                                                                                                                                                                                                                |
+| core/GameScript rest (r2)                                                                        | VariableLinks, DialogLinks, ActionParams, GSUtils, Matching, ScriptTables, ActionLinks, StatTriggerLinks                                                                                              | CLEAN/DIVERGES-minor (case-sensitivity P2s); 624/624 + 421-table machine diff, flags identical                                                                                                                                                                                                                                                                                             |
+| core/Scriptable rest                                                                             | Scriptable, Movable, Container, Door, InfoPoint, Highlightable, OverHeadText, PCStatStruct, CombatInfo, Selectable, TileObject                                                                        | CLEAN (P2s; PCStatStruct P1 case-sensitivity)                                                                                                                                                                                                                                                                                                                                              |
+| Scriptable/Actor.js (11,152 lines)                                                               | Actor.js                                                                                                                                                                                              | DIVERGES (P0 ×1, P1 ×6; PCFs, attack chain, saves 2ed, level tables, animation CLEAN)                                                                                                                                                                                                                                                                                                      |
+| Effects/visual cluster                                                                           | Effect, EffectQueue, EffectQueueFactory, Animation, AnimationFactory, AreaAnimation, CharAnimations, ScriptedAnimation, VEFObject, Particles, Projectile, ProjectileMgr, ProjectileServer, Compressor | CLEAN (P2s)                                                                                                                                                                                                                                                                                                                                                                                |
+| Sprite/geometry cluster (29 files)                                                               | Sprite2D…Avatars                                                                                                                                                                                      | CLEAN behavior (P1 cite batches; Palette float ±1)                                                                                                                                                                                                                                                                                                                                         |
+| Core world-state (64 files)                                                                      | Game…Callback                                                                                                                                                                                         | CLEAN except Game.js P0; Map.js cites                                                                                                                                                                                                                                                                                                                                                      |
+| core/GUI + Video/Audio/Streams/Logging/System/Strings/Resources                                  | all                                                                                                                                                                                                   | CLEAN except GameControl P0, Window.js isOpaque, FileFilters                                                                                                                                                                                                                                                                                                                               |
+| GUIScripts (all ~60 JS files, incl. chargen, store, level-up, journal, options, portraits, menu) | every file                                                                                                                                                                                            | Chargen GUICG1–24, GUIMG/GUIPR/Spellbook/GUISONGS, Container, ieRestype, GUIMA/GUIJRNL/CommonTables/BGCommon/PartyReform, GUICommon, Clock, GameCheck, CommonWindow, Console, LUSkills/LUSpell/LUHLA, LUCommon: CLEAN. GUIOPT/GUIOPTExtra/LevelUp/GUISTORE/InventoryCommon/GUIINV/PaperDoll/DualClass/LUProfsSelection/PortraitWindow/MenuWindow/MessageWindow: DIVERGES (P0s above + P1s) |
+| plugins — importers (30 dirs)                                                                    | 2DA…WMP                                                                                                                                                                                               | CLEAN except BMP/TIS/GAM/ARE-Format/ITM/SPL (P1s above)                                                                                                                                                                                                                                                                                                                                    |
+| plugins — opcodes/media                                                                          | FXOpcodes (all 375 handlers), IWDOpcodes, PSTOpcodes, GUIScript, SDLAudio/Video, OpenALAudio, ACMReader, ZLibManager, DirectoryImporter, MoviePlayer                                                  | CLEAN except PSTOpcodes overlay P0 + P1s above; BIK/MVE stubs unverified                                                                                                                                                                                                                                                                                                                   |
+| boot + platforms + hosts + scripts                                                               | boot.js, index.js, data/** (317 files), platform-node, platform-web, apps/cli, apps/game, scripts/*.mjs                                                                                               | SEAM-OK/CLEAN; save-filesystem P1; engine purity 0/437; init order + all constants verified                                                                                                                                                                                                                                                                                                |
 
 ---
 
-*Generated by the 2026-12-02 truthfulness sweep (14 audit subagents). Slice-level raw
+_Generated by the 2026-12-02 truthfulness sweep (14 audit subagents). Slice-level raw
 reports are retained in the session scratchpad under `audit/`. Per repo rule 18, when
 fixing these, move each row to `docs/engine/found-issues.md` (open) and mark
-`fixed <round>` with the pinning test.*
+`fixed <round>` with the pinning test._

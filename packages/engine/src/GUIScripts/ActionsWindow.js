@@ -336,6 +336,15 @@ export function bindActionsWindow(win, svc) {
 		LeftPressed: () => actionLeftPressed(),
 		RightPressed: () => actionRightPressed(),
 		DancePressed: () => modal(Modal.ShamanDance),
+		// ActionsWindow.py:845–852 — SpellCast(pc, -3 /* innate */, 0, "spin108"), then back
+		// to the standard row. The handler existed nowhere before, so the taming quick-slot
+		// was assignable but dead.
+		TamingPressed: () => {
+			const pc = firstSelected();
+			if (pc) svc.spellCast?.(pc, -3, 0, "spin108");
+			setActionLevel(UAW.STANDARD);
+			refresh();
+		},
 	};
 
 	/** SaveActionButton (ActionsWindow.py:373–379) — configure-bar mode: assign the

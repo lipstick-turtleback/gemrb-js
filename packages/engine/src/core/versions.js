@@ -35,3 +35,12 @@ export const AREVersion = Object.freeze({
 	V1_0: 0, // everyone but iwd2
 	V9_1: 16, // iwd2
 });
+
+/**
+ * VERSION_GEMRB (build-time define, `includes/plugindef.h:139`). GemRB builds it from
+ * its CMake project version; this port has no build step (rule 3), so the string is the
+ * GemRB release the behaviour is ported from and it is reported as-is to
+ * `GemRB.Version` (plugins/GUIScript/GUIScript.cpp:13212) — which is what the options
+ * window's version label shows (GUIScripts/GUIOPT.py:73–74).
+ */
+export const VERSION_GEMRB = "0.9.4-js";

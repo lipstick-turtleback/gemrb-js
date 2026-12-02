@@ -724,3 +724,24 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   save/restore pair.
 - **Probe corollary:** a test probe that reads engine state inside a callback must snapshot values
   too — a live reference asserts the _post-restore_ state, not what the blit saw.
+
+## Lesson 43 — a failing assertion can itself be the OOM: inspect engine graphs never, compare scalars (r1694)
+
+- **Symptom:** one test file died at the 4 GB guard ceiling after ~60 s with a heap of _live_
+  data (`Ineffective mark-compacts`) and no assertion message at all. Instrumenting every
+  suspect loop (`dispatchKey`, `keyPress`, `performAction`, `setText`, `redrawControls`,
+  `MemoryStream`, `loadCommonTables`) found none: the runaway was
+  `assert.equal(manager.modalWindow(), null, …)` — node:test's failure path `util.inspect`s the
+  _actual_ value, and the actual was a live `Window`, whose graph reaches the manager, the
+  interface and every loaded table/font cache. >2 GiB and a minute inside the assertion.
+- **Rule:** in engine-tree assertions compare **scalars or ids**, never object graphs:
+  `assert.ok(x === null, "…")`, `assert.equal(win.windowId, 3)`, `assert.equal(typeof h, "function")`.
+  When a suite hangs or OOMs with no message, suspect the assertion's inspect before the code.
+- **Companion (hotkey slots):** `Button::SetHotKey` (Button.cpp:690–711) begins with
+  `UnregisterHotKey()`, so a button holds **one** hotkey: a script that calls `MakeDefault()`
+  then `MakeEscape()` (LevelUp.py:76–79) ends with ESC only, and ESC then runs the button
+  _instead of_ `Window::OnKeyPress`'s `Close()` — grep every `MakeDefault`/`MakeEscape` pair and
+  check which key survives, plus `Control::OnKeyPress`'s RETURN path (Control.cpp:326–333) for
+  the focused control. Also: a fixture that returns a raw flag mask
+  (`isValidStoreItem: () => 1`) can accidentally disable every row it feeds
+  (`1 & F.Sell == 0`), so the pin then depends on a disabled control being pressable.

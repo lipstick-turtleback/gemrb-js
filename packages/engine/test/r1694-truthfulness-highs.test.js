@@ -22,10 +22,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "../src/core/Game.js";
-import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { ControllerButton } from "../src/core/GUI/EventMgr.js";
+import { ControllerButton, EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
@@ -43,6 +42,7 @@ import {
 import { bindItemSlotActions } from "../src/GUIScripts/InventoryCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
+import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 // ---------- 1. Actor.displayCombatFeedback's `<DAMAGER>` (Actor.cpp:4583–4680) ----------
 
@@ -393,4 +393,40 @@ test("r1694 P0-4b: the heal window's scrollbar keeps its TopIndex sync (GUISTORE
 	assert.equal(bar.varName, "TopIndex");
 	bar.setValue(3);
 	assert.equal(getGuiDictionary().get("TopIndex"), 3, "a scroll still updates TopIndex");
+});
+
+test("r1694 GUI-6b: MakeEscape keeps one hotkey slot and ESC runs the button, not the window close", () => {
+	// LevelUp.py:76–79 presses Done with MakeDefault() *and* MakeEscape(); Button::SetHotKey
+	// (Button.cpp:690–711) starts with UnregisterHotKey(), so the button keeps a single
+	// binding — ESC — and RETURN leaves the window's hotkey table. Window::DispatchKey
+	// (Window.cpp:463–483) consults that table before OnKeyPress, so ESC then runs the
+	// button instead of Window.cpp:681–683's Close(): that is LevelUp's "so we don't stack
+	// upgrades" guard. RETURN still activates a *focused* control through
+	// Control::OnKeyPress (Control.cpp:326–333), which is how Done stays keyboard-usable.
+	const windows = new WindowManager();
+	const win = windows.createWindow(3, new Region(0, 0, 640, 480));
+	const done = addControl(win, 0, new Button(new Region(0, 0, 20, 20)));
+	let presses = 0;
+	done.setAction(ControlAction.Click, () => {
+		presses++;
+	});
+	done.makeDefault();
+	assert.deepEqual(done.hotKey, { key: GEM_KEY.RETURN, mod: 0, global: false });
+	done.makeEscape();
+	assert.deepEqual(done.hotKey, { key: GEM_KEY.ESCAPE, mod: 0, global: false }, "one slot");
+	assert.equal(win.hotKeys.has(GEM_KEY.RETURN), false, "MakeEscape dropped the RETURN entry");
+	assert.equal(typeof win.hotKeys.get(GEM_KEY.ESCAPE), "function", "ESC is the live entry");
+	let closes = 0;
+	const realClose = win.close.bind(win);
+	win.close = () => {
+		closes++;
+		return realClose();
+	};
+	win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 });
+	assert.equal(presses, 1, "ESC runs the button");
+	assert.equal(closes, 0, "ESC did not reach Window::OnKeyPress's Close()");
+	// the un-hotkeyed RETURN still reaches the focused control (Control.cpp:326–333)
+	win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.RETURN, mod: 0 });
+	assert.equal(presses, 2, "RETURN activates the control through Control::OnKeyPress");
+	assert.equal(closes, 0, "and still never closes the window behind it");
 });

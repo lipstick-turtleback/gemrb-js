@@ -6,6 +6,7 @@ import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { VERSION_GEMRB } from "../core/versions.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	closeTopWindow,
@@ -75,7 +76,8 @@ const AUTO_PAUSE = [
 
 /** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
 export function bindOptionsWindow(window, svc) {
-	optButton(window, svc, 11, 10308, () => window.close());
+	const returnButton = optButton(window, svc, 11, 10308, () => window.close());
+	returnButton?.makeEscape?.(); // GUIOPT.py:41 — Button.MakeEscape()
 	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
 	// LoadGamePress (GUIOPT.py:454–456) — hand the next GUI script over to GUILOAD;
 	// Interface::SetNextScript (:4238–4242) raises QF_CHANGESCRIPT and the flag pump
@@ -90,7 +92,9 @@ export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 7, 17162, () => openVideoOptions(svc));
 	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
-	window.getControl(0x1000000b)?.setText("");
+	// GUIOPT.py:73–74 — the version label carries `GemRB.Version`
+	// (GUIScript.cpp:13212 writes `GemRB.Version = '<VERSION_GEMRB>'`).
+	window.getControl(0x1000000b)?.setText(VERSION_GEMRB);
 
 	// GemRB extras (GUIOPT.py:88–101). The frame comes from the Return button, or
 	// from IWD2's Movies button, and each game supplies its own sprite and cycle;
@@ -482,6 +486,9 @@ export function openFeedbackOptions(svc) {
 	]) {
 		optCheckbox(window, controls, { id, label, name, help, variable: "Effect Text Level", bit });
 	}
+	// GUIOPT.py:365–366 — PST's bit 64 is forced on ("let's just ensure it is set"): the
+	// display code reads it as a capability gate, not a user choice.
+	svc.setVar?.("Effect Text Level", (Number(svc.getVar?.("Effect Text Level") ?? 0) | 64) >>> 0);
 	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
 }
 

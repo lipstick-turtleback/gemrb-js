@@ -272,7 +272,8 @@ export class IniSpawn {
 		this.PartySpawnArea =
 			inifile.getKeyAsString("nameless", "partyarea", defaultArea) || defaultArea;
 		const pp = parsePointDef(inifile.getKeyAsString("nameless", "partypoint", "[0.0]"));
-		if (pp) this.PartySpawnPoint = pp.point; // IniSpawn.cpp:69–72
+		if (pp)
+			this.PartySpawnPoint = pp.point; // IniSpawn.cpp:69–72
 		else this.PartySpawnPoint = this.NamelessSpawnPoint; // sscanf != 2 → NamelessSpawnPoint
 		// :75 — animstat.ids state, default 36 (getting up)
 		this.NamelessState = inifile.getKeyAsInt("nameless", "state", 36);

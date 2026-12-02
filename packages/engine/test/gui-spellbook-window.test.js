@@ -364,7 +364,7 @@ test("UpdateMageWindow fills the slots by depletion and clears the rest (:167–
 	const ready = win.getControl(4);
 	assert.equal(spent.tooltip, "S11200", "the spell name becomes the tooltip");
 	// Flags != 0 → the unmemorize confirmation; Flags == 0 → straight unmemorize
-	assert.notEqual(spent.actions.get(ControlAction.Click), null);
+	assert.notEqual(spent.actions.get(ControlAction.Click) ?? null, null);
 	ready.actions.get(ControlAction.Click)();
 	assert.equal(pc.spellbook.getMemorizedSpellsCount(IE_SPELL_TYPE_WIZARD, 0, false), 1);
 	// EnableBorder(0, ms['Flags'] == 0) — the ready slot is the framed one (:181)
@@ -374,8 +374,8 @@ test("UpdateMageWindow fills the slots by depletion and clears the rest (:167–
 	// the empty slots: usable below the memorizable count, picture-less beyond (:183–191)
 	const empty = win.getControl(5);
 	assert.equal(empty.flags, 0x4, "IE_GUI_BUTTON_NORMAL = 0x4 (GUIDefines.py:27), OP_SET");
-	assert.equal(empty.actions.get(ControlAction.Click), null);
-	assert.equal(empty.tooltip, "");
+	assert.equal(empty.actions.get(ControlAction.Click) ?? null, null);
+	assert.equal(empty.tooltip ?? "", "");
 	assert.deepEqual(empty.borders.at(-1), { enabled: false, index: 0 });
 	assert.equal(win.getControl(11).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 
@@ -407,8 +407,8 @@ test("UpdateMageWindow sorts the book spells but keeps the book index (:200–23
 		["Alpha", "Mid", "Zeta"],
 	);
 	// the unused book buttons past the count are cleared (:222–231)
-	assert.equal(win.getControl(30).actions.get(ControlAction.Click), null);
-	assert.equal(win.getControl(30).tooltip, "");
+	assert.equal(win.getControl(30).actions.get(ControlAction.Click) ?? null, null);
+	assert.equal(win.getControl(30).tooltip ?? "", "");
 });
 
 test("the book window is disabled for a class that cannot cast (GUICommon.py:99–110, 734–739)", () => {
@@ -485,11 +485,11 @@ test("the spell-info window is modal, and erase only applies to book spells (:28
 	assert.equal(info.getControl(5).text, "S15416"); // Back
 	// erase is live for a known spell (:297–299)
 	assert.equal(info.getControl(6).text, "S63668");
-	assert.notEqual(info.getControl(6).actions.get(ControlAction.Click), null);
+	assert.notEqual(info.getControl(6).actions.get(ControlAction.Click) ?? null, null);
 
 	// and inert for a memorized one (:294–296)
 	const memo = openMageSpellInfoWindow(spell, "Memorized", svc);
-	assert.equal(memo.getControl(6).actions.get(ControlAction.Click), null);
+	assert.equal(memo.getControl(6).actions.get(ControlAction.Click) ?? null, null);
 	assert.equal(memo.getControl(6).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 });
 
@@ -551,7 +551,7 @@ test("UpdatePriestWindow splits spent and ready slots, then clears unusable empt
 	assert.deepEqual(ready.borders.at(-1), { enabled: true, index: 0 });
 
 	assert.equal(win.getControl(5).flags, 0x4, "an empty slot below the limit: NORMAL (0x4)");
-	assert.equal(win.getControl(5).actions.get(ControlAction.Click), null);
+	assert.equal(win.getControl(5).actions.get(ControlAction.Click) ?? null, null);
 	assert.equal(win.getControl(11).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 	assert.equal(win.getControl(0x10000032).text, "S10345");
 	assert.equal(win.getControl(0x10000035).text, "Imoen");
@@ -580,8 +580,8 @@ test("UpdatePriestWindow sorts by resolved name while binding the original book 
 	assert.deepEqual(win.getControl(27).binds.at(-1), { name: "Memorized", value: 0 });
 	win.getControl(27).actions.get(ControlAction.RightClick)();
 	assert.equal(svc.loaded.at(-1).getControl(0x0fffffff).text, "Alpha");
-	assert.equal(win.getControl(30).actions.get(ControlAction.Click), null);
-	assert.equal(win.getControl(30).tooltip, "");
+	assert.equal(win.getControl(30).actions.get(ControlAction.Click) ?? null, null);
+	assert.equal(win.getControl(30).tooltip ?? "", "");
 });
 
 test("priest level navigation clamps at seven pages and selects the matching radio (:171–197)", () => {
@@ -663,7 +663,7 @@ test("priest unmemorize confirmation copies the slot index and wires default/esc
 	const deadRemove = openPriestSpellRemoveWindow(svc);
 	assert.equal(deadRemove.modal, ModalShadow.Gray);
 	assert.equal(deadRemove.getControl(3).text, "S11824");
-	assert.notEqual(deadRemove.getControl(0).actions.get(ControlAction.Click), null);
+	assert.notEqual(deadRemove.getControl(0).actions.get(ControlAction.Click) ?? null, null);
 });
 
 test("priest pages hide sorcerer slots and disable classes with no priest book (:99–105)", () => {
@@ -701,7 +701,7 @@ test("OnPriestRemoveSpell preserves the upstream button-as-window quirk (:310–
 
 	onPriestRemoveSpell(buttonAsWindow, svc);
 	assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 0);
-	assert.equal(win.getControl(27).actions.get(ControlAction.Click), null);
+	assert.equal(win.getControl(27).actions.get(ControlAction.Click) ?? null, null);
 });
 
 test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
@@ -891,9 +891,9 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(book.getControl(61).value, 0, "EE level-radio offset");
 		assert.equal(book.getControl(3).frame.x, 100, "EE memorized-slot layout");
 		assert.equal(book.getControl(3).frame.y, 644);
-		assert.notEqual(
-			book.getControl(27).actions.get(ControlAction.Click),
-			null,
+		assert.equal(
+			book.getControl(27).supportsAction(ControlAction.Click),
+			true,
 			"known spell is live",
 		);
 		const mageSpell = eng.guiScript.gameData.getSpell("SPWI112", true);
@@ -958,7 +958,11 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(priestBook.getControl(55).value, 0, "seven level radios start at 55");
 		assert.equal(priestBook.getControl(3).frame.x, 100, "EE memorized-slot layout");
 		assert.equal(priestBook.getControl(3).frame.y, 644);
-		assert.notEqual(priestBook.getControl(27).actions.get(ControlAction.Click), null);
+		assert.equal(
+			priestBook.getControl(27).supportsAction(ControlAction.Click),
+			true,
+			"priest known spell is live",
+		);
 		const priestSpell = eng.guiScript.gameData.getSpell("SPWI112", true);
 		const priestDescription = eng.getString(priestSpell.SpellDesc);
 		assert.ok(priestDescription.length > 0, "priest description resolves to text");

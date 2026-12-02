@@ -312,7 +312,13 @@ export async function loadHudWindows(eng, chuName, prepared, bottomServices = nu
 		.filter((c) => c && c.type === ControlType.LABEL);
 	await Promise.all(
 		[...new Set(labelControls.map((c) => c.textStrRef))].map((ref) =>
-			eng.prefetchString?.(ref).catch(() => {}),
+			// a failed prefetch leaves the label with its strref number: say so (rule 12),
+			// the engine still resolves it lazily on the next draw
+			eng
+				.prefetchString?.(ref)
+				.catch((error) =>
+					mainLogger.warning("GUI", "prefetchString {} failed: {}", ref, error?.message ?? error),
+				),
 		),
 	);
 
