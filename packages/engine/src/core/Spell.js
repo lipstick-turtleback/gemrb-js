@@ -598,17 +598,26 @@ export function defaultQueue() {
  * seam and no report, so shared engine code carried a BG2 row silently (rule 15).
  */
 const EFFECT_REF_DEFAULTS = { damageOpcode: 12, CastingGlow: 140 };
+// The upstream EffectRef names: Spell.cpp:41,310 `{ "Damage", -1 }`, :128 `{ "CastingGlow", -1 }`.
+const EFFECT_REF_NAMES = { damageOpcode: "Damage", CastingGlow: "CastingGlow" };
 const effectRefReported = new Set();
 function effectRef(services, name) {
 	const supplied = services.effectRef?.(name);
 	if (supplied !== undefined) return supplied;
+	// EffectQueue::ResolveEffect(ref) — the same resolver every other EffectRef in the port
+	// uses (actor/fx services carry it). r1697: Spell never consulted it, so every live cast
+	// fell to the BG2 constant below with a warning.
+	const resolved = services.resolveEffect?.(EFFECT_REF_NAMES[name]);
+	if (typeof resolved === "number" && resolved >= 0) return resolved;
 	if (!effectRefReported.has(name)) {
 		effectRefReported.add(name);
 		Log(
 			LogLevel.WARNING,
 			"Spell",
-			"effects.ids ref {} not supplied (services.effectRef) — using the BG2 value {}",
+			"effects.ids ref {} ({}) not resolvable (services.effectRef/resolveEffect gave {}) — using the BG2 value {}",
 			name,
+			EFFECT_REF_NAMES[name],
+			resolved,
 			EFFECT_REF_DEFAULTS[name],
 		);
 	}

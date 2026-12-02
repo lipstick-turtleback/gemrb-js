@@ -171,7 +171,31 @@ test("W10-FXA-9: the damage/CastingGlow opcodes come from the injected effects t
 	const lines = await captureLogs(() =>
 		mkSpell().addCastingGlow(untouched, 10, 1, { gameTime: 0 }),
 	);
-	assert.match(lines.join("\n"), /effects\.ids ref CastingGlow not supplied/);
+	assert.match(lines.join("\n"), /effects\.ids ref CastingGlow \(CastingGlow\) not resolvable/);
+});
+
+test("r1697: the opcodes resolve through services.resolveEffect by upstream EffectRef name (Spell.cpp:41,128,310)", () => {
+	const s = mkSpell({
+		ext_headers: [
+			hdr({ features: [Object.assign(new Effect(), { Opcode: 55, hasDuration: () => false })] }),
+		],
+	});
+	const asked = [];
+	// the live actor/fx services carry only EffectQueue::ResolveEffect, keyed by the EffectRef name
+	const resolveEffect = (ref) => {
+		asked.push(ref);
+		return { Damage: 55, CastingGlow: 153 }[ref] ?? -1;
+	};
+	assert.equal(s.containsDamageOpcode({ resolveEffect }), true);
+	assert.deepEqual(asked, ["Damage"]);
+	const glowQueue = new EffectQueue({});
+	s.addCastingGlow(glowQueue, 10, 1, {
+		gameTime: 0,
+		resolveEffect,
+		createEffect: (op) => Object.assign(new Effect(), { Opcode: op }),
+	});
+	assert.equal(glowQueue.effects.at(-1).Opcode, 153);
+	assert.equal(asked.at(-1), "CastingGlow");
 });
 
 test("W10-FXA-10: GetEffectBlock hands back a real EffectQueue (Spell.cpp:189)", () => {
