@@ -1,5 +1,11 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-02 · Tooltip text wraps and drifts off-center (BG2:EE TTF kerning)
+
+| ID | Sev | Port | Oracle | Finding | Status |
+| -- | --- | ---- | ------ | ------- | ------ |
+| T2 | P2 | `core/GUI/TextSystem/Font.js` stringSize | `Font.cpp:589, 426, 454` | The port matched upstream, but upstream's `StringSize` kerns only once `lineW > 0`, so a word measured alone loses its inner kerning while `RenderLine` draws it. With BG2:EE's kerned TTF TOOLFONT ("Wo" = 1), "Circus Worker" measured 89 px as a line, but RenderLine's fit check saw 43 + 47 = 90 and wrapped "Worker" onto a second, off-center line. | fixed 2026-12-02, port deviation: StringSize kerns the pairs RenderLine kerns (previous char in the same word); `font-render.test.js`, live probe on AR0601 |
+
 ## 2026-12-02 · AR0601 boot log: Spell's EffectRefs never reached the resolver
 
 | ID  | Sev | Port                      | Oracle                                                                | Finding                                                                                                                                                                                                                                                                                                                   | Status                                                                                                                                                        |

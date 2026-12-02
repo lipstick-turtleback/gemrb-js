@@ -169,8 +169,16 @@ export class Font {
 			const end = i === string.length - 1;
 			const space = /[ \t\n\r\v\f]/u.test(ch);
 			if (!space) {
+				// PORT DEVIATION (decisions.md 2026-12-02 · StringSize kerning): upstream kerns
+				// only once lineW > 0 (Font.cpp:589), so a word measured alone (RenderLine's
+				// fit check, :426) misses its inner kerning while RenderLine draws it (:454).
+				// With BG2:EE's kerned TTF fonts the last word then "overflows" a region sized
+				// by the whole-line measure and wraps ("Circus Worker" tooltip). Kern exactly
+				// the pairs RenderLine kerns: the previous char belongs to the same word.
 				const kern =
-					lineWidth > 0 ? this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i)) : 0;
+					i > 0 && !/[ \t\n\r\v\f]/u.test(string[i - 1])
+						? this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i))
+						: 0;
 				const advance = glyphWidth - kern;
 				if (
 					lineWidth === 0 &&
