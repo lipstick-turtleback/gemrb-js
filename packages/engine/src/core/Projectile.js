@@ -487,9 +487,7 @@ export class Projectile {
 		this.bend = 0;
 		this.drawSpark = 0;
 		this.duration = 0;
-		this.soundFallbackActive = false;
-		this.soundFallbackWarned = false;
-		this.explosionSoundWarned = false;
+		this.audioSeamWarned = false; // rule 12: one line when a harness injects no audio seam
 
 		// Projectile.cpp:41–42
 		this.travelData.anim = new Array(MAX_ORIENT).fill(null);
@@ -854,20 +852,22 @@ export class Projectile {
 			this.travelData.sound = audio.playback.play(ref, config);
 			return;
 		}
-		// Fallback for hosts without the audio seam; boot supplies audioSvc
-		// (settings+playback), so this only runs before audio wiring.
-		if (!this.soundFallbackWarned) {
-			log(
-				LogLevel.WARNING,
-				"Projectile",
-				"missile PlaybackHandle seam missing; using one-shot audio fallback",
-			);
-			this.soundFallbackWarned = true;
-		}
-		if (!this.soundFallbackActive) {
-			this.travelData.sound = this.services.playSound?.(ref, this.Pos) ?? null;
-			this.soundFallbackActive = true;
-		}
+		this.#noAudioSeam(ref);
+	}
+
+	/**
+	 * Port addition (rule 12). Upstream's core->GetAudioPlayback() always exists, and boot
+	 * always injects it as `services.audio`. A headless harness without it plays nothing,
+	 * the way AudioPlayback does with no driver, and says so once.
+	 */
+	#noAudioSeam(ref) {
+		if (this.audioSeamWarned) return;
+		this.audioSeamWarned = true;
+		log(
+			LogLevel.WARNING,
+			"Projectile",
+			`no audio playback seam; '${ref}' and later sounds are silent`,
+		);
 	}
 
 	/** StopSound (Projectile.cpp:528–533) — stop the handle; the pointer and
@@ -879,7 +879,6 @@ export class Projectile {
 	/** UpdateSound (Projectile.cpp:535–553) — pinned (projectile-missile-sound.test.js). */
 	updateSound() {
 		if (!(this.SFlags & PSF.SOUND2)) this.stopSound();
-		if (this.soundFallbackActive) return;
 		if (!this.travelData.sound || !this.travelData.sound.isPlaying?.()) {
 			this.missileSound(this.ArrivalSound, Boolean(this.SFlags & PSF.LOOPING2));
 			this.SFlags |= PSF.SOUND2; // Projectile.cpp:547
@@ -895,17 +894,7 @@ export class Projectile {
 			audio.playback.play(ref, config);
 			return;
 		}
-		// Fallback for hosts without the audio seam (Projectile.cpp:1492,1787);
-		// boot supplies audioSvc, so the canonical preset path runs there.
-		if (!this.explosionSoundWarned) {
-			log(
-				LogLevel.WARNING,
-				"Projectile",
-				"spatial missile playback seam missing; using playAreaSound fallback",
-			);
-			this.explosionSoundWarned = true;
-		}
-		this.services.playAreaSound?.(ref, this.Pos);
+		this.#noAudioSeam(ref);
 	}
 
 	/** ApplyDefault (Projectile.cpp:518–526) — the projectile's namesake spell on the caster. */

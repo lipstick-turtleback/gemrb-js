@@ -2576,14 +2576,12 @@ export async function bootEngine({
 		applyEffectQueue: (queue, target, owner) => applyEffectQueueCore(queue, target, owner),
 		setScreenShake: (vec, count) => timer.setScreenShake(vec, count),
 		displaymsg: null, // the engine DisplayMessage (Projectile.cpp:222), assigned below
-		// raster/audio limbs are no-op seams for now (movies/sounds skipped, owner)
 		// Projectile::CreateAnimations (Projectile.cpp:45–70) → gamedata->GetFactoryResource
 		getFactoryResource: (ref) => cache.peekBamFactory(ref),
 		// GameData::GetPalette (Projectile.cpp:320); getPalette32 is set with the palettes below
 		getPalette: (ref) => fxServices.gameData?.getPalette?.(ref) ?? null,
 		getPalette32: () => null,
 		playSound: (ref, pos, preset, channel) => playSoundRes(ref, { pos, preset, channel }),
-		playAreaSound: () => null,
 		// explosion spread/fragment children + center VVC (Projectile.cpp:1560,1491)
 		createDefaultProjectile: (idx) => projectileServer.createDefaultProjectile(idx),
 		getScriptedAnimation: (ref, dh) => gameData.getScriptedAnimation(ref, dh),

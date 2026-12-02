@@ -80,3 +80,21 @@ test("ExplosionSound plays non-looping on the missile channel (:1492, :1787)", (
 	assert.equal(audio.plays[0].ref, "BOOM");
 	assert.equal(audio.plays[0].config.loop, false);
 });
+
+test("without an audio seam nothing plays and no host fallback is reached (boot's playAreaSound stub removed)", () => {
+	const hostCalls = [];
+	const p = new Projectile({
+		services: {
+			playSound: (...a) => hostCalls.push(["playSound", ...a]),
+			playAreaSound: (...a) => hostCalls.push(["playAreaSound", ...a]),
+		},
+	});
+	p.Pos = { x: 10, y: 20 };
+	p.ArrivalSound = "ARRIVAL";
+	p.missileSound("FIRING", false);
+	p.updateSound();
+	p.explosionSound("BOOM");
+	assert.equal(hostCalls.length, 0, "upstream has no fallback: GetAudioPlayback() always exists");
+	assert.equal(p.travelData.sound ?? null, null);
+	assert.equal(p.audioSeamWarned, true, "rule 12: the absence was logged");
+});
