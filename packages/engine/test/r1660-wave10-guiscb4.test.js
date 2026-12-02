@@ -173,6 +173,7 @@ test("W10-GUISB-10: IWD video options add TranslucentBlt and StaticAnims", () =>
 	assert.equal(video.getControl(57).tooltip, "[14578]", "StaticAnims (GUIOPT.py:167)");
 	assert.equal(video.getControl(54).tooltip, "[14578]", "with buddy 54");
 	// the shared arm still ran
+	video.getControl(9).doToggle();
 	video.getControl(9).performAction(ControlAction.Click);
 	assert.equal(options["Full Screen"], 1, "the Full Screen checkbox still toggles");
 });

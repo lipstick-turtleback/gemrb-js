@@ -2428,7 +2428,12 @@ export class CharAnimations {
 		if (!animation) return null;
 		newparts[0] = animation;
 		if (!this.shadowPalette) {
-			this.shadowPalette = animation.getFrame?.(0)?.getPalette?.() ?? null;
+			// CharAnimations.cpp:1204 — `shadowPalette = MakeHolder<Palette>(*animation->
+			// GetFrame(0)->GetPalette())`, a **copy**. Storing the live frame palette meant any
+			// later SetColor on that frame (colour mods, TranslucentShadowColor, lock-palette
+			// effects) silently recoloured every shadow of the avatar (r1694f).
+			const framePalette = animation.getFrame?.(0)?.getPalette?.() ?? null;
+			this.shadowPalette = framePalette?.copy?.() ?? framePalette;
 		}
 		switch (newStanceID) {
 			case Stance.DAMAGE:

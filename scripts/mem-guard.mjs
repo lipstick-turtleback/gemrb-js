@@ -21,7 +21,7 @@
  *   137     the guard killed the tree for exceeding the ceiling (SIGKILL; OOMPolicy=kill)
  *   130/143 guard forwarded SIGINT/SIGTERM
  *   64      usage error, or a --limit above the 4 GiB hard ceiling
- *   70      the guard itself could not start the child
+ *   70      the guard could not start the child or enforce the ceiling
  *
  * Escape hatch (logged, never silent — rule 12): GRB_MEM_GUARD=off. It exists for a
  * debugged single run; it never becomes how a commit is verified.
@@ -29,10 +29,11 @@
  * Termination (rule 21): the watchdog loop is one setInterval whose only exits are the
  * child's 'exit'/'error' events, a breach kill, or the GRB_MEM_GUARD_MAX_MS backstop
  * (default 6 h), so it cannot spin forever if a child is reparented. Each tick does one
- * bounded `ps` sample and walks a tree of at most a few dozen pids.
+ * bounded `ps` sample and walks each discovered process at most once.
  */
 
 import { spawn, spawnSync } from "node:child_process";
+import { constants as osConstants } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,6 +43,7 @@ export const HARD_CEILING_BYTES = 4 * 1024 ** 3;
 const DEFAULT_LIMIT_BYTES = HARD_CEILING_BYTES; // 4 GB — matches MemoryMax=4G
 const DEFAULT_INTERVAL_MS = 250;
 const DEFAULT_MAX_MS = 6 * 60 * 60 * 1000; // hard stop if the child never reports exit
+const WORKER_EXIT_GRACE_MS = 100;
 
 const log = (line) => process.stderr.write(`mem-guard: ${line}\n`);
 
@@ -174,31 +176,35 @@ function runUnderSystemd({ command, limit, label }) {
  * nested mem-guard (which re-detaches its own group) cannot hide its subtree from an
  * outer guard, and a worker that escapes its group is still counted.
  */
-function sampleTree(rootPid) {
-	const res = spawnSync("ps", ["-A", "-o", "pid=,ppid=,rss="], {
+function sampleTree(rootPid, includeProcessGroup = false) {
+	const res = spawnSync("/bin/ps", ["-A", "-o", "pid=,ppid=,pgid=,rss=,stat="], {
 		encoding: "utf8",
 		maxBuffer: 16 * 1024 * 1024,
+		timeout: 1000,
 	});
-	if (res.status !== 0 || !res.stdout) return [];
+	if (res.status !== 0 || !res.stdout) {
+		throw new Error(res.error?.message ?? (res.stderr?.trim() || `ps exited ${res.status}`));
+	}
 	const byParent = new Map();
 	const rssOf = new Map();
+	const group = [];
 	for (const line of res.stdout.split("\n")) {
 		const parts = line.trim().split(/\s+/);
-		if (parts.length < 3) continue;
-		const pid = Number(parts[0]);
-		const ppid = Number(parts[1]);
-		const rssKb = Number(parts[2]);
-		if (!Number.isFinite(pid) || !Number.isFinite(ppid) || !Number.isFinite(rssKb)) continue;
-		rssOf.set(pid, rssKb * 1024);
+		if (parts.length !== 5) continue;
+		const [pid, ppid, pgid, rssKb] = parts.slice(0, 4).map(Number);
+		if (![pid, ppid, pgid, rssKb].every(Number.isFinite)) continue;
+		if (!parts[4].startsWith("Z")) rssOf.set(pid, rssKb * 1024);
+		if (includeProcessGroup && pgid === rootPid) group.push(pid);
 		const bucket = byParent.get(ppid);
 		if (bucket) bucket.push(pid);
 		else byParent.set(ppid, [pid]);
 	}
+	if (!rssOf.has(process.pid)) throw new Error("ps sample does not include the guard");
 	const rows = [];
 	const seen = new Set();
-	const queue = [rootPid];
-	while (queue.length) {
-		const pid = queue.shift();
+	const queue = [rootPid, ...group];
+	for (let i = 0; i < queue.length; i++) {
+		const pid = queue[i];
 		if (seen.has(pid)) continue;
 		seen.add(pid);
 		const rss = rssOf.get(pid);
@@ -209,6 +215,12 @@ function sampleTree(rootPid) {
 }
 
 function runUnderWatchdog({ command, limit, label, interval }) {
+	try {
+		sampleTree(process.pid);
+	} catch (err) {
+		log(`${label}: cannot enforce RSS ceiling, command did not start (${err.message})`);
+		process.exit(70);
+	}
 	log(
 		`${label}: RSS watchdog ceiling ${formatBytes(limit)} (no cgroup on ${process.platform}) — ` +
 			`whole descendant tree SIGKILLed on breach, sampling every ${interval}ms`,
@@ -229,28 +241,37 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 		process.exit(code);
 	};
 
-	const killTree = (reason) => {
+	const killTree = (reason, exitCode, rows = []) => {
 		if (settled) return;
-		// Snapshot first: once the leader dies its children reparent to init and the
-		// pid→ppid edges are lost, so killing in reverse order matters.
-		const rows = sampleTree(child.pid);
+		let signaled = 0;
 		for (const [pid] of [...rows].reverse()) {
 			try {
 				process.kill(pid, "SIGKILL");
+				signaled++;
 			} catch (err) {
 				if (err.code !== "ESRCH") log(`${label}: SIGKILL pid ${pid} failed: ${err.message}`);
 			}
 		}
-		try {
-			process.kill(-child.pid, "SIGKILL"); // group sweep catches anything spawned meanwhile
-		} catch (err) {
-			if (err.code !== "ESRCH")
-				log(`${label}: SIGKILL of group ${child.pid} failed: ${err.message}`);
+		if (child.pid) {
+			try {
+				process.kill(-child.pid, "SIGKILL"); // group sweep catches anything spawned meanwhile
+				signaled++;
+			} catch (err) {
+				if (err.code !== "ESRCH")
+					log(`${label}: SIGKILL of group ${child.pid} failed: ${err.message}`);
+			}
 		}
-		log(
-			`!! ${label}: ${reason} — LIMIT EXCEEDED, killed ${rows.length} process(es) under ${child.pid}`,
-		);
-		finish(137);
+		log(`!! ${label}: ${reason}. Successful SIGKILL calls: ${signaled} (group ${child.pid})`);
+		finish(exitCode);
+	};
+
+	const sampleChild = () => {
+		try {
+			return sampleTree(child.pid, true);
+		} catch (err) {
+			killTree(`RSS sampling failed: ${err.message}`, 70);
+			return [];
+		}
 	};
 
 	child.on("error", (err) => {
@@ -259,22 +280,37 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 	});
 
 	child.on("exit", (code, signal) => {
-		if (signal) {
-			log(`${label}: child terminated by ${signal}`);
-			finish(128 + (signal === "SIGKILL" ? 9 : 15));
+		const finishChild = () => {
+			if (signal) {
+				log(`${label}: child terminated by ${signal}`);
+				finish(128 + (osConstants.signals[signal] ?? 15));
+				return;
+			}
+			finish(code ?? 70);
+		};
+		// Native helpers can be winding down after the leader closes their input.
+		// Give them a short grace period with RSS monitoring still active.
+		if (!sampleChild().length) {
+			finishChild();
 			return;
 		}
-		finish(code ?? 70);
+		setTimeout(() => {
+			const survivors = sampleChild();
+			if (survivors.length) killTree("leader exited with workers still running", 70, survivors);
+			else finishChild();
+		}, WORKER_EXIT_GRACE_MS);
 	});
 
 	// Forward terminal signals to the whole tree so Ctrl-C cannot orphan test workers.
 	for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-		process.on(sig, () => killTree(`received ${sig}`));
+		process.on(sig, () =>
+			killTree(`received ${sig}`, 128 + osConstants.signals[sig], sampleChild()),
+		);
 	}
 
 	timer = setInterval(() => {
 		if (settled) return;
-		const rows = sampleTree(child.pid);
+		const rows = sampleChild();
 		if (rows.length === 0) return; // ptrace-less race with exit, or the tree is gone
 		let total = 0;
 		for (const [, rss] of rows) total += rss;
@@ -289,12 +325,15 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 			`${label}: tree RSS ${formatBytes(total)} > ceiling ${formatBytes(limit)} ` +
 				`(${rows.length} procs; top: ${worst})`,
 		);
-		killTree("RSS ceiling breach");
+		killTree("LIMIT EXCEEDED (RSS ceiling breach)", 137, rows);
 	}, interval);
 
 	const maxMs = Number(process.env.GRB_MEM_GUARD_MAX_MS ?? DEFAULT_MAX_MS);
 	if (Number.isFinite(maxMs) && maxMs > 0) {
-		hardStop = setTimeout(() => killTree(`no exit reported within ${maxMs}ms`), maxMs);
+		hardStop = setTimeout(
+			() => killTree(`no exit reported within ${maxMs}ms`, 124, sampleChild()),
+			maxMs,
+		);
 	}
 }
 

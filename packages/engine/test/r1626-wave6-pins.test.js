@@ -20,7 +20,7 @@ import { explodeStar, GameData } from "../src/core/GameData.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { GAMVersion } from "../src/core/versions.js";
 import { IE } from "../src/includes/ie_stats.js";
-import { Actor, Game } from "../src/index.js";
+import { Actor, Button, ControlAction, Game } from "../src/index.js";
 import { importSavedGame } from "../src/plugins/GAMImporter/GAMImporter.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn]));
@@ -236,34 +236,8 @@ test("r1626 F6: the Full Screen checkbox fires onPress → setFullScreen (GUIOPT
 	let fullscreen = null;
 	const controls = new Map();
 	const mkBtn = (id) => {
-		if (controls.has(id)) return controls.get(id);
-		const b = {
-			id,
-			handler: null,
-			tooltip: "",
-			setFlags() {
-				return b;
-			},
-			setTooltip(t) {
-				b.tooltip = t;
-				return b;
-			},
-			setState() {
-				return b;
-			},
-			setText() {
-				return b;
-			},
-			setImage() {
-				return b;
-			},
-			setAction(_a, fn) {
-				if (typeof fn === "function") b.handler = fn;
-				return b;
-			},
-		};
-		controls.set(id, b);
-		return b;
+		if (!controls.has(id)) controls.set(id, new Button());
+		return controls.get(id);
 	};
 	const button = mkBtn(9);
 	const svc = {
@@ -287,7 +261,8 @@ test("r1626 F6: the Full Screen checkbox fires onPress → setFullScreen (GUIOPT
 		variable: "Full Screen",
 		onPress: () => svc.setFullScreen?.(svc.getOption("Full Screen") & 1),
 	});
-	button.handler();
+	button.doToggle();
+	button.performAction(ControlAction.Click);
 	assert.equal(opts.get("Full Screen"), 1);
 	assert.equal(fullscreen, 1, "SetFullScreen(GetVar) applied on toggle");
 });

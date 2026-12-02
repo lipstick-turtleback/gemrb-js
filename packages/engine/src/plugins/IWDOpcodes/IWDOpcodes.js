@@ -6,6 +6,7 @@
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
 // Faithful 1:1 port of the first slice of GemRB plugins/IWDOpcodes/IWDOpcodes.cpp
 // (round 434, wave 3 — partial). The IWD-specific effect opcodes:
 // fx_draw_upon_holy_might (84), fx_ironskins (da), fx_cold_damage (ea),

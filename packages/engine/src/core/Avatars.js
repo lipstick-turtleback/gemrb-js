@@ -189,7 +189,11 @@ export function parseAvatarTables({
 /** `stances.2da`: row name = animId, col0 = from stance, col1 = to stance (:158-180). */
 function mergeStanceOverrides(rows, stances) {
 	for (const name of stances.rowNames) {
-		const id = num(name, -1);
+		// CharAnimations.cpp:160–162 — `unsigned int id = 0; valid_unsignednumber(rowName, id)`:
+		// a malformed row name leaves id at 0, so that row still receives the StanceOverride
+		// write (row 0's AnimID is 0). The port defaulted to -1, which broke out of the sorted
+		// scan immediately and silently dropped the override.
+		const id = num(name, 0);
 		const f = stances.getRow(name);
 		if (!f) continue;
 		const s1 = num(f[0], -1);
@@ -206,7 +210,7 @@ function mergeStanceOverrides(rows, stances) {
 			);
 			continue;
 		}
-		if (Number.isNaN(id)) continue;
+		// (no NaN guard: `num` answers its fallback, never NaN — upstream has no such check)
 		for (const row of rows) {
 			if (id < row.animId) break; // rows sorted
 			if (id === row.animId) {

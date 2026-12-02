@@ -143,6 +143,22 @@ for (const [edition, install, env] of [
 		const pictures = eng.gameData.loadTable("PICTURES");
 		const tokens0 = eng.getTokenDictionary();
 		portraitWin.getControl(3).performAction(ControlAction.Click); // next portrait
+		const queryFieldSigned = pictures.queryFieldSigned;
+		const rowCount = pictures.getRowCount();
+		let visited = 0;
+		try {
+			pictures.queryFieldSigned = () => {
+				assert.ok(++visited <= rowCount, "portrait next must stop after one cycle");
+				return 1;
+			};
+			portraitWin.getControl(3).performAction(ControlAction.Click);
+			assert.equal(visited, rowCount);
+			visited = 0;
+			portraitWin.getControl(2).performAction(ControlAction.Click);
+			assert.equal(visited, rowCount);
+		} finally {
+			pictures.queryFieldSigned = queryFieldSigned;
+		}
 		portraitWin.getControl(0).performAction(ControlAction.Click); // Done
 		const large = tokens0.get("LargePortrait");
 		const portraitRow = pictures.getRowIndex(large.slice(0, -1));

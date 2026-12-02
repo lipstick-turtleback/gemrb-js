@@ -58,6 +58,7 @@ const MIME = {
 	".tlk": "application/octet-stream",
 	".key": "application/octet-stream",
 	".bif": "application/octet-stream",
+	".wbm": "video/webm",
 	".wav": "audio/wav",
 	".ogg": "audio/ogg",
 	".mp3": "audio/mpeg",

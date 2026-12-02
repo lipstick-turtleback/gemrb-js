@@ -49,8 +49,8 @@ export class GUIFactory {
 	/** CreateWindow (GUIFactory.cpp:14–22) — make a window under the manager and
 	 * give it the (windowPack, winId) scripting alias every CHU window carries
 	 * (RegisterScriptableWindow, GUIScriptInterface.cpp:81–87). */
-	createWindow(winId, frame) {
-		const win = this.winmgr?.makeWindow(frame) ?? null;
+	createWindow(winId, frame, scrollbarTemplate = null) {
+		const win = this.winmgr?.createWindow(winId, frame, scrollbarTemplate) ?? null;
 		if (!win) {
 			Log(LogLevel.ERROR, "GUIFactory", "Unable to create window {} (no manager)", winId);
 			return null;

@@ -13231,3 +13231,23 @@ the r1690 plugin header's "0 open" claim was corrected in the same pass — `PLG
 whole-sample `Int16Array`) is still open, so the wave's open count is 36, not 35.
 
 Full suite green: 5657 passed / 0 failed / 214 skipped (peak 1.73 GiB under the 4 GiB guard).
+
+## 2026-12-02 · Fail closed when the RSS ceiling cannot be enforced
+
+On macOS, the RSS guard now requires process visibility before launching a job and exits on a failed sample. It uses both parentage and the job's process group for accounting and cleanup. The watchdog fixtures use bounded retention and duration so they remain safe even if the guard cannot signal them. See the [memory guard review](audit-memory-guards-2026-12-02.md).
+
+The portrait buttons still wrap and skip rows of the other gender as in `GUIScripts/GUIPortraitCommon.py:213–233`. The JS port limits the search to one table traversal and logs when it finds no match. The real BG2:EE chargen test pins both directions.
+
+## 2026-12-02 · CHU audit fixes and bounded diagnostics
+
+The authored pregame options now reuse GUI dictionary bindings (GUIOPTControls.py:31–125), and the HUD follows the factory load order (MessageWindow.py:26–61). CHU table and record bounds are checked before reads, with the exact 36-byte named-window stride retained for installed BG2:EE data. Manager-scoped alias collisions preserve GemRB's per-window lookup through overlapping JS window managers. See the [CHU audit follow-up](audit-chu-bg2ee-2026-12-02.md).
+
+The browser plays original BG2:EE WebM files through a platform adapter. Interface.cpp:2107–2248 supplies the modal and lifecycle rules. Promise completion replaces GemRB's blocking playback on web. HTTP streams and file-backed object URLs avoid copying a whole movie into the diagnostic or resource cache.
+
+GemRB's LogMessage is formatted data. This port adds structured diagnostics, so it now snapshots them with fixed budgets before any consumer sees them. The host also removed its unused listener queue and releases pregame window buffers and reboot-owned caches. See the [memory guard review](audit-memory-guards-2026-12-02.md).
+
+## 2026-12-02 · CHU drawing targets and session lifetime
+
+View.cpp:237–254 can skip drawing before a window's WillDraw pushes the target. For the port's lazy buffers, a failed allocation can also skip the push. Window.js now pops only after a completed draw. The offscreen pass may remove its final target so a screenshot cannot leak into presentation. Ordinary pops retain the final presentation target as in Video.cpp:106–114.
+
+The web host presents the scaled scene once. The world raster is temporary workspace during rendering and both buffers are destroyed on reboot. CSS viewport changes fit the existing fixed game mode without touching its drawing surface or CHU geometry. Boot cancellation removes session listeners. The CHU importer already reads label strings synchronously, so the HUD can initialize without a separate prefetch pass. See the [CHU performance follow-up](audit-chu-performance-follow-up-2026-12-02.md).

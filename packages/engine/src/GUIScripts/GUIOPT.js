@@ -2,6 +2,7 @@
 // GemRB port: GUIScripts/GUIOPT.py — the options pages (gameplay/graphics/sound).
 
 import { ButtonState } from "../core/GUI/Button.js";
+import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -314,7 +315,6 @@ export function openVideoOptions(svc) {
 				help: 18038,
 				variable: "BitsPerPixel",
 				value,
-				group: [5, 6, 7],
 			});
 		}
 	}
@@ -375,7 +375,13 @@ export function openVideoOptions(svc) {
 			variable: "StaticAnims",
 		});
 	}
-	showOptionsDialog(window, controls, { done: 21, cancel: 32, help: 18038 });
+	// GUIOPT.py:127–141 — either button persists the live changes.
+	showOptionsDialog(window, controls, {
+		done: 21,
+		cancel: 32,
+		help: 18038,
+		onClose: svc.saveConfig,
+	});
 }
 
 /** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The host audio
@@ -434,7 +440,6 @@ export function openCharacterSoundsWindow(svc) {
 			label: 21,
 			variable: "Command Sounds Frequency",
 			value,
-			group: [8, 9, 10],
 			action: showHelp(18016),
 		});
 	}
@@ -448,7 +453,6 @@ export function openCharacterSoundsWindow(svc) {
 			label: 57,
 			variable: "Selection Sounds Frequency",
 			value,
-			group: [58, 59, 60],
 			action: showHelp(11352),
 		});
 	}
@@ -460,14 +464,23 @@ export function openFeedbackOptions(svc) {
 	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
 	const controls = { ...svc, helpControl: 28 };
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
-	optSlider(window, controls, {
-		id: 8,
-		label: 30,
-		name: 13688,
-		help: 18024,
-		variable: "GUI Feedback Level",
-		offset: 1,
-	});
+	const circleFeedback = "Circle Feedback";
+	getGuiDictionary().set(circleFeedback, (svc.getOption("GUI Feedback Level") ?? 1) - 1);
+	optSlider(
+		window,
+		{ ...controls, getOption: () => getGuiDictionary().get(circleFeedback) },
+		{
+			id: 8,
+			label: 30,
+			name: 13688,
+			help: 18024,
+			variable: circleFeedback,
+			onChange: (show) => {
+				show();
+				svc.setOption("GUI Feedback Level", getGuiDictionary().get(circleFeedback) + 1);
+			},
+		},
+	);
 	optSlider(window, controls, {
 		id: 9,
 		label: 31,
@@ -488,7 +501,7 @@ export function openFeedbackOptions(svc) {
 	}
 	// GUIOPT.py:365–366 — PST's bit 64 is forced on ("let's just ensure it is set"): the
 	// display code reads it as a capability gate, not a user choice.
-	svc.setVar?.("Effect Text Level", (Number(svc.getVar?.("Effect Text Level") ?? 0) | 64) >>> 0);
+	svc.setOption("Effect Text Level", (Number(svc.getOption("Effect Text Level") ?? 0) | 64) >>> 0);
 	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
 }
 

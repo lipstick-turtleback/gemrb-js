@@ -469,3 +469,21 @@ test("IWD2 title helpers read the CommonTables globals", async () => {
 		resetCommonTables();
 	}
 });
+
+test("the same pack and ID stay local to each window manager", () => {
+	const pack = "MANAGERS";
+	const a = makeManager();
+	const b = makeManager();
+	makeImporter(a, { [pack]: chuBytes([{ windowId: 7, width: 100, height: 50 }]) });
+	makeImporter(b, { [pack]: chuBytes([{ windowId: 7, width: 200, height: 50 }]) });
+	const first = a.loadWindow(7, pack);
+	const second = b.loadWindow(7, pack);
+	assert.ok(second !== first);
+	assert.equal(second.frame.w, 200);
+	assert.ok(second.manager === b);
+	assert.ok(second.firstScriptingRef());
+	first.close();
+	assert.ok(b.loadWindow(7, pack.toLowerCase()) === second);
+	assert.ok(getWindow(7, pack) === second);
+	second.close();
+});

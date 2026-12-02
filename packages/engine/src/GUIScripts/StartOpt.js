@@ -12,6 +12,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { hasTOB, isAnyEE, isBG2, isBG2EE, isBGEE } from "./GameCheck.js";
+import { deleteControl } from "./GUIClasses.js";
 import { openAudioOptions, openGameplayOptions, openVideoOptions } from "./GUIOPT.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
 import { addVersionLabel } from "./Start2.js";
@@ -54,7 +55,7 @@ export function onLoad(svc) {
 			moviesButton.setText(svc.getString(15415));
 			moviesButton.setAction(ControlAction.Click, () => svc.setNextScript("GUIMOVIE"));
 		}
-		if (isBG2EE(svc)) optionsWindow.deleteControl(15);
+		if (isBG2EE(svc)) deleteControl(optionsWindow, 15, "StartOpt");
 		const frame = soundButton?.frame ?? null;
 		if (frame) addGemRBOptionsButton(optionsWindow, frame, 0, 80, "STARTMBT", 1, svc);
 	} else if (isBG2(svc)) {

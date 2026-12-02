@@ -5,7 +5,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createVideoService } from "../src/video.js";
+import {
+	createVideoService,
+	createWebMovieFactory,
+	fitCanvasToStage,
+	setCanvasFullscreen,
+} from "../src/video.js";
 
 function fakeCanvas(w = 64, h = 48) {
 	const calls = [];
@@ -82,4 +87,72 @@ test("VideoService: setClip wraps save/rect/clip and restore", () => {
 	v.setClip(null);
 	const kinds = canvas.calls.map((c) => c[0]);
 	assert.ok(kinds.includes("save") && kinds.includes("clip") && kinds.includes("restore"));
+});
+
+test("fullscreen requests use the canvas parent and its document", async () => {
+	const calls = [];
+	const parent = { requestFullscreen: async () => calls.push("enter") };
+	const ownerDocument = { fullscreenElement: null, exitFullscreen: async () => calls.push("exit") };
+	const canvas = { parentElement: parent, ownerDocument };
+	assert.equal(setCanvasFullscreen(canvas, true), true);
+	ownerDocument.fullscreenElement = parent;
+	assert.equal(setCanvasFullscreen(canvas, false), true);
+	assert.deepEqual(calls, ["enter", "exit"]);
+});
+
+test("WebM playback streams the source and releases the video on end or teardown", async () => {
+	const controller = new AbortController();
+	const paths = [];
+	const elements = [];
+	const ownerDocument = new EventTarget();
+	ownerDocument.createElement = () =>
+		Object.assign(new EventTarget(), {
+			style: {},
+			focus() {},
+			play: async () => {},
+			pause() {},
+			load() {},
+			removeAttribute() {
+				this.src = "";
+			},
+			remove() {
+				this.removed = true;
+			},
+		});
+	const canvas = {
+		ownerDocument,
+		parentElement: { append: (element) => elements.push(element) },
+	};
+	const factory = createWebMovieFactory(
+		canvas,
+		{
+			mediaUrl: (path) => {
+				paths.push(path);
+				return `/game/${path}`;
+			},
+		},
+		controller.signal,
+		() => 50,
+	);
+	assert.ok(factory("../outside") === null);
+	const playback = factory("INTRO").play();
+	assert.equal(elements[0].src, "/game/movies/intro.wbm");
+	assert.equal(elements[0].volume, 0.5);
+	elements[0].dispatchEvent(new Event("ended"));
+	assert.equal(await playback, true);
+	assert.equal(elements[0].src, "");
+	assert.equal(elements[0].removed, true);
+	const second = factory("LOGO").play();
+	controller.abort();
+	assert.equal(await second, false);
+	assert.equal(elements[1].removed, true);
+	assert.deepEqual(paths, ["movies/intro.wbm", "movies/logo.wbm"]);
+});
+
+test("fitting the viewport letterboxes without resetting the fixed framebuffer", () => {
+	const canvas = Object.freeze({ width: 1024, height: 768, style: {} });
+	fitCanvasToStage(canvas, { clientWidth: 1400, clientHeight: 600 });
+	assert.deepEqual(canvas.style, { width: "800px", height: "600px" });
+	fitCanvasToStage(canvas, { clientWidth: 512, clientHeight: 600 });
+	assert.deepEqual(canvas.style, { width: "512px", height: "384px" });
 });

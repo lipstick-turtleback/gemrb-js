@@ -83,16 +83,69 @@ export function formatToN(fmt, maxLen, ...args) {
 	return { text: full.slice(0, Math.max(maxLen, 0)), ok: full.length <= maxLen };
 }
 
-/** JSON-ish rendering for objects (what {fmt} does for a container-ish argument
- * in practice, and what the logger printed before r1693). */
-export function safeStringify(v) {
+/** Port diagnostic boundary (Logging.h:31). Copy bounded plain data without
+ * reading accessors, calling toJSON, or retaining live resource objects. */
+export function diagnosticSnapshot(value) {
+	const active = new Set();
+	let entries = 64;
+	let characters = 4096;
+	const text = (value) => {
+		const length = Math.min(value.length, characters, 1024);
+		characters -= length;
+		return length === value.length ? value : `${value.slice(0, length)}…`;
+	};
+	const copy = (value, depth) => {
+		if (typeof value === "string") return text(value);
+		if (typeof value === "bigint" || typeof value === "symbol") return text(String(value));
+		if (typeof value === "function") return "[Function]";
+		if (value === null || typeof value !== "object") return value;
+		if (active.has(value)) return "[Circular]";
+		if (depth >= 4 || entries <= 0) return "[Truncated]";
+		const array = Array.isArray(value);
+		const proto = Object.getPrototypeOf(value);
+		if (!array && proto !== Object.prototype && proto !== null) {
+			const name = Object.getOwnPropertyDescriptor(proto, "constructor")?.value;
+			return typeof name === "function" ? `[${text(name.name)}]` : "[Object]";
+		}
+		active.add(value);
+		const out = array ? [] : {};
+		const put = (key, result) =>
+			Object.defineProperty(out, key, {
+				value: result,
+				enumerable: true,
+				configurable: true,
+			});
+		if (array) {
+			const length = Math.min(value.length, 16, entries);
+			for (let i = 0; i < length && entries > 0; i++) {
+				entries--;
+				put(i, copy(Object.getOwnPropertyDescriptor(value, i)?.value, depth + 1));
+			}
+			if (out.length < value.length) out.push("[Truncated]");
+		} else {
+			for (const key in value) {
+				if (entries <= 0 || characters <= 0) {
+					put("…", "[Truncated]");
+					break;
+				}
+				const descriptor = Object.getOwnPropertyDescriptor(value, key);
+				if (!descriptor) continue;
+				entries--;
+				put(text(key), "value" in descriptor ? copy(descriptor.value, depth + 1) : "[Accessor]");
+			}
+		}
+		active.delete(value);
+		return out;
+	};
 	try {
-		return JSON.stringify(v);
+		return copy(value, 0);
 	} catch {
-		// Deliberately silent and NOT a rule-12 violation: this is the logger's own
-		// stringifier, so logging the failure here would re-enter the logger on the
-		// same value (unbounded recursion). The visible "[unserializable]" marker is
-		// the report — the line still reaches the console with its context (w9 L-4).
+		// Reporting the error through the logger would recurse into this formatter.
 		return "[unserializable]";
 	}
+}
+
+/** JSON-ish rendering of the bounded diagnostic snapshot. */
+export function safeStringify(value) {
+	return JSON.stringify(diagnosticSnapshot(value));
 }

@@ -107,31 +107,29 @@ function buildChu({ declaredWindows, panels, records }) {
 	return bytes;
 }
 
-test("r1633 w9-UI-7: an over-declared window count is clamped to the file length and logged", () => {
+test("CHU rejects an over-declared window count before reading records", () => {
 	const bytes = buildChu({ declaredWindows: 0xffffff, panels: [{ count: 0 }], records: [] });
-	const { value, messages } = captureLogs(() => parseChu(bytes, "OVERCOUNT"));
-	assert.equal(value.windows.length, 1, "the file holds one panel");
-	assert.ok(has(messages, "window count 16777215 exceeds the file length; clamped to 1"));
+	const { messages } = captureLogs(() =>
+		assert.throws(() => parseChu(bytes, "OVERCOUNT"), /window table.*truncated/),
+	);
+	assert.ok(has(messages, "OVERCOUNT"));
 });
 
-test("r1633 w9-UI-7: an over-declared control count is clamped to the control table", () => {
-	// One panel claiming 5 controls while the table holds a single 40-byte record.
-	// The bound is the remaining file bytes / 8 (a (offset,len) pair): the declared
-	// counts are not trusted before the loop, so the file length is the cap.
+test("CHU refuses an oversized control table", () => {
 	const bytes = buildChu({ panels: [{ count: 100 }], records: [40] });
-	const { value, messages } = captureLogs(() => parseChu(bytes, "OVERCTRL"));
-	assert.equal(value.controls.length, 6, "the table caps the loop (48 bytes → 6 slots)");
-	assert.ok(has(messages, "control count 100 exceeds the control table (6 entries)"));
+	const { messages } = captureLogs(() =>
+		assert.throws(() => parseChu(bytes, "OVERCTRL"), /control table.*truncated/),
+	);
+	assert.ok(has(messages, "OVERCTRL"));
 });
 
-test("r1633 w9-UI-8: a truncated control record names itself instead of throwing", () => {
-	// 6 bytes: the control id (dword) fits, the origin ReadPoint (2×int16) does not.
+test("CHU refuses a truncated control before reading its fields", () => {
 	const bytes = buildChu({ panels: [{ count: 1 }], records: [6] });
-	const { value, messages } = captureLogs(() => parseChu(bytes, "TRUNCATED"));
-	assert.equal(value.controls.length, 1, "the control is still reported");
-	assert.deepEqual([value.controls[0].x, value.controls[0].y], [0, 0], "zero origin");
-	assert.ok(has(messages, "ReadPoint past end of stream: control origin"), "names the record");
-	assert.ok(has(messages, "offset"), "names the offset");
+	const { messages } = captureLogs(() =>
+		assert.throws(() => parseChu(bytes, "TRUNCATED"), /control 0 record bounds/),
+	);
+	assert.ok(has(messages, "TRUNCATED"));
+	assert.ok(has(messages, "offset"));
 });
 
 // ── w9-UI-9: the layout exclusion progress guard ────────────────────────────

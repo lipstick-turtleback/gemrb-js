@@ -835,7 +835,10 @@ export class View {
 		this.invalidateDirtySubviewRegions();
 		const needsDraw = this.needsDraw(); // before willDraw, else an animation update gets missed (View.cpp:252 comment)
 		// notify subclasses that drawing is about to happen
-		this.willDraw(video, drawFrame, intersect);
+		if (this.willDraw(video, drawFrame, intersect) === false) {
+			video.setScreenClip(clip);
+			return false;
+		}
 
 		if (needsDraw) {
 			this.invalidateSubviews(this.invalidationRegion());
@@ -860,6 +863,7 @@ export class View {
 
 		// restore the screen clip (View.cpp:306–308)
 		video.setScreenClip(clip);
+		return true;
 	}
 
 	/** The DebugMode::VIEWS overlay of View::Draw (View.cpp:271–305). Blue outside a

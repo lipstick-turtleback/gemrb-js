@@ -99,6 +99,11 @@ export class HttpFilesystem {
 		return `${this.base}/${clean}`;
 	}
 
+	/** Let the browser stream a standalone media file without caching the bytes here. */
+	mediaUrl(relPosix) {
+		return this.#url(relPosix);
+	}
+
 	#key(relPosix) {
 		return relPosix.toLowerCase();
 	}

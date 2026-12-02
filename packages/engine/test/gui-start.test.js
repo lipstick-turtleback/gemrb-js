@@ -46,11 +46,15 @@ for (const [edition, install, env] of [
 		const svc = eng.guiScriptSvc();
 		const movies = [];
 		const music = [];
+		let saves = 0;
 		eng.guiHooks.windowManager = manager;
 		eng.guiHooks.windowServices = {
 			loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
 			playMovie: (ref) => movies.push(ref),
 			loadMusicPL: (ref) => music.push(ref),
+			saveConfig: () => {
+				saves++;
+			},
 		};
 		t.after(() => {
 			manager.closeAllWindows();
@@ -65,6 +69,24 @@ for (const [edition, install, env] of [
 		if (ee) {
 			const chooser = getScriptingView("START", 11);
 			assert.ok(chooser);
+			assert.ok(click(chooser, 4));
+			eng.pumpFlags();
+			const options = getScriptingView("GUIOPT", 13);
+			assert.ok(options);
+			assert.ok(options.getControl(15) === null);
+			for (const [id, page, done] of [
+				[7, 6, 21],
+				[8, 7, 24],
+				[9, 8, 7],
+			]) {
+				assert.ok(click(options, id), `Options button ${id} is wired`);
+				const dialog = manager.modalWindow();
+				assert.equal(dialog?.windowId, page);
+				assert.ok(click(dialog, done));
+				assert.ok(manager.modalWindow() === null);
+			}
+			assert.equal(saves, 3);
+			assert.ok(click(options, 11));
 			const button = chooser.getControl(1);
 			button.performAction(ControlAction.HoverBegin);
 			assert.equal(button.state, ButtonState.FAKEPRESSED);

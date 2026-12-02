@@ -177,7 +177,10 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.deepEqual(errors, [
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
-		["CHUImporter", "Cannot Load Button Images, skipping control"],
+		[
+			"CHUImporter",
+			"synthetic window 0 control undefined: missing BAM 'MISSING'; retaining button",
+		],
 	]);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
 
@@ -449,4 +452,39 @@ test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, a
 			(ctrl) => ctrl.ControlType === ControlType.BUTTON && ctrl.getStateImage(),
 		),
 	);
+});
+
+test("TextEdit cursor lookup retains GemRB's cycle-first call with distinct indices", () => {
+	const sprite = new Sprite2D();
+	const args = [];
+	const chu = {
+		name: "CURSOR",
+		windows: [
+			{ windowId: 0, x: 0, y: 0, width: 10, height: 10, controlCount: 1, firstControlIndex: 0 },
+		],
+		controls: [
+			{
+				controlId: 1,
+				type: CHU_CONTROL.TEXTEDIT,
+				x: 0,
+				y: 0,
+				width: 10,
+				height: 10,
+				cursor: "CUR",
+				carotCycle: 2,
+				carotFrame: 3,
+			},
+		],
+	};
+	const win = createWindowFromChu(chu, 0, {
+		getAnimationFactory: () => ({
+			getFrame: (index, cycle) => {
+				args.push([index, cycle]);
+				return sprite;
+			},
+		}),
+	});
+	assert.deepEqual(args, [[2, 3]]);
+	assert.ok(win.getControl(1).cursor() === sprite);
+	win.close();
 });

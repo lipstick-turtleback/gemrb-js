@@ -147,7 +147,8 @@ export class WindowManager {
 			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window pack {} is unavailable", windowId, ref);
 			return null;
 		}
-		let win = getWindow(windowId, ref);
+		let win = getWindow(windowId, ref, this);
+		if (win && !this.isOpenWindow(win)) win = null;
 		if (!win) win = this.guifact?.getWindow?.(windowId) ?? null;
 		if (!win) {
 			// GUIScript.cpp:528 ABORT_IF_NULL — the script aborts on a missing window;
@@ -315,6 +316,11 @@ export class WindowManager {
 	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–618), which lands
 	 * on the HUD buffer above every window. */
 	drawWindows(video) {
+		if (this.hudVideo !== video) {
+			if (this.hudBuf) this.hudVideo?.destroyBuffer?.(this.hudBuf);
+			this.hudBuf = null;
+			this.hudVideo = video;
+		}
 		// Keep the ScreenSize() seam aligned with the actual video device
 		// (upstream screen is the video's size; our hosts resize freely).
 		this.screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
@@ -1007,7 +1013,15 @@ export class WindowManager {
 				`~WindowManager: ${this.closedWindows.length} closed window(s) still in a callback (:82)`,
 			);
 		}
-		this.gameWin = null; // delete gameWin (:84)
+		if (this.gameWin) {
+			destroyViewTree(this.gameWin);
+			this.gameWin.dispose();
+			this.gameWin.manager = null;
+			this.gameWin = null; // delete gameWin (:84)
+		}
+		if (this.hudBuf) this.hudVideo?.destroyBuffer?.(this.hudBuf);
+		this.hudBuf = null;
+		this.hudVideo = null;
 	}
 
 	/** HotKey (WindowManager.cpp:313–329): Ctrl-F toggles fullscreen (the

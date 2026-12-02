@@ -338,9 +338,9 @@ test("A button whose BAM the loader cannot serve is still added image-less (r162
 			(m) =>
 				m.owner === "CHUImporter" &&
 				m.level === LogLevel.ERROR &&
-				m.message.includes("Cannot Load Button Images"),
+				m.message.includes("missing BAM 'NOBAM'; retaining button"),
 		),
-		"the skipped button is reported",
+		"the missing art is reported",
 	);
 });
 

@@ -323,9 +323,11 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 		const box = window.getControl(id);
 		assert.ok(box, `row ${id} exists`);
 		assert.equal(box.state, ButtonState.UNPRESSED, `row ${id} starts unchecked`);
+		box.doToggle(); // Button.cpp:501–505, before the click callback.
 		box.performAction(ControlAction.Click);
 		assert.equal(vars.get("GUIEnhancements"), bits[index], `row ${id} owns its bit`);
 		assert.equal(box.state, ButtonState.SELECTED, `row ${id} shows the new state`);
+		box.doToggle(); // Button.cpp:501–505, before the click callback.
 		box.performAction(ControlAction.Click);
 		assert.equal(vars.get("GUIEnhancements"), 0, `row ${id} clears it again`);
 	}

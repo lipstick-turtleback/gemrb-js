@@ -42,7 +42,11 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 	const previousLoadMap = eng.game.services.loadMapResource;
 	try {
 		const prepared = prepareHudWindowManager(eng, { getScreenSize: () => ({ w: 1024, h: 768 }) });
-		const windows = await loadHudWindows(eng, "GUIW10", prepared);
+		const [windows, repeat] = await Promise.all([
+			loadHudWindows(eng, "GUIW10", prepared),
+			loadHudWindows(eng, "guiw10", prepared),
+		]);
+		assert.ok(repeat === windows, "concurrent loads reuse the fully bound HUD");
 		// Node has no video driver: keep the real manager for LoadWindow but let
 		// LoadProgress's DrawWindows pass record instead of rasterizing.
 		let draws = 0;

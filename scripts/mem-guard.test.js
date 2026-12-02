@@ -16,11 +16,14 @@ import { formatBytes, HARD_CEILING_BYTES, parseLimitBytes } from "./mem-guard.mj
 
 const GUARD = fileURLToPath(new URL("./mem-guard.mjs", import.meta.url));
 const NODE = process.execPath;
-const HOG = "const a=[];for(;;)a.push(Buffer.alloc(8*1024*1024,1));";
+// Exercise RSS using retained Buffers. Even a disabled guard can only leave
+// 320 MiB of fixture allocations alive for five seconds.
+const HOG =
+	"const a=[]; const timer=setInterval(()=>{a.push(Buffer.alloc(8*1024*1024,1));if(a.length===40)clearInterval(timer);},10);setTimeout(()=>process.exit(0),5000);";
 
 /** Run the guard with `args` and a hard wall-clock bound (rule 21: no hanging test). */
-function guard(args, timeoutMs = 30000) {
-	const res = spawnSync(NODE, [GUARD, ...args], { encoding: "utf8", timeout: timeoutMs });
+function guard(args, env = process.env) {
+	const res = spawnSync(NODE, [GUARD, ...args], { encoding: "utf8", timeout: 30000, env });
 	return { code: res.status, stderr: res.stderr ?? "", signal: res.signal };
 }
 
@@ -30,7 +33,7 @@ function nestedGuardSource() {
 		`const {spawn}=require("node:child_process");`,
 		`const child=spawn(${JSON.stringify(NODE)},${JSON.stringify([GUARD, "--limit", "4G", "--label", "inner", "--", NODE, "-e", HOG])},{stdio:"ignore"});`,
 		`child.on("exit",()=>{});`,
-		`setTimeout(()=>process.exit(0),60000);`,
+		`setTimeout(()=>process.exit(0),7000);`,
 	].join("");
 	return script;
 }
@@ -116,8 +119,7 @@ test("guard passes the child's exit code through untouched", () => {
 });
 
 test("guard kills the whole tree on a ceiling breach and exits 137", () => {
-	// Unbounded Buffer growth escapes --max-old-space-size entirely (that is the whole
-	// point of the guard), so this is the real leak shape, not a heap OOM.
+	// Retained Buffers count toward RSS even though they are outside the JS heap.
 	const { code, stderr } = guard([
 		"--limit",
 		"200M",
@@ -136,7 +138,7 @@ test("guard kills the whole tree on a ceiling breach and exits 137", () => {
 });
 
 test("guard kills worker-shaped grandchildren too, leaving no survivors", () => {
-	const outer = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e",${JSON.stringify(HOG)}],{stdio:"ignore"});setTimeout(()=>process.exit(0),60000);`;
+	const outer = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e",${JSON.stringify(HOG)}],{stdio:"ignore"});setTimeout(()=>process.exit(0),7000);`;
 	const { code } = guard([
 		"--limit",
 		"300M",
@@ -150,6 +152,26 @@ test("guard kills worker-shaped grandchildren too, leaving no survivors", () => 
 		outer,
 	]);
 	assert.equal(code, 137);
+});
+
+test("guard cleans up same-group workers after the leader exits", {
+	skip: process.platform === "linux" && "Linux systemd uses a separate scope",
+}, () => {
+	const command = `const {spawn}=require("node:child_process");spawn(${JSON.stringify(NODE)},["-e","setTimeout(()=>{},3000)"],{stdio:"ignore"}).unref();`;
+	const { code, stderr } = guard(["--", NODE, "-e", command]);
+	assert.equal(code, 70);
+	assert.match(stderr, /leader exited with workers still running/);
+});
+
+test("the RSS guard stops a stalled command at its wall-clock deadline", {
+	skip: process.platform === "linux" && "Linux systemd uses a separate scope",
+}, () => {
+	const { code, stderr } = guard(["--", NODE, "-e", "setTimeout(()=>{},3000)"], {
+		...process.env,
+		GRB_MEM_GUARD_MAX_MS: "100",
+	});
+	assert.equal(code, 124);
+	assert.match(stderr, /no exit reported within 100ms/);
 });
 
 test("a nested guard cannot hide its subtree from the outer guard", () => {

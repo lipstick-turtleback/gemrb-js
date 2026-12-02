@@ -21,6 +21,7 @@
 // (the host decides how to abort). The addGemRBLog file-plugin bootstrap is
 // host setup, not engine behavior.
 
+import { safeStringify } from "../Strings/Format.js";
 import { Logger, LogLevel, LogMessage } from "./Logger.js";
 
 let CWLL = LogLevel.FATAL; // Logging.cpp:21 — console-window level
@@ -40,7 +41,17 @@ const RUNTIME_LOG_LEVEL = {
 /** fmt-style "{}" formatting (Logging.h:31–36). */
 function formatMessage(message, args) {
 	let i = 0;
-	return String(message).replace(/\{\}/g, () => (i < args.length ? String(args[i++]) : ""));
+	return String(message)
+		.slice(0, 8192)
+		.replace(/\{\}/g, () => {
+			if (i >= args.length || i >= 64) return "";
+			const value = args[i++];
+			return (value && typeof value === "object" ? safeStringify(value) : String(value)).slice(
+				0,
+				1024,
+			);
+		})
+		.slice(0, 8192);
 }
 
 /** ToggleLogging (Logging.cpp:28–36). */

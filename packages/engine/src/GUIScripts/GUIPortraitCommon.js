@@ -248,12 +248,10 @@ function randomPortrait(svc) {
 
 /** PortraitButtonRightPress / LeftPress (:182–193). */
 function portraitButtonRightPress() {
-	LastPortrait = portraitNext();
-	portraitSetPicture();
+	if (advancePortrait(1)) portraitSetPicture();
 }
 function portraitButtonLeftPress() {
-	LastPortrait = portraitPrev();
-	portraitSetPicture();
+	if (advancePortrait(-1)) portraitSetPicture();
 }
 
 /** PortraitButtonCustomDone (:196–198). */
@@ -278,20 +276,22 @@ function portraitApplyName(_portraitName) {
 	}
 }
 
-/** PortraitNext / PortraitPrev (:214–233) — wrap, skipping the other gender. */
-function portraitNext() {
-	for (;;) {
-		LastPortrait += 1;
-		if (LastPortrait >= PortraitsTable.getRowCount()) LastPortrait = 0;
-		if (PortraitsTable.queryFieldSigned(LastPortrait, 0) === Gender) return LastPortrait;
+/** PortraitNext / PortraitPrev (GUIPortraitCommon.py:213–233). */
+function advancePortrait(step) {
+	const count = PortraitsTable.getRowCount();
+	let row = LastPortrait;
+	// Port addition: after a full cycle, another pass cannot find a new candidate.
+	for (let visited = 0; visited < count; visited++) {
+		row += step;
+		if (row >= count) row = 0;
+		else if (row < 0) row = count - 1;
+		if (PortraitsTable.queryFieldSigned(row, 0) === Gender) {
+			LastPortrait = row;
+			return true;
+		}
 	}
-}
-function portraitPrev() {
-	for (;;) {
-		LastPortrait -= 1;
-		if (LastPortrait < 0) LastPortrait = PortraitsTable.getRowCount() - 1;
-		if (PortraitsTable.queryFieldSigned(LastPortrait, 0) === Gender) return LastPortrait;
-	}
+	Log(LogLevel.ERROR, "GUIPortraitCommon", "PICTURES has no portrait for gender {}", Gender);
+	return false;
 }
 
 /** SaveCustomPortrait (:236–258). */

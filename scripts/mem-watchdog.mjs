@@ -15,6 +15,7 @@
  *   --limit     ceiling; 4 GiB is the hard ceiling and can only be lowered.
  *   --interval  scan period in ms (default 2000).
  *   --repo-only watch only Node processes whose command line mentions this repo.
+ *   --pid       watch only the specified Node process.
  *   --once      single scan (for tests / CI), then exit.
  *
  * Scope: **every Node process on the machine by default** — that is what the owner
@@ -26,7 +27,7 @@
  * below 100. Termination (rule 21): one interval, exits only on SIGINT/SIGTERM or
  * `--once`, so it cannot spin down a growing structure.
  *
- * Exit codes: 0 clean (or --once with nothing killed), 66 something was killed.
+ * Exit codes: 0 clean, 66 a kill signal was sent, 70 monitoring or cleanup failed.
  */
 
 import { spawnSync } from "node:child_process";
@@ -40,12 +41,12 @@ const REPO_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 function usage(problem) {
 	log(problem);
-	log("usage: mem-watchdog.mjs [--limit 4G] [--interval 2000] [--global] [--once]");
+	log("usage: mem-watchdog.mjs [--limit 4G] [--interval 2000] [--repo-only] [--pid PID] [--once]");
 	process.exit(64);
 }
 
 function parseArgs(argv) {
-	const out = { limit: HARD_CEILING_BYTES, interval: 2000, global: true, once: false };
+	const out = { limit: HARD_CEILING_BYTES, interval: 2000, global: true, once: false, pid: null };
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a === "--limit") {
@@ -70,6 +71,12 @@ function parseArgs(argv) {
 			out.global = false;
 			continue;
 		}
+		if (a === "--pid") {
+			const pid = Number(argv[++i]);
+			if (!Number.isSafeInteger(pid) || pid < 100) usage(`bad --pid value: ${argv[i]}`);
+			out.pid = pid;
+			continue;
+		}
 		if (a === "--once") {
 			out.once = true;
 			continue;
@@ -81,23 +88,12 @@ function parseArgs(argv) {
 }
 
 /** Pids we must never kill: this process and its whole ancestor chain. */
-function protectedPids() {
-	const guard = new Set([process.pid, process.ppid]);
-	const res = spawnSync("ps", ["-A", "-o", "pid=,ppid="], {
-		encoding: "utf8",
-		maxBuffer: 8 * 1024 * 1024,
-	});
-	if (res.status !== 0 || !res.stdout) return guard;
-	const parentOf = new Map();
-	for (const line of res.stdout.split("\n")) {
-		const [pid, ppid] = line.trim().split(/\s+/).map(Number);
-		if (Number.isFinite(pid) && Number.isFinite(ppid)) parentOf.set(pid, ppid);
-	}
+function protectedPids(parentOf) {
+	const guard = new Set([process.pid]);
 	let pid = process.pid;
 	while (parentOf.has(pid) && !guard.has(parentOf.get(pid))) {
 		pid = parentOf.get(pid);
 		guard.add(pid);
-		if (guard.size > 4096) break; // defensive bound: never walk forever
 	}
 	return guard;
 }
@@ -115,34 +111,39 @@ export function isNodeProcess(command, global) {
 }
 
 /** One scan: returns [{pid, rss, command}] over the ceiling. */
-export function scan({ limit, global }) {
-	const res = spawnSync("ps", ["-A", "-o", "pid=,rss=,command="], {
+export function scan({ limit, global, pid: targetPid = null }) {
+	const res = spawnSync("/bin/ps", ["-Aww", "-o", "pid=,ppid=,rss=,command="], {
 		encoding: "utf8",
 		maxBuffer: 32 * 1024 * 1024,
+		timeout: 1000,
 	});
 	if (res.status !== 0 || !res.stdout) {
-		log(`ps scan failed (status ${res.status}) — cannot enforce the ceiling this tick`);
-		return [];
+		throw new Error(res.error?.message ?? (res.stderr?.trim() || `ps exited ${res.status}`));
 	}
-	const skip = protectedPids();
-	const offenders = [];
+	const parentOf = new Map();
+	const candidates = [];
 	for (const line of res.stdout.split("\n")) {
-		const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+		const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(line);
 		if (!m) continue;
 		const pid = Number(m[1]);
-		const rss = Number(m[2]) * 1024;
-		const command = m[3] ?? "";
-		if (!Number.isFinite(pid) || !Number.isFinite(rss)) continue;
-		if (pid < 100 || skip.has(pid)) continue;
+		parentOf.set(pid, Number(m[2]));
+		const rss = Number(m[3]) * 1024;
+		if (pid < 100 || (targetPid !== null && targetPid !== pid)) continue;
 		if (rss <= limit) continue;
-		if (!isNodeProcess(command, global)) continue;
-		offenders.push({ pid, rss, command });
+		const command = m[4];
+		const executable = command.split(/\s+/, 1)[0].split("/").at(-1);
+		if (!/^node(?:\.exe)?$/.test(executable) || !isNodeProcess(command, global)) continue;
+		candidates.push({ pid, rss, command });
 	}
-	return offenders.sort((a, b) => b.rss - a.rss);
+	if (!parentOf.has(process.pid)) throw new Error("ps sample does not include the watchdog");
+	const skip = protectedPids(parentOf);
+	return candidates.filter(({ pid }) => !skip.has(pid)).sort((a, b) => b.rss - a.rss);
 }
 
 function enforceOnce(opts) {
 	const offenders = scan(opts);
+	let killed = 0;
+	let failed = false;
 	for (const { pid, rss, command } of offenders) {
 		log(
 			`!! KILLING pid ${pid} at ${formatBytes(rss)} > ceiling ${formatBytes(opts.limit)} ` +
@@ -150,37 +151,40 @@ function enforceOnce(opts) {
 		);
 		try {
 			process.kill(pid, "SIGKILL");
+			killed++;
 		} catch (err) {
-			if (err.code !== "ESRCH") log(`SIGKILL pid ${pid} failed: ${err.message}`);
+			if (err.code !== "ESRCH") {
+				log(`SIGKILL pid ${pid} failed: ${err.message}`);
+				failed = true;
+			}
 		}
 	}
-	return offenders.length;
+	return failed ? 70 : killed ? 66 : 0;
 }
 
 function main() {
 	const opts = parseArgs(process.argv.slice(2));
-	log(
-		`watching ${opts.global ? "ALL Node processes on this machine" : `Node processes under ${REPO_ROOT}`} ` +
-			`— ceiling ${formatBytes(opts.limit)}, every ${opts.interval}ms`,
-	);
-	if (opts.once) {
-		const killed = enforceOnce(opts);
-		process.exit(killed > 0 ? 66 : 0);
-	}
-	let stop = false;
+	const scope = opts.pid
+		? `Node pid ${opts.pid}`
+		: opts.global
+			? "ALL Node processes on this machine"
+			: `Node processes under ${REPO_ROOT}`;
+	log(`watching ${scope} — ceiling ${formatBytes(opts.limit)}, every ${opts.interval}ms`);
 	const tick = () => {
-		if (stop) return;
 		try {
-			enforceOnce(opts);
+			return enforceOnce(opts);
 		} catch (err) {
-			log(`scan threw (continuing): ${err.message}`);
+			log(`cannot enforce the ceiling: ${err.message}`);
+			return 70;
 		}
 	};
-	tick();
-	const timer = setInterval(tick, opts.interval);
+	const first = tick();
+	if (opts.once || first === 70) process.exit(first);
+	const timer = setInterval(() => {
+		if (tick() === 70) process.exit(70);
+	}, opts.interval);
 	for (const sig of ["SIGINT", "SIGTERM"]) {
 		process.on(sig, () => {
-			stop = true;
 			clearInterval(timer);
 			log(`stopped on ${sig}`);
 			process.exit(0);

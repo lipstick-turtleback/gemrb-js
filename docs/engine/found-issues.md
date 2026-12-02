@@ -9,6 +9,10 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-02 · CHU verification
+
+All 35 installed BG2:EE packs parsed under the stricter record validation. The [CHU audit](audit-chu-bg2ee-2026-12-02.md) contains the detailed census and fix status. Closed findings moved to the archive.
+
 ## r1694e (2026-12-03, the enter-game attach: root cause of the GameControl event gates)
 
 | #   | Sev | Port                                                                          | Oracle                                                      | Finding                                                                                                                                         | Status |

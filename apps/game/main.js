@@ -149,13 +149,10 @@ import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import {
-	createInputService,
-	keyEventFromDom,
-	modifiersFromDom as modOf,
-} from "@grb/platform-web/input";
+import { keyEventFromDom, modifiersFromDom as modOf } from "@grb/platform-web/input";
 import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
+import { createWebMovieFactory, fitCanvasToStage } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
 import { runCharGenScreen } from "./chargen-screen.js";
 import {
@@ -296,7 +293,6 @@ if (shaderEl) {
 }
 /** Opaque black for the replace-fill bases (host paint constants). */
 const BLACK = { r: 0, g: 0, b: 0, a: 255 };
-const input = createInputService(canvas);
 const time = createTimeService();
 
 const setStatus = (msg) => {
@@ -413,6 +409,19 @@ async function boot(gameFilesystem, label, source = {}) {
 			video = createCanvasVideo(canvas);
 		}
 	}
+	// Video.cpp:54–69 uses one video mode for the world and CHU placements.
+	// Keep GUIW10's authored frame. Viewport changes only affect the host letterbox.
+	const stage = document.getElementById("stage");
+	const frameWidth = 1024;
+	const frameHeight = 768;
+	if (video.screenSize.w !== frameWidth || video.screenSize.h !== frameHeight)
+		video.resize(frameWidth, frameHeight);
+	canvas.style.imageRendering = "pixelated";
+	const fitCanvas = () => fitCanvasToStage(canvas, stage);
+	fitCanvas();
+	const viewportObserver = new ResizeObserver(fitCanvas);
+	viewportObserver.observe(stage);
+	keyboard.signal.addEventListener("abort", () => viewportObserver.disconnect(), { once: true });
 	const worldMap = saveSlot && params.get("saveWorldMap") === "WORLDM25" ? "WORLDM25" : "WORLDMAP";
 	const loadButton = document.getElementById("load-game");
 	const saveButton = document.getElementById("save-game");
@@ -465,8 +474,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
 		},
 		video,
+		makeMoviePlayer: createWebMovieFactory(
+			canvas,
+			gameFilesystem.inner ?? gameFilesystem, // Stream original media past the byte cache.
+			keyboard.signal,
+			() => eng.dictionary.get("Volume Movie") ?? 100,
+		),
 		audio,
-		input,
 		time,
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
@@ -518,8 +532,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		);
 		try {
 			localStorage.setItem(gameplayConfigKey, JSON.stringify(options));
+			return true;
 		} catch (error) {
 			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
+			return false;
 		}
 	};
 	// Volume dropdowns — GUIOPT "Volume Music" / "Volume SFX" dictionary entries
@@ -792,17 +808,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		hero = result.pc;
 	} else if (useCharGen) {
 		setStatus("campaign menu…");
-		// The same fixed video frame and letterbox the game uses below (r1102).
-		const cgStage = document.getElementById("stage");
-		canvas.width = 1024;
-		canvas.height = 768;
-		canvas.style.imageRendering = "pixelated";
-		const cgScale = Math.min(cgStage.clientWidth / 1024, cgStage.clientHeight / 768);
-		canvas.style.width = `${Math.max(1, Math.floor(1024 * cgScale))}px`;
-		canvas.style.height = `${Math.max(1, Math.floor(768 * cgScale))}px`;
-		video.resize(canvas.width, canvas.height);
 		emptyEl.style.display = "none";
-		const entry = await runCharGenScreen(eng, canvas, video);
+		const entry = await runCharGenScreen(eng, canvas, video, {
+			saveConfig: saveGameplayConfig,
+			signal: keyboard.signal,
+		});
+		if (keyboard.signal.aborted) {
+			eng.cache.dispose();
+			return;
+		}
 		if (!entry) {
 			emptyEl.style.display = "";
 			setStatus("Campaign closed");
@@ -892,30 +906,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
-	const stage = document.getElementById("stage");
-	// Fixed video mode — GemRB runs the whole engine (world + CHU GUI) at ONE
-	// screen size (Video::screenSize, Video.cpp:54–69; every CHU pack is authored
-	// for it, CHUImporter reads window regions verbatim). 1024×768 is the pack
-	// GUIW10 was authored for, so every window lands at its authored region.
-	// The platform seam scales this buffer to whatever the host viewport is
-	// (letterbox); the engine never learns the browser size. Deviation noted in
-	// decisions.md r1102; a resizable window mode returns later.
-	const FRAME_W = 1024;
-	const FRAME_H = 768;
-	const sizeCanvas = () => {
-		canvas.width = FRAME_W;
-		canvas.height = FRAME_H;
-		// Letterbox the fixed frame into the viewport. GemRB blits its buffers
-		// pixel-for-pixel (SDL20Video.cpp SwapBuffersImp — "the GUI is never
-		// scaled"); the browser's CSS upscale is the platform boundary, so it
-		// must stay nearest (pixelated) instead of the default bilinear, which
-		// blurs BAM fonts and overhead text (decisions.md r1204).
-		canvas.style.imageRendering = "pixelated";
-		const scale = Math.min(stage.clientWidth / FRAME_W, stage.clientHeight / FRAME_H);
-		canvas.style.width = `${Math.max(1, Math.floor(FRAME_W * scale))}px`;
-		canvas.style.height = `${Math.max(1, Math.floor(FRAME_H * scale))}px`;
-	};
-	sizeCanvas();
 	const gc = eng.control;
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
@@ -1033,7 +1023,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		syncZoom();
 		canvas.focus();
 	};
-	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), { passive: true });
+	canvas.addEventListener("wheel", () => queueMicrotask(syncZoom), {
+		passive: true,
+		signal: keyboard.signal,
+	});
 	syncZoom();
 	const debugButton = document.getElementById("debug-party");
 	debugButton.disabled = false;
@@ -1215,9 +1208,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	const highlightEl = document.getElementById("highlight");
 	// The toolbar switch is the same engine toggle the authored HUD's magnifier
 	// button flips (GameControl.toggleRevealDetails); the checkbox follows it back.
-	highlightEl?.addEventListener("change", () => {
-		if (highlightEl.checked !== gc.revealDetails) gc.toggleRevealDetails();
-	});
+	highlightEl?.addEventListener(
+		"change",
+		() => {
+			if (highlightEl.checked !== gc.revealDetails) gc.toggleRevealDetails();
+		},
+		{ signal: keyboard.signal },
+	);
 
 	// Container loot is shown by the engine-drawn container window (Container.py's
 	// OpenContainerWindow on the canvas window stack); the host only tracks lootOpen
@@ -1679,6 +1676,24 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
+		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
+			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
+			sceneBuf = gameVideo.createBuffer(
+				new Region(0, 0, canvas.width, canvas.height),
+				BufferFormat.DISPLAY,
+			);
+		}
+		if (!worldBuf || !sceneBuf) {
+			mainLogger.once(
+				"world-buffers",
+				LOG_LEVEL.ERROR,
+				"Video",
+				"Unable to allocate world or scene buffer",
+			);
+			return;
+		}
+		// Video.cpp:99–114 retains the presentation base when the scratch target is popped.
+		gameVideo.pushDrawingBuffer(sceneBuf);
 		gameVideo.pushDrawingBuffer(worldBuf);
 		// The world raster starts black (SDL_RenderFillRect on the game viewport).
 		gameVideo.drawRect(new Region(0, 0, vw, vh), BLACK, true);
@@ -1717,27 +1732,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		map.services.getDebugFlags = () => dflags;
 		map.drawMap(gc.viewport, fogRenderer, dflags);
 		gameVideo.setScreenClip(null);
-		// worldBuf stays the bottom of the Video buffer stack: SwapBuffers composites
-		// it below the pushed GUI window buffers (Interface.cpp:1061–1066). PopDrawingBuffer
-		// cannot pop the last buffer (Video.cpp:106–114), so the old pop call here was
-		// a no-op that left worldBuf as the drawing target — the scene base below must
-		// therefore push its own buffer first.
+		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
-		// The zoomed world raster becomes the bottom of the Video buffer stack.
-		// SwapBuffers then composites it below the pushed GUI window buffers
-		// (Interface.cpp:1061–1066 → WindowManager::DrawWindows + SwapBuffers).
-		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
-			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
-			sceneBuf = gameVideo.createBuffer(
-				new Region(0, 0, canvas.width, canvas.height),
-				BufferFormat.DISPLAY,
-			);
-		}
-		// Driver-neutral scene composition (the platform seam, decisions.md r1102):
-		// sceneBuf is the drawing target for the black base and the world raster
-		// scaled by the camera zoom — upstream's SDL_RenderCopy with a dstrect
-		// (SDL20Video.cpp:443–452).
-		gameVideo.pushDrawingBuffer(sceneBuf);
+		// SDL20Video.cpp:443–452 scales the world raster into the presentation target.
 		gameVideo.drawRect(new Region(0, 0, canvas.width, canvas.height), BLACK, true);
 		gameVideo.blitVideoBufferScaled(
 			worldBuf,
@@ -1780,7 +1777,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		// Push the world layer, let the ported WindowManager push every GUI window
 		// (each into its persistent back buffer) plus the HUD buffer, then composite
-		// the whole stack in push order — world, scene, windows, HUD — over a cleared
+		// the whole stack in push order — scene, windows, HUD — over a cleared
 		// screen (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px ==
 		// authored CHU coords (Window::WillDraw sets each buffer's frame origin).
 		if (hudCanvas) {
@@ -1800,6 +1797,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
 	mountLab({
+		signal: keyboard.signal,
 		eng,
 		getActor: () => selected[0] ?? party[0],
 		setStatus,
@@ -1892,83 +1890,95 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		{ signal: keyboard.signal },
 	);
-	canvas.addEventListener("mousedown", (ev) => {
-		if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
-		const me = mouseEvent(ev);
-		// The CHU windows hit first: a consumed press means no world action
-		// (upstream EventMgr law — GameControl only sees unconsumed events).
-		if (dispatchEngine(engineEvent(EventType.MouseDown, me))) {
-			if (ev.button === 1) ev.preventDefault();
-			return;
-		}
-		if (isWorldInputBlocked()) {
-			ev.preventDefault();
-			return;
-		}
-		if (!eng.canIssuePlayerCommand()) return;
-		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
-		pressed |= BUTTON[ev.button] ?? 0;
-		if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
-			auxiliaryPress = { down: me, dragging: false };
-		} else {
-			gc.onMouseDown(me, me.mod);
-		}
-	});
-	window.addEventListener("mousemove", (ev) => {
-		if (sdlInput) return;
-		const me = mouseEvent(ev);
-		// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
-		// inside dispatchEngine; without a HUD the host feeds it directly.
-		const consumed = dispatchEngine(engineEvent(EventType.MouseMove, me));
-		if (!hudCanvas) gc.onGlobalMouseMove(me);
-		if (isWorldInputBlocked()) return;
-		const onCanvas = ev.target === canvas;
-		if (!pressed && !onCanvas) return;
-		if (consumed) return; // a HUD window took the hover/drag motion
-		if (auxiliaryPress) {
-			const { down } = auxiliaryPress;
-			if (!auxiliaryPress.dragging) {
-				const dx = down.x - me.x;
-				const dy = down.y - me.y;
-				if (Math.hypot(dx, dy) <= 4) return;
-				auxiliaryPress.dragging = true;
-				// Start at the press point without the native right-press Talk action.
-				gc.onMouseDown({ ...down, button: GEM_MB.MIDDLE }, down.mod);
-				me.deltaX = dx;
-				me.deltaY = dy;
+	canvas.addEventListener(
+		"mousedown",
+		(ev) => {
+			if (sdlInput) return; // SDL input owns the canvas (?video=sdl)
+			const me = mouseEvent(ev);
+			// The CHU windows hit first: a consumed press means no world action
+			// (upstream EventMgr law — GameControl only sees unconsumed events).
+			if (dispatchEngine(engineEvent(EventType.MouseDown, me))) {
+				if (ev.button === 1) ev.preventDefault();
+				return;
 			}
-			// Host preference swaps only the drag phases of GameControl.cpp:1523–1565.
-			me.buttonStates = down.button === GEM_MB.MENU ? GEM_MB.MIDDLE : GEM_MB.MENU;
-			gc.onMouseDrag(me);
-		} else if (pressed) gc.onMouseDrag(me);
-		else gc.onMouseOver(me);
-	});
-	window.addEventListener("mouseup", (ev) => {
-		if (sdlInput) return;
-		const button = BUTTON[ev.button] ?? 0;
-		const me = mouseEvent(ev);
-		// A press owned by a CHU window releases there; the world clears any own
-		// tracking so a press that started before the window opened cannot stick.
-		if (dispatchEngine(engineEvent(EventType.MouseUp, me))) {
+			if (isWorldInputBlocked()) {
+				ev.preventDefault();
+				return;
+			}
+			if (!eng.canIssuePlayerCommand()) return;
+			if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
+			pressed |= BUTTON[ev.button] ?? 0;
+			if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
+				auxiliaryPress = { down: me, dragging: false };
+			} else {
+				gc.onMouseDown(me, me.mod);
+			}
+		},
+		{ signal: keyboard.signal },
+	);
+	window.addEventListener(
+		"mousemove",
+		(ev) => {
+			if (sdlInput) return;
+			const me = mouseEvent(ev);
+			// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
+			// inside dispatchEngine; without a HUD the host feeds it directly.
+			const consumed = dispatchEngine(engineEvent(EventType.MouseMove, me));
+			if (!hudCanvas) gc.onGlobalMouseMove(me);
+			if (isWorldInputBlocked()) return;
+			const onCanvas = ev.target === canvas;
+			if (!pressed && !onCanvas) return;
+			if (consumed) return; // a HUD window took the hover/drag motion
+			if (auxiliaryPress) {
+				const { down } = auxiliaryPress;
+				if (!auxiliaryPress.dragging) {
+					const dx = down.x - me.x;
+					const dy = down.y - me.y;
+					if (Math.hypot(dx, dy) <= 4) return;
+					auxiliaryPress.dragging = true;
+					// Start at the press point without the native right-press Talk action.
+					gc.onMouseDown({ ...down, button: GEM_MB.MIDDLE }, down.mod);
+					me.deltaX = dx;
+					me.deltaY = dy;
+				}
+				// Host preference swaps only the drag phases of GameControl.cpp:1523–1565.
+				me.buttonStates = down.button === GEM_MB.MENU ? GEM_MB.MIDDLE : GEM_MB.MENU;
+				gc.onMouseDrag(me);
+			} else if (pressed) gc.onMouseDrag(me);
+			else gc.onMouseOver(me);
+		},
+		{ signal: keyboard.signal },
+	);
+	window.addEventListener(
+		"mouseup",
+		(ev) => {
+			if (sdlInput) return;
+			const button = BUTTON[ev.button] ?? 0;
+			const me = mouseEvent(ev);
+			// A press owned by a CHU window releases there; the world clears any own
+			// tracking so a press that started before the window opened cannot stick.
+			if (dispatchEngine(engineEvent(EventType.MouseUp, me))) {
+				pressed &= ~button;
+				return;
+			}
+			if (!(pressed & button)) return;
 			pressed &= ~button;
-			return;
-		}
-		if (!(pressed & button)) return;
-		pressed &= ~button;
-		const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
-		if (press) auxiliaryPress = null;
-		if (!eng.canIssuePlayerCommand()) {
-			gc.clearMouseState();
-			return;
-		}
-		if (press?.dragging && button === GEM_MB.MENU) {
-			gc.clearMouseState(); // panning has no click-release action
-			return;
-		}
-		if (press?.dragging) me.button = GEM_MB.MENU;
-		else if (press) gc.onMouseDown(press.down, press.down.mod);
-		gc.onMouseUp(me, me.mod);
-	});
+			const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
+			if (press) auxiliaryPress = null;
+			if (!eng.canIssuePlayerCommand()) {
+				gc.clearMouseState();
+				return;
+			}
+			if (press?.dragging && button === GEM_MB.MENU) {
+				gc.clearMouseState(); // panning has no click-release action
+				return;
+			}
+			if (press?.dragging) me.button = GEM_MB.MENU;
+			else if (press) gc.onMouseDown(press.down, press.down.mod);
+			gc.onMouseUp(me, me.mod);
+		},
+		{ signal: keyboard.signal },
+	);
 	canvas.addEventListener(
 		"wheel",
 		(ev) => {
@@ -1993,9 +2003,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (isWorldInputBlocked()) return;
 			gc.onMouseWheelScroll(delta);
 		},
-		{ passive: false },
+		{ passive: false, signal: keyboard.signal },
 	);
-	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault(), { signal: keyboard.signal });
 	const onGameKeyDown = (ev) => {
 		if (sdlInput || ev.defaultPrevented) return;
 		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
@@ -2099,26 +2109,17 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		{ signal: keyboard.signal },
 	);
-	// The toolbar status can wrap without a window resize. Track the actual
-	// viewport so the canvas buffer and click-to-world transform stay aligned.
-	const viewportObserver = new ResizeObserver(() => {
-		sizeCanvas();
-		gameVideo.resize(canvas.width, canvas.height);
-		gc.setFrameSize(canvas.width, canvas.height);
-		// Re-anchor the engine-drawn HUD panes to the new screen size
-		// (upstream effect of a video-mode window reload, WindowManager.cpp:66).
-		hudCanvas?.resize();
-		clampView();
-	});
-	viewportObserver.observe(stage);
 	// Register this boot's teardown once the frame loop is armed below.
 	const teardown = () => {
 		if (loopCtl) loopCtl.stopped = true; // frame() returns without re-arming
-		viewportObserver.disconnect();
 		perfEl.remove();
 		// ~WindowManager (WindowManager.cpp:78–86): close all windows and free the
 		// queued closed ones' video buffers, so a re-boot leaks nothing (w8 V7).
 		eng.guiHooks?.windowManager?.dispose?.();
+		if (worldBuf) gameVideo.destroyBuffer(worldBuf);
+		if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
+		worldBuf = sceneBuf = null;
+		eng.cache.dispose();
 	};
 	activeTeardown = teardown;
 

@@ -210,7 +210,7 @@ export class Window extends ScrollView {
 	willDraw(video) {
 		this.video = video;
 		if (!this.backBuffer) this.recreateBuffer();
-		if (!this.backBuffer) return;
+		if (!this.backBuffer) return false;
 		this.backBuffer.setOrigin(this.frame.origin);
 		video.pushDrawingBuffer(this.backBuffer);
 		// Window.cpp:175–178 — draws land in the scaled buffer when it exists
@@ -264,8 +264,9 @@ export class Window extends ScrollView {
 	/** DrawWithoutComposition (Window.cpp:150–156) — draw, then hand the window's
 	 * buffer back for the manager's explicit composite (the modal path). */
 	drawWithoutComposition(video) {
-		this.draw(video);
-		video.popDrawingBuffer();
+		// View.cpp:240–245 can skip the draw before WillDraw pushes anything.
+		// An offscreen draw also owns its target when the presentation stack is empty.
+		if (this.draw(video)) video.popDrawingBuffer(true);
 		return this.backBuffer;
 	}
 

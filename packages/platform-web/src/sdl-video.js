@@ -20,6 +20,7 @@ import { createSDL } from "@grb/sdl";
 import { createPixiBackend } from "@grb/sdl/pixi";
 import { createWebGLBackend } from "@grb/sdl/webgl";
 import { loadFontFace } from "./canvas-video.js";
+import { setCanvasFullscreen } from "./video.js";
 
 /**
  * Create the engine's SDL20VideoDriver over `canvas`.
@@ -62,13 +63,7 @@ export async function createSDLVideo(canvas, opts = {}) {
 		canvas,
 		createWebGLBackend,
 		refreshRate: () => refreshRate,
-		setFullscreen: (on) => {
-			// the Fullscreen API needs a user gesture; report the request outcome
-			const el = canvas.parentElement ?? canvas;
-			const p = on ? el.requestFullscreen?.() : document.exitFullscreen?.();
-			p?.catch?.((e) => console.error("sdl-video: fullscreen refused", e));
-			return Boolean(p);
-		},
+		setFullscreen: (on) => setCanvasFullscreen(canvas, on),
 		log,
 	});
 	const video = new SDL20VideoDriver(SDL);

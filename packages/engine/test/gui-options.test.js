@@ -29,6 +29,12 @@ import { AUTOPAUSE } from "../src/core/Interface.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
+// Mouse release toggles the bound variable before Button runs OnPress (Button.cpp:501–505).
+function pressOption(button) {
+	if (button.isDictBound()) button.doToggle();
+	return button.performAction(ControlAction.Click);
+}
+
 test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrows", () => {
 	const manager = new WindowManager();
 	// Events flow through the EventMgr exactly like the host loop: it maintains
@@ -100,7 +106,7 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	assert.equal(tooltips.getPosition(), 5);
 	assert.equal(tooltips.tooltip, "[17143]");
 	assert.equal(window.getControl(21).tooltip, "[17143]");
-	window.getControl(21).performAction(ControlAction.Click);
+	pressOption(window.getControl(21));
 	assert.equal(window.getControl(40).queryText(), "[18017]");
 	tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
 	assert.equal(options.Tooltips, 60);
@@ -114,9 +120,9 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 		assert.equal(checkbox.state, initial);
 		assert.equal(checkbox.tooltip, `[${name}]`);
 		assert.equal(window.getControl(label).tooltip, `[${name}]`);
-		window.getControl(label).performAction(ControlAction.Click);
+		pressOption(window.getControl(label));
 		assert.equal(window.getControl(40).queryText(), `[${help}]`);
-		checkbox.performAction(ControlAction.Click);
+		pressOption(checkbox);
 		assert.equal(options[variable], initial === ButtonState.SELECTED ? 0 : 1);
 		assert.equal(
 			checkbox.state,
@@ -126,9 +132,9 @@ test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hot
 	assert.equal(window.getControl(51).text, "[816]");
 	assert.equal(window.getControl(51).state, ButtonState.UNPRESSED);
 	assert.equal(window.getControl(51).supportsAction(ControlAction.Click), true);
-	assert.equal(window.getControl(51).performAction(ControlAction.Click), true);
+	assert.equal(pressOption(window.getControl(51)), true);
 	assert.equal(saved, 0);
-	window.getControl(7).performAction(ControlAction.Click);
+	pressOption(window.getControl(7));
 	assert.equal(saved, 1);
 });
 
@@ -175,7 +181,7 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 	const characterSounds = audio.getControl(13);
 	assert.equal(characterSounds.text, "[17778]");
 	assert.equal(characterSounds.state, ButtonState.UNPRESSED);
-	assert.equal(characterSounds.performAction(ControlAction.Click), true);
+	assert.equal(pressOption(characterSounds), true);
 	assert.equal(manager.modalWindow(), sounds);
 	assert.equal(soundHelp.queryText(), "[18041]");
 	for (const [id, label, variable, name, help, initial] of [
@@ -187,9 +193,9 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 		assert.equal(checkbox.state, initial);
 		assert.equal(checkbox.tooltip, `[${name}]`);
 		assert.equal(sounds.getControl(label).tooltip, `[${name}]`);
-		sounds.getControl(label).performAction(ControlAction.Click);
+		pressOption(sounds.getControl(label));
 		assert.equal(soundHelp.queryText(), `[${help}]`);
-		checkbox.performAction(ControlAction.Click);
+		pressOption(checkbox);
 		assert.equal(options[variable], initial === ButtonState.SELECTED ? 0 : 1);
 		assert.equal(
 			checkbox.state,
@@ -205,24 +211,24 @@ test("Audio Options opens Character Sounds with authored checkboxes, radios, hel
 			if (id !== selected) assert.equal(sounds.getControl(id).state, ButtonState.UNPRESSED);
 		}
 	}
-	sounds.getControl(8).performAction(ControlAction.Click);
+	pressOption(sounds.getControl(8));
 	assert.equal(options["Command Sounds Frequency"], 3);
 	assert.equal(sounds.getControl(8).state, ButtonState.SELECTED);
 	assert.equal(sounds.getControl(9).state, ButtonState.UNPRESSED);
 	assert.equal(sounds.getControl(10).state, ButtonState.UNPRESSED);
 	assert.equal(soundHelp.queryText(), "[18016]");
-	sounds.getControl(21).performAction(ControlAction.Click);
+	pressOption(sounds.getControl(21));
 	assert.equal(soundHelp.queryText(), "", "radio buddy's absent focused text clears help");
-	sounds.getControl(60).performAction(ControlAction.Click);
+	pressOption(sounds.getControl(60));
 	assert.equal(options["Selection Sounds Frequency"], 1);
 	assert.equal(sounds.getControl(60).state, ButtonState.SELECTED);
 	assert.equal(sounds.getControl(58).state, ButtonState.UNPRESSED);
 	assert.equal(sounds.getControl(59).state, ButtonState.UNPRESSED);
 	assert.equal(soundHelp.queryText(), "[11352]");
-	sounds.getControl(24).performAction(ControlAction.Click);
+	pressOption(sounds.getControl(24));
 	assert.equal(manager.modalWindow(), audio);
 	assert.equal(saved, 0, "Character Sounds Done only closes the child window");
-	audio.getControl(25).performAction(ControlAction.Click);
+	pressOption(audio.getControl(25));
 	assert.equal(manager.modalWindow(), null);
 	assert.equal(saved, 1, "Audio Cancel closes and saves the configuration");
 });
@@ -299,17 +305,17 @@ for (const [edition, install, env] of [
 			quitGame: () => {},
 			quit: () => {},
 		});
-		root.getControl(5).performAction(ControlAction.Click);
+		pressOption(root.getControl(5));
 		assert.deepEqual(scripts, ["GUILOAD"], "Load Game sets the next script");
-		root.getControl(6).performAction(ControlAction.Click); // Save Game: GUISAVE refused here
+		pressOption(root.getControl(6)); // Save Game: GUISAVE refused here
 		assert.equal(eng.getMouseScrollSpeed(), 20);
-		root.getControl(9).performAction(ControlAction.Click);
+		pressOption(root.getControl(9));
 		const gameplay = manager.modalWindow();
 		assert.equal(gameplay.windowId, 8);
 		const tooltips = gameplay.getControl(1);
 		assert.equal(tooltips.getPosition(), 5);
 		assert.equal(tooltips.tooltip, eng.getString(17143));
-		gameplay.getControl(21).performAction(ControlAction.Click);
+		pressOption(gameplay.getControl(21));
 		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18017));
 		tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
 		assert.equal(ref("Tooltips"), 60);
@@ -322,9 +328,9 @@ for (const [edition, install, env] of [
 			assert.equal(checkbox.state, initial);
 			assert.equal(checkbox.tooltip, eng.getString(name));
 			assert.equal(gameplay.getControl(label).tooltip, eng.getString(name));
-			gameplay.getControl(label).performAction(ControlAction.Click);
+			pressOption(gameplay.getControl(label));
 			assert.equal(gameplay.getControl(40).queryText(), eng.getString(help));
-			checkbox.performAction(ControlAction.Click);
+			pressOption(checkbox);
 			assert.equal(ref(variable), initial === ButtonState.SELECTED ? 0 : 1);
 		}
 		assert.equal(gameplay.getControl(51).text, eng.getString(816));
@@ -337,14 +343,14 @@ for (const [edition, install, env] of [
 		assert.equal(ref("Keyboard Scroll Speed"), 45);
 		gameplay.getControl(12).onKeyPress({ keycode: GEM_KEY.RIGHT });
 		assert.equal(eng.game.difficulty, 1);
-		gameplay.getControl(50).performAction(ControlAction.Click);
+		pressOption(gameplay.getControl(50));
 		assert.equal(ref("Heal Party on Rest"), 1);
-		gameplay.getControl(6).performAction(ControlAction.Click);
+		pressOption(gameplay.getControl(6));
 		const autopause = manager.modalWindow();
 		assert.equal(autopause.windowId, 10);
-		autopause.getControl(1).performAction(ControlAction.Click);
-		autopause.getControl(2).performAction(ControlAction.Click);
-		autopause.getControl(34).performAction(ControlAction.Click);
+		pressOption(autopause.getControl(1));
+		pressOption(autopause.getControl(2));
+		pressOption(autopause.getControl(34));
 		assert.equal(
 			ref("Auto Pause State"),
 			(1 << AUTOPAUSE.HIT) | (1 << AUTOPAUSE.WOUNDED) | (1 << AUTOPAUSE.TRAP),
@@ -352,7 +358,7 @@ for (const [edition, install, env] of [
 		assert.equal(autopause.getControl(1).state, ButtonState.SELECTED);
 		autopause.close();
 		assert.equal(manager.modalWindow(), gameplay);
-		gameplay.getControl(20).performAction(ControlAction.Click);
+		pressOption(gameplay.getControl(20));
 		assert.equal(persisted, 1, "Cancel closes the modal and keeps live settings");
 		assert.equal(ref("Mouse Scroll Speed"), 15);
 
@@ -416,12 +422,12 @@ test("Options Quit opens the Save/Quit/Cancel confirmation and dispatches", () =
 		getView: () => null,
 	});
 	assert.equal(quit.text, "[13731]");
-	quit.performAction(ControlAction.Click);
+	pressOption(quit);
 	const msg = manager.modalWindow();
 	assert.equal(msg.windowId, 5, "Quit confirmation opens modally");
 	assert.equal(msg.getControl(3).text, "[16456]");
 	assert.equal(msg.getControl(1).text, "[15417]", "Quit Game button");
-	msg.getControl(1).performAction(ControlAction.Click);
+	pressOption(msg.getControl(1));
 	assert.equal(quitGameCalled, 1, "Quit Game ends the session (GUIOPT.py:475)");
 	assert.deepEqual(scripts, ["Start"], "and hands over to the Start script");
 	assert.equal(quitCalled, 0, "GemRB.Quit is the AskAndExit arm only");
@@ -483,7 +489,7 @@ for (const [edition, install, env] of [
 		// control 10 is the to-hit bit (1); toggling flips that bit
 		const toHit = fb.getControl(10);
 		const wasSelected = toHit.state === ButtonState.SELECTED;
-		toHit.performAction(ControlAction.Click);
+		pressOption(toHit);
 		const after = eng.dictionary.get("Effect Text Level");
 		assert.equal(Boolean(after & 1), !wasSelected, "to-hit feedback bit toggled");
 		assert.equal(after & ~1, before & ~1, "other bits unchanged");
@@ -562,7 +568,7 @@ for (const [edition, install, env] of [
 		const characterSounds = audio.getControl(13);
 		assert.equal(characterSounds.text, eng.getString(17778));
 		assert.equal(characterSounds.state, ButtonState.UNPRESSED);
-		characterSounds.performAction(ControlAction.Click);
+		pressOption(characterSounds);
 		const sounds = manager.modalWindow();
 		assert.equal(sounds.windowId, 12, "Character Sounds opens above Audio Options");
 		assert.equal(sounds.getControl(16).queryText(), eng.getString(18041));
@@ -575,35 +581,35 @@ for (const [edition, install, env] of [
 			assert.equal(checkbox.state, initial);
 			assert.equal(checkbox.tooltip, eng.getString(name));
 			assert.equal(sounds.getControl(label).tooltip, eng.getString(name));
-			sounds.getControl(label).performAction(ControlAction.Click);
+			pressOption(sounds.getControl(label));
 			assert.equal(sounds.getControl(16).queryText(), eng.getString(help));
-			checkbox.performAction(ControlAction.Click);
+			pressOption(checkbox);
 			assert.equal(eng.dictionary.get(variable), initial === ButtonState.SELECTED ? 0 : 1);
 		}
 		assert.equal(CFGCache.warCries, 0, "Attack Sounds refreshes Actor config immediately");
 		assert.equal(CFGCache.footstepSnds, 0, "Footsteps refreshes Actor config immediately");
 		assert.equal(sounds.getControl(9).state, ButtonState.SELECTED);
 		assert.equal(sounds.getControl(59).state, ButtonState.SELECTED);
-		sounds.getControl(8).performAction(ControlAction.Click);
+		pressOption(sounds.getControl(8));
 		assert.equal(eng.dictionary.get("Command Sounds Frequency"), 3);
 		assert.equal(CFGCache.commandSndFreq, 3);
 		assert.equal(sounds.getControl(8).state, ButtonState.SELECTED);
 		assert.equal(sounds.getControl(9).state, ButtonState.UNPRESSED);
 		assert.equal(sounds.getControl(10).state, ButtonState.UNPRESSED);
 		assert.equal(sounds.getControl(16).queryText(), eng.getString(18016));
-		sounds.getControl(21).performAction(ControlAction.Click);
+		pressOption(sounds.getControl(21));
 		assert.equal(sounds.getControl(16).queryText(), "");
-		sounds.getControl(60).performAction(ControlAction.Click);
+		pressOption(sounds.getControl(60));
 		assert.equal(eng.dictionary.get("Selection Sounds Frequency"), 1);
 		assert.equal(CFGCache.selectionSndFreq, 1);
 		assert.equal(sounds.getControl(60).state, ButtonState.SELECTED);
 		assert.equal(sounds.getControl(58).state, ButtonState.UNPRESSED);
 		assert.equal(sounds.getControl(59).state, ButtonState.UNPRESSED);
 		assert.equal(sounds.getControl(16).queryText(), eng.getString(11352));
-		sounds.getControl(24).performAction(ControlAction.Click);
+		pressOption(sounds.getControl(24));
 		assert.equal(manager.modalWindow(), audio);
 		assert.equal(saved, 0, "Character Sounds Done does not save the parent configuration");
-		audio.getControl(25).performAction(ControlAction.Click);
+		pressOption(audio.getControl(25));
 		assert.equal(manager.modalWindow(), null);
 		assert.equal(saved, 1, "Audio Cancel saves the configuration");
 	});
@@ -662,10 +668,10 @@ for (const [edition, install, env, isEE] of [
 		const video = manager.modalWindow();
 		assert.equal(video.windowId, 6, "Video window opens modally");
 		const fullscreen = video.getControl(9);
-		fullscreen.performAction(ControlAction.Click);
+		pressOption(fullscreen);
 		assert.equal(eng.dictionary.get("Full Screen"), 1, "Full Screen toggles on");
 		if (!isEE) {
-			video.getControl(6).performAction(ControlAction.Click); // 24 bpp
+			pressOption(video.getControl(6)); // 24 bpp
 			assert.equal(eng.dictionary.get("BitsPerPixel"), 24, "BPP radio sets value");
 			assert.equal(video.getControl(6).state, ButtonState.SELECTED);
 			assert.equal(video.getControl(5).state, ButtonState.UNPRESSED, "siblings deselected");
@@ -808,12 +814,12 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 	assert.equal(eng.guiScript.getVar("OPTBTN"), 7);
 
 	// InitOptionsWindow binds the pane buttons; Gameplay opens modally (GUIOPT.py:286)
-	page.getControl(9).performAction(ControlAction.Click);
+	pressOption(page.getControl(9));
 	const gameplay = manager.modalWindow();
 	assert.equal(gameplay.windowId, 8, "Gameplay pane opens modally");
 	assert.notEqual(gameplay.getControl(40), null, "help control 40 bound");
-	gameplay.getControl(7).performAction(ControlAction.Click); // Done
-	assert.equal(manager.modalWindow(), null, "Done closes the pane");
+	pressOption(gameplay.getControl(7)); // Done
+	assert.ok(manager.modalWindow() === null, "Done closes the pane");
 	assert.ok(saveConfigCalls > 0, "pane close saves the configuration (GUIOPT.py:291)");
 
 	toggleOptionsWindow(svc, optionsButton);

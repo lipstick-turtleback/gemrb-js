@@ -20,7 +20,12 @@
 
 import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
 import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
-import { AudioPreset, AudioSettings, SFXChannel } from "./core/Audio/AudioSettings.js";
+import {
+	AudioPreset,
+	AudioSettings,
+	getChannelByName,
+	SFXChannel,
+} from "./core/Audio/AudioSettings.js";
 import { MusicLoop } from "./core/Audio/MusicLoop.js";
 import { AudioPlayback } from "./core/Audio/Playback.js";
 import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
@@ -150,6 +155,7 @@ import {
 	getUseContainer as interfaceGetUseContainer,
 	hasFeature as interfaceHasFeature,
 	loadProgress as interfaceLoadProgress,
+	playMovie as interfacePlayMovie,
 	querySlot as interfaceQuerySlot,
 	querySlotEffects as interfaceQuerySlotEffects,
 	querySlotFlags as interfaceQuerySlotFlags,
@@ -2096,6 +2102,7 @@ export async function bootEngine({
 	compression,
 	config = {},
 	video,
+	makeMoviePlayer,
 	audio,
 	input,
 	time,
@@ -5121,6 +5128,52 @@ export async function bootEngine({
 		);
 	if (script) script.runtime.writeCharacter = writeCharacterExport;
 
+	/** GUIOPT.py:286–338; GUIScript.cpp:3971–3974,4294–4297. */
+	function setGameplayOption(name, value, { startup = false } = {}) {
+		dictionary.set(name, value);
+		for (const window of guiHooks.windowManager?.windows ?? []) window.redrawControls(name);
+		if (name === "Difficulty Level") game.difficulty = value;
+		if (!startup) refreshActorConfig();
+		if (name === "Mouse Scroll Speed" && !startup) {
+			liveMouseScrollSpeed = value * 2; // Interface.cpp:3541–3544
+		}
+	}
+
+	let pendingMovie = null;
+	function playGameMovie(ref, flags) {
+		const override = guiHooks.windowServices?.playMovie;
+		if (override) return override(ref, flags);
+		if (!makeMoviePlayer) {
+			Log(LogLevel.DEBUG, "Interface", "Movie playback is unavailable for {}", ref);
+			return -1;
+		}
+		if (pendingMovie) {
+			Log(LogLevel.DEBUG, "Interface", "Already playing a movie; skipping {}", ref);
+			return -1;
+		}
+		const play = () =>
+			interfacePlayMovie(ref, {
+				config,
+				gamedata: gameData,
+				music: getMusicMgr(),
+				ambientManager: getAmbientManager(),
+				makeMoviePlayer,
+				gameControl: coreGameControl,
+				windowManager: guiHooks.windowManager,
+				video,
+				saveConfig: guiHooks.windowServices?.saveConfig,
+			});
+		const result = play();
+		if (result?.then) {
+			const task = result.finally(() => {
+				if (pendingMovie === task) pendingMovie = null;
+			});
+			pendingMovie = task;
+			return task;
+		}
+		return result;
+	}
+
 	function guiScriptSvc() {
 		return {
 			...dialogGuiSvc(),
@@ -5153,6 +5206,9 @@ export async function bootEngine({
 			/** GemRB.SetFullScreen (GUIScript.cpp:11518–11524) → Video::SetFullscreenMode
 			 * (Video.h:125) — the GUIOPT Full Screen checkbox (GUIOPT.py:176–178). */
 			setFullScreen: (on) => video.setFullscreenMode(on),
+			getOption: (name) => dictionary.get(name) ?? GUIOPTGui.gameplayOptionDefaults[name],
+			setOption: setGameplayOption,
+			saveConfig: guiHooks.windowServices?.saveConfig ?? (() => saveConfig({ config, dictionary })),
 			getToken: (name) => tokenDictionary.get(name) ?? null,
 			setToken: (name, value) => tokenDictionary.set(name, String(value)),
 			setNextScript: (name) => interfaceSetNextScript(name),
@@ -5182,9 +5238,18 @@ export async function bootEngine({
 					Log(LogLevel.DEBUG, "GUIScript", "Playlist playback is unavailable for {}", ref);
 					return -1;
 				}),
-			playMovie:
-				guiHooks.windowServices?.playMovie ??
-				((ref) => Log(LogLevel.DEBUG, "GUIScript", "Movie playback is unavailable for {}", ref)),
+			playMovie: playGameMovie,
+			// GUICG19.py:73, GUIScript.cpp:3738–3751 — the preview is speech on
+			// the character channel and replaces the previous preview.
+			playSound:
+				guiHooks.windowServices?.playSound ??
+				((ref, channel) =>
+					channel
+						? audioSvc.playback.playSpeech(
+								ref,
+								audioSettings.configPresetDialog(getChannelByName(channel)),
+							)
+						: audioSvc.playback.play(ref, audioSettings.configPresetScreenAction(SFXChannel.GUI))),
 			/** LoadScreen.StartLoadScreen — the module call GUILOAD.py:146 makes when a save is
 			 * entered from inside a running game (a GUIScript module call, not a GemRB
 			 * binding, so it goes through the same dispatch LoadMap's own
@@ -5458,12 +5523,9 @@ export async function bootEngine({
 	// Game::LoadMap can hand the area's reverb profile to the mixer.
 	game.services.getAudioDrv = () => interfaceGetAudioDrv();
 	// core->ToggleViewsEnabled (EveryoneDead, Game.cpp:1662) and core->PlayMovie (the
-	// day/night transition, Game.cpp:1512); movies stay a logged no-op (boot plan).
+	// day/night transition, Game.cpp:1512).
 	game.services.toggleViewsEnabled = (enabled, group) => toggleViewsEnabled(enabled, group);
-	game.services.playMovie = (ref) =>
-		guiHooks.windowServices?.playMovie
-			? guiHooks.windowServices.playMovie(ref)
-			: Log(LogLevel.DEBUG, "Game", "Movie playback is unavailable for {}", ref);
+	game.services.playMovie = playGameMovie;
 	game.services.loadProgress = (percent) =>
 		interfaceLoadProgress(percent, {
 			useAsLibrary: Boolean(config.UseAsLibrary),
@@ -6730,14 +6792,7 @@ export async function bootEngine({
 		 * (Window.cpp:580–592), so the host's WindowManager services expose it. */
 		resetActionBar,
 		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3974,4294–4297). */
-		setGameplayOption(name, value, { startup = false } = {}) {
-			dictionary.set(name, value);
-			if (name === "Difficulty Level") game.difficulty = value;
-			if (!startup) refreshActorConfig();
-			if (name === "Mouse Scroll Speed" && !startup) {
-				liveMouseScrollSpeed = value * 2; // Interface::SetMouseScrollSpeed (Interface.cpp:3541–3544)
-			}
-		},
+		setGameplayOption,
 		openSaveAux,
 		/** GUIScript.cpp:5525–5534 and Interface::UpdateString (Interface.cpp:1344–1352). */
 		createString: (ref, text) => guiCreateString(ref, text),

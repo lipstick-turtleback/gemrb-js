@@ -33,13 +33,15 @@ function startBoundedHog() {
 		"const a=[];",
 		"for(let i=0;i<5;i++)a.push(Buffer.allocUnsafe(64*1024*1024));",
 		"const touch=()=>{for(const b of a)for(let o=0;o<b.length;o+=4096)b[o]=(o|1)&255};",
-		"touch();setInterval(touch,100);",
+		"touch();setInterval(touch,100);setTimeout(()=>process.exit(0),10000);",
 	].join("");
 	// The repo path in argv keeps the process inside `--repo-only` scope on any machine.
 	return spawn(NODE, ["-e", code, REPO_ROOT], { stdio: "ignore", detached: true });
 }
 
 function waitForExit(child, ms) {
+	if (child.signalCode !== null || child.exitCode !== null)
+		return Promise.resolve(child.signalCode ?? child.exitCode);
 	return new Promise((resolve) => {
 		const timer = setTimeout(() => resolve("timeout"), ms);
 		child.on("exit", (code, signal) => {
@@ -57,8 +59,8 @@ test("the watchdog refuses any ceiling above 4 GiB", () => {
 	}
 });
 
-test("a clean machine scans green (nothing over the ceiling)", () => {
-	const { code, stderr } = watchdog(["--once"]);
+test("a clean scope scans green (nothing over the ceiling)", () => {
+	const { code, stderr } = watchdog(["--once", "--pid", String(process.pid)]);
 	assert.equal(code, 0, `nothing should be killed on a clean scan; got: ${stderr}`);
 	assert.match(stderr, /ceiling 4\.00GiB/);
 });
@@ -67,10 +69,13 @@ test("the watchdog SIGKILLs a Node process over the ceiling", async () => {
 	const hog = startBoundedHog();
 	try {
 		// Wait for the hog to actually climb past the probe ceiling.
-		const deadline = Date.now() + 20000;
+		const deadline = Date.now() + 5000;
 		let over = false;
 		while (Date.now() < deadline && !over) {
-			const ps = spawnSync("ps", ["-A", "-o", "pid=,rss="], { encoding: "utf8" });
+			const ps = spawnSync("/bin/ps", ["-A", "-o", "pid=,rss="], {
+				encoding: "utf8",
+				timeout: 1000,
+			});
 			const row = (ps.stdout ?? "")
 				.split("\n")
 				.map((l) => l.trim().split(/\s+/))
@@ -80,7 +85,14 @@ test("the watchdog SIGKILLs a Node process over the ceiling", async () => {
 		}
 		assert.ok(over, "the hog process should exceed the probe ceiling before the scan");
 
-		const { code, stderr } = watchdog(["--once", "--limit", "200M", "--repo-only"]);
+		const { code, stderr } = watchdog([
+			"--once",
+			"--limit",
+			"200M",
+			"--repo-only",
+			"--pid",
+			String(hog.pid),
+		]);
 		assert.equal(code, 66, `expected a kill; got stderr: ${stderr}`);
 		assert.match(stderr, /KILLING pid \d+ at .* > ceiling 200\.00MiB/);
 		assert.equal(await waitForExit(hog, 5000), "SIGKILL", "the hog must be dead");
@@ -97,7 +109,7 @@ test("the watchdog never kills its own ancestors", () => {
 	// This test process (an ancestor of the watchdog) is small, so prove the guard
 	// differently: a clean global scan must not touch this process, which is alive at
 	// the end of the run — asserted by the suite itself passing.
-	const { code } = watchdog(["--once"]);
+	const { code } = watchdog(["--once", "--pid", String(process.pid), "--limit", "1M"]);
 	assert.equal(code, 0);
 	assert.doesNotThrow(() => process.kill(process.pid, 0), "the ancestor is still alive");
 });

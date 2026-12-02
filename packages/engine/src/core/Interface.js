@@ -1275,7 +1275,7 @@ export function setCutSceneRunner(runner) {
  * closes the top window, and **exiting clears the runner**.
  */
 export function setCutSceneMode(active, { gameControl = null, runGUI = null } = {}) {
-	if (gameControl) gameControl.setCutSceneMode(Boolean(active)); // :2437–2440
+	gameControl?.setCutSceneMode?.(Boolean(active)); // :2437–2440
 	toggleViewsVisible(!active, "HIDE_CUT"); // :2441
 	if (active) {
 		runGUI?.("GUICommonWindows", "CloseTopWindow"); // :2443–2445
@@ -3815,7 +3815,7 @@ export function playMovie(movieRef, seams = {}) {
 	const gc = seams.gameControl ?? null;
 	// ScreenFlags::Cutscene is bit 1<<2 (GameControl.js:80)
 	const inCutScene = gc ? ((gc.getScreenFlags?.() ?? gc.screenFlags ?? 0) & (1 << 2)) !== 0 : false; // :2213–2217
-	setCutSceneMode(true); // :2219
+	setCutSceneMode(true, { gameControl: gc }); // :2219
 	const config = seams.config ?? getConfig();
 	const wm = seams.windowManager ?? getWindowManager();
 	const screen = new Region(0, 0, config?.Width ?? 0, config?.Height ?? 0); // :2221
@@ -3826,23 +3826,32 @@ export function playMovie(movieRef, seams = {}) {
 	}
 
 	const cur = wm?.setCursorFeedback?.(CursorFeedback.MOUSE_NONE) ?? CursorFeedback.MOUSE_NONE; // :2225
-	wm?.drawWindows?.(); // :2226
-	moviePlayer.play?.(win); // :2228
-	win?.close?.(); // :2229
-	wm?.setCursorFeedback?.(cur); // :2230
-	if (!inCutScene) {
-		setCutSceneMode(false); // :2231–2234 — restore, not reset, a live cutscene
+	wm?.drawWindows?.(seams.video); // :2226
+	const finish = (played) => {
+		win?.close?.(); // :2229
+		wm?.setCursorFeedback?.(cur); // :2230
+		if (!inCutScene) setCutSceneMode(false, { gameControl: gc }); // :2231–2234
+		soundOverride?.stop?.(); // :2235–2237
+		seams.music?.start?.(); // :2239–2242
+		seams.ambientManager?.activate?.();
+		if (played === false) return -1;
+		dictionary.set(ref, 1); // :2244–2246
+		if (seams.saveConfig) seams.saveConfig();
+		else saveConfig({ config, dictionary });
+		return 0;
+	};
+	const failed = (error) => {
+		Log(LogLevel.ERROR, "Interface", "PlayMovie {} failed: {}", ref, error?.message ?? error);
+		return finish(false);
+	};
+	try {
+		const result = moviePlayer.play?.(win); // :2228
+		// Keep the modal open while an asynchronous video driver is playing.
+		if (result?.then) return result.then(finish, failed);
+		return finish(result);
+	} catch (error) {
+		return failed(error);
 	}
-	soundOverride?.stop?.(); // :2235–2237
-
-	// restarting music and ambients (:2239–2242)
-	seams.music?.start?.();
-	seams.ambientManager?.activate?.();
-
-	// the movie is available immediately after playing (:2244–2246)
-	dictionary.set(ref, 1);
-	saveConfig({ config, dictionary }); // :2245–2246 — the played movie lands in the ini
-	return 0;
 }
 
 /** Interface::IESubtitles (Interface.cpp:2151–2192): the movie's `.mov`-table

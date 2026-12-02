@@ -21,6 +21,8 @@
 // presentation. The behavioral law is also ported in @grb/core/logging.js
 // (the sim's logger); this is the engine-tree structural counterpart.
 
+import { diagnosticSnapshot } from "../Strings/Format.js";
+
 /** LogLevel (Logger.h:31–40) — higher = chattier; INTERNAL cannot be suppressed. */
 export const LogLevel = Object.freeze({
 	INTERNAL: -1,
@@ -42,7 +44,7 @@ export class LogMessage {
 		this.owner = owner;
 		this.message = message;
 		this.format = format;
-		if (data !== undefined) this.data = data;
+		if (data !== undefined) this.data = diagnosticSnapshot(data);
 	}
 }
 

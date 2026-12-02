@@ -489,9 +489,12 @@ port there.
       whole tree on breach.
     - **macOS / hosts without a user systemd manager** (this checkout's default: no
       `systemd-run`, no cgroups): the guard spawns the run as a detached process
-      group and samples `ps -A -o pid=,pgid=,rss=`, summing the tree every 250 ms;
+      group and samples `ps -A -o pid=,ppid=,pgid=,rss=`, summing the tree every 250 ms;
       on breach it logs tree RSS + the top 5 pids and `SIGKILL`s the whole group,
-      exiting **137**. Same ceiling, same loud failure.
+      exiting **137**. If the host refuses the process snapshot, the guard exits
+      **70** before launching the job. A failed runtime snapshot triggers cleanup.
+      Leak fixtures must have their own bounded allocation and lifetime so they
+      terminate even if supervision fails.
     - Ceilings (owner directive): **4 GB** for the test tree (`--limit 4G`, the
       memory-guard equivalent of `MemoryMax=4G`) on top of the rule-19 **1 GB** Node
       heap per process. Both stay; neither replaces the other.
@@ -504,7 +507,8 @@ port there.
       ([`scripts/mem-watchdog.mjs`](scripts/mem-watchdog.mjs)) walks every Node process
       on the machine, SIGKILLs any over 4 GB and logs pid + command; it never touches
       its own ancestors. Arm it in any session that runs Node work, and use
-      `npm run mem:watchdog:once` for a single CI scan. This is what catches an
+      `npm run mem:watchdog:once` for a single CI scan. Use `--pid PID` when only a
+      known process is in scope. This is what catches an
       orphaned test worker or a raw `node -e …` — the exact shape of the 2026-12-01
       incident, where a probe process reached **45 GB** while every wrapped run stayed
       green.

@@ -1,5 +1,126 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+/** Fit a fixed game video mode into the stage without changing its backing surface. */
+export function fitCanvasToStage(canvas, stage) {
+	const scale = Math.min(stage.clientWidth / canvas.width, stage.clientHeight / canvas.height);
+	canvas.style.width = `${Math.max(1, Math.floor(canvas.width * scale))}px`;
+	canvas.style.height = `${Math.max(1, Math.floor(canvas.height * scale))}px`;
+}
+
+/** SDL20Video.cpp:1061–1086 — transition the host display from a user gesture. */
+export function setCanvasFullscreen(canvas, enabled) {
+	const root = canvas.parentElement ?? canvas;
+	const doc = canvas.ownerDocument;
+	if (enabled ? doc?.fullscreenElement === root : !doc?.fullscreenElement) return true;
+	try {
+		const request = enabled ? root.requestFullscreen?.() : doc?.exitFullscreen?.();
+		if (!request) {
+			console.warn("Video: fullscreen change is unavailable", enabled);
+			return false;
+		}
+		request.catch((error) => console.warn("Video: fullscreen change refused", error.message));
+		return true;
+	} catch (error) {
+		console.warn("Video: fullscreen change failed", error.message);
+		return false;
+	}
+}
+
+/** Interface.cpp:2140,2228 — browser playback of the EE's standalone WebM movies. */
+export function createWebMovieFactory(canvas, filesystem, signal, getVolume) {
+	return (ref) => {
+		if (!/^[a-z0-9_]{1,8}$/i.test(ref)) return null;
+		const path = `movies/${ref.toLowerCase()}.wbm`;
+		return {
+			async play() {
+				if (signal.aborted) return false;
+				let url = filesystem.mediaUrl?.(path);
+				let objectURL = false;
+				if (!url) {
+					const file = await filesystem.open(path);
+					try {
+						const blob = file.blob ?? (await file.ready?.());
+						if (!blob) throw new Error(`No browser media source for ${path}`);
+						if (signal.aborted) return false;
+						url = URL.createObjectURL(blob);
+						objectURL = true;
+					} finally {
+						await file.close();
+					}
+				}
+				const doc = canvas.ownerDocument;
+				const video = doc.createElement("video");
+				const events = new AbortController();
+				let timer;
+				const listen = { signal: events.signal };
+				try {
+					return await new Promise((resolve) => {
+						if (signal.aborted) {
+							resolve(false);
+							return;
+						}
+						const parent = canvas.parentElement;
+						if (!parent) {
+							throw new Error(`No display for movie ${ref}`);
+						}
+						video.style.cssText =
+							"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10";
+						video.volume = Math.min(1, Math.max(0, getVolume() / 100));
+						video.playsInline = true;
+						video.tabIndex = 0;
+						// SDLVideo.cpp movie event handling permits Escape to skip a movie.
+						doc.addEventListener(
+							"keydown",
+							(event) => {
+								if (event.key !== "Escape") return;
+								event.preventDefault();
+								event.stopPropagation();
+								resolve(true);
+							},
+							{ ...listen, capture: true },
+						);
+						signal.addEventListener("abort", () => resolve(false), listen);
+						video.addEventListener("ended", () => resolve(true), listen);
+						video.addEventListener(
+							"error",
+							() => {
+								console.error(`Movie ${ref}: ${video.error?.message || "media unavailable"}`);
+								resolve(false);
+							},
+							listen,
+						);
+						video.addEventListener("playing", () => clearTimeout(timer), listen);
+						timer = setTimeout(() => {
+							console.warn(`Movie ${ref}: playback did not start`);
+							resolve(false);
+						}, 15000);
+						video.src = url;
+						parent.append(video);
+						video.focus();
+						video.play().catch((error) => {
+							if (events.signal.aborted) return;
+							if (error.name === "NotAllowedError") {
+								video.controls = true;
+								return;
+							}
+							console.error(`Movie ${ref}: ${error.message}`);
+							resolve(false);
+						});
+					});
+				} finally {
+					events.abort();
+					clearTimeout(timer);
+					video.pause();
+					video.removeAttribute("src");
+					video.load();
+					video.remove();
+					if (objectURL) URL.revokeObjectURL(url);
+				}
+			},
+		};
+	};
+}
+
 /**
  * Browser VideoService — the raster seam of the strict platform interface
  * (docs/engine/platform-interface.md, contracts.js VideoService). Wraps a 2D

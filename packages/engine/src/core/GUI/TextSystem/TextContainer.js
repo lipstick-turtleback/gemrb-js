@@ -136,6 +136,10 @@ export class TextSpan extends Content {
 		if (this.frame.w === 0 && this.frame.h === 0) {
 			// unlimited: wrap within the container (:80–141)
 			const lineheight = layoutFont.LineHeight;
+			if (!Number.isFinite(lineheight) || lineheight <= 0) {
+				log(LogLevel.ERROR, "TextSpan", "Invalid line height {} — layout stops", lineheight);
+				return layoutRegions;
+			}
 			let lineExclusions = [];
 			const lineRgn = new Region(
 				drawOrigin.x + layoutPoint.x,
@@ -152,6 +156,7 @@ export class TextSpan extends Content {
 			let newline = true;
 
 			do {
+				const printedBefore = numPrinted;
 				// TextContainer.cpp:114–115 — `size_t begin = 0, end = 0;` are
 				// declared inside the outer do-loop, so a `goto newline` line
 				// does not carry the previous line's values into cursor math.
@@ -180,6 +185,10 @@ export class TextSpan extends Content {
 					}
 					if (!excluded) break;
 					const intersect = excluded.intersect(lineSegment);
+					if (!(intersect.w > 0 && intersect.h > 0)) {
+						log(LogLevel.ERROR, "TextSpan", "Invalid exclusion rectangle — layout stops");
+						return layoutRegions;
+					}
 					if (intersect.x > lineSegment.x) {
 						lineSegment.w = intersect.x - lineSegment.x; // shrink (:126)
 					} else {
@@ -195,6 +204,9 @@ export class TextSpan extends Content {
 						);
 						newline = true;
 						jumped = true;
+						// Skip rows fully covered by this existing rectangle. Keep the
+						// empty-line bound for providers that never make vertical progress.
+						lineRgn.y = Math.max(lineRgn.y, excluded.y + excluded.h - lineheight);
 						break; // goto newline (:141–145)
 					}
 				}
@@ -259,10 +271,14 @@ export class TextSpan extends Content {
 					layoutRegions.push(new TextLayoutRegion(lineLayout, begin, end));
 					lineExclusions = [];
 				}
-				if (numPrinted === 0) {
+				if (numPrinted === printedBefore) {
 					emptyPrints++;
-					if (emptyPrints === 2) break; // :199–202
-				}
+					// Extend TextContainer.cpp:199–202's empty-line limit to later lines too.
+					if (emptyPrints === 2) {
+						log(LogLevel.WARNING, "TextSpan", "No text progress across two lines — layout stops");
+						break;
+					}
+				} else emptyPrints = 0;
 			} while (numPrinted < this.text.length);
 		} else {
 			// limited to the content frame (:203–212)

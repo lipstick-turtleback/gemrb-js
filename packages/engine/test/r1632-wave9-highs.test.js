@@ -214,6 +214,7 @@ test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option s
 	const controls = {};
 	for (const id of [7, 8, 9, 11, 12, 15]) controls[id] = mkControl();
 	const win = mkWindow(controls, "GUIOPT");
+	controls[15].removeFromSuperview = () => win.controls.delete("15");
 	const scripts = [];
 	const services = [];
 	const svc = {
