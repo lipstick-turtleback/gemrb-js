@@ -327,7 +327,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 
 	// Empty slot row: name 15304, save row labelled 15588.
 	assert.equal(window.getControl(0x10000008)?.text, eng.getString(15304));
-	assert.equal(window.getControl(26)?.text, eng.getString(15588));
+	assert.equal(window.getControl(26)?.text, eng.getString(15588).toUpperCase());
 	assert.equal(window.getControl(30)?.state, ButtonState.DISABLED);
 
 	// Save row opens the confirm dialog (GUISAVE.py:175–267); Cancel closes it.

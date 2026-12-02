@@ -27,7 +27,12 @@ test("Button: type, CAPS text, anchor", () => {
 	assert.equal(b.ControlType, ControlType.BUTTON);
 	b.setText("Hello");
 	b.setFlags(ButtonFlags.CAPS, BitOp.OR);
-	assert.equal(b.buttonText(), "HELLO");
+	assert.equal(b.queryText(), "Hello", "changing flags does not rewrite existing text");
+	b.setText("Hello");
+	assert.equal(b.queryText(), "HELLO");
+	b.setFlags(ButtonFlags.LOWERCASE, BitOp.OR);
+	b.setText("Hello");
+	assert.equal(b.queryText(), "hello", "lowercase takes precedence");
 	b.setAnchor(5, 6);
 	assert.deepEqual(b.anchor, { x: 5, y: 6 });
 });

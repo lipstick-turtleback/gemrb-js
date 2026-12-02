@@ -107,6 +107,8 @@ function mkSvc(session, extra = {}) {
 		vars,
 		isEE: true,
 		getString: String,
+		setVar: (name, value) => vars.set(name, value),
+		getVar: (name) => vars.get(name) ?? 0,
 		getPC: () => mkPc(),
 		getBackpack: () => [0, 1, 2, 3],
 		getFont: () => null,
@@ -146,7 +148,7 @@ test("r1666: control 50 is bound as the close-container button, dead outside a c
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()));
 	let closed = 0;
-	svc.closeRighthandStore = () => closed++;
+	svc.leaveStore = () => closed++;
 	bindStoreShoppingWindow(win, null, svc);
 	const close = win.getControl(50);
 	// InitStoreShoppingWindow sets DISABLED + text 24892 (:403–405); the redraw that runs at
@@ -171,10 +173,11 @@ test("r1666: the close-container button lights up exactly while a container is o
 	assert.equal(close.flags & ButtonFlags.NO_IMAGE, 0, "NO_IMAGE is cleared (OP_NAND)");
 	// pressing it runs CloseBag: the four indices reset, the righthand store closes, the
 	// pane goes away
-	let closed = 0;
-	svc.closeRighthandStore = () => closed++;
+	let exited = 0;
+	svc.leaveStore = () => exited++;
 	assert.equal(close.performAction(ControlAction.Click), true);
-	assert.equal(closed, 1, "GemRB.CloseRighthandStore");
+	assert.equal(exited, 1, "leaves the inventory-opened bag");
+	assert.equal(win.isVisible(), false);
 	for (const name of ["RightIndex", "RightTopIndex", "Index", "TopIndex"])
 		assert.equal(svc.vars.get(name), 0, `${name} reset`);
 });
@@ -184,7 +187,7 @@ test("r1666: CloseBag is a no-op outside a container (GUISTORE.py:1159–1160)",
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()));
 	let closed = 0;
-	svc.closeRighthandStore = () => closed++;
+	svc.leaveStore = () => closed++;
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(50).performAction(ControlAction.Click);
 	assert.equal(closed, 0, "no righthand store to close");
@@ -205,10 +208,8 @@ test("r1666: inside a container the double press sets the take amount (GUISTORE.
 		return w;
 	};
 	bindStoreShoppingWindow(win, null, svc);
-	const right = win.getControl(13);
-	assert.ok(right, "right-column row button exists");
-	right.value = 0;
-	assert.equal(right.performAction(ControlAction.DoubleClick), true);
+	const stock = win.getControl(5);
+	assert.equal(stock.performAction(ControlAction.DoubleClick), true);
 	assert.equal(amountWindow?.id, 16, "OpenItemAmountWindow is GUISTORE:16");
 });
 
@@ -223,15 +224,25 @@ test("r1666: a container item in the pack becomes the righthand store (GUISTORE.
 	session.isValidStoreItem = () => 0xffff;
 	const svc = mkSvc(session, { storeExists: (ref) => ref === "BAG03" });
 	svc.getPC = () => mkPc("BAG03");
-	let loaded = null;
-	svc.loadRighthandStore = (ref) => {
-		loaded = ref;
+	const bagStore = mkStore({ bag: true });
+	const saved = [];
+	svc.gameData = {
+		getStore: (ref) => {
+			assert.equal(ref, "BAG03");
+			return bagStore;
+		},
+		saveStore: (store) => saved.push(store),
 	};
 	bindStoreShoppingWindow(win, null, svc);
 	const right = win.getControl(13);
-	right.value = 0;
 	assert.equal(right.performAction(ControlAction.DoubleClick), true);
-	assert.equal(loaded, "BAG03", "GemRB.LoadRighthandStore with the item's resref");
+	assert.equal(win.getControl(50).state, ButtonState.UNPRESSED);
+	assert.equal(right.tooltip, "100");
+	assert.equal(win.isVisible(), true);
+	assert.equal(win.getControl(50).performAction(ControlAction.Click), true);
+	assert.deepEqual(saved, [bagStore]);
+	assert.equal(win.getControl(50).state, ButtonState.LOCKED);
+	assert.equal(win.isVisible(), true);
 });
 
 test("r1666: a non-container pack item opens nothing (GUISTORE.py:1148)", () => {
@@ -239,9 +250,7 @@ test("r1666: a non-container pack item opens nothing (GUISTORE.py:1148)", () => 
 	const win = mkWindow(windows);
 	const svc = mkSvc(mkSession(mkStore()), { storeExists: () => false });
 	let loaded = null;
-	svc.loadRighthandStore = (ref) => {
-		loaded = ref;
-	};
+	svc.gameData = { getStore: (ref) => (loaded = ref) };
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(13).value = 0;
 	win.getControl(13).performAction(ControlAction.DoubleClick);
@@ -256,9 +265,7 @@ test("r1666: temples get no double-press bag opening (GUISTORE.py:360–363)", (
 	const svc = mkSvc(session, { storeExists: () => true });
 	svc.getPC = () => mkPc("BAG03");
 	let loaded = null;
-	svc.loadRighthandStore = (ref) => {
-		loaded = ref;
-	};
+	svc.gameData = { getStore: (ref) => (loaded = ref) };
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(13).value = 0;
 	win.getControl(13).performAction(ControlAction.DoubleClick);

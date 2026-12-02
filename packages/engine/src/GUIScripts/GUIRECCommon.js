@@ -95,7 +95,7 @@ export function openCustomizeWindow(actor, services) {
 
 /** OpenBiographyEditWindow (GUIRECCommon.py:308–399), BG2 and BG2:EE path. */
 function openBiographyEditWindow(actor, { loadWindow, getString, createString }) {
-	const window = loadWindow(23);
+	const window = loadWindow(23, "GUIREC"); // GUIRECCommon.py:339
 	if (!window) return;
 	const original = window.getControl(4);
 	if (!original) {
@@ -178,7 +178,7 @@ export function openExportWindow(actor, services) {
 
 /** OpenBiographyWindow (GUIRECCommon.py:402–417), BG2 and BG2:EE path. */
 export function openBiographyWindow(actor, { loadWindow, getString }) {
-	const window = loadWindow(12);
+	const window = loadWindow(12, "GUIREC"); // GUIRECCommon.py:403
 	if (!window) return;
 	const area = window.getControl(0);
 	// GUIScript.cpp:6090–6105 reads the CRE verbal string slot by index.

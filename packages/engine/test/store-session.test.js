@@ -78,6 +78,28 @@ function make(over, space = true, gold = 1000) {
 	return { sess, pc, game, applied, slots };
 }
 
+test("shop and bag transfers move stock directly and preserve the remainder when full", () => {
+	const { sess, pc, game } = make();
+	const shop = sess.store;
+	const bag = storeFromRecord(rec({ saleItems: [], capacity: 1 }), "BAG");
+	const stock = shop.items[0];
+	assert.deepEqual(sess.transferBetweenStores(shop, bag, stock, 2, StoreActionFlags.Buy), {
+		ok: false,
+		reason: "space",
+	});
+	assert.equal(stock.AmountInStock, 1);
+	assert.equal(stock.PurchasedAmount, 0);
+	assert.equal(bag.items[0].AmountInStock, 1);
+	assert.equal(
+		sess.transferBetweenStores(bag, shop, bag.items[0], 1, StoreActionFlags.Sell).ok,
+		true,
+	);
+	assert.equal(bag.items.length, 0);
+	assert.equal(shop.items[0].AmountInStock, 2);
+	assert.equal(pc.inventory.Slots.length, 0);
+	assert.equal(game.partyGold, 1000, "the calling script owns gold accounting");
+});
+
 test("buy: stock decrements, sold-out entries vanish, no space refunds nothing", () => {
 	const t = make();
 	const entry = t.sess.store.items[0];

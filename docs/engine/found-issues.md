@@ -9,6 +9,61 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-02 · CHU window audit (all 476 BG2:EE window records: logic, parity, look)
+
+Full report: [`audit-chu-windows-look-2026-12-02.md`](audit-chu-windows-look-2026-12-02.md).
+Method: every authored CHU window record of the ship install rendered through the
+port's own import+draw path and swept with input (`npm run chu:gallery` /
+`npm run chu:interact`, see [`chu-window-audit-harness.md`](chu-window-audit-harness.md)).
+Baseline: 476/476 records, 4 449/4 449 controls, 0 exceptions.
+Round 1700 fixed rows 1–6 and 10. The scripted follow-up also fixed the
+records dialogs, missing map resources, the overlapping journal captions and
+wrong-pack store dialogs. See the [decision and test references](decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input).
+Rows 7–9 and 11–12 remain open.
+
+| #   | Sev | Port                                                                    | Oracle                                                     | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Status |
+| --- | --- | ----------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1   | P1  | `GUIScripts/GUIMG.js:328`, `GUIScripts/GUIPR.js:231`                    | `GUIMG.py:212,225`; `GUIPR.py:141–163`                     | The "clear the unused book buttons" loop starts one button too late in both spellbooks (the JS fill loop leaves `i == knownCnt` where Python leaves `knownCnt-1`), so after a repage the **first unused button keeps the previous page's icon, book index and live `OnPress`** — clicking it memorises the wrong level's spell. Probe: mage L1 (4 known) → 27–30 filled; page to L2 (1 known) → 27 refilled, **28 still `live:true, value:1`**, 29/30 cleared; priest reproduces at 28. | open   |
+| 2   | P2  | `GUIScripts/GUISTORE.js:1435,1477–1499`                                 | `GUISTORE.py:916–935,1965–1978`; `GUIScript.cpp:7134–7145` | Rooms whose `AvailableRooms` bit is clear stay drawn, priced and **clickable** (the port tests the raw `RoomPrices` value for 0 only, and charges with `addGold` instead of the gated `StoreSession.rentRoom`). 27 such rows in shipped inns (`BERNARD` 2/3), 547 across the 155 STOs with room data.                                                                                                                                                                                   | open   |
+| 3   | P2  | `GUIScripts/GUISTORE.js:419–429,1637`; host `apps/game/main.js:1620`    | `GUISTORE.py:1136–1168`; `GUIScript.cpp:6677–6690`         | Opening a bag from a shop's right column does nothing: the host opens a second `GUISTORE:2`, which `openWindowOnce` refuses (returns null), clobbering the module globals on the way. Upstream converts the existing window's right column into the bag in place and redraws it.                                                                                                                                                                                                        | open   |
+| 4   | P2  | `plugins/GUIScript/GUIScript.js:1359`                                   | `GUIScript.cpp:6578`, `:1399–1405` (SetViewTooltipFromRef) | `SetItemIcon`'s tooltip passes the raw `ieStrRef` to `View.setTooltip`, so action-bar weapon/item slots read a number (`6737`) instead of the item name. Every other call site uses `setViewTooltip` correctly (`InventoryCommon.js:800`).                                                                                                                                                                                                                                              | open   |
+| 5   | P2  | `core/GUI/Button.js:173–190`                                            | `Button.cpp:549–562`, `Button.h:132`, `:433`               | Text casing is transformed at draw time while `this.text` stays raw, so `QueryText()`/`TooltipText()` return the untransformed casing (with BG2's `UPPER_BUTTON_TEXT` every button is CAPS → hotkey tooltips read `O: Options` not `O: OPTIONS`), and `setFlags(CAPS)` after `setText` keeps the old label. The port's own comment misstates upstream.                                                                                                                                  | open   |
+| 6   | P3  | `GUIScripts/GUISTORE.js:417`                                            | `GUISTORE.py:134,168,320,373,387,1198,1222,1233,1254`      | `svc.inventoryMode` is read once and **never written** anywhere in `packages/` or `apps/`, so upstream's "opened from the inventory pane" flag is dead and every `Inventory` decision rides `StoreType ∈ {4,5}`. Latent (no shipped flow shown to differ).                                                                                                                                                                                                                              | open   |
+| 7   | P3  | `core/GUI/TextSystem/Font.js:156–181`                                   | `Font.cpp:585–591` vs `RenderLine:454`                     | `stringSize` kerns inside a word; upstream kerns only once `lineW > 0`, so wrap decisions can differ. Inert here: with no face-raster driver all 14 `fonts.2da` rows are BAM fonts with an empty kerning table (0 offsets measured).                                                                                                                                                                                                                                                    | open   |
+| 8   | P3  | `core/GUI/WindowManager.js:326–330`; `core/GUI/View.js:731–741,769–776` | `WindowManager.cpp:53,629–655`; `View.cpp:106–119,162–185` | `drawWindows` re-derives the screen size and re-frames the game window every frame (a resize then reallocates its buffers mid-frame), and the dirty-region walk is O(n²) per draw on a 98-control window (allocates regions, retains none). Rule 21 only; steady-state frames unaffected.                                                                                                                                                                                               | open   |
+| 9   | P3  | `GUIScripts/PortraitWindow.js:305–318,372`                              | `GUIPortraitCommon.py`; `GameControl.cpp`                  | Reveal-details button (strref 74260) and the TAB path diverge in edge cases on `GUIW13/19/20` win 1.                                                                                                                                                                                                                                                                                                                                                                                    | open   |
+| 10  | P3  | `GUIScripts/ActionsWindow.js:556,738`                                   | `GUIScripts/ActionsWindow.py` (`guibtact.2da` strrefs)     | Invented, untranslated tooltip literals (`F${i+1} · Thieving — pick locks, …`, `Formation ${i+1}`) stand in for engine strings — rule 13/12.                                                                                                                                                                                                                                                                                                                                            | open   |
+| 11  | P3  | `GUIScripts/MessageWindow.js:103–119`                                   | `GUIScripts/MessageWindow.py` (`MWinBG`)                   | `mwBG` recurses with `pack: "GUIW08"` and then fails to find that pack's message-window background (`SetMWSize 0: no message window`); no BG2:EE effect (the EE ladder never selects GUIW08) but the fallback leaves the message window unbacked.                                                                                                                                                                                                                                       | open   |
+| 12  | P3  | `GUIScripts/GUILOAD.js:150`                                             | `GUILOAD.py:75–78`                                         | On **BG1** data the load-slot date lacks the chapter-title prefix (the correct law already exists in `GUISAVE.js:75–88`). BG2:EE unaffected.                                                                                                                                                                                                                                                                                                                                            | open   |
+
+Verified clean, or data facts rather than bugs (do not re-audit blindly):
+
+- **Composition and control draw are 1:1** — op-traced `DrawWindows` order (game
+  window → back-to-front list with the occlusion cull → HUD push → modal
+  shadow/frame → cursor → tooltip), frame-edge margins, 4 241/4 241 controls at
+  their authored rects in authored z-order, button state→frame and the `(2,2)`
+  pushOffset, TextArea/ScrollView reveal and exact content clipping, and
+  1 181/1 181 text controls resolving their authored `fonts.2da` row.
+- **`ScrollView: Unable to add scrollbars: missing default scrollbar template`**
+  fires once per record for `WindowManager`'s borderless game window
+  (`WindowManager.js:107` / `WindowManager.cpp:57–59`) — benign; all 350 authored
+  TextAreas have a live vscroll.
+- **`STON08*`/`STON10*` frame art does not exist in BG2:EE** (only the `STONE*`
+  item-icon BAMs), so the ornate frame never draws in GemRB either; `WindowManager`'s
+  rule-12 warning is the correct behaviour, not a bug.
+- **55 records name an absent backdrop MOS and ~120 controls an absent BAM**
+  (verified against `chitin.key`; the EE-era art resolves fine), and 6 TLK strrefs
+  (1212–1217) are absent from the shipped `dialog.tlk` — missing game data.
+- **Packs/records no script opens, in GemRB either**: `GUIBASE`, `GUICONN`,
+  `GUIDLC`, `GUIHELP`, `WORLD`, `GUIPARTY`, `GUIW16`, `GUIW20`, `GUIMP` (BG1-only),
+  `GUIMAP` 0/1/3/4, `GUISTORE` 0/1/15, `GUISAVE:3`, `GUIW10/12/13` win 32/33/34,
+  `GUIMOVIE:2` (absent in BG2:EE — upstream's Options "Movies" button targets it
+  too).
+- **CHU-01 (previous audit: pregame options had no `getOption`/`setOption`/
+  `saveConfig`) does not reproduce on HEAD** — `boot.js:5002–5004` supplies all
+  three with a real fallback, pinned by `gui-options.test.js:484`. Not re-verified
+  through live pregame clicks.
+
 ## 2026-12-02 · Post-r1698 owner report: spell and fight sounds silent
 
 Owner report: after the SDL_mixer switch, music and character voice lines play but

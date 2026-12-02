@@ -170,20 +170,16 @@ export class Button extends Control {
 		this.pushOffset = new Point(x, y);
 	}
 
+	/** SetText (Button.cpp:549–562): store the transformed label. */
 	setText(t) {
-		this.text = t;
-		// SetText (Button.cpp:549–557): hasText = Text.length()?1:0. DEVIATION: upstream
-		// transforms Text in place here (LOWERCASE else CAPS); the port keeps Text raw and
-		// transforms at draw time via buttonText() — DrawLabel prints buttonText().
-		this.hasText = Boolean(t && t.length);
+		this.text = String(t ?? "");
+		this.hasText = this.text.length > 0;
+		if (this.flags & ButtonFlags.LOWERCASE) this.text = this.text.toLowerCase();
+		else if (this.flags & ButtonFlags.CAPS) this.text = this.text.toUpperCase();
 		this.markDirty();
 	}
 
-	/** QueryText (Button.h:132) — the *raw* Text: upstream returns the member, not the
-	 * SetText-transformed shape. TooltipText prefixes it to the hotkey (Button.cpp:433),
-	 * which is the whole point of "Hotkeys On Tooltips".
-	 * r1680 W10-UIC-6: not overridden, so Control::QueryText()'s "" was used and the
-	 * label never appeared on a hotkey tooltip. */
+	/** QueryText (Button.h:132), also used by TooltipText (Button.cpp:433). */
 	queryText() {
 		return this.text ?? "";
 	}
@@ -538,9 +534,7 @@ export class Button extends Control {
 		}
 	}
 
-	/** DrawLabel (Button.cpp:243–312). DEVIATION: upstream prints the transformed Text;
-	 * the port prints buttonText() (raw Text + draw-time transform, see setText).
-	 * `video` is passed to Font::print (upstream uses the global VideoDriver there). */
+	/** DrawLabel (Button.cpp:243–312), with the injected VideoDriver. */
 	drawLabel(video, rgn) {
 		if (!this.hasText) return;
 		// DEVIATION: upstream assumes a non-null font (ctor guarantees GetButtonFont());
@@ -611,7 +605,7 @@ export class Button extends Control {
 				numLines: 0,
 				forceBreak: false,
 			};
-			this.font.stringSize(this.buttonText(), metrics);
+			this.font.stringSize(this.text, metrics);
 			if (metrics.numLines === 1 && ButtonAlignmentFlags & this.flags) {
 				// FIXME (upstream): "I'm unsure when exactly this adjustment applies..."
 				// "we do know that if a button is multiline it should not have margins"
@@ -628,7 +622,7 @@ export class Button extends Control {
 		}
 
 		const colors = new PrintColors(c, this.textBGColor);
-		this.font.print(r, this.buttonText(), align, colors, video);
+		this.font.print(r, this.text, align, colors, video);
 	}
 
 	/** IsAnimated (Button.cpp:338–353): anything that needs per-frame redraws. */
@@ -871,12 +865,9 @@ export class Button extends Control {
 		);
 	}
 
-	/** ButtonText (Button.cpp) — CAPS/LOWERCASE text transform. */
+	/** Existing label accessor. */
 	buttonText() {
-		// Button.cpp:553–556 — LOWERCASE is tested before CAPS
-		if (this.flags & ButtonFlags.LOWERCASE) return this.text.toLowerCase();
-		if (this.flags & ButtonFlags.CAPS) return this.text.toUpperCase();
-		return this.text;
+		return this.queryText();
 	}
 
 	setFlags(arg, opcode) {

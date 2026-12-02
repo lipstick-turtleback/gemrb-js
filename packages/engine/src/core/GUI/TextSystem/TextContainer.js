@@ -941,6 +941,14 @@ export class TextContainer extends ContentContainer {
 	 * matching View::ConvertPointFromScreen for a screen-positioned window), so
 	 * the point arrives pre-converted — the caret law itself is unchanged. */
 	onMouseDown(point) {
+		// Port addition: a click below the laid-out text hits the enclosing
+		// ScrollView first. Restore editor focus when the press reaches this
+		// proxy, including when EventMgr stopped text input for the press.
+		if (this.editable()) {
+			const window = this.getWindow();
+			if (window?.focusedView() === this) this.didFocus();
+			else window?.setFocused(this);
+		}
 		this.moveCursorToPoint(point);
 		return true;
 	}

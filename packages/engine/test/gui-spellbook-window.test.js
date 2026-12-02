@@ -128,6 +128,9 @@ function makeControl(id) {
 		setDisabled(disable) {
 			this.disabled = disable;
 		},
+		setVisible(visible) {
+			this.visible = visible;
+		},
 	};
 }
 
@@ -445,6 +448,39 @@ test("level navigation clamps and repages (GUIMG.py:255–281)", () => {
 
 	for (let i = 0; i < 20; i++) mageNextLevelPress(svc);
 	assert.equal(svc.getVar("MageSpellLevel"), 8, "clamped at the ninth level");
+});
+
+test("mage and priest repaging clears the first unused known spell", () => {
+	for (const { pc, type, nextSpell, init, next } of [
+		{
+			pc: makeWizard(["SPWI112", "SPWI113"]),
+			type: IE_SPELL_TYPE_WIZARD,
+			nextSpell: "SPWI114",
+			init: initBook,
+			next: mageNextLevelPress,
+		},
+		{
+			pc: makePriest(["SPPR112", "SPPR113"]),
+			type: IE_SPELL_TYPE_PRIEST,
+			nextSpell: "SPPR114",
+			init: initPriestBook,
+			next: priestNextLevelPress,
+		},
+	]) {
+		pc.spellbook.addKnownSpell(new CREKnownSpell(nextSpell, 1, type));
+		const svc = makeSvc({ gameType: "bg2ee", pc });
+		loadFakeTables(svc);
+		const win = makeWindow("book");
+		init(svc, win);
+		const unused = win.getControl(28);
+		assert.equal(typeof unused.actions.get(ControlAction.Click), "function");
+		next(svc);
+		assert.equal(typeof win.getControl(27).actions.get(ControlAction.Click), "function");
+		assert.equal(unused.actions.get(ControlAction.Click), null);
+		assert.equal(unused.actions.get(ControlAction.RightClick), null);
+		assert.equal(unused.flags & ButtonFlags.PICTURE, 0);
+		assert.equal(unused.tooltip, "");
+	}
 });
 
 test("memorizing from the book fills a slot, plays and flashes (:314–333)", () => {

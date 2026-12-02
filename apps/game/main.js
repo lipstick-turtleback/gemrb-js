@@ -962,6 +962,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Game::PartyGold is plain state (GAMImporter sets it from the saved GAM,
 		// GAMImporter.js:137) — this is the same field, not a new mechanism.
 		if (debugMode) {
+			// A debug area jump skips the campaign start script. Match the journal's
+			// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).
+			if (eng.guiScript.getGameVar("chapter") === 0xffffffff) eng.game.locals.set("CHAPTER", 0);
 			eng.game.partyGold = DEBUG_PARTY_GOLD;
 			mainLogger.event(
 				LOG_LEVEL.MESSAGE,
@@ -2133,8 +2136,18 @@ async function boot(gameFilesystem, label, source = {}) {
 		// With a HUD, the real gameWin/GameControl chain owns OnKeyPress; only the
 		// no-HUD fallback calls it directly.
 		const consumed = dispatchEngine(key);
+		// SDL20Video.cpp:948–952 supplies text separately from the key event.
+		// The Canvas and Pixi input path needs the same notification for GUI editors.
+		const textConsumed =
+			isWorldInputBlocked() &&
+			key.character &&
+			ev.key.length === 1 &&
+			!ev.ctrlKey &&
+			!ev.metaKey &&
+			!ev.altKey &&
+			dispatchEngine({ type: EventType.TextInput, text: ev.key, isScreen: false });
 		if (!hudCanvas) gc.dispatchEvent(key);
-		if (consumed) {
+		if (consumed || textConsumed) {
 			ev.preventDefault();
 			return;
 		}

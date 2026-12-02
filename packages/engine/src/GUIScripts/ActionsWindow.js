@@ -552,8 +552,7 @@ export function bindActionsWindow(win, svc) {
 				BitOp.SET,
 			);
 			setActionIcon(gs, btn, action === ACT.NONE ? -1 : action, i + 1, handlers);
-			if (action === ACT.THIEVING)
-				btn.setTooltip(`F${i + 1} · Thieving — pick locks, disarm detected traps, or pick pockets`);
+
 			const res = setupActionButton(pc, action, btn, i, invInfo, fistDrawn);
 			let state = res.state;
 			fistDrawn = res.fistDrawn;
@@ -735,7 +734,7 @@ export function bindActionsWindow(win, svc) {
 			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
 			setBAM(gs, btn, `FORM${i.toString(16)}`, 0, 0);
 			btn.setState(ButtonState.UNPRESSED);
-			btn.setTooltip(`Formation ${i + 1}`);
+			btn.setTooltip(""); // ActionsWindow.py:58–69 supplies no tooltip for presets.
 			btn.setAction(ControlAction.Click, () => {
 				game.formations[preset] = i;
 				game.whichFormation = preset;

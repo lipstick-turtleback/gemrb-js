@@ -1355,7 +1355,8 @@ export function setItemIcon(
 	}
 	if (setpicture) btn.setPicture(picture);
 	if (tooltip) {
-		btn.setTooltip(item.getItemName(tooltip === 2));
+		// GUIScript.cpp:6578 — resolve the item name strref before setting the tooltip.
+		setViewTooltip(gs, btn, item.getItemName(tooltip === 2));
 		// GUIScript.cpp:6579 — SetHotKey(GEM_FUNCTIONX(Function), 0, true), only
 		// with a tooltip (w8 V3).
 		btn.setHotKey?.(0x8f + functionKey, 0, true);

@@ -7497,6 +7497,43 @@
 			],
 			"spec": "docs/engine/decisions.md#round-1521--the-flag-sweep-is-exhausted-for-bg2ee-so-take-the-tis-rule-it-left-behind",
 			"notes": "A headerless (BIF-sliced) tileset is decided by the game flag upstream: HAS_EE_EFFECTS forces hasPVRData and TilesSectionLen = 0xc, otherwise the paletted 5120-byte stride applies. The port guessed from the byte length; parseTis now takes the gemrb.ini predicate from boot's cache, AreaView and AreaCensus, and keeps the guess only as a marked inference when no predicate is supplied. The 15360-byte ambiguous case (3 palette tiles == 1280 PVR refs) is the pin. Flag-level audit recorded in the decisions entry: of 91 upstream HasFeature flags only 5 are absent from the port and gemrb.ini sets all five to 0 for BG2/BG2:EE."
+		},
+		{
+			"source": "GUIScripts/GUIMG.py:212–226 + GUIScripts/GUIPR.py:141–163 + core/GUI/Button.cpp:549–562 + plugins/GUIScript/GUIScript.cpp:6578",
+			"target": "packages/engine/src/GUIScripts/{GUIMG,GUIPR,ActionsWindow}.js + packages/engine/src/core/GUI/Button.js + packages/engine/src/plugins/GUIScript/GUIScript.js",
+			"status": "verified",
+			"round": 1700,
+			"tests": [
+				"packages/engine/test/gui-spellbook-window.test.js",
+				"packages/engine/test/button-tooltip-text.test.js",
+				"packages/engine/test/gui-hud.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
+			"notes": "Clear stale spellbook slots and preserve authored caption casing and localized action tooltips."
+		},
+		{
+			"source": "GUIScripts/GUISTORE.py:890–935,1066–1183,1300–1385,1521–1582,1935–1978 + plugins/GUIScript/GUIScript.cpp:6677–6710,7134–7145,7388–7411",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js + packages/engine/src/core/StoreSession.js + apps/game/gui-window.js",
+			"status": "verified",
+			"round": 1700,
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/store-session.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
+			"notes": "Run right-hand bag transfers in the existing shop, enforce room availability, and open the correct item info and amount modals."
+		},
+		{
+			"source": "GUIScripts/GUIREC.py:197–201,669–721 + GUIScripts/GUIRECCommon.py:339,403 + GUIScripts/bg2/GUIJRNL.py:144–224 + plugins/AREImporter/AREImporter.cpp:404–410,1456–1465 + plugins/WMPImporter/WMPImporter.cpp:106–123",
+			"target": "packages/engine/src/GUIScripts/{GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/engine/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/main.js",
+			"status": "verified",
+			"round": 1700,
+			"tests": [
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
+			"notes": "Resolve live actor information through the stock record dialogs, retain text focus after clicking blank journal space, and load original map images and location icons."
 		}
 	]
 }

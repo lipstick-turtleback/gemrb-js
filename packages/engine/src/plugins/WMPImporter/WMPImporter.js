@@ -137,9 +137,7 @@ function parseWmpFile(bytes, name) {
 
 /**
  * Build a WorldMapArray from a parsed WMP (WMPImporter::GetWorldMapArray /
- * GetWorldMap / GetAreaEntry / GetAreaLink, WMPImporter.cpp:64–182). The map
- * bitmap (MOS) and location icons (BAM) are host raster and loaded separately
- * by the world-map UI; this builds the travel structure (entries + links).
+ * GetWorldMap / GetAreaEntry / GetAreaLink, WMPImporter.cpp:64–182).
  * @param {{version: string, maps: object[]}} parsed parseWmp output
  * @param {object} [services] WorldMap services (getString/hasFeature/loadTable/…)
  * @returns {import("../../core/WorldMap.js").WorldMapArray}
@@ -158,6 +156,24 @@ export function buildWorldMapArray(parsed, services = {}) {
 		m.unknown2 = src.unknown2;
 		m.MapIconResRef = src.iconResRef;
 		m.Flags = src.flags;
+		// WMPImporter.cpp:106–123 — bind the bitmap and the location icon factory
+		// when the campaign WMP is built, before its GUI is opened.
+		if (services.getMapSprite && src.mapResRef) {
+			const image = services.getMapSprite(src.mapResRef);
+			if (image) m.setMapMOS(image);
+			else Log(LogLevel.ERROR, "WMPImporter", "World map image '{}' is unavailable", src.mapResRef);
+		}
+		if (services.getAnimationFactory && src.iconResRef) {
+			const icons = services.getAnimationFactory(src.iconResRef);
+			if (icons) m.setMapIcons(icons);
+			else
+				Log(
+					LogLevel.WARNING,
+					"WMPImporter",
+					"World map icons '{}' are unavailable",
+					src.iconResRef,
+				);
+		}
 		if (src.endGarbage) m.endGarbage = new Uint8Array(src.endGarbage);
 		for (const a of src.areas) {
 			const ae = new WMPAreaEntry();

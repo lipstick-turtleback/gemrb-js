@@ -324,6 +324,21 @@ export class StoreSession {
 		return { ok: true, cost: 0 };
 	}
 
+	/** ChangeStoreItem (GUIScript.cpp:7493–7531, 7563–7584) for a shop and its open bag. */
+	transferBetweenStores(source, destination, entry, amount, action) {
+		if (!source.items.includes(entry)) return { ok: false, reason: "missing" };
+		if (!Number.isSafeInteger(amount) || amount < 1 || amount > 0xffff)
+			return { ok: false, reason: "stock" };
+		entry.PurchasedAmount =
+			entry.InfiniteSupply === -1 ? amount : Math.min(amount, entry.AmountInStock);
+		const result = this.sellBetweenStores(entry, action, destination);
+		const complete = !entry.PurchasedAmount && result === ASI.SUCCESS;
+		entry.PurchasedAmount = 0;
+		entry.Flags &= ~IE_INV_ITEM.SELECTED;
+		if (entry.AmountInStock === 0 && entry.InfiniteSupply !== -1) source.removeItem(entry);
+		return complete ? { ok: true } : { ok: false, reason: "space" };
+	}
+
 	/** SellBetweenStores (GUIScript.cpp:7388–7411): in the two-window rhstore mode,
 	 * ChangeStoreItem moves `si->PurchasedAmount` copies straight from this store into
 	 * `dest` (the bag/other store) — no gold, no pc inventory. Each copy re-checks the
@@ -471,11 +486,19 @@ export class StoreSession {
 		return { ok: true, cost };
 	}
 
-	/** Inn: rent room tier 0–3 (peasant … royal); the caller rests the party. */
+	/** GUIScript.cpp:7134–7145 — unavailable room tiers have no price. */
+	getRoomPrice(tier) {
+		if (!Number.isInteger(tier) || tier < 0 || tier >= 4) return null;
+		if (!(this.store.AvailableRooms & (1 << tier))) return null;
+		return this.store.RoomPrices[tier] ?? 0;
+	}
+
+	/** Rent a room tier 0–3; the caller rests the party. */
 	rentRoom(tier) {
-		if (this.store.Type !== StoreType.Inn) return { ok: false, reason: "not-an-inn" };
-		if (!(this.store.AvailableRooms & (1 << tier))) return { ok: false, reason: "unavailable" };
-		const cost = this.store.RoomPrices[tier] ?? 0;
+		if (this.store.Type !== StoreType.Inn && !(this.store.Flags & StoreActionFlags.Rent))
+			return { ok: false, reason: "not-an-inn" };
+		const cost = this.getRoomPrice(tier);
+		if (cost === null || cost < 0) return { ok: false, reason: "unavailable" };
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		this.game.addGold(-cost);
 		return { ok: true, cost };

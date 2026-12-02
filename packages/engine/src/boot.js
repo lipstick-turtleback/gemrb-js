@@ -3989,6 +3989,10 @@ export async function bootEngine({
 	 * tilemap and `N` tilesets at night for extended-night areas), the doors' tile
 	 * indices (GetDoorIndices, WEDImporter.cpp:219–250) and the wall polygons.
 	 */
+	// ImageMgr (AREImporter.cpp:405, WMPImporter.cpp:109), through the resource cache.
+	const mapImage = (ref) =>
+		cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D() ?? null;
+
 	/**
 	 * The WED/TIS half of AREImporter::GetMap and ChangeMap (AREImporter.cpp:370–431): read
 	 * the day or the `N` night WED into the TileMap, then the door tile indices
@@ -4011,6 +4015,9 @@ export async function bootEngine({
 			extendedNight: !day,
 			getMilliseconds,
 		});
+		// AREImporter.cpp:404–410,1456–1465 — use the matching small map.
+		// Night art is optional and a missing replacement keeps the current map.
+		map.SmallMap = mapImage(ref) ?? map.SmallMap ?? (day ? null : mapImage(wedName));
 		map.DayNight = day;
 		tm.updateDoors();
 		// door tiles: each door's WED entry names its tile cells and which slot is closed
@@ -4428,11 +4435,7 @@ export async function bootEngine({
 					open: (bytes) => {
 						if (!bytes) return false;
 						try {
-							parsed = buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes }), {
-								getString,
-								hasFeature: hf,
-								loadTable: (r) => gameData.loadTable(r, true),
-							});
+							parsed = readCampaignWorldMap(bytes, ref);
 						} catch {
 							parsed = null;
 							logTo(logger, LOG_LEVEL.ERROR, "Core", `WMP parse failed for ${ref}`); // rule 12 (upstream silent inside Open)
@@ -6226,6 +6229,8 @@ export async function bootEngine({
 	const readCampaignWorldMap = (bytes, ref = worldMapRef) =>
 		buildWorldMapArray(parseWmp({ name: `${ref}.wmp`, bytes }), {
 			getString,
+			getMapSprite: mapImage,
+			getAnimationFactory: cache.peekBamFactory,
 			hasFeature: hf,
 			loadTable: (ref) => gameData.loadTable(ref, true),
 		});

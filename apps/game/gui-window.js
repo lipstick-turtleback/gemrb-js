@@ -848,7 +848,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		/** GUISTORE.py:166–260 — the authored store pane on the HUD manager: the
 		 * service bar (GUISTORE:3) snaps below the shopping/steal top window. */
-		async openStore(ref, actor = null, fromInventory = false, tab = "buy") {
+		async openStore(ref, actor = null, fromInventory = false, tab = undefined) {
 			const session = await eng.openStoreSession(ref);
 			if (!session) {
 				mainLogger.warning("GUI", "OpenStoreWindow: store '{}' is unavailable", ref);
@@ -859,19 +859,13 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 				session,
 				tab,
 				storeRef: ref,
+				inventoryMode: fromInventory,
 				getBackpack: () => eng.slotLayout().backpack,
 				leaveStore: () => eng.leaveStore(ref),
 				// GUISTORE.py:1148 — ITM_F_CONTAINER needs `gamedata->Exists(resref,
 				// IE_STO_CLASS_ID)` (GUIScript.cpp:9199–9204), i.e. the item's store file.
 				storeExists: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_STO_CLASS_ID)),
-				// GUISTORE.py:1154/:1166 — LoadRighthandStore/CloseRighthandStore. The port's
-				// righthand store IS the bag pane, so the two calls open/close it.
-				loadRighthandStore: (bagRef) =>
-					windowServices.onOpenBag
-						? windowServices.onOpenBag(bagRef, null)
-						: mainLogger.warning("GUI", "OpenBag: no onOpenBag host seam for '{}'", bagRef),
-				closeRighthandStore: () => eng.onStoreClose?.(),
-				reopenInventory: () => openInventoryWindow(windowServices),
+				reopenInventory: () => trackTop("inventory", openInventoryWindow(windowServices)),
 				playDefaultSound: (sound) => eng.scriptRuntime?.playDefaultSound?.(sound),
 			};
 			if (actor) svc.getPC = () => actor;
@@ -888,6 +882,11 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		closeTop() {
 			const saveWindow = getSaveWindow();
 			if (saveWindow?.hasFocus()) return saveWindow.close();
+			const store = getScriptingView("WIN_STORE", 0);
+			if (store && getTopWindow()?.hasFocus()) {
+				topPage = null;
+				return store.getControl(0)?.performAction(ControlAction.Click);
+			}
 			topPage = null;
 			return closeTopWindow(windowServices);
 		},

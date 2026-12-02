@@ -428,8 +428,9 @@ test("Button.drawLabel: skips when textless; default CENTER|MIDDLE alignment", (
 	assert.equal(button.font.prints.length, 1);
 	assert.equal(button.font.prints[0].string, "hi");
 	assert.equal(button.font.prints[0].alignment, IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
-	// CAPS transform happens at draw time (port deviation, see setText).
+	// Button.cpp:549–562 transforms the stored text at SetText.
 	button.setFlags(ButtonFlags.CAPS);
+	button.setText("hi");
 	draw(button, video);
 	assert.equal(button.font.prints[1].string, "HI");
 });

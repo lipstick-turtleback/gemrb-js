@@ -534,8 +534,8 @@ test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
 
 	const window = openLoadWindow(svc);
 	assert.equal(window?.windowId, 0, "authored GUILOAD screen");
-	assert.equal(window.getControl(34)?.text, eng.getString(13727), "cancel label");
-	assert.equal(window.getControl(26)?.text, eng.getString(15590), "load label");
+	assert.equal(window.getControl(34)?.text, eng.getString(13727).toUpperCase(), "cancel label");
+	assert.equal(window.getControl(26)?.text, eng.getString(15590).toUpperCase(), "load label");
 	// With no slots the load row stays disabled and clicking it opens no dialog.
 	assert.equal(window.getControl(26)?.state, ButtonState.DISABLED);
 	window.getControl(26).performAction(ControlAction.Click);

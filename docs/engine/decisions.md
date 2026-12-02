@@ -13356,3 +13356,43 @@ Deliberately left open: `StartGameControl`'s region still reads the same partial
 comes out 0×0 (`Interface.cpp:705`). Enlarging it changes `View::hitTest` reachability of
 the GameControl inside the game window — an input-path change that needs its own audit, so
 it is recorded in `found-issues.md` instead of being edited quietly next to an audio fix.
+
+## 2026-12-02 · CHU window audit harness promoted to permanent tooling
+
+Verifying "does this CHU window look and behave like BG2:EE" was being done by
+throwaway probes each time: parse the pack, build the window, hope the eyeball
+matches. The owner asked for the tooling to be reusable, so it now lives in
+`tools/` with a shared bootstrap and a docs page
+([`chu-window-audit-harness.md`](chu-window-audit-harness.md)):
+
+- `tools/chu-harness.mjs` — boots the port against the real install, creates the
+  SDL display and loads the game fonts (`Interface::InitVideo`'s job), then
+  instantiates an authored window record through the port's own
+  `createWindowFromChu` → `WindowManager`, draws it with `DrawWindows` over
+  `@grb/sdl`'s CPU backend, and reads back RGBA. It also captures the engine's
+  own `Log()` output per record, which is the machine-visible evidence of missing
+  art (rule 12 forbids discarding it).
+- `tools/chu-gallery.mjs` (`npm run chu:gallery`) — one PNG per window record, a
+  contact sheet per pack, and `manifest.json` with the imported geometry.
+- `tools/chu-interact.mjs` (`npm run chu:interact`) — drives `MouseMove`/`Down`/
+  `Up`/`Scroll` at every control and reports created/actions/consumed/exceptions.
+
+They are hosts, not engine code (rule 13): they decide nothing and draw nothing
+of their own, they only supply the closed platform boundaries and let the ported
+`WindowManager` compose. Outputs stay throwaway in `grb-tmp/` (rule 16). A full
+476-record pass peaks near 2 GiB of tree RSS under the rule-22 guard.
+
+The first pass over the whole install already earns it: 476/476 records
+instantiate and all 4 449 controls exist with zero exceptions, and the captured
+diagnostics pinned 55 records whose authored backdrop MOS and ~120 controls whose
+BAM the BG2:EE install simply does not ship (verified absent from `chitin.key`,
+while the art the EE-era packs author resolves) — a data fact, not a lookup bug.
+
+## 2026-12-02 · Stock CHU windows use campaign data and real input
+
+- GUIMG.py:212–226 and GUIPR.py:141–163 clear every unused spell button on a page change. Button.cpp:549–562 stores the cased caption so drawing and hotkey tooltips use the same text. GUIScript.cpp:6578 resolves item tooltip strrefs and ActionsWindow.py:58–69, 1259–1321 supplies the action captions and formation behavior.
+- GUISTORE.py:1136–1183 and GUIScript.cpp:6677–6710, 7388–7411, 7493–7584 keep a merchant and an open bag on the same shopping page. The bag uses the existing store-to-store copy routine, applies the owning script's gold law, and is saved when closed. The web host preserves the inventory-origin flag and leaves the first service to StoreButtons. Room selection uses the STO availability bits from GUIScript.cpp:7134–7145 before display and again before charging. Store dialogs load GUISTORE explicitly as in GUISTORE.py:1300–1385, 1521–1582, 1996–2010.
+- GUIREC.py:669–710 and GUIRECCommon.py:339,403 load from the records pack. Information reads the currently selected actor and the loaded game's clock. The previous call loaded HUD window 4 and then threw while formatting the date. Record alignment translates its table strref (GUIREC.py:197–201).
+- AREA and world map views formerly drew with missing image state. AREImporter.cpp:404–410,1456–1465 supplies the WED-named small map during area load and time-of-day changes. WMPImporter.cpp:106–123 binds the original map image and location icon factory when a campaign WMP is constructed, including save loads and world-map replacement.
+- BG2:EE authors the two top journal captions at identical bounds. Both get text in bg2/GUIJRNL.py:188–224. The port displays the chapter in that rectangle and shows the sort status on the sort button's tooltip. Clicking the empty part of the editor now restores the text container's focus after the mouse press suspends text input (TextContainer.cpp:789–826, EventMgr.cpp:245–255). Debug area jumps use chapter zero when the campaign template leaves the chapter unset, so the journal's chapter-zero page shows newly saved notes. The Canvas and Pixi adapters dispatch text separately from key events as SDL20Video.cpp:948–952 does.
+- The verification gallery captures the full authored frame with cursor feedback suppressed. The interaction audit routes events through EventMgr and WindowManager using each imported control's screen position. The startup and HUD tests also open the scripted pages and assert the resulting game state.

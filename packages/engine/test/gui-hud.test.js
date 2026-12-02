@@ -633,7 +633,8 @@ for (const [edition, install, env, packs] of [
 		const thievingIdx = trow.indexOf(1);
 		assert.ok(thievingIdx >= 0);
 		const thieving = win.getControl(thievingIdx);
-		assert.match(thieving.tooltip, new RegExp(`^F${thievingIdx + 1} .*Thieving`));
+		const tooltipRef = eng.gameData.loadTable("guibtact").queryFieldAsStrRef(1, 4);
+		assert.equal(thieving.tooltip, eng.getString(tooltipRef).trim());
 		assert.ok(binding.pressButton(thievingIdx));
 		// ActionsWindow.py:1514–1517 — ACT_THIEVING has no SELECTED arm; the pick mode
 		// is shown via the cursor, not the button state
