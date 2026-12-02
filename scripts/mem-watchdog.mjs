@@ -103,11 +103,15 @@ function protectedPids() {
 }
 
 /** True when this command line belongs to a Node runtime we are responsible for. */
-function isNodeProcess(command, global) {
+export function isNodeProcess(command, global) {
 	if (!/(^|[/\s])node(\.exe)?(\s|$)/.test(command) && !command.includes("mem-guard.mjs"))
 		return false;
 	if (global) return true;
-	return command.includes(REPO_ROOT);
+	// Match the checkout as a PATH PREFIX, not a substring: a substring test also fired for
+	// any process whose arguments merely mention the checkout (a `grep grb-js`, an editor
+	// argument, a path inside a *different* tree under the same name) — and this function
+	// decides who gets SIGKILLed.
+	return command.split(/\s+/u).some((arg) => arg === REPO_ROOT || arg.startsWith(`${REPO_ROOT}/`));
 }
 
 /** One scan: returns [{pid, rss, command}] over the ceiling. */

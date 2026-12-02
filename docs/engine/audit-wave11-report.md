@@ -98,27 +98,41 @@ surface"), `Video/Pixels.js:75` ("canvas hosts" → "an RGBA output buffer").
   `gamewin->AddSubviewInFrontOfView(gc)` has no port), so `gc.window` is null and
   the upstream condition cannot be evaluated. Fixing it means porting the
   enter-game attach step — deferred, owner-visible.
-- `core/Item.js:352` — `getEffectBlock` fabricates an add-only queue stand-in
-  when `services.makeQueue` is absent (the twin of the fixed
-  `Spell.defaultQueue`); `Item.cpp:42–101`.
-- `core/DualClass.js:196` — THAC0 row looked up by class _name_, column `"1"`,
-  where the dual-class branch uses class-id − 1 and column 0 (`DualClass.py:224`);
-  `:126` gates the target class on **base** stats where the per-button oracle
-  gate reads modified stats (`DualClass.py:429`).
-- `core/Interface.js` — `IE_CURSOR_MASK`/`~IE_CURSOR_GRAY` latent inconsistency
-  (`ie_cursors.h:42–43`).
-- `plugins/TLKImporter.js:229` — `hasAltTLK` reads an unwired `tlk.language`
-  seam (`TLKImporter.cpp:426–431`).
-- `plugins/WAVReader.js:163–190` — 8-bit conversion and bytes-vs-samples chunk
-  (`WAVReader.cpp:81–110`).
-- `core/AreaAnimation.js` `AREFrame` PST `AUTOMAP_INI` dword skip missing
-  (`AREImporter.cpp:355–357`); V9.1 `AreaDifficulty` discarded
-  (`AREImporter.cpp:301–320`).
-- `plugins/GAMImporter` — bestiary read from the wrong cursor
-  (`GAMImporter.cpp:262–288`).
-- `platform-node/filesystem.js:202–220` — `EEXIST` handling stricter than
-  `VFS.cpp:439–456`; `scripts/mem-watchdog.mjs:112` matches a substring rather
-  than a path prefix.
+- ~~`core/Item.js:352`~~ **fixed (r1694b)** — `getEffectBlock` defaulted to an add-only
+  plain-object queue; it now builds a real `EffectQueue` through
+  `EffectQueueFactory.js`, exactly like `Spell.defaultQueue` (Item.cpp:42,
+  pinned by `item.test.js` "real EffectQueue").
+- ~~`core/DualClass.js:196` THAC0 row~~ **fixed (r1694b)** — `ThacoTable.GetValue(NewClassId-1, 0)`
+  (`DualClass.py:229`), i.e. the zero-based class id and column 0; pinned in
+  `r1689-wave10-effects-tail.test.js`. The `:126` half is **disproven**: the
+  core gate mirrors `GUICommon.CanDual` (`GetPlayerStat(..., 1)` → base), while
+  the per-button gate lives in `GUIScripts/DualClass.js canDualInto`, which
+  already reads `pc.getStat` (modified) like `DualClass.py:429`.
+- ~~`core/Interface.js` cursor mask~~ **fixed (r1694b)** — `GameControl.cursor()`
+  now uses upstream's `lastCursor & ~IE_CURSOR_GRAY` (`GameControl.cpp:1288`)
+  instead of the 7-bit `IE_CURSOR_MASK`.
+- ~~`plugins/TLKImporter.js:229`~~ **fixed (r1694b)** — `hasAltTLK` now reads the
+  importer's own `language`, fed by `parseTlk`'s header word through boot
+  (`TLKImporter.cpp:83,426–431`), pinned in `r1690-wave10-plugins.test.js`.
+- ~~`plugins/WAVReader.js:163–190`~~ **disproven** — the 8-bit
+  unsigned→signed conversion (`(byte - 0x80) << 8`) and the bytes-vs-samples
+  accounting both match `WAVReader.cpp:57–110` after r1690 W10-PLG-4; the row
+  was written from the older note.
+- ~~`core/AreaAnimation.js` PST `AUTOMAP_INI` dword skip; V9.1
+  `AreaDifficulty`~~ **fixed (r1694b)** — `parseAre` takes a `hasFeature` options
+  bag and skips the PST header dword (`AREImporter.cpp:355–357`); V9.1's
+  `OrigAreaDifficulty` is parsed and resolved into `AreaDifficulty`
+  1/2/4 against the average party level (`:301–320`), which `AreaCheck` and
+  `IniSpawn.2da` read. Pinned in `are-writer.test.js`.
+- ~~`plugins/GAMImporter` bestiary cursor~~ **fixed (r1694b)** — the bestiary is
+  now read from the familiar block itself (`FamiliarsOffset` for PST, `+72` for
+  the other versions, `GAMImporter.cpp:262–288`), not from whatever cursor the
+  previous section left; pinned in `gam.test.js`. Upstream's own four-byte
+  read/write disagreement is reproduced with a FIXME cite.
+- ~~`platform-node/filesystem.js:202–220`~~ **fixed (r1694b)** — `EEXIST` counts as
+  created, like `VFS.cpp:452` (the odd shape is logged); `scripts/mem-watchdog.mjs`
+  now matches the checkout as a **path prefix** per argv token, and its predicate
+  is exported and pinned (`scripts/mem-watchdog.test.js`).
 - `scriptable` P2 batch: Door sound preset/channel, `stances.2da` junk-name id,
   shadow-palette aliasing, the inventoried `services.updateDoor` dead seam,
   `svc().roll` fake default, a stale "spell-cast pipeline pending" header.

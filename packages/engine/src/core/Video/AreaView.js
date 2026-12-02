@@ -69,7 +69,8 @@ export async function composeAreaView({
 		logger.error("ARE", "{}: area resource not found anywhere in this install", ref);
 		throw new Error(`Area resource ${name} not found`);
 	}
-	const are = parseAre({ name, bytes: areBytes });
+	// AREImporter.cpp:355–357 — AUTOMAP_INI (PST) adds one header dword
+	const are = parseAre({ name, bytes: areBytes }, { hasFeature });
 	const entities = parseAreEntities(areBytes, are, { hasFeature });
 
 	const wedName = are.wedResRef || name;

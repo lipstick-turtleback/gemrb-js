@@ -191,9 +191,12 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel);
 	actor.setBase(LEVEL_STATS[newIdx], 1);
 	actor.setBase(IE.IE_XP, 0);
-	// new THAC0 and saves are the new class's level 1 values
+	// DualClass.py:228–229 — `ThacoTable.GetValue(NewClassId - 1, 0, GTV_INT)`: the row is the
+	// *zero-based* class id (ClassText's CLASSID is 1-based) and the column is 0. The port
+	// looked the row up by class NAME and read column "1", so every dual-classed character kept
+	// the old class's THAC0 (or read an unrelated cell of a table whose rows are numbers).
 	const thac0 = gameData.loadTable("thac0", true);
-	actor.ToHit.SetBase(thac0.queryFieldSigned(newClassName, "1"));
+	actor.ToHit.SetBase(thac0.queryFieldSigned(newClassId - 1, 0));
 	const saveName = classes.queryField(newClassName, "SAVE");
 	const saves = saveName ? gameData.loadTable(saveName, true) : null;
 	const stats = [

@@ -142,6 +142,11 @@ test("W10-PLG-6: HasAltTLK answers from the TLK language (TLKImporter.cpp:426–
 		true,
 		"localised: dialogf.tlk",
 	);
+	// TLKImporter.cpp:83 — Open() stores the header language in `Language`, so the boot
+	// wiring hands `parseTlk`'s word straight to the importer (`language:`), not through a
+	// `tlk` object the importer never holds.
+	assert.equal(new TLKImporter({ language: 3 }).hasAltTLK(), true);
+	assert.equal(new TLKImporter({ language: 0 }).hasAltTLK(), false);
 	const lines = captureLogs(() => {
 		const bare = new TLKImporter({});
 		assert.equal(bare.hasAltTLK(), false);

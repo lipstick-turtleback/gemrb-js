@@ -187,6 +187,23 @@ export function makeTileProps(channels) {
 	return props;
 }
 
+/**
+ * AREImporter.cpp:308–320 — the average party level gates each half of OrigAreaDifficulty:
+ * `tmp = orig & 0xff` (low) and `tmp = orig & 0xff00` (high, compared as-is, upstream's own
+ * quirk). `AreaDifficulty` starts at 1 for any V9.1 header and only grows when a threshold is
+ * both present and reached.
+ */
+function areaDifficulty(orig, game) {
+	let level = 1;
+	const partySize = game?.getPartySize?.(false) ?? 0;
+	const avg = partySize > 0 ? Math.floor((game.getTotalPartyLevel?.(false) ?? 0) / partySize) : 0;
+	const low = orig & 0xff;
+	if (low && avg >= low) level = 2;
+	const high = orig & 0xff00;
+	if (high && avg >= high) level = 4;
+	return level;
+}
+
 export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
@@ -207,6 +224,15 @@ export function importArea(record, deps = {}) {
 		gameData,
 		game,
 		hasFeature,
+		// AREImporter.cpp:301–320 — V9.1 areas resolve `OrigAreaDifficulty` against the
+		// average party level into `AreaDifficulty` (1 = level2 block allowed, 2 = the low
+		// byte threshold reached, 4 = the high byte reached). The inverted trigger and
+		// IniSpawn.2da's difficulty switch both read it, and the port never supplied it, so
+		// every V9.1 area behaved like difficulty 0 (nothing gated, nothing selected).
+		...(header.origAreaDifficulty !== undefined && {
+			origAreaDiff: header.origAreaDifficulty,
+			AreaDifficulty: areaDifficulty(header.origAreaDifficulty, game),
+		}),
 		AreaType: header.areaType ?? 0,
 		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list; the ARE
 		// ambient records (GetAmbient :1225–1262) are appended after them (:1598–1601)

@@ -334,3 +334,41 @@ test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged
 	const back = parseAreEntities(bytes, parseAre({ name: "ar0100rt", bytes }));
 	assert.deepEqual(back, entities);
 });
+
+test("ARE: PST's AUTOMAP_INI dword and V9.1's OrigAreaDifficulty are real header fields", () => {
+	// AREImporter.cpp:355–357 — `if (core->HasFeature(GFFlags::AUTOMAP_INI)) str->ReadDword(tmp)`
+	// ("skipping unknown in PST"): without the skip every offset after the rest header is read
+	// four bytes early. AREImporter.cpp:301–320 — V9.1's OrigAreaDifficulty gates the
+	// per-difficulty actors/spawns; the port dropped it as "phase C".
+	const base = new Uint8Array(0x400);
+	const put = (at, text) => {
+		for (let i = 0; i < text.length; i++) base[at + i] = text.charCodeAt(i);
+	};
+	put(0, "AREAV1.0");
+	const view = new DataView(base.buffer);
+	// noteOffset sits after songHeader, restHeader [, AUTOMAP_INI dword], noteOffset
+	// songHeader sits at 0xBC in this header layout (verified against the parser)
+	const noteAt = 0xbc;
+	view.setUint32(noteAt, 0x12345678, true); // songHeader
+	view.setUint32(noteAt + 4, 0, true); // restHeader
+	view.setUint32(noteAt + 8, 0x2c, true); // noteOffset (classic layout)
+	const classic = parseAre({ name: "ar0100", bytes: base });
+	assert.equal(classic.noteOffset, 0x2c);
+	// the PST header carries one extra dword there: shift the classic layout by four
+	const pst = base.slice();
+	const pv = new DataView(pst.buffer);
+	pv.setUint32(noteAt + 8, 0xdeadbeef, true); // the skipped "unknown"
+	pv.setUint32(noteAt + 12, 0x2c, true); // noteOffset
+	const withSkip = parseAre({ name: "ar0100", bytes: pst }, { hasFeature: (f) => f === 16 });
+	assert.equal(withSkip.noteOffset, 0x2c, "AUTOMAP_INI skips the extra dword");
+	const withoutSkip = parseAre({ name: "ar0100", bytes: pst }, { hasFeature: () => false });
+	assert.equal(withoutSkip.noteOffset, 0xdeadbeef, "no skip → the dword is read as the offset");
+
+	// V9.1: OrigAreaDifficulty is kept on the header (0x54 sits before the bigheader gap)
+	const nine = new Uint8Array(0x400);
+	for (let i = 0; i < 8; i++) nine[i] = "AREAV9.1".charCodeAt(i);
+	const nv = new DataView(nine.buffer);
+	nv.setUint32(0x54, 0x0003_0002, true);
+	const big = parseAre({ name: "ar4000", bytes: nine });
+	assert.equal(big.origAreaDifficulty, 0x0003_0002, "OrigAreaDifficulty is parsed, not discarded");
+});

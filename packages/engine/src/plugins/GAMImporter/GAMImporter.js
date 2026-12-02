@@ -891,11 +891,22 @@ export function parseGam(
 						return { resRefs, padding: r.read(FAMILIAR_PADDING_SIZE) };
 					},
 				);
-	// GAMImporter.cpp:281–288 — the bestiary (known-creatures flags) is read right
-	// after the familiar data when GetBeastsINI and a familiar offset exist (for PST
-	// FamiliarsOffset points at the bestiary instead and no familiar table is read).
+	// GAMImporter.cpp:262–288 — the bestiary (known-creatures flags) is read from the
+	// familiar block itself, not from wherever the previous record ended:
+	//   * PST seeks FamiliarsOffset in its own branch (:262–263) and reads the bestiary
+	//     there (:284–286 — no familiar resrefs are read at all, PutFamiliars writes the
+	//     beasts at the offset, :1164–1170);
+	//   * every other version seeks FamiliarsOffset, reads the nine familiar resrefs and
+	//     then reads the bestiary straight after them (:266–279, :284–286). FIXME kept:
+	//     that is `familiars + 72` while PutFamiliars puts the FamiliarsOffset2 dword
+	//     first (:1179), so upstream's own read path is four bytes early — reproduced
+	//     verbatim rather than corrected.
 	let beasts = null;
 	if (getBeastsIni() && familiarOffset) {
+		reader.seek(
+			gamVersion === GAMVersion.PST ? familiarOffset : familiarOffset + FAMILIAR_COUNT * 8,
+			GEM_STREAM_START,
+		);
 		const raw = reader.read(BESTIARY_SIZE);
 		beasts = raw instanceof Uint8Array ? Array.from(raw) : null;
 	}

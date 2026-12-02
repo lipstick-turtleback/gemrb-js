@@ -155,9 +155,12 @@ function dualGameData(extra = {}) {
 		aligns: { getRowCount: () => 1, queryField: (_r, c) => (c === 3 ? "0" : "N_N") },
 		alignmnt: { queryFieldSigned: () => 1 },
 		classes: classesTable(),
+		// thac0 rows are ZERO-BASED class ids and the level-1 column is 0 (DualClass.py:229
+		// `GetValue(NewClassId - 1, 0)`), so MAGE (CLASSID 2) reads row 1 / column 0.
 		thac0: {
 			queryField: () => 5,
-			queryFieldSigned: (row, col) => (row === "MAGE" ? 19 : typeof col === "string" ? 12 : 14),
+			queryFieldSigned: (row, col) =>
+				row === 1 && col === 0 ? 19 : row === 0 && col === 0 ? 20 : Number.NaN,
 		},
 		savethrow: { queryFieldSigned: () => 10 },
 		...extra,
@@ -173,6 +176,7 @@ test("W10-ITEM-7: dualClass strips the old class's casting (DualClass.py:167–1
 	assert.deepEqual(actor.spellbook.wizard, [0, 0, 0, 0, 0, 0, 0, 0, 0], "wizard slots zeroed");
 	assert.deepEqual(actor.spellbook.known, [], "known priest spells forgotten");
 	assert.deepEqual(actor.spellbook.priestSlots, [0, 0, 0, 0, 0, 0, 0], "priest slots zeroed");
+	assert.equal(actor.baseToHit, 19, "new THAC0 = thac0 row (CLASSID-1), column 0 (:229)");
 
 	// the NewMageSpells pick keeps the wizard slots (the dual flow already granted them)
 	const keep = dualEligibleActor();

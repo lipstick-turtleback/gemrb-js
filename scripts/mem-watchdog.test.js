@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -99,4 +100,18 @@ test("the watchdog never kills its own ancestors", () => {
 	const { code } = watchdog(["--once"]);
 	assert.equal(code, 0);
 	assert.doesNotThrow(() => process.kill(process.pid, 0), "the ancestor is still alive");
+});
+
+test("isNodeProcess matches the checkout as a path prefix, not a substring", async () => {
+	// The predicate decides who gets SIGKILLed, so a substring match is a footgun: a
+	// `grep grb-js` or a path inside a *different* tree with the same name used to look like
+	// "our" Node process.
+	const { isNodeProcess } = await import("./mem-watchdog.mjs");
+	const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+	assert.equal(isNodeProcess(`/usr/local/bin/node ${root}/scripts/build-web.mjs`, false), true);
+	assert.equal(isNodeProcess(`node --test ${root}/packages/engine/test/x.test.js`, false), true);
+	assert.equal(isNodeProcess(`node ${root}-old/scripts/build-web.mjs`, false), false);
+	assert.equal(isNodeProcess(`grep -r ${root}/packages/engine`, false), false);
+	assert.equal(isNodeProcess(`node ${root}`, false), true);
+	assert.equal(isNodeProcess("python3 -m http.server", false), false);
 });

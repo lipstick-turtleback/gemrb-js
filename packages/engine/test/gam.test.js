@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
-import { Game } from "../src/core/Game.js";
+import { BESTIARY_SIZE, Game } from "../src/core/Game.js";
 import { GFFlags } from "../src/core/globals.js";
 import { Table } from "../src/core/Table.js";
 import { Cre, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
@@ -328,4 +328,44 @@ test("the real BG2 campaign GAM preserves its nonparty roster and flags through 
 	assert.equal(template.npcs.length, 22);
 	assert.equal(template.npcs.find((actor) => actor.creResRef === "IMOEN10")?.area, "AR0602");
 	assert.deepEqual(parseGam({ name, bytes: serializeGam(template) }), template);
+});
+
+test("GAM bestiary is read from the familiar block, not from the previous record's cursor", async () => {
+	// GAMImporter.cpp:262–288 — PST seeks FamiliarsOffset and reads the bestiary there
+	// (:262–263, :284–286); the other versions seek FamiliarsOffset, read the nine familiar
+	// resrefs and read the bestiary straight after them, i.e. 72 bytes in — four bytes
+	// before PutFamiliars' FamiliarsOffset2 dword (:1179). The port used to read it at
+	// whatever cursor the preceding section left behind (familiarOffset + FAMILIAR_SIZE
+	// for BG2, the maze end for PST), so a BeastsINI game lost its whole bestiary.
+	const { setBeastsIni } = await import("../src/core/Interface.js");
+	const beasts = Array.from({ length: BESTIARY_SIZE }, (_, i) => (i * 7 + 3) & 0xff);
+	setBeastsIni({ Beasts: 1 });
+	try {
+		const bytes = serializeGam({ partyGold: 5, beasts });
+		const view = new DataView(bytes.buffer);
+		// an empty BG2 GAM: header 0xb4, no actors, no globals, no journal — so
+		// FamiliarsOffset is exactly the header size (GetStoredFileSize, :645)
+		const familiarOffset = 0xb4;
+		// the familiar record is 72 resrefs + 4 dword + 324 fill = 400 bytes, beasts included
+		assert.equal(bytes.length, familiarOffset + 400);
+		assert.equal(view.getUint32(familiarOffset + 72, true) > 0, true, "FamiliarsOffset2 slot");
+		// the writer puts the nine resrefs, then the dword, then the bestiary
+		for (let i = 0; i < 72; i++) assert.equal(bytes[familiarOffset + i], 0, `resref byte ${i}`);
+		let different = 0;
+		for (let i = 0; i < BESTIARY_SIZE; i++) {
+			if (bytes[familiarOffset + 76 + i] !== beasts[i]) different++;
+		}
+		assert.equal(different, 0, "the writer stores the bestiary after the dword");
+		// and the reader reads it 72 bytes in, exactly where upstream does
+		const game = parseGam({ name: "beasts.gam", bytes });
+		const expected = Array.from(
+			bytes.subarray(familiarOffset + 72, familiarOffset + 72 + BESTIARY_SIZE),
+		);
+		assert.deepEqual(game.beasts, expected, "beasts come from familiars + 72");
+		assert.notDeepEqual(game.beasts, beasts, "upstream's own read is four bytes early");
+		const dword = bytes.subarray(familiarOffset + 72, familiarOffset + 76);
+		assert.deepEqual(game.beasts.slice(0, 4), Array.from(dword), "starting on the dword");
+	} finally {
+		setBeastsIni(null);
+	}
 });

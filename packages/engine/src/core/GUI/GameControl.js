@@ -631,8 +631,12 @@ export class GameControl extends View {
 		const override = super.cursor();
 		if (override) return override;
 		let index = this.cursorIndex;
+		// GameControl.cpp:1288 — `int idx = lastCursor & ~IE_CURSOR_GRAY;`, then `++idx` on a
+		// mouse-down. The port masked with IE_CURSOR_MASK (127) instead: identical for every
+		// real cursor index, but not the upstream expression (a 7-bit mask also clips bit 7+
+		// values a host may hand back as `cursorIndex`).
 		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
-			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown());
+			index = (this.lastCursor & ~IE_CURSOR.IE_CURSOR_GRAY) + Number(mouseDown());
 		return index === null ? null : (this.services.cursorAt?.(index) ?? null);
 	}
 

@@ -213,7 +213,27 @@ export class NodeFilesystem {
 				);
 				return false;
 			}
-			return fsSync.statSync(target.abs).isDirectory();
+			// VFS.cpp:439–456 — `mkdir(...) == 0 || errno == EEXIST`: upstream counts EEXIST as
+			// success WITHOUT asking what is there. The port returned `isDirectory()`, so a
+			// caller overwriting a stale file-as-directory path was told "no" where GemRB says
+			// "yes". Reproduced; the odd shape is reported (rule-12 port addition).
+			let isDir = false;
+			try {
+				isDir = fsSync.statSync(target.abs).isDirectory();
+			} catch (statErr) {
+				isDir = false;
+				this.log?.(
+					"WARNING",
+					`makeDirectorySync ${relPosix}: EEXIST but the path cannot be stat'ed: ${statErr?.code ?? statErr}`,
+				);
+			}
+			if (!isDir) {
+				this.log?.(
+					"WARNING",
+					`makeDirectorySync ${relPosix}: EEXIST on something that is not a directory (VFS.cpp:452 counts it as created)`,
+				);
+			}
+			return true;
 		}
 		this.#touched(target.parent, target.abs);
 		return true;

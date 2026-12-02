@@ -824,6 +824,8 @@ export function createTlkStringCache(
 		getString,
 		getString2,
 		hasAltTlk,
+		/** TLKImporter.cpp:83 — the opened dialog.tlk's language word (`Language`). */
+		getLanguage: () => loadTlk()?.language ?? 0,
 		/** Raw TLK entry header and text (TLKImporter.cpp:381–399,432–447). */
 		getEntry: (strref) => {
 			const text = getString(strref);
@@ -1281,7 +1283,8 @@ export function createResourceCache(
 		return memo(areas, key, "area", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("are"));
 			if (!bytes) return null;
-			const header = parseAre({ name: key, bytes });
+			// AREImporter.cpp:355–357 — AUTOMAP_INI (PST) adds one header dword
+			const header = parseAre({ name: key, bytes }, { hasFeature });
 			// AREImporter.cpp:607–612 — INFOPOINT_DIALOGS (PST, BG2:EE) adds the info points' talk
 			// position and dialog fields.
 			const entities = parseAreEntities(bytes, header, { hasFeature });
@@ -2243,6 +2246,7 @@ export async function bootEngine({
 		getString: rawString,
 		getString2: rawString2,
 		hasAltTlk,
+		getLanguage: tlkLanguage,
 		getEntry: tlkEntry,
 		getSoundRef,
 	} = createTlkStringCache(filesystem, {
@@ -4757,6 +4761,9 @@ export async function bootEngine({
 	// Built last: it reads gender.2da, the dialog speaker, the party, the calendar.
 	const auxOptions = { encoding: gameEncoding, combined: gameType === "bg2ee" };
 	tlkImporter = new TLKImporter({
+		// TLKImporter.cpp:83 — the importer's own Open() keeps the dialog.tlk language word,
+		// which HasAltTLK() returns (:426–431); parseTlk has already read it in.
+		language: tlkLanguage(),
 		getEntry: tlkEntry,
 		auxOptions,
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
@@ -6436,9 +6443,13 @@ export async function bootEngine({
 			source.getResource(currentArea, areaType)?.data ??
 			scheduler.getBytesSync(currentArea, areaType);
 		if (!areaBytes) throw new Error(`Saved area ${currentArea}.are not found`);
-		parseAreEntities(areaBytes, parseAre({ name: currentArea, bytes: areaBytes }), {
-			hasFeature: hf,
-		});
+		parseAreEntities(
+			areaBytes,
+			parseAre({ name: currentArea, bytes: areaBytes }, { hasFeature: hf }),
+			{
+				hasFeature: hf,
+			},
+		);
 		const [party, actors, auxiliary] = await Promise.all([
 			loadGamActors(gam.party, "Party"),
 			loadGamActors(gam.npcs, "Campaign"),

@@ -196,6 +196,14 @@ export class TLKImporter {
 				female: tm.queryFieldAsStrRef(i, 2),
 			});
 		}
+		// TLKImporter.cpp:83 — Open() stores the header's language word in `Language`;
+		// HasAltTLK() is literally `return Language` (:426–431). The port's Open is
+		// `parseTlk`/`parseTlkSync`, so the value arrives with the opened table
+		// (`services.tlk?.language`, or an explicit `services.language`). Default 0 (English,
+		// "no dialogf.tlk") is upstream's pre-Open value.
+		const language = services.language ?? services.tlk?.language;
+		this.language = Number(language ?? 0);
+		this.#hasTlkLanguage = language !== undefined && language !== null;
 		this.hasEndingNewline = false;
 		this.overrideTlk = null;
 		this.tokenTable = undefined; // ExternalToken's function-static AutoTable
@@ -227,8 +235,7 @@ export class TLKImporter {
 	 * @returns {boolean}
 	 */
 	hasAltTLK() {
-		const language = this.services.tlk?.language ?? this.services.language;
-		if (language === undefined || language === null) {
+		if (!this.#hasTlkLanguage) {
 			if (!this.#altTlkReported) {
 				this.#altTlkReported = true;
 				Log(
@@ -237,10 +244,11 @@ export class TLKImporter {
 					"HasAltTLK: no dialog.tlk language is wired; assuming English (no dialogf.tlk)",
 				);
 			}
-			return false;
 		}
-		return Boolean(Number(language));
+		return Boolean(this.language);
 	}
+
+	#hasTlkLanguage = false;
 
 	#altTlkReported = false;
 

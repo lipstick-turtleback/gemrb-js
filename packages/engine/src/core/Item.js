@@ -23,6 +23,7 @@
 // EffectQueue::ResolveEffect lands".)
 
 import { Effect, FX_DURATION, FX_TARGET, createEffect as fxCreateEffect } from "./Effect.js";
+import { makeDefaultEffectQueue } from "./EffectQueueFactory.js";
 import { CHARGE_COUNTERS } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -121,6 +122,26 @@ export class ITMExtHeader {
 /** Item (Item.h:152–253). */
 /** miscrule.2da ITEM_CASTERLEVEL's own default (unhardcoded/shared.js carries 10). */
 const DEFAULT_ITEM_CASTERLEVEL = 10;
+
+/**
+ * Item.cpp:42 — `EffectQueue Item::GetEffectBlock(...)` returns a real queue **by value**,
+ * exactly like Spell.cpp:189. `EffectQueue.js` registers its constructor with
+ * `EffectQueueFactory.js` so this module can build one without importing the queue (which
+ * imports Scriptable/Actor and would close an import cycle — see that file's header).
+ */
+function defaultQueue() {
+	const queue = makeDefaultEffectQueue();
+	if (!queue) {
+		// Loud, never a silent stand-in (rule 12): upstream always returns a real queue.
+		Log(
+			LogLevel.ERROR,
+			"Item",
+			"no EffectQueue factory registered — GetEffectBlock cannot build its queue",
+		);
+		throw new Error("Item.defaultQueue: EffectQueue factory not registered");
+	}
+	return queue;
+}
 let casterLevelReported = false;
 
 /**
@@ -338,15 +359,12 @@ export class Item {
 		const {
 			overrideTarget = () => false,
 			applyEffectQueue = () => {},
-			makeQueue = () => ({
-				effects: [],
-				addEffect(fx) {
-					this.effects.push(fx);
-				},
-				getEffectsCount() {
-					return this.effects.length;
-				},
-			}),
+			// Item.cpp:42 — `EffectQueue Item::GetEffectBlock(...)` returns a real queue **by
+			// value**, the twin of Spell.cpp:189 (r1686 W10-FXA-10 fixed that side). A plain
+			// object stand-in has no setOwner/checkImmunity/addAllEffects, so every caller that
+			// omitted `makeQueue` silently got a degraded queue and the SELF block handed to
+			// `applyEffectQueue` lost its immunity checks.
+			makeQueue = defaultQueue,
 			buildGlowEffect = (g) => this.buildGlowEffect(g, services),
 		} = services;
 		// Item.cpp:66 — `static int casterLevel = gamedata->GetMiscRule("ITEM_CASTERLEVEL")`,
