@@ -32,7 +32,8 @@
 		"port:methods": "node --max-old-space-size=1024 scripts/port-methods.mjs",
 		"test:data": "GRB_TEST_DATA=1 npm test",
 		"chu:gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:gallery --limit 4G -- node --max-old-space-size=1024 tools/chu-gallery.mjs",
-		"chu:interact": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs"
+		"chu:interact": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs",
+		"chu:live": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:live --limit 4G -- node --max-old-space-size=1024 tools/chu-live.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

@@ -8,8 +8,16 @@ control answer to input?_
 - `tools/chu-harness.mjs` — shared bootstrap (boot the port against a real
   install, SDL display, game fonts, window instantiation, RGBA readback, PNG and
   contact-sheet encoding, engine-diagnostic capture).
-- `tools/chu-gallery.mjs` — render every authored window record.
-- `tools/chu-interact.mjs` — drive the input path over every control.
+- `tools/chu-gallery.mjs` — render every authored window record (the authored
+  state: art, geometry, fonts, z-order).
+- `tools/chu-interact.mjs` — drive the input path over every control of every
+  authored record (structural: does each control answer input at all).
+- `tools/chu-live.mjs` — the **real-data** pass: boot a party on the real
+  install, run the ported GUI scripts (`openInventoryWindow`, `openRecordsWindow`,
+  `openMageWindow`, …) through the host's own HUD facade, render the panel _after_
+  its script filled it, then click every control and record what changed. This is
+  the tool that catches "the window renders, but shows the wrong thing / a dead
+  button" — `chu-gallery` cannot see either.
 
 ## Why it exists
 
@@ -31,6 +39,8 @@ video/input/filesystem/time only).
 ```sh
 npm run chu:gallery                      # every pack into grb-tmp/chu-gallery
 npm run chu:interact                     # input sweep into grb-tmp/chu-interact.json
+npm run chu:live                         # real-data panels + click sweep
+npm run chu:live -- --panel mage --crop 100,640,760,120   # one panel, one strip
 
 # one pack, one window record, a custom output dir
 npm run mem:guard -- --limit 4G --label chu-gallery -- \
@@ -62,6 +72,31 @@ the next pack.
 the harness: `Log(ERROR, "CHUImporter", "…: missing BAM '…'")` names a control
 whose art the installation does not have, which is exactly a look finding — and
 rule 12 forbids dropping such lines.
+
+## The real-data pass (`chu:live`)
+
+`chu-gallery` renders the authored CHU record: backdrop, control art, authored
+geometry. It cannot tell you whether the panel shows the right _content_ or
+whether a button works, because nothing has run. `chu:live` closes that gap:
+
+1. boots the port on the install with the SDL video driver and the game fonts;
+2. builds a real party — a fighter, a mage and a cleric with real `SPL` entries
+   in their spellbooks, real `ITM` resources in real slots;
+3. attaches the HUD window stack with the host's own facade
+   (`prepareHudWindowManager` + `openHudCanvas`, the same code `apps/game` runs),
+   so `GemRB.LoadWindow` lands on the real manager and the ported scripts wire the
+   real controls;
+4. per panel: runs the ported open function, renders the whole stack, then clicks
+   every control (MouseMove/Down/Up at its centre) and records a **whole-window
+   fingerprint** before/after — a click that repages or refills a window changes
+   controls other than the one pressed, so the pressed control alone is a useless
+   signal;
+5. writes `before`/`after` PNGs so the look can be judged with data in it.
+
+`saveConfig`/`quitGame`/`exit`/`loadGame` are stubbed, so an audit click can never
+write to the install or leave the process. `--crop x,y,w,h` renders one strip at
+1:1, which is how the sub-pixel questions (frame fragments, stray glyphs) get
+answered.
 
 ## Reading the results
 

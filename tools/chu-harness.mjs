@@ -53,11 +53,12 @@ export function parseArgs(argv, defaults = {}) {
 		if (!token?.startsWith("--")) continue;
 		const name = token.slice(2);
 		const next = argv[i + 1];
-		if (next === undefined || next.startsWith("--")) out[name] = true;
-		else {
-			out[name] = next;
-			i++;
-		}
+		const value = next === undefined || next.startsWith("--") ? true : next;
+		if (value !== true) i++;
+		// A repeated flag collects into an array, so `--panel a --panel b` works.
+		const prior = out[name];
+		const key = name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+		out[key] = prior === undefined ? value : [].concat(prior, value);
 	}
 	return out;
 }
