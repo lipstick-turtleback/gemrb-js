@@ -1,15 +1,34 @@
-/* Minimal host chrome; original game art stays on canvas. GPL-2.0-or-later. */
+/* Minimal host chrome; original game art stays on canvas. GPL-2.0-or-later.
+   Dark-only by design: the bar frames a game viewport, so it stays a quiet frame. */
 :root {
 	color-scheme: dark;
 	font:
 		14px / 1.5 system-ui,
+		-apple-system,
+		"Segoe UI",
 		sans-serif;
-	color: #e3e6eb;
+	color: var(--text);
 	background: #000;
-	--panel: rgba(21, 25, 31, 0.97);
-	--border: #343c48;
-	--muted: #9da7b6;
+	--bg-bar: #14171c;
+	--bg-raised: #1c2027;
+	--bg-hover: #262b34;
+	--bg-active: #2f3540;
+	--bg-input: #0d0f13;
+	--panel: rgba(18, 21, 26, 0.97);
+	--border: #2c323c;
+	--border-strong: #3c4350;
+	--text: #e4e6ea;
+	--muted: #8f98a6;
+	--faint: #5f6774;
 	--accent: #d4b678;
+	--accent-hover: #e3c890;
+	--accent-ink: #1a1408;
+	--ok: #7fbf8a;
+	--warn: #e0b35a;
+	--err: #e57373;
+	--radius: 7px;
+	--bar-h: 44px;
+	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * {
 	box-sizing: border-box;
@@ -21,23 +40,33 @@ body {
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
 	overflow: hidden;
+	background: #000;
 }
+[hidden] {
+	display: none !important;
+}
+
+/* ───────────── top bar ───────────── */
 header {
+	position: relative;
+	z-index: 20;
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	height: 42px;
-	padding: 0 10px;
-	background: linear-gradient(180deg, #1e232c 0%, #181c23 100%);
+	height: var(--bar-h);
+	padding: 0 8px 0 14px;
+	background: var(--bg-bar);
 	border-bottom: 1px solid var(--border);
-	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
-	z-index: 20;
+	box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.brand {
+	flex: none;
 }
 h1 {
 	margin: 0;
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 700;
-	letter-spacing: -0.3px;
+	letter-spacing: -0.2px;
 	white-space: nowrap;
 	color: #f0e6d2;
 }
@@ -45,128 +74,266 @@ h1 span {
 	color: var(--accent);
 	font-weight: 500;
 }
-.toolbar {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin-left: auto;
-	flex: none;
-}
-.tb-group {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 3px 8px;
-	background: rgba(255, 255, 255, 0.03);
-	border: 1px solid rgba(255, 255, 255, 0.05);
-	border-radius: 8px;
-}
-.tb-sep {
-	width: 1px;
-	height: 20px;
-	background: var(--border);
-}
-/* compact flat controls inside the bar: chips with a border only on hover/focus */
-.toolbar button,
-.toolbar select {
-	padding: 3px 9px;
-	font-size: 12px;
-	line-height: 18px;
-	border: 1px solid transparent;
-	border-radius: 6px;
-	background: transparent;
-}
-.toolbar button:hover:not(:disabled),
-.toolbar select:hover:not(:disabled) {
-	border-color: var(--border);
-	background: #2a313c;
-}
 
-button,
-select,
-summary {
-	font: inherit;
-	font-size: 13px;
-}
-button,
-select {
-	border: 1px solid var(--border);
-	border-radius: 5px;
-	color: inherit;
-	background: #252b35;
-	padding: 7px 11px;
-}
-button {
-	cursor: pointer;
-}
-button:hover:not(:disabled),
-summary:hover {
-	background: #303947;
-}
-button:active:not(:disabled) {
-	background: #3b4657;
-}
-/* accent primary action in the top bar (Open / Play) — after the generic button
-   rules so selector specificity stays ascending */
-.toolbar button.primary {
-	background: var(--accent);
-	border-color: transparent;
-	color: #1a1408;
-	font-weight: 600;
-}
-.toolbar button.primary:hover:not(:disabled) {
-	background: #e2c78d;
-}
-button:disabled,
-select:disabled {
-	opacity: 0.45;
-	cursor: default;
-}
-button:focus-visible,
-select:focus-visible,
-summary:focus-visible,
-input:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 3px;
-}
-[hidden] {
-	display: none;
-}
+/* status pill: dot + one truncated line; tone set by main.js setStatus */
 #status {
-	flex: 1;
-	min-width: 0;
+	flex: 1 1 auto;
+	min-width: 60px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	color: var(--muted);
 	font-size: 12px;
 	white-space: nowrap;
 	overflow: hidden;
+}
+#status::before {
+	content: "";
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--faint);
+}
+#status {
 	text-overflow: ellipsis;
 }
-.areapick {
+#status[data-tone="info"]::before {
+	background: var(--ok);
+}
+#status[data-tone="busy"]::before {
+	background: var(--warn);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+#status[data-tone="error"] {
+	color: var(--err);
+}
+#status[data-tone="error"]::before {
+	background: var(--err);
+}
+@keyframes pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#status[data-tone="busy"]::before {
+		animation: none;
+	}
+}
+
+.toolbar {
+	flex: none;
 	display: flex;
 	align-items: center;
-	gap: 5px;
-	font-size: 10px;
+	gap: 6px;
+}
+.tb-group {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px;
+	background: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius) + 2px);
+}
+
+/* shared control look */
+button,
+select,
+input {
+	font: inherit;
+	font-size: 13px;
+	color: inherit;
+}
+button {
+	cursor: pointer;
+}
+.ico {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.toolbar button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 10px;
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--text);
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	transition:
+		background-color 0.12s,
+		border-color 0.12s,
+		color 0.12s;
+}
+.toolbar button:hover:not(:disabled) {
+	background: var(--bg-hover);
+}
+.toolbar button:active:not(:disabled) {
+	background: var(--bg-active);
+}
+.toolbar button.primary {
+	color: var(--accent-ink);
+	font-weight: 600;
+	background: var(--accent);
+}
+.toolbar button.primary:hover:not(:disabled) {
+	background: var(--accent-hover);
+}
+.toolbar .icon-btn {
+	border-color: var(--border);
+	background: var(--bg-raised);
+}
+.toolbar .icon-btn.on {
+	color: var(--accent);
+	border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+	background: color-mix(in srgb, var(--accent) 10%, var(--bg-raised));
+}
+.toolbar kbd {
+	margin-left: 2px;
+}
+button:disabled,
+select:disabled,
+input:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+:is(button, select, input, summary):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* Area picker: icon + label + monospace select in one field */
+.field {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 34px;
+	padding: 0 4px 0 10px;
+	color: var(--muted);
+	background: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius) + 2px);
+}
+.field-label {
+	font-size: 11px;
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
+}
+.field select {
+	width: 104px;
+	height: 26px;
+	padding: 0 6px;
+	font-family: var(--mono);
+	font-size: 12px;
+	color: var(--text);
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+	border-radius: 5px;
+}
+
+kbd {
+	font:
+		10.5px var(--mono),
+		monospace;
+	padding: 0 4px;
+	line-height: 15px;
+	color: var(--muted);
+	border: 1px solid var(--border-strong);
+	border-bottom-width: 2px;
+	border-radius: 4px;
+}
+
+/* View & sound popover */
+.menu {
+	position: relative;
+}
+.popover {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	z-index: 30;
+	width: 280px;
+	padding: 6px 14px 14px;
+	background: var(--panel);
+	border: 1px solid var(--border-strong);
+	border-radius: 10px;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+.popover h3,
+.dd-pane h3 {
+	margin: 10px 0 6px;
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--faint);
+}
+.popover .row {
+	display: grid;
+	grid-template-columns: 64px 1fr auto;
+	align-items: center;
+	gap: 10px;
+	min-height: 34px;
+	font-size: 13px;
 	color: var(--muted);
 }
-.areapick select {
-	width: 96px;
-	padding: 2px 6px;
-	font-family: ui-monospace, monospace;
-	font-size: 12px;
+.popover .row select {
+	grid-column: 2 / -1;
+	width: 100%;
+	min-width: 0;
+	height: 28px;
+	padding: 0 8px;
+	background: var(--bg-input);
 	border: 1px solid var(--border);
-	border-radius: 6px;
-	background: #20252d;
+	border-radius: 5px;
 }
-.areapick select#zoom,
-.areapick select#shader,
-.areapick select#vol-music,
-.areapick select#vol-sfx {
-	width: auto;
-	max-width: 180px;
+.popover output {
+	min-width: 38px;
+	text-align: right;
+	font: 12px var(--mono);
+	color: var(--text);
 }
+input[type="range"] {
+	width: 100%;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+/* narrow viewports: icons only, then drop the status line */
+@media (max-width: 1180px) {
+	.toolbar .lbl,
+	.toolbar kbd,
+	.field-label {
+		display: none;
+	}
+	.toolbar button {
+		padding: 0 8px;
+	}
+}
+@media (max-width: 560px) {
+	#status {
+		display: none;
+	}
+	header {
+		justify-content: space-between;
+	}
+	.field select {
+		width: 84px;
+	}
+}
+
 /* WebGL post-processing overlay stacked exactly over #view (shader-post.js).
    Pointer events pass through to the game canvas; sits above the world raster but
    below the debug drawer (15+). */
@@ -176,103 +343,130 @@ input:focus-visible {
 	z-index: 4;
 	image-rendering: auto;
 }
-#play-imported {
-	border-color: var(--accent);
-}
-#debug-toggle.on {
-	color: var(--accent);
-	border-color: var(--accent);
-}
-kbd {
-	font:
-		11px ui-monospace,
-		monospace;
-	padding: 0 4px;
-	border: 1px solid var(--border);
-	border-radius: 3px;
-	color: var(--muted);
-}
-/* debug drawer (main.js mountDebugDrawer): docked right of the stage, left of the party
-   column (--party-w). */
+
+/* ───────────── debug drawer (main.js mountDebugDrawer) ─────────────
+   Docked right of the stage, left of the party column (--party-w). */
 #debug-drawer {
 	position: absolute;
 	top: 0;
 	right: var(--party-w, 0px);
-	bottom: var(--dock-h);
+	bottom: var(--dock-h, 0px);
 	z-index: 15;
-	width: min(340px, 100%);
+	width: min(348px, 100%);
 	display: flex;
 	flex-direction: column;
 	background: var(--panel);
 	border-left: 1px solid var(--border);
-	border-right: 1px solid var(--border);
-	box-shadow: -8px 0 24px #0007;
+	box-shadow: -10px 0 28px rgba(0, 0, 0, 0.55);
+	backdrop-filter: blur(6px);
 }
-#debug-drawer[hidden] {
-	display: none;
-}
-.dd-tabs {
-	display: flex;
-	align-items: stretch;
-	border-bottom: 1px solid var(--border);
+.dd-head {
 	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 10px 10px 14px;
+	border-bottom: 1px solid var(--border);
+}
+.dd-head strong {
+	font-size: 13px;
+	font-weight: 600;
+	color: #f0e6d2;
+}
+/* segmented tab control */
+.dd-tabs {
+	flex: 1;
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
 }
 .dd-tabs button {
 	flex: 1;
-	padding: 9px 0;
+	height: 26px;
+	padding: 0;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--muted);
 	background: transparent;
 	border: 0;
-	border-bottom: 2px solid transparent;
-	border-radius: 0;
-	color: var(--muted);
+	border-radius: 5px;
+}
+.dd-tabs button:hover {
+	color: var(--text);
 }
 .dd-tabs button.on {
-	color: #fff;
-	border-bottom-color: var(--accent);
+	color: var(--text);
+	background: var(--bg-active);
+	box-shadow: inset 0 -2px 0 var(--accent);
 }
-.dd-tabs .dd-close {
-	flex: 0 0 40px;
+.dd-close {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	padding: 0;
 	font-size: 18px;
 	line-height: 1;
+	color: var(--muted);
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+}
+.dd-close:hover {
+	color: var(--text);
+	background: var(--bg-hover);
 }
 .dd-pane {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	padding: 6px 14px 16px;
+	gap: 10px;
+	padding: 12px;
 	overflow-y: auto;
+	scrollbar-width: thin;
 }
-.dd-pane[hidden] {
-	display: none;
-}
-.dd-pane h3 {
-	margin: 10px 0 0;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--muted);
+.dd-card {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 4px 12px 12px;
+	background: var(--bg-raised);
+	border: 1px solid var(--border);
+	border-radius: 9px;
 }
 .dd-pane h3 small {
 	margin-left: 4px;
 	font-weight: 400;
 	letter-spacing: 0;
 	text-transform: none;
+	color: var(--faint);
+}
+.dd-pane code {
+	font: 11px var(--mono);
+	color: var(--muted);
+}
+.dd-pane button {
+	padding: 6px 10px;
+	background: var(--bg-hover);
+	border: 1px solid var(--border-strong);
+	border-radius: 6px;
+}
+.dd-pane button:hover:not(:disabled) {
+	background: var(--bg-active);
 }
 .dd-pane select,
 .dd-pane input:not([type="checkbox"]) {
 	width: 100%;
 	min-width: 0;
-	padding: 6px 8px;
-	font: inherit;
-	font-size: 13px;
-	color: inherit;
-	background: #0f1217;
+	height: 32px;
+	padding: 0 8px;
+	background: var(--bg-input);
 	border: 1px solid var(--border);
-	border-radius: 5px;
+	border-radius: 6px;
 }
 .dd-pane #lab-action {
-	font-family: ui-monospace, monospace;
+	font-family: var(--mono);
 	font-size: 12px;
 }
 .dd-row {
@@ -290,33 +484,87 @@ kbd {
 	grid-template-columns: repeat(4, 1fr);
 	gap: 6px;
 }
-.dd-pane button {
-	padding: 6px 8px;
+.dd-grid button {
+	padding: 6px 4px;
+	font-size: 12px;
 }
-.dd-primary {
-	color: #1a1408;
+.dd-pane .dd-primary {
+	color: var(--accent-ink);
 	font-weight: 600;
 	background: var(--accent);
 	border-color: var(--accent);
 }
-.dd-primary:hover:not(:disabled) {
-	background: #e2c68b;
+.dd-pane .dd-primary:hover:not(:disabled) {
+	background: var(--accent-hover);
 }
-.dd-field {
-	display: grid;
-	gap: 4px;
-	font-size: 12px;
-	color: var(--muted);
-}
+
+/* switch-style checkboxes */
 .dd-check {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
+	min-height: 28px;
 	font-size: 13px;
+	cursor: pointer;
 }
-input[type="checkbox"] {
-	accent-color: var(--accent);
+.dd-check input[type="checkbox"] {
+	appearance: none;
+	flex: none;
+	position: relative;
+	width: 30px;
+	height: 17px;
+	margin: 0;
+	background: var(--bg-input);
+	border: 1px solid var(--border-strong);
+	border-radius: 999px;
+	cursor: pointer;
+	transition: background-color 0.15s;
 }
+.dd-check input[type="checkbox"]::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 11px;
+	height: 11px;
+	background: var(--muted);
+	border-radius: 50%;
+	transition: transform 0.15s;
+}
+.dd-check input[type="checkbox"]:checked {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+.dd-check input[type="checkbox"]:checked::after {
+	background: var(--accent-ink);
+	transform: translateX(13px);
+}
+
+/* Debug drawer › Log (log-console.js): one compact select per category. */
+.log-filter {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px 12px;
+}
+.log-filter .log-row {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.dd-pane .log-filter .log-row select {
+	width: auto;
+	height: 26px;
+	padding: 0 4px;
+	font-size: 12px;
+}
+.log-filter button {
+	grid-column: 1 / -1;
+}
+
+/* ───────────── stage ───────────── */
 #stage {
 	position: relative;
 	min-height: 0;
@@ -338,11 +586,6 @@ input[type="checkbox"] {
 	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
 	cursor: none;
 }
-
-/* The authored CHU HUD replaces the interim dock; the message pane replaces the
-   game log drawer (still toggleable inline via Debug). */
-/* GUICommonWindows.py:215–218 hides the action bar and log behind top windows.
-   The action bar lives on the engine canvas now, so only the DOM chrome hides. */
 #empty {
 	position: absolute;
 	inset: 0;
@@ -354,7 +597,7 @@ input[type="checkbox"] {
 }
 #empty h2 {
 	font-size: 22px;
-	color: #e3e6eb;
+	color: var(--text);
 	margin: 0 0 12px;
 	font-weight: 500;
 }
@@ -370,26 +613,4 @@ fieldset {
 	padding: 0;
 	margin: 0;
 	min-inline-size: 0;
-}
-
-/* Debug drawer › Log (log-console.js): one compact select per category. */
-.log-filter {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 6px 12px;
-}
-.log-filter .log-row {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	align-items: center;
-	gap: 6px;
-	font-size: 12px;
-}
-.log-filter .log-row select {
-	width: auto;
-	padding: 3px 4px;
-	font-size: 12px;
-}
-.log-filter button {
-	grid-column: 1 / -1;
 }

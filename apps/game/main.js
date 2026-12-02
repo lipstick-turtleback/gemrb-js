@@ -74,6 +74,49 @@ window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
 mountDebugGeometry(document.getElementById("debug-geometry"), logControl);
 mountDebugDrawer();
+mountSettingsMenu();
+mountRangeReadouts();
+
+/** Top-bar "View" popover (index.html #settings-menu): zoom, shader, volume. Host chrome
+ * only — each control keeps its own id binding. Closes on Escape, outside click, or the
+ * toggle; game hotkeys never fire while a control inside has focus. */
+function mountSettingsMenu() {
+	const menu = document.getElementById("settings-menu");
+	const toggle = document.getElementById("settings-toggle");
+	if (!menu || !toggle) {
+		mainLogger.warning("Host", "settings menu markup missing (#settings-menu / #settings-toggle)");
+		return;
+	}
+	const setOpen = (open) => {
+		menu.hidden = !open;
+		toggle.setAttribute("aria-expanded", String(open));
+		toggle.classList.toggle("on", open);
+	};
+	toggle.addEventListener("click", () => setOpen(menu.hidden));
+	document.addEventListener("pointerdown", (e) => {
+		if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
+	});
+	menu.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			setOpen(false);
+			toggle.focus();
+		}
+		e.stopPropagation(); // keep game hotkeys out of the popover's controls
+	});
+}
+
+/** Live "%" readouts next to range inputs (`<output for=…>`). */
+function mountRangeReadouts() {
+	for (const out of document.querySelectorAll("output[for]")) {
+		const input = document.getElementById(out.htmlFor.value);
+		if (!input) continue;
+		const sync = () => {
+			out.textContent = `${input.value}%`;
+		};
+		input.addEventListener("input", sync);
+		sync();
+	}
+}
 
 /** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
  * persisted per browser. Host chrome only — every control inside keeps its own id binding. */
@@ -121,6 +164,9 @@ function mountDebugDrawer() {
 		apply();
 	};
 	toggle.addEventListener("click", () => set({ open: !st.open }));
+	// The HUD's log button (grb-toggle-log) opens the Log tab — through the same state,
+	// so the choice persists like a manual one.
+	window.addEventListener("grb-toggle-log", () => set({ open: true, tab: "log" }));
 	document.getElementById("debug-close")?.addEventListener("click", () => set({ open: false }));
 	for (const b of drawer.querySelectorAll("[data-dtab]"))
 		b.addEventListener("click", () => set({ tab: b.dataset.dtab }));
@@ -297,6 +343,13 @@ const time = createTimeService();
 
 const setStatus = (msg) => {
 	statusEl.textContent = msg;
+	statusEl.title = msg; // full text when the bar truncates it
+	// Tone for the status pill only (host chrome); the message itself is unchanged.
+	statusEl.dataset.tone = /\b(fail|failed|error|unavailable|could not|cannot)\b/i.test(msg)
+		? "error"
+		: /…$/.test(msg)
+			? "busy"
+			: "info";
 };
 
 function reportBootFailure(error) {
@@ -488,12 +541,23 @@ async function boot(gameFilesystem, label, source = {}) {
 	// Dev mode: the area switcher is usable from boot on — even on the campaign
 	// menu and during character creation (it reloads into a debug party there).
 	const areasEl = document.getElementById("areas");
+	const areaRefs = listAreaRefs(eng.key.resources.values(), TYPE_BY_EXT.are);
+	// rule 12: an empty picker is a failure (it once went empty silently when the KEY
+	// index key format changed), so it names itself in the dev console.
+	if (!areaRefs.length)
+		mainLogger.warning(
+			"Host",
+			"Area picker: no ARE resources in the KEY index ({} entries)",
+			eng.key.resources.size,
+		);
 	areasEl.replaceChildren(
-		...listAreaRefs(eng.key.resources.keys(), TYPE_BY_EXT.are).map((ref) =>
+		...areaRefs.map((ref) =>
 			Object.assign(document.createElement("option"), { value: ref, textContent: ref }),
 		),
 	);
-	areasEl.disabled = false;
+	const requestedArea = params.get("area")?.toUpperCase();
+	if (requestedArea && areaRefs.includes(requestedArea)) areasEl.value = requestedArea;
+	areasEl.disabled = areaRefs.length === 0;
 	areasEl.onchange = () => {
 		const url = new URL(location.href);
 		url.searchParams.delete("save");
@@ -549,9 +613,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	]) {
 		const el = document.getElementById(elId);
 		el.value = String(getGameplayOption(optionName));
+		el.dispatchEvent(new Event("input")); // refresh the slider's % readout (host chrome)
 		el.onchange = () => {
 			const value = Number(el.value);
-			if (!Number.isSafeInteger(value)) return;
+			if (!Number.isSafeInteger(value)) {
+				mainLogger.warning("Host", "{}: ignoring non-integer volume {}", optionName, el.value);
+				return;
+			}
 			eng.setGameplayOption(optionName, value);
 			saveGameplayConfig();
 		};
@@ -573,23 +641,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		].map((s) => eng.prefetchString(s).catch(() => "")),
 	);
 	// No DOM in the game view (owner directive): game log lines go to the dev-console
-	// logger, shown in the top debug bar's Log tab; grb-toggle-log opens that tab.
-	window.addEventListener(
-		"grb-toggle-log",
-		() => {
-			const drawer = document.getElementById("debug-drawer");
-			const toggle = document.getElementById("debug-toggle");
-			if (drawer && toggle) {
-				drawer.hidden = false;
-				toggle.classList.add("on");
-				for (const b of drawer.querySelectorAll("[data-dtab]"))
-					b.classList.toggle("on", b.dataset.dtab === "log");
-				for (const p2 of drawer.querySelectorAll("[data-dpane]"))
-					p2.hidden = p2.dataset.dpane !== "log";
-			}
-		},
-		{ signal: keyboard.signal },
-	);
+	// logger, shown in the debug drawer's Log tab; mountDebugDrawer owns the
+	// grb-toggle-log listener (once per page, through its persisted state).
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
