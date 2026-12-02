@@ -151,6 +151,13 @@ the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded w
 IWD1/IWD2 only; the EEs print it on every portrait, with EE's standard UI font
 because `fonts.2da` ships no `NUMFONT` row. See `decisions.md` (2026-12-02).
 
+The green selection frame is `FRAME_PC_SELECTED` (slot 0), the yellow target frame
+`FRAME_PC_TARGET` (slot 1), both enabled per refresh (`PortraitWindow.py:386–391`):
+`GameIsPCSelected(pcID)` marks every selected PC, and only while a top window's
+`SelectionChangeHandler` owns the selection is it narrowed to
+`GameGetSelectedPCSingle()`. Framing on the single selection alone lights one portrait
+in a multi-selection (r1701).
+
 Do not repoint the AI control at `GUIBTACT` on EE: upstream's `SetSprites` fix is for
 the classic pack, and on EE it replaces the authored padlock icon with a 35×54
 classic sprite inside a 71×48 frame.

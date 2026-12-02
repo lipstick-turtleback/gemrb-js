@@ -25,6 +25,7 @@ import { selectAllOnPress } from "./GUICommon.js";
 import {
 	buttonDragDestHandler,
 	buttonDragSourceHandler,
+	getSelectionChangeHandler,
 	openInventoryWindowClick,
 	portraitButtonOnPress,
 	portraitButtonOnShiftPress,
@@ -439,7 +440,17 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
 			const states = actor.PCStats?.getStateString() ?? "";
 			const name = actor.getName();
-			const selected = single ? single === actor : Boolean(svc.game?.selected?.includes(actor));
+			// EnablePortrait's border law (:386–391): while a top window's
+			// SelectionChangeHandler owns the selection only the single selection is
+			// marked, otherwise GemRB.GameIsPCSelected marks EVERY selected PC. Using
+			// `single` as that test is wrong — GameGetSelectedPCSingle answers with the
+			// one selected PC whenever there is one, so only the first portrait lit up
+			// (owner report, r1701).
+			const selected = getSelectionChangeHandler()
+				? single === actor
+				: Boolean(
+						svc.gameIsPCSelected ? svc.gameIsPCSelected(pcID) : svc.game?.selected?.includes(actor),
+					);
 			const targetHere = target === actor;
 			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
 			const flag = portraitFlagText(pcID, svc, views);

@@ -41,6 +41,7 @@ import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
 import { updateTimers } from "../src/core/Interface.js";
 import { Point, Region } from "../src/core/Region.js";
+import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
 test("TextArea appends, autoscrolls to the bottom and trims history past 100 lines", () => {
@@ -449,16 +450,43 @@ for (const [edition, install, env, packs] of [
 			[2, true, SELECT_REPLACE],
 		]);
 
-		// selection and target borders, damage and death overlays
+		// selection and target borders, damage and death overlays.
+		// EnablePortrait (:386–391): without a SelectionChangeHandler the frame
+		// follows GemRB.GameIsPCSelected, i.e. EVERY selected PC carries it.
 		single = pc1;
 		target = pc2;
+		svc.gameSelectPC(1, true);
+		svc.gameSelectPC(2, true);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.selected, true);
+		assert.equal(
+			portraits.getControl(1).portrait.selected,
+			true,
+			"a second selected PC is marked too",
+		);
 		assert.equal(portraits.getControl(1).portrait.target, true);
 		// selection/target now ride engine Button borders (SetupButtonBorders)
 		assert.equal(b0.borders[0].enabled, true);
 		assert.equal(b0.borders[1].enabled, false);
+		assert.equal(
+			portraits.getControl(1).borders[0].enabled,
+			true,
+			"the green frame is per PC, not per single selection",
+		);
 		assert.equal(portraits.getControl(1).borders[1].enabled, true);
+		assert.equal(portraits.getControl(2).borders[0].enabled, false, "unselected PCs stay unmarked");
+		// A top window's handler narrows the frame to the single selection (:387).
+		setSelectionChangeHandler(() => {}, svc);
+		portraitBinding.refresh();
+		assert.equal(b0.borders[0].enabled, true, "the single selection keeps the frame");
+		assert.equal(
+			portraits.getControl(1).borders[0].enabled,
+			false,
+			"no frame while a top window owns the selection",
+		);
+		setSelectionChangeHandler(null, svc);
+		svc.gameSelectPC(2, false);
+		portraitBinding.refresh();
 		pc1.damage(3, 0, null, 0, 0, 0);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.hp, hp - 3);

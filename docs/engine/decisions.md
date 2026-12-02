@@ -13424,3 +13424,20 @@ BG2:EE capture.
 Both laws are pinned in `packages/engine/test/gui-hud.test.js` for the EE and the
 classic install (authored `GUILS10` art + hp text on EE, `GUIBTACT` override + no label
 on classic). Rows 1–2 of the [found-issues ledger](found-issues.md) record the findings.
+
+## 2026-12-02 · The portrait selection frame follows GameIsPCSelected
+
+Owner report: three selected party members, one green portrait frame.
+`EnablePortrait` (`PortraitWindow.py:386–391`) has two branches and the port used only
+one input for both: `GemRB.GameIsPCSelected(pcID)` frames every selected PC, and only
+while `GUICommonWindows.SelectionChangeHandler` is installed (a top window owns the
+selection) does `pc == pcID` narrow it to `GameGetSelectedPCSingle()`. The port keyed
+the frame on the single selection unconditionally, and that value is non-null whenever a
+PC is selected, so a multi-selection lit one portrait.
+
+The refresh now asks `getSelectionChangeHandler()` (the ported
+`GUICommonWindows.py:112–128` global, set by `setTopWindow` when a top window opens and
+cleared when it closes) and falls back to the `gameIsPCSelected` seam, exactly as
+upstream. `GameGetSelectedPCSingle()` keeps its other job — the "opened a bag" and
+"dead in a store" visibility rules — where upstream uses it unconditionally.
+`gui-hud.test.js` pins both branches, and the found-issues ledger carries the row.
