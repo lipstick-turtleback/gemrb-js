@@ -1293,6 +1293,13 @@ export function bindActionsWindow(win, svc) {
 			btn.enableBorder(1, false);
 			btn.setAction(ControlAction.Click, null);
 			btn.setAction(ControlAction.RightClick, null);
+			// Spellbook.py:326–328 binds Shift on spell buttons. Each JS callback
+			// closes over its spell, so discard that binding when preparing any row.
+			btn.setAction(ControlAction.ShiftClick, null);
+			// Spellbook.py:257,353 assigns arrows only to pagers. A spell or item
+			// can take over that slot, so retire the old key (Button.cpp:690–696).
+			const key = btn.hotKey?.key;
+			if (key === GEM_KEY.LEFT || key === GEM_KEY.RIGHT) btn.setHotKey(0);
 		}
 		if (selected === 0) {
 			setActionLevel(UAW.STANDARD);

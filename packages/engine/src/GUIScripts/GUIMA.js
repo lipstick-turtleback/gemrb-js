@@ -15,7 +15,7 @@
 // hasFeature, and the GameCheck booleans isBG2OrEE / isBG1 / isIWD2 / isPST.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
-import { ControlAction, controlActionKey } from "../core/GUI/Control.js";
+import { ControlAction, ControlType, controlActionKey } from "../core/GUI/Control.js";
 import { GEM_KEY, GEM_MB } from "../core/GUI/EventMgr.js";
 import { MapNoteState } from "../core/GUI/MapControl.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
@@ -284,7 +284,6 @@ export function addNoteWindow(svc) {
 		noteLabel = replaceSubview(noteWindow, 1, (id, frame) =>
 			createView(id, ViewType.TEXTAREA, frame, svc, { font: svc.getFont?.("NORMAL") ?? null }),
 		);
-		noteLabel?.setFlags(TextAreaFlags.Editable, BitOp.OR);
 		noteLabel?.setColor(ColorWhitish, COLOR_TYPE.NORMAL);
 
 		// center relative to map
@@ -300,10 +299,13 @@ export function addNoteWindow(svc) {
 		);
 	} else {
 		noteLabel = noteWindow.getControl(1);
-		// NOTE_LABEL.SetBackground(None): the port's TextArea owns no background
-		// sprite seam yet (decision r1043), so the CHU default stays.
+		noteLabel?.setBackground(null); // GUIMA.py:213
 	}
 
+	// GUIMA.py:201–202 enables editing after IWD2 replaces the original field.
+	// BG2:EE authors a TextArea here too, so enable its input on the existing control.
+	if (noteLabel?.ControlType === ControlType.TEXTAREA)
+		noteLabel.setFlags(TextAreaFlags.Editable, BitOp.OR);
 	noteLabel?.setText(text);
 
 	for (let i = 0; i < 8; i++) {

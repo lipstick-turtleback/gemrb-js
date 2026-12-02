@@ -63,7 +63,8 @@ export function createView(id, type, frame, services = {}, args = {}) {
 			if (!view.font) Log(LogLevel.WARNING, "GUIClasses", "CreateView: no button font for {}", id);
 			break;
 		case ViewType.TEXTAREA:
-			view = new TextArea(frame, args.font ?? null);
+			// GUIScript.cpp:2005 → TextArea.cpp:224 → ScrollView.cpp:99,114–118 (SBGLOB).
+			view = new TextArea(frame, args.font ?? null, null, services.getScrollbarTemplate?.());
 			break;
 		case ViewType.SCROLLBAR: {
 			// GUIScript.cpp:2021–2044 — six frames of the named BAM, by index list.

@@ -60,6 +60,7 @@ import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
 import {
 	ControllerButton,
+	EventType,
 	GEM_KEY,
 	GEM_MB,
 	GEM_MOD,
@@ -215,9 +216,8 @@ export class GameControl extends View {
 		this.trackerID = 0;
 		this.distance = 0;
 		this.highlighted = [];
-		// Port addition: Tab took the container/door highlight flags transiently
-		// (BG2:EE "Reveal Details", see dispatchEvent) — remembered here so a
-		// release only clears what the press added.
+		// Port addition: the two BG2:EE Reveal Details inputs are independent.
+		this.revealDetails = false;
 		this.tabReveal = false;
 		this.isSelectionRect = false;
 		this.isFormationRotation = false;
@@ -645,12 +645,13 @@ export class GameControl extends View {
 	 * (DisplayHeadHPNames); ESCAPE resets the action bar and the target mode.
 	 *
 	 * Port addition: in BG2:EE the same key is "Reveal Details" — while it is held the
-	 * containers and doors are outlined too, so the press takes the flag pair the ALT
-	 * modifier uses (:587–590) and OnKeyRelease gives it back. It is only taken
-	 * transiently when the sidebar toggle is off, so releasing Tab can never clear a
-	 * highlight the player switched on deliberately.
+	 * containers and doors are outlined too, using the flag pair ALT uses (:587–590).
+	 * Tab's release is observed even if a different window has taken keyboard focus.
 	 */
 	dispatchEvent(event) {
+		if (event.type === EventType.KeyUp)
+			return event.keycode === GEM_KEY.TAB && this.tabReveal && this.onKeyRelease(event);
+
 		// GameControl.cpp:687–690 — `if (!window || window->IsDisabled() || (Flags() &
 		// IgnoreEvents)) return false;`: the *window's* disabled state (a top window is open),
 		// never the control's own. r1694e: the port read `this.isDisabled()` plus a
@@ -660,10 +661,7 @@ export class GameControl extends View {
 			return false;
 		if (event.keycode === GEM_KEY.TAB) {
 			this.services.displayHeadHPNames?.(true, this.viewport);
-			if (!this.revealDetails) {
-				this.tabReveal = true;
-				GameControl.DebugFlags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
-			}
+			this.tabReveal = true;
 			return true;
 		}
 		if (event.keycode === GEM_KEY.ESCAPE) {
@@ -728,7 +726,8 @@ export class GameControl extends View {
 	 */
 	mapDebugFlags() {
 		let flags = GameControl.DebugFlags;
-		if (modState(GEM_MOD.ALT)) flags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
+		if (modState(GEM_MOD.ALT) || this.tabReveal || this.revealDetails)
+			flags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
 		return flags;
 	}
 
@@ -737,21 +736,15 @@ export class GameControl extends View {
 	 * magnifier keeps the container/door highlight on. GemRB has no such toggle — it
 	 * sets that flag pair while ALT is held (GameControl.cpp:587–590) and from a
 	 * two-finger touch (:1569–1572), which touch-up clears unless ALT is down
-	 * (:1591–1595) — so the button flips exactly those bits and the drawing law stays
-	 * the engine's own `Map::DrawHighlightables` (Map.cpp:728–771).
+	 * (:1591–1595). The button adds those bits to the draw flags independently of
+	 * those inputs. The drawing law is `Map::DrawHighlightables` (Map.cpp:728–771).
 	 * @returns {boolean} the new state
 	 */
 	toggleRevealDetails() {
-		GameControl.DebugFlags ^= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
-		const on = Boolean(GameControl.DebugFlags & DEBUG_SHOW_CONTAINERS);
+		this.revealDetails = !this.revealDetails;
 		// the same MESSAGE line the cheat key prints (:1117–1118)
-		Log(LogLevel.MESSAGE, "GameControl", `Reveal details ${on ? "ON" : "OFF"}`);
-		return on;
-	}
-
-	/** The persistent reveal-details state (port addition — see toggleRevealDetails). */
-	get revealDetails() {
-		return Boolean(GameControl.DebugFlags & DEBUG_SHOW_CONTAINERS);
+		Log(LogLevel.MESSAGE, "GameControl", `Reveal details ${this.revealDetails ? "ON" : "OFF"}`);
+		return this.revealDetails;
 	}
 
 	/** DrawSelf (GameControl.cpp:560–606): info outlines, the fog-updating map,
@@ -1762,17 +1755,15 @@ export class GameControl extends View {
 
 	/** OnKeyRelease (GameControl.cpp:1153–1189). */
 	onKeyRelease(key, mod) {
+		if (key.keycode === GEM_KEY.TAB) {
+			// GameControl.cpp:1161–1164 removes overhead names/HP. Clear the port's
+			// held reveal even if a modifier was pressed or the focus moved meanwhile.
+			this.services.displayHeadHPNames?.(false, this.viewport);
+			this.tabReveal = false;
+			return true;
+		}
 		if (mod & GEM_MOD.CTRL) return this.onCheatKeyRelease(key, mod);
 		switch (key.keycode) {
-			case GEM_KEY.TAB: // remove the overhead names/HP
-				this.services.displayHeadHPNames?.(false, this.viewport);
-				// Port addition: give back the transient reveal-details flags Tab took on
-				// press (see dispatchEvent) — the sidebar toggle's own state is untouched.
-				if (this.tabReveal) {
-					this.tabReveal = false;
-					GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
-				}
-				break;
 			case GEM_KEY.UP:
 			case GEM_KEY.DOWN:
 			case GEM_KEY.LEFT:

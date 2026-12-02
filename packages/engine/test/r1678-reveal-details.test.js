@@ -92,10 +92,25 @@ test("releasing Tab never clears a highlight the sidebar button switched on", ()
 	const gc = control();
 	gc.toggleRevealDetails(); // permanent
 	gc.dispatchEvent({ keycode: GEM_KEY.TAB });
-	assert.equal(gc.tabReveal, false, "nothing to give back — the pair was already on");
+	assert.equal(gc.tabReveal, true, "the held state also applies while the toggle is on");
 	assert.equal(gc.onKeyRelease({ keycode: GEM_KEY.TAB }), true);
 	assert.equal(gc.revealDetails, true, "the permanent state survives Tab");
 	assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS);
+});
+
+test("EE reveal inputs preserve the underlying GemRB door flags", () => {
+	const gc = control();
+	GameControl.DebugFlags = DOORS;
+	try {
+		gc.dispatchEvent({ keycode: GEM_KEY.TAB });
+		gc.toggleRevealDetails();
+		gc.onKeyRelease({ keycode: GEM_KEY.TAB }, GEM_MOD.CTRL);
+		assert.equal(gc.mapDebugFlags(), CONTAINERS | DOORS);
+		gc.toggleRevealDetails();
+		assert.equal(gc.mapDebugFlags(), DOORS);
+	} finally {
+		GameControl.DebugFlags = 0;
+	}
 });
 
 test("the authored right-pane magnifier is bound on EE and drives the toggle", () => {

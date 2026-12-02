@@ -21,21 +21,16 @@
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction, ControlType } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import {
-	getScriptingView,
-	registerScriptableControl,
-	viewAddAlias,
-} from "../core/GUI/GUIScriptInterface.js";
+import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../core/GUI/Label.js";
-import { COLOR_TYPE, TextArea, TextAreaFlags } from "../core/GUI/TextArea.js";
+import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
 import { Color } from "../core/RGBAColor.js";
-import { deleteControl } from "./GUIClasses.js";
+import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
 // GUIJRNL.py:15–20 — module state, exactly like the Python globals.
@@ -82,27 +77,6 @@ function setControlColor(control, color, index = COLOR_TYPE.NORMAL) {
 			control.ControlType,
 		);
 	}
-}
-
-/** GUIClasses.py:197–200 GWindow.ReplaceSubview + 153–158 CreateSubview:
- * remove the old view (clearing its refs), create the replacement at the same
- * id and frame, then move its alias into the window's group. */
-function replaceSubview(window, id, makeView) {
-	const subview = window.getControl(id);
-	if (!subview) {
-		Log(LogLevel.ERROR, "GUIJRNL", "ReplaceSubview: window has no control {}", id);
-		return null;
-	}
-	const newId = subview.controlId & 0xffffffff;
-	const f = subview.frame;
-	const frame = new Region(f.x, f.y, f.w, f.h);
-	const parent = subview.superView;
-	const view = makeView(newId, frame);
-	parent.addSubviewInFrontOfView(view, subview);
-	subview.removeFromSuperview();
-	subview.clearScriptingRefs?.();
-	registerScriptableControl(view, newId);
-	return view;
 }
 
 /** GetGameTime (GUIJRNL.py:107–116) — the date string the journal prints: the
@@ -324,9 +298,7 @@ export function addUserEntry(svc) {
 	const text = replaceSubview(window, 0, (newId, frame) => {
 		const font = svc.getFont?.("NORMAL") ?? null;
 		if (!font) Log(LogLevel.WARNING, "GUIJRNL", "AddUserEntry: NORMAL font unavailable");
-		const area = new TextArea(frame, font);
-		area.controlId = newId;
-		return area;
+		return createView(newId, ViewType.TEXTAREA, frame, svc, { font });
 	});
 	if (!text) {
 		window.close();

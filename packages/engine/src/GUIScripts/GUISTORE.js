@@ -120,7 +120,7 @@ function openItemAmountWindow(svc, entry, amount, select) {
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(svc.gs, icon, entry.ItemResRef);
 	const edit = win.getControl(6);
-	edit.numeric = true;
+	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // GUISTORE.py:1332
 	edit.setText(String(amount));
 	const max = entry.InfiniteSupply === -1 ? 999 : entry.AmountInStock;
 	const constrain = (value) => Math.max(0, Math.min(max, value));
@@ -140,7 +140,7 @@ function openItemAmountWindow(svc, entry, amount, select) {
 		win.close();
 	};
 	edit.setAction(ControlAction.CustomAction, confirm);
-	press(win, 2, svc.getString(11973), confirm);
+	press(win, 2, svc.getString(11973), confirm).makeDefault();
 	press(win, 1, svc.getString(13727), () => win.close());
 	win.displayModal(ModalShadow.Gray);
 	win.setFocused(edit);

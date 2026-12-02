@@ -331,12 +331,16 @@ export function readChu(engine, pack) {
  * @param {{w: number, h: number}} screen
  */
 export function makeWindow(engine, chu, index, screen) {
+	const { hasFeature } = engine.gameData.services;
 	const manager = new WindowManager({
 		getScreenSize: () => screen,
 		getMilliseconds: () => 0,
+		getCursorSprite: engine.getCursorSprite,
+		hasFeature,
 	});
 	const win = createWindowFromChu(chu, index, {
 		windowManager: manager,
+		hasFeature,
 		getAnimationFactory: engine.cache.peekBamFactory,
 		getBackgroundSprite: engine.cache.peekMosSprite,
 		getButtonFont: () => engine.getButtonFont?.(),

@@ -285,8 +285,6 @@ export class TextArea extends Control {
 		this.historyTimer = null;
 		this.scrollbar = null;
 		this.selectable = false;
-		// TextArea.cpp:360–377,739–746. The host supplies the editable text input.
-		this.editable = false;
 		// TextArea.cpp:245–260 — speaker portrait (PST dialogue scrolls).
 		this.speakerPic = null;
 		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).

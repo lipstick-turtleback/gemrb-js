@@ -5011,6 +5011,7 @@ export async function bootEngine({
 			loadTable: (name) => gameData.loadTable(name, true),
 			getSpell: (ref) => gameData.getSpell(ref, true),
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:24)
+			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			getMosaic: (name) => cache.peekMosSprite(name),
 			getScreenSize: () => guiHooks.windowManager?.screenSize() ?? { w: 640, h: 480 },
 			/** GemRB.GetGameString (GUIScript.cpp:275–297) — STR_LOADMOS/STR_AREANAME/
@@ -5332,9 +5333,8 @@ export async function bootEngine({
 	/**
 	 * The QF_ENTERGAME body of Interface::HandleFlags (Interface.cpp:858–884) after
 	 * CloseAllWindows: the Console script, the fade reset and ConsolidateParty run
-	 * here; StartGameControl, the area load that precedes ChangeMap(protagonist)
-	 * and the game window attach belong to the host (guiHooks.enterGame), which
-	 * prepares the uncached area asynchronously through the filesystem seam.
+	 * here before restoring GameControl and running the Game script. The host
+	 * callback prepares the uncached area for ChangeMap through the filesystem seam.
 	 */
 	function runEnterGame() {
 		Log(LogLevel.MESSAGE, "Core", "Setting up the Console..."); // :859
@@ -5342,6 +5342,9 @@ export async function bootEngine({
 		const wm = guiHooks.windowManager;
 		if (wm) wm.fadeColor = new Color(0, 0, 0, 0); // :862 FadeColor = Color()
 		game.consolidateParty(); // :865
+		// StartGameControl (:867) restores the instance and GC alias after
+		// HandleFlags detached it. This port retains the boot-owned control.
+		startGameControl(() => coreGameControl, config.Width ?? 0, config.Height ?? 0);
 		guiScriptEngine.runFunction("Game", "EnterGame"); // :868–869
 		if (!guiHooks.enterGame) {
 			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
@@ -6525,6 +6528,7 @@ export async function bootEngine({
 		getFont,
 		getTextFont,
 		getButtonFont,
+		getCursorSprite, // GetCursorSprite (Interface.cpp:3611–3614)
 		game,
 		createPartyMember,
 		loadCampaignTemplate,

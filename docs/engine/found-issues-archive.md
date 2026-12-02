@@ -1,5 +1,29 @@
 # Found issues — archive (fixed / closed rows)
 
+## 2026-12-03 · Combat action-bar callbacks
+
+- **P1 · Fixed.** Shift-clicking Talk after closing Cast invoked the old
+  spell callback. When a list shrank to one page, Left Arrow could invoke
+  the spell occupying the former pager. The stock GUIW regression reproduces
+  both through EventMgr and confirms that F1 still invokes Talk. See the [action-bar decision](decisions.md#2026-12-03--action-bar-redraws-retire-spell-and-paging-bindings).
+
+## 2026-12-03 · HUD detail highlighting (CHU audit row 9)
+
+- **P3 · Fixed.** Holding Tab changed the HUD Highlight toggle because both
+  paths wrote the same debug bits. Opening a page while holding Tab could also
+  strand the temporary highlight. The engine now combines independent input
+  states when drawing. The stock GUIW10 regression checks the real magnifier
+  button and releases Tab after opening Records. See the [decision and test coverage](decisions.md#2026-12-03--hud-highlight-and-held-tab-can-overlap).
+
+## 2026-12-03 · Area-map note editor
+
+- **P2 · Fixed.** In stock BG2:EE, right-clicking the area map opened the note
+  editor but clicking the authored TextArea left text input inactive. The
+  original script only enabled text-area editing for the field it creates on
+  IWD2 (GUIMA.py:201–213). The port enables it by control type. The stock HUD
+  test verifies text input, note creation, edits, color and position, Cancel
+  and Remove. See the [map-note decision](decisions.md#2026-12-03--stock-area-map-notes-accept-text-and-update-the-area).
+
 ## 2026-12-02 · CHU window audit rows 1–6 and 10 (verified closed)
 
 Rows 1–6 and 10 of the [CHU window audit ledger](found-issues.md), re-checked

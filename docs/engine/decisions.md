@@ -13396,6 +13396,8 @@ while the art the EE-era packs author resolves) — a data fact, not a lookup bu
 - AREA and world map views formerly drew with missing image state. AREImporter.cpp:404–410,1456–1465 supplies the WED-named small map during area load and time-of-day changes. WMPImporter.cpp:106–123 binds the original map image and location icon factory when a campaign WMP is constructed, including save loads and world-map replacement.
 - BG2:EE authors the two top journal captions at identical bounds. Both get text in bg2/GUIJRNL.py:188–224. The port displays the chapter in that rectangle and shows the sort status on the sort button's tooltip. Clicking the empty part of the editor now restores the text container's focus after the mouse press suspends text input (TextContainer.cpp:789–826, EventMgr.cpp:245–255). Debug area jumps use chapter zero when the campaign template leaves the chapter unset, so the journal's chapter-zero page shows newly saved notes. The Canvas and Pixi adapters dispatch text separately from key events as SDL20Video.cpp:948–952 does.
 - The verification gallery captures the full authored frame with cursor feedback suppressed. The interaction audit routes events through EventMgr and WindowManager using each imported control's screen position. The startup and HUD tests also open the scripted pages and assert the resulting game state.
+- The HUD and startup window managers supply the configured caret through GetCursorSprite (Interface.cpp:3611–3614). The journal and biography editors share ReplaceSubview and CreateView (GUIClasses.py:145–158, GUIJRNL.py:144–154, GUIRECCommon.py:366–368, GUIScript.cpp:2005). The new text area copies the default SBGLOB scrollbar (ScrollView.cpp:99,114–118). The Records page receives CreateString (GUIScript.cpp:5525–5534), which the Customize dialog requires before enabling Biography. The stock HUD test scrolls an overflowing journal entry and saves edited biography text through the authored buttons.
+- The scripted window audit activates a real area and attaches GameControl before opening pages. MapControl.cpp:29–42,70–82 consumes the current area's image and dimensions. Previously the audit clicked the map with no current area and recorded the exception without failing.
 
 ## 2026-12-02 · BG2:EE portrait pane: authored AI art and the EE hp label
 
@@ -13482,3 +13484,80 @@ Also in this round: the loot toggle's invented "Quick loot" tooltip is gone
 store rent window's unavailable-room gating (`getRoomPrice`/`StoreSession.rentRoom`) now
 has its own pin, `gui-store-rent.test.js`. Ledger rows 1–6 and 10 moved to the archive,
 13/14 re-worded to what verification showed.
+
+## 2026-12-03 · Stock area-map notes accept text and update the area
+
+BG2:EE authors `GUIMAP:5` control 1 as a TextArea. GUIMA.py:201–213 sets the
+editable flag only when it creates a replacement on IWD2, then clears the
+background of the original field on the other games. The port now applies
+that editable flag to any TextArea serving as the note field. This is a
+data-driven addition for the stock EE layout. The authored field keeps
+its font, bounds and attached scrollbar. The original sprite-clearing
+call uses View's existing background API (View.h:193).
+
+The stock HUD regression drives right-click, color selection and SDL text
+input, then checks the exact stored area coordinates and note color. It also
+covers updating the note with Enter, discarding changes with Escape and
+removing the note through the authored Remove button. The web save test
+verifies that the ARE record and saved string override restore the note's text,
+color and coordinates after a fresh boot on BG2:EE and the classic demo
+(AREImporter.cpp:2398–2407).
+
+## 2026-12-03 · HUD Highlight and held Tab can overlap
+
+The Reveal Details port additions previously shared the GemRB debug bits.
+Holding Tab made the HUD toggle read as on, and changing the toggle or
+releasing Tab could clear highlights another input still owned. Tab's
+release could also go to a newly opened top window instead of GameControl.
+
+The HUD toggle and held Tab now contribute independent state to the draw
+flags, alongside GemRB's touch and Alt paths (GameControl.cpp:587–590,
+1569–1595). The HUD's event monitor observes the matching Tab release after
+the window manager handles it (EventMgr.cpp:317–330). The release also clears
+overhead names and HP (GameControl.cpp:1153–1164). The alternate input path
+uses the same release handler on focus loss, matching the SDL adapter's
+held-key release.
+
+The stock HUD regression presses the authored magnifier during Tab, tests
+both toggle directions, then opens Records and releases Tab there. The engine
+test exercises an active debug flag and a modifier change during the hold.
+
+## 2026-12-03 · Campaign entry preserves one CHU window stack
+
+The browser previously constructed a new WindowManager after character
+generation. The normal menu disposed its manager on entry, and the random
+hero path ran the entry scripts before a manager existed. The host now
+publishes one manager and the resolved HUD pack before either path.
+Character generation releases its input loop and hands that same manager to
+gameplay. The message pane opened by Game.EnterGame is reused when the
+remaining HUD panes load (Game.py:20–24, MessageWindow.py:22–63,
+WindowManager.cpp:87–100).
+
+The engine restores the retained GameControl and its GC scripting alias
+before Game.EnterGame, at StartGameControl's place in the transition
+(Interface.cpp:701–710,853–884). The stock regression opens START, enters
+with a generated protagonist, and verifies that START closes, Console
+remains hidden and the four gameplay panes each exist once on the same
+manager. The browser check reached character creation through the normal
+menu and confirmed that random entry reached the first area without the
+reported missing-manager, message-pane or GameControl diagnostics.
+
+## 2026-12-03 · Action-bar redraws retire spell and paging bindings
+
+The combat bar reuses twelve controls for its standard row and sub-rows
+(ActionsWindow.py:419–436,458–486). The port binds callbacks that capture the
+displayed spell (Spellbook.py:326–328). A redraw cleared left and right
+clicks but kept the Shift-click callback, so Escape followed by Shift-click
+on Talk could invoke an earlier spell. Clear the captured callback during
+the same reset.
+
+Spellbook.py:255–257,351–353 binds the arrow keys to paging buttons.
+Returning to a single page after spells were depleted could reuse one of
+those buttons for a spell while keeping the old arrow shortcut. Clear
+those shortcuts with Button.cpp:690–696 before redrawing. The active
+pagers rebind their shortcuts and the normal row still receives function keys
+through SetActionIcon (GUIScript.cpp:10563).
+
+The real-data GUIW regression sends Shift-click, F1 and paging keys through
+EventMgr. It verifies that the surviving spell's button keeps its art while
+Left Arrow stops invoking it as soon as the pager disappears.

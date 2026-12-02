@@ -11,12 +11,16 @@ import {
 	bindActionsWindow,
 	bootEngine,
 	ControlAction,
+	CREKnownSpell,
 	createWindowFromChu,
 	EventMgr,
 	extToType,
 	GEM_KEY,
 	GEM_MB,
+	GEM_MOD,
+	gemFunctionX,
 	IE,
+	Point,
 	parseChu,
 	TargetMode,
 	WindowManager,
@@ -64,7 +68,9 @@ for (const [edition, install, env, packs] of [
 			}
 		}
 		assert.ok(chu);
-		const manager = new WindowManager();
+		const manager = new WindowManager({ getScreenSize: () => ({ w: 1920, h: 1080 }) });
+		const events = new EventMgr({ windowManager: manager });
+		manager.setEventMgr(events);
 		const win = createWindowFromChu(
 			chu,
 			chu.windows.findIndex((w) => w.windowId === 3),
@@ -146,6 +152,20 @@ for (const [edition, install, env, packs] of [
 			eng.getString(4933),
 			"Escape restores the standard row",
 		);
+		const talk = win.getControl(0);
+		const position = talk.convertPointToScreen(
+			new Point(Math.floor(talk.frame.w / 2), Math.floor(talk.frame.h / 2)),
+		);
+		events.dispatchEvent(EventMgr.createMouseMotionEvent(position, GEM_MOD.SHIFT));
+		events.dispatchEvent(
+			EventMgr.createMouseBtnEvent(position, GEM_MB.ACTION, true, GEM_MOD.SHIFT),
+		);
+		events.dispatchEvent(
+			EventMgr.createMouseBtnEvent(position, GEM_MB.ACTION, false, GEM_MOD.SHIFT),
+		);
+		assert.equal(casts.length, 0, "Shift-clicking Talk cannot invoke the previous spell");
+		events.dispatchEvent(EventMgr.createKeyEvent(gemFunctionX(1), true));
+		assert.equal(eng.control.getTargetMode(), TargetMode.Talk, "F1 still invokes Talk");
 		win.getControl(castIdx).performAction(ControlAction.Click);
 		eng.control.onMouseUp({ x: 0, y: 0, button: GEM_MB.MENU }, 0);
 		assert.equal(binding.refresh(), true);
@@ -182,6 +202,33 @@ for (const [edition, install, env, packs] of [
 			"",
 			"normal Cast does not assign the prior actor's slot",
 		);
+
+		if (!eng.isEE) return;
+		// After depletion shrinks the spell list, the Left arrow becomes a
+		// spell icon again. Pan keys must not invoke that spell's action.
+		const otherBook = other.spellbook;
+		const level = otherBook.spells[1][0];
+		otherBook.setMemorizableSpellsCount(13, 1, 0);
+		for (let i = 1; i < 50 && level.memorizedSpells.length < 13; i++) {
+			const ref = `SPWI${100 + i}`;
+			if (level.knownSpells.some((spell) => spell.SpellResRef.toUpperCase() === ref)) continue;
+			if (!eng.gameData.getSpell(ref, true)) continue;
+			otherBook.addKnownSpell(new CREKnownSpell(ref, 0, 1));
+			assert.ok(eng.memorizeSpell(other, 1, 0, ref));
+		}
+		assert.equal(level.memorizedSpells.length, 13);
+		otherBook.chargeAllSpells();
+		win.getControl(castIdx).performAction(ControlAction.Click);
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RIGHT, true));
+		assert.equal(eng.dictionary.get("TopIndex"), 10, "Right advances the spell page");
+		for (const spell of level.memorizedSpells.slice(1)) otherBook.depleteSpell(spell);
+		binding.refresh();
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
+		assert.equal(eng.dictionary.get("TopIndex"), 0, "Left goes back to the remaining spell");
+		assert.ok(win.getControl(0).picture, "the first slot is a spell again");
+		const previousCasts = casts.length;
+		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
+		assert.equal(casts.length, previousCasts, "Left cannot invoke the spell replacing the pager");
 	});
 
 	test(`BG2 ${edition} action bar Use opens the equipment sub-row and uses items`, {

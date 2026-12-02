@@ -208,7 +208,9 @@ increment.
 Round 1700 fixed SB-1, STO-1 through STO-3, HUD-1, HUD-4, and DL-01. The
 scripted follow-up exercised the stock BG2:EE screens in the production HUD.
 Information and Biography now use the selected actor, campaign clock and
-GUIREC pack. The Store opens item descriptions from GUISTORE and keeps a
+GUIREC pack. Customize opens the Biography editor, which scrolls using the
+shared scrollbar and saves custom text through the game's string override.
+The Store opens item descriptions from GUISTORE and keeps a
 merchant-opened bag in the existing window. The journal editor accepted SDL
 text input and saved it to the active campaign. In the browser, clicking the
 journal's blank writing area, typing, and pressing Done also displayed the
@@ -217,16 +219,25 @@ the original resource sprites, and the world map responds to its scroll
 button.
 
 The wider authored-window pass rendered all 476 records without cropping and
-dispatched mouse events across all 4,449 controls with zero exceptions. The
-production HUD regression tests cover selected gameplay paths. Other
+dispatched mouse events across all 4,449 controls with zero exceptions. With
+AR0601 active, the scripted audit dispatched 243 clicks across seven populated
+panels with zero exceptions. The production HUD regression tests assert the
+resulting campaign state for selected gameplay paths. Other
 state-dependent branches and upstream TODOs, including Assign Keys and the
 journal delete confirmation, still need individual coverage or implementation.
+
+The December 3 follow-up verified the stock area-map note editor through the HUD.
+A right-click opens the editor and typing now reaches the authored text area.
+The regression checks creation, editing with Enter, cancellation with Escape,
+color selection, stored map coordinates and removal. A separate save test
+checks that the text, color and coordinates survive a fresh boot.
 
 ## Reproducing
 
 ```sh
-npm run chu:gallery          # 476 PNGs + 35 contact sheets + manifest.json under grb-tmp/
+npm run chu:gallery -- --size 2048x1537  # 476 window PNGs, 34 populated pack sheets, and manifest
 npm run chu:interact         # per-control input sweep -> grb-tmp/chu-interact.json
+npm run chu:live             # scripted panels with real data and screen-coordinate clicks
 ```
 
 Group reports with the per-window tables and probe transcripts:

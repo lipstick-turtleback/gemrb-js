@@ -4,13 +4,10 @@
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import {
-	getScriptingView,
-	registerScriptableControl,
-	viewAddAlias,
-} from "../core/GUI/GUIScriptInterface.js";
-import { COLOR_TYPE, TextArea } from "../core/GUI/TextArea.js";
+import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
 import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
@@ -24,6 +21,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
 import { isBG1, isBG2OrEE, isPST } from "./GameCheck.js";
+import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import {
 	addDefaultVoiceSet,
 	getClassRowName,
@@ -94,31 +92,24 @@ export function openCustomizeWindow(actor, services) {
 }
 
 /** OpenBiographyEditWindow (GUIRECCommon.py:308–399), BG2 and BG2:EE path. */
-function openBiographyEditWindow(actor, { loadWindow, getString, createString }) {
+function openBiographyEditWindow(actor, services) {
+	const { loadWindow, getString, createString } = services;
 	const window = loadWindow(23, "GUIREC"); // GUIRECCommon.py:339
-	if (!window) return;
-	const original = window.getControl(4);
-	if (!original) {
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIREC", "OpenBiographyEditWindow: GUIREC:23 did not load");
+		return;
+	}
+	deleteControl(window, 6); // GUIRECCommon.py:338
+	const area = replaceSubview(window, 4, (id, frame) => {
+		const font = services.getFont?.("NORMAL") ?? window.getControl(id)?.font ?? null;
+		return createView(id, ViewType.TEXTAREA, frame, services, { font });
+	});
+	if (!area) {
 		window.close();
 		return;
 	}
-	// GUIRECCommon.py:338 DeleteControl(6): the view dies, so its scripting
-	// refs are unregistered (View::~View → ClearScriptingRefs, View.cpp:35–37).
-	const dropped = window.getControl(6);
-	dropped?.clearScriptingRefs();
-	dropped?.removeFromSuperview();
-	const area = new TextArea(original.frame, original.font);
-	area.controlId = original.controlId;
-	area.editable = true;
+	area.setFlags(TextAreaFlags.Editable, BitOp.OR); // GUIRECCommon.py:366–367
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
-	const parent = original.superView;
-	parent.addSubviewInFrontOfView(area, original);
-	original.removeFromSuperview();
-	// GUIRECCommon.py:366 ReplaceSubview: CreateSubview (GUIClasses.py:156–161)
-	// deletes the old control (clearing its refs) and aliases the new one under
-	// the same window id, so window.GetControl(id) resolves the replacement.
-	original.clearScriptingRefs();
-	registerScriptableControl(area, area.controlId);
 	let ref = actor.getVerbalConstant(Verbal.Bio);
 	area.setText(getString(ref));
 
@@ -144,7 +135,11 @@ function openBiographyEditWindow(actor, { loadWindow, getString, createString })
 		actor.StrRefs[Verbal.Bio] = ref;
 		window.close();
 	});
-	bindButton(window, 2, getString(13727), () => window.close());
+	bindButton(window, 2, getString(13727), () => window.close())?.setHotKey(
+		GEM_KEY.ESCAPE,
+		0,
+		false,
+	);
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(area);
 }

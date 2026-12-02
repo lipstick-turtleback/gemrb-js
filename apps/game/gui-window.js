@@ -64,7 +64,6 @@ import {
 	selectionChanged,
 	setCurrentDateTokens,
 	setGamedaysAndHourToken,
-	setWindowManager,
 	TextContainer,
 	toggleInventoryWindow,
 	toggleJournalWindow,
@@ -181,6 +180,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// one clock: reuse the engine's injected GetMilliseconds (I6)
 		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
 		hasFeature,
+		getCursorSprite: eng.getCursorSprite, // Interface.cpp:3611–3614
 		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
 		// hint lift — the DI seam for that core global (rule 14).
 		getGameControl: () => services.gameControl ?? null,
@@ -215,7 +215,6 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
 	manager.setEventMgr(events);
 	// Canonical WindowManager instance (Interface.h wm member; core->GetWindowManager()).
-	setWindowManager(manager);
 	// GlobalTimer::DoFadeStep mutates WindowManager::FadeColor; the host's HUD
 	// manager is the one DrawWindows reads, not the temporary boot-time seam.
 	if (eng.timer) eng.timer.services.windowManager = manager;
@@ -224,18 +223,27 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// same WindowManager chain as every other view.
 	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
 	const gameControl = services.gameControl;
-	if (gameControl) {
-		manager.gameWin.addSubviewInFrontOfView(gameControl);
+	const activateGameWindow = () => {
+		if (!gameControl) return;
+		if (gameControl.getWindow() !== manager.gameWin)
+			manager.gameWin.addSubviewInFrontOfView(gameControl);
 		manager.gameWin.setDisabled(false);
 		manager.gameWin.setVisible(true);
 		// Interface.cpp:882 — gamewin->Focus(): without it GetFocusWindow
 		// (WindowManager.cpp:341) finds nothing and OnKeyPress never runs, so the
 		// keymap hotkeys (Journal/Map/Records...) die.
 		manager.gameWin.focus();
+	};
+	if (gameControl) {
+		if (!services.deferGameWindow) activateGameWindow();
 		// GameControl.cpp:116–118 — global mouse motion and TAB/ESCAPE taps observe
 		// every event after WindowManager and cannot consume it (EventMgr.cpp:317–330).
 		events.registerEventMonitor((e) => gameControl.onGlobalMouseMove(e), 1 << EventType.MouseMove);
-		events.registerEventMonitor((e) => gameControl.dispatchEvent(e), 1 << EventType.KeyDown);
+		// Also observe KeyUp so the held Reveal Details state clears under a top window.
+		events.registerEventMonitor(
+			(e) => gameControl.dispatchEvent(e),
+			(1 << EventType.KeyDown) | (1 << EventType.KeyUp),
+		);
 	}
 	// Interface::GetFont seam + BAM-cache fallback, same as the DOM path.
 	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
@@ -268,9 +276,12 @@ export function prepareHudWindowManager(eng, services = {}) {
 	eng.guiHooks.windowManager = manager;
 	eng.guiHooks.windowServices = {
 		gs: eng.guiScript,
+		getFont,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		getBackgroundSprite: eng.cache.peekMosSprite,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack, pos),
 	};
-	return { manager, events, getFont, factory };
+	return { manager, events, getFont, factory, activateGameWindow };
 }
 
 /**
@@ -452,7 +463,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? chuName, pos),
 		getView: hudView,
 		getFont,
+		getScrollbarTemplate: eng.cache.peekScrollbarTemplate,
 		getString: (ref) => eng.getString(ref),
+		createString: eng.createString, // GUIScript.cpp:5525–5534 (biography overrides)
 		// core->GetTokenDictionary (Interface.h) — <CLASS>/<LEVEL>/<NEXTLEVEL> tokens
 		// for the record-sheet overview (GUIREC.GetStatOverview).
 		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
@@ -662,7 +675,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		gameSelectPCSingle: (pcID) => eng.game.selectPCSingle(pcID),
 		// BG2:EE "Reveal Details" (PortraitWindow.js port addition): the right-pane
-		// magnifier flips GameControl's container/door debug flag pair.
+		// magnifier toggles persistent highlights in GameControl.
 		toggleRevealDetails: () => services.gameControl?.toggleRevealDetails?.() ?? false,
 		isRevealingDetails: () => services.gameControl?.revealDetails ?? false,
 

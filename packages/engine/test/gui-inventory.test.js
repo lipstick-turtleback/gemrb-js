@@ -468,6 +468,9 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	row.onMouseUp(new Point(), { button: GEM_MB.ACTION, repeats: 2 });
 	const amount = manager.modalWindow();
 	assert.equal(amount.windowId, 16);
+	const quantity = amount.getControl(6);
+	quantity.textInput({ text: "xyz" });
+	assert.equal(quantity.queryText(), "1", "merchant quantity also rejects letters");
 	amount.getControl(6).setText("2");
 	amount.getControl(6).performAction(ControlAction.CustomAction);
 	assert.equal(window.getControl(0x1000002b).text, String(2 * cost));

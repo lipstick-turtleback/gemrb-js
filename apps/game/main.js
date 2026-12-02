@@ -19,6 +19,7 @@ import {
 	FogMapData,
 	FogRenderer,
 	GEM_ERROR,
+	GEM_KEY,
 	GEM_MB,
 	GEM_OK,
 	GS,
@@ -860,6 +861,23 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 	};
 
+	// Interface.cpp:853–884: the campaign menus and EnterGame scripts share the
+	// manager that draws the gameplay HUD. The game view attaches at entry.
+	const gc = eng.control;
+	const preparedHud = prepareHudWindowManager(eng, {
+		gameControl: gc,
+		deferGameWindow: true,
+		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+	});
+	keyboard.signal.addEventListener("abort", () => preparedHud.manager.dispose(), { once: true });
+	const hudPack = getWindowPack({
+		width: canvas.width,
+		height: canvas.height,
+		isAnyEE: eng.isEE,
+		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
+	});
+	eng.guiHooks.windowPack = () => hudPack; // GUICommon.py:21–71, MessageWindow.py:23
+
 	const debugMode = !saveSlot && params.get("debug") === "1";
 	const randomHero = !saveSlot && !debugMode && isBG2OrEE(eng) && params.get("hero") === "random";
 	const useCharGen =
@@ -888,7 +906,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	} else if (useCharGen) {
 		setStatus("campaign menu…");
 		emptyEl.style.display = "none";
-		const entry = await runCharGenScreen(eng, canvas, video, {
+		const entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
 			saveConfig: saveGameplayConfig,
 			signal: keyboard.signal,
 		});
@@ -897,6 +915,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		if (!entry) {
+			preparedHud.manager.dispose();
 			emptyEl.style.display = "";
 			setStatus("Campaign closed");
 			return;
@@ -988,7 +1007,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
-	const gc = eng.control;
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
 	// TEMP (owner): edge scrolling is off until the CHU HUD owns the screen.
@@ -1002,27 +1020,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// makes every position scroll up-left.) Remove when the frame covers the viewport.
 	gc.edgeScrollOffset = -1e7;
 
-	// Interface::EnterGame owns the window stack before Game::LoadMap starts the
-	// authored loading screen (Interface.cpp:853–884). Bind the HUD's one manager
-	// now, then reuse it when the authored HUD panes mount below.
-	const preparedHud = prepareHudWindowManager(eng, {
-		gameControl: gc,
-		getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
-	});
-	// MessageWindow.py:22–63 loads the window pack chosen by
-	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
-	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
-	// mode; the host now runs a fixed 1024×768 video frame (the mode GUIW10 is
-	// authored for), so the ladder reads exactly the video mode — the stage-CSS
-	// seam and the HasWideScreenMod stand-in are retired (decisions.md r1102).
-	const hudPack = getWindowPack({
-		width: canvas.width,
-		height: canvas.height,
-		isAnyEE: eng.isEE, // GameCheck.IsAnyEE (GameCheck.py), boot-derived
-		// GemRB.HasResource("GUIW##", RES_CHU, 1) → GameData::exists
-		// silent (ResourceManager.cpp:120–163).
-		hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
-	});
 	// Interface.cpp:868–874: Game.EnterGame runs MessageWindow.OnLoad (bg2
 	// Game.py:20–24) before ChangeMap loads the protagonist's area, so the HUD
 	// panes and the MsgSys log exist when Game::LoadMap's EndLoadScreen appends
@@ -1054,6 +1051,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gc.setScalePercent(100, true); // GemRB's default 100% zoom on fresh area loads.
 	}
 	if (!map) throw new Error(`area ${areaName} not found`);
+	preparedHud.activateGameWindow();
 
 	// Zone loader: every ARE in the game key, selectable. Choosing one reloads with
 	// ?area=<ref> (the host's existing area override) — a clean re-boot of that zone.
@@ -2175,7 +2173,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
 	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
-	// A window blur drops held keys (no keyup arrives): release the scroll keys.
+	// Match the SDL input adapter's SDL_ResetKeyboard on focus loss.
 	window.addEventListener(
 		"blur",
 		() => {
@@ -2183,7 +2181,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			auxiliaryPress = null;
 			gc.clearMouseState();
 			releaseScrollKeys();
-			gc.displayHeadHPNames(false);
+			gc.onKeyRelease({ keycode: GEM_KEY.TAB }, 0);
 		},
 		{ signal: keyboard.signal },
 	);

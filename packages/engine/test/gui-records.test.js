@@ -409,7 +409,7 @@ test("Records biography follows export, Clear, Revert, Done and Escape rules", (
 		assert.equal(editor.getControl(6), null);
 		const field = editor.getControl(4);
 		assert.equal(field.ControlType, ControlType.TEXTAREA);
-		assert.equal(field.editable, true);
+		assert.ok(field.isEditable());
 		assert.equal(field.font, font);
 		assert.equal(editor.focusedView(), field);
 		return { editor, field };

@@ -33,7 +33,7 @@ import { resolve } from "node:path";
 import {
 	BitOp,
 	BufferFormat,
-	EventType,
+	EventMgr,
 	extToType,
 	GEM_MB,
 	openInventoryWindow,
@@ -65,7 +65,14 @@ const { engine, video, screenBuffer, screen } = harness;
 
 /* ------------------------- real data on the party ------------------------- */
 
-await engine.loadCampaignTemplate?.();
+await engine.loadCampaignTemplate();
+// The BG2 test-zone catalogue uses AR0601 for the scripted HUD pages. The
+// MapControl and the inventory ground slots both expect a running area.
+const areaRef = String(args.area ?? "AR0601");
+await engine.cache.prefetchArea(areaRef);
+const area = engine.game.getMap(areaRef, true);
+if (!area) throw new Error(`live: could not activate ${areaRef}`);
+area.fillExplored(true); // Use the Explore action's engine path to show the map art in the audit.
 
 // A real CRE from the install beats a synthetic one for look purposes: it brings
 // authored colours, portrait row and class, so PORTWIN/ACTWIN draw real art.
@@ -117,7 +124,10 @@ for (const [index, resref] of ["BOW01", "POTN05", "AMUL01", "SW1H03"].entries())
 
 /* ---------------------------- the HUD facade ----------------------------- */
 
-const prepared = prepareHudWindowManager(engine, { getScreenSize: () => screen });
+const prepared = prepareHudWindowManager(engine, {
+	getScreenSize: () => screen,
+	gameControl: engine.control,
+});
 const windows = await openHudCanvas(
 	engine,
 	pack,
@@ -137,7 +147,7 @@ const windows = await openHudCanvas(
 	prepared,
 );
 if (!windows) throw new Error(`the ${pack} HUD did not load`);
-const { manager } = prepared;
+const { events, manager } = prepared;
 const svc = engine.guiHooks.windowServices;
 // Never let an audit click write to the install or leave the process.
 const stubs = { saveConfig: () => {}, quitGame: () => 0, exit: () => 0, loadGame: () => 0 };
@@ -224,12 +234,9 @@ async function clickSweep(win, panel) {
 		(a, b) => a.frame.y - b.frame.y || a.frame.x - b.frame.x,
 	);
 	for (const control of controls) {
-		// Window::dispatchEvent takes SCREEN coordinates: it tests frame.pointInside(pos)
-		// and then convertPointFromWindow(pos) before hit-testing the subtree
-		// (Window.js:608–616, Window.cpp:541–545). So the window origin is added here.
-		const centre = new Point(
-			win.frame.x + control.frame.x + Math.max(1, Math.floor(control.frame.w / 2)),
-			win.frame.y + control.frame.y + Math.max(1, Math.floor(control.frame.h / 2)),
+		// Window.cpp:541–545 hit-tests after converting from screen coordinates.
+		const centre = control.convertPointToScreen(
+			new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
 		);
 		if (args.verbose) {
 			const target = win.subviewAt?.(win.convertPointFromWindow?.(centre) ?? centre, false, true);
@@ -242,13 +249,13 @@ async function clickSweep(win, panel) {
 		const windowBefore = fingerprint(win);
 		const row = { id: control.controlId ?? control.id ?? null, type: control.ControlType, before };
 		try {
-			// EventMgr's own values: MouseMove 0, MouseUp 1, MouseDown 2 (EventMgr.h).
-			win.dispatchEvent({ type: EventType.MouseMove, pos: centre, button: GEM_MB.ACTION });
-			win.dispatchEvent({ type: EventType.MouseDown, pos: centre, button: GEM_MB.ACTION });
-			win.dispatchEvent({ type: EventType.MouseUp, pos: centre, button: GEM_MB.ACTION });
+			events.dispatchEvent(EventMgr.createMouseMotionEvent(centre));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, GEM_MB.ACTION, true));
+			events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, GEM_MB.ACTION, false));
 			await Promise.resolve();
 		} catch (error) {
 			row.error = error.message;
+			console.error(`live: ${panel} control ${row.id}: ${error.message}`);
 		}
 		row.after = describe(control);
 		row.windowsOpened = windowCount() - winsBefore;
@@ -319,6 +326,11 @@ await writeOut(resolve(outDir, "report.json"), JSON.stringify(report, null, 2));
 await writeOut(resolve(outDir, "summary.txt"), `${summary.join("\n")}\n`);
 console.log(summary.join("\n"));
 console.log(`\n-> ${outDir}`);
+if (
+	!report.length ||
+	report.some((entry) => entry.error || entry.clicks?.rows.some((row) => row.error))
+)
+	process.exitCode = 1;
 
 /* ------------------------------- diagnostics ----------------------------- */
 

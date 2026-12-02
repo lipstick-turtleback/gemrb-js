@@ -15,6 +15,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { Label } from "../core/GUI/Label.js";
+import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
@@ -37,6 +38,7 @@ import {
 	isDraggingItem,
 	setItemIcon,
 	setSprites,
+	setupQuickItemSlot,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
@@ -392,6 +394,7 @@ function bindDialogButton(window, id, text, action) {
 	const button = window.getControl(id);
 	button.setText(text);
 	button.setAction(ControlAction.Click, action);
+	return button;
 }
 
 /** OpenItemAmountWindow and DragItemAmount (InventoryCommon.py:195–214,671–748). */
@@ -422,7 +425,7 @@ function openItemAmountWindow(svc, button, ground) {
 		setItemIcon(gs, displayIcon, entry.ItemResRef, 2);
 	}
 	const edit = window.getControl(6);
-	edit.numeric = true;
+	edit.setFlags(TextEditFlags.Alpha, BitOp.NAND); // InventoryCommon.py:725
 	const max = entry.Usages0;
 	const amount = () => Math.max(1, Math.min(max, Number.parseInt(edit.queryText(), 10) || 1));
 	edit.setText(String(Math.floor(max / 2)));
@@ -432,15 +435,17 @@ function openItemAmountWindow(svc, button, ground) {
 		svc.refresh();
 	};
 	edit.setAction(ControlAction.CustomAction, done);
-	bindDialogButton(window, 2, svc.getString(11973), done);
-	bindDialogButton(window, 1, svc.getString(13727), () => window.close());
+	bindDialogButton(window, 2, svc.getString(11973), done).makeDefault();
+	bindDialogButton(window, 1, svc.getString(13727), () => window.close()).makeEscape();
 	for (const [id, step] of [
 		[3, 1],
 		[4, -1],
 	]) {
-		window.getControl(id).setAction(ControlAction.Click, () => {
+		const stepper = window.getControl(id);
+		stepper.setAction(ControlAction.Click, () => {
 			edit.setText(String(Math.max(1, Math.min(max, amount() + step))));
 		});
+		stepper.setActionInterval(200); // InventoryCommon.py:731,736
 	}
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(edit);
@@ -550,7 +555,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window.close();
 			identifyItemWindow(svc, pc, entry, nativeSlot);
 		});
-	} else if (fn.function & ITM_ACTIONS.SELECT) {
+	} else if (!ground && !isPST(svc) && fn.function & ITM_ACTIONS.SELECT) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
 		bindDialogButton(window, 8, svc.getString(11960), () => {
@@ -647,8 +652,12 @@ function dialogItemWindow(svc, pc, dialogRef) {
 
 /** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
 export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
-	// InventoryCommon.py:1037 — the item amount (stack) window lives in the GUIINV pack.
+	// InventoryCommon.py:1037 — the abilities window lives in the GUIINV pack.
 	const window = svc.loadWindow(6, "GUIINV");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIINV", "Abilities: GUIINV:6 unavailable for item {}", entry.ItemResRef);
+		return;
+	}
 	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
 	const refresh = () => {
 		for (let i = 0; i < headers.length; i++) {
@@ -675,14 +684,13 @@ export function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	window.getControl(8)?.setText(svc.getString(11322));
 	bindDialogButton(window, 7, svc.getString(11973), () => {
 		// DoneAbilitiesItemWindow (InventoryCommon.py:1032–1035) writes ONE thing:
-		// GemRB.SetupQuickItemSlot(pc, 0, slot, Ability) — the picked header into the
-		// quick-item slot. It never touches Inventory::EquippedHeader, so the extra
-		// setEquipped/cacheAllWeaponInfo pair the port ran is gone (W10-GUISA-6).
-		pc.setupQuickSlot(0, slot, selected);
+		// GemRB.SetupQuickItemSlot also updates the equipped header and cache
+		// (GUIScript.cpp:10913–10916). The dialog already holds the translated slot.
+		setupQuickItemSlot(svc.gs, pc, 0, slot, selected, 0);
 		window.close();
 		svc.refresh();
-	});
-	bindDialogButton(window, 10, svc.getString(13727), () => window.close());
+	}).makeDefault();
+	bindDialogButton(window, 10, svc.getString(13727), () => window.close()).makeEscape();
 	refresh();
 	window.displayModal(ModalShadow.Gray);
 	window.setFocused(window.getControl(7));

@@ -6,8 +6,23 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, EventMgr, GEM_MB, getScriptingView, Point, ScriptEngine } from "@grb/engine";
+import {
+	bootEngine,
+	ControlAction,
+	EventMgr,
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
+	getDraggedItem,
+	getScriptingView,
+	IE_INV_ITEM,
+	Inventory,
+	Point,
+	ScriptEngine,
+	SLOT,
+} from "@grb/engine";
 import { setTimerClock, updateTimers } from "../../packages/engine/src/core/Interface.js";
+import { IE } from "../../packages/engine/src/includes/ie_stats.js";
 import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
 
 const quiet = {
@@ -92,7 +107,7 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 	}
 });
 
-test("BG2:EE HUD opens scripted Record, Store, Journal and Map windows through screen input", {
+test("BG2:EE HUD opens scripted Record, Inventory, Store, Journal and Map windows through screen input", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async (t) => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
@@ -131,6 +146,7 @@ test("BG2:EE HUD opens scripted Record, Store, Journal and Map windows through s
 	const mage = eng.createPartyMember({ classId: 1, level: 5, name: "Mage" });
 	for (const pc of [fighter, mage]) eng.game.joinParty(pc);
 	mage.StrRefs[Verbal.Bio] = 10645;
+	mage.setBase(IE.IE_MC_FLAGS, mage.getStat(IE.IE_MC_FLAGS) | IE.MC_EXPORTABLE);
 	eng.game.selectActor(fighter, true, 1);
 	eng.game.selectPCSingle(fighter.InParty);
 
@@ -146,21 +162,50 @@ test("BG2:EE HUD opens scripted Record, Store, Journal and Map windows through s
 	video.setEventMgr(hud.events);
 	t.after(() => hud.manager.dispose());
 
-	function click(window, id, button = GEM_MB.ACTION) {
+	function click(window, id, button = GEM_MB.ACTION, mod = 0) {
 		const control = window.getControl(id);
 		assert.ok(control, `window ${window.windowId} control ${id} exists`);
-		const centre = control.convertPointToScreen(
-			new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
+		clickPoint(
+			control.convertPointToScreen(
+				new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
+			),
+			button,
+			mod,
 		);
-		now += hud.events.DCDelay + 1;
-		hud.events.dispatchEvent(EventMgr.createMouseMotionEvent(centre));
-		hud.events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, button, true));
-		hud.events.dispatchEvent(EventMgr.createMouseBtnEvent(centre, button, false));
 	}
 
+	function clickPoint(point, button = GEM_MB.ACTION, mod = 0) {
+		now += hud.events.DCDelay + 1;
+		hud.events.dispatchEvent(EventMgr.createMouseMotionEvent(point, mod));
+		hud.events.dispatchEvent(EventMgr.createMouseBtnEvent(point, button, true, mod));
+		hud.events.dispatchEvent(EventMgr.createMouseBtnEvent(point, button, false, mod));
+	}
+	const key = (code) => {
+		hud.events.dispatchEvent(EventMgr.createKeyEvent(code, true));
+		hud.events.dispatchEvent(EventMgr.createKeyEvent(code, false));
+	};
+
+	const highlightFlags = 0x06; // Map.h:230–231 DEBUG_SHOW_CONTAINERS and DEBUG_SHOW_DOORS
+	const tab = (down) => hud.events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.TAB, down));
+	tab(true);
+	assert.equal(eng.control.mapDebugFlags() & highlightFlags, highlightFlags, "Tab reveals objects");
+	assert.equal(eng.control.revealDetails, false, "Tab leaves the sidebar toggle off");
+	click(hud.partyWin, 9);
+	tab(false);
+	assert.equal(eng.control.revealDetails, true, "clicking during Tab keeps the toggle on");
+	tab(true);
+	click(hud.partyWin, 9);
+	assert.equal(eng.control.revealDetails, false, "the second click turns off the toggle");
+	assert.equal(eng.control.mapDebugFlags() & highlightFlags, highlightFlags, "Tab still reveals");
 	click(hud.menuWin, 4);
 	const records = getScriptingView("GUIREC", 2);
 	assert.equal(hud.getTopWindow(), records);
+	tab(false);
+	assert.equal(
+		eng.control.mapDebugFlags() & highlightFlags,
+		0,
+		"Tab releases inside the Records page",
+	);
 	click(hud.partyWin, 1);
 	assert.equal(eng.game.getSelectedPCSingle(), mage);
 	click(records, 1);
@@ -177,6 +222,93 @@ test("BG2:EE HUD opens scripted Record, Store, Journal and Map windows through s
 	assert.equal(hud.manager.modalWindow(), info);
 	click(info, 24);
 	assert.equal(hud.manager.modalWindow(), null);
+	click(records, 50);
+	const customize = hud.manager.modalWindow();
+	assert.equal(customize?.windowId, 17, "Customize opens GUIREC:17");
+	click(customize, 9);
+	const bioEditor = hud.manager.modalWindow();
+	assert.equal(bioEditor?.windowId, 23, "Biography opens GUIREC:23");
+	const bioText = bioEditor.getControl(4);
+	assert.equal(bioText.queryText(), eng.getString(10645));
+	assert.ok(bioText.scrollview.vscroll);
+	click(bioEditor, 5);
+	click(bioEditor, 4);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Mage's custom biography" } });
+	assert.equal(bioText.queryText(), "Mage's custom biography");
+	click(bioEditor, 1);
+	assert.equal(eng.getString(mage.getVerbalConstant(Verbal.Bio)), "Mage's custom biography");
+	assert.equal(hud.manager.modalWindow()?.windowId, 17);
+	click(customize, 7);
+	hud.closeTop();
+
+	const slots = eng.game.slotTable;
+	const backpack = slots.slots.findIndex(
+		(_, slot) => slots.querySlotType(slot) & SLOT.INVENTORY && !fighter.inventory.getSlotItem(slot),
+	);
+	assert.ok(backpack >= 0);
+	const weaponBase = Inventory.getWeaponSlot();
+	const weapon = Array.from({ length: 4 }, (_, i) => weaponBase + i).find(
+		(slot) => !fighter.inventory.getSlotItem(slot),
+	);
+	assert.ok(weapon != null);
+	fighter.inventory.addSlotItemRes("AROW01", backpack, 20, 0, 0);
+	fighter.inventory.addSlotItemRes("DAGG11", weapon, 0, 0, 0);
+	assert.equal(fighter.inventory.getSlotItem(weapon)?.ItemResRef.toUpperCase(), "DAGG11");
+	fighter.inventory.getSlotItem(weapon).Flags |= IE_INV_ITEM.IDENTIFIED;
+	fighter.PCStats.QuickWeaponSlots[0] = weapon;
+	fighter.inventory.setEquippedSlot(weapon - weaponBase, 0);
+	eng.game.selectActor(fighter, true, 1);
+	eng.game.selectPCSingle(fighter.InParty);
+	click(hud.menuWin, 3);
+	const inventory = hud.getTopWindow();
+	assert.equal(inventory?.windowId, 2, "Inventory opens from the HUD");
+	assert.ok(inventory === getScriptingView("GUIINV", 2), "the authored inventory pack is active");
+	assert.ok(eng.game.getSelectedPCSingle() === fighter, "Fighter is selected for inventory");
+	assert.equal(fighter.inventory.getSlotItem(backpack)?.ItemResRef.toUpperCase(), "AROW01");
+	assert.equal(fighter.inventory.getSlotItem(backpack)?.Usages[0], 20);
+	const stackId = slots.querySlotID(backpack);
+	const stackButton = inventory.getControl(stackId);
+	assert.equal(
+		slots.querySlot(stackButton.value),
+		backpack,
+		"the stack control addresses its native slot",
+	);
+	assert.ok(
+		stackButton.supportsAction(ControlAction.ShiftClick),
+		"the stack control has a split handler",
+	);
+	click(inventory, stackId, GEM_MB.ACTION, GEM_MOD.SHIFT);
+	const split = hud.manager.modalWindow();
+	assert.equal(split?.windowId, 4, "Shift-click opens GUIINV:4");
+	const count = split.getControl(6);
+	assert.equal(count.queryText(), "10");
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "xyz" } });
+	assert.equal(count.queryText(), "10", "stack quantity rejects letters");
+	key(GEM_KEY.BACKSPACE);
+	key(GEM_KEY.BACKSPACE);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "3" } });
+	assert.equal(count.queryText(), "3");
+	click(split, 3);
+	assert.equal(count.queryText(), "4");
+	key(GEM_KEY.RETURN);
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.equal(getDraggedItem(eng.gameData)?.item.Usages[0], 4);
+	assert.equal(fighter.inventory.getSlotItem(backpack).Usages[0], 16);
+	click(inventory, slots.querySlotID(backpack));
+	assert.equal(getDraggedItem(eng.gameData), null);
+	assert.equal(fighter.inventory.getSlotItem(backpack).Usages[0], 20);
+
+	click(inventory, slots.querySlotID(weapon), GEM_MB.MENU);
+	const weaponInfo = hud.manager.modalWindow();
+	assert.equal(weaponInfo?.windowId, 5);
+	click(weaponInfo, 8);
+	const abilities = hud.manager.modalWindow();
+	assert.equal(abilities?.windowId, 6);
+	click(abilities, 2);
+	key(GEM_KEY.RETURN);
+	assert.equal(hud.manager.modalWindow(), null, "Enter confirms the selected ability");
+	assert.equal(fighter.PCStats.getHeaderForSlot(weapon), 1);
+	assert.equal(fighter.inventory.EquippedHeader, 1, "the equipped weapon uses the melee header");
 	hud.closeTop();
 
 	const storeBar = await hud.openStore("ROGER");
@@ -211,7 +343,17 @@ test("BG2:EE HUD opens scripted Record, Store, Journal and Map windows through s
 	const editor = hud.manager.modalWindow();
 	assert.equal(editor, getScriptingView("GUIJRNL", 9));
 	const entry = editor.getControl(0);
+	assert.ok(entry.textContainer.textCursorSprite(), "the HUD supplies the configured caret");
 	assert.ok(SDL.SDL_IsTextInputActive(), "opening the editable area starts text input");
+	const scrollbar = entry.scrollview.vscroll;
+	assert.ok(scrollbar, "the replacement text area uses the default scrollbar");
+	entry.setText("Journal line\n".repeat(75));
+	assert.ok(scrollbar.isVisible(), "long entries show the scrollbar");
+	clickPoint(
+		scrollbar.convertPointToScreen(new Point(scrollbar.frame.w / 2, scrollbar.frame.h - 2)),
+	);
+	assert.ok(entry.scrollview.scrollOffset().y < 0, "the down arrow scrolls the entry");
+	entry.setText("");
 	click(editor, 0);
 	assert.ok(SDL.SDL_IsTextInputActive(), "clicking blank journal space keeps text input active");
 	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Temporary journal entry" } });
@@ -232,7 +374,53 @@ test("BG2:EE HUD opens scripted Record, Store, Journal and Map windows through s
 	click(hud.menuWin, 1);
 	const areaWindow = getScriptingView("GUIMAP", 2);
 	assert.ok(areaWindow);
-	assert.equal(areaWindow.getControl(2).MapMOS, area.SmallMap);
+	const areaMap = areaWindow.getControl(2);
+	assert.equal(areaMap.MapMOS, area.SmallMap);
+	area.fillExplored(true);
+	hud.manager.drawWindows(video);
+	const mapPosition = new Point(Math.floor(areaMap.frame.w / 2), Math.floor(areaMap.frame.h / 2));
+	const screenPosition = areaMap.convertPointToScreen(mapPosition);
+	const gamePosition = areaMap.convertPointToGame(mapPosition);
+	assert.ok(Number.isFinite(gamePosition.x) && Number.isFinite(gamePosition.y));
+	const originalNoteCount = area.getMapNoteCount();
+	clickPoint(screenPosition, GEM_MB.MENU);
+	const noteEditor = hud.manager.modalWindow();
+	assert.equal(noteEditor?.windowId, 5, "right-click opens the authored map note editor");
+	click(noteEditor, 7);
+	const noteField = noteEditor.getControl(1);
+	click(noteEditor, 1);
+	assert.ok(SDL.SDL_IsTextInputActive(), "clicking the map note field keeps text input active");
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: "Meet here" } });
+	assert.equal(noteField.queryText(), "Meet here");
+	click(noteEditor, 0);
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.equal(area.getMapNoteCount(), originalNoteCount + 1);
+	const note = area.getMapNote(originalNoteCount);
+	assert.deepEqual(note.Pos, gamePosition);
+	assert.equal(note.text, "Meet here");
+	assert.equal(note.color, 3);
+	clickPoint(screenPosition, GEM_MB.MENU);
+	const editExisting = hud.manager.modalWindow();
+	assert.equal(editExisting?.getControl(1)?.queryText(), "Meet here");
+	click(editExisting, 9);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " soon" } });
+	hud.events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	hud.events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, false));
+	assert.equal(hud.manager.modalWindow(), null, "Enter saves the edited note");
+	assert.equal(area.getMapNoteCount(), originalNoteCount + 1);
+	assert.equal(area.getMapNote(originalNoteCount).text, "Meet here soon");
+	assert.equal(area.getMapNote(originalNoteCount).color, 5);
+	clickPoint(screenPosition, GEM_MB.MENU);
+	video.processEvent({ type: SDL.SDL_TEXTINPUT, text: { text: " cancelled" } });
+	hud.events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+	hud.events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, false));
+	assert.equal(hud.manager.modalWindow(), null);
+	assert.equal(area.getMapNote(originalNoteCount).text, "Meet here soon");
+	clickPoint(screenPosition, GEM_MB.MENU);
+	const removeEditor = hud.manager.modalWindow();
+	assert.equal(removeEditor?.getControl(1)?.queryText(), "Meet here soon");
+	click(removeEditor, 3);
+	assert.equal(area.getMapNoteCount(), originalNoteCount);
 	click(areaWindow, 1);
 	const worldWindow = getScriptingView("GUIWMAP", 0);
 	assert.ok(worldWindow);

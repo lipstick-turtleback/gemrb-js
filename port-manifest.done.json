@@ -6512,9 +6512,10 @@
 			"source": "GUIScripts/GUIMA.py:16–304 + GUIScripts/GUIMACommon.py:12–57 + GUIScripts/GUIClasses.py:145–177 + plugins/GUIScript/GUIScript.cpp CreateView (IE_GUI_MAP/IE_GUI_WORLDMAP branches)",
 			"target": "packages/engine/src/GUIScripts/GUIMA.js + packages/engine/src/GUIScripts/GUIMACommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
 			"status": "verified",
-			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). Deviation: TextArea SetBackground(None) is a host no-op; ColorWhitish is defined locally (GUIDefines.py:71) since the engine Color table has no such entry. Still ahead: host svc wiring in apps/game and the WED small-map load into Map::SmallMap.",
+			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). ColorWhitish is defined locally (GUIDefines.py:71). The stock BG2:EE map-note editor keeps its authored TextArea and enables editing by control type (GUIMA.py:201–213). The production HUD test covers creating, editing, canceling and removing notes by input dispatch.",
 			"tests": [
-				"packages/engine/test/gui-guima.test.js"
+				"packages/engine/test/gui-guima.test.js",
+				"apps/game/hud-entergame.test.js"
 			]
 		},
 		{
@@ -7525,15 +7526,47 @@
 			"notes": "Run right-hand bag transfers in the existing shop, enforce room availability, and open the correct item info and amount modals."
 		},
 		{
-			"source": "GUIScripts/GUIREC.py:197–201,669–721 + GUIScripts/GUIRECCommon.py:339,403 + GUIScripts/bg2/GUIJRNL.py:144–224 + plugins/AREImporter/AREImporter.cpp:404–410,1456–1465 + plugins/WMPImporter/WMPImporter.cpp:106–123",
-			"target": "packages/engine/src/GUIScripts/{GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/engine/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/main.js",
+			"source": "GUIScripts/GUIREC.py:197–201,669–721 + GUIScripts/GUIRECCommon.py:339,366–368,403 + GUIScripts/bg2/GUIJRNL.py:144–224 + core/GUI/ScrollView.cpp:99,114–118 + core/Interface.cpp:3611–3614 + plugins/AREImporter/AREImporter.cpp:404–410,1456–1465 + plugins/WMPImporter/WMPImporter.cpp:106–123",
+			"target": "packages/engine/src/GUIScripts/{GUIClasses,GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/engine/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/{chargen-screen,gui-window,main}.js",
 			"status": "verified",
 			"round": 1700,
 			"tests": [
 				"apps/game/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
-			"notes": "Resolve live actor information through the stock record dialogs, retain text focus after clicking blank journal space, and load original map images and location icons."
+			"notes": "Resolve live actor information through the stock record dialogs, retain text focus after clicking blank journal space, supply the default scrollbar and caret on editable pages, and load original map images and location icons."
+		},
+		{
+			"source": "core/GUI/GameControl.cpp:587–590,687–701,1153–1164,1569–1595 + core/GUI/EventMgr.cpp:317–330",
+			"target": "packages/engine/src/core/GUI/GameControl.js + apps/game/{gui-window,main}.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/r1678-reveal-details.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--hud-highlight-and-held-tab-can-overlap",
+			"notes": "The stock EE Highlight button and held Tab independently contribute container and door flags. Tab releases under a top window without changing the persistent toggle or underlying GemRB debug flags."
+		},
+		{
+			"source": "core/Interface.cpp:701–710,853–884 + core/GUI/WindowManager.cpp:87–100 + GUIScripts/bg2/Game.py:20–24 + GUIScripts/MessageWindow.py:22–63",
+			"target": "packages/engine/src/boot.js + apps/game/{main,chargen-screen,gui-window}.js",
+			"status": "verified",
+			"tests": [
+				"apps/game/random-hero.test.js",
+				"apps/game/hud-entergame.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--campaign-entry-preserves-one-chu-window-stack",
+			"notes": "The host retains the CHU window manager from campaign selection to gameplay and reuses the script-opened campaign message pane. The retained GameControl is re-aliased and attached at EnterGame."
+		},
+		{
+			"source": "GUIScripts/ActionsWindow.py:419–436,458–486 + GUIScripts/Spellbook.py:255–257,326–328,351–353 + core/GUI/Button.cpp:690–696 + plugins/GUIScript/GUIScript.cpp:10563",
+			"target": "packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/gui-spellbar.test.js"
+			],
+			"spec": "docs/engine/decisions.md#2026-12-03--action-bar-redraws-retire-spell-and-paging-bindings",
+			"notes": "Action-bar redraws clear obsolete Shift-click and arrow-paging bindings while retaining current spell actions and function keys."
 		}
 	]
 }
