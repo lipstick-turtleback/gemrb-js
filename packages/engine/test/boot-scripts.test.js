@@ -803,15 +803,23 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createSDL } = await import("@grb/sdl");
 	const played = [];
 	const warnings = [];
 	const logger = { ...quiet, warning: (...args) => warnings.push(args) };
+	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
+	const audio = createSDL();
+	const playChannel = audio.Mix_PlayChannel;
+	audio.Mix_PlayChannel = (ch, chunk, loops) => {
+		played.push({ bytes: chunk.alen });
+		return playChannel(ch, chunk, loops);
+	};
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
 		config: { gamePath: GAME },
 		logger,
-		audio: { playSound: (bytes, opts) => played.push({ bytes, name: opts?.name }) },
+		audio,
 		getMilliseconds: () => 0,
 	});
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
@@ -828,14 +836,9 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("EFF_M20")'), eng.scriptRuntime);
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("NOSUCHSD")'), eng.scriptRuntime);
 	for (let i = 0; i < 5; i++) eng.game.updateScripts();
-	// the platform sink reports the caller's resref (AudioPlayback::GetBuffer keeps it); the
-	// engine resource lookup above it is case-insensitive like ResourceManager
-	assert.deepEqual(
-		played.map((p) => String(p.name).toUpperCase()),
-		["EFF_M20"],
-		"the existing sound is handed to the host",
-	);
-	assert.ok(played[0].bytes.length > 1000, "with its resource bytes");
+	// AudioPlayback::Play → SDLAudioBackend::LoadSound → Mix_PlayChannel (SDLAudio.cpp:99–123)
+	assert.equal(played.length, 1, "the existing sound reaches a mixer channel");
+	assert.ok(played[0].bytes > 1000, "with its decoded PCM");
 	const miss = warnings.filter(([mod]) => mod === "ResourceManager");
 	assert.equal(miss.length, 1, "the missing sound is reported once");
 	assert.match(miss[0].slice(1).join(" "), /Couldn't find.*NOSUCHSD/);

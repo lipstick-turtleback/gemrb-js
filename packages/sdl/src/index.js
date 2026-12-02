@@ -12,18 +12,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { createSoftwareBackend } from "./render/software.js";
+import * as audio from "./SDL_audio.js";
 import * as blend from "./SDL_blendmode.js";
 import * as error from "./SDL_error.js";
 import { encodeEvent, fillEvent, SDL_PRESSED, SDL_RELEASED } from "./SDL_event_union.js";
 import * as sdlEvents from "./SDL_events.js";
+import { createMixer } from "./SDL_mixer.js";
 import * as pixels from "./SDL_pixels.js";
 import * as render from "./SDL_render.js";
 import * as surface from "./SDL_surface.js";
 
+export * from "./SDL_audio.js";
 export * from "./SDL_blendmode.js";
 export * from "./SDL_error.js";
 export * from "./SDL_event_union.js";
 export * from "./SDL_events.js";
+export * from "./SDL_mixer.js";
 export * from "./SDL_pixels.js";
 export * from "./SDL_render.js";
 export * from "./SDL_surface.js";
@@ -116,6 +120,8 @@ export function createSDL(opts = {}) {
 	// SDL_joystick.c / SDL_gamecontroller.c: attached devices in device-index order
 	let joysticks = []; // { instanceId, name, isGameController }
 	const controllers = new Map(); // instanceId -> opened SDL_GameController
+	// SDL_audio.c: the platform's audio output (null = SDL's dummy driver)
+	let audioHost = opts.audio ?? null;
 
 	const backendFor = (window) => {
 		if (typeof opts.backend === "function") return opts.backend(window);
@@ -231,6 +237,7 @@ export function createSDL(opts = {}) {
 	};
 
 	const api = {
+		...audio,
 		...blend,
 		...error,
 		...sdlEvents,
@@ -625,6 +632,13 @@ export function createSDL(opts = {}) {
 			clipboard = text == null ? "" : String(text);
 		},
 		SDL_free: () => {},
+		/** Host seam: install the platform audio output (see SDL_audio.js createAudioDevices). */
+		setAudioHost(host) {
+			audioHost = host ?? null;
+		},
+		...audio.createAudioDevices({ SDL_WasInit: (flags) => initialized & flags }, () => audioHost),
 	};
+	// SDL_mixer links against this SDL (Mix_* reads SDL_GetTicks and the audio device)
+	createMixer(api);
 	return api;
 }

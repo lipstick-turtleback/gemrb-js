@@ -414,10 +414,11 @@ import * as Start2Gui from "./GUIScripts/Start2.js";
 import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import { Feat } from "./includes/ie_feats.js";
-import { isAcmSound } from "./plugins/ACMReader/ACMReader.js";
+import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
-import { isOggSound, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
-import { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
+import { isOggSound, OggReader, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
+import { SDLAudioBackend } from "./plugins/SDLAudio/SDLAudio.js";
+import { parseWavHeader, WavPcmReader } from "./plugins/WAVReader/WAVReader.js";
 
 const { GS } = MessageWindowGui;
 // GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
@@ -1834,266 +1835,53 @@ export function soundDurationMs(bytes) {
 	return 0;
 }
 
-// Channel pool law — SDLAudio.cpp:17 RESERVED_CHANNELS = 1, :333–341
-// Mix_OpenAudio(22050, …, 2, 1024) + ChannelManager::Init(24, 1): 24 mixer
-// channels, one reserved for priority (speech) sources. Mix_PlayChannel(-1)
-// takes any free channel and steals the oldest when all are busy
-// (ChannelManager.cpp:38–52, channelMap + finishedCallback).
-const SDL_MAX_CHANNELS = 24; // ChannelManager::Init(24, …) (SDLAudio.cpp:340)
-const SDL_RESERVED_CHANNELS = 1; // RESERVED_CHANNELS (SDLAudio.cpp:17)
-// StopLooping fade — Mix_FadeOutChannel(channel, 1000) (SDLAudio.cpp:172–179).
-const SDL_LOOP_FADE_MS = 1000;
-
-/** Int16 PCM → Float32 for the host's audio chunks (MusicLoop.cpp:121 feed law). */
-export function pcmToFloat32(pcm) {
-	const out = new Float32Array(pcm.length);
-	for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
-	return out;
-}
-
 /**
- * Host AudioBackend adapter — the engine-side half of the audio platform seam
- * (core/Audio/AudioBackend.h; the host's AudioService supplies the output).
- * Exported at module scope so the channel/fade/cache laws are pinned headlessly
- * (r1625, audit A2/A3/A5). Lives in boot.js because it wires boot's DI seams.
- *
- * @param {{ audio: object|null, getMilliseconds: () => number,
- *   log: (level: number, msg: string) => void }} deps
- * @returns {object|null} the AudioBackend driver, or null without a host service
+ * ResourceManager::GetResourceHolder<SoundMgr> (ResourceManager.cpp:207–220): every SoundMgr
+ * reader registered for the resource class gets the stream until one accepts it. Each
+ * sniffs its own signature: ACMReader `WAVC`/IP_ACM (ACMReader.cpp:18–27), OGGReader `OggS`
+ * (OGGReader.cpp:63–67, registered for wav and acm too: "ees suck"), WAVReader `RIFF`
+ * (WAVReader.cpp:120). Returns a SoundMgr (getNumSamples/getChannels/getSampleRate/
+ * readSamples/getLengthMs), or null when no reader takes it (logged, rule 12).
+ * @param {Uint8Array} bytes
+ * @param {string} name resource name, for the log
  */
-export function createHostAudioBackend({ audio, getMilliseconds, log }) {
-	if (!audio) return null;
-	// AudioBackend.h — the host may not implement EFX reverb (Game.cpp:899 hands
-	// the area's profile to the driver). One DEBUG line keeps that absence loud
-	// without spamming per area change (rule 12).
-	if (!audio.setReverbProperties) {
-		log(
-			LOG_LEVEL.DEBUG,
-			"Audio backend has no SetReverbProperties; area reverb profiles are dropped.",
+export function createSoundMgr(bytes, name = "sound") {
+	try {
+		if (isAcmSound(bytes)) return soundMgrOf(new AcmReader({ name, bytes }));
+		if (isOggSound(bytes)) return soundMgrOf(new OggReader({ name, bytes }));
+		const sig4 = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+		if (sig4 === "RIFF") return soundMgrOf(new WavPcmReader(bytes, name));
+		logTo(
+			mainLogger,
+			LOG_LEVEL.WARNING,
+			"ResourceManager",
+			`${name}: no SoundMgr reader accepts it`,
+		);
+	} catch (err) {
+		logTo(
+			mainLogger,
+			LOG_LEVEL.WARNING,
+			"ResourceManager",
+			`${name}: SoundMgr import failed: ${err?.message ?? err}`,
 		);
 	}
-	let listenerPosition = { x: 0, y: 0, z: 0 }; // AudioBackend.h listener (GameControl.cpp:1723)
-	// A2: SDLSoundBufferHandle.assignedChannels + Mix_Playing law — a cached sound
-	// buffer is disposable only while no playback source is enqueued on it
-	// (SDLAudio.cpp:44–58, BufferCache.h:23–27).
-	const buffersInUse = new Set();
-	// issuedChannels (SDLAudio.cpp:359) — housekeeping drops finished ones (:424–432)
-	const issued = [];
-	let reservedCounter = 0; // SDLAudio.h:125
+	return null;
+}
 
-	function housekeeping() {
-		for (let i = issued.length - 1; i >= 0; i--) {
-			const s = issued[i];
-			if (!s || s.hasFinishedPlaying()) issued.splice(i, 1); // :426–431
-		}
-	}
-
-	/** Non-reserved sources still playing (Mix_Playing(channel) != 0). */
-	function activeNonReserved() {
-		return issued.filter((s) => !s.persistent && !s.hasFinishedPlaying());
-	}
-
-	function createPlaybackSource(config = {}, persistent = false) {
-		housekeeping(); // SDLAudio.cpp:346
-		// :350–352 — the single reserved channel is gone → refuse with an ERROR
-		if (persistent && reservedCounter === SDL_RESERVED_CHANNELS) {
-			log(LOG_LEVEL.ERROR, "Cannot issue any more reserved channels."); // :351
-			return null;
-		}
-		if (persistent) reservedCounter++; // :355 channel = reservedCounter++
-
-		let handle = 0;
-		let finishedAt = 0;
-		let stopped = false;
-		let fadeEndsAt = 0; // StopLooping fade deadline (SDLAudio.cpp:172–179)
-		let releasedOnStopLooping = false; // r1626 D1: channel = -1 for non-reserved StopLooping
-		let lastBuffer = null;
-		// The simulated end-of-buffer is measured on the injected engine clock
-		// (r1488): a host-side Date.now() would be a second clock, so
-		// PlaybackHandle.isPlaying / WaitForVoiceChannel would drift from the
-		// frame clock and stay unreproducible headlessly.
-		let cfg = { ...config };
-		let position = { x: 0, y: 0, z: 0 };
-		let occluded = false;
-		// Volume mixing mirrors SDLAudio.cpp:108 (chunk = channelVolume) and :156
-		// (channel = masterVolume) as one host gain node.
-		const baseVolume = () => ((cfg.masterVolume ?? 100) / 100) * ((cfg.channelVolume ?? 100) / 100);
-
-		const source = {
-			persistent, // Playback.h: persistent speech source (Playback.cpp:159)
-			enqueue(buffer) {
-				// Enqueue law (SDLAudio.cpp:101–128): a non-reserved source re-requests
-				// a channel (-1) when its current one is free; Request then plays on any
-				// free channel, stealing the oldest when all 24 are busy.
-				if (!persistent) {
-					const active = activeNonReserved();
-					// r1626 D4: Mix_AllocateChannels(24) then Mix_ReserveChannels(1)
-					// (ChannelManager.cpp:25–33) — the reserved channel is WITHIN the
-					// 24, so only 23 are available to Mix_PlayChannel(-1).
-					if (active.length >= SDL_MAX_CHANNELS - SDL_RESERVED_CHANNELS) {
-						const victim = active[0]; // oldest — Mix_PlayChannel steals it
-						log(
-							LOG_LEVEL.WARNING,
-							`AudioBackend: all ${SDL_MAX_CHANNELS - SDL_RESERVED_CHANNELS} non-reserved channels busy — stealing the oldest source (ChannelManager.cpp:38–52)`,
-						);
-						victim.stop();
-					}
-				}
-				// r1626 D3: re-enqueue on a live source halts the previous host node
-				// (Mix_PlayChannel on an owned channel halts the old chunk,
-				// SDLAudio.cpp:101–128) and frees its buffer for LRU eviction.
-				if (handle) audio.stopSound?.(handle);
-				if (lastBuffer) buffersInUse.delete(lastBuffer);
-				lastBuffer = buffer.bytes;
-				buffersInUse.add(buffer.bytes);
-				handle =
-					audio.playSound?.(buffer.bytes, {
-						volume: occluded ? 0 : baseVolume(),
-						loop: Boolean(cfg.loop),
-						name: buffer.name ?? "",
-					}) ?? 0;
-				if (!handle) {
-					// r1626 D9: rule 12 — name the refused buffer (SDLAudio.cpp:114).
-					log(
-						LOG_LEVEL.ERROR,
-						`AudioBackend: host refused to play "${buffer.name ?? ""}" (SDLAudio.cpp:113–116)`,
-					);
-				}
-				finishedAt = getMilliseconds() + (buffer.length ?? 0);
-				stopped = false;
-				fadeEndsAt = 0;
-				releasedOnStopLooping = false;
-			},
-			reconfigure(next) {
-				cfg = { ...cfg, ...next };
-				audio.setVolume?.(handle, occluded ? 0 : baseVolume());
-			},
-			// AudioBackend.h contract: spatial law (SpatialMonitor.cpp)
-			isSpatial: () => Boolean(cfg.spatial),
-			getPosition: () => position,
-			setPosition(p) {
-				position = { x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? 0 };
-				// SDLAudio.cpp:24–37 SetChannelPosition — angle from listener→source
-				// (+90°), distance clamped to 255 at muteDistance; the host maps
-				// angle→pan, distance→attenuation (A4).
-				if (cfg.spatial && handle) {
-					const dx = position.x - listenerPosition.x;
-					const dy = position.y - listenerPosition.y;
-					const angle = Math.trunc((Math.atan2(dy, dx) * 180) / Math.PI) + 90;
-					const dist = Math.min(
-						Math.trunc((255 * Math.hypot(dx, dy)) / (cfg.muteDistance || 1)),
-						255,
-					);
-					audio.setPosition?.(handle, angle, dist);
-				}
-			},
-			// AudioBackend.h SetVolume: percent (SDLAudio.cpp:193–196). r1626 D5:
-			// the chunk-level channelVolume from Enqueue (:108) keeps multiplying,
-			// so compose it here instead of replacing the gain (OpenALAudio.cpp:329–336).
-			setVolume(volume) {
-				const channelVol = (cfg.channelVolume ?? 100) / 100;
-				audio.setVolume?.(handle, occluded ? 0 : ((volume ?? 0) / 100) * channelVol);
-			},
-			setPitch(pitch) {
-				// the host's playback-rate mirrors the OpenAL pitch percent (:276-278)
-				if (pitch) audio.setPlaybackRate?.(handle, pitch / 100);
-			},
-			setOccluded(state) {
-				occluded = Boolean(state);
-				// host substitute for OpenAL's occlusion pause: mute
-				// (deviation recorded r1187 — the gain is restored on reveal).
-				audio.setVolume?.(handle, occluded ? 0 : baseVolume());
-			},
-			stop() {
-				if (handle) audio.stopSound?.(handle); // frees the host source node (leak fix)
-				handle = 0;
-				finishedAt = 0;
-				stopped = true;
-				// release the buffer for LRU eviction (A2)
-				if (lastBuffer) buffersInUse.delete(lastBuffer);
-			},
-			stopLooping() {
-				// SDLAudio.cpp:172–179 (r1625 A3, r1626 D1): Mix_FadeOutChannel(channel,
-				// 1000) — the loop keeps playing while fading over 1 s, then the
-				// channel halts. `if (!reserved) channel = -1;` releases the channel
-				// IMMEDIATELY, and HasFinishedPlaying (CanOperateOnChannel is false
-				// with channel == -1, :130–143) reports true at once for non-reserved
-				// sources; reserved sources keep the channel, so for them
-				// Mix_Playing stays 1 until the fade ends.
-				if (!handle) return;
-				if (audio.fadeOut) {
-					audio.fadeOut(handle, SDL_LOOP_FADE_MS);
-					if (persistent) {
-						fadeEndsAt = getMilliseconds() + SDL_LOOP_FADE_MS;
-					} else {
-						releasedOnStopLooping = true;
-						fadeEndsAt = 0;
-					}
-				} else {
-					this.stop();
-				}
-			},
-			hasFinishedPlaying() {
-				// SDLAudio.cpp:138–143 HasFinishedPlaying = Mix_Playing(channel)==0:
-				// a looping source never finishes on its own (Mix_Playing stays 1
-				// until halted); only a stop or a non-looping buffer end does.
-				const done =
-					stopped ||
-					releasedOnStopLooping || // r1626 D1: channel released → finished now
-					(fadeEndsAt !== 0 && getMilliseconds() >= fadeEndsAt) ||
-					(!cfg.loop && getMilliseconds() >= finishedAt);
-				if (done && lastBuffer) buffersInUse.delete(lastBuffer); // A2: free on natural end
-				return done;
-			},
-		};
-		issued.push(source); // :359 issuedChannels.emplace_back
-		return source;
-	}
-
+/** The SoundMgr accessors (SoundMgr.h:27–47) over a reader's fields. */
+function soundMgrOf(reader) {
 	return {
-		...audio,
-		loadSound: (sound) => ({
-			bytes: sound.bytes,
-			length: sound.getLengthMs(),
-			name: sound.name ?? "",
-			disposable: () => !buffersInUse.has(sound.bytes),
-		}),
-		// AudioBackend.h:91 — the listener follows the viewport center
-		// (GameControl.cpp:1723).
-		getListenerPosition: () => listenerPosition,
-		setListenerPosition: (p) => {
-			listenerPosition = { x: p?.x ?? 0, y: p?.y ?? 0, z: 0 };
-			// :396–405 — listener moves re-apply every issued channel's pan/distance
-			for (const s of issued) {
-				if (!s.hasFinishedPlaying()) s.setPosition(s.getPosition());
-			}
-		},
-		// AudioBackend.h:83 — occlusion is supported via per-source muting.
-		hasOcclusionFeature: () => true,
-		createPlaybackSource,
-		// AudioBackend.h:86–88 CreateStreamable — MusicLoop's sink; the host caps
-		// the queue at minQueueSize (ring-buffer backpressure, SDLAudio.cpp:247–252).
-		createStreamable: (config = {}, minQueueSize = STREAM_QUEUE_MIN_SIZE) => {
-			// r1626 D5: the initial gain carries channelVolume (Enqueue law
-			// SDLAudio.cpp:108); the host keeps it as the base and composes
-			// SetVolume on top (OpenALAudio.cpp:415–419: 0.0001*volume*channelVolume).
-			const stream = audio.createMusicStream?.((config.channelVolume ?? 100) / 100, minQueueSize);
-			if (!stream) {
-				log(LOG_LEVEL.WARNING, "AudioBackend: music stream unavailable"); // rule 12
-				return null;
-			}
-			return {
-				feed: (format, pcm, _bytes) => stream.feed(format?.sampleRate ?? 44100, pcmToFloat32(pcm)),
-				hasProcessed: () => stream.hasProcessed(),
-				pause: () => stream.pause(),
-				reclaim: () => stream.reclaim(),
-				resume: () => stream.resume(),
-				stop: () => stream.stop(),
-				setVolume: (v) => stream.setVolume((v ?? 0) / 100),
-			};
-		},
-		// AudioBackend.h:95 StreamMode — the host schedules ahead: POLLING
-		getStreamMode: () => AudioBackend.StreamMode.POLLING,
+		reader,
+		getNumSamples: () => reader.samples,
+		getChannels: () => reader.channels,
+		getSampleRate: () => reader.sampleRate,
+		readSamples: (buf, n) => reader.readSamples(buf, n),
+		readSamplesIntoChannels: (a, b, n) => reader.readSamplesIntoChannels(a, b, n),
+		// SoundMgr::GetLengthMs (SoundMgr.h:29–35)
+		getLengthMs: () =>
+			reader.channels === 0 || reader.sampleRate === 0
+				? 0
+				: Math.floor((Math.floor(reader.samples / reader.channels) * 1000) / reader.sampleRate),
 	};
 }
 
@@ -2197,24 +1985,26 @@ export async function bootEngine({
 	// A host may still inject `hasFeature` (tests); otherwise the canonical store.
 	const hf = hasFeature ?? ((flag) => interfaceHasFeature(flag));
 	// Interface::AudioDriver canonical store (Interface.h; GetAudioDrv :1316–1319)
-	setAudioDriver(audio ?? null);
 	// Interface::AudioSettings canonical store (GetAudioSettings :1324–1327) — the
 	// mixer channels and playback presets (core/Audio/AudioSettings.js). The
 	// dictionary arrives through the DI seam (AudioSettings.cpp:87,102).
 	const audioSettings = new AudioSettings({ dictionary: getDictionary() });
 	setAudioSettings(audioSettings);
-	// AudioBackend contract seam (core/Audio/AudioBackend.h): the host AudioService
-	// is wrapped as the engine's driver by the exported factory below (r1625) —
-	// channel pool, fade, LRU-disposable and stream-queue laws live there so they
-	// are pinned headlessly (packages/engine/test/r1625-audio-polish.test.js).
-	const audioBackend = createHostAudioBackend({
-		audio,
-		getMilliseconds,
-		log: (level, msg) => logTo(logger, level, "Core", msg),
-	});
-	if (!audio) {
-		// rule 12, mirrors the video-driver WARNING below: a headless boot without
-		// an audio service must say so once instead of failing silently per call.
+	// Interface::InitAudio (Interface.cpp:1095–1105). The host links SDL2 + SDL_mixer
+	// (`audio` is an @grb/sdl API object, AGENTS.md rule 23) and GemRB's SDLAudio plugin is
+	// the driver (plugins/SDLAudio/SDLAudio.js). Upstream throws when the driver fails to
+	// load or init; the headless harness runs without one and says so (rule 12).
+	let audioBackend = null;
+	// A JS process may boot the engine again; ~Interface releases the old driver first
+	// (~SDLAudioBackend: Mix_CloseAudio, and ChannelManager's statics are process-wide).
+	interfaceGetAudioDrv()?.destructor?.();
+	setAudioDriver(null);
+	if (audio) {
+		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Starting up the Sound Driver..."); // :1097
+		const driver = new SDLAudioBackend(audio);
+		if (driver.init()) audioBackend = driver;
+		else logTo(logger, LOG_LEVEL.ERROR, "Core", "Failed to initialize sound driver."); // :1103–1104
+	} else {
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "No Audio Driver Available (headless harness).");
 	}
 	setAudioDriver(audioBackend);
@@ -2323,8 +2113,9 @@ export async function bootEngine({
 	const audioSvc = {
 		settings: audioSettings, // AudioSettings presets (AudioSettings.cpp:105–234)
 		playback: {
-			// AudioPlayback is the canonical path once it exists (Playback.cpp:94–178);
-			// before GameData does, the raw byte sink keeps early boot audible.
+			// AudioPlayback is the canonical path (Playback.cpp:94–178). Before GameData
+			// creates it nothing can play (no driver buffer yet); the header length still
+			// answers the speech-wait callers (GSUtils.cpp:540–549).
 			play: (path, config) => {
 				if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
 				const key = upper(path);
@@ -2334,7 +2125,12 @@ export async function bootEngine({
 					return null;
 				}
 				const ms = soundDurationMs(bytes);
-				audio?.playSound?.(bytes, { name: key });
+				logTo(
+					logger,
+					LOG_LEVEL.DEBUG,
+					"Core",
+					`${key}: played before AudioPlayback exists — silent`,
+				);
 				return { getLengthMs: () => ms };
 			},
 			playSpeech: (path, config, interrupt) => {
@@ -2346,7 +2142,12 @@ export async function bootEngine({
 					return 0;
 				}
 				const ms = soundDurationMs(bytes);
-				audio?.playSound?.(bytes, { name: key });
+				logTo(
+					logger,
+					LOG_LEVEL.DEBUG,
+					"Core",
+					`${key}: speech before AudioPlayback exists — silent`,
+				);
 				return ms;
 			},
 		},
@@ -2676,8 +2477,15 @@ export async function bootEngine({
 			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
 			return 0;
 		}
-		// opts carries Pos/preset/channel from the engine call site (AudioPlayback::Play)
-		audio?.playSound?.(bytes, { name: key, ...opts });
+		// opts carries Pos/preset/channel from the engine call site: AudioPlayback::Play
+		// (Playback.cpp:61–87) — with a position the by-channel/spatial-voice preset,
+		// otherwise the named preset.
+		if (!audioPlaybackRef) {
+			logTo(logger, LOG_LEVEL.DEBUG, "Core", `${key}: no AudioPlayback yet — silent`);
+			return 0;
+		}
+		if (opts.pos) audioPlaybackRef.playAt(key, opts.preset, opts.channel ?? 0, opts.pos);
+		else audioPlaybackRef.playPreset(key, opts.preset, opts.channel ?? 0);
 		return 0;
 	};
 
@@ -2722,7 +2530,14 @@ export async function bootEngine({
 			if (flags & DSF.WAIT) target.setWait(ticks);
 			if (flags & DSF.CIRCLE) target.setAnimatedTalking?.(ms);
 		}
-		if (!(flags & DSF.SILENT)) audio?.playSound?.(bytes);
+		// GSUtils.cpp:524–545: the EnvVoice preset on the Dialog channel; DS_SPEECH takes
+		// the persistent speech source (interrupting unless DS_QUEUE), otherwise Play.
+		if (!(flags & DSF.SILENT) && audioPlaybackRef) {
+			const config = audioSettings.configPresetEnvVoice(SFXChannel.DIALOG);
+			if (flags & DSF.SPEECH)
+				audioPlaybackRef.playSpeech(upper(soundRef), config, !(flags & DSF.QUEUE));
+			else audioPlaybackRef.play(upper(soundRef), config);
+		}
 	};
 	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
 	const projectileServices = {
@@ -3193,8 +3008,8 @@ export async function bootEngine({
 	if (!gameData.readResRefTable("defsound", gameData.defaultSounds))
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Cannot find defsound.2da."); // :544
 	// AudioPlayback (Interface.cpp:1145; Playback.cpp:57–59) over the defsound
-	// list (Interface.cpp:543 ReadResRefTable). SoundMgr decoding is a platform
-	// boundary, so the resource seam hands the driver raw bytes + header length.
+	// list (Interface.cpp:543 ReadResRefTable). The resource seam returns the SoundMgr
+	// reader (ACM/OGG/WAV) that the driver's LoadSound decodes synchronously.
 	const loadSoundResource = (ref) => {
 		const key = upper(ref);
 		const bytes = scheduler.getBytesSync(key, extToType("wav"));
@@ -3205,7 +3020,7 @@ export async function bootEngine({
 			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
 			return null;
 		}
-		return { getLengthMs: () => soundDurationMs(bytes), bytes, name: ref };
+		return createSoundMgr(bytes, key); // GetResourceHolder<SoundMgr> (Playback.cpp:195)
 	};
 	audioPlaybackRef = new AudioPlayback(gameData.defaultSounds, {
 		loadSoundResource,
@@ -3275,61 +3090,16 @@ export async function bootEngine({
 						// music/<plName>/<file> through the SoundMgr resource types
 						// (GetResourceHolder<SoundMgr>, MUSImporter.cpp:265): ACMReader
 						// registers acm+wav, OGGReader ogg (ACMReader.cpp:130–131,
-						// OGGReader.cpp:163). BG2 and BG2:EE music is .acm — ogg/wav covers
-						// the other games and EE mislabels.
+						// OGGReader.cpp:163). BG2 music is .acm; BG2:EE's .acm files hold Ogg
+						// bytes, which the OGGReader (also registered for acm) reads.
 						for (const ext of MUSIC_SOUND_EXTS) {
 							const p = `music/${fName}.${ext}`;
 							if (!filesystem.existsSync?.(p)) continue;
 							const f = filesystem.openSync(p);
 							const bytes = f.readSync(0, f.size); // the FILE's size, not the VFS's
-							const sound = {
-								ready: false, // platform deviation: async decode (MusicLoop.tick parks)
-								offset: 0,
-								sampleRate: 44100,
-								data: null,
-								getSampleRate: () => sound.sampleRate,
-								getLengthMs: () =>
-									sound.data ? Math.trunc(((sound.data.length / 2) * 1000) / sound.sampleRate) : 0,
-								// r1626 MP-D1: `count` is in flat interleaved SHORTS, not frames
-								// (SoundMgr.h:29 read_samples(short*, cnt); MusicLoop.cpp:115
-								// passes loadBuffer.size() in shorts). sound.data is interleaved
-								// stereo Float32, so consume `count` floats, not count/2 frames.
-								readSamples: (dst, count) => {
-									if (!sound.data) return 0;
-									const n = Math.min(count, sound.data.length - sound.offset);
-									if (n <= 0) return 0;
-									for (let i = 0; i < n; i++) {
-										dst[i] = Math.max(
-											-32768,
-											Math.min(32767, Math.trunc(sound.data[sound.offset + i] * 32768)),
-										);
-									}
-									sound.offset += n;
-									return n;
-								},
-							};
-							audio
-								.decodeMusic?.(bytes)
-								.then((decoded) => {
-									sound.data = decoded.data;
-									sound.sampleRate = decoded.sampleRate;
-									sound.ready = true;
-								})
-								.catch((err) => {
-									logTo(
-										logger,
-										LOG_LEVEL.ERROR,
-										"MUSImporter",
-										`decode music ${p}: ${err?.message ?? err}`,
-									); // rule 12
-									// r1626 MP-D8: mark the sound failed-but-ready so MusicLoop's
-									// tick is not parked forever — readSamples returns 0 →
-									// FillBuffers false → playNext advances past the bad file
-									// (oracle: GetResourceHolder fails synchronously → Stop()).
-									sound.failed = true;
-									sound.ready = true;
-								});
-							return sound;
+							// A failed import is logged by createSoundMgr; MUSImporter then
+							// stops like upstream's failed GetResourceHolder (MUSImporter.cpp:265–270).
+							return createSoundMgr(bytes, p);
 						}
 						logTo(logger, LOG_LEVEL.WARNING, "MUSImporter", `music file not found: ${fName}`); // rule 12
 						return null;

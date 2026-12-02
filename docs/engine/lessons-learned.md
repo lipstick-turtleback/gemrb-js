@@ -745,3 +745,21 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   the focused control. Also: a fixture that returns a raw flag mask
   (`isValidStoreItem: () => 1`) can accidentally disable every row it feeds
   (`1 & F.Sell == 0`), so the pin then depends on a disabled control being pressable.
+
+## Lesson 44 — C++ default arguments live on the base declaration; library statics outlive a JS boot (r1698)
+
+- **Default arguments are bound by the static type of the call.** `MusicLoop` calls
+  `audio->CreateStreamable(config)` with one argument. The `minQueueSize = STREAM_QUEUE_MIN_SIZE`
+  default is declared on `AudioBackend` (AudioBackend.h:85–87), not on `SDLAudioBackend`. A JS
+  override that leaves the default out gets `undefined`, and `new Uint8Array(NaN)` built a
+  0-byte music ring without complaint. **Rule:** when porting an override, copy every default
+  from the base declaration onto the JS method signature, and grep the callers for calls that
+  rely on it.
+- **Process-wide C++ statics are per-boot in JS.** `ChannelManager`'s `initialized` and channel
+  map exist once per GemRB process. A JS process that boots the engine twice (tests, host
+  reloads) inherits them, and the second boot's sounds went to the first SDL instance.
+  **Rule:** every ported `static` that binds a library or device gets a teardown path, and boot
+  runs the destructor chain `~Interface` would run before it installs a new driver.
+- **A pin can encode the bug.** The `tm_isdst` pin was computed with the same inverted formula as
+  the code, so it passed for months. **Rule:** derive expected values for time and locale fields
+  from the C definition (`localtime`), not from the implementation under test.

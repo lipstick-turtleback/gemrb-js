@@ -1,13 +1,14 @@
 // r1626 audio parity fixes — pins for docs/engine/audit-r1625-audio-report.md
 //  EA-D1 playSpeech interrupt default · SD-1/SD-2 soundDurationMs WAV law ·
-//  SD-6 RIFF case-sensitive · D3 re-enqueue halts previous node · D9 refusal log ·
-//  D5 setVolume composes channelVolume · EA-D3 isEqualTo by value ·
+//  SD-6 RIFF case-sensitive · EA-D3 isEqualTo by value ·
+//  (D3/D5/D9 pinned the deleted host backend; the literal SDLAudio port owns those laws now,
+//  see r1698-sdl-audio.test.js)
 //  EA-D4 music volume default 100 · MP-D2 count cap + EOF break · MP-D6 fillVar consumed
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHostAudioBackend, soundDurationMs } from "../src/boot.js";
+import { soundDurationMs } from "../src/boot.js";
 import { Ambient } from "../src/core/Audio/Ambient.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
@@ -135,81 +136,6 @@ test("r1626 EA-D4: MusicLoop volume falls back to 100, not 0, when settings lack
 	const loop = new MusicLoop();
 	loop.updateVolume();
 	assert.deepEqual(volumes, [100], "AudioSettings.cpp:87 Get(name, 100) default");
-});
-
-// ---------- seam: D3 re-enqueue halts previous node, D9 refusal logged, D5 volume compose ----------
-
-function fakeHost({ refuse = false } = {}) {
-	const calls = { playSound: [], stopSound: [], setVolume: [], fadeOut: [] };
-	let seq = 100;
-	const audio = {
-		playSound: (bytes, opts) => {
-			calls.playSound.push({ bytes, opts });
-			return refuse ? 0 : seq++;
-		},
-		stopSound: (h) => calls.stopSound.push(h),
-		setVolume: (h, v) => calls.setVolume.push([h, v]),
-		setPlaybackRate: () => {},
-		setPosition: () => {},
-		fadeOut: (h, ms) => calls.fadeOut.push([h, ms]),
-		createMusicStream: () => null,
-	};
-	return { audio, calls };
-}
-
-test("r1626 D3: re-enqueue on a live source halts the previous host node (SDLAudio.cpp:101–128)", () => {
-	const { audio, calls } = fakeHost();
-	const logs = [];
-	const backend = createHostAudioBackend({
-		audio,
-		getMilliseconds: () => 0,
-		log: (l, m) => logs.push([l, m]),
-	});
-	const buf = backend.loadSound({ bytes: new Uint8Array([9]), getLengthMs: () => 5000, name: "a" });
-	const src = backend.createPlaybackSource({ loop: true });
-	src.enqueue(buf);
-	assert.equal(calls.playSound.length, 1);
-	src.enqueue(buf); // re-enqueue without stop — speech path (Playback.cpp:170–175)
-	assert.deepEqual(
-		calls.stopSound,
-		[100],
-		"previous host node halted (Mix_PlayChannel on owned channel)",
-	);
-	assert.equal(calls.playSound.length, 2);
-	assert.equal(buf.disposable(), false, "new buffer in use");
-});
-
-test("r1626 D9: host play refusal (handle 0) logs an ERROR naming the buffer (SDLAudio.cpp:113–116)", () => {
-	const { audio } = fakeHost({ refuse: true });
-	const logs = [];
-	const backend = createHostAudioBackend({
-		audio,
-		getMilliseconds: () => 0,
-		log: (l, m) => logs.push([l, m]),
-	});
-	const src = backend.createPlaybackSource({ loop: false });
-	src.enqueue(
-		backend.loadSound({ bytes: new Uint8Array([1]), getLengthMs: () => 10, name: "mysnd" }),
-	);
-	assert.ok(
-		logs.some(([l, m]) => l === LogLevel.ERROR && m.includes("mysnd")),
-		"refusal logged with the buffer name",
-	);
-});
-
-test("r1626 D5: setVolume composes the enqueue-time channelVolume (SDLAudio.cpp:108,193–196)", () => {
-	const { audio, calls } = fakeHost();
-	const backend = createHostAudioBackend({ audio, getMilliseconds: () => 0, log: () => {} });
-	const src = backend.createPlaybackSource({ loop: false, channelVolume: 50, masterVolume: 100 });
-	src.enqueue(
-		backend.loadSound({ bytes: new Uint8Array([1]), getLengthMs: () => 1000, name: "v" }),
-	);
-	assert.equal(calls.playSound[0].opts.volume, 0.5, "enqueue gain = master*channel");
-	src.setVolume(80); // SetVolume percent applies to the channel; chunk factor persists
-	assert.ok(
-		Math.abs(calls.setVolume.at(-1)[1] - 0.4) < 1e-9,
-		"0.8 * 0.5 channelVolume, not 0.8 alone",
-	);
 });
 
 // ---------- MP-D2 / MP-D6: MUSImporter count cap, EOF break, fillVar consumed ----------

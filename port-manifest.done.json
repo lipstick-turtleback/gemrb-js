@@ -5095,57 +5095,6 @@
 			"round": 982,
 			"portPercent": 100
 		},
-		"plugins/SDLAudio/ChannelManager.cpp": {
-			"loc": 68,
-			"functions": 4,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "r1625 (A5): allocator law ported into the boot seam createHostAudioBackend (24 channels, 1 reserved, steal-oldest, finishedCallback cleanup via housekeeping).",
-			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
-			"portPercent": 0
-		},
-		"plugins/SDLAudio/ChannelManager.h": {
-			"loc": 40,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"target": "packages/engine/src/plugins/SDLAudio/ChannelManager.js",
-			"portPercent": 0
-		},
-		"plugins/SDLAudio/RingBuffer.h": {
-			"loc": 133,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "r1625: ring capacity (audioChannels*minQueueSize) enforced as queued-ahead-seconds backpressure in platform-web createMusicStream(volume, minQueueSize).",
-			"target": "packages/engine/src/plugins/SDLAudio/RingBuffer.js",
-			"portPercent": 0
-		},
-		"plugins/SDLAudio/SDLAudio.cpp": {
-			"loc": 438,
-			"functions": 30,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"notes": "SDL audio driver → platform audio adapter r1625: driver laws now mirrored in the boot AudioBackend seam (createHostAudioBackend, boot.js): 24+1 channel pool with steal-oldest and reserved-refusal (SDLAudio.cpp:17,340,347-359), 1 s StopLooping fade (:172-179), ring-capacity backpressure (:247-252, :363-365), listener re-pan (:396-405); web host maps them to Web Audio (platform-web/audio.js fadeOut/queue cap/idempotent setPosition). Pinned in r1625-audio-polish.test.js + platform-web/test/audio.test.js.",
-			"tests": [
-				"packages/engine/test/r1625-audio-polish.test.js"
-			],
-			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
-			"portPercent": 0
-		},
-		"plugins/SDLAudio/SDLAudio.h": {
-			"loc": 133,
-			"functions": 0,
-			"kind": "replaced",
-			"wave": 7,
-			"status": "not-started",
-			"target": "packages/engine/src/plugins/SDLAudio/SDLAudio.js",
-			"portPercent": 0
-		},
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
 			"loc": 100,
 			"functions": 9,

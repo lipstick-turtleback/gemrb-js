@@ -236,7 +236,9 @@ export function fileModificationTime(path) {
 		const day = Math.floor(
 			(Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, 0, 1)) / 86400000,
 		);
-		const standardOffset = Math.min(
+		// Standard time has the LARGER getTimezoneOffset (minutes behind UTC); DST is in
+		// effect when the date's offset is smaller than that (localtime's tm_isdst).
+		const standardOffset = Math.max(
 			start.getTimezoneOffset(),
 			new Date(year, 6, 1).getTimezoneOffset(),
 		);
@@ -249,7 +251,7 @@ export function fileModificationTime(path) {
 			tm_year: year - 1900,
 			tm_wday: date.getDay(),
 			tm_yday: day,
-			tm_isdst: date.getTimezoneOffset() > standardOffset ? 1 : 0,
+			tm_isdst: date.getTimezoneOffset() < standardOffset ? 1 : 0,
 		};
 	} catch (error) {
 		Log(LogLevel.WARNING, "VFS", "FileModificationTime failed for {}: {}", path, error.message);

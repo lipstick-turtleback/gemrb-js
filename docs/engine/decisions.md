@@ -13287,3 +13287,33 @@ A live AR0601 boot logged `effects.ids ref damageOpcode not supplied`. Upstream'
 ## 2026-12-02 · StringSize kerning matches RenderLine (TTF tooltip wrap)
 
 `Font::StringSize` subtracts kerning only once `lineW > 0` (Font.cpp:589), that is, only after the line's first word is committed. `RenderLine` measures each word alone for its fit check (:426) and then kerns every pair inside the word while drawing (:454). So a word's measured width misses its inner kerning, while the same word inside a longer string gets it. BAM fonts have no kerning (base `GetKerningOffset` returns 0, Font.h:180), so classic data never shows this. BG2:EE's TTF TOOLFONT kerns "Wo" by 1 px: `Tooltip::SetText` sized "Circus Worker" at 89 px, RenderLine judged "Worker" at 47 px after 43 px of "Circus " (90 > 89) and wrapped it, and the centering offset used the 89 px single-line width, so both lines drifted. GemRB shows the same wrap on EE data. `Font.js` now kerns a pair exactly when RenderLine does: the previous char is not whitespace. Every measured width then equals the drawn width. This is a marked port deviation with no game branch (rule 15), and it is a no-op for kerning-free fonts. It is pinned in `font-render.test.js` and was checked live on the EE boot (AR0601, TTFFont tooltip: one line, centered).
+
+## 2026-12-02 · r1698: GemRB's SDLAudio driver runs literally on an SDL_mixer proxy
+
+Owner request: check the remaining shims (audio, filesystem, …) so that GemRB's own code runs on them. Report first (rule 20): [audit-platform-shims-2026-12-02.md](audit-platform-shims-2026-12-02.md).
+
+Audio was a home-grown simulation. `boot.js createHostAudioBackend` imitated SDLAudio over Web Audio nodes: it guessed "finished" from the header length, stole the oldest channel when all were busy (SDL_mixer never does), had the browser decode every sound asynchronously, and parked `MusicLoop` until a host decode landed. Following rule 23, the fix ports `plugins/SDLAudio/{SDLAudio,ChannelManager,RingBuffer}` literally and makes `@grb/sdl` supply SDL2's audio device, `SDL_AudioCVT`, `SDL_MixAudioFormat` and the SDL_mixer subset GemRB calls (`SDL_audio.js`, `SDL_mixer.js`), with SDL_mixer 2.x semantics:
+
+- `mix_channels` with fades, expiry and looping.
+- `Mix_PlayChannel(-1)` never steals a channel.
+- A finished channel loses its effects.
+- `Mix_SetPosition`'s stereo law, including the L/R swap past 180° that explains GemRB's "+180°" comment.
+- A `Mix_HookMusic` hook runs whatever `Mix_PauseMusic` says.
+
+`platform-web/sdl-audio.js` is the audio hardware. As in SDL2's Emscripten backend, a `ScriptProcessorNode` pulls the device on the page thread. The context runs at 22050 Hz, SDLAudio's own rate. At other device rates SDLAudio's `len * cvt.len_ratio` resize (SDLAudio.cpp:240) can add a fractional frame and misalign the music ring. The owner's 25% default volume is the host output gain.
+
+Sounds and music now go through GemRB's readers, synchronously. `createSoundMgr` dispatches ACM, Ogg or RIFF the way `GetResourceHolder<SoundMgr>` does, and `OGGReader` gets `read_samples` over a libvorbisfile shim (`vorbisfile.js`). That shim wraps `@modplayjs/stb-vorbis`, a synchronous pure-JS stb_vorbis port: BSD-3 (GPL-compatible), no platform APIs, and it is the engine's first npm dependency. It is a decoder library in the place of libvorbis, like fflate for zlib. BG2:EE's `.acm` music is Ogg too, so the old host decode seam, the `ready` park and the MP-D9 rate re-derive are deleted (rule 13). The remaining raw-byte `audio.playSound` paths (script sounds, speech, early boot) now go through `AudioPlayback` (Playback.cpp, GSUtils.cpp:524–545). The host no-op override of `GemRB.PlaySound` is gone, and SDL20Video's music pause/resume reaches the MusicLoop.
+
+Two recorded deviations:
+
+1. **Feed cannot block.** Upstream waits in `SDL_Delay(5)` for the mixer thread. The port parks the rest of the converted chunk, and `MusicLoop.tick` resumes it before reading more samples. This is where upstream's loop thread would still be waiting.
+2. **No destructors.** `Stop` and `Mix_FreeChunk` on the last `Holder` are not modelled. A JS process that boots twice tears the old driver down first, which `~Interface` would do. Without that, `ChannelManager`'s process-wide statics sent the second boot's sounds to the first SDL instance.
+
+The resampler in `SDL_ConvertAudio` is linear, not SDL 2.30's windowed sinc. SDL's sources are not in `_blobs_`.
+
+Filesystem fixes from the same audit:
+
+- `block-cache` refuses short range reads. A short block made a multi-block read spin forever (rule 21).
+- A failed HTTP directory listing is no longer cached as an empty directory.
+- `PosixFile` follows stdio: a negative `fseek` fails, `Length` rewinds to 0, and `"wb"` streams are write-only.
+- `FileModificationTime`'s `tm_isdst` was inverted.

@@ -7,13 +7,13 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Port of the Import stage of GemRB plugins/OGGReader/OGGReader.cpp (r1630).
+// Port of GemRB plugins/OGGReader/OGGReader.cpp (header r1630, samples r1698).
 //
 // Upstream decodes through libvorbis (ov_open_callbacks → ov_info →
-// ov_pcm_total, then ov_read in read_samples). Our platform boundary hands the
-// resource bytes to the host audio decoder, so the sample decode stays a seam
-// (rule 13/14) — but everything the *engine* needs from the file is a pure header
-// read and is ported here:
+// ov_pcm_total, then ov_read in read_samples). `vorbisfile.js` supplies those calls
+// synchronously over a pure-JS stb_vorbis port, so `OggReader` below is the literal
+// reader. The header walk is kept on its own as well: speech-length waits read it
+// without decoding anything:
 //
 //   OGGReader::Import (OGGReader.cpp:61–110)
 //     :63–67   signature "oggs", strnicmp — case-insensitive
@@ -36,6 +36,7 @@
 // on the default EE target most sounds take this reader, not ACMReader.
 
 import { BinaryFormatError } from "../../core/errors.js";
+import { OggVorbisFile, OV_HOLE, ov_clear, ov_info, ov_open, ov_read } from "./vorbisfile.js";
 
 const OGG_PAGE_HEADER_SIZE = 27; // capture "OggS" + version/type + granule + serial/seq/crc + nsegs
 const OGG_UNSET_GRANULE = 0xffffffff; // both granule halves all-ones → no PCM position yet
@@ -49,7 +50,7 @@ export function isOggSound(bytes) {
 /**
  * Import-stage header read (OGGReader.cpp:61–110) — identification-header
  * channels/samples-per-second plus the total PCM frame count from the last
- * page's granule position. No sample decode (that is the host seam).
+ * page's granule position. No sample decode (`OggReader` does that).
  *
  * @param {{ name?: string, bytes: Uint8Array }} resource
  * @returns {{channels: number, sampleRate: number, samples: number, frames: number, lengthMs: number}}
@@ -123,4 +124,110 @@ export function oggSoundInfo({ name = "OGG", bytes }) {
 	const lengthMs =
 		channels && sampleRate ? Math.trunc((Math.trunc(samples / channels) * 1000) / sampleRate) : 0;
 	return { channels, sampleRate, samples, frames, lengthMs };
+}
+
+/** CHANNEL_SPLIT_BUFFER_SIZE (OGGReader.cpp:137) — bytes per ov_read in the channel split. */
+export const CHANNEL_SPLIT_BUFFER_SIZE = 4096;
+
+/**
+ * OGGReader (OGGReader.h:25–49) — the SoundMgr reader over libvorbisfile (the
+ * `vorbisfile.js` shim). Import throws BinaryFormatError where upstream returns false,
+ * like the port's AcmReader/WavPcmReader.
+ */
+export class OggReader {
+	/** Import (OGGReader.cpp:61–110). @param {{ name?: string, bytes: Uint8Array }} resource */
+	constructor({ name = "OGG", bytes }) {
+		this.name = name;
+		// :63–67 signature + the header facts ov_info/ov_pcm_total report
+		const info = oggSoundInfo({ name, bytes });
+		this.oggStream = new OggVorbisFile();
+		// :79–83 ov_open_callbacks — "Couldn't initialize vorbis!"
+		if (ov_open(bytes, this.oggStream) < 0) {
+			throw new BinaryFormatError("Couldn't initialize vorbis!", { file: name });
+		}
+		const vi = ov_info(this.oggStream); // :84
+		this.channels = vi.channels; // :85
+		this.sampleRate = vi.rate; // :86
+		this.samplesLeft = info.frames; // :87–94 ov_pcm_total, OV_EINVAL → 0
+		// :95–96 "align to how WAVReader counts samples (one is per channel)"
+		this.samples = this.samplesLeft * this.channels;
+	}
+
+	getChannels() {
+		return this.channels;
+	}
+
+	getSampleRate() {
+		return this.sampleRate;
+	}
+
+	getNumSamples() {
+		return this.samples;
+	}
+
+	/** GetLengthMs (SoundMgr.h:29–35). */
+	getLengthMs() {
+		if (this.channels === 0 || this.sampleRate === 0) return 0;
+		return Math.floor((Math.floor(this.samples / this.channels) * 1000) / this.sampleRate);
+	}
+
+	/**
+	 * read_samples (OGGReader.cpp:113–135). Upstream compares samplesLeft (frames) with
+	 * count (samples) as it stands; the port keeps that comparison.
+	 * @param {Int16Array} buffer
+	 */
+	readSamples(buffer, count) {
+		let n = count;
+		if (this.samplesLeft < n) n = this.samplesLeft; // :117–119
+		let samplesGot = 0;
+		let samplesNeed = n;
+		let offset = 0;
+		while (samplesNeed) {
+			let rd = ov_read(this.oggStream, buffer, offset, samplesNeed << 1); // :123
+			if (rd === OV_HOLE) continue; // :124–126 (the shim never reports a hole)
+			if (rd <= 0) break; // :127–129
+			rd >>= 1; // :130
+			offset += rd;
+			samplesGot += rd;
+			samplesNeed -= rd;
+		}
+		this.samplesLeft -= samplesGot; // :135
+		return samplesGot;
+	}
+
+	/**
+	 * ReadSamplesIntoChannels (OGGReader.cpp:139–167): split interleaved stereo into two
+	 * planar Int16 buffers. Upstream copies bytes; the port copies the same 16-bit words.
+	 * @param {Int16Array} channel1
+	 * @param {Int16Array} channel2
+	 */
+	readSamplesIntoChannels(channel1, channel2, numSamples) {
+		const scratch = new Int16Array(CHANNEL_SPLIT_BUFFER_SIZE / 2);
+		const limit = Math.floor(numSamples / this.channels); // :143
+		const bytesPerSample = 4; // :145–146 two channels × two bytes
+		let samplesRead = Math.floor(
+			ov_read(this.oggStream, scratch, 0, CHANNEL_SPLIT_BUFFER_SIZE) / bytesPerSample,
+		);
+		let totalSamples = Math.max(samplesRead, 0);
+		let z = 0;
+		// Every pass either reads a packet (ov_read moves the decoder forward) or stops on
+		// samplesRead <= 0 (rule 21).
+		do {
+			for (let i = 0; i < samplesRead && z < channel1.length; i++) {
+				channel1[z] = scratch[i * 2];
+				channel2[z] = scratch[i * 2 + 1];
+				z++;
+			}
+			samplesRead = Math.floor(
+				ov_read(this.oggStream, scratch, 0, CHANNEL_SPLIT_BUFFER_SIZE) / bytesPerSample,
+			);
+			if (samplesRead > 0) totalSamples += samplesRead;
+		} while (samplesRead > 0 && totalSamples <= limit);
+		return totalSamples;
+	}
+
+	/** Close (OGGReader.h:35–38). */
+	close() {
+		ov_clear(this.oggStream);
+	}
 }

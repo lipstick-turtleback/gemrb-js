@@ -23,6 +23,7 @@ import {
 	GEM_OK,
 	GS,
 	gameplayOptionDefaults,
+	getMusicLoop,
 	getWindowManager,
 	getWindowPack,
 	getWorldMapNames,
@@ -184,9 +185,9 @@ function mountDebugDrawer() {
 	apply();
 }
 
-import { createAudioService } from "@grb/platform-web/audio";
 import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
+import { createSDLAudio } from "@grb/platform-web/sdl-audio";
 import { createSDLInput } from "@grb/platform-web/sdl-input";
 
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
@@ -359,16 +360,22 @@ function reportBootFailure(error) {
 	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
 }
 
-/** Real Web Audio playback (ACM/WAV) through the platform AudioService seam. The
- * AudioContext may start suspended until a user gesture; resume it on first input. */
-const audio = createAudioService();
-window.addEventListener(
-	"pointerdown",
-	() => {
-		audio.resume?.();
-	},
-	{ once: true },
-);
+/** Audio output: SDL2 + SDL_mixer (@grb/sdl) on Web Audio, so GemRB's plugins/SDLAudio is the
+ * driver (rule 23). The AudioContext may start suspended until a user gesture; resume it on
+ * the first pointer or key input. */
+const sdlAudio = createSDLAudio({
+	log: (level, msg) =>
+		mainLogger.event(
+			level === "error" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
+			"Audio",
+			{},
+			"{}",
+			msg,
+		),
+});
+for (const type of ["pointerdown", "keydown"]) {
+	window.addEventListener(type, () => sdlAudio.resume(), { once: true });
+}
 
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
 function cleanupSprites() {
@@ -552,7 +559,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			keyboard.signal,
 			() => eng.dictionary.get("Volume Movie") ?? 100,
 		),
-		audio,
+		audio: sdlAudio.SDL, // the SDL library the SDLAudio plugin links (boot.js InitAudio)
 		time,
 		getMilliseconds: gameClock,
 		...createCharacterExportServices(saves),
@@ -1207,8 +1214,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			getMoviePlayer: () => null, // movies are skipped (boot-plan)
 			askAndExit: () => eng.askAndExit(),
 			setPause: (on) => eng.setPause(on),
-			pauseMusic: () => {}, // music loop: skipped audio seam (boot-plan)
-			resumeMusic: () => {},
+			// SDL20Video.cpp:973–978 core->GetMusicLoop().Pause()/Resume()
+			pauseMusic: () => getMusicLoop()?.pause(),
+			resumeMusic: () => getMusicLoop()?.resume(),
 		};
 	}
 	window.__grbVideo = gameVideo; // debug handle
@@ -1599,7 +1607,6 @@ async function boot(gameFilesystem, label, source = {}) {
 				bottom: {
 					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
 					onPaneChange: () => hudCanvas?.refresh(),
-					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
 				},
 				// GUIOPT.py:32–75's Load/Save/Quit buttons are the engine's own now
 				// (r1659 W10-GUISB-4); only the slot-level load and the config save stay

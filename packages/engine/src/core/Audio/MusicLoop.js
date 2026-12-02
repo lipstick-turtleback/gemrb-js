@@ -45,7 +45,6 @@ export class MusicLoop {
 		this.loadBuffer = new Int16Array(0); // :31 loadBuffer
 		this.lastLoopAt = -Infinity; // JS pacing stand-in for sleep_for (:87)
 		this.lastFeedRefused = false; // r1626 MP-D5: set by #fillBuffers on ring-full
-		this.rateApplied = 0; // r1626 MP-D9: sample rate the chunk buffer was sized with
 	}
 
 	/** ~MusicLoop (MusicLoop.cpp:25–30). */
@@ -57,13 +56,13 @@ export class MusicLoop {
 	/** Load (MusicLoop.cpp:32–54). */
 	load(music) {
 		// :36–38 — "Enqueue remaining music to avoid hard cuts". Upstream's SDL Feed
-		// blocks until the ring has room (SDLAudio.cpp:247–252); the host's feed
-		// returns false when full, so r1626 MP-D5 bounds the drain: stop at the
-		// first refused feed (queue full) and at a hard iteration cap (rule 21).
+		// blocks until the ring has room (SDLAudio.cpp:247–252). A JS host cannot block:
+		// the drain stops at the first Feed that parks its rest (the stream finishes it on
+		// later ticks) or is refused, and at a hard iteration cap (r1626 MP-D5, rule 21).
 		if (this.currentMusic) {
 			let guard = 0;
 			while (this.#fillBuffers(1)) {
-				if (this.lastFeedRefused) break; // queue full — remainder stays queued
+				if (this.lastFeedRefused || this.streamHandle?.isBlocked?.()) break; // queue full — remainder stays queued
 				if (++guard > 100000) {
 					Log(
 						LogLevel.WARNING,
@@ -78,7 +77,6 @@ export class MusicLoop {
 		this.currentFormat.channels = 2; // :41 "GetChannels may report garbage"
 		this.currentFormat.sampleRate = music?.getSampleRate?.() ?? 0; // :42
 		this.#applySampleRate(); // :44–49 chunk buffer
-		this.rateApplied = this.currentFormat.sampleRate;
 
 		this.currentMusic = music; // :51
 		this.rampUp = true; // :52
@@ -127,24 +125,12 @@ export class MusicLoop {
 
 		if (!this.currentMusic) return; // :92–94
 
-		// Platform deviation: hosts decode music asynchronously (the host's audio graph); the
-		// reader's `ready` flag parks the loop until samples exist. Upstream's
-		// readers are synchronous (SoundMgr.cpp).
-		if (this.currentMusic.ready === false) {
-			logOnce(
-				LogLevel.DEBUG,
-				"MusicLoop",
-				"tick: parked until the host decode lands (async-decode deviation)",
-			);
+		// The SDL driver's Feed waits for ring space (SDLAudio.cpp:242–252). A JS host
+		// cannot block, so the stream parks the rest of the chunk; upstream's loop thread
+		// is still inside that Feed, so this pass only lets the wait run once more.
+		if (this.streamHandle?.isBlocked?.()) {
+			this.streamHandle.resumeBlocked();
 			return;
-		}
-		// r1626 MP-D9: the seam reports a placeholder rate pre-decode; once ready,
-		// re-derive the chunk buffer from the real sample rate (MusicLoop.cpp:42).
-		const realRate = this.currentMusic.getSampleRate?.() ?? 0;
-		if (realRate && realRate !== this.rateApplied) {
-			this.currentFormat.sampleRate = realRate;
-			this.#applySampleRate();
-			this.rateApplied = realRate;
 		}
 
 		this.streamHandle?.setVolume?.(getAudioSettings()?.getMusicVolume?.() ?? 100); // :96 (EA-D4 r1626: default 100)
@@ -194,6 +180,9 @@ export class MusicLoop {
 			}
 			this.lastFeedRefused = false;
 			if (samples < this.loadBuffer.length) return false; // :128–130
+			// Upstream's thread would sit in this Feed until the ring drains; the parked
+			// rest finishes on a later tick, so no more samples are read now.
+			if (this.streamHandle?.isBlocked?.()) return true;
 		}
 		return true; // :133
 	}

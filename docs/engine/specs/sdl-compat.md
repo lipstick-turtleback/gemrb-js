@@ -153,3 +153,28 @@ for triangle edges, and untextured GL draws sample a 1×1 white texture so a ren
 target's own texture is never on a sampler (WebGL refuses that feedback loop).
 The older `pixi-video.js` driver (Pixi display objects, approximate blends) stays as a
 separate option.
+
+## Audio (r1698)
+
+`plugins/SDLAudio` calls SDL2 and SDL_mixer as upstream does. `@grb/sdl` keeps these
+SDL_mixer 2.x semantics (`SDL_mixer.js`), and the driver relies on each of them:
+
+| Law                                                                                                                                           | Source            | Why GemRB depends on it                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `Mix_PlayChannel(-1)` scans `reserved..num_channels` for a channel that is not playing; none → "No free channels available", -1 (no stealing) | mixer.c           | `Enqueue` logs `Error playing channel!` and drops the sound (SDLAudio.cpp:112–116)                      |
+| Playing on a busy channel calls the finished callback for the old chunk first                                                                 | mixer.c           | `ChannelManager::finishedCallback` erases the old owner before the `emplace` (ChannelManager.cpp:44–62) |
+| A finished channel loses its effects (`_Mix_remove_all_effects`)                                                                              | mixer.c           | `Enqueue` re-applies `Mix_SetPosition` via `ConfigChannel` after every play                             |
+| `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:28–29)                               |
+| `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:167–175)                                                                    |
+| A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:302–316)                                                     |
+| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:395–396)                                           |
+| Integer mixing uses `ADJUST_VOLUME` (`s * v / 128`, truncating) and clamps                                                                    | SDL_mixer.c       | chunk × channel volumes (SDLAudio.cpp:107, 156)                                                         |
+
+Host limits (recorded in the driver header and in decisions.md r1698):
+
+- `Feed` cannot block in `SDL_Delay(5)`, because the mixer callback runs on the same JS
+  thread. The rest of the chunk is parked and `MusicLoop.tick` resumes it.
+- There are no destructors, so `Stop`/`Mix_FreeChunk` on the last `Holder` are not modelled.
+- `SDL_ConvertAudio` resamples linearly. SDL 2.30 uses a windowed-sinc filter.
+- The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's
+  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:240).

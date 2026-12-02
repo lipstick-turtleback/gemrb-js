@@ -192,10 +192,14 @@ export class HttpFilesystem {
 		if (cached) return cached;
 		const qs = `?long=1${dirRel ? `&dir=${encodeURIComponent(dirRel)}` : ""}`;
 		let entries = [];
+		let ok = false;
 		try {
 			const res = xhrSync(`${this.base}/-/ls${qs}`, null, false);
-			if (res.status === 200) entries = JSON.parse(res.text);
-			else this.log?.("warning", `directory listing ${dirRel || "."} returned HTTP ${res.status}`);
+			if (res.status === 200) {
+				entries = JSON.parse(res.text);
+				ok = true;
+			} else
+				this.log?.("warning", `directory listing ${dirRel || "."} returned HTTP ${res.status}`);
 		} catch (err) {
 			// An empty listing makes every file in this directory look missing — a real
 			// failure, not a lookup miss (rule 12).
@@ -203,7 +207,9 @@ export class HttpFilesystem {
 			entries = [];
 		}
 		const map = new Map(entries.map((e) => [e.name.toLowerCase(), e]));
-		this.syncListings.set(key, map);
+		// Only a successful listing is cached: a failed one (a transient HTTP or network
+		// error) would otherwise hide the directory for the rest of the session.
+		if (ok) this.syncListings.set(key, map);
 		return map;
 	}
 

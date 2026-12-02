@@ -47,3 +47,14 @@ test("the cache stays within its byte budget (LRU)", () => {
 		blockCache.clear();
 	}
 });
+
+test("r1698 F1: a short range read fails loudly instead of caching a short block (no spin)", () => {
+	blockCache.clear();
+	const size = 2 * BLOCK_SIZE + 10;
+	const short = (a, b) => new Uint8Array(Math.max(0, b - a - 3)); // a server that drops bytes
+	assert.throws(
+		() => blockCache.read("shortbif", size, BLOCK_SIZE - 2, 8, short),
+		/short read on shortbif/,
+	);
+	assert.equal(blockCache.blocks.size, 0, "nothing short was cached");
+});

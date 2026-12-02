@@ -10,7 +10,7 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 
 ## At a glance
 
-- **Realistic structural coverage:** **95.5%** (129,417 / 135,574 must-port LOC).
+- **Realistic structural coverage:** **95.5%** (130,229 / 136,386 must-port LOC).
 - **Remaining structural work:** **6,157 LOC** across 50 partial files.
 - **Pending work queue:** 11 items (1 P0 · 3 P1 · 2 P2 · 5 P3).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
@@ -22,12 +22,12 @@ Every GemRB core/plugin source file is accounted for in the split `port-manifest
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 343 (135,574 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 293 files · 77,133 LOC · **56.9%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 43.1%                         |
+| Must-port files (kind port + parser)                          | 348 (136,386 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 298 files · 77,945 LOC · **57.2%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 58,441 LOC · 42.8%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 72 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 77 files — reasons in the ledger                      |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 72 files — reasons in the ledger                      |
 
 <details><summary>Status vocabulary</summary>
 
@@ -41,7 +41,7 @@ Full files count at 100%; each partial file contributes its assessed `portPercen
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 129,417 | **95.5%**      |
+| **Realistic done** (full files + assessed partial slices)    | 130,229 | **95.5%**      |
 | Remaining (realistic)                                        | 6,157   | 4.5%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
@@ -181,7 +181,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 11   | 2       | 0           | 0             | 83.1%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 29   | 7       | 0           | 0             | 43.7%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 17   | 4       | 0           | 103           | 6.6%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 22   | 4       | 0           | 98            | 9.4%     |
 | 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 88   | 3       | 0           | 4             | 38.2%    |
 
 ## Pending work queue (prioritized)
@@ -344,6 +344,7 @@ Top 20 of 50 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 ### Hygiene warnings
 
 - missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → packages/engine/src/core/Video/AreaCensus.js
+- missing target/test: `core/Audio/Playback.cpp:26–33 (PlaybackHandle::IsPlaying) + …` → packages/engine/test/r1488-audio-clock.test.js
 
 ## Where everything lives
 

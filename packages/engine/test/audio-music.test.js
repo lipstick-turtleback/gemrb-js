@@ -114,19 +114,6 @@ test("exhausted stream hands the playlist to MusicMgr::PlayNext (:103–107)", (
 	assert.equal(nextCount, 2, ":104 again once the queue drains");
 });
 
-test("unready music parks the loop (async-decode deviation)", () => {
-	const stream = streamStub();
-	const loop = loopStub(stream);
-	const music = musicStub(44100, 1000);
-	music.ready = false;
-	loop.load(music);
-	loop.tick(0);
-	assert.equal(stream.chunks.length, 0, "parked until decoded");
-	music.ready = true;
-	loop.tick(30);
-	assert.ok(stream.chunks.length >= 1, "feeds once ready");
-});
-
 test("Stop clears the current track (:71–77)", () => {
 	const stream = streamStub();
 	const loop = loopStub(stream);

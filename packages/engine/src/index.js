@@ -1403,7 +1403,12 @@ export {
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
 export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
-export { isOggSound, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
+export {
+	CHANNEL_SPLIT_BUFFER_SIZE as OGG_CHANNEL_SPLIT_BUFFER_SIZE,
+	isOggSound,
+	OggReader,
+	oggSoundInfo,
+} from "./plugins/OGGReader/OGGReader.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
 export {
 	decodePng,
@@ -1423,6 +1428,15 @@ export {
 	setPvrzPageSource,
 } from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
+export { ChannelManager } from "./plugins/SDLAudio/ChannelManager.js";
+export { RingBuffer } from "./plugins/SDLAudio/RingBuffer.js";
+export {
+	MixCallbackState,
+	SDLAudioBackend,
+	SDLSoundBufferHandle,
+	SDLSoundSourceHandle,
+	SDLSoundStreamSourceHandle,
+} from "./plugins/SDLAudio/SDLAudio.js";
 export {
 	SDL20VideoDriver,
 	SDLPixelFormatFromBufferFormat,

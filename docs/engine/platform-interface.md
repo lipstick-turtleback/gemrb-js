@@ -144,18 +144,23 @@ implement `UiService` with its own widget toolkit.
 
 ### audio
 
-`AudioService` (GemRB `Audio`/`SoundMgr`/`MusicMgr`):
+**SDL path (r1698, rule 23).** The audio boundary is SDL2 + SDL_mixer, as in GemRB. The
+host passes an `@grb/sdl` API object as `bootEngine({ audio })`, and the engine's
+`plugins/SDLAudio` (a literal port of `SDLAudio.cpp`, `ChannelManager.cpp`, `RingBuffer.h`)
+is the `AudioBackend` driver. `@grb/sdl` supplies the device (`SDL_OpenAudioDevice`,
+pull-driven), `SDL_AudioCVT` / `SDL_ConvertAudio`, `SDL_MixAudioFormat` and the `Mix_*`
+subset (channels, fades, loops, `Mix_SetPosition`, `Mix_HookMusic`). The platform provides
+only the "audio hardware" through `SDL.setAudioHost({ sampleRate, channels, open(spec, pull),
+close() })`:
 
-- `playSound(resrefOrBytes, { volume, pan, loop }) → handle` (handle reserved
-  synchronously; a `stopSound(handle)` issued before the async decode resolves
-  still kills the node once it starts — H-3)
-- `playMusic(resrefOrBytes, { loop })`, `stopMusic()`
-- `stopSound(handle)`, `setVolume(handle, v)`, `setPlaybackRate(handle, rate)`
-- `setMasterVolume(v)`, `setMuted(bool)`, `resume()` (context unlock after a gesture)
-- `createMusicStream(volume) → MusicStream` — chunked music feed with
-  `hasProcessed()` (false while paused) so `MusicLoop.tick` parks, matching the
-  upstream synchronous-reader law
-- `decode(bytes) → PcmBuffer` (ACM/WAV/OGG decode may live in core; playback here)
+- Browser: `@grb/platform-web/sdl-audio` (`createSDLAudio()`) — a Web Audio context at
+  22050 Hz and a `ScriptProcessorNode` that pulls the device on the page thread (SDL2's
+  Emscripten backend), the 25% host output gain, and `resume()` after a user gesture.
+- Node / tests: no host = SDL's dummy driver; `SDL.audioDevicePull(id, len)` drives it.
+
+Sounds and music are decoded by GemRB's own readers, synchronously (`createSoundMgr` in
+boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and limits:
+[`specs/sdl-compat.md`](specs/sdl-compat.md) § Audio.
 
 ### input
 
@@ -236,10 +241,9 @@ site are in [`specs/logging.md`](./specs/logging.md).
 - input: 🟡 `platform-web/input.js` `createInputService(target, keyTarget?)` queues
   raw DOM pointer/key events, tracks mouse/keyboard state, sets the cursor + unit
   test. The engine interprets; the service only reports.
-- audio: 🟡 `platform-web/audio.js` `createAudioService(deps?)` (Web Audio:
-  decodeAudioData + BufferSource + master gain, mute/volume, music loop) + unit
-  test with a fake AudioContext. All five service contracts now have browser
-  implementations.
+- audio: ✅ (r1698) GemRB's `plugins/SDLAudio` on `@grb/sdl` SDL_mixer; the browser output
+  is `platform-web/sdl-audio.js` (`createSDLAudio`, ScriptProcessorNode pull). The old
+  Web Audio `AudioService` stand-in (`platform-web/audio.js`) is deleted.
 - **Host wiring (in progress):** `apps/web/platform.js` `createPlatformServices`
   assembles the full PlatformServices object; main.js builds it at boot
   (`window.__grbPlatform`) and the hover cursor now goes through

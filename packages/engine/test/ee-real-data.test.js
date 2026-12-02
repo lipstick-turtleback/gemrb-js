@@ -803,14 +803,14 @@ test("playDefaultSound resolves DS_* indices through defsound.2da and plays the 
 	const { bootEngine } = await import("../src/index.js");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { createSDL } = await import("@grb/sdl");
 	const played = [];
-	const audio = {
-		playSound: (bytes) => played.push(bytes.length),
-		playMusic() {},
-		stopMusic() {},
-		stopSound() {},
-		setMasterVolume() {},
-		setMuted() {},
+	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
+	const audio = createSDL();
+	const playChannel = audio.Mix_PlayChannel;
+	audio.Mix_PlayChannel = (ch, chunk, loops) => {
+		played.push(chunk.alen);
+		return playChannel(ch, chunk, loops);
 	};
 	const quiet = {
 		warning() {},
@@ -844,14 +844,14 @@ test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (
 	const { bootEngine } = await import("../src/index.js");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { createSDL } = await import("@grb/sdl");
 	const played = [];
-	const audio = {
-		playSound: (b) => played.push(b.length),
-		playMusic() {},
-		stopMusic() {},
-		stopSound() {},
-		setMasterVolume() {},
-		setMuted() {},
+	// SDL + SDL_mixer on the dummy audio driver; a play is a chunk on a mixer channel
+	const audio = createSDL();
+	const playChannel = audio.Mix_PlayChannel;
+	audio.Mix_PlayChannel = (ch, chunk, loops) => {
+		played.push(chunk.alen);
+		return playChannel(ch, chunk, loops);
 	};
 	const quiet = {
 		warning() {},

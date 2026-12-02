@@ -4,6 +4,7 @@
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	AudioPreset,
 	aiPress,
 	BitOp,
 	ButtonFlags,
@@ -29,6 +30,7 @@ import {
 	GEM_MB,
 	GEM_OK,
 	gameplayOptionDefaults,
+	getAudioPlayback,
 	getDraggedItem,
 	getScriptingView,
 	initInventoryWindow,
@@ -56,6 +58,7 @@ import {
 	SClassID,
 	ScrollView,
 	SearchmapPoint,
+	SFXChannel,
 	STRING_FLAGS,
 	StartLoadScreen,
 	selectionChanged,
@@ -602,8 +605,8 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
 		closeContainerWindow: () => closeContainerWindow(windowServices),
-		// Sound is the host's no-op seam (boot-plan); the call still reaches it.
-		playSound: (path, ...rest) => bottomServices?.playSound?.(path, ...rest) ?? false,
+		// GemRB.PlaySound is the engine's own (boot.js windowServices default,
+		// GUIScript.cpp:3738–3775); the host no longer overrides it with a no-op.
 		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
@@ -719,7 +722,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
 			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
-			playSound: bottomServices?.playSound,
+			// GemRB.PlaySound(ref) (GUIScript.cpp:3758–3775): ScreenAction preset, GUI channel
+			playSound: (ref) =>
+				getAudioPlayback()?.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.GUI) ?? null,
 		});
 	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
 	eng.guiHooks.selectionChanged = () => selectionChanged(windowServices);

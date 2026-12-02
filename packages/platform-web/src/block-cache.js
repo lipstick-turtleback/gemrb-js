@@ -30,6 +30,14 @@ class BlockCache {
 		const start = index * BLOCK_SIZE;
 		const end = Math.min(size, start + BLOCK_SIZE);
 		const bytes = fetchRange(start, end);
+		// A short read (a 206 or 200 body smaller than asked) must not be cached: a short
+		// block made `read` stop advancing and spin forever (rule 21). Fail like a short
+		// fread instead, naming the file (rule 12).
+		if (!bytes || bytes.length !== end - start) {
+			throw new RangeError(
+				`short read on ${source}: block ${index} wanted ${end - start} bytes, got ${bytes?.length ?? 0}`,
+			);
+		}
 		this.stats.fetches++;
 		this.stats.fetchedBytes += bytes.length;
 		this.blocks.set(key, bytes);

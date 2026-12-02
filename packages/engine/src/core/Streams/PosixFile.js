@@ -22,12 +22,18 @@ export class PosixFile {
 		/** @type {import("../Resources/contracts.js").RandomAccessFile|null} */
 		this.file = null;
 		this.pos = 0;
-		/** @type {{ path: string, bytes: Uint8Array, size: number } | null} write buffer */
+		/** @type {{ path: string, bytes: Uint8Array, size: number, writeOnly?: boolean } | null} write buffer */
 		this.out = null;
 	}
 
-	/** Length (PosixFile.h) — file size. */
+	/** Length (PosixFile.cpp:38–45) — fseek to the end, ftell, then fseek back to **0**. */
 	length() {
+		const size = this.#size();
+		this.pos = 0; // :43 fseek(file, 0, SEEK_SET)
+		return size;
+	}
+
+	#size() {
 		if (this.out) return this.out.size;
 		return this.file ? this.file.size : 0;
 	}
@@ -81,13 +87,18 @@ export class PosixFile {
 			Log(LogLevel.ERROR, "VFS", "Cannot create {} for writing: the platform refused", name);
 			return false;
 		}
-		this.out = { path: name, bytes: new Uint8Array(256), size: 0 };
+		this.out = { path: name, bytes: new Uint8Array(256), size: 0, writeOnly: true };
 		this.pos = 0;
 		return true;
 	}
 
 	/** Read (fread) — returns the bytes read (short at EOF). */
 	read(length) {
+		if (this.out?.writeOnly) {
+			// fopen "wb" is write-only: fread returns 0 and sets the error indicator.
+			Log(LogLevel.ERROR, "PosixFile", "read on a write-only stream ({})", this.out.path);
+			return new Uint8Array(0);
+		}
 		if (this.out) {
 			const n = Math.max(0, Math.min(length, this.out.size - this.pos));
 			const bytes = this.out.bytes.slice(this.pos, this.pos + n);
@@ -129,19 +140,30 @@ export class PosixFile {
 		return bytes.length;
 	}
 
-	seekStart(offset) {
-		this.pos = offset;
+	/**
+	 * fseek (PosixFile.cpp:68–81): a target before the start fails with EINVAL and leaves
+	 * the position unchanged, so Seek* returns false. Past the end is allowed (a later
+	 * write extends the file).
+	 */
+	#seekTo(target, how) {
+		if (!Number.isFinite(target) || target < 0) {
+			Log(LogLevel.ERROR, "PosixFile", "fseek {} to {} refused (EINVAL)", how, target);
+			return false;
+		}
+		this.pos = target;
 		return true;
+	}
+
+	seekStart(offset) {
+		return this.#seekTo(offset, "SEEK_SET");
 	}
 
 	seekCurrent(offset) {
-		this.pos += offset;
-		return true;
+		return this.#seekTo(this.pos + offset, "SEEK_CUR");
 	}
 
 	seekEnd(offset) {
-		this.pos = this.length() + offset;
-		return true;
+		return this.#seekTo(this.#size() + offset, "SEEK_END");
 	}
 
 	/** Close (fclose) — flushes a written file to the platform. */

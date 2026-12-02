@@ -8,5 +8,8 @@
 		".": "./src/index.js",
 		"./core/*": "./src/core/*"
 	},
-	"sideEffects": false
+	"sideEffects": false,
+	"dependencies": {
+		"@modplayjs/stb-vorbis": "^0.2.2"
+	}
 }
