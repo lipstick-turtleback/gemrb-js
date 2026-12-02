@@ -13396,3 +13396,31 @@ while the art the EE-era packs author resolves) — a data fact, not a lookup bu
 - AREA and world map views formerly drew with missing image state. AREImporter.cpp:404–410,1456–1465 supplies the WED-named small map during area load and time-of-day changes. WMPImporter.cpp:106–123 binds the original map image and location icon factory when a campaign WMP is constructed, including save loads and world-map replacement.
 - BG2:EE authors the two top journal captions at identical bounds. Both get text in bg2/GUIJRNL.py:188–224. The port displays the chapter in that rectangle and shows the sort status on the sort button's tooltip. Clicking the empty part of the editor now restores the text container's focus after the mouse press suspends text input (TextContainer.cpp:789–826, EventMgr.cpp:245–255). Debug area jumps use chapter zero when the campaign template leaves the chapter unset, so the journal's chapter-zero page shows newly saved notes. The Canvas and Pixi adapters dispatch text separately from key events as SDL20Video.cpp:948–952 does.
 - The verification gallery captures the full authored frame with cursor feedback suppressed. The interaction audit routes events through EventMgr and WindowManager using each imported control's screen position. The startup and HUD tests also open the scripted pages and assert the resulting game state.
+
+## 2026-12-02 · BG2:EE portrait pane: authored AI art and the EE hp label
+
+Owner report from a live session: the portrait pane shows no hit-point number, and the
+AI button looks garbled. Both were verified on the real host against the owner's stock
+BG2:EE capture.
+
+- **AI button.** Upstream repoints control 6 at `GUIBTACT` cycle 0 frames 46–49
+  (`PortraitWindow.py:271–277`, "fixing a gui bug") because the _classic_ CHU authors no
+  usable AI icon; those frames are a 35×54 sprite. BG2:EE's HUD packs author the icon
+  themselves — `GUIW10` window 1 control 6 is `GUILS10` cycle 10, frames 0/1/2/3
+  (un/pressed/selected/disabled, 72×55 in a 71×48 frame, the padlock icon of the stock
+  EE pane) — so the override drew a small classic sprite inside the EE button. The
+  override now runs only off the EE family; on EE the authored art stays.
+- **hp label.** `AddHPLabel` (`PortraitWindow.py:231–237`) and its per-refresh update
+  (`:77–81`) are IWD1/IWD2-only upstream, so the port showed no number — but every
+  BG2:EE portrait prints `hp/maxhp` in the same health-band colour at the same
+  top-left inset (`GetInsetFrame(3, 2, 2, 1)`). The label is now created for the EE
+  family as well, through the same law: colour from the severity band
+  (`:44–58`), text `hp/maxhp`, control `99 + pcID`. Two consequences of EE's data rather
+  than of taste: `fonts.2da` in BG2:EE carries no `NUMFONT` row (that font is IWD's),
+  so the label uses the standard UI font, and its frame is one font line tall instead of
+  the authored 10 px, which a 14 px TTF would clip. No background colour on this path —
+  the EE numbers sit straight on the portrait, unlike IWD's `ColorBlackish` box.
+
+Both laws are pinned in `packages/engine/test/gui-hud.test.js` for the EE and the
+classic install (authored `GUILS10` art + hp text on EE, `GUIBTACT` override + no label
+on classic). Rows 1–2 of the [found-issues ledger](found-issues.md) record the findings.

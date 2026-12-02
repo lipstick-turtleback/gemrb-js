@@ -64,6 +64,16 @@ Verified clean, or data facts rather than bugs (do not re-audit blindly):
   three with a real fallback, pinned by `gui-options.test.js:484`. Not re-verified
   through live pregame clicks.
 
+## 2026-12-02 · BG2:EE portrait pane (hp text, AI button art)
+
+Live check: the authored pane (`GUIW10` window 1, the pack the EE ladder picks at
+1024×768) rendered by the real host, compared against the owner's BG2:EE capture.
+
+| #   | Sev | Port                                          | Oracle                                               | Finding                                                                                                                                                                                                                                                                                                                  | Status                                    |
+| --- | --- | --------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| 1   | P2  | `GUIScripts/PortraitWindow.js` (AI bind)      | `PortraitWindow.py:271–277`                          | The AI button drew a 35×54 classic `GUIBTACT` cycle 0 frame 46 inside the EE 71×48 authored frame — visibly garbled — because GemRB's `SetSprites('GUIBTACT', …)` is its fix for the _classic_ CHU's unusable AI control, while `GUIW10` control 6 already authors `GUILS10` cycle 10 (frames 0–3, the EE padlock icon). | fixed r1700 — pinned by `gui-hud.test.js` |
+| 2   | P2  | `GUIScripts/PortraitWindow.js` (`addHPLabel`) | `PortraitWindow.py:210–215,231–237,77–81` (IWD only) | Every BG2:EE portrait shows `hp/maxhp` in the health-band colour at the top-left inset; the port showed no number at all because upstream creates `AddHPLabel` for IWD1/IWD2 only, and EE's `fonts.2da` has no `NUMFONT` row (the port's EE label uses the standard UI font and a one-line-tall frame).                  | fixed r1700 — pinned by `gui-hud.test.js` |
+
 ## 2026-12-02 · Post-r1698 owner report: spell and fight sounds silent
 
 Owner report: after the SDL_mixer switch, music and character voice lines play but

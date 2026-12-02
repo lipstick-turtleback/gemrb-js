@@ -358,6 +358,42 @@ for (const [edition, install, env, packs] of [
 		assert.equal(p2.clipping, 0, "dead portrait gets the full grey overlay (:40–42)");
 		assert.equal(p2.overlayAnim.begin.r, 64, "grey overlay colour is 64,64,64 (:41)");
 
+		// Portrait HP text (control 99 + pcID). Upstream creates that label for
+		// IWD1/IWD2 only (PortraitWindow.py:210–215, :77–81); the EE family prints
+		// the same hp/maxhp law, so the port creates it for EE too (port addition).
+		const hpLabel = portraits.getControl(99 + p1.value);
+		if (svc.isEE) {
+			assert.ok(hpLabel, "BG2:EE portrait carries the hp/max label");
+			assert.equal(hpLabel.text, "28/56", "hp/max text (:80)");
+			assert.equal(hpLabel.textColor.g, 255, "28/56 is the yellow band (:52)");
+			assert.equal(hpLabel.textColor.r, 255);
+			assert.equal(hpLabel.font, svc.getFont("NORMAL"), "EE has no NUMFONT row");
+			assert.ok(hpLabel.frame.h >= 10, "the frame is one font line tall");
+		} else {
+			assert.equal(hpLabel, null, "classic BG2 keeps the IWD-only label law");
+		}
+
+		// The AI control keeps the authored art on the EE family: upstream's
+		// `SetSprites('GUIBTACT', 0, 46..49)` is the classic GUI-bug fix and the EE
+		// packs author the icon themselves (port addition, see bindPortraitWindow).
+		const guibtact = eng.cache.peekBamFactory("GUIBTACT");
+		const paneRec = chu.windows.find((w) => w.windowId === 1);
+		const authoredAi = chu.controls
+			.slice(paneRec.firstControlIndex, paneRec.firstControlIndex + paneRec.controlCount)
+			.find((c) => c.controlId === 6 && c.image && c.type === 0);
+		if (guibtact && authoredAi) {
+			const classicIcon = guibtact.getFrame(46, 0);
+			const authoredIcon = eng.cache
+				.peekBamFactory(authoredAi.image)
+				.getFrame(authoredAi.frameUnpressed, authoredAi.cycle);
+			if (svc.isEE) {
+				assert.equal(ai.buttonImages?.[0], authoredIcon, "EE keeps GUILS10 cycle 10");
+				assert.notEqual(ai.buttonImages?.[0], classicIcon, "no GUIBTACT override on EE");
+			} else {
+				assert.equal(ai.buttonImages?.[0], classicIcon, "classic keeps the GUIBTACT fix");
+			}
+		}
+
 		// Restore the empty-party view for the assertions below.
 		svc.game = eng.game;
 		svc.getPartySize = () => eng.game.getPartySize(false);

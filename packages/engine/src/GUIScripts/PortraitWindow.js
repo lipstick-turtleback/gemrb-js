@@ -132,16 +132,30 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 	return label;
 }
 
-/** AddHPLabel (PortraitWindow.py:231–237) — the IWD-only HP text label created
- * on the portrait button (control 99 + pcID, NUMFONT, 10 px tall, blackish
- * background). Label's ctor already sets IgnoreEvents (Label.cpp:21). */
+/** AddHPLabel (PortraitWindow.py:231–237) — the HP text label created on the
+ * portrait button (control 99 + pcID, NUMFONT, 10 px tall, blackish background).
+ * Label's ctor already sets IgnoreEvents (Label.cpp:21).
+ *
+ * Port addition (BG2:EE): upstream creates this label for IWD1/IWD2 only
+ * (`:210–215`, `:77–81`), yet the EE engine prints the very same `hp/maxhp` text
+ * — in the same severity colour, in the same top-left inset — on every party
+ * portrait (the BG2:EE pane in the owner's reference capture). EE's fonts.2da
+ * carries no `NUMFONT` row (that font is IWD's), so the game's standard UI font
+ * draws it and the frame is one font line tall instead of the authored 10 px,
+ * which a 14 px TTF would clip. Recorded in docs/engine/decisions.md.
+ */
 function addHPLabel(button, pcID, svc) {
+	const iwd = svc.isIWD1 || svc.isIWD2;
 	const iwd1 = svc.isIWD1;
 	const f = button.getInsetFrame(3 + iwd1 * 3, 2, 2, 1 + iwd1);
-	const label = createButtonLabel(button, 99 + pcID, svc.getFont("NUMFONT"), "", 0);
-	label.frame = new Region(f.x, f.y, f.w, 10); // CreateTextArea(99+i, x, y, w, 10, "NUMFONT")
-	// GUIDefines.py:74 ColorBlackish = (33, 44, 44, 205)
-	label.setColors(null, new Color(33, 44, 44, 205)); // SetColor(ColorBlackish, TA_COLOR_BACKGROUND)
+	const font = svc.getFont(iwd ? "NUMFONT" : "NORMAL");
+	const label = createButtonLabel(button, 99 + pcID, font, "", 0);
+	const height = iwd ? 10 : (font?.LineHeight ?? 10); // CreateTextArea(99+i, x, y, w, 10, "NUMFONT")
+	label.frame = new Region(f.x, f.y, f.w, height);
+	if (iwd) {
+		// GUIDefines.py:74 ColorBlackish = (33, 44, 44, 205)
+		label.setColors(null, new Color(33, 44, 44, 205)); // SetColor(ColorBlackish, TA_COLOR_BACKGROUND)
+	}
 	registerScriptableControl(label, 99 + pcID);
 	return label;
 }
@@ -239,8 +253,9 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	// :73–75 the tooltip carries the name and the HP ratio
 	button.setTooltip(`${actor.getName()}\n${hp}/${maxHP}`);
 
-	// :77–81 the IWD HP label recolours with the severity band and shows "hp/max"
-	if (svc.isIWD1 || isIWD2) {
+	// :77–81 the IWD HP label recolours with the severity band and shows "hp/max";
+	// the EE port addition above uses the same law (its label is created for EE too).
+	if (svc.isIWD1 || isIWD2 || svc.isEE) {
 		let hpLabel = button.window?.getControl(99 + button.value);
 		if (!hpLabel) hpLabel = addHPLabel(button, button.value, svc);
 		hpLabel.setColors(color, hpLabel.bgColor); // SetColor(color, TA_COLOR_NORMAL)
@@ -295,7 +310,9 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 
 	// :212–215 — AddStatusFlagLabel, and AddHPLabel for IWD (:214–215).
 	addStatusFlagLabel(button, pcID, svc, statesFont);
-	if (svc.isIWD1 || svc.isIWD2) addHPLabel(button, pcID, svc);
+	// :214–215 — AddHPLabel for IWD; the EE family carries the same text (port
+	// addition, see addHPLabel), so the label is created for EE too.
+	if (svc.isIWD1 || svc.isIWD2 || svc.isEE) addHPLabel(button, pcID, svc);
 	setupButtonBorders(button, svc.isIWD2);
 
 	// :218–220 — per-PC hotkeys ('0' selects the tenth slot).
@@ -349,11 +366,19 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			createButton(win, 6, 6, pos, 27, 36);
 		}
 
-		// :271–277 — AI. SetSprites always runs (newer upstream fixed the GUI bug);
-		// InitOptionButton repoints OnPress at the keymap's Toggle_AI function and
-		// AIPress(0) initializes the state/tooltip.
+		// :271–277 — AI. InitOptionButton repoints OnPress at the keymap's Toggle_AI
+		// function and AIPress(0) initializes the state/tooltip.
+		//
+		// `Button.SetSprites('GUIBTACT', 0, 46, 47, 48, 49)` (:272) is upstream's fix
+		// for the classic GUI bug where the authored AI control has no usable art —
+		// GUIBTACT's frames are the small 35×54 classic icon. BG2:EE's HUD packs
+		// author the icon themselves (GUIW10 control 6 = GUILS10 cycle 10, un/pressed/
+		// selected/disabled frames 72×55 in a 71×48 frame), so the override draws the
+		// classic sprite into the EE frame and the button loses its EE look. Deviation
+		// (BG2:EE stock UI is the target, AGENTS.md "BG2:EE first"): keep the authored
+		// art on the EE family. Recorded in docs/engine/decisions.md.
 		const ai = win.getControl(6);
-		setSprites(gs, ai, "GUIBTACT", 0, 46, 47, 48, 49);
+		if (!isEE) setSprites(gs, ai, "GUIBTACT", 0, 46, 47, 48, 49);
 		initOptionButton(win, "Toggle_AI", svc);
 		aiPress(0, svc);
 
