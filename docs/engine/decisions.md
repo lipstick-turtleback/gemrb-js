@@ -13460,14 +13460,19 @@ control is left visually pressed until the next hover. Pinned by `gui-control-wi
 
 **2. The audit's LIVE-1 was a harness fixture, not an engine bug.**
 `tools/chu-live.mjs` built its "cleric" with `classId: 5`; on BG2:EE that is a BARD
-(`CLASS.IDS`: 1 MAGE, 2 FIGHTER, 3 CLERIC, 4 THIEF, 5 BARD, …). `AdjustWindowVisibility`
-(`GUICommon.py:734–739`) therefore disabled the book window on purpose, and
+(`CLASS.IDS`: 1 MAGE, 2 FIGHTER, 3 CLERIC, 4 THIEF, 5 BARD, …), and the shipped
+`clsskill.2da` gives a bard no _priest_ book (`DRUIDSPELL` and `CLERICSPELL` are both
+`*`; it does grant the arcane book through `MAGESPELL = MXSPLBRD`).
+`AdjustWindowVisibility` (`GUICommon.py:734–739`) therefore disabled the priest window
+on purpose, and
 `WindowManager::DispatchEvent` delivers nothing to a disabled window
 (`WindowManager.cpp:458–467`) — so the level tabs could never repage, and the ledger row
 that blamed the dispatch path was wrong. With `classId: 3` the tabs work on the old code
 too (`PriestSpellLevel` 0→2). Lesson (rule 17): a fixture that has to pass a _class
 skill_ gate must be built from the real `CLASS.IDS` value, and a "0 controls changed"
-result on a scripted panel is a fixture smell before it is an engine finding.
+result on a scripted panel is a fixture smell before it is an engine finding. The trap
+is now pinned on the real tables: `chu-classskill-gate.test.js` asserts the CLASS.IDS
+row names and that the priest gate is closed for a bard and open for a cleric.
 
 **3. The priest `Memorized` label is parity, not a bug** — `GUIPR.py:52–68` relocates
 only the twelve slot buttons, so GemRB leaves the label mid-page on this data as well.

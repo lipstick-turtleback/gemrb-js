@@ -85,7 +85,9 @@ whether a button works, because nothing has run. `chu:live` closes that gap:
    `CLASS.IDS` ids** (`1` mage, `2` fighter, `3` cleric — `5` is a BARD on BG2:EE):
    a wrong class silently fails the class-skill gate, `AdjustWindowVisibility`
    (`GUICommon.py:734–739`) disables the book window on purpose, and every click
-   on it then does nothing at all. This cost the audit a wrong finding (LIVE-1);
+   on it then does nothing at all — a bard, for instance, has no priest book on the
+   shipped `clsskill.2da`. This cost the audit a wrong finding (LIVE-1), and the trap is
+   pinned by `chu-classskill-gate.test.js`;
 3. attaches the HUD window stack with the host's own facade
    (`prepareHudWindowManager` + `openHudCanvas`, the same code `apps/game` runs),
    so `GemRB.LoadWindow` lands on the real manager and the ported scripts wire the

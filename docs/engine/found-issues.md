@@ -26,8 +26,10 @@ against the code and archived; row 2 gained a pin (`gui-store-rent.test.js`) and
 never sets (`ActionsWindow.py:1322–1325`) — is deleted and pinned by
 `gui-hud.test.js`. Row 13's symptom is **disproven**: `tools/chu-live.mjs` built its
 caster with `classId 5`, a BARD on BG2:EE (`CLASS.IDS`: 1 MAGE, 2 FIGHTER, 3 CLERIC,
-…), so the book window was legitimately `Disabled`; with `classId 3` the level tabs
-work. The fixture is fixed and the priest panel now reports 7 changed clicks, not 0.
+…), and the shipped `clsskill.2da` gives a bard no priest book (`DRUIDSPELL` and
+`CLERICSPELL` are both `*`), so the priest window was legitimately `Disabled`; with
+`classId 3` the level tabs work. The fixture is fixed (the priest panel now reports 7
+changed clicks, not 0) and the trap itself is pinned by `chu-classskill-gate.test.js`.
 Row 14 is disproven as parity. Rows 7–9, 11–12 and 15 remain.
 
 | #   | Sev | Port                                                                    | Oracle                                                     | Finding                                                                                                                                                                                                                                                                                   | Status |

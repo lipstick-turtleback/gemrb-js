@@ -48,6 +48,10 @@ export const DEFAULT_GAME_ROOT = "_blobs_/Baldur's Gate II Enhanced Edition";
  */
 export function parseArgs(argv, defaults = {}) {
 	const out = { ...defaults };
+	// Only a flag GIVEN TWICE collects into an array, so `--panel a --panel b` works
+	// while a flag that merely has a default stays a scalar (`--out dir` used to
+	// become `[default, dir]` and broke the output path).
+	const seen = new Set();
 	for (let i = 0; i < argv.length; i++) {
 		const token = argv[i];
 		if (!token?.startsWith("--")) continue;
@@ -55,10 +59,9 @@ export function parseArgs(argv, defaults = {}) {
 		const next = argv[i + 1];
 		const value = next === undefined || next.startsWith("--") ? true : next;
 		if (value !== true) i++;
-		// A repeated flag collects into an array, so `--panel a --panel b` works.
-		const prior = out[name];
 		const key = name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-		out[key] = prior === undefined ? value : [].concat(prior, value);
+		out[key] = seen.has(key) ? [].concat(out[key], value) : value;
+		seen.add(key);
 	}
 	return out;
 }
