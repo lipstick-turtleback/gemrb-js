@@ -238,6 +238,7 @@ import {
 	writeGame,
 	writeWorldMap,
 } from "./core/Interface.js";
+import { CoreSettings } from "./core/InterfaceConfig.js";
 import {
 	ASI,
 	CREItem,
@@ -1990,6 +1991,30 @@ export async function bootEngine({
 	// dictionary arrives through the DI seam (AudioSettings.cpp:87,102).
 	const audioSettings = new AudioSettings({ dictionary: getDictionary() });
 	setAudioSettings(audioSettings);
+	/**
+	 * The engine's screen size — GemRB's `config.Width`/`config.Height`
+	 * (InterfaceConfig.h:81–82 defaults 640×480). Upstream's config is a populated
+	 * CoreSettings, so the pair is never 0: the configured resolution (or the game's own
+	 * from its ini) is also the size the video display is built at (Interface.cpp:705),
+	 * and it seeds both AudioSettings::SetScreenSize (:1145) and the GameControl region
+	 * (:705).
+	 *
+	 * This port's hosts hand boot a PARTIAL config (apps/game passes worldMap/globalScript
+	 * only), so the value comes from the config when set, else the display the host
+	 * actually created (video.screenSize — the number a GemRB.cfg `Width`/`Height` would
+	 * carry), else GemRB's default. Reading it as `config.Width ?? 0` gave 0×0, which made
+	 * AudioSettings' mute distance 0 (AudioSettings.cpp:183,188,:223,228): every spatial
+	 * sound then reached SDL_mixer as Mix_SetPosition(distance 255) → `distance_f = 0`, so
+	 * each sample was scaled to silence. That silenced spells, swings, hits, missiles and
+	 * spatial voices while streamed music and the non-spatial dialog/GUI presets played.
+	 */
+	const engineScreenSize = () => {
+		const defaults = new CoreSettings(); // InterfaceConfig.h:81–82
+		return {
+			width: config.Width || video?.screenSize?.w || defaults.Width,
+			height: config.Height || video?.screenSize?.h || defaults.Height,
+		};
+	};
 	// Interface::InitAudio (Interface.cpp:1095–1105). The host links SDL2 + SDL_mixer
 	// (`audio` is an @grb/sdl API object, AGENTS.md rule 23) and GemRB's SDLAudio plugin is
 	// the driver (plugins/SDLAudio/SDLAudio.js). Upstream throws when the driver fails to
@@ -2999,7 +3024,7 @@ export async function bootEngine({
 	// (deviation recorded r1185 — same law, later tick).
 	if (!readSoundChannelsTable({ loadTable: (ref) => gameData.loadTable(ref, true), audioSettings }))
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to read channel table."); // :1138–1140
-	audioSettings.setScreenSize({ width: config.Width ?? 0, height: config.Height ?? 0 }); // :1142
+	audioSettings.setScreenSize(engineScreenSize()); // :1142
 	// Interface setup ReadResRefTable("defsound") (Interface.cpp:543–545): upstream
 	// throws; boot logs the failure loudly instead (headless harness tolerance —
 	// recorded deviation r1186).

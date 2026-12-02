@@ -763,3 +763,18 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **A pin can encode the bug.** The `tm_isdst` pin was computed with the same inverted formula as
   the code, so it passed for months. **Rule:** derive expected values for time and locale fields
   from the C definition (`localtime`), not from the implementation under test.
+
+## Lesson 45 — a host's partial config is not GemRB's populated CoreSettings (r1699)
+
+- **Missing keys are not zero.** `bootEngine`'s `config` is an override object, while
+  upstream's `config` is a fully defaulted `CoreSettings` (InterfaceConfig.h). Reading a
+  field with `?? 0` therefore invents a value upstream cannot have, and the arithmetic that
+  consumes it degenerates: a 0×0 screen size made the audio mute distance 0, so
+  `Mix_SetPosition(distance 255)` scaled every spatial sound to silence while music and the
+  non-spatial presets kept playing (r1699).
+- **Resolve config fields through three sources, in order:** the host's config, then the
+  platform seam that realizes the value (the display's `screenSize`, the mounted path, the
+  clock), then the `CoreSettings` default. Never a bare `?? 0`.
+- **Follow the value into its math.** Before trusting a new `config.X ??` read, grep the
+  consumers: a zero there usually means "mute", "nothing found" or a divide-by-zero, not
+  "unset" — and the failure is silent, which is why rule 12 logs never fired for it.

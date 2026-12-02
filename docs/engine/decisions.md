@@ -13317,3 +13317,42 @@ Filesystem fixes from the same audit:
 - A failed HTTP directory listing is no longer cached as an empty directory.
 - `PosixFile` follows stdio: a negative `fseek` fails, `Length` rewinds to 0, and `"wb"` streams are write-only.
 - `FileModificationTime`'s `tm_isdst` was inverted.
+
+## 2026-12-02 · r1699: the engine's screen size comes from the display, not from a missing config key
+
+Owner report after r1698: music and character voice lines played, spell effects and fight
+sounds did not. The data was innocent — a census of the install's 17 877 `.wav` resources
+found Ogg mono/22050 for the whole spell/combat family (plus 3 RIFF and 40 ACM), and
+`createSoundMgr` decoded every one of them to audible samples except 11 genuinely silent
+files. The bug was the mute distance.
+
+`Interface::InitAudio` seeds `AudioSettings::SetScreenSize({config.Width, config.Height})`
+(Interface.cpp:1145) and `StartGameControl` builds its region from the same pair (:705).
+Upstream's `config` is a populated `CoreSettings`, whose defaults are 640×480
+(InterfaceConfig.h:81–82) — the pair is the resolution the video display is created at, so
+it is never 0. Our hosts hand `bootEngine` a **partial** config object (`apps/game` passes
+`worldMap`/`globalScript` only), and boot read the pair as `config.Width ?? 0`. A 0×0 screen
+makes `ConfigPresetByChannel`/`ConfigPresetSpatialVoice` set `muteDistance = 0`
+(AudioSettings.cpp:183,188,:223,228); `SetChannelPosition` then computes
+`min(255*Distance/0, 255) = 255` and calls `Mix_SetPosition(angle, 255)`, whose
+`distance_f = 0` scales every sample to silence. That is exactly the reported split:
+streamed music (`Mix_HookMusic`) and the non-spatial presets (dialog speech, GUI/actions)
+played; every `AudioPreset::Spatial` sound — spells (Scriptable.cpp:989,1065), swings, hits
+and armor (Actor.cpp:4904,4937,11816), missiles (Projectile.cpp:1492,1787), monsters
+(:3803,5628) and spatial voices (:3917) — was mute.
+
+Resolution order in boot's `engineScreenSize()` (one helper, both call sites): a real
+`config.Width`/`Height` (a GemRB.cfg-equivalent supplied by the host) wins, else the display
+the host actually created (the video seam's `screenSize` — the number the resolution would
+have), else `CoreSettings`' own defaults. The engine still needs no browser knowledge (rule
+14): the video seam is one of its closed platform boundaries. A 0 mute distance is now
+impossible, so this class of silence cannot come back unnoticed; `@grb/sdl`'s
+`Mix_SetPosition` keeps SDL_mixer's law untouched (rule 23), and the fix is on the engine
+side that fed it the wrong number. Pinned by `r1699-audio-spatial-screen-size.test.js` (the
+three resolution sources + the audible/silent law through the whole
+AudioSettings → AudioPlayback → SDLAudioBackend → SDL_mixer → device chain).
+
+Deliberately left open: `StartGameControl`'s region still reads the same partial pair and
+comes out 0×0 (`Interface.cpp:705`). Enlarging it changes `View::hitTest` reachability of
+the GameControl inside the game window — an input-path change that needs its own audit, so
+it is recorded in `found-issues.md` instead of being edited quietly next to an audio fix.

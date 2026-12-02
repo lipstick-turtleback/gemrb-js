@@ -9,6 +9,25 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## 2026-12-02 · Post-r1698 owner report: spell and fight sounds silent
+
+Owner report: after the SDL_mixer switch, music and character voice lines play but
+spell effects and combat sounds are missing. Investigated and fixed in r1699 — the
+sound data was never the problem (a census of the install's 17 877 `.wav` resources
+found Ogg 1ch/22050, RIFF PCM and ACM, all decodable; only 11 files are genuinely
+silent). The engine's screen size was read from the host's partial config as 0×0,
+which zeroed `ConfigPresetByChannel`'s mute distance and made every SPATIAL sound
+fully attenuated, while streamed music and the non-spatial dialog/GUI presets played.
+Row A14 is in [the archive](found-issues-archive.md); the law is pinned by
+`r1699-audio-spatial-screen-size.test.js`.
+
+Opened from the same pass, not fixed: the GameControl's region is built from the same
+config pair (`Interface.cpp:705`, `boot.js` `startGameControl(..., config.Width ?? 0,
+config.Height ?? 0)`), so a boot without `Width`/`Height` still gets a 0×0 frame. Input
+does not depend on it today (the host calls `onMouseDown`/`onMouseUp` directly, bypassing
+`View::hitTest`), so enlarging it to the screen is an input-path change that needs its own
+audit, not a silent edit alongside an audio fix.
+
 ## 2026-12-02 · Platform shim audit (audio, filesystem, time)
 
 The [platform shim audit](audit-platform-shims-2026-12-02.md) found 16 issues (A1–A10, F1–F6), all fixed in r1698. The rows are in the archive. Open from the same pass: none. Verified clean: the time seams (one clock), the node filesystem adapter, VFS path resolution, `FileStream.seek` bounds, and the save-overlay write seams.
