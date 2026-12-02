@@ -81,6 +81,7 @@ import {
 	applyMaximumFrameRate,
 	applyTooltipDelay,
 	askAndExit,
+	attachGameControl,
 	canMoveItem,
 	compressSave,
 	createTooltip,
@@ -3955,7 +3956,6 @@ export async function bootEngine({
 				},
 				resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
 				pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
-				ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
 				getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
 			}),
 		config.Width ?? 0,
@@ -5489,7 +5489,12 @@ export async function bootEngine({
 			Log(LogLevel.ERROR, "Core", "EnterGame: the host has no game window to enter");
 			return;
 		}
-		guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–882
+		guiHooks.enterGame(game.getFirstSelectedPC(true), runningSave !== null); // :871–878
+		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
+		// `SetVisible(true)`, `Focus()`. Without it `gc.window` stayed null and the
+		// GameControl's own event gates (GameControl.cpp:689, 1672) could not be evaluated at
+		// all — the port had invented a `services.ignoreEvents` flag in their place (r1694e).
+		attachGameControl();
 	}
 
 	/**

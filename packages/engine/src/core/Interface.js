@@ -2194,6 +2194,45 @@ export function detachGameControl() {
 	win?.setVisible(false); // :835 — gamewin->SetVisible(false)
 }
 
+/**
+ * The attach half of Interface.cpp:878–882 — the step that makes the GameControl part of the
+ * game window:
+ *
+ * ```
+ * Window* gamewin = winmgr->GetGameWindow();
+ * gamewin->AddSubviewInFrontOfView(gc);
+ * gamewin->SetDisabled(false);
+ * gamewin->SetVisible(true);
+ * gamewin->Focus();
+ * ```
+ *
+ * r1694e: the port created the control (StartGameControl) but never attached it, so
+ * `gc.window` stayed null. That is the reason `GameControl::DispatchEvent`
+ * (GameControl.cpp:687–690) and `OnGlobalMouseMove` (:1670–1674) — which both read
+ * `!window || window->IsDisabled() || (Flags() & IgnoreEvents)` — were ported as a
+ * host-invented `services.ignoreEvents` flag: the upstream condition could not be
+ * evaluated. With the attach in place both gates read the law.
+ * @returns {boolean} true when the control is attached to the game window
+ */
+export function attachGameControl() {
+	const win = getWindowManager()?.getGameWindow?.() ?? null;
+	const gc = gameControlInstance;
+	if (!gc) {
+		Log(LogLevel.ERROR, "Core", "attachGameControl: no game control to attach");
+		return false;
+	}
+	if (!win) {
+		// rule-12 port addition: upstream would dereference a null winmgr
+		Log(LogLevel.ERROR, "Core", "attachGameControl: no game window to attach the control to");
+		return false;
+	}
+	win.addSubviewInFrontOfView(gc); // :879
+	win.setFlags(ViewFlags.Disabled, BitOp.NAND); // :880 SetDisabled(false)
+	win.setFlags(ViewFlags.Invisible, BitOp.NAND); // :881 SetVisible(true)
+	win.focus(); // :882
+	return true;
+}
+
 // Global `displaymsg` (Interface.cpp:554: displaymsg = make_unique<DisplayMessage>()).
 // Canonical instance store; boot injects it the same way InitGame does.
 let displaymsgInstance = null;

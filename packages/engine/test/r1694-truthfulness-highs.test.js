@@ -29,7 +29,10 @@ import { GameControl } from "../src/core/GUI/GameControl.js";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { BitOp } from "../src/core/globals.js";
+import { attachGameControl, setGameControl, setWindowManager } from "../src/core/Interface.js";
 import { SLOT } from "../src/core/Inventory.js";
 import { Region } from "../src/core/Region.js";
 import { Actor, DR_IMMUNE } from "../src/core/Scriptable/Actor.js";
@@ -429,4 +432,45 @@ test("r1694 GUI-6b: MakeEscape keeps one hotkey slot and ESC runs the button, no
 	win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.RETURN, mod: 0 });
 	assert.equal(presses, 2, "RETURN activates the control through Control::OnKeyPress");
 	assert.equal(closes, 0, "and still never closes the window behind it");
+});
+
+test("r1694e: attachGameControl ports Interface.cpp:879–882 and unlocks the control's event gate", () => {
+	// The enter-game step the port never had:
+	//   gamewin->AddSubviewInFrontOfView(gc); SetDisabled(false); SetVisible(true); Focus();
+	// Without it `gc.window` stayed null, so GameControl.cpp:689/1672
+	// (`!window || window->IsDisabled() || (Flags() & IgnoreEvents)`) could not be evaluated
+	// and the port read a host-invented `services.ignoreEvents` flag instead.
+	const windows = new WindowManager();
+	const gameWin = windows.getGameWindow();
+	gameWin.setFlags(ViewFlags.Disabled | ViewFlags.Invisible, BitOp.SET);
+	let heads = 0;
+	const gc = new GameControl(new Region(0, 0, 640, 480), { displayHeadHPNames: () => heads++ });
+	setWindowManager(windows);
+	setGameControl(gc);
+	try {
+		assert.equal(gc.window, null, "not attached yet");
+		assert.equal(gc.dispatchEvent({ keycode: GEM_KEY.TAB }), false, "a detached control refuses");
+		assert.equal(attachGameControl(), true);
+		assert.equal(gc.window, gameWin, "the control is a subview of the game window");
+		assert.equal(gameWin.isDisabled(), false, "SetDisabled(false)");
+		assert.equal(
+			Boolean(gameWin.flags & ViewFlags.Invisible),
+			false,
+			"SetVisible(true) clears the Invisible flag",
+		);
+		// `Window` is a ScrollView: the control lands in its contentView, and `window` walks up
+		assert.ok(gc.superView, "AddSubviewInFrontOfView");
+		// now the gate is the window's state, exactly as upstream
+		assert.equal(gc.dispatchEvent({ keycode: GEM_KEY.TAB }), true, "TAB reaches the control");
+		assert.equal(heads, 1);
+		gameWin.setFlags(ViewFlags.Disabled, BitOp.OR);
+		assert.equal(
+			gc.dispatchEvent({ keycode: GEM_KEY.TAB }),
+			false,
+			"a disabled game window (a top window is open) blocks the control",
+		);
+	} finally {
+		setGameControl(null);
+		setWindowManager(null);
+	}
 });

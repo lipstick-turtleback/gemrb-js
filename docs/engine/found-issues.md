@@ -9,6 +9,12 @@ Status vocabulary: `open` (verified divergence, not yet fixed) · `disproven` ·
 `fixed <round/commit>` (moved to the archive on fix). Wave 1 (combat/trading/
 thieving/scripts/party, 2026-11-30 morning) is fully fixed — see the archive.
 
+## r1694e (2026-12-03, the enter-game attach: root cause of the GameControl event gates)
+
+| #   | Sev | Port                                                                          | Oracle                                                      | Finding                                                                                                                                         | Status |
+| --- | --- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1   | P1  | `core/Interface.js` (no attach), `core/GUI/GameControl.js:653,1640,1701,2818` | `Interface.cpp:878–882`, `GameControl.cpp:436,689,735,1672` | The port created the GameControl (`StartGameControl`) but never ran the enter-game attach, so `gc.window` stayed null forever. Because `!window |        | window->IsDisabled() |     | (Flags() & IgnoreEvents)`therefore always refused every event, the port had substituted a host-invented`services.ignoreEvents = () => inDialog() |     | cutscene`— the same answer the control's own`IgnoreEvents` flag already gives (`SetDialogueFlags`:2786,`SetCutSceneMode`:2706), but not upstream's expression and blind to the *window's* disabled state (a top window open). Now`attachGameControl()`ports`AddSubviewInFrontOfView(gc) / SetDisabled(false) / SetVisible(true) / Focus()`and`runEnterGame` calls it after the host's map entry; all four gates read the upstream expression and the seam is deleted. | fixed r1694e, pinned by `r1694-truthfulness-highs.test.js` (attach + gate), `r1678-reveal-details.test.js` (refusals: detached / disabled window), `gamecontrol-input.test.js`, `gui-spellbar.test.js` (real EE: ESC reset now needs a live game window) |
+
 ## r1693c (2026-12-03, wave-11 P2 drain — 6 fixed, 2 disproven, 4 still open)
 
 Continuing down the wave-11 report's `P2 / still open` list, each row re-read

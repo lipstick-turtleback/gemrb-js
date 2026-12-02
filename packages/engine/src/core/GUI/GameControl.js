@@ -651,7 +651,13 @@ export class GameControl extends View {
 	 * highlight the player switched on deliberately.
 	 */
 	dispatchEvent(event) {
-		if (this.isDisabled() || this.services.ignoreEvents?.()) return false;
+		// GameControl.cpp:687–690 — `if (!window || window->IsDisabled() || (Flags() &
+		// IgnoreEvents)) return false;`: the *window's* disabled state (a top window is open),
+		// never the control's own. r1694e: the port read `this.isDisabled()` plus a
+		// host-invented `services.ignoreEvents` seam because the control was never attached to
+		// the game window (Interface.cpp:879, now `attachGameControl`).
+		if (!this.window || this.window.isDisabled() || this.flags & ViewFlags.IgnoreEvents)
+			return false;
 		if (event.keycode === GEM_KEY.TAB) {
 			this.services.displayHeadHPNames?.(true, this.viewport);
 			if (!this.revealDetails) {
@@ -1632,7 +1638,16 @@ export class GameControl extends View {
 	 * scroll vector when it is within EdgeScrollOffset of the frame's border.
 	 */
 	onGlobalMouseMove(e) {
-		if (this.isDisabled() || this.services.ignoreEvents?.() || this.scrollKeysActive) return false;
+		// GameControl.cpp:1670–1674 — "we are using the window->IsDisabled on purpose to avoid
+		// bugs, we are disabling the window when we open one of the top windows; GC->IsDisabled
+		// is for other uses". The port read the control's own flag behind a host seam.
+		if (
+			!this.window ||
+			this.window.isDisabled() ||
+			this.flags & ViewFlags.IgnoreEvents ||
+			this.scrollKeysActive
+		)
+			return false;
 		if ((e.buttonStates ?? 0) & GEM_MB.MIDDLE) {
 			// if we are panning the map don't scroll from being at the edge
 			this.vpVector = new Point(0, 0);
@@ -1692,7 +1707,7 @@ export class GameControl extends View {
 					}
 					break;
 				}
-				if (this.services.ignoreEvents?.()) break;
+				if (this.flags & ViewFlags.IgnoreEvents) break; // GameControl.cpp:735–737
 				const arrowKey = 1 << (keycode - GEM_KEY.LEFT);
 				// held keys repeat: don't reprocess (several may be held for diagonals)
 				if (this.scrollKeysDown & arrowKey) break;
@@ -2812,7 +2827,7 @@ export class GameControl extends View {
 			);
 		if (moving) {
 			if (
-				!this.services.ignoreEvents?.() &&
+				(this.flags & ViewFlags.IgnoreEvents) === 0 &&
 				!this.scrollKeysActive &&
 				this.services.getMouseScrollSpeed?.() &&
 				!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))

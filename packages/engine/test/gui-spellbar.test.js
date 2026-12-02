@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	ACT,
+	attachGameControl,
 	ButtonState,
 	bindActionsWindow,
 	bootEngine,
@@ -132,6 +133,12 @@ for (const [edition, install, env, packs] of [
 		);
 		pc.setBase(IE.IE_CASTING, 0);
 
+		// Interface.cpp:879–882 — the engine's own enter-game attach. A detached GameControl
+		// refuses every event (`!window || window->IsDisabled() || Flags() & IgnoreEvents`,
+		// GameControl.cpp:689), so the ESC-reset path below needs the control to be a subview of
+		// a game window, exactly as it is in the running app (r1694e).
+		eng.guiHooks.windowManager = manager;
+		attachGameControl();
 		eng.control.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
 		assert.equal(binding.refresh(), true);
 		assert.equal(

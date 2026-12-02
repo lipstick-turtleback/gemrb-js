@@ -342,6 +342,7 @@ export {
 	applySpellPoint,
 	applyTooltipDelay,
 	askAndExit,
+	attachGameControl,
 	autopause,
 	ControlStatus,
 	canUseItemType,

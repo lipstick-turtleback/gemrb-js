@@ -90,14 +90,16 @@ surface"), `Video/Pixels.js:75` ("canvas hosts" → "an RGBA output buffer").
 
 ## P2 / still open (recorded, not fixed in this round)
 
-- `core/GUI/GameControl.js:650,1631` — the event gates read `this.isDisabled()`
-  (GameControl's own flag) plus a host `ignoreEvents` seam where upstream reads
+- ~~`core/GUI/GameControl.js` event gates + the missing enter-game attach~~
+  **fixed (r1694e)** — `attachGameControl()` ports
+  `Interface.cpp:879–882` (`AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
+  `SetVisible(true)`, `Focus()`) and `runEnterGame` calls it right after the
+  host's map entry. All three game-control gates now read upstream's
   `!window || window->IsDisabled() || (Flags() & IgnoreEvents)`
-  (`GameControl.cpp:687–690,1672`). **Root cause: the port never attaches the
-  GameControl to the game window** (`Interface.cpp:879`
-  `gamewin->AddSubviewInFrontOfView(gc)` has no port), so `gc.window` is null and
-  the upstream condition cannot be evaluated. Fixing it means porting the
-  enter-game attach step — deferred, owner-visible.
+  (`GameControl.cpp:436,689,735,1672`) and the host-invented
+  `services.ignoreEvents` seam is **deleted**. Pinned by
+  `r1694-truthfulness-highs.test.js`, `r1678-reveal-details.test.js`,
+  `gamecontrol-input.test.js` and the real-data `gui-spellbar.test.js`.
 - ~~`core/Item.js:352`~~ **fixed (r1694b)** — `getEffectBlock` defaulted to an add-only
   plain-object queue; it now builds a real `EffectQueue` through
   `EffectQueueFactory.js`, exactly like `Spell.defaultQueue` (Item.cpp:42,

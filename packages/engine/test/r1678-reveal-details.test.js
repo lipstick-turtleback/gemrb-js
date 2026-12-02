@@ -26,10 +26,14 @@ function control(services = {}) {
 	GameControl.DebugFlags = 0;
 	setModState(GEM_MOD.ALT, false);
 	const gc = new GameControl(new Region(0, 0, 1024, 768), {
-		ignoreEvents: () => false,
 		displayHeadHPNames: () => {},
 		...services,
 	});
+	// GameControl.cpp:689 — `if (!window || window->IsDisabled() || (Flags() & IgnoreEvents))
+	// return false;`: the gate reads the *game window* (Interface.cpp:879 attaches the control
+	// to it with `attachGameControl`), not the control's own flag. r1694e removed the port's
+	// `services.ignoreEvents` stand-in, so the pin has to give the control a live window.
+	gc.window ??= { isDisabled: () => false };
 	return gc;
 }
 
@@ -59,6 +63,21 @@ test("mapDebugFlags is DrawSelf's expression: DebugFlags plus Alt (GameControl.c
 
 test("Tab takes the highlight flags while held and gives them back on release", () => {
 	const gc = control();
+	// the upstream gate: no window, a disabled window, or the control's own IgnoreEvents all
+	// refuse the key (GameControl.cpp:689)
+	{
+		const bare = new GameControl(new Region(0, 0, 10, 10), {});
+		assert.equal(bare.dispatchEvent({ keycode: GEM_KEY.TAB }), false, "no window → refused");
+	}
+	{
+		const disabled = control();
+		disabled.window = { isDisabled: () => true };
+		assert.equal(
+			disabled.dispatchEvent({ keycode: GEM_KEY.TAB }),
+			false,
+			"a disabled game window (a top window is open) refuses",
+		);
+	}
 	// press: unlike GemRB (names only, GameControl.cpp:687–701) the EE key also reveals
 	assert.equal(gc.dispatchEvent({ keycode: GEM_KEY.TAB }), true);
 	assert.equal(gc.tabReveal, true, "taken transiently");
